@@ -2,8 +2,6 @@
 
 export type SwingTool = "hoe" | "axe" | "pick";
 
-export const SWING_FRAMES_BEFORE_STRIKE = 3;
-
 export const SWING_STRIKE_MS = 240;
 
 export function swingToolFor(tag: string, landKind?: "tree" | "boulder" | "scrub"): SwingTool | null {

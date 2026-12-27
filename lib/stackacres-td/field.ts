@@ -24,7 +24,7 @@ export type TopdownArea =
   | "roadside"
   | "thicket";
 
-export interface MapPoint {
+interface MapPoint {
   area: TopdownArea;
   x: number;
   y: number;
@@ -32,14 +32,14 @@ export interface MapPoint {
 
 const SOIL_OFFSET = { x: SOIL_TO_MAP.tx * SOIL_TILE, y: SOIL_TO_MAP.ty * SOIL_TILE } as const;
 
-export const HOMESTEAD_TROUGH = { x: 640, y: 464 } as const;
+const HOMESTEAD_TROUGH = { x: 640, y: 464 } as const;
 export const HOMESTEAD_DOCK = { x: 384, y: 80, width: 32, height: 112 } as const;
 export const HOMESTEAD_DOCK_END = {
   x: HOMESTEAD_DOCK.x + HOMESTEAD_DOCK.width / 2,
   y: HOMESTEAD_DOCK.y + 16,
 } as const;
 
-export function inCropField(world: WorldPoint): boolean {
+function inCropField(world: WorldPoint): boolean {
   return (
     world.x >= CROP_FIELD_BEDS.x &&
     world.y >= CROP_FIELD_BEDS.y &&

@@ -7,17 +7,17 @@ export const HEN_FEED_ORDER = ["spinach", "wheat", "lettuce", "cabbage"] as cons
 
 export const CATTLE_FEED_ORDER = ["cattle_feed"] as const;
 
-export const HOG_FEED_ORDER = ["corn", "cattle_feed"] as const;
+const HOG_FEED_ORDER = ["corn", "cattle_feed"] as const;
 
-export const STEER_FEED_ORDER = ["cattle_feed"] as const;
+const STEER_FEED_ORDER = ["cattle_feed"] as const;
 
 export function requiresBedding(stock: StackAcresStock): boolean {
   return stock === "pig" || stock === "cattle";
 }
 
-export type HenFeedItem = (typeof HEN_FEED_ORDER)[number];
-export type CattleFeedItem = (typeof CATTLE_FEED_ORDER)[number];
-export type HogFeedItem = (typeof HOG_FEED_ORDER)[number];
+type HenFeedItem = (typeof HEN_FEED_ORDER)[number];
+type CattleFeedItem = (typeof CATTLE_FEED_ORDER)[number];
+type HogFeedItem = (typeof HOG_FEED_ORDER)[number];
 export type ShelfFeedItem = HenFeedItem | CattleFeedItem | HogFeedItem;
 
 export type ServingSource = ShelfFeedItem | "feed";
@@ -33,7 +33,7 @@ export const SHELF_FEED_ORDERS = {
 
 type ShelfFedStock = keyof typeof SHELF_FEED_ORDERS;
 
-export const HEN_FEED_BONUS_EGGS: Readonly<Record<HenFeedItem, number>> = {
+const HEN_FEED_BONUS_EGGS: Readonly<Record<HenFeedItem, number>> = {
   spinach: 1,
   wheat: 0,
   lettuce: 0,
@@ -98,7 +98,6 @@ export interface ServingPlan {
   shelfUsed: Partial<Record<ShelfFeedItem, number>>;
   feedUsed: number;
   beddingUsed: number;
-  bonusEggs: number;
 }
 
 export function shelfFeedLeft(inventory: StackAcresInventory): Record<ShelfFeedItem, number> {
@@ -137,6 +136,5 @@ export function planServings(
     shelfUsed,
     feedUsed: Math.max(0, feed) - feedLeft,
     beddingUsed: Math.max(0, inventory.straw ?? 0) - beddingLeft,
-    bonusEggs: sources.reduce((total, source) => total + servingBonusEggs(source), 0),
   };
 }

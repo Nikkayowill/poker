@@ -8,7 +8,7 @@ export function isStoryItemId(value: unknown): value is StoryItemId {
   return typeof value === "string" && (STORY_ITEM_IDS as readonly string[]).includes(value);
 }
 
-export interface StoryItemDef {
+interface StoryItemDef {
   label: string;
   blurb: string;
   icon: string;

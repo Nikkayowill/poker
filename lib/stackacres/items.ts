@@ -37,7 +37,7 @@ export function isStackAcresItem(value: string): value is StackAcresItem {
   return (STACKACRES_ITEMS as readonly string[]).includes(value);
 }
 
-export interface StackAcresItemDef {
+interface StackAcresItemDef {
   label: string;
   plural: string;
   icon: string;
@@ -69,12 +69,12 @@ export const STACKACRES_ITEM_CATALOGUE: Readonly<Record<StackAcresItem, StackAcr
   wheat: { label: "Wheat", plural: "Wheat", icon: "ico-wheat", sellPrice: 7 },
 };
 
-export interface StackAcresYield {
+interface StackAcresYield {
   item: StackAcresItem;
   quantity: number;
 }
 
-export type StackAcresProduceStock = Exclude<StackAcresStock, StackAcresMarketLivestock>;
+type StackAcresProduceStock = Exclude<StackAcresStock, StackAcresMarketLivestock>;
 
 export const STACKACRES_YIELDS: Readonly<Record<StackAcresProduceStock, StackAcresYield>> = {
   hen: { item: "eggs", quantity: 4 },

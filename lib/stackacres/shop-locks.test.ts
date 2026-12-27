@@ -24,7 +24,6 @@ function farm(patch: Partial<StackAcresShopProgress>): StackAcresShopProgress {
 
 describe("quest flags", () => {
   it("reads land off the DERIVED sector list, not off a clear ledger", () => {
-    // The distinction that carries live farms:
     const flags = stackacresQuestFlags(farm({ sectors: ["farmstead", "wallow"] }));
     expect([...flags].sort()).toEqual(["cleared_wallow"]);
   });
@@ -110,8 +109,6 @@ describe("evaluating a shelf row", () => {
       farm({ cropFieldsUnlocked: true }),
     );
     expect(state.isUnlocked).toBe(false);
-    expect(state.milestone).toBe(1);
-    expect(state.milestoneRequired).toBe(3);
     expect(state.lockHint).toBe(
       "Requires 3 farm milestones (1 done) — next: Fill an order for the town",
     );

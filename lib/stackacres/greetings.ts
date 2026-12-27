@@ -2,7 +2,7 @@
 
 import type { NpcId } from "./friendship";
 
-export const GIFT_GREETINGS: Readonly<Record<NpcId, readonly string[]>> = {
+const GIFT_GREETINGS: Readonly<Record<NpcId, readonly string[]>> = {
   ivy: ["Hey, you! Need a hand with anything?", "I fixed the coop hinge. You're welcome!", "Got a puzzle for me? Or a biscuit?"],
   ray: ["Mm. You need something?", "Chores are done. Sit a minute.", "Good work today. I noticed."],
   pierre: ["Ah, you. Bring me something good?", "Taste first, talk later.", "My kitchen is open. Mostly."],

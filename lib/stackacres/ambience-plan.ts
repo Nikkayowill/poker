@@ -10,24 +10,22 @@ export type AmbienceTimeOfDay = "day" | "dusk" | "night";
 export const AMBIENCE_BEDS = ["grass", "water", "insects"] as const;
 export type AmbienceBed = (typeof AMBIENCE_BEDS)[number];
 
-export type AmbienceMix = Readonly<Record<AmbienceBed, number>>;
+type AmbienceMix = Readonly<Record<AmbienceBed, number>>;
 
-export const AMBIENCE_CUES = [
-  "bird-high",
-  "bird-low",
-  "cricket",
-  "frog",
-  "water-drop",
-  "pigeon-coo",
-  "crow-caw",
-  "owl-hoot",
-  "farm-bell",
-  "straw-rustle",
-  "windmill-creak",
-  "gate-creak",
-  "fridge-hum",
-] as const;
-export type AmbienceCueName = (typeof AMBIENCE_CUES)[number];
+export type AmbienceCueName =
+  | "bird-high"
+  | "bird-low"
+  | "cricket"
+  | "frog"
+  | "water-drop"
+  | "pigeon-coo"
+  | "crow-caw"
+  | "owl-hoot"
+  | "farm-bell"
+  | "straw-rustle"
+  | "windmill-creak"
+  | "gate-creak"
+  | "fridge-hum";
 
 export interface AmbienceCue {
   cue: AmbienceCueName;
@@ -62,7 +60,7 @@ function timeBed(tod: AmbienceTimeOfDay): AmbienceMix {
   }
 }
 
-export function ambienceCues(tod: AmbienceTimeOfDay): AmbienceCue[] {
+function ambienceCues(tod: AmbienceTimeOfDay): AmbienceCue[] {
   const cues: AmbienceCue[] = [];
   const night = tod === "night";
   const dusk = tod === "dusk";

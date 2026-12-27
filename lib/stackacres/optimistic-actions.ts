@@ -101,7 +101,6 @@ import {
   canStartMachine,
   type StackAcresMachineSnapshot,
 } from "./machines";
-import { applyRecipeOptimistically } from "./optimistic-recipe";
 import { RECIPE_CATALOGUE, isInstantRecipe } from "./recipes";
 import type { StackAcresWheatPlotSnapshot } from "./wheat-plot";
 
@@ -213,7 +212,7 @@ function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["stat
   return unit.state === state || withLocalClockUnit(unit, nowMs, day).state === state;
 }
 
-export const OPTIMISTIC_UNIT_PREFIX = "sa-optimistic-";
+const OPTIMISTIC_UNIT_PREFIX = "sa-optimistic-";
 
 /** Must never reach the server: the units table keys on uuid. `act` resolves these to real ids before sending. */
 export function isOptimisticUnitId(id: string): boolean {
@@ -676,16 +675,14 @@ export function predictStackAcresAction(
       const def = RECIPE_CATALOGUE[body.recipe];
       const machine = ctx.machines.find((candidate) => candidate.kind === def.machine);
       if (!machine || machine.status !== "idle") return null;
-      if (isInstantRecipe(body.recipe)) {
-        const applied = applyRecipeOptimistically(ctx.inventory, body.recipe, body.batches ?? 1);
-        if (!applied.ok) return null;
-        return processingPatch(ctx, { inventory: applied.next });
-      }
       const batches = body.batches ?? 1;
       let inventory: StackAcresInventory | null = ctx.inventory;
       for (const input of def.inputs) {
         inventory = removeFromInventory(inventory, input.item, input.quantity * batches);
         if (!inventory) return null;
+      }
+      if (isInstantRecipe(body.recipe)) {
+        return processingPatch(ctx, { inventory: addToInventory(inventory, def.output.item, def.output.quantity * batches) });
       }
       const working: MachineView = {
         ...machine,

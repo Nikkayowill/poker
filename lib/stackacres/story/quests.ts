@@ -31,9 +31,9 @@ export type StoryObjective =
   | { readonly kind: "mine"; readonly target: number }
   | { readonly kind: "forage"; readonly target: number };
 
-export type StoryObjectiveKind = StoryObjective["kind"];
+type StoryObjectiveKind = StoryObjective["kind"];
 
-export const LIVE_OBJECTIVE_KINDS: readonly StoryObjectiveKind[] = [
+const LIVE_OBJECTIVE_KINDS: readonly StoryObjectiveKind[] = [
   "deliver",
   "hold-tool",
   "clear-sector",
@@ -145,7 +145,7 @@ const QUEST_PLACE_LABEL: Readonly<Record<QuestPlaceId, string>> = Object.fromEnt
   QUEST_PLACES.map((place) => [place.id, place.label]),
 ) as Record<QuestPlaceId, string>;
 
-export interface StoryQuestSegment {
+interface StoryQuestSegment {
   readonly id: string;
   readonly objectives: readonly StoryObjective[];
 }
@@ -196,5 +196,3 @@ export const TRAVELER_QUESTS: Readonly<Record<TravelerId, readonly StoryQuest[]>
     },
   ],
 };
-
-export const ALL_STORY_QUESTS: readonly StoryQuest[] = Object.values(TRAVELER_QUESTS).flat();

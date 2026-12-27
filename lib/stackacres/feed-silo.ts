@@ -19,7 +19,7 @@ import { hungerWindowMs } from "./units";
 /** Kept in step by hand with the `homestead_machines_auto_feeds_check` constraint. */
 export const FEED_SILO_DAILY_FEEDS = 48;
 
-export interface SiloCounter {
+interface SiloCounter {
   autoFeedDay: string | null;
   autoFeeds: number;
 }
@@ -44,13 +44,13 @@ export interface SiloUnit {
   readyAt: string;
 }
 
-export interface SiloFeeding {
+interface SiloFeeding {
   unitId: string;
   sources: ServingSource[];
   fedAts: string[];
 }
 
-export interface SiloPlan {
+interface SiloPlan {
   feedings: SiloFeeding[];
   servings: number;
   shelfUsed: Partial<Record<ShelfFeedItem, number>>;

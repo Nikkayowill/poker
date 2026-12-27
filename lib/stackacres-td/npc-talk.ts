@@ -125,20 +125,6 @@ export function composeChat(a: string, b: string, hour: number, random: () => nu
   return { topic, lines, duration: at };
 }
 
-export function allLines(): { who: string; topic: Topic; text: string }[] {
-  const shared = Object.entries(VOICES).flatMap(([who, voice]) => [
-    ...ORDER.flatMap((topic) => [...voice.topics[topic].open, ...voice.topics[topic].reply].map((text) => ({ who, topic, text }))),
-    ...[...(voice.rainySky?.open ?? []), ...(voice.rainySky?.reply ?? [])].map((text) => ({ who, topic: "sky" as Topic, text })),
-  ]);
-  const nods = Object.entries(VOICES).flatMap(([who, voice]) => voice.nod.map((text) => ({ who, topic: "work" as Topic, text })));
-  const paired = Object.values(PAIRS).flatMap((list) => list.flatMap((lines) => lines.map(([who, text]) => ({ who, topic: "pair" as Topic, text }))));
-  return [...shared, ...nods, ...paired];
-}
-
-export function pairKeys(): string[] {
-  return Object.keys(PAIRS);
-}
-
 export function talkers(): string[] {
   return Object.keys(VOICES);
 }

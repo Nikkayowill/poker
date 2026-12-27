@@ -4,7 +4,8 @@
  */
 
 import type { LandObstacle } from "@/lib/stackacres/land-clearing";
-import { seededRandom, type WorldRect } from "@/lib/stackacres/world";
+import { type WorldRect } from "@/lib/stackacres/world";
+import { seededRandom } from "@/lib/stackacres/random";
 import { tileKey } from "./movement";
 
 interface Tile {
@@ -148,7 +149,7 @@ const LAND_ART: Readonly<Record<"boulder" | "scrub", readonly string[]>> = {
 };
 const GARDEN_WEED_ART = ["land-grass", "land-wildflowers"];
 const WILD_LAND_SCRUB_ART = [...GARDEN_WEED_ART, "land-branch", ...LAND_ART.scrub];
-export interface LandArt {
+interface LandArt {
   readonly texture: string;
   readonly flip: boolean;
 }

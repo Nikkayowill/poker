@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MAX_FRAME_MS, seededRandom } from "./world";
+import { MAX_FRAME_MS } from "./world";
+import { seededRandom } from "./random";
 import { FISH_SPECIES } from "./fishing";
 import {
   FISH_MARKER_SPAN,

@@ -23,8 +23,6 @@ export const STACKACRES_QUEST_LABELS: Readonly<Record<StackAcresQuestFlag, strin
   cleared_oxfields: "Buy a Cattle Pen",
 };
 
-export const STACKACRES_UNREACHABLE_FLAGS: readonly StackAcresQuestFlag[] = [];
-
 export interface StackAcresShopProgress {
   readonly sectors: readonly SectorId[];
   readonly influence: number;
@@ -44,9 +42,9 @@ export function stackacresQuestFlags(
   return earned;
 }
 
-/** Counts flags held, not the leading run: the Greenhouse and first town order can come in any order. */
 export const STACKACRES_MAX_MILESTONE = STACKACRES_QUEST_FLAGS.length;
 
+/** Counts flags held, not the leading run: the Greenhouse and first town order can come in any order. */
 export function stackacresMilestone(progress: StackAcresShopProgress): number {
   return stackacresQuestFlags(progress).size;
 }
@@ -58,35 +56,17 @@ export function nextStackAcresMilestone(
   return STACKACRES_QUEST_FLAGS.find((flag) => !earned.has(flag)) ?? null;
 }
 
-export function nextReachableStackAcresMilestone(
-  progress: StackAcresShopProgress,
-): StackAcresQuestFlag | null {
-  const earned = stackacresQuestFlags(progress);
-  return (
-    STACKACRES_QUEST_FLAGS.find(
-      (flag) => !earned.has(flag) && !STACKACRES_UNREACHABLE_FLAGS.includes(flag),
-    ) ?? null
-  );
-}
-
 export interface StackAcresShopLock {
   readonly requiredQuestFlag?: StackAcresQuestFlag;
   readonly minimumMilestone?: number;
 }
 
-export interface StackAcresShopLockState {
+interface StackAcresShopLockState {
   readonly isUnlocked: boolean;
   readonly lockHint: string | null;
-  readonly milestone: number;
-  readonly milestoneRequired: number;
 }
 
-const OPEN: StackAcresShopLockState = {
-  isUnlocked: true,
-  lockHint: null,
-  milestone: 0,
-  milestoneRequired: 0,
-};
+const OPEN: StackAcresShopLockState = { isUnlocked: true, lockHint: null };
 
 export function evaluateStackAcresShopLock(
   entry: StackAcresShopLock,
@@ -102,24 +82,20 @@ export function evaluateStackAcresShopLock(
     return {
       isUnlocked: false,
       lockHint: `Requires: ${STACKACRES_QUEST_LABELS[entry.requiredQuestFlag]}`,
-      milestone,
-      milestoneRequired: required,
     };
   }
 
   if (milestone < required) {
-    const next = nextReachableStackAcresMilestone(progress);
+    const next = nextStackAcresMilestone(progress);
     const suffix = next ? ` — next: ${STACKACRES_QUEST_LABELS[next]}` : "";
     const noun = required === 1 ? "milestone" : "milestones";
     return {
       isUnlocked: false,
       lockHint: `Requires ${required} farm ${noun} (${milestone} done)${suffix}`,
-      milestone,
-      milestoneRequired: required,
     };
   }
 
-  return { isUnlocked: true, lockHint: null, milestone, milestoneRequired: required };
+  return OPEN;
 }
 
 export function stackacresShopLockRefusal(label: string, state: StackAcresShopLockState): string {

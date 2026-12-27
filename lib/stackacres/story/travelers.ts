@@ -11,7 +11,7 @@ export function isTravelerId(value: unknown): value is TravelerId {
   return typeof value === "string" && (TRAVELER_IDS as readonly string[]).includes(value);
 }
 
-export interface TravelerDef {
+interface TravelerDef {
   readonly name: string;
   readonly title: string;
   readonly origin: string;
@@ -28,9 +28,3 @@ export const TRAVELER_CATALOGUE: Readonly<Record<TravelerId, TravelerDef>> = {
     reward: "hyperdense_square_seeds",
   },
 };
-
-export type PortraitExpression = "neutral" | "happy" | "sad" | "surprised" | "thinking" | "love";
-
-export function travelerPortrait(id: string, expression: PortraitExpression): string {
-  return `/stackacres-td/portraits/${id}-${expression}.png`;
-}

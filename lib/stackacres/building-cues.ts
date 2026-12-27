@@ -4,7 +4,7 @@ import type { VatContainer } from "./aging";
 import { buildPlace, type BuildPlace } from "./build-cost";
 import { isMachineDone, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
 
-export type BuildingDoor = "workshop" | "farmhouse";
+type BuildingDoor = "workshop" | "farmhouse";
 
 const DOOR: Readonly<Record<BuildPlace, BuildingDoor>> = { Workshop: "workshop", House: "farmhouse" };
 
@@ -14,7 +14,7 @@ const DOOR: Readonly<Record<BuildPlace, BuildingDoor>> = { Workshop: "workshop",
  */
 const OWN_LINE: ReadonlySet<MachineKind> = new Set<MachineKind>(["vat", "cellar"]);
 
-export interface BuildingCue {
+interface BuildingCue {
   readonly door: BuildingDoor;
   readonly line: string;
   readonly where: BuildPlace;

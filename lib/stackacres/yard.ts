@@ -3,19 +3,19 @@
  * an import cycle and both read this.
  */
 
-export interface YardPoint {
+interface YardPoint {
   x: number;
   y: number;
 }
 
-export interface YardRect {
+interface YardRect {
   x: number;
   y: number;
   width: number;
   height: number;
 }
 
-export const YARD_DELTA: YardPoint = { x: -720, y: -175 };
+const YARD_DELTA: YardPoint = { x: -720, y: -175 };
 
 export function yardPoint(x: number, y: number): YardPoint {
   return { x: x + YARD_DELTA.x, y: y + YARD_DELTA.y };

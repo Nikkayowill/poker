@@ -10,8 +10,8 @@ export type CastPhase = "aim" | "cast" | "nibble" | "tension" | "landing" | "sho
 
 export type RodBeat = keyof typeof rig;
 
-export const ROD_UP_FRAME = 3;
-export const SWING_FROM_FRAME = 1;
+const ROD_UP_FRAME = 3;
+const SWING_FROM_FRAME = 1;
 export const FIGHT: readonly (readonly [RodBeat, number])[] = [
   ["wait", 0], ["wait", 1], ["wait", 2], ["wait", 3], ["pull", 0], ["pull", 1], ["pull", 0], ["pull", 1],
 ];
@@ -20,11 +20,11 @@ export const BRING_IN_FRAMES = 5;
 export const CAST_FRAME_MS = 65;
 export const REST_FRAME_MS = 170;
 export const TENSION_FRAME_MS = 110;
-export const REEL_FRAME_MS = 90;
+const REEL_FRAME_MS = 90;
 export const SNAP_MS = 260;
 
-export const NIBBLE_MIN_MS = 1500;
-export const NIBBLE_MAX_MS = 3500;
+const NIBBLE_MIN_MS = 1500;
+const NIBBLE_MAX_MS = 3500;
 
 export const FLOAT_DY = -2;
 export const BOBBER_BOB_PX = 1.5;
@@ -33,7 +33,7 @@ export const BOBBER_BOB_MS = 900;
 export const BITE_SHAKE_PX = 2;
 export const BITE_SHAKE_MS = 220;
 
-export interface CastAnim {
+interface CastAnim {
   readonly key: string;
   readonly frames: readonly number[];
   readonly frameMs: number;
@@ -59,7 +59,7 @@ export function castAnims(): CastAnim[] {
   return anims;
 }
 
-export type CastBeat = "cast" | "nibble" | "tension" | "reel";
+type CastBeat = "cast" | "nibble" | "tension" | "reel";
 
 export function castAnimKey(beat: CastBeat, side: CastSide): string {
   return `${beat}_${side}`;
@@ -88,7 +88,7 @@ export function isCancellable(phase: CastPhase): boolean {
 
 export const CAST_HUD_CSS = 76;
 
-export const CAST_SHOWN_ABOVE_FEET = 64;
+const CAST_SHOWN_ABOVE_FEET = 64;
 
 export function castHeadroom(feetY: number, hudArtPx: number): number {
   return Math.max(0, hudArtPx + CAST_SHOWN_ABOVE_FEET - feetY);

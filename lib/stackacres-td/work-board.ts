@@ -8,11 +8,11 @@ export interface Tile {
   ty: number;
 }
 
-export type TaskKind = "restock" | "serve" | "checkout";
+type TaskKind = "restock" | "serve" | "checkout";
 
 export type Job = "stocker" | "produce" | "cashier";
 
-export const JOB_TASKS: Record<Job, readonly TaskKind[]> = {
+const JOB_TASKS: Record<Job, readonly TaskKind[]> = {
   stocker: ["restock"],
   produce: ["serve"],
   cashier: ["checkout"],
@@ -62,7 +62,7 @@ export function sameTile(a: Tile, b: Tile): boolean {
   return a.tx === b.tx && a.ty === b.ty;
 }
 
-export function tileDistance(a: Tile, b: Tile): number {
+function tileDistance(a: Tile, b: Tile): number {
   return Math.max(Math.abs(a.tx - b.tx), Math.abs(a.ty - b.ty));
 }
 
@@ -178,21 +178,13 @@ export function stepWalk(walker: Walker, dt: number, msPerTile: number, canEnter
       walker.blockedMs += left;
       return false;
     }
-    walker.path.shift();
-    walker.blockedMs = 0;
-    walker.rerouted = false;
-    const diagonal = next.tx !== walker.tile.tx && next.ty !== walker.tile.ty;
-    walker.facing = faceToward(walker.tile, next, walker.facing);
-    walker.from = walker.tile;
-    walker.tile = next;
-    walker.stepMs = diagonal ? msPerTile * Math.SQRT2 : msPerTile;
-    walker.stepLeft = walker.stepMs;
+    stepOnto(walker, msPerTile);
     if (left <= 0) return false;
   }
 }
 
-export const REROUTE_AFTER_MS = 600;
-export const SIDESTEP_AFTER_MS = 2400;
+const REROUTE_AFTER_MS = 600;
+const SIDESTEP_AFTER_MS = 2400;
 
 export class Crowd {
   private readonly walkers: readonly Walker[];
@@ -227,7 +219,7 @@ export class Crowd {
   }
 }
 
-export const SQUEEZE_AFTER_MS = 500;
+const SQUEEZE_AFTER_MS = 500;
 
 function stepOnto(walker: Walker, msPerTile: number): void {
   const next = walker.path.shift();

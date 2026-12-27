@@ -13,7 +13,7 @@ export interface Cell {
 
 type Rel = readonly [number, number];
 
-export interface RoomProp {
+interface RoomProp {
   frame: string;
   frames: string[];
   x: number;
@@ -30,7 +30,7 @@ export interface RoomProp {
   flat?: boolean;
 }
 
-export interface RoomZone {
+interface RoomZone {
   tag: string;
   x: number;
   y: number;
@@ -38,13 +38,13 @@ export interface RoomZone {
   h: number;
 }
 
-export interface RoomLight {
+interface RoomLight {
   kind: string;
   x: number;
   y: number;
 }
 
-export interface GroceryRoomSpec {
+interface GroceryRoomSpec {
   width: number;
   height: number;
   tile: number;
@@ -54,7 +54,7 @@ export interface GroceryRoomSpec {
   lights: RoomLight[];
 }
 
-export interface GroceryPiece {
+interface GroceryPiece {
   atlas: "props" | "decor";
   frame: string;
   x: number;
@@ -100,7 +100,7 @@ interface ZoneDef {
   cells: readonly Rel[];
 }
 
-export interface GroceryItemDef {
+interface GroceryItemDef {
   label: string;
   blurb: string;
   group: "fixture" | "decor";
@@ -114,7 +114,6 @@ export interface GroceryItemDef {
   gold: number;
   appeal: number;
   max: number;
-  stockBin?: "produce" | "cold-goods" | "bakery" | "general-goods";
   light?: { x: number; y: number; kind: string };
 }
 
@@ -175,7 +174,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1500,
     appeal: 0,
     max: 4,
-    stockBin: "general-goods",
   },
   produce: {
     label: "Produce island",
@@ -204,7 +202,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 4000,
     appeal: 0,
     max: 1,
-    stockBin: "produce",
   },
   fridge: {
     label: "Dairy fridges",
@@ -220,7 +217,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1200,
     appeal: 0,
     max: 3,
-    stockBin: "cold-goods",
   },
   wallshelf: {
     label: "Wall shelving",
@@ -236,7 +232,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1000,
     appeal: 0,
     max: 3,
-    stockBin: "general-goods",
   },
   pantry: {
     label: "Pantry bins",
@@ -252,7 +247,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 900,
     appeal: 0,
     max: 2,
-    stockBin: "general-goods",
   },
   bulk: {
     label: "Bulk bins",
@@ -268,7 +262,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 800,
     appeal: 0,
     max: 3,
-    stockBin: "produce",
   },
   bakery: {
     label: "Bakery counter",
@@ -284,7 +277,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1200,
     appeal: 0,
     max: 2,
-    stockBin: "bakery",
   },
   fern: decorDef("Fern box", "A planter of ferns.", 1, 1, 150, 6, 12),
   flowerbox: decorDef("Flower pot", "Pink flowers in a painted pot.", 1, 1, 200, 8, 12),
@@ -307,7 +299,7 @@ export interface GroceryPlacement {
   ty: number | null;
 }
 
-export interface PlacedGroceryItem extends GroceryPlacement {
+interface PlacedGroceryItem extends GroceryPlacement {
   tx: number;
   ty: number;
 }
@@ -449,7 +441,7 @@ function names(placed: readonly PlacedGroceryItem[]): Map<string, { id: string; 
   return out;
 }
 
-export interface ItemZone extends Cell {
+interface ItemZone extends Cell {
   tag: string;
 }
 
@@ -502,7 +494,7 @@ export function composeGroceryRoom<T extends GroceryRoomSpec>(base: T, layout: r
   };
 }
 
-export type ArrangeProblem = "edge" | "wall" | "taken" | "door" | "path" | "lane" | "max" | "last-till" | "last-display";
+type ArrangeProblem = "edge" | "wall" | "taken" | "door" | "path" | "lane" | "max" | "last-till" | "last-display";
 
 export const ARRANGE_MESSAGES: Readonly<Record<ArrangeProblem, string>> = {
   edge: "It doesn't fit there.",

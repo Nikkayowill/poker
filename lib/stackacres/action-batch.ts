@@ -7,11 +7,9 @@ import type { Action } from "./farm-actions";
 
 export const ACTION_BATCH_WINDOW_MS = 200;
 
-export const ACTION_BATCH_MAX_UNITS = 64;
+const ACTION_BATCH_MAX_UNITS = 64;
 
-export const BATCHABLE_ACTIONS = ["water", "collect"] as const;
-
-export type BatchableAction = (typeof BATCHABLE_ACTIONS)[number];
+export type BatchableAction = "water" | "collect";
 
 export interface ActionBatchWindow {
   readonly kind: BatchableAction;
@@ -20,7 +18,7 @@ export interface ActionBatchWindow {
   readonly queued: readonly string[];
 }
 
-export interface CoalescedTap {
+interface CoalescedTap {
   /**
    * Returned rather than dropped so a caller whose timer never fired (a backgrounded tab throttles `setTimeout`)
    * still sends those taps instead of losing them.

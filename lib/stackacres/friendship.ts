@@ -33,7 +33,7 @@ export function isNpcId(value: string): value is NpcId {
   return (FRIENDSHIP_NPCS as readonly string[]).includes(value);
 }
 
-export type GiftPreference = "loved" | "liked" | "neutral";
+type GiftPreference = "loved" | "liked" | "neutral";
 
 const POINTS_BY_PREFERENCE: Readonly<Record<GiftPreference, number>> = {
   loved: 3,
@@ -41,7 +41,7 @@ const POINTS_BY_PREFERENCE: Readonly<Record<GiftPreference, number>> = {
   neutral: 1,
 };
 
-export interface NpcGiftDef {
+interface NpcGiftDef {
   label: string;
   preferences: Partial<Record<MachineItemId, GiftPreference>>;
 }
@@ -104,16 +104,9 @@ export function giftPoints(npc: NpcId, item: MachineItemId): number {
 }
 
 /** Never Gold-valued, sold or traded. Ids are unique across NPCs, so a KeepsakeId alone says who gave it. */
-export const KEEPSAKE_ITEMS = [
-  "pressed_seed_packet",
-  "grafted_cutting",
-  "hand_drawn_seed_chart",
-  "hyperdense_bloom",
-] as const;
+export type KeepsakeId = "pressed_seed_packet" | "grafted_cutting" | "hand_drawn_seed_chart" | "hyperdense_bloom";
 
-export type KeepsakeId = (typeof KEEPSAKE_ITEMS)[number];
-
-export interface KeepsakeDef {
+interface KeepsakeDef {
   label: string;
   blurb: string;
   icon: string;
@@ -142,7 +135,7 @@ export const KEEPSAKE_CATALOGUE: Readonly<Record<KeepsakeId, KeepsakeDef>> = {
   },
 };
 
-export interface FriendshipRung {
+interface FriendshipRung {
   points: number;
   keepsake: KeepsakeId;
   title: string;
@@ -182,7 +175,7 @@ export function rungThresholdsFor(npc: NpcId): readonly number[] {
  * `claimedRungs` holds indices into that NPC's own FRIENDSHIP_LADDER entry, never titles directly, so a rung's
  * title/reward can change later without disturbing what was already claimed.
  */
-export interface StoredFriendship {
+interface StoredFriendship {
   points: number;
   lastGiftedDay: string | null;
   /** Left over from the removed "say hi" point. */

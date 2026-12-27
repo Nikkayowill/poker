@@ -35,7 +35,6 @@ describe("stackacresUpkeepFee", () => {
     expect(step(MAX_PLOTS)).toBeGreaterThan(step(STACKACRES_UPKEEP_FREE_PLOTS + 2));
     expect(STACKACRES_UPKEEP_EXPONENT).toBeGreaterThan(1);
   });
-
 });
 
 describe("stackacresUpkeepDue", () => {

@@ -5,14 +5,11 @@ import {
   SOIL_TILE,
   createSoilMap,
   hasSoilTile,
-  orderedSoilTiles,
   plantSoilTile,
   soilNeighborMask,
   soilSlotOnTile,
   soilSlotSpot,
   soilTileAt,
-  soilTileKey,
-  soilTileRect,
   soilTileTier,
   nextFreeSoilSlot,
   soilSlotTile,
@@ -85,19 +82,6 @@ describe("soilNeighborMask", () => {
   });
 });
 
-describe("the slot lattice -- one plant per bed", () => {
-
-  it("fills beds in placement order, one plant each", () => {
-    const soil = fixtureMap();
-    const tiles = orderedSoilTiles(soil);
-    for (let slot = 0; slot < tiles.length; slot += 1) {
-      const p = soilSlotSpot(soil, slot);
-      expect(p).not.toBeNull();
-      expect(soilTileAt(p!.x, p!.y)).toEqual({ tx: tiles[slot].tx, ty: tiles[slot].ty });
-    }
-  });
-});
-
 describe("plantSoilTile", () => {
   it("hands out orders in placement sequence across multiple beds", () => {
     const soil = createSoilMap();
@@ -110,6 +94,13 @@ describe("plantSoilTile", () => {
 
 describe("cropSpot", () => {
   const soil = fixtureMap();
+
+  it("stands each slot's crop on the one bed that slot owns", () => {
+    for (const { tx, ty, order } of soil.values()) {
+      const at = cropSpot("farmstead", "unit-a", { soil, slot: order });
+      expect(soilTileAt(at.x, at.y)).toEqual({ tx, ty });
+    }
+  });
 
   it("scatters, never guesses a tile, when a placement names no fixed slot", () => {
     const at = cropSpot("farmstead", "unit-a", { soil, slot: null });
@@ -171,27 +162,6 @@ describe("soilTilesEqual", () => {
     expect(soilSlotOnTile(soil, 0, 1, 0)).toBe(false);
     expect(soilSlotOnTile(soil, 1, 1, 0)).toBe(true);
     expect(soilSlotOnTile(createSoilMap(), 0, 0, 0)).toBe(false);
-  });
-});
-
-describe("the Crop Fields can actually hold bought beds", () => {
-  it("has a cell to buy for every tile of the field, with none hanging over the fence", () => {
-    const placeable: string[] = [];
-    const acrossX = MEADOW.width / SOIL_TILE;
-    const acrossY = MEADOW.height / SOIL_TILE;
-    const origin = soilTileAt(MEADOW.x, MEADOW.y);
-    for (let dx = 0; dx < acrossX; dx += 1) {
-      for (let dy = 0; dy < acrossY; dy += 1) {
-        const r = soilTileRect(origin.tx + dx, origin.ty + dy);
-        const fits =
-          r.x >= MEADOW.x &&
-          r.y >= MEADOW.y &&
-          r.x + r.width <= MEADOW.x + MEADOW.width &&
-          r.y + r.height <= MEADOW.y + MEADOW.height;
-        if (fits) placeable.push(soilTileKey(origin.tx + dx, origin.ty + dy));
-      }
-    }
-    expect(placeable).toHaveLength(acrossX * acrossY);
   });
 });
 

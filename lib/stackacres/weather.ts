@@ -3,7 +3,7 @@ import type { StackAcresUnitSnapshot } from "./units";
 import { calendar, comfortable, regions, type Region } from "./regional";
 import type { StackAcresCrop } from "./catalogue";
 
-export const RAIN_CHANCE = 0.18;
+const RAIN_CHANCE = 0.18;
 
 export function isRainyDay(profileId: string, growingDay: number): boolean {
   if (!profileId || !Number.isFinite(growingDay)) return false;

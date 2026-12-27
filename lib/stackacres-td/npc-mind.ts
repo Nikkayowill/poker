@@ -15,7 +15,7 @@ export interface Temperament {
   tempo: number;
 }
 
-export type Anim = "walk" | "idle" | "sit" | "water" | "harvest" | "chop" | "fish";
+type Anim = "walk" | "idle" | "sit" | "water" | "harvest" | "chop" | "fish";
 
 export interface Other extends Point {
   name: string;
@@ -49,13 +49,13 @@ export const CATCH_UP = 1.8;
 const HURRY_FROM_MS = 3000;
 const BRISK = 1.15;
 const RAMP_MS = 280;
-export const MEET_REACH = 64;
+const MEET_REACH = 64;
 const MEET_PACE = 34;
 const MEET_GIVE_UP_MS = 8000;
-export const MAX_LAG_MS = 45_000;
+const MAX_LAG_MS = 45_000;
 const SPACE_FROM_FARMER = 14;
 const SPACE_FROM_PERSON = 12;
-export const MAX_SIDESTEP = 12;
+const MAX_SIDESTEP = 12;
 const LOOK_AHEAD = 28;
 const YIELD_REACH = 22;
 const YIELD_COOLDOWN_MS = 5000;
@@ -384,25 +384,28 @@ export class Mind {
     return now >= this.pending.at ? want : this.facing;
   }
 
+  private turnToNearest(f: Frame, pose: Pose, here: Point): { facing: Dir; anim: Anim; until: number } | null {
+    const near = f.others
+      .map((o) => ({ o, d: Math.hypot(o.x - here.x, o.y - here.y) }))
+      .filter(({ d }) => d < 110)
+      .sort((a, b) => a.d - b.d)[0];
+    if (!near) return null;
+    return { facing: facingToward(near.o.x - here.x, near.o.y - here.y, pose.facing), anim: "idle", until: f.now + 1200 + this.random() * 900 };
+  }
+
   private quietBeat(f: Frame, pose: Pose, here: Point, motive: Motive): { facing: Dir | null; anim: Anim | null; until: number } | null {
     const roll = this.random();
     const now = f.now;
     if (motive === "work") return null;
     if (motive === "rest") return { facing: null, anim: "idle", until: now + 1600 + this.random() * 1200 };
     if (motive === "social") {
-      const near = f.others
-        .map((o) => ({ o, d: Math.hypot(o.x - here.x, o.y - here.y) }))
-        .filter(({ d }) => d < 110)
-        .sort((a, b) => a.d - b.d)[0];
-      if (near) return { facing: facingToward(near.o.x - here.x, near.o.y - here.y, pose.facing), anim: "idle", until: now + 1200 + this.random() * 900 };
+      const turned = this.turnToNearest(f, pose, here);
+      if (turned) return turned;
     }
     if (pose.doing === "idle") {
       if (roll < 0.25) {
-        const near = f.others
-          .map((o) => ({ o, d: Math.hypot(o.x - here.x, o.y - here.y) }))
-          .filter(({ d }) => d < 110)
-          .sort((a, b) => a.d - b.d)[0];
-        if (near) return { facing: facingToward(near.o.x - here.x, near.o.y - here.y, pose.facing), anim: "idle", until: now + 1200 + this.random() * 900 };
+        const turned = this.turnToNearest(f, pose, here);
+        if (turned) return turned;
       }
       if (roll < 0.7) {
         const turned = this.random();

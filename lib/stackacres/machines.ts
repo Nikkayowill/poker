@@ -13,7 +13,7 @@ export function isMachineKind(value: string): value is MachineKind {
   return (MACHINE_KINDS as readonly string[]).includes(value);
 }
 
-export const RETIRED_MACHINE_KINDS = ["vat", "cellar", "farm_kitchen", "smelter"] as const satisfies readonly MachineKind[];
+const RETIRED_MACHINE_KINDS = ["vat", "cellar", "farm_kitchen", "smelter"] as const satisfies readonly MachineKind[];
 
 export const AUTO_START_MACHINES = ["mill"] as const satisfies readonly MachineKind[];
 
@@ -21,16 +21,15 @@ export function isRetiredMachine(kind: MachineKind): boolean {
   return (RETIRED_MACHINE_KINDS as readonly string[]).includes(kind);
 }
 
-export type MachineMaterialCost = MaterialCost;
+type MachineMaterialCost = MaterialCost;
 
-export interface MachineDef {
+interface MachineDef {
   label: string;
   placeCost: number;
   materials?: readonly MachineMaterialCost[];
 }
 
 export const MACHINE_CATALOGUE: Readonly<Record<MachineKind, MachineDef>> = {
-  // Wood-gated, alongside Gold:
   mill: { label: "Feed Grinder", placeCost: 200, materials: [{ item: "wood", quantity: 15 }] },
   dairy: { label: "Cream Separator", placeCost: 700 },
   loom: { label: "Loom", placeCost: 350, materials: [{ item: "wood", quantity: 25 }] },
@@ -48,7 +47,7 @@ export const MACHINE_CATALOGUE: Readonly<Record<MachineKind, MachineDef>> = {
 /** Kept in step by hand with `homestead_machines_enforce_cap`. */
 export const MACHINE_CAP = 12;
 
-export type MachineStatus = "idle" | "working";
+type MachineStatus = "idle" | "working";
 
 export interface StackAcresMachineRow {
   id: string;

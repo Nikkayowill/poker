@@ -13,12 +13,6 @@ export function isStoneNodeId(value: string): value is StoneNodeId {
   return (STONE_NODE_IDS as readonly string[]).includes(value);
 }
 
-export const STONE_NODES_ON_A_MAP: readonly StoneNodeId[] = [];
-
-export function isStoneNodeOnAMap(nodeId: StoneNodeId): boolean {
-  return STONE_NODES_ON_A_MAP.includes(nodeId);
-}
-
 export interface StoneNodeRow {
   readonly nodeId: StoneNodeId;
   readonly hitsRemaining: number;
@@ -49,7 +43,7 @@ export function isNodeMineable(node: StoneNodeRow, now: Date): boolean {
   return effective.brokenAt === null && effective.hitsRemaining > 0;
 }
 
-export interface MiningSwingResult {
+interface MiningSwingResult {
   readonly node: StoneNodeRow;
   readonly broke: boolean;
   readonly yield: number;
@@ -84,7 +78,7 @@ export interface StoneNodeSnapshot {
   readonly respawnProgress: number | null;
 }
 
-export function stoneNodeRespawnProgress(node: StoneNodeRow, now: Date): number | null {
+function stoneNodeRespawnProgress(node: StoneNodeRow, now: Date): number | null {
   if (node.brokenAt === null) return null;
   const broken = Date.parse(node.brokenAt);
   if (!Number.isFinite(broken)) return 1;

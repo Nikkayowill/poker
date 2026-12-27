@@ -101,7 +101,7 @@ export function overlayEntities<T>(
   return [...out, ...fromOver.values()];
 }
 
-export function overlayCounts<K extends string>(
+function overlayCounts<K extends string>(
   base: Partial<Record<K, number>>,
   over: Partial<Record<K, number>>,
   ids: ReadonlySet<string>,

@@ -14,7 +14,7 @@ export function isSecretItemId(value: string): value is SecretItemId {
   return (SECRET_ITEM_IDS as readonly string[]).includes(value);
 }
 
-export interface SecretItemDef {
+interface SecretItemDef {
   id: SecretItemId;
   label: string;
   icon: string;
@@ -40,7 +40,7 @@ export function isHiddenZoneId(value: string): value is HiddenZoneId {
   return (HIDDEN_ZONE_IDS as readonly string[]).includes(value);
 }
 
-export interface HiddenZoneDef {
+interface HiddenZoneDef {
   id: HiddenZoneId;
   label: string;
   hint: string;

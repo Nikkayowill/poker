@@ -24,7 +24,7 @@ export interface FarmerWardrobeState {
   readonly outfits: readonly (FarmerLook | null)[];
 }
 
-export interface WardrobeColour {
+interface WardrobeColour {
   readonly id: string;
   readonly label: string;
   readonly swatch: string;

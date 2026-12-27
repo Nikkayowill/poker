@@ -15,7 +15,7 @@ export interface CropDays {
   wateredDay: number | null;
 }
 
-export interface CropDayFields {
+interface CropDayFields {
   stock: StackAcresStock;
   growDays?: number | null;
   daysGrown?: number | null;

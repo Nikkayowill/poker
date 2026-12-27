@@ -13,7 +13,7 @@ export const BELT_TOOLS = ["hand", "hoe", "can", "seeds", "fence", "sprinkler", 
 
 export const QUICK_TOOLS = ["hand", "hoe", "can", "seeds"] as const;
 
-export const BAG_TOOLS = ["fence", "sprinkler", "path", "rod"] as const;
+const BAG_TOOLS = ["fence", "sprinkler", "path", "rod"] as const;
 
 export function isBagTool(tool: BeltTool): boolean {
   return (BAG_TOOLS as readonly string[]).includes(tool);
@@ -23,7 +23,7 @@ export const WATER_TOOLS = ["rod"] as const;
 
 export type BeltTool = (typeof BELT_TOOLS)[number] | (typeof WATER_TOOLS)[number];
 
-export interface BeltToolDef {
+interface BeltToolDef {
   label: string;
   hint: string;
   icon: string;
@@ -259,7 +259,7 @@ function hoeAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   return { kind: "arm-lift", tx, ty, reason: "Press again to lift this bed." };
 }
 
-export const HOE_SET_TO_LIFT = "The hoe is set to lift beds. Tap the Hoe to dig again.";
+const HOE_SET_TO_LIFT = "The hoe is set to lift beds. Tap the Hoe to dig again.";
 
 function unownedGround(target: BeltTarget): BeltAction | null {
   const gate = target.gate;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "./npc-routine";
+import { seededRandom } from "../stackacres/random";
 import { StoreAnnouncer, type StoreState } from "./store-announcements";
 
 const state = (over: Partial<StoreState> = {}): StoreState => ({ hour: 11, day: 3, open: true, shoppers: 8, impatient: 0, delivered: false, ...over });

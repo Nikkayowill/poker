@@ -7,7 +7,7 @@ export interface Needs {
   social: number;
 }
 
-export interface MotiveContext {
+interface MotiveContext {
   needs: Needs;
   doing: Doing;
   night: boolean;

@@ -7,7 +7,7 @@ import { REGROW_MS as STONE_REGROW_MS, type StoneNodeSnapshot } from "@/lib/stac
 import { WOOD_RESPAWN_MS, type WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import { FORAGE_REGROW_MS, type ForageNodeSnapshot } from "@/lib/stackacres/forage";
 
-export type GatherKind = "tree" | "stone" | "forage";
+type GatherKind = "tree" | "stone" | "forage";
 
 export interface SpentNode {
   tag: string;
@@ -49,7 +49,7 @@ export function gatherKindOfTag(tag: string | undefined): GatherKind | null {
   return null;
 }
 
-export interface NodeArt {
+interface NodeArt {
   texture: string;
   colors: Readonly<Record<string, string>>;
   rows: readonly string[];
@@ -73,7 +73,7 @@ export const PICKED_ART: NodeArt = {
   ],
 };
 
-export const WOOD_CHUNK_ART: NodeArt = {
+const WOOD_CHUNK_ART: NodeArt = {
   texture: "chunk-wood",
   colors: WOOD_COLORS,
   rows: [
@@ -86,7 +86,7 @@ export const WOOD_CHUNK_ART: NodeArt = {
   ],
 };
 
-export const STONE_CHUNK_ART: NodeArt = {
+const STONE_CHUNK_ART: NodeArt = {
   texture: "chunk-stone",
   colors: STONE_COLORS,
   rows: [
@@ -103,14 +103,14 @@ export const CHUNK_ART: Readonly<Record<"wood" | "stone", NodeArt>> = {
   stone: STONE_CHUNK_ART,
 };
 
-export interface RegrowLook {
+interface RegrowLook {
   scale: number;
   alpha: number;
 }
 
-export const SAPLING_SCALE = 0.35;
-export const SAPLING_GROW_MS = 6000;
-export const BOULDER_FADE_MS = 1200;
+const SAPLING_SCALE = 0.35;
+const SAPLING_GROW_MS = 6000;
+const BOULDER_FADE_MS = 1200;
 
 export function regrowLook(kind: "tree" | "stone", progress: number): RegrowLook {
   const p = Math.min(1, Math.max(0, progress));

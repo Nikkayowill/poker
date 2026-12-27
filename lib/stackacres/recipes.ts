@@ -38,7 +38,7 @@ export interface RecipeInput {
   readonly quantity: number;
 }
 
-export interface RecipeDef {
+interface RecipeDef {
   readonly label: string;
   readonly machine: MachineKind;
   readonly inputs: readonly RecipeInput[];

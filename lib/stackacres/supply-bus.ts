@@ -11,11 +11,11 @@ import {
 import type { MachineKind } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
 
-export const BUS_EVERY_DAYS = 3;
+const BUS_EVERY_DAYS = 3;
 export const BUS_ARRIVES_HOUR = 7;
 export const BUS_LEAVES_HOUR = 18;
 export const BUS_BONUS_SHARE = 0.25;
-export const BUS_INFLUENCE_PER_LINE = 15;
+const BUS_INFLUENCE_PER_LINE = 15;
 
 export const SUPPLY_TRUCK_ECONOMY = {
   loadGoldCost: 0,
@@ -23,7 +23,7 @@ export const SUPPLY_TRUCK_ECONOMY = {
   payoutCurrency: "gold",
 } as const;
 
-export type SupplyResourceKind = "crop" | "animal-good" | "material" | "processed-good";
+type SupplyResourceKind = "crop" | "animal-good" | "material" | "processed-good";
 
 export interface BusLine {
   readonly item: MachineItemId;
@@ -171,7 +171,7 @@ export function shelvesBare(lastLeft: Pick<StoredBus, "status"> | null): boolean
   return lastLeft?.status === "short";
 }
 
-export interface SupplyBusLineView {
+interface SupplyBusLineView {
   readonly item: MachineItemId;
   readonly need: number;
   readonly loaded: number;

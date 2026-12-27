@@ -10,7 +10,7 @@ import { stockZone } from "./world";
 import { STACKACRES_ZONES, type ZoneId } from "./zones";
 export type SectorId = ZoneId;
 
-export type SectorState = "home" | "claimable" | "wild";
+type SectorState = "home" | "claimable" | "wild";
 
 export const HOME_SECTORS: readonly SectorId[] = ["farmstead", "henhaven"];
 
@@ -18,9 +18,9 @@ export const HOME_SECTOR: SectorId = "farmstead";
 
 export const SECTOR_LADDER: readonly SectorId[] = ["wallow", "oxfields"];
 
-export const SECTOR_IDS: readonly SectorId[] = [...HOME_SECTORS, ...SECTOR_LADDER];
+const SECTOR_IDS: readonly SectorId[] = [...HOME_SECTORS, ...SECTOR_LADDER];
 
-export interface SectorDef {
+interface SectorDef {
   id: SectorId;
   state: SectorState;
   clearCost: number;
@@ -64,7 +64,7 @@ export const STACKACRES_SECTORS: Readonly<Record<SectorId, SectorDef>> = {
   },
 };
 
-export function isWildSector(id: SectorId): boolean {
+function isWildSector(id: SectorId): boolean {
   return STACKACRES_SECTORS[id].state === "wild";
 }
 
@@ -87,17 +87,16 @@ export function isSectorUnlocked(id: SectorId, unlocked: readonly SectorId[]): b
   return unlocked.includes(id);
 }
 
-export interface SectorRequirement {
+interface SectorRequirement {
   label: string;
   met: boolean;
 }
 
-export interface SectorClearCheck {
+interface SectorClearCheck {
   id: SectorId;
   cost: number;
   ok: boolean;
   requirements: SectorRequirement[];
-  alreadyOpen: boolean;
   wild: boolean;
 }
 
@@ -107,10 +106,10 @@ export function sectorClearCheck(
 ): SectorClearCheck {
   const def = STACKACRES_SECTORS[id];
   if (def.state === "wild") {
-    return { id, cost: def.clearCost, ok: false, requirements: [], alreadyOpen: false, wild: true };
+    return { id, cost: def.clearCost, ok: false, requirements: [], wild: true };
   }
   if (isSectorUnlocked(id, context.unlocked)) {
-    return { id, cost: def.clearCost, ok: false, requirements: [], alreadyOpen: true, wild: false };
+    return { id, cost: def.clearCost, ok: false, requirements: [], wild: false };
   }
 
   const requirements: SectorRequirement[] = [];
@@ -132,7 +131,6 @@ export function sectorClearCheck(
     cost: def.clearCost,
     ok: requirements.every((requirement) => requirement.met),
     requirements,
-    alreadyOpen: false,
     wild: false,
   };
 }
@@ -153,14 +151,3 @@ export function unlockedPlotCount(
   }, 0);
   return stockTotal + (cropFieldsUnlocked ? CROP_FIELDS_UPKEEP_PLOTS : 0);
 }
-
-/**
- * THE LAND FEE USED TO LIVE HERE, in Bushels. It moved to ./upkeep.ts when the
- * farm went single-currency, and it kept the two things this pass got right --
- * the charge base is still slots on cleared ground (`unlockedPlotCount`,
- * above) and the first three plots are still free. What changed is the
- * denomination and, more importantly, the SHAPE: the fee is netted out of what
- * a harvest pays and clamped at it, rather than debited from a balance, which
- * is what answers this file's own original objection to a Gold-denominated
- * upkeep.
- */

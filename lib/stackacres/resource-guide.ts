@@ -31,7 +31,7 @@ export type GuideItemId = MachineItemId;
 
 export const GUIDE_ITEM_IDS: readonly GuideItemId[] = [...new Set<GuideItemId>(ALL_MACHINE_ITEM_IDS)];
 
-export type ResourceUseKind =
+type ResourceUseKind =
   | "recipe"
   | "build"
   | "axe"
@@ -47,7 +47,7 @@ export type ResourceUseKind =
   | "soil"
   | "sell";
 
-export interface ResourceUse {
+interface ResourceUse {
   kind: ResourceUseKind;
   label: string;
   detail?: string;
@@ -55,7 +55,7 @@ export interface ResourceUse {
   recipe?: RecipeId;
 }
 
-export interface ResourceSource {
+interface ResourceSource {
   label: string;
   open: boolean;
   note?: string;

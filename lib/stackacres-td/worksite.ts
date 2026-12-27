@@ -19,7 +19,7 @@ import {
   type StoreTuning,
 } from "./work-store";
 
-export interface WorksiteTuning extends StoreTuning {
+interface WorksiteTuning extends StoreTuning {
   msPerTile: number;
   restMs: number;
 }
@@ -62,13 +62,13 @@ export const WORKSITE_TUNING: WorksiteTuning = {
 
 export type WorksiteEvent = StoreEvent;
 
-export interface WorkerView extends WalkerView {
+interface WorkerView extends WalkerView {
   job: Job;
   energy: number;
   onBreak: boolean;
 }
 
-export interface WorksiteView {
+interface WorksiteView {
   workers: WorkerView[];
   customers: CustomerView[];
   displays: DisplayView[];

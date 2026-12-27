@@ -7,7 +7,6 @@ import { STACKACRES_CATALOGUE, STACKACRES_STOCK } from "./catalogue";
 import { yieldValue } from "./items";
 
 describe("the round trip", () => {
-
   it("is what the outright multiple being far above one cycle buys", () => {
     for (const stock of STACKACRES_STOCK) {
       expect(yieldValue(stock)).toBeLessThan(

@@ -5,7 +5,7 @@ export interface Point {
   y: number;
 }
 
-export type Blocked = Set<string>;
+type Blocked = Set<string>;
 
 export interface Grid {
   width: number;
@@ -174,7 +174,7 @@ export function advance(from: Point, path: Point[], distance: number): { at: Poi
 
 export const FOOT = { halfWidth: 5, halfHeight: 3 };
 
-export const STICK_DEAD_ZONE = 0.2;
+const STICK_DEAD_ZONE = 0.2;
 
 const CORNER_ASSIST = (grid: Grid) => grid.tile + FOOT.halfWidth;
 const SUBSTEP = 4;
@@ -286,6 +286,13 @@ export function distanceToFootprint(p: Point, f: Footprint): number {
   return Math.hypot(Math.max(f.x0 - p.x, 0, p.x - f.x1), Math.max(f.y0 - p.y, 0, p.y - f.y1));
 }
 
+function nearestOpen(grid: Grid, from: Point, candidates: readonly Point[]): Point {
+  const open = candidates.filter((p) => footClear(grid, p));
+  const pool = open.length ? open : candidates;
+  const distance = (p: Point) => Math.hypot(p.x - from.x, p.y - from.y);
+  return pool.reduce((best, p) => (distance(p) < distance(best) ? p : best));
+}
+
 export function approachFootprint(grid: Grid, from: Point, at: Point, f: Footprint): { anchor: Point; face: Point } {
   const gapX = FOOT.halfWidth + 1;
   const gapY = FOOT.halfHeight + 1;
@@ -296,18 +303,7 @@ export function approachFootprint(grid: Grid, from: Point, at: Point, f: Footpri
     { x: f.x0 - gapX, y: alongY },
     { x: f.x1 + gapX, y: alongY },
   ];
-  const open = candidates.filter((p) => footClear(grid, p));
-  const pool = open.length ? open : candidates;
-  let anchor = pool[0];
-  let nearest = Infinity;
-  for (const p of pool) {
-    const d = Math.hypot(p.x - from.x, p.y - from.y);
-    if (d < nearest) {
-      nearest = d;
-      anchor = p;
-    }
-  }
-  return { anchor, face: at };
+  return { anchor: nearestOpen(grid, from, candidates), face: at };
 }
 
 export function approachSpot(grid: Grid, from: Point, at: Point, w: number, h: number): { anchor: Point; face: Point } {
@@ -319,16 +315,5 @@ export function approachSpot(grid: Grid, from: Point, at: Point, w: number, h: n
     { x: at.x - dx, y: at.y },
     { x: at.x + dx, y: at.y },
   ];
-  const open = candidates.filter((p) => footClear(grid, p));
-  const pool = open.length ? open : candidates;
-  let anchor = pool[0];
-  let nearest = Infinity;
-  for (const p of pool) {
-    const d = Math.hypot(p.x - from.x, p.y - from.y);
-    if (d < nearest) {
-      nearest = d;
-      anchor = p;
-    }
-  }
-  return { anchor, face: at };
+  return { anchor: nearestOpen(grid, from, candidates), face: at };
 }

@@ -2,14 +2,14 @@
 
 const TAU = Math.PI * 2;
 
-export function hashPoint(x: number, y: number): number {
+function hashPoint(x: number, y: number): number {
   let h = (Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263)) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-export const GUST_EVERY_MS = 9000;
+const GUST_EVERY_MS = 9000;
 const GUST_SPEED = 0.09;
 
 export function gustAt(timeMs: number, x: number): number {
@@ -18,7 +18,7 @@ export function gustAt(timeMs: number, x: number): number {
   return Math.pow(Math.max(0, Math.sin(p * TAU)), 6);
 }
 
-export const BACKSWING = 0.25;
+const BACKSWING = 0.25;
 
 export function swayOffset(timeMs: number, x: number, y: number, amp = 1): number {
   const seed = hashPoint(x, y);
@@ -28,8 +28,8 @@ export function swayOffset(timeMs: number, x: number, y: number, amp = 1): numbe
   return Math.max(-BACKSWING, Math.min(1, lean)) * amp;
 }
 
-export const RUSTLE = [1, -1, 1, 0] as const;
-export const RUSTLE_STEP_MS = 70;
+const RUSTLE = [1, -1, 1, 0] as const;
+const RUSTLE_STEP_MS = 70;
 export const RUSTLE_REACH = { x: 7, y: 5 };
 export const RUSTLE_COOLDOWN_MS = 600;
 

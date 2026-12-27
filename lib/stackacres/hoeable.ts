@@ -8,7 +8,7 @@ import { HOMESTEAD_HOEABLE_ROWS, HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOME
 import { SOIL_TILE } from "./soil";
 import { CROP_FIELD_BEDS } from "./world";
 
-export const FIELD_MAP_TILE = { tx: 16, ty: 6 } as const;
+const FIELD_MAP_TILE = { tx: 16, ty: 6 } as const;
 
 export const SOIL_TO_MAP = {
   tx: FIELD_MAP_TILE.tx - CROP_FIELD_BEDS.x / SOIL_TILE,

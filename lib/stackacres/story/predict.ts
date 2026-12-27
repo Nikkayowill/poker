@@ -10,7 +10,7 @@ import type { StackAcresUnitSnapshot } from "../units";
 import { stockZone } from "../world";
 import type { StoryEvent } from "./events";
 
-export interface StoryPredictContext {
+interface StoryPredictContext {
   readonly units: readonly StackAcresUnitSnapshot[];
 }
 

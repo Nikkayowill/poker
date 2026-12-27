@@ -5,12 +5,6 @@ export interface Point {
   y: number;
 }
 
-export const PULL_FRAMES_BEFORE_GRIP = 3;
-
-export const PULL_FRAMES_BEFORE_POP = 5;
-
-export const PULL_FRAMES_BEFORE_CATCH = 7;
-
 export const PULL_GRIP_MS = 160;
 
 export const PULL_POP_MS = 340;
@@ -21,7 +15,7 @@ export const PULL_RISE_MS = 60;
 
 export const PULL_RISE_PX = 5;
 
-export const PULL_HOP_PX = 9;
+const PULL_HOP_PX = 9;
 
 export const PULL_HANDS_ABOVE_FEET = 12;
 

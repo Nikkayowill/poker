@@ -29,8 +29,6 @@ const KEYS: readonly Key[] = [
   { hour: 24, ...NIGHT },
 ];
 
-export const NIGHT_FLOOR = 0.55;
-
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 export function daylightAt(hour: number): Daylight {
@@ -44,8 +42,8 @@ export function daylightAt(hour: number): Daylight {
   return { r: mix(a.r, b.r), g: mix(a.g, b.g), b: mix(a.b, b.b), lamps: mix(a.lamps, b.lamps) };
 }
 
-export const INDOOR_DAY: Daylight = { r: 1, g: 0.98, b: 0.94, lamps: 0.15 };
-export const INDOOR_NIGHT: Daylight = { r: 0.66, g: 0.64, b: 0.84, lamps: 1 };
+const INDOOR_DAY: Daylight = { r: 1, g: 0.98, b: 0.94, lamps: 0.15 };
+const INDOOR_NIGHT: Daylight = { r: 0.66, g: 0.64, b: 0.84, lamps: 1 };
 
 export function indoorDaylightAt(hour: number): Daylight {
   const t = daylightAt(hour).lamps;

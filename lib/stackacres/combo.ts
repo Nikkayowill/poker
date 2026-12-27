@@ -2,7 +2,7 @@
 
 export const COMBO_WINDOW_MS = 2200;
 
-export const COMBO_CAP = 12;
+const COMBO_CAP = 12;
 
 export interface ComboState {
   readonly count: number;

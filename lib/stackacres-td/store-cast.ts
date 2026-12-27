@@ -11,7 +11,7 @@ export interface StorePerson {
   profile: WorkerProfile;
 }
 
-export interface StaffMember extends StorePerson {
+interface StaffMember extends StorePerson {
   post: Post;
 }
 

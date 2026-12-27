@@ -51,7 +51,7 @@ export function cropFieldObstacleOnMapTile(mx: number, my: number): LandObstacle
   return kitchenGardenWeedPlacements.find(atTile) ?? cropFieldObstaclePlacements().find(atTile) ?? null;
 }
 
-export function cropFieldObstacleOnSoilTile(tx: number, ty: number): LandObstaclePlacement | null {
+function cropFieldObstacleOnSoilTile(tx: number, ty: number): LandObstaclePlacement | null {
   const { mx, my } = soilToMapTile(tx, ty);
   return cropFieldObstacleOnMapTile(mx, my);
 }

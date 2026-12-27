@@ -3,21 +3,21 @@
 import type { HuntingWeapon, QuarrySpecies } from "./hunting";
 import { clampFrameMs, type WorldPoint } from "./world";
 
-export const ROAM_HALF_EXTENT = 140;
+const ROAM_HALF_EXTENT = 140;
 
 const PLAYER_STILL_SPEED = 6;
 
 const NOTICE_RADIUS = 110;
 
-export const NOTICE_SKILL_RELIEF = 0.04;
+const NOTICE_SKILL_RELIEF = 0.04;
 
-export const WARINESS_SKILL_RELIEF = 0.03;
+const WARINESS_SKILL_RELIEF = 0.03;
 
 export const CLOSE_ZONE = 45;
 export const CLOSE_ZONE_WARINESS = 1.4;
 
-export const WATCHING_AT = 30;
-export const ALERT_AT = 70;
+const WATCHING_AT = 30;
+const ALERT_AT = 70;
 
 function levelOf(level: number): number {
   return Math.max(0, Math.min(10, Number.isFinite(level) ? Math.trunc(level) : 0));
@@ -27,16 +27,16 @@ export function noticeRadius(level: number): number {
   return NOTICE_RADIUS * (1 - NOTICE_SKILL_RELIEF * levelOf(level));
 }
 
-export const STALK_PATIENCE_SEC = 18;
+const STALK_PATIENCE_SEC = 18;
 
 export const ALERT_MAX = 100;
 
-export interface HuntWeaponProfile {
+interface HuntWeaponProfile {
   readonly focusRadius: number;
   readonly approachDiscount: number;
 }
 
-export const HUNT_WEAPON_PROFILES: Readonly<Record<HuntingWeapon, HuntWeaponProfile>> = {
+const HUNT_WEAPON_PROFILES: Readonly<Record<HuntingWeapon, HuntWeaponProfile>> = {
   bow: {
     focusRadius: 26,
     approachDiscount: 0,
@@ -47,7 +47,7 @@ export const HUNT_WEAPON_PROFILES: Readonly<Record<HuntingWeapon, HuntWeaponProf
   },
 };
 
-export interface QuarryProfile {
+interface QuarryProfile {
   readonly speed: number;
   readonly restMinMs: number;
   readonly restMaxMs: number;
@@ -55,7 +55,7 @@ export interface QuarryProfile {
   readonly jumpiness: number;
 }
 
-export const QUARRY_PROFILES: Readonly<Record<QuarrySpecies, QuarryProfile>> = {
+const QUARRY_PROFILES: Readonly<Record<QuarrySpecies, QuarryProfile>> = {
   rabbit: {
     speed: 34,
     restMinMs: 900,
@@ -79,7 +79,7 @@ export const QUARRY_PROFILES: Readonly<Record<QuarrySpecies, QuarryProfile>> = {
   },
 };
 
-export type HuntProximityPhase = "stalking" | "inRange" | "aiming" | "bagged" | "fled";
+type HuntProximityPhase = "stalking" | "inRange" | "aiming" | "bagged" | "fled";
 
 export interface HuntProximityState {
   readonly species: QuarrySpecies;
@@ -114,7 +114,7 @@ function rollRestMs(profile: QuarryProfile, random: () => number): number {
   return profile.restMinMs + random() * (profile.restMaxMs - profile.restMinMs);
 }
 
-export function huntWeaponProfile(weapon: HuntingWeapon): HuntWeaponProfile {
+function huntWeaponProfile(weapon: HuntingWeapon): HuntWeaponProfile {
   return HUNT_WEAPON_PROFILES[weapon];
 }
 
@@ -252,7 +252,7 @@ export function stalkAlarm(state: HuntProximityState): number {
   return state.alertMeter / ALERT_MAX;
 }
 
-export type AwarenessState = "calm" | "watching" | "alert";
+type AwarenessState = "calm" | "watching" | "alert";
 
 export function awarenessState(state: HuntProximityState): AwarenessState {
   if (state.alertMeter >= ALERT_AT) return "alert";

@@ -8,7 +8,7 @@ export type StackAcresToolTier = (typeof STACKACRES_TOOL_TIERS)[number];
 
 export const STACKACRES_STARTING_TIER: StackAcresToolTier = "trowel";
 
-export interface StackAcresToolTierDef extends StackAcresShopLock {
+interface StackAcresToolTierDef extends StackAcresShopLock {
   label: string;
   blurb: string;
   price: number | null;
@@ -56,7 +56,7 @@ export function stackacresToolTierDef(tier: StackAcresToolTier): StackAcresToolT
   return STACKACRES_TOOL_TIER_DEFS[tier];
 }
 
-export function isStackAcresToolTier(value: unknown): value is StackAcresToolTier {
+function isStackAcresToolTier(value: unknown): value is StackAcresToolTier {
   return typeof value === "string" && (STACKACRES_TOOL_TIERS as readonly string[]).includes(value);
 }
 
@@ -65,7 +65,7 @@ export function toStackAcresToolTier(value: unknown): StackAcresToolTier {
   return isStackAcresToolTier(value) ? value : STACKACRES_STARTING_TIER;
 }
 
-export function toolTierRank(tier: StackAcresToolTier): number {
+function toolTierRank(tier: StackAcresToolTier): number {
   return STACKACRES_TOOL_TIERS.indexOf(tier);
 }
 

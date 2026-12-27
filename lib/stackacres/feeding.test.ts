@@ -17,7 +17,6 @@ describe("the hen feeding order", () => {
   it("gives a hen fed Spinach one extra egg, and nothing for the rest", () => {
     const plan = planServings(["hen", "hen", "hen"], { spinach: 2, cabbage: 5 }, 0);
     expect(plan.shelfUsed).toEqual({ spinach: 2, cabbage: 1 });
-    expect(plan.bonusEggs).toBe(2);
     expect(feedingToast(plan.sources)).toBe("Fed spinach: +2 eggs!");
     expect(feedingToast(["spinach"])).toBe("Fed spinach: +1 egg!");
     expect(feedingToast(["wheat", "feed"])).toBeNull();
@@ -48,6 +47,5 @@ describe("the cattle feeding order", () => {
     expect(plan.sources).toEqual(["cattle_feed", "cattle_feed", "feed"]);
     expect(plan.shelfUsed).toEqual({ cattle_feed: 2 });
     expect(plan.beddingUsed).toBe(3);
-    expect(plan.bonusEggs).toBe(0);
   });
 });

@@ -214,7 +214,6 @@ describe("the one line", () => {
 });
 
 describe("what filled up while you were away", () => {
-
   it("gives each room one row: what is running in it, and what is finished", () => {
     const mill = {
       id: "m1",
@@ -253,12 +252,6 @@ describe("the production track", () => {
     const view = journalView(FRESH);
     expect(view.chapters).toHaveLength(CHAPTERS.length);
     expect(view.chapters.filter((chapter) => chapter.current)).toHaveLength(1);
-    expect(view.currentChapter?.number).toBe(1);
-  });
-
-  it("measures readiness by the line furthest behind, not by Gold alone", () => {
-    expect(journalView(farm({ gold: 200 })).readiness).toBe(0);
-    expect(journalView(farm({ gold: 100, inventory: holding("wood", 15) })).readiness).toBeCloseTo(0.5);
   });
 });
 

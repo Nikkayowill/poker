@@ -2,7 +2,7 @@
 
 import { BODY_POINTS } from "./see-through";
 
-export const BODY_HALF_WIDTH = Math.max(...BODY_POINTS.map((point) => Math.abs(point.x)));
+const BODY_HALF_WIDTH = Math.max(...BODY_POINTS.map((point) => Math.abs(point.x)));
 
 export interface DepthStrip {
   readonly x0: number;
@@ -10,7 +10,7 @@ export interface DepthStrip {
   readonly depth: number;
 }
 
-export interface BuildingDepthInput {
+interface BuildingDepthInput {
   readonly left: number;
   readonly right: number;
   readonly baseY: number;

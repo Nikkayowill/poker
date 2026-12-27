@@ -19,7 +19,7 @@ export type SmartWorldTarget =
   | { kind: "axe" }
   | { kind: "pickaxe" };
 
-export type SmartKind =
+type SmartKind =
   | "interact"
   | "harvest"
   | "forage"
@@ -35,7 +35,7 @@ export type SmartIcon =
   | "hand" | "hoe" | "can" | "pouch" | "fence" | "sprinkler" | "cobble" | "axe" | "pick" | "rod" | "bag"
   | "shop" | "open" | "read" | "talk" | "play" | "build" | "lift" | "sleep" | "search";
 
-export interface SmartPlan {
+interface SmartPlan {
   kind: SmartKind;
   tier: 1 | 2 | 3 | 4 | null;
   tool: BeltTool | null;
@@ -65,7 +65,7 @@ const TOOL_ICON: Readonly<Record<BeltTool, SmartIcon>> = {
   rod: "rod",
 };
 
-export function iconForWord(word: string): SmartIcon {
+function iconForWord(word: string): SmartIcon {
   switch (word) {
     case "Shop":
       return "shop";
@@ -106,7 +106,7 @@ function isRemoval(action: BeltAction): boolean {
   }
 }
 
-export function actionWord(action: BeltAction): string {
+function actionWord(action: BeltAction): string {
   switch (action.kind) {
     case "collect":
     case "replant":

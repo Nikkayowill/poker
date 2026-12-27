@@ -24,7 +24,7 @@ export function demand(crop: StackAcresCrop, day: number) {
   return { households, business };
 }
 
-export function dailyNeed(crop: StackAcresCrop, day: number) {
+function dailyNeed(crop: StackAcresCrop, day: number) {
   const { households, business } = demand(crop, day);
   return households + business;
 }

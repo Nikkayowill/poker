@@ -81,12 +81,12 @@ export interface AcrePrice {
   readonly stone: number;
 }
 
-export const ACRE_BASE_GOLD = 300;
-export const ACRE_GOLD_GROWTH = 1.2;
-export const ACRE_BASE_WOOD = 15;
-export const ACRE_WOOD_STEP = 3;
-export const ACRE_BASE_STONE = 5;
-export const ACRE_STONE_EVERY = 4;
+const ACRE_BASE_GOLD = 300;
+const ACRE_GOLD_GROWTH = 1.2;
+const ACRE_BASE_WOOD = 15;
+const ACRE_WOOD_STEP = 3;
+const ACRE_BASE_STONE = 5;
+const ACRE_STONE_EVERY = 4;
 
 export const ACRE_UPKEEP_GOLD = 40;
 

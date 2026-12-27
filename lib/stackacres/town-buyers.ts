@@ -8,7 +8,7 @@ import type { MachineItemId } from "./machine-items";
 export const TOWN_BUYER_IDS = ["grain-elevator", "general-store", "sale-barn"] as const;
 export type TownBuyerId = (typeof TOWN_BUYER_IDS)[number];
 
-export interface TownBuyerDef {
+interface TownBuyerDef {
   readonly npc: string;
   readonly name: string;
   readonly place: string;
@@ -111,10 +111,6 @@ export function buyerTakes(buyer: TownBuyerId, item: MachineItemId): boolean {
 
 export function itemsBoughtBy(buyer: TownBuyerId): MachineItemId[] {
   return (Object.keys(ITEM_BUYER) as MachineItemId[]).filter((item) => ITEM_BUYER[item] === buyer);
-}
-
-export function townBuyerOfNpc(name: string): TownBuyerId | null {
-  return TOWN_BUYER_IDS.find((id) => TOWN_BUYERS[id].npc === name) ?? null;
 }
 
 const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);

@@ -12,7 +12,7 @@ export type EmpireBuildingKind = (typeof EMPIRE_BUILDING_KINDS)[number];
 export const BUILDING_AREAS = ["homestead", "empire"] as const;
 export type BuildingArea = (typeof BUILDING_AREAS)[number];
 
-export interface EmpireBuildingDef {
+interface EmpireBuildingDef {
   label: string;
   blurb: string;
   gold: number;
@@ -24,7 +24,7 @@ export interface EmpireBuildingDef {
   livestock?: boolean;
 }
 
-export const COOP_FENCE_COUNT = 4;
+const COOP_FENCE_COUNT = 4;
 export const COOP_FENCE_HINT = `Place at least ${COOP_FENCE_COUNT} fence sections directly against the sides of the Chicken Coop.`;
 
 export function hasFencedCoop(placed: readonly PlacedEmpireBuilding[], beltFences: readonly Tile[]): boolean {
@@ -196,7 +196,7 @@ const PLACEMENT_MAPS = (() => {
 })();
 
 export const EMPIRE_MAP = PLACEMENT_MAPS.empire;
-export const HOMESTEAD_FARMHOUSE = { tx: 31, ty: 18 } as const;
+const HOMESTEAD_FARMHOUSE = { tx: 31, ty: 18 } as const;
 
 export function mapForArea(area: BuildingArea) {
   return PLACEMENT_MAPS[area];
@@ -215,7 +215,7 @@ export function layoutFingerprint(buildings: readonly EmpireBuilding[]): string 
     .join(",");
 }
 
-export type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "farmhouse";
+type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "farmhouse";
 
 export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   edge: "It doesn't fit there.",

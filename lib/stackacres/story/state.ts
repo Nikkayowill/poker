@@ -25,7 +25,7 @@ import {
 import { TRAVELER_CATALOGUE, TRAVELER_IDS, type TravelerId } from "./travelers";
 import { storyLevel, storyUnlockHint, storyUnlockMet } from "./unlocks";
 
-export interface StoredTravelerStory {
+interface StoredTravelerStory {
   readonly met: boolean;
   readonly questIndex: number;
   readonly counts: readonly number[];
@@ -44,7 +44,7 @@ export function freshStory(): StoredStory {
   return { travelers, items: [] };
 }
 
-export function isTravelerDone(entry: StoredTravelerStory, id: TravelerId): boolean {
+function isTravelerDone(entry: StoredTravelerStory, id: TravelerId): boolean {
   return entry.met && entry.questIndex >= TRAVELER_QUESTS[id].length;
 }
 
@@ -61,9 +61,9 @@ function withTraveler(story: StoredStory, id: TravelerId, entry: StoredTravelerS
   return { ...story, travelers: { ...story.travelers, [id]: entry } };
 }
 
-export type MeetOutcome = "met" | "already-met" | "locked";
+type MeetOutcome = "met" | "already-met" | "locked";
 
-export interface MeetResult {
+interface MeetResult {
   story: StoredStory;
   outcome: MeetOutcome;
 }
@@ -117,13 +117,13 @@ export function applyStoryEvent(story: StoredStory, event: StoryEvent): StoredSt
   return travelers === null ? story : { ...story, travelers };
 }
 
-export interface StoryFacts {
+interface StoryFacts {
   readonly tool: StackAcresToolTier;
   readonly sectorsCleared: number;
   readonly soilBeds: number;
 }
 
-export function objectiveHave(
+function objectiveHave(
   objective: StoryObjective,
   count: number,
   inventory: StackAcresInventory,
@@ -143,7 +143,7 @@ export function objectiveHave(
   }
 }
 
-export function questReady(
+function questReady(
   quest: StoryQuest,
   counts: readonly number[],
   inventory: StackAcresInventory,
@@ -154,7 +154,7 @@ export function questReady(
   );
 }
 
-export function currentSegmentIndex(
+function currentSegmentIndex(
   quest: StoryQuest,
   counts: readonly number[],
   inventory: StackAcresInventory,
@@ -181,7 +181,7 @@ function segmentOffset(quest: StoryQuest, segmentIndex: number): number {
   return offset;
 }
 
-export function questRequirementMet(
+function questRequirementMet(
   quest: StoryQuest,
   friendshipPoints: Readonly<Partial<Record<NpcId, number>>>,
   travelersHome: ReadonlySet<TravelerId>,
@@ -192,7 +192,7 @@ export function questRequirementMet(
   return quest.requires.every(met);
 }
 
-export type TurnInOutcome =
+type TurnInOutcome =
   | "advanced"
   | "completed"
   | "not-ready"
@@ -201,7 +201,7 @@ export type TurnInOutcome =
   | "reward-required"
   | "quest-locked";
 
-export interface TurnInResult {
+interface TurnInResult {
   story: StoredStory;
   inventory: StackAcresInventory;
   outcome: TurnInOutcome;
@@ -273,13 +273,13 @@ export function applyTurnIn(
   };
 }
 
-export interface StoryObjectiveView {
+interface StoryObjectiveView {
   readonly label: string;
   readonly have: number;
   readonly need: number;
 }
 
-export interface StoryQuestView {
+interface StoryQuestView {
   readonly index: number;
   readonly total: number;
   readonly title: string;

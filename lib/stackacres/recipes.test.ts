@@ -112,7 +112,6 @@ describe("recipeRawGoldValue", () => {
 });
 
 describe("contract pricing", () => {
-
   it("still pays more per unit than Sell does, for every good a contract asks for", () => {
     for (const rung of CONTRACT_RUNGS) {
       expect(rung.goldReward / rung.quantity).toBeGreaterThan(machineItemSellPrice(rung.item));

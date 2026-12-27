@@ -46,7 +46,6 @@ describe("sectorClearCheck", () => {
 
   it("reports land you already hold as nothing to buy", () => {
     const check = sectorClearCheck("farmstead", noUnits);
-    expect(check.alreadyOpen).toBe(true);
     expect(check.ok).toBe(false);
     expect(check.requirements).toEqual([]);
   });

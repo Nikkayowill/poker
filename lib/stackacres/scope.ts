@@ -4,7 +4,7 @@ import type { MachineKind } from "./machines";
 import type { MachineItemId } from "./machine-items";
 import { type StackAcresLivestock, type StackAcresStock, isStackAcresCrop } from "./catalogue";
 
-export const STACKACRES_ACTIVE_LIVESTOCK: readonly StackAcresLivestock[] = ["hen", "pig", "cattle"];
+const STACKACRES_ACTIVE_LIVESTOCK: readonly StackAcresLivestock[] = ["hen", "pig", "cattle"];
 
 export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "eggs",
@@ -36,7 +36,7 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "cured_pelt",
 ];
 
-export const STACKACRES_ACTIVE_MACHINES: readonly MachineKind[] = ["mill", "dairy", "oven", "stew_pot", "counter", "feed_silo"];
+const STACKACRES_ACTIVE_MACHINES: readonly MachineKind[] = ["mill", "dairy", "oven", "stew_pot", "counter", "feed_silo"];
 
 export function isActiveStock(stock: StackAcresStock): boolean {
   if (isStackAcresCrop(stock)) return true;

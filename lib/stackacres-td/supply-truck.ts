@@ -2,7 +2,7 @@ import type { Point } from "./movement";
 
 export type TruckFacing = "right" | "up" | "left" | "down";
 
-export interface TruckRoute {
+interface TruckRoute {
   readonly path: readonly Point[];
   readonly stand: Point;
 }
@@ -32,7 +32,7 @@ export function pathLength(path: readonly Point[]): number {
   return total;
 }
 
-export function alongPath(path: readonly Point[], share: number): { at: Point; facing: TruckFacing } {
+function alongPath(path: readonly Point[], share: number): { at: Point; facing: TruckFacing } {
   let left = Math.max(0, Math.min(1, share)) * pathLength(path);
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1];

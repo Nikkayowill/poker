@@ -18,13 +18,13 @@ export interface BakeData {
   readonly tools: string;
 }
 
-export type LayerLoader = (path: string) => Promise<RgbaImage>;
+type LayerLoader = (path: string) => Promise<RgbaImage>;
 
 function fail(message: string): never {
   throw new Error(`wardrobe bake: ${message}`);
 }
 
-export function layerFilesFor(look: FarmerLook, catalogue: WardrobeCatalogue, bake: BakeData): string[] {
+function layerFilesFor(look: FarmerLook, catalogue: WardrobeCatalogue, bake: BakeData): string[] {
   const files: string[] = [];
   for (const slot of bake.order) {
     if (!WARDROBE_SLOTS.includes(slot)) fail(`unknown slot ${slot}`);

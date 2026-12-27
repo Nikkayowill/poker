@@ -1,6 +1,5 @@
 /** What is underfoot, for the sound of a step. */
-export const STEP_SURFACES = ["grass", "dirt", "stone", "wood"] as const;
-export type StepSurface = (typeof STEP_SURFACES)[number];
+export type StepSurface = "grass" | "dirt" | "stone" | "wood";
 
 const GREY_BELOW = 0.22;
 const GRASS_FROM = 62;

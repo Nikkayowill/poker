@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATCH_UP, Mind, pickChat, type Frame, type Look, type Temperament } from "./npc-mind";
-import { seededRandom, type Pose } from "./npc-routine";
+import { type Pose } from "./npc-routine";
+import { seededRandom } from "../stackacres/random";
 
 const TEMPER: Temperament = { react: [300, 300], attention: [3000, 3000], fidget: [4000, 4000], chatty: 1, tempo: 1 };
 const FRAME_MS = 16;
@@ -128,7 +129,6 @@ describe("pickChat", () => {
 });
 
 describe("walking to a chat", () => {
-
   it("gives the chat up and walks home when the way is blocked", () => {
     const s = sim(standing(100, 100, "down", "idle"));
     s.run(2000);

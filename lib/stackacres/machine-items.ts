@@ -44,7 +44,7 @@ export type MachineProcessedItem = (typeof MACHINE_PROCESSED_ITEMS)[number];
 
 export type MachineItemId = StackAcresItem | MachineRawItem | MachineProcessedItem;
 
-export const MACHINE_ITEM_IDS: readonly MachineItemId[] = [
+const MACHINE_ITEM_IDS: readonly MachineItemId[] = [
   "wheat",
   ...MACHINE_RAW_ITEMS,
   ...MACHINE_PROCESSED_ITEMS,
@@ -55,7 +55,7 @@ export const ALL_MACHINE_ITEM_IDS: readonly MachineItemId[] = [
   ...MACHINE_ITEM_IDS,
 ];
 
-export function isMachineRawItem(value: string): value is MachineRawItem {
+function isMachineRawItem(value: string): value is MachineRawItem {
   return (MACHINE_RAW_ITEMS as readonly string[]).includes(value);
 }
 
@@ -67,7 +67,7 @@ export function isMachineItem(value: string): value is MachineItemId {
   return isStackAcresItem(value) || isMachineRawItem(value) || isMachineProcessedItem(value);
 }
 
-export interface MachineItemDef {
+interface MachineItemDef {
   label: string;
   plural: string;
   icon: string;

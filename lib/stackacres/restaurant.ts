@@ -8,7 +8,7 @@ import { STARTING_MENU, platesLeft, type Fridge, type RestaurantMenu, type Venue
 import { hoursFor, freshShift, settleShift, shiftAt, type RestaurantHire, type Shift, type ShiftInput, type ShiftTill } from "./restaurant-shift";
 
 export const RESTAURANT_PRICE = 60_000;
-export const BAKERY_PRICE = 40_000;
+const BAKERY_PRICE = 40_000;
 export const priceFor = (venue: Venue) => venue === "bakery" ? BAKERY_PRICE : RESTAURANT_PRICE;
 export const RESTAURANT_MAX_STAFF = 6;
 
@@ -73,7 +73,7 @@ export function inService(state: Pick<RestaurantState, "layout" | "menu" | "frid
   return state.menu[shift].some((dish) => platesLeft(state.fridge, dish) > 0);
 }
 
-export interface RestaurantStatus {
+interface RestaurantStatus {
   title: string;
   fix: string | null;
 }

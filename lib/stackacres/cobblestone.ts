@@ -20,10 +20,10 @@ export function isPathableMapTile(tx: number, ty: number): boolean {
   return isHoeableMapTile(tx, ty);
 }
 
-export const PATH_JOIN_NORTH = 1;
-export const PATH_JOIN_EAST = 2;
-export const PATH_JOIN_SOUTH = 4;
-export const PATH_JOIN_WEST = 8;
+const PATH_JOIN_NORTH = 1;
+const PATH_JOIN_EAST = 2;
+const PATH_JOIN_SOUTH = 4;
+const PATH_JOIN_WEST = 8;
 
 export function pathFrame(pieces: ReadonlySet<string>, tx: number, ty: number): number {
   return (

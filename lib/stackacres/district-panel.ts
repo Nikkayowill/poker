@@ -24,7 +24,7 @@ import { isHerdStock } from "./herd";
 import { stockZone, stocksInZone } from "./world";
 import type { ZoneId } from "./zones";
 
-export type UnitRowAction =
+type UnitRowAction =
   | { kind: "collect" }
   | { kind: "feed"; disabled: boolean; reason: string | null }
   | { kind: "water" }
@@ -126,7 +126,7 @@ export function buyOptionsForZone(
   });
 }
 
-export interface LockedLivestock {
+interface LockedLivestock {
   stock: StackAcresStock;
   label: string;
   sector: SectorId;

@@ -2,7 +2,7 @@
 
 import type { Job } from "./work-board";
 
-export interface Rostered {
+interface Rostered {
   name: string;
   job: Job;
 }
@@ -18,8 +18,8 @@ export function rushShape(hour: number): number {
   return Math.max(...PEAKS.map((peak) => Math.exp(-(((hour - peak) / 1.2) ** 2))));
 }
 
-export const SETUP_HOURS = 0.5;
-export const CLOSING_HOURS = 1;
+const SETUP_HOURS = 0.5;
+const CLOSING_HOURS = 1;
 const LEAD_HOURS = 0.5;
 const MIN_CASHIERS = 2;
 

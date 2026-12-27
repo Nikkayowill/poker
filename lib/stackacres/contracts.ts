@@ -17,12 +17,12 @@ export interface ContractDef {
   influenceReward: number;
 }
 
-export function contractUnitValue(item: MachineItemId): number {
+function contractUnitValue(item: MachineItemId): number {
   const recipe = RECIPE_IDS.find((id) => RECIPE_CATALOGUE[id].output.item === item);
   return recipe ? recipeRawGoldValue(recipe) : machineItemSellPrice(item);
 }
 
-export const CONTRACT_PREMIUM = 1.25;
+const CONTRACT_PREMIUM = 1.25;
 
 const RUNG_INFLUENCE = [10, 25, 60] as const;
 

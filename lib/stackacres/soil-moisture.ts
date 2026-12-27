@@ -2,13 +2,13 @@
 
 import type { StackAcresUnitState } from "./units";
 
-export const NO_TINT = 0xffffff;
+const NO_TINT = 0xffffff;
 
-export const ENRICHED_SOIL_TINT = 0xd6f0b4;
+const ENRICHED_SOIL_TINT = 0xd6f0b4;
 
-export const WET_SOIL_TINT = 0xc09b78;
+const WET_SOIL_TINT = 0xc09b78;
 
-export interface BedOccupant {
+interface BedOccupant {
   state: StackAcresUnitState;
 }
 
@@ -17,7 +17,7 @@ export function bedIsWet(unit: BedOccupant | null): boolean {
   return unit.state !== "dry" && unit.state !== "mucked";
 }
 
-export function blendTints(a: number, b: number): number {
+function blendTints(a: number, b: number): number {
   let out = 0;
   for (const shift of [16, 8, 0]) {
     const channel = Math.round((((a >> shift) & 0xff) * ((b >> shift) & 0xff)) / 0xff);

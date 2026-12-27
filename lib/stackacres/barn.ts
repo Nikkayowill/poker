@@ -3,6 +3,7 @@
  * count, so nothing runs while the player is away.
  */
 
+import { hashText } from "./random";
 import { isLivestock, type StackAcresStock } from "./catalogue";
 import { stackacresExchangeDay } from "./exchange";
 import type { StackAcresUnitRow } from "./units";
@@ -60,19 +61,10 @@ const NAME_POOLS: Readonly<Record<string, readonly string[]>> = {
   steer: STEER_NAMES,
 };
 
-function hashId(id: string): number {
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < id.length; index += 1) {
-    hash ^= id.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193) >>> 0;
-  }
-  return hash >>> 0;
-}
-
 export function animalNameFor(unitId: string, stock: StackAcresStock): string {
   const pool = NAME_POOLS[stock];
   if (!pool || !isLivestock(stock)) return "";
-  return pool[hashId(unitId) % pool.length];
+  return pool[hashText(unitId) % pool.length];
 }
 
 export interface AnimalCare {
@@ -118,9 +110,9 @@ export function liveCareStreak(care: AnimalCare, today: string): number {
 
 export type BarnStatus = "producing" | "hungry" | "needs-attention" | "content";
 
-export const ATTENTION_LEAD_MS = 5 * 60 * 1000;
+const ATTENTION_LEAD_MS = 5 * 60 * 1000;
 
-export interface BarnAnimalInput {
+interface BarnAnimalInput {
   state: "working" | "hungry" | "dry" | "ready" | "mucked";
   hungryAt: string | null;
   care: AnimalCare;
@@ -137,7 +129,7 @@ export function barnStatusFor(animal: BarnAnimalInput, now: Date, today: string)
   return "content";
 }
 
-export type AnimalMood = "unhappy" | "restless" | "settled" | "happy" | "thriving";
+type AnimalMood = "unhappy" | "restless" | "settled" | "happy" | "thriving";
 
 export function animalMoodFor(animal: BarnAnimalInput, today: string): AnimalMood {
   if (animal.state === "hungry") return "unhappy";
@@ -163,7 +155,7 @@ export const BARN_STATUS_LABELS: Readonly<Record<BarnStatus, string>> = {
   content: "Content",
 };
 
-export interface CareGiftRung {
+interface CareGiftRung {
   streak: number;
   servings: number;
   line: string;

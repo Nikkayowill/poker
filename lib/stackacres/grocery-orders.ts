@@ -11,7 +11,7 @@ export interface Reorder {
   region: Region;
   quantity: number;
 }
-export interface Delivery extends Reorder {
+interface Delivery extends Reorder {
   arrival: number;
   cost: number;
 }

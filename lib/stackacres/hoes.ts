@@ -11,7 +11,7 @@ export const STACKACRES_BUYABLE_EQUIPMENT = STACKACRES_EQUIPMENT;
 
 export type StackAcresBuyableEquipment = StackAcresEquipment;
 
-export interface StackAcresEquipmentDef {
+interface StackAcresEquipmentDef {
   label: string;
   blurb: string;
   gold: number;
@@ -82,7 +82,7 @@ export const HOE_ROW_NOT_STRAIGHT = "A hoe works a row in one straight line.";
 
 export type Facing = "up" | "down" | "left" | "right";
 
-export interface RowTile {
+interface RowTile {
   tx: number;
   ty: number;
 }
@@ -94,7 +94,7 @@ const STEP: Readonly<Record<Facing, RowTile>> = {
   right: { tx: 1, ty: 0 },
 };
 
-export function isStackAcresEquipment(value: unknown): value is StackAcresEquipment {
+function isStackAcresEquipment(value: unknown): value is StackAcresEquipment {
   return typeof value === "string" && (STACKACRES_EQUIPMENT as readonly string[]).includes(value);
 }
 

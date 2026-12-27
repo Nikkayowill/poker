@@ -33,7 +33,7 @@ interface Actor {
   leaving: boolean;
 }
 
-export interface FloorPiece {
+interface FloorPiece {
   key: string;
   piece: string;
   at: Tile;

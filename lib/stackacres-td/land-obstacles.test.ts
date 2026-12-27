@@ -35,17 +35,3 @@ describe("dealLandObstacles", () => {
     expect(placed.some((p) => p.tx > 10)).toBe(true);
   });
 });
-
-/**
- * The real-map reachability tests that used to live here, "the Fold and the
- * Pasture as they are actually drawn", checking every dealt obstacle against
- * the committed area.json instead of a synthetic field -- went 2026-09-28
- * with those two maps (lib/stackacres/story/travelers.ts's own header).
- * `dealLandObstacles` itself is still exercised above, against synthetic
- * fields shaped like theirs; there is currently no equivalent test running
- * the deal against a real, committed map (the Homestead's own Crop Fields
- * use the same function but a different topology, a broad field around the
- * yard rather than a single-entrance field, so the reachability walk above cannot
- * just be pointed at it). Worth building if `dealLandObstacles` gets real
- * ground to run on again.
- */

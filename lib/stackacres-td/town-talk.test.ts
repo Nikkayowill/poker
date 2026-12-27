@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "./npc-routine";
+import { seededRandom } from "../stackacres/random";
 import { TownTalk, type Moment } from "./town-talk";
 
 const moment = (over: Partial<Moment> = {}): Moment => ({ hour: 10, day: 3, nearby: [], farmerNear: false, metToday: 0, ...over });

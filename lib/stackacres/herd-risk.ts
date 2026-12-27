@@ -3,6 +3,7 @@
  * fixed per night, so shuffling fences never buys a better one.
  */
 
+import { hashText } from "./random";
 import { herdKey, isPlaced, type HerdUnit } from "./herd";
 import { isGuarded, type Square } from "./guard-dog";
 
@@ -14,27 +15,18 @@ export const OPEN_RISK = 0.2;
 
 export const CROWDED_RISK = 0.1;
 
-export const PREDATOR_SHARE = 0.4;
+const PREDATOR_SHARE = 0.4;
 
-export type HerdShelter = "open" | "pen" | "crowded" | "guarded";
+type HerdShelter = "open" | "pen" | "crowded" | "guarded";
 
 const DAY_MS = 86_400_000;
 
-export function herdNight(nowMs: number): number {
+function herdNight(nowMs: number): number {
   return Math.floor(nowMs / DAY_MS);
 }
 
-export function herdNightStartMs(nowMs: number): number {
-  return herdNight(nowMs) * DAY_MS;
-}
-
 function unitInterval(text: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < text.length; i++) {
-    hash ^= text.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0) / 0x1_0000_0000;
+  return hashText(text) / 0x1_0000_0000;
 }
 
 export function herdNightRoll(unitId: string, night: number): { loss: number; kind: HerdAway } {

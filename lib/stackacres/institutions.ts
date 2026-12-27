@@ -36,7 +36,7 @@ export function supplyInstitutionOf(item: MachineItemId): SupplyInstitution {
   return SHELTER_GOODS.has(item) ? "shelter" : "grocery";
 }
 
-export interface FilledSupply {
+interface FilledSupply {
   readonly item: MachineItemId;
   readonly quantity: number;
 }

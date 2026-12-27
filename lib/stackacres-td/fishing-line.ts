@@ -11,13 +11,13 @@ export interface Rope {
   length: number;
 }
 
-export const LINE_POINTS = 14;
+const LINE_POINTS = 14;
 
-export const LINE_GRAVITY = 320;
+const LINE_GRAVITY = 320;
 
-export const LINE_DAMPING = 0.84;
+const LINE_DAMPING = 0.84;
 
-export const LINE_ITERATIONS = 24;
+const LINE_ITERATIONS = 24;
 
 export const SLACK_WAITING = 1.14;
 

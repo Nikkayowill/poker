@@ -9,7 +9,7 @@ export function isSprinklerKind(value: unknown): value is SprinklerKind {
   return typeof value === "string" && (SPRINKLER_KINDS as readonly string[]).includes(value);
 }
 
-export interface SprinklerDef {
+interface SprinklerDef {
   label: string;
   blurb: string;
   wood: number;

@@ -59,7 +59,7 @@ export function shippedAnimalLabel(line: ShippedAnimal): string {
   return `${STACKACRES_CATALOGUE[line.stock].label}, weight ${line.weight}: ${line.gold.toLocaleString()} Gold`;
 }
 
-export interface FeederOffer {
+interface FeederOffer {
   stock: StackAcresMarketLivestock;
   label: string;
   price: number;
@@ -89,7 +89,7 @@ export function feederOffers(): FeederOffer[] {
   });
 }
 
-export interface SaleBarnPen {
+interface SaleBarnPen {
   stock: StackAcresMarketLivestock;
   owned: number;
   cap: number;

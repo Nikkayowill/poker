@@ -7,18 +7,18 @@ import type { StoryEvent } from "./events";
 import { applyEventToView, type StackAcresStoryView } from "./state";
 import type { TravelerId } from "./travelers";
 
-export interface StoryAnchor {
+interface StoryAnchor {
   readonly x: number;
   readonly y: number;
 }
 
-export interface StoryDialogueState {
+interface StoryDialogueState {
   readonly traveler: TravelerId;
   readonly at: StoryAnchor;
   readonly node: StoryDialogueNode;
 }
 
-export interface UseStackAcresStoryOptions {
+interface UseStackAcresStoryOptions {
   readonly view: StackAcresStoryView | null;
   readonly submit: (intent: StoryIntent) => Promise<void>;
 }

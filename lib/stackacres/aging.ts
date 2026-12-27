@@ -15,10 +15,6 @@ export const AGING_TIERS: readonly AgingTier[] = [
   { tier: 3, label: "Artisan-Aged", durationMs: 60 * 60 * 1000, multiplier: 3, stars: 3 },
 ];
 
-export function firstAgingTier(tiers: readonly AgingTier[] = AGING_TIERS): AgingTier {
-  return tiers[0];
-}
-
 export const CELLAR_AGING_TIERS: readonly AgingTier[] = [
   { tier: 1, label: "Aged", durationMs: 60 * 60 * 1000, multiplier: 1.5, stars: 1 },
   { tier: 2, label: "Well-Aged", durationMs: 4 * 60 * 60 * 1000, multiplier: 2, stars: 2 },
@@ -63,7 +59,7 @@ export interface AgingManifest {
   readonly readyAt: string;
 }
 
-export type VatStatus = "empty" | "aging" | "collectible";
+type VatStatus = "empty" | "aging" | "collectible";
 
 export interface VatContainer {
   readonly machineId: string;

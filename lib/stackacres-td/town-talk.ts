@@ -5,7 +5,7 @@ import type { Chat, Line } from "./npc-talk";
 
 export type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
 
-export function periodOf(hour: number): Period {
+function periodOf(hour: number): Period {
   const h = ((hour % 24) + 24) % 24;
   if (h < 5 || h >= 22) return "night";
   if (h < 7.5) return "dawn";
@@ -330,7 +330,7 @@ const PERIOD_REPLY: Record<Exclude<Period, "night">, readonly string[]> = {
   evening: ["Always goes too fast.", "I'm ready for my chair.", "Smells like somebody's stew.", "Tomorrow's another one.", "Time to put my feet up."],
 };
 
-export const RAIN_OPEN: readonly string[] = [
+const RAIN_OPEN: readonly string[] = [
   "Proper soaker today.",
   "Rain again. Good for the gardens.",
   "Should've brought a coat.",
@@ -338,7 +338,7 @@ export const RAIN_OPEN: readonly string[] = [
   "Puddles everywhere by the stalls.",
   "Smells like wet stone out here.",
 ];
-export const RAIN_REPLY: readonly string[] = [
+const RAIN_REPLY: readonly string[] = [
   "The gardens will thank it.",
   "I'm drenched already.",
   "Stay dry, now.",

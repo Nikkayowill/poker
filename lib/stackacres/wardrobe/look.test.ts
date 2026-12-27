@@ -3,11 +3,10 @@ import {
   normalizeLook,
   readWardrobe,
   wardrobeCosmeticId,
-  withBody,
   withColour,
   withItem,
 } from "./look";
-import type { FarmerLook, WardrobeCatalogue, WardrobeItem } from "./types";
+import type { WardrobeCatalogue, WardrobeItem } from "./types";
 
 const item = (id: string, slot: WardrobeItem["slot"], colours: string[], extra: Partial<WardrobeItem> = {}): WardrobeItem => ({
   id,
@@ -91,12 +90,6 @@ describe("editing a look", () => {
     const red = withColour(look, "outfit", "red");
     expect(withItem(red, "hat", catalogue.items.find((i) => i.id === "bonnie")!).picks.hat.colour).toBe("tan");
     expect(withItem(withColour(look, "hat", "red"), "hat", catalogue.items.find((i) => i.id === "cavalier")!).picks.hat).toEqual({ item: "cavalier", colour: "red" });
-  });
-
-  it("swaps out what the new body cannot wear when switching body", () => {
-    const female: FarmerLook = { ...look, body: "female", picks: { ...look.picks, hair: { item: "bob", colour: "black" } } };
-    expect(withBody(female, "male", catalogue).picks.hair.item).toBe("plain");
-    expect(withBody(look, "female", catalogue).picks).toEqual(look.picks);
   });
 });
 

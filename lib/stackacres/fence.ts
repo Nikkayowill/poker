@@ -16,7 +16,7 @@ export const FENCE_RAIL_T = 2.5;
 
 export const FENCE_CAP_H = FENCE_POST_W / 4;
 
-export interface FenceBox {
+interface FenceBox {
   w: number;
   h: number;
   footX: number;
@@ -32,7 +32,3 @@ export const FENCE_BOX: FenceBox = (() => {
   const footY = FENCE_CAP_H + FENCE_POST_H;
   return { w, h, footX, footY, ax: footX / w, ay: footY / h };
 })();
-
-export function bayFitsDistrict(edge: number): boolean {
-  return edge > 0 && edge % FENCE_BAY === 0;
-}

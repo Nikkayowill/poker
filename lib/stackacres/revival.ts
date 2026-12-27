@@ -16,12 +16,12 @@ export type StageGate =
   | { readonly kind: "deliveries"; readonly to: SupplyInstitution; readonly units: number }
   | { readonly kind: "stage"; readonly of: InstitutionId; readonly atLeast: number };
 
-export interface StageCost {
+interface StageCost {
   readonly gold: number;
   readonly materials: readonly { readonly item: MachineItemId; readonly quantity: number }[];
 }
 
-export interface RevivalStage {
+interface RevivalStage {
   readonly gate: StageGate;
   readonly cost: StageCost;
 }
@@ -29,7 +29,7 @@ export interface RevivalStage {
 const wood = (quantity: number) => ({ item: "wood", quantity }) as const;
 const stone = (quantity: number) => ({ item: "stone", quantity }) as const;
 
-export const REVIVAL_STAGES: Readonly<Record<InstitutionId, readonly RevivalStage[]>> = {
+const REVIVAL_STAGES: Readonly<Record<InstitutionId, readonly RevivalStage[]>> = {
   shelter: [
     { gate: { kind: "deliveries", to: "shelter", units: 8 }, cost: { gold: 3_000, materials: [wood(30), stone(15)] } },
     { gate: { kind: "deliveries", to: "shelter", units: 25 }, cost: { gold: 8_000, materials: [wood(60), stone(30), { item: "cloth", quantity: 2 }] } },
@@ -74,7 +74,7 @@ export function gateProgress(gate: StageGate, stages: RevivalStages, community: 
   return { met: have >= gate.atLeast, have, need: gate.atLeast };
 }
 
-export type RepairBlock =
+type RepairBlock =
   | { readonly kind: "done" }
   | { readonly kind: "gate"; readonly gate: StageGate; readonly have: number }
   | { readonly kind: "material"; readonly material: { readonly item: MachineItemId; readonly quantity: number }; readonly have: number }

@@ -4,12 +4,11 @@
  */
 
 import { AXE_DAMAGE, type AxeLevel } from "./axe";
-import { STONE_NODES_ON_A_MAP } from "./stone-nodes";
 import type { TreeThickness } from "./tree-nodes";
 import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "./wood";
 import type { MachineRawItem } from "./machine-items";
 import type { SectorId } from "./sectors";
-import { seededRandom } from "./world";
+import { seededRandom } from "./random";
 
 export const LAND_SWING_ENERGY = 2;
 
@@ -37,8 +36,8 @@ export interface LandObstacle {
   readonly ground: ClearingGround;
 }
 
-export const CLEARABLE_SECTORS = ["wallow", "oxfields"] as const satisfies readonly SectorId[];
-export type ClearableSectorId = (typeof CLEARABLE_SECTORS)[number];
+const CLEARABLE_SECTORS = ["wallow", "oxfields"] as const satisfies readonly SectorId[];
+type ClearableSectorId = (typeof CLEARABLE_SECTORS)[number];
 
 export function isClearableSector(value: string): value is ClearableSectorId {
   return (CLEARABLE_SECTORS as readonly string[]).includes(value);
@@ -46,7 +45,6 @@ export function isClearableSector(value: string): value is ClearableSectorId {
 
 export const CLEARING_GROUNDS = [...CLEARABLE_SECTORS, "cropfields", "empire"] as const;
 export type ClearingGround = (typeof CLEARING_GROUNDS)[number];
-export const LEGACY_CLEARING_GROUNDS = [...CLEARABLE_SECTORS, "cropfields"] as const;
 
 const GROUND_MIX: Readonly<Record<ClearingGround, Readonly<Record<LandObstacleKind, number>>>> = {
   wallow: { tree: 12, boulder: 6, scrub: 6 },
@@ -99,10 +97,6 @@ export function landObstacle(id: string): LandObstacle | null {
   return BY_ID.get(id) ?? null;
 }
 
-export function isLandObstacleOnAMap(obstacle: LandObstacle): boolean {
-  return obstacle.ground === "cropfields";
-}
-
 export interface LandObstacleState {
   readonly hitsRemaining: number;
   readonly clearedAt: string | null;
@@ -112,11 +106,11 @@ export function freshLandObstacleState(kind: LandObstacleKind): LandObstacleStat
   return { hitsRemaining: LAND_OBSTACLE_DEFS[kind].hits, clearedAt: null };
 }
 
-export function isLandObstacleCleared(state: LandObstacleState): boolean {
+function isLandObstacleCleared(state: LandObstacleState): boolean {
   return state.clearedAt !== null;
 }
 
-export interface LandSwingResult {
+interface LandSwingResult {
   readonly nextState: LandObstacleState;
   readonly item: MachineRawItem | null;
   readonly quantity: number;
@@ -144,24 +138,6 @@ export function swingAtLandObstacle(
     quantity,
     cleared,
   };
-}
-
-function landObstacleYieldLeft(kind: LandObstacleKind, state: LandObstacleState): number {
-  if (isLandObstacleCleared(state)) return 0;
-  const def = LAND_OBSTACLE_DEFS[kind];
-  return def.item === null ? 0 : def.perHit * state.hitsRemaining + def.clearBonus;
-}
-
-export function stoneLeftToBreak(states: Readonly<Record<string, LandObstacleState>>): number {
-  if (STONE_NODES_ON_A_MAP.length > 0) return Number.POSITIVE_INFINITY;
-  let left = 0;
-  for (const ground of LEGACY_CLEARING_GROUNDS) {
-    for (const obstacle of LAND_OBSTACLES[ground]) {
-      if (!isLandObstacleOnAMap(obstacle) || LAND_OBSTACLE_DEFS[obstacle.kind].item !== "stone") continue;
-      left += landObstacleYieldLeft(obstacle.kind, states[obstacle.id] ?? freshLandObstacleState(obstacle.kind));
-    }
-  }
-  return left;
 }
 
 export function landSwingDamage(kind: LandObstacleKind, axeLevel: AxeLevel): number {

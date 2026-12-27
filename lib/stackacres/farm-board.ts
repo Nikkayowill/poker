@@ -3,12 +3,13 @@
  * bottom of the earning ladder on purpose.
  */
 
+import { hashText } from "./random";
 import type { MachineKind } from "./machines";
 import { RECIPE_CATALOGUE, type RecipeId } from "./recipes";
 import type { StoryEvent } from "./story/events";
 import { objectiveAdvance, objectiveLabel, type StoryObjective } from "./story/quests";
 
-export type FarmBoardSlot = "easy" | "steady" | "long";
+type FarmBoardSlot = "easy" | "steady" | "long";
 
 export const FARM_BOARD_SLOTS: readonly FarmBoardSlot[] = ["easy", "steady", "long"];
 
@@ -28,7 +29,7 @@ export interface FarmBoardEntry {
   readonly needs: FarmBoardRequirement;
 }
 
-export type FarmBoardRequirement =
+type FarmBoardRequirement =
   | { readonly kind: "none" }
   | { readonly kind: "crops" }
   | { readonly kind: "livestock" }
@@ -83,8 +84,6 @@ export const FARM_BOARD_POOL: readonly FarmBoardEntry[] = [
   { code: "long_flour_12", slot: "long", objective: { kind: "process", recipe: "flour", target: 12 }, goldReward: LONG_GOLD, influenceReward: LONG_INFLUENCE, needs: recipe("flour") },
 ];
 
-export const FARM_BOARD_MAX_GOLD = EASY_GOLD + STEADY_GOLD + LONG_GOLD;
-
 const BY_CODE: Readonly<Record<string, FarmBoardEntry>> = Object.fromEntries(
   FARM_BOARD_POOL.map((entry) => [entry.code, entry]),
 );
@@ -93,7 +92,7 @@ export function farmBoardEntry(code: string): FarmBoardEntry | null {
   return BY_CODE[code] ?? null;
 }
 
-export function farmBoardRequirementMet(need: FarmBoardRequirement, facts: FarmBoardFacts): boolean {
+function farmBoardRequirementMet(need: FarmBoardRequirement, facts: FarmBoardFacts): boolean {
   switch (need.kind) {
     case "none":
       return true;
@@ -113,15 +112,6 @@ export function eligibleFarmBoardEntries(facts: FarmBoardFacts): readonly FarmBo
 }
 
 /** A hash, not a random number generator: the draw must match the stored row for the same (profile, period, slot). */
-function hash(seed: string): number {
-  let value = 0x811c9dc5;
-  for (let i = 0; i < seed.length; i += 1) {
-    value ^= seed.charCodeAt(i);
-    value = Math.imul(value, 0x01000193) >>> 0;
-  }
-  return value >>> 0;
-}
-
 export function drawFarmBoardSlot(
   slot: FarmBoardSlot,
   profileId: string,
@@ -130,7 +120,7 @@ export function drawFarmBoardSlot(
 ): FarmBoardEntry | null {
   const candidates = eligibleFarmBoardEntries(facts).filter((entry) => entry.slot === slot);
   if (candidates.length === 0) return null;
-  return candidates[hash(`${profileId}:${periodStart}:${slot}`) % candidates.length];
+  return candidates[hashText(`${profileId}:${periodStart}:${slot}`) % candidates.length];
 }
 
 export function drawFarmBoardCodes(
@@ -157,11 +147,11 @@ export function freshFarmBoard(codes: readonly string[]): StoredFarmBoard {
 }
 
 /** How far along one code is against its own target. */
-export function farmBoardProgress(entry: FarmBoardEntry, count: number): number {
+function farmBoardProgress(entry: FarmBoardEntry, count: number): number {
   return Math.min(entry.objective.target, Math.max(0, count));
 }
 
-export function farmBoardComplete(entry: FarmBoardEntry, count: number): boolean {
+function farmBoardComplete(entry: FarmBoardEntry, count: number): boolean {
   return count >= entry.objective.target;
 }
 
@@ -190,9 +180,9 @@ export function advanceFarmBoard(
   return { ...board, counts };
 }
 
-export type FarmBoardClaimRefusal = "unknown" | "unfinished" | "already-claimed";
+type FarmBoardClaimRefusal = "unknown" | "unfinished" | "already-claimed";
 
-export type FarmBoardClaim =
+type FarmBoardClaim =
   | { readonly ok: true; readonly board: StoredFarmBoard; readonly entry: FarmBoardEntry }
   | { readonly ok: false; readonly refusal: FarmBoardClaimRefusal };
 

@@ -18,6 +18,3 @@ export function stackacresStockOwnableOutright(stock: StackAcresStock): boolean 
   return STACKACRES_CATALOGUE[stock].ownableOutright;
 }
 
-/** Pays nothing back: a refund would make stock a place to park Gold. */
-export const STACKACRES_RETIRE_REFUND = 0;
-

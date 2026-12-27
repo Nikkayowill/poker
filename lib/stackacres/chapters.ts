@@ -3,7 +3,7 @@
 import type { StackAcresInventory } from "./inventory";
 import { inventoryQuantity } from "./inventory";
 import { machineItemLabel } from "./machine-items";
-import { MACHINE_CATALOGUE, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
+import { type MachineKind, type StackAcresMachineSnapshot } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
 
 export const CHAPTER_GOALS = ["bread", "stew"] as const;
@@ -60,60 +60,14 @@ export const CHAPTERS: readonly Chapter[] = [
   },
 ];
 
-export interface FarmStock {
-  gold: number;
-  inventory: StackAcresInventory;
-}
-
 export interface Need {
   label: "Gold" | "Wood" | "Stone";
   have: number;
   need: number;
 }
 
-export interface StepView {
-  kind: MachineKind;
-  name: string;
-  built: boolean;
-  needs: Need[];
-}
-
-export interface ChapterView {
-  chapter: Chapter;
-  steps: StepView[];
-  done: boolean;
-}
-
-const MATERIAL_LABEL = { wood: "Wood", stone: "Stone" } as const;
-
-function stepView(kind: MachineKind, built: ReadonlySet<MachineKind>, stock: FarmStock): StepView {
-  const def = MACHINE_CATALOGUE[kind];
-  const needs: Need[] = [{ label: "Gold", have: Math.min(stock.gold, def.placeCost), need: def.placeCost }];
-  for (const material of def.materials ?? []) {
-    const label = MATERIAL_LABEL[material.item as keyof typeof MATERIAL_LABEL];
-    if (!label) continue;
-    needs.push({ label, have: Math.min(inventoryQuantity(stock.inventory, material.item), material.quantity), need: material.quantity });
-  }
-  return { kind, name: def.label, built: built.has(kind), needs };
-}
-
 export function isChapterDone(chapter: Chapter, built: ReadonlySet<MachineKind>, made: ReadonlySet<ChapterGoal>): boolean {
   return chapter.makes ? made.has(chapter.makes) : chapter.steps.every((step) => built.has(step));
-}
-
-export function chapterViews(built: ReadonlySet<MachineKind>, stock: FarmStock, made: ReadonlySet<ChapterGoal>): ChapterView[] {
-  return CHAPTERS.map((chapter) => {
-    const steps = chapter.steps.map((kind) => stepView(kind, built, stock));
-    return { chapter, steps, done: isChapterDone(chapter, built, made) };
-  });
-}
-
-export function currentChapter(views: readonly ChapterView[]): ChapterView | null {
-  return views.find((view) => !view.done) ?? null;
-}
-
-export function nextStep(view: ChapterView): StepView | null {
-  return view.steps.find((step) => !step.built) ?? null;
 }
 
 export function chapterFinishedBy(kind: MachineKind, built: ReadonlySet<MachineKind>): Chapter | null {

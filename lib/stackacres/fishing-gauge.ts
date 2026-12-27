@@ -17,7 +17,7 @@ const BAR_GRAVITY = 2.1;
 
 const BAR_SINK = 1;
 
-export interface FishGaugeProfile {
+interface FishGaugeProfile {
   readonly barSpan: number;
   readonly fishSpeed: number;
   readonly restMinMs: number;
@@ -26,7 +26,7 @@ export interface FishGaugeProfile {
   readonly drainPerSec: number;
 }
 
-export const FISH_GAUGE_PROFILES: Readonly<Record<FishSpecies, FishGaugeProfile>> = {
+const FISH_GAUGE_PROFILES: Readonly<Record<FishSpecies, FishGaugeProfile>> = {
   bluegill: {
     barSpan: 0.34,
     fishSpeed: 0.28,
@@ -53,7 +53,7 @@ export const FISH_GAUGE_PROFILES: Readonly<Record<FishSpecies, FishGaugeProfile>
   },
 };
 
-export type FishingGaugePhase = "playing" | "landed" | "escaped";
+type FishingGaugePhase = "playing" | "landed" | "escaped";
 
 export interface FishingGaugeState {
   readonly species: FishSpecies;

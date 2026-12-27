@@ -4,7 +4,7 @@ import type { InstitutionId } from "../institutions";
 import type { RevivalStages } from "../revival";
 import { wardrobeCosmeticId } from "./look";
 
-export interface EarnedPiece {
+interface EarnedPiece {
   readonly institution: InstitutionId;
   readonly stage: number;
 }

@@ -5,7 +5,7 @@
 
 import { toSoilTier, type SoilTier } from "./soil-tiers";
 // Must stay type-only: ./world.ts value-imports this file, and a value import back would silently evaluate to NaN.
-import type { WorldPoint, WorldRect } from "./world";
+import type { WorldPoint } from "./world";
 
 /** A literal because of the import cycle above; soil.test.ts holds it equal to STACKACRES_TILE. */
 export const SOIL_TILE = 16;
@@ -40,11 +40,7 @@ export function soilTileAt(x: number, y: number): SoilTileCoord {
   return { tx: Math.floor(x / SOIL_TILE), ty: Math.floor(y / SOIL_TILE) };
 }
 
-export function soilTileRect(tx: number, ty: number): WorldRect {
-  return { x: tx * SOIL_TILE, y: ty * SOIL_TILE, width: SOIL_TILE, height: SOIL_TILE };
-}
-
-export function soilTileCentre(tx: number, ty: number): WorldPoint {
+function soilTileCentre(tx: number, ty: number): WorldPoint {
   return { x: (tx + 0.5) * SOIL_TILE, y: (ty + 0.5) * SOIL_TILE };
 }
 
@@ -58,10 +54,10 @@ export function hasSoilTile(soil: SoilMap, tx: number, ty: number): boolean {
   return soil.has(soilTileKey(tx, ty));
 }
 
-export const SOIL_NEIGHBOR_N = 1;
-export const SOIL_NEIGHBOR_E = 2;
-export const SOIL_NEIGHBOR_S = 4;
-export const SOIL_NEIGHBOR_W = 8;
+const SOIL_NEIGHBOR_N = 1;
+const SOIL_NEIGHBOR_E = 2;
+const SOIL_NEIGHBOR_S = 4;
+const SOIL_NEIGHBOR_W = 8;
 
 export function soilNeighborMask(soil: SoilMap, tx: number, ty: number): number {
   let mask = 0;
@@ -76,14 +72,14 @@ export function soilNeighborMask(soil: SoilMap, tx: number, ty: number): number 
  * `claimed` is every slot a crop holds: without it, lifting the newest bed would hand its slot to the next one
  * while a crop may still hold it.
  */
-export function nextSoilOrder(soil: SoilMap, claimed: Iterable<number> = []): number {
+function nextSoilOrder(soil: SoilMap, claimed: Iterable<number> = []): number {
   let max = -1;
   for (const tile of soil.values()) max = Math.max(max, tile.order);
   for (const slot of claimed) max = Math.max(max, slot);
   return max + 1;
 }
 
-export type PlantSoilTileResult =
+type PlantSoilTileResult =
   | { kind: "created"; tile: SoilTile }
   | { kind: "occupied" };
 
@@ -104,12 +100,6 @@ export function plantSoilTile(
   };
   soil.set(key, tile);
   return { kind: "created", tile };
-}
-
-export function orderedSoilTiles(soil: SoilMap): SoilTile[] {
-  return [...soil.values()].sort(
-    (a, b) => a.order - b.order || a.ty - b.ty || a.tx - b.tx,
-  );
 }
 
 /** Lets the client keep its old array: every response carries the full list, even when no bed changed. */
@@ -148,7 +138,7 @@ export interface SoilGroupMove {
   to: SoilTileCoord;
 }
 
-export type SoilGroupRelocationPlan =
+type SoilGroupRelocationPlan =
   | { kind: "ok"; moves: SoilGroupMove[] }
   | { kind: "empty" }
   | { kind: "no-op" }
@@ -198,7 +188,7 @@ export function moveSoilTileGroup(soil: SoilMap, moves: readonly SoilGroupMove[]
   return true;
 }
 
-export function soilSlotPoint(tile: SoilTileCoord): WorldPoint {
+function soilSlotPoint(tile: SoilTileCoord): WorldPoint {
   return soilTileCentre(tile.tx, tile.ty);
 }
 

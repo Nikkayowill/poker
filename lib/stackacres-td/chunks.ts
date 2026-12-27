@@ -42,7 +42,7 @@ export function chunkRests(count: number, fell: FallSide | null): Point[] {
   return rests;
 }
 
-export const HOPS: readonly { ms: number; height: number }[] = [
+const HOPS: readonly { ms: number; height: number }[] = [
   { ms: 320, height: 9 },
   { ms: 200, height: 4 },
   { ms: 130, height: 1.8 },
@@ -69,14 +69,14 @@ export function chunkAt(from: Point, rest: Point, ms: number): { ground: Point; 
   return { ground, lift: 0 };
 }
 
-export const MAGNET_REACH = 32;
+const MAGNET_REACH = 32;
 
 export const CHUNK_WAIT_MS = 15_000;
 
-export const MAGNET_ACCEL = 720;
-export const MAGNET_TOP_SPEED = 150;
+const MAGNET_ACCEL = 720;
+const MAGNET_TOP_SPEED = 150;
 
-export const COLLECT_RADIUS = 4;
+const COLLECT_RADIUS = 4;
 
 export function inMagnetReach(chunk: Point, farmer: Point): boolean {
   return Math.abs(chunk.x - farmer.x) <= MAGNET_REACH && Math.abs(chunk.y - farmer.y) <= MAGNET_REACH;

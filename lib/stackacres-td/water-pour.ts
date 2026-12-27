@@ -7,13 +7,11 @@ export interface Point {
   y: number;
 }
 
-export const POUR_FRAMES_BEFORE = 3;
+const POUR_FRAMES_BEFORE = 3;
 
 export const POUR_FRAME_INDEX = POUR_FRAMES_BEFORE + 1;
 
-export const POUR_MS = 360;
-
-export const POUR_HOLD_MS = 160;
+const POUR_HOLD_MS = 160;
 
 export const SPOUT: Readonly<Record<Facing, { at: Point; lift: number }>> = {
   down: { at: { x: -1, y: -1 }, lift: 4 },
@@ -22,13 +20,13 @@ export const SPOUT: Readonly<Record<Facing, { at: Point; lift: number }>> = {
   right: { at: { x: 15, y: -13 }, lift: 6 },
 };
 
-export const POUR_DROPS = 10;
+const POUR_DROPS = 10;
 
 export const DROP_FALL_MS = 150;
 
 export const DROP_COLOURS = [0x00bfff, 0xadd8e6] as const;
 
-export const SPLASH_SPREAD = { x: 4, y: 2 } as const;
+const SPLASH_SPREAD = { x: 4, y: 2 } as const;
 
 export interface Drop {
   delay: number;

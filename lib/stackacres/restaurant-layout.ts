@@ -27,9 +27,9 @@ export function isRestaurantItemKind(value: string): value is RestaurantItemKind
   return (RESTAURANT_ITEM_KINDS as readonly string[]).includes(value);
 }
 
-export type RestaurantRole = "host" | "table" | "chair" | "stove" | "prep" | "pass";
+type RestaurantRole = "host" | "table" | "chair" | "stove" | "prep" | "pass";
 
-export interface RestaurantItemDef {
+interface RestaurantItemDef {
   label: string;
   blurb: string;
   group: "working" | "decor";
@@ -98,7 +98,7 @@ export interface RestaurantPlacement {
   tx: number | null;
   ty: number | null;
 }
-export interface PlacedRestaurantItem extends RestaurantPlacement {
+interface PlacedRestaurantItem extends RestaurantPlacement {
   tx: number;
   ty: number;
 }
@@ -129,7 +129,7 @@ export function pieceFootprint(kind: RestaurantItemKind, tx: number, ty: number)
 
 const isSolid = (kind: RestaurantItemKind) => RESTAURANT_ITEMS[kind].solid;
 
-export const RESTAURANT_WALLS: ReadonlySet<string> = new Set([...room.blocked, ...room.props.flatMap((prop) => prop.blocks)].map(([tx, ty]) => `${tx},${ty}`));
+const RESTAURANT_WALLS: ReadonlySet<string> = new Set([...room.blocked, ...room.props.flatMap((prop) => prop.blocks)].map(([tx, ty]) => `${tx},${ty}`));
 
 export function restaurantBlocked(layout: readonly RestaurantPlacement[]): Set<string> {
   const blocked = new Set(RESTAURANT_WALLS);
@@ -200,7 +200,7 @@ export function missingToOpen(plan: RestaurantPlan): string[] {
   ].filter((thing): thing is string => thing !== null);
 }
 
-export type RestaurantArrangeProblem = "edge" | "wall" | "taken" | "door" | "kitchen" | "dining" | "path" | "max";
+type RestaurantArrangeProblem = "edge" | "wall" | "taken" | "door" | "kitchen" | "dining" | "path" | "max";
 
 export const RESTAURANT_ARRANGE_MESSAGES: Readonly<Record<RestaurantArrangeProblem, string>> = {
   edge: "That's past the edge of the room.",
@@ -323,7 +323,7 @@ export function restaurantFingerprint(layout: readonly RestaurantPlacement[]): s
   return layout.filter(isPlacedPiece).map((item) => `${item.id}:${item.kind}@${item.tx},${item.ty}`).sort().join("|");
 }
 
-export interface RestaurantPiece {
+interface RestaurantPiece {
   frame: string;
   x: number;
   y: number;

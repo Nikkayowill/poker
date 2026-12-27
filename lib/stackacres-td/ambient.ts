@@ -1,6 +1,6 @@
 /** The farm's ambient critters: who is out at which hour, and the small rules each one moves by. */
 
-export type Critter = "butterflies" | "dragonfly" | "birds" | "leaves" | "fish" | "fireflies";
+type Critter = "butterflies" | "dragonfly" | "birds" | "leaves" | "fish" | "fireflies";
 
 export function activeCritters(hour: number): Set<Critter> {
   const h = ((hour % 24) + 24) % 24;
@@ -61,7 +61,7 @@ export function leafFall(ageMs: number, drop: number): { dx: number; dy: number;
   return { dx, dy, landed: true, alpha };
 }
 
-export const FISH_FRAME_MS = 140;
+const FISH_FRAME_MS = 140;
 export function fishFrame(ageMs: number, frames: number): number | null {
   const i = Math.floor(ageMs / FISH_FRAME_MS);
   return i < frames ? i : null;

@@ -3,7 +3,7 @@
  * and how fast a line types out.
  */
 
-export const SPEAKERS = ["ray", "cora", "marlowe", "ivy", "pierre"] as const;
+const SPEAKERS = ["ray", "cora", "marlowe", "ivy", "pierre"] as const;
 export type SpeakerId = (typeof SPEAKERS)[number];
 
 export function isSpeaker(value: string): value is SpeakerId {
@@ -16,7 +16,7 @@ export function speakerSheet(id: SpeakerId): string {
 
 export type Gesture = "nod" | "shake";
 
-export interface PortraitFrame {
+interface PortraitFrame {
   row: number;
   col: number;
 }
@@ -24,8 +24,8 @@ export interface PortraitFrame {
 export const REST: PortraitFrame = { row: 0, col: 0 };
 
 export const FRAME_MS = 100;
-export const CHAR_MS = 28;
-export const MAX_TYPE_MS = 2200;
+const CHAR_MS = 28;
+const MAX_TYPE_MS = 2200;
 
 const TALK_OPEN = [2, 3];
 const TALK_LOOP = [4, 5, 6, 7, 8, 9];

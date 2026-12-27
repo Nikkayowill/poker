@@ -210,7 +210,6 @@ describe("a day at the market", () => {
 });
 
 describe("shifts", () => {
-
   it("does not leave a till unmanned for shoppers: people on their way out stop taking a till's customers", () => {
     const site = market({ shifts: true, hourAt: (now) => 14 + now / 60_000 });
     const events = run(site, 2 * 60_000);

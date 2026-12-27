@@ -4,12 +4,12 @@
  */
 
 export const FILM_FRAMES = 10;
-export const FILM_FRAME_MS = 200;
+const FILM_FRAME_MS = 200;
 export const FILM_SIZE = 128;
 export const FILM_COLUMNS = 5;
 export const FILM_OPACITY = 0.30;
-export const FILM_DRIFT_MS = 333;
-export const FOAM_SWAP_MS = 1000;
+const FILM_DRIFT_MS = 333;
+const FOAM_SWAP_MS = 1000;
 
 export interface WaterSpec {
   x: number;
@@ -36,10 +36,6 @@ export function foamMix(ms: number): number {
 
 export function filmDrift(ms: number): number {
   return Math.floor(ms / FILM_DRIFT_MS) % FILM_SIZE;
-}
-
-export function foamSet(ms: number): 1 | 2 {
-  return Math.floor(ms / FOAM_SWAP_MS) % 2 === 0 ? 1 : 2;
 }
 
 export function filmSheetSize(): { width: number; height: number } {

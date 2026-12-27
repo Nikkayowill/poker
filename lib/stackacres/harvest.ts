@@ -10,7 +10,7 @@ export interface HarvestCandidate {
   yieldQuantity: number;
 }
 
-export interface HarvestLine {
+interface HarvestLine {
   unitId: string;
   stock: StackAcresStock;
   item: StackAcresItem;

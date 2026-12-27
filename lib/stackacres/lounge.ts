@@ -46,7 +46,7 @@ export function loungeMealPrice(item: LoungeMeal): number {
 
 export type LoungeStock = Partial<Record<LoungeMeal, number>>;
 
-export interface LoungeTill {
+interface LoungeTill {
   takings: number;
   since: string;
   openedAt: string;
@@ -67,7 +67,7 @@ export function newLoungeState(now: Date): Omit<LoungeState, "version"> {
   return { stock: {}, till: freshLoungeTill(now), collected: 0 };
 }
 
-export function loungeStockTotal(stock: LoungeStock): number {
+function loungeStockTotal(stock: LoungeStock): number {
   return LOUNGE_MEALS.reduce((sum, meal) => sum + Math.max(0, stock[meal] ?? 0), 0);
 }
 
@@ -108,7 +108,7 @@ export function settleLounge(
   return { stock, till: { takings, since: new Date(nextSinceMs).toISOString(), openedAt } };
 }
 
-export interface LoungeTillReading {
+interface LoungeTillReading {
   takings: number;
   pay: number;
   full: boolean;

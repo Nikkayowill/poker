@@ -1,5 +1,6 @@
 /** StackAcres as a place: which district a stock kind belongs to, and where its units stand. */
 
+import { hashText, seededRandom, type Random } from "./random";
 import { STACKACRES_STOCK, type StackAcresStock } from "./catalogue";
 import { type ZoneId } from "./zones";
 import { soilSlotSpot, type SoilMap } from "./soil";
@@ -7,7 +8,7 @@ import { CROP_FIELD, yardRect } from "./yard";
 
 export const STACKACRES_TILE = 16;
 
-export const STACKACRES_CELL_TILES = 5;
+const STACKACRES_CELL_TILES = 5;
 export const STACKACRES_CELL = STACKACRES_TILE * STACKACRES_CELL_TILES;
 
 export interface WorldRect {
@@ -73,16 +74,10 @@ export function penFeedSpot(zone: ZoneId): WorldPoint {
   return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
 }
 
-export function growAreaBounds(zone: ZoneId): WorldRect {
-  return GROW_AREA[zone];
-}
-
 export function growAreaInterior(zone: ZoneId): WorldRect {
   const area = GROW_AREA[zone];
   return { x: area.x + 12, y: area.y + 30, width: area.width - 24, height: area.height - 42 };
 }
-
-export type Random = () => number;
 
 function pointWithin(bounds: WorldRect, random: Random): WorldPoint {
   return {
@@ -97,27 +92,7 @@ export function clampFrameMs(dtMs: number): number {
   return Math.max(0, Math.min(dtMs, MAX_FRAME_MS));
 }
 
-export function seededRandom(seed: number): Random {
-  let state = seed >>> 0;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-export function seedFromId(id: string): number {
-  let hash = 0x811c9dc5;
-  for (let i = 0; i < id.length; i += 1) {
-    hash ^= id.charCodeAt(i);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return hash >>> 0;
-}
-
-export interface CropPlacement {
+interface CropPlacement {
   soil: SoilMap;
   slot: number | null;
 }
@@ -128,7 +103,7 @@ export function cropSpot(zone: ZoneId, unitId: string, placement?: CropPlacement
     const at = soilSlotSpot(placement.soil, placement.slot);
     if (at) return at;
   }
-  const random = seededRandom(seedFromId(unitId));
+  const random = seededRandom(hashText(unitId));
   if (zone === "farmstead") return pointWithin(CROP_FIELD_BEDS, random);
   return pointWithin(growAreaInterior(zone), random);
 }

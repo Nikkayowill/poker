@@ -52,7 +52,6 @@ export function groceryStockRetailValue(stock: GroceryStock): number {
 export type HoldUp = "hire-cashier" | "add-lane" | "hire-produce" | "add-produce" | "hire-stocker" | "add-shelves";
 
 export interface GroceryRates {
-  demandPerHour: number;
   soldPerHour: number;
   takingsPerHour: number;
   wagesPerHour: number;
@@ -91,7 +90,6 @@ export function groceryRates(staff: readonly string[], capacity: GroceryCapacity
     const demand = shelf + fresh;
     service = demand > 0 ? sold / demand : 0;
   }
-  const demandPerHour = shelf + fresh;
   const shelfThroughput = Math.min(stock, tills);
   const stockCapacityPerHour: Record<GroceryStockBin, number> = {
     produce: capacity.produceIslands > 0 ? Math.min(fresh, produce, tills) : 0,
@@ -120,7 +118,6 @@ export function groceryRates(staff: readonly string[], capacity: GroceryCapacity
   }, 0);
   const takingsPerHour = sold * E.goldPerItem;
   return {
-    demandPerHour,
     soldPerHour: sold,
     takingsPerHour,
     wagesPerHour,
@@ -149,7 +146,7 @@ export interface GroceryTill {
   openedAt: string;
 }
 
-export interface TillReading {
+interface TillReading {
   takings: number;
   wages: number;
   pay: number;
@@ -166,11 +163,6 @@ export function readTill(till: GroceryTill, rates: Pick<GroceryRates, "takingsPe
   const takings = till.takings + rates.takingsPerHour * hours;
   const wages = till.wages + rates.wagesPerHour * hours;
   return { takings, wages, pay: Math.max(0, Math.floor(takings - wages)), full: now.getTime() >= fullAt, fullAt: new Date(fullAt).toISOString() };
-}
-
-export function bankTill(till: GroceryTill, rates: Pick<GroceryRates, "takingsPerHour" | "wagesPerHour">, now: Date): GroceryTill {
-  const { takings, wages } = readTill(till, rates, now);
-  return { ...till, takings, wages, since: now.toISOString() };
 }
 
 export function settleTill(

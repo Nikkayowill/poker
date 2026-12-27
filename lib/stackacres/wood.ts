@@ -25,7 +25,7 @@ export function isWoodNodeFelled(state: WoodNodeState): boolean {
   return state.felledAt !== null;
 }
 
-export function woodNodeReadyAt(state: WoodNodeState): number | null {
+function woodNodeReadyAt(state: WoodNodeState): number | null {
   if (state.felledAt === null) return null;
   const felled = Date.parse(state.felledAt);
   return Number.isFinite(felled) ? felled + WOOD_RESPAWN_MS : null;
@@ -40,7 +40,7 @@ export function isWoodNodeChoppable(state: WoodNodeState, now: Date): boolean {
   return readyAt === null || readyAt <= now.getTime();
 }
 
-export function woodNodeRespawnProgress(state: WoodNodeState, now: Date): number | null {
+function woodNodeRespawnProgress(state: WoodNodeState, now: Date): number | null {
   if (state.felledAt === null) return null;
   const felled = Date.parse(state.felledAt);
   if (!Number.isFinite(felled)) return 1;
@@ -48,7 +48,7 @@ export function woodNodeRespawnProgress(state: WoodNodeState, now: Date): number
   return Math.min(1, Math.max(0, elapsed / WOOD_RESPAWN_MS));
 }
 
-export interface WoodSwingResult {
+interface WoodSwingResult {
   readonly nextState: WoodNodeState;
   readonly woodGained: number;
   readonly felled: boolean;

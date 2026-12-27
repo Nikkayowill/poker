@@ -6,7 +6,7 @@
 export const SKILL_IDS = ["farming", "forestry", "fishing", "husbandry", "hunting", "fitness"] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
-export const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
+const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
   farming: "Farming",
   forestry: "Forestry",
   fishing: "Fishing",
@@ -15,7 +15,7 @@ export const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
   fitness: "Fitness",
 };
 
-export const SKILL_BLURBS: Readonly<Record<SkillId, string>> = {
+const SKILL_BLURBS: Readonly<Record<SkillId, string>> = {
   farming: "Learned by watering and bringing in crops.",
   forestry: "Learned with the axe and the pick.",
   fishing: "Learned at the dock.",
@@ -26,7 +26,7 @@ export const SKILL_BLURBS: Readonly<Record<SkillId, string>> = {
 
 export const MAX_SKILL_LEVEL = 10;
 
-export function isSkillId(value: unknown): value is SkillId {
+function isSkillId(value: unknown): value is SkillId {
   return typeof value === "string" && (SKILL_IDS as readonly string[]).includes(value);
 }
 
@@ -98,7 +98,7 @@ export const SKILL_XP = {
   collect: 1,
 } as const;
 
-export interface SkillLevelUp {
+interface SkillLevelUp {
   readonly skill: SkillId;
   readonly level: number;
 }
@@ -129,13 +129,13 @@ export function levelUpLine(up: SkillLevelUp): string {
   return `${SKILL_LABELS[up.skill]} is now level ${up.level}.`;
 }
 
-export const FORESTRY_SHAVE_LEVEL = 3;
+const FORESTRY_SHAVE_LEVEL = 3;
 
 export function forestrySwingsShaved(level: number): 0 | 1 {
   return level >= FORESTRY_SHAVE_LEVEL ? 1 : 0;
 }
 
-export const FISHING_BAR_PER_LEVEL = 0.006;
+const FISHING_BAR_PER_LEVEL = 0.006;
 
 export function fishingBarBonus(level: number): number {
   const clamped = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.trunc(level)));

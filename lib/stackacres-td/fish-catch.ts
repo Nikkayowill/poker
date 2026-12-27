@@ -12,19 +12,19 @@ export function fishFrame(species: FishSpecies): number {
   return FISH_SPECIES.indexOf(species);
 }
 
-export const FISH_GRAVITY = 0.00025;
+const FISH_GRAVITY = 0.00025;
 
-export const FISH_APEX_PX = 28;
+const FISH_APEX_PX = 28;
 
 export const FISH_TURN_MS = 500;
 
 export const FISH_AT_CHEST: Point = { x: 0, y: -10 };
 
-export const FISH_HELD: Point = { x: 0, y: -12 };
+const FISH_HELD: Point = { x: 0, y: -12 };
 
-export const HOLD_FRAME_MS = [140, 90, 90, 600] as const;
+const HOLD_FRAME_MS = [140, 90, 90, 600] as const;
 
-export const LIFT_START_MS = HOLD_FRAME_MS[0];
+const LIFT_START_MS = HOLD_FRAME_MS[0];
 
 export const LIFT_END_MS = HOLD_FRAME_MS[0] + HOLD_FRAME_MS[1] + HOLD_FRAME_MS[2];
 
@@ -34,7 +34,7 @@ export const DRIP_EVERY_MS = 280;
 export const DRIP_FALL_PX = 7;
 export const DRIP_MS = 420;
 
-export interface FishFlight {
+interface FishFlight {
   readonly ms: number;
   readonly heading: 1 | -1;
   at(t: number): Point;

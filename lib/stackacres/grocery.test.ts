@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import room from "@/public/stackacres-td/areas/grocery/area.json";
 import { STARTING_CREW, STORE_PEOPLE, STORE_STAFF } from "@/lib/stackacres-td/store-cast";
 import { applicantsFor } from "./grocery-crew";
-import { GROCERY_ECONOMY, bankTill, freshTill, groceryRates, readTill } from "./grocery-economy";
+import { GROCERY_ECONOMY, freshTill, groceryRates, readTill } from "./grocery-economy";
 import {
   DEFAULT_GROCERY_LAYOUT,
   GROCERY_SHELL,
@@ -126,7 +126,7 @@ describe("what the store earns", () => {
     expect(rates.holdUp).toBe("hire-cashier");
   });
 
-  it("fills the till by the hour, holds a day, and banks at the old rate", () => {
+  it("fills the till by the hour, and holds a day", () => {
     const t0 = new Date("2026-09-30T00:00:00Z");
     const rates = { takingsPerHour: 100, wagesPerHour: 40 };
     const till = freshTill(t0);
@@ -134,8 +134,6 @@ describe("what the store earns", () => {
     const later = readTill(till, rates, new Date(t0.getTime() + 40 * 3_600_000));
     expect(later.full).toBe(true);
     expect(later.pay).toBe(60 * GROCERY_ECONOMY.tillHoldsHours);
-    const banked = bankTill(till, rates, new Date(t0.getTime() + 3_600_000));
-    expect(readTill(banked, { takingsPerHour: 0, wagesPerHour: 0 }, new Date(t0.getTime() + 5 * 3_600_000)).pay).toBe(60);
   });
 
   it("never pays below nothing", () => {

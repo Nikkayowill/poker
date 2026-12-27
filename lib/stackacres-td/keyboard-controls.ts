@@ -6,7 +6,7 @@ export const CONTROL_LABELS = {
   tool5: "Fence", tool6: "Sprinkler", tool7: "Cobblestone", tool8: "Rod",
 } as const;
 export type ControlAction = keyof typeof CONTROL_LABELS;
-export type KeyBindings = Record<ControlAction, string>;
+type KeyBindings = Record<ControlAction, string>;
 export const DEFAULT_BINDINGS: KeyBindings = {
   up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "KeyE",
   tool1: "Digit1", tool2: "Digit2", tool3: "Digit3", tool4: "Digit4",

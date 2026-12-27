@@ -17,7 +17,7 @@ export const STACKACRES_BUYABLE_CUTTERS = ["mower"] as const satisfies readonly 
 
 export type StackAcresBuyableCutter = (typeof STACKACRES_BUYABLE_CUTTERS)[number];
 
-export interface StackAcresCutterDef extends StackAcresShopLock {
+interface StackAcresCutterDef extends StackAcresShopLock {
   label: string;
   blurb: string;
   price: number | null;
@@ -26,7 +26,7 @@ export interface StackAcresCutterDef extends StackAcresShopLock {
   regrowMs: number;
 }
 
-export const STACKACRES_CUTTER_DEFS: Readonly<Record<StackAcresCutter, StackAcresCutterDef>> = {
+const STACKACRES_CUTTER_DEFS: Readonly<Record<StackAcresCutter, StackAcresCutterDef>> = {
   scythe: {
     label: "Scythe",
     blurb: "The blade you started with. Cuts a narrow swathe.",

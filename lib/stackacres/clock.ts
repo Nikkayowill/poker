@@ -3,7 +3,7 @@
 export const STACKACRES_DAY_MS = 15 * 60_000;
 export const STACKACRES_HOUR_MS = STACKACRES_DAY_MS / 24;
 export const WAKE_HOUR = 6;
-export const BEDTIME_HOUR = 18;
+const BEDTIME_HOUR = 18;
 
 export const NOT_SLEEPY = "Not sleepy yet. You can sleep from 6 PM.";
 
@@ -27,7 +27,7 @@ export function growDayAt(nowMs: number, offsetMs: number): number {
   return Math.floor((nowMs + offsetMs - WAKE_HOUR * STACKACRES_HOUR_MS) / STACKACRES_DAY_MS);
 }
 
-export interface FarmClock {
+interface FarmClock {
   hour: number;
   day: number;
   growDay: number;

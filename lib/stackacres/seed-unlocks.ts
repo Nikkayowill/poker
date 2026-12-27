@@ -3,7 +3,7 @@
 import { STACKACRES_CATALOGUE, type StackAcresCrop } from "./catalogue";
 import { MACHINE_CATALOGUE, type MachineKind } from "./machines";
 
-export const SEED_UNLOCKS: Readonly<Record<StackAcresCrop, readonly MachineKind[]>> = {
+const SEED_UNLOCKS: Readonly<Record<StackAcresCrop, readonly MachineKind[]>> = {
   potato: ["stew_pot"],
   carrot: [],
   onion: ["stew_pot"],
@@ -22,7 +22,7 @@ export const SEED_UNLOCKS: Readonly<Record<StackAcresCrop, readonly MachineKind[
   wheat: [],
 };
 
-export function missingForSeed(crop: StackAcresCrop, built: ReadonlySet<MachineKind>): MachineKind[] {
+function missingForSeed(crop: StackAcresCrop, built: ReadonlySet<MachineKind>): MachineKind[] {
   return SEED_UNLOCKS[crop].filter((kind) => !built.has(kind));
 }
 

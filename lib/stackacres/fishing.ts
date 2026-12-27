@@ -8,13 +8,13 @@ export function isFishSpecies(value: string): value is FishSpecies {
   return (FISH_SPECIES as readonly string[]).includes(value);
 }
 
-export const FISH_WEIGHTS: Readonly<Record<FishSpecies, number>> = {
+const FISH_WEIGHTS: Readonly<Record<FishSpecies, number>> = {
   bluegill: 60,
   trout: 30,
   catfish: 10,
 };
 
-export const BAIT_FISH_WEIGHTS: Readonly<Record<FishSpecies, number>> = {
+const BAIT_FISH_WEIGHTS: Readonly<Record<FishSpecies, number>> = {
   bluegill: 30,
   trout: 45,
   catfish: 25,

@@ -14,7 +14,7 @@ export function isQuestPlaceId(value: string): value is QuestPlaceId {
   return (QUEST_PLACE_IDS as readonly string[]).includes(value);
 }
 
-export interface QuestPlaceDef {
+interface QuestPlaceDef {
   readonly id: QuestPlaceId;
   readonly label: string;
   readonly bounds: WorldRect;

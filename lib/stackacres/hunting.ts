@@ -15,7 +15,7 @@ const QUARRY_WEIGHTS: Readonly<Record<QuarrySpecies, number>> = {
   boar: 13,
 };
 
-export interface QuarryDef {
+interface QuarryDef {
   readonly label: string;
   readonly youngLabel: string;
   readonly bigGame: boolean;
@@ -33,9 +33,9 @@ export function isBigGame(species: QuarrySpecies): boolean {
   return QUARRY_CATALOGUE[species].bigGame;
 }
 
-export const MATURE_SHARE = 0.78;
+const MATURE_SHARE = 0.78;
 
-export interface Sighting {
+interface Sighting {
   readonly species: QuarrySpecies;
   readonly mature: boolean;
 }
@@ -54,11 +54,6 @@ export function rollSighting(weapon: HuntingWeapon, random: () => number = Math.
     }
   }
   return { species, mature: random() < MATURE_SHARE };
-}
-
-export function sightingLabel(sighting: Sighting): string {
-  const def = QUARRY_CATALOGUE[sighting.species];
-  return sighting.mature ? def.label : def.youngLabel;
 }
 
 export function whyNotTakeable(sighting: Sighting, hasTag: boolean): string | null {
@@ -85,28 +80,7 @@ export function harvestYield(species: QuarrySpecies, quality: ShotQuality): Harv
   return { item: prime ? "prime_venison" : "meat", quantity: def.meat, pelts: def.pelts };
 }
 
-export const HUNTING_WEAPONS = ["bow", "longbow"] as const;
-
-export type HuntingWeapon = (typeof HUNTING_WEAPONS)[number];
-
-export interface HuntingWeaponDef {
-  readonly label: string;
-  readonly hint: string;
-  readonly icon: string;
-}
-
-export const HUNTING_WEAPON_DEFS: Readonly<Record<HuntingWeapon, HuntingWeaponDef>> = {
-  bow: {
-    label: "Hunting Bow",
-    hint: "Stalk quietly, steady your breath and take one clean shot.",
-    icon: "ico-bow",
-  },
-  longbow: {
-    label: "Longbow",
-    hint: "Reaches farther and opens the woods to boar.",
-    icon: "ico-longbow",
-  },
-};
+export type HuntingWeapon = "bow" | "longbow";
 
 export const LONGBOW_HUNTING_LEVEL = 4;
 

@@ -32,14 +32,14 @@ export const SHIFTS: Readonly<Record<ShiftId, { label: string; opens: number; cl
   dinner: { label: "Dinner", opens: 17, closes: 22, guests: 18 },
 };
 
-export const BAKERY_SHIFTS: typeof SHIFTS = {
+const BAKERY_SHIFTS: typeof SHIFTS = {
   lunch: { label: "Breakfast", opens: 6, closes: 10, guests: 12 },
   dinner: { label: "Tea", opens: 12, closes: 16, guests: 14 },
 };
 
 export const hoursFor = (venue?: Venue) => venue === "bakery" ? BAKERY_SHIFTS : SHIFTS;
 
-export const STARTING_SEATS = 4;
+const STARTING_SEATS = 4;
 
 export function guestsFor(shift: ShiftId, seats: number, venue?: Venue): number {
   return hoursFor(venue)[shift].guests + Math.max(0, Math.min(seats, MAX_SEATS) - STARTING_SEATS);
@@ -74,9 +74,9 @@ export function orderWage(ticket: Ticket) {
 }
 
 export const YOU = "you";
-export const SELF = "self";
+const SELF = "self";
 
-export type TicketStep = CookStep | "serve" | "eat" | "clear";
+type TicketStep = CookStep | "serve" | "eat" | "clear";
 export type TicketStatus = "created" | "prepping" | "cooking" | "plated" | "served" | "cleared";
 
 export interface Ticket {
@@ -100,7 +100,7 @@ export function carriedPlate(tickets: readonly Ticket[]): Ticket | undefined {
   return tickets.find((ticket) => ticket.step === "serve" && ticket.by === YOU);
 }
 
-export interface WaitingGuest {
+interface WaitingGuest {
   id: string;
   guest: string;
   since: number;
@@ -133,7 +133,7 @@ export interface ShiftInput {
   staff: readonly RestaurantHire[];
   menu: RestaurantMenu;
 }
-export interface ShiftState {
+interface ShiftState {
   shift: Shift;
   fridge: Fridge;
   till: ShiftTill;
@@ -160,7 +160,7 @@ export function shiftAt(farmMs: number, venue?: Venue): ShiftId | null {
   return hour >= lunch.opens && hour < lunch.closes ? "lunch" : hour >= dinner.opens && hour < dinner.closes ? "dinner" : null;
 }
 
-export interface Arrival {
+interface Arrival {
   id: string;
   guest: string;
   at: number;
@@ -242,7 +242,7 @@ export function tipRate(ambiance: number): number {
   return Math.min(SERVICE.tipMax, ambiance * SERVICE.tipPerAmbiance);
 }
 
-export function ticketPay(ticket: Pick<Ticket, "dish" | "scores">, ambiance: number, waitedMs: number): number {
+function ticketPay(ticket: Pick<Ticket, "dish" | "scores">, ambiance: number, waitedMs: number): number {
   const quality = orderQuality(ticket.scores);
   const bill = Math.round(dishPrice(ticket.dish) * (1 + SERVICE.qualityBonus * quality));
   const patience = 1 - Math.max(0, Math.min(1, (waitedMs - 25_000) / 45_000));

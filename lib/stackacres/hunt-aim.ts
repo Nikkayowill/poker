@@ -19,22 +19,22 @@ const BAND_HALF: Readonly<Record<QuarrySpecies, number>> = {
   boar: 0.055,
 };
 
-export const BAND_PER_LEVEL = 0.004;
+const BAND_PER_LEVEL = 0.004;
 
-export const ASSIST_BAND_SCALE = 1.5;
+const ASSIST_BAND_SCALE = 1.5;
 
-export const PRIME_BASE_SHARE = 0.35;
-export const PRIME_PER_LEVEL = 0.03;
+const PRIME_BASE_SHARE = 0.35;
+const PRIME_PER_LEVEL = 0.03;
 
-export const SWAY_AMPLITUDE = 0.09;
-export const SWAY_SKILL_RELIEF = 0.03;
-export const STEADY_FACTOR = 0.2;
+const SWAY_AMPLITUDE = 0.09;
+const SWAY_SKILL_RELIEF = 0.03;
+const STEADY_FACTOR = 0.2;
 export const WOBBLE_FACTOR = 1.8;
 export const SETTLE_MS = 350;
-export const WOBBLE_RAMP_MS = 900;
+const WOBBLE_RAMP_MS = 900;
 
-export const BREATH_BASE_MS = 1800;
-export const BREATH_PER_LEVEL_MS = 160;
+const BREATH_BASE_MS = 1800;
+const BREATH_PER_LEVEL_MS = 160;
 
 export interface AimParams {
   readonly species: QuarrySpecies;
@@ -43,14 +43,14 @@ export interface AimParams {
   readonly seed: number;
 }
 
-export interface AimInput {
+interface AimInput {
   readonly releaseMs: number;
   readonly holdStartMs: number | null;
 }
 
 export type AimZone = "prime" | "clean" | "early" | "late";
 
-export type AimResult =
+type AimResult =
   | { readonly ok: true; readonly zone: AimZone; readonly radius: number; readonly quality: ShotQuality | null }
   | { readonly ok: false; readonly reason: string };
 
@@ -72,7 +72,7 @@ export function primeShare(params: AimParams): number {
   return Math.min(0.7, PRIME_BASE_SHARE + PRIME_PER_LEVEL * clampLevel(params.level));
 }
 
-export function baseRadiusAt(ms: number): number {
+function baseRadiusAt(ms: number): number {
   return Math.max(0, 1 - ms / AIM_CLOSE_MS);
 }
 

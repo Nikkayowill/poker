@@ -9,7 +9,7 @@ export const SEE_THROUGH_ALPHA = 0.42;
 
 export const FADE_MS = 180;
 
-export const HIDES_FROM_HEIGHT = 24;
+const HIDES_FROM_HEIGHT = 24;
 
 export const TAP_FOOT = 16;
 

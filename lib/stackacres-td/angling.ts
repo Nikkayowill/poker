@@ -5,17 +5,17 @@
 
 import { FISH_SPECIES, type FishSpecies } from "@/lib/stackacres/fishing";
 
-export type AnglingPhase = "cast" | "wait" | "bite" | "reel" | "show" | "lose" | "rest";
+type AnglingPhase = "cast" | "wait" | "bite" | "reel" | "show" | "lose" | "rest";
 
-export const ANGLE_CAST_MS = 440;
-export const ANGLE_WAIT_MS: readonly [number, number] = [4000, 10_000];
-export const ANGLE_BITE_MS = 900;
-export const ANGLE_REEL_MS = 440;
-export const ANGLE_SHOW_MS = 1700;
-export const ANGLE_LOSE_MS = 700;
-export const ANGLE_REST_MS: readonly [number, number] = [1200, 2800];
-export const ANGLE_CATCH_CHANCE = 0.55;
-export const ANGLE_REACH: readonly [number, number] = [34, 52];
+const ANGLE_CAST_MS = 440;
+const ANGLE_WAIT_MS: readonly [number, number] = [4000, 10_000];
+const ANGLE_BITE_MS = 900;
+const ANGLE_REEL_MS = 440;
+const ANGLE_SHOW_MS = 1700;
+const ANGLE_LOSE_MS = 700;
+const ANGLE_REST_MS: readonly [number, number] = [1200, 2800];
+const ANGLE_CATCH_CHANCE = 0.55;
+const ANGLE_REACH: readonly [number, number] = [34, 52];
 
 export interface Angling {
   phase: AnglingPhase;

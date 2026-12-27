@@ -1,8 +1,11 @@
 /** Where a person on the farm is at any moment of the day, worked out from the clock. */
 
+import { hashText, seededRandom } from "../stackacres/random";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
 import { findPath, type Grid, type Point } from "./movement";
+
+export { seededRandom };
 
 export type Dir = "down" | "up" | "left" | "right";
 
@@ -21,7 +24,7 @@ export interface Station {
   spots: Spot[];
 }
 
-export interface RoutineStep {
+interface RoutineStep {
   hour: number;
   station: string;
   or?: string[];
@@ -167,21 +170,8 @@ function travelLegs(areas: Record<string, AreaMap>, fromArea: string, from: Poin
   return legs;
 }
 
-export function seededRandom(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export function daySeed(name: string, day: number): number {
-  let h = 0x811c9dc5;
-  for (const c of `${name}:${day}`) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193);
-  return h >>> 0;
+  return hashText(`${name}:${day}`);
 }
 
 function visitOrder(count: number, random: (() => number) | null): number[] {
@@ -347,39 +337,24 @@ export function poseAt(plan: DayPlan, hour: number): Pose {
   return stepPose(stepAt(plan, ms), ms);
 }
 
-export function poseOn(planFor: (day: number) => DayPlan, gameHours: number, still = false): Pose {
+/** Before the day's first step it is still the tail of yesterday's plan. */
+function planNow(planFor: (day: number) => DayPlan, gameHours: number): { ms: number; step: StepPlan } {
   const day = Math.floor(gameHours / 24);
   const hour = gameHours - day * 24;
   const today = planFor(day);
   const tail = hour * today.msPerHour < today.firstMs;
   const plan = tail ? planFor(day - 1) : today;
   const ms = msAt(plan, hour, tail);
-  const step = stepAt(plan, ms);
+  return { ms, step: stepAt(plan, ms) };
+}
+
+export function poseOn(planFor: (day: number) => DayPlan, gameHours: number, still = false): Pose {
+  const { ms, step } = planNow(planFor, gameHours);
   return still ? rest(step) : stepPose(step, ms);
 }
 
 export function stationNameOn(planFor: (day: number) => DayPlan, gameHours: number): string {
-  const day = Math.floor(gameHours / 24);
-  const hour = gameHours - day * 24;
-  const today = planFor(day);
-  const tail = hour * today.msPerHour < today.firstMs;
-  const plan = tail ? planFor(day - 1) : today;
-  return stepAt(plan, msAt(plan, hour, tail)).name;
-}
-
-export function routineSpots(routine: Routine, stations: Record<string, Station>): { station: string; area: string; spot: Spot }[] {
-  const seen = new Set<string>();
-  const out: { station: string; area: string; spot: Spot }[] = [];
-  for (const step of [...routine.steps, ...Object.values(routine.weekly ?? {}).flat(), ...(routine.rainy ?? []), ...(routine.revived ?? []).flatMap((variant) => variant.steps)]) {
-    if (!step) continue;
-    for (const name of [step.station, ...(step.or ?? [])]) {
-      if (seen.has(name)) continue;
-      seen.add(name);
-      const station = stations[name];
-      for (const spot of station?.spots ?? []) out.push({ station: name, area: station.area, spot });
-    }
-  }
-  return out;
+  return planNow(planFor, gameHours).step.name;
 }
 
 export interface AreaSpecForRoutines {

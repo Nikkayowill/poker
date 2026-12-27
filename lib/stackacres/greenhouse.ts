@@ -9,9 +9,9 @@ import { STACKACRES_CROPS, type StackAcresCrop, type StackAcresStock } from "./c
 import type { WorldPoint, WorldRect } from "./world";
 import { yardRect } from "./yard";
 
-export const GREENHOUSE_PLOT: WorldRect = yardRect(348, 330, 84, 64);
+const GREENHOUSE_PLOT: WorldRect = yardRect(348, 330, 84, 64);
 
-export interface ZoneBoundary {
+interface ZoneBoundary {
   origin: WorldPoint;
   rows: number;
   cols: number;
@@ -20,11 +20,11 @@ export interface ZoneBoundary {
 
 const GREENHOUSE_WALL_INSET = 8;
 
-export const GREENHOUSE_ROWS = 2;
-export const GREENHOUSE_COLS = 3;
-export const GREENHOUSE_TILE = 16;
+const GREENHOUSE_ROWS = 2;
+const GREENHOUSE_COLS = 3;
+const GREENHOUSE_TILE = 16;
 
-export function greenhouseBoundary(): ZoneBoundary {
+function greenhouseBoundary(): ZoneBoundary {
   return {
     origin: { x: GREENHOUSE_PLOT.x + GREENHOUSE_WALL_INSET, y: GREENHOUSE_PLOT.y + GREENHOUSE_WALL_INSET },
     rows: GREENHOUSE_ROWS,
@@ -35,14 +35,14 @@ export function greenhouseBoundary(): ZoneBoundary {
 
 export const GREENHOUSE_SLOT_CAP = GREENHOUSE_ROWS * GREENHOUSE_COLS;
 
-export function greenhouseSlotLocal(row: number, col: number, boundary: ZoneBoundary = greenhouseBoundary()): WorldPoint {
+function greenhouseSlotLocal(row: number, col: number, boundary: ZoneBoundary = greenhouseBoundary()): WorldPoint {
   return {
     x: (col + 0.5) * boundary.tileSize,
     y: (row + 0.5) * boundary.tileSize,
   };
 }
 
-export function greenhouseSlotWorldPoint(
+function greenhouseSlotWorldPoint(
   row: number,
   col: number,
   boundary: ZoneBoundary = greenhouseBoundary(),
@@ -51,7 +51,7 @@ export function greenhouseSlotWorldPoint(
   return { x: boundary.origin.x + local.x, y: boundary.origin.y + local.y };
 }
 
-export interface GreenhouseSlotLayout {
+interface GreenhouseSlotLayout {
   row: number;
   col: number;
   at: WorldPoint;
@@ -75,22 +75,6 @@ export function isGreenhouseStock(stock: StackAcresStock): stock is StackAcresCr
 
 export const GREENHOUSE_GROWTH_MULTIPLIER = 0.7;
 
-export function environmentModifierFor(housed: boolean): EnvironmentModifier {
-  return housed
-    ? { growthMultiplier: GREENHOUSE_GROWTH_MULTIPLIER, ignoresAmbientWeather: true }
-    : { growthMultiplier: 1, ignoresAmbientWeather: false };
-}
-
-export interface EnvironmentModifier {
-  growthMultiplier: number;
-  ignoresAmbientWeather: boolean;
-}
-
-export function greenhouseDurationMs(stock: StackAcresStock, baseDurationMs: number, housed: boolean): number {
-  if (!housed || !isGreenhouseStock(stock)) return baseDurationMs;
-  return Math.round(baseDurationMs * GREENHOUSE_GROWTH_MULTIPLIER);
-}
-
 export const GREENHOUSE_BUILD_GOLD = 8_000;
 
 export const GREENHOUSE_BUILD_COST = {
@@ -98,14 +82,14 @@ export const GREENHOUSE_BUILD_COST = {
   cloth: 12,
 } as const satisfies Partial<Record<MachineItemId, number>>;
 
-export interface GreenhouseCostLine {
+interface GreenhouseCostLine {
   item: MachineItemId;
   needed: number;
   held: number;
   met: boolean;
 }
 
-export interface GreenhouseBuildCheck {
+interface GreenhouseBuildCheck {
   /** The database's row-locked RPC is the authority; this only words the refusal. */
   ok: boolean;
   gold: { needed: number; held: number; met: boolean };

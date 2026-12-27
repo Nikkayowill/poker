@@ -9,7 +9,7 @@ export function isGymStationId(value: unknown): value is GymStationId {
   return typeof value === "string" && (GYM_STATION_IDS as readonly string[]).includes(value);
 }
 
-export interface GymStationDef {
+interface GymStationDef {
   readonly id: GymStationId;
   readonly label: string;
   readonly stage: number;
@@ -27,7 +27,7 @@ export const GYM_STATIONS: Readonly<Record<GymStationId, GymStationDef>> = {
 
 export const TOO_TIRED_TO_WORK_OUT = "You're too worn out to train. Eat something, or sleep once it's evening.";
 
-export type WorkOutBlock =
+type WorkOutBlock =
   | { readonly kind: "closed"; readonly stage: number }
   | { readonly kind: "outgrown"; readonly teachesTo: number }
   | { readonly kind: "tired" };
@@ -56,7 +56,7 @@ export function workOutBlockMessage(station: GymStationId, block: WorkOutBlock):
   }
 }
 
-export const FITNESS_DRAIN_PER_LEVEL = 0.05;
+const FITNESS_DRAIN_PER_LEVEL = 0.05;
 
 export function drainedEnergy(base: number, fitnessLevel: number): number {
   const level = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.trunc(Number.isFinite(fitnessLevel) ? fitnessLevel : 0)));

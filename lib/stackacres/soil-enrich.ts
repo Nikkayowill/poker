@@ -2,7 +2,7 @@ import type { StackAcresCrop, StackAcresStock } from "./catalogue";
 import { STACKACRES_YIELDS } from "./items";
 import type { SoilTile } from "./soil";
 
-export const SOIL_ENRICHING_CROPS: readonly StackAcresCrop[] = ["green_bean"];
+const SOIL_ENRICHING_CROPS: readonly StackAcresCrop[] = ["green_bean"];
 
 export const ENRICHED_GROWTH_MULTIPLIER = 0.75;
 

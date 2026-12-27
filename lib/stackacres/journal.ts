@@ -26,7 +26,7 @@ import { stackacresStockPrice } from "./market";
 import {
   STACKACRES_QUEST_FLAGS,
   STACKACRES_QUEST_LABELS,
-  nextReachableStackAcresMilestone,
+  nextStackAcresMilestone,
   stackacresMilestone,
   stackacresQuestFlags,
   type StackAcresQuestFlag,
@@ -94,7 +94,7 @@ export interface JournalStep extends BuildCost {
   readonly opens: string | null;
 }
 
-export interface JournalChapter {
+interface JournalChapter {
   readonly number: number;
   readonly title: string;
   readonly blurb: string;
@@ -104,7 +104,7 @@ export interface JournalChapter {
   readonly goal: GoalCue | null;
 }
 
-export interface JournalReachStep {
+interface JournalReachStep {
   readonly flag: StackAcresQuestFlag;
   readonly label: string;
   readonly done: boolean;
@@ -113,14 +113,14 @@ export interface JournalReachStep {
   readonly brings: readonly string[];
 }
 
-export interface JournalCaller {
+interface JournalCaller {
   readonly traveler: TravelerId;
   readonly name: string;
   readonly state: "waiting" | "working" | "ready";
   readonly detail: string | null;
 }
 
-export interface JournalWaiting {
+interface JournalWaiting {
   readonly key: string;
   readonly label: string;
   readonly detail: string;
@@ -133,8 +133,6 @@ export interface JournalView {
   readonly waiting: readonly JournalWaiting[];
   readonly newFarm: boolean;
   readonly chapters: readonly JournalChapter[];
-  readonly currentChapter: JournalChapter | null;
-  readonly readiness: number;
   readonly standing: number;
   readonly standingMax: number;
   readonly reach: readonly JournalReachStep[];
@@ -148,7 +146,7 @@ export interface JournalView {
   readonly revival: RevivalStages | null;
 }
 
-export interface JournalMarketStep {
+interface JournalMarketStep {
   readonly text: string;
   readonly done: boolean;
 }
@@ -162,7 +160,7 @@ export interface JournalMarket {
   readonly steps: readonly JournalMarketStep[];
 }
 
-export function journalMarket(input: JournalInput): JournalMarket | null {
+function journalMarket(input: JournalInput): JournalMarket | null {
   const market = input.market;
   if (!market) return null;
   if (market.owned) {
@@ -255,14 +253,6 @@ function journalChapters(input: JournalInput): JournalChapter[] {
 function nextBuilding(chapters: readonly JournalChapter[]): JournalStep | null {
   const current = chapters.find((chapter) => chapter.current);
   return current?.steps.find((step) => !step.built) ?? null;
-}
-
-function buildReadiness(step: JournalStep | null): number {
-  if (!step) return 1;
-  return step.lines.reduce(
-    (worst, line) => Math.min(worst, line.need === 0 ? 1 : Math.min(1, line.have / line.need)),
-    1,
-  );
 }
 
 function travelersOnFlag(flag: StackAcresQuestFlag): string[] {
@@ -554,7 +544,7 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     }
   }
 
-  const next = nextReachableStackAcresMilestone(input.progress);
+  const next = nextStackAcresMilestone(input.progress);
   if (next) {
     cues.push(cue("reach", `${STACKACRES_QUEST_LABELS[next]}, and the farm reaches further.`));
   }
@@ -563,7 +553,7 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
   return cues;
 }
 
-export function journalCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue {
+function journalCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue {
   const cues = candidateCues(input, chapters);
   for (const kind of CUE_ORDER) {
     const cue = cues.find((candidate) => candidate.kind === kind);
@@ -574,15 +564,12 @@ export function journalCue(input: JournalInput, chapters: readonly JournalChapte
 
 export function journalView(input: JournalInput): JournalView {
   const chapters = journalChapters(input);
-  const step = nextBuilding(chapters);
   const milestone = stackacresMilestone(input.progress);
   return {
     now: journalCue(input, chapters),
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,
-    currentChapter: chapters.find((chapter) => chapter.current) ?? null,
-    readiness: buildReadiness(step),
     standing: storyLevel(input.progress),
     standingMax: STORY_MAX_LEVEL,
     reach: journalReach(input),

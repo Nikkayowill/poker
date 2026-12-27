@@ -21,9 +21,9 @@ import {
   type WalkerView,
 } from "./work-board";
 
-export type WorkerState = "IDLE" | "CHOOSE_TASK" | "MOVE" | "WORK" | "COMPLETE" | "BREAK";
+type WorkerState = "IDLE" | "CHOOSE_TASK" | "MOVE" | "WORK" | "COMPLETE" | "BREAK";
 
-export const LOOK_EVERY_MS = 500;
+const LOOK_EVERY_MS = 500;
 
 export type Trait = "overworker" | "brisk" | "steady" | "dawdler";
 
@@ -43,7 +43,7 @@ export interface WorkerProfile {
 
 export const DEFAULT_PROFILE: WorkerProfile = { walk: 1, hands: 1, endurance: 120_000, traits: [] };
 
-export const TIRED = 0.2;
+const TIRED = 0.2;
 const WEARY = 0.4;
 const WALK_WEAR = 0.35;
 const REST_HERE_AFTER_MS = 1500;
@@ -70,7 +70,7 @@ export interface Plan {
   chain?: (worker: Worker) => { task: Task; legs: Leg[] } | null;
 }
 
-export type Planner = (task: Task, worker: Worker) => Plan | null;
+type Planner = (task: Task, worker: Worker) => Plan | null;
 
 export interface WorkContext {
   board: Board;
@@ -351,17 +351,8 @@ export class Worker {
   }
 
   private abandon(board: Board, now: number): void {
-    const [first, ...rest] = this.tasks;
-    if (first) board.tear(first.key);
-    for (const task of rest) {
-      if (this.started.has(task.key)) board.tear(task.key);
-      else board.release(task.key);
-    }
-    if (this.carrying > 0) this.plan?.giveBack(this.carrying);
-    this.carrying = 0;
-    this.walker.path = [];
-    this.clear();
-    this.rest(now);
+    if (this.tasks[0]) this.started.add(this.tasks[0].key);
+    this.putBack(board, now);
   }
 
   clockOut(board: Board, now: number): void {

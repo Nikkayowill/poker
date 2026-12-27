@@ -50,7 +50,7 @@ export function hiringFee(person: Pick<StorePerson, "job" | "profile">): number 
   return hourlyWage(person) * 20;
 }
 
-export interface Rating {
+interface Rating {
   label: string;
   stars: number;
 }
@@ -69,7 +69,7 @@ export function ratings(profile: WorkerProfile): Rating[] {
   ];
 }
 
-export interface TraitNote {
+interface TraitNote {
   trait: Trait;
   label: string;
   blurb: string;
@@ -80,7 +80,7 @@ export function traitNotes(profile: WorkerProfile): TraitNote[] {
   return profile.traits.map((trait) => ({ trait, ...TRAITS[trait], good: trait !== "dawdler" }));
 }
 
-export const BOARD_SIZE = 4;
+const BOARD_SIZE = 4;
 
 export function applicantsFor(profileId: string, utcDay: string, staff: readonly string[]): StorePerson[] {
   const onStaff = new Set(staff);

@@ -26,7 +26,7 @@ interface AreaData {
 }
 const DATA = overview.areas as Record<MapAreaId, AreaData>;
 
-export interface PlacedArea {
+interface PlacedArea {
   id: MapAreaId;
   name: string;
   left: number;
@@ -36,7 +36,7 @@ export interface PlacedArea {
   labels: { text: string; left: number; top: number }[];
 }
 
-export interface MapLayout {
+interface MapLayout {
   width: number;
   height: number;
   areas: PlacedArea[];

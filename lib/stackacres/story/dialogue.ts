@@ -6,7 +6,7 @@
 import { STORY_ITEM_CATALOGUE, type StoryItemId } from "./items";
 import { TRAVELER_QUESTS, questSegments, type StoryQuest } from "./quests";
 import type { TravelerStoryView } from "./state";
-import { TRAVELER_CATALOGUE, TRAVELER_IDS, type PortraitExpression, type TravelerId } from "./travelers";
+import { TRAVELER_CATALOGUE, TRAVELER_IDS, type TravelerId } from "./travelers";
 
 export type StoryIntent =
   | { readonly action: "story-meet"; readonly traveler: TravelerId }
@@ -27,17 +27,11 @@ export interface StoryDialogueNode {
   readonly onComplete: StoryIntent | null;
 }
 
-export function portraitExpression(node: Pick<StoryDialogueNode, "id">): PortraitExpression {
-  if (node.id.endsWith(".hello") || node.id.endsWith(".done")) return "happy";
-  if (node.id.endsWith(".progress") || node.id.endsWith(".locked")) return "thinking";
-  return "neutral";
-}
+const HAPTIC_TICK: readonly number[] = [10];
+const HAPTIC_DOUBLE: readonly number[] = [10, 30, 10];
+const HAPTIC_FANFARE: readonly number[] = [20, 40, 20, 40, 40];
 
-export const HAPTIC_TICK: readonly number[] = [10];
-export const HAPTIC_DOUBLE: readonly number[] = [10, 30, 10];
-export const HAPTIC_FANFARE: readonly number[] = [20, 40, 20, 40, 40];
-
-export function questProgressNodeId(quest: StoryQuest, segmentIndex: number): string {
+function questProgressNodeId(quest: StoryQuest, segmentIndex: number): string {
   return questSegments(quest) === null ? `${quest.id}.progress` : `${quest.id}.s${segmentIndex}.progress`;
 }
 
@@ -185,9 +179,9 @@ function buildNodes(): ReadonlyMap<string, StoryDialogueNode> {
   return nodes;
 }
 
-export const STORY_DIALOGUE: ReadonlyMap<string, StoryDialogueNode> = buildNodes();
+const STORY_DIALOGUE: ReadonlyMap<string, StoryDialogueNode> = buildNodes();
 
-export function storyNode(id: string): StoryDialogueNode {
+function storyNode(id: string): StoryDialogueNode {
   const node = STORY_DIALOGUE.get(id);
   if (node === undefined) throw new Error(`no story dialogue node: ${id}`);
   return node;

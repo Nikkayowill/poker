@@ -32,7 +32,7 @@ const keepClear = [
   { x: empireArea.spawn.x - TILE / 2, y: empireArea.spawn.y - TILE / 2, width: TILE, height: TILE },
 ] as const;
 
-export const FAR_FIELD_OBSTACLE_PLACEMENTS: readonly LandObstaclePlacement[] = dealLandObstacles(
+const FAR_FIELD_OBSTACLE_PLACEMENTS: readonly LandObstaclePlacement[] = dealLandObstacles(
   LAND_OBSTACLES.empire,
   {
     width: FAR_FIELD_MAP_WIDTH,

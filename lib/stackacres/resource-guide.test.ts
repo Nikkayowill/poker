@@ -24,7 +24,6 @@ function mapTags(): string[] {
 }
 
 describe("nothing is sellable but useless", () => {
-
   it("offers no sale for what the farm builds with, since nobody in town buys it", () => {
     for (const item of ["stone"] as const) {
       expect(resourceUses(item).some((use) => use.kind === "sell"), item).toBe(false);
@@ -62,7 +61,6 @@ describe("gathering sources match the maps", () => {
 });
 
 describe("nothing is required before its source is open", () => {
-
   it("follows a crafted item back to its raw inputs", () => {
     expect(resourceSources("cheese").every((source) => source.open)).toBe(true);
     expect(isObtainable("cheese")).toBe(true);

@@ -17,7 +17,7 @@ export const TOO_TIRED_TO_CHOP = "You're worn out. Eat something, or sleep once 
 
 export const AXE_DAMAGE: Readonly<Record<AxeLevel, number>> = { 1: 1, 2: 2, 3: 3 };
 
-export interface AxeLevelDef {
+interface AxeLevelDef {
   readonly level: AxeLevel;
   readonly label: string;
   readonly materials: readonly MaterialCost[] | null;

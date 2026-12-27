@@ -116,7 +116,7 @@ export function isUnwateredSeedRow(row: Pick<StackAcresUnitRow, "stock" | "lastW
   return STACKACRES_CATALOGUE[row.stock].needsWater && row.lastWateredAt === null;
 }
 
-export function isSelfWatering(stock: StackAcresStock, irrigated: boolean): boolean {
+function isSelfWatering(stock: StackAcresStock, irrigated: boolean): boolean {
   return irrigated || !STACKACRES_CATALOGUE[stock].needsWater;
 }
 
@@ -226,26 +226,29 @@ export function toStackAcresUnitSnapshots(
   awayUnits: ReadonlyMap<string, HerdAway> = NO_AWAY_UNITS,
 ): StackAcresUnitSnapshot[] {
   return rows.map((row) => {
+    const base = {
+      id: row.id,
+      stock: row.stock,
+      stake: row.stake,
+      yieldQuantity: row.yieldQuantity,
+      permanent: row.permanent,
+      housedIn: row.housedIn,
+      soilSlot: row.soilSlot,
+      mapTx: row.mapTx ?? null,
+      mapTy: row.mapTy ?? null,
+      thirstyAt: null,
+    };
     if (row.status === "mucked") {
       return {
-        id: row.id,
+        ...base,
         state: "mucked",
-        stock: row.stock,
-        stake: row.stake,
-        yieldQuantity: row.yieldQuantity,
         startedAt: row.startedAt,
         readyAt: row.readyAt,
         progress: null,
         hungryAt: null,
-        thirstyAt: null,
         isWatered: true,
         seed: false,
         muckFee: row.muckFee,
-        permanent: row.permanent,
-        housedIn: row.housedIn,
-        soilSlot: row.soilSlot,
-        mapTx: row.mapTx ?? null,
-        mapTy: row.mapTy ?? null,
         caredOn: null,
         careStreak: 0,
         careBonus: 0,
@@ -254,6 +257,15 @@ export function toStackAcresUnitSnapshots(
 
     const irrigated = irrigatedUnitIds.has(row.id);
     const away = awayUnits.get(row.id) ?? null;
+    const alive = {
+      ...base,
+      caredOn: row.caredOn ?? null,
+      careStreak: row.careStreak ?? 0,
+      careBonus: row.careBonus ?? 0,
+      away,
+      feedBonus: row.feedBonus ?? 0,
+      muckFee: null,
+    };
     const crop = isLivestock(row.stock) ? null : cropDaysOf(row, day);
     if (crop) {
       const selfWatering = isSelfWatering(row.stock, irrigated);
@@ -261,16 +273,12 @@ export function toStackAcresUnitSnapshots(
       const ripe = isCropRipe(crop, day, selfWatering);
       const settled = settleCrop(crop, day, selfWatering);
       return {
-        id: row.id,
+        ...alive,
         state: ripe ? "ready" : dry ? "dry" : "working",
-        stock: row.stock,
-        stake: row.stake,
-        yieldQuantity: row.yieldQuantity,
         startedAt: row.startedAt,
         readyAt: row.readyAt,
         progress: cropProgress(crop, day, selfWatering),
         hungryAt: null,
-        thirstyAt: null,
         growDays: settled.growDays,
         daysGrown: settled.daysGrown,
         settledDay: settled.settledDay,
@@ -278,17 +286,6 @@ export function toStackAcresUnitSnapshots(
         selfWatering,
         isWatered: !dry,
         seed: dry && isUnwateredSeedRow(row),
-        muckFee: null,
-        permanent: row.permanent,
-        housedIn: row.housedIn,
-        soilSlot: row.soilSlot,
-        mapTx: row.mapTx ?? null,
-        mapTy: row.mapTy ?? null,
-        caredOn: row.caredOn ?? null,
-        careStreak: row.careStreak ?? 0,
-        careBonus: row.careBonus ?? 0,
-        away,
-        feedBonus: row.feedBonus ?? 0,
       };
     }
 
@@ -296,43 +293,32 @@ export function toStackAcresUnitSnapshots(
     const ready = away === null && isStackAcresUnitReady(row, now, day, irrigated, comfort);
     const effective = effectiveStackAcresCycle(row, now, comfort);
     return {
-      id: row.id,
+      ...alive,
       state: ready ? "ready" : hungry ? "hungry" : "working",
-      stock: row.stock,
-      stake: row.stake,
-      yieldQuantity: row.yieldQuantity,
       startedAt: effective.startedAt,
       readyAt: effective.readyAt,
       progress: progressOf(effective.startedAt, effective.readyAt, now.getTime()),
       hungryAt: hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort),
-      thirstyAt: null,
       isWatered: true,
       seed: false,
-      muckFee: null,
-      permanent: row.permanent,
-      housedIn: row.housedIn,
-      soilSlot: row.soilSlot,
-      mapTx: row.mapTx ?? null,
-      mapTy: row.mapTy ?? null,
-      caredOn: row.caredOn ?? null,
-      careStreak: row.careStreak ?? 0,
-      careBonus: row.careBonus ?? 0,
-      away,
-      feedBonus: row.feedBonus ?? 0,
     };
   });
+}
+
+function cropOfSnapshot(unit: StackAcresUnitSnapshot, growDays: number, day: number) {
+  return {
+    bedCrop: unit.stock,
+    growDays,
+    daysGrown: unit.daysGrown ?? 0,
+    settledDay: unit.settledDay ?? day,
+    wateredDay: unit.wateredDay ?? null,
+  };
 }
 
 export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, day: number): StackAcresUnitSnapshot {
   if (unit.state === "mucked") return unit;
   if (unit.growDays != null) {
-    const crop = {
-      bedCrop: unit.stock,
-      growDays: unit.growDays,
-      daysGrown: unit.daysGrown ?? 0,
-      settledDay: unit.settledDay ?? day,
-      wateredDay: unit.wateredDay ?? null,
-    };
+    const crop = cropOfSnapshot(unit, unit.growDays, day);
     const selfWatering = unit.selfWatering === true;
     // Settled to today, the same step a server write takes, so the days read right and a later pass from this
     // snapshot cannot count a turnover twice.
@@ -393,17 +379,7 @@ export function optimisticallyWateredUnit(
 ): StackAcresUnitSnapshot {
   const careBonus = Math.min(CARE_BONUS_CAP, (unit.careBonus ?? 0) + 1);
   if (unit.growDays == null) return { ...unit, state: "working", careBonus };
-  const watered = waterCrop(
-    {
-      bedCrop: unit.stock,
-      growDays: unit.growDays,
-      daysGrown: unit.daysGrown ?? 0,
-      settledDay: unit.settledDay ?? day,
-      wateredDay: unit.wateredDay ?? null,
-    },
-    day,
-    unit.selfWatering === true,
-  );
+  const watered = waterCrop(cropOfSnapshot(unit, unit.growDays, day), day, unit.selfWatering === true);
   return {
     ...unit,
     state: "working",

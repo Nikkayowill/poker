@@ -1,6 +1,6 @@
-export type ActionAttempt<T> = { response: Response; data: T; attempts: number };
+type ActionAttempt<T> = { response: Response; data: T; attempts: number };
 
-export type ActionRetryOptions = {
+type ActionRetryOptions = {
   delaysMs?: readonly number[];
   timeoutMs?: number;
   sleep?: (ms: number) => Promise<void>;

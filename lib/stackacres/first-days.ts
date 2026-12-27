@@ -15,9 +15,9 @@ export const RAY_LETTER: readonly string[] = [
   "Most mornings I'm by the well. Come say hello.",
 ];
 
-export type FirstDaysTask = "letter" | "clear" | "dig" | "plant" | "water" | "pick" | "sell";
+type FirstDaysTask = "letter" | "clear" | "dig" | "plant" | "water" | "pick" | "sell";
 
-export interface FirstDaysItem {
+interface FirstDaysItem {
   readonly id: FirstDaysTask;
   readonly label: string;
   readonly hint: string;

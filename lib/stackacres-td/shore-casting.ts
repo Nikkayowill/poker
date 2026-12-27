@@ -13,10 +13,10 @@ export interface Shore {
   far: number;
 }
 
-export const SHORE_GAP = 20;
+const SHORE_GAP = 20;
 const MIN_WATER = 12;
 const STEP = 4;
-export const SHORE_SEARCH_TILES = 5;
+const SHORE_SEARCH_TILES = 5;
 
 const SIDE_VECTOR: Readonly<Record<CastSide, readonly [number, number]>> = {
   left: [-1, 0],

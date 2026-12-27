@@ -29,7 +29,7 @@ export function dogSquares(dogs: readonly GuardDog[], exceptId: string | null = 
   return squares;
 }
 
-export type DogPlacementProblem = HerdPlacementProblem | "full";
+type DogPlacementProblem = HerdPlacementProblem | "full";
 
 export const DOG_PLACEMENT_MESSAGES: Record<DogPlacementProblem, string> = {
   off_yard: "Your dog goes on open grass in the yard.",

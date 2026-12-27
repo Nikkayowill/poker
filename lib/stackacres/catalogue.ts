@@ -75,7 +75,7 @@ export type SeedStock = Partial<Record<StackAcresCrop, number>>;
 
 export const STACKACRES_SEED_BAGS_PER_PURCHASE = 20;
 
-export interface StackAcresStockDef {
+interface StackAcresStockDef {
   label: string;
   seedCost: number;
   durationMs: number;
@@ -179,7 +179,7 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
   },
 };
 
-export interface StackAcresMarketAnimalDef {
+interface StackAcresMarketAnimalDef {
   feederLabel: string;
   baseWeight: number;
   maxFeedWeight: number;
@@ -201,7 +201,7 @@ export function marketAnimalPrice(stock: StackAcresMarketLivestock, weight: numb
   return weight * STACKACRES_MARKET_ANIMALS[stock].pricePerWeight;
 }
 
-export interface StackAcresFeedDef extends StackAcresShopLock {
+interface StackAcresFeedDef extends StackAcresShopLock {
   label: string;
   cost: number;
   servings: number;
@@ -247,7 +247,7 @@ export function stackacresCapacityPrice(stock: StackAcresLivestock): number {
   return STACKACRES_CAPACITY_PRICE[stock];
 }
 
-export const STACKACRES_CAPACITY_MATERIALS: Readonly<Record<StackAcresLivestock, readonly MaterialCost[]>> = {
+const STACKACRES_CAPACITY_MATERIALS: Readonly<Record<StackAcresLivestock, readonly MaterialCost[]>> = {
   hen: [{ item: "wood", quantity: 5 }],
   pig: [{ item: "wood", quantity: 10 }],
   cattle: [{ item: "wood", quantity: 15 }],

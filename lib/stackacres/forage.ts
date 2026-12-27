@@ -36,7 +36,7 @@ export function freshForageNodeState(): ForageNodeState {
   return { picks: 0, pickedAt: null };
 }
 
-export function forageNodeReadyAt(state: ForageNodeState): number | null {
+function forageNodeReadyAt(state: ForageNodeState): number | null {
   if (state.pickedAt === null) return null;
   const picked = Date.parse(state.pickedAt);
   return Number.isFinite(picked) ? picked + FORAGE_REGROW_MS : null;
@@ -47,14 +47,14 @@ export function isForageNodeReady(state: ForageNodeState, now: Date): boolean {
   return readyAt === null || readyAt <= now.getTime();
 }
 
-export function forageNodeRespawnProgress(state: ForageNodeState, now: Date): number | null {
+function forageNodeRespawnProgress(state: ForageNodeState, now: Date): number | null {
   if (state.pickedAt === null) return null;
   const picked = Date.parse(state.pickedAt);
   if (!Number.isFinite(picked)) return 1;
   return Math.min(1, Math.max(0, (now.getTime() - picked) / FORAGE_REGROW_MS));
 }
 
-export interface ForagePickResult {
+interface ForagePickResult {
   readonly nextState: ForageNodeState;
   readonly berries: number;
 }

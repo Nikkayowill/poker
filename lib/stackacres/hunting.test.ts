@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "./world";
+import { seededRandom } from "./random";
 import { NO_SKILL_XP, xpForLevel } from "./skills";
 import {
   HUNTING_XP,

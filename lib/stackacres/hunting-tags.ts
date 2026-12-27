@@ -4,7 +4,7 @@ export const HUNTING_TAG_PRICE = 50;
 
 export const HUNTING_TAGS_PER_WEEK = 3;
 
-export const GAME_DAYS_PER_WEEK = 7;
+const GAME_DAYS_PER_WEEK = 7;
 
 export function gameWeekOf(gameDay: number): number {
   const day = Number.isFinite(gameDay) ? Math.max(1, Math.trunc(gameDay)) : 1;

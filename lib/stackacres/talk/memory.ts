@@ -2,7 +2,7 @@
 
 const SEEN_MAX = 40;
 
-export interface TalkMemory {
+interface TalkMemory {
   talks: number;
   lastDay: number | null;
   seen: readonly string[];

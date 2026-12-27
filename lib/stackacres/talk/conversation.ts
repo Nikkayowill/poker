@@ -9,7 +9,7 @@ export interface Turn {
   done: boolean;
 }
 
-export const ASK_LABELS: Readonly<Record<Topic, string>> = {
+const ASK_LABELS: Readonly<Record<Topic, string>> = {
   general: "How are you?",
   needs: "Need anything?",
   town: "What's new?",

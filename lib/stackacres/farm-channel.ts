@@ -5,7 +5,7 @@
 
 export const FARM_CHANGED = "STACKACRES_FARM_CHANGED";
 
-export interface FarmChangedEvent {
+interface FarmChangedEvent {
   v: number;
   revision: number;
 }

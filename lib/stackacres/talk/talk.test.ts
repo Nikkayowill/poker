@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { FRESH_REVIVAL } from "../revival";
-import { seededRandom } from "../../stackacres-td/npc-routine";
+import { seededRandom } from "../random";
 import { Conversation } from "./conversation";
 import { afterTalk, FRESH_MEMORY, recall, remember } from "./memory";
 import { PEOPLE } from "./people";

@@ -50,7 +50,7 @@ export function wantedForLine(item: MachineItemId): string | null {
   return labels.length > 0 ? `For: ${labels.join(", ")}` : null;
 }
 
-export interface RecipeIngredient {
+interface RecipeIngredient {
   item: MachineItemId;
   need: number;
   have: number;

@@ -88,7 +88,7 @@ export function costSummary(cost: { lines: readonly BuildLine[] }): string {
   return cost.lines.map((line) => `${line.need.toLocaleString()} ${line.label}`).join(" + ");
 }
 
-export function shortLines(cost: { lines: readonly BuildLine[] }): BuildLine[] {
+function shortLines(cost: { lines: readonly BuildLine[] }): BuildLine[] {
   return cost.lines
     .filter((line) => !line.met)
     .sort((a, b) => a.have / a.need - b.have / b.need);

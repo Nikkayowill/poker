@@ -93,17 +93,6 @@ export function sameLook(a: FarmerLook, b: FarmerLook): boolean {
   return lookKey(a) === lookKey(b);
 }
 
-export function withBody(look: FarmerLook, body: WardrobeBody, catalogue: WardrobeCatalogue): FarmerLook {
-  const picks = { ...look.picks };
-  for (const slot of WARDROBE_SLOTS) {
-    const current = picks[slot].item ? wardrobeItem(catalogue, picks[slot].item!) : null;
-    if (!current || current.bodies.includes(body)) continue;
-    const first = itemsFor(catalogue, slot, body).find((item) => item.price === null);
-    picks[slot] = OPTIONAL_SLOTS.includes(slot) || !first ? { item: null, colour: null } : { item: first.id, colour: first.colours[0] ?? null };
-  }
-  return { body, picks };
-}
-
 export function withItem(look: FarmerLook, slot: WardrobeSlot, item: WardrobeItem | null): FarmerLook {
   const colour = look.picks[slot].colour;
   const pick: WardrobePick = item
@@ -116,11 +105,11 @@ export function withColour(look: FarmerLook, slot: WardrobeSlot, colour: string)
   return { ...look, picks: { ...look.picks, [slot]: { ...look.picks[slot], colour } } };
 }
 
-export function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeState {
+function startingWardrobe(catalogue: WardrobeCatalogue): FarmerWardrobeState {
   return { look: catalogue.defaultLook, outfits: Array.from({ length: OUTFIT_SLOTS }, () => null) };
 }
 
-export function wearableLook(look: FarmerLook, catalogue: WardrobeCatalogue, owned: ReadonlySet<string>): FarmerLook {
+function wearableLook(look: FarmerLook, catalogue: WardrobeCatalogue, owned: ReadonlySet<string>): FarmerLook {
   const picks = { ...look.picks };
   for (const slot of WARDROBE_SLOTS) {
     const id = picks[slot].item;

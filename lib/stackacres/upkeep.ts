@@ -8,7 +8,7 @@ import { stackacresExchangeDay } from "./exchange";
 
 export const STACKACRES_UPKEEP_FREE_PLOTS = 3;
 
-export const STACKACRES_UPKEEP_BASE_FEE = 25;
+const STACKACRES_UPKEEP_BASE_FEE = 25;
 
 export const STACKACRES_UPKEEP_EXPONENT = 1.5;
 

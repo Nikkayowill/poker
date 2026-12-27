@@ -17,11 +17,11 @@ export function tillShareLabel(): string {
 
 export const DOWN_PAYMENT_CHOICES: readonly number[] = [0, 10_000, 25_000, 50_000, 75_000];
 
-export const OWNER_VISIT_DAYS: readonly number[] = [2, 5];
-export const OWNER_VISIT_FROM_HOUR = 10;
-export const OWNER_VISIT_TO_HOUR = 15;
+const OWNER_VISIT_DAYS: readonly number[] = [2, 5];
+const OWNER_VISIT_FROM_HOUR = 10;
+const OWNER_VISIT_TO_HOUR = 15;
 
-export interface LoanTerms {
+interface LoanTerms {
   readonly down: number;
   readonly borrowed: number;
   readonly interest: number;

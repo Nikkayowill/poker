@@ -39,7 +39,7 @@ export function greenhousePoint(site: GreenhouseSite, dx: number, dy: number, ti
   return { x: site.tx * tile + dx, y: site.ty * tile + dy };
 }
 
-export type GreenhouseProblem = "ground" | "building" | "bed" | "fence" | "animal" | "farmer" | "door";
+type GreenhouseProblem = "ground" | "building" | "bed" | "fence" | "animal" | "farmer" | "door";
 
 export const GREENHOUSE_PROBLEM_MESSAGES: Readonly<Record<GreenhouseProblem, string>> = {
   ground: "The Greenhouse goes on open grass in the yard.",

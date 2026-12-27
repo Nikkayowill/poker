@@ -4,9 +4,9 @@ import type { StackAcresStock } from "./catalogue";
 import { isHomesteadHoeableMapTile, isWildMapTile } from "./hoeable";
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "./far-field-ground";
 
-export const HERD_STOCK = ["pig", "cattle", "hog", "steer"] as const;
+const HERD_STOCK = ["pig", "cattle", "hog", "steer"] as const;
 
-export type HerdStock = (typeof HERD_STOCK)[number];
+type HerdStock = (typeof HERD_STOCK)[number];
 
 export function isHerdStock(stock: StackAcresStock): stock is HerdStock {
   return (HERD_STOCK as readonly StackAcresStock[]).includes(stock);

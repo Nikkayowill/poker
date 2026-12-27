@@ -1,63 +1,23 @@
 /* Everything before you sit down. */
 
-/* The signed-in hub. Was a two-column marketing split with a decorative
-   mini-table beside a name field, which read as a SaaS signup rather than a
-   game. It is now a single scrollable column of tiles -- the shape a PWA
-   home screen wants on a phone, and the same shape widened on a desktop. */
+/* The signed-in hub. */
 .lobby {
   width: min(920px, calc(100% - 32px));
-  /* Header height and top inset both, or the page runs exactly that far past
-     the bottom of the screen. --lobby-header-h is the one place the number
-     lives (01-tokens.css); env() is what .lobby-header adds to itself. */
   height: calc(100svh - var(--lobby-header-h) - var(--safe-top));
   overflow-y: auto;
-  /* The y-axis being auto computes the x-axis to auto too, so any child
-     wider than the column turned the whole lobby into a horizontal pan on
-     a phone swipe. Clip it: nothing in the lobby is meant to scroll
-     sideways. */
   overflow-x: hidden;
   overscroll-behavior-y: contain;
   margin: 0 auto;
   padding: 34px 0 calc(40px + var(--safe-bottom));
 }
 
-/* The signed-in hub gets the same brand light as the signed-out page.
-   Without this, signing in walked a player from a purple/gold room into a
-   flat green-black one, which reads as two different products rather than
-   two screens of one. The tiles themselves keep their own artwork.
-
-   Painted on .lobby-hub rather than .lobby so it cannot reach the table
-   screen, and left off .app-root for the same reason -- the felt was out of
-   scope for this pass. */
+/* The signed-in hub gets the same brand light as the signed-out page. */
 .lobby-hub::before {
   content: "";
-  /* Fixed and full-viewport, not a background on .lobby-hub itself: that
-     element is the 920px content column, so painting the gradient on it drew
-     two hard vertical seams down the page where the wash stopped. Fixed also
-     means the light stays put while the tiles scroll under it, matching
-     .account-entry-page. z-index -1 keeps it behind the tiles and their
-     artwork; nothing here has a transform, so `fixed` really is the
-     viewport. */
-  /* Back to a plain `inset: 0` after a spell at `bottom: -140px`. That
-     overshoot was one of the twelve attempts at the violet band along the
-     bottom edge of the installed PWA, on the theory that this wash was
-     stopping short of the real screen. It shipped, and the band did not
-     move.
-
-     It also actively fights the thing that does work. --room-floor-fade
-     (01-tokens.css) lands the room on --brand-ink before its own bottom
-     edge, so the seam closes by colour rather than by reach -- but the fade
-     is positioned against THIS BOX, and a box hanging 140px below the
-     viewport puts its landing 140px off-screen where nobody can see it.
-     Every box that paints the room has to be the viewport for the fade to
-     line up, so this one is again. */
   position: fixed;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  /* The stack itself is --brand-room in 01-tokens.css: the collection and
-     leaderboard shells light themselves the same way (02-app-shell.css), and
-     three copies of five gradient layers is three things to drift. */
   background: var(--brand-room);
 }
 
@@ -70,17 +30,6 @@
   letter-spacing: .25em;
   text-transform: uppercase;
 }
-
-
-
-
-
-
-
-
-
-
-
 
 .secondary-action {
   display: inline-flex;
@@ -105,21 +54,10 @@
   background: rgba(182, 166, 219,.13);
 }
 
-
-
-
-
-
-
-
 .primary-action {
   border: 0;
   border-radius: var(--radius-control);
   color: #1c1305;
-  /* The same bright gold sheen every other primary action in the chrome now
-     carries -- .account-primary-action (sign-in), .mshell-primary (the
-     phone Play tab's Take a seat). This one was still on the old, flatter
-     khaki gradient it wore before that pass. */
   background: linear-gradient(152deg, #ffe08f 0%, var(--brand-gold-light) 38%, var(--brand-gold) 74%, #a8760c 100%);
   font-weight: 750;
   cursor: pointer;
@@ -143,57 +81,11 @@ button:disabled { cursor: wait; opacity: .62; }
   font-size: 12px;
 }
 
+/* Signed-out entry: the sign-in form, standing on the room's own light. Do not rename
+   .account-entry-page, and do not rename the "Play as guest" button: ten e2e specs open the app
+   through exactly those two. */
 
-
-
-
-
-
-
-
-
-
-
-/* ===========================================================================
-   Signed-out entry: the sign-in form, standing on the room's own light.
-   See components/auth/account-entry-card.tsx.
-
-   The landing page that used to run under it -- games, features, offer, CTA,
-   site footer -- is gone, and so is the card the form sat in. What that
-   block's two rules below still govern is the form itself.
-
-   Two things changed together here and neither works without the other.
-
-   1. BORDERLESS. Every surface in this block used to be a 1px hairline box --
-      the card, each feature, the CTA, the offer pill, the social buttons, the
-      inputs. Nine near-identical rgba(255,255,255,.09) rectangles stacked
-      down one page is the single loudest "generic template" tell there is.
-      Separation now comes from three things that are not borders: a lifted
-      background fill, a real shadow, and space. A hairline appears in exactly
-      one place below -- the faded "or" rule inside .entry-divider -- because
-      that is a divider between two things rather than an outline around one.
-
-      The consequence to keep in mind when editing: a surface that reads as a
-      surface *only* because of its border will vanish once you delete the
-      border. Every fill below was raised to carry that weight on its own.
-
-   2. BRAND. Purple, red and gold, from --brand-* in 01-tokens.css, sampled
-      off the logo itself. Scope is the chrome only: the felt is still green,
-      because the table was explicitly out of scope for this pass. Nothing in
-      this block should be reached for from 05-09/16/17/99.
-
-   Do not rename .account-entry-page, and do not rename the "Play as guest"
-   button: ten e2e specs open the app through exactly those two.
-   =========================================================================== */
-
-/* One stable account surface is kept on screen while Supabase restores a
-   session. Only its controls and copy update, so a remembered cookie cannot
-   flash the promotional lobby before replacing it with another layout. */
-/* It still owns its own scroll, and it still has to: .app-root is
-   overflow:hidden (the game screen must never scroll the document), which
-   would otherwise clip a short viewport's form instead of letting it scroll.
-   The page is the form and nothing else now -- see the note in
-   components/auth/account-entry-card.tsx on what came off it. */
+/* One stable account surface is kept on screen while Supabase restores a session. */
 .account-entry-page {
   position: relative;
   z-index: 1;
@@ -201,11 +93,6 @@ button:disabled { cursor: wait; opacity: .62; }
      and the navbar. Keep the form in its own layer above that shared paint. */
   isolation: isolate;
   width: 100%;
-  /* No header sits above this page any more (see poker-app.tsx -- the lobby
-     nav bar only mounts once entryComplete, and this page is only ever
-     rendered before that), so it owns the full viewport rather than the
-     `100vh - header` arithmetic .lobby still needs. --safe-top used to be
-     cleared by the header's own padding; this page clears it itself now. */
   height: 100svh;
   overflow-y: auto;
   /* Same guard as .lobby: the backstop that keeps the next wide child from
@@ -216,82 +103,25 @@ button:disabled { cursor: wait; opacity: .62; }
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* 148px clears the status bar/notch with real room to spare and reads as
-     "centered in the upper half" rather than pinned to the top edge -- see
-     the note above .entry-hero on why the avatars don't move with this. */
-  /* 80px flat, where this was `120px + safe-bottom` while .entry-footer
-     floated over the page. The footer is in flow now and brings its own
-     ~40px (14 pad + a 12px row + its own 14px floor) plus the safe-area
-     strip, so the space under the card is unchanged and the card stays
-     centred where it was tuned. Move the two together or the form shifts. */
+  /* 148px clears the status bar/notch with real room to spare and reads as "centered in the upper
+     half" rather than pinned to the top edge -- see the note above .entry-hero on why the avatars
+     don't move with this. */
   padding: calc(148px + var(--safe-top)) 16px 80px;
   /* Transparent so the shell-level ceiling remains one continuous surface. */
   background: transparent;
-
-  /* The form's own surfaces, overridden for this page only.
-     Every filled control here reads --brand-surface, which is a 5.5% white
-     wash tuned to sit on an opaque card. With the card gone that wash is a
-     ghost with stars showing through the middle of a password field, so the
-     two tokens are redefined locally: same roles, same call sites, an ink
-     base under them so a field reads as a field. Scoped to this rule, so
-     nothing else in the chrome moves. */
   --brand-surface: rgba(14, 18, 26, .74);
   --brand-surface-2: rgba(22, 28, 39, .86);
 }
 
-/* ---------------------------------------------------------------------------
-   The ceiling.
-
-   Lying on the floor of a casino looking up: two chandeliers thrown far out
-   of focus, house spots as a star field, and a few bokeh orbs drifting across
-   in front of them. Fixed to the viewport and z-index -1, so it stays put
-   while the form scrolls over it.
-
-   Three rules this is built to, all of which are easy to lose in a "make the
-   background nicer" edit:
-
-   1. SUBTLE. The brightest star is .85 white at one pixel and the brightest
-      orb is .10 alpha. This sits behind a login form; anything that competes
-      with the field labels has failed at its job regardless of how it looks
-      on its own. Subtle is not the same as absent, though: the first pass of
-      this was tuned in the file and rendered as flat black, so every value
-      here was set against a real 1440x900 screenshot.
-   2. DETERMINISTIC. Every position is a written number and every star field
-      is a tiled gradient. No canvas, no JS, no Math.random() -- the same
-      contract lib/scene holds presentation to, for the same reason: a sky
-      nobody can screenshot twice is a sky nobody can review.
-   3. CHEAP. Softness comes from gradient falloff, never filter: blur(). A
-      blurred element forces an intermediate layer per paint, and there are
-      five orbs; radial-gradient costs nothing and looks the same at this
-      opacity.
-   --------------------------------------------------------------------------- */
+/* The ceiling. Softness comes from gradient falloff, never filter: blur(). */
 .entry-sky {
-  /* `inset: 0`, not the `bottom: -140px` this carried briefly -- see the
-     matching note on .lobby-hub::before above. --room-floor-fade is
-     positioned against this box, so a box that hangs below the viewport
-     hides its own landing off-screen. */
   position: fixed;
   inset: 0;
   z-index: 0;
   overflow: hidden;
   pointer-events: none;
-  /* Chandelier purple at the left, gold at the right, a trace of red high up,
-     and a pool of shade over the middle where the form stands -- a room is
-     darkest directly under the person looking up, and that shade is what
-     keeps the star field from running through the type.
-
-     That shade is deliberately narrow and mild: at the first pass's 900x620
-     and .82 it swallowed the entire star field on a 1440 render and the sky
-     read as flat black. It is sized to the form's column, not to the page. */
   background: var(--entry-room, var(--brand-room));
 }
-
-/* Two star fields rather than one, because depth is the whole illusion: the
-   far field is dense, dim and small-tiled, the near field is sparse, brighter
-   and tiled twice as wide, and they breathe on different periods so the sky
-   never pulses as a single sheet. Percentage stops inside a tiled background
-   resolve against the tile, so the same handful of gradients repeats without
-   ever landing on a visible grid. */
 .entry-sky::before,
 .entry-sky::after {
   content: "";
@@ -302,11 +132,9 @@ button:disabled { cursor: wait; opacity: .62; }
   background-repeat: repeat;
 }
 
-/* Sizes are in px on a radial-gradient whose stop then fades to transparent,
-   so the drawn dot is smaller than the number: a "1px" star was under half a
-   device pixel of visible ink and rendered as nothing at all on the first
-   pass. These are the values that actually show up on a 1440 render -- check
-   any change to them on one, not in the file. */
+/* Sizes are in px on a radial-gradient whose stop then fades to transparent, so the drawn dot is
+   smaller than the number: a "1px" star was under half a device pixel of visible ink and rendered
+   as nothing at all on the first pass. */
 .entry-sky::before {
   background-image:
     radial-gradient(2px 2px at 8% 14%, rgba(255, 255, 255, .80), transparent 64%),
@@ -336,9 +164,7 @@ button:disabled { cursor: wait; opacity: .62; }
   animation: entry-twinkle 9s ease-in-out infinite alternate-reverse;
 }
 
-/* Bokeh. Big, soft, almost not there -- the light between you and the
-   ceiling, not another light source. Each orb is one radial-gradient with a
-   long falloff, so it has no edge to catch the eye. */
+/* Bokeh. */
 .entry-orb {
   position: absolute;
   border-radius: var(--radius-round);
@@ -347,11 +173,7 @@ button:disabled { cursor: wait; opacity: .62; }
   will-change: transform;
 }
 
-/* Five hand-placed orbs. Sizes and periods are deliberately coprime-ish so
-   the group never resynchronises into a visible pulse; the two gold ones sit
-   under the gold chandelier at the right and the purple ones under the
-   purple at the left, because a bokeh orb is out-of-focus light from a lamp
-   that is actually there. */
+/* Five hand-placed orbs. */
 .entry-orb:nth-child(1) {
   left: 6%; top: 62%; width: 260px; height: 260px;
   background: radial-gradient(circle, rgba(155, 63, 240, .20), transparent 70%);
@@ -382,9 +204,7 @@ button:disabled { cursor: wait; opacity: .62; }
   animation-delay: -33s;
 }
 
-/* One loop for every orb: rise, wander sideways, fade in and out again. It
-   starts and ends at the same transform *and* at zero opacity, so the restart
-   is invisible and no orb ever pops. */
+/* One loop for every orb: rise, wander sideways, fade in and out again. */
 @keyframes entry-drift {
   0%   { opacity: 0; transform: translate3d(0, 0, 0) scale(1); }
   18%  { opacity: 1; }
@@ -398,53 +218,16 @@ button:disabled { cursor: wait; opacity: .62; }
   to   { opacity: .82; }
 }
 
-/* The sky is decoration and nothing else, so it is the first thing to stop
-   moving. The star fields hold a mid opacity rather than their animated
-   extremes; the orbs would otherwise sit at the keyframe's 0% opacity and
-   vanish, so they are pinned visible instead. */
+/* The sky is decoration and nothing else, so it is the first thing to stop moving. */
 @media (prefers-reduced-motion: reduce) {
   .entry-sky::before { animation: none; opacity: .5; }
   .entry-sky::after { animation: none; opacity: .62; }
   .entry-orb { animation: none; opacity: 1; }
 }
 
-/* ---------------------------------------------------------------------------
-   The centerpiece: three seat-art regulars, standing behind the form.
-
-   Tuned for mobile portrait, which is the actual target. Positioned
-   independently of .account-entry-page's own padding-top on purpose (Kayo's
-   call, 2026-08-29: the logo/heading sit lower now, the cast does not move
-   with them) -- at the tall end of the phone range this reads as a lineup
-   standing above the form with a gap rather than the original "peeking up
-   from behind the logo" design, and at the short end (iPhone SE, ~667px)
-   they still overlap it, both by the same fixed geometry below. Costs no
-   extra vertical scroll budget either way, since it's absolutely positioned
-   out of flow (see the note on the form's own tight budget above
-   .account-entry-card h1). Faded out toward the bottom by a mask rather than
-   clipped to a hard box, so this works against any character's own crop
-   without needing per-character tuning. Sits behind .account-entry-card in
-   the stacking order via plain DOM order (see entry-hero.tsx), same tier as
-   .entry-sky.
-   --------------------------------------------------------------------------- */
+/* The centerpiece: three seat-art regulars, standing behind the form. */
 .entry-hero {
   position: absolute;
-  /* Dropped low enough that the wordmark's own top edge sits inside the
-     mask's fade band (60-90% of this box's height, see .entry-hero-center-
-     img/.entry-hero-side below) -- the logo grazes the characters' chins
-     rather than sitting in the gap under them (Kayo's call, 2026-08-29).
-     .account-entry-card is centred by `margin: auto 0` on the available
-     space below this page's own padding-top, not pinned to it, so exactly
-     where the wordmark lands still shifts with viewport height -- this is
-     tuned against a real 1440x900 render, the .account-entry-card > h1
-     budget note's own reference size, not guessed. The 600px-and-under
-     override just below re-tunes the same graze against 390x844, the
-     actual target.
-
-     + var(--safe-top): the 112px alone was tuned against a render with no
-     notch/status-bar inset simulated, so on a real phone (Dynamic Island,
-     notch, or just a tall Android status bar) the cast's heads landed
-     under -- on some devices touching -- the status bar itself. 0px on
-     anything without an inset, so this is a no-op everywhere else. */
   top: calc(112px + var(--safe-top));
   left: 50%;
   transform: translateX(-50%);
@@ -467,31 +250,9 @@ button:disabled { cursor: wait; opacity: .62; }
   filter: blur(6px);
 }
 
-/* The three plates share one fade mask and one bottom baseline (align-items:
-   flex-end) so they read as a lineup standing at the same rail, the same
-   read the racetrack seats themselves are built on. The centre plate paints
-   above the two flanks (z-index) and overlaps them by a negative margin,
-   which is what makes the flanks read as *behind* the centre rather than
-   three cutouts in a row.
-
-   Each slot is a fixed width with object-fit: contain, not width:auto off
-   the image's own aspect ratio. The roster's boxes are not uniform (a bust
-   crop and a fuller-body crop sit side by side at very different aspect
-   ratios), and sizing a plate off its own box the first time around put the
-   three at visibly uneven widths and made the trio read as lopsided rather
-   than a lineup -- a fixed slot is what keeps them evenly spaced no matter
-   which three characters end up here.
-
-   contain still means the two flanks only render at genuinely matching
-   size ("mirrored depth") when their own aspect ratios are reasonably
-   close to each other -- contain fits to whichever dimension binds first,
-   so a much squarer crop paired with a much taller one will size-fit the
-   box differently even though the box itself is identical (this is what
-   went wrong pairing character4 with the old, much-squarer character15:
-   she rendered visibly smaller/further back at the same box). Picking the
-   two flank characters' `box` aspect ratios (`lib/scene/seat-art.generated
-   .ts`) within roughly the same range as each other is therefore part of
-   choosing a trio here, not just "any three characters." */
+/* The three plates share one fade mask and one bottom baseline (align-items: flex-end) so they
+   read as a lineup standing at the same rail, the same read the racetrack seats themselves are
+   built on. */
 .entry-hero-cast {
   position: absolute;
   inset: 0;
@@ -509,28 +270,7 @@ button:disabled { cursor: wait; opacity: .62; }
 
 .entry-hero-side { object-fit: contain; animation: entry-hero-sway 31s ease-in-out infinite; }
 
-/* All three take contain, the centre included. It took cover for two
-   passes and that is what kept cutting his head: this box is always wider
-   in proportion than a full-length plate, so cover binds on width and
-   spills 16px (393x852) to 42px (a 700px window) off the vertical at every
-   phone height. Moving object-position only chose which edge lost it --
-   `bottom center` took the crown, `center` took some crown and some of the
-   cards in his hands, which also broke the shared bottom rail this lineup
-   is built on.
-
-   cover was picked for a centrepiece that has since been replaced: Kayo's
-   own supplied art, a squarer bust crop that really did render small under
-   contain. character25 is 430x712, near enough the flanks' own proportions,
-   so contain crops nothing and he still dominates on height alone (100% to
-   their 82%) plus the z-index and negative margins. If a future centre is a
-   square bust crop again, grow this slot rather than going back to cover.
-
-   Split into a wrapper (.entry-hero-center, positioned/swayed) and the
-   image itself (.entry-hero-center-img, sized/masked/cropped): the chain
-   glints below need to sway with him, not independently, so the sway
-   animation has to live on something that also parents the glints -- an
-   <img> can't have children, so the portrait moved into a wrapper div
-   rather than the glints trying to track its position from outside it. */
+/* All three take contain, the centre included. */
 .entry-hero-center {
   position: relative;
   z-index: 2;
@@ -555,24 +295,11 @@ button:disabled { cursor: wait; opacity: .62; }
   width: 34%;
   height: 82%;
   opacity: .82;
-  /* Off-phase from the centre and from each other -- three plates swaying
-     in lockstep reads as one rigid unit; staggered, each reads as its own
-     small idle motion. */
   animation-delay: -9s;
 }
 
 .entry-hero-side-left { margin-right: -4%; animation-duration: 34s; animation-delay: -4s; }
 .entry-hero-side-right { margin-left: -4%; }
-
-/* Slow and off-centre on purpose -- this is idle atmosphere behind a login
-   form, not a mascot waving -- but four stops rather than two, so the path
-   is a gentle loop (a gathers a touch of sideways drift as it rises, drifts
-   back as it falls) rather than a single up-and-back-down tick. Amplitude
-   is still small: 9px and about a degree at its widest. The flanks' own
-   transform already carries a mirror (set inline per-character, see
-   entry-hero.tsx) -- this keyframe only adds translate/rotate on top of it,
-   never replaces it, since a plain `transform` here would clobber the flip
-   rather than compose with it. */
 @keyframes entry-hero-sway {
   0%   { translate: 0 0; rotate: -.7deg; }
   25%  { translate: 2px -5px; rotate: -.1deg; }
@@ -580,31 +307,6 @@ button:disabled { cursor: wait; opacity: .62; }
   75%  { translate: -2px -5px; rotate: .1deg; }
   100% { translate: 0 0; rotate: -.7deg; }
 }
-
-/* Sparkle off the chain -- glints that spawn near the necklace in the
-   centre portrait and drift upward as they catch light, parented by
-   .entry-hero-center rather than .entry-hero-cast so they inherit his sway
-   transform exactly instead of drifting out of sync with him. Deliberately
-   NOT masked like the portrait under it (see .entry-hero-center-img's
-   fade) -- these are meant to pop.
-
-   The rise is doing real work, not just decoration: .entry-hero is a
-   sibling of .account-entry-card, and .account-entry-card paints after it
-   in the DOM, so nothing inside .entry-hero -- however high its own
-   internal z-index -- can paint above the wordmark logo's own stacking
-   context. Verified against a real render: a glint sitting still at the
-   chain's own real pixels (roughly 67-80% down the portrait) landed
-   directly behind the logo, invisible for its entire life. Spawning there
-   anyway and drifting up ~15% of the box height means each one is only
-   briefly behind the wordmark near birth and spends most of its life
-   rising through the clear collar/jaw gap above it -- "sparkle coming off
-   the chain" stays literal instead of just starting higher than the chain
-   actually is. Restructuring the stacking order to let these paint above
-   the logo outright is a bigger change than four glints justify.
-
-   An 8-point sparkle (a diamond crossed with a plus, via clip-path) rather
-   than the soft round dots .entry-sky/.entry-hero's own ambient sparkle
-   uses -- a glint off metal reads as a hard flare, not a blurred star. */
 .entry-hero-glint {
   position: absolute;
   width: 13px;
@@ -620,24 +322,12 @@ button:disabled { cursor: wait; opacity: .62; }
 .entry-hero-glint-2 { left: 60%; top: 71%; animation-delay: -1s; animation-duration: 4.1s; }
 .entry-hero-glint-3 { left: 47%; top: 78%; width: 10px; height: 10px; animation-delay: -2.1s; animation-duration: 3.3s; }
 .entry-hero-glint-4 { left: 54%; top: 76%; width: 9px; height: 9px; animation-delay: -3s; animation-duration: 3.9s; }
-
-/* Spawn small at the chain, pop bright as it lifts clear of the logo, fade
-   out still rising -- a spark drifting up and away, not a thing that
-   breathes in place like the ambient stars do. ease-in on the whole
-   animation (set on .entry-hero-glint above) backloads the rise so the
-   climb reads as launched rather than floated. */
 @keyframes entry-hero-glint {
   0%   { opacity: 0; transform: translateY(0) scale(.3) rotate(0deg); }
   18%  { opacity: 1; transform: translateY(-6px) scale(1) rotate(10deg); }
   65%  { opacity: .85; transform: translateY(-26px) scale(.75) rotate(22deg); }
   100% { opacity: 0; transform: translateY(-36px) scale(.35) rotate(30deg); }
 }
-
-/* Sparkle around them: the same deterministic two-star-field contract
-   .entry-sky uses (fixed radial-gradient points, entry-twinkle, no canvas,
-   no JS) rather than a third mechanism -- reusing the keyframe, just a
-   tighter/brighter placement since this is the one thing on the screen
-   meant to draw the eye first. */
 .entry-hero::before,
 .entry-hero::after {
   content: "";
@@ -664,18 +354,12 @@ button:disabled { cursor: wait; opacity: .62; }
 @media (prefers-reduced-motion: reduce) {
   .entry-hero-center, .entry-hero-side { animation: none; }
   .entry-hero::before, .entry-hero::after { animation: none; opacity: .7; }
-  /* The glints are a flare, not a breathing loop like the stars above --
-     pinned visible rather than mid-fade so reduced motion doesn't leave
-     them stuck at their keyframe's 0% (invisible). */
+  /* The glints are a flare, not a breathing loop like the stars above -- pinned visible rather than
+     mid-fade so reduced motion doesn't leave them stuck at their keyframe's 0% (invisible). */
   .entry-hero-glint { animation: none; opacity: 1; }
 }
 
-/* No card. The form stands on the room's light, so everything that made this
-   a pane of glass -- the fill, the blur, the drop shadow, the radius -- is
-   gone, and the legibility those bought is bought by the pool of shade in
-   .entry-sky and the text shadows below instead.
-   The class name stays: it is the labelled landmark, the e2e suite's column
-   width hangs off it, and the whole form's typography is scoped to it. */
+/* No card. */
 .account-entry-card {
   position: relative;
   isolation: isolate;
@@ -683,31 +367,18 @@ button:disabled { cursor: wait; opacity: .62; }
   border-radius: 0;
   background: none;
   box-shadow: none;
-  /* Deliberately no backdrop-filter: there is no pane to see through, and it
-     would blur the star field into a grey smear exactly where the shade
-     already handles the contrast. */
 }
 
 .entry-head { text-align: center; }
 
 .entry-logo {
   display: block;
-  /* The wordmark is a wide lockup (viewBox ~5.9:1), not the old square
-     badge, so this is a width clamp with height: auto rather than the old
-     94-112px square box -- a badge-sized box would render two words at
-     illegible height. */
   width: clamp(240px, 78vw, 380px);
   height: auto;
   margin: 0 auto 16px;
-  /* No CSS drop-shadow here: the wordmark's own SVG carries a two-colour
-     glow (feGaussianBlur, not filter: drop-shadow) baked into its paths, so
-     a second glow on top of it just muddies the art. */
 }
 
-/* The wordmark as a lit arcade marquee (components/brand/arcade-marquee.tsx).
-   The sign box sits in front of the cast's chins, so they read as standing
-   behind the sign. Padding is kept tight because the form's height budget
-   (see the note above .account-entry-card h1) has almost no room to spare. */
+/* The wordmark as a lit arcade marquee (components/brand/arcade-marquee.tsx). */
 .arcade-marquee {
   position: relative;
   display: flex;
@@ -749,10 +420,8 @@ button:disabled { cursor: wait; opacity: .62; }
 .arcade-marquee-bulbs-right { right: 6px; top: 22px; bottom: 22px; flex-direction: column; }
 .arcade-marquee-bulbs-left { left: 6px; top: 22px; bottom: 22px; flex-direction: column-reverse; }
 
-/* The lit bulb is a layer over the dark one and only its opacity animates,
-   so the chase never repaints. Each bulb starts .25s after the one before it
-   (--bulb is its clockwise index, 36 bulbs x .25s = one 9s lap) and fades
-   rather than snapping, so the light drifts slowly round the sign. */
+/* The lit bulb is a layer over the dark one and only its opacity animates, so the chase never
+   repaints. */
 .arcade-marquee-bulb {
   position: relative;
   width: 5px;
@@ -797,11 +466,7 @@ button:disabled { cursor: wait; opacity: .62; }
   .arcade-marquee-logo g > path { animation: none !important; }
 }
 
-/* Lifted off the sky rather than off a card. The near shadow is the edge that
-   keeps a serif's thin strokes off a star, the far one is the shade the
-   headline casts on the ceiling behind it -- together they do the job the
-   glass pane used to do, and they are why this text stays readable if an orb
-   drifts behind it. The same pairing repeats on every line of type below. */
+/* Lifted off the sky rather than off a card. */
 .account-entry-card h1 {
   margin: 0;
   color: #fff;
@@ -814,13 +479,7 @@ button:disabled { cursor: wait; opacity: .62; }
 .account-entry-card > .entry-head > p:not(.account-entry-status) {
   margin: 6px auto 0;
   max-width: 36ch;
-  /* Two steps brighter than it was on the card. Body copy over a star field
-     needs the contrast the pane used to supply. */
   color: #b3bed2;
-  /* 15px, down from 17: this line is kept deliberately (it is the only copy
-     on the page that says what the product is), and the height for it came
-     out of its own size and the logo/headline above it rather than out of
-     the line itself. See the note on it in account-entry-card.tsx. */
   font-size: 15px;
   line-height: 1.55;
   text-shadow: 0 1px 2px rgba(0, 0, 0, .7), 0 4px 22px rgba(4, 6, 11, .9);
@@ -839,32 +498,19 @@ button:disabled { cursor: wait; opacity: .62; }
   font-size: 15px;
 }
 
-/* Every gap on this page is one notch tighter than it was inside the card.
-   That is not taste: at the old values the form measured 904px against an
-   818px page at 1440x900 and a sign-in screen scrolled on a laptop. Sizes
-   here were cut against that measurement -- if something is added back to
-   this form, re-measure rather than restoring these numbers. */
+/* Every gap on this page is one notch tighter than it was inside the card. */
 .account-entry-actions {
   display: grid;
   gap: 9px;
   margin-top: 13px;
 }
 
-/* A two-way segmented control. Which of the two things the form is about to
-   do is the most consequential fact on this screen, so it gets a control that
-   shows its state rather than a text link that describes it. */
+/* A two-way segmented control. */
 .entry-segment {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 4px;
   padding: 4px;
-  /* Every *button* on this page is one radius, --radius-control, and that is
-     the rule now: the sign-in segment, the submit, Google and guest all match.
-     Which means the track around the segment cannot also be that number --
-     concentric radii want outer = inner + the padding between them, and two
-     boxes sharing a radius across 4px of gap read as two boxes fighting. So
-     the container grows by its own padding rather than the buttons shrinking
-     below the shared value. */
   border-radius: calc(var(--radius-control) + 4px);
   background: var(--brand-surface);
 }
@@ -880,12 +526,6 @@ button:disabled { cursor: wait; opacity: .62; }
   cursor: pointer;
   transition: background var(--duration-slow) ease, color var(--duration-slow) ease;
 }
-
-/* The one saturated fill left on this screen, and it is spent deliberately:
-   which of the two things the form is about to do is the single most
-   consequential fact here, so it gets the fill and the primary button's gold
-   is the only other loud thing on the card. Every other selected/active state
-   in the chrome takes --accent-edge instead. */
 .entry-segment button.is-active {
   color: #fff;
   background: linear-gradient(150deg, var(--brand-purple), var(--brand-purple-deep));
@@ -895,19 +535,11 @@ button:disabled { cursor: wait; opacity: .62; }
 .entry-segment button:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 
 .account-email-form { display: grid; gap: 12px; }
-
-/* No longer a bordered group box wrapping both inputs -- each field is its
-   own filled surface with its own label. */
 .account-email-fields { display: grid; gap: 9px; }
 
 .entry-field { display: grid; gap: 4px; text-align: left; }
 
 .entry-field > span {
-  /* Was #96a3ba -- 3 units off --muted-slate per channel, imperceptible,
-     and --muted-slate is already this same screen's own segmented-control
-     color above and the app's single most-reused muted-text value (see its
-     doc comment in 01-tokens.css). A leftover near-duplicate, not a
-     deliberate step. */
   color: var(--muted-slate);
   font-size: 11px;
   font-weight: 750;
@@ -930,10 +562,8 @@ button:disabled { cursor: wait; opacity: .62; }
   transition: background var(--duration-slow) ease, box-shadow var(--duration-slow) ease;
 }
 
-/* A focus ring, not a border: it exists only while focused, and it is the
-   accessibility floor that removing borders makes non-negotiable. The accent
-   is the line plus the light it throws, which is the same treatment every
-   other focused and selected surface in the chrome now takes. */
+/* A focus ring, not a border: it exists only while focused, and it is the accessibility floor that
+   removing borders makes non-negotiable. */
 .entry-field input:focus {
   background: var(--brand-surface-2);
   box-shadow: 0 0 0 1px var(--accent-line), var(--accent-glow);
@@ -942,9 +572,7 @@ button:disabled { cursor: wait; opacity: .62; }
 .entry-field input::placeholder { color: var(--muted-slate-2); }
 .entry-field input:disabled { opacity: .55; }
 
-/* The password field's own show/hide toggle. Positioned inside the input's
-   filled box rather than beside it -- a bordered mini-button next to a
-   borderless field would be the one bordered control on this whole screen. */
+/* The password field's own show/hide toggle. */
 .entry-field-input { position: relative; }
 .entry-field-input input { padding-right: 44px; }
 
@@ -968,10 +596,8 @@ button:disabled { cursor: wait; opacity: .62; }
 .entry-field-toggle:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 .entry-field-toggle:disabled { opacity: .55; cursor: default; }
 
-/* A text link, not a button styled like one -- this is the one control on
-   the card that deliberately reads as lower-commitment than everything
-   around it. Right-aligned under the password field, where every password
-   manager and browser autofill UI already trains a player to look for it. */
+/* A text link, not a button styled like one -- this is the one control on the card that
+   deliberately reads as lower-commitment than everything around it. */
 .entry-forgot-row {
   display: flex;
   align-items: center;
@@ -1000,8 +626,7 @@ button:disabled { cursor: wait; opacity: .62; }
   font-size: 12px;
 }
 
-/* The remember toggle is a switch now. The old version was a checkbox inside
-   a bordered strip, which was two boxes to say one boolean. */
+/* The remember toggle is a switch now. */
 .account-remember {
   display: flex;
   align-items: center;
@@ -1063,13 +688,7 @@ button:disabled { cursor: wait; opacity: .62; }
 .account-turnstile { display: flex; justify-content: center; }
 .account-turnstile:empty { display: none; }
 
-/* The panel behind the "Continue with Email" toggle. Stays in the DOM at all
-   times (see the component's own comment on why) and animates open/closed by
-   height -- max-height rather than height, since the real height depends on
-   content (the Turnstile widget's own iframe can arrive late) and height
-   can't transition to "auto". The number is a generous ceiling, not a
-   measurement: comfortably past anything this panel ever renders, so the
-   timing reads as this content's own height rather than a fixed box. */
+/* The panel behind the "Continue with Email" toggle. */
 .account-email-panel {
   display: grid;
   gap: 12px;
@@ -1112,14 +731,6 @@ button:disabled { cursor: wait; opacity: .62; }
     filter var(--duration-base) ease;
 }
 
-/* .account-primary-action (gold)/.account-oauth-action/.account-email-toggle
-   (neutral) get their shape, background, and hover/active/disabled states
-   from 55-ante-up-neon.css's shared button recipe now -- the same chamfer/
-   gradient/sheen every other CTA in the chrome wears -- rather than this
-   file's own rounded-corner fill. Only .account-guest-action ("Play as
-   guest", the deliberately unobtrusive third choice) stays on its own
-   transparent-ghost look below. */
-
 .account-guest-action {
   color: #9fadc5;
   background: transparent;
@@ -1131,9 +742,7 @@ button:disabled { cursor: wait; opacity: .62; }
 .account-guest-action:focus-visible,
 .account-email-toggle:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 
-/* The play-money disclosure. Lives in .entry-scroll-footer now (X-style:
-   only legal links are pinned to the bottom bar); that wrapper's own gap
-   handles the spacing, so no top margin here. */
+/* The play-money disclosure. */
 .account-entry-footnote {
   margin: 0 auto;
   max-width: 340px;
@@ -1158,27 +767,12 @@ button:disabled { cursor: wait; opacity: .62; }
   to { transform: rotate(360deg); }
 }
 
-/* ---------------------------------------------------------------------------
-   The footer under the form.
-
-   This block replaces ~500 lines: a two-column PWA panel, a ten-game grid,
-   nine feature cards, an offer line, a closing CTA and a four-column site
-   footer, all of which used to run below the sign-in block. The signed-out
-   screen is the form now, so what is left here is the two things a sign-in
-   page is expected to carry -- how to install the app, and the play-money
-   disclosure -- plus one real address. Deleted rather than hidden: the
-   components went with them (components/auth/landing-sections.tsx and
-   components/pwa/install-cta.tsx), so leaving their styles behind would be
-   500 lines nothing could ever match.
-   --------------------------------------------------------------------------- */
+/* The footer under the form. */
 
 /* The form's column. One measure for the whole page now that there is nothing
    beside it that wants to run wider. */
 .account-entry-page > .account-entry-card {
   width: min(100%, 460px);
-  /* Centres the form in the viewport when it fits and simply lets it scroll
-     when it does not -- `justify-content: center` on the scroller would clip
-     the top of the form off on a short landscape phone instead. */
   margin: auto 0;
   flex: 0 0 auto;
 }
@@ -1203,39 +797,8 @@ button:disabled { cursor: wait; opacity: .62; }
   .account-entry-page > .account-entry-card { margin: 0 0 auto; }
 }
 
-/* The last row on the page: the legal links, nothing else (X-style --
-   content in the middle, "fluff" as the footer). Sibling of
-   .account-entry-card, which carries `margin: auto 0`, so in this flex
-   column the card's auto margins eat the free space and drop this row onto
-   the bottom of the content box without it being positioned at all.
-
-   IT IS IN FLOW ON PURPOSE. DO NOT PIN IT AGAIN. This was
-   `position: fixed; bottom: 0`, and then fixed plus
-   a `translateY` correction once the short-launch workaround landed
-   (PR #328). Both were reported by Kayo as a purple strip eating the links.
-   Measured off the second report (IMG_3212, an installed iOS PWA on a
-   390x844 iPhone, taken after #328 was live): the bar's border-top painted
-   at y=790 and its backing gradient faded in correctly for about 7px, then
-   every pixel below y=797 was flat #150a2b -- the bare `html, body` colour,
-   with no bar over it. y=797 is exactly where this page's own box ends, so
-   the bar was being positioned right and then cut off at the scroller's
-   edge. WebKit clips a `position: fixed` descendant of a scrollable
-   `overflow` ancestor, and .account-entry-page is `overflow-y: auto`. That
-   is also why the lobby's tab pill survived the same correction while this
-   did not -- .lobby-shell is `overflow: hidden`, not a scroller.
-
-   The correction cannot help here. It moves the bar DOWN into the strip,
-   which is further past the clip, so the better the measurement the more of
-   the row disappears. A row in normal flow is inside the box that was doing
-   the clipping, so there is nothing left to clip and nothing to measure.
-
-   No border and no backing gradient any more either: both existed to
-   separate a floating bar from content passing beneath it, and nothing
-   passes beneath it now. .entry-scroll-footer's rule one row up is the only
-   divider down here. The bottom pad still ABSORBS the safe-area strip rather
-   than sitting on top of it (#328's own note, still true and still the
-   reason this row clears a home indicator): the inset already is the
-   clearance, and 14px is only the floor for a device reporting none. */
+/* The last row on the page: the legal links, nothing else (X-style -- content in the middle,
+   "fluff" as the footer). DO NOT PIN IT AGAIN. */
 .entry-footer {
   flex: 0 0 auto;
   width: 100%;
@@ -1243,11 +806,6 @@ button:disabled { cursor: wait; opacity: .62; }
   justify-content: center;
   padding: 14px 16px max(14px, var(--safe-bottom));
 }
-
-/* Everything that used to share the fixed footer with the legal links --
-   install guidance and the play-money disclosure -- now scrolls with the
-   form instead, in its own stack with the same divider-and-gap shape the
-   fixed bar used to carry. */
 .entry-scroll-footer {
   display: grid;
   justify-items: center;
@@ -1274,9 +832,8 @@ button:disabled { cursor: wait; opacity: .62; }
 
 .entry-install svg { flex-shrink: 0; color: var(--brand-gold-light); }
 
-/* The one control down here, so it is the quietest thing that is still
-   unmistakably a button -- and it takes --radius-control like every other
-   button on this page. */
+/* The one control down here, so it is the quietest thing that is still unmistakably a button --
+   and it takes --radius-control like every other button on this page. */
 .entry-install-action {
   display: inline-flex;
   align-items: center;
@@ -1306,18 +863,6 @@ button:disabled { cursor: wait; opacity: .62; }
 
 .entry-support:hover { color: var(--brand-gold-light); }
 .entry-support:focus-visible { outline: 0; box-shadow: var(--brand-focus); border-radius: var(--radius-xs); }
-
-/* One row, three links (Kayo's call): the original four-link version wrapped
-   ragged on a real phone under flex-wrap (3-then-1, the lone fourth link
-   reading as a stray heading rather than the last item of a list), which is
-   why it became a 2-column grid instead -- and the grid then had its own
-   problem, sizing unevenly because "Supporting StackChips" (the longest
-   entry) made one column much wider than the other ("weird 2 column").
-   Dropping Supporting StackChips from this screen specifically (the page
-   itself is untouched -- still linked from /legal, the lobby footer's own
-   destination, see site-footer.tsx) removes both problems at once: three
-   short links comfortably share one flex row on a 390px phone with no wrap
-   and no column to size unevenly in the first place. */
 .entry-legal-links {
   display: flex;
   justify-content: center;
@@ -1348,19 +893,7 @@ button:disabled { cursor: wait; opacity: .62; }
 /* ---------------------------------------------------------------------------
    Signed-in hub tiles. See components/lobby/lobby.tsx.
    --------------------------------------------------------------------------- */
-
-/* The hub's head wears the chrome's two display sizes -- .lobby-kicker over
-   a light serif line -- so signing in is a change of content, not of
-   typeface. (It was written against the signed-out landing page's section
-   head, which has since been deleted; .lobby-kicker is the surviving
-   definition of that pairing.) */
-/* The head is now only a label and a line. The player-name field used to sit
-   directly under the headline -- a 46px empty input as the first thing on the
-   hub, answering a question nobody had asked, on the one screen whose job is
-   "pick your game". It moved into the buy-in modal (.buyin-name in
-   11-panels.css), which is where the name is actually consumed and where a
-   player is already deciding how they sit down; the profile modal's "Display
-   name" was always the durable place to change it. */
+/* The head is now only a label and a line. */
 .hub-head { margin-bottom: clamp(24px, 3.2vw, 34px); }
 .hub-head .lobby-kicker { margin-bottom: 14px; color: #7f8ba4; }
 .hub-head h1 {
@@ -1370,22 +903,7 @@ button:disabled { cursor: wait; opacity: .62; }
 }
 .hub-head .form-error { margin-top: 16px; }
 
-/* The first-run strip. See components/lobby/first-run-strip.tsx.
- *
- * Sits above the rank strip and above the grid, for the same reason the rank
- * strip does: .hub-grid's spans are arithmetic and anything dropped into it
- * reopens the empty cell the arcade panel exists to close. It renders nothing
- * once retired, so it costs a returning player no layout at all -- not even a
- * collapsed one.
- *
- * This is the surface the accent rule was written for. It is the only thing on
- * the hub that is *temporarily* important, so it takes a line and the light
- * that line throws rather than a fill: a violet-filled card at the top of the
- * page would outweigh the Texas Hold'em hero, which is the one thing the hub
- * exists to point at. The left edge is a 2px accent bar rather than a full
- * ring -- a ring around a card is a border, and this chrome does not have
- * those.
- */
+/* The first-run strip. */
 .first-run {
   position: relative;
   margin-bottom: clamp(14px, 2vw, 20px);
@@ -1397,9 +915,7 @@ button:disabled { cursor: wait; opacity: .62; }
   box-shadow: var(--accent-glow);
 }
 
-/* The numbered strip's one accent line. Inset via a pseudo-element rather than
-   border-left so it can stop short of the rounded corners instead of bending
-   around them, and so it adds no width to the box. */
+/* The numbered strip's one accent line. */
 .first-run::before {
   content: "";
   position: absolute;
@@ -1462,9 +978,7 @@ button:disabled { cursor: wait; opacity: .62; }
 .first-run-go:focus-visible,
 .first-run-next:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 
-/* One dash per step, filled up to the current one. Deliberately dashes rather
-   than a continuous bar: the strip has three discrete stops, and a bar would
-   imply a percentage through something continuous. */
+/* One dash per step, filled up to the current one. */
 .first-run-ticks { display: flex; gap: 6px; margin-top: 14px; }
 .first-run-tick {
   flex: 1;
@@ -1480,16 +994,6 @@ button:disabled { cursor: wait; opacity: .62; }
   .first-run-next,
   .first-run-tick { transition: none; }
 }
-
-/* Rank strip.
- *
- * A band between the hub head and the grid, never a grid cell: .hub-grid's
- * spans are arithmetic (see the four-column rules below) and a fifth small tile
- * reopens the empty cell the arcade panel exists to close.
- *
- * Borderless like the rest of the chrome -- a raised fill and space, no
- * hairline. The jewel is the one drawn outline here, since it is artwork and not chrome.
- */
 .rank-strip {
   display: flex;
   align-items: center;
@@ -1543,12 +1047,7 @@ button:disabled { cursor: wait; opacity: .62; }
 .rank-next-chip strong { color: #e2e8f2; font-variant-numeric: tabular-nums; }
 .rank-next-top { padding-left: 11px; color: var(--brand-gold); font-weight: 650; letter-spacing: .06em; }
 
-/*
- * Rank jewels (components/profile/rank-jewel.tsx). `--jewel-glow` is set inline
- * per tier. The glow is a drop-shadow so it follows the cut, not the box. The
- * twinkle is one star whose opacity and scale cycle; GOAT twinkles faster and
- * glows harder. Stopped under prefers-reduced-motion.
- */
+/* * Rank jewels (components/profile/rank-jewel.tsx). */
 .rank-jewel { flex: 0 0 auto; display: block; overflow: visible; }
 .rank-jewel-shine { filter: drop-shadow(0 0 7px color-mix(in srgb, var(--jewel-glow) 70%, transparent)); }
 .rank-jewel[data-tier="goat"].rank-jewel-shine { filter: drop-shadow(0 0 11px var(--jewel-glow)); }
@@ -1648,16 +1147,7 @@ button:disabled { cursor: wait; opacity: .62; }
   .rank-next-chip { padding: 5px 9px 5px 6px; font-size: 10.5px; }
 }
 
-/*
- * Solo earnings: the tracker under the rank strip. Rank counts the wins among
- * exactly these wagers, weighted by band, so it sits directly beneath the tier
- * it explains. `.rank-stack` owns the gap to the hub grid so the strip and the
- * tracker read as one block; the strip's own bottom margin steps down inside it.
- *
- * Borderless like the strip: a raised fill and space. The gauge's five bars
- * carry the share of earned Gold per stake band and the needle marks the
- * average, both in the brand's purple-to-gold so a hard-band player sees gold.
- */
+/* * Solo earnings: the tracker under the rank strip. */
 .rank-stack { margin-bottom: clamp(18px, 2.5vw, 26px); }
 .rank-stack .rank-strip { margin-bottom: 8px; }
 
@@ -1743,20 +1233,9 @@ button:disabled { cursor: wait; opacity: .62; }
   .earnings-gauge { width: auto; }
 }
 
-/*
- * Challenges: a compact door into /challenges, in the same full-width-strip
- * slot below the rank strip -- same "renders nothing until it has something
- * to say" contract, same reasoning about `.hub-grid`'s arithmetic column
- * spans. Used to be the daily/weekly list itself; that moved to
- * components/missions/challenges-floor.tsx for the same reason the arcade
- * catalogue moved out of its hub tile (see arcade-panel.tsx's header) -- the
- * classes below it (.missions-group, .missions-list, .mission-row*) are
- * shared with that page rather than restated there, and with
- * components/achievements/achievements-floor.tsx as well: an achievement row
- * reads the same way a mission row does (title, reward, description,
- * progress bar), so there is nothing achievement-specific to style beyond
- * .mission-row-next below.
- */
+/* * Challenges: a compact door into /challenges, in the same full-width-strip slot below the rank
+   strip -- same "renders nothing until it has something to say" contract, same reasoning about
+   `.hub-grid`'s arithmetic column spans. */
 .missions-panel {
   position: relative;
   display: flex;
@@ -1780,9 +1259,8 @@ button:disabled { cursor: wait; opacity: .62; }
 
 .missions-panel-go { flex: 0 0 auto; color: #7f8ba4; }
 
-/* The challenges page: daily and weekly side by side once there is room --
-   see challenges-floor.tsx. Single column below that, same as everything
-   else on a phone-width floor page. */
+/* The challenges page: daily and weekly side by side once there is room -- see
+   challenges-floor.tsx. */
 .challenges-groups { display: grid; gap: 4px; }
 @media (min-width: 720px) {
   .challenges-groups { grid-template-columns: 1fr 1fr; gap: clamp(28px, 4vw, 44px); }
@@ -1806,9 +1284,8 @@ button:disabled { cursor: wait; opacity: .62; }
   background: var(--brand-surface);
 }
 .mission-row-complete { opacity: .7; }
-/* achievements-floor.tsx only: the lowest not-yet-unlocked tier in a
-   category, called out the same way .floor-card:hover is -- an inset ring
-   instead of a border, per the chrome styling contract. */
+/* achievements-floor.tsx only: the lowest not-yet-unlocked tier in a category, called out the same
+   way .floor-card:hover is -- an inset ring instead of a border, per the chrome styling contract. */
 .mission-row-next { box-shadow: var(--accent-edge), var(--accent-glow); }
 
 .mission-row-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
@@ -1859,11 +1336,6 @@ button:disabled { cursor: wait; opacity: .62; }
 }
 .mission-row-complete .mission-row-progress { color: var(--brand-gold); }
 .mission-row-progress svg { flex: 0 0 auto; }
-
-/* Stacked, self-dismissing completion toasts -- each <p> mounts only while
-   its mission is showing, rather than the always-mounted single-region
-   pattern .puzzle-toast in 25-puzzles.css uses, since more than one can be
-   on screen at once. */
 .mission-toast-stack {
   position: absolute;
   top: -6px;
@@ -1894,24 +1366,15 @@ button:disabled { cursor: wait; opacity: .62; }
   gap: 12px;
 }
 
-/* A tile is a single tap target with artwork behind it, not a card with an
-   icon sitting in a rounded square. --tile-art is the real asset; the overlay
-   gradient is what keeps the label readable over it. */
+/* A tile is a single tap target with artwork behind it, not a card with an icon sitting in a
+   rounded square. --tile-art is the real asset; the overlay gradient is what keeps the label
+   readable over it. */
 .hub-tile {
   --tile-art: none;
   --tile-tint: rgba(217,184,93,.08);
   position: relative;
   min-height: 118px;
   display: flex;
-  /* The label leads and the art follows underneath it.
-   *
-   * This used to bottom-align both, which put a 96px chip cluster and a
-   * two-line label side by side on the same baseline -- so on a narrow tile
-   * the art was shoved up into the empty top half and the tile read as an
-   * icon with a caption stuck to its bottom edge. Reading order on a card is
-   * name first; the art is what the name sits on, not what competes with it
-   * for the same row. The art's own bottom-right anchoring (below, per tile)
-   * did not have to change at all -- only which end the text starts from. */
   align-items: flex-start;
   justify-content: space-between;
   gap: 10px;
@@ -1921,20 +1384,7 @@ button:disabled { cursor: wait; opacity: .62; }
   text-decoration: none;
   border: 0;
   border-radius: var(--radius-card);
-  /* background-image, not the `background` shorthand: a bare colour is only
-     legal as the final layer of a layer list, so putting --tile-tint in the
-     middle made the whole declaration invalid and every tile rendered flat.
-     The tint is a two-stop gradient instead, which is a valid image layer. */
-  /* A lift of the room's own blue-grey, not the neutral obsidian of the last
-     pass and not the green-black of the felt era: a tile should read as a
-     lighter piece of this room. The Join Table tile still goes green --
-     through its own felt artwork and tint, which is the one place green
-     belongs in the lobby. */
   background-color: var(--brand-ink-lift);
-  /* The scrim now runs top-left to bottom-right, following the layout above:
-     the label is top-left and the art bottom-right, so the diagonal darkens
-     exactly the corner the text sits in and clears the corner the art sits
-     in. A purely horizontal fade dimmed the whole top-right, which is empty. */
   background-image:
     linear-gradient(148deg, rgba(18,22,31,.95) 0%, rgba(18,22,31,.76) 44%, rgba(18,22,31,.06) 100%),
     linear-gradient(var(--tile-tint), var(--tile-tint)),
@@ -1944,36 +1394,22 @@ button:disabled { cursor: wait; opacity: .62; }
   background-position: center, center, center, center;
   background-repeat: no-repeat;
   cursor: pointer;
-  /* The tile used to announce hover by brightening a gold border. With the
-     border gone, the shadow does it -- and a lifted shadow reads as "this
-     is pressable" more directly than an outline ever did. A thin inset top
-     highlight is new: it is the tile's whole "raised button" cue at rest,
-     and :active below flattens exactly this pair rather than adding a
-     second, unrelated press effect. */
   box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 2px 10px rgba(0,0,0,.3);
   transition: box-shadow .16s ease, transform .16s ease;
-  /* Staggered on mount so the hub arrives as one composed beat instead of
-     the grid simply appearing -- delay only, driven by --tile-index (set
-     inline per tile in lobby.tsx, DOM order). Every .hub-tile in the app
-     lives in this hub (confirmed: arcade-panel.tsx's section is the only
-     other user), so there is no unrelated surface this could catch. */
   animation: hub-tile-in 420ms cubic-bezier(.16,.9,.3,1) both;
   animation-delay: calc(var(--tile-index, 0) * 40ms);
 }
 @keyframes hub-tile-in {
   from { opacity: 0; transform: translateY(8px); }
 }
-/* Hover is where the accent's line and glow arrive -- an inset hairline plus
-   the light it throws, rather than the tile filling with colour. The inset
-   ring adds no layout box, so nothing shifts by a pixel on hover. */
+/* Hover is where the accent's line and glow arrive -- an inset hairline plus the light it throws,
+   rather than the tile filling with colour. */
 .hub-tile:hover {
   box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 14px 34px rgba(0,0,0,.45), var(--accent-edge), var(--accent-glow);
   transform: translateY(-2px);
 }
-/* The press: the raised highlight flattens and the tile sinks half a pixel
-   short of its resting shadow, reading as pushed rather than merely tapped.
-   Kept deliberately subtle -- this is a menu, not a mobile game's beveled
-   candy button. */
+/* The press: the raised highlight flattens and the tile sinks half a pixel short of its resting
+   shadow, reading as pushed rather than merely tapped. */
 .hub-tile:active {
   box-shadow: 0 1px 4px rgba(0,0,0,.35);
   transform: translateY(0) scale(.97);
@@ -1982,10 +1418,7 @@ button:disabled { cursor: wait; opacity: .62; }
 .hub-tile:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 .hub-tile:disabled { opacity: .55; cursor: wait; transform: none; }
 
-/* The hero keeps the bottom-anchored label the other tiles gave up. Its art
-   is a wide plate bled off the right edge, not a corner ornament, so there is
-   no bottom-right corner for the text to vacate -- and a 30px display line
-   pinned to the top of a 148px tile leaves a band of nothing under it. */
+/* The hero keeps the bottom-anchored label the other tiles gave up. */
 .hub-tile-wide { grid-column: 1 / -1; min-height: 138px; align-items: flex-end; }
 
 .hub-tile-body { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
@@ -1994,10 +1427,8 @@ button:disabled { cursor: wait; opacity: .62; }
   font: 600 17px Georgia, serif;
   letter-spacing: -.01em;
 }
-/* The hero's category line, in the chrome's one micro-label voice
-   (.lobby-kicker): 10px, .25em, uppercase. It is what
-   makes "Texas Hold'em" legible as a *game* in a hub that now also lists
-   Blackjack and the daily puzzles. */
+/* The hero's category line, in the chrome's one micro-label voice (.lobby-kicker): 10px, .25em,
+   uppercase. */
 .hub-tile-kicker {
   margin-bottom: 5px;
   color: #9d93b8;
@@ -2011,69 +1442,23 @@ button:disabled { cursor: wait; opacity: .62; }
 .hub-tile-go { flex-shrink: 0; color: var(--gold-light); }
 
 /* Real artwork per tile, from public/. */
-/* The hero is the one tile whose art changed shape, not just its tint.
- *
- * It used to blow the felt up to 190% and use it as the tile's *background*,
- * which on the old green-black lobby was fine and on the matte-obsidian room
- * is the one card that still looks like the old design: a big green slab in a
- * purple and gold page. Tinting that green purple was worse -- green under a
- * violet wash goes teal, so the tile read as a flat blue-grey plate with no
- * subject at all (checked on a render, which is the only way to catch it).
- *
- * So the plate is now an *object* on the tile instead of the tile's surface:
- * the same table art, sized and bled off the right edge exactly the way
- * .hub-tile-private bleeds its chip cluster. The card is obsidian like every
- * other card in the hub, the green is a table sitting on it, and what the
- * tile shows is unmistakably poker -- which is the whole reason to keep the
- * artwork rather than swap it for an icon. */
 .hub-tile-play {
   --tile-art: url("/pokertable/table-desktop.webp");
   /* A trace of the room's own violet, not a colour wash over the art -- see
      above for what happened at .24. */
   --tile-tint: rgba(155, 63, 240,.07);
-  /* Sized by *height*, not width: the plate is 2:1, so anything wide enough
-     to read got taller than the tile and was clipped top and bottom into a
-     green rounded rectangle -- a table with its ends cut off is not a table.
-     78% leaves the oval whole with air above and below it. */
   background-size: auto, auto, auto 78%, auto;
   background-position: center, center, right 16px center, center;
 }
-/* Sized so the art clears the label above it rather than being scrimmed out
-   from under it. The tile is 146px at >=561px and the label costs about 50 of
-   them, so anything over ~86px of art reaches back up into the sub-line -- and
-   the scrim cannot rescue it, because it fades toward exactly the corner the
-   art is in. Checked on a render at 1440: "Open a room, share the code" was
-   running straight through the chip cluster at the old 96px. */
+/* Sized so the art clears the label above it rather than being scrimmed out from under it. */
 .hub-tile-private { --tile-art: url("/chips/cluster-three.webp"); background-size: auto, auto, 82px, auto; background-position: center, center, right 14px bottom 12px, center; }
 .hub-tile-strike { --tile-art: url("/stackstrike/card.png"); background-size: auto, auto, 72px, auto; background-position: center, center, right 14px bottom 12px, center; }
 .hub-tile-gold { --tile-art: url("/chips/stack-three.webp"); background-size: auto, auto, 92px, auto; background-position: center, center, right 12px bottom 10px, center; }
-/* The old illustrated-avatar asset this pointed at (public/avatars/) was
-   deleted 2026-08-17 when the seat-art character roster became the whole
-   avatar system -- this 404'd silently (a background-image, not an <img>,
-   so nothing ever surfaced it) and the tile has been missing its art since.
-   character16 is one of the two long-verified "faces screen-left correctly"
-   reference plates and is the free starter tier, so it reads as an
-   available face rather than a specific paid SKU. */
 .hub-tile-collection { --tile-art: url("/table2d5/seats/character16/0.webp"); background-size: auto, auto, 78px, auto; background-position: center, center, right 12px bottom -4px, center; }
 .hub-tile-leaderboard { --tile-art: url("/chips/chip-royal-spade.webp"); background-size: auto, auto, 78px, auto; background-position: center, center, right 16px bottom 12px, center; }
 
-/* The name is StackAcres now, not "StackChips Homestead" (Kayo's call --
-   see components/brand/stackacres-logo.tsx for the reasoning), rendered as
-   its own logo rather than typed text -- sized up from the 104px a
-   single-line wordmark elsewhere in the app gets away with, since this one
-   carries two words at comparable weight and goes soft below ~130px.
-   Route, module and CSS-class names all read "stackacres" too since the
-   district-map pass; only the database still says "homestead".
-
-   NO CORNER ART, where every other tile here has some. It pointed at
-   /stackacres/tiles/cattle.png, deleted in 025930ca without this line being
-   updated, so the lobby has 404'd for it since 2026-09-01 and the tile has
-   painted bare anyway -- removing it changes nothing visually.
-
-   Deliberately not repointed at a tile that does exist: a player who never
-   opens the farm should not fetch a byte of it, and this was the one place
-   the lobby broke that. Corner art would have to live somewhere the lobby
-   owns. */
+/* Deliberately not repointed at a tile that does exist: a player who never opens the farm should
+   not fetch a byte of it, and this was the one place the lobby broke that. */
 .hub-tile-stackacres {
   --tile-tint: rgba(255,255,255,.02);
   image-rendering: pixelated;
@@ -2131,21 +1516,6 @@ button:disabled { cursor: wait; opacity: .62; }
   cursor: pointer;
 }
 .hub-code-row button:disabled { color: #6f7b92; background: var(--brand-surface); cursor: not-allowed; }
-
-/* Two columns and taller tiles are the expansion, not the default.
- *
- *   [        play, spans 2        ]
- *   [ StackAcres ][  StackDead   ]    (StackDead alone spans 2)
- *   [ private    ][    gold      ]
- *   [         arcade x2          ]
- *   [ collection ][ leaderboard  ]
- *   [         friends x2         ]
- *   [          code x2           ]
- *
- * The two game tiles sit directly under the hero and the rest follows in
- * pairs, so every row is full whether or not StackAcres is shown. The code
- * form spans the whole row, so nothing may come after it in the DOM: a tile
- * placed there lands alone on a row of its own underneath. */
 @media (min-width: 561px) {
   .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hub-tile { min-height: 146px; }
@@ -2155,26 +1525,6 @@ button:disabled { cursor: wait; opacity: .62; }
   /* No StackAcres tile ahead of it: take the row. */
   .hub-tile-play + .hub-tile-strike { grid-column: 1 / -1; }
 }
-
-/* Four columns on a desktop viewport.
- *
- * Every cell is claimed by arithmetic, not by taste:
- *
- *   [             play, spans 4             ]
- *   [   StackAcres x2   ][   StackDead x2   ]
- *   [private ][  gold  ][     arcade x2     ]
- *   [collect'][ldrboard][     friends x2    ]
- *   [               code x4                 ]
- *
- * Without StackAcres, StackDead takes the whole second row. The old order put
- * StackDead after the code form, which left it alone in the last row, and a
- * one-cell StackAcres ahead of private and gold left a hole beside Buy Gold
- * and pushed the arcade panel to the next row. Count the cells before
- * editing this block.
- *
- * Placement is by DOM order, so components/lobby/lobby.tsx renders the tiles
- * in exactly this order; moving one in the source moves it here.
- */
 @media (min-width: 1024px) {
   .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hub-tile-stackacres,

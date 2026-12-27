@@ -1,7 +1,5 @@
-/* ---- the restaurant (use-restaurant.tsx and what it opens) --------------
-   The desk is the Market's, with a picker for menus and jobs and a two-key row for the fridge. The strip of
-   open orders sits under the header while the farmer is in the room. The cooking rounds are played inside the
-   same popup card, big enough for a thumb. */
+/* the restaurant (use-restaurant.tsx and what it opens)  The desk is the Market's, with a picker
+   for menus and jobs and a two-key row for the fridge. */
 
 /* The Arrange key, here and in the Market (grocery-arrange.tsx). */
 .sa-build-open {
@@ -169,7 +167,6 @@
 .sa-cook-part.is-lit { border-color: var(--sa-ink); background: var(--sa-harvest-2); }
 .sa-cook-part.is-picked { background: var(--sa-trim-2); }
 
-
 /* The controls stay within thumb reach in landscape. */
 .sa-kitchen-keys { display: flex; gap: 10px; }
 .sa-kitchen-keys > button { flex: 1; }
@@ -288,7 +285,6 @@
   background: linear-gradient(#548346, #315833);
   color: #fff7d7;
   border: 2px solid #293d25;
-  border-radius: 10px;
   box-shadow: inset 0 2px #91b66b, 0 3px #243b27;
   text-shadow: 0 1px #182b18;
 }

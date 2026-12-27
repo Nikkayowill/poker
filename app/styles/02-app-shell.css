@@ -2,9 +2,7 @@
 
 .app-root { min-height: 100svh; overflow: hidden; }
 
-/* Keep the room's paint continuous beneath the transparent lobby chrome. The
-   signed-out room uses the same base as its fixed ceiling so the header does
-   not reveal a horizontal change in gradient at its lower edge. */
+/* Keep the room's paint continuous beneath the transparent lobby chrome. */
 html:has(.account-entry-page) {
   --entry-room:
     var(--grain),
@@ -23,53 +21,25 @@ html:has(.account-entry-page) {
     var(--brand-ink);
 }
 
-/* Belt and braces for a strip of canvas showing at the bottom edge. The
-   canvas is painted across the whole window whatever WebKit thinks the
-   layout viewport is, and it takes its colour from the ROOT -- body's
-   background never reaches it, since `html, body` in 01-tokens.css already
-   gives html one, which is why the body:has() rules below never closed this.
-   Left as the bare ground it would be visibly darker than the room's own
-   bottom edge; --brand-room-floor makes an exposed strip invisible rather
-   than trying to reach it.
-
-   THIS IS NOT THE FIX FOR THE BAND KAYO REPORTED, though it was written for
-   it. That band is #150a2b, the manifest's background_color, painted by iOS
-   outside the web view entirely -- measured off a screen recording, see the
-   block at the top of 45-mobile-shell.css and the comment in
-   app/manifest.ts. This rule cannot reach it and neither can the fixed
-   washes' overshoot in 04-lobby.css. Both are kept because an exposed canvas
-   strip is a real thing to guard against and the guard is free; neither is
-   evidence that the reported bug was ever in this document.
-
-   Listed per screen rather than set on `html, body`: that declaration is
-   also the paint behind the table, which has its own felt and no room to
-   match. These five are every screen that lights itself off --brand-room. */
+/* Belt and braces for a strip of canvas showing at the bottom edge. */
 html:has(.account-entry-page),
 html:has(.lobby-hub),
 html:has(.floor-shell),
 html:has(.collection-shell),
 html:has(.leaderboard-shell) { background: var(--brand-room-floor); }
 
-/* Declared on `html` just above so both of these can read it. The shell
-   paints the room, and `body` paints the same room behind it, for exactly
-   the reason `body:has(.lobby-hub)` below already does it for the hub: when
-   a short layout viewport leaves a strip under the shell, that strip gets
-   the room's colour instead of the bare document colour, so it reads as a
-   soft seam rather than the hard horizontal cutoff Kayo photographed. */
+/* Declared on `html` just above so both of these can read it. */
 .app-root:has(.account-entry-page),
 body:has(.account-entry-page) { background: var(--entry-room); }
 
 .app-root:has(.lobby-hub) { background: var(--brand-room); }
 
-/* The lobby owns an inner scroll viewport, so the final safe-area strip can
-   be painted by `body` after the scroll box ends. Keep that strip in the same
-   room as the hub; otherwise iOS shows the plain document colour beneath the
-   home indicator as a hard horizontal cutoff. */
+/* The lobby owns an inner scroll viewport, so the final safe-area strip can be painted by `body`
+   after the scroll box ends. Keep that strip in the same room as the hub; otherwise iOS shows the
+   plain document colour beneath the home indicator as a hard horizontal cutoff. */
 body:has(.lobby-hub) { background: var(--brand-room); }
 
-/* The signed-out ceiling belongs to the app shell, not the scrolling form.
-   That lets the transparent navbar reveal the exact same pixels as the
-   content below it instead of ending the sky at the header boundary. */
+/* The signed-out ceiling belongs to the app shell, not the scrolling form. */
 .app-entry-sky { display: none; }
 .app-root:has(.account-entry-page) > .app-entry-sky {
   display: block;
@@ -87,55 +57,24 @@ body:has(.lobby-hub) { background: var(--brand-room); }
      affecting devices that report no inset (env() resolves to 0). */
   padding-left: max(clamp(24px, 5vw, 76px), var(--safe-left));
   padding-right: max(clamp(24px, 5vw, 76px), var(--safe-right));
-  background: #0b1210;
   position: relative;
   z-index: 20;
 }
 
-/* The lobby header paints nothing of its own. The signed-out ceiling and the
-   signed-in room both live behind it at app-shell level, so the pixels above
-   and below the header boundary are from one uninterrupted background. */
+/* The lobby header paints nothing of its own. */
 .lobby-header {
   background: transparent;
-  /* app/layout.tsx asks for `viewportFit: "cover"`, so the page can run
-     under the notch or status bar. This pushes the wordmark and Gold badge
-     clear of it. Zero on any display that reports no inset, so nothing else
-     moves.
-
-     The height grows by the inset rather than absorbing it: with border-box
-     sizing, padding-top alone would have taken the 47-59px out of the 82px
-     the row is actually made of and crushed the contents instead of moving
-     them down. */
   height: calc(var(--lobby-header-h) + var(--safe-top));
   padding-top: var(--safe-top);
 }
 
-/* Scrolling upward strengthens only the controls themselves. Painting or
-   blurring the full header box changes the centre of the purple gradient and
-   exposes its rectangular boundary, even when the lower edge is faded. */
+/* Scrolling upward strengthens only the controls themselves. */
 .lobby-header.is-scrolling-up .header-actions {
   filter: drop-shadow(0 5px 13px rgba(4, 6, 11, .72));
 }
 
-/* The in-game header's height is NOT set here, even though the shared rule
-   above declares one: 05-game-header.css re-declares it and wins on load
-   order. Putting the safe-area fix here first looked correct and did nothing
-   -- the contents moved down by the inset while the box stayed 68px, so the
-   whole HUD spilled onto the table instead of clearing the notch. It lives in
-   05 with the rest of that row. */
-.game-header { border-bottom: 1px solid var(--line); }
-
-/* The two full-page routes besides the lobby stand in the same room.
- *
- * They used to sit on the bare ground of html/body, so walking from the hub
- * to the collection dropped the grain and both glows and landed the player in
- * a flat black page -- the same "two different products" problem the lobby's
- * own light was added to fix. Fixed and full-viewport rather than a
- * background on the shell, so the light stays put while the grid scrolls
- * under it, and z-index -1 keeps it behind everything the page draws.
- *
- * Not on .app-root: the table screen was out of scope for the chrome, and the
- * felt has its own hand-tuned lighting. */
+/* The in-game header's height is NOT set here, even though the shared rule above declares one:
+   05-game-header.css re-declares it and wins on load order. */
 .collection-shell::before,
 .leaderboard-shell::before {
   content: "";
@@ -169,20 +108,9 @@ body:has(.lobby-hub) { background: var(--brand-room); }
   text-align: left;
   cursor: pointer;
 }
-
-/* Both headers used to be the mark alone; the lobby header now carries the
-   full wordmark instead (see poker-app.tsx). The type rules above stay
-   because the class is still the header's brand slot and a caller may put a
-   name back in it; what this variant does is drop the gap that only existed
-   to separate a mark from words, so a mark-only caller (the in-game header)
-   is not floating in a 12px void at the left edge of a row it shares with
-   nothing. */
 .wordmark-mark-only { gap: 0; }
 
-/* The lobby's small wordmark. Same SVG as .entry-logo (sign-in's hero
-   lockup), just clamped to nav height instead of nav width -- the wordmark
-   is a wide lockup (viewBox ~5.9:1), so a height clamp is what keeps it
-   inside the header row without it needing to know the row's own height. */
+/* The lobby's small wordmark. */
 .header-logo {
   display: block;
   height: clamp(28px, 6vw, 34px);

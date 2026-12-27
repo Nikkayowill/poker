@@ -1,17 +1,8 @@
-/* The page shell Blackjack left behind. Blackjack itself is gone; Word Stack
- * and Connections still build their pages on .bj-shell plus .puzzle-shell, so
- * only the shell, header and hand-row pieces they use are kept here.
- *
- * Every outer edge takes a safe-area inset, using the codebase's own
- * `max(Npx, env(...))` idiom rather than a bare env() -- a desktop browser
- * reports 0 for every inset, so a bare env() would collapse the padding to
- * nothing off-device.
- */
+/* The page shell Blackjack left behind. */
 
 .bj-shell {
-  /* svh, not vh: on mobile Safari vh is the *largest* viewport, so the
-     bottom of the page sits under the URL bar until it collapses. The table
-     shell in 06-table.css already pairs these for the same reason. */
+  /* svh, not vh: on mobile Safari vh is the *largest* viewport, so the bottom of the page sits under
+     the URL bar until it collapses. */
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -74,9 +65,7 @@
   .bj-header { gap: 10px; }
   .bj-header-copy h1 { font-size: 19px; }
 
-  /* The 126px above was clearance for Blackjack's docked action bar. The
-     puzzle pages have no docked bar, so they take it back; without this a
-     daily puzzle's grid and keypad forced the whole page to scroll. */
+  /* The 126px above was clearance for Blackjack's docked action bar. */
   .puzzle-shell {
     gap: 10px;
     padding-bottom: calc(20px + var(--safe-bottom));

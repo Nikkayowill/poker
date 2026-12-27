@@ -1,38 +1,6 @@
-/* The racetrack room: the DOM following a camera instead of leading it.
-   -------------------------------------------------------------------------
-   Every other table in this app is laid out by CSS and the canvas fits itself
-   to the result. This one is the other way round: `racetrack-scene.tsx`
-   solves a perspective camera for the frame, paints the table from it, and
-   reports where each anchor projected. What is left in the DOM -- nameplates,
-   stacks, hole cards, the board, the pot readout, the turn clock -- is
-   positioned from those numbers, arriving as the custom properties this file
-   consumes.
+/* The racetrack room: the DOM following a camera instead of leading it. */
 
-   NOTHING HERE INVENTS A COORDINATE. If a rule below needs to know where
-   something is, it reads a variable the scene set. The one exception is the
-   local player's own seat, which is deliberately not on the table at all --
-   see its block at the foot of this file.
-
-   Numbered 42 so it lands after 06 (the table), 08 (seats), 12 (responsive),
-   16 (first-person) and 17 (landscape), every one of which it has to
-   override. It must stay before 99-scene.css, which is the canvas host's own
-   sheet and last by contract. */
-
-/* The stage.
-   -------------------------------------------------------------------------
-   `.poker-table-wrap` normally sizes itself from an aspect ratio and a height
-   cap, and everything inside it is a percentage of that box. The racetrack's
-   canvas fills `.table-area` instead, so the two boxes have to be made the
-   same one -- otherwise every projected pixel this file places would need the
-   offset between them applied first, at every breakpoint, on every resize.
-   Collapsing the wrap onto the canvas makes canvas-local pixels and
-   wrap-local pixels the same number, which is what lets the seat rules below
-   be a bare `left: var(--seat-x)`.
-
-   The rail and the felt come with it. They keep their boxes -- they are still
-   the coordinate system the muck drift, the dealer puck and the deal vectors
-   measure against -- and lose only their painted artwork, which the canvas is
-   now drawing properly from the live camera. */
+/* The stage. */
 .scene-room-racetrack .poker-table-wrap {
   position: absolute;
   inset: 0;
@@ -41,24 +9,6 @@
   max-width: none;
   aspect-ratio: auto;
   margin: 0;
-  /* `.poker-table-wrap` carries `isolation: isolate` (06-table.css, for
-     99-scene.css's canvas-raise trick -- see its own long comment) but no
-     z-index of its own, which normally does not matter: an isolated box with
-     z-index:auto still paints in the "positioned, level 0" bucket, same as
-     any ordinary stacking context. What breaks here is that this room adds a
-     sibling with a real POSITIVE z-index -- `.racetrack-dealer`, 3 -- and
-     positive z-index is a bucket of its own, painted after level 0 no matter
-     how a level-0 box's OWN descendants are numbered. Every seat and
-     everything on the felt lives inside this isolated, level-0 box, so all
-     of it -- not just the pot label -- was losing to the dealer whenever
-     they happened to share screen space, which the design comment on
-     `.racetrack-dealer` (poker-table.tsx) says should never happen ("below
-     every seat"). Raising a descendant (`.poker-rail`, tried first) cannot
-     fix this: isolation traps it, so no number in there ever escapes to be
-     compared against the dealer at all. The wrap itself has to carry the
-     positive z-index, so the whole group -- felt, board, every seat -- is
-     what gets compared, and 4 (matching the far seats' own floor, `seatZ`,
-     table-geometry.ts) is enough to clear the dealer's 3. */
   z-index: 4;
 }
 
@@ -69,8 +19,6 @@
   place-items: center;
   min-height: 100dvh;
   padding: 24px;
-  /* The Neon Marquee ground literal, matching 01-tokens.css's own html/body
-     rule -- not the old matte-obsidian tone this used to carry. */
   background: #150a2b;
   color: var(--ink);
   text-align: center;
@@ -106,40 +54,23 @@
   box-shadow: none;
   border: 0;
   border-radius: 0;
-  /* No clipping: the cloth is painted by the canvas and this box is the
-     whole stage, so clipping to it would only cut things off at the frame's
-     edge. */
   overflow: visible;
   transform: none;
   perspective: none;
 }
 
-/* The board and the pot, on the cloth where the camera puts them.
-   -------------------------------------------------------------------------
-   06-table.css positions both as percentages of the felt, which cannot work
-   here: under perspective the middle of the cloth is not the middle of its
-   screen box. The scene projects both anchors and sets these. */
+/* The board and the pot, on the cloth where the camera puts them.  06-table.css positions both as
+   percentages of the felt, which cannot work here: under perspective the middle of the cloth is
+   not the middle of its screen box. */
 .scene-room-racetrack .board-stack {
   left: var(--board-x, 50%);
   top: var(--board-y, 48%);
-  /* `.board-stack` inherits `z-index: 7` from 06-table.css, tuned for a
-     felt where nothing above `.seat-plate`'s `z-index: 6` exists. On this
-     table `.player-seat` and its children start at `--seat-z` (4 at the far
-     seats) and the dealer sits at 3 -- 7 lets a board wider
-     than its own zone paint over either one. Pin it explicitly instead of
-     trusting inheritance: above the canvas (0, `.table-scene`'s own base
-     rule), below the dealer (3) and every seat (4+), matching the "furthest
-     person still wins" rule `.racetrack-dealer`'s own comment already
-     states. The board and the pot never need to out-rank a person. */
+  /* `.board-stack` inherits `z-index: 7` from 06-table.css, tuned for a felt where nothing above
+     `.seat-plate`'s `z-index: 6` exists. The board and the pot never need to out-rank a person. */
   z-index: 2;
 }
 
-/* The racetrack canvas normally sits behind this DOM wrapper. That is the
-   correct order for the shared table chips, but the local player's bet is in
-   the near foreground: allowing it to paint over the board gives a large
-   stack the same depth cue it has from the player's chair. This host receives
-   only owner-slot 0 bet chips; the pot, opponents' bets and all room paint
-   remain on the original canvas. Keep it below the local hole cards. */
+/* The racetrack canvas normally sits behind this DOM wrapper. */
 .scene-room-racetrack .racetrack-chip-foreground {
   position: absolute;
   inset: 0;
@@ -152,46 +83,15 @@
   width: 100%;
   height: 100%;
 }
-
-/* The board itself: smaller and flat on the cloth, not 06-table.css's
-   floating placeholder pill.
-   -------------------------------------------------------------------------
-   06-table.css's `.community-cards` is a translucent pill sized for a
-   breakpoint (padding, border, `clamp(56px, 4.4vw, 76px)` cards on desktop)
-   -- chrome and scale tuned for a card row with no table under it to read as
-   sitting on. This room paints real felt at a real distance and sizes the
-   row from the live camera instead (`--board-card-width`, poker-table.tsx),
-   so it can drop that panel and let each card cast its own small shadow
-   directly onto the cloth, the same "sitting at the table, not stuck on top
-   of it" treatment `.racetrack-dealer` and `.racetrack-seat-art` already
-   get. */
 .scene-room-racetrack .community-cards {
-  /* The reveal gap: what separates the turn and the river from their
-     neighbour, so a newly-dealt card still reads as newly arrived. The
-     fraction itself lives once, in table-anchors.ts's
-     BOARD_CARD_REVEAL_GAP_FRACTION -- poker-table.tsx sets
-     --board-card-reveal-gap-fraction from it; the .14 here is only a
-     fallback for the custom property being unset. */
   gap: calc(var(--board-card-width, 48px) * var(--board-card-reveal-gap-fraction, .14));
   padding: 0;
   border: 0;
   border-radius: 0;
   background: none;
   box-shadow: none;
-  /* Every other card in this room -- the dealer's, a seat's, the chips --
-     is drawn by the real perspective camera and recedes with the felt. This
-     row was the one flat, front-facing sticker left: a plain CSS layout with
-     no relationship to that camera at all. Tipping it back around its own
-     near edge (the row's bottom, where it meets the cloth) gives it the same
-     "lying on the table, receding away" read instead of "held up in front of
-     it" -- default `transform-style: flat` renders the row as one flattened
-     plane first, so the tilt applies to the whole laid fan at once rather
-     than each card getting its own independent 3D placement. */
   transform: perspective(600px) rotateX(26deg);
   transform-origin: 50% 100%;
-  /* Lower the row inside the projected board zone so the upper character
-     band has breathing room on short landscape captures. Margin is used
-     instead of a second transform so the caption below follows the cards. */
   margin-top: 48px;
 }
 
@@ -199,13 +99,8 @@
   width: var(--board-card-width, 48px);
 }
 
-/* Mobile landscape is the hardest read: the camera quite correctly keeps a
-   real card footprint, but at the 44px floor the shared card index becomes
-   too delicate at a glance. Keep the card itself at its camera-derived size
-   and give only the board's printed face more ink. One rank and one suit in a
-   single corner is quicker to parse than a second centred suit, especially
-   after the row's perspective tilt. The proportions are container-relative,
-   so this stays sharp as the live camera gives the card a few more pixels. */
+/* Mobile landscape is the hardest read: the camera quite correctly keeps a real card footprint,
+   but at the 44px floor the shared card index becomes too delicate at a glance. */
 .scene-room-racetrack .community-cards .card-index,
 .scene-room-racetrack .seat-mine .own-cards .card-index {
   top: 7cqw;
@@ -226,31 +121,12 @@
   height: 30cqw;
   margin-top: 2cqw;
 }
-
-/* The dealt-card shadow, scoped off ghost (undealt) slots -- a ghost draws
-   nothing (07-cards.css's .card-ghost), and this room's own rule was
-   overriding that back on by targeting every .playing-card regardless of
-   whether it held a card. Undealt slots were rendering as blurred dark
-   outlines instead of empty felt. */
 .scene-room-racetrack .community-cards .playing-card:not(.card-ghost) {
-  /* Tighter and closer than the base card's `0 7px 16px` -- that shadow
-     reads as a card held up off the table; this one reads as a card lying
-     on it. */
   box-shadow: 0 2px 6px rgba(0, 0, 0, .45);
 }
 
-/* The flop lies close enough to touch -- a laid three-card fan, not three
-   cards spread the way the turn and river that follow them are. Only the
-   2nd and 3rd shells pull left: the 1st has nothing to its left to pull
-   into, and the 4th/5th (turn, river) keep the ordinary gap above so their
-   arrival still reads as a new card, not a continuation of the fan. This is
-   the compaction that gets the row's footprint down by roughly a quarter
-   without shrinking the cards past their own legibility floor -- see
-   RACETRACK_BOARD_CARD_MIN_PX's comment in poker-table.tsx.
-   Scoped to .community-card-revealed (poker-table.tsx only adds that class
-   once game.community[index] is dealt) -- unscoped, the same pull-together
-   applied to undealt ghost slots too, so pre-flop the row showed three
-   overlapping ghost outlines instead of a clean empty row. */
+/* The flop lies close enough to touch -- a laid three-card fan, not three cards spread the way the
+   turn and river that follow them are. */
 .scene-room-racetrack .community-card-shell.community-card-revealed:nth-child(2),
 .scene-room-racetrack .community-card-shell.community-card-revealed:nth-child(3) {
   /* Same single-source fraction as the gap above, from
@@ -263,15 +139,8 @@
   top: var(--pot-y, 26%);
 }
 
-/* The street and the blinds, as one caption under the board.
-   -------------------------------------------------------------------------
-   poker-table.tsx renders this only for isRacetrack, right after
-   .community-cards inside .board-stack, so it inherits that column's centred
-   flex layout and sits directly beneath the last-dealt card -- no coordinate
-   of its own to solve, unlike everything else this file positions from the
-   camera. .table-hud's own .blind-structure (06-table.css) is hidden below
-   for this room since this caption replaces it; .street-label is never
-   rendered here at all (see the JSX). */
+/* .table-hud's own .blind-structure (06-table.css) is hidden below for this room since this
+   caption replaces it; .street-label is never rendered here at all (see the JSX). */
 .scene-room-racetrack .board-caption {
   display: flex;
   align-items: center;
@@ -305,61 +174,13 @@
   display: none;
 }
 
-/* The dealer button. A real dealer stands at far centre on this table (the
-   rotating character art below), so a "D" puck marking whose turn it would
-   be to deal adds nothing. It never shows here at all, not just below 900px
-   where 08-seat.css already hides it. */
+/* The dealer button. */
 .scene-room-racetrack .dealer-puck {
   display: none;
 }
 
-/* The pot's own readout, moved off the community-card row to sit where the
-   pile it names actually rests.
-   -------------------------------------------------------------------------
-   Every other table centres `.center-pot-amount` in a flex column with
-   `.community-cards` (06-table.css) -- a flat 6px gap, because that room's
-   pot pile rests right behind the board. Under this camera the pot anchor
-   (`POT_DEPTH_FRACTION`, table-anchors.ts) projects to a point measurably
-   toward the dealer from the board, so a flat gap leaves the label either
-   short of the pile or -- the bug this replaced -- floating well past it.
-
-   THE BUG THAT REPLACED: measuring the board-to-pot gap from `.board-stack`'s
-   CENTRE (`--board-y`, the only board coordinate JS has) and then applying it
-   from `bottom: 100%` -- the (post-refactor, cards-only) stack's TOP edge --
-   silently added a second offset worth half the board's own height on top of
-   the real gap. The label ended up beside the dealer, a real chip stack away
-   from its own pile.
-
-   Fixed by never touching the board's edges at all. `.board-stack`'s
-   `left: var(--board-x); top: var(--board-y); transform: translate(-50%,
-   -50%)` makes its own 50%/50% point exactly (--board-x, --board-y) by
-   construction, independent of its size -- so a child at `top: 50%` starts
-   at that same point regardless of the stack's height, and adding
-   `--pot-y-delta-px` (poker-table.tsx: the real, signed, pot-minus-board
-   pixel delta -- no board height involved) lands it exactly on the pot
-   anchor -- the mound's own ground level, not its peak.
-
-   THE OVERLAP BUG. A flat clearance past that ground level (this used to be
-   a flat `-6px`) is only enough to clear a one- or two-chip
-   pot. `syncPile` stacks a real pot up to nine chips in a column, and past a
-   few big blinds the pile's peak rose right through that fixed 6px and the
-   label sat on top of the chips it was supposed to be naming. Fixed by
-   reading `--pot-mound-clearance-px` instead.
-
-   THE OVERSHOOT BUG. That variable's first version was poker-table.tsx
-   reimplementing `chip-scene.ts`'s own column-count math (chip-stack.ts's
-   `chipBreakdown`/`columnCount`/`columnHeights`) and converting the tallest
-   column's chip count into a height via chip-spec.ts's `MAX_WALL_PX`/
-   `MAX_RADIUS_PX` -- hard ceilings on the biggest chip this scene could ever
-   draw, not the (almost always smaller) chip actually drawn at the pot's own
-   camera depth. That guaranteed the pill cleared the pile, but by more air
-   than the real pile needed on every hand where the camera wasn't at its
-   closest -- the "big gap, like it's in its own container" bug. Fixed by
-   having the scene measure its own pile instead of the DOM re-deriving a
-   ceiling: `ChipScene.potMoundHeightPx`, run through the camera's real scale
-   at the pot, published on `RacetrackLayout.pot.moundHeightPx`.
-   `translate(-50%, -50%)` centres the pill there the same H-independent way
-   the bet labels above do. */
+/* The pot's own readout, moved off the community-card row to sit where the pile it names actually
+   rests. Fixed by never touching the board's edges at all. */
 .scene-room-racetrack .center-pot-amount {
   position: absolute;
   left: 50%;
@@ -368,18 +189,11 @@
   transform: translate(-50%, calc(-50% - var(--pot-mound-clearance-px, 6px) - 8px));
 }
 
-/* Landscape phones have less vertical room and a proportionally taller card
-   row. Keep the readout compact and give it a little more air from the card
-   plane; the projected pot anchor remains the source of truth for where the
-   chips themselves sit. */
+/* Landscape phones have less vertical room and a proportionally taller card row. */
 @media (max-width: 900px) and (orientation: landscape) {
   .scene-room-racetrack .center-pot-amount {
     gap: 4px;
     padding: 2px 7px;
-    /* Same mound-clearance variable as the base rule above -- this used to
-       override it with a flat 10px, which put the label straight back on
-       top of the pile on every phone, the one place this table always
-       renders. */
     transform: translate(-50%, calc(-50% - var(--pot-mound-clearance-px, 6px) - 4px));
   }
 
@@ -392,51 +206,14 @@
   }
 }
 
-/* A seat's bet-amount pill, aimed at where its chips actually rest.
-   -------------------------------------------------------------------------
-   `.table-bet` (08-seat.css) is the pre-scene fallback: it hangs off the
-   seat's own box and reaches for the pile using `--bet-reach-x/-y`
-   constants. This camera's pile lands somewhere else entirely, so those
-   constants would put the label beside an empty patch of felt (or on top of
-   a neighbour's chips) rather than beside this seat's own pile.
-
-   `--bet-dx-px`/`--bet-dy-px` (poker-table.tsx) are the real projected pile
-   position, already expressed as a delta from this seat's own crown -- the
-   coordinate system `.table-bet`'s `position: absolute` resolves against,
-   since its containing block is the seat box's own padding edge. `left: 50%`
-   is that box's horizontal centre (the crown), so adding the delta lands
-   exactly on the pile; `top: 0` is the box's top edge (the crown itself), so
-   the y delta alone reaches it. The trailing
-   `translate(var(--bet-label-offset-x), 0)` is the same "beside, not on top
-   of, the pile" clearance, read from 08-seat.css's `.table-bet`.
-
-   Not `.seat-mine`: that seat is deliberately off the projection (see its own
-   block below and in this file's header) and anchored to the stage's bottom
-   edge instead, so it has no crown here to measure a delta from -- see its
-   own override further down, which measures from the stage instead. */
+/* A seat's bet-amount pill, aimed at where its chips actually rest. */
 .scene-room-racetrack .player-seat.seat-racetrack:not(.seat-mine) .table-bet {
   left: calc(50% + var(--bet-dx-px, 0px));
   top: var(--bet-dy-px, 0px);
   transform: translate(-50%, -50%) translate(var(--bet-label-offset-x), 0);
 }
 
-/* An opponent's seat.
-   -------------------------------------------------------------------------
-   `.seat-racetrack` rather than `.seat-ring`, so none of the ellipse's own
-   centring applies: that rule pulls a seat up by half its width plus a
-   nameplate to put the ellipse through the figure, which is the right
-   correction for a ring and the wrong one for a projected crown.
-
-   The anchor is the top of the player's head. A seat is a flex column with
-   the figure first, so aligning the box's top edge to the crown puts the
-   figure where the person is and hangs the plate and cards below them.
-
-   Centred with a negative margin, NOT a transform, and that is load-bearing
-   rather than stylistic: a transform makes the seat a stacking context, and
-   then nothing inside it can be ordered against the rest of the table -- a
-   nameplate could not climb above the neighbour standing in front of it
-   however high its z-index went. 08-seat.css's own `.seat-ring` block carries
-   the same warning for the same reason. */
+/* An opponent's seat. */
 .scene-room-racetrack .player-seat.seat-racetrack {
   left: var(--seat-x, 50%);
   top: var(--seat-y, 50%);
@@ -444,31 +221,7 @@
   margin-top: 0;
 }
 
-/* The local player is not at this table.
-   -------------------------------------------------------------------------
-   The camera is sitting in slot 0's chair, so that seat's own anchor projects
-   below the bottom of the frame by construction -- it is behind the lens.
-   Positioning it from the projection would put the player's nameplate, stack
-   and hole cards off the screen.
-
-   So it comes off the projection entirely and anchors to the stage's bottom
-   edge, which is the same answer 17-landscape.css already reached for the
-   landscape band and for the same underlying reason. The near rail running
-   off the bottom behind it is deliberate: a rail that stops short reads as a
-   table across the room rather than one you are sitting at.
-
-   No figure, either. Every other renderer draws the local player as a cut-out
-   on the near rail; here they would be a face floating in front of their own
-   camera.
-
-   Lifted off the bottom edge rather than sitting on it, because the seat box
-   is not the whole seat: `.seat-mine .seat-cards` (16-first-person.css) is
-   absolutely positioned and hangs below the box by roughly a card's
-   half-height, so `bottom: 0` puts the box inside the stage and the player's
-   own hole cards through the floor -- and `.table-area` clips, so they simply
-   are not there. Expressed in the seat's own width because that is what sizes
-   the cards (`clamp(32px, --seat-width * .30, 50px)` wide, ~1.4 tall), so the
-   clearance tracks the card rather than one breakpoint's pixel count. */
+/* The local player is not at this table. */
 .scene-room-racetrack .player-seat.seat-mine {
   left: 50%;
   top: auto;
@@ -481,58 +234,29 @@
   display: none;
 }
 
-/* The corner HUD is the local player's identity and hand-information anchor
-   at every racetrack size. The projected seat copy is redundant and, when
-   the POV cards hang over it, is the wrong place for a made-hand signal. */
+/* The corner HUD is the local player's identity and hand-information anchor at every racetrack
+   size. */
 .scene-room-racetrack .player-seat.seat-mine .seat-plate,
 .scene-room-racetrack .player-seat.seat-mine .hand-strength {
   display: none;
 }
 
-/* The local player's own bet, aimed the same way as every opponent's above --
-   just measured from the stage instead of a crown, because this seat's own
-   box has none (it is bottom-anchored, not projected; see the block above).
-   `--bet-x-rel-px`/`--bet-y-rel-px` (poker-table.tsx) are the pile's real
-   position relative to the stage's horizontal centre and bottom edge, both of
-   which this seat's box is itself pinned to -- `left: 50%` and `bottom: ...`
-   above -- so they can be added straight onto that box's own known edges
-   without ever needing its (auto, unknown) height.
-
-   The width term recovers the box's left edge from its centre (both known
-   lengths); the height term instead rides `100%` -- the one way to reach a
-   box's own far edge in CSS without knowing its size -- rather than
-   subtracting `--seat-width`, which is this seat's WIDTH budget, not its
-   unrelated (content-sized) height. */
+/* The local player's own bet, aimed the same way as every opponent's above -- just measured from
+   the stage instead of a crown, because this seat's own box has none (it is bottom-anchored, not
+   projected; see the block above). */
 .scene-room-racetrack .player-seat.seat-mine .table-bet {
   left: calc(var(--bet-x-rel-px, 0px) + var(--seat-width) / 2);
   top: calc(100% + var(--bet-y-rel-px, 0px) + max(var(--safe-bottom), calc(var(--seat-width) * .24)));
   transform: translate(-50%, -50%) translate(var(--bet-label-offset-x), 0);
 }
 
-/* The dealer.
-   -------------------------------------------------------------------------
-   One element, one dealer -- Claira, in house uniform.
-   `lib/scene/table-dealer.ts` carries her art's landmarks and positions her
-   entirely from JS (`dealerStyle` in poker-table.tsx), so there is nothing
-   here but the layer rules. She is a `.table-area` child rather than a
-   `.poker-table-wrap` one only because the wrap is collapsed onto the same box
-   anyway; keeping her outside means the dealer takes no part in the coordinate
-   system the muck drift, the dealer puck and the deal vectors all measure
-   against.
-
-   z-index 3: above the canvas that paints the table and below every seat,
-   which start at 4. The dealer is the furthest person at the table, so anyone
-   leaning in front of her should win. */
+/* The dealer. */
 .racetrack-dealer {
   position: absolute;
   z-index: 3;
   height: auto;
   pointer-events: none;
   user-select: none;
-  /* The plate was cut off a solid background and the recovered edge is a pixel
-     or two soft; a faint drop shadow under her reads as sitting at the table
-     rather than as a sticker on it, and hides the seam. It matters most around
-     the hair, where the silhouette is finest. */
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55));
 }
 
@@ -552,16 +276,8 @@
     0 0 4px rgba(0, 0, 0, 0.6);
 }
 
-/* "Admin" above a seated player's head: the dealer's own label, worn by a
-   person. Same type, same shadow, no pill -- `.dealer-label` above is the
-   reference and this should read as the same thing said about someone else.
-   Positioned the way the portrait is (`--seat-art-dx`/`--seat-art-crown-dy`,
-   poker-table.tsx): the seat box is centred on the projected crown, so this
-   lands a fixed clearance above the actual hair at every seat rather than a
-   guessed offset from the seat's anchor. Two steps above the seat's own
-   `--seat-z`, level with the plate, so a neighbour's shoulder never covers
-   it. The in-plate twin (`.seat-admin-tag`) is hidden here and shown on the
-   mobile tier instead, where the plate itself moves above the head. */
+/* "Admin" above a seated player's head: the dealer's own label, worn by a person. Two steps above
+   the seat's own `--seat-z`, level with the plate, so a neighbour's shoulder never covers it. */
 .scene-room-racetrack .player-seat.seat-racetrack:not(.seat-mine) .seat-admin-label {
   display: block;
   position: absolute;
@@ -583,30 +299,6 @@
 .scene-room-racetrack .player-seat.seat-racetrack:not(.seat-mine) .seat-admin-tag {
   display: none;
 }
-
-/* Opponent seat art -- lib/scene/seat-art.ts computes width/height and a
-   mirror transform per seat (player-seat.tsx sets those two, plus the
-   mirror, inline; this box comes from a real two-anchor fit, not one
-   dimension left to the browser).
-
-   POSITIONED FROM THIS SEAT'S OWN CROWN, NOT PAGE-SPACE. `left: 50%` on an
-   absolutely-positioned child of `.player-seat` lands exactly on the
-   projected crown -- the seat's own box is centred on it by construction
-   (`.seat-racetrack`'s negative margin-left, below) -- and
-   `--seat-art-dx`/`--seat-art-crown-dy` (poker-table.tsx) are this
-   character's own known offset from that same point, the identical numbers
-   the nameplate and hole cards already read. `translateX(-50%)` (set inline,
-   alongside the mirror flip) pulls the image back by half its own rendered
-   width, the standard trick for centring an absolutely-positioned box whose
-   size the CSS doesn't otherwise know.
-
-   z-index reads --seat-z, exactly what the seat's OWN box carries (the
-   default `.seat-cards`/`.seat-plate` sit one and two steps above that,
-   08-seat.css) -- so at every width down to the mobile racetrack tier that
-   overrides the cards specifically, the plate stays in front of this art
-   and the default (desktop) cards do too, matching how this used to render
-   as a page-space sibling painting behind the whole seat. Only the mobile
-   landscape tier below pulls the cards back under it. */
 .racetrack-seat-art {
   position: absolute;
   left: calc(50% + var(--seat-art-dx, 0px));
@@ -617,36 +309,8 @@
   filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .55));
 }
 
-/* The winner's own aura, lit up behind their portrait -- this room's
-   replacement for the old floating crown badge (see 08-seat.css; that
-   badge is gone everywhere, not just here).
-
-   Two layers, not one: a single flat radial-gradient behind the art read
-   as a stamped-on coloured blob, not light. `::before` is a soft, blurred
-   outer bloom; `::after` is a brighter, tighter core -- the same
-   relationship a real backlight has between its spill and its source.
-   Pure warm gold (--gold/--gold-light, the same tokens the rest of the
-   app already uses for "premium" chrome), not the player's own
-   --seat-accent -- that colour already means "whose turn," and blending
-   it in here muddied the "you won" signal instead of reinforcing it.
-
-   Positioned like the art itself (`--seat-art-dx`/`--seat-art-crown-dy`,
-   poker-table.tsx), sized off its own real box (`--seat-art-w`/`-h`, same
-   file) rather than a percentage of the seat's small `--seat-width`. One
-   step behind the art's own `--seat-z`, same offset `.seat-figure-active
-   ::before`'s "pool of light" uses for the same reason: a glow painted in
-   front of the person it's lighting isn't a glow, it's a sticker.
-
-   Motion is two stages, not one blinking blob: a one-shot ignite (dark
-   and small to full bloom) plays once and hands off into a slow breathing
-   loop -- "light up," not "flash." The two layers run out of phase with
-   each other (different durations, one reversed) so they never pulse in
-   lockstep, which is what actually reads as light rather than a shape
-   animating.
-
-   `:not(.seat-mine)` because the local seat never gets this art at all
-   (racetrackArtBySeat skips it) -- nothing here would have anything to
-   sit behind. */
+/* `:not(.seat-mine)` because the local seat never gets this art at all (racetrackArtBySeat skips
+   it) -- nothing here would have anything to sit behind. */
 .scene-room-racetrack .player-seat.seat-racetrack.seat-winner:not(.seat-mine)::before {
   content: "";
   position: absolute;
@@ -702,33 +366,13 @@
   50% { opacity: 1; scale: 1.07; }
 }
 
-/* .seat-figure's own circular avatar is replaced by .racetrack-seat-art
-   above for any opponent seat that has one -- showing both would double the
-   portrait. Hidden outright rather than left in for its turn-ring: the ring
-   is sized off .seat-figure's own small clamp(40px, 72%, 78px) box, and next
-   to art several times that size it reads as a disconnected stray mark
-   rather than a ring around anything. Re-anchoring the ring to the seat art
-   is a real follow-up, not solved here -- the nameplate's own turn
-   highlight (.seat-current .seat-plate) still carries the signal until then. */
+/* .seat-figure's own circular avatar is replaced by .racetrack-seat-art above for any opponent
+   seat that has one -- showing both would double the portrait. */
 .scene-room-racetrack .player-seat:not(.seat-mine) .seat-figure {
   display: none;
 }
 
-/* Mobile racetrack: corner HUD instead of a bottom-centre nameplate.
-   -------------------------------------------------------------------------
-   Every other table only makes this trade past 901px (16-first-person.css)
-   -- below that, a phone still has the seat's own figure standing in for
-   identity. This room's local seat never has one: `.seat-mine .seat-figure`
-   is hidden above at every width, not just desktop, because the camera
-   sits in that chair. So below 901px the only thing left carrying "who you
-   are" was the nameplate, sitting dead centre on the stage's own bottom
-   edge -- fighting the hole cards it was meant to sit beside for the same
-   strip of felt.
-
-   Width, not height/orientation, is the right gate here: this table never
-   mounts in portrait at all (PokerTable shows a rotate prompt instead), so
-   there is no second axis to gate on. 900px is the exact complement of 16-first-person.css's own
-   901px, so the two tiers meet with no gap and no overlap. */
+/* Mobile racetrack: corner HUD instead of a bottom-centre nameplate. */
 @media (max-width: 900px) {
   .scene-room-racetrack .player-hud {
     display: flex;
@@ -778,10 +422,8 @@
     font-size: 9px;
   }
 
-  /* The nameplate the corner HUD above replaces -- name, stack and level all
-     move there instead of sitting bottom-centre. Its own turn clock isn't
-     lost: the action bar's TurnProgressBar burns on the identical deadline,
-     right where the thumb already is when it's actually your turn. */
+  /* The nameplate the corner HUD above replaces -- name, stack and level all move there instead of
+     sitting bottom-centre. */
   .scene-room-racetrack .player-seat.seat-mine .seat-plate {
     display: none;
   }
@@ -791,13 +433,6 @@
   .scene-room-racetrack .player-seat.seat-mine .hand-strength {
     display: none;
   }
-
-  /* Off the seat's own box and onto the stage's bottom edge -- the same move
-     16-first-person.css makes at 901px+, needed here below it too because
-     this seat has no figure for the cards to sit beside instead (see this
-     block's own header). Landed fully on-screen rather than hanging past the
-     edge the way the desktop tier's -22px does: a phone has less room to
-     spare, and "seeable" was the ask, not "held up into frame". */
   .scene-room-racetrack .player-seat.seat-mine .seat-cards {
     position: fixed;
     left: 50%;
@@ -819,36 +454,13 @@
     width: clamp(52px, calc(var(--seat-width) * .38), 78px);
     border-radius: 8px;
   }
-  /* A small overlap, not the old -.16's big one -- that pulled the second
-     card left far enough to bury the first card's own suit under it. A flat
-     10px gap fixed the hiding but read as two loose cards side by side
-     rather than a held hand; this splits the difference, close enough to
-     still touch and fan like a hand of cards without covering either
-     corner index. */
   .scene-room-racetrack .player-seat.seat-mine .own-cards .dealt-card-shell + .dealt-card-shell {
     margin-left: -8px;
   }
 
-  /* The controls read as loose chrome floating over the felt here, not a
-     second bordered card next to the identity HUD's own panel -- so the
-     bar itself carries no fill, border or shadow, just the three buttons.
-     `width: auto` is the actual fix: the old rule stretched this bar to
-     nearly the full stage width (`calc(100vw - 32px)`) while it stayed
-     absolutely positioned and right-anchored (12-responsive.css's floating
-     corner), so its left edge reached past centre and crossed the POV hole
-     cards. Sized to its own content, it stays where it's pinned.
-
-     `:not(:has(.action-slot-status))` keeps this off the busted/hand-complete
-     panel, which still needs a real background for its status text to read
-     against the felt.
-
-     `.game-content:has(.scene-room-racetrack) .action-layer`, not
-     `.scene-room-racetrack .action-layer` -- .action-layer is `.table-area`'s
-     sibling inside `.game-content` (poker-table.tsx), not its descendant, so
-     the bare descendant selector this block used to write here never matched
-     anything at all. Same fix 06-table.css already had to make for the 3D
-     room's identical sibling shape; matching its pattern rather than
-     reinventing one. */
+  /* The controls read as loose chrome floating over the felt here, not a second bordered card next
+     to the identity HUD's own panel -- so the bar itself carries no fill, border or shadow, just the
+     three buttons. */
   .game-content:has(.scene-room-racetrack) .action-layer {
     right: max(6px, var(--safe-right));
     bottom: max(6px, var(--safe-bottom));
@@ -868,10 +480,9 @@
     min-width: 0;
     gap: 8px;
   }
-  /* 46px, not whatever the text alone needed -- this bar floats free of any
-     reserved strip now, so nothing else is bidding for the height, and a
-     thumb on a landscape phone wants a real target more than it wants a
-     compact one. */
+  /* 46px, not whatever the text alone needed -- this bar floats free of any reserved strip now, so
+     nothing else is bidding for the height, and a thumb on a landscape phone wants a real target
+     more than it wants a compact one. */
   .game-content:has(.scene-room-racetrack) .action-layer .action-slot-controls button {
     min-width: 0;
     min-height: 46px;
@@ -880,91 +491,40 @@
     font-size: 13px;
     border-radius: 12px;
   }
-  /* Fold's and Check's icons are a mark next to a word already saying the
-     same thing -- at this width that's tap-target space Call's own amount
-     needs more. */
+  /* Fold's and Check's icons are a mark next to a word already saying the same thing -- at this
+     width that's tap-target space Call's own amount needs more. */
   .game-content:has(.scene-room-racetrack) .action-layer .action-slot-controls button svg {
     display: none;
   }
 
-  /* The raise drawer opens *over* the felt, not inside the bar (see
-     action-bar.tsx), but it still inherited the bar's own width -- which is
-     now sized to just three compact buttons, not a slider plus five preset
-     buttons. Cramped only when it's open, so only the open drawer gets more
-     room: unpinned from the bar's left edge and given its own width, still
-     anchored to the same right edge the bar itself is pinned to so it grows
-     leftward, over the felt, instead of shifting the corner it's rooted in. */
+  /* The raise drawer opens *over* the felt, not inside the bar (see action-bar.tsx), but it still
+     inherited the bar's own width -- which is now sized to just three compact buttons, not a slider
+     plus five preset buttons. */
   .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer {
     left: auto;
     right: 0;
     width: min(360px, 88vw);
   }
 
-  /* An opponent's name, lifted clear of their face.
-     -----------------------------------------------------------------------
-     `.seat-figure` -- the small circular avatar that normally leads a seat's
-     flex column and is the only thing giving the box any height -- is hidden
-     for every opponent in this room, because `.racetrack-seat-art` draws the
-     real full-height portrait as an absolutely positioned sibling instead.
-     That leaves `.seat-plate` as the only child in normal flow, so it renders
-     at the seat box's top edge, and this room anchors that edge to the top of
-     the player's HEAD -- the name sat across the forehead, not above it.
-
-     A STACK, NAME OVER STACK, NOT A ROW. A single wide line reads as a label
-     stuck to the character; two narrow centred lines read as a nameplate
-     floating above them, and each line can sit closer to the seat's own
-     (narrow) natural width instead of stretching for whichever line is
-     longer.
-
-     Sized off the plate's own known height rather than a percentage: `top` on
-     a relatively positioned box resolves percentages against its CONTAINING
-     block (the seat, whose height is this very plate), not against itself,
-     and a `transform` would make the plate a stacking context and trap the
-     challenge popover inside it. `--seat-art-crown-dy` (poker-table.tsx) is
-     the portrait's own top edge measured down from the seat anchor -- several
-     pixels ABOVE it wherever the slot scales the art up -- so this reaches a
-     real, measured clearance above the actual hair at every seat, not a fixed
-     offset from the anchor that happens to work for one character. */
+  /* An opponent's name, lifted clear of their face. */
   .scene-room-racetrack .player-seat.seat-racetrack:not(.seat-mine) .seat-plate {
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 1px;
-    /* Sized to the name it is actually carrying, not to the seat: two far-arc
-       plates at full `--seat-width` (up to 103px) sit ~93px apart and would
-       overlap outright, and a plate padded out to that width buys the name
-       nothing anyway -- it is the row's own content that decides where the
-       ellipsis falls. 100px is the cap a 14-character bot tag needs before
-       it starts cutting, and only a plate that long ever reaches a
-       neighbour. */
     width: fit-content;
     max-width: 100px;
     height: auto;
     margin-top: 0;
     padding: 2px 6px 3px;
-    /* Two lines want more clearance above the head than the far arc's own
-       crown has room for before running into `.table-area`'s own
-       `overflow: hidden` (its top edge is this stage's origin, `--seat-y`'s
-       own zero) -- the far seats' natural clearance is only ~26px, and two
-       lines need more than that. Clamped so this reaches for real headroom
-       above the hair, but never past the stage's own top edge, where the
-       top line would be sheared off rather than just cramped. */
+    /* Clamped so this reaches for real headroom above the hair, but never past the stage's own top
+       edge, where the top line would be sheared off rather than just cramped. */
     top: max(
       calc(var(--seat-art-crown-dy, 0px) - 36px),
       calc(-1 * var(--seat-y, 0px) + 2px)
     );
-    /* The seat box is centred on the projected crown; the portrait is that
-       plus its slot's own `offsetX` (`seatArtBox`). Seat 5's is 30px, which
-       is why the far-right name sat visibly left of the player it belongs to.
-       Reading the same number the art reads keeps every seat aligned, rather
-       than cancelling one seat's offset with a second hand-tuned number. */
     left: var(--seat-art-dx, 0px);
   }
-
-  /* The plate now sits above the head, so the floating "Admin" label would
-     land on top of it; the tag rides inside the plate instead, as its top
-     line, and the plate reaches one line higher to keep the same clearance
-     over the hair (same clamp against the stage's own top edge). */
   .scene-room-racetrack .player-seat.seat-racetrack:not(.seat-mine) .seat-admin-label {
     display: none;
   }
@@ -1002,10 +562,7 @@
   .scene-room-racetrack .player-seat.seat-racetrack:not(.seat-mine) .seat-stack .chip-dot {
     display: none;
   }
-  /* "SB"/"BB", without the amount. Both amounts are already printed in full
-     on the felt under the board ("Preflop  SB 5 / BB 10") and they do not
-     change hand to hand, so repeating them here would just cost the name
-     line room for no new information. */
+  /* "SB"/"BB", without the amount. */
   .scene-room-racetrack .player-seat.seat-racetrack:not(.seat-mine) .blind-label {
     height: auto;
     padding: 0;
@@ -1014,26 +571,7 @@
     display: none;
   }
 
-  /* The hole cards, held close to the body -- behind the portrait, not in
-     front of it.
-     -----------------------------------------------------------------------
-     `.racetrack-seat-art` (the block above, in this seat's own stacking
-     context now -- see `racetrackArtBySeat`'s comment in poker-table.tsx for
-     why that nesting had to happen before this could work at all) paints at
-     this seat's own `--seat-z`; `.seat-cards`' base rule (08-seat.css) sits
-     one step ABOVE that by default, which put a flat pair of card backs
-     floating in front of the character's chest rather than tucked into the
-     hands holding them. One step below instead: still clear of the
-     table/board (z-index 0-2) and the dealer (3), just behind this one
-     seat's own art, where the character's own opaque silhouette does the
-     hiding -- the tips still read past their hands, the same way a held
-     hand actually looks. Scoped to this mobile tier only -- desktop keeps
-     the default (cards in front), unchanged from before this seat art moved.
-
-     `--seat-art-hands-dy` (poker-table.tsx) is the portrait's own bottom edge
-     measured down from the seat anchor, and `seatArtBox` pins that edge at
-     the hands -- so the cards track the art at every seat, scale and camera
-     fit rather than at one tuned breakpoint. */
+  /* The hole cards, held close to the body -- behind the portrait, not in front of it. */
   .scene-room-racetrack .player-seat.seat-racetrack:not(.seat-mine) .seat-cards {
     z-index: calc(var(--seat-z) - 1);
     top: calc(var(--seat-art-hands-dy, 0px) - 6px);
@@ -1041,41 +579,19 @@
     transform: translate(-50%, -100%);
   }
 
-  /* A REVEALED winning hand steps back in front and grows -- the moment a
-     showdown needs the cards seen, not held close any more.
-
-     `:has(.playing-card:not(.card-back))`, not a bare `.seat-winner` --
-     winning a hand and SHOWING it are different things. An uncontested win
-     (everyone else folds) never puts a real Card in `seat.holeCards`
-     (player-seat.tsx renders `null` there as a `.card-back`), and a losing
-     seat at a real showdown can muck instead of turning up too. Without this
-     guard every one of those wins popped a pair of face-down backs to the
-     front and blew them up to 1.6x, reading as "here is the winning hand"
-     over a hand that was never shown -- caught live, not in review.
-
-     `scale`, not `transform: scale()`: the base rule above already carries
-     this seat's own `translate`, and a `transform` declared here would
-     replace it outright rather than compose with it (same reasoning
-     12-responsive.css's own portrait-tier win rule states, which this
-     table's own landscape width never reaches -- that rule stops at 600px
-     and this room only ever renders past it). +3 clears the nameplate too
-     (`.seat-plate`'s own `+2`, 08-seat.css) -- a revealed, enlarged hand is
-     the thing this seat is showing off; nothing at this seat should still
-     be drawing over it. */
+  /* A REVEALED winning hand steps back in front and grows -- the moment a showdown needs the cards
+     seen, not held close any more. An uncontested win (everyone else folds) never puts a real Card
+     in `seat.holeCards` (player-seat.tsx renders `null` there as a `.card-back`), and a losing seat
+     at a real showdown can muck instead of turning up too. */
   .scene-room-racetrack .player-seat.seat-racetrack.seat-winner:not(.seat-mine) .seat-cards:has(.playing-card:not(.card-back)) {
     z-index: calc(var(--seat-z) + 3);
     scale: 1.6;
     transform-origin: center;
   }
 
-  /* No cradle behind a revealed winning hand. `.seat-cards:not(.own-cards)::before`
-     (08-seat.css) is a dark rounded backdrop meant to give a small, held-close
-     pair a bit of object silhouette against the felt -- at 1.6x, popped in
-     front of the character, it read as a slab behind the actual cards
-     everyone is looking at, not a quiet backing. The two revealed cards
-     already carry their own border and drop shadow (07-cards.css); they
-     don't need a second frame drawn behind them once they're the whole
-     point of the shot. */
+  /* No cradle behind a revealed winning hand. The two revealed cards already carry their own border
+     and drop shadow (07-cards.css); they don't need a second frame drawn behind them once they're
+     the whole point of the shot. */
   .scene-room-racetrack .player-seat.seat-racetrack.seat-winner:not(.seat-mine) .seat-cards:has(.playing-card:not(.card-back))::before {
     content: none;
   }

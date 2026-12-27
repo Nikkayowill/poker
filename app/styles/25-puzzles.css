@@ -1,21 +1,3 @@
-/* Daily Word Stack and Connections, plus the shared felt override Sudoku and
- * Memory Match used to need (see `.hud-felt-plain` below) -- Word Stack and
- * Connections reuse the Blackjack shell (.bj-shell, .bj-header, .bj-back,
- * .bj-hand-who) directly, so this file holds only what a puzzle genuinely
- * adds: the boards, the keyboard, and the shared summary/share card. It
- * cascades after 23 because it overrides pieces of that shell.
- *
- * (2026-09-06) The summary/lobby card (`.puzzle-summary`) used to be styled
- * off the app's green felt/brass palette on the theory that these games were
- * "modelled on" that world -- but every one of them is Ante Up chrome, not
- * the felt table, and reads as a stray green box against the Neon Marquee
- * ground everywhere else in the app. Recoloured onto the same brand-surface/
- * brand-gold tokens `.duel-result` already uses. The one place the felt/brass
- * palette is still deliberately honoured is the four Connections difficulty
- * colours below, which are load-bearing: they have to match the emoji in the
- * shared grid, or a player's board and their own posted result disagree.
- */
-
 .puzzle-shell {
   align-items: center;
 }
@@ -40,12 +22,8 @@
   text-align: center;
 }
 
-/* ---- Transient message ----
- *
- * Always in the layout, faded rather than unmounted: a message that appears
- * and disappears from the flow shifts the board under the player's hand
- * mid-guess.
- */
+/* Transient message  * Always in the layout, faded rather than unmounted: a message that appears
+   and disappears from the flow shifts the board under the player's hand mid-guess. */
 .puzzle-notice {
   min-height: 30px;
   margin: 0;
@@ -202,20 +180,15 @@
   border-radius: var(--radius-md);
   background: rgba(255, 255, 255, 0.07);
   color: var(--ink);
-  /* Clamped hard at the low end: the longest authored tile is ten characters
-     and has to fit four across on a 390px phone. A test caps the data at that
-     length so this never has to shrink further. */
+  /* Clamped hard at the low end: the longest authored tile is ten characters and has to fit four
+     across on a 390px phone. A test caps the data at that length so this never has to shrink
+     further. */
   font: 700 clamp(9px, 2.7vw, 13px) system-ui, sans-serif;
   text-align: center;
   line-height: 1.15;
   word-break: break-word;
   cursor: pointer;
 }
-/* Purple, not --felt: a merely-selected, not-yet-submitted tile must not
-   read as "correct" -- and green is already claimed twice over on this same
-   board (Word Stack's own tiles use it for a verified-correct letter, and
-   .cx-level-1 two rules down is a real solved-group colour). Reusing the
-   poker table's felt green here said "right" before a guess was even sent. */
 .cx-tile-on {
   background: color-mix(in srgb, var(--brand-purple) 32%, var(--brand-ink));
   border-color: var(--brand-gold);
@@ -237,10 +210,7 @@
    and a revealed one do not read the same at a glance. */
 .cx-group-missed { opacity: 0.72; }
 
-/* The four difficulty colours. These MUST stay in step with
-   CONNECTIONS_BLOCKS in lib/arcade/puzzles/share.ts -- the board and the
-   emoji grid a player posts are the same claim, and if yellow here is green
-   there, their own share text contradicts what they just saw. */
+/* The four difficulty colours. */
 .cx-level-0 { background: #d8b84a; }
 .cx-level-1 { background: #7fae5a; }
 .cx-level-2 { background: #7fa7d4; }
@@ -291,11 +261,6 @@
 }
 
 /* ---- Shared summary and share button ---- */
-
-/* Borderless, per the chrome's own rule (app/styles/CLAUDE.md): a raised
-   fill and real shadow stand in for the border this used to carry, and the
-   fill is the same brand-surface lift `.duel-result` already uses -- one
-   card language across every Ante Up game's pre-play and finished states. */
 .puzzle-summary {
   display: grid;
   gap: 10px;
@@ -305,9 +270,6 @@
   background: var(--brand-surface-2);
   box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.6);
   text-align: center;
-  /* Absorbs the leftover space in the shell's flex column so the card sits
-     centred in whatever room the header leaves rather than pinned to the
-     top with a slab of empty page below it. */
   margin-block: auto;
 }
 .puzzle-verdict { margin: 0; font: 600 15px Georgia, serif; }
@@ -336,10 +298,6 @@
   max-width: 320px;
   min-height: 46px;
   padding: 0 22px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: linear-gradient(152deg, #ffe08f 0%, var(--brand-gold-light) 38%, var(--brand-gold) 74%, #a8760c 100%);
-  color: #1c1305;
   font: 700 14px system-ui, sans-serif;
   cursor: pointer;
 }
@@ -371,12 +329,8 @@
 
 /* ---- Puzzle archive ---- */
 
-/* The selected-day board's "back to archive" control (word-stack-board.tsx /
-   connections-board.tsx in archive mode). Same colours as .floor-back
-   (22-arcade.css), which it stands in for there -- an archive round is
-   always free, so there is never a wager to guard leaving, and "back" means
-   back to the list, not off the page -- but needs icon+text alignment
-   .floor-back was never built for. */
+/* The selected-day board's "back to archive" control (word-stack-board.tsx / connections-board.tsx
+   in archive mode). */
 .puzzle-archive-back {
   display: inline-flex;
   align-items: center;
@@ -433,9 +387,8 @@
   font-weight: 600;
   white-space: nowrap;
 }
-/* Status colour rides on the row's border and the status text/icon only --
-   the row's own background stays neutral so a long list doesn't turn into a
-   wall of colour. */
+/* Status colour rides on the row's border and the status text/icon only -- the row's own
+   background stays neutral so a long list doesn't turn into a wall of colour. */
 .puzzle-archive-row-won { border-color: #2f7d4f; }
 .puzzle-archive-row-won .puzzle-archive-row-status { color: #4fae74; }
 .puzzle-archive-row-lost { border-color: rgba(220, 20, 19, 0.4); }
@@ -449,9 +402,9 @@
   .cx-tile { min-height: 58px; }
   .word-stack-key { min-height: 44px; font-size: 13px; }
   .puzzle-share-preview { font-size: 14px; }
-  /* Six rows at the desktop tile size don't leave room for the keyboard
-     under them on a short phone -- shrinking the tile is what buys that
-     room back, not shrinking the keyboard past its 44px touch floor. */
+  /* Six rows at the desktop tile size don't leave room for the keyboard under them on a short phone
+     -- shrinking the tile is what buys that room back, not shrinking the keyboard past its 44px
+     touch floor. */
   .word-stack-tile { width: min(50px, 14.5vw); }
   .word-stack-grid, .word-stack-keyboard { gap: 5px; }
   .word-stack-row, .word-stack-keyrow { gap: 4px; }

@@ -1,17 +1,4 @@
-/* Your own seat.
-   Last of the seat sheets, deliberately, so everything here beats 08-seat.css.
-
-   This file used to hold a whole second layout: the local player was drawn
-   below the felt in a two-column grid -- portrait on the left, cards and
-   nameplate on the right -- while slot 0 of the seat ellipse, the near edge
-   nearest the camera, sat empty. That is exactly where the person holding the
-   seat is sitting, so they sit there now, and all of that arrangement is
-   gone with it.
-
-   What is genuinely different about your seat turns out to be smaller than it
-   looked: your cards are face up, they are the largest thing on the table
-   because they are what you decide from, and they sit beside the figure
-   rather than across it so they cover nobody. */
+/* Your own seat. */
 
 .seat-mine {
   /* Above the ring whatever the ellipse's depth ordering says. Your own seat
@@ -19,9 +6,7 @@
   --seat-z: 9;
 }
 
-/* The near chair owns the foreground band below the felt. Keep the entire
-   local group together so the avatar does not sit on the green while its POV
-   cards and nameplate remain behind it. */
+/* The near chair owns the foreground band below the felt. */
 .seat-mine.seat-ring {
   margin-top: calc(
     (var(--seat-width) + var(--plate-h)) / -2
@@ -30,22 +15,7 @@
   );
 }
 
-/* Desktop has a deep enough near-field band to give the local POV a little
-   more breathing room. The canvas bet spot remains on the felt, while the
-   figure and its cards move down with the player's point of view. Keep the
-   phone/tablet geometry untouched: their shorter plate needs the existing
-   near-seat corridor.
-
-   +100px, not +28px: the figure this box used to hold is hidden here (see
-   the seat-figure rule below) and the cards it used to hold beside the
-   figure now anchor straight to the bottom of the *screen* (`position:
-   fixed`, same rule) rather than living in this box at all -- so all this
-   margin still positions on desktop is the plate. Left at the old figure-era
-   offset, the name sat in the middle of the now-empty band the cards used to
-   fill, floating well above the felt's own bottom edge with nothing under
-   it. Pulled down another 72px, close enough to the fixed cards below that
-   the two read as one seat again instead of two unrelated pieces of chrome
-   at different heights. */
+/* Desktop has a deep enough near-field band to give the local POV a little more breathing room. */
 @media (min-width: 901px) {
   .seat-mine.seat-ring {
     margin-top: calc(
@@ -56,21 +26,7 @@
   }
 }
 
-/* Beside the figure, not over it -- and small, the way a hand actually is.
-   This used to run the opposite way on both counts: cards up to 104px wide,
-   floated above the seat on a negative offset so they cleared the figure by
-   leaving the top of it entirely. That read as a placard hovering over your
-   own head rather than cards held at the rail, and it dwarfed the avatar they
-   belonged to.
-
-   left: 100% is the seat's own right edge -- the same anchor tried and
-   abandoned once before (see the git history on this file for the 8-390px
-   overlap it caused with the neighbouring seat's nameplate), but that
-   measurement was taken against a pair up to 104px wide. At the size below,
-   a resting pair is under half that footprint, so the same anchor now clears
-   a neighbour with room to spare rather than by luck. top is pinned to
-   roughly the avatar's own vertical centre (half of .seat-figure's .72
-   fraction) so the pair reads as held beside the chest, not the crown. */
+/* Beside the figure, not over it -- and small, the way a hand actually is. */
 .seat-mine .seat-cards {
   left: 100%;
   top: calc(var(--seat-width) * .36);
@@ -83,20 +39,12 @@
 /* Keep the local character in the near-edge band, below the hand it is
    holding. The shift affects only the avatar, not the seat's measured anchor. */
 .seat-mine .seat-figure { translate: 0 8px; }
-
-/* Larger than an opponent's backs -- these are the cards you actually decide
-   from -- but only a little: .30 of the seat's width against an opponent's
-   .20 (08-seat.css), capped at 50px rather than the 104px this used to allow.
-   That old ceiling was the single biggest source of "too big" on this seat;
-   nothing else on the table approached it. */
 .seat-mine .own-cards .playing-card {
   width: clamp(32px, calc(var(--seat-width) * .30), 50px);
   border-radius: 6px;
 }
 
-/* Enough overlap that the pair reads as one hand, not enough to hide a rank.
-   Scaled down from -.24 alongside the card width above -- the old fraction
-   sized against a 104px card would swallow one card whole at this size. */
+/* Enough overlap that the pair reads as one hand, not enough to hide a rank. */
 .seat-mine .own-cards .dealt-card-shell + .dealt-card-shell {
   margin-left: calc(var(--seat-width) * -.12);
 }
@@ -109,84 +57,17 @@
   transform: rotate(6deg);
 }
 
-/* Your own posted bet needs a reach several times 08-seat.css's, not a bigger
-   fudge on top of it. NEAR_SEAT_BET_INSET (lib/scene/seat-ring.ts) is 0.35
-   against the ordinary seat's 0.74 -- pulled deep into the corridor between
-   your own figure and the board rather than out toward the rail -- so the
-   pile it targets sits far closer to the pot than to your seat. Your own
-   seat has `--seat-dx: 0` always (it sits dead centre on the near edge), so
-   only the y reach ever matters here; --bet-reach-x is left at 08-seat.css's
-   default, unused. Measured against window.__stackchipsScene.betSpot(0) the
-   same way: 243px lands this number within a couple of pixels of that pile
-   -- was 205px, before RADIUS_Y (table-geometry.ts) pulled the far seat's
-   headroom in and moved every seat's anchor with it; see 08-seat.css's own
-   note on the same regression.
-
-   This is the below-901px value now -- see the desktop override further
-   down, next to the rule that hides the figure this corridor exists for.
-
-   THIS IS THE PRE-SCENE-READY FALLBACK, NOT WHAT A PLAYER ACTUALLY SEES.
-   The racetrack room (the only live table) overrides `.table-bet`'s
-   left/top/transform outright once its scene reports layout
-   (42-racetrack-table.css's `.seat-mine .table-bet` rule), so this number
-   only ever paints for the one frame before that, or if the scene never
-   becomes ready. To move a bet label a player will actually see, edit
-   `lib/scene/table-anchors.ts`'s CHIP_INSET_PER_SEAT/CHIP_OFFSET_PER_SEAT --
-   see the "Where table positioning actually lives" map in
-   app/styles/CLAUDE.md. */
+/* Your own posted bet needs a reach several times 08-seat.css's, not a bigger fudge on top of it. */
 .seat-mine .table-bet {
   --bet-reach-y: 243px;
 }
 
-/* The made-hand label used to be pulled out of flow to sit under the cards,
-   back when they floated above the seat on their own absolute offset. Now
-   that they sit beside the figure instead, there is nothing left above the
-   nameplate for it to collide with -- it renders in the ordinary flow, under
-   the avatar, exactly like every other in-seat element. */
-
-/* The status pill that used to sit in the empty space on your left is gone
-   with the element itself; see 08-seat.css and player-seat.tsx.
-
-   Worth keeping the measurement that killed it: 08-seat.css hung every
-   seat's pill 26px below the seat box (bottom: -26px, centred). For the five
-   seats on the ring that is felt. For yours it was the bottom of the screen
-   -- 9.2px past .table-area's clip on a phone and 1.3px on a tablet, which
-   read as a "Folded" pill with its bottom sliced off. Moving it sideways
-   fixed that seat and left the ring's long action strings still running out
-   from under their seats. The table feed carries those events now. */
-
 /* Your own name, slightly brighter than the room. */
 .seat-mine .seat-name-row strong { color: #f4f8f4; }
-
-/* Desktop: the avatar moves to local-player-hud.tsx's corner card (see
-   06-table.css's .player-hud), so the near-field band it used to share with
-   your own cards is now the cards' alone. Mobile keeps the figure -- that
-   HUD is desktop-only for the same reason player-hud-corner.tsx's 3D
-   original is, and this seat's own near-field band is shorter there with no
-   room to spare.
-
-   Everything below only fires once the figure is actually gone, at the same
-   901px the corner HUD itself switches on -- the two are one decision. */
 @media (min-width: 901px) {
   .seat-mine .seat-figure { display: none; }
 
-  /* Off the seat's own box entirely and onto the screen itself. Centred in
-     the seat's box (the previous rule here) still tied the pair's position
-     to the felt's own coordinate space -- move the table, move the cards,
-     and on a short viewport the pair could still end up crossing the rail.
-     `position: fixed` breaks that link outright: nothing between here and
-     the viewport (.game-shell, .game-content, .table-area, .poker-table-wrap)
-     carries a transform/filter/perspective of its own, so `fixed` resolves
-     against the real screen edge the way .connection-overlay's already does
-     a few sheets up, not against any ancestor's box.
-
-     Pinned to the bottom centre of that screen, with the pair's own lower
-     edge tucked a little past it (`bottom: -22px` against roughly a 50-60px
-     tall card) -- the read the reference photo was pointing at: a hand held
-     up into frame from below, not a hand resting inside a seat slot. The
-     action bar has already vacated this exact stretch for the bottom-right
-     corner (06-table.css), so the middle of the bottom edge is this pair's
-     alone to use. */
+  /* Off the seat's own box entirely and onto the screen itself. */
   .seat-mine .seat-cards {
     position: fixed;
     left: 50%;
@@ -196,12 +77,6 @@
     transform: translateX(-50%);
     z-index: 20;
   }
-
-  /* "Nice and big": nothing shares this band with the cards any more, so
-     the old 50px ceiling -- sized specifically to stay clear of the figure
-     beside it -- no longer has anything to stay clear of. Roughly 2.6x the
-     old cap, short of the 104px this file's own history already tried and
-     rejected as a placard rather than a hand. */
   .seat-mine .own-cards .playing-card {
     width: clamp(70px, calc(var(--seat-width) * .55), 130px);
     border-radius: 9px;
@@ -212,23 +87,6 @@
   .seat-mine .own-cards .dealt-card-shell + .dealt-card-shell {
     margin-left: calc(var(--seat-width) * -.22);
   }
-
-  /* The bet corridor above exists to clear your own figure, and this is the
-     rule that just deleted it (`.seat-figure { display: none }`). With
-     nothing left in the way, `lib/scene/seat-ring.ts`'s
-     `NEAR_SEAT_BET_INSET_DESKTOP` moves the canvas target out from the
-     figure-avoiding corridor -- but not all the way to `BET_INSET`, the
-     reach every opponent's pile gets, any more. That was tried first, on the
-     theory that with nothing left to dodge the near seat's reach should just
-     match the other five; measured against the live scene, it instead
-     landed the chip jammed against the rail's own inner lip, because the
-     near seat sits at the bottom of the perspective projection where the
-     same world-space step covers far more screen pixels than it does for a
-     side or far seat. `NEAR_SEAT_BET_INSET_DESKTOP` is 0.48 now -- see that
-     constant's own comment in seat-ring.ts for the measurement. This is the
-     DOM label following it: measured the same way as the base rule, against
-     `window.__stackchipsScene.betSpot(0)` at 1440x900 against the racetrack
-     room's own rail sizing, 218px lands it within a pixel of that pile. */
   /* Same pre-scene-ready-fallback caveat as the rule above -- see its note.
      The real desktop position comes from lib/scene/table-anchors.ts. */
   .seat-mine .table-bet {

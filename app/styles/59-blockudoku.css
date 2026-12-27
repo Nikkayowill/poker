@@ -1,15 +1,5 @@
-/* Ante Up: Blockudoku.
- *
- * After 36-duels.css and 43-ante-up.css: the shell, wager step, result block
- * and difficulty tiles come from those two. What is here is the board, the
- * piece tray, the score readout and the clear flash.
- *
- * The board is always 9x9, so it is sized like 46-minesweeper.css's grid:
- * whichever binds first of the container, a desktop cap, or the height the
- * viewport can spare once the tray and controls are counted. On a 360px
- * phone that lands near 35px a cell, under 44px, but nine cells cannot be
- * 44px at that width. The tray pieces carry the full-size target instead.
- */
+/* Ante Up: Blockudoku. * After 36-duels.css and 43-ante-up.css: the shell, wager step, result
+   block and difficulty tiles come from those two. */
 
 .bk-match {
   --bk-spare-h: max(220px, calc(100dvh - 380px));
@@ -171,11 +161,8 @@
 .bk-cell-will-clear.bk-cell-filled { background: var(--bk-gold); }
 .bk-cell-will-clear:not(.bk-cell-filled):not(.bk-cell-ghost) { background: rgba(255, 210, 63, .18); }
 
-/* A cleared cell pops, flashes gold, then shatters down to nothing rather
-   than just flashing in place. Each cell in a cleared line gets a short
-   stagger (`--bk-clear-i`, set inline: its position in the ascending-order
-   `clearing` array) so a full row wipes left to right instead of every cell
-   popping in lockstep. */
+/* A cleared cell pops, flashes gold, then shatters down to nothing rather than just flashing in
+   place. */
 .bk-cell-clearing {
   position: relative;
   z-index: 1;
@@ -239,9 +226,8 @@
   to { opacity: .6; }
 }
 
-/* Blocks shrink for the five-long pieces so every piece fits the same slot
-   height and a deal never makes the tray jump. Declared here, next to the
-   inline --bk-piece-span it reads; see app/styles/CLAUDE.md. */
+/* Blocks shrink for the five-long pieces so every piece fits the same slot height and a deal never
+   makes the tray jump. */
 .bk-piece {
   --bk-piece-cell: min(14px, calc((68px - (var(--bk-piece-span, 4) - 1) * 2px) / var(--bk-piece-span, 4)));
   display: grid;

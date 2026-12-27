@@ -1,36 +1,7 @@
-/* Chess: the board, the pieces, the two clocks.
- *
- * Narrows 36-duels.css and must cascade after it. Only what chess adds is
- * here -- the lobby, the match frame, the pot line and the result card are all
- * the shared sheet's, and .duel-board already centres this and gives it its
- * own horizontal scroll container.
- *
- * Borderless, like the rest of the chrome: the board's own squares are a fill
- * checker, so separation here is already carried by colour, and every state a
- * square can be in (selected, a legal destination, the last move, a king in
- * check) is a wash or an inset ring rather than a 1px outline. The two square
- * shades are the one place a raw colour is written: no token means "the light
- * half of a chessboard", and inventing one in 01-tokens.css for a single sheet
- * would be a token nothing else could ever read.
- */
+/* Chess: the board, the pieces, the two clocks. * Narrows 36-duels.css and must cascade after it. */
 
-/* `--chess-square` lives here, not on `.chess-grid`, so it reaches BOTH the
- * grid's own template columns/rows and each ChessClock's width formula below
- * -- their nearest shared ancestor. A custom property defined on `.chess-grid`
- * itself never reaches sideways to its clock siblings; `.chess-clock`'s
- * `var(--chess-square, 56px)` was silently running on its 56px fallback the
- * whole time, harmless only by coincidence wherever both it and the grid
- * separately landed on `min(100%, X)`'s shared 100% term.
- *
- * Sized off the viewport so eight of them plus the shell's own padding fit a
- * 390px phone without the page ever panning sideways (the min() cap keeps a
- * desktop board from growing into a table), AND off `100dvh` so the board
- * itself is the thing that shrinks on a short screen instead of the page
- * needing to scroll to see the clock or the "Give up" link below it -- 325px
- * is the measured height of everything else this page stacks around the
- * board, plus margin for device variance. The floor is a rotated phone in
- * landscape, where `100dvh` briefly gets tiny: without it the board would
- * shrink toward zero instead of asking for a little scroll, which is worse. */
+/* `--chess-square` lives here, not on `.chess-grid`, so it reaches BOTH the grid's own template
+   columns/rows and each ChessClock's width formula below -- their nearest shared ancestor. */
 .chess-board-wrap {
   --chess-square: min(11vw, 56px, max(28px, calc((100dvh - 325px) / 8)));
 
@@ -64,9 +35,8 @@
   border-radius: 0;
   background: var(--chess-dark);
   cursor: pointer;
-  /* Squares are a continuous surface; a tap highlight would draw a box around
-     one of them on iOS the instant the borderless rule was applied everywhere
-     else. */
+  /* Squares are a continuous surface; a tap highlight would draw a box around one of them on iOS the
+     instant the borderless rule was applied everywhere else. */
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -89,18 +59,11 @@
 .chess-piece {
   font-size: calc(var(--chess-square) * 0.78);
   line-height: 1;
-  /* The solid glyph set is used for BOTH colours, so the outline is what
-     separates a white piece from a black one -- without it a white king on a
-     light square disappears. Four shadows rather than -webkit-text-stroke,
-     which thins the glyph from the inside at this size. */
+  /* The solid glyph set is used for BOTH colours, so the outline is what separates a white piece
+     from a black one -- without it a white king on a light square disappears. Four shadows rather
+     than -webkit-text-stroke, which thins the glyph from the inside at this size. */
   user-select: none;
   pointer-events: none;
-  /* Belt-and-suspenders alongside the U+FE0E on each glyph in chess-board.tsx:
-     without forcing text presentation, a mobile browser can substitute a
-     color emoji font for these codepoints, which paints its own fixed color
-     and ignores the color/text-shadow below -- both sides then look the same
-     dark piece. Support for this property is still landing, so the variation
-     selector is the one both sides actually rely on. */
   font-variant-emoji: text;
 }
 
@@ -118,10 +81,6 @@
     1px 0 0 rgba(246, 248, 252, .6), -1px 0 0 rgba(246, 248, 252, .6),
     0 2px 5px rgba(0, 0, 0, .45);
 }
-
-/* Which sixteen are the viewer's own, at a glance, on top of whatever the
-   outline above already carries -- a filter rather than another text-shadow
-   layer, since text-shadow is already spent on the white/black outline. */
 .chess-piece-yours {
   filter: drop-shadow(0 0 5px color-mix(in srgb, var(--brand-gold) 75%, transparent));
 }
@@ -199,9 +158,9 @@
   color: var(--text-primary);
 }
 
-/* Whose clock is running is carried by a fill and a glow, never by a border --
-   deleting a border without replacing its signal is how a state goes
-   invisible, which the borderless pass records happening. */
+/* Whose clock is running is carried by a fill and a glow, never by a border -- deleting a border
+   without replacing its signal is how a state goes invisible, which the borderless pass records
+   happening. */
 .chess-clock-live {
   background: var(--brand-surface-2);
   box-shadow: var(--accent-edge), var(--accent-glow);

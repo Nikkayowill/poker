@@ -1,99 +1,31 @@
 /* The bar above the felt while a hand is running. */
 
-/* The row's own height plus whatever the device keeps at the top.
- *
- * Installed on iOS the web view starts at y=0, so this row -- the pot, the
- * blinds, Leave table, the avatar -- was drawn underneath the clock and the
- * battery. It grows by the inset rather than padding into itself: with
- * border-box sizing, padding-top alone leaves a 68px box whose contents now
- * end 59px lower, and the overflow lands on the felt. That is precisely the
- * failure mode this replaced, measured on the harness in
- * tests/e2e/safe-area.spec.ts.
- *
- * --game-header-h is the number; 12-responsive.css redefines it per
- * breakpoint (56/42/34) and never touches `height` here again. .game-shell
- * derives --chrome-height from the same expression, so the table's height
- * budget cannot disagree with the header above it. */
+/* The row's own height plus whatever the device keeps at the top. * Installed on iOS the web view
+   starts at y=0, so this row -- the pot, the blinds, Leave table, the avatar -- was drawn
+   underneath the clock and the battery. */
 .game-header {
   --menu-header-height: var(--game-header-h);
   height: calc(var(--game-header-h) + var(--safe-top));
   padding: 0 28px;
   padding-top: var(--safe-top);
-  /* The side insets have to be restated here. 02-app-shell.css sets them on
-     both headers with the same max() idiom, but this file loads later and its
-     `padding: 0 28px` shorthand resets left and right -- so the shared rule
-     was dead for this element, and a phone held sideways drew the wordmark
-     and the Leave button under the notch strip. Caught by the landscape case
-     in tests/e2e/safe-area.spec.ts, which is the only thing that could. */
   padding-left: max(28px, var(--safe-left));
   padding-right: max(28px, var(--safe-right));
-  /* Transparent, for the same reason .lobby-header is: the room this bar sits
-     on is painted by .game-shell, which is this element's own parent, so the
-     pixels above and below the header boundary come from one uninterrupted
-     background instead of a flat #0b1210 band cut across the top of the
-     backdrop photo. Both the fill and the hairline are overrides -- 02-app-
-     shell.css sets `background: #0b1210` on the shared .lobby-header/
-     .game-header rule and a `border-bottom` on .game-header specifically, and
-     this file loads later. Removing the fill without the rule leaves a line
-     ruled across the room with nothing on either side of it to separate,
-     which is exactly the "a rule is a divider between things, never an
-     outline around one" case the chrome's borderless pass settled. */
   background: transparent;
   border-bottom: 0;
 }
-
-/* Wordmark left, actions right, with the middle column absorbing whatever
-   space is left between them.
- *
- * The pot used to read in the middle of this bar, which is why this stayed
- * three columns rather than two: `justify-content: space-between` on a plain
- * flex row moves its far edge every time either sibling's own width changes
- * (the actions' cluster grows when the avatar menu gains a badge, say), and
- * the pot used to be pinned to the viewport's true centre regardless. Now
- * that the felt is the only place the pot reads (.center-pot-amount, right
- * over the chips it counts -- MAIN POT was a redundant second number in the
- * chrome above a table that already shows it), nothing sits in that middle
- * column any more, but the same three-column shape still earns its keep: it
- * is what keeps the wordmark hard left and the actions hard right without
- * either one's own width shifting the other.
- *
- * auto on the outer columns rather than minmax(0, 1fr): with the middle
- * column gone from being a fixed-content island between two flexible sides,
- * the outer columns only need to be exactly as wide as the wordmark and the
- * actions cluster -- letting the true centre absorb the rest is what keeps
- * both anchored to their own edge. */
 .game-header {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 12px;
 }
-/* The wordmark is the "leave table" button. Stretched to its column it would
-   be clickable across a third of the bar, so a tap on empty black would drop
-   you out of a hand. The actions do stretch, deliberately: the box is the
-   horizontal scroller 12-responsive.css relies on, and flex-end keeps the
-   buttons against the right edge whenever the content does fit. */
+/* The wordmark is the "leave table" button. */
 .game-header .wordmark { justify-self: start; }
 .game-header .game-header-actions { justify-content: flex-end; }
 .game-header .wordmark { font-size: 16px; }
-
-/* Grid auto-placement fills columns left to right by source order, and the
-   actions are now the second element in the header's DOM (the pot used to
-   be the second, claiming the middle column for itself) -- without this,
-   the actions land in the empty centre column instead of the third one,
-   which reads as the avatar drifting toward the middle of the bar rather
-   than sitting at the far right where Leave table and the menu belong. */
 .game-header .game-header-actions {
   grid-column: 3;
   justify-self: end;
 }
-
-/* The live feed, only ever rendered in here at the tight mobile-landscape
-   tier (poker-table.tsx's tightLandscape branch) -- lands in the header's
-   otherwise-empty middle column by plain grid auto-placement, since it sits
-   between the wordmark and .game-header-actions in DOM order. Strips the
-   felt-overlay plate styling .table-feed carries everywhere else (background,
-   blur, padding): inside the chrome bar it just needs to read as one line of
-   text, not a second panel floating beside the logo. */
 .game-header-feed {
   grid-column: 2;
   align-self: center;
@@ -117,35 +49,17 @@
   cursor: pointer;
 }
 
-/* The game screen must never scroll: a fixed viewport-height shell with a
-   flex column of (fixed-height header) + (squeezable content). Every level
-   below uses flex:1 + min-height:0 so it shrinks to fit instead of growing
-   past the viewport and pushing the page into document-flow scrolling. */
+/* The game screen must never scroll: a fixed viewport-height shell with a flex column of
+   (fixed-height header) + (squeezable content). */
 .game-shell {
-  /* Both the table and the controls need these, and they sit in sibling
-     subtrees, so the shell is the nearest common ancestor that can carry
-     them. Each breakpoint restates the pair; everything else derives. */
-  /* Derived, not restated. This was a literal 68px next to a header that was
-     also literally 68px, and each breakpoint had to remember to change both;
-     the inset made that worse, because the header's real height stopped being
-     a number a stylesheet could write down. One expression, one place to be
-     wrong. */
   --chrome-height: calc(var(--game-header-h) + var(--safe-top));
   --action-bar-height: 76px;
-  /* Room below the felt for the seat that hangs off it -- your portrait,
-     your cards, your plate. Without a term for this the table grows until
-     poker-table.tsx's measured --foreground-drop clamps to zero, and your
-     own hole cards ride up onto the cloth over the board. Making the table
-     bigger is exactly what exposes it. */
-  /* Room below the felt for the part of the near seat that hangs past it.
-     Was 152px, when the local player was a whole separate block parked under
-     the table -- portrait, cards, hand strength and nameplate stacked. On the
-     ring they overhang by half a seat box like every other seat, so most of
-     that reservation is now simply table the felt never got to use. */
+  /* Room below the felt for the part of the near seat that hangs past it. On the ring they overhang
+     by half a seat box like every other seat, so most of that reservation is now simply table the
+     felt never got to use. */
   --foreground-allowance: 116px;
-  /* An installed iOS PWA's dynamic viewport includes the home-indicator
-     strip when `viewport-fit: cover` is active. Stop the game surface at the
-     usable edge so the OS-owned strip is not painted over by the table. */
+  /* An installed iOS PWA's dynamic viewport includes the home-indicator strip when `viewport-fit:
+     cover` is active. */
   height: calc(100dvh - var(--safe-bottom));
   min-height: 0;
   display: flex;
@@ -153,19 +67,6 @@
   overflow: hidden;
   position: relative;
   isolation: isolate;
-  /* An after-dark room, lit only over the table.
-     Read bottom layer up: the room's own photographed backdrop (the Canva
-     reskin's lounge art -- brass fittings, a hint of skyline, the same room
-     the felt now stands in), then the darkness it falls into past the light,
-     then two warm sconces far off on the back wall, then green bounce off
-     the cloth, and finally the lamp pool itself hanging over the table.
-     Every glow layer is a smooth radial -- deliberately no repeating
-     gradients, which is what produced visible vertical banding on real
-     devices the last time this had texture. Only the base layer changed
-     here: the flat linear-gradient that used to be the floor's whole colour
-     is the photo now, and every glow above it is untouched -- they were
-     already translucent washes meant to sit over "the room's base tone",
-     and a photograph is a base tone too. */
   background:
     radial-gradient(ellipse 40% 26% at 50% 30%, rgba(255, 214, 142, .16), transparent 66%),
     radial-gradient(ellipse 72% 46% at 50% 46%, rgba(48, 136, 100, .17), transparent 70%),
@@ -180,26 +81,17 @@
   background-position: 50% 30%, 50% 46%, 50% 82%, 2% 8%, 98% 8%, 50% 44%, center;
 }
 
-/* The desktop local seat has a larger readable name/card treatment. Reserve
-   that lower band before sizing the table so the nameplate cannot end up
-   underneath the action controls. */
+/* The desktop local seat has a larger readable name/card treatment. */
 @media (min-width: 901px) {
   .game-shell { --foreground-allowance: 160px; }
 }
 
-/* Keep the room behind the table completely smooth. The previous repeating
-   panel gradient produced vertical lines on real devices and did not add
-   useful depth. tests/e2e/blind-visibility.spec.ts asserts this stays off, so
-   the branding below deliberately uses ::after rather than reclaiming this. */
+/* Keep the room behind the table completely smooth. */
 .game-shell::before {
   display: none;
 }
 
-/* House branding, printed on the room rather than on the table.
-   Driven as a mask instead of an <img> so the emblem takes a colour from the
-   palette -- the source art is near-black and would be invisible against the
-   room. z-index -1 keeps it behind every gameplay layer while still painting
-   over .game-shell's own background. */
+/* House branding, printed on the room rather than on the table. */
 .game-shell::after {
   content: "";
   position: absolute;
@@ -210,10 +102,8 @@
   mask-image: url("/elements/spadehomepage-emblem.svg");
   mask-repeat: no-repeat;
   mask-position: 50% 46%;
-  /* Bigger than the table on purpose. At 62vh the spade was smaller than the
-     plate that covers it, so the brand mark was painted entirely underneath
-     the felt and never seen. Oversized, it reads as a mark on the room the
-     table happens to stand on. */
+  /* Bigger than the table on purpose. At 62vh the spade was smaller than the plate that covers it,
+     so the brand mark was painted entirely underneath the felt and never seen. */
   mask-size: min(128vh, 86vw);
   opacity: .055;
   pointer-events: none;

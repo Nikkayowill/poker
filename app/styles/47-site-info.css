@@ -1,13 +1,4 @@
-/* The lobby footer, and the informational pages it points at (How to Play,
- * Rewards, Help, About). The pages themselves borrow .legal-page and
- * .floor-* wholesale from 35-legal.css and 22-arcade.css -- this file adds
- * only what those shells never needed before: list styling inside a legal
- * page's prose, an FAQ definition list, and the footer itself.
- *
- * After 35: extends .legal-page-document's rules for elements (ol, ul) it
- * never had a reason to style, the same relationship 25-puzzles.css has with
- * 23-blackjack.css's shell.
- */
+/* The lobby footer, and the informational pages it points at (How to Play, Rewards, Help, About). */
 
 /* ===========================================================================
    How to Play / About / Help — additions to the .legal-page shell.

@@ -1,32 +1,11 @@
-/* Head-to-head duels: the shared shell.
- *
- * The lobby, the match frame and the result card, for all four games. Every
- * per-game sheet (37-40) narrows this one and must cascade after it -- the
- * same relationship 28-arcade-hud.css has with the machine sheets.
- *
- * Reuses the arcade floor's own furniture rather than restating it: .floor-bar,
- * .floor-back, .floor-wallet, .floor-head, .floor-section-head and .floor-play
- * all come from 22-arcade.css, so a duel page and the page that links to it
- * cannot drift into two products. Only what a duel genuinely adds is here.
- *
- * Borderless, per the chrome's rule: separation is a raised fill, a real
- * shadow and space. The one place a ring appears is the selected stake, and it
- * is an inset --accent-edge so selection shifts nothing by a pixel.
- */
+/* Head-to-head duels: the shared shell. * The lobby, the match frame and the result card, for all
+   four games. */
 
 .duel-shell {
-  /* The chrome has no text tokens -- 22-arcade.css, which owns the .floor-*
-     furniture these pages reuse, writes #eef2f8 / #93a1bb / #7f8ba4 as
-     literals in twenty places. Naming them here rather than adding a fourth
-     global palette is the same move .account-entry-page makes with
-     --brand-surface: same roles, defined locally, so the five duel sheets read
-     as a scale instead of repeating hex, and the duel pages cannot drift from
-     the arcade page that links to them.
-     Scoped to .duel-shell deliberately -- it wraps the lobby, the match frame
-     AND every game board, so 37-40 inherit these without any of them having to
-     declare a palette of its own. Do NOT promote these to :root: the table
-     sheets already have --ink/--muted for the same roles, and a second global
-     name for one colour is the drift this file exists to avoid. */
+  /* The chrome has no text tokens -- 22-arcade.css, which owns the .floor-* furniture these pages
+     reuse, writes #eef2f8 / #93a1bb / #7f8ba4 as literals in twenty places. Do NOT promote these to
+     :root: the table sheets already have --ink/--muted for the same roles, and a second global name
+     for one colour is the drift this file exists to avoid. */
   --text-primary: #eef2f8;
   --text-secondary: #93a1bb;
   --text-muted: #7f8ba4;
@@ -36,10 +15,9 @@
   gap: 20px;
   width: min(960px, 100%);
   margin: 0 auto;
-  /* Top must clear the notch/status bar the same way .floor-shell's own
-     padding does -- this shell has no other top edge, so a bare 0 here put
-     the "← Ante Up" back link flush under the status bar/battery icon on an
-     installed iOS PWA. */
+  /* Top must clear the notch/status bar the same way .floor-shell's own padding does -- this shell
+     has no other top edge, so a bare 0 here put the "← Ante Up" back link flush under the status
+     bar/battery icon on an installed iOS PWA. */
   padding: calc(16px + var(--safe-top)) max(20px, var(--safe-right)) max(24px, var(--safe-bottom))
     max(20px, var(--safe-left));
   min-height: 100dvh;
@@ -80,16 +58,6 @@
   flex-direction: column;
   gap: 24px;
 }
-
-/* Same card language as Ante Up's .puzzle-summary (25-puzzles.css) -- a
-   raised fill and real shadow standing in for the border, per the chrome's
-   borderless rule, instead of the bare stacked section this used to be. Left-
-   aligned rather than centred: unlike a puzzle's finished-state summary, a
-   duel panel holds a stake picker or a list, not a short verdict line. */
-/* Layout only -- shape, background and shadow come from 55-ante-up-neon.css,
-   which lists .duel-panel alongside .ante-lobby-card/.mshell-card in its
-   shared card recipe (the chamfered corner + gradient + gold readout line
-   every Ante Up panel wears). */
 .duel-panel {
   display: flex;
   flex-direction: column;
@@ -108,10 +76,6 @@
   align-items: center;
   min-height: 44px;
   padding: 7px 14px;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: var(--brand-surface);
-  color: var(--text-secondary);
   font-size: 13px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -119,22 +83,13 @@
 
 /* Inset, so selecting a rung adds no layout box and the row does not reflow
    by a pixel as the player scans across it. */
-.duel-tier-active {
-  box-shadow: inset 0 0 0 1px var(--accent-edge), 0 0 12px var(--accent-glow);
-  color: var(--text-primary);
-}
 
-/* The custom-amount field. A pill of its own rather than styled to blend
-   into the quick-pick row -- it is a different kind of control (typing, not
-   picking) and reading as one would hide that a player can name any number. */
+/* The custom-amount field. */
 .duel-tier-custom {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 0 12px 0 14px;
-  border-radius: var(--radius-control);
-  background: var(--brand-surface);
-  color: var(--text-secondary);
   font-size: 13px;
 }
 .duel-tier-custom input {
@@ -142,32 +97,20 @@
   padding: 7px 0;
   border: 0;
   background: transparent;
-  color: var(--text-primary);
   font: inherit;
-  /* iOS Safari auto-zooms the whole page on focus for any input under 16px,
-     and does not zoom back out on blur -- a player who opened this field to
-     type a custom wager stayed zoomed in for the rest of the game (reported
-     as "the keyboard got zoomed in" on a Word Stack round, though this field
-     is what's actually focused; the on-screen game keyboard afterwards just
-     inherited the stuck zoom and read as cut off). 16px sits at the exact
-     threshold, overriding the inherited 13px from .duel-tier-custom. Every
-     Ante Up game and the PvP duel lobby share this one field, so one fix
-     here covers all of them. */
   font-size: 16px;
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
 .duel-tier-custom input:focus-visible { outline: none; }
-/* Chrome/Safari/Edge's spinner arrows read as a form field in a chip row
-   that otherwise looks like buttons -- suppressed the same way the numeric
-   buy-in field elsewhere in this app already does. */
+/* Chrome/Safari/Edge's spinner arrows read as a form field in a chip row that otherwise looks like
+   buttons -- suppressed the same way the numeric buy-in field elsewhere in this app already does. */
 .duel-tier-custom input::-webkit-outer-spin-button,
 .duel-tier-custom input::-webkit-inner-spin-button { appearance: none; margin: 0; }
 .duel-tier-custom input[type=number] { appearance: textfield; }
 
-/* Set only when this lobby was opened from the friends drawer's Challenge
-   picker -- the one moment before a challenge exists that this page has
-   anything to say about who it's for. */
+/* Set only when this lobby was opened from the friends drawer's Challenge picker -- the one moment
+   before a challenge exists that this page has anything to say about who it's for. */
 .duel-challenge-note {
   margin: 0;
   color: var(--text-secondary);
@@ -325,10 +268,9 @@
   font-size: 14px;
 }
 
-/* The payout preview riding beside the stake/wager -- what a win is actually
-   worth, restated where the player is looking while a clock runs (Ante Up)
-   rather than only in the lobby's pre-wager copy. Owned here, beside
-   .duel-pot, even though only Ante Up's scoreline currently renders it. */
+/* The payout preview riding beside the stake/wager -- what a win is actually worth, restated where
+   the player is looking while a clock runs (Ante Up) rather than only in the lobby's pre-wager
+   copy. */
 .duel-pot small {
   margin-left: 4px;
   color: var(--text-muted);
@@ -379,9 +321,6 @@
   border-radius: 10px;
   background: var(--brand-surface);
   text-align: center;
-  /* The result replaces the board's controls the instant a match settles --
-     without a beat of its own it reads as the screen just changing, not as a
-     game ending. Same shape as 06-table.css's hand-result-in. */
   animation: duel-result-in .4s cubic-bezier(.2,.9,.25,1.08) both;
 }
 
@@ -407,9 +346,9 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The outcome is carried by a tinted fill and the gold figure, not by a
-   border colour -- deleting a border without replacing its signal is how a
-   state goes invisible, which the borderless pass records happening. */
+/* The outcome is carried by a tinted fill and the gold figure, not by a border colour -- deleting
+   a border without replacing its signal is how a state goes invisible, which the borderless pass
+   records happening. */
 .duel-result-won {
   background: color-mix(in srgb, var(--brand-gold) 14%, var(--brand-surface));
 }
@@ -435,9 +374,7 @@
 
   .duel-lobby { gap: 18px; }
 
-  /* The floating tab bar shows on lobby screens only, so clear it only when
-     it is there. Same clearance .floor-shell uses. Without this the Ante up
-     button on a 360px phone sat under the bar. */
+  /* The floating tab bar shows on lobby screens only, so clear it only when it is there. */
   body:has(.mshell-nav) .duel-shell {
     padding-bottom: calc(48px + var(--safe-bottom) + 30px);
   }

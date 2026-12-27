@@ -22,7 +22,6 @@ import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacre
 
 const T0 = new Date("2026-12-12T12:00:00.000Z");
 
-/** Three open grass squares in a row, and a square that is not grass. */
 function squares(): { grass: { tx: number; ty: number }; road: { tx: number; ty: number } } {
   let grass: { tx: number; ty: number } | null = null;
   let road: { tx: number; ty: number } | null = null;
@@ -133,7 +132,6 @@ describe("sprinklers the player builds", () => {
     await stockStackAcres(token, { stock: "tomato", tile: far }, T0);
     await placeStackAcresSprinklerPiece(token, { ...soilOf(GRASS), kind: "wooden" }, T0);
 
-    // The next morning the soil by the sprinkler is wet and has grown a day. The other bed is dry and has not.
     const later = new Date(T0.getTime() + STACKACRES_DAY_MS);
     const tomatoes = (await readStackAcres(token, later)).units.filter((unit) => unit.stock === "tomato");
     expect(tomatoes).toHaveLength(2);
@@ -141,7 +139,6 @@ describe("sprinklers the player builds", () => {
     expect(tomatoes.filter((unit) => unit.selfWatering)).toHaveLength(1);
     expect(Math.max(...tomatoes.map((unit) => unit.daysGrown ?? 0))).toBe(1);
 
-    // Picked up, the bed keeps what it grew and is dry again the morning after.
     await removeStackAcresSprinklerPiece(token, soilOf(GRASS), later);
     const after = await readStackAcres(token, new Date(later.getTime() + STACKACRES_DAY_MS));
     expect(after.units.filter((unit) => unit.stock === "tomato" && unit.state === "dry")).toHaveLength(2);

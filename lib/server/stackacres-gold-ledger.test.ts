@@ -74,7 +74,6 @@ vi.mock("./stackacres-store", async (importOriginal) => {
   return { ...actual, recordStackAcresCat: vi.fn(actual.recordStackAcresCat), takeStackAcresUpkeep: vi.fn(actual.takeStackAcresUpkeep) };
 });
 
-/** What the 05:00 sweep would hand back. */
 function sweepRefund(): number {
   let total = 0;
   for (const [correlation, amount] of ledger.debits) if (!ledger.settled.has(correlation)) total += amount;
@@ -127,7 +126,6 @@ describe("farm Gold spends and the nightly orphan sweep", () => {
   it("never charges again for a cat the farm already owns", async () => {
     const token = await farm(HOMESTEAD_CAT_GOLD * 2);
     await buyStackAcresCat(token, T0);
-    // Stands in for a request that carries a different payment key.
     ledger.debits.clear();
 
     expect((await buyStackAcresCat(token, T0)).ownsCat).toBe(true);

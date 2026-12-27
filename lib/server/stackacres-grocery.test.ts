@@ -26,10 +26,7 @@ import {
 import { __resetStackAcresForTest } from "./stackacres-store";
 import { __setTrowelCritChanceForTest } from "@/lib/stackacres/equipment";
 
-// These tests assert exact harvest payouts, so the Trowel's luck is switched off here.
-// The luck is tested in stackacres-service.test.ts.
 __setTrowelCritChanceForTest(0);
-
 
 const T0 = new Date("2026-09-30T12:00:00Z");
 const HOUR = 3_600_000;
@@ -57,7 +54,6 @@ async function owner(gold = 50_000) {
 
 const goldOf = async (token: string) => (await ensureProfile(token)).goldBalance;
 
-/** Someone doing `job` on this player's board on some day from T0 on, and that day. */
 function applicant(id: string, job: Job, staff: readonly string[]): { name: string; now: Date } {
   for (let day = 0; day < 60; day++) {
     const now = at(day * 24);
@@ -113,7 +109,6 @@ describe("the city grocery", () => {
 
   it("won't hire a cashier with no till to put them on", async () => {
     const { token, id } = await owner();
-    // Down to the two lanes the two cashiers already work.
     const lanes = (await readStackAcres(token, T0)).grocery!.layout.filter((i) => i.kind === "lane");
     await storeStackAcresGroceryItem(token, { id: lanes[2].id }, T0);
     await storeStackAcresGroceryItem(token, { id: lanes[3].id }, T0);
@@ -187,7 +182,6 @@ describe("the city grocery", () => {
     expect(await goldOf(token)).toBe(before - GROCERY_ITEMS["rug-small"].gold);
 
     const mid = await goldOf(token);
-    // On top of the first lane's belt.
     await refusal(buyStackAcresGroceryItem(token, { kind: "fern", tx: 2, ty: 13 }, T0));
     expect(await goldOf(token)).toBe(mid);
   });
@@ -209,7 +203,6 @@ describe("the city grocery", () => {
     expect(groceryRates(view.grocery!.staff, layoutCapacity(view.grocery!.layout)).idle).toEqual(["omar"]);
   });
 });
-
 
 describe("buying the Market from its owner", () => {
   const richFarmer = async (gold: number) => {

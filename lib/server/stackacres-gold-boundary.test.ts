@@ -12,7 +12,6 @@ const KNOWN_FARM_GOLD_FUNCTIONS: string[] = ["activate_stackacres_save_slot"];
 
 const MIGRATIONS_DIR = join(process.cwd(), "supabase", "migrations");
 
-/** The latest definition of every function still defined after all migrations run in order. */
 function liveFunctionBodies(): Map<string, string> {
   const bodies = new Map<string, string>();
   const files = readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).sort();

@@ -3,11 +3,8 @@ import { join } from "path";
 import { describe, expect, it } from "vitest";
 
 /**
- * The adjust_homestead_* functions spend by passing a negative delta. One
- * that upserts greatest(p_delta, 0) with no p_delta < 0 branch reports a
- * spend of something the player never held as a success in production,
- * while memory mode refuses it. Seed, feed and the secret ledger shipped that
- * way until 2026-10-05.
+ * These functions spend by a negative delta. One that upserts greatest(p_delta, 0) without a p_delta < 0 branch
+ * reports a spend of nothing held as a success.
  */
 const GUARDED = [
   "adjust_homestead_seed_stock",

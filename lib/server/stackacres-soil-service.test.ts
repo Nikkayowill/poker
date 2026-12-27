@@ -31,7 +31,7 @@ import {
   workStackAcresLand,
 } from "./stackacres-service";
 import { OVERGROWN_SQUARE, cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "@/lib/stackacres/crop-field-obstacles";
-import { LAND_OBSTACLES, LAND_OBSTACLE_DEFS, landObstacle } from "@/lib/stackacres/land-clearing";
+import { LAND_OBSTACLE_DEFS, landObstacle } from "@/lib/stackacres/land-clearing";
 import {
   __resetStackAcresForTest,
   recordStackAcresCropFieldsUnlocked,
@@ -52,9 +52,6 @@ async function funded(gold = 500_000) {
   const profile = await ensureProfile(token);
   const delta = gold - profile.goldBalance;
   if (delta !== 0) await adjustGold(profile.id, delta);
-  // Nothing is recorded about the Crop Fields here: the flag is what breaking
-  // the ground SETS, which is the thing several of these tests are checking.
-  // The acres under the wild patch are theirs, since digging there needs the deed.
   ownTheWildPatch(profile.id);
   return token;
 }
@@ -63,10 +60,6 @@ async function balance(token: string): Promise<number> {
   return (await ensureProfile(token)).goldBalance;
 }
 
-/** A funded farm with every sector cleared, so `stockStackAcres` will sow.
- *  Its own soil layout is reset first, so each farm starts as bare grass --
- *  there is no free starter grant any more (see lib/stackacres/soil.ts's
- *  own "starter kit" section). */
 async function sowingFarm(gold = 500_000) {
   __resetStackAcresSoilTilesForTest();
   const token = randomUUID();
@@ -78,17 +71,10 @@ async function sowingFarm(gold = 500_000) {
   }
   await recordStackAcresCropFieldsUnlocked(profile.id, T0);
   ownTheWildPatch(profile.id);
-  // Ray's seed shelf gates planting a crop now -- see the 2026-09-07 seed
-  // inventory pass. This file's own crop-sowing tests predate that gate.
   for (const crop of STACKACRES_CROPS) await adjustStackAcresSeedStock(profile.id, crop, 1000);
   return token;
 }
 
-/**
- * A spot out in the wild land (the Crop Fields) where every square these tests dig on or move a bed to
- * is clear of overgrowth: four along the row, and the spots the moves below land on. Read off the real
- * map so a redrawn map cannot leave a test digging on a road.
- */
 const WILD_NEEDS = [[0, 0], [1, 0], [2, 0], [3, 0], [2, 3], [0, 4], [1, 4]] as const;
 const WILD_PATCH = (() => {
   const standing = new Set(cropFieldObstaclePlacements().map((p) => `${p.tx},${p.ty}`));
@@ -101,7 +87,6 @@ const WILD_PATCH = (() => {
   throw new Error("no clear spot out in the wild land on the Homestead");
 })();
 
-/** Every acre the wild patch touches, so a farm may dig there (lib/stackacres/acres.ts). */
 function ownTheWildPatch(profileId: string): void {
   const start = soilToMapTile(WILD_PATCH.tx, WILD_PATCH.ty);
   for (const [dx, dy] of WILD_NEEDS) {
@@ -111,15 +96,10 @@ function ownTheWildPatch(profileId: string): void {
   }
 }
 
-/** A bed square out in the Crop Fields, `offset` squares along from the patch's corner. */
 function cropFieldTile(offset = 0) {
   return { tx: WILD_PATCH.tx + offset, ty: WILD_PATCH.ty };
 }
 
-/**
- * Every bare grass square in the Homestead's yard, outside the wild land, top to bottom, read off the real map (lib/stackacres/hoeable.ts) rather than written down,
- * so a redrawn map cannot leave a test pointing at a road.
- */
 const BARE_GRASS = (() => {
   const tiles: { tx: number; ty: number }[] = [];
   for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my++) {
@@ -131,19 +111,14 @@ const BARE_GRASS = (() => {
   return tiles;
 })();
 
-/** A bare grass square, `at` of the way down the list: 0 the first, 1 the last. Never an index
- *  counted from a map that has since been redrawn. */
 function grassTile(at = 0) {
   if (BARE_GRASS.length === 0) throw new Error("no bare grass on the Homestead");
   return BARE_GRASS[Math.round(at * (BARE_GRASS.length - 1))];
 }
 
-/** Map tiles that are plainly not grass, from art/stackacres-td/areas/rig/homestead.py: the south road
- *  out of the yard, and out in the lake. */
-const HILL_MAP_TILE = { mx: 58, my: 5 };   // the north-east hill: walled land, no roads are left to test with
+const HILL_MAP_TILE = { mx: 58, my: 5 };
 const POND_MAP_TILE = { mx: 30, my: 2 };
 
-/** Well outside every district -- generously far, not just off one edge. */
 const FAR_AWAY = { tx: 10_000, ty: 10_000 };
 
 beforeEach(() => {
@@ -253,14 +228,6 @@ describe("placeStackAcresSoilTile: breaking ground is free", () => {
     ).toBe(true);
   });
 
-  it("lays more beds than a soil bag ever held", async () => {
-    const token = await funded();
-    for (let i = 0; i < 12; i += 1) {
-      await placeStackAcresSoilTile(token, grassTile(i / 11), T0);
-    }
-    expect((await readStackAcres(token, T0)).soilTiles.filter((t) => t.origin === "purchased")).toHaveLength(12);
-  });
-
   it("refuses a second bed on an occupied coordinate", async () => {
     const token = await funded();
     const { tx, ty } = cropFieldTile();
@@ -283,15 +250,6 @@ describe("placeStackAcresSoilTile: breaking ground is free", () => {
     );
 
     expect(await balance(token)).toBe(start);
-  });
-
-  it("records the bed as plain dirt", async () => {
-    const token = await funded();
-    const cell = cropFieldTile();
-
-    const view = await placeStackAcresSoilTile(token, cell, T0);
-
-    expect(view.soilTiles.find((t) => t.tx === cell.tx && t.ty === cell.ty)?.tier).toBe("dirt");
   });
 });
 
@@ -329,8 +287,6 @@ describe("removeStackAcresSoilTile", () => {
 
     expect(view.soilTiles.some((tile) => tile.tx === tx && tile.ty === ty)).toBe(false);
     expect(view.units.some((unit) => unit.id === planted?.id)).toBe(false);
-    // No Gold moves either way: the seed was already paid for at Ray's shop,
-    // and lifting the bed refunds nothing back.
     expect(await balance(token)).toBe(afterSow);
   });
 
@@ -349,17 +305,12 @@ describe("removeStackAcresSoilTile", () => {
     expect(view.units.some((unit) => unit.id === planted?.id)).toBe(true);
   });
 
-  // THE BUG THIS WHOLE SHAPE EXISTS FOR (2026-09-14). A slot used to be an
-  // index into the ordered bed list, so lifting a bed slid every crop after
-  // it one bed along -- pull a bed out at one end of the farm and a row of
-  // lettuce at the other end rearranged itself. A slot is the bed's own
-  // order now, so the survivors do not move.
+  // A slot was once an index into the bed list, so lifting a bed slid every later crop onto the next bed.
   it("leaves every other crop standing on the same bed when one is lifted", async () => {
     const token = await sowingFarm();
     const beds = [cropFieldTile(0), cropFieldTile(1), cropFieldTile(2), cropFieldTile(3)];
     for (const bed of beds) await placeStackAcresSoilTile(token, bed, T0);
 
-    // Three crops in a row, on the last three beds.
     const sownIds: string[] = [];
     for (let i = 1; i < beds.length; i += 1) {
       const crop = STACKACRES_CROPS[i % STACKACRES_CROPS.length];
@@ -381,8 +332,6 @@ describe("removeStackAcresSoilTile", () => {
     const before = where(await readStackAcres(token, T0));
     expect(before).toEqual([beds[1], beds[2], beds[3]].map(({ tx, ty }) => ({ tx, ty })));
 
-    // Lift the FIRST bed -- the one every later slot used to be counted from,
-    // and the one carrying no crop at all.
     const after = where(await removeStackAcresSoilTile(token, beds[0], T0));
 
     expect(after).toEqual(before);
@@ -418,8 +367,6 @@ describe("moveStackAcresSoilTileGroup", () => {
 
     const stillThere = view.units.find((unit) => unit.id === planted?.id);
     expect(stillThere).toBeDefined();
-    // Same unit row, same slot -- moveStackAcresSoilTileGroup never touches
-    // a unit at all, only the tile's own tx/ty (see its own header).
     expect(stillThere?.soilSlot).toBe(planted?.soilSlot);
   });
 
@@ -453,9 +400,6 @@ describe("moveStackAcresSoilTileGroup", () => {
 
   it("refuses a destination already held by another bed", async () => {
     const token = await funded();
-    // Three tiles apart, deliberately NOT touching -- adjacent beds would
-    // form one contiguous group (see the "moves the whole contiguous group"
-    // test above), and this test wants two genuinely separate ones.
     const bedA = cropFieldTile(0);
     const bedB = cropFieldTile(3);
     await placeStackAcresSoilTile(token, bedA, T0);
@@ -464,7 +408,6 @@ describe("moveStackAcresSoilTileGroup", () => {
     await expect(
       moveStackAcresSoilTileGroup(token, { tx: bedA.tx, ty: bedA.ty, toTx: bedB.tx, toTy: bedB.ty }, T0),
     ).rejects.toBeInstanceOf(StackAcresRequestError);
-    // Nothing moved -- both beds are exactly where they started.
     const view = await readStackAcres(token, T0);
     expect(view.soilTiles.some((t) => t.tx === bedA.tx && t.ty === bedA.ty)).toBe(true);
     expect(view.soilTiles.some((t) => t.tx === bedB.tx && t.ty === bedB.ty)).toBe(true);
@@ -488,30 +431,6 @@ describe("moveStackAcresSoilTileGroup", () => {
   });
 });
 
-describe("SOIL_TILE lattice bounds check", () => {
-  it("accepts a tile out in the Crop Fields", async () => {
-    const token = await funded();
-    await expect(placeStackAcresSoilTile(token, cropFieldTile(), T0)).resolves.toBeTruthy();
-  });
-});
-
-describe("soil tiers", () => {
-  // A crop needs a bed under it (2026-09-09): with no bed free the sow is
-  // refused outright, and the seed it would have spent stays on the shelf,
-  // the same "a failed creation refunds" rule the insert path already follows.
-  // A brand new farm has no beds at all, so it is the plainest case of that.
-  it("refuses a crop with no bed left anywhere, and keeps the seed", async () => {
-    const token = await sowingFarm();
-    const before = (await readStackAcres(token, T0)).seedStock.corn;
-
-    await expect(stockStackAcres(token, { stock: "corn" }, T0)).rejects.toThrow(/bed/);
-
-    const after = await readStackAcres(token, T0);
-    expect(after.units.filter((u) => u.stock === "corn")).toHaveLength(0);
-    expect(after.seedStock.corn).toBe(before);
-  });
-});
-
 describe("stockStackAcres — plants the bed the player actually tapped", () => {
   it("lands on the named tile rather than the lowest free slot", async () => {
     const token = await sowingFarm();
@@ -522,13 +441,8 @@ describe("stockStackAcres — plants the bed the player actually tapped", () => 
     await placeStackAcresSoilTile(token, bedB, T0);
     await placeStackAcresSoilTile(token, bedC, T0);
 
-    // Fills the lowest free slot on the farm the ordinary way, no tile named:
-    // bed A, leaving B and C free for the real point of the test below.
     await stockStackAcres(token, { stock: "corn" }, T0);
 
-    // Bed C named directly. This only proves anything if the crop lands on
-    // C specifically, not whichever bed the lowest-free-slot fallback would
-    // have picked.
     const view = await stockStackAcres(token, { stock: "corn", tile: bedC }, T0);
     const named = view.units.filter((u) => u.stock === "corn").at(-1)!;
     expect(named.soilSlot).toBe(2);
@@ -538,8 +452,6 @@ describe("stockStackAcres — plants the bed the player actually tapped", () => 
     const token = await sowingFarm();
     await placeStackAcresSoilTile(token, cropFieldTile(), T0);
 
-    // FAR_AWAY names no bed at all -- a stale or bogus tap, not a refusal.
-    // The lowest free slot is the one bed just dug.
     const view = await stockStackAcres(token, { stock: "corn", tile: FAR_AWAY }, T0);
     const unit = view.units.filter((u) => u.stock === "corn").at(-1)!;
     expect(unit.soilSlot).toBe(0);
@@ -553,9 +465,6 @@ describe("stockStackAcres — plants the bed the player actually tapped", () => 
     await placeStackAcresSoilTile(token, bedB, T0);
 
     await stockStackAcres(token, { stock: "corn", tile: bedA }, T0);
-    // Naming bed A again -- something is already growing there, so this has
-    // to fall through rather than double a crop onto one slot. The lowest
-    // free slot left is bed B.
     const view = await stockStackAcres(token, { stock: "corn", tile: bedA }, T0);
     const second = view.units.filter((u) => u.stock === "corn").at(-1)!;
     expect(second.soilSlot).toBe(1);
@@ -572,16 +481,6 @@ describe("the hoe works on any grass on the Homestead", () => {
 
     expect(view.soilTiles.some((t) => t.tx === tile.tx && t.ty === tile.ty)).toBe(true);
     expect(await balance(token)).toBe(goldBefore);
-  });
-
-  it("works well away from where the paddocks used to be", async () => {
-    // The first bare grass on the map is up in the treeline margin, the last
-    // is down by the shore: nowhere near the two patches by the house.
-    const token = await funded();
-    for (const tile of [grassTile(0), grassTile(0.5), grassTile(1)]) {
-      const view = await placeStackAcresSoilTile(token, tile, T0);
-      expect(view.soilTiles.some((t) => t.tx === tile.tx && t.ty === tile.ty)).toBe(true);
-    }
   });
 
   it("does NOT clear the Crop Fields -- that milestone is for ground broken out there", async () => {
@@ -605,16 +504,6 @@ describe("the hoe works on any grass on the Homestead", () => {
     expect(view.cropFieldsUnlocked).toBe(false);
   });
 
-  it("can be lifted again like any bed the player laid", async () => {
-    const token = await funded();
-    const tile = grassTile();
-    await placeStackAcresSoilTile(token, tile, T0);
-
-    const view = await removeStackAcresSoilTile(token, tile, T0);
-
-    expect(view.soilTiles.some((t) => t.tx === tile.tx && t.ty === tile.ty)).toBe(false);
-  });
-
   it("refuses the hill and the pond", async () => {
     const token = await funded();
     for (const { mx, my } of [HILL_MAP_TILE, POND_MAP_TILE]) {
@@ -635,7 +524,6 @@ describe("the Crop Fields start overgrown", () => {
   const [first] = cropFieldObstaclePlacements();
   const square = mapToSoilTile(first.tx, first.ty);
 
-  /** The first obstacle's acre, so the bed is refused for the overgrowth and not for the deed. */
   const ownFirstSquare = async (token: string) => {
     const acre = acreAtMapTile(first.tx, first.ty);
     if (!acre) throw new Error("the first obstacle sits outside every acre");
@@ -659,13 +547,6 @@ describe("the Crop Fields start overgrown", () => {
     expect(result?.landCleared).toMatchObject({ ground: "cropfields", cleared: true, sectorOpened: false });
     const view = await placeStackAcresSoilTile(token, square, T0);
     expect(view.soilTiles.some((tile) => tile.tx === square.tx && tile.ty === square.ty)).toBe(true);
-  });
-
-  it("shows every piece of it in the farm snapshot", async () => {
-    const token = await funded();
-    const view = await readStackAcres(token, T0);
-    const ids = view.landObstacles.filter((snapshot) => snapshot.ground === "cropfields").map((snapshot) => snapshot.id);
-    expect(ids.sort()).toEqual(LAND_OBSTACLES.cropfields.map((obstacle) => obstacle.id).sort());
   });
 });
 

@@ -38,7 +38,6 @@ describe("creditStackAcresHarvest in memory", () => {
     { item: "unknown_crop", quantity: 1 },
   ])("rejects %j without paying any line or advancing", async (invalid) => {
     await creditStackAcresHarvest(profile, harvest);
-    // Exercise malformed runtime input, including a missing item.
     const lines = [harvest[0], invalid, harvest[1]] as Parameters<typeof creditStackAcresHarvest>[1];
     await expect.soft(creditStackAcresHarvest(profile, lines)).rejects.toThrow();
     expect.soft(await readStackAcresInventory(profile)).toEqual({ wheat: 2, carrot: 3 });

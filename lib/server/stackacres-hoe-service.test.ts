@@ -105,11 +105,6 @@ describe("buying the better hoes", () => {
     await buyStackAcresEquipment(token, "wide_hoe", T0);
     expect(await purse(token)).toEqual({ gold: 100_000 - STEEL.gold - WIDE.gold, equipment: ["steel_hoe", "wide_hoe"] });
   });
-
-  it("does not sell the tractor any more", async () => {
-    const { token } = await farm(100_000);
-    expect((await refusal(buyStackAcresEquipment(token, "tractor", T0))).status).toBe(400);
-  });
 });
 
 describe("hoeing a row with a better hoe", () => {

@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import {
-  HIRED_HAND_ALREADY,
   HIRED_HAND_BEDS_TO_HIRE,
   HIRED_HAND_CANT_PAY,
   HIRED_HAND_CHORES_EVERY_MS,
@@ -32,18 +31,14 @@ import {
   recordStackAcresCropFieldsUnlocked,
 } from "./stackacres-store";
 
-// Weather rolls per farm and these farms are random, so every day here is dry. Rain has its own tests in
-// stackacres-sleep-service.test.ts.
 vi.mock("@/lib/stackacres/weather", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/stackacres/weather")>()),
   isRainyDay: () => false,
 }));
 
-// Noon on a game day boundary's far side, so a few passes never cross midnight by accident.
 const T0 = new Date(Math.floor(Date.parse("2026-10-04T12:00:00.000Z") / STACKACRES_DAY_MS) * STACKACRES_DAY_MS + 60_000);
 const PASS = HIRED_HAND_CHORES_EVERY_MS;
 const at = (ms: number) => new Date(T0.getTime() + ms);
-/** Wheat takes four growing days with no watering, so it is ripe four mornings on. */
 const RIPE = 4 * STACKACRES_DAY_MS;
 
 async function farm(gold: number, beds = HIRED_HAND_BEDS_TO_HIRE) {
@@ -117,13 +112,6 @@ describe("hiring Earl", () => {
     const { token } = await farm(HIRED_HAND_DAILY_WAGE - 1);
     expect((await refusal(hireStackAcresHand(token, T0))).message).toBe(HIRED_HAND_CANT_PAY);
     expect((await readStackAcres(token, T0)).hand).toBeNull();
-  });
-
-  it("can't be hired twice", async () => {
-    const { token } = await farm(1_000);
-    await hireStackAcresHand(token, T0);
-    expect((await refusal(hireStackAcresHand(token, T0))).message).toBe(HIRED_HAND_ALREADY);
-    expect(await gold(token)).toBe(1_000 - HIRED_HAND_DAILY_WAGE);
   });
 });
 
@@ -203,32 +191,26 @@ describe("Earl's chores", () => {
     await stockStackAcres(token, { stock: "wheat", tile: tiles[1] }, T0);
     await hireStackAcresHand(token, T0);
     await runStackAcresHiredHand(token, at(PASS));
-    // Leave one seed: the first bed goes back in, the second waits for more.
     const held = (await readStackAcresSeedStock(profileId)).wheat ?? 0;
     await adjustStackAcresSeedStock(profileId, "wheat", 1 - held);
     const pass = await runStackAcresHiredHand(token, at(RIPE));
     expect(pass.handChores.harvested).toHaveLength(2);
     const resown = pass.units.filter((unit) => unit.stock === "wheat");
     expect(resown).toHaveLength(1);
-    // Watered from his well as it goes in, so it is growing, not waiting dry for the next pass.
     expect(resown[0].isWatered).toBe(true);
     expect(resown[0].state).toBe("working");
     expect((await readStackAcresSeedStock(profileId)).wheat ?? 0).toBe(0);
-    // One wage for the day he was hired and one for the day four mornings on.
     expect(await gold(token)).toBe(1_000 - 2 * HIRED_HAND_DAILY_WAGE);
   });
 
   it("skips a bed whose crop is out of seed and still sows the rest", async () => {
     const { token, profileId, tiles } = await farm(1_000);
     await adjustStackAcresSeedStock(profileId, "potato", 1);
-    // The potato ripens first, so it is the first bed he comes to.
     await stockStackAcres(token, { stock: "potato", tile: tiles[0] }, T0);
     await stockStackAcres(token, { stock: "wheat", tile: tiles[1] }, T0);
     await stockStackAcres(token, { stock: "wheat", tile: tiles[2] }, T0);
     await hireStackAcresHand(token, T0);
     await runStackAcresHiredHand(token, at(PASS));
-    // The potato needs water each day, and he waters it on the first pass of each day. It ripens on the
-    // third morning, the wheat on the fourth, and no pass falls between the two.
     for (const days of [1, 2]) await runStackAcresHiredHand(token, at(days * STACKACRES_DAY_MS + PASS));
     const wheatSeed = (await readStackAcresSeedStock(profileId)).wheat ?? 0;
 

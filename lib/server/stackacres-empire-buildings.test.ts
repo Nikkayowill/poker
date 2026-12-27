@@ -46,7 +46,6 @@ async function purse(token: string, id: string) {
   return { gold: (await ensureProfile(token)).goldBalance, wood: inventory.wood ?? 0 };
 }
 
-/** The first top-left tile where `kind` fits beside `placed`. */
 function spot(kind: "barn" | "coop", placed: PlacedEmpireBuilding[] = []): { tx: number; ty: number } {
   for (let ty = 0; ty < EMPIRE_MAP.height; ty++) {
     for (let tx = 0; tx < EMPIRE_MAP.width; tx++) if (
@@ -143,7 +142,6 @@ describe("Far Field buildings", () => {
     const before = await purse(token, id);
 
     const next = spot("barn", [{ ...barn, tx: first.tx, ty: first.ty, id: "elsewhere" }]);
-    // Somewhere that isn't where it stands: the first fit with the barn itself in the way.
     view = await placeOwnedEmpireBuilding(token, { id: barn.id, ...next }, T0);
     expect(view.empire.buildings[0]).toMatchObject({ id: barn.id, ...next });
 
@@ -210,7 +208,6 @@ describe("Far Field buildings", () => {
 });
 
 describe("a coop's first hen", () => {
-  /** Grass squares sharing a side with a coop at (tx, ty). */
   const beside = (at: { tx: number; ty: number }) => {
     const own = new Set(buildingTiles("coop", at.tx, at.ty).map((t) => `${t.tx},${t.ty}`));
     return buildingTiles("coop", at.tx, at.ty)
@@ -244,7 +241,6 @@ describe("a coop's first hen", () => {
 });
 
 describe("buildings on the Homestead", () => {
-  // Open lawn south of the barn.
   const at = { tx: 39, ty: 32 };
   const inside = { tx: 40, ty: 33 };
   const sheepOf = (view: { units: { id: string; stock: string }[] }) => view.units.find((unit) => unit.stock === "pig")!;
@@ -299,10 +295,8 @@ describe("the Far Field's counts", () => {
 });
 
 describe("beds on the Far Field", () => {
-  /** The soil tile for the Far Field tile (fx, fy). */
   const bedAt = (fx: number, fy: number) => mapToSoilTile(FAR_FIELD_MAP_X + fx, fy);
 
-  /** An open tile that is also the first tile of `kind`'s plan once it is placed. */
   function openTile(): { fx: number; fy: number } {
     for (let fy = 1; fy < EMPIRE_MAP.height - 1; fy++) {
       for (let fx = 1; fx < EMPIRE_MAP.width - 1; fx++) if (isFarFieldHoeable(fx, fy)) return { fx, fy };
@@ -340,7 +334,6 @@ describe("beds on the Far Field", () => {
     await placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0);
     const before = await purse(token, id);
     await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
-    // Refused up front: nothing was taken.
     expect(await purse(token, id)).toEqual(before);
   });
 });

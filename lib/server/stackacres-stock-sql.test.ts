@@ -4,11 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { STACKACRES_STOCK } from "@/lib/stackacres/catalogue";
 
-/**
- * Tables that pin stock names in a CHECK constraint refuse anything the
- * constraint does not list. The harvest ledger's list fell behind on
- * 2026-10-02 and every crop harvest's row was refused in production.
- */
+/** The harvest ledger's list once fell behind, and every crop harvest's row was refused in production. */
 function newestListFor(constraint: string): string[] {
   const dir = join(process.cwd(), "supabase/migrations");
   const sql = readdirSync(dir)

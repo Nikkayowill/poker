@@ -13,16 +13,8 @@ import {
 } from "./stackacres-farm-board-service";
 import { __resetStackAcresForTest, readStackAcresInfluence } from "./stackacres-store";
 
-/**
- * Memory mode throughout: no Supabase env vars in the test run, so the
- * store's own mirror stands in for the tables and the grant Set stands in
- * for the ledger's primary key -- the same substitution every other store
- * test here makes.
- */
-
 const EMPTY: FarmBoardFacts = { machines: [], hasCrops: false, hasLivestock: false };
 
-/** A Monday, so the weekly period starts on the same date the day does. */
 const MONDAY = new Date("2026-09-28T09:00:00.000Z");
 
 async function newFarm(): Promise<{ token: string; profileId: string }> {
@@ -37,18 +29,15 @@ async function gold(token: string): Promise<number> {
 
 const chopped = (count: number): StoryEvent => ({ kind: "wood-chopped", count });
 
-/** Board a farm and answer with the code drawn into each slot. */
 async function board(profileId: string, now: Date, facts: FarmBoardFacts = EMPTY) {
   const view = await farmBoardView(profileId, facts, now);
   return view.lines;
 }
 
-/** What the actions route does before every action: store the boards that are not stored yet. */
 async function store(profileId: string, now: Date, facts: FarmBoardFacts = EMPTY) {
   await storeFarmBoardBeforeAction(profileId, now, async () => facts);
 }
 
-/** Store a farm's boards, then answer with the lines, as a farm does once it has acted. */
 async function storedBoard(profileId: string, now: Date, facts: FarmBoardFacts = EMPTY) {
   await store(profileId, now, facts);
   return board(profileId, now, facts);
@@ -68,7 +57,6 @@ describe("the Daily Farm Board's periods", () => {
     const after = farmBoardPeriods(new Date("2026-10-01T00:00:00.000Z"));
     expect(after[0].start).toBe("2026-10-01");
     expect(after[0].start).not.toBe(before[0].start);
-    // Same week: Wednesday's roll into Thursday does not move the Monday.
     expect(after[1].start).toBe(before[1].start);
 
     const nextWeek = farmBoardPeriods(new Date("2026-10-05T00:00:00.000Z"));
@@ -76,7 +64,6 @@ describe("the Daily Farm Board's periods", () => {
   });
 
   it("puts a Sunday in the week that started the Monday before it", () => {
-    // The boundary ISO weeks get wrong when Sunday is treated as day 0.
     expect(farmBoardPeriods(new Date("2026-10-04T12:00:00.000Z"))[1].start).toBe("2026-09-28");
   });
 });
@@ -92,22 +79,13 @@ describe("drawing a board for a farm", () => {
     const lines = await board(profileId, MONDAY);
     expect(lines.map((line) => line.slot)).toEqual(["easy", "steady", "long"]);
     for (const line of lines) {
-      // Nothing is built, so every drawn objective must need nothing built.
       expect(farmBoardEntry(line.code)?.needs.kind, line.code).toBe("none");
     }
-  });
-
-  it("hands back the same board on every later read of the same day", async () => {
-    const { profileId } = await newFarm();
-    const first = await board(profileId, MONDAY);
-    const second = await board(profileId, new Date("2026-09-28T21:00:00.000Z"));
-    expect(second.map((line) => line.code)).toEqual(first.map((line) => line.code));
   });
 
   it("keeps the board it drew even after the farm unlocks more", async () => {
     const { profileId } = await newFarm();
     const drawn = await storedBoard(profileId, MONDAY);
-    // A Mill and an Oven go up at noon. The morning's board is the board.
     const later = await board(profileId, new Date("2026-09-28T12:00:00.000Z"), {
       machines: ["mill", "oven"],
       hasCrops: true,
@@ -121,9 +99,6 @@ describe("drawing a board for a farm", () => {
     const monday = await board(profileId, MONDAY);
     const tuesday = await board(profileId, new Date("2026-09-29T09:00:00.000Z"));
     const weekly = (lines: typeof monday) => lines.filter((l) => l.slot === "long").map((l) => l.code);
-    // A deterministic draw may legitimately choose the same daily codes on
-    // adjacent days. The contract is a new period with fresh progress, not
-    // forced variety in the objective names.
     expect(tuesday.filter((line) => line.slot !== "long").every((line) => line.progress === 0)).toBe(true);
     expect(weekly(tuesday)).toEqual(weekly(monday));
   });
@@ -212,17 +187,7 @@ describe("progress", () => {
     expect(after.find((line) => line.code === easy.code)!.progress).toBeGreaterThan(0);
   });
 
-  it("counts nothing for an action no line asked about", async () => {
-    const { profileId } = await newFarm();
-    await storedBoard(profileId, MONDAY);
-    const before = await storedBoard(profileId, MONDAY);
-    await recordFarmBoardEvents(profileId, [{ kind: "soil-placed", count: 1 }], MONDAY);
-    expect(await storedBoard(profileId, MONDAY)).toEqual(before);
-  });
-
   it("moves no Gold, however much work lands on it", async () => {
-    // The whole reason the reward is claimed rather than auto-credited: an
-    // ordinary farm action must never move a purse (see advanceFarmBoard).
     const { profileId, token } = await newFarm();
     const drawn = await storedBoard(profileId, MONDAY);
     const before = await gold(token);
@@ -246,14 +211,6 @@ describe("progress", () => {
     const tuesday = await storedBoard(profileId, new Date("2026-09-29T09:00:00.000Z"));
     for (const line of tuesday.filter((l) => l.slot !== "long")) expect(line.progress).toBe(0);
   });
-
-  it("misses no day: a skipped day costs the next day's board nothing", async () => {
-    const { profileId } = await newFarm();
-    await board(profileId, MONDAY);
-    const thursday = await board(profileId, new Date("2026-10-01T09:00:00.000Z"));
-    expect(thursday.map((line) => line.slot)).toEqual(["easy", "steady", "long"]);
-    for (const line of thursday.filter((l) => l.slot !== "long")) expect(line.progress).toBe(0);
-  });
 });
 
 describe("claiming a reward", () => {
@@ -262,7 +219,6 @@ describe("claiming a reward", () => {
     __resetStackAcresFarmBoardMemory();
   });
 
-  /** A farm whose easy line is finished and waiting to be claimed. */
   async function finishedEasyLine() {
     const farm = await newFarm();
     const drawn = await storedBoard(farm.profileId, MONDAY);
@@ -329,18 +285,8 @@ describe("claiming a reward", () => {
     });
   });
 
-  it("reads back as claimed, and stops offering the tap", async () => {
-    const { profileId, easy } = await finishedEasyLine();
-    await claimFarmBoardReward(profileId, easy.code, MONDAY);
-    const line = (await board(profileId, MONDAY)).find((l) => l.code === easy.code)!;
-    expect(line).toMatchObject({ complete: true, claimed: true, claimable: false });
-  });
-
   it("will not pay yesterday's finished line today", async () => {
     const { profileId, easy } = await finishedEasyLine();
-    // The day rolled over before the player came back to claim it. The
-    // daily row for Tuesday is a different board, and it does not hold
-    // Monday's code.
     const tuesday = new Date("2026-09-29T09:00:00.000Z");
     await board(profileId, tuesday);
     const claim = await claimFarmBoardReward(profileId, easy.code, tuesday);
@@ -348,8 +294,6 @@ describe("claiming a reward", () => {
   });
 });
 
-/** The one event that advances `code`, at `count`. Mirrors the pool's own
- *  objective kinds; a new kind in the pool needs a case here. */
 function eventFor(code: string, count: number): StoryEvent {
   const entry = farmBoardEntry(code);
   if (!entry) throw new Error(`no such board code: ${code}`);

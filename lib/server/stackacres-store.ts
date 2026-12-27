@@ -367,6 +367,8 @@ export async function countOccupiedStackAcresUnits(
 export async function createStackAcresUnit(
   profileId: string,
   entry: {
+    /** Chosen by the caller when it has to ask afterwards whether this very one was saved. */
+    id?: string;
     stock: StackAcresStock;
     stake: number;
     yieldQuantity: number;
@@ -395,7 +397,7 @@ export async function createStackAcresUnit(
       if (taken) throw new SoilSlotConflictError();
     }
     const unit: StoredStackAcresUnit = {
-      id: randomUUID(),
+      id: entry.id ?? randomUUID(),
       profileId,
       stock: entry.stock,
       status: "working",
@@ -427,6 +429,7 @@ export async function createStackAcresUnit(
   const { data, error } = await supabase
     .from("homestead_units")
     .insert({
+      ...(entry.id ? { id: entry.id } : {}),
       profile_id: profileId,
       stock: entry.stock,
       status: "working",
@@ -1825,6 +1828,7 @@ export async function createStackAcresMachine(
   /** The game clock's "now", so a machine's build time agrees with every
    *  other clock (the Feed Silo never feeds a hunger from before it). */
   placedAt: Date = new Date(),
+  id: string = randomUUID(),
 ): Promise<StoredMachine> {
   const supabase = adminClient();
   const now = placedAt.toISOString();
@@ -1836,7 +1840,7 @@ export async function createStackAcresMachine(
       throw new Error("You already have one of those.");
     }
     const machine: StoredMachine = {
-      id: randomUUID(),
+      id,
       profileId,
       kind,
       status: "idle",
@@ -1857,7 +1861,7 @@ export async function createStackAcresMachine(
 
   const { data, error } = await supabase
     .from("homestead_machines")
-    .insert({ profile_id: profileId, kind, status: "idle", version: 1, created_at: now })
+    .insert({ id, profile_id: profileId, kind, status: "idle", version: 1, created_at: now })
     .select(MACHINE_COLUMNS)
     .single();
   if (error) throw new Error(`Could not place that: ${error.message}`);

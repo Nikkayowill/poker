@@ -236,7 +236,7 @@ const TIER2 = { seedCost: 55, durationMs: 6 * STACKACRES_DAY_MS, growDays: 6, hu
 const WHEAT = { seedCost: 3, durationMs: 4 * STACKACRES_DAY_MS, growDays: 4, hungerMs: null, needsWater: false, spoils: false, muckFee: 26, ownableOutright: false } as const;
 const TIER3 = { seedCost: 120, durationMs: 8 * STACKACRES_DAY_MS, growDays: 8, hungerMs: null, needsWater: true, spoils: false, muckFee: 200, ownableOutright: true } as const;
 
-/** Straw is paid once when the permanent starter coop is built. */
+/** Each outright hen purchase consumes Straw. Cycle leases do not. */
 export const STACKACRES_HEN_COOP_STRAW_COST = 12;
 
 /**

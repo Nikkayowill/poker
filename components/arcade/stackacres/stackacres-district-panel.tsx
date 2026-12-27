@@ -1,6 +1,7 @@
 "use client";
 
 import { isLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
+import { COOP_FENCE_HINT } from "@/lib/stackacres/empire-buildings";
 import type { BuyOption } from "@/lib/stackacres/district-panel";
 import { StackAcresIcon } from "./stackacres-icon";
 import { STOCK_ICON } from "./stock-icon";
@@ -38,6 +39,9 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
               {option.cap === null ? `${option.owned} planted` : `${option.owned} / ${option.cap}`}
             </span>
           </div>
+          {option.stock === "hen" && (
+            <p className="sa-stock-terms">{COOP_FENCE_HINT} Harvest Wheat for Straw when buying outright.</p>
+          )}
           <div className="sa-buy-actions">
             <button
               type="button"

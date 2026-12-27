@@ -45,7 +45,16 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Sprint 1 closeout
 
-[PR #950](https://github.com/Nikkayowill/poker/pull/950) covers the remaining save and payment fixes. See the [26 December review](stackacres-sprint-review-2026-12-26.md) for evidence and limitations. Before deployment, verify the production migration ledger and apply outstanding migrations in order, including `20261226180858_stackacres_pending_payments_block_reset.sql`.
+[PR #950](https://github.com/Nikkayowill/poker/pull/950) covers the remaining save and payment fixes. See the [26 December review](stackacres-sprint-review-2026-12-26.md) for evidence and limitations. Production has the reset guard `20261226180858`. Both receipt checks and service-only execution were verified. The two December 20 account migrations from #916 match the production ledger and are included for fresh installs. Do not reapply them.
+
+## Sprint 2 · Invite playtest preparation
+
+Branch `codex/acres-launch-next`. Keep prices and rewards unchanged while checking whether players can find the next step.
+
+- [x] Explain the first loaf in the Wheat guide. Show fence placement at the coop and livestock shelf. Correct the Straw guide to match the charge per outright hen.
+- [ ] On a fresh farm, follow the first-day checklist above. Find the Feed Grinder, make Flour and bake Bread. Record the first step requiring help and Gold spent on equipment.
+- [ ] Build a coop, add four adjacent fence sections and buy a hen outright. Feed it, reopen the farm the following day and check progress, Straw and Gold.
+- [ ] Review crop returns, bread costs and offline rent before changing the economy. Keep invitations and public release separate from this preparation.
 
 ## Kitchen and business expansion
 
@@ -53,7 +62,7 @@ Requested gameplay exception to the launch freeze.
 
 | Work | Branch |
 |---|---|
-| [Kitchen and business expansion](stackacres-kitchen-expansion.md). Paid shifts, walk-in bakery, shared cooking and table service, home practice, farm supplies, crew hiring and business overview. Apply migration 20261226081000 before deploying. | `codex/acres-kitchen-service` |
+| [Kitchen and business expansion](stackacres-kitchen-expansion.md). Paid shifts, walk-in bakery, shared cooking and table service, home practice, farm supplies, crew hiring and business overview. Migration 20261226081000 is live. | `codex/acres-kitchen-service` |
 | [New restaurant and bakery rooms](stackacres-kitchen-expansion.md#the-rooms). Bigger floor, each venue its own look, more furniture and decor, and more guests for more seats. No migration. | `feat/stackacres-kitchen-rooms` |
 
 ## Waiting on Kayo

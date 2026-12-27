@@ -21,7 +21,6 @@ import {
 } from "./types";
 
 export type { CribbageSeat } from "./types";
-export type { CribbageOutcome } from "./table-contract";
 
 export const WIN_SCORE = 121;
 
@@ -71,7 +70,7 @@ export interface CribbageState {
   forfeited?: CribbageSeat[];
 }
 
-export type CribbageMoveResult = GenericMoveResult<CribbageState>;
+type CribbageMoveResult = GenericMoveResult<CribbageState>;
 
 function orderFromLeftOfDealer(dealerSeat: CribbageSeat, playerCount: number): CribbageSeat[] {
   const order: CribbageSeat[] = [];

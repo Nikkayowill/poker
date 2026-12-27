@@ -35,7 +35,7 @@ export function isBigGame(species: QuarrySpecies): boolean {
 
 /** The hour's lean on who is about. Deer feed at first and last light, boar root about after dark, and the middle
  *  of the day belongs to rabbits. A lean, not a gate: anything can turn up at any hour. */
-export function hourLean(species: QuarrySpecies, hour: number): number {
+function hourLean(species: QuarrySpecies, hour: number): number {
   const firstOrLastLight = (hour >= 5 && hour < 9) || (hour >= 17 && hour < 21);
   const dark = hour >= 21 || hour < 5;
   if (species === "deer") return firstOrLastLight ? 1.35 : dark ? 0.9 : 0.75;
@@ -43,7 +43,7 @@ export function hourLean(species: QuarrySpecies, hour: number): number {
   return dark ? 0.85 : firstOrLastLight ? 0.9 : 1.15;
 }
 
-export interface WoodsRoll {
+interface WoodsRoll {
   readonly weapon: HuntingWeapon;
   /** Deer and boar are only trailed with a tag in the pack. */
   readonly tag: boolean;

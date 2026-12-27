@@ -87,7 +87,7 @@ function toCells(board: string): OthelloCell[] {
   return board.split("") as OthelloCell[];
 }
 
-export function openingBoard(): string {
+function openingBoard(): string {
   const cells = new Array<OthelloCell>(BOARD_SQUARES).fill(".");
   cells[squareAt(3, 3)] = "w";
   cells[squareAt(4, 4)] = "w";

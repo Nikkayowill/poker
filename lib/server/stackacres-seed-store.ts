@@ -3,8 +3,6 @@ import "server-only";
 import { isStackAcresCrop, type SeedStock, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { adminClient } from "./supabase-admin";
 
-export type { SeedStock } from "@/lib/stackacres/catalogue";
-
 declare global {
   var __riverRoomStackAcresSeedStock: Map<string, Map<StackAcresCrop, number>> | undefined;
 }

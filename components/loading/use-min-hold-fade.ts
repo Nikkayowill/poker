@@ -3,8 +3,6 @@
 import { useEffect, useState } from "react";
 import { phaseOnDeactivate, remainingHoldMs, type FadePhase } from "@/lib/loading/min-hold-fade";
 
-export type { FadePhase };
-
 interface MinHoldFadeOptions {
   minMs?: number;
   /** How long "hiding" lasts before settling to "hidden" -- must match the

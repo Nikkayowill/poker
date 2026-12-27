@@ -322,9 +322,9 @@ export async function playConnectionsGuess(
   return view(stored, profile, clock, current.day);
 }
 
-export type ConnectionsArchiveStatus = "not-started" | "active" | "won" | "lost";
+type ConnectionsArchiveStatus = "not-started" | "active" | "won" | "lost";
 
-export interface ConnectionsArchiveDay {
+interface ConnectionsArchiveDay {
   day: string;
   puzzleNumber: number;
   status: ConnectionsArchiveStatus;

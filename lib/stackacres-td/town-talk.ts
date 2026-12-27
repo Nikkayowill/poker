@@ -3,7 +3,7 @@
 import { displayName } from "@/lib/stackacres/display-names";
 import type { Chat, Line } from "./npc-talk";
 
-export type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
+type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
 
 function periodOf(hour: number): Period {
   const h = ((hour % 24) + 24) % 24;

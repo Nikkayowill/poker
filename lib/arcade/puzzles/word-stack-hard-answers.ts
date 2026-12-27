@@ -49,7 +49,7 @@ function difficultyTable(pool: readonly string[]): Map<string, number> {
   return table;
 }
 
-export function hardWordPool(pool: readonly string[], tier: WordStackWordTier): string[] {
+function hardWordPool(pool: readonly string[], tier: WordStackWordTier): string[] {
   const table = difficultyTable(pool);
   const ranked = [...pool].sort((a, b) => (table.get(b) ?? 0) - (table.get(a) ?? 0) || a.localeCompare(b));
   return ranked.slice(0, Math.max(1, Math.round(pool.length * HARDEST_SHARE_BY_TIER[tier])));

@@ -108,7 +108,7 @@ export function chevrons(length: number, clock: number, spacing: number, speed: 
   return out;
 }
 
-export interface Dot {
+interface Dot {
   x: number;
   y: number;
   front: boolean;

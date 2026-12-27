@@ -7,7 +7,7 @@ export interface Point {
 
 export const SEE_THROUGH_ALPHA = 0.42;
 
-export const FADE_MS = 180;
+const FADE_MS = 180;
 
 const HIDES_FROM_HEIGHT = 24;
 

@@ -33,7 +33,7 @@ export function isPlayable(attempt: ClockedAttempt, round: ClockedRound, now: Da
   return attempt.status === "active" && !isExpired(attempt, round, now);
 }
 
-export interface SoloClock {
+interface SoloClock {
   expiresAt: string | null;
   msRemaining: number | null;
   timeLimitMs: number;

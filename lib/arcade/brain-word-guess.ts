@@ -13,7 +13,7 @@ export interface WordGuessRung {
   multiplier: number;
 }
 
-export interface WordGuessBand {
+interface WordGuessBand {
   words: number;
   minDifficulty: number | null;
   ladder: readonly WordGuessRung[];

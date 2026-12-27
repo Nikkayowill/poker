@@ -23,7 +23,7 @@ interface PortraitFrame {
 
 export const REST: PortraitFrame = { row: 0, col: 0 };
 
-export const FRAME_MS = 100;
+const FRAME_MS = 100;
 const CHAR_MS = 28;
 const MAX_TYPE_MS = 2200;
 

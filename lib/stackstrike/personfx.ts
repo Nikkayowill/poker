@@ -144,7 +144,7 @@ export function stridesCrossed(before: number, after: number, stride: number): n
   return Math.floor(after / stride) - Math.floor(before / stride);
 }
 
-export interface Slash {
+interface Slash {
   now: number;
   from: number;
   alpha: number;

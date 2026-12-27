@@ -48,7 +48,7 @@ export function slotsFor(units: readonly StackAcresUnitSnapshot[]): GreenhouseSl
 
 export const GREENHOUSE_FASTER_PERCENT = Math.round((1 - GREENHOUSE_GROWTH_MULTIPLIER) * 100);
 
-export const GREENHOUSE_NO_SEED = `You're out of seed. ${SEED_SELLER_NAME} sells it at ${SEED_SELLER_WHERE}.`;
+const GREENHOUSE_NO_SEED = `You're out of seed. ${SEED_SELLER_NAME} sells it at ${SEED_SELLER_WHERE}.`;
 
 export const GREENHOUSE_CAN_EMPTY = "Your watering can is empty. Fill it at the well.";
 
@@ -64,7 +64,7 @@ export function greenhouseSeedChoices(seedStock: SeedStock): GreenhouseSeedChoic
   });
 }
 
-export function greenhouseSowLabel(choice: GreenhouseSeedChoice): string {
+function greenhouseSowLabel(choice: GreenhouseSeedChoice): string {
   const seeds = choice.held === 1 ? "seed" : "seeds";
   return `Sow ${STACKACRES_CATALOGUE[choice.stock].label} (${choice.held.toLocaleString()} ${seeds})`;
 }

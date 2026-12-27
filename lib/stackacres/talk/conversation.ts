@@ -3,7 +3,7 @@
 import { TOWN_NEWS } from "./town";
 import type { Line, Persona, TalkContext, Topic } from "./types";
 
-export interface Turn {
+interface Turn {
   line: string;
   replies: readonly Topic[];
   done: boolean;

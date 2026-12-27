@@ -6,7 +6,7 @@ export const ZONE_IDS = ["farmstead", "henhaven", "oxfields", "wallow"] as const
 
 export type ZoneId = (typeof ZONE_IDS)[number];
 
-export interface ZoneDef {
+interface ZoneDef {
   id: ZoneId;
   label: string;
   blurb: string;

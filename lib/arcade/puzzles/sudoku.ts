@@ -7,7 +7,7 @@ export type SudokuDifficulty = "easy" | "medium" | "hard" | "expert";
 
 export const SUDOKU_DIFFICULTIES = ["easy", "medium", "hard", "expert"] as const;
 
-export const DIFFICULTY_CLUES: Record<SudokuDifficulty, number> = {
+const DIFFICULTY_CLUES: Record<SudokuDifficulty, number> = {
   easy: 42,
   medium: 34,
   hard: 29,
@@ -131,7 +131,7 @@ export function hasUniqueSolution(grid: readonly number[]): boolean {
   return countSolutions(grid, 2) === 1;
 }
 
-export type SudokuLogicLevel = 1 | 2 | 3;
+type SudokuLogicLevel = 1 | 2 | 3;
 
 const UNITS: readonly (readonly number[])[] = (() => {
   const units: number[][] = [];
@@ -386,7 +386,7 @@ export function carvePuzzle(solution: readonly number[], targetClues: number, ra
   return puzzle;
 }
 
-export interface SudokuBoard {
+interface SudokuBoard {
   puzzle: number[];
   solution: number[];
 }
@@ -501,7 +501,7 @@ export function sudokuFillProblem(round: SudokuRound, index: number, value: numb
   return null;
 }
 
-export interface SudokuFillResult {
+interface SudokuFillResult {
   round: SudokuRound;
   correct: boolean;
 }

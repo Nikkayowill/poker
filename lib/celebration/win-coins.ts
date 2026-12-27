@@ -2,7 +2,7 @@ import { clamp01, easeOutBack, easeOutCubic } from "@/lib/loading/orb-transition
 
 export const RING_ENTER_MS = 420;
 export const RING_HOLD_MS = 380;
-export const COIN_COUNT = 6;
+const COIN_COUNT = 6;
 const COIN_STAGGER_MS = 130;
 const COIN_FLY_MS = 380;
 

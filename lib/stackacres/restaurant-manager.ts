@@ -4,7 +4,7 @@ import type { RestaurantStatus } from "./restaurant";
 export const RESTAURANT_MANAGER = "marlowe" as const;
 export const RESTAURANT_MANAGER_NAME = "Marlowe, manager";
 
-export interface RestaurantManagerContext {
+interface RestaurantManagerContext {
   hour: number;
   status: RestaurantStatus;
   staffCount: number;

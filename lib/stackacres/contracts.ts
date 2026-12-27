@@ -115,7 +115,7 @@ export function contractableItems(farm: {
   return [...producible];
 }
 
-export type Random = () => number;
+type Random = () => number;
 
 /** The server rolls this once and stores the result; it is never re-derived on read. */
 export function drawContract(

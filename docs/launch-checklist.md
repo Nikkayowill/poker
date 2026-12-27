@@ -209,11 +209,11 @@ Check the items below before you invite players to the farm.
 Run:
 
 ```bash
-npm ci
-npm test
-npm run test:e2e
-npm run lint
-npm run build
+pnpm install --frozen-lockfile
+pnpm test
+pnpm test:e2e
+pnpm lint
+pnpm build
 npm start
 ```
 

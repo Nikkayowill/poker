@@ -235,7 +235,7 @@ export function capFor(extraSlots: number): number {
 export const STACKACRES_MUCK_CHANCE = 0;
 
 /** Lives here because market.ts reads this module and the reverse would be a cycle. */
-export const STACKACRES_CAPACITY_PRICE: Readonly<Record<StackAcresLivestock, number>> = {
+const STACKACRES_CAPACITY_PRICE: Readonly<Record<StackAcresLivestock, number>> = {
   hen: 2_000,
   pig: 15_000,
   cattle: 40_000,

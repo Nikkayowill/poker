@@ -11,7 +11,7 @@ const RIPE_DRAWN: ReadonlySet<string> = new Set([
   "eggplant", "bell_pepper", "green_bean", "lettuce", "broccoli", "spinach", "celery",
 ]);
 
-export type CropStage = 0 | 1 | 2;
+type CropStage = 0 | 1 | 2;
 
 export function cropFrame(stock: string, stage: CropStage): string {
   const drawn = DRAWN_CROPS[stock];

@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { cullScenery, inView, type CityView } from "./city-view";
 
-export interface AmbientAnim {
+interface AmbientAnim {
   frames: string[];
   replaces?: string;
   traffic?: number;
@@ -27,21 +27,21 @@ interface Playing {
   until: number;
 }
 
-export function inHours(hour: number, [from, to]: [number, number]): boolean {
+function inHours(hour: number, [from, to]: [number, number]): boolean {
   return from <= to ? hour >= from && hour < to : hour >= from || hour < to;
 }
 
-export function spotPhase(x: number, y: number): number {
+function spotPhase(x: number, y: number): number {
   const n = Math.sin(x * 12.9898 + y * 78.233) * 43758.5453;
   return n - Math.floor(n);
 }
 
-export function frameAt(spec: Pick<AmbientAnim, "frames" | "ms">, time: number, phase: number): number {
+function frameAt(spec: Pick<AmbientAnim, "frames" | "ms">, time: number, phase: number): number {
   const length = spec.frames.length;
   return Math.floor(time / spec.ms + phase * length) % length;
 }
 
-export function clockFrame(hand: "hours" | "minutes", hour: number): number {
+function clockFrame(hand: "hours" | "minutes", hour: number): number {
   return Math.floor(hour * (hand === "hours" ? 1 : 12)) % 12;
 }
 

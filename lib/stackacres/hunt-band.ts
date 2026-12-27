@@ -140,7 +140,7 @@ export function huntingPace(nearest: number): number {
 /** Closer than this he can make out an animal among the trees; past it there are only its tracks. */
 export const PICKED_OUT = 178;
 /** A boar this close when it takes fright comes the wrong way. */
-export const CHARGE_REACH = 58;
+const CHARGE_REACH = 58;
 
 /* ------------------------------------------------------------------ */
 /* Setting out                                                         */
@@ -177,7 +177,7 @@ export function tracksAlong(path: readonly BandPoint[], random: () => number, ra
   return tracks;
 }
 
-export interface NewBand {
+interface NewBand {
   readonly species: QuarrySpecies;
   /** One place to feed, and one or none to run to. */
   readonly spots: readonly BandPoint[];

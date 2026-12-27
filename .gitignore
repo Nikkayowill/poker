@@ -38,10 +38,7 @@ assets-src/
 .tmp3d/
 scripts/__pycache__/
 
-# The isometric plant pack StackAcres cuts its wild flora from. Kayo's own
-# supply, ~24MB of source plates plus a .blend, and only the derived sprites
-# under public/stackacres/sprites/ belong in the repo. Unzip
-# isometric-plant-pack.zip here to re-run scripts/prepare-stackacres-plants.py.
+# Kayo's own ~24MB isometric plant pack, kept out of the repo.
 /scripts/iso/
 
 # CLAUDE.md is Kayo's own local project-notes file now, not a shared doc --

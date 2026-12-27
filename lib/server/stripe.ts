@@ -346,7 +346,7 @@ export async function enforceGoldBillingRestriction(session: Stripe.Checkout.Ses
 // Voluntary support. No tier grants Gold or any in-game effect; keep in step with lib/legal/documents.ts's
 // support_disclosure.
 
-export type SupportBilling = "one_time" | "monthly";
+type SupportBilling = "one_time" | "monthly";
 
 interface SupportTierDef {
   /** Stable once shipped: becomes a DB check-constraint value and Stripe subscription metadata. */

@@ -6,7 +6,7 @@ export interface LightsOutRung {
   multiplier: number;
 }
 
-export interface LightsOutBand {
+interface LightsOutBand {
   size: number;
   taps: number;
   slack: readonly [number, number, number];

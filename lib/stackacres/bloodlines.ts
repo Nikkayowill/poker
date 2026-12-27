@@ -51,19 +51,19 @@ export const LIVES: Readonly<Record<KeptAnimal, Life>> = {
 };
 
 /** The last part of a life is old age: one less in every batch, and no more young. */
-export const OLD_AGE_SHARE = 0.25;
-export const OLD_AGE_LESS = 1;
+const OLD_AGE_SHARE = 0.25;
+const OLD_AGE_LESS = 1;
 /** What an animal does once its span is over. "rest": no produce and no feed. "keep-giving": it goes on as an old one for good. */
 export const AT_THE_END: "rest" | "keep-giving" = "rest";
 
 /** Each point of Hardy is this much more life. */
-export const HARDY_LIFE = 0.05;
+const HARDY_LIFE = 0.05;
 /** The chance a trait comes out a point better than the parent it follows, and a point worse. */
-export const BETTER = 0.3;
-export const WORSE = 0.1;
+const BETTER = 0.3;
+const WORSE = 0.1;
 /** Added to BETTER for each point of Gentle in either parent, and when both have been tended a week running. */
-export const GENTLE_BETTER = 0.02;
-export const CARED_BETTER = 0.1;
+const GENTLE_BETTER = 0.02;
+const CARED_BETTER = 0.1;
 
 /* ========================================================================= */
 
@@ -242,7 +242,7 @@ export interface HerdBook {
   readonly remembered: readonly RememberedAnimal[];
 }
 
-export type LifeStage = "young" | "prime" | "old" | "resting";
+type LifeStage = "young" | "prime" | "old" | "resting";
 export const STAGE_WORDS: Readonly<Record<LifeStage, string>> = { young: "Growing up", prime: "In its prime", old: "Getting on", resting: "Earned its rest" };
 
 export function lifeSpan(kind: KeptAnimal, hardy: number): number {

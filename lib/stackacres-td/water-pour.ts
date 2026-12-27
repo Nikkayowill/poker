@@ -2,7 +2,7 @@
 
 import type { Facing } from "./work-square";
 
-export interface Point {
+interface Point {
   x: number;
   y: number;
 }
@@ -28,7 +28,7 @@ export const DROP_COLOURS = [0x00bfff, 0xadd8e6] as const;
 
 const SPLASH_SPREAD = { x: 4, y: 2 } as const;
 
-export interface Drop {
+interface Drop {
   delay: number;
   land: Point;
 }

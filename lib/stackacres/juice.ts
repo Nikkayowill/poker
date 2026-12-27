@@ -3,8 +3,6 @@
  * tests can reach it.
  */
 
-import { STACKACRES_STOCK, } from "./catalogue";
-
 export function critFlashLabel(multiplier: number): string {
   const safe = Number.isFinite(multiplier) && multiplier > 0 ? multiplier : 1;
   const fixed = safe.toFixed(2).replace(/\.?0+$/, "");
@@ -23,4 +21,3 @@ export function goldTickerValue(total: number, t: number): number {
   return Math.floor(total * eased);
 }
 
-export { STACKACRES_STOCK };

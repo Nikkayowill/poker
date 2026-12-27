@@ -110,7 +110,7 @@
 .sa-cook { width: min(620px, calc(100vw - 32px)); }
 .sa-cook-panel { display: grid; gap: 8px; text-align: center; }
 .sa-cook-panel .sa-grocery-intro { margin: 0; }
-.sa-cook-pictures { display: flex; align-items: flex-end; justify-content: center; gap: 16px; }
+.sa-cook-pictures { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
 .sa-cook-round { display: grid; align-content: start; gap: 10px; min-height: 122px; touch-action: none; user-select: none; }
 .sa-cook-key { width: 100%; min-height: 64px; font-size: 20px; touch-action: none; }
 .sa-cook-key.is-held { filter: brightness(.9); }
@@ -126,6 +126,7 @@
 }
 .sa-cook-lane-marks { position: absolute; inset: 0 auto 0 25%; width: 0; will-change: transform; }
 .sa-cook-lane-marks > span {
+  color: #321728;
   position: absolute;
   top: 4px;
   display: grid;
@@ -156,8 +157,8 @@
   min-height: 84px;
   padding: 4px;
   border: 2px solid var(--sa-trim-2);
-  border-radius: 0;
-  background: rgba(255, 255, 255, .6);
+  border-radius: 10px;
+  background: linear-gradient(#fff7da, #efd4a1);
   color: var(--sa-ink);
   font-family: var(--sa-font-pixel);
   font-size: 14px;
@@ -175,12 +176,9 @@
 .sa-kitchen-heat-stage { display: grid; gap: 8px; }
 .sa-kitchen-heat-stage .sa-cook-heat { height: 24px; border-radius: 8px; }
 .sa-kitchen-keys .is-cued { outline: 4px solid #659535; outline-offset: -4px; filter: brightness(1.18); }
-.sa-cook-pictures > span { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
-.sa-cook-pictures .sa-ico, .sa-kitchen-vessel .sa-ico, .sa-cook-lane .sa-ico { width: 32px; height: 32px; }
+.sa-cook-pictures > span:not(.sa-kitchen-burst) { display: inline-flex; align-items: center; gap: 5px; font-weight: 800; }
+.sa-cook-pictures .sa-ico, .sa-cook-lane .sa-ico { width: 32px; height: 32px; }
 .sa-cook-lane, .sa-kitchen-scene, .sa-prep-board {
-  background:
-    repeating-linear-gradient(3deg, transparent 0 6px, #77401f18 7px 8px),
-    repeating-linear-gradient(0deg, #89421c 0 2px, #db934f 3px 5px, #edb270 6px 30px);
   border: 3px solid #6f4227;
   border-radius: 10px;
   box-shadow: inset 0 3px 12px #6a321751;
@@ -189,63 +187,20 @@
   position: relative;
   display: grid;
   place-items: center;
-  height: clamp(90px, 29dvh, 180px);
+  height: clamp(120px, 35dvh, 242px);
   overflow: hidden;
   --doneness: 0;
   --fire: .3;
 }
 .sa-kitchen-vessel {
-  position: relative;
-  display: grid;
-  place-items: center;
-  grid-template-columns: repeat(4, 1fr);
-  width: min(52%, 246px);
-  height: 68%;
-  padding: 0 12px;
-  border: 7px solid #50444a;
-  border-radius: 50%;
-  background: radial-gradient(ellipse, #f2b649, #bf5426);
-  box-shadow: inset 0 3px 6px #632b1c, 0 3px #998d89, 0 9px #302938, 0 10px 0 4px #db672e, 0 10px 24px rgb(255 89 0 / var(--fire));
-}
-.sa-kitchen-vessel.is-turning {
-  animation: sa-stir .38s ease-out;
-}
-.sa-kitchen-vessel::before, .sa-kitchen-vessel::after {
-  content: "";
   position: absolute;
-  top: 38%;
-  left: -13%;
-  width: 12%;
-  height: 22%;
-  background: #40353c;
-  border-radius: 4px;
+  height: 100%;
+  aspect-ratio: 1;
+  filter: drop-shadow(0 5px 4px #4c1d0c99) saturate(calc(.72 + .4 * var(--doneness))) brightness(calc(.9 + .22 * var(--fire)));
 }
-.sa-kitchen-vessel::after { left: auto; right: -13%; }
-.sa-kitchen-vessel > span:nth-child(odd) { translate: 0 -12%; }
-.sa-kitchen-vessel > span:nth-child(even) { translate: 0 13%; }
-.is-pan .sa-kitchen-vessel { background: radial-gradient(#675456, #322a31); }
-.is-bowl .sa-kitchen-vessel {
-  border-color: #fcf0cb;
-  background: radial-gradient(#a9c248, #3c793f);
-  box-shadow: inset 0 4px 6px #2c572c, 0 9px #bc7248, 0 15px 8px #7440287a;
-}
-.is-bowl .sa-kitchen-vessel::before, .is-bowl .sa-kitchen-vessel::after { display: none; }
-.is-oven .sa-kitchen-vessel {
-  border-radius: 12px;
-  background: #584547;
-}
-.is-oven .sa-kitchen-vessel.is-turning {
-  animation-name: sa-turn-tray;
-}
-.is-oven .sa-kitchen-vessel > span {
-  width: 86%;
-  aspect-ratio: 1.2;
-  border-radius: 50%;
-  border: 2px solid #884819;
-  background: repeating-linear-gradient(120deg, transparent 0 9px, #b67737 10px 12px), radial-gradient(ellipse at 40% 20%, #fff7d4, #efa440);
-  box-shadow: inset 0 -4px #b5702b, 0 4px #37252f;
-  filter: brightness(calc(1.25 - var(--doneness) * .4));
-  scale: calc(.68 + var(--doneness) * .32);
+.sa-dish-art { display: block; height: 100%; width: auto; image-rendering: pixelated; }
+@media (prefers-reduced-motion: no-preference) {
+  .is-pot .sa-kitchen-vessel.is-turning { animation: sa-stir .38s ease-out; }
 }
 .sa-kitchen-cues { position: absolute; right: 4%; display: grid; gap: 4px; }
 .sa-kitchen-cues b {
@@ -260,44 +215,324 @@
 .sa-kitchen-cues .is-now { background: #ffe690; color: #4c331e; outline: 2px solid white; }
 .sa-kitchen-cues .is-done { background: #417437; }
 @keyframes sa-stir { 35% { transform: translateY(-9px) rotate(-10deg); } 72% { transform: rotate(6deg); } }
-@keyframes sa-turn-tray { from { transform: rotate(-180deg); } }
-@media (prefers-reduced-motion: reduce) {
-  .sa-kitchen-vessel.is-turning { animation: none; }
-}
 @media (max-height: 460px) {
-  .sa-kitchen-scene { height: 92px; }
+  .sa-kitchen-scene { height: clamp(96px, 39dvh, 170px); }
   .sa-kitchen-heat-stage, .sa-cook-panel { gap: 5px; }
   .sa-cook-panel .sa-cook-key { min-height: 44px; }
 }
 
-.sa-prep-board { display: grid; place-items: center; height: clamp(66px, 21dvh, 142px); position: relative; overflow: hidden; }
-.sa-prep-art { height: 100%; max-width: 68%; position: absolute; }
+.sa-prep-board { display: grid; place-items: center; height: clamp(70px, 28dvh, 190px); position: relative; overflow: hidden; }
+.sa-kitchen-scene, .sa-prep-board { background: #bd773e url(/stackacres/kitchen/board.webp) center / 100% 100% no-repeat; }
+.sa-prep-art { height: 100%; width: 66%; position: absolute; }
+.sa-dough { position: absolute; inset: 7% 15%; background: url(/stackacres/kitchen/dough.webp) center / contain no-repeat; }
+.sa-chef-arm { position: absolute; inset: 20% 50% -17% 0; }
+.sa-chef-arm:last-child { transform-origin: right; scale: -1 1; }
+.sa-chef-hand {
+  position: absolute;
+  inset: 0 0 0 auto;
+  height: 100%;
+  aspect-ratio: .82;
+  rotate: 23deg;
+  background: url(/stackacres/kitchen/hand.webp) center / contain no-repeat;
+  filter: drop-shadow(2px 5px 3px #58230980);
+}
+.sa-prep-progress, .sa-prep-hit, .sa-kitchen-cues {
+  padding: 5px;
+  border-radius: 12px;
+  background: #391b10cf;
+  box-shadow: 0 1px 2px #ffdda177;
+}
 .sa-prep-progress { position: absolute; left: 4%; display: grid; grid-template-columns: repeat(2, 12px); gap: 5px; }
 .sa-prep-progress i { height: 12px; background: #a96336; border-radius: 50%; box-shadow: inset 0 2px #673c31; }
 .sa-prep-progress i.is-cut { background: #cdf864; box-shadow: inset 0 -2px #598038, 0 0 5px #fff; }
-.sa-prep-hit { position: absolute; right: 4%; font-size: 19px; color: #542315; }
+.sa-prep-hit { position: absolute; right: 4%; font-size: 19px; color: #fff4c5; }
 .sa-prep-chop { display: grid; place-items: center; width: 54%; height: 100%; position: absolute; }
-.sa-prep-chop > svg { position: absolute; top: 0; left: 36%; height: 74%; max-width: 65%; }
+.sa-chef-knife {
+  position: absolute;
+  inset: 1% 0 22% 27%;
+  background: url(/stackacres/kitchen/knife.webp) center / contain no-repeat;
+  filter: drop-shadow(0 5px 3px #54210b85);
+}
 .sa-prep-chop > :is(.sa-ico, .sa-asset-icon) { scale: 1.45; margin-top: 20px; }
 .sa-prep-pile { position: absolute; left: 0; bottom: 5%; display: grid; grid-template-columns: repeat(3, 17px); grid-auto-rows: 22px; }
 .sa-prep-pile :is(.sa-ico, .sa-asset-icon) { clip-path: polygon(0 0, 72% 0, 43% 100%, 0 100%); }
-.sa-kitchen-steam { display: flex; gap: 38px; position: absolute; top: 42%; opacity: var(--doneness); }
-.sa-kitchen-steam i { width: 7px; height: 28px; background: #fffbe3; border-radius: 50%; filter: blur(3px); }
+.sa-kitchen-steam { display: flex; gap: 22px; position: absolute; top: 32%; opacity: var(--doneness); }
+.sa-kitchen-steam i { width: 12px; height: 19px; background: #fffbe3; clip-path: polygon(25% 0, 75% 0, 75% 25%, 100% 25%, 100% 60%, 50% 60%, 50% 100%, 25% 100%, 25% 75%, 0 75%, 0 40%, 50% 40%, 50% 20%, 25% 20%); }
 @media (prefers-reduced-motion: no-preference) {
-  .sa-prep-hit { animation: sa-prep-pop .48s ease-out forwards; }
-  .sa-cleave { animation: sa-cleave .26s ease-out; }
-  .sa-knead { animation: sa-knead .32s ease-out; }
-  .sa-dough-press { transform-origin: center; animation: sa-dough-press .32s ease-out; }
-  .sa-kitchen-steam i { animation: sa-steam 1.4s linear infinite; }
+  .sa-prep-hit { animation: sa-prep-pop .46s steps(9) .08s both; }
+  .sa-cleave { animation: sa-cleave .27s steps(4); }
+  .sa-knead { animation: sa-knead .36s steps(4); }
+  .sa-dough-press { transform-origin: center; animation: sa-dough-press .36s steps(4); }
+  .sa-kitchen-steam i { animation: sa-steam 1.4s steps(12) infinite; }
   .sa-kitchen-steam i:nth-child(2) { animation-delay: -.6s; }
   .sa-kitchen-steam i:nth-child(3) { animation-delay: -1s; }
 }
-@keyframes sa-prep-pop { to { transform: translateY(-20px); opacity: 0; } }
-@keyframes sa-cleave { 40% { transform: translateY(28%) rotate(-6deg); } }
-@keyframes sa-knead { 45% { transform: translateX(45px); } }
-@keyframes sa-dough-press { 45% { transform: scale(.74, 1.12); } }
-@keyframes sa-steam { to { transform: translate(7px, -58px); opacity: 0; } }
 @media (max-height: 370px) {
   .sa-prep-board { height: 50px; }
   .sa-cook-round { gap: 5px; }
+}
+
+.sa-cook-pictures .sa-dish-art, .sa-cook-part .sa-dish-art {
+  height: clamp(36px, 10dvh, 72px);
+  filter: drop-shadow(0 3px 2px #53210766);
+}
+.sa-cook-part .sa-dish-art, .sa-empty-plate { width: 36px; height: 36px; }
+.sa-empty-plate { background: url(/stackacres/kitchen/plate.webp) center / contain no-repeat; }
+.sa-cook-part { min-width: 0; font-size: clamp(11px, 3.2vw, 14px); }
+.sa-cook-part.is-lit { opacity: 1; box-shadow: inset 0 0 0 3px #ffef9d, 0 0 10px #f6a326; }
+@media (max-height: 460px) {
+  .sa-kitchen-cues { padding: 2px; gap: 2px; }
+}
+
+.sa-cook .sa-kitchen-keys .sa-cook-key {
+  background: linear-gradient(#548346, #315833);
+  color: #fff7d7;
+  border: 2px solid #293d25;
+  border-radius: 10px;
+  box-shadow: inset 0 2px #91b66b, 0 3px #243b27;
+  text-shadow: 0 1px #182b18;
+}
+.sa-cook .sa-kitchen-keys .is-cued {
+  background: linear-gradient(#ffdc7d, #f5a642);
+  outline-color: #ffedaa;
+  color: #48250e;
+  text-shadow: none;
+}
+.sa-cook .sa-cook-key:is(:active, .is-held) { translate: 0 2px; box-shadow: inset 0 2px 6px #24180d80; }
+.sa-cook .sa-cook-lane, .sa-cook .sa-cook-heat {
+  background: linear-gradient(#43271b, #70452a);
+  border-color: #97572c;
+}
+.sa-cook .sa-cook-band { opacity: 1; background: linear-gradient(#d6ec76 15%, #87bf53 15% 80%, #52834c 80%); }
+.sa-cook .sa-cook-needle, .sa-cook .sa-cook-knife { background: #fff6d7; box-shadow: 0 0 0 1px #512606; }
+.sa-cook .sa-cook-needle.is-in { background: #253b22; }
+
+/* Station sprites share a centered square with the dish. The chimney extends above the frame. */
+.sa-cook { image-rendering: pixelated; }
+.sa-kitchen-scene::before {
+  content: "";
+  position: absolute;
+  aspect-ratio: 1;
+  background: center / contain no-repeat;
+  filter: brightness(calc(.85 + var(--fire) * .38));
+}
+.sa-kitchen-scene.is-oven::before {
+  background-image: url(/stackacres/kitchen/oven.webp);
+  height: 142%;
+  bottom: -6%;
+}
+.is-oven .sa-kitchen-vessel { height: 57%; bottom: 8%; }
+.sa-kitchen-scene:is(.is-pot, .is-pan)::before {
+  background-image: url(/stackacres/kitchen/stove.webp);
+  height: 96%;
+  bottom: -17%;
+}
+.sa-kitchen-scene:is(.is-pot, .is-pan) .sa-kitchen-vessel { height: 61%; top: 0; }
+.is-bowl .sa-kitchen-vessel { height: 89%; }
+.sa-cook .sa-kitchen-scene, .sa-cook .sa-prep-board, .sa-cook .sa-cook-lane,
+.sa-cook .sa-kitchen-keys .sa-cook-key, .sa-cook .sa-cook-part {
+  border-radius: 3px;
+  border-color: #382035;
+}
+.sa-cook .sa-cook-panel { background: #302034; color: #fff0c5; }
+.sa-cook-panel .sa-grocery-intro { color: #ffe6a1; font-weight: 700; }
+.sa-cook .sa-cook-part { color: #392134; }
+.sa-cook .sa-kitchen-keys .sa-cook-key:not(.is-cued) {
+  background: linear-gradient(#356971 50%, #275363 50%);
+  box-shadow: inset 0 0 0 2px #75aba1, 0 2px #160e21;
+}
+@media (max-height: 370px) {
+  .sa-kitchen-scene { height: 96px; }
+}
+
+/* The first contact frame lines up with the board knock or dough pat. */
+@keyframes sa-cleave {
+  12% { transform: translate(3%, -6%) rotate(6deg); }
+  31%, 45% { transform: translate(-10%, 24%) rotate(-12deg); }
+  72% { transform: translate(-3%, -4%) rotate(3deg); }
+}
+@keyframes sa-knead {
+  30%, 49% { transform: translate(34%, 7%) rotate(12deg); }
+  80% { transform: translate(-8%, -4%); }
+}
+@keyframes sa-dough-press {
+  28% { transform: scale(1.15, .8); }
+  54% { transform: scale(.79, 1.16); }
+  78% { transform: scale(1.06, .94); }
+}
+@keyframes sa-prep-pop {
+  from { transform: scale(.65); opacity: 0; }
+  20% { transform: scale(1.16); opacity: 1; }
+  65% { transform: translateY(-8px); opacity: 1; }
+  to { transform: translateY(-18px); opacity: 0; }
+}
+.sa-prep-hit.is-perfect { color: #ffec83; text-shadow: 2px 2px #a1431e; }
+.sa-plate-piece { display: grid; place-items: center; height: 36px; }
+.sa-kitchen-burst, .sa-salad-toss, .sa-stir-spoon, .sa-simmer,
+.sa-oven-embers, .sa-burner, .sa-fillet { display: none; pointer-events: none; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .sa-prep-pile > :is(.sa-ico, .sa-asset-icon) { animation: sa-slice-land .34s .08s both; }
+  .sa-kitchen-burst {
+    display: block;
+    position: absolute;
+    left: 50%;
+    top: 56%;
+    color: #fff4d6;
+  }
+  .sa-kitchen-burst i {
+    --dx: -68px;
+    --dy: -25px;
+    position: absolute;
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+    box-shadow: 3px 2px #9f593a80;
+    animation: sa-scatter .38s steps(6) .09s both;
+  }
+  .sa-kitchen-burst i:nth-child(2) { --dx: -43px; --dy: -44px; }
+  .sa-kitchen-burst i:nth-child(3) { --dx: -92px; --dy: -8px; }
+  .sa-kitchen-burst i:nth-child(4) { --dx: 51px; --dy: -39px; }
+  .sa-kitchen-burst i:nth-child(5) { --dx: 69px; --dy: -19px; }
+  .sa-kitchen-burst i:nth-child(6) { --dx: 92px; --dy: 1px; }
+  .sa-kitchen-burst.is-flour i { box-shadow: 4px 2px #ffefc7, -2px -4px #fff9e1; }
+  .sa-kitchen-burst.is-slice i { color: #99d949; border-bottom: 3px solid #437730; }
+  .sa-kitchen-burst.is-slice i:nth-child(even) { color: #ffb536; border-color: #b94528; }
+  .sa-kitchen-burst.is-star i {
+    width: 14px;
+    height: 14px;
+    color: #fff6b2;
+    clip-path: polygon(40% 0,60% 0,60% 30%,70% 30%,70% 40%,100% 40%,100% 60%,70% 60%,70% 70%,60% 70%,60% 100%,40% 100%,40% 70%,30% 70%,30% 60%,0 60%,0 40%,30% 40%,30% 30%,40% 30%);
+    animation-name: sa-twinkle;
+  }
+  .sa-kitchen-burst.is-star { filter: drop-shadow(0 0 3px #ffaf00); }
+  .sa-cook-pictures.is-served .sa-dish-art { animation: sa-plate-drop .4s steps(5); }
+  .sa-cook-part.is-picked .sa-plate-piece { animation: sa-plate-drop .26s steps(4); }
+  .sa-cook-part.is-lit .sa-plate-piece, .sa-kitchen-cues .is-now { animation: sa-cue-bounce .3s steps(5); }
+  .sa-kitchen-cues .is-done { animation: sa-plate-drop .3s steps(5); }
+  .is-oven .sa-kitchen-vessel.is-turning { animation: sa-tray-slide .45s steps(6); }
+  .is-oven .sa-dish-art {
+    transform-origin: 50% 86%;
+    scale: 1 calc(.78 + .22 * var(--doneness));
+    filter: brightness(calc(1.22 - .24 * var(--doneness))) saturate(calc(.65 + .56 * var(--doneness)));
+  }
+  .is-pan .sa-kitchen-vessel.is-turning { animation: sa-pan-flick .42s steps(5); }
+  .is-bowl .sa-kitchen-vessel.is-turning { animation: sa-toss .44s steps(5); }
+  .sa-salad-toss { display: flex; position: absolute; inset: 42% 23% auto; justify-content: center; }
+  .sa-salad-toss > span { --dx: -28px; --dy: -75%; animation: sa-toss-leaf .43s steps(6) both; }
+  .sa-salad-toss > span:nth-child(2) { --dx: 0px; --dy: -110%; animation-delay: .04s; }
+  .sa-salad-toss > span:last-child { --dx: 30px; --dy: -63%; }
+  .sa-stir-spoon {
+    display: block;
+    position: absolute;
+    left: 50%;
+    bottom: 58%;
+    height: 46%;
+    width: 6%;
+    background: #ffbf63;
+    border: 2px solid #572235;
+    transform-origin: bottom;
+    animation: sa-spoon .48s steps(5) both;
+  }
+  .sa-burner, .sa-oven-embers, .sa-simmer {
+    display: flex;
+    position: absolute;
+    justify-content: space-around;
+    width: 44px;
+    bottom: 34%;
+    opacity: calc(.37 + .63 * var(--fire));
+  }
+  .sa-burner i {
+    width: 9px;
+    height: 16px;
+    background: linear-gradient(#308eff 32%, #36eeff 32% 70%, #fff 70%);
+    clip-path: polygon(44% 0,70% 0,70% 30%,100% 30%,100% 90%,66% 90%,66% 100%,20% 100%,20% 80%,0 80%,0 42%,44% 42%);
+    transform-origin: bottom;
+    animation: sa-flame .34s steps(3) alternate infinite;
+  }
+  .sa-oven-embers { bottom: 24%; height: 64%; aspect-ratio: 1.25; width: auto; align-items: end; }
+  .sa-oven-embers i { background: #fff199; box-shadow: 0 0 4px 2px #ff6b09; width: 4px; height: 4px; animation: sa-steam 1.2s steps(11) infinite; }
+  .sa-simmer { inset: 31% 25% auto; width: 50%; }
+  .sa-simmer i { border: 2px solid #ffefab; border-radius: 50%; width: 8px; height: 8px; animation: sa-bubble .84s steps(5) infinite; }
+  :is(.sa-burner, .sa-oven-embers, .sa-simmer) i:nth-child(2) { animation-delay: -.48s; }
+  :is(.sa-burner, .sa-oven-embers, .sa-simmer) i:last-child { animation-delay: -.23s; }
+  .is-heating .sa-kitchen-steam, .is-heating .sa-simmer { opacity: .95; }
+}
+@keyframes sa-steam {
+  from { opacity: 0; transform: scale(.4); }
+  32% { opacity: 1; transform: translate(-5px, -14px); }
+  to { transform: translate(7px, -55px); opacity: 0; }
+}
+@keyframes sa-scatter {
+  from { opacity: 0; }
+  45% { transform: translate(var(--dx), var(--dy)) rotate(90deg); opacity: 1; }
+  to { transform: translate(calc(var(--dx) * 1.24), 26px) rotate(210deg); opacity: 0; }
+}
+@keyframes sa-twinkle {
+  from { transform: translate(var(--dx), 0) scale(0); }
+  45% { transform: translate(var(--dx), var(--dy)) scale(1.2); }
+  to { transform: translate(var(--dx), calc(var(--dy) - 10px)) scale(0); }
+}
+@keyframes sa-slice-land {
+  from { transform: translate(56px, -14px) scale(.4); opacity: 0; }
+  45% { transform: translate(24px, -37px) rotate(55deg); }
+}
+@keyframes sa-plate-drop {
+  from { transform: translateY(-14px) scale(.62); opacity: .3; }
+  48% { transform: scale(1.14, .78); }
+  76% { transform: translateY(-3px) scale(.96, 1.04); }
+}
+@keyframes sa-cue-bounce { 42% { transform: translateY(-3px) scale(1.18); } }
+@keyframes sa-tray-slide {
+  44% { transform: translateY(9%) scale(1.14); }
+  55% { transform: translateY(8%) scale(1.09) rotate(-5deg); }
+  85% { transform: translateY(-3%) scale(.96); }
+}
+@keyframes sa-pan-flick {
+  18% { transform: translate(-8%, 7%) rotate(-12deg); }
+  46% { transform: translate(7%, -8%) rotate(13deg); }
+  82% { transform: translateY(5%) rotate(-4deg); }
+}
+@keyframes sa-toss { 22% { transform: translateY(6%); } 47% { transform: translateY(-6%) rotate(-6deg); } }
+@keyframes sa-toss-leaf {
+  from, to { transform: scale(0); }
+  46% { transform: translate(var(--dx), var(--dy)) scale(.73) rotate(35deg); }
+}
+@keyframes sa-spoon {
+  from, to { transform: translateX(-16px) rotate(-30deg); opacity: 0; }
+  28% { transform: translate(12px, -6px) rotate(20deg); opacity: 1; }
+  66% { transform: translate(6px, 7px) rotate(35deg); opacity: 1; }
+}
+@keyframes sa-bubble { from { transform: scale(.2); } to { transform: translateY(-16px) scale(1.4); opacity: 0; } }
+@keyframes sa-flame { from { transform: scaleY(.4); } to { transform: scaleY(calc(.7 + var(--fire))); } }
+
+/* Lift just the fillet from the 128px fish_fry sprite. The lemon and pan stay on the burner. */
+@media (prefers-reduced-motion: no-preference) {
+  .is-pan .sa-kitchen-vessel.is-turning::after, .sa-fillet {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(10% 64%, 17% 56%, 32% 50%, 49% 44%, 65% 43%, 79% 35%, 83% 39%,
+      80% 51%, 73% 56%, 70% 53%, 67% 59%, 62% 55%, 61% 62%, 55% 63%, 58% 69%,
+      40% 75%, 29% 76%, 25% 71%, 13% 68%);
+  }
+  .is-pan .sa-kitchen-vessel.is-turning::after {
+    content: "";
+    background: #472335;
+    animation: sa-pan-shadow .42s steps(1) both;
+  }
+  .sa-fillet {
+    display: block;
+    z-index: 1;
+    transform-origin: 47% 56%;
+    background: url(/stackacres/kitchen/fish_fry.webp) center / contain no-repeat;
+    animation: sa-flip-fish .42s steps(5) both;
+  }
+}
+@keyframes sa-pan-shadow { 0%, 15%, 83%, 100% { opacity: 0; } 16%, 82% { opacity: 1; } }
+@keyframes sa-flip-fish {
+  0%, 15% { transform: none; opacity: 0; }
+  85%, 100% { transform: rotateX(360deg); opacity: 0; }
+  16% { transform: none; opacity: 1; }
+  48% { transform: translate(-6%, -21%) rotateX(180deg) rotate(-20deg); opacity: 1; }
+  82% { transform: rotateX(360deg); opacity: 1; }
 }

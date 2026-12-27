@@ -14,6 +14,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 | Work | Where |
 |---|---|
+| Animated pixel art prep tools, oven and stove with kitchen sound effects, individual artwork for all 12 dishes, and clearer plating cues in the kitchen mini-games | `art/kitchen-hd945` |
 | Desktop controls: mouse hover and click, number keys, any-key binding, a bag belt along the bottom, and no on-screen pad or Use button for a mouse | `feat/stackacres-desktop-controls` |
 | StackAcres starts free for everyone. Admin console → StackAcres access switches between free launch and purchase or grant. Apply 20261226045555 before deploying. Saved farms and grants persist. | `ui/mobile-core-three` |
 | One LimeZu farm menu with instant side tabs, item lookup, a farm overview and optional milestones in any order on phone and desktop, plus compact energy percentage | `fix/acres-menu` |

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { axeSound, goldSound, toolSound } from "@/lib/audio/stackacres-sfx";
+import { goldSound, kitchenHeatSound, kitchenPlateSound, kitchenPrepSound, kitchenTurnSound } from "@/lib/audio/stackacres-sfx";
 import {
   CHOP,
   SECONDARY,
@@ -23,11 +23,11 @@ import {
   plateOrder,
   type CookStep,
 } from "@/lib/stackacres/restaurant-cooking";
-import { dishInputs, dishLabel, platePicture, type DishId } from "@/lib/stackacres/restaurant-menu";
+import { dishInputs, dishLabel, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { machineItemIcon, machineItemLabel } from "@/lib/stackacres/machine-items";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
-import { RestaurantPicture } from "./grocery-art";
+import Image from "next/image";
 
 /**
  * Cooking a guest's order by hand, one station at a time: chop to the beat, hold the heat in the band, plate in
@@ -53,6 +53,10 @@ function instructions(dish: DishId, step: CookStep) {
   if (step === "plate") return "Watch each part light up, then repeat the order.";
   const move = MOVES[style];
   return `Hold ${move.power} in the green. ${move.name} when lit (F).`;
+}
+
+function DishArt({ dish }: { dish: DishId }) {
+  return <Image className="sa-dish-art" src={`/stackacres/kitchen/${dish}.webp`} alt="" width={128} height={128} unoptimized loading="eager" />;
 }
 
 function Ingredient({ dish, index }: { dish: DishId; index: number }) {
@@ -98,13 +102,22 @@ interface RoundProps {
 /** How far the marks slide in a second, in px. */
 const CHOP_SPEED = 150;
 
+/** A fresh keyed burst restarts even on consecutive presses of the same button. */
+function KitchenBurst({ kind }: { kind: "flour" | "slice" | "star" }) {
+  return (
+    <span className={`sa-kitchen-burst is-${kind}`} aria-hidden="true">
+      <i /><i /><i /><i /><i /><i />
+    </span>
+  );
+}
+
 function ChopRound({ dish, seed, onEnd }: RoundProps) {
   const baking = cookingStyle(dish) === "oven";
   const [sides] = useState(() => foldSides(seed));
   const [beats] = useState(() => chopBeats(seed));
   const presses = useRef<number[]>([]);
   const lane = useRef<HTMLDivElement | null>(null);
-  const [hit, setHit] = useState<{ n: number; good: boolean; side: number } | null>(null);
+  const [hit, setHit] = useState<{ n: number; good: boolean; perfect: boolean; side: number } | null>(null);
   const [cuts, setCuts] = useState<number[]>([]);
   const clock = useRound(
     CHOP.lengthMs,
@@ -117,11 +130,11 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
     const at = clock();
     if (at < 0 || presses.current.length >= MAX_PRESSES) return;
     presses.current.push(at + side * SECONDARY);
-    if (baking) toolSound();
-    else axeSound();
     const beat = beats.findIndex((beat, i) => !cuts.includes(i) && (!baking || sides[i] === side) && Math.abs(beat - at) <= CHOP.windowMs);
+    const perfect = beat >= 0 && Math.abs(beats[beat] - at) <= CHOP.perfectMs;
+    kitchenPrepSound(baking, perfect);
     if (beat >= 0) setCuts([...cuts, beat]);
-    setHit((was) => ({ n: (was?.n ?? 0) + 1, good: beat >= 0, side }));
+    setHit((was) => ({ n: (was?.n ?? 0) + 1, good: beat >= 0, perfect, side }));
   };
   return (
     <>
@@ -130,38 +143,26 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
           {beats.map((beat, i) => <i key={beat} className={cuts.includes(i) ? "is-cut" : ""} />)}
         </div>
         {baking ? (
-          <svg viewBox="0 0 260 90" className="sa-prep-art" stroke="#683c2b" strokeWidth="3" strokeLinejoin="round">
-            <ellipse cx="130" cy="71" rx="76" ry="11" fill="#974f34" opacity=".45" stroke="none" />
-            <g key={hit?.n} className={hit ? "sa-dough-press" : ""}>
-              <path fill="#dc903e" d="M59 58Q65 14 126 13T201 56Q201 79 130 77T59 58Z" />
-              <path fill="#ffe4a0" d="M61 53Q70 9 132 13Q184 11 197 51Q174 68 124 62Q78 65 61 53Z" />
-              <path fill="#fff2c7" d="M76 34Q93 11 137 16Q172 18 181 31Q148 25 128 48Q111 26 76 34Z" stroke="none" />
-              <path fill="none" stroke="#c88742" d="M73 43Q98 51 126 48T183 40M124 47Q133 36 150 33" />
-            </g>
-            {[0,1].map((side) => (
-              <g key={side} transform={side ? "translate(260 0) scale(-1 1)" : undefined}>
-                <g key={hit?.n} className={hit?.side === side ? "sa-knead" : ""}>
-                  <path fill="#ffbf8a" d="M18 73L42 42L54 18Q61 11 64 20L62 28L72 12Q81 9 80 19L75 30L86 20Q96 20 90 31L80 42Q96 34 97 43L76 64L50 79Z" />
-                  <path fill="#de7d58" stroke="none" d="M31 65L50 72L70 63L87 48L70 55L56 52L44 63Z"/>
-                  <path fill="#ecfaf7" d="M0 78L25 56L57 79L49 94H0Z" />
-                </g>
-              </g>
+          <div className="sa-prep-art" key={`fold-${hit?.n}`}>
+            <div className={clsx("sa-dough", hit && "sa-dough-press")} />
+            {[0, 1].map((side) => (
+              <div key={side} className="sa-chef-arm">
+                <div className={clsx("sa-chef-hand", hit?.side === side && "sa-knead")} />
+              </div>
             ))}
-          </svg>
+          </div>
         ) : (
           <div className="sa-prep-chop">
             <Ingredient dish={dish} index={cuts.length} />
-            <svg key={hit?.n} viewBox="0 0 180 80" className={hit ? "sa-cleave" : ""} stroke="#472b23" strokeWidth="3" strokeLinejoin="round">
-              <path fill="#803e2a" d="M96 24L165 8Q177 12 172 23L102 41Z" />
-              <path fill="#bcd3dc" d="M6 43L102 22L109 54Q42 75 19 67Z" />
-              <path fill="#fff" stroke="none" d="M14 47L33 42L22 60ZM47 40L74 34L55 62L30 65Z" />
-              <path fill="none" stroke="#fff" d="M23 63Q54 64 103 49" />
-              <circle cx="121" cy="26" r="3" fill="#ffe5a8" /><circle cx="155" cy="18" r="3" fill="#ffe5a8" />
-            </svg>
+            <div key={hit?.n} className={clsx("sa-chef-knife", hit && "sa-cleave")} />
             <div className="sa-prep-pile">{cuts.map((i) => <Ingredient key={i} dish={dish} index={i} />)}</div>
           </div>
         )}
-        {hit && <strong key={hit.n} className="sa-prep-hit">{hit.good ? "Nice!" : "Miss"}</strong>}
+        {hit?.good && <KitchenBurst key={`bits-${hit.n}`} kind={baking ? "flour" : "slice"} />}
+        {hit?.perfect && <KitchenBurst key={`stars-${hit.n}`} kind="star" />}
+        {hit && <strong key={hit.n} className={clsx("sa-prep-hit", hit.perfect && "is-perfect")}>
+          {hit.perfect ? "Perfect!" : hit.good ? "Nice!" : "Miss"}
+        </strong>}
       </div>
       <div className="sa-cook-lane" aria-hidden="true">
         <div ref={lane} className="sa-cook-lane-marks">
@@ -210,6 +211,7 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
   const presses = useRef<number[]>([]);
   const held = useRef(false);
   const [down, setDown] = useState(false);
+  const lastHiss = useRef(-Infinity);
   const sim = useRef({ ms: 0, level: 0.3, next: 0, held: false });
   const band = useRef<HTMLSpanElement | null>(null);
   const needle = useRef<HTMLSpanElement | null>(null);
@@ -226,7 +228,13 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
         s.level = heatStep(s.level, s.held);
       }
       const target = heatTarget(seed, Math.max(0, now));
-      setCue(targets.findIndex((at) => Math.abs(now - at) <= TURN_WINDOW));
+      // Schedule short grains on the round clock. Releasing or closing leaves no running loop.
+      if (s.held && now - lastHiss.current >= 360 - 140 * s.level) {
+        kitchenHeatSound(style, s.level);
+        lastHiss.current = now;
+      }
+      setCue(targets.findIndex((at) => Math.abs(now - at) <= TURN_WINDOW &&
+        !turns.current.some((ms) => Math.abs(ms - at) <= TURN_WINDOW)));
       if (surface.current) {
         surface.current.style.setProperty("--doneness", String(Math.max(0, now / HEAT.lengthMs)));
         surface.current.style.setProperty("--fire", String(s.level));
@@ -242,9 +250,11 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
   const turn = () => {
     const at = clock();
     if (at < 0 || turns.current.length >= targets.length) return;
+    const fresh = targets.some((target) => Math.abs(at - target) <= TURN_WINDOW &&
+      !turns.current.some((ms) => Math.abs(ms - target) <= TURN_WINDOW));
+    kitchenTurnSound(style, fresh);
     turns.current.push(at);
     setTurned([...turns.current]);
-    toolSound();
   };
   const hold = (on: boolean) => {
     if (held.current === on || presses.current.length >= MAX_PRESSES - targets.length) return;
@@ -259,12 +269,18 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
         turn();
       }
     }}>
-      <div ref={surface} className={`sa-kitchen-scene is-${style}`} aria-hidden="true">
+      <div ref={surface} className={clsx("sa-kitchen-scene", `is-${style}`, down && "is-heating")} aria-hidden="true">
         <div className={clsx("sa-kitchen-vessel", turned.length > 0 && "is-turning")} key={turned.length}>
-          {[0, 1, 2, 3].map((i) => (
-            <span key={i}>{style === "oven" ? null : <Ingredient dish={dish} index={i} />}</span>
-          ))}
+          <DishArt dish={dish} />
+          {style === "pan" && turned.length > 0 && <span className="sa-fillet" />}
+          {style === "pot" && <span className="sa-simmer"><i /><i /><i /></span>}
+          {style === "pot" && turned.length > 0 && <span className="sa-stir-spoon" />}
+          {style === "bowl" && turned.length > 0 && <span className="sa-salad-toss">
+            {[0, 1, 2].map((index) => <span key={index}><Ingredient dish={dish} index={index} /></span>)}
+          </span>}
         </div>
+        {(style === "pan" || style === "pot") && <span className="sa-burner"><i /><i /><i /></span>}
+        {style === "oven" && <span className="sa-oven-embers"><i /><i /><i /></span>}
         {style !== "bowl" && <div className="sa-kitchen-steam"><i /><i /><i /></div>}
         <div className="sa-kitchen-cues">
           {targets.map((target, i) => {
@@ -312,6 +328,14 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
 }
 
 function PlateRound({ seed, onEnd, dish }: RoundProps) {
+  const parts = [
+    <span key="base" className="sa-empty-plate" />,
+    <DishArt key="main" dish={dish} />,
+    <Ingredient key="side" dish={dish} index={0} />,
+    dishInputs(dish).length === 1
+      ? <StackAcresIcon key="garnish" name="flower2" size={32} />
+      : <Ingredient key="garnish" dish={dish} index={1} />,
+  ];
   const [order] = useState(() => plateOrder(seed));
   /** Which part of the order is lit while it is shown, then -1 once it is the player's turn. */
   const [showing, setShowing] = useState<number | null>(null);
@@ -332,9 +356,12 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
   );
   const yours = showing === -1;
   const lit = showing !== null && showing >= 0 ? order[showing] : null;
+  useEffect(() => {
+    if (lit !== null) kitchenPlateSound(lit, true);
+  }, [lit]);
   const pick = (part: number) => {
     if (!yours || picked.includes(part)) return;
-    toolSound();
+    kitchenPlateSound(part, false);
     const next = [...picked, part];
     setPicked(next);
     if (next.length === PLATE.parts) finish(next);
@@ -345,7 +372,7 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
         const place = picked.indexOf(part);
         return (
           <button key={label} type="button" className={clsx("sa-cook-part", lit === part && "is-lit", place >= 0 && "is-picked")} disabled={!yours || place >= 0} onClick={() => pick(part)}>
-            <Ingredient dish={dish} index={part} />
+            <span className="sa-plate-piece">{parts[part]}</span>
             <strong>{lit === part ? (showing ?? 0) + 1 : place >= 0 ? place + 1 : ""}</strong>
             {label}
           </button>
@@ -407,13 +434,14 @@ export function RestaurantCookGame({
         </header>
         <div className="sa-store-panel sa-cook-panel">
           {(step === "plate" || score !== null) && (
-            <div className="sa-cook-pictures">
+            <div className={clsx("sa-cook-pictures", score !== null && "is-served")}>
+              {score !== null && score >= .65 && <KitchenBurst kind="star" />}
               {dishInputs(dish).map(({ item, quantity }, index) => (
                 <span key={item} title={machineItemLabel(item, quantity)}>
                   <Ingredient dish={dish} index={index} /> ×{quantity}
                 </span>
               ))}
-              <RestaurantPicture name={platePicture(dish)} width={64} height={48} />
+              <DishArt dish={dish} />
             </div>
           )}
           <p className="sa-grocery-intro" role="status">

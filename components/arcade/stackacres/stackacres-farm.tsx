@@ -3904,7 +3904,7 @@ function StackAcresFarmScreen({
   );
 
   return (
-    <main className={clsx("duel-shell ante-shell sa-shell", fighting && "is-fishing")}>
+    <main className={clsx("duel-shell ante-shell sa-shell", fighting && "is-fishing", huntGame.active && "is-hunting")}>
       <HomeScreenNudge />
       {placeTag && (
         <div key={placeTag.n} className="sa-place-tag" role="status">

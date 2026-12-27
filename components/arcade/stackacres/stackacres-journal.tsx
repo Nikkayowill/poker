@@ -281,7 +281,8 @@ export function StackAcresJournalSheet({
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [tab, setTab] = useState<JournalTab>("today");
-  const starterTip = firstDaysTip(firstDays.state);
+  // Only in place of "the empty bed is waiting": a farm with something growing has better advice.
+  const starterTip = view.now.kind === "sow" ? firstDaysTip(firstDays.state) : null;
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
     board: view.board.some((line) => line.claimable),

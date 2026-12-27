@@ -541,3 +541,12 @@
 .sa-revival-needs li { display: flex; align-items: flex-start; gap: 8px; color: var(--sa-ink); }
 .sa-revival-needs i { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border: 2px solid var(--sa-ink); border-radius: 4px; }
 .sa-revival-needs .is-met i { background: #8fc06a; }
+/* On a hunt neither key does anything: the woods are for creeping through and the bow has its own touch. */
+.sa-shell.is-hunting :is(.sa-use-key, .sa-kit-key) { visibility: hidden; }
+.sa-hunt-leave { flex: none; white-space: nowrap; }
+/* The free practice shot was under the fold on a sideways phone. */
+@media (max-height: 420px) {
+  .sa-field-guide { grid-template-columns: 1fr 1fr; gap: 6px 10px; width: min(440px, 90vw); padding: 10px 12px; line-height: 1.3; }
+  .sa-field-guide > :is(strong, span, label, .sa-cta) { grid-column: 1 / -1; }
+  .sa-field-guide > .sa-cta { min-height: 44px; }
+}

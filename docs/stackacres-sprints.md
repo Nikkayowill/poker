@@ -27,7 +27,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 | # | Work | Branch | State |
 |---|---|---|---|
-| 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie. Then carry on into the farm | | Full run into gameplay and real phones not tested |
+| 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Restart, Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie, even if the pouch is unclaimed. Then carry on into the farm | | Full run into gameplay and real phones not tested |
 | 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. See the [playtest](stackacres-playtest-2026-12-27.md). Still to do: one run by hand to see whether a player finds the Feed Grinder |
 | 3 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests and waiting for review |
 | 4 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Restaurant rules pass on a local server. Walking through bushes and a shift by hand are not done |
@@ -36,6 +36,24 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
 
 Keep invitations and public release separate from the playtest.
+
+## Homecoming · art/acres-homecoming-sound
+
+The playback check is to-do item 1.
+
+- [x] Add the 59-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, and meets Granddaddy Ray. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
+
+### Picture and title passes
+
+The scene renders at 640 × 360 with one palette and ordered dithering. The people are drawn after the grade in their farm colours, at 3 or 5 whole pixels per art pixel when the camera is still. The farmer turns side-on at the first gravel step and Ray faces them until both look up at the farm. The window melts into the road and the road into the porch. The camera makes one continuous move on the road (`arrivalCamera`). `drawArrivalPlate` produces text-free frames. `drawArrival` adds the matte, the StackAcres wordmark and the fades. Ray talks in the farm’s own speech box, placed over the canvas by `stackacres-intro.tsx`.
+
+### Sound and picture checks
+
+The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `lib/stackacres/arrival-timing.ts` correspond to the impacts in `arrival.mp3`. At 48 kHz the sample offset is the frame number multiplied by 2,000. If the walk cycles or the edit change, check the contact frames against the boot poses and retime the sound with them.
+
+- At 11.50 and 12.125 seconds the boots land on metal. At 12.75 and 13.375 seconds they land on gravel.
+- The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
+- Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
 
 ## Before an app store release
 

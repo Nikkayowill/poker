@@ -4880,8 +4880,12 @@
   position: relative; padding: 12px 20px; border: 2px solid currentColor; border-radius: 8px;
   background: #231b18; color: #f4ead2; font: 700 17px var(--sa-font); cursor: pointer;
 }
-.sa-intro-skip {
-  position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 12px; min-height: 36px; padding: 0 14px;
+.sa-intro-actions {
+  position: absolute; top: calc(8px + env(safe-area-inset-top, 0px)); right: calc(12px + env(safe-area-inset-right, 0px));
+  display: flex; gap: 6px;
+}
+.sa-intro-actions button {
+  min-height: 40px; padding: 0 14px;
   border: 0; border-radius: 999px; background: rgba(0, 0, 0, .55); color: #f4ead2; font: 700 12px/1 var(--sa-font); cursor: pointer;
 }
 
@@ -5078,6 +5082,25 @@
 @media (max-height: 520px) {
   .sa-speech { --sa-px: 1.5px; }
   .sa-speech-line { font-size: 13.5px; }
+}
+
+/* Ray's lines in the opening movie. */
+.sa-speech.sa-intro-speech {
+  --sa-px: 1px;
+  position: absolute;
+  inset: auto 0 6%;
+  width: min(390px, calc(100vw - 32px));
+  margin: 0 auto;
+  animation: sa-dock-in 220ms cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.sa-intro-speech .sa-speech-name { font-size: 10px; line-height: 9px; }
+@media (min-height: 521px) and (min-width: 700px) {
+  .sa-speech.sa-intro-speech { --sa-px: 2px; width: min(760px, calc(100vw - 32px)); }
+  .sa-intro-speech .sa-speech-name { font-size: 18px; line-height: 18px; }
+  .sa-intro-speech .sa-speech-line { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-speech.sa-intro-speech { animation: none; }
 }
 
 /* A speech box inside a card that is itself the wooden window: the name tab rides the card's top edge. */

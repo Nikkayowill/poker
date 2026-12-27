@@ -1,6 +1,8 @@
 /** The player intents sent to `/api/stackacres/actions`, and the identity helpers keyed off them. */
 
+import type { HerdMove } from "./herd-settle";
 import type { GymStationId } from "./fitness";
+import type { Arrow } from "./hunt-shot";
 import type { InstitutionId } from "./institutions";
 import type { AxePayment } from "./axe";
 import {
@@ -48,6 +50,12 @@ export type Action =
   | { action: "replant"; unitId: string }
   | { action: "feed"; unitId: string }
   | { action: "care"; unitId: string }
+  /** Blank puts back the name it came with (./bloodlines.ts). */
+  | { action: "name-animal"; unitId: string; name: string }
+  | { action: "pair-animals"; unitId: string; withId: string }
+  | { action: "welcome-young"; unitId: string }
+  // Feeds the hungry animals in one pen, a serving each, as far as the feed
+  // goes. What dropping the feed scoop on a trough sends.
   | { action: "feed-pen"; zone: ZoneId }
   | { action: "water"; unitId: string; unitIds?: string[] }
   | { action: "draw-water" }
@@ -78,7 +86,7 @@ export type Action =
   ))
   | { action: "buy-hunting-tag" }
   | { action: "start-hunt"; assist: boolean }
-  | { action: "take-shot"; attemptId: string; releaseMs: number; holdStartMs: number | null }
+  | { action: "take-shot"; attemptId: string; stalk: number; arrows: Arrow[] }
   | { action: "abandon-hunt" }
   | { action: "bag-quarry" }
   | { action: "chop-tree"; nodeId: string }
@@ -119,6 +127,10 @@ export type Action =
   | { action: "remove-sprinkler"; tx: number; ty: number }
   | { action: "place-path"; tx: number; ty: number }
   | { action: "remove-path"; tx: number; ty: number }
+  // Sheep and cattle stand where the player sets them (./herd.ts), by Homestead
+  // map square. Neither spends or refunds anything.
+  // The end of a round-up: the square each animal was driven to, all in one request.
+  | { action: "settle-herd"; moves: HerdMove[]; area?: "homestead" | "empire" }
   | { action: "place-animal"; unitId: string; tx: number; ty: number; area?: "homestead" | "empire" }
   | { action: "pick-up-animal"; unitId: string }
   | { action: "buy-cat" }
@@ -174,6 +186,9 @@ export function unitsBeingCollected(intents: Iterable<string>): Set<string> {
  */
 export function intentOf(body: Action): string {
   if ("venue" in body && body.venue === "bakery") return `bakery:${intentOf({ ...body, venue: "restaurant" })}`;
+  // A second thought about a name, or about who to pair with, is a new ask and never a retry of the last one.
+  if (body.action === "name-animal") return `${body.action}:${body.unitId}:${body.name}`;
+  if (body.action === "pair-animals") return `${body.action}:${body.unitId}:${body.withId}`;
   if ("unitId" in body) return `${body.action}:${body.unitId}`;
   if (body.action === "collect" && body.unitIds && body.unitIds.length > 0) {
     return `${COLLECT_INTENT_PREFIX}${[...body.unitIds].sort().join(",")}`;

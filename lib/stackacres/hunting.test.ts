@@ -5,51 +5,41 @@ import {
   HUNTING_XP,
   LONGBOW_HUNTING_LEVEL,
   PRIME_SHOT_XP,
-  QUARRY_SPECIES,
   bestWeapon,
   harvestYield,
   huntingXp,
   longbowUnlocked,
-  rollSighting,
-  whyNotTakeable,
+  rollTrail,
 } from "./hunting";
 
-describe("rollSighting", () => {
-  it("never turns up a boar for a hunter with only the bow", () => {
-    const random = mulberry32(11);
-    for (let i = 0; i < 400; i += 1) expect(rollSighting("bow", random).species).not.toBe("boar");
-  });
-
-  it("opens the woods to boar once the Longbow is in hand", () => {
+describe("rollTrail", () => {
+  const count = (roll: Partial<Parameters<typeof rollTrail>[0]>, rolls = 4_000) => {
     const random = mulberry32(12);
-    const seen = new Set<string>();
-    for (let i = 0; i < 600; i += 1) seen.add(rollSighting("longbow", random).species);
-    expect(seen.has("boar")).toBe(true);
+    const seen = { rabbit: 0, deer: 0, boar: 0 };
+    for (let i = 0; i < rolls; i += 1) seen[rollTrail({ weapon: "longbow", tag: true, hour: 12, ...roll }, random)] += 1;
+    return seen;
+  };
+
+  it("never turns up a boar for a hunter with only the bow", () => {
+    expect(count({ weapon: "bow" }).boar).toBe(0);
+    expect(count({}).boar).toBeGreaterThan(0);
   });
 
-  it("replays exactly from a seed", () => {
-    expect(rollSighting("longbow", mulberry32(5))).toEqual(rollSighting("longbow", mulberry32(5)));
-  });
-});
-
-describe("whyNotTakeable", () => {
-  it("refuses a young animal of any kind, tag or no tag", () => {
-    for (const species of QUARRY_SPECIES) {
-      expect(whyNotTakeable({ species, mature: false }, true), species).toMatch(/too young/i);
-    }
+  it("keeps to rabbits with no tag, so energy is never spent on an animal he can't take", () => {
+    expect(count({ tag: false })).toEqual({ rabbit: 4_000, deer: 0, boar: 0 });
   });
 
-  it("refuses grown big game without a tag, and says where to get one", () => {
-    expect(whyNotTakeable({ species: "deer", mature: true }, false)).toMatch(/Hunting Tag/);
-    expect(whyNotTakeable({ species: "boar", mature: true }, false)).toMatch(/Supply Store/);
+  it("leans to deer at first and last light and boar after dark, without shutting anything out", () => {
+    expect(count({ hour: 6 }).deer).toBeGreaterThan(count({ hour: 12 }).deer * 1.2);
+    expect(count({ hour: 23 }).boar).toBeGreaterThan(count({ hour: 12 }).boar * 1.5);
+    for (const hour of [0, 6, 12, 18, 23]) for (const n of Object.values(count({ hour }))) expect(n).toBeGreaterThan(100);
   });
 
-  it("lets a grown rabbit be taken with no tag at all", () => {
-    expect(whyNotTakeable({ species: "rabbit", mature: true }, false)).toBeNull();
-  });
-
-  it("lets grown big game be taken with a tag", () => {
-    expect(whyNotTakeable({ species: "deer", mature: true }, true)).toBeNull();
+  it("evens out over a day, so the hour is a choice and not free game", () => {
+    let deer = 0;
+    for (let hour = 0; hour < 24; hour += 1) deer += count({ hour }, 1_000).deer / 24_000;
+    expect(deer).toBeGreaterThan(0.27);
+    expect(deer).toBeLessThan(0.37);
   });
 });
 

@@ -1,7 +1,6 @@
 /** What the hunting actions answer with, shared by the server and the browser. */
 
-import type { AimZone } from "./hunt-aim";
-import type { HarvestYield, HuntingWeapon, QuarrySpecies } from "./hunting";
+import type { HarvestYield, HuntingWeapon, QuarrySpecies, ShotQuality } from "./hunting";
 
 export interface HuntView {
   tagsLeft: number;
@@ -12,19 +11,21 @@ export interface HuntView {
 }
 
 export interface HuntStarted {
+  attemptId: string;
   species: QuarrySpecies;
-  mature: boolean;
   weapon: HuntingWeapon;
   level: number;
-  attemptId?: string;
-  seed?: number;
+  seed: number;
   assist: boolean;
-  blocked?: string;
 }
 
 export interface ShotOutcome {
-  zone: AimZone;
+  zone: ShotQuality | "miss";
   species: QuarrySpecies;
+  /** The stalk and the arrow, 0 to 100 each, as the server scored them. */
+  stalk: number;
+  shot: number;
+  /** Set on a clean harvest. */
   harvest?: HarvestYield;
   spooked?: string;
   xp: number;

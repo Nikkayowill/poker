@@ -1,0 +1,354 @@
+/**
+ * Names, ages, breeding seasons and bloodlines: one animal's whole life.
+ *
+ * An animal arrives or is born, grows up, has its best years, grows old and in
+ * the end has earned its rest. Two that are looked after can have young in
+ * their season, and the young take after both. So a herd becomes a line: this
+ * ewe, out of that one, with her grandmother's coat.
+ *
+ * AGE IS COUNTED IN DAYS THE PLAYER WAS THERE. A farm day is fifteen real
+ * minutes, so a life counted off the farm's clock would run out overnight.
+ * The herd keeps its own count instead (`homestead_herd_clock`), which moves on
+ * by one the first time the player does something on a new farm day. Somebody
+ * away for a month comes back to animals one day older.
+ *
+ * NOBODY DIES AND NOBODY IS LOST. At the end of its span an animal stops giving
+ * produce and stops needing feed. It stays, by name, until the player says
+ * goodbye, and it stays in the herd book after that.
+ *
+ * Pure, with the RNG handed in. The server decides (lib/server/stackacres-herd-book-service.ts);
+ * the browser uses the same functions to show what is coming.
+ *
+ * ============================================================================
+ * KAYO'S NUMBERS. Everything from here to the next line is a proposal, not a
+ * decision. docs/stackacres-bloodlines-design.md explains each in a table.
+ * ============================================================================
+ */
+
+import { cleanDisplayName } from "@/lib/profile/display-name";
+import { stackacresStockPrice } from "./market";
+import { calendar, seasons } from "./regional";
+
+export type KeptAnimal = "hen" | "pig" | "cattle";
+
+interface Life {
+  /** 0 spring, 1 summer, 2 autumn, 3 winter: when a pair can have young. */
+  readonly season: 0 | 1 | 2 | 3;
+  /** Herd days from pairing to the young one arriving. */
+  readonly carryDays: number;
+  /** Herd days from birth to grown. */
+  readonly growDays: number;
+  /** A whole life, in farm years of 56 days. */
+  readonly years: number;
+  /** What pairing costs, as a share of buying one outright. */
+  readonly priceShare: number;
+}
+
+export const LIVES: Readonly<Record<KeptAnimal, Life>> = {
+  hen: { season: 0, carryDays: 5, growDays: 14, years: 4, priceShare: 0.4 },
+  pig: { season: 2, carryDays: 14, growDays: 14, years: 6, priceShare: 0.4 },
+  cattle: { season: 1, carryDays: 21, growDays: 28, years: 8, priceShare: 0.4 },
+};
+
+/** The last part of a life is old age: one less in every batch, and no more young. */
+export const OLD_AGE_SHARE = 0.25;
+export const OLD_AGE_LESS = 1;
+/** What an animal does once its span is over. "rest": no produce and no feed. "keep-giving": it goes on as an old one for good. */
+export const AT_THE_END: "rest" | "keep-giving" = "rest";
+
+/** Each point of Hardy is this much more life. */
+export const HARDY_LIFE = 0.05;
+/** The chance a trait comes out a point better than the parent it follows, and a point worse. */
+export const BETTER = 0.3;
+export const WORSE = 0.1;
+/** Added to BETTER for each point of Gentle in either parent, and when both have been tended a week running. */
+export const GENTLE_BETTER = 0.02;
+export const CARED_BETTER = 0.1;
+
+/* ========================================================================= */
+
+export const FARM_YEAR = 56;
+export const TRAIT_MAX = 5;
+export const NAME_MAX = 16;
+
+export function isKeptAnimal(stock: string): stock is KeptAnimal {
+  return stock === "hen" || stock === "pig" || stock === "cattle";
+}
+
+/** What it is called when it is young, and what the pair of them are called, in words a player uses. */
+export const KIND_WORDS: Readonly<Record<KeptAnimal, { one: string; many: string; young: string }>> = {
+  hen: { one: "hen", many: "Hens", young: "chick" },
+  pig: { one: "sheep", many: "Sheep", young: "lamb" },
+  cattle: { one: "cow", many: "Cows", young: "calf" },
+};
+
+/* ------------------------------------------------------------------ */
+/* Names                                                               */
+/* ------------------------------------------------------------------ */
+
+/** A name to keep, "" to go back to the one it came with, or null when it can't be one. */
+export function animalNameFrom(raw: string): string | null {
+  // Bounded first: cleaning is linear, but there is no reason to clean a novel.
+  const name = cleanDisplayName(raw.slice(0, 80));
+  if (name === "") return "";
+  if ([...name].length > NAME_MAX || !/[\p{L}\p{N}]/u.test(name)) return null;
+  return name;
+}
+
+/* ------------------------------------------------------------------ */
+/* What runs in the blood                                              */
+/* ------------------------------------------------------------------ */
+
+export interface Traits {
+  /** More in every batch. */
+  readonly giving: number;
+  /** A longer life. */
+  readonly hardy: number;
+  /** Better young. */
+  readonly gentle: number;
+}
+
+export const TRAITS = ["giving", "hardy", "gentle"] as const satisfies readonly (keyof Traits)[];
+export const TRAIT_WORDS: Readonly<Record<keyof Traits, { name: string; does: string }>> = {
+  giving: { name: "Giving", does: "More produce in every batch" },
+  hardy: { name: "Hardy", does: "A longer life" },
+  gentle: { name: "Gentle", does: "Better odds for its young" },
+};
+
+/**
+ * Coats run in pairs, one from each parent, and the first in this list that an
+ * animal has is the one that shows. So two plain ones can have a honey lamb, if
+ * both were carrying it.
+ */
+export const COATS = ["plain", "russet", "slate", "honey"] as const;
+export type Coat = (typeof COATS)[number];
+export const COAT_WORDS: Readonly<Record<Coat, string>> = { plain: "Plain", russet: "Russet", slate: "Slate", honey: "Honey" };
+/** Two letters, one from each parent: "pp", "ph". */
+export type CoatPair = string;
+const LETTERS: Readonly<Record<string, Coat>> = { p: "plain", r: "russet", s: "slate", h: "honey" };
+
+export function isCoatPair(value: unknown): value is CoatPair {
+  return typeof value === "string" && /^[prsh]{2}$/.test(value);
+}
+
+/** The coat that shows. */
+export function coatOf(pair: CoatPair): Coat {
+  const ranks = [...pair].map((letter) => COATS.indexOf(LETTERS[letter] ?? "plain"));
+  return COATS[Math.min(...ranks)] ?? "plain";
+}
+
+/** The coat it carries without showing, or null. */
+export function carriedCoat(pair: CoatPair): Coat | null {
+  const other = [...pair].map((letter) => LETTERS[letter] ?? "plain").find((coat) => coat !== coatOf(pair));
+  return other ?? null;
+}
+
+function hash(text: string): number {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i += 1) h = Math.imul(h ^ text.charCodeAt(i), 0x01000193) >>> 0;
+  // Two ids a letter apart would share their high bits without this.
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/**
+ * What a bought animal is made of, off its id: always plain to look at, nothing
+ * above one point, and none of it changes what it gives. The good is all in
+ * what it might pass on.
+ */
+export function boughtBlood(unitId: string): { traits: Traits; coat: CoatPair } {
+  const roll = (of: string) => (hash(`${of}:${unitId}`) % 1_000) / 1_000;
+  const carried = roll("coat");
+  return {
+    traits: { giving: roll("giving") < 0.5 ? 1 : 0, hardy: roll("hardy") < 0.5 ? 1 : 0, gentle: roll("gentle") < 0.5 ? 1 : 0 },
+    coat: carried < 0.4 ? "pp" : carried < 0.68 ? "pr" : carried < 0.88 ? "ps" : "ph",
+  };
+}
+
+/** Extra produce in every batch from its blood: one at two points, two at four. */
+export function givingBonus(giving: number): number {
+  return Math.floor(Math.max(0, Math.min(TRAIT_MAX, giving)) / 2);
+}
+
+export function betterChance(a: Traits, b: Traits, wellCared: boolean): number {
+  return BETTER + GENTLE_BETTER * (a.gentle + b.gentle) + (wellCared ? CARED_BETTER : 0);
+}
+
+/** A young one out of two parents. */
+export function youngOf(
+  a: { traits: Traits; coat: CoatPair },
+  b: { traits: Traits; coat: CoatPair },
+  wellCared: boolean,
+  random: () => number,
+): { traits: Traits; coat: CoatPair } {
+  const better = betterChance(a.traits, b.traits, wellCared);
+  const trait = (key: keyof Traits) => {
+    const from = random() < 0.5 ? a.traits[key] : b.traits[key];
+    const roll = random();
+    return Math.max(0, Math.min(TRAIT_MAX, from + (roll < better ? 1 : roll >= 1 - WORSE ? -1 : 0)));
+  };
+  const traits = { giving: trait("giving"), hardy: trait("hardy"), gentle: trait("gentle") };
+  const one = (pair: CoatPair) => pair[random() < 0.5 ? 0 : 1];
+  return { traits, coat: one(a.coat) + one(b.coat) };
+}
+
+/** Every coat the pair could throw, and how likely, commonest first. For the matching screen: carried coats stay a surprise. */
+export function coatOdds(a: CoatPair, b: CoatPair): { coat: Coat; chance: number }[] {
+  const odds = new Map<Coat, number>();
+  for (const x of a) for (const y of b) odds.set(coatOf(x + y), (odds.get(coatOf(x + y)) ?? 0) + 0.25);
+  return [...odds].map(([coat, chance]) => ({ coat, chance })).sort((p, q) => q.chance - p.chance);
+}
+
+/* ------------------------------------------------------------------ */
+/* A life                                                              */
+/* ------------------------------------------------------------------ */
+
+/** One animal in the herd book, as the browser gets it. */
+export interface HerdRecord {
+  readonly unitId: string;
+  readonly stock: string;
+  /** What the player called it, or null for the name it came with. */
+  readonly name: string | null;
+  /** The herd day it was born on. Below zero for one that came grown to a new herd. */
+  readonly bornOn: number;
+  readonly traits: Traits;
+  readonly coat: CoatPair;
+  /** Both parents, or null for one that was bought. */
+  readonly parents: readonly [string, string] | null;
+  /** 1 for a bought one, and one more than the older line for a young one. */
+  readonly generation: number;
+  /** Set while it is expecting: who with, and the herd day it is due. */
+  readonly expecting: { readonly withId: string; readonly dueOn: number } | null;
+  /** The last farm year it had young in. */
+  readonly bredYear: number | null;
+  /** How many young it has had. */
+  readonly young: number;
+}
+
+export interface RememberedAnimal {
+  readonly unitId: string;
+  readonly stock: string;
+  readonly name: string | null;
+  readonly years: number;
+  readonly young: number;
+  readonly generation: number;
+}
+
+export interface HerdBook {
+  /** Days the player has been here for, the count every age is taken from. */
+  readonly days: number;
+  readonly animals: readonly HerdRecord[];
+  /** The ones that have gone, newest first. */
+  readonly remembered: readonly RememberedAnimal[];
+}
+
+export type LifeStage = "young" | "prime" | "old" | "resting";
+export const STAGE_WORDS: Readonly<Record<LifeStage, string>> = { young: "Growing up", prime: "In its prime", old: "Getting on", resting: "Earned its rest" };
+
+export function lifeSpan(kind: KeptAnimal, hardy: number): number {
+  return Math.round(LIVES[kind].years * FARM_YEAR * (1 + HARDY_LIFE * hardy));
+}
+
+export function ageOf(record: Pick<HerdRecord, "bornOn">, days: number): number {
+  return Math.max(0, days - record.bornOn);
+}
+
+export function stageOf(record: Pick<HerdRecord, "stock" | "bornOn" | "traits">, days: number): LifeStage {
+  if (!isKeptAnimal(record.stock)) return "prime";
+  const age = ageOf(record, days);
+  const span = lifeSpan(record.stock, record.traits.hardy);
+  if (age < LIVES[record.stock].growDays) return "young";
+  if (age >= span && AT_THE_END === "rest") return "resting";
+  return age >= span * (1 - OLD_AGE_SHARE) ? "old" : "prime";
+}
+
+/** How much of its full size it has reached, 0 at birth to 1 grown. */
+export function grownShare(record: Pick<HerdRecord, "stock" | "bornOn">, days: number): number {
+  return isKeptAnimal(record.stock) ? Math.min(1, ageOf(record, days) / LIVES[record.stock].growDays) : 1;
+}
+
+/** What its blood and its age put on every batch. Never enough to take the last one away: see `batchFor`. */
+export function lineBonus(record: Pick<HerdRecord, "stock" | "bornOn" | "traits">, days: number): number {
+  if (!isKeptAnimal(record.stock)) return 0;
+  return givingBonus(record.traits.giving) - (stageOf(record, days) === "old" ? OLD_AGE_LESS : 0);
+}
+
+/** "3 days old", "2 farm years old". */
+export function ageLabel(age: number): string {
+  if (age < FARM_YEAR) return age === 1 ? "1 day old" : `${age} days old`;
+  const years = Math.floor(age / FARM_YEAR);
+  return years === 1 ? "1 farm year old" : `${years} farm years old`;
+}
+
+export function yearOf(growDay: number): number {
+  return Math.floor(growDay / FARM_YEAR);
+}
+
+export function inSeason(kind: KeptAnimal, growDay: number): boolean {
+  return calendar(growDay).season === LIVES[kind].season;
+}
+
+export function seasonName(kind: KeptAnimal): string {
+  return seasons[LIVES[kind].season];
+}
+
+/** Farm days until this kind's season opens; 0 while it is on. */
+export function daysToSeason(kind: KeptAnimal, growDay: number): number {
+  if (inSeason(kind, growDay)) return 0;
+  const into = ((growDay % FARM_YEAR) + FARM_YEAR) % FARM_YEAR;
+  return (LIVES[kind].season * 14 - into + FARM_YEAR) % FARM_YEAR;
+}
+
+/** About how many more of its seasons it will be in its prime for. */
+export function seasonsLeft(record: Pick<HerdRecord, "stock" | "bornOn" | "traits">, days: number): number {
+  if (!isKeptAnimal(record.stock)) return 0;
+  const prime = lifeSpan(record.stock, record.traits.hardy) * (1 - OLD_AGE_SHARE);
+  return Math.max(0, Math.round((prime - Math.max(ageOf(record, days), LIVES[record.stock].growDays)) / FARM_YEAR));
+}
+
+export function pairingPrice(kind: KeptAnimal): number {
+  return Math.round((stackacresStockPrice(kind) * LIVES[kind].priceShare) / 50) * 50;
+}
+
+/* ------------------------------------------------------------------ */
+/* Making a match                                                      */
+/* ------------------------------------------------------------------ */
+
+/** Parent and child, or two with a parent between them. */
+export function closeKin(a: HerdRecord, b: HerdRecord): boolean {
+  const from = (one: HerdRecord): readonly string[] => one.parents ?? [];
+  return from(a).includes(b.unitId) || from(b).includes(a.unitId) || from(a).some((id) => from(b).includes(id));
+}
+
+export interface MatchWhen {
+  readonly days: number;
+  readonly growDay: number;
+  /** Whether each has had the player's time today. */
+  readonly tended: (unitId: string) => boolean;
+  /** For messages: what each is called. */
+  readonly nameOf: (record: HerdRecord) => string;
+}
+
+/** Why this one can't have young now, whoever with, or null. */
+export function soloProblem(a: HerdRecord, when: MatchWhen): string | null {
+  if (!isKeptAnimal(a.stock)) return "Hogs and steers are raised for the sale barn.";
+  const name = when.nameOf(a);
+  const stage = stageOf(a, when.days);
+  if (stage === "young") return `${name} is still growing up.`;
+  if (stage !== "prime") return `${name} is past having young.`;
+  if (a.expecting) return `${name} is already expecting.`;
+  if (a.bredYear === yearOf(when.growDay)) return `${name} has had young this year.`;
+  if (!inSeason(a.stock, when.growDay)) {
+    const days = daysToSeason(a.stock, when.growDay);
+    return `${KIND_WORDS[a.stock].many} pair up in ${seasonName(a.stock).toLowerCase()}. That's in ${days} farm ${days === 1 ? "day" : "days"}.`;
+  }
+  if (!when.tended(a.unitId)) return `Give ${name} your time today first.`;
+  return null;
+}
+
+/** Why these two can't be paired now, or null when they can. */
+export function matchProblem(a: HerdRecord, b: HerdRecord, when: MatchWhen): string | null {
+  if (a.unitId === b.unitId || a.stock !== b.stock) return "Pick two of the same kind.";
+  if (closeKin(a, b)) return `${when.nameOf(a)} and ${when.nameOf(b)} are close family.`;
+  return soloProblem(a, when) ?? soloProblem(b, when);
+}

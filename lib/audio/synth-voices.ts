@@ -163,7 +163,9 @@ export type SynthVoice =
   | "kitchen-bubble"
   | "kitchen-tray"
   | "kitchen-spark"
-  | "leaf-snip";
+  | "leaf-snip"
+  | "bow-draw"
+  | "bow-loose";
 
 const rand = (min: number, max: number) => min + Math.random() * (max - min);
 
@@ -191,6 +193,9 @@ const VOICE_TRIM: Record<SynthVoice, number> = {
   "travel-steps": 2.26,
   "tool-tap": 2.63,
   "leaf-snip": 3.4,
+  // Estimated beside the other wooden cues, not measured.
+  "bow-draw": 2.6,
+  "bow-loose": 1.2,
   "kitchen-chop": .75,
   "kitchen-fold": 1,
   "kitchen-clink": 1,
@@ -352,6 +357,20 @@ export function playVoice(
       [1, 2, 3].forEach((n, i) => {
         parts.push(tone(ctx, at, { freq: base * n, env: { attack: 1.8, decay: 3.4, peak: 0.09 / (1 + i * 0.9) } }));
       });
+      break;
+    }
+    case "bow-draw": {
+      // Wood taking the strain: small dry creaks, closer together and higher as it comes back.
+      for (let i = 0; i < 7; i++) {
+        parts.push(noiseBurst(ctx, at + 0.62 * (1 - (1 - i / 7) ** 1.6), { freq: 520 + i * 85, q: 9, env: { attack: 0.004, decay: 0.07, peak: 0.12 + i * 0.012 } }));
+      }
+      break;
+    }
+    case "bow-loose": {
+      // The string snapping forward and humming, and the arrow going away.
+      parts.push(tone(ctx, at, { freq: 196, env: { attack: 0.002, decay: 0.26, peak: 0.24 }, type: "triangle" }));
+      parts.push(tone(ctx, at, { freq: 393, env: { attack: 0.002, decay: 0.12, peak: 0.1 } }));
+      parts.push(noiseBurst(ctx, at, { freq: 2600, q: 1.1, sweepTo: 700, env: { attack: 0.004, decay: 0.24, peak: 0.16 } }));
       break;
     }
     case "store-chime": {

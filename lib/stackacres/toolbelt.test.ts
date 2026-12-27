@@ -183,3 +183,28 @@ describe("the Cobblestone", () => {
   });
 });
 
+describe("looking in on an animal", () => {
+  const TODAY = "2026-09-17";
+  const sheep = (over: Partial<StackAcresUnitSnapshot> = {}): BeltTarget => ({
+    unit: unit({ stock: "pig", state: "working", soilSlot: null, ...over }), tile: null, bedded: false, fenced: false,
+  });
+
+  it("tends a fed animal nobody has seen to today", () => {
+    expect(resolveBeltAction("hand", sheep(), ctx({ careDay: TODAY }))).toEqual({ kind: "tend", unitId: "u1" });
+    expect(resolveBeltAction("hand", sheep({ caredOn: "2026-09-16" }), ctx({ careDay: TODAY }))).toEqual({ kind: "tend", unitId: "u1" });
+  });
+
+  it("has nothing to do once it has had its visit", () => {
+    expect(resolveBeltAction("hand", sheep({ caredOn: TODAY }), ctx({ careDay: TODAY })).kind).toBe("nothing");
+  });
+
+  it("feeds a hungry one and collects from a ready one first", () => {
+    expect(resolveBeltAction("hand", sheep({ state: "hungry" }), ctx({ careDay: TODAY, shelfFeed: { straw: 2 } })).kind).toBe("feed");
+    expect(resolveBeltAction("hand", sheep({ state: "ready" }), ctx({ careDay: TODAY })).kind).toBe("collect");
+  });
+
+  it("never offers to tend a crop", () => {
+    const crop: BeltTarget = { ...bareBed, unit: unit() };
+    expect(resolveBeltAction("hand", crop, ctx({ careDay: TODAY })).kind).toBe("nothing");
+  });
+});

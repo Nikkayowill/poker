@@ -21,6 +21,7 @@ import {
   heatStep,
   heatTarget,
   plateOrder,
+  verdictWord,
   type CookStep,
 } from "@/lib/stackacres/restaurant-cooking";
 import { dishInputs, dishLabel, type DishId } from "@/lib/stackacres/restaurant-menu";
@@ -368,8 +369,6 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
 
 const ROUNDS: Readonly<Record<CookStep, (props: RoundProps) => ReactNode>> = { prep: ChopRound, cook: HeatRound, plate: PlateRound };
 
-const verdict = (score: number) => (score >= 0.9 ? "Perfect" : score >= 0.65 ? "Well done" : score >= 0.35 ? "Not bad" : "It'll do");
-
 export function RestaurantCookGame({
   step,
   dish,
@@ -425,7 +424,7 @@ export function RestaurantCookGame({
             </div>
           )}
           <p className="sa-grocery-intro" role="status">
-            {score === null ? how : `${verdict(score)}: ${Math.round(score * 100)}%`}
+            {score === null ? how : `${verdictWord(score)}: ${Math.round(score * 100)}%`}
           </p>
           {score === null && <div className="sa-cook-round">
             {round !== null && (

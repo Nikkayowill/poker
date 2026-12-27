@@ -67,6 +67,12 @@ export function animalNameFor(unitId: string, stock: StackAcresStock): string {
   return pool[hashString(unitId) % pool.length];
 }
 
+/** What to call this animal: the name its player gave it, or the one it came with. */
+export function unitName(unit: Pick<StackAcresUnitRow, "id" | "stock" | "life">): string {
+  return unit.life?.name ?? animalNameFor(unit.id, unit.stock);
+}
+
+/** One animal's stored care, as it sits on the unit row. */
 export interface AnimalCare {
   caredOn: string | null;
   careStreak: number;

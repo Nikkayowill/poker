@@ -52,3 +52,15 @@ export function depthStrips({ left, right, baseY, blocks, tile, backY }: Buildin
   }
   return strips;
 }
+
+/** In the city, taps over upper stories walk behind the building. A tap on
+ * a column of the facade still works right down to the open doorstep. */
+export function hitsCityFacade(
+  prop: { h: number; blocks: readonly (readonly [number, number])[] },
+  tap: { x: number; y: number },
+  tile: number,
+): boolean {
+  if (prop.h < 8 * tile || !prop.blocks.length) return true;
+  const column = Math.floor(tap.x / tile);
+  return prop.blocks.some(([x, y]) => x === column && y * tile <= tap.y);
+}

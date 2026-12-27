@@ -18,7 +18,8 @@ import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres
 import { gustAt } from "@/lib/stackacres-td/wind";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
-import { ensureQuarryTexture } from "./quarry-sprites";
+import { ensureQuarrySheet, quarryFrame } from "./quarry-frames";
+import { rigOriginX } from "./quarry-rig";
 import type { QuarrySpecies } from "@/lib/stackacres/hunting";
 
 export interface AmbientSpec {
@@ -77,6 +78,7 @@ export class AmbientLife {
   private leaves: { image: Phaser.GameObjects.Image; x: number; y: number; drop: number; born: number }[] = [];
   private nextLeaf = 0;
   private wildlife: Wildlife[] = [];
+  private wildlifeShown = true;
   private lastTime = 0;
 
   constructor(
@@ -97,6 +99,11 @@ export class AmbientLife {
     this.fish = null;
     this.leaves = [];
     this.wildlife = [];
+  }
+
+  /** The passing animals keep out of the way of a hunt, so the band is the only one about. */
+  setWildlifeShown(on: boolean): void {
+    this.wildlifeShown = on;
   }
 
   update(time: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, field?: Grid): void {
@@ -160,13 +167,13 @@ export class AmbientLife {
     if (!this.wildlife.length) {
       const sites = [["deer", 232, 168], ["rabbit", 216, 368], ["deer", 568, 392], ["rabbit", 904, 264]] as const;
       for (const [species, x, y] of sites) {
-        const image = this.keep(this.scene.add.image(x, y, ensureQuarryTexture(this.scene, species)).setOrigin(0.5, 1).setScale(species === "deer" ? 0.68 : 0.8));
+        const image = this.keep(this.scene.add.image(x, y, ensureQuarrySheet(this.scene, species, "plain"), "graze_0").setOrigin(rigOriginX(species), 1));
         const shadow = this.keep(this.scene.add.ellipse(x, y + 1, species === "deer" ? 20 : 12, 5, 0x140c1c, 0.25).setSmoothness(SHADOW_SMOOTHNESS));
         this.wildlife.push({ image, shadow, species, x, y, target: null, restUntil: time + Math.random() * 2000, distance: 0 });
       }
     }
     for (const a of this.wildlife) {
-      const open = footClear(grid, a);
+      const open = this.wildlifeShown && footClear(grid, a);
       a.image.setVisible(open);
       a.shadow.setVisible(open);
       if (!open) continue;
@@ -190,10 +197,9 @@ export class AmbientLife {
           a.target = null;
         }
       }
-      const frame = !still && a.target ? 1 + Math.floor(a.distance / 3) % 4 : 0;
-      const hop = (frame % 2) * (a.species === "rabbit" ? 2 : 1);
-      a.image.setTexture(ensureQuarryTexture(this.scene, a.species, frame));
-      sortAt(a.image.setPosition(a.x, a.y - hop), a.y);
+      a.image.setFrame(still ? "look_0" : a.target ? quarryFrame("walk", time, a.distance) : quarryFrame("graze", time + a.x, 0));
+      a.image.setOrigin(a.image.flipX ? 1 - rigOriginX(a.species) : rigOriginX(a.species), 1);
+      sortAt(a.image.setPosition(Math.round(a.x), Math.round(a.y)), a.y);
       sortAt(a.shadow.setPosition(a.x, a.y + 1), a.y - 1);
     }
   }

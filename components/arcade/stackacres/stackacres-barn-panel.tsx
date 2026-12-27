@@ -11,14 +11,17 @@ import {
   BARN_STATUS_LABELS,
   MOOD_LABELS,
   animalMoodFor,
-  animalNameFor,
   barnStatusFor,
   careYieldBonus,
   hasCaredToday,
   liveCareStreak,
+  unitName,
   type BarnStatus,
 } from "@/lib/stackacres/barn";
+import { TEMPER_LINES, temperOf } from "@/lib/stackacres/herd-mind";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import { KIND_WORDS, STAGE_WORDS, isKeptAnimal, stageOf, type HerdBook } from "@/lib/stackacres/bloodlines";
+import { AnimalPage, Remembered, type AnimalPageProps } from "./animal-page";
 import { StackAcresIcon } from "./stackacres-icon";
 
 /** The canvas under every sheet listens for pointers of its own, so a tap on this panel must not reach it. */
@@ -40,6 +43,8 @@ interface BarnAnimalCard {
   unitId: string;
   name: string;
   kindLabel: string;
+  /** What sort of animal it is to be around (lib/stackacres/herd-mind.ts). */
+  temperLine: string;
   status: BarnStatus;
   moodLabel: string;
   streak: number;
@@ -68,8 +73,9 @@ export function barnCardsFor(
       const streak = liveCareStreak(care, today);
       return {
         unitId: unit.id,
-        name: animalNameFor(unit.id, unit.stock),
+        name: unitName(unit),
         kindLabel: STACKACRES_CATALOGUE[unit.stock].label,
+        temperLine: TEMPER_LINES[temperOf(unit.id)],
         status: barnStatusFor(animal, now, today),
         moodLabel: MOOD_LABELS[animalMoodFor(animal, today)],
         streak,
@@ -105,8 +111,10 @@ function whenHungry(hungryAt: string | null, now: Date): string {
   return `in ${Math.round(minutes / 60)}h`;
 }
 
-interface StackAcresBarnPanelProps {
+interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "gold" | "onName" | "onPair" | "onWelcome" | "onGoodbye"> {
   units: readonly StackAcresUnitSnapshot[];
+  /** Names, ages and bloodlines. Null while there is no book, and then there are no pages to open. */
+  book: HerdBook | null;
   now: Date;
   today: string;
   busy: boolean;
@@ -115,12 +123,34 @@ interface StackAcresBarnPanelProps {
   onBuyCat: (() => void) | null;
   onBuyDog: (() => void) | null;
   catPurchaseDisabled: boolean;
+  /** Closes the sheet and starts moving the herd on foot (herd-round-up.tsx). Null with nobody out on this map. */
+  onRoundUp: (() => void) | null;
+  /** Closes the sheet and opens the herd bar to move animals around. Null when there is no herd out on the Homestead. */
   onMoveAnimals: (() => void) | null;
   onClose: () => void;
 }
 
+/** What the herd book has to say of it on its card, news first. */
+function bookLine(book: HerdBook | null, unitId: string): { text: string; news: boolean } | null {
+  const record = book?.animals.find((animal) => animal.unitId === unitId);
+  if (!book || !record || !isKeptAnimal(record.stock)) return null;
+  const { young } = KIND_WORDS[record.stock];
+  if (record.expecting) {
+    const left = record.expecting.dueOn - book.days;
+    return left <= 0 ? { text: `A ${young} is here!`, news: true } : { text: `Expecting a ${young}, ${left} ${left === 1 ? "day" : "days"}`, news: false };
+  }
+  return { text: STAGE_WORDS[stageOf(record, book.days)], news: false };
+}
+
 export function StackAcresBarnPanel({
   units,
+  book,
+  growDay,
+  gold,
+  onName,
+  onPair,
+  onWelcome,
+  onGoodbye,
   now,
   today,
   busy,
@@ -129,6 +159,7 @@ export function StackAcresBarnPanel({
   onBuyCat,
   onBuyDog,
   catPurchaseDisabled,
+  onRoundUp,
   onMoveAnimals,
   onClose,
 }: StackAcresBarnPanelProps) {
@@ -144,9 +175,11 @@ export function StackAcresBarnPanel({
       const index = frozenOrder.indexOf(unitId);
       return index === -1 ? frozenOrder.length : index;
     };
-    return [...live].sort((a, b) => rank(a.unitId) - rank(b.unitId));
-  }, [live, frozenOrder]);
+    return [...live].sort((a, b) => rank(a.unitId) - rank(b.unitId)).map((card) => ({ ...card, page: bookLine(book, card.unitId) }));
+  }, [live, frozenOrder, book]);
   const waiting = cards.filter((card) => card.canTend).length;
+  const [openId, setOpenId] = useState<string | null>(null);
+  const open = book ? units.find((unit) => unit.id === openId) : undefined;
 
   return (
     <div
@@ -188,6 +221,11 @@ export function StackAcresBarnPanel({
                 Buy dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
               </button>
             )}
+            {onRoundUp && (
+              <button type="button" className="sa-sheet-close" onClick={contain(onRoundUp)}>
+                Round up
+              </button>
+            )}
             {onMoveAnimals && (
               <button type="button" className="sa-sheet-close" onClick={contain(onMoveAnimals)}>
                 Move animals
@@ -204,6 +242,12 @@ export function StackAcresBarnPanel({
           </div>
         </header>
 
+        {open && book ? (
+          <AnimalPage
+            key={open.id} unit={open} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy}
+            onName={onName} onPair={onPair} onWelcome={onWelcome} onGoodbye={(id) => { setOpenId(null); onGoodbye(id); }} onBack={() => setOpenId(null)}
+          />
+        ) : (<>
         <p className="sa-sheet-note">
           {cards.length === 0
             ? "The barn is empty. Hens, sheep, cows and pigs appear here after purchase."
@@ -217,14 +261,18 @@ export function StackAcresBarnPanel({
             {cards.map((card) => (
               <li key={card.unitId} className={`sa-barn-card is-${card.status}`}>
                 <div className="sa-barn-who">
-                  <strong>{card.name}</strong>
+                  {book ? (
+                    <button type="button" className="sa-barn-name" onClick={contain(() => setOpenId(card.unitId))}>{card.name}</button>
+                  ) : <strong>{card.name}</strong>}
                   <span className="sa-barn-kind">{card.kindLabel}</span>
+                  <span className="sa-barn-kind">{card.temperLine}</span>
                 </div>
                 <div className="sa-barn-state">
                   <span className={`sa-barn-status is-${card.status}`}>
                     {card.market?.ready ? "Ready to sell" : BARN_STATUS_LABELS[card.status]}
                   </span>
                   <span className="sa-barn-mood">{card.moodLabel}</span>
+                  {card.page && <span className={card.page.news ? "sa-barn-news" : "sa-barn-mood"}>{card.page.text}</span>}
                   {card.status !== "producing" && card.hungryAt && (
                     <span className="sa-barn-feed">
                       <StackAcresIcon name="ico-feed" size={12} /> {whenHungry(card.hungryAt, now)}
@@ -266,7 +314,10 @@ export function StackAcresBarnPanel({
             ? "Your Barn keeps everyone comfortable, so they stay fed for longer."
             : "Build a Barn in the Workshop and they will stay fed for longer, with room for more."}
           {" Tending costs nothing. Come back every day and their produce improves, up to a point."}
+          {book && " Tap a name to see its life and family."}
         </p>
+        {book && <Remembered book={book} />}
+        </>)}
       </section>
     </div>
   );

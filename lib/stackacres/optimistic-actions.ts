@@ -3,6 +3,7 @@
  * Dice rolls are never guessed, so Gold from a collect waits for the real number.
  */
 
+import { animalNameFrom } from "./bloodlines";
 import type { ChapterGoal } from "./chapters";
 import { AXE_SWING_ENERGY, STARTING_AXE_LEVEL, type AxeLevel } from "./axe";
 import { drainedEnergy } from "./fitness";
@@ -233,6 +234,8 @@ export function unitIdsIn(body: Action): string[] {
   const ids: string[] = [];
   if ("unitId" in body) ids.push(body.unitId);
   if ("unitIds" in body && body.unitIds) ids.push(...body.unitIds);
+  if (body.action === "pair-animals") ids.push(body.withId);
+  if (body.action === "settle-herd") ids.push(...body.moves.map((move) => move.unitId));
   return ids;
 }
 
@@ -254,6 +257,17 @@ export function withResolvedUnitIds(
     return group && group.length > 1
       ? { ...body, unitId: anchor, unitIds: group }
       : { action: "water", unitId: anchor };
+  }
+  if (body.action === "settle-herd") {
+    const moves = body.moves.flatMap((move) => {
+      const unitId = resolve(move.unitId);
+      return unitId === null ? [] : [{ ...move, unitId }];
+    });
+    return moves.length > 0 ? { ...body, moves } : null;
+  }
+  if (body.action === "pair-animals") {
+    const [unitId, withId] = [resolve(body.unitId), resolve(body.withId)];
+    return unitId === null || withId === null ? null : { ...body, unitId, withId };
   }
   if ("unitId" in body) {
     const anchor = resolve(body.unitId);
@@ -338,6 +352,14 @@ export function predictStackAcresAction(
       return {
         units: ctx.units.map((u) => (u.id === unit.id ? optimisticallyCaredUnit(u, today) : u)),
       };
+    }
+    case "name-animal": {
+      // A name is only words, so it can go up at once. One the server would refuse is left to the server.
+      const name = animalNameFrom(body.name);
+      const unit = ctx.units.find((u) => u.id === body.unitId);
+      if (name === null || !unit?.life) return null;
+      const life = { ...unit.life, name: name === "" ? null : name };
+      return { units: ctx.units.map((u) => (u.id === unit.id ? { ...u, life } : u)) };
     }
     case "feed-pen": {
       const hungry = ctx.units
@@ -751,6 +773,33 @@ export function predictStackAcresAction(
       }, area);
       if (problem) return null;
       return { units: ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx, mapTy: body.ty } : u)) };
+    }
+    case "settle-herd": {
+      // Whoever fits is shown settled and looked after at once. The server checks each square again and skips
+      // one that will not do, so its answer is what stands.
+      const area = body.area ?? "homestead";
+      const offset = area === "empire" ? FAR_FIELD_MAP_X : 0;
+      const today = stackacresExchangeDay(new Date(ctx.nowMs));
+      const moves = new Map(body.moves.map((move) => [move.unitId, move]));
+      const taken = {
+        beds: new Set(ctx.soilTiles.map((tile) => {
+          const { mx, my } = soilToMapTile(tile.tx, tile.ty);
+          return herdKey(mx, my);
+        })),
+        fences: new Set(ctx.fences.map((piece) => herdKey(piece.tx, piece.ty))),
+        animals: herdSquares(ctx.units.filter((u) => !moves.has(u.id))),
+      };
+      const units = ctx.units.map((unit) => {
+        const move = moves.get(unit.id);
+        if (!move || !isHerdStock(unit.stock)) return unit;
+        const mapTx = offset + move.tx;
+        if (greenhouseCovers(ctx.greenhouse, mapTx, move.ty) || ctx.built?.has(`${mapTx},${move.ty}`)) return unit;
+        if (herdPlacementProblem(mapTx, move.ty, taken, area)) return unit;
+        taken.animals.add(herdKey(mapTx, move.ty));
+        const here = { ...unit, mapTx, mapTy: move.ty };
+        return unit.state === "mucked" || unit.caredOn === today ? here : optimisticallyCaredUnit(here, today);
+      });
+      return units.some((unit, i) => unit !== ctx.units[i]) ? { units } : null;
     }
     case "pick-up-animal": {
       const unit = ctx.units.find((u) => u.id === body.unitId);

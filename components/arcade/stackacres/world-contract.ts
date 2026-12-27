@@ -1,3 +1,8 @@
+import type { Arrow, Miss, ShotResult } from "@/lib/stackacres/hunt-shot";
+import type { StalkCue } from "../stackacres-td/hunt-ground";
+import type { AimCue } from "../stackacres-td/hunt-aim-scene";
+import type { HerdMove } from "@/lib/stackacres/herd-settle";
+import type { Coat } from "@/lib/stackacres/bloodlines";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { NpcId } from "@/lib/stackacres/friendship";
@@ -45,6 +50,13 @@ export interface StackAcresSceneUnit {
   mapTx?: number | null;
   mapTy?: number | null;
   away?: "wandered" | "predator" | null;
+  /** Livestock: looked in on today, and how many days running (lib/stackacres/barn.ts). They only change how the
+   *  animal behaves on the map. Absent reads as looked after, by nobody in particular. */
+  tended?: boolean;
+  trust?: number;
+  /** Livestock: how much of its full size it has, 0 to 1, and its coat (lib/stackacres/bloodlines.ts). Absent is grown and plain. */
+  grown?: number;
+  coat?: Coat;
 }
 
 export interface TapPoint {
@@ -78,21 +90,34 @@ interface FishingGaugeRequest {
   readonly onClosed?: () => void;
 }
 
-/** The server replays the timing and decides. */
-export interface HuntShotReport {
-  readonly releaseMs: number;
-  readonly holdStartMs: number | null;
-  readonly zone: "prime" | "clean" | "early" | "late";
-}
+/** What a hunt is asking of the player now: the stalk's cues, then the shot's. The shell owns the words. */
+export type HuntCue = StalkCue | AimCue;
 
-interface HuntScopeRequest {
+/**
+ * One hunt, played on the open map and then up close, as the shell asks for it.
+ *
+ * Everything here is what the SERVER turned up (`start-hunt`): whose trail it
+ * is, the seed the shot is played on, the Hunting level. The map draws and plays
+ * it and reports only what the player did. It decides nothing: whether an arrow
+ * landed, and what it brings home, is replayed server-side in `take-shot`.
+ */
+export interface HuntRequest {
   readonly species: QuarrySpecies;
   readonly weapon: HuntingWeapon;
   readonly level: number;
   readonly assist: boolean;
   readonly seed: number;
-  readonly onShot?: (report: HuntShotReport) => void;
-  readonly onLost?: () => void;
+  /** A free round at the shot alone, with no stalk and nothing hunted. */
+  readonly practice?: boolean;
+  readonly onCue?: (cue: HuntCue, miss: Miss | null) => void;
+  /** He settled to aim: the map has given way to the shot. */
+  readonly onAim?: () => void;
+  readonly onSound?: (sound: "draw" | "loose" | "hit" | "miss") => void;
+  /** The arrows are spent, or one landed. */
+  readonly onShot?: (shot: { stalk: number; arrows: Arrow[]; result: ShotResult }) => void;
+  /** They got away before an arrow was loosed, or he gave up. */
+  readonly onLost?: (why: "gone" | "charged" | "left" | "nowhere") => void;
+  /** It is all off the screen. */
   readonly onClosed?: () => void;
 }
 
@@ -131,8 +156,25 @@ export interface StackAcresWorldApi {
   swingHit: (tag: string, left: number, total: number, item: "wood" | "stone") => void;
   /** Exactly one of `onLanded`/`onEscaped` fires, then `onClosed`. With no map, `onClosed` fires alone. */
   startFishingGauge: (request: FishingGaugeRequest) => void;
-  /** Exactly one of `onShot`/`onLost` fires, then `onClosed`. With no map, `onClosed` fires alone. */
-  startHuntScope: (request: HuntScopeRequest) => void;
+  /**
+   * Starts a hunt: the stalk on this map (lib/stackacres/hunt-band.ts), then the
+   * shot up close (lib/stackacres/hunt-shot.ts). Exactly one of `onShot` and
+   * `onLost` fires, always followed by `onClosed`.
+   */
+  startHunt: (request: HuntRequest) => void;
+  /**
+   * Rounding up the herd on foot (lib/stackacres/herd-mind.ts). Starts moving every animal set down on the map
+   * he is on and answers how many that is; the bell calls the ones that trust him; `settleMoves` reads the free
+   * square nearest each one, for `settle-herd`; ending it lets go, and sends anyone not settled back.
+   */
+  startRoundUp: () => number;
+  ringBell: () => void;
+  /** How many of them are bunched together, of how many are being moved. */
+  roundUpCount: () => { together: number; total: number };
+  settleMoves: () => HerdMove[];
+  endRoundUp: (settled: readonly string[]) => void;
+  /** An animal hops, with a heart when it was looked after. */
+  animalReact: (unitId: string, cue: "love" | null) => void;
   endHunt: () => void;
   /** Escaped takes the cast's input lock off; landed keeps it until `revealCatch`. */
   endFishingCast: (outcome: FishingCastOutcome) => void;

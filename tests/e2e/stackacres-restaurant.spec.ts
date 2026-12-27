@@ -86,6 +86,10 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   expect((await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs } })).ok()).toBe(true);
   await openFarm(page);
   await place(page, "restaurant", KITCHEN);
+  const manager = page.getByRole("dialog", { name: "Restaurant manager" });
+  await expect(manager).toContainText("Marlowe, manager");
+  await manager.getByRole("button", { name: "Ask for a shift" }).click();
+  await expect(manager).toContainText("You are on the floor");
   await expect.poll(async () => (await tickets(context)).length, { timeout: 45_000 }).toBeGreaterThan(0);
   const [{ id }] = await tickets(context);
   const mine = async () => (await tickets(context)).find((ticket) => ticket.id === id);
@@ -149,6 +153,10 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   await expect(page.getByText(/Use the prep board/)).toBeVisible();
   await expect.poll(() => areaName(page)).toBe("restaurant");
   await expect(page.getByRole("button", { name: "Arrange", exact: true })).toHaveCount(0);
+  const manager = page.getByRole("dialog", { name: "Restaurant manager" });
+  await expect(manager).toContainText("Marlowe, manager");
+  await manager.getByRole("button", { name: "Ask for a shift" }).click();
+  await expect(manager).toContainText("You are on the floor");
   await place(page, "restaurant", KITCHEN);
   const round = page.getByRole("dialog", { name: /^(Fold|Cook|Plate): / });
   await tap(page, PREP);

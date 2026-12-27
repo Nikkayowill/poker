@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { MAX_ARROWS } from "@/lib/stackacres/hunt-shot";
+import { SETTLE_MAX } from "@/lib/stackacres/herd-settle";
 import { CITY_HOMES } from "@/lib/stackacres/housing";
 import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
 import { z } from "zod";
@@ -44,6 +46,10 @@ import {
   feedStackAcres,
   feedStackAcresPen,
   careForStackAcresAnimal,
+  nameStackAcresAnimalFor,
+  pairStackAcresAnimalsFor,
+  welcomeStackAcresYoungFor,
+  settleStackAcresHerd,
   eatStackAcresFoodAction,
   buyStackAcresLounge,
   buyStackAcresLoungeRefreshment,
@@ -203,6 +209,10 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("replant"), unitId: unitIdSchema }),
   z.object({ action: z.literal("feed"), unitId: unitIdSchema }),
   z.object({ action: z.literal("care"), unitId: unitIdSchema }),
+  // Longer than any name can be: the service cleans it first and counts what is left.
+  z.object({ action: z.literal("name-animal"), unitId: unitIdSchema, name: z.string().max(80) }),
+  z.object({ action: z.literal("pair-animals"), unitId: unitIdSchema, withId: unitIdSchema }),
+  z.object({ action: z.literal("welcome-young"), unitId: unitIdSchema }),
   z.object({ action: z.literal("feed-pen"), zone: z.enum(PEN_ZONE_IDS) }),
   // Set for a group-water drop; capped like `collect`.
   z.object({
@@ -219,8 +229,18 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("take-shot"),
     attemptId: z.string().uuid(),
-    releaseMs: z.number().int().min(0).max(60_000),
-    holdStartMs: z.number().int().min(0).max(60_000).nullable(),
+    stalk: z.number().int().min(0).max(100),
+    arrows: z
+      .array(
+        z.object({
+          pressMs: z.number().int().min(0).max(60_000),
+          releaseMs: z.number().int().min(0).max(60_000),
+          x: z.number().min(-1_000).max(1_000),
+          y: z.number().min(-1_000).max(1_000),
+        }),
+      )
+      .min(1)
+      .max(MAX_ARROWS),
   }),
   z.object({ action: z.literal("abandon-hunt") }),
   z.object({ action: z.literal("chop-tree"), nodeId: z.enum(WOOD_NODE_IDS) }),
@@ -311,6 +331,11 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("remove-sprinkler"), ...soilTile }),
   z.object({ action: z.literal("place-path"), ...mapTile }),
   z.object({ action: z.literal("remove-path"), ...mapTile }),
+  z.object({
+    action: z.literal("settle-herd"),
+    moves: z.array(z.object({ unitId: z.string().uuid(), ...mapTile })).min(1).max(SETTLE_MAX),
+    area: z.enum(["homestead", "empire"]).optional(),
+  }),
   z.object({ action: z.literal("place-animal"), unitId: z.string().uuid(), ...mapTile, area: z.enum(["homestead", "empire"]).optional() }),
   z.object({ action: z.literal("pick-up-animal"), unitId: z.string().uuid() }),
   z.object({ action: z.literal("buy-cat") }),
@@ -415,6 +440,12 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return feedStackAcres(token, action.unitId, now);
     case "care":
       return careForStackAcresAnimal(token, action.unitId, now);
+    case "name-animal":
+      return nameStackAcresAnimalFor(token, action, now);
+    case "pair-animals":
+      return pairStackAcresAnimalsFor(token, action, now);
+    case "welcome-young":
+      return welcomeStackAcresYoungFor(token, action, now);
     case "feed-pen":
       return feedStackAcresPen(token, action.zone, now);
     case "water":
@@ -482,11 +513,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "start-hunt":
       return startStackAcresHunt(token, { assist: action.assist }, now);
     case "take-shot":
-      return takeStackAcresShot(
-        token,
-        { attemptId: action.attemptId, releaseMs: action.releaseMs, holdStartMs: action.holdStartMs },
-        now,
-      );
+      return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, arrows: action.arrows }, now);
     case "abandon-hunt":
       return abandonStackAcresHunt(token, now);
     case "chop-tree":
@@ -556,6 +583,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return removeStackAcresSprinklerPiece(token, { tx: action.tx, ty: action.ty }, now);
     case "place-animal":
       return placeStackAcresAnimal(token, { unitId: action.unitId, tx: action.tx, ty: action.ty, area: action.area }, now);
+    case "settle-herd":
+      return settleStackAcresHerd(token, { moves: action.moves, area: action.area }, now);
     case "pick-up-animal":
       return pickUpStackAcresAnimal(token, { unitId: action.unitId }, now);
     case "buy-cat":

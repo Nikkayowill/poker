@@ -73,7 +73,7 @@ export function inService(state: Pick<RestaurantState, "layout" | "menu" | "frid
   return state.menu[shift].some((dish) => platesLeft(state.fridge, dish) > 0);
 }
 
-interface RestaurantStatus {
+export interface RestaurantStatus {
   title: string;
   fix: string | null;
 }

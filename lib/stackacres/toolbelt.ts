@@ -96,6 +96,8 @@ export interface BeltContext {
   sprinklerKind?: SprinklerKind;
   /** Off, the hoe only ever digs, so a quick run of presses after digging never lifts a bed. */
   hoeLifts?: boolean;
+  /** Today, as a care day (./barn.ts), so a hand on an animal nobody has looked in on yet has something to do. */
+  careDay?: string;
 }
 
 export type BeltAction =
@@ -103,6 +105,8 @@ export type BeltAction =
   | { kind: "collect"; unitId: string }
   | { kind: "replant"; unitId: string }
   | { kind: "feed"; unitId: string }
+  /** Look in on an animal: free, once a day each (./barn.ts). */
+  | { kind: "tend"; unitId: string }
   | { kind: "water"; unitId: string }
   | { kind: "clear"; unitId: string }
   | { kind: "till"; tx: number; ty: number }
@@ -229,7 +233,11 @@ function handAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   const unit = target.unit;
   if (!unit) return { kind: "idle" };
   const action = tapActionFor(unit, { feed: ctx.feed, gold: ctx.gold, nowMs: ctx.nowMs, shelfFeed: ctx.shelfFeed });
-  if (action.kind === "refused") return { kind: "nothing", reason: action.reason, why: action.why };
+  if (action.kind === "refused") {
+    // Nothing to feed it or take from it, but it hasn't been looked in on today. Hungry is still hungry first.
+    if (ctx.careDay && action.why === "waiting" && isLivestock(unit.stock) && unit.caredOn !== ctx.careDay) return { kind: "tend", unitId: unit.id };
+    return { kind: "nothing", reason: action.reason, why: action.why };
+  }
   if (action.kind === "water") return blocked("This one is thirsty. Use the watering can.");
   return action;
 }

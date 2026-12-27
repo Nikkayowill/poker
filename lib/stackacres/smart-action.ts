@@ -113,6 +113,8 @@ function actionWord(action: BeltAction): string {
       return "Harvest";
     case "feed":
       return "Feed";
+    case "tend":
+      return "Tend";
     case "water":
       return "Water";
     case "clear":

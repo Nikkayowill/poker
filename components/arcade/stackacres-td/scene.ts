@@ -9,7 +9,7 @@ import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacre
 import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
-import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, lineClear, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   clampCentre,
   clampZoom,
@@ -146,7 +146,8 @@ import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/ho
 import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "@/lib/stackacres/crop-field-obstacles";
 import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
-import { wildlifeStep } from "@/lib/stackacres-td/movement";
+import { huntingPace } from "@/lib/stackacres/hunt-band";
+import { HuntGround, type HuntGroundOptions } from "./hunt-ground";
 import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
 import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
@@ -155,7 +156,9 @@ import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import { isTravelerId, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackacres/world";
-import { isHerdStock } from "@/lib/stackacres/herd";
+import { isLivestock } from "@/lib/stackacres/catalogue";
+import { herdKey, isHerdMapTile, isHerdStock } from "@/lib/stackacres/herd";
+import { SETTLE_MAX, settleSquares, type HerdMove } from "@/lib/stackacres/herd-settle";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import { MAP_AREA_NAMES, type MapAreaId, type MapPin } from "@/lib/stackacres/map-layout";
@@ -172,7 +175,7 @@ import { SunlightLayer } from "./sunlight-layer";
 import { WaterFilm } from "./water-film";
 import { PeopleLife, greeting } from "./people-life";
 import { RainLayer } from "./rain-layer";
-import { LIVESTOCK_TEXTURE, Livestock, breedForStock, type AreaAnimal, type Roam } from "./livestock";
+import { LIVESTOCK_TEXTURE, Livestock, breedForStock, type AreaAnimal, type ResidentFacts, type Roam } from "./livestock";
 import { NpcWalkers, keepsRoutine } from "./npc-walkers";
 import { GatePointers, type GateTarget } from "./gate-pointers";
 import { SpeechBubbles } from "./npc-speech";
@@ -226,7 +229,7 @@ import { WindSway } from "./wind-sway";
 import { LandmarkLabel } from "./landmark-label";
 import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import { HandRig, type HandJobKind } from "./hand-rig";
-import { depthStrips, type DepthStrip } from "@/lib/stackacres-td/building-depth";
+import { depthStrips, hitsCityFacade, type DepthStrip } from "@/lib/stackacres-td/building-depth";
 import { SeeThrough } from "./see-through";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
@@ -252,7 +255,9 @@ const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   roadside: "roadside",
   thicket: "thicket",
 };
-const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
+/** Atlases an area draws from beyond its own props sheet. */
+const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
+/** A second look's ground: the bakery is the restaurant's room in its own walls and floors (bakery.json). */
 const AREA_GROUNDS: Partial<Record<TopdownArea, readonly string[]>> = { restaurant: ["bakery"] };
 
 function areaArt(area: TopdownArea, spec: AreaSpec): { key: string; file: string; atlas: boolean }[] {
@@ -369,6 +374,17 @@ const ZOOM_SETTLE_RATE = 0.3;
 const CAMERA_HOME_EPSILON = 0.5;
 const ZOOM_SETTLE_EPSILON = 0.01;
 
+/** What an animal gives up, as it hops into his hands (./livestock.ts draws the animal itself). */
+const PRODUCE_ART = { "produce-hen": "food-egg-16", "produce-pig": "product-wool-16", "produce-cattle": "tool-milk-16" } as const;
+/** How near a spot in front of him an animal has to stand to be the one he means. */
+const ANIMAL_REACH = 20;
+/** How long he waits for an animal he walked over to, while it comes to the near side of its pen. */
+const ANIMAL_WAIT_MS = 1600;
+/** An animal over a fence is close enough at this distance, in map px. */
+const ANIMAL_ARMS_LENGTH = 34;
+/** How long the bell rings in their ears, and how long before it can be rung again. */
+const BELL_MS = 4200;
+
 type Dir = "down" | "up" | "left" | "right";
 
 const STANDING: Record<Dir, string> = { down: "1", up: "5", left: "9", right: "13" };
@@ -466,6 +482,12 @@ interface TopdownCallbacks {
   onWellTap: (at: TapPoint) => void;
   onDockTap: (at: TapPoint, castPower: number) => void;
   onThicketTap: (at: TapPoint) => void;
+  /** He walked off the map with a hunt still going. */
+  onHuntLeft: () => void;
+  /** A finger landed on one of the Homestead's own choppable trees (see
+   *  lib/stackacres/tree-nodes.ts's `WOOD_NODE_IDS` and area.json's own
+   *  `tag: "tree:<id>"` props). `nodeId` is that id, unvalidated here --
+   *  the shell is what knows the real catalogue. */
   onTreeTap: (nodeId: string, at: TapPoint) => void;
   maySwing: (at: TapPoint) => boolean;
   onStoneTap: (nodeId: string, at: TapPoint) => void;
@@ -519,7 +541,12 @@ interface CastRun {
   timer: Phaser.Time.TimerEvent | null;
   fish: Phaser.GameObjects.Image | null;
   drips: Phaser.Time.TimerEvent | null;
+}/** What the farm knows of an animal that changes how it looks or behaves on the map. */
+function factsOf(unit: StackAcresSceneUnit): ResidentFacts {
+  return { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0, grown: unit.grown ?? 1, coat: unit.coat ?? "plain" };
 }
+
+
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -622,7 +649,15 @@ export class TopdownScene extends Phaser.Scene {
   private water!: WaterFilm;
   private people!: PeopleLife;
   private livestock!: Livestock;
+  /** The animal in front of him on the last look, so the Smart Action hears when one wanders up or off. */
+  private animalAhead: string | null = null;
+  /** He has walked over to an animal and it is still coming to meet him. */
+  private awaiting: { target: Extract<Target, { kind: "unit" }>; until: number } | null = null;
+  private farmerWas: Point = { x: 0, y: 0 };
   private rain!: RainLayer;
+  /** A stalk going on across this map, or null. */
+  private hunt: HuntGround | null = null;
+  /** Today is a rainy one: rain falls outdoors. */
   private rainy = false;
   private waterTiles = new Set<string>();
   private animalOpenAt = (x: number, y: number, water: boolean): boolean => {
@@ -732,6 +767,7 @@ export class TopdownScene extends Phaser.Scene {
     this.load.image("sprinkler-wooden", `${ASSETS}/common/sprinkler-wooden.png`);
     this.load.image("sprinkler-stone", `${ASSETS}/common/sprinkler-stone.png`);
     this.load.spritesheet("fence", `${ASSETS}/common/fence.png`, { frameWidth: FENCE_FRAME.width, frameHeight: FENCE_FRAME.height });
+    for (const [key, file] of Object.entries(PRODUCE_ART)) this.load.image(key, `${ASSETS}/icons/${file}.png`);
     this.load.image("waterfall", `${ASSETS}/common/waterfall.png`);
     this.load.image("water-film", `${ASSETS}/common/water-film.png`);
     this.load.spritesheet("fish", `${ASSETS}/common/fish.png`, { frameWidth: FISH_CELL, frameHeight: FISH_CELL });
@@ -876,7 +912,12 @@ export class TopdownScene extends Phaser.Scene {
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
     if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined);
     this.water.update(time, this.reducedMotion, cityView);
-    this.livestock.update(time, delta, this.pos, this.animalOpenAt, this.reducedMotion);
+    // What he really covered since the last frame, in px a second: the animals go by this. A jump is not a dash.
+    const covered = Math.hypot(this.pos.x - this.farmerWas.x, this.pos.y - this.farmerWas.y);
+    this.farmerWas = { x: this.pos.x, y: this.pos.y };
+    const speed = delta > 0 && covered < 40 ? (covered * 1000) / delta : 0;
+    this.updateLivestock(time, delta, speed);
+    this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
     this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion);
     this.walkers.update(
       time,
@@ -972,8 +1013,9 @@ export class TopdownScene extends Phaser.Scene {
     const from = this.pos;
     const next = this.path[0];
     if (Math.hypot(next.x - from.x, next.y - from.y) > 0.01) this.facing = this.headingFor(next.x - from.x, next.y - from.y);
-    this.playWalk(WALK_SPEED);
-    const { at, path } = advance(from, this.path, (WALK_SPEED * delta) / 1000);
+    const pace = WALK_SPEED * this.huntPace();
+    this.playWalk(pace);
+    const { at, path } = advance(from, this.path, (pace * delta) / 1000);
     this.path = path;
     this.setPlayerAt(at);
     if (this.takeExit(at)) return;
@@ -987,7 +1029,8 @@ export class TopdownScene extends Phaser.Scene {
       this.pending = null;
       this.clearMarker();
     }
-    const speed = WALK_SPEED * Math.hypot(stick.x, stick.y);
+    const speed = WALK_SPEED * this.huntPace() * Math.hypot(stick.x, stick.y);
+    // A slow phone still walks at full speed, but a long stall (a tab coming back) isn't one big lurch.
     const at = steer(this.grid, this.pos, stick, (speed * Math.min(delta, 100)) / 1000);
     this.facing = this.headingFor(stick.x, stick.y);
     if (Math.hypot(at.x - this.pos.x, at.y - this.pos.y) > 0.001) {
@@ -1283,6 +1326,12 @@ export class TopdownScene extends Phaser.Scene {
     this.wind.clear();
     this.people.clear();
     this.livestock.clear();
+    // Walking out of the woods is the end of the hunt. Its drawings went with the area's.
+    if (this.hunt) {
+      this.hunt = null;
+      this.life.setWildlifeShown(true);
+      this.callbacks.onHuntLeft();
+    }
     this.waterTiles = new Set();
     this.npcSprites.clear();
     this.walkers.clear();
@@ -1853,6 +1902,161 @@ export class TopdownScene extends Phaser.Scene {
     return null;
   }
 
+  private isAnimal(id: string): boolean {
+    const unit = this.units.find((candidate) => candidate.id === id);
+    return unit !== undefined && isLivestock(unit.stock);
+  }
+
+  /** Where to stand for an animal at `at`: a step off it on his own side, so he never walks round to it. */
+  private besideAnimal(at: Point): Point {
+    const dx = this.pos.x - at.x;
+    const dy = this.pos.y - at.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const spot = { x: at.x + (dx / d) * 18, y: at.y + (dy / d) * 18 };
+    return this.isOpenTile(Math.floor(spot.x / SOIL_TILE), Math.floor(spot.y / SOIL_TILE)) ? spot : at;
+  }
+
+  /** The herd's frame: where he is, how fast he is going, and which one he is on his way to. */
+  private updateLivestock(time: number, delta: number, speed: number): void {
+    const held = this.awaiting?.target.id ?? (this.pending?.kind === "unit" ? this.pending.id : null);
+    this.livestock.setStanding(this.buildMode);
+    this.livestock.update(
+      time,
+      delta,
+      { farmer: this.pos, farmerSpeed: speed, hour: this.daylight.hour(), raining: this.rainy, heldId: held },
+      this.animalOpenAt,
+      this.reducedMotion,
+    );
+    if (this.awaiting) this.meetAnimal(time);
+    if (this.unitNodes.size > 0 && !this.livestock.roundingUp) {
+      const ahead = this.livestock.nearest(tileCentre(facedTile(this.pos, this.facing, SOIL_TILE), SOIL_TILE), ANIMAL_REACH);
+      if (ahead !== this.animalAhead) {
+        this.animalAhead = ahead;
+        this.frontDirty = true;
+      }
+    }
+  }
+
+  /** Works the animal he is waiting on once it is in reach. Walking off, or its not coming, ends the wait. */
+  private meetAnimal(time: number): void {
+    const wait = this.awaiting;
+    if (!wait) return;
+    if (this.isWalking() || this.pending) {
+      this.awaiting = null;
+      return;
+    }
+    const node = this.unitNodes.get(wait.target.id);
+    const at = node ? { x: node.sprite.x, y: node.sprite.y - 2 } : null;
+    if (at && Math.hypot(at.x - this.pos.x, at.y - this.pos.y) <= ANIMAL_ARMS_LENGTH) {
+      this.awaiting = null;
+      this.facing = this.headingFor(at.x - this.pos.x, at.y - this.pos.y);
+      this.stand();
+      this.fire({ ...wait.target, anchor: at, face: at });
+      return;
+    }
+    if (time < wait.until) return;
+    this.awaiting = null;
+    this.floatAt(this.mapToCss(at ?? wait.target.anchor), "Can't reach that from here", "deny");
+    this.emote("farmer", "sweat");
+  }
+
+  // ---------------------------------------------------------------- rounding up
+
+  /** Starts a round-up of every animal the player has set down on this map. Returns how many. */
+  startRoundUp(): number {
+    if (!this.booted || this.travelling || this.cast || (this.areaName !== "homestead" && this.areaName !== "empire")) return 0;
+    const ids = this.units.filter((unit) => isHerdStock(unit.stock) && this.unitNodes.has(unit.id)).map((unit) => unit.id);
+    const count = this.livestock.startRoundUp(ids.slice(0, SETTLE_MAX));
+    if (count > 0) {
+      this.pending = null;
+      this.awaiting = null;
+      this.frontDirty = true;
+    }
+    return count;
+  }
+
+  /** Rings the bell where he stands: the ones that trust him come. */
+  ringBell(): void {
+    if (!this.livestock.roundingUp) return;
+    this.livestock.ringBell(this.pos, BELL_MS);
+    this.emote("farmer", "note");
+    if (this.reducedMotion) return;
+    const ring = this.keep(this.add.ellipse(this.pos.x, this.pos.y, 16, 9).setStrokeStyle(2, 0xf6e7b0, 0.9).setDepth(-1));
+    this.tweens.add({ targets: ring, scaleX: 9, scaleY: 9, alpha: 0, duration: 900, ease: "Quad.easeOut", onComplete: () => ring.destroy() });
+  }
+
+  /** The nearest free square to each animal, as it stands. The server checks every one. */
+  settleMoves(): HerdMove[] {
+    const { tile } = this.area;
+    const far = this.areaName === "empire";
+    const taken = new Set<string>();
+    for (const { tx, ty } of this.soil) {
+      const at = soilTileOnArea(tx, ty, far ? "empire" : "homestead") ? soilTileToMap(tx, ty, far ? "empire" : "homestead") : null;
+      if (at) taken.add(herdKey(Math.floor(at.x / tile), Math.floor(at.y / tile)));
+    }
+    if (!far) for (const dog of this.guardDogs) taken.add(herdKey(dog.tx, dog.ty));
+    const herd = this.livestock.roundedUp();
+    const moving = new Set(herd.map((animal) => animal.id));
+    for (const unit of this.units) {
+      if (moving.has(unit.id) || unit.mapTx == null || unit.mapTy == null) continue;
+      taken.add(herdKey(unit.mapTx - (far ? FAR_FIELD_MAP_X : 0), unit.mapTy));
+    }
+    return settleSquares(
+      herd,
+      tile,
+      (tx, ty) => isHerdMapTile(far ? tx + FAR_FIELD_MAP_X : tx, ty, far ? "empire" : "homestead") && this.isOpenTile(tx, ty) && !taken.has(herdKey(tx, ty)),
+      (animal, tx, ty) => lineClear(this.grid, { x: animal.x, y: animal.y - 1 }, { x: (tx + 0.5) * tile, y: (ty + 1) * tile - 2 }),
+    );
+  }
+
+  roundUpCount(): { together: number; total: number } {
+    return this.livestock.bunched();
+  }
+
+  endRoundUp(settled: readonly string[]): void {
+    this.livestock.endRoundUp(new Set(settled));
+    this.frontDirty = true;
+  }
+
+  /** Something nice happened to an animal: it hops, and says so. */
+  animalReact(unitId: string, cue: "love" | "settled" | null): void {
+    if (this.livestock.hop(unitId) && cue) this.livestock.say(unitId, cue);
+  }
+
+  /** What an animal gives up hops out of it and into his hands. The animal stays where it is. */
+  private gatherFromAnimal(unitId: string): void {
+    const node = this.unitNodes.get(unitId);
+    const unit = this.units.find((candidate) => candidate.id === unitId);
+    if (!node || !unit) return;
+    this.livestock.hop(unitId);
+    const key = `produce-${unit.stock}`;
+    if (this.reducedMotion || !this.textures.exists(key)) return;
+    const pieces = unit.stock === "cattle" ? 1 : 3;
+    for (let i = 0; i < pieces; i++) {
+      const from = { x: node.sprite.x + (i - (pieces - 1) / 2) * 7, y: node.sprite.y - 10 };
+      const image = this.keep(this.add.image(from.x, from.y, key).setScale(0.2).setDepth(10_000));
+      this.tweens.add({ targets: image, scale: 0.8, duration: 140, delay: i * 60, ease: "Back.easeOut" });
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        delay: 170 + i * 60,
+        duration: 330,
+        ease: "Sine.easeIn",
+        onUpdate: (tween) => {
+          if (!image.active) return;
+          const at = pullHopPoint(tween.getValue() ?? 1, from, { x: this.player.x, y: this.player.y - PULL_HANDS_ABOVE_FEET });
+          image.setPosition(at.x, at.y);
+        },
+        onComplete: () => {
+          image.destroy();
+          piecesSound();
+          this.squashFarmer(1.04, 0.95, 60);
+        },
+      });
+    }
+  }
+
+  /** The ground in front of a coop where its hens scratch about. */
   private henYard(coop: PlacedEmpireBuilding): Roam {
     const { tile } = this.area;
     const size = EMPIRE_BUILDINGS[coop.kind];
@@ -1864,7 +2068,7 @@ export class TopdownScene extends Phaser.Scene {
       const coop = this.empireBuildings.find((building) => (building.area ?? "empire") === "homestead" && building.kind === "coop" && isPlaced(building));
       if (coop) return this.henYard(coop);
     }
-    return { x: at.x - 20, y: at.y - 14, w: 40, h: 24 };
+    return { x: at.x - 60, y: at.y - 46, w: 120, h: 88 };
   }
 
   private unitFrame(unit: StackAcresSceneUnit): string {
@@ -1900,17 +2104,24 @@ export class TopdownScene extends Phaser.Scene {
         const { tx, ty } = soilTileAt(world.x, world.y);
         const key = soilTileKey(tx, ty);
         tileKey = key;
-        this.unitTiles.set(key, unit.id);
+        // An animal is wherever it has wandered to, so a square never answers for one.
+        if (!isLivestock(unit.stock)) this.unitTiles.set(key, unit.id);
         this.tileOfUnit.set(unit.id, { tx, ty });
         this.occupiedTiles.add(key);
         if (bedIsWet(unit)) this.wetTiles.add(key);
       }
       const animal = stockZone(unit.stock) === "henhaven" || isHerdStock(unit.stock);
-      const breed = animal ? breedForStock(unit.stock, unit.id) : null;
+      const breed = animal ? breedForStock(unit.stock, unit.id, unit.coat) : null;
       const frame = breed ? `livestock:${breed}` : this.unitFrame(unit);
       const signature = `${frame}|${at.x},${at.y}`;
       const existing = this.unitNodes.get(unit.id);
+      if (breed) this.livestock.tell(unit.id, factsOf(unit));
       if (existing?.signature === signature) continue;
+      // The same animal on a new square walks there.
+      if (breed && existing?.signature.startsWith(`${frame}|`) && this.livestock.rehome(unit.id, at, this.unitRoam(unit, at))) {
+        existing.signature = signature;
+        continue;
+      }
       const isNew = !existing;
       existing?.sprite.destroy();
       const seed = frame === "crop_seeds";
@@ -1919,7 +2130,10 @@ export class TopdownScene extends Phaser.Scene {
       const sprite = walker
         ? this.keep(walker)
         : this.keep(this.add.image(at.x, baseY, "common", this.unitFrame(unit)).setOrigin(0.5, 1).setDepth(baseY));
-      if (walker && breed) this.livestock.own(unit.id, breed, walker, this.unitRoam(unit, at));
+      if (walker && breed && isLivestock(unit.stock)) {
+        this.livestock.own(unit.id, unit.stock, breed, walker, this.unitRoam(unit, at));
+        this.livestock.tell(unit.id, factsOf(unit));
+      }
       this.unitNodes.set(unit.id, { sprite, signature });
       if (isNew && !animal && !(tileKey !== null && held.has(tileKey))) this.popUnit(unit.id);
     }
@@ -2299,7 +2513,8 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     const from = this.pos;
-    const square = this.bedSquareOf(target);
+    const animal = target.kind === "unit" && this.isAnimal(target.id);
+    const square = animal ? null : this.bedSquareOf(target);
     if (square) {
       const here = { mx: Math.floor(from.x / SOIL_TILE), my: Math.floor(from.y / SOIL_TILE) };
       const facing = tileCentre(square, SOIL_TILE);
@@ -2331,7 +2546,7 @@ export class TopdownScene extends Phaser.Scene {
       target.kind === "nothing"
         ? map
         : target.kind === "unit"
-          ? { x: target.anchor.x, y: target.anchor.y + SOIL_TILE * 2 + 2 }
+          ? this.besideAnimal(target.anchor)
           : target.anchor;
     this.pending = target.kind === "nothing" ? null : target;
     if (this.pending && target.kind !== "nothing" && this.inReach(target, from)) {
@@ -2505,6 +2720,8 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private targetAt(map: Point): Target {
+    // On a hunt a tap is somewhere to creep to. The trees and the gate can wait.
+    if (this.hunt) return { kind: "nothing" };
     const seat = this.restaurantFloor?.deliverySeat;
     const marker = this.restaurantDeliveryMarker;
     if (seat && marker?.visible && Phaser.Geom.Rectangle.Inflate(marker.getBounds(), 8, 8).contains(map.x, map.y)) {
@@ -2520,7 +2737,8 @@ export class TopdownScene extends Phaser.Scene {
       if (!best || depth > best.depth) best = { target, depth };
     };
 
-    for (const [id, node] of this.unitNodes) {
+    // Rounding them up, a tap on the herd is somewhere to walk, not an animal to work.
+    if (!this.livestock.roundingUp) for (const [id, node] of this.unitNodes) {
       if (hitImage(node.sprite, 3)) consider({ kind: "unit", id, anchor: { x: node.sprite.x, y: node.sprite.y - 2 }, face: { x: node.sprite.x, y: node.sprite.y - 2 } }, node.sprite.depth + 1000);
     }
     if (best) return (best as { target: Target }).target;
@@ -2532,12 +2750,9 @@ export class TopdownScene extends Phaser.Scene {
     }
     if (this.rayLetter?.active && hitImage(this.rayLetter, 4)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
-    const inn = this.areaName === "city" ? this.area.props.find((spec) => spec.tag === "inn") : undefined;
-    if (inn && map.x >= inn.x - inn.ax && map.x <= inn.x - inn.ax + inn.w && map.y >= inn.y - inn.ay && map.y <= inn.y - inn.ay + inn.h) {
-      const door = { x: inn.x, y: inn.y + 22 };
-      return { kind: "tag", tag: "inn", anchor: door, face: door };
-    }
-    // A tap on an obstacle's base works that obstacle, not whichever overlapping sprite has the greater depth.
+    // Land art can overlap because the sprite is taller than the tile it
+    // blocks. A tap on an obstacle's base should work that obstacle instead
+    // of whichever overlapping prop happens to have the greater draw depth.
     const landTarget = this.propImages
       .filter(({ spec, image }) => spec.tag?.startsWith("land:") && image.visible)
       .map(({ spec }) => ({ spec, distance: Math.hypot(map.x - spec.x, map.y - (spec.y - 6)) }))
@@ -2561,7 +2776,16 @@ export class TopdownScene extends Phaser.Scene {
     for (const { spec, image } of this.propImages) {
       if (!spec.tag || !image.visible) continue;
       if (!image.getBounds().contains(map.x, map.y)) continue;
+      if (this.areaName === "city" && !hitsCityFacade(spec, map, this.area.tile)) continue;
+      // Faded because he's behind it, so the tap is for what's behind.
       if (this.seeThrough.passesTap(image, map)) continue;
+      if (this.areaName === "city" && spec.tag === "inn") {
+        const door = { x: spec.x, y: spec.y + 22 };
+        return { kind: "tag", tag: "inn", anchor: door, face: door };
+      }
+      // The dock is walked to from its dry end and cast from side-on, so it
+      // wants its own spot rather than the step-up-from-below every other prop
+      // is approached with.
       if (spec.tag === "dock") {
         consider(this.dockTarget(spec), spec.y);
         continue;
@@ -2614,6 +2838,19 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.stand();
     if (!target || target.kind === "nothing") return;
+    // Do not let a failed or incomplete path turn into a remote interaction.
+    // `propApproach` already chooses a reachable standing point for props, so
+    // the action should only fire inside the same reach window used by the
+    // early-arrival fast path and by nearby-unit targeting.
+    if (target.kind === "unit" && this.isAnimal(target.id)) {
+      // It has been walking to meet him, so what counts is where it is now.
+      const node = this.unitNodes.get(target.id);
+      const at = node ? { x: node.sprite.x, y: node.sprite.y - 2 } : target.anchor;
+      const met = { ...target, anchor: at, face: at };
+      if (Math.hypot(at.x - this.pos.x, at.y - this.pos.y) <= ANIMAL_ARMS_LENGTH) this.fire(met);
+      else this.awaiting = { target: met, until: this.time.now + ANIMAL_WAIT_MS };
+      return;
+    }
     if (!this.inReach(target, this.pos)) {
       this.floatAt(this.mapToCss(target.anchor), "Can't reach that from here", "deny");
       this.emote("farmer", "sweat");
@@ -3511,13 +3748,14 @@ export class TopdownScene extends Phaser.Scene {
     const front = tileCentre(facedTile(this.pos, this.facing, SOIL_TILE), SOIL_TILE);
     const tile = this.soilSquareAt(front);
     const key = tile ? soilTileKey(tile.tx, tile.ty) : null;
-    const unitId = key !== null ? this.unitTiles.get(key) ?? null : this.nearestUnit();
+    const animal = this.livestock.roundingUp ? null : this.livestock.nearest(front, ANIMAL_REACH);
+    const unitId = animal ?? (key !== null ? this.unitTiles.get(key) ?? null : this.nearestUnit());
     return { tile, unitId, at: this.mapToCss(front), stroke, facing: this.facing, world: this.frontWorld() };
   }
 
   private frontWorld(): SmartWorldTarget | null {
     const target = this.frontTarget;
-    if (!target) return null;
+    if (!target || this.hunt) return null;
     if (target.kind === "npc") return { kind: "interact", word: "Talk" };
     if (target.kind !== "tag") return null;
     const kind = target.tag.split(":")[0];
@@ -4562,6 +4800,10 @@ export class TopdownScene extends Phaser.Scene {
   pullCrop(unitId: string): void {
     const node = this.unitNodes.get(unitId);
     if (!node || !this.booted) return;
+    if (this.isAnimal(unitId)) {
+      this.gatherFromAnimal(unitId);
+      return;
+    }
     this.unitNodes.delete(unitId);
     const crop = node.sprite;
     if (this.reducedMotion) {
@@ -4669,7 +4911,7 @@ export class TopdownScene extends Phaser.Scene {
 
   popUnit(unitId: string): void {
     const node = this.unitNodes.get(unitId);
-    if (!node) return;
+    if (!node || this.livestock.hop(unitId)) return;
     this.tweens.add({ targets: node.sprite, scaleX: 1.2, scaleY: 0.85, duration: 70, yoyo: true, ease: "Quad.easeOut" });
   }
 
@@ -4797,16 +5039,58 @@ export class TopdownScene extends Phaser.Scene {
     return node?.sprite.visible ? { x: node.sprite.x, y: node.sprite.y - 14 } : null;
   }
 
-  quarryWalk(from: Point, random: () => number, player: Point): Point {
-    return wildlifeStep(this.grid, from, random, player);
+  // ---------------------------------------------------------------- hunting
+
+  /** Starts a stalk on this map (./hunt-ground.ts). False when there is no room for one here. */
+  startHunt(options: HuntGroundOptions): boolean {
+    this.endHunt();
+    if (!this.booted || this.travelling || this.area.indoor || this.livestock.roundingUp) return false;
+    this.awaiting = null;
+    this.hunt = HuntGround.begin(this, this.grid, (object) => this.keep(object), this.pos, options);
+    if (!this.hunt) return false;
+    this.path = [];
+    this.pending = null;
+    this.life.setWildlifeShown(false);
+    this.frontDirty = true;
+    return true;
+  }
+
+  endHunt(): void {
+    if (!this.hunt) return;
+    this.hunt.end();
+    this.hunt = null;
+    this.life.setWildlifeShown(true);
+    this.frontDirty = true;
+  }
+
+  /** The animal he would draw on now and how the stalk scores, if a tap at `client` (or no tap, for the Use key) picks it. */
+  huntPick(client: { x: number; y: number } | null): { antlers: boolean; stalk: number } | null {
+    const { hunt } = this;
+    if (!hunt) return null;
+    const animal = client ? hunt.hit(this.clientToMap(client)) : hunt.near;
+    return animal ? { antlers: animal.antlers, stalk: hunt.score(animal, this.pos) } : null;
+  }
+
+  /** His share of a full walk: a creep near game, 1 with no hunt on. */
+  private huntPace(): number {
+    return this.hunt ? huntingPace(this.hunt.nearest(this.pos)) : 1;
+  }
+
+  private clientToMap(client: { x: number; y: number }): Point {
+    const rect = this.host.getBoundingClientRect();
+    return this.cssToMap(client.x - rect.left, client.y - rect.top);
+  }
+
+  huntHour(): number {
+    return this.daylight.hour();
+  }
+
+  get isRaining(): boolean {
+    return this.rainy;
   }
 
   farmerPoint(): Point {
     return { ...this.pos };
-  }
-
-  screenPoint(p: Point): TapPoint {
-    return this.mapToCss(p);
   }
 
   placeFarmer(area: TopdownArea, at: Point): Promise<void> {

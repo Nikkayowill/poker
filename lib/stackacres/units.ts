@@ -17,6 +17,7 @@ import { STACKACRES_DAY_MS } from "./clock";
 import { GREENHOUSE_GROWTH_MULTIPLIER } from "./greenhouse";
 import { enrichedGrowthMultiplier } from "./soil-enrich";
 import { applyCare, CARE_BONUS_CAP, freshAnimalCare } from "./barn";
+import type { Coat } from "./bloodlines";
 import type { HerdAway } from "./herd-risk";
 
 export interface StackAcresUnitRow {
@@ -50,6 +51,27 @@ export interface StackAcresUnitRow {
   careBonus?: number;
   away?: HerdAway | null;
   feedBonus?: number;
+  /** What the herd book says of it (./bloodlines.ts), laid over the row by the service. Never a column of its own. */
+  life?: UnitLife;
+}
+
+/** How an animal's age and blood bear on its work. */
+export interface UnitLife {
+  /** The name its player gave it, or null. */
+  name: string | null;
+  /** Growing up, or has earned its rest: it makes nothing and wants no feed. */
+  idle: "young" | "resting" | null;
+  /** How much of its full size it has reached, 0 to 1. */
+  grown: number;
+  /** Added to every batch. Below zero for an old one. */
+  bonus: number;
+  coat: Coat;
+}
+
+/** What one batch comes to, all told. Old age never takes the last of it. */
+export function batchFor(unit: Pick<StackAcresUnitRow, "yieldQuantity" | "feedBonus" | "careBonus" | "life">): number {
+  const made = unit.yieldQuantity + (unit.feedBonus ?? 0) + (unit.careBonus ?? 0);
+  return Math.max(Math.min(1, made), made + (unit.life?.bonus ?? 0));
 }
 
 /**
@@ -87,6 +109,8 @@ export interface StackAcresUnitSnapshot {
   careBonus?: number;
   away?: HerdAway | null;
   feedBonus?: number;
+  /** See `StackAcresUnitRow.life`. */
+  life?: UnitLife;
 }
 
 function progressOf(startedAt: string, readyAt: string, atMs: number): number {
@@ -174,11 +198,11 @@ export function effectiveStackAcresCycle(
 
 /** Checked before readiness: a hungry unit's clock is frozen, or a starving animal would quietly finish. */
 export function isStackAcresUnitHungry(
-  row: Pick<StackAcresUnitRow, "status" | "stock" | "lastFedAt" | "startedAt" | "readyAt">,
+  row: Pick<StackAcresUnitRow, "status" | "stock" | "lastFedAt" | "startedAt" | "readyAt" | "life">,
   now: Date,
   comfort = 1,
 ): boolean {
-  if (row.status !== "working" || !isLivestock(row.stock)) return false;
+  if (row.status !== "working" || !isLivestock(row.stock) || row.life?.idle) return false;
   const effective = effectiveStackAcresCycle(row, now, comfort);
   const hungryAt = hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort);
   if (!hungryAt) return false;
@@ -197,13 +221,14 @@ export function isStackAcresUnitReady(
     | "daysGrown"
     | "settledDay"
     | "wateredDay"
+    | "life"
   >,
   now: Date,
   day: number,
   irrigated = false,
   comfort = 1,
 ): boolean {
-  if (row.status !== "working") return false;
+  if (row.status !== "working" || row.life?.idle) return false;
   if (!isLivestock(row.stock)) {
     const crop = cropDaysOf(row, day);
     return crop !== null && isCropRipe(crop, day, isSelfWatering(row.stock, irrigated));
@@ -298,9 +323,10 @@ export function toStackAcresUnitSnapshots(
       startedAt: effective.startedAt,
       readyAt: effective.readyAt,
       progress: progressOf(effective.startedAt, effective.readyAt, now.getTime()),
-      hungryAt: hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort),
+      hungryAt: row.life?.idle ? null : hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort),
       isWatered: true,
       seed: false,
+      ...(row.life ? { life: row.life } : {}),
     };
   });
 }
@@ -316,7 +342,8 @@ function cropOfSnapshot(unit: StackAcresUnitSnapshot, growDays: number, day: num
 }
 
 export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, day: number): StackAcresUnitSnapshot {
-  if (unit.state === "mucked") return unit;
+  // One growing up or at rest has no clock of its own running.
+  if (unit.state === "mucked" || unit.life?.idle) return unit;
   if (unit.growDays != null) {
     const crop = cropOfSnapshot(unit, unit.growDays, day);
     const selfWatering = unit.selfWatering === true;

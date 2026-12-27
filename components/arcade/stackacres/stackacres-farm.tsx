@@ -60,6 +60,7 @@ import {
   comboSound,
   expandSound,
   feedSound,
+  tendSound,
   forageSound,
   goldSound,
   hoeSound,
@@ -151,9 +152,10 @@ import {
   mergeSkillXp,
   type SkillXp,
 } from "@/lib/stackacres/skills";
-import { QUARRY_CATALOGUE } from "@/lib/stackacres/hunting";
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
+import { bestWeapon } from "@/lib/stackacres/hunting";
+import { useHuntGame } from "./hunt-game";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
@@ -184,6 +186,7 @@ import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
 import { FarmItems } from "./resource-guide-sheet";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
+import { COAT_WORDS, KIND_WORDS, coatOf, isKeptAnimal, type HerdBook } from "@/lib/stackacres/bloodlines";
 import { StackAcresLeaveFarm } from "./stackacres-leave-farm";
 import { StackAcresMenuSettings } from "./stackacres-menu-settings";
 import { useFarmSound } from "./stackacres-music-toggle";
@@ -342,6 +345,7 @@ import { useEmpireBuild } from "./empire-build";
 import { useGreenhousePlace } from "./greenhouse-place";
 import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { useHerdPlace } from "./herd-place";
+import { useHerdRoundUp } from "./herd-round-up";
 import { comboLabel, nextCombo, type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
 import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
@@ -477,6 +481,13 @@ interface StackAcresResponse {
   fishCaught?: { species: FishSpecies };
   fed?: { toast: string };
   cared?: { gift: { line: string } | null };
+  /** Names, ages and bloodlines (lib/stackacres/bloodlines.ts). Null with no book to read; absent on a predicted patch. */
+  herd?: HerdBook | null;
+  /** Only on `pair-animals` and `welcome-young`: who was paired, and who arrived. */
+  paired?: { names: [string, string]; days: number };
+  born?: { unitId: string; parentId: string };
+  /** Set by a `settle-herd` response: who was settled, and how many of them that was today's visit for. */
+  herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
   hunt?: HuntView;
   huntStarted?: HuntStarted;
   shot?: ShotOutcome;
@@ -773,7 +784,9 @@ function StackAcresFarmScreen({
   const [hunt, setHunt] = useState<HuntView | null>(null);
   const [huntAssist, setHuntAssist] = useState(false);
   const [huntGuide, setHuntGuide] = useState(false);
-  const [stalking, setStalking] = useState(false);
+  /** Hands an answer to the hunt (hunt-game.tsx), which is set up after `act` is. */
+  const beginHunt = useRef<((started: HuntStarted) => void) | null>(null);
+  const settleHunt = useRef<((shot: ShotOutcome) => void) | null>(null);
   const huntAssistRef = useRef(false);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -964,6 +977,7 @@ function StackAcresFarmScreen({
   const [acres, setAcres] = useState<StackAcresAcresView>(() => acresView([]));
   const ownedAcres = useMemo(() => new Set(acres.owned), [acres]);
   const [guardDogs, setGuardDogs] = useState<GuardDog[]>([]);
+  const [herdBook, setHerdBook] = useState<HerdBook | null>(null);
   const [ownsCat, setOwnsCat] = useState(false);
   const [madeGoals, setMadeGoals] = useState<ChapterGoal[]>([]);
   const fencedSquares = useMemo(() => new Set(fences.map((piece) => fenceKey(piece.tx, piece.ty))), [fences]);
@@ -1337,6 +1351,7 @@ function StackAcresFarmScreen({
       if (data.rainyDays) weatherDay.current = growDayAt(serverNowMs, held);
       syncClock();
     }
+    if (data.herd !== undefined) setHerdBook(data.herd);
     if (data.axe) setAxe(data.axe);
     if (data.friendship) setFriendship(data.friendship);
     if (data.empire) setEmpire(data.empire);
@@ -1931,57 +1946,37 @@ function StackAcresFarmScreen({
         if ((body.action === "feed" || body.action === "feed-pen") && data.fed) {
           setLastCollect({ text: data.fed.toast, nonce: Date.now() });
         }
-        if (body.action === "care" && data.cared?.gift) {
-          setRayLine({ text: data.cared.gift.line, mood: "happy", nonce: Date.now() });
+        // A tend pays no Gold and needs no toast of its own -- the card
+        // settles under the finger. Ray's care gift does, though: it is the
+        // one thing about the barn routine the player would otherwise never
+        // see happen, and it happens exactly three times in a farm's life.
+        const careGift = body.action === "care" ? data.cared?.gift : body.action === "settle-herd" ? data.herdSettled?.gift : null;
+        if (careGift) setRayLine({ text: careGift.line, mood: "happy", nonce: Date.now() });
+        if (body.action === "pair-animals" && data.paired) {
+          const { names, days } = data.paired;
+          goldSound();
+          setLastCollect({ text: `${names[0]} is expecting, in ${days} farm days`, nonce: Date.now() });
+        }
+        if (body.action === "welcome-young" && data.born) {
+          const { unitId } = data.born;
+          const baby = data.herd?.animals.find((animal) => animal.unitId === unitId);
+          const coat = baby ? coatOf(baby.coat) : "plain";
+          if (baby && isKeptAnimal(baby.stock)) {
+            tendSound(baby.stock);
+            setLastCollect({ text: `A new ${KIND_WORDS[baby.stock].young}!${coat === "plain" ? "" : ` And a ${COAT_WORDS[coat].toLowerCase()} coat!`} Tap it in Animals to name it`, nonce: Date.now() });
+          }
+        }
+        if (body.action === "settle-herd" && data.herdSettled) {
+          const { unitIds, tended } = data.herdSettled;
+          setLastCollect({ text: `${unitIds.length} settled${tended > 0 ? ` · ${tended} looked after today` : ""}`, nonce: Date.now() });
         }
         if (body.action === "catch-fish" && data.fishCaught) {
           landedFish.current = data.fishCaught.species;
         }
-        if (body.action === "start-hunt" && data.huntStarted) {
-          const started = data.huntStarted;
-          if (started.blocked || !started.attemptId || started.seed === undefined) {
-            refusedSound();
-            if (started.blocked) {
-              setLastCollect({ text: started.blocked, nonce: Date.now() });
-              if (anchor) world.current?.floatAt(anchor, started.blocked, "deny");
-            }
-          } else {
-            const attemptId = started.attemptId;
-            setStalking(!!world.current);
-            world.current?.startHuntScope({
-              onClosed: () => setStalking(false),
-              species: started.species,
-              weapon: started.weapon,
-              level: started.level,
-              assist: started.assist,
-              seed: started.seed,
-              onShot: (report) => {
-                void actRef.current?.({
-                  action: "take-shot",
-                  attemptId,
-                  releaseMs: report.releaseMs,
-                  holdStartMs: report.holdStartMs,
-                });
-              },
-              onLost: () => {
-                void actRef.current?.({ action: "abandon-hunt" });
-                if (anchor) world.current?.floatAt(anchor, "It got startled off.", "deny");
-              },
-            });
-          }
-        }
-        if (body.action === "take-shot" && data.shot) {
-          const { shot } = data;
-          if (shot.harvest) {
-            const { harvest } = shot;
-            const parts = [machineItemLabel(harvest.item, harvest.quantity)];
-            if (harvest.pelts > 0) parts.push(machineItemLabel("pelt", harvest.pelts));
-            setLastCollect({ text: `${QUARRY_CATALOGUE[shot.species].label}! ${parts.join(" and ")}.`, nonce: Date.now() });
-            if (anchor) world.current?.floatAt(anchor, `+${parts.join(" +")}`, "gain");
-          } else if (shot.spooked) {
-            setLastCollect({ text: shot.spooked, nonce: Date.now() });
-          }
-        }
+        // A hunt moves no Gold either. `start-hunt` says whose trail it is and the map plays the hunt against exactly
+        // that; `take-shot` says how the arrows were settled.
+        if (body.action === "start-hunt" && data.huntStarted) beginHunt.current?.(data.huntStarted);
+        if (body.action === "take-shot" && data.shot) settleHunt.current?.(data.shot);
         if (body.action === "buy-hunting-tag" && data.boughtTag) {
           goldSound();
           setLastCollect({ text: "Hunting Tag bought.", nonce: Date.now() });
@@ -2543,6 +2538,9 @@ function StackAcresFarmScreen({
     farmerTile,
   });
 
+  const roundUp = useHerdRoundUp({ active: onHomesteadMap || onEmpireMap, busy: herdPlace.buildMode || build.buildMode || greenhousePlace.buildMode, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs.length, world, act });
+
+  /** Right click or Escape over the farm: put away whatever is half started. Sheets and dialogs close themselves. */
   const onCancelControls = () => {
     setSeedWheelOpen(false);
     setBagOpen(false);
@@ -2552,6 +2550,7 @@ function StackAcresFarmScreen({
     arrange.cancel();
     restaurant.cancel();
     herdPlace.cancel();
+    roundUp.cancel();
     greenhousePlace.cancel();
   };
   const onRestaurantStaffTap = restaurant.onStaffTap;
@@ -2600,6 +2599,7 @@ function StackAcresFarmScreen({
 
   const onTendAnimal = useCallback(
     (unitId: string) => {
+      world.current?.animalReact(unitId, "love");
       void act({ action: "care", unitId });
     },
     [act],
@@ -2609,6 +2609,7 @@ function StackAcresFarmScreen({
     (zone: ZoneId) => {
       const resident = liveUnits.find((unit) => stockZone(unit.stock) === zone);
       if (resident) feedSound(resident.stock);
+      for (const unit of liveUnits) if (unit.state === "hungry" && stockZone(unit.stock) === zone) world.current?.animalReact(unit.id, null);
       world.current?.farmerAction("harvest");
       void act({ action: "feed-pen", zone });
     },
@@ -3159,9 +3160,10 @@ function StackAcresFarmScreen({
       stone: processing.inventory.stone ?? 0,
       sprinklerKind,
       hoeLifts,
+      careDay: barnToday,
     };
     return { targetFor, beltContext };
-  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts]);
+  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday]);
 
   const { smart, live } = useMemo(() => {
     if (!front) return { smart: NO_PLAN, live: new Set<BeltTool>() as ReadonlySet<BeltTool> };
@@ -3307,9 +3309,14 @@ function StackAcresFarmScreen({
             return;
           }
           if (unit) feedSound(unit.stock);
+          world.current?.animalReact(action.unitId, null);
           void act({ action: "feed", unitId: action.unitId });
           return;
         }
+        case "tend":
+          if (unit) tendSound(unit.stock);
+          onTendAnimal(action.unitId);
+          return;
         case "clear":
           muckSound();
           void act({ action: "clear", unitId: action.unitId });
@@ -3364,7 +3371,7 @@ function StackAcresFarmScreen({
         }
       }
     },
-    [act, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
+    [act, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onTendAnimal, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
   );
 
   const districtUnits = useMemo(
@@ -3618,7 +3625,25 @@ function StackAcresFarmScreen({
     actRef.current = act;
   }, [act]);
 
-  // The server takes at most what is held, and never twice for the same day.
+  const huntGame = useHuntGame({
+    world, act, assist: huntAssist, weapon: bestWeapon(skills), level: levelForXp(skills.hunting),
+    toast: (text) => setLastCollect({ text, nonce: Date.now() }),
+  });
+  useEffect(() => {
+    beginHunt.current = huntGame.begin;
+    settleHunt.current = huntGame.settle;
+  });
+
+  // Today's land upkeep comes out of Gold once the farm is on screen (past Play
+  // and the loading board, so the line saying so is seen), instead of standing
+  // in the HUD as a bill. Asked once per day per visit; the server takes at
+  // most what is held and never twice for the same day.
+  // Earl works while the farm is open and on screen: every so often the server
+  // is asked to pay his wage if a new day is owed and let him take a pass at the
+  // beds. It decides everything; a call too soon after the last does nothing.
+  // `act` is a new function on most renders, and every answer renders, so the
+  // timer reads it through a ref. Depending on it directly restarted the timer
+  // and asked again on every answer, about twice a second.
   const handWorking = hand !== null && hasStarted && bootPhase === "hidden";
   const actForHand = useRef(act);
   useEffect(() => {
@@ -3712,12 +3737,8 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {stalking && (
-        <div className="sa-empire-hud">
-          <button type="button" className="sa-field-hunt" onClick={() => world.current?.endHunt()}>Leave hunt</button>
-        </div>
-      )}
-      {onEmpireMap && !build.buildMode && !stalking && (
+      {huntGame.ui}
+      {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">
           <span className="sa-empire-stat" title="Wood">
             <StackAcresPixelIcon name="wood" />
@@ -3729,11 +3750,11 @@ function StackAcresFarmScreen({
           {huntGuide && (
             <section className="sa-field-guide" aria-label="Hunting guide">
               <strong>On the trail</strong>
-              <span>Move while the animal walks. Stop when it watches. Tap it up close to aim, then hold and release in the green.</span>
-              <span>Big game needs a tag. You have {processing.inventory.hunting_tag ?? 0}.</span>
+              <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then take aim.</span>
+              <span>Deer and boar need a tag. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) > 0 ? "you could find any of them" : "you'll be after rabbits"}.</span>
               <label>
                 <input type="checkbox" checked={huntAssist} onChange={(event) => chooseHuntAssist(event.target.checked)} />
-                Easy aim · wider target, no prime cut
+                Easy aim · bigger mark, no prime cut
               </label>
               <button type="button" className="sa-cta" disabled={isPending("start-hunt")}
                 onClick={() => {
@@ -3743,6 +3764,7 @@ function StackAcresFarmScreen({
                 }}>
                 Track game · {HUNTING_STALK_ENERGY} energy
               </button>
+              <button type="button" className="sa-field-hunt" onClick={() => { setHuntGuide(false); huntGame.practice(); }}>Practice the shot, free</button>
               <button type="button" className="sa-field-hunt" onClick={() => setHuntGuide(false)}>Keep exploring</button>
             </section>
           )}
@@ -3752,6 +3774,7 @@ function StackAcresFarmScreen({
       {arrange.controls}
       {restaurant.ui}
       {herdPlace.controls}
+      {roundUp.controls}
       {greenhousePlace.controls}
       {acreDeed.controls}
       {desk && grocery && (
@@ -4468,7 +4491,7 @@ function StackAcresFarmScreen({
                       <StackAcresIcon name="ico-huntingtag" size={40} />
                       <h3>Hunting Tag</h3>
                       <p className="sa-stock-terms">
-                        Lets you take one deer or boar in the Deep Woods or Far Field. Rabbits need no tag. Only grown animals,
+                        Lets you trail deer and boar in the Deep Woods or Far Field. Rabbits need no tag. Only grown animals,
                         and only a clean shot uses the tag.
                       </p>
                       <p className="sa-stock-yield">
@@ -4508,8 +4531,11 @@ function StackAcresFarmScreen({
                       checked={huntAssist}
                       onChange={(event) => chooseHuntAssist(event.target.checked)}
                     />{" "}
-                    Easy aim: a wider green zone, but no prime cut.
+                    Easy aim: a bigger mark, but no prime cut.
                   </label>
+                  <button type="button" className="sa-cta" onClick={() => { panelSound(); setShowStore(false); huntGame.practice(); }}>
+                    Practice the shot, free
+                  </button>
                 </>
               )}
 
@@ -4895,9 +4921,16 @@ function StackAcresFarmScreen({
       {showBarn && (
         <StackAcresBarnPanel
           units={liveUnits}
+          book={herdBook}
+          growDay={growDay}
+          gold={gold}
+          onName={(unitId, name) => { panelSound(); void act({ action: "name-animal", unitId, name }); }}
+          onPair={(unitId, withId) => { void act({ action: "pair-animals", unitId, withId }); }}
+          onWelcome={(unitId) => { void act({ action: "welcome-young", unitId }); }}
+          onGoodbye={(unitId) => { panelSound(); void act({ action: "retire", unitId }); }}
           now={new Date(nowMs)}
           today={barnToday}
-          busy={pendingByPrefix("care")}
+          busy={["care", "pair-animals", "welcome-young", "retire"].some(pendingByPrefix)}
           hasBarn={hasBarn}
           onTend={onTendAnimal}
           onBuyCat={onHomesteadMap && !ownsCat ? () => { void act({ action: "buy-cat" }); } : null}
@@ -4907,6 +4940,15 @@ function StackAcresFarmScreen({
             setShowBarn(false);
             herdPlace.buyDog?.();
           } : null}
+          onRoundUp={
+            roundUp.open
+              ? () => {
+                  panelSound();
+                  setShowBarn(false);
+                  roundUp.open?.();
+                }
+              : null
+          }
           onMoveAnimals={
             openHerd
               ? () => {

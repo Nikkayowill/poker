@@ -28,18 +28,25 @@ def render(area):
     spec = json.load(open(f"{AREAS}/{area}/area.json"))
     atlas = json.load(open(f"{AREAS}/{area}/props.json"))["frames"]
     sheet = Image.open(f"{AREAS}/{area}/props.png").convert("RGBA")
+    decor = {}
+    if any(p.get("atlas") == f"decor:{area}" for p in spec["props"]):
+        decor = json.load(open(f"{AREAS}/{area}/decor.json"))["frames"]
+        decor_sheet = Image.open(f"{AREAS}/{area}/decor.png").convert("RGBA")
     T = spec["tile"]
     w, h = spec["width"] * T, spec["height"] * T
     canvas = Image.open(f"{AREAS}/{area}/ground-0.png").convert("RGBA").resize((w, h), Image.NEAREST)
 
-    def cut(frame):
-        r = atlas[frame]["frame"]
-        return sheet.crop((r["x"], r["y"], r["x"] + r["w"], r["y"] + r["h"]))
+    def cut(frame, frames=atlas, source=sheet):
+        r = frames[frame]["frame"]
+        return source.crop((r["x"], r["y"], r["x"] + r["w"], r["y"] + r["h"]))
 
-    for p in sorted(spec["props"], key=lambda p: p["y"]):
+    for p in sorted(spec["props"], key=lambda p: -5 if p.get("flat") else p["y"]):
+        at = (p["x"] - p["ax"], p["y"] - p["ay"])
+        if p.get("atlas") == f"decor:{area}":
+            canvas.alpha_composite(cut(p["frame"], decor, decor_sheet), at)
+            continue
         if p["frame"] not in atlas:
             continue
-        at = (p["x"] - p["ax"], p["y"] - p["ay"])
         canvas.alpha_composite(cut(p["frame"]), at)
         sway = p.get("sway")
         if sway and sway["frame"] in atlas:

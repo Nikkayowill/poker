@@ -323,8 +323,8 @@ export function TownContractsModal({
         </header>
 
         <p className="sa-sheet-note">
-          The town posts one order at a time, for the shelter or the grocery. Fill it and it pays in
-          Gold and in standing. The other two rows are the same good in other amounts.
+          The town posts one order at a time. Fill it for Gold and Influence, which earns you a discount at Ray&apos;s.
+          {contract !== null && " The other rows are sizes it might ask for next."}
         </p>
 
         <p className="sa-sheet-note">
@@ -346,10 +346,10 @@ export function TownContractsModal({
               <strong>{tier.label}</strong>
               <span>
                 {tier.discountBps > 0
-                  ? `${tier.discountBps / 100}% off tools, cutters and feed at Ray's`
-                  : "no discount at Ray's shop yet"}
+                  ? `${tier.discountBps / 100}% off tools, cutters and feed at Ray's.`
+                  : "No discount at Ray's yet."}
                 {next &&
-                  ` — ${(next.threshold - influence).toLocaleString()} Influence to ${next.label}`}
+                  ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
               </span>
             </p>
           );

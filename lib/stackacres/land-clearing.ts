@@ -8,7 +8,7 @@ import type { TreeThickness } from "./tree-nodes";
 import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "./wood";
 import type { MachineRawItem } from "./machine-items";
 import type { SectorId } from "./sectors";
-import { seededRandom } from "./random";
+import { mulberry32 } from "@/lib/seeded-random";
 
 export const LAND_SWING_ENERGY = 2;
 
@@ -59,7 +59,7 @@ function dealObstacles(ground: ClearingGround): LandObstacle[] {
   for (const kind of ["tree", "boulder", "scrub"] as const) {
     for (let i = 0; i < mix[kind]; i += 1) kinds.push(kind);
   }
-  const random = seededRandom(ground.length * 0x9e3779b1 + kinds.length);
+  const random = mulberry32(ground.length * 0x9e3779b1 + kinds.length);
   for (let i = kinds.length - 1; i > 0; i -= 1) {
     const j = Math.floor(random() * (i + 1));
     [kinds[i], kinds[j]] = [kinds[j], kinds[i]];

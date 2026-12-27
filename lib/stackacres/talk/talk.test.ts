@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { FRESH_REVIVAL } from "../revival";
-import { seededRandom } from "../random";
+import { mulberry32 } from "@/lib/seeded-random";
 import { Conversation } from "./conversation";
 import { afterTalk, FRESH_MEMORY, recall, remember } from "./memory";
 import { PEOPLE } from "./people";
@@ -22,7 +22,7 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   ...over,
 });
 const convo = (name: string, over: Partial<TalkContext> = {}, seen: string[] = [], seed = 1) =>
-  new Conversation(PEOPLE[name], ctx(over), seen, seededRandom(seed));
+  new Conversation(PEOPLE[name], ctx(over), seen, mulberry32(seed));
 const text = (line: Line) => (typeof line === "string" ? line : line.say);
 
 describe("a conversation", () => {

@@ -3,7 +3,7 @@
  * fixed per night, so shuffling fences never buys a better one.
  */
 
-import { hashText } from "./random";
+import { hashString } from "@/lib/seeded-random";
 import { herdKey, isPlaced, type HerdUnit } from "./herd";
 import { isGuarded, type Square } from "./guard-dog";
 
@@ -26,7 +26,7 @@ function herdNight(nowMs: number): number {
 }
 
 function unitInterval(text: string): number {
-  return hashText(text) / 0x1_0000_0000;
+  return hashString(text) / 0x1_0000_0000;
 }
 
 export function herdNightRoll(unitId: string, night: number): { loss: number; kind: HerdAway } {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_FRAME_MS } from "./world";
-import { seededRandom } from "./random";
+import { mulberry32 } from "@/lib/seeded-random";
 import { FISH_SPECIES } from "./fishing";
 import {
   FISH_MARKER_SPAN,
@@ -34,7 +34,7 @@ function chaseFish(state: FishingGaugeState): boolean {
 
 describe("createFishingGaugeState", () => {
   it("refuses to drain through the opening grace, but still pays a hit", () => {
-    const random = seededRandom(31);
+    const random = mulberry32(31);
     let missing = { ...createFishingGaugeState("catfish", random), barPos: 0, fishPos: 0.8 };
     for (let i = 0; i < 4; i += 1) missing = stepFishingGauge(missing, 100, false, random);
     expect(missing.elapsedMs).toBeLessThan(GRACE_MS);
@@ -48,7 +48,7 @@ describe("createFishingGaugeState", () => {
 });
 
 describe("stepFishingGauge: the bar", () => {
-  const random = seededRandom(21);
+  const random = mulberry32(21);
 
   it("stops at the ceiling without banking momentum for the fall", () => {
     let state = createFishingGaugeState("catfish", random);
@@ -61,7 +61,7 @@ describe("stepFishingGauge: the bar", () => {
 
 describe("stepFishingGauge: the outcome", () => {
   it("lands the fish for a player who keeps the bar on it", () => {
-    const random = seededRandom(5);
+    const random = mulberry32(5);
     const finished = playOut(createFishingGaugeState("bluegill", random), chaseFish, random);
     expect(finished.phase).toBe("landed");
     expect(finished.progress).toBe(1);
@@ -69,7 +69,7 @@ describe("stepFishingGauge: the outcome", () => {
   });
 
   it("loses the fish for a player who never presses", () => {
-    const random = seededRandom(5);
+    const random = mulberry32(5);
     const finished = playOut(createFishingGaugeState("bluegill", random), () => false, random);
     expect(finished.phase).toBe("escaped");
     expect(finished.progress).toBe(0);
@@ -82,7 +82,7 @@ describe("stepFishingGauge: the outcome", () => {
   it("never lands a fish for a player who never presses, at any difficulty", () => {
     for (const species of FISH_SPECIES) {
       for (let seed = 1; seed <= 60; seed += 1) {
-        const random = seededRandom(seed);
+        const random = mulberry32(seed);
         const finished = playOut(createFishingGaugeState(species, random), () => false, random);
         expect(finished.phase).toBe("escaped");
       }
@@ -93,7 +93,7 @@ describe("stepFishingGauge: the outcome", () => {
   it("lands the rare fish for a player who tracks it properly", () => {
     let landed = 0;
     for (let seed = 1; seed <= 60; seed += 1) {
-      const random = seededRandom(seed);
+      const random = mulberry32(seed);
       const finished = playOut(createFishingGaugeState("catfish", random), chaseFish, random);
       if (finished.phase === "landed") landed += 1;
     }
@@ -101,7 +101,7 @@ describe("stepFishingGauge: the outcome", () => {
   });
 
   it("clamps a long frame so a stalled tab cannot decide the fight", () => {
-    const random = seededRandom(13);
+    const random = mulberry32(13);
     const base = { ...createFishingGaugeState("trout", random), barPos: 0, fishPos: 0.85 };
     const normal = stepFishingGauge(base, 100, false, random);
     const stalled = stepFishingGauge(base, 10_000, false, random);
@@ -111,8 +111,8 @@ describe("stepFishingGauge: the outcome", () => {
   });
 
   it("replays identically from the same seed", () => {
-    const first = playOut(createFishingGaugeState("catfish", seededRandom(77)), chaseFish, seededRandom(77));
-    const second = playOut(createFishingGaugeState("catfish", seededRandom(77)), chaseFish, seededRandom(77));
+    const first = playOut(createFishingGaugeState("catfish", mulberry32(77)), chaseFish, mulberry32(77));
+    const second = playOut(createFishingGaugeState("catfish", mulberry32(77)), chaseFish, mulberry32(77));
     expect(second).toEqual(first);
   });
 });
@@ -122,7 +122,7 @@ describe("Fishing skill", () => {
     const rate = (level: number) => {
       let landed = 0;
       for (let seed = 1; seed <= 60; seed += 1) {
-        const random = seededRandom(seed);
+        const random = mulberry32(seed);
         const end = playOut(createFishingGaugeState("catfish", random, level), (state) => {
           const centre = state.barPos + state.barSpan / 2;
           return centre < state.fishPos + FISH_MARKER_SPAN / 2 - (Math.floor(state.elapsedMs / 180) % 2 === 0 ? 0.04 : -0.04);

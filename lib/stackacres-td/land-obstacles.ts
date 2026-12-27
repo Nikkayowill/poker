@@ -5,7 +5,7 @@
 
 import type { LandObstacle } from "@/lib/stackacres/land-clearing";
 import { type WorldRect } from "@/lib/stackacres/world";
-import { seededRandom } from "@/lib/stackacres/random";
+import { mulberry32 } from "@/lib/seeded-random";
 import { tileKey } from "./movement";
 
 interface Tile {
@@ -108,7 +108,7 @@ export function dealLandObstacles(
   const last = SPACINGS[SPACINGS.length - 1];
 
   for (const spacing of SPACINGS) {
-    const random = seededRandom(seed);
+    const random = mulberry32(seed);
     const shuffled = [...tiles];
     for (let i = shuffled.length - 1; i > 0; i -= 1) {
       const j = Math.floor(random() * (i + 1));

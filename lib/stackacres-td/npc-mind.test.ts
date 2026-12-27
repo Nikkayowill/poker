@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { CATCH_UP, Mind, pickChat, type Frame, type Look, type Temperament } from "./npc-mind";
 import { type Pose } from "./npc-routine";
-import { seededRandom } from "../stackacres/random";
+import { mulberry32 } from "@/lib/seeded-random";
 
 const TEMPER: Temperament = { react: [300, 300], attention: [3000, 3000], fidget: [4000, 4000], chatty: 1, tempo: 1 };
 const FRAME_MS = 16;
@@ -25,7 +25,7 @@ interface Sim {
 }
 
 function sim(day: Day, temper: Temperament = TEMPER, seed = 1): Sim {
-  const mind = new Mind(temper, seededRandom(seed));
+  const mind = new Mind(temper, mulberry32(seed));
   const state: Sim = {
     mind,
     now: 0,

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "../stackacres/random";
+import { mulberry32 } from "@/lib/seeded-random";
 import { TownTalk, type Moment } from "./town-talk";
 
 const moment = (over: Partial<Moment> = {}): Moment => ({ hour: 10, day: 3, nearby: [], farmerNear: false, metToday: 0, ...over });
-const talk = (seed = 1) => new TownTalk(seededRandom(seed));
+const talk = (seed = 1) => new TownTalk(mulberry32(seed));
 const words = (chat: { lines: { text: string }[] } | null) => (chat ? chat.lines.map((l) => l.text).join(" | ") : "");
 
 describe("town talk", () => {

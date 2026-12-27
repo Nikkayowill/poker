@@ -3,7 +3,7 @@
  * bottom of the earning ladder on purpose.
  */
 
-import { hashText } from "./random";
+import { hashString } from "@/lib/seeded-random";
 import type { MachineKind } from "./machines";
 import { RECIPE_CATALOGUE, type RecipeId } from "./recipes";
 import type { StoryEvent } from "./story/events";
@@ -120,7 +120,7 @@ export function drawFarmBoardSlot(
 ): FarmBoardEntry | null {
   const candidates = eligibleFarmBoardEntries(facts).filter((entry) => entry.slot === slot);
   if (candidates.length === 0) return null;
-  return candidates[hashText(`${profileId}:${periodStart}:${slot}`) % candidates.length];
+  return candidates[hashString(`${profileId}:${periodStart}:${slot}`) % candidates.length];
 }
 
 export function drawFarmBoardCodes(

@@ -1,10 +1,7 @@
 /** LEGACY wheat plots. They live in `homestead_wheat_plots`, which the harvest sweep must never reach. */
 
-export const WHEAT_SEED_COST = 3;
 export const WHEAT_DURATION_MS = 5 * 60 * 1000;
 export const WHEAT_YIELD_QUANTITY = 4;
-
-export const WHEAT_PLOT_CAP = 3;
 
 export interface StackAcresWheatPlotRow {
   id: string;

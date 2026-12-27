@@ -1,11 +1,10 @@
 /** Where a person on the farm is at any moment of the day, worked out from the clock. */
 
-import { hashText, seededRandom } from "../stackacres/random";
+import { hashString, mulberry32 } from "@/lib/seeded-random";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
 import { findPath, type Grid, type Point } from "./movement";
 
-export { seededRandom };
 
 export type Dir = "down" | "up" | "left" | "right";
 
@@ -171,7 +170,7 @@ function travelLegs(areas: Record<string, AreaMap>, fromArea: string, from: Poin
 }
 
 export function daySeed(name: string, day: number): number {
-  return hashText(`${name}:${day}`);
+  return hashString(`${name}:${day}`);
 }
 
 function visitOrder(count: number, random: (() => number) | null): number[] {
@@ -278,7 +277,7 @@ function stepPose(step: StepPlan, ms: number): Pose {
 }
 
 export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false, revival?: RevivalStages): DayPlan {
-  const random = seed === undefined ? null : seededRandom(seed);
+  const random = seed === undefined ? null : mulberry32(seed);
   const steps = [...stepsFor(routine, day, rainy, revival)].sort((a, b) => a.hour - b.hour);
   if (steps.length === 0) throw new Error("a routine needs at least one step");
   for (const step of steps) {

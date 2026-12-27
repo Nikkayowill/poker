@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "../stackacres/random";
+import { mulberry32 } from "@/lib/seeded-random";
 import { StoreAnnouncer, type StoreState } from "./store-announcements";
 
 const state = (over: Partial<StoreState> = {}): StoreState => ({ hour: 11, day: 3, open: true, shoppers: 8, impatient: 0, delivered: false, ...over });
-const announcer = (seed = 1) => new StoreAnnouncer(seededRandom(seed));
+const announcer = (seed = 1) => new StoreAnnouncer(mulberry32(seed));
 
 describe("the grocery's speaker", () => {
   it("opens the day once, and closes it with a warning and a last call, once each", () => {

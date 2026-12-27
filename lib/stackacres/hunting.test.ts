@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "./random";
+import { mulberry32 } from "@/lib/seeded-random";
 import { NO_SKILL_XP, xpForLevel } from "./skills";
 import {
   HUNTING_XP,
@@ -16,19 +16,19 @@ import {
 
 describe("rollSighting", () => {
   it("never turns up a boar for a hunter with only the bow", () => {
-    const random = seededRandom(11);
+    const random = mulberry32(11);
     for (let i = 0; i < 400; i += 1) expect(rollSighting("bow", random).species).not.toBe("boar");
   });
 
   it("opens the woods to boar once the Longbow is in hand", () => {
-    const random = seededRandom(12);
+    const random = mulberry32(12);
     const seen = new Set<string>();
     for (let i = 0; i < 600; i += 1) seen.add(rollSighting("longbow", random).species);
     expect(seen.has("boar")).toBe(true);
   });
 
   it("replays exactly from a seed", () => {
-    expect(rollSighting("longbow", seededRandom(5))).toEqual(rollSighting("longbow", seededRandom(5)));
+    expect(rollSighting("longbow", mulberry32(5))).toEqual(rollSighting("longbow", mulberry32(5)));
   });
 });
 

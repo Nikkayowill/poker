@@ -12,7 +12,6 @@ import {
   daySeed,
   planDay,
   poseOn,
-  seededRandom,
   stationNameOn,
   type AreaMap,
   type AreaSpecForRoutines,
@@ -22,6 +21,7 @@ import {
 } from "@/lib/stackacres-td/npc-routine";
 import { NPC_ROUTINES, NPC_TEMPERAMENTS, scheduleFor, type FarmSchedule } from "@/lib/stackacres-td/npc-schedules";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
+import { mulberry32 } from "@/lib/seeded-random";
 
 /** The NPC sheets' four-frame walk was timed for this pace. */
 const WALK_TIMED_FOR = 40;
@@ -128,7 +128,7 @@ export class NpcWalkers {
   private greetedAt = new Map<string, number>();
   /** The current farm day, used to keep all NPC improvisation reproducible. */
   private mindDay: number | null = null;
-  private socialRandom = seededRandom(0);
+  private socialRandom = mulberry32(0);
   /** What the townsfolk say when they have no written lines: made up from the moment (town-talk.ts). */
   private townTalk = new TownTalk(() => this.socialRandom());
   private passedAt = new Map<string, number>();
@@ -145,7 +145,7 @@ export class NpcWalkers {
     if (this.mindDay === day) return;
     this.mindDay = day;
     this.minds.clear();
-    this.socialRandom = seededRandom(daySeed("npc-social", day));
+    this.socialRandom = mulberry32(daySeed("npc-social", day));
     this.townTalk.setDay(day);
   }
 
@@ -344,7 +344,7 @@ export class NpcWalkers {
       // A character gets a private stream, so adding another NPC cannot shift
       // Ray's fidgets or chore pauses. The same farm day therefore feels
       // consistent after reload while remaining different tomorrow.
-      mind = new Mind(NPC_TEMPERAMENTS[name], seededRandom(daySeed(`${name}:mind`, day)));
+      mind = new Mind(NPC_TEMPERAMENTS[name], mulberry32(daySeed(`${name}:mind`, day)));
       this.minds.set(name, mind);
     }
     return mind;

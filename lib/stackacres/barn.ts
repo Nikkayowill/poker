@@ -3,7 +3,7 @@
  * count, so nothing runs while the player is away.
  */
 
-import { hashText } from "./random";
+import { hashString } from "@/lib/seeded-random";
 import { isLivestock, type StackAcresStock } from "./catalogue";
 import { stackacresExchangeDay } from "./exchange";
 import type { StackAcresUnitRow } from "./units";
@@ -64,7 +64,7 @@ const NAME_POOLS: Readonly<Record<string, readonly string[]>> = {
 export function animalNameFor(unitId: string, stock: StackAcresStock): string {
   const pool = NAME_POOLS[stock];
   if (!pool || !isLivestock(stock)) return "";
-  return pool[hashText(unitId) % pool.length];
+  return pool[hashString(unitId) % pool.length];
 }
 
 export interface AnimalCare {

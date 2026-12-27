@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "./random";
+import { mulberry32 } from "@/lib/seeded-random";
 import {
   ALERT_MAX,
   abandonStalk,
@@ -34,7 +34,7 @@ function stalk(
 
 function resting(at: WorldPoint): HuntProximityState {
   return {
-    ...createHuntProximityState("deer", "bow", ORIGIN, seededRandom(4)),
+    ...createHuntProximityState("deer", "bow", ORIGIN, mulberry32(4)),
     quarry: at,
     quarryTarget: at,
     quarryMode: "resting",
@@ -45,19 +45,19 @@ function resting(at: WorldPoint): HuntProximityState {
 describe("stepHuntProximity", () => {
   it("moves to inRange once the player closes within focusRadius of a stationary quarry", () => {
     const state = resting({ x: 20, y: 0 });
-    const stepped = stepHuntProximity(state, FRAME_MS, { x: 0, y: 0 }, seededRandom(5));
+    const stepped = stepHuntProximity(state, FRAME_MS, { x: 0, y: 0 }, mulberry32(5));
     expect(inFocusRange(stepped)).toBe(true);
     expect(stepped.phase).toBe("inRange");
   });
 
   it("never adds alert on top of the base clock while the quarry is moving (green light)", () => {
     const moving: HuntProximityState = {
-      ...createHuntProximityState("boar", "bow", ORIGIN, seededRandom(3)),
+      ...createHuntProximityState("boar", "bow", ORIGIN, mulberry32(3)),
       quarry: { x: 200, y: 0 },
       quarryTarget: { x: 500, y: 0 },
       quarryMode: "moving",
     };
-    const random = seededRandom(3);
+    const random = mulberry32(3);
     let current = moving;
     let previousAlert = current.alertMeter;
     const baselinePerFrame = quarryProfile("boar").warinessPerSec * ALERT_MAX * (FRAME_MS / 1000);
@@ -70,39 +70,39 @@ describe("stepHuntProximity", () => {
 
   it("builds alert faster from a fast approach on a resting, watching quarry than a slow one (red light)", () => {
     const at: WorldPoint = { x: 60, y: 0 };
-    const patient = stalk(resting(at), () => ({ x: 40, y: 0 }), seededRandom(5), 60);
-    const rushed = stalk(resting(at), () => ({ x: 55, y: 0 }), seededRandom(5), 60);
+    const patient = stalk(resting(at), () => ({ x: 40, y: 0 }), mulberry32(5), 60);
+    const rushed = stalk(resting(at), () => ({ x: 55, y: 0 }), mulberry32(5), 60);
     expect(rushed.alertMeter).toBeGreaterThan(patient.alertMeter);
   });
 
   it("fills the meter faster inside the close zone", () => {
-    const far = stepHuntProximity(resting({ x: CLOSE_ZONE + 20, y: 0 }), FRAME_MS, ORIGIN, seededRandom(9));
-    const near = stepHuntProximity(resting({ x: CLOSE_ZONE - 10, y: 0 }), FRAME_MS, ORIGIN, seededRandom(9));
+    const far = stepHuntProximity(resting({ x: CLOSE_ZONE + 20, y: 0 }), FRAME_MS, ORIGIN, mulberry32(9));
+    const near = stepHuntProximity(resting({ x: CLOSE_ZONE - 10, y: 0 }), FRAME_MS, ORIGIN, mulberry32(9));
     expect(near.alertMeter / far.alertMeter).toBeCloseTo(CLOSE_ZONE_WARINESS, 5);
   });
 
   it("lets a skilled hunter stay quiet: a smaller notice radius and a slower meter", () => {
     expect(noticeRadius(10)).toBeLessThan(noticeRadius(0));
     const at: WorldPoint = { x: 80, y: 0 };
-    const novice = stepHuntProximity(resting(at), FRAME_MS, ORIGIN, seededRandom(9));
+    const novice = stepHuntProximity(resting(at), FRAME_MS, ORIGIN, mulberry32(9));
     const expert = stepHuntProximity(
       { ...resting(at), level: 10 },
       FRAME_MS,
       ORIGIN,
-      seededRandom(9),
+      mulberry32(9),
     );
     expect(expert.alertMeter).toBeLessThan(novice.alertMeter);
   });
 
   it("freezes the whole stalk while the ring is up", () => {
     const aiming: HuntProximityState = { ...resting({ x: 10, y: 0 }), phase: "aiming" };
-    expect(stepHuntProximity(aiming, FRAME_MS, { x: 90, y: 90 }, seededRandom(1))).toBe(aiming);
+    expect(stepHuntProximity(aiming, FRAME_MS, { x: 90, y: 90 }, mulberry32(1))).toBe(aiming);
   });
 });
 
 describe("beginAim and finishAim", () => {
   it("is a no-op while only stalking, so a tap too early costs nothing", () => {
-    const state = createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1));
+    const state = createHuntProximityState("rabbit", "bow", ORIGIN, mulberry32(1));
     expect(beginAim(state)).toBe(state);
   });
 
@@ -120,7 +120,7 @@ describe("beginAim and finishAim", () => {
   });
 
   it("only settles a ring that is actually up", () => {
-    const stalking = createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1));
+    const stalking = createHuntProximityState("rabbit", "bow", ORIGIN, mulberry32(1));
     expect(finishAim(stalking, true)).toBe(stalking);
   });
 });
@@ -128,7 +128,7 @@ describe("beginAim and finishAim", () => {
 describe("abandonStalk", () => {
   it("does not disturb an already-resolved stalk", () => {
     const bagged: HuntProximityState = {
-      ...createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1)),
+      ...createHuntProximityState("rabbit", "bow", ORIGIN, mulberry32(1)),
       phase: "bagged",
     };
     expect(abandonStalk(bagged)).toBe(bagged);

@@ -1,6 +1,6 @@
 /** StackAcres as a place: which district a stock kind belongs to, and where its units stand. */
 
-import { hashText, seededRandom, type Random } from "./random";
+import { hashString, mulberry32 } from "@/lib/seeded-random";
 import { STACKACRES_STOCK, type StackAcresStock } from "./catalogue";
 import { type ZoneId } from "./zones";
 import { soilSlotSpot, type SoilMap } from "./soil";
@@ -79,7 +79,7 @@ export function growAreaInterior(zone: ZoneId): WorldRect {
   return { x: area.x + 12, y: area.y + 30, width: area.width - 24, height: area.height - 42 };
 }
 
-function pointWithin(bounds: WorldRect, random: Random): WorldPoint {
+function pointWithin(bounds: WorldRect, random: () => number): WorldPoint {
   return {
     x: bounds.x + random() * bounds.width,
     y: bounds.y + random() * bounds.height,
@@ -103,7 +103,7 @@ export function cropSpot(zone: ZoneId, unitId: string, placement?: CropPlacement
     const at = soilSlotSpot(placement.soil, placement.slot);
     if (at) return at;
   }
-  const random = seededRandom(hashText(unitId));
+  const random = mulberry32(hashString(unitId));
   if (zone === "farmstead") return pointWithin(CROP_FIELD_BEDS, random);
   return pointWithin(growAreaInterior(zone), random);
 }

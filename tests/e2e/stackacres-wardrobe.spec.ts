@@ -134,7 +134,8 @@ test("a first visit offers make your farmer once", async ({ context, page }) => 
   await openFarm(context, page, "?farmer=1");
   const sheet = page.getByRole("dialog", { name: "Make your farmer" });
   await expect(sheet).toBeVisible({ timeout: 15_000 });
-  await sheet.getByRole("button", { name: "Keep this farmer" }).click();
+  await expect(sheet.getByRole("button", { name: "Undo changes" })).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Start farming" }).click();
   await expect(sheet).toBeHidden({ timeout: 10_000 });
   const saved = await context.request.get("/api/stackacres/wardrobe");
   expect(((await saved.json()) as { chosen: boolean }).chosen).toBe(true);

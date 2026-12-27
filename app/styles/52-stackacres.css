@@ -4881,7 +4881,13 @@
   .sa-wardrobe-picker .sa-store-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .sa-wardrobe-picker .sa-store-tabs::-webkit-scrollbar { display: none; }
   .sa-wardrobe-choice { min-width: 72px; min-height: 40px; padding: 4px 10px; }
-  .sa-wardrobe-panel { padding-bottom: 56px; }
+  .sa-wardrobe-panel { padding: 4px 4px 8px; }
+  .sa-wardrobe-picker .sa-store-tabs { margin-top: 4px; }
+  .sa-wardrobe-stage { margin-top: 4px; }
+  .sa-wardrobe-label { margin: 4px 0 0; }
+  .sa-wardrobe-swatches { margin-top: 5px; }
+  .sa-wardrobe-foot { padding: 4px 12px 0; }
+  .sa-wardrobe-foot .sa-cta { margin-top: 0; min-height: 44px; }
 }
 
 /* ---- the intro slot (stackacres-intro.tsx, lib/stackacres/intro.ts): opening movie ---- */

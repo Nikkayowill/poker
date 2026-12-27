@@ -14,7 +14,9 @@
     "skin-light",
     "skin-tan",
     "skin-olive",
-    "skin-deep"
+    "skin-deep",
+    "skin-brown",
+    "skin-dark"
    ],
    "price": null
   },
@@ -397,6 +399,16 @@
    "id": "cloth-brown-dull",
    "label": "Brown Dull",
    "swatch": "#8a7560"
+  },
+  "skin-brown": {
+   "id": "skin-brown",
+   "label": "Brown",
+   "swatch": "#8f5b3e"
+  },
+  "skin-dark": {
+   "id": "skin-dark",
+   "label": "Dark",
+   "swatch": "#664033"
   }
  },
  "defaultLook": {

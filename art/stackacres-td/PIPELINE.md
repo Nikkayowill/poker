@@ -21,6 +21,9 @@ character rig remains a source for `areas/rig/export.py`; it is separate from
 the current LimeZu character generator. Do not remove a loaded asset without
 tracing its Phaser preload and area JSON.
 
+Run `python3 -I art/stackacres-td/limezu/deep_skins.py .` after `characters.py`, which empties the
+wardrobe folder. It adds the two darkest skin tones, which the pack does not draw.
+
 Run `python3 -I art/stackacres-td/limezu/farmyard.py .` once after a fresh
 `homestead.py` export with the town atlas in place, before `overview.py`.
 It finishes the yard, repairs the pier sprite and writes matching client

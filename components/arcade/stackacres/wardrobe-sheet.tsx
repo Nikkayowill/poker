@@ -326,9 +326,9 @@ export function WardrobeSheet({
           </p>
         )}
         <footer className="sa-wardrobe-foot">
-          {first && (
-            <button type="button" className="sa-wardrobe-link" disabled={busy} onClick={() => void run(() => onSave(state.look), onClose)}>
-              Keep this farmer
+          {first && !sameLook(look, state.look) && (
+            <button type="button" className="sa-wardrobe-link" disabled={busy} onClick={() => setLook(state.look)}>
+              Undo changes
             </button>
           )}
           {first && note && (

@@ -1,39 +1,7 @@
-/**
- * Blockudoku: the board rules on their own, no wager and no storage.
- *
- * Same split as lib/arcade/puzzles/minesweeper.ts and lib/arcade/ante-up-
- * minesweeper.ts -- this file is only the puzzle, lib/arcade/ante-up-
- * blockudoku.ts is the wager on top of it.
- *
- * Two things here are load-bearing and easy to undo by accident:
- *
- * 1. **The draw stream is resumable, not restartable.** A round redraws its
- *    3-piece inventory every time all three slots empty out, which can happen
- *    any number of times in one game. `mulberry32(seed)` always starts the
- *    same sequence from the top, so if every draw re-seeded from it the
- *    second refill would hand back the exact same three pieces as the first.
- *    `rngState` carries the PRNG's own accumulator forward across draws (via
- *    `mulberry32Step`, the resumable form `lib/seeded-random.ts` documents for
- *    exactly this case), so the whole game is still reproducible from the
- *    starting seed while never repeating a draw.
- *
- * 2. **`rngState` must never reach the browser while a round is live.** It is
- *    the seed for every piece not yet drawn; a client holding it could predict
- *    its own next inventory. `blockudokuView` is the only shape that may cross
- *    the wire, same rule minesweeper's mine positions follow.
- *
- * 3. **A wagered refill mixes in fresh entropy.** The pieces already dealt say
- *    enough about a 32-bit accumulator to recover it and read every later
- *    deal. `placeBlockudokuPiece` takes an `entropy` the server draws from its
- *    CSPRNG, XORed in before a refill, so nothing seen so far predicts the
- *    next three. Left at 0 the stream is still fully reproducible for tests.
- */
-
 import { mulberry32Step } from "@/lib/seeded-random";
 
 export type BlockudokuRoundStatus = "active" | "over";
 
-/** Why a placement cannot be made, or null if it can. */
 export type BlockudokuMoveProblem =
   | "finished"
   | "invalid-slot"
@@ -45,23 +13,15 @@ export type BlockudokuClearGroupKind = "row" | "column" | "box";
 
 export interface BlockudokuClearGroup {
   readonly kind: BlockudokuClearGroupKind;
-  /** Zero-based row, column, or 3x3 box index. */
   readonly index: number;
   readonly cells: readonly number[];
 }
 
 export interface BlockudokuShape {
   readonly id: string;
-  /** Offsets from an anchor cell, [row, col]. No rotation: a shape is always played as drawn. */
   readonly cells: readonly (readonly [number, number])[];
 }
 
-/**
- * The classic set: single block up through the four-cell tetrominoes, the
- * same family a classic block-puzzle deals. With no five-or-more piece a
- * careful player can nearly always dig out of a crowded board. Casual plays
- * this set, and so does any round stored before piece sets existed.
- */
 export const BLOCKUDOKU_SHAPES: readonly BlockudokuShape[] = [
   { id: "single", cells: [[0, 0]] },
   { id: "domino-h", cells: [[0, 0], [0, 1]] },
@@ -82,7 +42,6 @@ export const BLOCKUDOKU_SHAPES: readonly BlockudokuShape[] = [
   { id: "tetromino-j", cells: [[0, 1], [1, 1], [2, 1], [2, 0]] },
 ];
 
-/** Five-cell straights and long Ls. They need a clear run of five, which a messy board stops having. */
 const BIG_SHAPES: readonly BlockudokuShape[] = [
   { id: "pentomino-i-h", cells: [[0, 0], [0, 1], [0, 2], [0, 3], [0, 4]] },
   { id: "pentomino-i-v", cells: [[0, 0], [1, 0], [2, 0], [3, 0], [4, 0]] },
@@ -92,7 +51,6 @@ const BIG_SHAPES: readonly BlockudokuShape[] = [
   { id: "pentomino-j-h", cells: [[0, 3], [1, 0], [1, 1], [1, 2], [1, 3]] },
 ];
 
-/** The awkward pieces real Blockudoku deals, each wanting a clean 3x3 footprint. */
 const AWKWARD_SHAPES: readonly BlockudokuShape[] = [
   { id: "corner-1", cells: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2]] },
   { id: "corner-2", cells: [[0, 0], [0, 1], [0, 2], [1, 0], [2, 0]] },
@@ -105,22 +63,12 @@ const AWKWARD_SHAPES: readonly BlockudokuShape[] = [
   { id: "big-t-left", cells: [[0, 2], [1, 2], [2, 2], [1, 0], [1, 1]] },
 ];
 
-/** Expert only: the U needs a notch to sit in, and the full 3x3 block needs an empty box. */
 const EXPERT_SHAPES: readonly BlockudokuShape[] = [
   { id: "u-up", cells: [[0, 0], [0, 2], [1, 0], [1, 1], [1, 2]] },
   { id: "u-down", cells: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 2]] },
   { id: "square-3", cells: [[0, 0], [0, 1], [0, 2], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]] },
 ];
 
-/**
- * Which pieces a round deals from, each drawn with equal odds. Classic is the
- * original set. Big adds the five-cell straights and long Ls plus the 3x3
- * corners, crosses and big Ts. Expert adds the Us and the full 3x3 block,
- * which is where a jam becomes a real risk even for careful play. Master is
- * expert without the single and the dominoes, so there is no small piece to
- * patch a gap with. The tiers pick one each (lib/arcade/ante-up-blockudoku.ts);
- * blockudoku.sim.test.ts has the numbers behind that choice.
- */
 export type BlockudokuPieceSet = "classic" | "big" | "expert" | "master";
 
 export const BLOCKUDOKU_PIECE_SETS: Readonly<Record<BlockudokuPieceSet, readonly BlockudokuShape[]>> = {
@@ -139,31 +87,23 @@ export const GRID_SIDE = 9;
 export const GRID_CELLS = GRID_SIDE * GRID_SIDE;
 export const INVENTORY_SIZE = 3;
 
-/** One point per cell placed -- the baseline every piece earns just for fitting. */
 const PLACEMENT_POINT_PER_CELL = 1;
 
-/** Per line/region cleared, before the escalation below. */
 const CLEAR_BONUS_PER_LINE = 18;
-/** Familiar reward for continuing a successful clear streak. */
 const STREAK_BONUS_PER_MOVE = 9;
 
 export interface BlockudokuRound {
-  /** GRID_CELLS entries, row-major: index = row * GRID_SIDE + col. 0 empty, 1 occupied. */
   board: number[];
-  /** Always 3 slots. null marks a slot already played, empty until the next refill. */
   inventory: (BlockudokuShape | null)[];
   score: number;
-  /** Consecutive moves that have cleared at least one group. */
   streak?: number;
-  /** Groups cleared by the latest move, for feedback and animation. */
   lastClearGroups?: readonly BlockudokuClearGroup[];
   status: BlockudokuRoundStatus;
-  /** The PRNG's own accumulator, carried forward so a refill never repeats a past draw. See the file header. */
+  /** Never sent to the client: it predicts every later piece. */
   rngState: number;
-  /** Which pieces refills draw from. Absent on rounds stored before sets existed, which read as classic. */
+  /** Absent on rounds stored before piece sets existed, which play "classic". */
   pieceSet?: BlockudokuPieceSet;
   moves: number;
-  /** Null until the first placement; the clock starts there, same as Minesweeper's first click. */
   startedAt: string | null;
   endedAt: string | null;
 }
@@ -191,11 +131,7 @@ function drawInventory(
     state = drawn.nextState;
   }
 
-  // Harder sets deliberately contain more awkward pieces, but a refill should
-  // still present meaningful choices. Without this repair a random deal can
-  // contain three dead pieces even while the board has room for other pieces
-  // from that same difficulty set. Keep the original draw when it is fair; only
-  // replace dead slots when the tier has at least one shape that fits.
+  // Swap out pieces with nowhere to go while any shape still fits, so a refill cannot end the run.
   if (board) {
     const playable = shapes.filter((shape) => canPlaceAnywhere(board, shape));
     if (playable.length > 0) {
@@ -233,8 +169,7 @@ export function startBlockudokuRound(seed: number, pieceSet: BlockudokuPieceSet 
   };
 }
 
-/** Board indices a shape would occupy anchored at (row, col), or null if any cell falls off the grid. */
-function targetCells(
+export function targetCells(
   shape: BlockudokuShape,
   anchorRow: number,
   anchorCol: number,
@@ -249,7 +184,7 @@ function targetCells(
   return indices;
 }
 
-function canPlaceAt(
+export function canPlaceAt(
   board: readonly number[],
   shape: BlockudokuShape,
   anchorRow: number,
@@ -260,7 +195,7 @@ function canPlaceAt(
   return indices.every((index) => board[index] === 0);
 }
 
-function canPlaceAnywhere(board: readonly number[], shape: BlockudokuShape): boolean {
+export function canPlaceAnywhere(board: readonly number[], shape: BlockudokuShape): boolean {
   for (let row = 0; row < GRID_SIDE; row += 1) {
     for (let col = 0; col < GRID_SIDE; col += 1) {
       if (canPlaceAt(board, shape, row, col)) return true;
@@ -309,13 +244,6 @@ function regionIndices(regionRow: number, regionCol: number): number[] {
   return out;
 }
 
-/**
- * Every full row, column and 3x3 region clears at once. A cell shared by two
- * of them (a row and a region both full through the same corner) is cleared
- * once, since it is one cell, but each line/region it belonged to still
- * counts toward `linesCleared` -- the bonus is for how many lines came down
- * together, not how many cells were emptied.
- */
 function clearCompletedLines(board: readonly number[]): { board: number[]; groups: BlockudokuClearGroup[] } {
   const toClear = new Set<number>();
   const groups: BlockudokuClearGroup[] = [];
@@ -349,18 +277,11 @@ function clearCompletedLines(board: readonly number[]): { board: number[]; group
   return { board: next, groups };
 }
 
-/**
- * Triangular escalation, so clearing several lines in one placement pays more
- * than clearing them one at a time would: 1 line is 18, 2 at once is 54 (not
- * 36), 3 at once is 108 (not 54). Rewards setting up a multi-clear on
- * purpose, the way the real game does.
- */
 function clearBonus(linesCleared: number): number {
   if (linesCleared <= 0) return 0;
   return (CLEAR_BONUS_PER_LINE * linesCleared * (linesCleared + 1)) / 2;
 }
 
-/** Places a piece, clears whatever it completes, and checks whether the resulting inventory can still move. */
 export function placeBlockudokuPiece(
   round: BlockudokuRound,
   slot: number,
@@ -388,6 +309,7 @@ export function placeBlockudokuPiece(
   let inventory = afterPlay;
   let rngState = round.rngState;
   if (inventory.every((entry) => entry === null)) {
+    // Fresh entropy on each refill, so knowing the seed does not reveal the pieces to come.
     const refill = drawInventory((rngState ^ entropy) >>> 0, round.pieceSet ?? "classic", board);
     inventory = refill.inventory;
     rngState = refill.nextState;
@@ -410,10 +332,6 @@ export function placeBlockudokuPiece(
   };
 }
 
-// Score-attack has no "lost" board state the way a mine or a jam does, so
-// giving up is the only way an attempt ends without hitting the target score
-// or the clock -- see the wager wrapper's resignAnteUpBlockudoku for the
-// payout consequence.
 export function resignBlockudokuRound(round: BlockudokuRound, now: Date): BlockudokuRound {
   if (round.status !== "active") return round;
   return {
@@ -436,7 +354,6 @@ export interface BlockudokuView {
   endedAt: string | null;
 }
 
-/** The only shape that may cross the wire; see the file header on why `rngState` never does. */
 export function blockudokuView(round: BlockudokuRound): BlockudokuView {
   return {
     board: round.board,
@@ -449,11 +366,4 @@ export function blockudokuView(round: BlockudokuRound): BlockudokuView {
     startedAt: round.startedAt,
     endedAt: round.endedAt,
   };
-}
-
-/** Milliseconds from the first placement to the last, or to `now` while live. */
-export function blockudokuElapsedMs(round: BlockudokuRound, now: Date): number {
-  if (!round.startedAt) return 0;
-  const end = round.endedAt ? Date.parse(round.endedAt) : now.getTime();
-  return Math.max(0, end - Date.parse(round.startedAt));
 }

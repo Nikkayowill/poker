@@ -1,30 +1,5 @@
 import "server-only";
 
-/**
- * Every word Daily Word Stack will accept as a guess.
- *
- * `server-only`, and that import is load-bearing rather than decorative:
- * this list is the shape of the answer space, and a browser holding it
- * could filter it against the tiles already shown and solve any board in
- * two guesses. Nothing under lib/arcade/puzzles imports this except the
- * service.
- *
- * Derived from the system word list (/usr/share/dict/words), keeping only
- * entries that are five letters and lowercase in the source (a capitalised
- * entry there is a proper noun, not a legal guess). That leaves 15012
- * words, in the same range as the game this is modelled on (~13k), which
- * matters for feel: too small a dictionary rejects real words a player has
- * every right to try, and a rejection reads as a bug rather than a rule.
- *
- * Guesses are wide; ANSWERS (word-stack-answers.ts) is narrow and
- * hand-picked. A player may guess an obscure word but must never be asked
- * for one.
- *
- * A short blocklist of slurs and crude terms is filtered out at generation
- * time. It isn't exhaustive and can't be: treat it as a floor, not a
- * guarantee, and extend it if something gets through.
- */
-
 const ALLOWED = `
   aahed aalii aargh aaron abaca abaci aback abada abaff abaft abaka abamp aband abase abash
   abask abate abaue abave abaze abbas abbes abbey abbot abdal abdat abdom abeam abear abede
@@ -1029,7 +1004,6 @@ const ALLOWED = `
   zoris zorro zowie zucco zudda zulus zunis zygal zygon zymes zymic zymin
 `;
 
-/** A Set, not an array: this is only ever asked "is this word in you?". */
 export const WORD_STACK_ALLOWED_GUESSES: ReadonlySet<string> = new Set(ALLOWED.trim().split(/\s+/));
 
 export function isAllowedWordStackGuess(word: string): boolean {

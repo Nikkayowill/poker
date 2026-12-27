@@ -1,71 +1,24 @@
-/**
- * Memory Match: pair the card backs against the clock.
- *
- * Sixteen cards face down in a four-by-four grid, eight matching ranks. Turn
- * two: a pair stays up, anything else goes back over. Pure and clock-free like
- * the rest of lib/arcade/puzzles: the shuffle comes in as a `randomInt` and
- * the time comes in as a `Date`.
- *
- * The layout is dealt per player, not per day. Every other daily here gives
- * everybody the same board, and that is the point of them: "Word Stack 128
- * 4/6" only means something because word 128 was the same word for everyone.
- * Memory is the one puzzle where a shared board would destroy the game
- * rather than make it. The whole test is whether *you* remember where a card
- * was, so a layout anyone could be told in advance is not a harder or easier
- * puzzle, it is no puzzle at all, and a single screenshot in a group chat
- * would end it for everybody.
- *
- * So the board is shuffled per attempt and what is compared is the score:
- * everyone gets the same size grid, the same eight ranks and one attempt a
- * day, and posts their time and their turn count. That is a fair contest over
- * a fair board, which is what the shared-daily rule was actually protecting.
- *
- * The face-down cards are genuinely face down: `toAnteUpMemorySnapshot` sends
- * `null` for every tile that is neither matched nor currently turned over.
- * Not a card marked hidden, no card at all. A client that held the layout
- * could win in eight turns every time, and the score is the only thing this
- * game produces.
- */
-
 import type { RandomInt } from "@/lib/game/deck";
 import type { Card, Rank } from "@/lib/game/types";
 
-/** Eight pairs, sixteen tiles, a four-by-four grid. Fits a phone without scrolling. */
 export const MEMORY_PAIRS = 8;
-export const MEMORY_TILES = MEMORY_PAIRS * 2;
-export const MEMORY_COLUMNS = 4;
 
-/** The biggest board a big stake deals: fifteen pairs, six by five. */
 export const MEMORY_MAX_PAIRS = 15;
 export const MEMORY_MAX_TILES = MEMORY_MAX_PAIRS * 2;
 
-/**
- * The ranks in play, high first. The standard board uses the top eight,
- * because high cards are the ones a player can tell apart at a glance.
- * Bigger boards reach further down.
- */
 export const MEMORY_RANKS: readonly Rank[] = ["A", "K", "Q", "J", "10", "9", "8", "7", "6", "5", "4", "3", "2"];
 
-/**
- * Grid columns for a board of this many pairs. Bigger boards go wider rather
- * than taller so they still fit a phone screen.
- */
 export function memoryColumnsFor(pairs: number): number {
   if (pairs <= 8) return 4;
   if (pairs <= 10) return 5;
   return 6;
 }
 
-/** How many pairs a round holds. Read off the tiles, so old 16-tile rounds need no new field. */
 export function memoryPairsOf(round: Pick<MemoryRound, "tiles">): number {
   return round.tiles.length / 2;
 }
 
-/**
- * Whether two tiles pair off. By rank, until a board has more pairs than
- * there are ranks: then each rank can show up as a black pair and a red pair,
- * so colour has to match too.
- */
+/** Past thirteen pairs a rank appears four times, so the colour has to match as well. */
 export function memoryTilesMatch(a: Card, b: Card, pairs: number): boolean {
   if (a.rank !== b.rank) return false;
   if (pairs <= MEMORY_RANKS.length) return true;
@@ -79,27 +32,15 @@ function isRed(card: Card): boolean {
 export type MemoryStatus = "playing" | "solved";
 
 export interface MemoryRound {
-  /** SECRET. Dropped by toAnteUpMemorySnapshot for every tile not already shown. */
   tiles: Card[];
-  /** Tile indices already paired off. Stays face up for the rest of the game. */
   matched: number[];
-  /** Tile indices currently turned over. At most two, and cleared by the next turn. */
   revealed: number[];
-  /** Completed turns: one per pair of cards turned over. The score. */
   turns: number;
   status: MemoryStatus;
   startedAt: string;
   finishedAt: string | null;
 }
 
-/**
- * A shuffled board.
- *
- * Up to thirteen pairs, the two copies of a rank are dealt in different suits
- * so the grid is pleasant to look at, and matching is by rank alone. Past
- * thirteen every rank is a black pair (spades and clubs) and the extra pairs
- * reuse the top ranks in red (hearts and diamonds); see memoryTilesMatch.
- */
 export function dealMemoryTiles(randomInt: RandomInt, pairs: number = MEMORY_PAIRS): Card[] {
   if (!Number.isInteger(pairs) || pairs < 2 || pairs > MEMORY_MAX_PAIRS) {
     throw new Error(`A memory board is 2 to ${MEMORY_MAX_PAIRS} pairs.`);
@@ -120,7 +61,6 @@ export function dealMemoryTiles(randomInt: RandomInt, pairs: number = MEMORY_PAI
           { rank, suit: "diamonds" as const },
         ]),
       ];
-  // Fisher-Yates, the same shuffle lib/game/deck.ts uses.
   for (let index = tiles.length - 1; index > 0; index -= 1) {
     const swapWith = randomInt(index + 1);
     [tiles[index], tiles[swapWith]] = [tiles[swapWith], tiles[index]];
@@ -143,39 +83,20 @@ export function startMemoryRound(tiles: Card[], now: Date): MemoryRound {
   };
 }
 
-/** A fresh, shuffled board. `makeDeck` is not used: this needs eight ranks twice, not fifty-two once. */
-export function dealMemoryRound(randomInt: RandomInt, now: Date, pairs: number = MEMORY_PAIRS): MemoryRound {
-  return startMemoryRound(dealMemoryTiles(randomInt, pairs), now);
-}
-
 export type MemoryFlipProblem = "finished" | "out-of-range" | "already-matched" | "already-up";
 
-/** Why a tile cannot be turned over, or null if it can. */
 export function memoryFlipProblem(round: MemoryRound, index: number): MemoryFlipProblem | null {
   if (round.status !== "playing") return "finished";
   if (!Number.isInteger(index) || index < 0 || index >= round.tiles.length) return "out-of-range";
   if (round.matched.includes(index)) return "already-matched";
-  // Turning the same card back over to "look again" would be a free peek
-  // that costs no turn: the one way to cheat a memory game.
+  // Re-flipping a card already up would be a free peek at the next one.
   if (round.revealed.includes(index)) return "already-up";
   return null;
 }
 
-/**
- * Turns a tile over.
- *
- * A pair of non-matching cards is left face up when the turn ends, so the
- * player can actually see what they got, and is swept away by the *next*
- * flip rather than by a timer. That matters: a timer would race a slow
- * connection and take the cards away before they had been rendered, which is
- * the difference between a memory game and a reflex test.
- *
- * Inert on an illegal flip rather than throwing; the service checks first.
- */
 export function flipMemoryTile(round: MemoryRound, index: number, now: Date): MemoryRound {
   if (memoryFlipProblem(round, index)) return round;
 
-  // Sweep a completed, unmatched turn before this one begins.
   const standing = round.revealed.length >= 2 ? [] : round.revealed;
   if (standing.includes(index)) return round;
 
@@ -186,7 +107,6 @@ export function flipMemoryTile(round: MemoryRound, index: number, now: Date): Me
   const turns = round.turns + 1;
 
   if (!memoryTilesMatch(round.tiles[first], round.tiles[second], memoryPairsOf(round))) {
-    // Left face up; the next flip clears them.
     return { ...round, revealed, turns };
   }
 
@@ -201,12 +121,4 @@ export function flipMemoryTile(round: MemoryRound, index: number, now: Date): Me
     finishedAt: solved ? now.toISOString() : null,
   };
 }
-
-/**
- * The fewest turns the board can be finished in from a cold start.
- *
- * Eight, one per pair, and it is unreachable without luck, which is the
- * point of showing it: it is what a perfect run would look like, not a target.
- */
-export const PERFECT_TURNS = MEMORY_PAIRS;
 

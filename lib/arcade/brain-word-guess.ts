@@ -1,47 +1,18 @@
-/**
- * Word Guess: a solo skill wager, or free practice, any time.
- *
- * Classic hangman -- guess letters, six wrong guesses and it's over -- on an
- * everyday word instead of "ML Hangman"'s AI/DSA vocabulary, so nobody needs
- * a CS background to play. Same shape as Memory Match / Lights Out: no
- * natural loss condition beyond the wrong-guess cap, which is the whole
- * reason wagering on it is possible; payout is a ladder keyed by how many
- * wrong guesses it took to solve, same idea as wagerMultiplierForTurns.
- *
- * Bigger stakes deal a run of several harder words that share one miss
- * budget. One word is too noisy to tell a strong player from a lucky one;
- * several in a row is not.
- */
-
 import { stakePressure, type StakePressure } from "@/lib/arcade/stake-pressure";
 
-export const MIN_ANTE_UP_WAGER = 500;
-
-/** Classic six -- one per limb of the drawing. Band 0's limit, and older runs'. */
-export const WORD_GUESS_MAX_MISSES = 6;
-
-/** English letters, most common first. */
 const LETTER_FREQUENCY = "etaoinshrdlcumwfgypbvkjxqz";
 
-/**
- * How hard a word is to hangman. Few distinct letters means each hit reveals
- * little and there is less to find, and rare letters are ones a player reaches
- * late. So: the mean frequency rank of its distinct letters, less 1.5 per
- * distinct letter. "jazz" scores high, "entertain" low.
- */
 export function wordGuessDifficulty(word: string): number {
   const letters = [...new Set(word)];
   const meanRank = letters.reduce((sum, letter) => sum + LETTER_FREQUENCY.indexOf(letter), 0) / letters.length;
   return meanRank - 1.5 * letters.length;
 }
 
-/** One payout rung: finish with at most `maxMisses` wrong guesses in total, cash out `multiplier`x. Best first. */
 export interface WordGuessRung {
   maxMisses: number;
   multiplier: number;
 }
 
-/** Per stake band: how many words, the easiest word it may deal, and the payout ladder. */
 export interface WordGuessBand {
   words: number;
   minDifficulty: number | null;
@@ -55,18 +26,6 @@ const rungs = (three: number, two: number, gain: number, floor: number): WordGue
   { maxMisses: floor, multiplier: 0.8 },
 ];
 
-/**
- * Calibration, share of runs that finish on a rung above 1x (misses shared across the run).
- * Players are simulated per word: at +z SD a player picks the letter a solver who knows
- * everyday words would pick with chance (z+1)/4, otherwise the most common English letter
- * that still fits the pattern. Targets: see stake-pressure.ts.
- *
- *   band            median  +1SD  +2SD  +3SD
- *   0: 1 word        61%    78%   94%   99%
- *   1: 2 words       21%    51%   86%   99%
- *   2: 3 words        3%    18%   62%   93%
- *   3: 4 words        0%     2%   21%   60%
- */
 export const WORD_GUESS_BANDS: Record<StakePressure, WordGuessBand> = {
   0: { words: 1, minDifficulty: null, ladder: rungs(1, 3, 4, 5) },
   1: { words: 2, minDifficulty: -1, ladder: rungs(2, 5, 7, 9) },
@@ -74,9 +33,9 @@ export const WORD_GUESS_BANDS: Record<StakePressure, WordGuessBand> = {
   3: { words: 4, minDifficulty: 0, ladder: rungs(3, 5, 7, 9) },
 };
 
+/** For runs stored before the ladder was copied onto them. */
 const LEGACY_LADDER = WORD_GUESS_BANDS[0].ladder;
 
-/** The miss count that ends a run: one past its last rung. */
 export function wordGuessMissCap(ladder: readonly WordGuessRung[]): number {
   return ladder[ladder.length - 1].maxMisses + 1;
 }
@@ -85,29 +44,21 @@ export type BrainWordGuessStatus = "active" | "won" | "lost";
 
 export interface BrainWordGuessAttempt {
   wager: number;
-  /** The stake band, fixed at open. Missing on older runs, which play as band 0. */
   pressure?: StakePressure;
-  /** Copied from the band at open. Missing on older runs, which pay on band 0's ladder. */
   ladder?: WordGuessRung[];
-  /** The word in play. */
   word: string;
-  /** Words still to come after this one. Missing on older, one-word runs. */
   queue?: string[];
-  /** Words already solved this run. */
   solved?: number;
-  /** Letters guessed on the word in play. */
   guessed: string[];
-  /** Wrong guesses across the whole run. */
   misses: number;
   status: BrainWordGuessStatus;
   startedAt: string;
   finishedAt: string | null;
 }
 
-/** `words` come from the server-only bank in brain-word-guess-words.ts, picked for this wager's band. */
-export function startBrainWordGuess(words: string | readonly string[], wager: number, now: Date): BrainWordGuessAttempt {
+export function startBrainWordGuess(words: readonly string[], wager: number, now: Date): BrainWordGuessAttempt {
   const pressure = stakePressure(wager);
-  const [word, ...queue] = typeof words === "string" ? [words] : words;
+  const [word, ...queue] = words;
   return {
     wager,
     pressure,
@@ -132,12 +83,10 @@ export function brainWordGuessProblem(attempt: BrainWordGuessAttempt, letter: st
   return null;
 }
 
-/** Win-only payout multiplier, keyed by wrong guesses taken across the run. */
 export function wagerMultiplierForMisses(misses: number, ladder: readonly WordGuessRung[] = LEGACY_LADDER): number {
   return ladder.find((rung) => misses <= rung.maxMisses)?.multiplier ?? 0;
 }
 
-/** Guesses one letter. Solving the last word wins; solving an earlier one deals the next; running out of misses forfeits. */
 export function guessBrainWordLetter(attempt: BrainWordGuessAttempt, letter: string, now: Date): BrainWordGuessAttempt {
   if (brainWordGuessProblem(attempt, letter)) return attempt;
 
@@ -175,21 +124,19 @@ export interface BrainWordGuessSnapshot {
   wager: number;
   version: number;
   status: BrainWordGuessStatus;
-  /** The word's own letters where guessed (or the game is over), an underscore elsewhere -- the word itself never leaves the server otherwise. */
   revealed: string[];
   length: number;
   guessed: string[];
   misses: number;
   maxMisses: number;
   ladder: WordGuessRung[];
-  /** Which word of the run is in play, from 1. */
   wordNumber: number;
   wordCount: number;
   payout: number;
-  /** Only present once the run is over, win or lose -- there is no reason to hide it any more, and a loss should show what the word was. */
   word: string | null;
 }
 
+/** The word goes out only once the run is over. */
 export function toBrainWordGuessSnapshot(
   attempt: BrainWordGuessAttempt,
   meta: { id: string; version: number },
@@ -197,7 +144,6 @@ export function toBrainWordGuessSnapshot(
   const over = attempt.status !== "active";
   const ladder = attempt.ladder ?? LEGACY_LADDER;
   const solved = attempt.solved ?? 0;
-  // A won run counts its last word as solved; show it as the word in play, not one past it.
   const wordNumber = attempt.status === "won" ? solved : solved + 1;
   return {
     id: meta.id,

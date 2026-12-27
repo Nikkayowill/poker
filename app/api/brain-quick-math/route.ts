@@ -1,8 +1,7 @@
-import { quickMathService } from "@/lib/server/brain-quick-math-service";
-import { createBrainStreakLobbyRoutes } from "@/lib/server/brain-streak-routes";
+import { brainStreakLobbyRoutes } from "@/lib/server/brain-streak-routes";
 
 export const runtime = "nodejs";
 
-const routes = createBrainStreakLobbyRoutes("brain-quick-math", quickMathService);
+const routes = brainStreakLobbyRoutes("quick-math");
 export const GET = routes.GET;
 export const POST = routes.POST;

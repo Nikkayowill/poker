@@ -3,37 +3,14 @@ import "server-only";
 import type { WordStackWordTier } from "./word-stack";
 import { WORD_STACK_ANSWERS } from "./word-stack-answers";
 
-/**
- * The harder words a big Word Stack stake plays instead of the shared daily word.
- *
- * `server-only` for the same reason as the answer list it reads: these are
- * future answers.
- *
- * Every word here is still from WORD_STACK_ANSWERS, so a hard board is never
- * an obscure word, only a tricky one. What makes a common word hard to solve
- * is mostly look-alikes: TIGHT shares four letters in place with LIGHT, MIGHT,
- * NIGHT and the rest, and only guessing through them finds the one. Repeated
- * letters and rare letters add a little on top.
- */
-
-/** How much of the answer list, hardest first, each band draws from. */
+/** Hard words have many one-letter look-alikes, repeated letters or rare letters. */
 const HARDEST_SHARE_BY_TIER: Readonly<Record<WordStackWordTier, number>> = {
   1: 0.45,
   2: 0.25,
   3: 0.12,
 };
 
-/** Letters outside this many of the most common ones count as rare. */
 const COMMON_LETTER_COUNT = 15;
-
-/**
- * How hard `word` is to solve, against the other words in `pool`. Two points
- * per look-alike (a pool word one letter away), two per repeated letter, one
- * per rare letter.
- */
-export function wordStackDifficulty(word: string, pool: readonly string[]): number {
-  return difficultyTable(pool).get(word) ?? 0;
-}
 
 const tables = new WeakMap<readonly string[], Map<string, number>>();
 
@@ -41,7 +18,6 @@ function difficultyTable(pool: readonly string[]): Map<string, number> {
   const cached = tables.get(pool);
   if (cached) return cached;
 
-  // Words one letter apart share a pattern with that letter blanked out.
   const patterns = new Map<string, number>();
   const letterCounts = new Map<string, number>();
   for (const word of pool) {
@@ -73,7 +49,6 @@ function difficultyTable(pool: readonly string[]): Map<string, number> {
   return table;
 }
 
-/** The hardest slice of `pool` for a band, hardest first, ties in alphabetical order. */
 export function hardWordPool(pool: readonly string[], tier: WordStackWordTier): string[] {
   const table = difficultyTable(pool);
   const ranked = [...pool].sort((a, b) => (table.get(b) ?? 0) - (table.get(a) ?? 0) || a.localeCompare(b));
@@ -82,7 +57,6 @@ export function hardWordPool(pool: readonly string[], tier: WordStackWordTier): 
 
 const pools = new Map<WordStackWordTier, readonly string[]>();
 
-/** The live answer list's hard slice for a band. Computed once per process. */
 export function wordStackHardAnswers(tier: WordStackWordTier): readonly string[] {
   let pool = pools.get(tier);
   if (!pool) {

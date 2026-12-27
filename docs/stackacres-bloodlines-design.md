@@ -4,13 +4,13 @@ Kayo asked on 27 December 2026: "make sure u can name ur animals", "and that the
 
 ## Kayo's choices
 
-The ending is settled: Kayo chose "Let it rest" on 27 December 2026. The prices, life spans and seasons are still proposals. The numbers sit together at the top of `lib/stackacres/bloodlines.ts`, so changing one is a one-line edit.
+Kayo settled two of these on 27 December 2026: an old animal rests, and pairing costs 40% of buying. The life spans and seasons stand as proposed unless Kayo changes them. The numbers sit together at the top of `lib/stackacres/bloodlines.ts`, so changing one is a one-line edit.
 
-### 1. What pairing costs
+### 1. What pairing costs: decided, 40%
 
-The proposal is 40% of buying one outright. Pairing is slower than buying, needs two animals and needs a free place in the pen.
+Pairing costs 40% of buying one outright. Pairing is slower than buying, needs two animals and needs a free place in the pen.
 
-| | Buying one today | Pairing, proposed |
+| | Buying one today | Pairing |
 |---|---|---|
 | Hen | 1,750 | 700 |
 | Sheep | 8,500 | 3,400 |

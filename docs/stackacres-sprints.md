@@ -77,6 +77,12 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 The other three edits on this list (seed pouch, shed trim and Ray's portrait) are in #961.
 
+## Social kitchen gate · feat/stackacres-restaurant-manager
+
+- [x] Introduce Marlowe, the restaurant manager, when the player enters the kitchen.
+- [x] Require manager check-in before taking a prep, cook or plate station, serving an order, or receiving automatic shift attendance.
+- [ ] Manually play the manager conversation and cooking loop on desktop and phone; tune dialogue after the first video pass.
+
 ## Not in a pull request
 
 - `feat/farm-journal`: uncommitted. Milestones shipped in #940 instead, so this looks replaced.

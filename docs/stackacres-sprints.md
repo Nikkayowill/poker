@@ -10,10 +10,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
-## Where it stands, 26 December
+## Where it stands, 27 December
 
-- Kitchen design draft #944 was superseded by #945. Playtest guidance #952 and native preparation #916 are merged.
-- Every migration on main is applied to production, through `20261226180858`.
+- Checked against `origin/main` at `2d90ef26` (through #953). That commit is live on stackchips.app, `/api/health` is ok and CI passed.
+- Every migration on main is applied to production, through `20261226180858`. That includes the two December 20 account migrations from #916. Do not reapply them.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
 ## Verification for StackAcres
@@ -23,32 +23,33 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - For serious risks, use the relevant extra checks. `pnpm test:acres:integrity` exercises save interruptions, permissions and duplicate transactions with the in-memory server. It stops at the first failure or five minutes. Investigate the specific failure. For schema or payment changes, also verify the affected SQL cases on disposable Postgres.
 - Other StackAcres browser specs are opt-in diagnostics. Run a specific one only when requested, for example `STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-city.spec.ts`. A full browser run is no longer a sprint or PR requirement.
 
-## Sprint 1 closeout
+## To do, in order
 
-[PR #950](https://github.com/Nikkayowill/poker/pull/950) covers the remaining save and payment fixes. See the [26 December review](stackacres-sprint-review-2026-12-26.md) for evidence and limitations. Production has the reset guard `20261226180858`. Both receipt checks and service-only execution were verified. The two December 20 account migrations from #916 match the production ledger and are included for fresh installs. Do not reapply them.
+| # | Work | Branch | State |
+|---|---|---|---|
+| 1 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Not done |
+| 2 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | | Not done |
+| 3 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Not done |
+| 4 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done |
+| 5 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done |
+| 6 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | Not recorded as done |
 
-## Sprint 2 · Invite playtest preparation
+Keep invitations and public release separate from the playtest.
 
-Branches `codex/acres-launch-next` and `feat/stackacres-balance-numbers`. See [balance notes](stackacres-balance-2026-12-26.md) for the four changes in #953.
+## Before an app store release
 
-- [x] Explain the first loaf in the Wheat guide. Show fence placement at the coop and livestock shelf. Correct the Straw guide to match the one-time charge at coop construction.
-- [ ] On a fresh farm, follow the first-day checklist above. Find the Feed Grinder, make Flour and bake Bread. Record the first step requiring help and Gold spent on equipment.
-- [ ] Build a coop, add four adjacent fence sections and buy a hen outright. Feed it, reopen the farm the following day and check progress, Straw and Gold.
-- [x] Set base carrot yield to three, bake two loaves per Flour, charge 12 Straw per coop and limit accrued rent to 24 hours per home.
+Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).
 
-## Native release preparation · #916
+## Open pull requests
 
-Native background events use the same save queue as web visibility changes. Native purchases stay hidden. Verify landscape, background and resume on a physical device before store submission. The Android emulator preview runs on manual dispatch. See [native release checks](native-app-launch-readiness.md).
+| PR | What | Next step |
+|---|---|---|
+| #954 | Opening movie with sound for new farms | Check playback on a fresh farm and a real phone before merging. It also edits this file |
 
-### Manual playtest
+## Not in a pull request
 
-- Check bush movement and restaurant service. The earlier browser checks timed out.
-- Check iPhone and Android in portrait and landscape, including Add to Home Screen, before ads.
-- Use the [launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations.
-
-## Production configuration
-
-- Vercel lists both `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` for production. This confirms configuration only. The live rate limiter still needs a functional check.
+- `feat/farm-journal`: uncommitted. Milestones shipped in #940 instead, so this looks replaced.
+- `marketing/acres-beta-copy`: uncommitted Homestead yard changes and Facebook copy from 24 December. Not compared with the #929 facelift.
 
 ## Already on main, don't rebuild
 
@@ -56,7 +57,10 @@ Native background events use the same save queue as web visibility changes. Nati
 - A reset waits for unpaid receipts, and queued farm actions finish before sleeping or leaving (#950).
 - First growing and trading day checked on desktop and emulated touch (#950).
 - First morning: free access, home screen onboarding, Bread and Stew finish when the food is made (#927, #933, #936, #938).
+- Guidance: the first loaf in the Wheat guide and fence placement at the coop (#952).
+- Economy: carrot yield, bread per Flour, coop Straw and house rent. See [balance notes](stackacres-balance-2026-12-26.md) (#953).
 - Controls and menu: mouse and keyboard, one farm menu, optional milestones, Settings (#940, #941, #943, #946).
+- Native app preparation (#916, #920).
 - Cleanup: shared browser test setup, unused code removed, no double charge for the cat (#947, #948).
 - Allowed exceptions to the no new gameplay rule: [regional agriculture](regional-agriculture.md) (#942) and [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951).
 

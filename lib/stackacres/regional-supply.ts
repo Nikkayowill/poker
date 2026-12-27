@@ -15,7 +15,6 @@ export function offer(profile: string, crop: StackAcresCrop, region: Region, dep
   return { crop, region, condition, quantity, wholesale, freight: supplier.freight, arrival: departure + (delayed ? 2 : 1) };
 }
 
-// Rotating household baskets plus the bakery, diner and feed mill.
 export function demand(crop: StackAcresCrop, day: number) {
   const households = 1 + ((day + STACKACRES_CROPS.indexOf(crop)) % 3 + 3) % 3;
   const winter = calendar(day).season === 3;
@@ -30,8 +29,6 @@ export function dailyNeed(crop: StackAcresCrop, day: number) {
   return households + business;
 }
 
-// NPC lots rotate every three mornings. Replay the two most recent departures
-// from the persisted farm clock. Each arrival replaces the previous fresh lot.
 export function npcLine(profile: string, crop: StackAcresCrop, day: number) {
   const region = crops[crop][2];
   const phase = STACKACRES_CROPS.indexOf(crop) % 3;
@@ -48,8 +45,6 @@ export function npcStock(profile: string, day: number) {
   return Object.fromEntries(STACKACRES_CROPS.map(crop => [crop, npcLine(profile, crop, day).stock]));
 }
 
-// The regional spot price is independent of what an owner puts on their own shelves.
-// Keep staple prices stable to protect starter earnings and mill input costs.
 export function marketQuote(profile: string, crop: StackAcresCrop, day: number) {
   const need = dailyNeed(crop, day);
   const { stock } = npcLine(profile, crop, day);

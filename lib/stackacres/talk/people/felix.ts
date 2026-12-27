@@ -1,6 +1,5 @@
 import { type Persona } from "../types";
 
-/** Felix: never sits still. Bright, quick, races everyone to the bridge, a runner of errands. */
 export const FELIX: Persona = {
   asks: { general: "Where to today?", story: "Why so fast?" },
   hello: {

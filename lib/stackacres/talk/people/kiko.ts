@@ -1,6 +1,6 @@
 import { all, below, fitness, has, not, stage, type Persona } from "../types";
 
-/** Kito (stored as `kiko`): trainer. Warm Nigerian cadence, calm authority, "one rep, one day at a time." */
+/** Kito (stored as `kiko`): trainer. */
 export const KIKO: Persona = {
   asks: { general: "How's training?", needs: "Can I help?" },
   hello: {
@@ -16,7 +16,6 @@ export const KIKO: Persona = {
     "Do not compare. Only be better than yesterday.",
     "Venison stew after a long run. Ah. Perfect.",
     "Carrying water is training. You are already an athlete.",
-    // Training at the gym: what to do next, by how far the gym is fixed and how fit the farmer is.
     { say: "The bag is ready inside. Hit it, rest, hit it again. Each round costs a little energy and gives you strength.", when: all(stage("gym", 1), not(fitness(3))) },
     { say: "The bag cannot teach you more. The treadmill can, once the gym has its next repair. Wood and stone, my friend.", when: all(below("gym", 2), fitness(3)) },
     { say: "The treadmill is running! Legs and lungs. Go there now, the bag is behind you.", when: all(stage("gym", 2), fitness(3), not(fitness(6))) },

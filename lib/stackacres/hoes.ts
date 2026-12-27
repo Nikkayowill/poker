@@ -1,40 +1,23 @@
 /**
- * Better hoes and watering cans, and the row of beds they work.
- *
- * A tool a player owns is a fact about the account, bought once and kept. Each
- * hoe breaks, and sows, a straight row of beds in one press instead of one at a
- * time: the Steel Hoe three, the Wide Hoe five. The cans match them: the Copper
- * Can waters three beds in a row and the Steel Can five, and each holds more
- * water than the one before (see ./water-can.ts). Gold leaves once, at the
- * Supply Store, and never again: working beds with them costs nothing more than
- * doing the same by hand.
- *
- * Kept in step with the CHECK on `homestead_equipment.kind`.
- *
- * Pure, so the server and the client share the row rule (hoes.test.ts).
+ * Better hoes and watering cans, and the row of beds they work. Kinds are kept in step with the CHECK on
+ * `homestead_equipment.kind`.
  */
 
 export const STACKACRES_EQUIPMENT = ["steel_hoe", "wide_hoe", "copper_can", "steel_can"] as const;
 
 export type StackAcresEquipment = (typeof STACKACRES_EQUIPMENT)[number];
 
-/** Everything here is sold; the two lists were different when a combine was allowed but not for sale. */
 export const STACKACRES_BUYABLE_EQUIPMENT = STACKACRES_EQUIPMENT;
 
 export type StackAcresBuyableEquipment = StackAcresEquipment;
 
 export interface StackAcresEquipmentDef {
   label: string;
-  /** One line saying what owning it does. */
   blurb: string;
   gold: number;
-  /** Which tool this is a better one of. A hoe's row and a can's row are counted apart. */
   tool: "hoe" | "can";
-  /** Beds worked in a row by one press, counting the one in front. */
   rowLength: number;
-  /** Water the can holds. Only on a can. */
   capacity?: number;
-  /** The hoe that has to be owned first, or null for the first rung. */
   needs: StackAcresEquipment | null;
 }
 
@@ -75,16 +58,13 @@ export const STACKACRES_EQUIPMENT_DEFS: Readonly<Record<StackAcresEquipment, Sta
   },
 };
 
-/** The longest row any hoe or can works: what a `place-soil-tile` request may name. */
 export const HOE_ROW_MAX = 5;
 export const HOE_ROW_MIN = 2;
 
-/** How many beds one press works with these hoes in the shed. One when there is none. */
 export function hoeRowLength(owned: readonly StackAcresEquipment[]): number {
   return toolRowLength(owned, "hoe");
 }
 
-/** How many beds one pour waters with these cans in the shed. One when there is none. */
 export function canRowLength(owned: readonly StackAcresEquipment[]): number {
   return toolRowLength(owned, "can");
 }
@@ -122,19 +102,16 @@ export function isStackAcresBuyableEquipment(value: unknown): value is StackAcre
   return typeof value === "string" && (STACKACRES_BUYABLE_EQUIPMENT as readonly string[]).includes(value);
 }
 
-/** What a farm owns, in catalogue order, from the stored rows. Unknown or repeated names are dropped. */
 export function ownedStackAcresEquipment(rows: readonly unknown[]): StackAcresEquipment[] {
   const have = new Set(rows.filter(isStackAcresEquipment));
   return STACKACRES_EQUIPMENT.filter((kind) => have.has(kind));
 }
 
-/** `length` beds in a line, starting with `from` and running the way he faces. */
 export function tilesAhead(from: RowTile, facing: Facing, length: number): RowTile[] {
   const step = STEP[facing];
   return Array.from({ length: Math.max(0, length) }, (_, i) => ({ tx: from.tx + step.tx * i, ty: from.ty + step.ty * i }));
 }
 
-/** The beds from the front of `row` up to the first one that cannot be worked. */
 export function workableRun(row: readonly RowTile[], canWork: (tile: RowTile) => boolean): RowTile[] {
   const run: RowTile[] = [];
   for (const tile of row) {
@@ -144,11 +121,6 @@ export function workableRun(row: readonly RowTile[], canWork: (tile: RowTile) =>
   return run;
 }
 
-/**
- * Whether these beds are one straight, unbroken row: all on one line, none
- * named twice, no gaps. Order does not matter. What the server holds a
- * `tiles` request to, so a forged list cannot work beds scattered over the farm.
- */
 export function isStraightRow(tiles: readonly RowTile[]): boolean {
   if (tiles.length < HOE_ROW_MIN || tiles.length > HOE_ROW_MAX) return false;
   const sameRow = tiles.every((tile) => tile.ty === tiles[0].ty);

@@ -1,6 +1,6 @@
 import { below, has, rainy, stage, type Persona } from "../types";
 
-/** Umar (stored as `uma`): church caretaker. Measured, poetic, dryly funny, warm tea for anyone weighed down. */
+/** Umar (stored as `uma`): church caretaker. */
 export const UMA: Persona = {
   asks: { general: "How's the churchyard?", story: "Tell me a story" },
   hello: {

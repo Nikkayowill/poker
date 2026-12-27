@@ -7,26 +7,6 @@ import type { StoryEvent } from "./events";
 import { applyEventToView, type StackAcresStoryView } from "./state";
 import type { TravelerId } from "./travelers";
 
-/**
- * The client side of the story. Owns which bubble is open, plays the
- * haptic tick when a node opens, posts a committing choice's intent, and
- * keeps the objective counters moving between round trips.
- *
- * It never decides anything. The node shown is derived from the server's
- * view every render; a committing choice posts its intent through the
- * farm's own action path and the bubble re-derives off whatever view comes
- * back. `noteEvent` only replays a farm event against the rendered view so
- * a number ticks before the response lands. Events are folded in on a
- * zero-delay timer, one render per burst, and are dropped the moment a
- * fresh server view arrives, since that view already counted them.
- *
- * Wiring (a follow-up in stackacres-farm.tsx): pass the view's `story`
- * slice, a `submit` that routes through `act`, call `open` from the scene's
- * traveler tap, and `noteEvent` from the same optimistic path that
- * predicts the action.
- */
-
-/** Screen pixels, the same anchor the scene hands every other bubble. */
 export interface StoryAnchor {
   readonly x: number;
   readonly y: number;
@@ -39,29 +19,21 @@ export interface StoryDialogueState {
 }
 
 export interface UseStackAcresStoryOptions {
-  /** The server's story slice, or null until the view carries one. With
-   *  null, taps do nothing; there is no state to show. */
   readonly view: StackAcresStoryView | null;
-  /** Posts an intent and resolves once the refreshed view has been applied
-   *  to `view`. Rejects on a refused or dropped request; the bubble stays
-   *  on its current node either way. */
   readonly submit: (intent: StoryIntent) => Promise<void>;
 }
 
 export interface StackAcresStoryController {
-  /** The server's view plus any events noted since it arrived. */
   readonly view: StackAcresStoryView | null;
   readonly dialogue: StoryDialogueState | null;
   readonly busy: boolean;
   open(traveler: TravelerId, at: StoryAnchor): void;
   close(): void;
-  /** Resolves when the intent (if any) has been posted and answered. */
   choose(choice: StoryChoice): Promise<void>;
   noteEvent(event: StoryEvent): void;
 }
 
 interface EventBatch {
-  /** The view these events were noted against. Any other view drops them. */
   readonly base: StackAcresStoryView | null;
   readonly events: readonly StoryEvent[];
 }
@@ -77,7 +49,6 @@ export function useStackAcresStory({ view, submit }: UseStackAcresStoryOptions):
 
   useEffect(() => {
     viewRef.current = view;
-    // A new server view already counted everything noted before it.
     queueRef.current = [];
   }, [view]);
 
@@ -99,8 +70,6 @@ export function useStackAcresStory({ view, submit }: UseStackAcresStoryOptions):
     return dialogueNodeFor(anchor.traveler, displayed.travelers[anchor.traveler]);
   }, [anchor, displayed]);
 
-  // Nodes are shared objects from STORY_DIALOGUE, so this fires once per
-  // node change, not once per optimistic tick while a bubble is open.
   useEffect(() => {
     if (node !== null) buzz(node.vibratePattern);
   }, [node]);
@@ -126,9 +95,6 @@ export function useStackAcresStory({ view, submit }: UseStackAcresStoryOptions):
         setAnchor(null);
         return;
       }
-      // A turn-in offering 2+ rewards puts the reward on the CHOICE, not the
-      // node -- the node's own onComplete can't know which button was
-      // pressed. Every other choice has no `reward`, so this is a no-op.
       const intent = choice.reward === undefined ? base : { ...base, reward: choice.reward };
       setBusy(true);
       try {

@@ -1,26 +1,13 @@
-/**
- * The rest of the Town Square's people: fifteen more who keep a loose day about the square. Each one
- * walks between the same few kinds of place (the stalls, the bakery, the quay), a few hours at a time,
- * and on most days a step can land at one of two or three places instead (`or`), picked by the day, so
- * nobody is on the same bench at the same hour every day.
- *
- * They stand only where the Town Square's own people already stand: every place below is a list of
- * spots taken from stations in npc-schedules.ts, which npc-schedules.suite.ts checks against the map.
- * A person's station at a place is a slice of that list, started at a different spot for each person
- * and each visit, so two people at the stalls are not on the same square.
- */
+/** The rest of the Town Square's people: fifteen more who keep a loose day about the square. */
 
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
 
 const spot = (x: number, y: number, facing: Dir, chore: Chore = "idle", ms = 9_000, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
-/** The plaza's two benches: the open square beside or in front of each, and how far up onto the seat that is. */
 const WEST_SEAT = { x: 24, y: 17 };
 const EAST_SEAT = { x: -8, y: -16 };
 
-/** A kind of place and the spots people keep there. The key is also the tail of the station's name, which
- *  the talk code reads to say something about where they are (town-talk.ts PLACES). */
 const PLACES: Record<string, Spot[]> = {
   stalls: [
     spot(421, 606, "down"), spot(515, 600, "up"), spot(555, 600, "down"), spot(659, 600, "up"), spot(660, 538, "down"), spot(690, 534, "up"), spot(410, 474, "up"), spot(410, 550, "up"), spot(436, 554, "left"),
@@ -42,19 +29,15 @@ const PLACES: Record<string, Spot[]> = {
   allotments: [spot(246, 916, "up"), spot(214, 920, "up")],
   tailor: [spot(449, 411, "up"), spot(425, 427, "right"), spot(453, 413, "down", "idle", 10_000)],
   green: [spot(248, 798, "right", "idle", 12_000), spot(272, 804, "left", "idle", 12_000), spot(192, 844, "up", "idle", 12_000)],
-  // The churchyard in front of the door, where a congregation stands.
   church: [spot(92, 730, "up", "idle", 10_000), spot(76, 746, "up", "idle", 10_000), spot(92, 746, "up", "idle", 10_000), spot(68, 754, "up", "idle", 10_000), spot(84, 754, "up", "idle", 10_000), spot(100, 738, "up", "idle", 10_000), spot(76, 762, "up", "idle", 10_000)],
   yard: [spot(202, 759, "left"), spot(170, 731, "up"), spot(214, 729, "left", "idle", 12_000), spot(178, 749, "right", "idle", 12_000)],
   mill: [spot(1030, 866, "up"), spot(1044, 864, "right"), spot(1042, 864, "down", "idle", 12_000)],
-  // The Town Revival places (lib/stackacres/revival.ts): only ever in a `revived` day, so nobody goes until the
-  // place has been restored far enough.
   gym: [spot(1160, 362, "up", "idle", 10_000), spot(1240, 360, "left", "idle", 10_000)],
   firehall: [spot(1404, 362, "up", "idle", 10_000), spot(1500, 360, "up", "idle", 12_000), spot(1428, 360, "right", "idle", 10_000)],
   precinct: [spot(1290, 362, "up", "idle", 10_000)],
   shelter: [spot(72, 748, "up", "idle", 10_000), spot(132, 748, "left", "idle", 10_000), spot(40, 728, "right", "idle", 12_000)],
 };
 
-/** The doors people go in at for the night, taken from the Town Square's existing homes. */
 const HOMES: Spot[] = [
   spot(168, 312, "up", "idle", 60_000),
   spot(270, 304, "up", "idle", 60_000),
@@ -73,16 +56,12 @@ const HOMES: Spot[] = [
   spot(233, 563, "up", "idle", 60_000),
 ];
 
-/** One step of a day: the hour, the place, and other places the day might put them at it instead. */
 type Plan = [hour: number, place: string, or?: string[]];
 
 interface Person {
   speed: number;
-  /** The last step is always "home": a day starts from where the one before it ended. */
   day: Plan[];
   temperament: Temperament;
-  /** Their day once a Town Revival institution is restored far enough; the last that applies wins. Each ends at
-   *  home like `day`. Where they go comes from Kayo's personality board (2026-12-19). */
   revived?: readonly { institution: InstitutionId; atLeast: number; day: Plan[] }[];
 }
 
@@ -91,9 +70,7 @@ const PEOPLE: Record<string, Person> = {
     speed: 40,
     day: [[6.5, "hall"], [9, "board", ["well", "cross"]], [11.5, "bench", ["well"]], [13, "stalls", ["bakery"]], [15.5, "hall", ["green"]], [18, "inn", ["bench"]], [21, "home"]],
     revived: [
-      // The shelter is where she stays; once it is open she spends her mornings and afternoons there.
       { institution: "shelter", atLeast: 1, day: [[6.5, "shelter"], [9, "board", ["well", "cross"]], [11.5, "bench", ["well"]], [13, "stalls", ["bakery"]], [15.5, "shelter", ["green"]], [18, "inn", ["bench"]], [21, "home"]] },
-      // And the gym, once Kito has it going.
       { institution: "gym", atLeast: 2, day: [[6.5, "shelter"], [9, "board", ["well", "cross"]], [11.5, "gym"], [13, "stalls", ["bakery"]], [15.5, "shelter", ["green"]], [18, "inn", ["bench"]], [21, "home"]] },
     ],
     temperament: { react: [240, 440], attention: [4000, 7000], fidget: [3000, 6500], chatty: 0.7, tempo: 1 },
@@ -175,8 +152,6 @@ const PEOPLE: Record<string, Person> = {
   },
 };
 
-/** A station at a kind of place: a short slice of the place's spots, started at a different one for each
- *  person and each visit, so two people at the stalls are not on the same square. */
 function slice(place: string, first: number): Station {
   const spots = PLACES[place];
   if (!spots) throw new Error(`a place that isn't one: ${place}`);
@@ -189,9 +164,7 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
   const temperaments: Record<string, Temperament> = {};
   Object.keys(PEOPLE).forEach((name, who) => {
     const { speed, day, temperament } = PEOPLE[name];
-    // How many times they have been to each place so far: each visit starts at the next spot along.
     const visits = new Map<string, number>();
-    // The same place twice in a day is two stations, "ada-hall" and "ada-hall-2", so each is its own kind of spot.
     const stationAt = (place: string): string => {
       if (place === "home") {
         stations[`${name}-home`] = { area: "city", spots: [{ ...HOMES[who % HOMES.length], indoors: true }] };
@@ -212,7 +185,6 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
     const revived = PEOPLE[name].revived;
     if (revived) {
       routines[name].revived = revived.map((variant) => {
-        // Station names count visits within one day, so each variant starts counting afresh.
         visits.clear();
         return { institution: variant.institution, atLeast: variant.atLeast, steps: stepsOf(variant.day) };
       });
@@ -228,15 +200,12 @@ export const TOWNSFOLK_STATIONS: Record<string, Station> = built.stations;
 export const TOWNSFOLK_ROUTINES: Record<string, Routine> = built.routines;
 export const TOWNSFOLK_TEMPERAMENTS: Record<string, Temperament> = built.temperaments;
 
-/** Church is the first day of the week, market day the last: the day Pierre and Ivy come over the bridge. */
 const CHURCH_DAY = 0;
 const MARKET_DAY = 6;
 
 interface WeekDay {
   day: number;
-  /** Who keeps it. */
   keep: readonly string[];
-  /** Everything of their usual day from `from` up to `to` is set aside for it. */
   from: number;
   to: number;
   steps: Plan[];
@@ -259,13 +228,6 @@ const WEEK: readonly WeekDay[] = [
   },
 ];
 
-/**
- * Gives the square its week. On church day the churchgoers spend the middle of the morning at the church and
- * the yard beside it; on market day a crowd of the square's regulars spend the day at the stalls and the
- * bakery. Everything else about their day is theirs as before, and the last step (home) is untouched, which
- * a day's variant has to keep. The same people on the same days, so the square fills and empties on a rhythm
- * a player can learn.
- */
 export function withTownWeek(routines: Record<string, Routine>, stations: Record<string, Station>): { routines: Record<string, Routine>; stations: Record<string, Station> } {
   const outStations = { ...stations };
   const outRoutines = { ...routines };
@@ -277,7 +239,6 @@ export function withTownWeek(routines: Record<string, Routine>, stations: Record
       const base = routine.steps;
       const last = Math.max(...base.map((step) => step.hour));
       if (week.to > last) throw new Error(`${name}'s day ends before the week's does`);
-      // Stations named for the day, so they are their own: the trailing number is the kind of place's, not a visit's.
       const stationAt = (place: string): string => {
         const key = `${name}-${place}-${90 + week.day}`;
         outStations[key] ??= slice(place, (who * 3 + week.day) % PLACES[place].length);
@@ -289,8 +250,6 @@ export function withTownWeek(routines: Record<string, Routine>, stations: Record
         return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
       });
       outRoutines[name] = { ...outRoutines[name], weekly: { ...routine.weekly, [week.day]: [...kept, ...added].sort((a, b) => a.hour - b.hour) } };
-      // A wet market day thins out: the crowd keeps its ordinary day instead. The stall keepers are not on
-      // this list, so the stalls stay open. Church goes ahead in any weather.
       if (week.day === MARKET_DAY && !routine.rainy) outRoutines[name] = { ...outRoutines[name], rainy: routine.steps };
     });
   }

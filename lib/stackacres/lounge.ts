@@ -1,23 +1,10 @@
 /**
- * The Lantern Lounge: a bar that restores energy on the spot, and a business a player can buy.
- *
- * The bar sells a snack and the energy lands straight away. Nothing is added to the pack, so a snack can never
- * be resold to the general store for more than it cost.
- *
- * Owning the Lounge lets a player stock cooked meals in its kitchen. The kitchen serves from that stock while
- * the player is away and the takings wait in the till.
- *
- * WHERE GOLD ENTERS: the till, emptied at the bar. WHERE IT LEAVES: the price of the Lounge, and each snack at
- * the bar. Nothing ticks. The till is worked out from the time since it was last settled, the way the grocery's
- * is (./grocery-economy.ts), and it holds a day of takings.
+ * The Lantern Lounge restores energy on the spot, so a snack can never be resold. It is also a business a player
+ * can buy.
  */
 
 import { FOOD_ENERGY, type FoodItem } from "./energy";
 import { machineItemSellPrice, type MachineItemId } from "./machine-items";
-
-/* ------------------------------------------------------------------ */
-/* The bar                                                             */
-/* ------------------------------------------------------------------ */
 
 export const LOUNGE_SNACK_ITEMS = ["bread", "stew", "cake"] as const satisfies readonly FoodItem[];
 export type LoungeSnack = (typeof LOUNGE_SNACK_ITEMS)[number];
@@ -38,14 +25,8 @@ export function loungeSnackEnergy(item: LoungeSnack): number {
 
 export const LOUNGE_FULL_OF_ENERGY = "You're full of energy already.";
 
-/* ------------------------------------------------------------------ */
-/* The business                                                        */
-/* ------------------------------------------------------------------ */
-
-/** What Marlowe sells the Lounge for, in Gold. */
 export const LOUNGE_PRICE = 40_000;
 
-/** Cooked meals the kitchen will take, in the order it serves them. */
 export const LOUNGE_MEALS = ["bread", "meat_pie", "venison_stew", "cake"] as const satisfies readonly MachineItemId[];
 export type LoungeMeal = (typeof LOUNGE_MEALS)[number];
 
@@ -54,15 +35,11 @@ export function isLoungeMeal(value: string): value is LoungeMeal {
 }
 
 export const LOUNGE_ECONOMY = {
-  /** Meals the kitchen serves an hour while it has stock. */
   servesPerHour: 2,
-  /** A meal sells for this much more than the general store pays for it. */
   markup: 1.25,
-  /** The till holds this many hours of takings. */
   tillHoldsHours: 24,
 } as const;
 
-/** What the kitchen takes for one serving of `item`, in Gold. */
 export function loungeMealPrice(item: LoungeMeal): number {
   return Math.floor(machineItemSellPrice(item) * LOUNGE_ECONOMY.markup);
 }
@@ -70,18 +47,14 @@ export function loungeMealPrice(item: LoungeMeal): number {
 export type LoungeStock = Partial<Record<LoungeMeal, number>>;
 
 export interface LoungeTill {
-  /** Gold taken since the till was last emptied, as of `since`. */
   takings: number;
-  /** When the takings were last worked out (ISO). */
   since: string;
-  /** Start of the till's current serving window (ISO). While it has no takings, stock starts the window. */
   openedAt: string;
 }
 
 export interface LoungeState {
   stock: LoungeStock;
   till: LoungeTill;
-  /** Everything ever collected from the till, in Gold. */
   collected: number;
   version: number;
 }
@@ -100,10 +73,6 @@ export function loungeStockTotal(stock: LoungeStock): number {
 
 const HOUR_MS = 3_600_000;
 
-/**
- * The till and stock as of `now`: what the kitchen served since `till.since`, taken off the stock and added to
- * the takings. Time with nothing to serve, or with the till already full, is not banked for later.
- */
 export function settleLounge(
   state: Pick<LoungeState, "stock" | "till">,
   now: Date,
@@ -112,8 +81,6 @@ export function settleLounge(
   const nowMs = now.getTime();
   const sinceMs = Date.parse(till.since);
   // An empty till starts its window when the kitchen has meals to serve.
-  // For an older save that stocked an expired empty till, `since` already
-  // records when those meals went in.
   if (till.takings === 0 && loungeStockTotal(state.stock) === 0) {
     return { stock: {}, till: freshLoungeTill(now) };
   }
@@ -143,10 +110,8 @@ export function settleLounge(
 
 export interface LoungeTillReading {
   takings: number;
-  /** What emptying it now pays, in whole Gold. */
   pay: number;
   full: boolean;
-  /** When it fills (ISO). */
   fullAt: string;
 }
 
@@ -155,7 +120,6 @@ export function readLoungeTill(till: LoungeTill, now: Date): LoungeTillReading {
   return { takings: till.takings, pay: Math.floor(till.takings), full: now.getTime() >= fullAt, fullAt: new Date(fullAt).toISOString() };
 }
 
-/** The Lounge as the browser is sent it. */
 export interface LoungeView {
   owned: boolean;
   price: number;

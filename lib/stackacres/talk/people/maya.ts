@@ -1,6 +1,6 @@
 import { has, morning, type Persona } from "../types";
 
-/** Mateo (stored as `maya`): town baker. Warm, theatrical, bread metaphors, running on coffee. */
+/** Mateo (stored as `maya`): town baker. */
 export const MAYA: Persona = {
   asks: { general: "How's the bakery?", needs: "What does the bakery need?" },
   hello: {

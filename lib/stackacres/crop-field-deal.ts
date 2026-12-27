@@ -1,7 +1,6 @@
 /**
- * Freeze the original terrain used by the seeded Crop Fields deal. Opening
- * a shortcut in the yard otherwise shifts obstacle IDs on existing farms.
- * For actual navigation use HOMESTEAD_WALKABLE_ROWS in homestead-ground.
+ * The original terrain used by the seeded Crop Fields deal, frozen: changing it would shift obstacle ids on
+ * existing farms.
  */
 export const CROP_FIELD_DEAL_ROWS: readonly string[] = [
   "0000000000000000000000000000000000000000000000000000000000000111",

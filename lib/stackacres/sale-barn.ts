@@ -1,13 +1,4 @@
-/**
- * Hank's sale barn: where hogs and steers are bought young and sold fat.
- *
- * GOLD IN: a feeder pig or calf is the ordinary lease path (`stock`), so the
- * price leaves the wallet before the animal exists and comes back if it never
- * does. GOLD OUT: `ship-livestock` sells every ready animal by weight, one
- * credit for the whole load, netted for upkeep like any other sale.
- *
- * Pure: the server and the sheet both read it.
- */
+/** Hank's sale barn: where hogs and steers are bought young and sold fat. */
 
 import { BARN_CAPACITY_BONUS } from "./barn";
 import {
@@ -22,10 +13,8 @@ import {
   type StackAcresStock,
 } from "./catalogue";
 
-/** What a tap or a stray request to collect from a hog or steer is told. */
 export const MARKET_ANIMAL_NOT_COLLECTED = "Hogs and steers aren't collected. Sell them at the sale barn in town.";
 
-/** One animal on its way to market, and what it fetched. */
 export interface ShippedAnimal {
   unitId: string;
   stock: StackAcresMarketLivestock;
@@ -33,15 +22,12 @@ export interface ShippedAnimal {
   gold: number;
 }
 
-/** What one trip to the sale barn sold. `gold` is the sticker total; `paid`
- *  is what reached the wallet after the day's upkeep was taken out. */
 export interface StackAcresShipment {
   animals: ShippedAnimal[];
   gold: number;
   paid: number;
 }
 
-/** The fields weight is worked out from. */
 export interface MarketAnimalRow {
   id: string;
   stock: StackAcresStock;
@@ -49,18 +35,15 @@ export interface MarketAnimalRow {
   feedBonus?: number;
 }
 
-/** A hog or steer's weight right now: its starting weight plus what feed put on, capped. */
 export function marketWeightOf(unit: MarketAnimalRow & { stock: StackAcresMarketLivestock }): number {
   return marketAnimalWeight(unit.stock, unit.yieldQuantity, unit.feedBonus ?? 0);
 }
 
-/** The heaviest a hog or steer can get. */
 export function maxMarketWeight(stock: StackAcresMarketLivestock): number {
   const def = STACKACRES_MARKET_ANIMALS[stock];
   return def.baseWeight + def.maxFeedWeight;
 }
 
-/** What one animal sells for, as a line on the shipment. Null for anything that is not a hog or steer. */
 export function shippedLine(unit: MarketAnimalRow): ShippedAnimal | null {
   if (!isMarketLivestock(unit.stock)) return null;
   const stock = unit.stock;
@@ -68,23 +51,18 @@ export function shippedLine(unit: MarketAnimalRow): ShippedAnimal | null {
   return { unitId: unit.id, stock, weight, gold: marketAnimalPrice(stock, weight) };
 }
 
-/** The sticker total of a load. */
 export function shipmentGold(lines: readonly ShippedAnimal[]): number {
   return lines.reduce((total, line) => total + line.gold, 0);
 }
 
-/** "Hog, 8 weight: 800 Gold". The line Hank reads back for each animal sold. */
 export function shippedAnimalLabel(line: ShippedAnimal): string {
   return `${STACKACRES_CATALOGUE[line.stock].label}, weight ${line.weight}: ${line.gold.toLocaleString()} Gold`;
 }
 
-/** What Hank sells, in the order his sheet lists it. */
 export interface FeederOffer {
   stock: StackAcresMarketLivestock;
-  /** "Feeder Pig". */
   label: string;
   price: number;
-  /** "Ready in 2 hours. Sells for 600 Gold, up to 1,000 Gold well fed." */
   blurb: string;
 }
 
@@ -111,16 +89,13 @@ export function feederOffers(): FeederOffer[] {
   });
 }
 
-/** How many of one market animal the farm keeps, how many it may, and what is ready to go. */
 export interface SaleBarnPen {
   stock: StackAcresMarketLivestock;
   owned: number;
   cap: number;
-  /** Ready, home and fed: what `ship-livestock` would take right now. */
   ready: ShippedAnimal[];
 }
 
-/** The same cap the server checks: the free three, bought slots, and two more with a Barn. */
 export function saleBarnPens(
   units: readonly (MarketAnimalRow & { state: string; away?: unknown })[],
   capacity: Readonly<Partial<Record<StackAcresStock, number>>>,

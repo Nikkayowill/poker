@@ -1,22 +1,4 @@
-/**
- * Each traveler's line: an ordered list of quests, each a short list of
- * objectives. A line is optional from the first tap to the last. Nothing
- * on the farm waits on it.
- *
- * Three shapes of objective, and the split matters for who checks what:
- *
- *   counters   tick off ./events.ts events after the player accepts. The
- *              server advances them inside the action that caused the
- *              event; the client replays the same event locally so the
- *              number moves before the round trip lands.
- *   deliver    read the inventory at turn-in and debit it then. Same
- *              posture as give-gift: refused before anything is touched.
- *   hold-tool  read the equipment rung at turn-in. Permanent, so a player
- *              who already holds it is never asked to earn it twice.
- *
- * Every crop, item, recipe and tool named here is a real catalogue id.
- * quests.test.ts holds that.
- */
+/** Each traveler's line: an ordered list of quests, each a short list of objectives. */
 
 import { STACKACRES_CATALOGUE, isLivestock, isStackAcresCrop, type StackAcresCrop } from "../catalogue";
 import { STACKACRES_TOOL_TIERS, STACKACRES_TOOL_TIER_DEFS, type StackAcresToolTier } from "../equipment";
@@ -45,26 +27,12 @@ export type StoryObjective =
   | { readonly kind: "deliver"; readonly item: MachineItemId; readonly target: number }
   | { readonly kind: "hold-tool"; readonly tool: StackAcresToolTier; readonly target: 1 }
   | { readonly kind: "reach-place"; readonly place: QuestPlaceId; readonly target: 1 }
-  // Gathering. The Daily Farm Board (../farm-board.ts) is what asks for
-  // these -- they are the work a farm with nothing built yet can still do,
-  // which is exactly what a board must be able to draw for a new player.
-  // No traveler line uses them; the union is shared so the board gets
-  // `objectiveAdvance`, `objectiveLabel` and one counter shape for free
-  // rather than declaring a second, parallel objective vocabulary.
   | { readonly kind: "chop"; readonly target: number }
   | { readonly kind: "mine"; readonly target: number }
   | { readonly kind: "forage"; readonly target: number };
 
 export type StoryObjectiveKind = StoryObjective["kind"];
 
-/**
- * Objectives read off the farm rather than counted from the event stream.
- *
- * `deliver` and `hold-tool` always were. The other two are work a player can
- * only finish ONCE: clear a district, lay the beds. Counting those strands the quest for anyone who did them
- * before the quest was offered, because there is then nothing left to do.
- * See `StoryFacts` in ./state.ts.
- */
 export const LIVE_OBJECTIVE_KINDS: readonly StoryObjectiveKind[] = [
   "deliver",
   "hold-tool",
@@ -72,12 +40,10 @@ export const LIVE_OBJECTIVE_KINDS: readonly StoryObjectiveKind[] = [
   "soil",
 ];
 
-/** Objectives the event stream advances. The rest are read at turn-in. */
 export function isCounterObjective(objective: StoryObjective): boolean {
   return !LIVE_OBJECTIVE_KINDS.includes(objective.kind);
 }
 
-/** How far one event moves one objective. Zero for an unrelated pair. */
 export function objectiveAdvance(objective: StoryObjective, event: StoryEvent): number {
   switch (objective.kind) {
     case "harvest":
@@ -120,7 +86,6 @@ export function objectiveAdvance(objective: StoryObjective, event: StoryEvent): 
   }
 }
 
-/** Whether `held` is `wanted` or a better rung. Rungs are ladder order. */
 export function toolMeets(held: StackAcresToolTier, wanted: StackAcresToolTier): boolean {
   return STACKACRES_TOOL_TIERS.indexOf(held) >= STACKACRES_TOOL_TIERS.indexOf(wanted);
 }
@@ -131,7 +96,6 @@ function cropList(crops: readonly StackAcresCrop[]): string {
   return `${labels.slice(0, -1).join(", ")} or ${labels[labels.length - 1]}`;
 }
 
-/** One line per objective, imperative, no trailing full stop. */
 export function objectiveLabel(objective: StoryObjective): string {
   switch (objective.kind) {
     case "harvest":
@@ -181,90 +145,36 @@ const QUEST_PLACE_LABEL: Readonly<Record<QuestPlaceId, string>> = Object.fromEnt
   QUEST_PLACES.map((place) => [place.id, place.label]),
 ) as Record<QuestPlaceId, string>;
 
-/**
- * One checkpoint of a segmented quest -- see `StoryQuest.segments`.
- * `id` is `<quest.id>.s<n>`, the way dialogue node ids hang off quest ids.
- */
 export interface StoryQuestSegment {
   readonly id: string;
   readonly objectives: readonly StoryObjective[];
 }
 
-/**
- * An extra gate on top of "the previous quest in this line is done" --
- * checked continuously while the quest is active, not only once at accept
- * time, so it can name something a player might not have yet when they
- * reach this quest. `friendship` only names an NPC in `FRIENDSHIP_NPCS`
- * (../friendship.ts) -- most travelers have no friendship track at all, so
- * this cannot gate an arbitrary traveler's own quest on itself.
- * `traveler-done` reads the same `travelersHome` set ./state.ts's
- * `questRequirementMet` is passed, not a second one. Unused by any quest
- * right now (nobody's line waits on another's), but a real gate a future
- * traveler's line can reach for.
- */
 export type QuestRequirement =
   | { readonly kind: "friendship"; readonly npc: NpcId; readonly points: number }
   | { readonly kind: "traveler-done"; readonly traveler: TravelerId };
 
 export interface StoryQuest {
-  /** Stable, `<traveler>.q<n>`. Dialogue node ids hang off it. */
   readonly id: string;
   readonly title: string;
-  /**
-   * Exactly one of `objectives`/`segments` is set -- quests.test.ts holds
-   * that. `objectives` is every existing quest: a flat list, all due at
-   * once, one shared progress line. `segments` is new: an ORDERED list of
-   * checkpoints, each with its own objectives and its own progress line
-   * (dialogue.ts's `QuestBeats.segments`), advancing on its own the moment
-   * its objectives are satisfied -- only the LAST checkpoint needs an
-   * explicit turn-in tap. See `currentSegmentIndex` in ./state.ts for how
-   * "which checkpoint is active" is derived rather than stored.
-   */
   readonly objectives?: readonly StoryObjective[];
   readonly segments?: readonly StoryQuestSegment[];
-  /** The affirmative button on the turn-in bubble. */
   readonly turnInLabel: string;
-  /**
-   * What THIS quest grants on its own turn-in -- not only a line's last
-   * quest, which still separately grants the traveler's keepsake
-   * (TravelerDef.reward) on top of whatever this says. Absent or empty
-   * grants nothing. One entry is granted outright. Two or more means the
-   * player picks one; dialogue.ts turns each into its own turn-in button and
-   * state.ts refuses the turn-in until a valid choice is posted.
-   */
   readonly rewards?: readonly StoryItemId[];
-  /** Seed handed over on turn-in, straight into the pouch. Never Gold. */
   readonly seeds?: { readonly crop: StackAcresCrop; readonly quantity: number };
-  /** Absent for almost every quest. See `QuestRequirement`. */
   readonly requires?: readonly QuestRequirement[];
 }
 
-/** `quest.segments` for a segmented quest; `null` for a flat one. Every
- *  caller that needs to tell the two shapes apart goes through this rather
- *  than checking `!== undefined` directly, so there is one spelling of the
- *  question. */
 export function questSegments(quest: StoryQuest): readonly StoryQuestSegment[] | null {
   return quest.segments ?? null;
 }
 
-/** The objectives belonging to one segment index. For a flat quest, index 0
- *  is the whole objectives list and every other index is empty -- a flat
- *  quest is a segmented quest with one segment, as far as this is concerned. */
 export function segmentObjectives(quest: StoryQuest, segmentIndex: number): readonly StoryObjective[] {
   const segments = quest.segments;
   if (segments === undefined) return segmentIndex === 0 ? (quest.objectives ?? []) : [];
   return segments[segmentIndex]?.objectives ?? [];
 }
 
-/**
- * Every objective across every segment, concatenated in segment order. This
- * is the order `StoredTravelerStory.counts` uses, so a flat quest's counts
- * line up with `objectives` exactly as they always have, and a segmented
- * quest's counts cover every checkpoint at once: a farm action can satisfy a
- * later checkpoint's objective before the player reaches it, and that work
- * still counts once they get there, the same "no order of play can strand a
- * quest" posture LIVE_OBJECTIVE_KINDS already commits to.
- */
 export function questFlatObjectives(quest: StoryQuest): readonly StoryObjective[] {
   const segments = quest.segments;
   return segments === undefined ? (quest.objectives ?? []) : segments.flatMap((segment) => segment.objectives);
@@ -287,5 +197,4 @@ export const TRAVELER_QUESTS: Readonly<Record<TravelerId, readonly StoryQuest[]>
   ],
 };
 
-/** Every quest, flat, for tests and the dialogue table. */
 export const ALL_STORY_QUESTS: readonly StoryQuest[] = Object.values(TRAVELER_QUESTS).flat();

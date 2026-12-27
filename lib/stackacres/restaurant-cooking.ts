@@ -1,8 +1,6 @@
 /**
- * The three cooking games: chopping to a beat, holding the heat steady, and plating in order. An oven recipe uses directional folds instead of chopping.
- *
- * The browser never sends a score. It sends what the player pressed and when, and the server works the score
- * out here from the same seed the browser drew the round from.
+ * The three cooking games: chopping to a beat, holding the heat steady, and plating in order. The browser never
+ * sends a score.
  */
 
 import { BAKED_DISHES, type DishId } from "./restaurant-menu";
@@ -11,23 +9,18 @@ import { mulberry32 } from "@/lib/seeded-random";
 export type CookStep = "prep" | "cook" | "plate";
 export const COOK_STEPS: readonly CookStep[] = ["prep", "cook", "plate"];
 
-/** The longest list of presses a round can produce. */
 export const MAX_PRESSES = 64;
 
 const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
-/* ---- chopping: tap as each beat lands ---- */
-
 export const CHOP = { lengthMs: 4_000, beats: 6, windowMs: 260, perfectMs: 60 } as const;
 
-/** When each beat lands, in ms from the start. */
 export function chopBeats(seed: number): number[] {
   const random = mulberry32(seed);
   const gap = (CHOP.lengthMs - 1_000) / (CHOP.beats - 1);
   return Array.from({ length: CHOP.beats }, (_, i) => Math.round(700 + i * gap + (i === 0 ? 0 : (random() - 0.5) * gap * 0.5)));
 }
 
-/** `presses` are tap times in ms. Each beat takes its nearest unused tap; wild extra taps cost a little. */
 export function chopScore(seed: number, presses: readonly number[]): number {
   const left = [...presses];
   let total = 0;
@@ -43,11 +36,8 @@ export function chopScore(seed: number, presses: readonly number[]): number {
   return clamp01(total / CHOP.beats - left.length * 0.08);
 }
 
-/* ---- heat: hold to raise the needle, let go to drop it, keep it in the band ---- */
-
 export const HEAT = { lengthMs: 7_000, stepMs: 50, band: 0.24, rise: 0.75, fall: 0.6, warmUpMs: 700 } as const;
 
-/** The middle of the band at `ms`, 0 to 1. It drifts, so holding one height isn't enough. */
 export function heatTarget(seed: number, ms: number): number {
   const random = mulberry32(seed);
   const phase = random() * Math.PI * 2;
@@ -55,12 +45,10 @@ export function heatTarget(seed: number, ms: number): number {
   return 0.55 + 0.2 * Math.sin(phase + (ms / 1_000) * pace);
 }
 
-/** The needle after one step. */
 export function heatStep(level: number, held: boolean): number {
   return clamp01(level + (held ? HEAT.rise : -HEAT.fall) * (HEAT.stepMs / 1_000));
 }
 
-/** `presses` are the times the hold changed: down, up, down, up. */
 export function heatScore(seed: number, presses: readonly number[]): number {
   let level = 0.3;
   let held = false;
@@ -80,14 +68,10 @@ export function heatScore(seed: number, presses: readonly number[]): number {
   return clamp01(inside / counted);
 }
 
-/* ---- plating: tap the parts in the order shown ---- */
-
 export const PLATE = { parts: 4, showMs: 1_400, lengthMs: 5_000 } as const;
-/** Timed rounds always run to the end. Plating can finish once the sequence has been shown. */
 export const COOK_MIN_MS: Record<CookStep, number> = { prep: CHOP.lengthMs, cook: HEAT.lengthMs, plate: 2_500 };
 export const PLATE_PARTS = ["Base", "Main", "Side", "Garnish"] as const;
 
-/** The order to put the parts on, as indexes into PLATE_PARTS. */
 export function plateOrder(seed: number): number[] {
   const random = mulberry32(seed);
   const order = [0, 1, 2, 3];
@@ -98,13 +82,11 @@ export function plateOrder(seed: number): number[] {
   return order;
 }
 
-/** `presses` are the parts tapped, in the order they were. A part out of order counts for nothing. */
 export function plateScore(seed: number, presses: readonly number[]): number {
   const order = plateOrder(seed);
   return clamp01(order.filter((part, i) => presses[i] === part).length / PLATE.parts);
 }
 
-/** Keep ordinary press times and secondary actions distinct on the existing input wire. */
 export const SECONDARY = 10_000;
 export const TURN_WINDOW = 530;
 

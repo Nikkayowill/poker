@@ -1,25 +1,4 @@
-/**
- * Sprinklers the player puts up on the Homestead.
- *
- * A sprinkler stands on one square and keeps every bed in its pattern watered
- * all day, so a crop is still growing when the farmer comes back. Hand
- * watering stays free and instant; this is the part that works while he is
- * away. It replaces the old irrigation pipes.
- *
- * Two kinds, each a bigger square than the last, every square in it watered:
- *   wooden  the eight squares round it (3x3)
- *   stone   the twenty-four squares round it (5x5)
- *
- * MATERIALS ONLY. A sprinkler is built from Wood and Stone on the spot and
- * gives them all back when it is picked up, the same way a fence piece does
- * (./fences.ts). No Gold enters or leaves, and nothing is charged per watering.
- *
- * A sprinkler takes the square it stands on, so it can never share one with a
- * bed, a fence piece or another sprinkler. Squares are SOIL tiles (./soil.ts),
- * the same lattice the beds are on.
- *
- * Pure, so the server and the scene read the same coverage.
- */
+/** Sprinklers the player puts up on the Homestead. */
 
 import { isHoeableSoilTile } from "./hoeable";
 
@@ -32,15 +11,12 @@ export function isSprinklerKind(value: unknown): value is SprinklerKind {
 
 export interface SprinklerDef {
   label: string;
-  /** One line saying what it covers. */
   blurb: string;
   wood: number;
   stone: number;
-  /** Offsets from the sprinkler's own square to every bed it waters. */
   pattern: readonly (readonly [number, number])[];
 }
 
-/** Every offset within `reach` squares of the sprinkler, not counting its own. */
 function squareAround(reach: number): readonly (readonly [number, number])[] {
   const offsets: [number, number][] = [];
   for (let dy = -reach; dy <= reach; dy++) {
@@ -66,7 +42,6 @@ export const SPRINKLER_DEFS: Readonly<Record<SprinklerKind, SprinklerDef>> = {
   },
 };
 
-/** How many sprinklers one farm may stand. Mirrors `place_homestead_sprinkler`'s cap argument. */
 export const SPRINKLER_CAP = 60;
 
 export interface Sprinkler {
@@ -79,17 +54,14 @@ export function sprinklerKey(tx: number, ty: number): string {
   return `${tx},${ty}`;
 }
 
-/** Whether a sprinkler may stand on this soil square, before beds, fences and other sprinklers. */
 export function isSprinklerSoilTile(tx: number, ty: number): boolean {
   return isHoeableSoilTile(tx, ty);
 }
 
-/** The squares one sprinkler waters. */
 export function sprinklerCoverage(sprinkler: Sprinkler): { tx: number; ty: number }[] {
   return SPRINKLER_DEFS[sprinkler.kind].pattern.map(([dx, dy]) => ({ tx: sprinkler.tx + dx, ty: sprinkler.ty + dy }));
 }
 
-/** Every square any of these sprinklers waters, keyed `tx,ty`. */
 export function sprinklerWateredSquares(sprinklers: readonly Sprinkler[]): Set<string> {
   const squares = new Set<string>();
   for (const sprinkler of sprinklers) {
@@ -98,7 +70,6 @@ export function sprinklerWateredSquares(sprinklers: readonly Sprinkler[]): Set<s
   return squares;
 }
 
-/** Which of these crops stand on a watered square, by unit id. A crop is a point in world units. */
 export function sprinkledUnitIds(
   sprinklers: readonly Sprinkler[],
   crops: readonly { unitId: string; tx: number; ty: number }[],

@@ -1,26 +1,4 @@
-/**
- * Where the Crop Fields' overgrowth stands: the wild land south and east of the Homestead yard.
- *
- * The wild land starts covered in trees, boulders and scrub
- * (./land-clearing.ts's "cropfields" list), and a square with something
- * standing on it is a square the hoe cannot break. That makes this a rule the
- * SERVER has to hold too, unlike the Fold's and the Pasture's obstacles,
- * which only the scene ever places. So the layout is worked out here, from
- * nothing but the hoeable map (./homestead-ground.ts) and the obstacle list,
- * and the scene and the server both read the same answer.
- *
- * Dealt by lib/stackacres-td/land-obstacles.ts, the same deal the Fold uses:
- * seeded, so every farm has the same wild land, and it will not seat anything
- * that walls ground off. It is dealt only on the tiles the map marks wild
- * (./homestead-ground.ts's HOMESTEAD_WILD_ROWS), reached from where the farmer
- * starts, so what happens in the yard never moves a tree out here.
- *
- * A BED WINS. A few farms already dug beds out here before it was overgrown.
- * Nothing is treated as standing on a square that holds a bed: the scene does
- * not draw it, and it never blocks anything.
- *
- * Pure and renderer-free: the server imports this.
- */
+/** Where the Crop Fields' overgrowth stands: the wild land south and east of the Homestead yard. */
 
 import { dealLandObstacles, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
 import { tileKey } from "@/lib/stackacres-td/movement";
@@ -32,17 +10,13 @@ import { farFieldObstacleOnMapTile } from "./far-field-obstacles";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 
 const MAP_TILE = 16;
-/** Where the farmer starts, on the road in front of the house: SPAWN in art/stackacres-td/limezu/homestead.py. */
 const START = { tx: 29, ty: 25 } as const;
 const SEED = 0x5eed_f1e1d;
 
 let dealt: readonly LandObstaclePlacement[] | null = null;
 
-/** Every Crop Fields obstacle and the map tile it stands on. */
 export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] {
   if (dealt) return dealt;
-  // Reach is worked out over everywhere the farmer walks, roads included, so nothing is seated where it
-  // would wall a stretch of road or yard off. Only the wild tiles are dealt onto.
   const blocked = new Set<string>();
   const keepClear: { x: number; y: number; width: number; height: number }[] = [];
   for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my += 1) {
@@ -72,19 +46,16 @@ export const kitchenGardenWeedPlacements: readonly LandObstaclePlacement[] = KIT
   ({ id, tx, ty }) => ({ id, kind: "scrub", tx, ty, x: tx * MAP_TILE + MAP_TILE / 2, y: (ty + 1) * MAP_TILE }),
 );
 
-/** Standing or cleared growth on a Homestead map tile. */
 export function cropFieldObstacleOnMapTile(mx: number, my: number): LandObstaclePlacement | null {
   const atTile = (p: LandObstaclePlacement) => p.tx === mx && p.ty === my;
   return kitchenGardenWeedPlacements.find(atTile) ?? cropFieldObstaclePlacements().find(atTile) ?? null;
 }
 
-/** The Crop Fields obstacle dealt onto the map tile under this soil tile, if any. */
 export function cropFieldObstacleOnSoilTile(tx: number, ty: number): LandObstaclePlacement | null {
   const { mx, my } = soilToMapTile(tx, ty);
   return cropFieldObstacleOnMapTile(mx, my);
 }
 
-/** Whether a Crop Fields obstacle still stands on this soil tile, given the ids already cleared. */
 export function overgrownSoilTile(tx: number, ty: number, cleared: ReadonlySet<string>): boolean {
   const obstacle = cropFieldObstacleOnSoilTile(tx, ty);
   if (obstacle !== null && !cleared.has(obstacle.id)) return true;
@@ -94,5 +65,4 @@ export function overgrownSoilTile(tx: number, ty: number, cleared: ReadonlySet<s
   return far !== null && !cleared.has(far.id);
 }
 
-/** What the hoe says when something is still standing on the square. */
 export const OVERGROWN_SQUARE = "Clear that first.";

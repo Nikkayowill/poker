@@ -3,7 +3,6 @@ import type { StackAcresUnitSnapshot } from "./units";
 import { calendar, comfortable, regions, type Region } from "./regional";
 import type { StackAcresCrop } from "./catalogue";
 
-/** A shared, deterministic roll keeps every tab and the server on the same weather. */
 export const RAIN_CHANCE = 0.18;
 
 export function isRainyDay(profileId: string, growingDay: number): boolean {
@@ -11,7 +10,6 @@ export function isRainyDay(profileId: string, growingDay: number): boolean {
   return mulberry32(hashString(`rain:${profileId}:${growingDay}`))() < RAIN_CHANCE;
 }
 
-/** The crops standing dry in the rain: outdoors, and not a sowing the server has yet to answer (`isGuess`). */
 export function cropsRainMissed(
   units: readonly Pick<StackAcresUnitSnapshot, "id" | "state" | "housedIn">[],
   isGuess: (id: string) => boolean,
@@ -19,15 +17,10 @@ export function cropsRainMissed(
   return units.filter((unit) => unit.state === "dry" && unit.housedIn !== "greenhouse" && !isGuess(unit.id)).map((unit) => unit.id);
 }
 
-/** The rainy days among yesterday, today and tomorrow, as growing-day numbers. A growing day turns over at
- *  6 AM, so it covers almost all of the farm day of the same number: NPC routines use it as that day's
- *  weather (components/arcade/stackacres-td/npc-walkers.ts). */
 export function rainyDaysAround(profileId: string, growingDay: number): number[] {
   return [growingDay - 1, growingDay, growingDay + 1].filter((day) => isRainyDay(profileId, day));
 }
 
-
-/** Three-day air masses with daily variation. Valley rain keeps the existing farm roll. */
 export function forecast(profileId: string, day: number, region: Region = "valley") {
   const front = mulberry32(hashString(region + ":" + Math.floor(day / 3)))();
   const daily = mulberry32(hashString(region + ":day:" + day))();
@@ -39,8 +32,6 @@ export function forecast(profileId: string, day: number, region: Region = "valle
   return { temperature, condition, rain };
 }
 
-/** Project stress over the expected growing window. Mild days repair damage.
- * A single lost unit can be earned back by the existing hand-watering bonus. */
 export function cropStress(profileId: string, crop: StackAcresCrop, day: number, days: number) {
   let stress = 0;
   for (let i = 0; i < days; i++) {
@@ -52,7 +43,6 @@ export function cropStress(profileId: string, crop: StackAcresCrop, day: number,
   return stress;
 }
 
-/** Cool, deep beds hold one extra day of water. Excess drains, heat dries the surface. */
 export function retainsWater(stock: string | undefined, day: number) {
   if (stock !== "cabbage" && stock !== "celery" && stock !== "broccoli" && stock !== "potato") return false;
   const today = forecast("", day).temperature;

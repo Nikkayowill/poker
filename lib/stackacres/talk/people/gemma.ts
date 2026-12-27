@@ -1,6 +1,5 @@
 import { below, has, stage, type Persona } from "../types";
 
-/** Gemma: tailor. Brisk, sharp-eyed, warm, dry encouraging humor. Treats everyone like a VIP. */
 export const GEMMA: Persona = {
   asks: { needs: "What do you need?" },
   hello: {

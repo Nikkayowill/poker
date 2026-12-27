@@ -1,16 +1,6 @@
 /**
- * When a traveler is willing to talk to the player at all.
- *
- * DERIVED, NEVER STORED, the same rule ../shop-locks.ts sets for Ray's
- * shelf: every gate is read off permanent facts the farm already keeps.
- * There is no story level column. "Level" here is the shop's own milestone
- * ladder plus one, so a player who reads "Requires: Fill an order for the
- * town" in the supply store and in a traveler's bubble is being told the
- * same thing by the same code.
- *
- * Pure. The server decides whether a `story-meet` intent is allowed, the
- * client renders the same functions so the greyed-out traveler and the
- * refusal can never disagree.
+ * When a traveler is willing to talk to the player. Derived from permanent farm facts, never stored; the server
+ * and client run the same functions.
  */
 
 import {
@@ -25,24 +15,18 @@ import {
 } from "../shop-locks";
 
 export type StoryUnlock =
-  /** Available from the first tap. Ray only. */
   | { readonly kind: "always" }
-  /** At least this many shop milestone flags earned. */
   | { readonly kind: "milestone"; readonly count: number }
-  /** One named flag earned. */
   | { readonly kind: "flag"; readonly flag: StackAcresQuestFlag };
 
-/** Everything an unlock is allowed to look at. */
 export type StoryProgress = StackAcresShopProgress;
 
-/** The highest level the farm can show. Level 1 is a fresh farm. */
 export const STORY_MAX_LEVEL = 1 + STACKACRES_MAX_MILESTONE;
 
 export function storyLevel(progress: StackAcresShopProgress): number {
   return 1 + stackacresMilestone(progress);
 }
 
-/** The spec's "Level N" as a milestone count. Level 1 asks for nothing. */
 export function levelUnlock(level: number): StoryUnlock {
   if (!Number.isInteger(level) || level < 1 || level > STORY_MAX_LEVEL) {
     throw new Error(`story level out of range: ${level}`);
@@ -61,10 +45,6 @@ export function storyUnlockMet(unlock: StoryUnlock, progress: StoryProgress): bo
   }
 }
 
-/**
- * What a locked traveler's bubble says is missing. Imperative, one line,
- * the same register STACKACRES_QUEST_LABELS uses. Null when nothing is.
- */
 export function storyUnlockHint(unlock: StoryUnlock, progress: StoryProgress): string | null {
   if (storyUnlockMet(unlock, progress)) return null;
   switch (unlock.kind) {

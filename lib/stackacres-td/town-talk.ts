@@ -1,10 +1,4 @@
-/**
- * What the Town Square's people say to each other, made up as they go.
- *
- * A line comes from what is true at the moment (hour, place, who is about, market day, whether the farmer
- * is near) and from the speaker's own voice, not from a fixed exchange between two named people. Ray,
- * Pierre and Ivy keep their written lines in npc-talk.ts.
- */
+/** What the Town Square's people say to each other, made up as they go. */
 
 import { displayName } from "@/lib/stackacres/display-names";
 import type { Chat, Line } from "./npc-talk";
@@ -21,31 +15,20 @@ export function periodOf(hour: number): Period {
   return "evening";
 }
 
-/** Another person in the same place, as far as the speaker can see. */
 export interface Nearby {
   name: string;
-  /** What they are doing: a chore, "walk", or "idle". */
   doing: string;
-  /** The kind of place they are keeping (a station's tail: "stalls", "bakery"), when they are at one. */
   place?: string;
 }
 
-/** What is true when two people meet. */
 export interface Moment {
   hour: number;
-  /** The farm's day number. */
   day: number;
-  /** Where the speaker is standing, by the tail of their station's name. */
   place?: string;
-  /** Others about, other than the two talking. */
   nearby: readonly Nearby[];
-  /** The farmer is close enough to overhear. */
   farmerNear: boolean;
-  /** How many times these two have already spoken or greeted today. */
   metToday: number;
-  /** The last supply bus left short, so the shelves in town are thin. */
   shelvesBare?: boolean;
-  /** Today is a rainy day (lib/stackacres/weather.ts). */
   rainy?: boolean;
 }
 
@@ -53,11 +36,8 @@ type Voice = "warm" | "brisk" | "dry" | "shy" | "bright" | "gruff" | "gentle" | 
 
 interface Persona {
   voice: Voice;
-  /** What they do, for a line about the day's work. */
   work: readonly string[];
-  /** What they say to the farmer when it is their trade: an offer or a question. */
   offer?: readonly string[];
-  /** A word they like to close on. */
   fond?: string;
 }
 
@@ -127,7 +107,6 @@ const PERSONAS: Record<string, Persona> = {
     voice: "bright",
     work: ["The wheel's turning nicely.", "Flour dust gets into everything.", "I like the sound of the mill."],
   },
-  // The personality board's people, written from Kayo's persona list (~/Documents/CharacterPersonalities list).
   ada: {
     voice: "dry",
     work: ["Hall's warm. That's why I'm here.", "Don't need help. Thanks, though.", "Board says blankets are short again.", "I'm fine. Really."],
@@ -206,7 +185,6 @@ const PERSONAS: Record<string, Persona> = {
 
 const FALLBACK: Persona = { voice: "warm", work: ["Busy day.", "Always something."] };
 
-/** What to call a kind of place in a sentence, and what is worth saying about it. */
 interface PlaceTalk {
   name: string;
   open: readonly string[];
@@ -352,7 +330,6 @@ const PERIOD_REPLY: Record<Exclude<Period, "night">, readonly string[]> = {
   evening: ["Always goes too fast.", "I'm ready for my chair.", "Smells like somebody's stew.", "Tomorrow's another one.", "Time to put my feet up."],
 };
 
-/** Rain talk: a rainy day adds a "weather" subject to what two people can talk about. */
 export const RAIN_OPEN: readonly string[] = [
   "Proper soaker today.",
   "Rain again. Good for the gardens.",
@@ -370,7 +347,6 @@ export const RAIN_REPLY: readonly string[] = [
   "Mind the puddles.",
 ];
 
-/** Lines above that only make sense on a dry day. A rainy day leaves them out. */
 const FAIR_WEATHER = new Set<string>([
   "Nice and bright out.",
   "Not a cloud about.",
@@ -382,14 +358,12 @@ const FAIR_WEATHER = new Set<string>([
   "Nice light this evening.",
 ]);
 
-/** `lines` without the dry-day ones when it rains, unless that would leave nothing. */
 function forWeather(lines: readonly string[], rainy: boolean | undefined): readonly string[] {
   if (!rainy) return lines;
   const kept = lines.filter((line) => !FAIR_WEATHER.has(line) && !line.includes("Lovely out"));
   return kept.length > 0 ? kept : lines;
 }
 
-/** Replies that suit any opener. */
 const GENERIC_REPLY = [
   "Mm, true enough.", "I was just thinking that.", "Funny you should say.", "Can't argue with that.", "That's about right.", "Hadn't thought of it.",
   "You're not wrong.", "I'd say so.", "Is that so?", "Well, there you go.", "That's the way of it.", "Hm. Fair point.",
@@ -433,35 +407,26 @@ const VOICE_TAILS: Record<Voice, readonly string[]> = {
   wry: ["", " Naturally.", ""],
 };
 
-/** Whether a line opens with "I" or a person's name, which keep their capital after a lead-in. */
 function keepsCapital(text: string): boolean {
   const first = text.split(/[\s,.!?']/)[0];
   return first === "I" || Object.hasOwn(PERSONAS, first.toLowerCase());
 }
 
-/** A person's name as the player reads it (./display-names.ts). */
 const cap = (name: string) => displayName(name);
 
-/** What the farmer can ask someone who stops to talk: small talk, or what is going on around town. */
 export type Ask = "chat" | "news";
 
-/** Lines for the third time round and after: a friendly way of ending it. */
 const WRAP_UP = ["Well, I'll let you get on, farmer.", "Can't stand about all day. Good talking.", "That's enough from me. Mind how you go.", "Better get back to it. See you around."];
 
 export class TownTalk {
-  /** How many times the farmer has talked to each person today. */
   private spoken = new Map<string, number>();
-  /** The last handful of things each person said, so nobody repeats themselves. */
   private recent = new Map<string, string[]>();
-  /** How many times each pair has talked today, and the day they were counted on. */
   private met = new Map<string, number>();
   private metDay = -1;
-  /** The kinds of thing each pair last talked about, so a second chat takes a different tack. */
   private lastKind = new Map<string, string>();
 
   constructor(private readonly random: () => number) {}
 
-  /** Starts a fresh day's count of who has met whom. */
   setDay(day: number): void {
     if (day === this.metDay) return;
     this.metDay = day;
@@ -482,7 +447,6 @@ export class TownTalk {
     const recent = speaker ? (this.recent.get(speaker) ?? []) : [];
     const fresh = list.filter((item) => typeof item !== "string" || !recent.includes(item));
     if (fresh.length > 0) return fresh[Math.floor(this.random() * fresh.length)];
-    // Everything on offer was said lately: bring back whichever was said longest ago.
     let oldest = list[0];
     let oldestAt = Number.POSITIVE_INFINITY;
     for (const item of list) {
@@ -502,12 +466,10 @@ export class TownTalk {
     this.recent.set(speaker, recent);
   }
 
-  /** Dresses a plain line in the speaker's own voice, and notes it as said. */
   private say(speaker: string, plain: string, dress = true): string {
     const persona = PERSONAS[speaker] ?? FALLBACK;
     this.remember(speaker, plain);
     let text = plain;
-    // Only longer remarks get a voice: a quick "Morning." stays as it is.
     if (dress && plain.length > 22) {
       const start = this.random() < 0.3 ? this.pick(VOICE_OPENERS[persona.voice]) : "";
       if (start) text = start + (start.endsWith(". ") || keepsCapital(text) ? text : text.charAt(0).toLowerCase() + text.slice(1));
@@ -518,12 +480,6 @@ export class TownTalk {
     return text;
   }
 
-  // ------------------------------------------------------------------ greetings in passing
-
-  /**
-   * A word as two people pass: one greets, and most of the time the other answers. Short, so it fits over a
-   * walking head without stopping them.
-   */
   greeting(a: string, b: string, moment: Moment): { who: string; text: string }[] {
     const period = periodOf(moment.hour);
     if (period === "night") return [];
@@ -552,12 +508,6 @@ export class TownTalk {
     return out;
   }
 
-  /**
-   * What someone says when the farmer stops them and picks a choice, or null at night. Small talk goes
-   * deeper each time round (the hour or the place, then their work, then something they care about, then a
-   * friendly goodbye); news is what is going on: who is about and what they are doing, the market, the
-   * place they are keeping, what their trade is seeing. No two answers in a row are the same line.
-   */
   answer(speaker: string, ask: Ask, moment: Moment): { text: string; done: boolean } | null {
     const period = periodOf(moment.hour);
     if (period === "night") return null;
@@ -565,7 +515,6 @@ export class TownTalk {
     const place = PLACES[moment.place ?? ""];
     const times = this.spoken.get(speaker) ?? 0;
     this.spoken.set(speaker, times + 1);
-    // After the third answer they have had their say: the choices close and the next tap starts with a goodbye.
     const reply = (text: string) => ({ text, done: times >= 2 });
     if (ask === "chat") {
       if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : forWeather(PERIOD_OPEN[period], moment.rainy), speaker)));
@@ -581,7 +530,6 @@ export class TownTalk {
     if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) choices.push(...MARKET_OPEN);
     if (place) choices.push(...place.open);
     choices.push(...persona.work);
-    // A short bus is what the whole town is talking about, so it crowds the rest out.
     if (moment.shelvesBare) {
       const sore = ["The bus left short last time. Shelves are thin.", "Hardly a thing on the shelves. That bus never filled.", "Wish the bus had come back full. We're scraping by."];
       choices.push(...sore, ...sore, ...sore);
@@ -589,7 +537,6 @@ export class TownTalk {
     return reply(this.say(speaker, this.pick(choices, speaker)));
   }
 
-  /** What someone says as the farmer comes near. Their own trade comes up now and then. */
   toFarmer(speaker: string, moment: Moment): string | null {
     const period = periodOf(moment.hour);
     if (period === "night") return null;
@@ -605,12 +552,6 @@ export class TownTalk {
     return this.say(speaker, this.pick(hello[period], speaker));
   }
 
-  // ------------------------------------------------------------------ a chat
-
-  /**
-   * Two people stop to talk. Who opens, what about, and how it goes depend on the moment; it is two to five
-   * lines. Returns the same shape as the written chats, so the walkers play it the same way.
-   */
   chat(a: string, b: string, moment: Moment): Chat | null {
     const period = periodOf(moment.hour);
     if (period === "night") return null;
@@ -672,7 +613,6 @@ export class TownTalk {
         op(replier, this.random() < 0.6 ? this.pick(forWeather(PERIOD_REPLY[period], moment.rainy), replier) : `${this.pick(GENERIC_REPLY, replier)}`);
       }
     }
-    // Sometimes the one who closes the chat gives a reason to leave, or says who they are going to see.
     if (this.random() < 0.55) {
       const closer = plain.length % 2 === 0 ? opener : replier;
       const last = this.random() < 0.3 && third ? `I'll look in on ${cap(third.name)}.` : this.pick(CLOSERS[period], closer);
@@ -689,10 +629,6 @@ export class TownTalk {
     return { topic: "town", lines, duration: at };
   }
 
-  /**
-   * What they could talk about. A subject the moment has more to say about (the farmer close by, market
-   * day, a neighbour in view) is listed more often, and plain talk of the hour is the fallback.
-   */
   private kindsFor(a: string, b: string, moment: Moment): string[] {
     const kinds = ["period", "work", "work"];
     if (moment.place && PLACES[moment.place]) kinds.push("place", "place", "place");
@@ -727,7 +663,6 @@ function pairKey(a: string, b: string): string {
   return [a, b].sort().join("|");
 }
 
-/** A line about what someone else is up to, from where they are and what they are doing. */
 function describeNearby(n: Nearby): string {
   const name = cap(n.name);
   const place = n.place ? PLACES[n.place]?.name : undefined;

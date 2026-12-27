@@ -1,27 +1,6 @@
 /**
- * The narrative database: every line every traveler says, keyed by node
- * id, and the one function that picks which node a tap should open.
- *
- * A node is what the bubble renders: who is speaking, the line, the haptic
- * tick to play on open, the buttons, and the intent a committing button
- * posts. The intent is the WHOLE payload. A node never names an item, a
- * Gold amount, or a counter to change; the server decides all of that
- * when it runs the intent (see ./state.ts), and the bubble re-renders off
- * whatever view comes back.
- *
- * Node ids follow the quest ids in ./quests.ts:
- *
- *   <traveler>.locked      tapped before their unlock is met
- *   <traveler>.hello       first contact; commits story-meet
- *   <traveler>.q<n>.progress      a flat quest, open, not yet satisfied
- *   <traveler>.q<n>.s<i>.progress a segmented quest's checkpoint i, active
- *   <traveler>.q<n>.blocked       quest open, but its own requires isn't met
- *   <traveler>.q<n>.done       quest satisfied; commits story-turn-in
- *   <traveler>.home        the whole line is finished
- *
- * The scripts are checked against TRAVELER_QUESTS at module load: a
- * traveler with two quests and three scripted beats throws here rather
- * than showing the wrong line later.
+ * Every line every traveler says, keyed by node id, and which node a tap opens. A node never names an item, a Gold
+ * amount or a counter; the server decides those.
  */
 
 import { STORY_ITEM_CATALOGUE, type StoryItemId } from "./items";
@@ -29,21 +8,13 @@ import { TRAVELER_QUESTS, questSegments, type StoryQuest } from "./quests";
 import type { TravelerStoryView } from "./state";
 import { TRAVELER_CATALOGUE, TRAVELER_IDS, type PortraitExpression, type TravelerId } from "./travelers";
 
-/* ------------------------------------------------------------------ */
-/* Shapes                                                              */
-/* ------------------------------------------------------------------ */
-
 export type StoryIntent =
   | { readonly action: "story-meet"; readonly traveler: TravelerId }
   | { readonly action: "story-turn-in"; readonly traveler: TravelerId; readonly reward?: StoryItemId };
 
 export interface StoryChoice {
   readonly label: string;
-  /** True for the button that posts `onComplete`. False only closes. */
   readonly commits: boolean;
-  /** Only set on a turn-in choice offering 2+ rewards -- the reward THIS
-   *  button commits, merged into `onComplete` when chosen. Absent on every
-   *  other choice, including a turn-in with 0 or 1 reward. */
   readonly reward?: StoryItemId;
 }
 
@@ -51,48 +22,29 @@ export interface StoryDialogueNode {
   readonly id: string;
   readonly speakerName: string;
   readonly dialogueText: string;
-  /** navigator.vibrate pattern played when the bubble opens. */
   readonly vibratePattern: readonly number[];
   readonly choices: readonly StoryChoice[];
-  /** Posted when a committing choice is taken. Null for a node that only closes. */
   readonly onComplete: StoryIntent | null;
 }
 
-/** The face a traveler's portrait wears for a node: glad to see you, weighing a task up, pleased it's done. */
 export function portraitExpression(node: Pick<StoryDialogueNode, "id">): PortraitExpression {
   if (node.id.endsWith(".hello") || node.id.endsWith(".done")) return "happy";
   if (node.id.endsWith(".progress") || node.id.endsWith(".locked")) return "thinking";
   return "neutral";
 }
 
-/** Short ticks, not buzzes. A bubble opening is a tap, not an alarm. */
 export const HAPTIC_TICK: readonly number[] = [10];
 export const HAPTIC_DOUBLE: readonly number[] = [10, 30, 10];
 export const HAPTIC_FANFARE: readonly number[] = [20, 40, 20, 40, 40];
 
-/** The progress node id for a quest at a given checkpoint: `${quest.id}.s${i}.progress`
- *  for a segmented quest, or the flat `${quest.id}.progress` otherwise.
- *  `segmentIndex` is ignored for a flat quest. Pure, so a synthetic quest
- *  fixture exercises this without touching TRAVELER_QUESTS or SCRIPTS. */
 export function questProgressNodeId(quest: StoryQuest, segmentIndex: number): string {
   return questSegments(quest) === null ? `${quest.id}.progress` : `${quest.id}.s${segmentIndex}.progress`;
 }
 
-/* ------------------------------------------------------------------ */
-/* Scripts                                                             */
-/* ------------------------------------------------------------------ */
-
 interface QuestBeats {
-  /** A flat quest's one progress line. Exactly one of this and `segments`
-   *  is set, matching the quest's own shape -- buildNodes() throws otherwise. */
   readonly progress?: string;
-  /** A segmented quest's progress line per checkpoint, same length and
-   *  order as `StoryQuest.segments`. */
   readonly segments?: readonly string[];
   readonly done: string;
-  /** Required exactly when the quest declares `requires` -- what the
-   *  traveler says while its objectives may already be done but its own
-   *  gate (a friendship level, another traveler's line) isn't yet. */
   readonly blocked?: string;
 }
 
@@ -121,10 +73,6 @@ const SCRIPTS: Readonly<Record<TravelerId, TravelerScript>> = {
     home: "I'm going home to delete my old nursery. Everything in it was too tidy.",
   },
 };
-
-/* ------------------------------------------------------------------ */
-/* The table                                                           */
-/* ------------------------------------------------------------------ */
 
 const CLOSE_ONLY = (label: string): readonly StoryChoice[] => [{ label, commits: false }];
 
@@ -239,14 +187,12 @@ function buildNodes(): ReadonlyMap<string, StoryDialogueNode> {
 
 export const STORY_DIALOGUE: ReadonlyMap<string, StoryDialogueNode> = buildNodes();
 
-/** A node by id. Throws rather than returning a placeholder line. */
 export function storyNode(id: string): StoryDialogueNode {
   const node = STORY_DIALOGUE.get(id);
   if (node === undefined) throw new Error(`no story dialogue node: ${id}`);
   return node;
 }
 
-/** Which node a tap on `id` opens, given what the view says about them. */
 export function dialogueNodeFor(id: TravelerId, traveler: TravelerStoryView): StoryDialogueNode {
   if (!traveler.unlocked) return storyNode(`${id}.locked`);
   if (!traveler.met) return storyNode(`${id}.hello`);

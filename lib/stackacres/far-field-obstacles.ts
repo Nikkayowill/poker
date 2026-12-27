@@ -1,10 +1,6 @@
 /**
- * The deterministic obstacle deal for the Far Field.
- *
- * The generator writes the wild-ground grid from the same masks that paint the map. This file adds the
- * map's fixed blockers and keeps the gate open, then uses the shared reachability-preserving dealer. Only
- * the obstacle's cleared state is stored per profile; these coordinates are deliberately derived so every
- * client and every server writer sees the same Far Field.
+ * The deterministic obstacle deal for the Far Field. Only the cleared state is stored, so every client and server
+ * must derive the same coordinates.
  */
 
 import empireArea from "@/public/stackacres-td/areas/empire/area.json";

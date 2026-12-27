@@ -1,22 +1,9 @@
-/**
- * What a machine costs to build, and where the player gets each part of it.
- *
- * The build buttons used to show the Gold price alone, so a Mill read "Build ·
- * 200 Gold" and then failed on its 15 Wood. Everything a placement spends is
- * worked out here once, so the button, the disabled state and the chapter
- * card cannot drift apart.
- *
- * Pure derivation, no clock and no rows: the server still decides every
- * placement (`placeStackAcresMachine`).
- */
+/** What a machine costs to build, and where the player gets each part of it. */
 
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { MACHINE_CATALOGUE, type MachineKind } from "./machines";
 import { machineItemNoun, type MachineItemId, type MaterialCost } from "./machine-items";
 
-/** Where a machine is built. The Mill and the Feed Silo go up in the
- *  Workshop, the Oven and the Cellar in the player's own kitchen, and a
- *  player standing in the wrong building has no way to guess which. */
 export type BuildPlace = "Workshop" | "House";
 
 const PLACE: Record<MachineKind, BuildPlace> = {
@@ -26,7 +13,6 @@ const PLACE: Record<MachineKind, BuildPlace> = {
   vat: "Workshop",
   feed_silo: "Workshop",
   smelter: "Workshop",
-  // Raised in the yard beside the animals it houses, not inside a building.
   barn: "Workshop",
   oven: "House",
   stew_pot: "House",
@@ -35,23 +21,18 @@ const PLACE: Record<MachineKind, BuildPlace> = {
   farm_kitchen: "House",
 };
 
-/** Where a material comes from, in the words a player can act on. */
 const SOURCE: Partial<Record<MachineItemId, string>> = {
   wood: "Chop the trees by the workshop and the house",
   stone: "Break the boulders in the Crop Fields",
 };
 
-/** A new farm runs out of Gold right after Chapter 1 (the Stew Pot is 1,500),
- *  so a short Gold line says where more comes from too. */
 const GOLD_SOURCE = "Sell your harvest in town. The grain elevator buys grain and the general store buys the rest";
 
 export interface BuildLine {
-  /** "Gold", "Wood", "Stone". Already singular or plural to match `need`. */
   label: string;
   have: number;
   need: number;
   met: boolean;
-  /** Where to get more, when this line is short. */
   source: string | null;
 }
 
@@ -59,17 +40,10 @@ export interface BuildCost {
   kind: MachineKind;
   name: string;
   place: BuildPlace;
-  /** Gold first, then materials in catalogue order. */
   lines: BuildLine[];
   affordable: boolean;
 }
 
-/**
- * Gold first, then materials in the order they are listed.
- *
- * Shared with the pen slot (./catalogue.ts), which spends the same shape, so
- * "where does Wood come from" is worded once for the whole game.
- */
 export function costLines(
   goldNeed: number,
   materials: readonly MaterialCost[],
@@ -92,7 +66,6 @@ export function costLines(
   return lines;
 }
 
-/** Whether every line is met, and nothing is asked for that is not there. */
 export function affordable(lines: readonly BuildLine[]): boolean {
   return lines.every((line) => line.met);
 }
@@ -111,21 +84,16 @@ export function buildPlace(kind: MachineKind): BuildPlace {
   return PLACE[kind];
 }
 
-/** Everything the build spends, short or not: "200 Gold + 15 Wood". */
 export function costSummary(cost: { lines: readonly BuildLine[] }): string {
   return cost.lines.map((line) => `${line.need.toLocaleString()} ${line.label}`).join(" + ");
 }
 
-/** The lines still short, worst first, so a button can lead with the real
- *  blocker rather than the first thing in the list. */
 export function shortLines(cost: { lines: readonly BuildLine[] }): BuildLine[] {
   return cost.lines
     .filter((line) => !line.met)
     .sort((a, b) => a.have / a.need - b.have / b.need);
 }
 
-/** What is missing and where to get each part, or null when the
- *  player can afford it now. */
 export function buildShortfall(cost: { lines: readonly BuildLine[] }): string | null {
   const short = shortLines(cost);
   if (short.length === 0) return null;

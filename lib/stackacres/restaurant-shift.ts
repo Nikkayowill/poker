@@ -1,19 +1,6 @@
 /**
- * A shift at the restaurant: guests, order tickets, and who does what next. The server and the browser run this
- * same code from the same saved state, so what the player watches is what the server pays.
- *
- * Time is the farm's own clock in ms (`now + offset`, ./clock.ts), so a night slept through still happens here.
- * Nothing ticks. `settleShift` works out everything since the state was last saved.
- *
- * One ticket per guest: Created, Prepping, Cooking, Plated, Served, Cleared (`ticketStatus`). A cook, server or
- * host takes the oldest thing waiting for their job. The player can take over any kitchen step at a station.
- * That claim always runs out by itself, so a closed tab puts the ticket back in the queue and nothing sticks.
- *
- * WHILE THE PLAYER IS THERE (`presentUntil`, a short lease their browser renews) tickets are played out one step
- * at a time. AWAY FROM THE ROOM no tickets are kept: guests are served at the rate the crew can manage per game
- * hour, from the same fridge. When the lease runs out, plates on the go are finished at ordinary quality.
- *
- * Ingredients leave the fridge the moment a guest orders, so a dish that has run out can't be ordered.
+ * A shift at the restaurant. The server and the browser run this same code from the same saved state, so what the
+ * player watches is what the server pays.
  */
 
 import { hashString, mulberry32 } from "@/lib/seeded-random";
@@ -52,34 +39,24 @@ export const BAKERY_SHIFTS: typeof SHIFTS = {
 
 export const hoursFor = (venue?: Venue) => venue === "bakery" ? BAKERY_SHIFTS : SHIFTS;
 
-/** The seats a new room starts with. Each one past these brings another guest to both shifts. */
 export const STARTING_SEATS = 4;
 
-/** How many come to eat in one shift at a room with this many seats. */
 export function guestsFor(shift: ShiftId, seats: number, venue?: Venue): number {
   return hoursFor(venue)[shift].guests + Math.max(0, Math.min(seats, MAX_SEATS) - STARTING_SEATS);
 }
 
 export const SERVICE = {
-  /** How long each step takes an ordinary worker. */
   ms: { seat: 3_000, prep: 4_500, cook: 6_500, plate: 2_500, serve: 5_000, eat: 9_000, clear: 2_500 },
-  /** With nobody hired for it, guests seat themselves and fetch their own plates, this much slower. */
   selfServe: 2,
-  /** A guest at the door with no table gives up after this, and one waiting on food after this. */
   doorPatience: 25_000,
   foodPatience: 80_000,
-  /** The player's hold on a station, and how long being in the room lasts without word from the browser. */
   lockMs: 14_000,
   carryMs: 25_000,
   presentMs: 45_000,
-  /** Perfect cooking on all three steps adds this much to the bill. */
   qualityBonus: 0.3,
-  /** Tips: each point of ambiance adds half a percent of the bill, up to the most. */
   tipPerAmbiance: 0.005,
   tipMax: 0.25,
-  /** The till holds this many game days of takings (24 real hours). */
   tillDays: 96,
-  /** An unwatched crew runs a little under its best. */
   awayPace: 0.85,
 } as const;
 
@@ -97,32 +74,24 @@ export function orderWage(ticket: Ticket) {
 }
 
 export const YOU = "you";
-/** Marks a step guests do for themselves because nobody is hired for it. */
 export const SELF = "self";
 
 export type TicketStep = CookStep | "serve" | "eat" | "clear";
 export type TicketStatus = "created" | "prepping" | "cooking" | "plated" | "served" | "cleared";
 
 export interface Ticket {
-  /** Game day and guest number. */
   id: string;
   guest: string;
-  /** The chair they sit on. */
   seat: string;
   dish: DishId;
   step: TicketStep;
-  /** Who has the step: a member of staff, YOU, SELF, or nobody yet. */
   by: string | null;
-  /** When the step was claimed, or began waiting. */
   from: number;
-  /** When a claimed step is done (for YOU, when the hold runs out). */
   until: number | null;
   orderedAt: number;
-  /** How the player did on the steps they took, 0 to 1. */
   scores: Partial<Record<CookStep, number>>;
 }
 
-/** A ready plate can be collected by the player, including during self-service. */
 export function plateToPickUp(tickets: readonly Ticket[]): Ticket | undefined {
   return tickets.find((ticket) => ticket.step === "serve" && (ticket.by === null || ticket.by === SELF));
 }
@@ -142,16 +111,12 @@ export interface WaitingGuest {
 
 export interface Shift {
   venue?: Venue;
-  /** Employer-provided orders have no access to the owner's stock or staff. */
   employee?: { day: number; orders: number };
-  /** Settled up to here, in farm ms. */
   at: number;
   presentUntil: number;
   waiting: WaitingGuest[];
   tickets: Ticket[];
-  /** Away from the room: when the crew is next free to take a guest. */
   busyUntil: number;
-  /** Since the till was last emptied. */
   served: number;
   lost: number;
 }
@@ -159,7 +124,6 @@ export interface Shift {
 export interface ShiftTill {
   takings: number;
   wages: number;
-  /** When it was last emptied, in farm ms. */
   openedAt: number;
 }
 
@@ -190,7 +154,6 @@ export function ticketStatus(ticket: Pick<Ticket, "step" | "by">): TicketStatus 
   }
 }
 
-/** The shift running at this farm time, or null between them. */
 export function shiftAt(farmMs: number, venue?: Venue): ShiftId | null {
   const hour = (((farmMs % STACKACRES_DAY_MS) + STACKACRES_DAY_MS) % STACKACRES_DAY_MS) / STACKACRES_HOUR_MS;
   const { lunch, dinner } = hoursFor(venue);
@@ -201,18 +164,13 @@ export interface Arrival {
   id: string;
   guest: string;
   at: number;
-  /** Decides what they pick off the menu, 0 to 1. */
   taste: number;
   shift: ShiftId;
 }
 
-/** Spreads any number of extra guests evenly through a shift without moving the ones already there. */
 const GOLDEN = 0.618_033_988_749_895;
 
-/**
- * Everyone who comes to eat on one game day, in order. The same day always brings the same people. More seats add
- * guests between them and never move anyone's time, so a room changed mid-shift counts nobody twice or not at all.
- */
+/** The same day always brings the same people. */
 export function arrivalsOn(seed: number, day: number, seats: number, venue?: Venue): Arrival[] {
   const people = mulberry32(hashString(`restaurant:${seed}:${day}`));
   const guests = [...STORE_SHOPPERS];
@@ -226,7 +184,6 @@ export function arrivalsOn(seed: number, day: number, seats: number, venue?: Ven
     const random = mulberry32(hashString(`restaurant:${seed}:${day}:${shift}`));
     const { opens, closes, guests: base } = hoursFor(venue)[shift];
     const count = guestsFor(shift, seats, venue);
-    // The last guests come in half an hour before closing.
     const span = (closes - opens - 0.5) * STACKACRES_HOUR_MS;
     const first = shift === "lunch" ? 0 : guests.length / 2;
     const coming: Arrival[] = [];
@@ -252,12 +209,10 @@ const crewFor = (staff: readonly RestaurantHire[], role: StaffRole) => staff.fil
 export function paceOf(name: string, role: StaffRole): number {
   const person = storePerson(name);
   if (!person) return 1;
-  // Use kitchen hands for a cook and walking speed for floor service.
   const job = role === "cook" ? "cashier" : role === "server" ? "stocker" : "produce";
   return workRate({ ...person, job });
 }
 
-/** Guests an unwatched crew can feed in one game hour, and what holds it to that. */
 export function crewPace({ plan, staff }: Pick<ShiftInput, "plan" | "staff">): { perHour: number; heldBy: StaffRole | "stoves" | "seats" | "closed" } {
   const cooks = crewFor(staff, "cook");
   if (missingToOpen(plan).length > 0) return { perHour: 0, heldBy: "closed" };
@@ -274,7 +229,6 @@ export function crewPace({ plan, staff }: Pick<ShiftInput, "plan" | "staff">): {
   return { perHour: least.perHour * SERVICE.awayPace, heldBy: least.heldBy };
 }
 
-/** The wages for one game hour with the doors open. A worker earns their usual hourly wage for a day, all of it paid over the eight open hours. */
 export function wagesPerOpenHour(staff: readonly RestaurantHire[]): number {
   const open = SHIFTS.lunch.closes - SHIFTS.lunch.opens + SHIFTS.dinner.closes - SHIFTS.dinner.opens;
   const perDay = staff.reduce((sum, hire) => {
@@ -288,7 +242,6 @@ export function tipRate(ambiance: number): number {
   return Math.min(SERVICE.tipMax, ambiance * SERVICE.tipPerAmbiance);
 }
 
-/** What a finished ticket pays: the plate, more for good cooking, and a tip that shrinks with a slow kitchen. */
 export function ticketPay(ticket: Pick<Ticket, "dish" | "scores">, ambiance: number, waitedMs: number): number {
   const quality = orderQuality(ticket.scores);
   const bill = Math.round(dishPrice(ticket.dish) * (1 + SERVICE.qualityBonus * quality));
@@ -296,17 +249,14 @@ export function ticketPay(ticket: Pick<Ticket, "dish" | "scores">, ambiance: num
   return bill + Math.round(bill * tipRate(ambiance) * patience);
 }
 
-/** What a guest orders: something on this shift's menu the fridge can still make. */
 export function pickDish(menu: readonly DishId[], fridge: Fridge, taste: number): DishId | null {
   const on = menu.filter((dish) => platesLeft(fridge, dish) > 0);
   return on.length > 0 ? on[Math.min(on.length - 1, Math.floor(taste * on.length))] : null;
 }
 
-/** The state as of `now`. Pure, and the same in one jump or many. */
 export function settleShift(state: ShiftState, input: ShiftInput, now: number): ShiftState {
   const { shift } = state;
   if (now <= shift.at) return state;
-  // A paid order is a single guest. Only delivering it in person earns wages.
   if (shift.employee) {
     const tickets = shift.tickets.flatMap((ticket): Ticket[] => {
       if (ticket.step === "eat") return (ticket.until ?? 0) > now ? [ticket] : [];
@@ -331,7 +281,6 @@ export function settleShift(state: ShiftState, input: ShiftInput, now: number): 
     }
     run.payWages(shift.at, end);
   }
-  // A full till shuts the doors.
   if (end < now) run.closeOut();
   return run.done(now);
 }
@@ -387,7 +336,6 @@ class Run {
     this.served += 1;
   }
 
-  /** The player has gone: finish what is on the go at ordinary quality, and send off anyone nobody can feed. */
   closeOut(): void {
     const canCook = crewFor(this.input.staff, "cook").length > 0;
     for (const ticket of this.tickets) {
@@ -400,7 +348,6 @@ class Run {
     this.waiting = [];
   }
 
-  /** Nobody watching: guests are fed one after another at the crew's pace per game hour. */
   away(from: number, to: number): void {
     const { perHour } = crewPace(this.input);
     const each = perHour > 0 ? STACKACRES_HOUR_MS / perHour : Infinity;
@@ -418,7 +365,6 @@ class Run {
     }
   }
 
-  /** The room played out step by step, from one thing happening to the next. */
   live(from: number, to: number): void {
     const coming = this.arrivals(from, to);
     let t = from;
@@ -454,7 +400,6 @@ class Run {
     this.lost += 1;
   }
 
-  /** Sat down: they order, and the ingredients leave the fridge there and then. */
   private order(guest: WaitingGuest, t: number): void {
     const day = Number(guest.id.slice(0, guest.id.indexOf("-")));
     const arrival = arrivalsOn(this.input.seed, day, this.input.plan.seats.length, this.was.shift.venue).find((other) => other.id === guest.id);
@@ -467,7 +412,6 @@ class Run {
   }
 
   private finish(ticket: Ticket, t: number): void {
-    // The player's hold ran out: back in the queue, nothing done.
     if (ticket.by === YOU) {
       Object.assign(ticket, { by: null, from: t, until: null });
       return;
@@ -524,7 +468,6 @@ class Run {
   }
 }
 
-/** Move a ticket on to its next step. Eating starts by itself; everything else waits for somebody. */
 export function advanceTicket(ticket: Ticket, t: number): void {
   const order: readonly TicketStep[] = ["prep", "cook", "plate", "serve", "eat", "clear"];
   ticket.step = order[order.indexOf(ticket.step) + 1];
@@ -533,20 +476,17 @@ export function advanceTicket(ticket: Ticket, t: number): void {
   ticket.until = ticket.step === "eat" ? t + SERVICE.ms.eat : null;
 }
 
-/** Stations of a kind. With no prep board, chopping is done at the pass-through counter. */
 export function stationsFor(plan: RestaurantPlan, step: CookStep): RestaurantPlan["stoves"] {
   if (step === "cook") return plan.stoves;
   return step === "prep" && plan.prep.length > 0 ? plan.prep : plan.pass;
 }
 
-/** Whether there is a station nobody is at for this step. */
 export function stationFree(tickets: readonly Ticket[], step: CookStep, plan: RestaurantPlan): boolean {
   const stations = stationsFor(plan, step);
   const steps: readonly CookStep[] = plan.prep.length === 0 && step !== "cook" ? ["prep", "plate"] : [step];
   return tickets.filter((ticket) => ticket.by !== null && (steps as readonly TicketStep[]).includes(ticket.step)).length < stations.length;
 }
 
-/** The ticket the player gets at a station: one nobody has first, then one to take over from a cook, oldest first. */
 export function ticketFor(tickets: readonly Ticket[], step: CookStep, plan: RestaurantPlan): Ticket | null {
   const here = tickets.filter((ticket) => ticket.step === step && ticket.by !== YOU);
   const open = here.find((ticket) => ticket.by === null);
@@ -554,7 +494,6 @@ export function ticketFor(tickets: readonly Ticket[], step: CookStep, plan: Rest
   return here.find((ticket) => ticket.by !== null) ?? null;
 }
 
-/** The round a claimed step plays: new every time it is taken up, and the same for the server and the browser. */
 export function cookSeed(seed: number, ticket: Pick<Ticket, "id" | "step" | "from">): number {
   return hashString(`cook:${seed}:${ticket.id}:${ticket.step}:${ticket.from}`);
 }

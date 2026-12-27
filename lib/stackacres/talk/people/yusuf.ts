@@ -1,6 +1,5 @@
 import { has, type Persona } from "../types";
 
-/** Yusuf: volunteer paramedic and dockside cook. Gentle, reassuring, dryly witty, no lectures. */
 export const YUSUF: Persona = {
   asks: { general: "How's the grill?", needs: "Need anything?" },
   hello: {

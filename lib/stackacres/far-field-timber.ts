@@ -1,5 +1,5 @@
-// Permanent groves on wild ground. Independent of the one-time clearing
-// deal so adding timber never moves an obstacle on an existing farm.
+// Permanent groves on wild ground, dealt apart from the clearing so adding timber never moves an obstacle on an
+// existing farm.
 const groves = [
   [[7, 9], [10, 11], [13, 10], [12, 13], [16, 7], [20, 8], [22, 11]],
   [[27, 7], [30, 9], [26, 11], [32, 13], [35, 10]],

@@ -1,6 +1,5 @@
 import { below, delivered, has, stage, type Persona } from "../types";
 
-/** Quinn: grocery manager. Brisk, organized, talks in inventory lists and fair prices. */
 export const QUINN: Persona = {
   asks: { general: "How's the store?", needs: "What's low?" },
   hello: {

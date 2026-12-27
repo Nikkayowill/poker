@@ -1,19 +1,4 @@
-/**
- * The restaurant's floor, as furniture the owner places. The same rules run in the browser (to paint green and
- * red squares while placing) and on the server, which has the final say.
- *
- * Working furniture (tables, chairs, stoves, prep boards, pass-through counters, the host stand) stands on the
- * walking grid and is what guests and staff walk to. Everything else is for looks: it adds to the room's
- * ambiance, which raises tips. Rugs lie flat, pictures hang on the back wall, and a one-square plant or lamp can
- * be walked past. Anything two squares wide is real furniture and stands in the way.
- *
- * The room itself (walls, floors, windows, the kitchen divider, fridge, desk, door) is
- * public/stackacres-td/areas/restaurant/area.json, drawn by art/stackacres-td/limezu/interiors.py, which also
- * says where the kitchen, door and fixed wall squares are. The bakery is the same plan in other pictures
- * (bakery.json), so these rules serve both.
- *
- * Gold leaves once per thing bought (lib/server/stackacres-service.ts) and enters nowhere here.
- */
+/** The restaurant's floor, as furniture the owner places. */
 
 import room from "@/public/stackacres-td/areas/restaurant/area.json";
 import plans from "@/public/stackacres-td/areas/restaurant/piece-plans.json";
@@ -21,17 +6,12 @@ import type { Cell } from "./grocery-layout";
 import type { Venue } from "./restaurant-menu";
 
 export const RESTAURANT_ROOM = { width: room.width, height: room.height, tile: room.tile } as const;
-/** The kitchen's tiled floor. */
 export const KITCHEN = room.kitchen;
-/** Where guests come in and go out. */
 export const RESTAURANT_DOOR: Cell = room.door;
 const DOORSTEP: readonly Cell[] = [-1, 0].flatMap((dy) => [-1, 0].map((dx) => ({ tx: room.door.tx + dx, ty: room.door.ty + dy })));
-/** The squares in front of the fridge and the desk: whoever uses them stands here. */
 const FIXED_USE: readonly Cell[] = room.use;
-/** Back wall squares the windows and fixed hangings already have. */
 const WALL_TAKEN: ReadonlySet<number> = new Set(room.wallTaken);
 const WALL_ROW = 1;
-/** Chairs the room takes across every kind, and so the most guests it can sit at once. */
 export const MAX_SEATS = 32;
 
 export const RESTAURANT_ITEM_KINDS = [
@@ -53,15 +33,12 @@ export interface RestaurantItemDef {
   label: string;
   blurb: string;
   group: "working" | "decor";
-  /** What it is for. Decor has no role. */
   role?: RestaurantRole;
   w: number;
   h: number;
   on: "floor" | "wall" | "rug";
-  /** Whether it stands in the way of people walking. */
   solid: boolean;
   gold: number;
-  /** How many the room takes. */
   max: number;
   ambiance: number;
 }
@@ -115,7 +92,6 @@ export const RESTAURANT_ITEMS: Readonly<Record<RestaurantItemKind, RestaurantIte
   "rug-beige": decor("Sand Rug", "Sand with a blue line.", 3, 2, "rug", 350, 2, 3),
 };
 
-/** One piece the owner has: where its top-left square is, or null twice when it is in storage. */
 export interface RestaurantPlacement {
   id: string;
   kind: RestaurantItemKind;
@@ -133,7 +109,6 @@ export function isPlacedPiece(item: RestaurantPlacement): item is PlacedRestaura
 
 const start = (id: string, kind: RestaurantItemKind, tx: number, ty: number): PlacedRestaurantItem => ({ id, kind, tx, ty });
 
-/** What stands in the restaurant the day it is bought: enough to open with, some decor, and floor left to fill. */
 export const STARTING_RESTAURANT_LAYOUT: readonly PlacedRestaurantItem[] = [
   start("host-1", "host-stand", 14, 18),
   start("table-1", "table-wood", 7, 7), start("chair-1", "chair-oak", 6, 7), start("chair-2", "chair-oak", 9, 7),
@@ -154,10 +129,8 @@ export function pieceFootprint(kind: RestaurantItemKind, tx: number, ty: number)
 
 const isSolid = (kind: RestaurantItemKind) => RESTAURANT_ITEMS[kind].solid;
 
-/** Walls and the fixed furniture. */
 export const RESTAURANT_WALLS: ReadonlySet<string> = new Set([...room.blocked, ...room.props.flatMap((prop) => prop.blocks)].map(([tx, ty]) => `${tx},${ty}`));
 
-/** Every square nobody can walk over with this furniture down. */
 export function restaurantBlocked(layout: readonly RestaurantPlacement[]): Set<string> {
   const blocked = new Set(RESTAURANT_WALLS);
   for (const item of layout) if (isPlacedPiece(item) && isSolid(item.kind)) for (const c of pieceFootprint(item.kind, item.tx, item.ty)) blocked.add(cellKey(c));
@@ -165,21 +138,16 @@ export function restaurantBlocked(layout: readonly RestaurantPlacement[]): Set<s
 }
 
 export interface Seat {
-  /** The chair's id. */
   id: string;
   at: Cell;
   facing: "left" | "right";
-  /** The half of the table in front of them, where the plate goes. */
   plate: Cell;
-  /** Where a server stands to reach it. */
   serveFrom: Cell;
 }
 export interface Station {
   id: string;
   at: Cell;
-  /** Where a cook stands. */
   use: Cell;
-  /** The other side of a pass-through counter, where a server picks up. */
   pickUp?: Cell;
 }
 export interface RestaurantPlan {
@@ -191,7 +159,6 @@ export interface RestaurantPlan {
   ambiance: number;
 }
 
-/** What the furniture adds up to: the seats and stations people use, and how nice the room is. */
 export function restaurantPlan(layout: readonly RestaurantPlacement[]): RestaurantPlan {
   const placed = layout.filter(isPlacedPiece);
   const of = (role: RestaurantRole) => placed.filter((item) => RESTAURANT_ITEMS[item.kind].role === role);
@@ -219,13 +186,11 @@ export function restaurantPlan(layout: readonly RestaurantPlacement[]): Restaura
   };
 }
 
-/** Which picture a chair uses: it faces the table it is at. */
 export function chairFaces(layout: readonly RestaurantPlacement[], chair: PlacedRestaurantItem): "l" | "r" {
   const atLeftOf = layout.some((item) => isPlacedPiece(item) && RESTAURANT_ITEMS[item.kind].role === "table" && item.ty === chair.ty && item.tx + 2 === chair.tx);
   return atLeftOf ? "l" : "r";
 }
 
-/** What has to be on the floor before the doors open, and is not. Empty when the restaurant can open. */
 export function missingToOpen(plan: RestaurantPlan): string[] {
   return [
     plan.host ? null : "a host stand",
@@ -251,12 +216,10 @@ export const RESTAURANT_ARRANGE_MESSAGES: Readonly<Record<RestaurantArrangeProbl
 const inKitchen = (c: Cell) => c.tx >= KITCHEN.x && c.tx < KITCHEN.x + KITCHEN.w && c.ty >= KITCHEN.y && c.ty < KITCHEN.y + KITCHEN.h;
 const KITCHEN_ROLES: ReadonlySet<RestaurantRole> = new Set(["stove", "prep", "pass"]);
 
-/** Every chair the owner has, out or in storage. */
 export function chairsOwned(layout: readonly RestaurantPlacement[]): number {
   return layout.filter((item) => RESTAURANT_ITEMS[item.kind].role === "chair").length;
 }
 
-/** What is wrong with the floor laid out like this, or null. `alsoReach` are squares that must stay reachable (the farmer's). */
 export function restaurantLayoutProblem(layout: readonly RestaurantPlacement[], alsoReach: readonly Cell[] = []): RestaurantArrangeProblem | null {
   for (const kind of RESTAURANT_ITEM_KINDS) if (layout.filter((item) => item.kind === kind).length > RESTAURANT_ITEMS[kind].max) return "max";
   if (chairsOwned(layout) > MAX_SEATS) return "max";
@@ -308,25 +271,21 @@ function reachable(blocked: ReadonlySet<string>): Set<string> {
   return reached;
 }
 
-/** The open square a guest sits down from: in front of the chair, behind it, or above it. */
 export function seatApproach(seat: Seat, open: { has: (key: string) => boolean }): Cell | null {
   const { tx, ty } = seat.at;
   const back = seat.facing === "right" ? -1 : 1;
   return [{ tx, ty: ty + 1 }, { tx: tx + back, ty }, { tx, ty: ty - 1 }].find((cell) => open.has(cellKey(cell))) ?? null;
 }
 
-/** `layout` with `item` in place of the one that has its id, or added. */
 export function withPiece(layout: readonly RestaurantPlacement[], item: RestaurantPlacement): RestaurantPlacement[] {
   return layout.some((had) => had.id === item.id) ? layout.map((had) => (had.id === item.id ? item : had)) : [...layout, item];
 }
 
-/** The piece on a square, a standing one before a rug. */
 export function pieceAt(layout: readonly RestaurantPlacement[], cell: Cell): PlacedRestaurantItem | null {
   const hits = layout.filter(isPlacedPiece).filter((item) => pieceFootprint(item.kind, item.tx, item.ty).some((c) => c.tx === cell.tx && c.ty === cell.ty));
   return hits.find((item) => RESTAURANT_ITEMS[item.kind].on !== "rug") ?? hits[0] ?? null;
 }
 
-/** What tapping a working piece does, as its prop tag. */
 const PIECE_TAGS: Partial<Record<RestaurantRole, string>> = { stove: "restaurant-cook", prep: "restaurant-prep", pass: "restaurant-plate" };
 
 interface RoomSpec {
@@ -334,7 +293,6 @@ interface RoomSpec {
   blocked: readonly (readonly [number, number])[];
 }
 
-/** The empty room with the owner's furniture in it, ready to draw. Pieces come off the room's "pieces" sheet. */
 export function composeRestaurantRoom<T extends RoomSpec>(base: T, layout: readonly RestaurantPlacement[], venue?: Venue): T {
   const placed = layout.filter(isPlacedPiece);
   const props = placed.flatMap((item) => {
@@ -377,10 +335,8 @@ export interface RestaurantPiece {
   flat?: boolean;
 }
 
-/** The bakery's pass counter is drawn like its own divider, so the front of the kitchen reads as one counter. */
 const nameIn = (kind: RestaurantItemKind, venue?: Venue) => (venue === "bakery" && kind === "pass-counter" ? "pass-counter-bakery" : kind);
 
-/** The pictures of a kind, in map pixels from its top-left square. `faces` only matters to a chair. */
 export function restaurantPieces(kind: RestaurantItemKind, faces: "l" | "r" = "r", venue?: Venue): readonly RestaurantPiece[] {
   return piecesNamed(RESTAURANT_ITEMS[kind].role === "chair" ? `${kind}-${faces}` : nameIn(kind, venue));
 }
@@ -389,7 +345,6 @@ export function piecesNamed(name: string): readonly RestaurantPiece[] {
   return (plans as Readonly<Record<string, readonly RestaurantPiece[]>>)[name] ?? [];
 }
 
-/** The picture that stands for a kind in a list. */
 export function pictureOf(kind: RestaurantItemKind, venue?: Venue): string {
   return RESTAURANT_ITEMS[kind].role === "chair" ? `${kind}-r` : nameIn(kind, venue);
 }

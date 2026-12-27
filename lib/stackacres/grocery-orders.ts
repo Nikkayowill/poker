@@ -49,9 +49,6 @@ export function procure(state: GroceryState, profile: string, day: number, reque
   };
 }
 
-/** Replay only the open till's selling hours, crediting each delivery after sales
- * up to that morning. Sleeping advances deliveries but cannot create shop hours.
- * The same projection is used on reads and by the version-guarded write. */
 export function settleGrocery(state: GroceryState, profile: string, now: Date, offset: number): GroceryState {
   const rates = groceryRates(state.staff, layoutCapacity(state.layout));
   const day = growDayAt(now.getTime(), offset);
@@ -65,7 +62,6 @@ export function settleGrocery(state: GroceryState, profile: string, now: Date, o
     const fullAt = Date.parse(state.till.openedAt) + GROCERY_ECONOMY.tillHoldsHours * 3_600_000;
     const lastOpen = growDayAt(fullAt, offset);
     const until = Math.min(day, Math.max(state.supply.day, lastOpen) + 2);
-    // At most 24 real hours of trade plus two delivery mornings.
     const first = Math.max(state.supply.day + 1, growDayAt(Date.parse(state.till.since), offset));
     for (let d = first; d <= until; d++) {
       const dawn = d * STACKACRES_DAY_MS + WAKE_HOUR * STACKACRES_HOUR_MS - offset;

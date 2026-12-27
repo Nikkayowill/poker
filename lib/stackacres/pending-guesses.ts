@@ -1,20 +1,6 @@
 /**
- * Which parts of the farm a guess still in the air is holding, and how a
- * server answer is laid underneath them.
- *
- * Every answer is the whole farm as the server read it at one moment. With
- * several taps in the air at once, an answer can be read before a sibling's
- * write landed, so painting it whole takes that sibling's guess off the
- * screen until the sibling's own answer puts it back: a bed hoed a moment
- * ago flicks back to grass, a harvested crop pops back up. So each guess
- * claims exactly what it changed (one crop, one bed, one seed count, the can)
- * and an answer only paints what nobody is still holding.
- *
- * When a guess lets go (its answer landed, was refused, or never came), the
- * parts it held go back to the last answer the farm accepted. That one rule
- * covers all three: a success already put its own answer there, a refusal
- * never wrote anything, and an answer dropped as stale was beaten by a newer
- * one that already includes it.
+ * Which parts of the farm an unanswered guess is holding, and how a server answer is laid underneath them. When a
+ * guess lets go, its parts go back to the last answer the farm accepted.
  */
 
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -22,11 +8,9 @@ import type { FarmPredictContext, FarmStatePatch } from "./optimistic-actions";
 import { soilTilesEqual, type SoilTile } from "./soil";
 import { touchedUnitIds } from "./unit-merge";
 
-/** Everything a guess can touch, as the farm holds it. */
 export type FarmFields = Required<FarmStatePatch>;
 export type GuessField = keyof FarmFields;
 
-/** One field (`water`), or one thing inside one (`soilTiles:3,4`). */
 export type ClaimKey = string;
 
 type EntityField = "units" | "soilTiles" | "forageNodes" | "landObstacles" | "woodNodes" | "stoneNodes" | "fences";
@@ -54,10 +38,8 @@ function sameJson(a: unknown, b: unknown): boolean {
   return a === b || JSON.stringify(a) === JSON.stringify(b);
 }
 
-/** The farm a guess was made against, for telling what it changed. */
 export type GuessBase = Pick<FarmPredictContext, EntityField | CountField | "profile">;
 
-/** What a guess changed, as claim keys, deduped. */
 export function guessClaims(before: GuessBase, patch: FarmStatePatch): ClaimKey[] {
   const keys = new Set<ClaimKey>();
   for (const field of Object.keys(patch) as GuessField[]) {
@@ -88,12 +70,10 @@ export function guessClaims(before: GuessBase, patch: FarmStatePatch): ClaimKey[
   return [...keys];
 }
 
-/** Whether a claim names a unit id this browser made up. */
 export function isClaimOnUnit(key: ClaimKey, test: (unitId: string) => boolean): boolean {
   return key.startsWith("units:") && test(key.slice("units:".length));
 }
 
-/** The ids `keys` name inside one field. */
 function idsIn(keys: ReadonlySet<ClaimKey>, field: GuessField): Set<string> {
   const prefix = `${field}:`;
   const ids = new Set<string>();
@@ -101,11 +81,6 @@ function idsIn(keys: ReadonlySet<ClaimKey>, field: GuessField): Set<string> {
   return ids;
 }
 
-/**
- * `base` with the entities `ids` names taken from `over` instead: replaced
- * where both have one, dropped where only `base` does, added where only
- * `over` does.
- */
 export function overlayEntities<T>(
   base: readonly T[],
   over: readonly T[],
@@ -126,7 +101,6 @@ export function overlayEntities<T>(
   return [...out, ...fromOver.values()];
 }
 
-/** `base` with the counts `ids` names taken from `over` instead. */
 export function overlayCounts<K extends string>(
   base: Partial<Record<K, number>>,
   over: Partial<Record<K, number>>,
@@ -141,7 +115,6 @@ export function overlayCounts<K extends string>(
   return out;
 }
 
-/** `base` with the claimed parts of one field taken from `over`. */
 function overlayField<F extends GuessField>(
   field: F,
   base: FarmFields[F],
@@ -168,22 +141,14 @@ function overlayField<F extends GuessField>(
   return keys.has(field) ? over : base;
 }
 
-/**
- * How one field is laid:
- *   - `next` is an answer, `prev` what is on screen: the answer wins except
- *     where `keys` (what siblings still hold) says to keep the screen.
- *   - `prev` is the screen, `next` a guess or the last accepted answer: the
- *     screen stays except where `keys` says to take `next`.
- */
 export interface LayMode {
   readonly base: "next" | "prev";
   readonly keys: ReadonlySet<ClaimKey>;
 }
 
 /**
- * One field of the farm after laying `next` over `prev`. Hands back `prev`
- * itself when nothing actually changed, so an unrelated answer never gives
- * the map a new array to redraw.
+ * Hands back `prev` itself when nothing actually changed, so an unrelated answer never gives the map a new array
+ * to redraw.
  */
 export function layFarmField<F extends GuessField>(
   field: F,
@@ -198,10 +163,6 @@ export function layFarmField<F extends GuessField>(
   return sameJson(prev, laid) ? prev : laid;
 }
 
-/**
- * Refcounted claims, since two guesses can hold the same thing at once
- * (watering a crop, then picking it).
- */
 export class GuessClaims {
   private readonly counts = new Map<ClaimKey, number>();
 
@@ -209,7 +170,6 @@ export class GuessClaims {
     for (const key of keys) this.counts.set(key, (this.counts.get(key) ?? 0) + 1);
   }
 
-  /** Lets go of `keys` and returns the ones nobody holds any more. */
   release(keys: Iterable<ClaimKey>): Set<ClaimKey> {
     const freed = new Set<ClaimKey>();
     for (const key of keys) {
@@ -224,7 +184,6 @@ export class GuessClaims {
     return freed;
   }
 
-  /** What is held by anyone other than `own`. */
   heldBesides(own: ReadonlySet<ClaimKey>): Set<ClaimKey> {
     const held = new Set<ClaimKey>();
     for (const [key, count] of this.counts) {

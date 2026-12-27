@@ -1,38 +1,4 @@
-/**
- * The equipment ladder: what the player is holding, and what holding it is
- * worth.
- *
- * Three rungs, bought once each and kept forever. A rung is not consumable,
- * not equippable-and-unequippable, and never sold back -- owning the Golden
- * Spade is a fact about the account, so the store row's only two states are
- * "buy" and "owned", and there is no inventory of tools anywhere.
- *
- * The rungs change harvest luck and nothing else. They used to widen the
- * scythe's swathe too, which is how the Golden Spade ended up being the thing
- * that mowed the meadow. Cutting grass moved to ./cutters.ts on 2026-09-10.
- *
- * `critChance`/`critBonus` pay, so they are rolled on the server, once,
- * inside the guarded harvest write -- the same discipline `rollMuck` is held
- * to in stackacres-service.ts, and for the same reason: anything reachable
- * from a read can be re-rolled by pulling to refresh.
- *
- * THE CRIT PAYS BONUS INVENTORY NOW, NOT GOLD. A harvest never pays Gold at
- * all any more (see lib/server/stackacres-service.ts's own header), so there
- * is nothing left for a crit to multiply in Gold terms. `critBonusQuantity`
- * multiplies the same LINE the sweep already tallies -- extra units of
- * whatever was actually harvested, credited into the same inventory line as
- * the rest of that line's produce. The ladder is exactly as meaningful as it
- * was: a Golden Spade still doubles what a lucky sweep brings home, it just
- * brings home more Eggs/Milk instead of more Gold. Since nothing here touches
- * the daily Gold ceiling any more, the reservation dance an earlier version of
- * this header described (optimistic reserve, hand back the unused part) is
- * gone with it -- there is no ceiling for a bonus quantity to respect.
- *
- * The sprites are FLUX-generated (see the 2026-09-04 CLAUDE.md entry), keyed
- * by `sprite` here and loaded by `stackacres-sprites.ts` like every other
- * generated asset; `icon` is the vector painter that draws in their place
- * before they load and if they never do.
- */
+/** The tool ladder. A rung is owned for good: never consumed, unequipped or sold back. */
 
 import type { StackAcresShopLock } from "./shop-locks";
 
@@ -40,56 +6,18 @@ export const STACKACRES_TOOL_TIERS = ["trowel", "iron-shovel", "golden-spade"] a
 
 export type StackAcresToolTier = (typeof STACKACRES_TOOL_TIERS)[number];
 
-/** What everyone starts with. Never purchasable, never lost. */
 export const STACKACRES_STARTING_TIER: StackAcresToolTier = "trowel";
 
-/**
- * A rung, and what it asks for beyond Gold.
- *
- * `StackAcresShopLock` is where `requiredQuestFlag`/`minimumMilestone` come
- * from -- see lib/stackacres/shop-locks.ts. The free rung carries neither and
- * must not: the Trowel is the game as it already plays.
- */
 export interface StackAcresToolTierDef extends StackAcresShopLock {
-  /** What the shelf row says, and what a screen reader announces. */
   label: string;
-  /** One line under the row saying what buying it changes. */
   blurb: string;
-  /**
-   * Gold, or null for the rung nobody buys. A SINK -- see this file's header
-   * and market.ts's: every Gold price in StackAcres goes one way.
-   */
   price: number | null;
-  /** Public path of the generated sprite, under public/. */
   sprite: string;
-  /**
-   * Name of a painter in components/arcade/stackacres/stackacres-art.ts (its
-   * `PainterName` union). Kept a plain string so this file stays free of a
-   * components/ import.
-   *
-   * One per rung: a sprite-backed painter fronting the same PNG `sprite` above
-   * points the store shelf at (the painter is the canvas route to that file,
-   * `sprite` the DOM one).
-   */
   icon: string;
-  /** Odds a settled harvest pays a critical bonus, 0..1. */
   critChance: number;
-  /**
-   * What a critical harvest pays on top, as a multiple of what the sweep was
-   * already worth. 1 is "a crit doubles the harvest".
-   */
   critBonus: number;
 }
 
-/**
- * The ladder.
- *
- * Prices: the Iron Shovel sits above the dearest capacity slot (a cattle slot
- * is 40,000) and below a permanent Cattle Pen (60,000) -- a bigger commitment
- * than one more pen and a smaller one than an animal that pays forever. The
- * Golden Spade is deliberately dearer than anything else in StackAcres,
- * because it is the thing there is left to want once the farm is running.
- */
 export const STACKACRES_TOOL_TIER_DEFS: Readonly<
   Record<StackAcresToolTier, StackAcresToolTierDef>
 > = {
@@ -99,8 +27,6 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
     price: null,
     sprite: "/stackacres-td/ui/items/tool-trowel.png",
     icon: "toolTrowel",
-    // A small chance from the very first harvest, so luck is part of the game before anything
-    // is bought. The Iron Shovel is a clear step up from it.
     critChance: 0.06,
     critBonus: 0.5,
   },
@@ -112,13 +38,6 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
     icon: "toolIronShovel",
     critChance: 0.15,
     critBonus: 0.75,
-    // One milestone: in practice unlocking the Crop Fields (./crop-fields.ts),
-    // which costs 15,000 Gold against this rung's 45,000. A gentle gate, and
-    // gentle is the point --
-    // the first paid rung is where a player learns the ladder exists, so it
-    // must not be the one that turns them away. What it stops is the case
-    // this whole module was added for: arriving with a poker balance and
-    // buying the crit ladder before ever running a cycle.
     minimumMilestone: 1,
   },
   "golden-spade": {
@@ -129,10 +48,6 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
     icon: "toolGoldenSpade",
     critChance: 0.25,
     critBonus: 1,
-    // Two of the five. Only two flags can be earned today: the Fold and the
-    // Cattle Pasture cannot be cleared and the Greenhouse needs Cloth, which
-    // needs Wool. Asking for three made this row impossible to buy. Raise it
-    // again once sheep and cattle are back.
     minimumMilestone: 2,
   },
 };
@@ -141,65 +56,28 @@ export function stackacresToolTierDef(tier: StackAcresToolTier): StackAcresToolT
   return STACKACRES_TOOL_TIER_DEFS[tier];
 }
 
-/** Whether a string off the wire (or out of an old stored row) names a rung. */
 export function isStackAcresToolTier(value: unknown): value is StackAcresToolTier {
   return typeof value === "string" && (STACKACRES_TOOL_TIERS as readonly string[]).includes(value);
 }
 
-/**
- * A stored value read back as a rung, falling back to the starting one.
- *
- * Every read of the persisted tier goes through here rather than casting: a
- * row written before this feature existed has no tier at all, and a row
- * written by a future rung this build does not know about must degrade to
- * something playable rather than throwing on the farm's own load.
- */
+/** Use this rather than a cast: a row can hold no tier, or one this build does not know, and must still load. */
 export function toStackAcresToolTier(value: unknown): StackAcresToolTier {
   return isStackAcresToolTier(value) ? value : STACKACRES_STARTING_TIER;
 }
 
-/** How far up the ladder a rung sits. 0 is the starting one. */
 export function toolTierRank(tier: StackAcresToolTier): number {
   return STACKACRES_TOOL_TIERS.indexOf(tier);
 }
 
-/** The rung after this one, or null at the top of the ladder. */
 export function nextToolTier(tier: StackAcresToolTier): StackAcresToolTier | null {
   return STACKACRES_TOOL_TIERS[toolTierRank(tier) + 1] ?? null;
 }
 
-/**
- * What upgrading from `tier` costs in Gold, or null when there is nothing
- * left to buy.
- *
- * Flat, not a difference: each rung is bought at its own listed price and
- * they are bought in order, so a player who has the Iron Shovel pays the
- * Golden Spade's own number and nothing is discounted for what they already
- * hold. Same "a price you can work out in your head" rule market.ts states.
- */
 export function toolUpgradePrice(tier: StackAcresToolTier): number | null {
   const next = nextToolTier(tier);
   return next ? (STACKACRES_TOOL_TIER_DEFS[next].price ?? null) : null;
 }
 
-/**
- * Whether this harvest crits.
- *
- * Takes its own random source rather than reaching for Math.random, the same
- * posture the rest of this module's siblings take -- and here it is not only
- * about testability: the ONE call site is inside the server's guarded
- * settlement write, and threading the source makes it obvious at that call
- * site that the roll happens exactly once, where it can neither be re-rolled
- * by a refetch nor read before the write it belongs to has landed.
- *
- * `chanceOverride` is optional and defaults to the tier's own base chance --
- * every existing call site is unaffected. It exists for
- * lib/stackacres/secrets.ts's `effectiveCritChance`, which adds a temporary
- * boost from a consumed Lucky Poker Dice on top of whatever the held tool
- * already gives; the caller computes that number and passes it straight in
- * rather than this module reaching into a hidden-secrets ledger it has no
- * business knowing about.
- */
 export function rollHarvestCrit(
   tier: StackAcresToolTier,
   random: () => number,
@@ -209,31 +87,14 @@ export function rollHarvestCrit(
   return random() < chance;
 }
 
-/** Test seam: pins the free Trowel's crit chance so a test can have exact harvests or a lucky one. */
 export function __setTrowelCritChanceForTest(chance: number): void {
   STACKACRES_TOOL_TIER_DEFS.trowel.critChance = chance;
 }
 
-/**
- * What a critical harvest pays on top, in extra UNITS of a line's own
- * produce, given how many units that line already brought in.
- *
- * Floored rather than rounded, never negative, and never less than one unit
- * for a line with something in it (unless the bonus itself is zero): a bonus
- * is a bonus, and produce is counted in whole units everywhere else in the app. Called once
- * per settled line -- a mono-crop sweep of three hens crits every line the
- * same way a mixed sweep crits each of its lines independently, since the
- * roll is one per SWEEP but the multiplier is a property of each line's own
- * quantity.
- *
- * A line with nothing in it crits for nothing. That is deliberate: the crit
- * multiplies a harvest, and there is no sensible reading in which doubling
- * zero is a reward.
- */
+/** Floored to whole units, but at least one unit for a line with something in it. */
 export function critBonusQuantity(lineQuantity: number, tier: StackAcresToolTier): number {
   if (!Number.isFinite(lineQuantity) || lineQuantity <= 0) return 0;
   const bonus = STACKACRES_TOOL_TIER_DEFS[tier].critBonus;
   if (!(bonus > 0)) return 0;
-  // At least one extra unit, so a crit on a single pick is never worth nothing.
   return Math.max(1, Math.floor(lineQuantity * bonus));
 }

@@ -1,6 +1,5 @@
 import { delivered, has, rainy, type Persona } from "../types";
 
-/** Pablo: smooth, witty, quick with numbers. Reads the Supply Board like an odds sheet. */
 export const PABLO: Persona = {
   asks: { general: "What's the word?", needs: "Any odds for me?" },
   hello: {

@@ -12,9 +12,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 27 December
 
-- Checked against `origin/main` at `fd12c385` (through #969).
-- Every migration on main is applied to production, through `20261227173840`. Both sides hold 272. Do not reapply them.
-- The fishing expansion is in #976 for review. Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
+- Rows 1 to 16 include the farm fixes through #975. The fishing expansion is in #976.
+- Every migration on main is applied to production, through `20261227182618`. Both sides hold 273. Do not reapply them.
+- Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
 ## Verification for StackAcres
@@ -34,15 +34,21 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 4 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | | Restaurant rules pass on a local server. Walking through bushes and a shift by hand are not done |
 | 5 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include item 1 |
 | 6 | Check that the live rate limit actually stops repeated requests | | Done 27 December. 45 requests on one connection to `/api/stackacres/save-slots` on the live site gave 30 answers, then 429s |
-| 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
+| 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server. The entries on hungry animals and storage limits now match the game. Not done on the live site |
 | 8 | Play the fishing overhaul by hand on a real phone: feel of the fight, sound, frame rate | #969 | Live, with its migration applied. Not on a real phone. See [fishing](stackacres-fishing.md) |
-| 8a | Choose rod or cast net, target depths, time net pulls, track runs and complete Jonah’s notebook. See [research and playtest notes](stackacres-fishing-design.md) | `codex/acres-cast-net` | Unit and balance tests pass. Needs a hands-on check at the lake and harbour on a phone |
+| 8a | Choose rod or cast net, target depths, time net pulls, track runs and complete Jonah’s notebook. See [research and playtest notes](stackacres-fishing-design.md) | #976 | Unit and balance tests pass. Needs a hands-on check at the lake and harbour on a phone |
 | 8b | Read feeding signs, enter a three-cast derby, track the two named fish, inherit Jonah’s cane rod, haul pots from the skiff and pin catches at home | #976 | Rules tested. Check the release cues, skiff and trophy room on a phone. Trip progress stays on the device |
 | 8c | Keep rod and net landings off planks and boats. Cast north from the Homestead dock, change direction and follow the landing marker. Review the tackle panel, underwater guide and catch card | #976 | Map and framing regressions covered. Isolated layout renders checked at phone and desktop sizes. Needs hands-on casting in the new preview |
 | 8d | Keep the north-facing rod, folded net and handline at the farmer’s right hand and behind the hat through the cast | #976 | Reviewed frame renders and added checks for tool-free poses, grip and draw order. Needs a hands-on preview check |
 | 8e | Aim on the water, use Smart Action to cast on phones and open the fishing kit for gear, depth and trips. Keep the desktop view clear for mouse and keyboard | #976 | Direction tests and isolated phone and desktop layouts checked. Needs a hands-on playtest |
-| 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | `claude/kind-einstein-6zwdcj` | Built. Seen in a browser at phone size, not on a real phone |
+| 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Merged. Seen in a browser at phone size, not on a real phone |
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 12 | Farm API routes run in Oregon (`pdx1` in `vercel.json`), next to the database. From Virginia each query took about 100 ms and a fishing cast took 2.7 seconds | `claude/practical-heisenberg-gonjyg` | Built. Time a cast on the live site after it ships |
+| 13 | An action that worked is never run again because the farm couldn't be read back after it. Before, the player was told it failed and pressing again bought it twice | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 14 | Crops and goods survive a database hiccup: a harvest where one crop fails still picks and shelves the rest, and machine output, wheat plots and cleared land try three times | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 15 | A database failure part way through no longer costs a player: straw and feed go back when a meal fails, a swing at land costs no energy unless it lands, and goods or Gold being returned are tried three times. Found by running about 100,000 random farm actions on the in-memory server, many with a database call failing | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 16 | Less waiting. Working out where trees and rocks stand took about 1.3 seconds on a server when the farm loaded, and phones run the same code. It now takes about 50 ms and puts every one in the same place. Planning where people walk, and every tap to walk, searches the map several times faster along the same routes. Each farm action also waits on the database five fewer times, down from 20 to 30. Picking or watering a full field no longer waits once per crop: 20 beds went from about 60 waits to 25 | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration. Not timed on a phone |
 
 Keep invitations and public release separate from the playtest.
 
@@ -82,7 +88,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| `claude/kind-einstein-6zwdcj` | First days polish and security guards, item 9 | Review |
+| #975 | Faster actions, and nothing lost or bought twice, items 10 to 16 | Kayo to hand off |
 
 ## Proposed art edits, not scheduled
 

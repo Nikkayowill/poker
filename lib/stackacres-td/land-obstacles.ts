@@ -51,38 +51,81 @@ function intersects(rect: WorldRect, x: number, y: number, tile: number): boolea
   return x + tile > rect.x && x < rect.x + rect.width && y + tile > rect.y && y < rect.y + rect.height;
 }
 
-function reach(field: LandField, standing: ReadonlySet<string>): Set<string> {
-  const open = (tx: number, ty: number) =>
-    tx >= 0 &&
-    ty >= 0 &&
-    tx < field.width &&
-    ty < field.height &&
-    !field.blocked.has(tileKey(tx, ty)) &&
-    !standing.has(tileKey(tx, ty));
-  const seen = new Set<string>();
-  if (!open(field.from.tx, field.from.ty)) return seen;
-  seen.add(tileKey(field.from.tx, field.from.ty));
-  const queue: Tile[] = [field.from];
-  for (let head = 0; head < queue.length; head += 1) {
-    const { tx, ty } = queue[head];
-    for (const [dx, dy] of STEPS) {
-      const nx = tx + dx;
-      const ny = ty + dy;
-      if (!open(nx, ny) || seen.has(tileKey(nx, ny))) continue;
-      if (dx !== 0 && dy !== 0 && (!open(tx + dx, ty) || !open(tx, ty + dy))) continue;
-      seen.add(tileKey(nx, ny));
-      queue.push({ tx: nx, ty: ny });
-    }
-  }
-  return seen;
+/**
+ * The field as flat arrays. A deal floods the whole map once per tile it tries, hundreds of times over, and doing
+ * that with text keys took over a second when the farm opened.
+ */
+interface Ground {
+  readonly width: number;
+  /** 1 where the farmer can stand. One closed square all round saves every bounds check. */
+  readonly open: Uint8Array;
+  readonly from: number;
+  readonly seen: Uint8Array;
+  readonly queue: Int32Array;
 }
 
-function candidateTiles(field: LandField): Tile[] {
-  const walkable = reach(field, new Set());
+function groundOf(field: LandField): Ground {
+  const width = field.width + 2;
+  const size = width * (field.height + 2);
+  const open = new Uint8Array(size);
+  for (let ty = 0; ty < field.height; ty += 1) {
+    for (let tx = 0; tx < field.width; tx += 1) {
+      if (!field.blocked.has(tileKey(tx, ty))) open[(ty + 1) * width + tx + 1] = 1;
+    }
+  }
+  const { tx, ty } = field.from;
+  const inside = tx >= 0 && ty >= 0 && tx < field.width && ty < field.height;
+  return { width, open, from: inside ? (ty + 1) * width + tx + 1 : 0, seen: new Uint8Array(size), queue: new Int32Array(size) };
+}
+
+const squareAt = (ground: Ground, tx: number, ty: number) => (ty + 1) * ground.width + tx + 1;
+
+/** Marks every square the farmer can walk to in `ground.seen`, and counts them. */
+function reach({ width, open, from, seen, queue }: Ground): number {
+  seen.fill(0);
+  if (open[from] === 0) return 0;
+  seen[from] = 1;
+  queue[0] = from;
+  let found = 1;
+  for (let head = 0; head < found; head += 1) {
+    const at = queue[head];
+    for (const [dx, dy] of STEPS) {
+      const next = at + dy * width + dx;
+      if (open[next] === 0 || seen[next] === 1) continue;
+      if (dx !== 0 && dy !== 0 && (open[at + dx] === 0 || open[at + dy * width] === 0)) continue;
+      seen[next] = 1;
+      queue[found] = next;
+      found += 1;
+    }
+  }
+  return found;
+}
+
+/** Clockwise from the north. */
+const RING: readonly [number, number][] = [[0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1]];
+
+/**
+ * True when the open squares round this one form a single unbroken arc, so whoever walked through it can walk round
+ * it instead and closing it cuts nothing off. False only means the whole field has to be checked.
+ */
+function easyToWalkRound({ width, open, from }: Ground, square: number): boolean {
+  if (square === from) return false;
+  let arcs = 0;
+  let previous = open[square + RING[7][1] * width + RING[7][0]];
+  for (const [dx, dy] of RING) {
+    const here = open[square + dy * width + dx];
+    if (here === 1 && previous === 0) arcs += 1;
+    previous = here;
+  }
+  return arcs <= 1;
+}
+
+function candidateTiles(field: LandField, ground: Ground): Tile[] {
+  reach(ground);
   const out: Tile[] = [];
   for (let ty = EDGE_MARGIN; ty < field.height - EDGE_MARGIN; ty += 1) {
     for (let tx = EDGE_MARGIN; tx < field.width - EDGE_MARGIN; tx += 1) {
-      if (!walkable.has(tileKey(tx, ty))) continue;
+      if (ground.seen[squareAt(ground, tx, ty)] === 0) continue;
       if (field.eligible && !field.eligible.has(tileKey(tx, ty))) continue;
       const x = tx * field.tile;
       const y = ty * field.tile;
@@ -104,7 +147,8 @@ export function dealLandObstacles(
   seed: number,
 ): LandObstaclePlacement[] {
   if (obstacles.length === 0) return [];
-  const tiles = candidateTiles(field);
+  const ground = groundOf(field);
+  const tiles = candidateTiles(field, ground);
   const last = SPACINGS[SPACINGS.length - 1];
 
   for (const spacing of SPACINGS) {
@@ -115,18 +159,17 @@ export function dealLandObstacles(
       [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
     }
     const taken: LandObstaclePlacement[] = [];
-    const standing = new Set<string>();
-    let open = reach(field, standing).size;
+    let open = reach(ground);
     for (const { tx, ty } of shuffled) {
       if (taken.length === obstacles.length) break;
       if (taken.some((p) => Math.abs(p.tx - tx) <= spacing && Math.abs(p.ty - ty) <= spacing)) continue;
-      standing.add(tileKey(tx, ty));
-      const left = reach(field, standing).size;
-      if (left !== open - 1) {
-        standing.delete(tileKey(tx, ty));
+      const square = squareAt(ground, tx, ty);
+      ground.open[square] = 0;
+      if (!easyToWalkRound(ground, square) && reach(ground) !== open - 1) {
+        ground.open[square] = 1;
         continue;
       }
-      open = left;
+      open -= 1;
       const obstacle = obstacles[taken.length];
       taken.push({
         id: obstacle.id,
@@ -138,6 +181,7 @@ export function dealLandObstacles(
       });
     }
     if (taken.length === obstacles.length || spacing === last) return taken;
+    for (const { tx, ty } of taken) ground.open[squareAt(ground, tx, ty)] = 1;
   }
   return [];
 }

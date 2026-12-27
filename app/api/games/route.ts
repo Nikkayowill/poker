@@ -4,7 +4,7 @@ import { displayNameSchema } from "@/lib/profile/display-name";
 import { createGame, toSnapshot } from "@/lib/game/engine";
 import { CHEAPEST_TIER, STAKES_TIERS, type StakesTier } from "@/lib/game/tiers";
 import { createStoredGame, persistenceMode } from "@/lib/server/game-store";
-import { creditGold, spendGold } from "@/lib/server/profile-store";
+import { withBuyIn } from "@/lib/server/gold-moves";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { withRequestSessionCookie } from "@/lib/server/session";
 import { resolvePlayerForTableEntry } from "@/lib/server/table-entry";
@@ -32,30 +32,22 @@ export async function POST(request: NextRequest) {
     const resolved = await resolvePlayerForTableEntry(request, parsed.data.name);
     if (resolved instanceof NextResponse) return resolved;
     const { token: hostToken } = resolved;
-    let profile = resolved.profile;
     const tierEntry = resolveTierEntry(
       request,
       hostToken,
       tier,
-      profile,
+      resolved.profile,
       parsed.data.buyIn,
       (config) => `You need at least ${config.minBuyIn.toLocaleString()} Gold to play ${config.label} stakes.`,
     );
     if (tierEntry instanceof NextResponse) return tierEntry;
     const { buyIn } = tierEntry;
 
-    profile = await spendGold(hostToken, buyIn);
-    let game;
-    try {
-      game = createGame(hostToken, profile.displayName, profile, { isPrivate: parsed.data.isPrivate, tier, buyIn });
-      await createStoredGame(game);
-    } catch (createError) {
-      profile = await creditGold(hostToken, buyIn).catch((error) => {
-        console.error("games.create_refund_failed", { profileId: profile.id, buyIn, error });
-        return profile;
-      });
-      throw createError;
-    }
+    const { result: game, profile } = await withBuyIn(resolved.profile, buyIn, "table_buy_in", async (host) => {
+      const created = createGame(hostToken, host.displayName, host, { isPrivate: parsed.data.isPrivate, tier, buyIn });
+      await createStoredGame(created);
+      return created;
+    });
 
     const response = NextResponse.json({
       game: toSnapshot(game, hostToken),

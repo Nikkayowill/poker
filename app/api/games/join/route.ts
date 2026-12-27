@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { claimSeat, toSnapshot } from "@/lib/game/engine";
-import { findGameByRoomCode, getStoredGame, persistenceMode, persistSeatClaim } from "@/lib/server/game-store";
-import { creditGold, spendGold } from "@/lib/server/profile-store";
+import { toSnapshot } from "@/lib/game/engine";
+import { findGameByRoomCode, getStoredGame, persistenceMode } from "@/lib/server/game-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { withRequestSessionCookie } from "@/lib/server/session";
-import { resolvePlayerForTableEntry } from "@/lib/server/table-entry";
+import { resolvePlayerForTableEntry, takeSeat } from "@/lib/server/table-entry";
 import { resolveTierEntry } from "@/lib/server/tier-entry";
 import { publicErrorMessage } from "@/lib/server/public-error";
 
@@ -38,42 +37,23 @@ export async function POST(request: NextRequest) {
     const resolved = await resolvePlayerForTableEntry(request, parsed.data.name);
     if (resolved instanceof NextResponse) return resolved;
     const { token } = resolved;
-    let profile = resolved.profile;
 
     const alreadySeated = loaded.seats.some((seat) => seat.ownerToken === token);
     const tierEntry = resolveTierEntry(
       request,
       token,
       loaded.tier,
-      profile,
+      resolved.profile,
       parsed.data.buyIn,
       (config) => `You need at least ${config.minBuyIn.toLocaleString()} Gold to join this table.`,
       alreadySeated,
     );
     if (tierEntry instanceof NextResponse) return tierEntry;
     const { buyIn } = tierEntry;
-    if (!alreadySeated) profile = await spendGold(token, buyIn);
-
-    let state;
-    let seatIndex;
-    try {
-      const beforeVersion = loaded.version;
-      ({ state, seatIndex } = claimSeat(loaded, token, profile, buyIn));
-      if (state.version !== beforeVersion) {
-        await persistSeatClaim(state, state.seats[seatIndex].id);
-      }
-    } catch (claimError) {
-      if (!alreadySeated) {
-        profile = await creditGold(token, buyIn).catch((error) => {
-          console.error("games.join_refund_failed", { gameId, profileId: profile.id, buyIn, error });
-          return profile;
-        });
-      }
-      throw claimError;
-    }
+    const { game, profile } = await takeSeat(loaded, token, resolved.profile, buyIn);
 
     const response = NextResponse.json({
-      game: toSnapshot(state, token),
+      game: toSnapshot(game, token),
       persistence: persistenceMode(),
       profile,
     });

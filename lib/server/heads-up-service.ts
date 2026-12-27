@@ -1,5 +1,4 @@
 import "server-only";
-import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { createHeadsUpGame } from "@/lib/game/engine";
 import type { GameState, PlayerAction } from "@/lib/game/types";
@@ -28,6 +27,7 @@ import {
 } from "./heads-up-store";
 import { publicIdentity } from "./leaderboard-identity";
 import { recordDuelResult } from "./leaderboard-store";
+import { withBuyIn } from "./gold-moves";
 import { applyMissionEvent } from "./mission-store";
 import {
   confirmGoldDebitLedgered,
@@ -35,7 +35,6 @@ import {
   ensureProfile,
   getProfileById,
   getPublicProfilesByIds,
-  spendGoldByProfileLedgered,
 } from "./profile-store";
 import { awardWager } from "./progression-store";
 
@@ -207,6 +206,39 @@ function requireTier(tier: string): StakesTier {
  * Joins the oldest open table at this tier or opens one. Debits first (rule 1); a join that loses its seat refunds
  * and searches once more.
  */
+/** Rule 1: the stake leaves before the seat exists, and a seat that is not taken gives it back. */
+async function stakeSeat<T>(
+  profile: PlayerProfile,
+  stake: number,
+  reason: string,
+  purpose: string,
+  sit: (key: string) => Promise<T>,
+): Promise<{ result: T; profile: PlayerProfile }> {
+  const short = new HeadsUpRequestError(`You need ${stake.toLocaleString()} Gold to ${purpose}.`, 400);
+  return withBuyIn(profile, stake, reason, (_charged, key) => sit(key), short).catch((error: unknown) => {
+    throw error instanceof HeadsUpTableNotJoinable ? new HeadsUpRequestError(error.message, 409) : error;
+  });
+}
+
+async function openTable(
+  host: PlayerProfile,
+  token: string,
+  tier: StakesTier,
+  stake: number,
+  invitedId: string | null,
+  key: string,
+): Promise<StoredHeadsUpTable> {
+  const table = await createHeadsUpTableRow(host.id, tier, stake, invitedId);
+  try {
+    await claimHeadsUpSeat(table.id, host.id, token, key);
+    return table;
+  } catch (error) {
+    // Nobody could ever play or leave a table without its host.
+    await cancelEmptyHeadsUpTable(table.id, host.id).catch(() => null);
+    throw error;
+  }
+}
+
 export async function openHeadsUpQuickPlay(
   token: string,
   tierInput: string,
@@ -219,46 +251,25 @@ export async function openHeadsUpQuickPlay(
     throw new HeadsUpRequestError("You are already in a heads-up match.", 409);
   }
 
-  // Ledgered: a table can wait for an opponent a while, and the reconcile cron can only refund a crash it has a
-  // ledger row for.
-  const stakeCorrelationId = `heads_up_quick_play_stake:${randomUUID()}`;
-  const debited = await spendGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "heads_up_quick_play");
-  if (!debited.success) throw new HeadsUpRequestError(`You need ${stake.toLocaleString()} Gold to play this tier.`, 400);
-  const confirmDebit = () =>
-    confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
-      console.error("heads_up.quick_play_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
-    });
-
-  const open = await findOpenHeadsUpTable(tier, profile.id);
-  let seatedAt: StoredHeadsUpTable;
-  let created: StoredHeadsUpTable | null = null;
-  try {
-    if (open) {
-      await claimHeadsUpSeat(open.id, profile.id, token, stakeCorrelationId);
-      seatedAt = open;
-    } else {
-      created = await createHeadsUpTableRow(profile.id, tier, stake, null);
-      await claimHeadsUpSeat(created.id, profile.id, token, stakeCorrelationId);
-      seatedAt = created;
-    }
-  } catch (error) {
-    await creditGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "heads_up_quick_play_refund").catch(
-      (refundError) => {
-        console.error("heads_up.quick_play_refund_failed", { profileId: profile.id, stake, error: refundError });
-      },
-    );
-    if (created) await cancelEmptyHeadsUpTable(created.id, profile.id).catch(() => null);
-    if (error instanceof HeadsUpTableNotJoinable) throw new HeadsUpRequestError(error.message, 409);
-    throw error;
-  }
+  const { result: { seatedAt, joined }, profile: charged } = await stakeSeat(
+    profile,
+    stake,
+    "heads_up_quick_play",
+    "play this tier",
+    async (key) => {
+      const open = await findOpenHeadsUpTable(tier, profile.id);
+      if (!open) return { seatedAt: await openTable(profile, token, tier, stake, null, key), joined: false };
+      await claimHeadsUpSeat(open.id, profile.id, token, key);
+      return { seatedAt: open, joined: true };
+    },
+  );
 
   // The seat is real from here on, so nothing below may refund it. A deal
   // that fails leaves the table waiting, and leaving it still refunds.
-  await confirmDebit();
-  const dealt = open ? await dealHeadsUpTableIfReady(seatedAt.id) : null;
+  const dealt = joined ? await dealHeadsUpTableIfReady(seatedAt.id) : null;
   const current = dealt ?? (await getHeadsUpTableById(seatedAt.id)) ?? seatedAt;
   const seats = await getHeadsUpSeats(seatedAt.id);
-  return { table: await tableView(current, seats, profile.id), profile: { ...profile, goldBalance: debited.goldBalance } };
+  return { table: await tableView(current, seats, profile.id), profile: charged };
 }
 
 export async function openHeadsUpInvite(
@@ -277,31 +288,11 @@ export async function openHeadsUpInvite(
     throw new HeadsUpRequestError("You are already in a heads-up match.", 409);
   }
 
-  const stakeCorrelationId = `heads_up_invite_stake:${randomUUID()}`;
-  const debited = await spendGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "heads_up_invite");
-  if (!debited.success) throw new HeadsUpRequestError(`You need ${stake.toLocaleString()} Gold to play this tier.`, 400);
-
-  let table: StoredHeadsUpTable | null = null;
-  try {
-    table = await createHeadsUpTableRow(profile.id, tier, stake, friendProfileId);
-    await claimHeadsUpSeat(table.id, profile.id, token, stakeCorrelationId);
-  } catch (error) {
-    await creditGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "heads_up_invite_refund").catch(
-      (refundError) => {
-        console.error("heads_up.invite_refund_failed", { profileId: profile.id, stake, error: refundError });
-      },
-    );
-    if (table) await cancelEmptyHeadsUpTable(table.id, profile.id).catch(() => null);
-    if (error instanceof HeadsUpTableNotJoinable) throw new HeadsUpRequestError(error.message, 409);
-    throw error;
-  }
-
-  await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
-    console.error("heads_up.invite_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
-  });
+  const { result: table, profile: charged } = await stakeSeat(profile, stake, "heads_up_invite", "play this tier", (key) =>
+    openTable(profile, token, tier, stake, friendProfileId, key));
 
   const seats = await getHeadsUpSeats(table.id);
-  return { table: await tableView(table, seats, profile.id), profile: { ...profile, goldBalance: debited.goldBalance } };
+  return { table: await tableView(table, seats, profile.id), profile: charged };
 }
 
 export async function readPendingHeadsUpInviteFor(profileId: string): Promise<HeadsUpTableView[]> {
@@ -323,32 +314,13 @@ export async function joinHeadsUpTable(
     throw new HeadsUpRequestError("You are already in a heads-up match.", 409);
   }
 
-  const stakeCorrelationId = `heads_up_join_stake:${randomUUID()}`;
-  const debited = await spendGoldByProfileLedgered(profile.id, table.stake, stakeCorrelationId, "heads_up_join");
-  if (!debited.success) {
-    throw new HeadsUpRequestError(`You need ${table.stake.toLocaleString()} Gold to join this match.`, 400);
-  }
-
-  try {
-    await claimHeadsUpSeat(tableId, profile.id, token, stakeCorrelationId);
-  } catch (error) {
-    await creditGoldByProfileLedgered(profile.id, table.stake, stakeCorrelationId, "heads_up_join_refund").catch(
-      (refundError) => {
-        console.error("heads_up.join_refund_failed", { tableId, profileId: profile.id, stake: table.stake, error: refundError });
-      },
-    );
-    if (error instanceof HeadsUpTableNotJoinable) throw new HeadsUpRequestError(error.message, 409);
-    throw error;
-  }
-
-  await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
-    console.error("heads_up.join_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
-  });
+  const { profile: charged } = await stakeSeat(profile, table.stake, "heads_up_join", "join this match", (key) =>
+    claimHeadsUpSeat(tableId, profile.id, token, key));
 
   const dealt = await dealHeadsUpTableIfReady(tableId);
   const current = dealt ?? (await getHeadsUpTableById(tableId)) ?? table;
   const seats = await getHeadsUpSeats(tableId);
-  return { table: await tableView(current, seats, profile.id), profile: { ...profile, goldBalance: debited.goldBalance } };
+  return { table: await tableView(current, seats, profile.id), profile: charged };
 }
 
 /** The caller's own live (waiting or active) table, or null -- the waiting-room poll. */

@@ -1493,6 +1493,7 @@ interface TimedTurnAdvance {
 
 /** At most one due turn. Humans check when it is free and otherwise fold. */
 export interface ReleasedSeat {
+  seatId: string;
   ownerToken: string;
   name: string;
   /** Chips that left the table with them, to be credited as Gold. */
@@ -1508,6 +1509,7 @@ export function releaseInactiveSeats(state: GameState): ReleasedSeat[] {
     if (seat.missedTurns < MAX_MISSED_TURNS) return;
 
     const record: ReleasedSeat = {
+      seatId: seat.id,
       ownerToken: seat.ownerToken,
       name: seat.name,
       cashedOut: Math.max(0, seat.stack),
@@ -1644,7 +1646,7 @@ export function archiveTable(state: GameState, now = Date.now()): ReleasedSeat[]
   if (!state.tournament) {
     state.seats.forEach((seat) => {
       if (!seat.isHuman || !seat.ownerToken || seat.stack <= 0) return;
-      released.push({ ownerToken: seat.ownerToken, name: seat.name, cashedOut: seat.stack });
+      released.push({ seatId: seat.id, ownerToken: seat.ownerToken, name: seat.name, cashedOut: seat.stack });
       seat.stack = 0;
     });
   }

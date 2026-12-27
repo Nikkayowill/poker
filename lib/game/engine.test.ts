@@ -1474,7 +1474,7 @@ describe("archiving a table", () => {
 
     const released = archiveTable(game);
 
-    expect(released).toEqual([{ ownerToken: token, name: human.name, cashedOut: stack }]);
+    expect(released).toEqual([{ seatId: human.id, ownerToken: token, name: human.name, cashedOut: stack }]);
     expect(human.stack).toBe(0);
     expect(game.status).toBe("archived");
     expect(game.version).toBe(version + 1);

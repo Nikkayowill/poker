@@ -33,6 +33,7 @@ import {
   getRecentlySettledPvpMatch,
   type StoredPvpMatch,
 } from "./pvp-match-store";
+import { payOwedGold } from "./gold-moves";
 import { applyMissionEvent } from "./mission-store";
 import {
   confirmGoldDebitLedgered,
@@ -172,21 +173,7 @@ async function creditSeats(
 ): Promise<void> {
   // Independent profiles, no ordering between them, so run concurrently.
   await Promise.all(credits.map(async ([seat, amount]) => {
-    const profileId = match.players[seat];
-    const correlationId = matchPayoutKey(match.id, seat);
-    try {
-      const credited = await creditGoldByProfileLedgered(profileId, amount, correlationId, reason);
-      if (!credited.success) throw new Error("No such profile.");
-    } catch (error) {
-      console.error("pvp.payout_credit_failed", {
-        game: match.game,
-        matchId: match.id,
-        profileId,
-        amount,
-        correlationId,
-        error,
-      });
-    }
+    await payOwedGold(match.players[seat], amount, matchPayoutKey(match.id, seat), reason);
   }));
 }
 

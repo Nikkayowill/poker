@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "crypto";
 import {
   cancelEmptyHeadsUpTable,
   getHeadsUpSeats,
@@ -22,7 +23,8 @@ import {
   leaveSitAndGoTable,
   SIT_AND_GO_SEATS,
 } from "./sit-and-go-store";
-import { creditGoldByProfile, getPublicProfilesByIds } from "./profile-store";
+import { payOwedGold } from "./gold-moves";
+import { getPublicProfilesByIds } from "./profile-store";
 
 /**
  * Lists waiting heads-up, cribbage and Sit & Go tables and lets an admin cancel one; nothing sweeps a waiting
@@ -103,29 +105,36 @@ interface CancelWaitingTableResult {
 export async function cancelWaitingPvpTable(kind: PvpTableKind, tableId: string): Promise<CancelWaitingTableResult> {
   if (kind === "heads-up") {
     const table = await getHeadsUpTableById(tableId);
-    if (!table || table.status !== "waiting") throw new Error("That table is no longer waiting.");
+    if (table?.status !== "waiting") throw new Error(NOT_WAITING);
     const seats = await getHeadsUpSeats(tableId);
-    if (seats.length === 0) {
-      return refundSeats([{ playerId: table.hostId }], () => cancelEmptyHeadsUpTable(tableId, table.hostId), table.stake);
-    }
+    if (seats.length === 0) return closeUnseated(cancelEmptyHeadsUpTable(tableId, table.hostId));
     return refundSeats(seats, (playerId) => leaveHeadsUpTable(tableId, playerId), table.stake);
   }
   if (kind === "cribbage") {
     const table = await getCribbageTableById(tableId);
-    if (!table || table.status !== "waiting") throw new Error("That table is no longer waiting.");
+    if (table?.status !== "waiting") throw new Error(NOT_WAITING);
     const seats = await getCribbageSeats(tableId);
-    if (seats.length === 0) {
-      return refundSeats([{ playerId: table.hostId }], () => cancelEmptyCribbageTable(tableId, table.hostId), table.stake);
-    }
+    if (seats.length === 0) return closeUnseated(cancelEmptyCribbageTable(tableId, table.hostId));
     return refundSeats(seats, (playerId) => leaveCribbageTable(tableId, playerId), table.stake);
   }
   const table = await getSitAndGoTableById(tableId);
-  if (!table || table.status !== "waiting") throw new Error("That table is no longer waiting.");
+  if (table?.status !== "waiting") throw new Error(NOT_WAITING);
   const seats = await getSitAndGoSeats(tableId);
-  if (seats.length === 0) {
-    return refundSeats([{ playerId: table.hostId }], () => cancelEmptySitAndGoTable(tableId, table.hostId), table.entryFee);
-  }
+  if (seats.length === 0) return closeUnseated(cancelEmptySitAndGoTable(tableId, table.hostId));
   return refundSeats(seats, (playerId) => leaveSitAndGoTable(tableId, playerId), table.entryFee);
+}
+
+const NOT_WAITING = "That table is no longer waiting.";
+// Every write lost its race: report it, or it would look like an empty success.
+const CHANGED = "That table changed before it could be cancelled -- refresh and try again.";
+
+/**
+ * A stake is only kept once its seat is taken, so a host with no seat already has theirs back, or gets it from the
+ * reconcile sweep. Paying it here too would hand out free Gold.
+ */
+async function closeUnseated(closing: Promise<unknown>): Promise<CancelWaitingTableResult> {
+  if (!(await closing)) throw new Error(CHANGED);
+  return { cancelledSeats: 0, refunded: 0, refundFailures: 0 };
 }
 
 /**
@@ -134,7 +143,7 @@ export async function cancelWaitingPvpTable(kind: PvpTableKind, tableId: string)
  */
 async function refundSeats(
   seats: { playerId: string }[],
-  leave: (playerId: string) => Promise<unknown>,
+  leave: (playerId: string) => Promise<object | null>,
   stake: number,
 ): Promise<CancelWaitingTableResult> {
   let cancelledSeats = 0;
@@ -144,15 +153,13 @@ async function refundSeats(
     const left = await leave(seat.playerId);
     if (!left) continue;
     cancelledSeats += 1;
-    try {
-      await creditGoldByProfile(seat.playerId, stake);
-      refunded += stake;
-    } catch (error) {
-      refundFailures += 1;
-      console.error("admin.pvp_table_cancel_refund_failed", { playerId: seat.playerId, stake, error });
-    }
+    // The stake's own id where the seat has one, so the reconcile sweep can't refund it a second time.
+    const stakeKey = "stakeCorrelationId" in left && typeof left.stakeCorrelationId === "string" ? left.stakeCorrelationId : null;
+    const key = stakeKey ?? `admin_cancel_refund:${randomUUID()}`;
+    const paid = await payOwedGold(seat.playerId, stake, key, "admin_cancel_refund");
+    if (paid === null) refundFailures += 1;
+    else refunded += stake;
   }
-  // Every leave lost its race: report it, or it would look like an empty success.
-  if (cancelledSeats === 0) throw new Error("That table changed before it could be cancelled -- refresh and try again.");
+  if (cancelledSeats === 0) throw new Error(CHANGED);
   return { cancelledSeats, refunded, refundFailures };
 }

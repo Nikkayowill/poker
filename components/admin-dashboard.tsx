@@ -371,10 +371,12 @@ export function AdminDashboard() {
   };
 
   const cancelWaitingTable = async (table: WaitingPvpTable) => {
-    const refundCount = Math.max(table.seatedCount, 1);
+    const refundCount = table.seatedCount;
     const message = `Force-cancel this ${table.label} table hosted by ${table.hostName}?\n\n`
-      + `Refunds ${(table.stake * refundCount).toLocaleString()} Gold to ${table.hostName}`
-      + `${table.seatedCount > 1 ? " and whoever else is seated" : ""}. This can't be undone.`;
+      + (refundCount === 0
+        ? "Nobody is seated, so there is nothing to refund."
+        : `Refunds ${table.stake.toLocaleString()} Gold to ${refundCount === 1 ? "the seated player" : `each of the ${refundCount} seated players`}.`)
+      + " This can't be undone.";
     if (!window.confirm(message)) return;
     setPendingTableId(table.id);
     setError(null);

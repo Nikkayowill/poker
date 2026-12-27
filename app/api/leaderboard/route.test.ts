@@ -14,7 +14,7 @@ function board(game?: string, token?: string) {
 async function playerWithWin(name: string) {
   const token = randomUUID();
   const profile = await ensureProfile(token, name);
-  await recordSoloResult(profile.id, token, { game: "sudoku", correlationId: randomUUID(), wager: 1_000, payout: 5_000 });
+  await recordSoloResult(profile.id, { game: "sudoku", correlationId: randomUUID(), wager: 1_000, payout: 5_000 });
   return { token, id: profile.id };
 }
 

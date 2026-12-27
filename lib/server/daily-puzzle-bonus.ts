@@ -1,14 +1,9 @@
 import "server-only";
-import { creditGoldByProfile } from "./profile-store";
+import { payOwedGold } from "./gold-moves";
 
 const DAILY_BONUS_BASE = 300;
 
-export async function creditDailyBonus(profileId: string, multiplier: number): Promise<void> {
-  const payout = Math.round(DAILY_BONUS_BASE * multiplier);
-  if (payout <= 0) return;
-  try {
-    await creditGoldByProfile(profileId, payout);
-  } catch (error) {
-    console.error("daily-puzzle-bonus.credit_failed", { profileId, payout, error });
-  }
+/** `result` names the one finished board this is for. */
+export async function creditDailyBonus(profileId: string, result: string, multiplier: number): Promise<void> {
+  await payOwedGold(profileId, Math.round(DAILY_BONUS_BASE * multiplier), `${result}:bonus`, "daily_puzzle_bonus");
 }

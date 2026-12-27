@@ -11,7 +11,8 @@ import type { GameState, PlayerAction } from "@/lib/game/types";
 import { TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
 import { adminClient } from "./supabase-admin";
 import { onHandCompleted } from "./hand-completion";
-import { creditGold, creditGoldByProfileLedgered } from "./profile-store";
+import { cashOutSeat } from "./gold-moves";
+import { creditGoldByProfileLedgered } from "./profile-store";
 import {
   cancelStaleSitAndGoTable,
   getSitAndGoSeats,
@@ -213,15 +214,13 @@ async function archiveStoredGame(state: GameState): Promise<ReleasedSeat[] | nul
 }
 
 /** Credits each archived cash seat, only after the archive write landed. */
-async function creditArchivedSeats(gameId: string, cashOuts: ReleasedSeat[]): Promise<void> {
-  for (const seat of cashOuts) {
-    if (seat.cashedOut <= 0) continue;
-    try {
-      await creditGold(seat.ownerToken, seat.cashedOut);
-    } catch (error) {
-      console.error("table.stale_archive_credit_failed", { gameId, seat: seat.name, amount: seat.cashedOut, error });
-    }
-  }
+async function creditArchivedSeats(state: GameState, cashOuts: ReleasedSeat[]): Promise<void> {
+  for (const seat of cashOuts) await cashOutSeat(seat.ownerToken, seat.cashedOut, releaseKey(state, seat));
+}
+
+/** A seat leaves once per saved version of a table, so this names one cash-out without holding the owner's token. */
+function releaseKey(state: GameState, seat: ReleasedSeat): string {
+  return `table_release:${state.id}:${state.version}:${seat.seatId}`;
 }
 
 type TournamentVerdict =
@@ -299,7 +298,7 @@ async function archiveCandidate(
   if (!cashOuts) return false;
   const isSitAndGo = await refundAbandonedSitAndGo(state.id, sitAndGoTable);
   const isHeadsUp = !isSitAndGo && (await refundAbandonedHeadsUp(state.id));
-  if (!isSitAndGo && !isHeadsUp && !isTournament) await creditArchivedSeats(state.id, cashOuts);
+  if (!isSitAndGo && !isHeadsUp && !isTournament) await creditArchivedSeats(state, cashOuts);
   return true;
 }
 
@@ -564,17 +563,8 @@ async function resolveTimedAdvance(state: GameState): Promise<GameState> {
     // Credit only after the release is stored, or a lost race pays a player who still has the seat. Awaited
     // because it is somebody's balance.
     for (const seat of opening.released) {
-      try {
-        await creditGold(seat.ownerToken, seat.cashedOut);
-        logAdvance(current, 0, `released ${seat.name} and returned ${seat.cashedOut}`);
-      } catch (error) {
-        console.error("table.inactive_release_credit_failed", {
-          gameId: current.id,
-          player: seat.name,
-          cashedOut: seat.cashedOut,
-          error,
-        });
-      }
+      await cashOutSeat(seat.ownerToken, seat.cashedOut, releaseKey(current, seat));
+      logAdvance(current, 0, `released ${seat.name} and returned ${seat.cashedOut}`);
     }
   }
 

@@ -10,7 +10,7 @@ import {
   type EquippedCosmetics,
 } from "@/lib/cosmetics/catalog";
 import type { PlayerProfile } from "@/lib/profile/types";
-import { ensureProfile, setEquippedInMemory, spendGold } from "./profile-store";
+import { ensureProfile, setEquippedInMemory, spendStakeLedgered } from "./profile-store";
 import { adminClient } from "./supabase-admin";
 
 declare global {
@@ -75,10 +75,8 @@ export async function buyOwnedItem(
   if (!supabase) {
     const owned = memoryOwned.get(profile.id) ?? new Set<string>();
     if (owned.has(cosmeticId)) throw new Error("You already own that item.");
-    if (!profile.unlimitedGold && profile.goldBalance < price) {
-      throw new Error("Not enough Gold.");
-    }
-    const updated = profile.unlimitedGold ? profile : await spendGold(token, price);
+    const updated = await spendStakeLedgered(profile, price, `cosmetic:${profile.id}:${cosmeticId}`, "cosmetic");
+    if (!updated) throw new Error("Not enough Gold.");
     owned.add(cosmeticId);
     memoryOwned.set(profile.id, owned);
     return { profile: updated, owned: await listOwnedCosmetics(profile.id) };

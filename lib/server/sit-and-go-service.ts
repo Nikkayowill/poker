@@ -1,5 +1,4 @@
 import "server-only";
-import { randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import { createTournamentGame, SEAT_COUNT } from "@/lib/game/engine";
 import { isStakesTier, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
@@ -9,6 +8,7 @@ import { applyAchievementEvent } from "./achievement-store";
 import { ArcadeRequestError, toArcadeErrorResponse } from "./arcade-request";
 import { createStoredGame, getStoredGame, updateStoredGame } from "./game-store";
 import { recordMultiWayResult } from "./leaderboard-store";
+import { withBuyIn } from "./gold-moves";
 import { applyMissionEvent } from "./mission-store";
 import {
   confirmGoldDebitLedgered,
@@ -16,7 +16,6 @@ import {
   ensureProfile,
   getProfileById,
   getPublicProfilesByIds,
-  spendStakeLedgered,
 } from "./profile-store";
 import { awardWager } from "./progression-store";
 import {
@@ -297,7 +296,20 @@ async function sweepUndealtQuietly(): Promise<void> {
   });
 }
 
-/** Rule 1: the fee leaves before the table row exists, and a failure after that refunds. */
+/** Rule 1: the fee leaves before the seat exists, and a seat that is not taken gives it back. */
+async function payEntry<T>(
+  profile: PlayerProfile,
+  fee: number,
+  reason: string,
+  verb: "open" | "join",
+  sit: (key: string) => Promise<T>,
+): Promise<{ result: T; profile: PlayerProfile }> {
+  const short = new SitAndGoRequestError(`You need ${fee.toLocaleString()} Gold to ${verb} this table.`, 400);
+  return withBuyIn(profile, fee, reason, (_charged, key) => sit(key), short).catch((error: unknown) => {
+    throw error instanceof SitAndGoTableNotJoinable ? new SitAndGoRequestError(error.message, 409) : error;
+  });
+}
+
 export async function openSitAndGoTable(
   token: string,
   tier: unknown,
@@ -312,34 +324,20 @@ export async function openSitAndGoTable(
   }
 
   const entryFee = TIER_CONFIG[tier].minBuyIn;
-  const feeCorrelationId = `sit_and_go_open_fee:${randomUUID()}`;
-  const debited = await spendStakeLedgered(profile, entryFee, feeCorrelationId, "sit_and_go_open");
-  if (!debited) {
-    throw new SitAndGoRequestError(`You need ${entryFee.toLocaleString()} Gold to open this table.`, 400);
-  }
-
-  let table: StoredSitAndGoTable | null = null;
-  try {
-    table = await createSitAndGoTableRow(profile.id, tier, entryFee);
-    await claimSitAndGoSeat(table.id, profile.id, token, feeCorrelationId);
-  } catch (error) {
-    await creditGoldByProfileLedgered(profile.id, entryFee, feeCorrelationId, "sit_and_go_open_refund").catch(
-      (refundError) => {
-        console.error("sit_and_go.open_refund_failed", { profileId: profile.id, entryFee, error: refundError });
-      },
-    );
-    // The table row may have persisted without its host. Nobody could ever start or leave it, so clear it.
-    if (table) await cancelEmptySitAndGoTable(table.id, profile.id).catch(() => null);
-    if (error instanceof SitAndGoTableNotJoinable) throw new SitAndGoRequestError(error.message, 409);
-    throw error;
-  }
-
-  await confirmGoldDebitLedgered(feeCorrelationId).catch((confirmError) => {
-    console.error("sit_and_go.open_confirm_failed", { profileId: profile.id, feeCorrelationId, error: confirmError });
+  const { result: table, profile: charged } = await payEntry(profile, entryFee, "sit_and_go_open", "open", async (key) => {
+    const opened = await createSitAndGoTableRow(profile.id, tier, entryFee);
+    try {
+      await claimSitAndGoSeat(opened.id, profile.id, token, key);
+      return opened;
+    } catch (error) {
+      // Nobody could ever start or leave a table without its host.
+      await cancelEmptySitAndGoTable(opened.id, profile.id).catch(() => null);
+      throw error;
+    }
   });
 
   const seats = await getSitAndGoSeats(table.id);
-  return { table: tableView(table, seats, profile.id), profile: debited };
+  return { table: tableView(table, seats, profile.id), profile: charged };
 }
 
 async function openTablesFor(profile: PlayerProfile): Promise<SitAndGoOpenTableView[]> {
@@ -407,42 +405,13 @@ export async function joinSitAndGoTable(
     throw new SitAndGoRequestError("You are already registered for a Sit & Go.", 409);
   }
 
-  const feeCorrelationId = `sit_and_go_join_fee:${randomUUID()}`;
-  const debited = await spendStakeLedgered(profile, table.entryFee, feeCorrelationId, "sit_and_go_join");
-  if (!debited) {
-    throw new SitAndGoRequestError(`You need ${table.entryFee.toLocaleString()} Gold to join this table.`, 400);
-  }
-
-  try {
-    await claimSitAndGoSeat(tableId, profile.id, token, feeCorrelationId);
-  } catch (error) {
-    await creditGoldByProfileLedgered(profile.id, table.entryFee, feeCorrelationId, "sit_and_go_join_refund").catch(
-      (refundError) => {
-        console.error("sit_and_go.join_refund_failed", {
-          tableId,
-          profileId: profile.id,
-          entryFee: table.entryFee,
-          error: refundError,
-        });
-      },
-    );
-    if (error instanceof SitAndGoTableNotJoinable) throw new SitAndGoRequestError(error.message, 409);
-    throw error;
-  }
-
-  await confirmGoldDebitLedgered(feeCorrelationId).catch((confirmError) => {
-    console.error("sit_and_go.join_confirm_failed", {
-      tableId,
-      profileId: profile.id,
-      feeCorrelationId,
-      error: confirmError,
-    });
-  });
+  const { profile: charged } = await payEntry(profile, table.entryFee, "sit_and_go_join", "join", (key) =>
+    claimSitAndGoSeat(tableId, profile.id, token, key));
 
   const dealt = await dealSitAndGoTableIfReady(tableId);
   const current = dealt ?? (await getSitAndGoTableById(tableId)) ?? table;
   const seats = await getSitAndGoSeats(tableId);
-  return { table: tableView(current, seats, profile.id), profile: debited };
+  return { table: tableView(current, seats, profile.id), profile: charged };
 }
 
 /** Leaving before the table has dealt. Refunds exactly the caller's own entry fee. */

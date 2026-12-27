@@ -428,66 +428,6 @@ export async function saveAvatar(
   return publicProfile(stored);
 }
 
-/**
- * No-op for `unlimitedGold`; throws when the balance is short. One guarded UPDATE, so concurrent spends cannot
- * both pass a stale balance check.
- */
-export async function spendGold(token: string, amount: number): Promise<PlayerProfile> {
-  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
-  const supabase = adminClient();
-  if (!supabase) {
-    const current = memoryProfiles.get(token);
-    if (!current) throw new Error("Profile not found.");
-    if (!current.unlimitedGold && current.goldBalance < amount) throw new Error("Not enough Gold.");
-    const next: StoredProfile = {
-      ...current,
-      goldBalance: current.unlimitedGold ? current.goldBalance : current.goldBalance - amount,
-      updatedAt: new Date().toISOString(),
-    };
-    memoryProfiles.set(token, next);
-    return publicProfile(next);
-  }
-
-  const { data, error } = await supabase.rpc("spend_gold", { p_token: token, p_amount: amount }).single();
-  if (error) throw new Error(`Could not spend Gold: ${error.message}`);
-  const result = data as { success: boolean; gold_balance: number } | null;
-  if (!result?.success) throw new Error("Not enough Gold.");
-  const { data: row, error: readError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("session_token", token)
-    .single();
-  if (readError) throw new Error(`Could not load profile: ${readError.message}`);
-  return publicProfile(fromRow(row));
-}
-
-/** Returns Gold to a player. A locked RPC, so concurrent credits cannot overwrite each other. */
-export async function creditGold(token: string, amount: number): Promise<PlayerProfile> {
-  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
-  const now = new Date().toISOString();
-  const supabase = adminClient();
-  if (!supabase) {
-    const current = memoryProfiles.get(token);
-    if (!current) throw new Error("Profile not found.");
-    if (current.unlimitedGold) return publicProfile(current);
-    const next: StoredProfile = { ...current, goldBalance: current.goldBalance + amount, updatedAt: now };
-    memoryProfiles.set(token, next);
-    return publicProfile(next);
-  }
-
-  const { data, error } = await supabase.rpc("credit_gold", { p_token: token, p_amount: amount }).single();
-  if (error) throw new Error(`Could not credit Gold: ${error.message}`);
-  const result = data as { success: boolean; gold_balance: number } | null;
-  if (!result?.success) throw new Error("Profile not found.");
-  const { data: row, error: readError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("session_token", token)
-    .single();
-  if (readError) throw new Error(`Could not load profile: ${readError.message}`);
-  return publicProfile(fromRow(row));
-}
-
 /** Once per UTC day; throws if already claimed. The caller applies the streak multiplier to `amount`. */
 export async function claimDailyGold(
   token: string,
@@ -880,7 +820,7 @@ export async function recordSeenIp(token: string, ip: string): Promise<void> {
     .eq("session_token", token);
 }
 
-/** Admin correction, clamped at 0. Skips spendGold's unlimited and insufficient-funds checks. */
+/** Admin correction, clamped at 0. Skips a purchase's unlimited and insufficient-funds checks. */
 export async function adjustGold(profileId: string, delta: number): Promise<PlayerProfile> {
   profileId = goldOwnerProfileId(profileId);
   if (!Number.isInteger(delta) || delta === 0) throw new Error("Invalid Gold adjustment.");
@@ -909,55 +849,6 @@ export async function adjustGold(profileId: string, delta: number): Promise<Play
   const { data, error } = await supabase.from("profiles").select("*").eq("id", profileId).single();
   if (error) throw new Error(`Could not load profile: ${error.message}`);
   return publicProfile(fromRow(data));
-}
-
-/** Null when the balance will not cover it. */
-export async function spendGoldByProfile(
-  profileId: string,
-  amount: number,
-): Promise<PlayerProfile | null> {
-  profileId = goldOwnerProfileId(profileId);
-  if (!(await debitGoldByProfile(profileId, amount))) return null;
-  const supabase = adminClient();
-  if (!supabase) {
-    const stored = [...memoryProfiles.values()].find((candidate) => candidate.id === profileId);
-    return stored ? publicProfile(stored) : null;
-  }
-
-  const { data: row, error: readError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", profileId)
-    .single();
-  if (readError) throw new Error(`Could not load profile: ${readError.message}`);
-  return publicProfile(fromRow(row));
-}
-
-/**
- * The debit alone. Use this when a refund must happen exactly when Gold moved: spendGoldByProfile's later profile
- * read can fail with the Gold already gone.
- */
-export async function debitGoldByProfile(profileId: string, amount: number): Promise<boolean> {
-  profileId = goldOwnerProfileId(profileId);
-  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
-  const supabase = adminClient();
-  if (!supabase) {
-    const entry = [...memoryProfiles.entries()].find(([, stored]) => stored.id === profileId);
-    if (!entry) return false;
-    const [token, current] = entry;
-    if (!current.unlimitedGold && current.goldBalance < amount) return false;
-    memoryProfiles.set(token, {
-      ...current,
-      goldBalance: current.unlimitedGold ? current.goldBalance : current.goldBalance - amount,
-      updatedAt: new Date().toISOString(),
-    });
-    return true;
-  }
-  const { data, error } = await supabase
-    .rpc("spend_gold_by_profile", { p_profile_id: profileId, p_amount: amount })
-    .single();
-  if (error) throw new Error(`Could not spend Gold: ${error.message}`);
-  return Boolean((data as { success: boolean } | null)?.success);
 }
 
 export async function creditGoldByProfile(
@@ -1184,7 +1075,7 @@ export async function completeOnboardingTour(token: string): Promise<void> {
     .is("onboarding_tour_completed_at", null);
 }
 
-/** Flags (or unflags) a profile so spendGold never actually deducts from it, for gifting a specific person free play. */
+/** Flags (or unflags) a profile so no purchase actually deducts from it, for gifting a specific person free play. */
 export async function setUnlimitedGold(profileId: string, unlimited: boolean): Promise<void> {
   profileId = goldOwnerProfileId(profileId);
   return setProfileFlag(profileId, "unlimitedGold", unlimited, "unlimited_gold", "Gold flag");

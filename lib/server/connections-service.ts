@@ -39,10 +39,10 @@ import { anteUpStakeProblem } from "@/lib/arcade/ante-up-stakes";
 import { ArcadeRequestError, toArcadeErrorResponse } from "./arcade-request";
 import { applyAchievementEvent } from "./achievement-store";
 import { creditDailyBonus } from "./daily-puzzle-bonus";
+import { payOwedGold } from "./gold-moves";
 import { applyMissionEvent } from "./mission-store";
 import {
   confirmGoldDebitLedgered,
-  creditGoldByProfile,
   creditGoldByProfileLedgered,
   ensureProfile,
   spendStakeLedgered,
@@ -302,24 +302,22 @@ export async function playConnectionsGuess(
       puzzle: next,
       ladder: current.round.wagerLadder,
     });
-    if (payout > 0) {
-      await creditGoldByProfile(profile.id, payout).catch((error) => {
-        console.error("connections.wager_payout_credit_failed", { profileId: profile.id, payout, error });
-      });
-    }
+    const result = `connections:${profile.id}:${current.day}`;
+    await payOwedGold(profile.id, payout, `${result}:payout`, "connections_payout");
     // The daily board settles once, so the profile and day are the idempotency
     // key. Recorded after the credit, win or lose, for the rank and the tracker.
-    await recordSoloResult(profile.id, token, {
+    await recordSoloResult(profile.id, {
       game: "connections",
-      correlationId: `connections:${profile.id}:${current.day}`,
+      correlationId: result,
       wager: current.round.wager,
       payout,
     });
   } else if (complete && isToday) {
-    await creditDailyBonus(profile.id, connectionsDailyBonusMultiplier(next));
+    await creditDailyBonus(profile.id, `connections:${profile.id}:${current.day}`, connectionsDailyBonusMultiplier(next));
   }
 
-  return view(stored, profile, clock, current.day);
+  // Read again: the payout, the bonus and a rank reward all move the balance.
+  return view(stored, complete ? await ensureProfile(token) : profile, clock, current.day);
 }
 
 type ConnectionsArchiveStatus = "not-started" | "active" | "won" | "lost";

@@ -2,10 +2,9 @@ import "server-only";
 import { stakePressure } from "@/lib/arcade/stake-pressure";
 import { rewardsBetween, tierForPoints, type TierReward } from "@/lib/progression/rank";
 import { EMPTY_BAND, rankPointsFrom, withoutResult, type BandTotals, type EarningsByBand } from "@/lib/progression/solo-earnings";
-import type { PlayerProfile } from "@/lib/profile/types";
 import { checkAchievements } from "./achievement-store";
+import { payOwedGold } from "./gold-moves";
 import { applyMissionEvent } from "./mission-store";
-import { creditGold, creditGoldByProfile } from "./profile-store";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -28,7 +27,6 @@ interface SoloResultOutcome {
   tierUps: TierReward[];
   /** Gold actually credited for those tiers. */
   goldAwarded: number;
-  profile: PlayerProfile | null;
 }
 
 export interface SoloState {
@@ -200,7 +198,6 @@ async function claimMilestones(profileId: string, tier: number): Promise<number>
 
 export async function recordSoloResult(
   profileId: string,
-  token: string | null,
   input: SoloResultInput,
 ): Promise<SoloResultOutcome | null> {
   if (!Number.isFinite(input.wager) || input.wager <= 0) return null;
@@ -219,7 +216,7 @@ export async function recordSoloResult(
     const tier = tierForPoints(points).number;
     const previousTier = await claimMilestones(profileId, tier);
     const tierUps = rewardsBetween(previousTier, tier);
-    if (tierUps.length === 0) return { tierUps: [], goldAwarded: 0, profile: null };
+    if (tierUps.length === 0) return { tierUps: [], goldAwarded: 0 };
 
     try {
       await checkAchievements([profileId]);
@@ -228,11 +225,9 @@ export async function recordSoloResult(
     }
 
     const owed = tierUps.reduce((sum, reward) => sum + reward.gold, 0);
-    let profile: PlayerProfile | null = null;
-    if (owed > 0) {
-      profile = token === null ? await creditGoldByProfile(profileId, owed) : await creditGold(token, owed);
-    }
-    return { tierUps, goldAwarded: owed, profile };
+    // Tier Gold pays once, ever, so the tier reached names it.
+    const paid = await payOwedGold(profileId, owed, `rank_tier:${profileId}:${tier}`, "rank_tier");
+    return { tierUps, goldAwarded: paid === null ? 0 : owed };
   } catch (error) {
     console.error("solo-earnings.record_failed", { profileId, game: input.game, error });
     return null;

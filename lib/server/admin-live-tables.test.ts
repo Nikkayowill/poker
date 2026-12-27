@@ -5,7 +5,7 @@ import { TIER_CONFIG } from "@/lib/game/tiers";
 import { claimHeadsUpSeat, createHeadsUpTableRow, __resetHeadsUpTablesForTest } from "./heads-up-store";
 import { claimCribbageSeat, createCribbageTableRow, __resetCribbageTablesForTest } from "./cribbage-table-store";
 import { claimSitAndGoSeat, createSitAndGoTableRow, __resetSitAndGoTablesForTest } from "./sit-and-go-store";
-import { adjustGold, ensureProfile, spendGoldByProfile } from "./profile-store";
+import { adjustGold, creditGoldByProfileLedgered, ensureProfile, spendGoldByProfileLedgered } from "./profile-store";
 
 const STAKE = TIER_CONFIG["1k"].minBuyIn;
 
@@ -26,7 +26,7 @@ beforeEach(() => {
 describe("cancelWaitingPvpTable", () => {
   it("refunds and removes a normal waiting table with a seated host", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
+    await adjustGold(host.id, -STAKE);
     const table = await createHeadsUpTableRow(host.id, "1k", STAKE, null);
     await claimHeadsUpSeat(table.id, host.id, host.token, `test_stake:${host.id}`);
 
@@ -38,46 +38,35 @@ describe("cancelWaitingPvpTable", () => {
     expect((await ensureProfile(host.token)).goldBalance).toBe(10_000);
   });
 
-  it("cancels and refunds a heads-up table that never got a seat claimed -- the exact live repro", async () => {
+  it.each([
+    ["heads-up", (id: string) => createHeadsUpTableRow(id, "1k", STAKE, null)],
+    ["cribbage", (id: string) => createCribbageTableRow(id, STAKE)],
+    ["sit-and-go", (id: string) => createSitAndGoTableRow(id, "1k", STAKE)],
+  ] as const)("closes a %s table nobody sat at without paying a stake that was never kept", async (kind, open) => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
-    const table = await createHeadsUpTableRow(host.id, "1k", STAKE, null);
-
+    const table = await open(host.id);
     expect((await listWaitingPvpTables()).find((row) => row.id === table.id)?.seatedCount).toBe(0);
 
-    const result = await cancelWaitingPvpTable("heads-up", table.id);
-    expect(result).toEqual({ cancelledSeats: 1, refunded: STAKE, refundFailures: 0 });
-
-    const listed = await listWaitingPvpTables();
-    expect(listed.find((row) => row.id === table.id)).toBeUndefined();
-    expect((await ensureProfile(host.token)).goldBalance).toBe(10_000);
-  });
-
-  it("cancels and refunds a seatless cribbage table the same way", async () => {
-    const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
-    const table = await createCribbageTableRow(host.id, STAKE);
-
-    const result = await cancelWaitingPvpTable("cribbage", table.id);
-    expect(result).toEqual({ cancelledSeats: 1, refunded: STAKE, refundFailures: 0 });
+    expect(await cancelWaitingPvpTable(kind, table.id)).toEqual({ cancelledSeats: 0, refunded: 0, refundFailures: 0 });
     expect((await listWaitingPvpTables()).find((row) => row.id === table.id)).toBeUndefined();
     expect((await ensureProfile(host.token)).goldBalance).toBe(10_000);
   });
 
-  it("cancels and refunds a seatless Sit & Go table the same way", async () => {
+  it("refunds a stake under its own ledger id, so the reconcile sweep cannot refund it again", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
-    const table = await createSitAndGoTableRow(host.id, "1k", STAKE);
+    const key = `test_stake:${host.id}`;
+    await spendGoldByProfileLedgered(host.id, STAKE, key, "test");
+    const table = await createHeadsUpTableRow(host.id, "1k", STAKE, null);
+    await claimHeadsUpSeat(table.id, host.id, host.token, key);
+    await cancelWaitingPvpTable("heads-up", table.id);
 
-    const result = await cancelWaitingPvpTable("sit-and-go", table.id);
-    expect(result).toEqual({ cancelledSeats: 1, refunded: STAKE, refundFailures: 0 });
-    expect((await listWaitingPvpTables()).find((row) => row.id === table.id)).toBeUndefined();
+    await creditGoldByProfileLedgered(host.id, STAKE, key, "reconciliation_refund");
     expect((await ensureProfile(host.token)).goldBalance).toBe(10_000);
   });
 
   it("lists and cancels a seated cribbage table normally", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
+    await adjustGold(host.id, -STAKE);
     const table = await createCribbageTableRow(host.id, STAKE);
     await claimCribbageSeat(table.id, host.id);
 
@@ -94,7 +83,7 @@ describe("cancelWaitingPvpTable", () => {
 
   it("lists and cancels a seated Sit & Go table normally", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
+    await adjustGold(host.id, -STAKE);
     const table = await createSitAndGoTableRow(host.id, "1k", STAKE);
     await claimSitAndGoSeat(table.id, host.id, host.token, `test_stake:${host.id}`);
 
@@ -111,7 +100,7 @@ describe("cancelWaitingPvpTable", () => {
 
   it("throws instead of reporting a quiet no-op success when the table already changed", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
+    await adjustGold(host.id, -STAKE);
     const table = await createHeadsUpTableRow(host.id, "1k", STAKE, null);
     await claimHeadsUpSeat(table.id, host.id, host.token, `test_stake:${host.id}`);
 

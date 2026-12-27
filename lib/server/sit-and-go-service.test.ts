@@ -158,10 +158,10 @@ describe("Gold ledger", () => {
     await joinSitAndGoTable(joiner.token, table.id);
 
     const [hostRow] = ledgerRows(host.id);
-    expect(hostRow.key).toMatch(/^sit_and_go_open_fee:.+:debit$/);
+    expect(hostRow.key).toMatch(/^sit_and_go_open:.+:debit$/);
     expect(hostRow.amount).toBe(-ENTRY_FEE);
     const [joinerRow] = ledgerRows(joiner.id);
-    expect(joinerRow.key).toMatch(/^sit_and_go_join_fee:.+:debit$/);
+    expect(joinerRow.key).toMatch(/^sit_and_go_join:.+:debit$/);
     expect(joinerRow.amount).toBe(-ENTRY_FEE);
   });
 

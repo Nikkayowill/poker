@@ -38,6 +38,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 8 | Play the fishing overhaul by hand on a real phone: feel of the fight, sound, frame rate | #969 | Live, with its migration applied. Not on a real phone. See [fishing](stackacres-fishing.md) |
 | 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | `claude/kind-einstein-6zwdcj` | Built. Seen in a browser at phone size, not on a real phone |
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 
 Keep invitations and public release separate from the playtest.
 

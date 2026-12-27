@@ -11,26 +11,10 @@ import {
   resignDuelMatch,
 } from "./pvp-match-service";
 import { __resetHeadToHeadMemory, getHeadToHeadRecords } from "./head-to-head-store";
-import { __resetLeaderboardMemory, getGameLeaderboard } from "./leaderboard-store";
+import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
 import { __resetPvpChallengesForTest } from "./pvp-challenge-store";
 import { __resetPvpMatchesForTest } from "./pvp-match-store";
 import { adjustGold, ensureProfile, setUnlimitedGold } from "./profile-store";
-
-/**
- * The duel money contract, in memory mode.
- *
- * The invariant that matters is CONSERVATION: a duel has no house, so the two
- * players' balances must sum to the same number before and after, whatever
- * happens in between. That is a stronger statement than any per-outcome
- * assertion, because it has to survive a win, a draw, a resignation, an
- * abandoned challenge and a lost race alike -- and it is the property that
- * makes these games safe to offer at any stake, which the casino games needed
- * a house edge to argue instead.
- *
- * Every test below therefore checks totals, not just one player's payout: a
- * bug that pays the winner twice and one that fails to debit the loser look
- * identical from one side.
- */
 
 const STAKE = 1000;
 
@@ -46,7 +30,6 @@ async function balance(token: string): Promise<number> {
   return (await ensureProfile(token)).goldBalance;
 }
 
-/** The pair, plus their combined balance -- the number that must never move. */
 async function table() {
   const a = await funded();
   const b = await funded();
@@ -73,8 +56,6 @@ describe("challenge escrow", () => {
 
     await openDuelChallenge(a.token, "chess", STAKE, null);
 
-    // The stake is held from the moment the offer stands. An offer backed by
-    // nothing is one the acceptor would pay into.
     expect(await balance(a.token)).toBe(before - STAKE);
   });
 
@@ -164,7 +145,6 @@ describe("accepting", () => {
 
     expect(match.stake).toBe(STAKE);
     expect(match.pot).toBe(STAKE * 2);
-    // Both have paid; the pot is off both balances and not yet anybody's.
     expect(await t.total()).toBe(total - STAKE * 2);
   });
 
@@ -189,8 +169,6 @@ describe("accepting", () => {
       acceptDuelChallenge(c.token, id),
     ]);
 
-    // The claim is a status-guarded UPDATE, so one wins. The loser must not be
-    // left debited for a match they are not in.
     const accepted = results.filter((r) => r.status === "fulfilled");
     expect(accepted).toHaveLength(1);
     const paid = [await balance(t.b.token), await balance(c.token)].filter((b) => b < 10_000);
@@ -206,8 +184,6 @@ describe("accepting", () => {
     await expect(acceptDuelChallenge(poor.token, id)).rejects.toBeInstanceOf(DuelRequestError);
     expect(await balance(poor.token)).toBe(100);
 
-    // The challenger's escrow must go back in the pool rather than being
-    // stranded in an accepted row that never became a match.
     const { challenges } = await listDuelChallenges(t.a.token, "chess");
     expect(challenges.map((entry) => entry.id)).toContain(id);
   });
@@ -220,7 +196,6 @@ describe("accepting", () => {
     await expect(acceptDuelChallenge(t.a.token, await openId(t.a.token))).rejects.toBeInstanceOf(
       DuelRequestError,
     );
-    // Not debited a second time to play themselves.
     expect(await balance(t.a.token)).toBe(after);
   });
 });
@@ -233,13 +208,10 @@ describe("settlement", () => {
 
     await openDuelChallenge(t.a.token, "chess", STAKE, null);
     await acceptDuelChallenge(t.b.token, await openId(t.a.token));
-    // Seat 1 resigns, so seat 0 -- the challenger -- takes the pot.
     const { match } = await resignDuelMatch(t.b.token, await matchId(t.a.token));
 
     expect(match.status).toBe("settled");
     expect(match.winnerSeat).toBe(0);
-    // The winner is up their opponent's stake, not the whole pot: their own
-    // ante was already theirs.
     expect(await balance(t.a.token)).toBe(beforeA + STAKE);
     // And nothing leaked to a house that does not exist.
     expect(await t.total()).toBe(total);
@@ -282,12 +254,7 @@ describe("settlement", () => {
     await acceptDuelChallenge(t.b.token, await openId(t.a.token));
     const { match: settled } = await resignDuelMatch(t.b.token, await matchId(t.a.token));
 
-    // getActivePvpMatch's unique index is partial on `active`, so the
-    // finished match must not block a rematch...
     await expect(openDuelChallenge(t.a.token, "chess", STAKE, null)).resolves.toBeTruthy();
-    // ...but readDuelMatch must still be able to hand the winner their own
-    // just-settled match on the poll that follows a resignation they did not
-    // send themselves -- see getRecentlySettledPvpMatch's own comment.
     const read = await readDuelMatch(t.a.token, "chess");
     expect(read.match?.id).toBe(settled.id);
     expect(read.match?.status).toBe("settled");
@@ -299,8 +266,6 @@ describe("settlement", () => {
     await acceptDuelChallenge(t.b.token, await openId(t.a.token));
     const id = await matchId(t.a.token);
 
-    // b resigns -- a never sent a move or a request that could have settled
-    // this itself. Their next lobby poll is the only way they ever find out.
     await resignDuelMatch(t.b.token, id);
 
     const read = await readDuelMatch(t.a.token, "chess");
@@ -336,8 +301,6 @@ describe("authorization", () => {
 
 describe("unlimited-Gold profiles", () => {
   it("never pays a pot to a player who did not ante into it", async () => {
-    // An unlimited profile is not charged, so crediting one the pot would mint
-    // the loser's stake out of nothing on every match.
     const t = await table();
     await setUnlimitedGold(t.a.id, true);
     const beforeA = await balance(t.a.token);
@@ -351,20 +314,6 @@ describe("unlimited-Gold profiles", () => {
 });
 
 describe("a real game, end to end", () => {
-  /**
-   * Plays an actual checkers match through the service until somebody wins.
-   *
-   * Every other test here runs against the framework's own paths -- escrow,
-   * claims, resignation -- and would still pass if no engine worked at all.
-   * This one drives a REAL engine through the real routes' service layer:
-   * challenge, accept, then move after move off each seat's own snapshot,
-   * until `result()` ends it and the pot moves.
-   *
-   * Checkers rather than chess because its games are short and its snapshot
-   * hands back the legal moves for the seat to act, so the test can play
-   * without reimplementing the rules -- which is also the property that lets
-   * its board be thin.
-   */
   it("plays checkers to a finish and moves the pot exactly once", async () => {
     const t = await table();
     const total = await t.total();
@@ -375,7 +324,6 @@ describe("a real game, end to end", () => {
     const { challenges } = await listDuelChallenges(t.a.token, "checkers");
     await acceptDuelChallenge(t.b.token, challenges.find((c) => c.mine)!.id);
 
-    // Both stakes are off the table and in the pot.
     expect(await t.total()).toBe(total - STAKE * 2);
 
     let settled: Awaited<ReturnType<typeof playDuelMove>>["match"] | null = null;
@@ -383,8 +331,6 @@ describe("a real game, end to end", () => {
     // should fail this test rather than hang the suite, which is exactly how
     // countSolutions hung it for two minutes before its own guard existed.
     for (let ply = 0; ply < 400; ply += 1) {
-      // Whoever is to move reads their own snapshot -- the same call the
-      // client's poll makes -- and plays the first move it offers.
       const seats = [
         { player: t.a, read: await readDuelMatch(t.a.token, "checkers") },
         { player: t.b, read: await readDuelMatch(t.b.token, "checkers") },
@@ -395,9 +341,6 @@ describe("a real game, end to end", () => {
         break;
       }
 
-      // Only the seat to move is given legal moves -- that redaction is what
-      // identifies the mover here, so this doubles as a check that the engine
-      // really does withhold them from the other seat.
       const mover = seats.find(
         (seat) => ((seat.read.match?.state as { legalMoves?: unknown[] })?.legalMoves ?? []).length > 0,
       );
@@ -442,7 +385,6 @@ describe("head-to-head record", () => {
     const t = await table();
     await openDuelChallenge(t.a.token, "chess", STAKE, null);
     await acceptDuelChallenge(t.b.token, await openId(t.a.token));
-    // Seat 1 (b) resigns, so seat 0 (a) wins.
     await resignDuelMatch(t.b.token, await matchId(t.a.token));
 
     const aRecord = (await getHeadToHeadRecords(t.a.id, [t.b.id])).get(t.b.id);
@@ -455,7 +397,7 @@ describe("head-to-head record", () => {
     const t = await table();
     await openDuelChallenge(t.a.token, "chess", STAKE, null);
     await acceptDuelChallenge(t.b.token, await openId(t.a.token));
-    await resignDuelMatch(t.b.token, await matchId(t.a.token)); // a wins
+    await resignDuelMatch(t.b.token, await matchId(t.a.token));
 
     await openDuelChallenge(t.b.token, "checkers", STAKE, null);
     const { challenges } = await listDuelChallenges(t.b.token, "checkers");
@@ -463,12 +405,10 @@ describe("head-to-head record", () => {
       t.a.token,
       challenges.find((c) => c.mine)!.id,
     );
-    await resignDuelMatch(t.a.token, checkersMatch.id); // b wins
+    await resignDuelMatch(t.a.token, checkersMatch.id);
 
     const aRecord = (await getHeadToHeadRecords(t.a.id, [t.b.id])).get(t.b.id);
     expect(aRecord).toMatchObject({ wins: 1, losses: 1, draws: 0 });
-    // Two games in play, so there is no single ordering to call a streak --
-    // the per-game rows carry those. See getHeadToHeadSummaries.
     expect(aRecord?.currentStreak).toBe(0);
   });
 
@@ -483,28 +423,20 @@ describe("per-game leaderboard stats", () => {
   it("writes a win and a loss for every decided match, through both playDuelMove and resignDuelMatch", async () => {
     const t = await table();
 
-    // Two decided by resignation.
     for (let round = 0; round < 2; round += 1) {
       await openDuelChallenge(t.a.token, "chess", STAKE, null);
       await acceptDuelChallenge(t.b.token, await openId(t.a.token));
-      await resignDuelMatch(t.b.token, await matchId(t.a.token)); // a wins
+      await resignDuelMatch(t.b.token, await matchId(t.a.token));
     }
-    // A third, played out for real, so both settlement call sites -- the
-    // move path and the resignation path -- are exercised here.
     await openDuelChallenge(t.a.token, "chess", STAKE, null);
     const { match } = await acceptDuelChallenge(t.b.token, await openId(t.a.token));
-    await resignDuelMatch(t.a.token, match.id); // this time b wins
+    await resignDuelMatch(t.a.token, match.id);
 
-    // Below chess's minSample (3) until this third result lands.
-    const board = await getGameLeaderboard("chess", 10);
-    const rowA = board.find((row) => row.profileId === t.a.id)!;
-    const rowB = board.find((row) => row.profileId === t.b.id)!;
-    expect(rowA.stats).toMatchObject({ wins: 2, losses: 1 });
-    expect(rowB.stats).toMatchObject({ wins: 1, losses: 2 });
+    expect(__leaderboardStatsForTest(t.a.id, "chess")).toMatchObject({ wins: 2, losses: 1 });
+    expect(__leaderboardStatsForTest(t.b.id, "chess")).toMatchObject({ wins: 1, losses: 2 });
   });
 });
 
-/** The id of this player's own open challenge. */
 async function openId(token: string): Promise<string> {
   const { challenges } = await listDuelChallenges(token, "chess");
   const mine = challenges.find((entry) => entry.mine);
@@ -512,7 +444,6 @@ async function openId(token: string): Promise<string> {
   return mine.id;
 }
 
-/** The id of this player's live match. */
 async function matchId(token: string): Promise<string> {
   const { match } = await readDuelMatch(token, "chess");
   if (!match) throw new Error("no live match");

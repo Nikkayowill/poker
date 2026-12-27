@@ -7,41 +7,8 @@ import { creditGoldByProfile } from "./profile-store";
 import { adminClient } from "./supabase-admin";
 import { createTtlCache } from "./ttl-cache";
 
-/**
- * Missions: daily and weekly objectives, auto-credited the instant they
- * complete. There is no claim step, unlike the daily Gold grant. A player
- * has already done the work (played the hand, won the duel) by the time a
- * mission completes, and gating a reward they already earned behind a second
- * tap would add friction the feature exists to remove. See the migration
- * (20260814183724_missions.sql) for the reward ledger's idempotency
- * guarantee, which is what makes auto-crediting safe against a retry.
- *
- * This module is the only thing that calls apply_mission_progress and
- * grant_mission_reward, the same "one funnel" shape lib/server/
- * progression-store.ts keeps for award_progression_xp.
- */
+// Memory-mode copy of the catalog seeded by the missions migrations; Postgres reads its own table.
 
-// ---- catalog ----------------------------------------------------------
-//
-// Mirrors the seed insert in supabase/migrations/20260814183724_missions.sql.
-// Real Postgres reads its own mission_definitions table, which is what makes
-// the catalog admin-tunable without a deploy; this is the memory-mode
-// fallback and what tests seed against, kept in step with the migration by
-// hand, the same duplication every memory-mode store here carries against
-// its own table's defaults.
-
-// Reward amounts bumped roughly 3x in supabase/migrations/
-// 20260820184815_mission_achievement_reward_bumps.sql, for play-driven Gold
-// income specifically, so an active player can climb the stakes ladder
-// without ever buying Gold. Keep this array's numbers matching that
-// migration's UPDATE statements exactly.
-//
-// `daily_brain_game` (300 Gold, once/day across any one puzzle) was retired
-// in supabase/migrations/20260821183845_ante_up_unify_brain_games.sql,
-// replaced by a per-game skill-scored daily bonus. See
-// lib/server/daily-puzzle-bonus.ts. Left out of this array entirely rather
-// than kept-but-disabled: this array is the memory-mode/test mirror of the
-// live catalog, which already excludes it via `enabled = false`.
 const DEFAULT_DEFINITIONS: MissionDefinition[] = [
   { code: "daily_play_hands", cadence: "daily", metric: "poker_hands_played", target: 5, rewardGold: 450, dedupeDaily: false, title: "Play five poker hands", description: "Sit in and see five hands to showdown or fold.", sortOrder: 10 },
   { code: "daily_win_duels", cadence: "daily", metric: "duels_won", target: 3, rewardGold: 450, dedupeDaily: false, title: "Win three duels", description: "Win three PvP duels — any game.", sortOrder: 20 },
@@ -51,11 +18,6 @@ const DEFAULT_DEFINITIONS: MissionDefinition[] = [
   { code: "weekly_cross_category", cadence: "weekly", metric: "games_played_any", target: 20, rewardGold: 4500, dedupeDaily: false, title: "Play twenty games", description: "Complete twenty games across poker, duels and brain games.", sortOrder: 30 },
   { code: "weekly_level_up", cadence: "weekly", metric: "rank_points_gained", target: 100, rewardGold: 2400, dedupeDaily: false, title: "Climb the ranks", description: "Earn 100 rank points this week.", sortOrder: 40 },
 ];
-
-// ---- memory-mode mirror -------------------------------------------------
-//
-// Twin branches, same as every other store here. globalThis so the maps
-// survive Next.js' dev-mode module reloads.
 
 interface ProgressRow {
   progress: number;
@@ -73,7 +35,6 @@ globalThis.__riverRoomMissionProgress = memoryProgress;
 const memoryGrants = globalThis.__riverRoomMissionGrants ?? new Set<string>();
 globalThis.__riverRoomMissionGrants = memoryGrants;
 
-/** Test-only reset. */
 export function __resetMissionMemory(): void {
   memoryProgress.clear();
   memoryGrants.clear();
@@ -82,12 +43,6 @@ export function __resetMissionMemory(): void {
 function progressKey(profileId: string, code: string, period: string): string {
   return `${profileId}:${code}:${period}`;
 }
-
-// ---- catalog reads --------------------------------------------------------
-//
-// Cached briefly in-process: ~8 rows, re-read on every mission event
-// otherwise, and the catalog changes by migration/admin action, not by the
-// second.
 
 const CATALOG_CACHE_MS = 2 * 60 * 1000;
 const catalogCache = createTtlCache<MissionDefinition[]>(CATALOG_CACHE_MS);
@@ -132,14 +87,11 @@ function periodStartFor(cadence: MissionCadence, now: Date): string {
   return cadence === "daily" ? utcDayKey(now) : utcWeekKey(now);
 }
 
-/** ISO instant a period ends, for the "resets in..." readout. */
 function periodEndFor(cadence: MissionCadence, periodStart: string): string {
   const start = new Date(`${periodStart}T00:00:00.000Z`);
   start.setUTCDate(start.getUTCDate() + (cadence === "daily" ? 1 : 7));
   return start.toISOString();
 }
-
-// ---- progress reads ---------------------------------------------------
 
 async function readProgressRows(
   profileId: string,
@@ -174,7 +126,6 @@ async function readProgressRows(
   return result;
 }
 
-/** Where the player stands on every active mission, split by cadence. */
 export async function getMissionsView(profileId: string, now: Date = new Date()): Promise<MissionsPayload> {
   const catalog = await loadCatalog(now.getTime());
   const dailyDefs = catalog.filter((definition) => definition.cadence === "daily");
@@ -212,8 +163,6 @@ export async function getMissionsView(profileId: string, now: Date = new Date())
   };
 }
 
-// ---- writes -------------------------------------------------------------
-
 async function applyOne(
   profileId: string,
   definition: MissionDefinition,
@@ -247,11 +196,7 @@ async function applyOne(
       p_delta: delta,
       p_event_day: eventDay,
     })
-    // maybeSingle, not single: the RPC does a bare `return;` (zero rows) when
-    // the mission is unknown, disabled, or outside its active window, a
-    // no-op rather than an error. .single() would throw on that zero-row
-    // case, turning a mission the catalog cache hasn't caught up on yet into
-    // a swallowed error instead of the silent no-op it's meant to be.
+    // maybeSingle: the RPC returns no row when the mission is unknown, disabled or outside its window.
     .maybeSingle();
   if (error) throw new Error(`Could not update mission progress: ${error.message}`);
   const result = data as { newly_completed: boolean } | null;
@@ -265,9 +210,7 @@ async function grantOne(profileId: string, definition: MissionDefinition, now: D
   if (!supabase) {
     const key = `mission:${definition.code}:${profileId}:${period}`;
     if (memoryGrants.has(key)) return;
-    // Mark granted only after the credit succeeds; marking it first and
-    // crediting second would lose the reward for good if creditGoldByProfile
-    // throws, since a retry would then see the key already claimed.
+    // Mark granted only after the credit succeeds, or a failed credit loses the reward for good.
     await creditGoldByProfile(profileId, definition.rewardGold);
     memoryGrants.add(key);
   } else {
@@ -287,15 +230,7 @@ async function grantOne(profileId: string, definition: MissionDefinition, now: D
   }, now);
 }
 
-/**
- * Applies one domain event to every matching mission, crediting Gold the
- * moment any of them completes.
- *
- * Never throws, the same contract awardWager keeps: a mission bug must not
- * turn a completed hand, duel or puzzle into a failed request. The reward is
- * lost in that case, which is the same trade-off awardWager makes: a player
- * would rather keep the result than keep the mission credit.
- */
+/** Never throws: a mission bug must not fail the play that triggered it. */
 export async function applyMissionEvent(
   profileId: string,
   event: MissionEvent,

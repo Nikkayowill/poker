@@ -45,89 +45,36 @@ import {
 import { awardWager } from "./progression-store";
 
 /**
- * Everything between a duel request and the wallet.
- *
- * ## The ordering rules
- *
- * A duel is winner-take-all with no house: both players ante the same stake,
- * the winner takes both, a draw returns each their own. That makes Gold
- * conserved across a match (the two balances sum to the same number before
- * and after), and every rule below exists to keep that true under retries,
- * double-clicks, two tabs and both players acting at once.
- *
- *   1. **A stake leaves a wallet before the thing it pays for exists**, and
- *      anything that fails afterwards refunds it. The challenger is debited
- *      before the challenge row; the acceptor before the match row. The
- *      reverse order creates a game nobody paid for.
- *   2. **The pot is credited only after the version-guarded write that settles
- *      the match is confirmed.** `advancePvpMatch` returns null when it loses
- *      that race, and null must never pay. This is the whole reason a pot
- *      cannot be paid twice when both players' clients report the same
- *      checkmate in the same instant.
- *   3. **Settlement is a credit of what comes back, never a second debit.**
- *      Both stakes already left in rule 1, so a win credits `stake * 2` to one
- *      player and nothing to the other; a draw credits `stake` to each. A
- *      "net" settlement here would charge the loser twice.
- *   4. **Escrow is released exactly once.** An open challenge holds real Gold.
- *      Every path that ends one (cancel, expire, a failed accept) goes
- *      through a status-guarded write that returns the row at most once, and
- *      only a returned row is refunded. Refunding on a null return is what
- *      would turn a double-tapped Cancel into free Gold.
- *
- * Rule 4 has no equivalent in the casino services: nothing there held a
- * stake for a counterparty who might never arrive.
- *
- * Every Gold movement here is ledgered under a key derived from the row it
- * belongs to (see the key helpers below), so a retry, a replay by hand or the
- * reconciliation sweep lands on the ledger row already written and pays
- * nothing twice.
+ * Money rules, which keep Gold conserved under retries and races. 1: a stake leaves the wallet before the row it
+ * pays for exists, and any later failure refunds it. 2: pay only from a version-guarded write that returned a row,
+ * reading the stored state. 3: settlement is a credit, never a second debit. 4: refund a challenge only when a
+ * status-guarded write returned it.
  */
 
-/** Games where seat 0 has to open and a clock starts the moment the match exists. */
 const OPENING_MOVE_GAMES: ReadonlySet<string> = new Set(["chess", "checkers", "othello", "mancala", "liars-dice"]);
 
-/**
- * How long seat 0 has to make the first move before the match is called off
- * and both stakes go back. The challenger may have walked away while the
- * offer stood, and without this their clock would run out and hand the pot
- * to whoever accepted. Well inside the five minute clocks, so a present
- * challenger loses little time to it.
- */
 export const OPENING_MOVE_WINDOW_MS = 60_000;
 
-/**
- * How old a claimed challenge with no match must be before the sweep settles
- * it. Far longer than any request can live, so a claim this old is not an
- * accept still in flight.
- */
 export const STRANDED_CLAIM_AFTER_MS = 15 * 60_000;
 
-/** The result card's line for a match called off by OPENING_MOVE_WINDOW_MS. */
 const NO_OPENING_MOVE: DuelOutcome = { winner: null, reason: "No first move" };
-
-// ---- ledger keys -----------------------------------------------------------
 
 /** The challenger's escrow. Its debit and whichever refund ends it share this key. */
 function challengeStakeKey(challengeId: string): string {
   return `pvp_challenge_stake:${challengeId}`;
 }
 
-/** The acceptor's ante, keyed on the match it pays for. */
 function acceptStakeKey(matchId: string): string {
   return `pvp_accept_stake:${matchId}`;
 }
 
-/** What one seat is credited when a match ends, whether win, draw or void. */
 function matchPayoutKey(matchId: string, seat: DuelSeat): string {
   return `pvp_match_payout:${matchId}:${seat}`;
 }
 
-/** Refuses a duel request in a way the player can act on. */
 export class DuelRequestError extends ArcadeRequestError<never> {
   readonly name = "DuelRequestError";
 }
-
-// ---- wire shapes -----------------------------------------------------------
 
 export interface DuelPlayerView {
   profileId: string;
@@ -142,16 +89,13 @@ export interface DuelMatchView {
   game: string;
   version: number;
   status: "active" | "settled";
-  /** Which seat the READER holds. Their board orients from this. */
   yourSeat: DuelSeat;
   players: [DuelPlayerView, DuelPlayerView];
   stake: number;
-  /** stake * 2. Stated rather than left for the client to multiply. */
   pot: number;
   /** Null while playing; on a settled match, null means a draw. */
   winnerSeat: DuelSeat | null;
   outcome: DuelOutcome | null;
-  /** The game's own redacted view, for this reader. */
   state: unknown;
 }
 
@@ -166,8 +110,6 @@ export interface DuelChallengeView {
   /** Whether the reader is the one whose Gold is escrowed against this. */
   mine: boolean;
 }
-
-// ---- helpers ---------------------------------------------------------------
 
 function requireGame(id: string): AnyDuelGame {
   const game = duelGame(id);
@@ -193,12 +135,8 @@ async function playerViews(ids: [string, string]): Promise<[DuelPlayerView, Duel
 }
 
 /**
- * Builds what a specific reader may see.
- *
- * The reader's seat is passed to the engine's `snapshot`, which is the
- * redaction boundary: a trivia answer or a word race solution is dropped
- * there, per viewer. Anyone who is not one of the two players gets a 403
- * before reaching this, so `seat` is never guessed.
+ * The engine's `snapshot` is the redaction boundary, per viewer. Anyone but the two players gets a 403 before
+ * this.
  */
 async function matchView(
   game: AnyDuelGame,
@@ -221,27 +159,12 @@ async function matchView(
   };
 }
 
-/**
- * How a settled match ended, for the result card.
- *
- * The engine's own result, except for a match called off before the first
- * move: that settles with the board untouched, so the engine has nothing to
- * say about it.
- */
 function settledOutcome(game: AnyDuelGame, match: StoredPvpMatch): DuelOutcome | null {
   const outcome = game.result(match.state);
   if (outcome) return outcome;
   return match.winnerSeat === null ? NO_OPENING_MOVE : null;
 }
 
-/**
- * Credits seats of a settled match. Never throws.
- *
- * The match is already durably settled by the time this runs, so letting a
- * credit failure bubble would turn a finished game into an error response and
- * cost a player their result on top of their Gold. Logged loudly instead,
- * with the ledger key, so the credit can be replayed safely.
- */
 async function creditSeats(
   match: StoredPvpMatch,
   credits: [DuelSeat, number][],
@@ -267,35 +190,16 @@ async function creditSeats(
   }));
 }
 
-/**
- * Pays a settled match out. Never throws.
- *
- * Rule 3: a win is one credit of the whole pot, a draw is one credit of their
- * own stake to each, never a debit (both stakes already left in rule 1).
- */
 async function payOutMatch(match: StoredPvpMatch): Promise<void> {
   if (match.winnerSeat === null) {
-    // A draw returns each player their own ante: `stake` twice rather than
-    // `pot / 2`, since a division is how an odd pot silently loses a Gold,
-    // and the two halves are what was actually taken.
+    // `stake` twice, not `pot / 2`: division loses a Gold on an odd pot.
     await creditSeats(match, [[0, match.stake], [1, match.stake]], "pvp_match_draw");
   } else {
     await creditSeats(match, [[match.winnerSeat, match.stake * 2]], "pvp_match_win");
   }
 
-  // Leaderboard stats record unconditionally, unlike the mission/achievement
-  // calls below: a draw is a real result on a per-game record and must show
-  // up on both players' rows, not just a decided match's winner.
-  // recordDuelResult never throws, same contract as the two calls it sits
-  // beside.
   await recordDuelResult(match.game, match.players, match.winnerSeat);
 
-  // A draw is not a win: only a decided match feeds the "win a duel" missions
-  // and achievements. Awaited, not fired-and-forgotten: every caller of
-  // payOutMatch awaits it before its own route responds, and a serverless
-  // invocation can be frozen right after the response is sent, so an
-  // un-awaited call here could simply never run. Neither call ever throws,
-  // so this adds no new failure.
   if (match.winnerSeat !== null) {
     const winnerId = match.players[match.winnerSeat];
     await applyMissionEvent(winnerId, { kind: "duel_won" });
@@ -303,13 +207,7 @@ async function payOutMatch(match: StoredPvpMatch): Promise<void> {
   }
 }
 
-/**
- * Settles a match if the game says it is over, and pays it.
- *
- * The result is read off the state that has already been written, never off
- * one just computed (rule 2). A settle that loses the version race returns
- * without paying, because the winning writer is the one that will pay.
- */
+/** Rule 2: only the writer that wins the version race pays. */
 async function settleIfFinished(
   game: AnyDuelGame,
   match: StoredPvpMatch,
@@ -326,15 +224,7 @@ async function settleIfFinished(
   return settled;
 }
 
-/**
- * Calls off a match whose first move never came, and returns both stakes.
- *
- * Null when the rule does not apply. Version 1 means nothing has been written
- * since the match was created, and in these games seat 0 moves first, so it
- * is exactly "seat 0 has not moved". The void is a version-guarded settle
- * like any other, so it races a late first move safely and pays at most once
- * (rule 2). Not a draw: it records no result on either player's record.
- */
+/** Version 1 means seat 0 never moved. The void is a version-guarded settle, so a late first move races it safely. */
 async function voidIfNeverOpened(
   match: StoredPvpMatch,
   now: number,
@@ -356,10 +246,8 @@ async function voidIfNeverOpened(
 }
 
 /**
- * Pays a challenger back their escrow. Only ever call this with a row a
- * status-guarded write just returned (rule 4). The ledger key is the same one
- * the stake was debited under, so even two paths that somehow both got the
- * row could not refund it twice.
+ * Only for a row a guarded write just returned (rule 4). Uses the stake's own ledger key, so it cannot refund
+ * twice.
  */
 function refundChallenge(challenge: StoredPvpChallenge, reason: string): Promise<LedgeredGoldResult> {
   return creditGoldByProfileLedgered(
@@ -370,13 +258,7 @@ function refundChallenge(challenge: StoredPvpChallenge, reason: string): Promise
   );
 }
 
-/**
- * Refunds every challenge a sweep reclaimed. Never throws.
- *
- * Rule 4: `expireStaleChallenges` returns each row at most once because its
- * UPDATE is guarded on `status = 'open'`, so this cannot double-refund even if
- * two requests sweep at the same moment.
- */
+/** Never throws. Rule 4: each row is returned to one sweep only. */
 async function refundExpired(expired: StoredPvpChallenge[]): Promise<void> {
   // Independent challengers, no ordering between them, so run concurrently.
   await Promise.all(expired.map(async (challenge) => {
@@ -395,14 +277,8 @@ async function refundExpired(expired: StoredPvpChallenge[]): Promise<void> {
 }
 
 /**
- * Settles claims whose accept died partway: the row is `accepted` but never
- * got a match id.
- *
- * If a match exists for the claim, the accept got that far and only its
- * bookkeeping is missing, so the link and the acceptor's debit confirmation
- * are finished here. Otherwise the claim is cancelled through a guarded write
- * and the challenger refunded (rule 4). The acceptor needs nothing from this:
- * their debit was never confirmed, so reconcile-stale-stakes refunds it.
+ * A claim whose accept died partway. If its match exists, finish the link and the debit confirmation; otherwise
+ * cancel and refund the challenger.
  */
 export async function sweepStrandedDuelClaims(
   now: Date = new Date(),
@@ -439,10 +315,6 @@ export async function sweepStrandedDuelClaims(
   return { refunded, linked };
 }
 
-/**
- * Every duel escrow sweep in one call: lapsed open challenges and stranded
- * claims. For the lobby read and the cron.
- */
 export async function sweepDuelEscrow(
   now: Date = new Date(),
 ): Promise<{ expired: number; strandedRefunded: number; strandedLinked: number }> {
@@ -452,15 +324,6 @@ export async function sweepDuelEscrow(
   return { expired: expired.length, strandedRefunded: stranded.refunded, strandedLinked: stranded.linked };
 }
 
-// ---- challenges ------------------------------------------------------------
-
-/**
- * Opens a challenge, escrowing the challenger's stake.
- *
- * Rule 1: the Gold leaves before the row exists, and a row that fails to
- * persist refunds. The reverse order would advertise a challenge backed by
- * nothing, which the acceptor would then pay into.
- */
 export async function openDuelChallenge(
   token: string,
   gameId: string,
@@ -489,24 +352,12 @@ export async function openDuelChallenge(
     }
   }
 
-  // A lapsed row still marked open holds the one-open-per-game slot, so the
-  // sweep has to run before the insert. Its rows carry other players' escrow
-  // and are refunded here. Before the debit, so a failing sweep costs nothing.
+  // A lapsed row still holds the one-open-per-game slot, so sweep before inserting, and before the debit so a
+  // failing sweep costs nothing.
   await refundExpired(await expireStaleChallenges());
 
-  // Rule 1: the stake leaves first. `false` is "cannot afford", not an
-  // error; spendGoldByProfileLedgered is the authority, and any balance read
-  // before it is stale.
-  //
-  // Ledgered rather than plain spendGoldByProfile: an open challenge can sit
-  // staked for hours waiting for an opponent, which is exactly the window a
-  // process death (crash, deploy, function timeout) between this debit and
-  // createChallenge below would otherwise leave unrecoverable -- no ledger
-  // row means nothing to reconcile against. See
-  // app/api/cron/reconcile-stale-stakes and confirmGoldDebitLedgered below.
-  //
-  // The row id is chosen now so the debit is keyed on it. Every refund that
-  // can end this challenge (cancel, expiry, a failed accept) uses that key.
+  // Rule 1. Ledgered: a challenge can sit staked for a while, and the reconcile cron can only refund a crash it
+  // has a ledger row for.
   const challengeId = randomUUID();
   const stakeCorrelationId = challengeStakeKey(challengeId);
   const debited = await spendGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "pvp_challenge_open");
@@ -524,15 +375,11 @@ export async function openDuelChallenge(
       game: game.id,
       challengerId: profile.id,
       opponentId,
-      // Retained as a stored column, not a chosen ladder rung any more; see
-      // MIN_DUEL_STAKE's doc comment. Nothing reads this back for meaning.
       tier: "custom",
       stake,
     });
   } catch (error) {
-    // The challenge never came into existence, so the player must not have
-    // paid for it. Same correlation id as the debit above, so this and a
-    // reconciliation sweep racing it can't both refund the stake.
+    // Same correlation id as the debit, so this and a reconcile sweep cannot both refund.
     await creditGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "pvp_challenge_open_refund").catch(
       (refundError) => {
         console.error("pvp.challenge_refund_failed", { profileId: profile.id, stake, error: refundError });
@@ -544,9 +391,6 @@ export async function openDuelChallenge(
     throw error;
   }
 
-  // The challenge is now a real row: this debit can legitimately stay
-  // uncredited for as long as it sits unaccepted, so tell the sweep to leave
-  // it alone. Best-effort -- see confirmGoldDebitLedgered's own comment.
   await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
     console.error("pvp.challenge_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
   });
@@ -566,7 +410,6 @@ export async function openDuelChallenge(
   };
 }
 
-/** The challenges this player can act on, plus their own standing offer. */
 export async function listDuelChallenges(
   token: string,
   gameId: string,
@@ -574,10 +417,6 @@ export async function listDuelChallenges(
   const game = requireGame(gameId);
   const profile = await ensureProfile(token);
 
-  // Swept on the read, and every reclaimed row refunded. Correctness does not
-  // depend on it having run, since listOpenChallenges filters on expires_at
-  // regardless, but a challenger's escrow coming back does. The stranded half
-  // is best-effort here; the cron runs it too.
   await refundExpired(await expireStaleChallenges());
   await sweepStrandedDuelClaims().catch((error) => {
     console.error("pvp.stranded_claim_sweep_failed", { error });
@@ -613,13 +452,7 @@ export async function listDuelChallenges(
   };
 }
 
-/**
- * Withdraws the caller's own challenge and refunds their escrow.
- *
- * Rule 4: only a row `releaseChallenge` actually returned is refunded. It
- * returns one at most once, so a double-tapped Cancel refunds once and the
- * second press reports there was nothing to withdraw.
- */
+/** Rule 4: a double-tapped Cancel refunds once. */
 export async function cancelDuelChallenge(
   token: string,
   challengeId: string,
@@ -633,8 +466,6 @@ export async function cancelDuelChallenge(
   try {
     refunded = await refundChallenge(released, "pvp_challenge_cancel_refund");
   } catch (error) {
-    // The row is already cancelled, so nothing will retry this. Logged with
-    // its ledger key, which makes a replay by hand safe.
     console.error("pvp.cancel_refund_failed", {
       challengeId: released.id,
       profileId: profile.id,
@@ -648,13 +479,8 @@ export async function cancelDuelChallenge(
 }
 
 /**
- * Puts a claimed challenge back after an accept that built no match. Never
- * throws.
- *
- * Reopening returns the escrow to the pool. When that fails, most often
- * because the challenger has since opened another challenge for this game,
- * the claim is cancelled and the challenger refunded instead. If both fail
- * the row stays claimed and sweepStrandedDuelClaims settles it later.
+ * Never throws. Reopens the claim, or cancels and refunds when it cannot. If both fail, sweepStrandedDuelClaims
+ * settles it later.
  */
 async function unwindClaim(claimed: StoredPvpChallenge): Promise<void> {
   try {
@@ -678,23 +504,11 @@ async function unwindClaim(claimed: StoredPvpChallenge): Promise<void> {
   }
 }
 
-/**
- * Where an accept had got to when it threw, which decides what is safe to
- * give back. `debiting` means the debit call itself threw, so whether it
- * landed is unknown; `creating` means the acceptor has paid and the match
- * insert was under way.
- */
 type AcceptStage = "claimed" | "debiting" | "creating";
 
 /**
- * Unwinds a failed accept, or recovers the match if it was written after all.
- *
- * Throws in every case but that last one. Nothing is refunded on a guess: a
- * debit whose call threw is left unconfirmed for reconcile-stale-stakes, and
- * a match insert that threw without saying why is looked up before anything
- * is given back, since an insert can commit and still fail on the way back.
- * If even the lookup fails, the claim is left for the stranded sweep, which
- * makes the same check later.
+ * Never refunds on a guess: a debit whose call threw is left to reconcile-stale-stakes, and a match insert that
+ * threw is looked up first, since it may have committed.
  */
 async function recoverFailedAccept(
   error: unknown,
@@ -718,7 +532,6 @@ async function recoverFailedAccept(
     if (existing) return existing;
     if (existing === undefined) throw mapped;
 
-    // No match was written, so neither player may have paid for one.
     const stakeCorrelationId = acceptStakeKey(matchId);
     await creditGoldByProfileLedgered(acceptorId, claimed.stake, stakeCorrelationId, "pvp_challenge_accept_refund")
       .catch((refundError: unknown) => {
@@ -738,23 +551,8 @@ async function recoverFailedAccept(
 }
 
 /**
- * Accepts a challenge: debits the acceptor and opens the match.
- *
- * The order is claim, then pay, then build, and every failure after the
- * claim goes through one unwind (recoverFailedAccept):
- *
- *   - The **claim** is a status-guarded UPDATE, so exactly one acceptor can
- *     ever take a given challenge. Doing it first is what stops two players
- *     both paying into one escrowed stake.
- *   - The **debit** comes next (rule 1), ledgered under the match id chosen
- *     up front. If it is refused, the claim is reopened (or, failing that,
- *     cancelled and refunded) so the challenger's escrow is never stranded.
- *   - The **match** is built last, recording which challenge it came from.
- *     If it will not persist, the acceptor is refunded and the claim unwound.
- *
- * A process that dies partway leaves an `accepted` row with no match id.
- * sweepStrandedDuelClaims settles those, and reconcile-stale-stakes refunds
- * the acceptor's unconfirmed debit.
+ * Claim, then pay, then build. The claim is status-guarded, so only one acceptor can ever pay into a stake; every
+ * later failure goes through recoverFailedAccept.
  */
 export async function acceptDuelChallenge(
   token: string,
@@ -764,13 +562,11 @@ export async function acceptDuelChallenge(
 
   const claimed = await claimChallenge(challengeId, profile.id);
   if (!claimed) {
-    // Covers every way this can fail at once: taken, expired, withdrawn,
-    // addressed to someone else, or their own. All of them are "not yours to
-    // accept", and distinguishing them would leak who is challenging whom.
+    // One message for taken, expired, withdrawn and addressed to someone else: telling them apart would leak who
+    // is challenging whom.
     throw new DuelRequestError("That challenge is no longer available.", 409);
   }
 
-  // Chosen up front so the acceptor's debit can be keyed on the match it pays for.
   const matchId = randomUUID();
   const stakeCorrelationId = acceptStakeKey(matchId);
   const game = duelGame(claimed.game);
@@ -787,7 +583,6 @@ export async function acceptDuelChallenge(
       throw new DuelRequestError("You cannot play that player.", 403);
     }
 
-    // Rule 1: the acceptor's stake leaves before the match exists.
     stage = "debiting";
     const debited = await spendGoldByProfileLedgered(
       profile.id,
@@ -805,10 +600,8 @@ export async function acceptDuelChallenge(
     goldBalance = debited.goldBalance;
 
     stage = "creating";
-    // The challenger is seat 0: they moved first by challenging, and at
-    // chess that means white. node:crypto's randomInt, not Math.random, since
-    // the seed decides a trivia set and a word race's word, and both decide
-    // real Gold, so it must not be reachable or predictable from a browser.
+    // The challenger is seat 0 and moves first. A crypto seed: it decides the questions and words of a staked
+    // match.
     const state = game.createState(randomInt(0, 2 ** 31 - 1), Date.now());
     match = await createPvpMatch({
       id: matchId,
@@ -823,9 +616,6 @@ export async function acceptDuelChallenge(
     match = await recoverFailedAccept(error, stage, claimed, profile.id, matchId);
   }
 
-  // Best-effort, like the challenge's own confirm. Confirmed before linking:
-  // if this process dies between the two, the stranded sweep finds the match
-  // by its challenge id and finishes both.
   await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError: unknown) => {
     console.error("pvp.accept_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
   });
@@ -833,10 +623,6 @@ export async function acceptDuelChallenge(
     console.error("pvp.accept_attach_failed", { challengeId: claimed.id, matchId: match.id, error: attachError });
   });
 
-  // Both players wagered, so both earn XP at the ordinary rate, the same
-  // parity argument hand-completion.ts makes about chips and Gold. awardWager
-  // never throws, so a progression outage cannot fail a match both players
-  // paid for.
   await Promise.all([
     awardWager(claimed.challengerId, null, claimed.stake),
     awardWager(profile.id, token, claimed.stake),
@@ -848,16 +634,6 @@ export async function acceptDuelChallenge(
   };
 }
 
-// ---- matches ---------------------------------------------------------------
-
-/**
- * The caller's live match of this game, or null.
- *
- * Ticks the clock before answering, which is what makes a chess flag fall and
- * a trivia question time out without either client having to be open. A tick
- * that finishes the game settles and pays it here, so a player who closed the
- * tab still gets what they won.
- */
 export async function readDuelMatch(
   token: string,
   gameId: string,
@@ -867,12 +643,6 @@ export async function readDuelMatch(
 
   let match = await getActivePvpMatch(profile.id, game.id);
   if (!match) {
-    // No live match, but it may have just settled without this player being
-    // the one whose request settled it (their opponent resigned, flagged, or
-    // was the one whose own poll happened to observe the win condition
-    // first). Without this fallback that player's next poll would find
-    // nothing and drop them straight back to the lobby, having never seen
-    // whether they won or lost.
     const recent = await getRecentlySettledPvpMatch<unknown>(profile.id, game.id);
     if (!recent) return { match: null, profile };
     const recentSeat = seatOf(recent, profile.id);
@@ -890,9 +660,7 @@ export async function readDuelMatch(
 
   const ticked = game.tick?.(match.state, now) ?? null;
   if (ticked !== null) {
-    // A tick that loses the version race is fine to drop: the writer that won
-    // it advanced the same clock. Re-read so the reader sees the winner's
-    // state rather than their own discarded one.
+    // A tick that loses the race can be dropped, but re-read so the reader sees the winner's state.
     const advanced = await advancePvpMatch(match, ticked, null);
     match = advanced ?? (await getPvpMatchById(match.id)) ?? match;
   }
@@ -911,27 +679,13 @@ export async function readDuelMatchById(
   if (!match) throw new DuelRequestError("No such match.", 404);
 
   const seat = seatOf(match, profile.id);
-  // Not 404: they asked about a real match. But the state holds hidden
-  // information, so a stranger gets no view of it at all rather than a
-  // redacted one; an unknown viewer must be the most restrictive case.
   if (seat === null) throw new DuelRequestError("That is not your match.", 403);
 
   const game = requireGame(match.game);
   return { match: await matchView(game, match, seat, Date.now()), profile };
 }
 
-/**
- * Applies one player's move, and settles the match if it ended.
- *
- * `version` is required and checked: it pins the move to the exact state the
- * player was looking at, so a replayed or double-fired request cannot move
- * twice or answer one trivia question with two submissions.
- *
- * Whose turn it is is not checked here. The engine owns turn order: chess
- * rejects a move from the seat that is not to act, while trivia accepts
- * either seat at any moment, so a check at this layer would have to be
- * wrong for one of the two.
- */
+/** `version` pins the move to the state the player saw. Turn order is the engine's job. */
 export async function playDuelMove(
   token: string,
   input: { matchId: string; version: number; move: unknown },
@@ -994,13 +748,6 @@ export async function playDuelMove(
   return { match: await matchView(game, stored, seat, now), profile };
 }
 
-/**
- * Concedes the match, paying the pot to the other player.
- *
- * Routed through the engine's `resign` rather than settled here, so a game
- * that does not treat quitting as a plain loss can say so, and the final
- * state a player sees says how it ended rather than a board that just stops.
- */
 export async function resignDuelMatch(
   token: string,
   matchId: string,
@@ -1025,8 +772,6 @@ export async function resignDuelMatch(
   const next = game.resign
     ? game.resign(current.state, seat, now)
     : current.state;
-  // A game with no `resign` of its own still has to end: the concession is
-  // recorded here so the pot moves even though the board did not.
   const outcome = game.result(next) ?? {
     winner: (seat === 0 ? 1 : 0) as DuelSeat,
     reason: "Resigned",
@@ -1034,7 +779,6 @@ export async function resignDuelMatch(
 
   const stored = await advancePvpMatch(current, next, { winnerSeat: outcome.winner });
   if (!stored) {
-    // Rule 2 again: somebody else settled it first, and they paid it.
     const live = (await getPvpMatchById(current.id)) ?? current;
     return { match: await matchView(game, live, seat, now), profile };
   }
@@ -1043,7 +787,6 @@ export async function resignDuelMatch(
   return { match: await matchView(game, stored, seat, now), profile };
 }
 
-/** Maps a thrown error to the response every duel route sends. */
 export function toDuelErrorResponse(error: unknown): NextResponse {
   return toArcadeErrorResponse(error, "That duel could not be played.");
 }

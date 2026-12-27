@@ -14,21 +14,6 @@ import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server
 
 export const runtime = "nodejs";
 
-/**
- * The heads-up lobby.
- *
- * GET answers "where do I stand": the caller's own live match if there is
- * one (waiting or already dealt), and any pending invites addressed to them
- * -- no browsable open-table list, unlike cribbage's lobby, since a heads-up
- * seeker either quick-plays into the matchmaking queue or acts on a specific
- * invite, never picks a table off a list.
- *
- * POST opens a match, discriminated on `action`:
- *   - "quick-play": join the oldest open table at this tier, or start one.
- *   - "invite": open a table reserved for a specific friend.
- * Both DEBIT the caller and seat them -- see lib/server/heads-up-service.ts.
- */
-
 const quickPlaySchema = z.object({
   action: z.literal("quick-play"),
   tier: z.enum(STAKES_TIERS),

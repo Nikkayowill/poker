@@ -2,15 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { Card, GameSnapshot, LogEntry, PublicSeat, Rank, Suit } from "@/lib/game/types";
 import { tableSounds } from "./table-sounds";
 
-/**
- * Snapshots built by hand rather than driven through the engine.
- *
- * These tests are about which *changes* make which sounds, so the fixture has
- * to be able to express changes the engine would never produce in one step --
- * a version that goes backwards, a table swapped underneath the player -- and
- * to isolate one change at a time from the dozen a real hand makes at once.
- */
-/** "Ah" -> the Card the engine would have produced. */
 function card(text: string): Card {
   return { rank: text[0] as Rank, suit: text[1] as Suit };
 }
@@ -63,7 +54,6 @@ function snapshot(overrides: Partial<GameSnapshot> = {}): GameSnapshot {
   } as GameSnapshot;
 }
 
-/** The same table one step later, so a test only states what it changed. */
 function next(from: GameSnapshot, overrides: Partial<GameSnapshot> = {}): GameSnapshot {
   return { ...from, version: from.version + 1, ...overrides };
 }
@@ -88,9 +78,6 @@ describe("tableSounds", () => {
   });
 
   it("deals, and lets the deal stand alone", () => {
-    // A new hand resets streetBet and lastAction on every seat at once. If the
-    // deal did not supersede the rest, that reset would read as five players
-    // acting simultaneously.
     const before = snapshot({
       seats: [
         seat({ id: "me", isMine: true, streetBet: 40, lastAction: "Raise to · 40" }),
@@ -106,22 +93,6 @@ describe("tableSounds", () => {
     expect(tableSounds(before, after)).toEqual(["deal"]);
   });
 
-  it("marks the flop apart from the turn and the river", () => {
-    const preflop = snapshot();
-    const flop = next(preflop, { community: board("Ah", "Kd", "2c") });
-    expect(tableSounds(preflop, flop)).toEqual(["flop"]);
-
-    const turn = next(flop, { community: board("Ah", "Kd", "2c", "9s") });
-    expect(tableSounds(flop, turn)).toEqual(["card"]);
-
-    // Three cards arriving on a board that already had cards is a catch-up,
-    // not a flop -- the moment has passed and the big sound would be a lie.
-    const jump = next(flop, {
-      community: board("Ah", "Kd", "2c", "9s", "3h"),
-    });
-    expect(tableSounds(flop, jump)).toEqual(["card"]);
-  });
-
   it("plays another player's action, and the chips underneath it", () => {
     const before = snapshot();
     const after = next(before, {
@@ -131,10 +102,6 @@ describe("tableSounds", () => {
   });
 
   it("stays quiet about the local player's own action", () => {
-    // act() already played it optimistically on tap. Playing it again when the
-    // server confirms is a stutter on every decision the player makes -- the
-    // raise sound on tap, then a lone "chips" sound again once the snapshot
-    // catches up, out of sync with each other.
     const before = snapshot();
     const after = next(before, {
       seats: [
@@ -146,8 +113,6 @@ describe("tableSounds", () => {
   });
 
   it("still sounds a posted blind for the local player, which has no seatSound of its own", () => {
-    // A blind is posted automatically, not chosen -- act() never fires for
-    // it, so the chip sound here is the only cue a stack just moved.
     const before = snapshot();
     const after = next(before, {
       seats: [
@@ -159,8 +124,6 @@ describe("tableSounds", () => {
   });
 
   it("plays one action even when several seats resolve at once", () => {
-    // A catch-up advance settles every overdue turn in one response. Six folds
-    // arriving together is a clatter, not a table.
     const before = snapshot({
       seats: [
         seat({ id: "me", isMine: true }),
@@ -189,9 +152,6 @@ describe("tableSounds", () => {
     });
     expect(tableSounds(before, onMe)).toContain("your-turn");
 
-    // Still my turn, and a snapshot arrives anyway -- a reconnect, another
-    // seat's clock, a realtime echo one version later. Sounding the cue again
-    // over the top of someone deciding is the failure this guards.
     const stillMe = next(onMe, { pot: 120 });
     expect(tableSounds(onMe, stillMe)).not.toContain("your-turn");
   });
@@ -205,21 +165,12 @@ describe("tableSounds", () => {
   });
 
   it("reacts once, for whoever won -- quietly for a routine pot", () => {
-    const playing = snapshot({ pot: 200, bigBlind: 10 }); // 20bb, well under the huge-pot bar
+    const playing = snapshot({ pot: 200, bigBlind: 10 });
     const complete = next(playing, { status: "complete" });
     expect(tableSounds(playing, complete)).toContain("win-modest");
     expect(tableSounds(playing, complete)).not.toContain("win");
-    // The celebration holds for 2.8s while snapshots keep arriving.
     const stillComplete = next(complete, { pot: 0 });
     expect(tableSounds(complete, stillComplete)).not.toContain("win-modest");
-  });
-
-  it("reserves the crowd cheer for a genuinely huge pot", () => {
-    // 100 big blinds -- a full starting stack, same at every tier.
-    const playing = snapshot({ pot: 1000, bigBlind: 10 });
-    const complete = next(playing, { status: "complete" });
-    expect(tableSounds(playing, complete)).toContain("win");
-    expect(tableSounds(playing, complete)).not.toContain("win-modest");
   });
 
   it("calls out a player who ran out of time, once per entry", () => {

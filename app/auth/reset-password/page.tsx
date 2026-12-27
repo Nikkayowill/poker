@@ -9,17 +9,6 @@ import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 
 type Status = "checking" | "ready" | "no-session" | "saved";
 
-/**
- * Where a password-recovery link actually lands (see
- * app/auth/reset-password/callback/route.ts) -- the server route has
- * already exchanged the code and set the Supabase session cookie by the
- * time this page loads, so there is nothing left to do here except read
- * that session back and let the player pick a new password with it.
- *
- * A visit with no valid recovery session (the link expired, or someone
- * navigated here directly) bounces to `/` rather than showing a form with
- * nothing behind it to authorize the update.
- */
 export default function ResetPasswordPage() {
   const router = useRouter();
   const [status, setStatus] = useState<Status>("checking");
@@ -32,9 +21,6 @@ export default function ResetPasswordPage() {
   useEffect(() => {
     let active = true;
     const client = authClient();
-    // No client is the same "nothing to check" outcome as no session --
-    // resolved through a promise either way so this never sets state
-    // synchronously from the effect body itself.
     void (client ? client.auth.getSession() : Promise.resolve({ data: { session: null } }))
       .then(({ data }) => {
         if (active) setStatus(data.session ? "ready" : "no-session");
@@ -71,20 +57,12 @@ export default function ResetPasswordPage() {
         return;
       }
       setStatus("saved");
-      // A brief confirmation beats an instant redirect -- the player just
-      // typed a password with no other feedback that it took.
       window.setTimeout(() => router.replace("/"), 1_400);
     });
   };
 
   return (
     <div className="app-root">
-      {/* No <EntryHero />/star-sky here on purpose -- this is a short,
-          single-purpose utility screen (reached only via an emailed link),
-          not the first-impression surface .account-entry-page's sky was
-          built for. The room gradient still applies (app-shell.css's
-          :has(.account-entry-page) selector), just without the drifting
-          orbs. */}
       <main className="account-entry-page">
         <section className="account-entry-card" aria-labelledby="reset-password-title">
           <header className="entry-head">

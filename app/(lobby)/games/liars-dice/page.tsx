@@ -6,7 +6,6 @@ export const metadata: Metadata = {
   title: "Liar's Dice · StackChips",
 };
 
-/** `(lobby)` is a route group, so the URL is /games/liars-dice. */
 export default function LiarsDiceDuelPage() {
   return (
     <DuelShell

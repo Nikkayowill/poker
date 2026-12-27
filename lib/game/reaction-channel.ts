@@ -1,20 +1,4 @@
-/**
- * Wire contract for table reactions: cosmetic emoji a seated player can send
- * that show up beside their seat for everyone else for a couple of seconds,
- * then disappear. Never game state: no engine action, no version bump,
- * nothing durable written anywhere.
- *
- * This gets its own channel, `table:<gameId>:reactions`, rather than piggy-
- * backing on table-channel.ts's `table:<gameId>`. That channel says right in
- * its header comment that exactly one thing publishes to it (the
- * game_signals trigger) and its payload is just the version counter. A
- * reaction is neither of those things: it's sent straight from an API route
- * with nothing durable behind it, and it's meant to be shown as-is rather
- * than treated as "go re-fetch." Same public/no-RLS reasoning as that
- * channel though: StackChips' main player is a cookie-authenticated guest
- * with no JWT, and the cost is the same here too, a table UUID is 122 bits,
- * so all a guesser gets is which seat sent which emoji.
- */
+/** Cosmetic emoji at a seat. Never game state: no engine action, no version bump, nothing stored. */
 
 export const REACTIONS = [
   { id: "angry", label: "Angry" },
@@ -39,22 +23,15 @@ export function reactionLabel(id: ReactionId): string {
 
 export const PLAYER_REACTION = "PLAYER_REACTION";
 
-/**
- * The server's per-seat cooldown window (enforced in the route, not here).
- * Shared so the client button's own cooldown can never be shorter than what
- * the server will actually accept, or a second tap would just silently
- * fail instead of doing anything.
- */
 export const REACTION_COOLDOWN_MS = 2500;
 
-/** How long a bubble stays on screen: fade in, hold, drift up, fade out. */
 export const REACTION_BUBBLE_MS = 2200;
 
 export function reactionChannelName(gameId: string): string {
   return `table:${gameId}:reactions`;
 }
 
-export interface PlayerReactionEvent {
+interface PlayerReactionEvent {
   seatId: string;
   reactionId: ReactionId;
   sentAt: number;

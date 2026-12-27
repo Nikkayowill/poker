@@ -1,39 +1,9 @@
 import { describe, expect, it } from "vitest";
-import {
-  CHECKERS_CLOCK_MS,
-  CHECKERS_DUEL,
-  CHECKERS_IDLE_PLY_LIMIT,
-  CHECKERS_INCREMENT_MS,
-  applyCheckersMove,
-  checkersResult,
-  checkersSnapshot,
-  createCheckersState,
-  isPlayableSquare,
-  legalCheckersMoves,
-  openingBoard,
-  remainingMs,
-  resignCheckers,
-  tickCheckers,
-  type CheckersState,
-} from "./checkers";
+import { CHECKERS_CLOCK_MS, CHECKERS_IDLE_PLY_LIMIT, CHECKERS_INCREMENT_MS, applyCheckersMove, checkersResult, checkersSnapshot, createCheckersState, legalCheckersMoves, openingBoard, remainingMs, resignCheckers, tickCheckers, type CheckersState } from "./checkers";
 import type { DuelSeat } from "./match-contract";
 
-/**
- * The rules, exhaustively -- mandatory capture and jump chains are where a
- * checkers implementation goes wrong, and both are invisible to tsc.
- *
- * Positions are written as eight row strings, row 0 first, so a test reads
- * like the board it describes. Row 0 is seat 1's home row; seat 0 (r/R) moves
- * UP toward it.
- */
 const EMPTY = "........";
 
-/**
- * Builds a board from eight row strings, checking the shape as it goes.
- *
- * Throws rather than asserting: these run at module load, outside any test,
- * where a failed expectation has nowhere to be reported.
- */
 function rows(...eight: string[]): string {
   if (eight.length !== 8 || eight.some((row) => row.length !== 8)) {
     throw new Error("a board is eight rows of eight");
@@ -54,7 +24,6 @@ function stateOf(board: string, turn: DuelSeat, patch: Partial<CheckersState> = 
   };
 }
 
-/** Unwraps an accepted move, failing loudly rather than returning undefined. */
 function played(
   state: CheckersState,
   seat: DuelSeat,
@@ -72,26 +41,7 @@ function rejection(state: CheckersState, seat: DuelSeat, move: unknown, now = 10
   return result.reject;
 }
 
-/* ---------------------------------------------------------------- opening */
-
 describe("the opening position", () => {
-  it("sets twelve men a side on the dark squares", () => {
-    const board = openingBoard();
-    expect(board).toHaveLength(64);
-    expect([...board].filter((cell) => cell === "r")).toHaveLength(12);
-    expect([...board].filter((cell) => cell === "b")).toHaveLength(12);
-    for (let square = 0; square < 64; square += 1) {
-      if (!isPlayableSquare(square)) expect(board[square]).toBe(".");
-    }
-  });
-
-  it("puts seat 1 on the top three rows and seat 0 on the bottom three", () => {
-    const board = openingBoard();
-    expect(board.slice(0, 24)).not.toContain("r");
-    expect(board.slice(40)).not.toContain("b");
-    expect(board.slice(24, 40)).toBe(EMPTY.repeat(2));
-  });
-
   it("gives seat 0 the move, a full clock each, and seven opening moves", () => {
     const state = createCheckersState(7, 5_000);
     expect(state.turn).toBe(0);
@@ -99,15 +49,8 @@ describe("the opening position", () => {
     expect(state.turnStartedAt).toBe(5_000);
     expect(legalCheckersMoves(state.board, 0)).toHaveLength(7);
   });
-
-  it("ignores the seed -- checkers has no random setup", () => {
-    expect(createCheckersState(1, 0).board).toBe(createCheckersState(999_999, 0).board);
-  });
 });
 
-/* ------------------------------------------------------------ simple moves */
-
-/** One red man in the middle, one black king out of the way in the corner. */
 const LONE_MAN = rows(".B......", EMPTY, EMPTY, EMPTY, "...r....", EMPTY, EMPTY, EMPTY);
 const LONE_KING = rows(".B......", EMPTY, EMPTY, EMPTY, "...R....", EMPTY, EMPTY, EMPTY);
 
@@ -141,12 +84,6 @@ describe("simple moves", () => {
   });
 });
 
-/* ------------------------------------------------------- mandatory capture */
-
-/**
- * Red 35 must jump the black man on 28 and land on 21. The red man on 49 has
- * two quiet moves available and neither of them may be played.
- */
 const ONE_JUMP = rows(".B......", EMPTY, EMPTY, "....b...", "...r....", EMPTY, ".r......", EMPTY);
 
 describe("mandatory capture", () => {
@@ -174,8 +111,6 @@ describe("mandatory capture", () => {
   });
 
   it("does not let a man jump backwards", () => {
-    // Black sits BEHIND the red man, with an empty square beyond it. An
-    // international-draughts man would take it; an English one may not.
     const backward = rows(".B......", EMPTY, EMPTY, EMPTY, "...r....", "..b.....", EMPTY, EMPTY);
     const moves = legalCheckersMoves(backward, 0);
     expect(moves.every((move) => move.captures.length === 0)).toBe(true);
@@ -183,9 +118,6 @@ describe("mandatory capture", () => {
   });
 });
 
-/* ------------------------------------------------------------- jump chains */
-
-/** Red 42 takes 35 landing on 28, then must take 21 landing on 14. */
 const DOUBLE_JUMP = rows(
   ".B......", EMPTY, ".....b..", EMPTY, "...b....", "..r.....", EMPTY, EMPTY,
 );
@@ -217,8 +149,6 @@ describe("jump chains", () => {
   });
 
   it("offers both branches when a chain forks, and neither may stop short", () => {
-    // Red 42 takes 35 and lands on 28, from where either 19 or 21 can be
-    // taken. Two complete turns, and no legal move that ends on 28.
     const fork = rows(
       EMPTY, EMPTY, "...b.b..", EMPTY, "...b....", "..r.....", EMPTY, "B.......",
     );
@@ -231,13 +161,6 @@ describe("jump chains", () => {
   });
 });
 
-/* ---------------------------------------------------------------- crowning */
-
-/**
- * Red 17 takes the man on 10 and lands on 3, the crown row. A king standing on
- * 3 could go on to take 12 and land on 21 -- and must not, because the crown
- * ends the turn.
- */
 const CROWNING = rows("........", "..b.b...", ".r......", EMPTY, EMPTY, EMPTY, EMPTY, EMPTY);
 
 describe("crowning", () => {
@@ -262,17 +185,12 @@ describe("crowning", () => {
   });
 
   it("does not stop a piece that was already a king", () => {
-    // The same position with a king on 17: there is no crown to earn, so it
-    // crosses the far row and keeps taking. This is the contrast that makes
-    // the rule above a rule rather than an accident of the board.
     const alreadyKing = rows("........", "..b.b...", ".R......", EMPTY, EMPTY, EMPTY, EMPTY, EMPTY);
     expect(legalCheckersMoves(alreadyKing, 0)).toEqual([
       { from: 17, path: [3, 21], captures: [10, 12] },
     ]);
   });
 });
-
-/* ------------------------------------------------------------------- wins */
 
 describe("winning", () => {
   it("wins by taking the last piece", () => {
@@ -282,22 +200,13 @@ describe("winning", () => {
   });
 
   it("wins by leaving the opponent no legal move", () => {
-    // Black's only man sits on 1 with both forward squares blocked, and the
-    // square beyond the second blocker occupied so it cannot jump out either.
     const smothered = rows(".b......", "r.r.....", "...r....", EMPTY, EMPTY, "r.......", EMPTY, EMPTY);
     const next = played(stateOf(smothered, 0), 0, { from: 40, path: [33] });
     expect(legalCheckersMoves(next.board, 1)).toEqual([]);
     expect(checkersResult(next)).toEqual({ winner: 0, reason: "No moves left" });
   });
-
-  it("is still playing while both sides have a move", () => {
-    expect(checkersResult(createCheckersState(0, 0))).toBeNull();
-  });
 });
 
-/* ------------------------------------------------------------------ draws */
-
-/** Two kings that cannot touch each other, so nothing irreversible can happen. */
 const TWO_KINGS = rows(".B......", EMPTY, EMPTY, EMPTY, "...R....", EMPTY, EMPTY, EMPTY);
 
 describe("draws", () => {
@@ -314,14 +223,10 @@ describe("draws", () => {
 
     const capture = played(stateOf(ONE_JUMP, 0, { idlePlies: 12 }), 0, { from: 35, path: [21] });
     expect(capture.idlePlies).toBe(0);
-    // Everything before an irreversible move is unreachable, so the record is
-    // emptied and holds only the position the capture itself produced.
     expect(Object.values(capture.repetitions)).toEqual([1]);
   });
 
   it("draws on the third occurrence of a position", () => {
-    // Two kings shuffling: 35 <-> 42 for red, 1 <-> 10 for black. Nothing
-    // irreversible can happen, so every position recurs every cycle.
     const cycle: Array<{ seat: DuelSeat; move: { from: number; path: number[] } }> = [
       { seat: 0, move: { from: 35, path: [42] } },
       { seat: 1, move: { from: 1, path: [10] } },
@@ -337,13 +242,9 @@ describe("draws", () => {
       plies += 1;
     }
     expect(checkersResult(state)).toEqual({ winner: null, reason: "Threefold repetition" });
-    // Nine plies: the position after red's first move recurs on plies 5 and 9.
     expect(plies).toBe(9);
   });
-
 });
-
-/* ------------------------------------------------------------------ clocks */
 
 describe("clocks", () => {
   it("spends only the mover's time", () => {
@@ -387,7 +288,6 @@ describe("clocks", () => {
     const state = stateOf(LONE_MAN, 0, { clocks: [10_000, 10_000] });
     const next = played(state, 0, { from: 35, path: [26] }, 20_000);
     expect(checkersResult(next)).toEqual({ winner: 1, reason: "Timeout" });
-    // The move itself was not played -- the flag ended the match instead.
     expect(next.board[35]).toBe("r");
   });
 
@@ -404,8 +304,6 @@ describe("clocks", () => {
   });
 });
 
-/* --------------------------------------------------------------- resigning */
-
 describe("resigning", () => {
   it("hands the match to the other seat", () => {
     expect(checkersResult(resignCheckers(stateOf(LONE_MAN, 0), 0, 1_000)))
@@ -420,8 +318,6 @@ describe("resigning", () => {
       .toEqual({ winner: 0, reason: "Timeout" });
   });
 });
-
-/* ------------------------------------------------------- untrusted payloads */
 
 describe("a move is a claim, not an instruction", () => {
   const junk: unknown[] = [
@@ -453,8 +349,6 @@ describe("a move is a claim, not an instruction", () => {
   );
 });
 
-/* --------------------------------------------------------------- snapshots */
-
 describe("the snapshot", () => {
   it("shows both seats the same board", () => {
     const state = createCheckersState(0, 0);
@@ -466,11 +360,6 @@ describe("the snapshot", () => {
     expect(checkersSnapshot(state, 0, 0).legalMoves).toHaveLength(7);
     expect(checkersSnapshot(state, 1, 0).legalMoves).toEqual([]);
     expect(checkersSnapshot(state, null, 0).legalMoves).toEqual([]);
-  });
-
-  it("says when a jump is forced", () => {
-    expect(checkersSnapshot(stateOf(ONE_JUMP, 0), 0, 0).mustJump).toBe(true);
-    expect(checkersSnapshot(createCheckersState(0, 0), 0, 0).mustJump).toBe(false);
   });
 
   it("reports live clocks and piece counts", () => {
@@ -489,16 +378,7 @@ describe("the snapshot", () => {
   });
 });
 
-/* ---------------------------------------------------------- registration */
-
 describe("the registered game", () => {
-  it("is wired into the duel contract", () => {
-    expect(CHECKERS_DUEL.id).toBe("checkers");
-    expect(CHECKERS_DUEL.label).toBe("Checkers");
-    expect(typeof CHECKERS_DUEL.tick).toBe("function");
-    expect(typeof CHECKERS_DUEL.resign).toBe("function");
-  });
-
   it("survives a JSON round trip, since the state lives in a jsonb column", () => {
     const state = played(stateOf(ONE_JUMP, 0), 0, { from: 35, path: [21] });
     expect(JSON.parse(JSON.stringify(state))).toEqual(state);

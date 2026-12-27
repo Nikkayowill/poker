@@ -14,8 +14,6 @@ export async function POST(request: NextRequest) {
   try {
     const token = readSessionToken(request);
     if (!token) return NextResponse.json({ error: "Your profile session expired." }, { status: 401 });
-    // The cheapest seat in the house is the eligibility bar: below this a
-    // player literally cannot sit down anywhere.
     const profile = await claimBackstopGold(token, TIER_CONFIG[CHEAPEST_TIER].minBuyIn);
     return NextResponse.json({ profile, persistence: persistenceMode() });
   } catch (error) {

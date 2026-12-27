@@ -1,15 +1,4 @@
-/**
- * The gold coin art shared by the page-change orb (components/loading/
- * orb-transition-layer.tsx) and the win celebration (components/celebration/
- * win-celebration.tsx): the same coin, so a payout reads as the same Gold
- * the rest of the app already shows spinning during a page load, not a
- * second, different-looking effect.
- *
- * Pure canvas drawing, no timeline or state -- each caller owns its own
- * positions and calls `drawCoin` per frame.
- */
-
-export const SPRITE_PX = 128;
+const SPRITE_PX = 128;
 
 export interface CoinSprites {
   readonly face: HTMLCanvasElement;
@@ -112,7 +101,6 @@ export function coinSprites(): CoinSprites {
     g.fill();
   });
 
-  // The coin's rim seen side-on: a vertical ramp stretched between its two faces.
   const band = sprite(4, SPRITE_PX, (g) => {
     const fill = g.createLinearGradient(0, 2, 0, SPRITE_PX - 2);
     fill.addColorStop(0, "#e6b23a");
@@ -136,11 +124,6 @@ export function coinSprites(): CoinSprites {
   return { face, edge, band, shine, goldGlow: glow("255, 210, 63", 0.55), violetGlow: glow("155, 63, 240", 0.5) };
 }
 
-/**
- * One coin flipping about its upright axis. The two faces sit a rim's
- * thickness apart and the rim fills the gap, so it reads as a solid disc
- * even edge-on. It dims as it turns away and catches a glint face-on.
- */
 export function drawCoin(
   ctx: CanvasRenderingContext2D,
   art: CoinSprites,

@@ -1,23 +1,6 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
 import { dismissRay, enterFarm, grantAccess, unlockAdmin } from "./farm";
 
-/**
- * The tool belt and the free camera under a thumb, on a phone held sideways.
- *
- * WHY THIS EXISTS AS AN E2E. Everything here is the browser's own gesture
- * plumbing: pointer capture on a canvas, `touch-action`, a two-finger pinch, and
- * a key held down while another thumb walks. None of it is visible to `tsc`,
- * `eslint` or a jsdom test -- jsdom has no layout at all, so the drag arithmetic
- * there would be comparing zeroes. What the belt DECIDES is held to its values
- * in lib/stackacres/toolbelt.test.ts and the camera's arithmetic in
- * lib/stackacres-td/camera.test.ts; this spec answers what neither can: with real
- * fingers, does a drag pan instead of walking, does a pinch land back on a
- * whole-number zoom, and does the seed wheel pick a crop on a plain tap.
- *
- * It replaced stackacres-gel-dock-touch.spec.ts, which drove the drag-a-token-
- * into-a-circle gesture the belt removed.
- */
-
 interface TopdownHandle {
   scene: {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
@@ -27,12 +10,9 @@ interface TopdownHandle {
   };
 }
 
-// In the yard south of the house: the farmer stands one square north of open grass the hoe can break, and faces down once pushed.
 const YARD_START = { x: 504, y: 472 };
-/** The soil tile of the grass square in front of him there. */
 const FRONT_TILE = { tx: -1, ty: 8 };
 
-/** A phone held sideways: short, wide, and the shape the farm is played in. */
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 
 async function admitFarmer(context: BrowserContext, admin: APIRequestContext, gold: number) {
@@ -48,10 +28,6 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext, go
   return profile.id;
 }
 
-/** Ray's welcome gates every canvas tap while it is up, and a snapshot refetch
- *  can bring it straight back after it is dismissed -- so this runs immediately
- *  before whichever tap matters, not once on load. */
-/** Turns the farmer to face south with a short push on the stick, so the square ahead is the one to work. */
 async function faceDown(page: Page) {
   await page.evaluate(async () => {
     const scene = (window as unknown as { __stackacres: { scene: { setStick: (p: { x: number; y: number } | null) => void } } }).__stackacres.scene;
@@ -62,25 +38,12 @@ async function faceDown(page: Page) {
   await page.waitForTimeout(200);
 }
 
-/** Holds the kit key until the drawer opens (a plain tap cycles the seed). Does nothing if it is already open. */
 async function openKit(page: Page) {
   if (await page.locator(".sa-toolbelt").isVisible()) return;
   await page.locator(".sa-kit-key").click({ delay: 600 });
   await expect(page.locator(".sa-toolbelt")).toBeVisible();
 }
 
-/**
- * The one console error this suite tolerates, and only until the Playwright
- * config stops serving 127.0.0.1.
- *
- * `lib/server/request-origin.ts` refuses a POST whose Origin is not one it
- * knows, and the config's `http://127.0.0.1` is not, so every action sent from
- * inside the page is answered 403 here. It is the harness, not the farm: the
- * same action sent over `context.request` (no Origin header) is accepted, which
- * is how this file's own setup gets anything done. A fix for the config is in
- * flight on its own branch; when it lands this filter comes out and the specs
- * can assert on a confirmed round trip instead of an optimistic one.
- */
 const HARNESS_ORIGIN_403 = /403 \(Forbidden\)/;
 
 async function openFarm(context: BrowserContext) {
@@ -90,8 +53,6 @@ async function openFarm(context: BrowserContext) {
   page.on("console", (message) => {
     if (message.type() === "error") errors.push(`console: ${message.text()}`);
   });
-  // Same reason as stackacres-game-feel.spec.ts: the play gate awaits
-  // `HTMLAudioElement.play()`, which never settles with no audio device.
   await page.addInitScript(() => {
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     HTMLMediaElement.prototype.pause = () => {};
@@ -103,11 +64,6 @@ async function openFarm(context: BrowserContext) {
   return { page, errors };
 }
 
-/**
- * Installed into the page (not called from Node) so every `page.evaluate` body
- * below is self-contained: an evaluate closure is serialised and run in the
- * browser, where nothing from this file's scope exists.
- */
 async function installProbe(page: Page) {
   await page.evaluate(() => {
     const win = window as unknown as {
@@ -168,7 +124,6 @@ test("a one-finger drag pans the map instead of walking the farmer, and a pinch 
     };
 
     const before = await probe(page);
-    // A drag well past the tap slop, across the middle of the map.
     const mid = { x: LANDSCAPE_PHONE.width / 2, y: LANDSCAPE_PHONE.height / 2 };
     await touch("touchStart", [mid]);
     for (let step = 1; step <= 10; step += 1) {
@@ -179,15 +134,10 @@ test("a one-finger drag pans the map instead of walking the farmer, and a pinch 
     await page.waitForTimeout(200);
 
     const panned = await probe(page);
-    // The camera came off the farmer and moved, and he never took a step:
-    // before this, a drag on the canvas did nothing at all and only a tap moved him.
     expect(panned.following).toBe(false);
     expect(panned.walking).toBe(false);
     expect(Math.hypot(panned.centre.x - before.centre.x, panned.centre.y - before.centre.y)).toBeGreaterThan(4);
 
-    // Two fingers spreading apart: the zoom may sit anywhere while they are down,
-    // and has to settle back onto a whole number once they lift, which is what
-    // keeps the art crisp (lib/stackacres-td/camera.ts).
     const left = { x: mid.x - 60, y: mid.y };
     const right = { x: mid.x + 60, y: mid.y };
     await touch("touchStart", [left, right]);
@@ -199,7 +149,6 @@ test("a one-finger drag pans the map instead of walking the farmer, and a pinch 
       await page.waitForTimeout(16);
     }
     await touch("touchEnd", []);
-    // The settle is eased, so give it a few frames to land.
     await page.waitForFunction(
       () => Number.isInteger((window as unknown as { __probe: () => { zoom: number } }).__probe().zoom),
       null,
@@ -209,15 +158,10 @@ test("a one-finger drag pans the map instead of walking the farmer, and a pinch 
     expect(Number.isInteger(settled.zoom)).toBe(true);
     expect(settled.zoom).toBeGreaterThanOrEqual(1);
 
-    // Touching the thumb stick brings the camera home, which is the rule that
-    // stops a panned-away player walking someone they cannot see.
     const stick = page.locator(".sa-joystick");
     await expect(stick).toBeVisible();
     const box = await stick.boundingBox();
     expect(box).not.toBeNull();
-    // Off-centre on purpose: the stick has a dead zone (movement.ts's
-    // `stickVector`), and a touch inside it is not a push, so it is not the
-    // farmer moving either.
     await touch("touchStart", [{ x: box!.x + box!.width * 0.82, y: box!.y + box!.height / 2 }]);
     await page.waitForTimeout(600);
     await touch("touchEnd", []);
@@ -246,11 +190,6 @@ test("the seed pouch holds the seed you have, opens the wheel on a second press,
     await unlockAdmin(adminContext.request);
     await admitFarmer(farmerContext, adminContext.request, 400_000);
 
-    // The wheel only has anything on it once the barn holds seed. Bought over
-    // the API rather than through Ray's shop: getting there is setup, not what
-    // this is testing. The Stew Pot comes first because Ray will not sell
-    // Carrot seed until something on the farm uses it
-    // (lib/stackacres/seed-unlocks.ts).
     const potted = await farmerContext.request.post("/api/stackacres/actions", {
       data: { action: "place-machine", kind: "stew_pot" },
     });
@@ -260,7 +199,6 @@ test("the seed pouch holds the seed you have, opens the wheel on a second press,
     });
     expect(bought.ok(), "could not buy carrot seed").toBe(true);
 
-    // A bed in front of him, so the pouch has something to sow on and the drawer lists it.
     expect((await farmerContext.request.post("/api/stackacres/actions", {
       data: { action: "place-soil-tile", ...FRONT_TILE },
     })).ok()).toBe(true);
@@ -274,10 +212,8 @@ test("the seed pouch holds the seed you have, opens the wheel on a second press,
 
     const pouch = page.getByRole("radio", { name: /^Seed pouch/ });
     await expect(pouch).toBeVisible();
-    // The only seed held is already in it, so the first press just takes the pouch up.
     await expect(pouch).toHaveAttribute("aria-label", /carrot/i);
     await pouch.click();
-    // Picking a tool closes the drawer, so it is opened again to see the pouch held.
     await openKit(page);
     await expect(pouch).toHaveAttribute("aria-checked", "true");
     await pouch.click();
@@ -287,11 +223,8 @@ test("the seed pouch holds the seed you have, opens the wheel on a second press,
     const carrot = wheel.locator(".sa-gel-token").first();
     await expect(carrot).toBeVisible();
 
-    // A tap is the whole commitment now. The old dock made this token be
-    // dragged into a circle pinned on the tapped tile.
     await carrot.click();
     await expect(wheel).toHaveCount(0);
-    // The pouch is now the held slot and says what it sows.
     await openKit(page);
     await expect(pouch).toHaveAttribute("aria-checked", "true");
     await expect(pouch).toHaveAttribute("aria-label", /carrot/i);
@@ -315,10 +248,6 @@ test("the hoe breaks ground in front of the farmer from the Use key", async ({ b
     await unlockAdmin(adminContext.request);
     await admitFarmer(farmerContext, adminContext.request, 400_000);
 
-    // The Crop Fields are open ground now -- nothing is paid to get in, and
-    // laying the first bed out there is itself what clears them. The hoe is
-    // free, so there is nothing to buy first.
-
     const { page, errors } = await openFarm(farmerContext);
 
     await dismissRay(page);
@@ -330,14 +259,9 @@ test("the hoe breaks ground in front of the farmer from the Use key", async ({ b
     await dismissRay(page);
     await faceDown(page);
 
-    // Bare grass in front makes the Use key the hoe, with nothing to pick first. The bed
-    // appears in front of him with no menu in between and nothing to drag.
     await expect(page.locator(".sa-use-key")).not.toHaveClass(/is-away/);
 
     const soilBefore = (await probe(page)).beds;
-    // What the Use key is supposed to send. Watched on the wire rather than
-    // through the farm's own state, because the harness 403s it (see
-    // HARNESS_ORIGIN_403) and an optimistic bed would appear either way.
     const sent = page.waitForRequest(
       (request) =>
         request.url().includes("/api/stackacres/actions") &&
@@ -347,8 +271,6 @@ test("the hoe breaks ground in front of the farmer from the Use key", async ({ b
     );
     await page.locator(".sa-use-key").click();
     await sent;
-    // And the bed is on the ground the instant it is asked for, with no menu in
-    // between and nothing to drag.
     await page.waitForFunction(
       (was) => (window as unknown as { __probe: () => { beds: number } }).__probe().beds > was,
       soilBefore,

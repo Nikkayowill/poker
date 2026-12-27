@@ -7,14 +7,6 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * The caller's recent notifications and unread count.
- *
- * Open to guests, same as GET /api/achievements: two of the four kinds
- * (achievement_unlocked, mission_completed) apply to a guest's profile just
- * as much as a registered one's, so gating this behind requireRegisteredProfile
- * would hide half the feature from a guest who has earned it.
- */
 export async function GET(request: NextRequest) {
   const limited = await enforceRateLimit(request, "notifications:read", 60, 60 * 1000);
   if (limited) return limited;

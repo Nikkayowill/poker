@@ -3,7 +3,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   __resetHeadToHeadMemory,
   getHeadToHeadRecords,
-  getHeadToHeadSummaries,
   listRecentOpponentIds,
   recordHeadToHeadDuel,
   recordHeadToHeadTable,
@@ -30,9 +29,9 @@ describe("recordHeadToHeadDuel", () => {
 
   it("keeps the mirror exact over a run of results from both seats", async () => {
     const [a, b] = [await newPlayer("A"), await newPlayer("B")];
-    await recordHeadToHeadDuel("chess", [a, b], 0); // a wins
-    await recordHeadToHeadDuel("chess", [b, a], 0); // b wins (seats swapped)
-    await recordHeadToHeadDuel("chess", [a, b], null); // draw
+    await recordHeadToHeadDuel("chess", [a, b], 0);
+    await recordHeadToHeadDuel("chess", [b, a], 0);
+    await recordHeadToHeadDuel("chess", [a, b], null);
 
     const mine = (await getHeadToHeadRecords(a, [b])).get(b)!;
     const theirs = (await getHeadToHeadRecords(b, [a])).get(a)!;
@@ -43,7 +42,6 @@ describe("recordHeadToHeadDuel", () => {
 
   it("counts a losing streak down and a draw back to zero", async () => {
     const [a, b] = [await newPlayer("A"), await newPlayer("B")];
-    // The case this whole board exists for: five straight losses to one person.
     for (let i = 0; i < 5; i += 1) await recordHeadToHeadDuel("chess", [a, b], 1);
 
     expect((await getHeadToHeadRecords(a, [b])).get(b)).toEqual({
@@ -56,14 +54,11 @@ describe("recordHeadToHeadDuel", () => {
     await recordHeadToHeadDuel("chess", [a, b], null);
     const afterDraw = (await getHeadToHeadRecords(b, [a])).get(a)!;
     expect(afterDraw.currentStreak).toBe(0);
-    // A draw ends the run without erasing that it happened.
     expect(afterDraw.bestStreak).toBe(5);
   });
 
   it("ignores a game that has no opponent to hold a record against", async () => {
     const [a, b] = [await newPlayer("A"), await newPlayer("B")];
-    // Memory Match is solo, so it has no registry entry; poker has its own
-    // board off player_stats rather than one here. Neither may open a record.
     await recordHeadToHeadDuel("memory-match", [a, b], 0);
     await recordHeadToHeadDuel("poker", [a, b], 0);
     expect((await getHeadToHeadRecords(a, [b])).size).toBe(0);
@@ -85,52 +80,45 @@ describe("recordHeadToHeadTable", () => {
     const [a, b, c] = [await newPlayer("A"), await newPlayer("B"), await newPlayer("C")];
     await recordHeadToHeadTable("cribbage", [a, b, c], a);
 
-    // Neither beat the other. Recording a loss on both sides would leave B
-    // holding a loss to C while C holds one to B, which is the one thing the
-    // mirrored rows must never say.
     expect((await getHeadToHeadRecords(b, [c])).get(c)).toBeUndefined();
     expect((await getHeadToHeadRecords(c, [b])).get(b)).toBeUndefined();
   });
 });
 
-describe("getHeadToHeadSummaries", () => {
-  it("totals across games and splits them out, most played first", async () => {
+describe("getHeadToHeadRecords", () => {
+  it("totals across games", async () => {
     const [a, b] = [await newPlayer("A"), await newPlayer("B")];
     await recordHeadToHeadDuel("chess", [a, b], 0);
     await recordHeadToHeadDuel("chess", [a, b], 1);
     await recordHeadToHeadDuel("chess", [a, b], 1);
     await recordHeadToHeadTable("cribbage", [b, a], b);
 
-    const summary = (await getHeadToHeadSummaries(a, [b])).get(b)!;
-    expect(summary).toMatchObject({ opponentId: b, wins: 1, losses: 3, draws: 0 });
-    expect(summary.games.map((game) => game.gameId)).toEqual(["chess", "cribbage"]);
-    expect(summary.games[0]).toMatchObject({ label: "Chess", wins: 1, losses: 2, currentStreak: -2 });
+    const summary = (await getHeadToHeadRecords(a, [b])).get(b)!;
+    expect(summary).toMatchObject({ wins: 1, losses: 3, draws: 0 });
   });
 
   it("reports an overall streak only when one game accounts for every result", async () => {
     const [a, b] = [await newPlayer("A"), await newPlayer("B")];
     await recordHeadToHeadDuel("chess", [a, b], 1);
     await recordHeadToHeadDuel("chess", [a, b], 1);
-    expect((await getHeadToHeadSummaries(a, [b])).get(b)!.currentStreak).toBe(-2);
+    expect((await getHeadToHeadRecords(a, [b])).get(b)!.currentStreak).toBe(-2);
 
-    // A second game means the results interleave in an order these counters
-    // can't recover, so the honest overall answer is none.
     await recordHeadToHeadDuel("checkers", [a, b], 1);
-    expect((await getHeadToHeadSummaries(a, [b])).get(b)!.currentStreak).toBe(0);
+    expect((await getHeadToHeadRecords(a, [b])).get(b)!.currentStreak).toBe(0);
   });
 
   it("leaves out an opponent you have never finished a game against", async () => {
     const [a, b, stranger] = [await newPlayer("A"), await newPlayer("B"), await newPlayer("S")];
     await recordHeadToHeadDuel("chess", [a, b], 0);
 
-    const summaries = await getHeadToHeadSummaries(a, [b, stranger]);
+    const summaries = await getHeadToHeadRecords(a, [b, stranger]);
     expect(summaries.has(b)).toBe(true);
     expect(summaries.has(stranger)).toBe(false);
   });
 
   it("asks for nothing when there is nobody to ask about", async () => {
     const a = await newPlayer("A");
-    expect((await getHeadToHeadSummaries(a, [])).size).toBe(0);
+    expect((await getHeadToHeadRecords(a, [])).size).toBe(0);
   });
 });
 
@@ -146,7 +134,6 @@ describe("listRecentOpponentIds", () => {
     await recordHeadToHeadDuel("chess", [a, b], 0);
     vi.setSystemTime(2_000);
     await recordHeadToHeadDuel("chess", [a, c], 0);
-    // B again, more recently than either -- should jump back to the front.
     vi.setSystemTime(3_000);
     await recordHeadToHeadDuel("checkers", [a, b], 0);
 

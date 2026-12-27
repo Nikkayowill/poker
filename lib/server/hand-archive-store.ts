@@ -4,30 +4,23 @@ import type { Card, GameState, Winner } from "@/lib/game/types";
 import { ensureProfile } from "./profile-store";
 import { adminClient } from "./supabase-admin";
 
-/** How much of a hand's log a replay keeps. Mirrors the migration's check constraint. */
 const MAX_ARCHIVED_ACTIONS = 200;
 
-/** One page of "my recent hands". Deliberately small: this is a review screen, not an export. */
 export const HISTORY_PAGE_SIZE = 20;
 const MAX_HISTORY_PAGE_SIZE = 50;
 
-export interface ArchivedAction {
+interface ArchivedAction {
   at: string;
   text: string;
   kind: string;
 }
 
-export interface ArchivedPlayer {
+interface ArchivedPlayer {
   seatId: string;
   seatPosition: number;
   profileId: string | null;
   displayName: string;
   isHuman: boolean;
-  /**
-   * Null when this seat's cards are not the caller's to see. An empty array
-   * means the seat was dealt in but holds no cards; the two are different
-   * and the client renders them differently.
-   */
   holeCards: Card[] | null;
   cardsWereShown: boolean;
   committed: number;
@@ -36,7 +29,7 @@ export interface ArchivedPlayer {
   isMine: boolean;
 }
 
-export interface ArchivedHand {
+interface ArchivedHand {
   gameId: string;
   handNumber: number;
   tier: string;
@@ -49,13 +42,12 @@ export interface ArchivedHand {
   endedAt: string;
 }
 
-export interface ArchivedHandDetail extends ArchivedHand {
+interface ArchivedHandDetail extends ArchivedHand {
   actions: ArchivedAction[];
   players: ArchivedPlayer[];
 }
 
-/** A row in the caller's history list: the hand, plus how it went for them. */
-export interface HandHistoryEntry extends ArchivedHand {
+interface HandHistoryEntry extends ArchivedHand {
   seatId: string;
   amountWon: number;
   netProfit: number;
@@ -68,15 +60,6 @@ export interface HandHistoryPage {
   nextCursor: string | null;
 }
 
-/**
- * A keyset cursor, not a timestamp.
- *
- * `ended_at` alone is not unique: two tables finishing a hand in the same
- * millisecond is ordinary, and a `< timestamp` cursor would then skip every
- * hand that tied with the last one on the page, silently dropping hands out
- * of a player's history rather than failing visibly. The full sort key is
- * (ended_at desc, game_id, hand_number), so the cursor carries all three.
- */
 interface HistoryCursor {
   endedAt: string;
   gameId: string;
@@ -90,25 +73,14 @@ function encodeCursor(entry: HandHistoryEntry): string {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * A timestamp as either Postgres or JS renders one, and nothing else.
- *
- * Matched rather than re-serialized through Date: Postgres timestamptz keeps
- * microseconds and a JS Date does not, so round-tripping the value would
- * truncate the cursor below the row it points at, which reads as "skip every
- * hand in that microsecond window", the exact silent data loss the keyset
- * cursor exists to prevent. Notably contains no comma or parenthesis, which
- * is what makes it safe to interpolate into a PostgREST filter.
+ * Matched as text, not through Date: Postgres keeps microseconds, and truncating them would make the cursor skip
+ * hands.
  */
 const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)?$/;
 
 /**
- * Parses a cursor, or returns null to mean "start from the top".
- *
- * Strict, because these three values are interpolated into a PostgREST
- * `or(...)` filter, whose grammar is commas and parentheses, so a cursor is
- * attacker-controlled filter syntax unless every field is checked against a
- * shape that cannot contain any. A malformed cursor is treated as absent
- * rather than as an error: the worst it costs is a first page.
+ * Strict because these values are interpolated into a PostgREST `or(...)` filter: an unchecked cursor is
+ * attacker-controlled filter syntax. A bad one means "from the top".
  */
 function decodeCursor(cursor: string | null): HistoryCursor | null {
   if (!cursor) return null;
@@ -131,17 +103,7 @@ function isAfterCursor(entry: { endedAt: string; gameId: string; handNumber: num
   return entry.handNumber > cursor.handNumber;
 }
 
-// ---- memory-mode mirror --------------------------------------------------
-//
-// Same twin-branch shape as lib/server/stats-store.ts: a real deployment
-// writes through the archive_hand RPC, and local/dev/test runs against an
-// in-process approximation so neither the app nor its tests need a live
-// project. globalThis so it survives Next.js dev-mode module reloads.
-
-/**
- * A seat row as stored: hole cards always present and never yet redacted.
- * Redaction is a property of a read by a particular caller, not of the row.
- */
+/** Hole cards are always present here. Redaction happens per read. */
 type StoredPlayer = Omit<ArchivedPlayer, "isMine" | "holeCards"> & { holeCards: Card[] };
 
 interface MemoryArchive {
@@ -161,16 +123,6 @@ function archiveKey(gameId: string, handNumber: number) {
   return `${gameId}:${handNumber}`;
 }
 
-// ---- writing ---------------------------------------------------------------
-
-/**
- * Reduces a finished hand to the rows that outlive it.
- *
- * Everything here is read from the completed state, never re-derived later:
- * the live aggregate this came from is overwritten by the very next deal, so
- * anything not captured now is gone. That includes `cardsWereShown`, which
- * has to be decided while the seat statuses that justify it still exist.
- */
 function buildArchiveRows(state: GameState, profileIdBySeatId: Map<string, string>) {
   const reachedShowdown = handReachedShowdown(state);
   const players = state.seats
@@ -203,8 +155,6 @@ function buildArchiveRows(state: GameState, profileIdBySeatId: Map<string, strin
     endedAt: new Date().toISOString(),
   };
 
-  // Newest entries are the ones worth keeping if a pathological hand ever
-  // overruns the cap: the end of a hand is what a replay is about.
   const actions: ArchivedAction[] = state.log
     .slice(-MAX_ARCHIVED_ACTIONS)
     .map((entry) => ({ at: entry.at, text: entry.text, kind: entry.kind }));
@@ -212,18 +162,8 @@ function buildArchiveRows(state: GameState, profileIdBySeatId: Map<string, strin
   return { hand, actions, players };
 }
 
-/**
- * Archives one completed hand. Idempotent per (game, hand): the two
- * hand-completion paths can race, and a retry must be a no-op.
- *
- * Best-effort in the same sense as the other post-hand siblings; see
- * lib/server/hand-completion.ts. A hand that fails to archive is a hand the
- * player cannot review later, which is worth logging and not worth failing a
- * poker action over.
- */
+/** Idempotent per (game, hand): the two hand-completion paths can race. */
 export async function archiveCompletedHand(state: GameState): Promise<void> {
-  // Resolve every seated human to a profile first. Guests get a profile too;
-  // whether they may *read* history is a separate question the API answers.
   const profileIdBySeatId = new Map<string, string>();
   for (const seat of state.seats) {
     if (!seat.isHuman || !seat.ownerToken || seat.holeCards.length === 0) continue;
@@ -269,16 +209,9 @@ export async function archiveCompletedHand(state: GameState): Promise<void> {
   if (error) throw new Error(`Could not archive hand: ${error.message}`);
 }
 
-// ---- reading ---------------------------------------------------------------
-
 /**
- * The redaction gate, and the only place hole cards leave this module.
- *
- * A caller always gets their own cards back. Anyone else's are returned only
- * if the table genuinely saw them: `cardsWereShown`, decided at archive
- * time by lib/game/engine.ts's seatCardsWereShown. Replay must never show
- * what the felt did not: a hand folded to a river bet keeps its secret
- * permanently, and "it was ages ago" is not a reason to unmuck it.
+ * The redaction gate, and the only place hole cards leave this module: a caller sees their own, and others' only
+ * if they were shown at the table (seatCardsWereShown).
  */
 function redactPlayer(player: StoredPlayer, callerProfileId: string): ArchivedPlayer {
   const isMine = player.profileId !== null && player.profileId === callerProfileId;
@@ -293,10 +226,7 @@ export async function listHandHistory(
   profileId: string,
   options: { limit?: number; cursor?: string | null } = {},
 ): Promise<HandHistoryPage> {
-  // `??` catches undefined but not NaN, and NaN survives both Math.max and
-  // Math.min, so a non-finite limit would reach PostgREST as `limit=NaN`. The
-  // route's zod schema rejects it first, but this function is exported and
-  // the clamp is where the guarantee belongs.
+  // NaN survives `??`, Math.max and Math.min and would reach PostgREST as `limit=NaN`.
   const requested = Number(options.limit);
   const limit = Number.isFinite(requested)
     ? Math.min(Math.max(requested, 1), MAX_HISTORY_PAGE_SIZE)
@@ -317,7 +247,6 @@ export async function listHandHistory(
         || a.archive.hand.handNumber - b.archive.hand.handNumber)
       .filter(({ archive }) => (cursor ? isAfterCursor(archive.hand, cursor) : true));
 
-    // One extra row tells us whether another page exists, without a count.
     const page = rows.slice(0, limit + 1);
     const entries = page.slice(0, limit).map(({ archive, player }): HandHistoryEntry => ({
       ...archive.hand,
@@ -333,11 +262,6 @@ export async function listHandHistory(
     };
   }
 
-  // Two plain queries rather than one embedded select. hand_archive_players
-  // references its parent on a *composite* key, and relying on PostgREST to
-  // detect and embed that relationship is a dependency on schema-cache
-  // behaviour for something a keyed lookup does plainly. The page is bounded
-  // by `limit`, so this stays two round trips, not N+1.
   let query = supabase
     .from("hand_archive_players")
     .select("game_id, hand_number, seat_id, amount_won, net_profit, ended_at")
@@ -365,9 +289,6 @@ export async function listHandHistory(
   const pageRows = rows.slice(0, limit);
   if (pageRows.length === 0) return { entries: [], nextCursor: null };
 
-  // Over-fetches slightly when a page spans several tables (the cross
-  // product of the ids, not the pairs), which for a page of at most 50 is
-  // cheaper than building a 50-clause or(...).
   const { data: archiveData, error: archiveError } = await supabase
     .from("hand_archives")
     .select("game_id, hand_number, tier, community, pot, rake, winners, reached_showdown, final_version")
@@ -384,8 +305,6 @@ export async function listHandHistory(
     const gameId = String(row.game_id);
     const handNumber = Number(row.hand_number);
     const archive = archivesByHand.get(`${gameId}:${handNumber}`);
-    // A seat row whose parent is gone should not happen (the FK cascades),
-    // but dropping it beats rendering a hand with no board or pot.
     if (!archive) return [];
     return [{
       gameId,
@@ -411,13 +330,6 @@ export async function listHandHistory(
   };
 }
 
-/**
- * One archived hand, redacted for this caller.
- *
- * Returns null when the hand does not exist *or* when the caller was not in
- * it. Those are deliberately the same answer: "that hand exists but is none
- * of yours" is itself information about a table the caller never sat at.
- */
 export async function getArchivedHand(
   profileId: string,
   gameId: string,
@@ -465,8 +377,6 @@ export async function getArchivedHand(
     netProfit: Number(row.net_profit),
   }));
 
-  // Authorization has to happen before any redaction: a caller who was not
-  // in this hand gets nothing, not a fully-mucked view of it.
   if (!players.some((player) => player.profileId === profileId)) return null;
 
   return {

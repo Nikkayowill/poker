@@ -1,9 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { doorOf, enterFarm, grantAccess, propCentre, setGold, standAt, unlockAdmin } from "./farm";
 
-/** The milestones on the Progress tab and Ray's celebration when a player earns one.
- *  The sheet itself is tests/e2e/stackacres-journal.spec.ts. */
-
 interface Handle {
   scene: {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
@@ -11,8 +8,6 @@ interface Handle {
   };
 }
 
-/** The house is a walk-in interior: tap the building to go through the door,
- *  then tap the kitchen counter inside. See tests/e2e/stackacres-house.spec.ts. */
 const HOUSE_DOOR = doorOf("homestead", "farmhouse");
 const HOUSE_COUNTER = propCentre("farmhouse", "farmhouse");
 const WALK_MS = 4_000;
@@ -28,7 +23,6 @@ async function openStackAcres(context: BrowserContext, page: Page) {
   await enterAndSettle(page);
 }
 
-/** Into the farm, with a moment for the menus to catch up. */
 async function enterAndSettle(page: Page) {
   await enterFarm(page);
   await page.waitForTimeout(1500);

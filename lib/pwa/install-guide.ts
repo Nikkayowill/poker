@@ -1,10 +1,4 @@
-/**
- * The exact taps that put StackAcres on a phone's home screen, per browser, and how to get out of the
- * browser built into Facebook, Instagram or TikTok first (it cannot add anything to a home screen). Pure, so the
- * wording for each browser is pinned by tests.
- */
-
-export type PhoneBrowser =
+type PhoneBrowser =
   | "in-app"
   | "ios-safari"
   | "ios-chrome"
@@ -17,7 +11,6 @@ export type PhoneBrowser =
 export interface PhoneEnvironment {
   os: "ios" | "android";
   browser: PhoneBrowser;
-  /** The app whose built-in browser this is, when it is one. */
   app: "Facebook" | "Instagram" | "Messenger" | "TikTok" | null;
   tablet: boolean;
   /** Safari's major version, when the browser says. */
@@ -26,7 +19,6 @@ export interface PhoneEnvironment {
 
 export interface GuideStep {
   text: string;
-  /** What to do if the screen does not match. */
   hint?: string;
   icon: "more" | "dots" | "share" | "add" | "check" | "open" | "menu";
 }
@@ -129,7 +121,6 @@ export function homeScreenSteps(env: PhoneEnvironment): GuideStep[] {
   }
 }
 
-/** The taps that move the page out of an app's built-in browser. */
 export function leaveAppSteps(env: PhoneEnvironment): GuideStep[] {
   const target = env.os === "ios" ? "Safari" : "Chrome";
   return [

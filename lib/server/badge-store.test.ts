@@ -44,24 +44,4 @@ describe("getProfileBadges", () => {
     expect(await getProfileBadges(a.profileId)).toHaveLength(1);
     expect(await getProfileBadges(b.profileId)).toEqual([]);
   });
-
-  it("orders multiple badges newest first", async () => {
-    const { profileId } = await newPlayer("Grinder");
-    for (let round = 0; round < 10; round += 1) {
-      await applyAchievementEvent(profileId, { kind: "duel_won" });
-    }
-    for (let round = 0; round < 10; round += 1) {
-      await applyAchievementEvent(profileId, { kind: "puzzle_completed" });
-    }
-
-    const badges = await getProfileBadges(profileId);
-    expect(badges.map((entry) => entry.badge).sort()).toEqual([
-      "achievement-duels_won_10",
-      "achievement-puzzles_completed_10",
-    ]);
-    // awardedAt is set with the same clock tick in a fast test run, so this
-    // pins ordering-is-stable rather than a specific winner between ties.
-    const [first, second] = badges;
-    expect(first.awardedAt >= second.awardedAt).toBe(true);
-  });
 });

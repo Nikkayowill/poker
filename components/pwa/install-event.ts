@@ -1,9 +1,8 @@
 "use client";
 
 /**
- * Chrome fires `beforeinstallprompt` once, soon after the page loads, which can be before the farm's code
- * has arrived. This listens from the first import (the app shell) and keeps the event, along with the page
- * it was fired on, because it installs whatever that page's manifest describes.
+ * Chrome fires `beforeinstallprompt` once, possibly before the page's own code arrives, so this listens from the
+ * first import and remembers which page it fired on.
  */
 export type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;

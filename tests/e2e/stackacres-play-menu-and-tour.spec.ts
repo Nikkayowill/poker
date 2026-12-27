@@ -1,12 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { admitWithGold, enterFarm, pickSaveOne, unlockAdmin } from "./farm";
 
-/**
- * The StackAcres title screen (Play / Settings / Back to StackChips) and the
- * spotlight onboarding tour that fires the first time a profile reaches the
- * farm world.
- */
-
 test("the title screen offers Play, Settings and Back to StackChips", async ({ browser }) => {
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({ viewport: { width: 1280, height: 720 } });
@@ -21,7 +15,6 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
       try {
         window.localStorage.setItem("sa-ray-welcomed", "1");
       } catch {
-        // Blocked storage: not what this test is checking.
       }
     });
     await page.goto("/games/stackacres");
@@ -30,7 +23,6 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
     await expect(page.getByRole("button", { name: "Settings", exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Back to StackChips", exact: true })).toBeVisible();
 
-    // Settings opens over the title screen; the farm hasn't booted.
     await page.getByRole("button", { name: "Settings", exact: true }).click();
     const settingsDialog = page.getByRole("dialog", { name: "Settings" });
     await expect(settingsDialog).toBeVisible();
@@ -41,8 +33,6 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
     await soundRow.click();
     await expect(soundRow).not.toHaveText(before ?? "");
 
-    // The player profile moved into Settings. Enabled once the background
-    // profile fetch resolves.
     const profileRow = settingsDialog.getByRole("button", { name: /Player profile/ });
     await expect(profileRow).toBeEnabled({ timeout: 15_000 });
     await profileRow.click();
@@ -51,7 +41,6 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
     await profileDialog.getByLabel("Close profile editor").click();
     await expect(profileDialog).toBeHidden();
 
-    // Credits names the artists and links the full list.
     await page.getByRole("button", { name: "Credits", exact: true }).click();
     const credits = page.getByRole("dialog", { name: "Credits" });
     await expect(credits).toBeVisible();
@@ -62,7 +51,6 @@ test("the title screen offers Play, Settings and Back to StackChips", async ({ b
     await page.getByRole("dialog", { name: "Settings" }).getByLabel("Close settings").click();
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeHidden();
 
-    // Play enters the farm.
     await pickSaveOne(page);
     await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
   } finally {
@@ -125,12 +113,10 @@ test("landscape title keeps the controls on the right and the lake visible throu
     expect(await frame()).toBe(still);
 
     await play.tap();
-    // The farm is only read once a save is picked, and the save's card says so while it is.
     const save = page.getByRole("button", { name: "Open farm save 1" });
     await save.tap();
     await expect(save).toContainText("Opening farm");
     resume();
-    // A failed first read lands on the farm's loading screen with a retry.
     const loading = page.locator(".sa-field .sa-loading");
     await expect(loading.getByRole("alert")).toBeVisible();
     await expect(loading.locator(".sa-play-logo")).toHaveAttribute("src", "/brand/stackacres/wordmark.png");
@@ -179,12 +165,10 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
       try {
         window.localStorage.setItem("sa-ray-welcomed", "1");
       } catch {
-        // Not what this test is checking; the tour is server-side.
       }
     });
     await enterFarm(page);
 
-    // driver.js's popover carries this class regardless of which step is live.
     const popover = page.locator(".driver-popover");
     await expect(popover).toBeVisible({ timeout: 15_000 });
     await expect(popover).toContainText("Use button and kit key");
@@ -195,7 +179,6 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
     await popover.getByRole("button", { name: /next/i }).click();
     await expect(popover).toContainText("shared balance");
 
-    // Finishing marks it done server-side, so a reload never shows it again.
     await popover.getByRole("button", { name: /done/i }).click();
     await expect(popover).toBeHidden();
 

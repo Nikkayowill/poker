@@ -8,22 +8,6 @@ import { Skeleton } from "@/components/loading/skeleton";
 import { MissionToast } from "./mission-toast";
 import { useMissions, type MissionsState } from "./use-missions";
 
-/**
- * The lobby's door into /challenges.
- *
- * This used to be the full daily/weekly list, rendered right here as eight
- * rows below the rank strip -- the same "big list stuck in a strip" shape the
- * arcade tile used to be before /games got its own route (see arcade-panel.tsx's
- * header). Same fix: a one-line summary and a link, with the catalogue moved
- * to its own page.
- *
- * `ready` (has the first fetch landed) and "has anything to show" are two
- * different questions -- the skeleton below only answers the first. A
- * player with genuinely no missions still sees nothing once ready, same as
- * before; what changed is that a player who DOES have missions no longer
- * watches them pop in from nothing (see rank-strip.tsx's FadeSwap for the
- * same fix applied there first).
- */
 function MissionsPanelSkeleton() {
   return (
     <div className="missions-panel" aria-hidden="true">

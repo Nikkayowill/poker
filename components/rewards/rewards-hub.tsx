@@ -12,26 +12,6 @@ import { streakMultiplier, STREAK_CAP_DAYS } from "@/lib/progression/streak";
 import { CHEAPEST_TIER, TIER_CONFIG } from "@/lib/game/tiers";
 import { tapSound } from "@/lib/audio/ui-sounds";
 
-/**
- * "Ways to earn Gold", on one page: the PlayPokerGO-style promotions/VIP
- * tab StackChips didn't have. Every source it lists (missions, the daily
- * grant, the recovery top-up, buying Gold) already exists and
- * is claimed elsewhere, in the lobby's player menu, the lobby's own banner,
- * /challenges, /store/gold. This page is wayfinding and honest state, not a
- * second claim surface: duplicating claimDailyGold's
- * money-moving calls here would be a second place for the money-ordering
- * rules in CLAUDE.md to be gotten right, for no reader benefit over "open
- * the lobby."
- *
- * Achievements/badges (milestone 2 of the economy/retention redesign) link
- * to /achievements the same way missions link to /challenges: a live page,
- * not a claim surface here, for the same reason the rest of this section
- * routes back to where each mechanism actually lives.
- *
- * Fetches its own profile, same reasoning and same deferred-timer shape as
- * the other arcade routes: this route doesn't mount PokerApp, so
- * there is no profile in scope to receive as a prop.
- */
 export function RewardsHub() {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -45,8 +25,6 @@ export function RewardsHub() {
         if (!mounted.current) return;
         if (response.ok) setProfile(((await response.json()) as { profile: PlayerProfile }).profile);
       } catch {
-        // An unreachable profile just leaves every card in its unloaded
-        // state; the page still explains every source.
       } finally {
         if (mounted.current) setLoaded(true);
       }

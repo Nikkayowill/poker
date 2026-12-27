@@ -5,32 +5,7 @@ export const alt = "StackChips - free online poker, puzzles and 1v1 duels";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-/**
- * The card a link to stackchips.app renders as in Discord/iMessage/Slack/etc.
- * There was no OG image at all before this -- a shared link fell back to a
- * bare title-and-URL text card, which is invisible in a chat scrollback next
- * to any other game's actual preview.
- *
- * Draws the real Neon Marquee "S" mark (same badge gradient, glyph, and rule
- * as app/icon.svg -- keep the three in step) instead of a bespoke gradient
- * ring. The ring this replaced used the pre-rebrand --brand-* trio
- * (#983fe0/#db9c0b/#dc1413), which no longer traces to the current mark and
- * was what showed up as a stale "gradient square logo" in link previews.
- * Not a screenshot: a live table changes hand to hand and a stale screenshot
- * ages badly as a permanent asset cached by every platform that has ever
- * unfurled the link.
- *
- * The wording under the mark had the same drift the layout.tsx TITLE did: it
- * read "Play-money Texas Hold'em" long after the duels, cribbage and the
- * Ante Up puzzles landed beside the table, so every unfurl sold a poker site.
- * Keep the "no cash value" clause in whatever replaces it.
- *
- * Satori (next/og's renderer) does not implement every CSS feature -- an
- * earlier border-image version of the badge rendered as nothing at all, and
- * the build did not catch it, because ImageResponse runs at request time
- * rather than build time. Verify a change here by fetching /opengraph-image
- * off a running server, not by reading the diff.
- */
+/** The link-preview card. Draws the same "S" mark as app/icon.svg; keep them in step. */
 export default function Image() {
   return new ImageResponse(
     (
@@ -46,9 +21,6 @@ export default function Image() {
           fontFamily: "system-ui, sans-serif",
         }}
       >
-        {/* The badge from app/icon.svg, redrawn at OG scale: gradient
-            rounded-square plate, the outlined "S" glyph, and the yellow
-            baseline rule underneath it. */}
         <svg width={200} height={200} viewBox="0 0 512 512" style={{ marginBottom: 44 }}>
           <defs>
             <linearGradient id="badge" x1="0" y1="0" x2="1" y2="1">

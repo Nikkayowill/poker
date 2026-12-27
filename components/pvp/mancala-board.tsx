@@ -11,22 +11,6 @@ import {
   type MancalaSnapshot,
 } from "@/lib/pvp/mancala";
 
-/**
- * The Mancala board.
- *
- * Renders the snapshot and sends one pit; it decides nothing. Which pits are
- * playable is `state.legalPits` from the server, and what the last move did
- * is `state.lastMove`, so there is no sowing or capture logic in here.
- *
- * Your row is always the bottom one, sown left to right into your store on
- * the right. Their row runs back along the top, so each top pit sits over the
- * pit it would capture from.
- */
-
-/**
- * More dots than this stop reading as a count, so the number takes over.
- * Three rows of four, which is the fixed seed area 58-mancala.css reserves.
- */
 const MAX_DOTS = 12;
 
 function Seeds({ count }: { count: number }) {
@@ -57,14 +41,9 @@ function statusLine(
 ): string {
   const outcome = state.outcome;
   if (outcome) {
-    // The result card already says who won. This line says why the board
-    // looks the way it does: a resign leaves seeds in the pits, and the
-    // sweep at the end empties every pit at once.
     if (outcome.reason === "Timeout") {
       return outcome.winner === yourSeat ? "They ran out of time." : "You ran out of time.";
     }
-    // A played-out game always ends with every pit swept empty, so seeds
-    // still on the board mean somebody resigned.
     const resigned = state.pits.some((count, pit) => pit !== storeOf(0) && pit !== storeOf(1) && count > 0);
     if (resigned) {
       return outcome.winner === yourSeat ? "They resigned." : "You resigned.";
@@ -85,7 +64,6 @@ function statusLine(
       : "Their last seed landed in their store, so they go again.";
   }
   if (last.captured > 0) {
-    // `captured` counts the landing seed too, so the victim lost one fewer.
     return mine
       ? `You captured ${last.captured} seeds. ${next}`
       : `They captured ${last.captured - 1} of your seeds. ${next}`;
@@ -96,7 +74,6 @@ function statusLine(
 export function MancalaBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<MancalaSnapshot>) {
   const legal = new Set(state.legalPits);
 
-  // Your turn is exactly "the server sent me pits", same as the Othello board.
   const yourTurn = legal.size > 0;
   const interactive = yourTurn && !busy;
 
@@ -107,7 +84,6 @@ export function MancalaBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<M
   const theirStore = storeOf(theirSeat);
 
   const last = state.lastMove;
-  // A capture empties the landing pit, so the pit it took from is marked too.
   const capturedFrom = last && last.captured > 0 ? oppositePit(last.lastPit) : null;
 
   function pitClass(pit: number) {
@@ -146,7 +122,6 @@ export function MancalaBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<M
   function renderStore(yours: boolean) {
     const pit = yours ? yourStore : theirStore;
     const count = state.pits[pit];
-    // A capture drops its seeds into the capturer's store, so light that too.
     const filled = last !== null && (last.lastPit === pit || (last.captured > 0 && storeOf(last.seat) === pit));
     return (
       <div

@@ -2,12 +2,8 @@ import "server-only";
 import Stripe from "stripe";
 
 /**
- * Live and test share one webhook endpoint (Stripe supports registering both
- * against the same URL, each with its own signing secret). Which mode a
- * request is in is decided once, in the webhook route, by which secret
- * verifies the raw-body signature, never by anything the browser sends.
- * Every function below that resolves a Price or verifies a session takes
- * that already-decided mode as a parameter; nothing here re-derives it.
+ * Live and test mode share one webhook. The mode comes from which secret verified the signature, never from the
+ * browser.
  */
 export type StripeMode = "live" | "test";
 
@@ -35,19 +31,7 @@ export function stripeTestClient(): Stripe | null {
   return clientFor("test");
 }
 
-// ---- Checkout Session creation ---------------------------------------------
-//
-// Every purchase flow (Gold one-time, support one-time, support monthly, and
-// the admin test-mode equivalents of the two support ones) creates a
-// Checkout Session with the same underlying shape -- a mode, one card line
-// item, success/cancel URLs, client_reference_id, and its own metadata --
-// and used to build that object literal by hand at each of the five call
-// sites. What genuinely varies between them (mode, price, metadata, an
-// existing Customer to attach, the address-collection requirement, custom
-// submit text, subscription-level metadata) is exactly what this takes as
-// parameters; nothing here decides on a call site's behalf.
-
-export interface CheckoutSessionRequest {
+interface CheckoutSessionRequest {
   mode: "payment" | "subscription";
   priceId: string;
   profileId: string;
@@ -62,7 +46,6 @@ export interface CheckoutSessionRequest {
   subscriptionMetadata?: Record<string, string>;
 }
 
-/** Creates a Checkout Session for one of the five purchase call sites above. Throws if Stripe returns no URL, same as every call site already did inline. */
 export async function buildCheckoutSession(stripe: Stripe, request: CheckoutSessionRequest): Promise<Stripe.Checkout.Session> {
   const session = await stripe.checkout.sessions.create({
     mode: request.mode,
@@ -81,12 +64,7 @@ export async function buildCheckoutSession(stripe: Stripe, request: CheckoutSess
   return session;
 }
 
-/**
- * The Checkout Session id behind a payment, when that session was a Gold
- * purchase. A refund or dispute event names the payment, but Gold is recorded
- * per session, so this is the lookup between the two. Null for any other kind
- * of payment.
- */
+/** A refund names the payment but Gold is recorded per session; this links the two. */
 export async function goldSessionIdForPaymentIntent(stripe: Stripe, paymentIntentId: string): Promise<string | null> {
   const sessions = await stripe.checkout.sessions.list({ payment_intent: paymentIntentId, limit: 1 });
   const session = sessions.data[0];
@@ -101,12 +79,7 @@ export function stripeTestWebhookSecret(): string | null {
   return process.env.STRIPE_TEST_WEBHOOK_SECRET?.trim() || null;
 }
 
-/**
- * Which profiles may ever attempt a Stripe test-mode purchase. Server-only
- * and never derived from anything the browser sends: a request for a test
- * profile not on this list is rejected the same way an ordinary player's
- * would be.
- */
+/** Server-only allowlist for test-mode purchases. Never derived from the request. */
 export function isTestPurchaseAllowed(profileId: string): boolean {
   const allowed = process.env.STRIPE_TEST_ALLOWED_PROFILE_IDS ?? "";
   return allowed
@@ -116,35 +89,21 @@ export function isTestPurchaseAllowed(profileId: string): boolean {
     .includes(profileId);
 }
 
-// ---- Gold purchase --------------------------------------------------------
-//
-// See lib/legal/documents.ts's gold_disclosure for why this exists: an
-// informed, accepted risk decision, not an oversight. Three tiers, all
-// one-time, each a live Stripe Price read at request time the same way the
-// support tiers below are. A Price's amount can only be changed by creating
-// a new Price, never edited in place, so what Stripe returns is
-// authoritative over anything cached here.
+// See lib/legal/documents.ts's gold_disclosure before changing what is sold here. Prices are read live from
+// Stripe.
 
-export interface GoldTierDef {
+interface GoldTierDef {
   key: string;
   label: string;
   description: string;
   goldAmount: number;
   /** Which env var holds this tier's live Stripe Price id. */
   envVar: string;
-  /** Which env var holds this tier's test-mode Price id, for verification. */
   testEnvVar: string;
 }
 
-/**
- * STRIPE_REBUY_PRICE_ID names the Starter Pack's price env var; the tier's
- * amount is whatever Stripe Price it currently points at, read live rather
- * than assumed from the var's name. A retired Price for this Product stays
- * deactivated rather than deleted, so it remains on the account's history.
- * listGoldTiers skips any tier whose env var is unset, so a new tier needs
- * its Price env var set in Vercel before it appears.
- */
-export const GOLD_TIERS: GoldTierDef[] = [
+/** A tier whose env var is unset is skipped. */
+const GOLD_TIERS: GoldTierDef[] = [
   {
     key: "starter",
     label: "Starter Pack",
@@ -175,7 +134,7 @@ function goldTierByKey(key: string): GoldTierDef | null {
   return GOLD_TIERS.find((tier) => tier.key === key) ?? null;
 }
 
-export interface ResolvedGoldTier {
+interface ResolvedGoldTier {
   key: string;
   label: string;
   description: string;
@@ -187,18 +146,7 @@ export interface ResolvedGoldTier {
 
 const resolvedGoldTierCache = new Map<string, Promise<ResolvedGoldTier>>();
 
-/**
- * Retrieves and validates one Stripe Price + its Product: read live from
- * Stripe rather than trusted from anything cached locally (a Price's amount
- * can only be changed by creating a new Price, never edited in place),
- * confirms it's from the same live/test mode as the secret key in use, and
- * confirms the Product is not deleted or archived. `validateShape` adds
- * whatever extra check the caller's own Price type needs beyond that shared
- * baseline (Gold's "must be a fixed one-time Price", Support's "must match
- * its billing option"), throwing its own message on failure. Shared by
- * resolveGoldTier and resolveSupportPrice below, which used to each carry a
- * byte-for-byte copy of this fetch-and-validate shape.
- */
+/** Read live: a price from the wrong mode, or a deleted or archived product, is refused. */
 async function fetchVerifiedPrice(
   stripe: Stripe,
   priceId: string,
@@ -220,12 +168,6 @@ async function fetchVerifiedPrice(
   return price;
 }
 
-/**
- * Reads a tier's Price from Stripe rather than trusting anything stored
- * locally, same validation shape as resolveSupportPrice below. Cached per
- * mode+tier key so a burst of checkout requests does not hit the Stripe API
- * once per request.
- */
 export function resolveGoldTier(key: string, mode: StripeMode = "live"): Promise<ResolvedGoldTier> {
   const cacheKey = `${mode}:${key}`;
   const cached = resolvedGoldTierCache.get(cacheKey);
@@ -260,26 +202,14 @@ export function resolveGoldTier(key: string, mode: StripeMode = "live"): Promise
   return work;
 }
 
-/**
- * Every Gold tier that has a Price configured, resolved and validated. A
- * tier whose env var is unset simply does not appear. Always live: the
- * public storefront never sells a test-mode pack.
- */
 export async function listGoldTiers(): Promise<ResolvedGoldTier[]> {
   const settled = await Promise.allSettled(GOLD_TIERS.map((tier) => resolveGoldTier(tier.key)));
   return settled.flatMap((result) => (result.status === "fulfilled" ? [result.value] : []));
 }
 
 /**
- * The checkout-session validation both verifiedGoldSession and
- * verifiedSupportSession run against Stripe's own record of a completed
- * session, rather than trusting anything the client claims about what it
- * paid: right mode, right currency/amount/Price/quantity, exactly one line
- * item, the metadata.kind this purchase type expects, and a profile_id that
- * matches both the session's client_reference_id and (when given) the
- * caller's own expected profile. `extraMetadataCheck` covers whatever this
- * purchase type validates beyond that shared baseline (Gold's gold_amount
- * metadata match).
+ * Checks Stripe's own record of the session (mode, amount, Price, quantity, kind, profile), never what the client
+ * claims it paid.
  */
 function isValidPurchaseSession(
   session: Stripe.Checkout.Session,
@@ -333,20 +263,15 @@ export async function verifiedGoldSession(sessionId: string, expectedProfileId?:
   return { session, tier, profileId: metadata.profile_id! };
 }
 
-// ---- StackAcres purchase ---------------------------------------------------
-//
-// One fixed one-time Price that unlocks the farm (profiles.homestead_access).
-// Read live from Stripe like every other Price here. Validated on
-// amount_subtotal, not amount_total, so turning on Stripe Tax later cannot
-// make a paid session fail validation and go unfulfilled.
+// Validated on amount_subtotal, not amount_total, so turning on Stripe Tax cannot make a paid session fail.
 
-export interface ResolvedStackAcresPrice {
+interface ResolvedStackAcresPrice {
   priceId: string;
   unitAmount: number;
   currency: string;
 }
 
-export function stackAcresPriceEnvVar(mode: StripeMode): string {
+function stackAcresPriceEnvVar(mode: StripeMode): string {
   return mode === "live" ? "STACKACRES_PRICE_ID" : "STACKACRES_TEST_PRICE_ID";
 }
 
@@ -393,12 +318,8 @@ export async function verifiedStackAcresSession(
 }
 
 /**
- * US states where selling a chance-game-usable virtual currency for real
- * money is a live litigation risk (Kater v. Churchill Downs / Big Fish
- * Casino, decided under Washington's unusually broad "thing of value"
- * gambling statute; see lib/legal/documents.ts's gold_disclosure). This is
- * the one mitigation applied, not a claim that buying Gold is risk-free
- * everywhere else.
+ * US states where selling a virtual currency usable in chance games is a live litigation risk (Kater v. Churchill
+ * Downs).
  */
 const RESTRICTED_GOLD_BILLING_STATES: Record<string, ReadonlySet<string>> = {
   US: new Set(["WA"]),
@@ -411,14 +332,7 @@ function isRestrictedGoldBillingAddress(address: Stripe.Address | null | undefin
   return blocked.has(address.state.toUpperCase());
 }
 
-/**
- * Refunds a Gold purchase whose Stripe-collected billing address is in a
- * restricted state, and reports whether it did. Checkout collects the
- * address in the same step as payment (see billing_address_collection:
- * "required" at session creation), so this runs after the charge exists
- * rather than blocking it beforehand. The charge is refunded immediately,
- * before any Gold is credited, never the other way around.
- */
+/** Checkout collects the address with the payment, so this runs after the charge and before any Gold is credited. */
 export async function enforceGoldBillingRestriction(session: Stripe.Checkout.Session, mode: StripeMode): Promise<boolean> {
   if (!isRestrictedGoldBillingAddress(session.customer_details?.address)) return false;
   const stripe = clientFor(mode);
@@ -429,19 +343,12 @@ export async function enforceGoldBillingRestriction(session: Stripe.Checkout.Ses
   return true;
 }
 
-// ---- Voluntary support (one-time and monthly) ------------------------------
-//
-// No tier here ever grants Gold or anything with in-game economic effect;
-// see lib/legal/documents.ts's support_disclosure, which this module exists
-// to match. Each tier is two independent Stripe Prices (one-time and
-// monthly), each read live from Stripe rather than trusted from anything
-// cached locally, the same defense the Gold tiers above rely on (a Price's
-// amount can only be changed by creating a new Price, never edited in
-// place).
+// Voluntary support. No tier grants Gold or any in-game effect; keep in step with lib/legal/documents.ts's
+// support_disclosure.
 
 export type SupportBilling = "one_time" | "monthly";
 
-export interface SupportTierDef {
+interface SupportTierDef {
   /** Stable once shipped: becomes a DB check-constraint value and Stripe subscription metadata. */
   key: string;
   label: string;
@@ -452,7 +359,7 @@ export interface SupportTierDef {
   monthlyTestEnvVar: string;
 }
 
-export const SUPPORT_TIERS: SupportTierDef[] = [
+const SUPPORT_TIERS: SupportTierDef[] = [
   {
     key: "supporter",
     label: "Supporter",
@@ -486,7 +393,7 @@ export function supportTierByKey(key: string): SupportTierDef | null {
   return SUPPORT_TIERS.find((tier) => tier.key === key) ?? null;
 }
 
-export interface ResolvedSupportPrice {
+interface ResolvedSupportPrice {
   priceId: string;
   unitAmount: number;
   currency: string;
@@ -503,13 +410,6 @@ export interface ResolvedSupportTier {
 
 const resolvedPriceCache = new Map<string, Promise<ResolvedSupportPrice>>();
 
-/**
- * Reads one tier+billing combination's Price from Stripe and validates its
- * shape matches what it claims to be: a one-time tier must be a fixed
- * one_time Price, a monthly tier must be a recurring monthly Price. Cached
- * per mode+billing+tier so a burst of requests does not hit the Stripe API
- * once per request.
- */
 function resolveSupportPrice(envVar: string, billing: SupportBilling, tierKey: string, mode: StripeMode): Promise<ResolvedSupportPrice> {
   const cacheKey = `${mode}:${billing}:${tierKey}`;
   const cached = resolvedPriceCache.get(cacheKey);
@@ -540,12 +440,6 @@ function resolveSupportPrice(envVar: string, billing: SupportBilling, tierKey: s
   return work;
 }
 
-/**
- * Every support tier, both billing options resolved independently. A tier
- * whose monthly Price isn't configured yet still shows its one-time button,
- * and vice versa, rather than one missing env var hiding the whole tier.
- * Always live: the public panel never sells a test-mode option.
- */
 export async function listSupportTiers(mode: StripeMode = "live"): Promise<ResolvedSupportTier[]> {
   const settled = await Promise.all(
     SUPPORT_TIERS.map(async (def) => {
@@ -565,14 +459,6 @@ export async function listSupportTiers(mode: StripeMode = "live"): Promise<Resol
   return settled.filter((tier) => tier.oneTime !== null || tier.monthly !== null);
 }
 
-/**
- * Verifies a completed one-time support Checkout Session against Stripe's
- * own record of it. There is no subscription equivalent of this function: a
- * subscription's state is synced from the live Subscription object (see
- * lib/server/stripe-store.ts's syncSubscriptionState), never re-validated
- * against a cached per-session amount, since a subscription isn't a fixed
- * one-shot amount the way a one-time payment is.
- */
 export async function verifiedSupportSession(
   sessionId: string,
   expectedProfileId: string | undefined,
@@ -596,14 +482,8 @@ export async function verifiedSupportSession(
   return { session, tier, profileId: metadata.profile_id! };
 }
 
-/**
- * A Stripe-hosted Customer Portal session URL, for the "Manage membership"
- * button. Cancellation, payment-method updates, and receipts all happen
- * inside Stripe's own UI rather than a custom in-app flow. Always live: the
- * public support panel never manages a test-mode subscription this way.
- */
-export async function createPortalSession(customerId: string, returnUrl: string, mode: StripeMode = "live"): Promise<string> {
-  const stripe = clientFor(mode);
+export async function createPortalSession(customerId: string, returnUrl: string): Promise<string> {
+  const stripe = clientFor("live");
   if (!stripe) throw new Error("Stripe payments are not configured yet.");
   const portalSession = await stripe.billingPortal.sessions.create({
     customer: customerId,

@@ -1,18 +1,6 @@
 import { expect, test, type APIRequestContext, type BrowserContext } from "./fixtures";
 import { grantAccess, unlockAdmin } from "./farm";
 
-/**
- * Chopping a tree, from the outside.
- *
- * Same API-level posture as stackacres-harvest.spec.ts's first test rather
- * than a canvas-driven one. The real behaviour worth confirming end to end is
- * the server-authoritative part a Phaser tap ultimately triggers: a swing fills
- * the shelf with Wood, several swings fell the tree, and a felled tree
- * refuses another swing until its own respawn clock clears (asserted from
- * `lib/stackacres/wood.test.ts`'s injected-clock coverage, not repeated here
- * with a real eight-minute wait).
- */
-
 async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   const created = await context.request.post("/api/profile");
   expect(created.ok()).toBe(true);
@@ -30,8 +18,6 @@ test("chopping a tree fills the barn with Wood and felling it takes a few swings
     await admitFarmer(farmerContext, adminContext.request);
     const api = farmerContext.request;
 
-    // A tree the app hasn't been asked about yet reads as standing and
-    // full-health -- one entry per WOOD_NODE_IDS, always present.
     const opened = await api.get("/api/stackacres");
     expect(opened.ok()).toBe(true);
     const view = (await opened.json()) as {
@@ -41,7 +27,6 @@ test("chopping a tree fills the barn with Wood and felling it takes a few swings
     const before = view.woodNodes.find((node) => node.nodeId === "homestead-1");
     expect(before).toMatchObject({ ready: true, hitsRemaining: 3 });
 
-    // Not a real tree: the schema refuses it before any of this ever runs.
     const badNode = await api.post("/api/stackacres/actions", {
       data: { action: "chop-tree", nodeId: "not-a-real-tree" },
     });
@@ -68,14 +53,11 @@ test("chopping a tree fills the barn with Wood and felling it takes a few swings
         expect(node.ready).toBe(true);
         expect(node.hitsRemaining).toBe(3 - swing);
       } else {
-        // The third swing fells it -- a bonus on top of the ordinary yield,
-        // and the tree is gone until its own respawn clock clears.
         expect(data.woodChopped!.felled).toBe(true);
         expect(node.ready).toBe(false);
       }
     }
 
-    // A felled tree refuses a fourth swing outright: no Wood, no change.
     const afterFelled = await api.post("/api/stackacres/actions", {
       data: { action: "chop-tree", nodeId: "homestead-1" },
     });
@@ -87,7 +69,6 @@ test("chopping a tree fills the barn with Wood and felling it takes a few swings
     expect(stillFelled.woodChopped).toBeNull();
     expect(stillFelled.inventory.wood).toBe(wood);
 
-    // A different tree is entirely unaffected -- each node is its own row.
     const otherTree = await api.post("/api/stackacres/actions", {
       data: { action: "chop-tree", nodeId: "homestead-2" },
     });

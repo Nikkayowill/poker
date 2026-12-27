@@ -1,11 +1,6 @@
 import { expect, test, type BrowserContext } from "./fixtures";
 import { admitGuest, openSave, tapCounter } from "./farm";
 
-/**
- * Selling happens in town, to the person who buys that good: Gus at the grain elevator, Iris at the
- * general store and Hank at the sale barn (lib/stackacres/town-buyers.ts). Ray's barn no longer buys.
- */
-
 const farm = async (context: BrowserContext) =>
   (await (await context.request.get("/api/stackacres")).json()) as {
     profile: { goldBalance: number };
@@ -17,7 +12,6 @@ test("nobody in town buys Stone, so the farm keeps it for building", async ({ co
   const granted = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item: "stone", delta: 3 } });
   expect(granted.ok()).toBe(true);
 
-  // No buyer takes it: the sale is refused and the Stone stays put.
   for (const buyer of ["grain-elevator", "general-store"]) {
     const refused = await context.request.post("/api/stackacres/actions", {
       data: { action: "sell", buyer, item: "stone", quantity: 3, key: crypto.randomUUID() },

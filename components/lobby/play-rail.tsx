@@ -8,28 +8,7 @@ import { seatArtSrc } from "@/lib/scene/seat-art";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import type { PlayerProfile } from "@/lib/profile/types";
 
-/** Bodie Ferris, the roster character the sign-in page puts in the middle. */
 const HOLDEM_FIGURE_ID = "character25";
-
-/**
- * The phone Play tab leads with the three core games.
- *
- * Hold'em leads and is the widest card, and its "Take a seat" is on the card
- * itself, the one saturated action on the screen. Format and stakes both live
- * one step in, inside the buy-in modal, the same flow the desktop hub's tile
- * opens, so nothing here picks a format.
- *
- * The figure is a current seat-art plate, the same art the racetrack table
- * draws, not a separate asset.
- *
- * StackAcres is on the row for everyone, marked with a lock until access is granted.
- * Both states link to the same door, which sells it to anyone who does not
- * have stackacresAccess yet.
- * prefetch={false} because the row is on screen on mount and a default link
- * would prefetch the heaviest route.
- *
- * StackDead is a plain link for everyone.
- */
 
 export function PlayRail({
   profile,

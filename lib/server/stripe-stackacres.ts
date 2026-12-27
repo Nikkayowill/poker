@@ -3,12 +3,8 @@ import { verifiedStackAcresSession, isTestPurchaseAllowed, type StripeMode } fro
 import { fulfillStackAcresPurchase } from "./stripe-store";
 
 /**
- * Checks a StackAcres Checkout Session against Stripe's own record and, when
- * it is paid, turns access on. The one place the webhook and the return-trip
- * verify both go through, so they cannot disagree.
- *
- * A test-mode session for a profile not on the test allowlist is ignored, as
- * for every other purchase. Returns whether the session is paid and counted.
+ * Turns access on when Stripe says the session is paid; the webhook and the return trip share it. Ignores test
+ * sessions for profiles off the allowlist.
  */
 export async function settleStackAcresSession(
   sessionId: string,
@@ -22,11 +18,7 @@ export async function settleStackAcresSession(
   return true;
 }
 
-/**
- * Whether a closed dispute gives the farm back. "won" is a chargeback we won;
- * "warning_closed" is an inquiry that ended without becoming one. Either way
- * the money stayed, so the access the dispute took away comes back.
- */
+/** "won" is a chargeback we won and "warning_closed" an inquiry that never became one: the money stayed. */
 export function disputeCloseRestoresAccess(status: string): boolean {
   return status === "won" || status === "warning_closed";
 }

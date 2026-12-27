@@ -56,9 +56,6 @@ describe("createHeadsUpGame", () => {
 
     expect(game.seats).toHaveLength(HEADS_UP_SEAT_COUNT);
     expect(game.seats.every((seat) => seat.isHuman)).toBe(true);
-    // The first hand is already dealt (createHeadsUpGame deals immediately,
-    // same as createGame), so a blind is already committed out of each
-    // seat's stack -- what should hold is stack + committed === the buy-in.
     expect(game.seats.every((seat) => seat.stack + seat.committed === config.minBuyIn)).toBe(true);
     expect(game.smallBlind).toBe(config.smallBlind);
     expect(game.bigBlind).toBe(config.bigBlind);
@@ -94,7 +91,6 @@ describe("createHeadsUpGame", () => {
     expect(game.smallBlind).toBe(config.smallBlind * 4);
     expect(game.bigBlind).toBe(config.bigBlind * 4);
 
-    // Holds the final level indefinitely if the match runs past the hour.
     setupHand(game, false, startedAt + 3 * 60 * 60_000);
     expect(game.tournament?.blindLevel).toBe(3);
     expect(game.bigBlind).toBe(config.bigBlind * 4);
@@ -120,8 +116,6 @@ describe("heads-up match settlement", () => {
       seat.acted = true;
       seat.streetBet = 0;
     });
-    // Equal committed amounts (a genuine call, not a lopsided side pot), so
-    // the whole pot goes to one winner cleanly.
     game.seats[0].acted = false;
     game.seats[0].status = "active";
     game.seats[0].stack = 500;
@@ -141,15 +135,9 @@ describe("heads-up match settlement", () => {
     expect(handOver.rake).toBe(0);
     expect(handOver.seats[0].stack + handOver.seats[1].stack).toBe(totalChips);
     expect(handOver.seats[1].stack).toBe(0);
-    // Flagged finished the same instant the deciding hand ends, not on some
-    // later next-hand pass -- waiting left a real window where both players
-    // could leave the table before anything ever re-checked funded seats,
-    // and the match would never settle (see finalizeTournamentIfDecided).
     expect(handOver.tournament?.winnerProfileId).toBe(handOver.seats[0].profileId);
     expect(handOver.tournament?.finishedAtHand).toBe(handOver.handNumber);
 
-    // A stray next-hand call (e.g. a second browser tab racing in) must not
-    // re-decide or overwrite an already-decided match.
     const finished = applyPlayerAction(handOver, { type: "next-hand" }, tokens[0]);
     expect(finished.tournament?.winnerProfileId).toBe(handOver.seats[0].profileId);
     expect(finished.tournament?.finishedAtHand).toBe(handOver.handNumber);
@@ -177,9 +165,6 @@ describe("heads-up match settlement", () => {
     game.seats[1].committed = 5000;
     game.seats[1].holeCards = cards("Ks Kd");
 
-    // A pot this large would be raked at the standard 4%/3bb cap on a cash
-    // table (see the "rake" describe block in engine.test.ts) -- confirms
-    // the tournament guard, not just that this particular pot is too small.
     const finished = applyPlayerAction(game, { type: "check" }, tokens[0]);
     expect(finished.rake).toBe(0);
     expect(finished.winners[0].amount).toBe(10000);
@@ -202,10 +187,8 @@ describe("heads-up match: no rebuys", () => {
 
 describe("heads-up match: leaving forfeits", () => {
   it("leaving mid-hand on your own turn forfeits the match immediately, not just this hand", () => {
-    // The real "close the tab or click Leave" case: no waiting on the turn
-    // clock and no bot ever appears in the seat -- the match ends right here.
     const { tokens, entrants } = twoEntrants();
-    const game = createHeadsUpGame(entrants, "1k"); // dealt immediately, so status is "playing"
+    const game = createHeadsUpGame(entrants, "1k");
     expect(game.status).toBe("playing");
     const leavingIndex = game.currentPlayer!;
     const leavingToken = tokens[leavingIndex];
@@ -219,11 +202,6 @@ describe("heads-up match: leaving forfeits", () => {
   });
 
   it("leaving mid-hand off turn doesn't disturb the live hand, but fast-tracks the forfeit", () => {
-    // Whoever it currently isn't their turn can't be force-folded out of turn
-    // without risking the other seat's own live decision -- so this only
-    // primes the existing missed-turn count. The very next time it's their
-    // turn (below, simulated the same way the AFK-tournament-seat engine
-    // test does) it forfeits on the first timeout instead of the usual three.
     const { tokens, entrants } = twoEntrants();
     const game = createHeadsUpGame(entrants, "1k");
     const stayingIndex = game.currentPlayer!;
@@ -236,7 +214,6 @@ describe("heads-up match: leaving forfeits", () => {
     expect(after.seats[leavingIndex].missedTurns).toBe(MAX_MISSED_TURNS - 1);
     expect(after.tournament?.winnerProfileId).toBeNull();
 
-    // Fast-forward to the leaving seat's own turn timing out.
     after.currentPlayer = leavingIndex;
     after.turnStartedAt = new Date(Date.now() - 60_000).toISOString();
     after.turnDeadlineAt = new Date(Date.now() - 1000).toISOString();
@@ -249,14 +226,11 @@ describe("heads-up match: leaving forfeits", () => {
   it("zeroes the leaving seat between hands, and the next deal awards the match to the other seat", () => {
     const { tokens, entrants } = twoEntrants();
     const game = createHeadsUpGame(entrants, "1k");
-    game.status = "complete"; // simulates a hand having just ended
+    game.status = "complete";
 
     const after = applyPlayerAction(game, { type: "leave-seat" }, tokens[0]);
     expect(after.seats[0].stack).toBe(0);
     expect(after.seats[0].status).toBe("out");
-    // Forfeiting a heads-up seat leaves exactly one funded seat, so the
-    // match is decided the same instant, not on some later next-hand pass
-    // nobody has any reason left to trigger (see the settlement test above).
     expect(after.tournament?.winnerProfileId).toBe(entrants[1].profile.id);
 
     const finished = applyPlayerAction(after, { type: "next-hand" }, tokens[1]);
@@ -292,12 +266,6 @@ describe("heads-up match: leaving forfeits", () => {
   });
 
   it("the last funded seat leaving with no winner named yet becomes the winner, not an orphaned zero", () => {
-    // Reproduces the real stuck state this guards against: seat 1 already
-    // forfeited/busted to zero with the match never finalized (a lost race,
-    // or an out-of-order retry), then seat 0 -- the actual survivor -- also
-    // calls leave-seat. The old unconditional forfeitTournamentSeat would
-    // zero seat 0 too, leaving nobody funded and finalizeTournamentIfDecided
-    // permanently unable to name a winner.
     const { tokens, entrants } = twoEntrants();
     const game = createHeadsUpGame(entrants, "1k");
     game.status = "complete";

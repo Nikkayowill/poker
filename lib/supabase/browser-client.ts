@@ -6,7 +6,6 @@ import { hasSupabasePublicConfig, readSupabasePublicKey, readSupabaseUrl } from 
 
 const REMEMBER_AUTH_KEY = "stackchips:remember-auth";
 
-/** Only the UI's "Stay signed in" checkbox default; see the client docstring below. */
 export function readRememberAuthSession(): boolean {
   if (typeof window === "undefined") return true;
   return window.localStorage.getItem(REMEMBER_AUTH_KEY) !== "false";
@@ -18,27 +17,8 @@ export function setRememberAuthSession(remember: boolean): void {
 }
 
 /**
- * The one Supabase client the browser is allowed to have.
- *
- * Session state lives in cookies (via @supabase/ssr), not localStorage. That
- * is what lets the OAuth callback route handler, a plain server request with
- * no client JS involved, exchange the code and have the resulting session
- * already be visible to this client and to every other server request on
- * the next render. It also avoids a bug class this app hit before: a
- * client-side PKCE verifier living in origin-scoped storage that a
- * redirect, a duplicate effect run, or a wrong storage backend could lose.
- *
- * "Stay signed in" is enforced by StackChips' own river_session cookie
- * (lib/server/session.ts), which is what actually gates gameplay identity.
- * This Supabase cookie is left on the library's default lifetime rather than
- * switched per-toggle; at most that means a browser Supabase still
- * recognizes after "don't remember me", which the account-entry screen
- * already treats as "here's your account, continue or sign out," not as an
- * automatic seat.
- *
- * Module scope is the right lifetime here: it survives remounts and Fast
- * Refresh, so a component can ask for the client as often as it likes and
- * still get one auth instance.
+ * The one browser client. Its session lives in cookies, so the OAuth callback and every server request can read
+ * it.
  */
 let client: SupabaseClient | null = null;
 
@@ -52,7 +32,6 @@ export function browserSupabase(): SupabaseClient | null {
   return client;
 }
 
-/** Whether accounts are available at all in this deployment. */
 export function supabaseConfigured(): boolean {
   return hasSupabasePublicConfig();
 }

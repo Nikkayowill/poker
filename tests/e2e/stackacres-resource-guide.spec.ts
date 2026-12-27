@@ -1,16 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
-/**
- * The Items tab: open the farm menu, pick an item
- * the farmer is holding and read what it is for. It only explains; the Workshop
- * and kitchen are reached by walking there.
- *
- * Wood is the item because it is the one a fresh farmer can get over HTTP
- * (three swings at a tree) and the Mill and the Loom are built
- * from it at the Workshop.
- */
-
 test.use({ viewport: { width: 1280, height: 800 } });
 
 async function openStackAcresWithWood(context: BrowserContext, page: Page) {
@@ -29,7 +19,6 @@ async function openStackAcresWithWood(context: BrowserContext, page: Page) {
     try {
       window.localStorage.setItem("sa-ray-welcomed", "1");
     } catch {
-      // Blocked storage: the welcome would show, and the test would say so.
     }
   });
   await enterFarm(page);
@@ -51,17 +40,14 @@ test("the Items tab opens in the farm menu without opening other screens", async
   const detail = guide;
   await expect(detail.getByText(/^You have [1-9]/)).toBeVisible();
 
-  // What it is for: the machines built from it, and selling it.
   const uses = detail.getByRole("list", { name: "Uses" });
   await expect(uses.getByText("Build the Feed Grinder")).toBeVisible();
   await expect(uses.getByText("Build the Loom")).toBeVisible();
 
-  // Where to get more: an open source, with no "not open yet" on it.
   const sources = detail.getByRole("list", { name: "Sources" });
   await expect(sources.getByText("Chop the trees on the Homestead")).toBeVisible();
   await expect(sources.getByText(/Not open yet/)).toHaveCount(0);
 
-  // No remote way into the Workshop, kitchen or Town Board.
   await expect(guide.getByRole("button", { name: /^Open the / })).toHaveCount(0);
 });
 

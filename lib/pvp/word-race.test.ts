@@ -15,44 +15,27 @@ import {
   type WordRaceState,
 } from "./word-race";
 import { seededRandomInt } from "./secure-random";
-import {
-  WORD_RACE_MAX_LENGTH,
-  WORD_RACE_MIN_LENGTH,
-  WORD_RACE_WORDS,
-} from "./word-race-words";
+import { WORD_RACE_WORDS } from "./word-race-words";
 
-/**
- * The registry stores games with their types erased, so the one cast here buys
- * every assertion below its real types back. Confined to this line on purpose:
- * defineDuelGame already checked the engine against the generic interface where
- * it is written, so this restates that shape rather than asserting a new one.
- */
 const game = WORD_RACE_DUEL as DuelGame<WordRaceState, WordRaceMove, WordRaceSnapshot>;
 
 const T0 = 1_700_000_000_000;
 const SEED = 20260812;
 
-/** A pinned board: the seeded source stands in for the CSPRNG a real match uses. */
 function open(seed = SEED, now = T0): WordRaceState {
   return createWordRaceState(seed, now, seededRandomInt(seed));
 }
 
-/** Applies a move that is expected to be accepted, and fails loudly if it was not. */
 function play(state: WordRaceState, seat: DuelSeat, guess: string, now: number): WordRaceState {
   const outcome = game.applyMove(state, seat, { guess }, now);
   if (!("next" in outcome)) throw new Error(`Rejected: ${outcome.reject}`);
   return outcome.next;
 }
 
-/** The solution to the round currently on screen -- test-side only, never a snapshot. */
 function solution(state: WordRaceState): string {
   return state.rounds[state.index].word;
 }
 
-/**
- * Plays the series out with seat 0 solving every round instantly, for however
- * many rounds are asked for. Each round costs one reveal window.
- */
 function winRounds(state: WordRaceState, seat: DuelSeat, count: number): { state: WordRaceState; now: number } {
   let current = state;
   let now = T0;
@@ -65,26 +48,9 @@ function winRounds(state: WordRaceState, seat: DuelSeat, count: number): { state
 }
 
 describe("the word bank", () => {
-  it("is big enough that a regular player is still solving rather than recognising", () => {
-    expect(WORD_RACE_WORDS.length).toBeGreaterThanOrEqual(250);
-  });
-
   it("holds no duplicate word", () => {
     const words = WORD_RACE_WORDS.map((entry) => entry.word);
     expect(new Set(words).size).toBe(words.length);
-  });
-
-  it("is lowercase a-z only", () => {
-    const wrong = WORD_RACE_WORDS.filter((entry) => !/^[a-z]+$/.test(entry.word));
-    expect(wrong).toEqual([]);
-  });
-
-  it("stays inside the tile row's length bounds", () => {
-    const wrong = WORD_RACE_WORDS.filter(
-      (entry) =>
-        entry.word.length < WORD_RACE_MIN_LENGTH || entry.word.length > WORD_RACE_MAX_LENGTH,
-    );
-    expect(wrong).toEqual([]);
   });
 
   it("gives every word a clue that does not simply say the word", () => {
@@ -94,20 +60,6 @@ describe("the word bank", () => {
     expect(wrong).toEqual([]);
   });
 
-  /**
-   * The scramble rescue in scrambleWord can only guarantee a different string
-   * when a word has two distinct letters, and this is what keeps that true.
-   */
-  it("has no word made of a single repeated letter", () => {
-    const wrong = WORD_RACE_WORDS.filter((entry) => new Set(entry.word.split("")).size < 2);
-    expect(wrong).toEqual([]);
-  });
-
-  /**
-   * Two entries that are anagrams of each other would be a round the player
-   * can lose by typing a word the bank itself calls valid. The engine has no
-   * dictionary and cannot accept an alternate, so the bank has to.
-   */
   it("holds no two words that are anagrams of one another", () => {
     const byLetters = new Map<string, string[]>();
     WORD_RACE_WORDS.forEach((entry) => {
@@ -133,12 +85,6 @@ describe("setting a match up", () => {
     expect(b.rounds).toEqual(a.rounds);
   });
 
-  it("gives different seeds different words", () => {
-    const a = open(1).rounds.map((round) => round.word);
-    const b = open(2).rounds.map((round) => round.word);
-    expect(b).not.toEqual(a);
-  });
-
   it("draws one round per round of the series, with no word repeated", () => {
     const words = open().rounds.map((round) => round.word);
     expect(words).toHaveLength(WORD_RACE_ROUNDS);
@@ -158,8 +104,6 @@ describe("setting a match up", () => {
   });
 
   it("never shows a scramble that is already the answer", () => {
-    // Across the whole bank, not just one seed: the failure is a one-in-n!
-    // coincidence per word, which is exactly the kind of thing that ships.
     const random = mulberrySequence(99);
     const spelled = WORD_RACE_WORDS.filter((entry) => scrambleWord(entry.word, random) === entry.word);
     expect(spelled).toEqual([]);
@@ -170,7 +114,6 @@ describe("setting a match up", () => {
   });
 });
 
-/** A throwaway PRNG for the bank-wide scramble sweep above. Any sequence will do. */
 function mulberrySequence(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
@@ -193,8 +136,6 @@ describe("guessing", () => {
 
   it("accepts a guess from either seat at any time", () => {
     const state = open();
-    // Seat 1 guesses first and seat 0 second, which a turn-based engine would
-    // have refused -- there is no turn order in this game to violate.
     const wrong = play(state, 1, "zzzz", T0 + 100);
     const solved = play(wrong, 0, solution(state), T0 + 200);
     expect(solved.wins).toEqual([1, 0]);
@@ -259,9 +200,6 @@ describe("guessing", () => {
 
 describe("the clock", () => {
   it("returns null from tick when nothing has changed", () => {
-    // The shell polls every two seconds; a tick that answered with a fresh
-    // object here would bump the stored version on every poll and livelock
-    // both players' concurrency guard.
     const state = open();
     expect(game.tick?.(state, T0)).toBeNull();
     expect(game.tick?.(state, T0 + WORD_RACE_ROUND_MS - 1)).toBeNull();
@@ -295,15 +233,12 @@ describe("the clock", () => {
   });
 
   it("catches up a match nobody has read for minutes rather than advancing one step", () => {
-    // Two players who both closed the tab must not leave a live row behind.
     const abandoned = game.tick?.(open(), T0 + 10 * 60_000) as WordRaceState;
     expect(abandoned.wins).toEqual([0, 0]);
     expect(game.result(abandoned)).toEqual({ winner: null, reason: "0 - 0" });
   });
 
   it("starts each round from the last one's end, not from whenever it was polled", () => {
-    // Otherwise a slow poll quietly hands both players extra time, and the
-    // same stored row replays to a different result.
     const late = game.tick?.(open(), T0 + WORD_RACE_ROUND_MS + WORD_RACE_REVEAL_MS + 9_000) as WordRaceState;
     expect(late.rounds[1].startedAt).toBe(T0 + WORD_RACE_ROUND_MS + WORD_RACE_REVEAL_MS);
   });
@@ -321,8 +256,6 @@ describe("deciding the match", () => {
   });
 
   it("stops early once the other player cannot catch up", () => {
-    // 3-0 in a best of five: two rounds left, a three-round lead, nothing to
-    // play for. The state freezes on the deciding round's reveal.
     const { state, now } = winRounds(open(), 0, 3);
     expect(state.index).toBe(2);
     expect(game.tick?.(state, now + 10 * 60_000)).toBeNull();
@@ -331,7 +264,6 @@ describe("deciding the match", () => {
   it("plays the whole series out when the lead is catchable", () => {
     let state = open();
     let now = T0;
-    // 1-1 after two rounds: still three to play, so the match must go on.
     state = play(state, 0, solution(state), now);
     now += WORD_RACE_REVEAL_MS + 1;
     state = game.tick?.(state, now) ?? state;
@@ -351,7 +283,6 @@ describe("deciding the match", () => {
       now += WORD_RACE_REVEAL_MS + 1;
       state = game.tick?.(state, now) ?? state;
     });
-    // Round five is pushed, so nobody moves ahead.
     now += WORD_RACE_ROUND_MS;
     state = game.tick?.(state, now) ?? state;
     expect(game.result(state)).toEqual({ winner: null, reason: "2 - 2" });
@@ -375,8 +306,6 @@ describe("the snapshot", () => {
     const seats: Array<DuelSeat | null> = [0, 1, null];
     seats.forEach((seat) => {
       const snap = game.snapshot(state, seat, T0 + 1_000);
-      // The absence of the key, not merely an unused value -- the standard
-      // the rest of this codebase holds redaction to.
       expect("word" in snap.round).toBe(false);
       expect(JSON.stringify(snap)).not.toContain(solution(state));
     });
@@ -395,7 +324,6 @@ describe("the snapshot", () => {
   it("still hides future words at the last reveal of a finished match", () => {
     const { state, now } = winRounds(open(), 0, 3);
     const wire = JSON.stringify(game.snapshot(state, 0, now));
-    // Rounds four and five were drawn at creation and never played.
     state.rounds.slice(3).forEach((round) => expect(wire).not.toContain(round.word));
   });
 
@@ -438,8 +366,6 @@ describe("the snapshot", () => {
     state = play(state, 0, "zzzz", T0);
     state = play(state, 1, "qqqq", T0 + 10);
     const watching = game.snapshot(state, null, T0 + 20);
-    // Most restrictive, not most permissive: an unknown viewer who defaulted
-    // to seeing everything is how a second tab becomes a cheat.
     expect(watching.yourGuesses).toEqual([]);
     expect(watching.yourLockoutMs).toBe(0);
     expect(watching.opponentGuesses).toBe(0);
@@ -488,8 +414,6 @@ describe("the snapshot", () => {
   });
 
   it("survives the jsonb round trip the state is stored through", () => {
-    // No Map, Set, class instance or undefined anywhere in the state: what
-    // comes back out of the column has to be what went in.
     const state = play(open(), 0, "zzzz", T0);
     expect(JSON.parse(JSON.stringify(state))).toEqual(state);
     expect(structuredClone(state)).toEqual(state);

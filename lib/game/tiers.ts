@@ -1,16 +1,3 @@
-/**
- * The stakes ladder, low to high, and the single source of truth for it.
- *
- * Everything else here is derived: `StakesTier` is this tuple's member type,
- * and `TIER_CONFIG` is a `Record` over it, so adding a rung fails to compile
- * until it has a config. Request validation derives from it too --
- * `z.enum(STAKES_TIERS)` in the routes rather than a hand-written list, which
- * is why the tuple is `as const`. Four routes used to restate these eight
- * strings inline; a ninth tier would have been silently rejected by all of
- * them while the lobby happily offered it.
- *
- * Order is meaningful: the UI renders the ladder in this order.
- */
 export const STAKES_TIERS = ["1k", "5k", "10k", "25k", "50k", "100k", "250k", "500k"] as const;
 
 export type StakesTier = (typeof STAKES_TIERS)[number];
@@ -23,12 +10,6 @@ export interface TierConfig {
   maxBuyIn: number;
 }
 
-/**
- * Every table is a fixed buy-in now, not a range: minBuyIn === maxBuyIn for
- * every tier, one stakes level per rung of the ladder. clampBuyIn still
- * takes a range so every existing call site keeps working unchanged -- it
- * just always clamps to that one number now.
- */
 export const TIER_CONFIG: Record<StakesTier, TierConfig> = {
   "1k": { label: "1,000", smallBlind: 5, bigBlind: 10, minBuyIn: 1000, maxBuyIn: 1000 },
   "5k": { label: "5,000", smallBlind: 25, bigBlind: 50, minBuyIn: 5000, maxBuyIn: 5000 },
@@ -40,7 +21,6 @@ export const TIER_CONFIG: Record<StakesTier, TierConfig> = {
   "500k": { label: "500,000", smallBlind: 2500, bigBlind: 5000, minBuyIn: 500000, maxBuyIn: 500000 },
 };
 
-/** The cheapest seat in the house -- the eligibility bar for the backstop grant and the default tier for a fresh session. */
 export const CHEAPEST_TIER: StakesTier = "1k";
 
 export function isStakesTier(value: unknown): value is StakesTier {

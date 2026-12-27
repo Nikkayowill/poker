@@ -18,17 +18,10 @@ async function funded(gold = 10_000) {
   return { token, id: profile.id };
 }
 
-/** The pot credit for this table in the memory-mode gold ledger, if any. */
 function payoutRow(tableId: string) {
   return globalThis.__riverGoldLedger?.get(`heads_up_payout:${tableId}:credit`) ?? null;
 }
 
-/**
- * A heads-up river where b is all in for everything and a's clock has run
- * out holding the winning hand. The winner is only named when the timed
- * advance inside loadGameWithTimeouts auto-checks for a, which is the path
- * that used to skip settlement.
- */
 async function headsUpDecidedByTimeout() {
   const a = await funded();
   const b = await funded();

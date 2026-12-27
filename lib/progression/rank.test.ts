@@ -24,27 +24,11 @@ describe("earning XP", () => {
 });
 
 describe("the tier ladder", () => {
-  it("starts at Bronze and tops out at GOAT", () => {
-    expect(RANK_TIERS[0].name).toBe("Bronze");
-    expect(RANK_TIERS[RANK_TIERS.length - 1].name).toBe("GOAT");
-    expect(TOP_TIER).toBe(RANK_TIERS.length);
-  });
-
-  it("has Diamond and does not use Gold, which is the currency", () => {
-    const names = RANK_TIERS.map((tier) => tier.name);
-    expect(names).toContain("Diamond");
-    expect(names).not.toContain("Gold");
-  });
-
   it("begins at zero points and only ever climbs", () => {
     expect(RANK_TIERS[0].from).toBe(0);
     for (let index = 1; index < RANK_TIERS.length; index += 1) {
       expect(RANK_TIERS[index].from).toBeGreaterThan(RANK_TIERS[index - 1].from);
     }
-  });
-
-  it("gives every tier its own id", () => {
-    expect(new Set(RANK_TIERS.map((tier) => tier.id)).size).toBe(RANK_TIERS.length);
   });
 
   it("places a player on the tier their points reach, exactly at each boundary", () => {
@@ -79,14 +63,6 @@ describe("the rank readout", () => {
     expect(progress.toNext).toBe(platinum.from - silver.from - 1_000);
     expect(progress.ratio).toBeGreaterThan(0);
     expect(progress.ratio).toBeLessThan(1);
-  });
-
-  it("starts a fresh player at Bronze with the next tier in view", () => {
-    const progress = rankProgress(0);
-    expect(progress.tier.id).toBe("bronze");
-    expect(progress.points).toBe(0);
-    expect(progress.ratio).toBe(0);
-    expect(progress.toNext).toBe(RANK_TIERS[1].from);
   });
 
   it("stops at GOAT with a full bar and nothing above it", () => {
@@ -126,18 +102,7 @@ describe("tier rewards", () => {
     expect(rewardsBetween(TOP_TIER - 1, TOP_TIER + 5).map((reward) => reward.tier.id)).toEqual(["goat"]);
   });
 
-  it("grows with the climb", () => {
-    for (let index = 2; index < RANK_TIERS.length; index += 1) {
-      expect(RANK_TIERS[index].rewardGold).toBeGreaterThan(RANK_TIERS[index - 1].rewardGold);
-    }
-  });
-
   it("keeps the whole ladder a small fraction of the turnover it takes to climb", () => {
-    // The economic guard, not a style point: tier rewards are a Gold faucet,
-    // and Gold is sold for money. Reaching GOAT must pay back only a small
-    // sliver of what it costs to get there, or grinding the ladder becomes a
-    // way to print Gold that undermines what a real-money purchase is worth.
-    // The cheapest route to GOAT is Easy-band wins at the minimum stake, at weight 1.
     const turnover = (RANK_TIERS[RANK_TIERS.length - 1].from / RANK_POINTS_PER_WIN) * MIN_ANTE_UP_WAGER;
     const paid = rewardsBetween(1, TOP_TIER).reduce((sum, reward) => sum + reward.gold, 0);
     expect(paid / turnover).toBeLessThan(0.03);

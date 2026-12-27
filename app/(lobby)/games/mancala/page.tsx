@@ -6,7 +6,6 @@ export const metadata: Metadata = {
   title: "Mancala · StackChips",
 };
 
-/** `(lobby)` is a route group, so the URL is /games/mancala. */
 export default function MancalaDuelPage() {
   return (
     <DuelShell

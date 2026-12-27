@@ -9,13 +9,6 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * The Buy Gold panel's own read: every configured Gold tier (resolved from
- * Stripe, not hardcoded), plus whether this player still has a legal-
- * acceptance prompt to clear. Mirrors app/api/stripe/tiers/route.ts for the
- * support panel -- kept as a separate route rather than merged into that one
- * so a Gold-purchase regression can never take support payments down with it.
- */
 export async function GET(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stripe:tiers", 60, 60 * 1000);
   if (limited) return limited;

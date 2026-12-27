@@ -15,8 +15,6 @@ declare global {
 const buckets = globalThis.__riverRoomRateLimits ?? new Map<string, Bucket>();
 globalThis.__riverRoomRateLimits = buckets;
 
-// Bound memory use for a long-running dev/demo process: on a fraction of
-// calls, drop any bucket whose window has already elapsed.
 function sweep(now: number) {
   if (Math.random() > 0.02) return;
   for (const [key, bucket] of buckets) {
@@ -24,11 +22,6 @@ function sweep(now: number) {
   }
 }
 
-/**
- * In-process fixed-window limiter. Same-instance only -- fine for local dev
- * and tests, but on a multi-instance deployment each instance gets its own
- * buckets, so this alone does not actually cap a distributed caller.
- */
 function checkRateLimitInMemory(
   key: string,
   limit: number,
@@ -54,8 +47,6 @@ const redis = UPSTASH_URL && UPSTASH_TOKEN
   ? new Redis({ url: UPSTASH_URL, token: UPSTASH_TOKEN })
   : null;
 
-// One Ratelimit instance per distinct (limit, windowMs) pair, so every route
-// with the same shape shares a limiter instead of allocating one per call.
 const redisLimiters = new Map<string, Ratelimit>();
 function redisLimiterFor(limit: number, windowMs: number): Ratelimit {
   const cacheKey = `${limit}:${windowMs}`;
@@ -64,8 +55,6 @@ function redisLimiterFor(limit: number, windowMs: number): Ratelimit {
     limiter = new Ratelimit({
       redis: redis!,
       limiter: Ratelimit.slidingWindow(limit, `${windowMs} ms`),
-      // Buckets are already namespaced per route+caller by the key we pass
-      // in; this is just the key's Redis-side prefix.
       prefix: "ratelimit",
     });
     redisLimiters.set(cacheKey, limiter);
@@ -83,32 +72,12 @@ async function checkRateLimitRedis(
   return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((reset - Date.now()) / 1000)) };
 }
 
-/**
- * Lifts the limiters for a local E2E run, and only there.
- *
- * The suite creates a guest per test and POST /api/profile allows ten a
- * minute per IP. Every spec runs from 127.0.0.1, so past the first handful
- * they start failing on entry -- which looks like a broken app rather than a
- * spent bucket, and is why specs pass alone and fail as a suite.
- *
- * Guarded on NODE_ENV so a production build ignores the flag even if it is
- * somehow set: `next build` fixes NODE_ENV to "production", so there is no
- * deployment in which this can return true. Same shape as the
- * RIVER_TURN_TIMEOUT_MS knob playwright.config.ts already sets, for the same
- * reason -- see its own comment there.
- */
 const limitsLifted = process.env.NODE_ENV !== "production"
   && process.env.RIVER_DISABLE_RATE_LIMITS === "1";
 
 /**
- * Fixed-window limiter keyed by source IP. Cookies are bearer identifiers
- * supplied by the caller, so they must never be the only input to a limiter:
- * an attacker could otherwise mint a fresh cookie value for every request.
- *
- * Shared across instances when UPSTASH_REDIS_REST_URL/TOKEN are set (see
- * .env.example); falls back to the process-local Map otherwise, which is
- * genuinely sufficient for local dev and tests but not for a multi-instance
- * production deployment.
+ * Keyed by IP, never by cookie: a caller could mint a new cookie per request. Per instance unless
+ * UPSTASH_REDIS_REST_URL/TOKEN are set.
  */
 export async function checkRateLimit(
   key: string,
@@ -120,21 +89,13 @@ export async function checkRateLimit(
   return checkRateLimitInMemory(key, limit, windowMs);
 }
 
-/** Best-effort source IP from proxy headers -- "unknown" when neither is present (e.g. local dev). */
 export function getClientIp(request: NextRequest): string {
-  // Vercel overwrites both forwarding headers at its edge. Prefer its
-  // platform-specific header so a proxy placed in front of Vercel cannot
-  // accidentally turn an upstream caller-supplied value into the key.
+  // Vercel's own header first: a proxy in front could supply the generic one.
   const forwarded = request.headers.get("x-vercel-forwarded-for")
     ?? request.headers.get("x-forwarded-for");
   return forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "unknown";
 }
 
-/**
- * Identifies a caller for rate-limiting without trusting a client-controlled
- * session cookie. Authenticated routes can still validate that cookie for
- * access, but the limiter remains effective when the cookie is fabricated.
- */
 export function callerKey(request: NextRequest): string {
   return `ip:${getClientIp(request)}`;
 }

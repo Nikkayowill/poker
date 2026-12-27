@@ -17,24 +17,10 @@ declare global {
   var __riverRoomCosmetics: Map<string, Set<string>> | undefined;
 }
 
-/** Memory-mode ownership, keyed by profile id to mirror the real table. */
 const memoryOwned = globalThis.__riverRoomCosmetics ?? new Map<string, Set<string>>();
 globalThis.__riverRoomCosmetics = memoryOwned;
 
-/**
- * Every cosmetic a profile can currently equip. Free items are granted to
- * everyone implicitly rather than written to the ownership table, so the
- * table only ever holds things that were actually earned or bought.
- *
- * `adminBadge` adds admin-only items (`Cosmetic.adminOnly`) the same way --
- * implicitly, never written to the ownership table -- gated on the caller
- * telling us whether this profile currently holds the badge. Defaults to
- * false rather than reading `profile.adminBadge` itself, so every existing
- * call site (mostly tests, plus avatar-unlocks/achievement-store, none of
- * which have an admin-only item to worry about) keeps working unchanged;
- * only the two callers with a real profile in hand and something to gain
- * from it (the collection route, `equipCosmetic`) opt in.
- */
+/** Free items are owned implicitly and never written to the ownership table. */
 export async function listOwnedCosmetics(
   profileId: string,
   options?: { adminBadge?: boolean },
@@ -55,21 +41,12 @@ export async function listOwnedCosmetics(
   return [...new Set([...free, ...admin, ...(data ?? []).map((row) => String(row.cosmetic_id))])];
 }
 
-export interface PurchaseResult {
+interface PurchaseResult {
   profile: PlayerProfile;
   owned: string[];
 }
 
-/**
- * Buys a cosmetic. Price and eligibility come from the catalog on the server,
- * never from the request, so a client cannot name its own price or buy
- * something that isn't for sale.
- *
- * The Supabase path defers to the purchase_cosmetic RPC, which does the
- * balance check, the debit and the ownership insert in one locked
- * transaction -- otherwise two concurrent clicks could spend once and own
- * twice, or own once and pay twice.
- */
+/** Price and eligibility come from the server's catalog, never the request. */
 export async function purchaseCosmetic(
   token: string,
   profile: PlayerProfile,
@@ -79,18 +56,14 @@ export async function purchaseCosmetic(
   if (!item) throw new Error("That item doesn't exist.");
   if (isFreeCosmetic(item)) throw new Error("That item is already yours.");
   if (!isPurchasable(item)) {
-    // Signature items are earned. Refusing here rather than pricing them is
-    // the rule that keeps the best-looking things at the table unbuyable.
     throw new Error("That item can only be earned, not bought.");
   }
   return buyOwnedItem(token, profile, cosmeticId, item.price as number);
 }
 
 /**
- * Buys something recorded in player_cosmetics at a price the SERVER fixed:
- * the store's catalog above, or the farm wardrobe's (lib/stackacres/wardrobe).
- * The balance check, debit and ownership insert happen in one locked
- * transaction, so a double tap pays once.
+ * Balance check, debit and ownership insert share one locked transaction, so a double tap pays once. The price
+ * must be the server's.
  */
 export async function buyOwnedItem(
   token: string,
@@ -125,10 +98,7 @@ export async function buyOwnedItem(
   return { profile: await ensureProfile(token), owned: await listOwnedCosmetics(profile.id) };
 }
 
-/**
- * Equips an owned cosmetic. Ownership is re-checked server-side: the store UI
- * only offers what you have, but the endpoint cannot assume that.
- */
+/** Ownership is re-checked here; the client's list proves nothing. */
 export async function equipCosmetic(
   token: string,
   profile: PlayerProfile,
@@ -136,10 +106,7 @@ export async function equipCosmetic(
 ): Promise<EquippedCosmetics> {
   const item = cosmeticById(cosmeticId);
   if (!item) throw new Error("That item doesn't exist.");
-  // A chip design isn't a single equip -- it's a pool assignment across four
-  // denomination slots (see assignChipDesign). Without this the spread below
-  // would write a `chipDesign` (singular) key normalizeEquipped never reads,
-  // silently returning success having equipped nothing.
+  // A chip design fills one of four denomination slots (assignChipDesign), so it cannot be equipped here.
   if (item.slot === "chipDesign") {
     throw new Error("Chip designs are assigned per denomination, not equipped directly.");
   }
@@ -165,13 +132,6 @@ export async function equipCosmetic(
   return next;
 }
 
-/**
- * Assigns (or clears, with `cosmeticId: null`) an owned chip design to one
- * denomination. Not `equipCosmetic`: a chip design is a pool assignment, one
- * of four independent slots, rather than the single "equip this instead of
- * that" swap the other two slots make -- see
- * `lib/cosmetics/catalog.ts`'s `EquippedCosmetics.chipDesigns`.
- */
 export async function assignChipDesign(
   token: string,
   profile: PlayerProfile,
@@ -209,7 +169,6 @@ export async function assignChipDesign(
   return next;
 }
 
-/** Grants a cosmetic without payment -- the path Signature awards will use. */
 export async function awardCosmetic(profileId: string, cosmeticId: string): Promise<void> {
   const item = cosmeticById(cosmeticId);
   if (!item) throw new Error("That item doesn't exist.");

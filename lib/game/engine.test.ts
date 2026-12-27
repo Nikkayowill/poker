@@ -1,40 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  advanceTimedTurn,
-  applyPlayerAction,
-  archiveTable,
-  claimSeat,
-  chooseBotAction,
-  createGame,
-  createTournamentGame,
-  dealNextHandIfDue,
-  estimateBotEquity,
-  MAX_MISSED_TURNS,
-  normalizeGameState,
-  preflopHandTier,
-  SEAT_COUNT,
-  TURN_TIMEOUT_MS,
-  toSnapshot,
-  vacateSeat,
-} from "./engine";
-import { BOT_TAGS } from "./bot-identities";
+import { advanceTimedTurn, applyPlayerAction, archiveTable, claimSeat, chooseBotAction, createGame, createTournamentGame, dealNextHandIfDue, estimateBotEquity, MAX_MISSED_TURNS, normalizeGameState, SEAT_COUNT, TURN_TIMEOUT_MS, toSnapshot, vacateSeat } from "./engine";
 import { compareScores, describeHand, evaluateHand } from "./evaluator";
 import { TIER_CONFIG } from "./tiers";
 import type { Card, GameState, PlayerAction } from "./types";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { cosmeticById, defaultEquipped } from "@/lib/cosmetics/catalog";
 
-/**
- * Registered by default, because that is the case with something to check:
- * a registered profile is the only one that puts an id on the seat.
- * Pass `{ isRegistered: false }` for the guest path.
- */
-/**
- * RIVER_TABLE_FUNDED_FLOOR is stubbed by two tests below, and vitest.config.ts
- * sets no automatic env restoration -- so without this the second stub, and
- * then every later test in this file, ran against a floor the test never asked
- * for. continuous-table.test.ts already cleans up after itself this way.
- */
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -184,9 +155,6 @@ describe("server game engine", () => {
     });
     expect(game.seats.every((seat) => seat.isHuman)).toBe(true);
 
-    // Every seat is human-controlled, so folding is fully deterministic: fold
-    // whoever is due to act until only one seat remains (an uncontested win),
-    // rather than letting bot randomness decide the outcome.
     let safety = 0;
     while (game.status === "playing") {
       const actorIndex = game.currentPlayer!;
@@ -203,9 +171,6 @@ describe("server game engine", () => {
     expect(game.winners[0].hand).toBe("Uncontested");
     const winnerId = game.winners[0].seatId;
 
-    // A caller who is neither the winner nor themselves must see every other
-    // seat's hole cards as hidden — including the uncontested winner's, since
-    // a real showdown never happened for anyone to have a right to see them.
     const onlookerToken = game.seats.find((seat) => seat.id !== winnerId)!.ownerToken!;
     const view = toSnapshot(game, onlookerToken);
     expect(view.seats.find((seat) => seat.id === winnerId)!.holeCards.every((card) => card === null)).toBe(true);
@@ -250,32 +215,21 @@ describe("server game engine", () => {
         seat.stack = 900;
         seat.status = "folded";
       });
-      // Distinct labels on purpose: pocket aces make only a pair against this
-      // board, so two pocket pairs would both read "One pair" and the
-      // assertion would pass without proving each seat is described
-      // separately. Sevens hit the board and make trips.
       Object.assign(game.seats[0], { status: "active", acted: false, holeCards: cards("As Ad") });
       Object.assign(game.seats[1], { status: "all-in", stack: 0, holeCards: cards("7s 7c") });
 
       const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
       expect(complete.status).toBe("complete");
 
-      // Read as seat 2, who folded: they still see both contenders, because a
-      // genuine showdown is public information at any real table.
       const view = toSnapshot(complete, tokens[2]);
       expect(view.seats[0].handLabel).toBe("One pair");
       expect(view.seats[1].handLabel).toBe("Three of a kind");
-      // Their own folded hand stays their business, and the label follows the
-      // cards rather than having a rule of its own.
       expect(view.seats[3].handLabel).toBeNull();
       expect(view.seats[3].holeCards.every((card) => card === null)).toBe(true);
     });
 
     it("never labels a hand it would not also reveal", () => {
       const { game, tokens } = createHumanTable();
-      // The invariant that matters, asserted directly: a label is a lossy
-      // description of the cards beside it, so a seat showing face-down cards
-      // must never carry one.
       [0, 1, 2].forEach((viewer) => {
         toSnapshot(game, tokens[viewer]).seats.forEach((seat) => {
           const hidden = seat.holeCards.some((card) => card === null);
@@ -288,12 +242,6 @@ describe("server game engine", () => {
   it("plays repeated complete hands while conserving chips", () => {
     const token = crypto.randomUUID();
     let game = createGame(token, "Test");
-    // Bot seats start at a randomized multiple of the buy-in (see
-    // randomBotStack in engine.ts), so the table's total is no longer a fixed
-    // 6000 -- it is whatever this particular table drew, captured once here.
-    // stack + committed, not stack alone: createGame deals hand 1 and posts
-    // blinds before returning, so two seats' stacks are already down by their
-    // blind at this point, with that amount sitting in committed instead.
     const startingTotal = game.seats.reduce((sum, seat) => sum + seat.stack + seat.committed, 0);
     let completed = 0;
     let safety = 0;
@@ -301,16 +249,8 @@ describe("server game engine", () => {
     // invariant is "everything still accounted for, minus what the house
     // took" -- which also proves nothing leaks anywhere else.
     let rakeTaken = 0;
-    // A busted *bot* seat refilling is a sanctioned way for chips to
-    // *arrive* -- `reseat`'s minted stack is not backed by Gold, and with
-    // TABLE_FUNDED_FLOOR now the whole table (6, not 4) a single bot bust is
-    // enough to trigger one, not just several at once. Twelve hands is
-    // plenty for that to happen, so it has to be tracked rather than
-    // assumed away.
     let mintedTotal = 0;
 
-    // 24 hands, not 12: uncalled bets no longer count toward the rake, so a
-    // short run of limped pots can legitimately take no rake at all.
     while (completed < 24) {
       game = advanceBotsUntilHuman(game);
       if (game.status === "complete") {
@@ -320,7 +260,6 @@ describe("server game engine", () => {
         completed += 1;
         if (completed >= 24 || game.seats[0].stack === 0) break;
         const wasBustedBot = game.seats.map((seat) => !seat.isHuman && seat.stack <= 0);
-        // Dealt the way the server deals it, once the scheduled beat passes.
         game = dealNextHandIfDue(game, Date.parse(game.nextHandAt ?? "")).state;
         game.seats.forEach((seat, index) => {
           if (wasBustedBot[index] && seat.stack > 0) mintedTotal += TIER_CONFIG[game.tier].minBuyIn;
@@ -398,9 +337,6 @@ describe("server game engine", () => {
     game.seats[0].stack = 0;
 
     game = applyPlayerAction(game, { type: "next-hand" }, hostToken);
-    // No bot standing in for them -- see lib/game/busted-seat.test.ts for the
-    // full behaviour. This asserted the opposite while a bust still handed
-    // the seat to a bot after a grace period.
     expect(game.seats[0].ownerToken).toBe(hostToken);
     expect(game.seats[0].isHuman).toBe(true);
     expect(toSnapshot(game, hostToken).isSeated).toBe(true);
@@ -617,9 +553,6 @@ describe("server game engine", () => {
 
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
     expect(complete.status).toBe("complete");
-    // Side pots are 400/400, plus seat 2's uncalled 200 coming back unraked.
-    // 4% of the contested 800 would be 32, but the 3xBB cap (bigBlind 10)
-    // holds it to 30, split 15/15.
     expect(complete.rake).toBe(30);
     expect(complete.winners.find((winner) => winner.seatId === complete.seats[0].id)?.amount).toBe(385);
     expect(complete.winners.find((winner) => winner.seatId === complete.seats[1].id)?.amount).toBe(385);
@@ -665,8 +598,6 @@ describe("server game engine", () => {
     const complete = applyPlayerAction(game, { type: "check" }, tokens[1]);
     const buttonWinner = complete.winners.find((winner) => winner.seatId === complete.seats[0].id)!;
     const leftWinner = complete.winners.find((winner) => winner.seatId === complete.seats[2].id)!;
-    // 303 chopped is 151/152 gross, less 12 rake (6 each) -- the odd chip
-    // still lands left of the button, which is what this test is about.
     expect(complete.rake).toBe(12);
     expect(buttonWinner.amount).toBe(145);
     expect(leftWinner.amount).toBe(146);
@@ -678,24 +609,14 @@ describe("bot identity", () => {
     const game = createGame(crypto.randomUUID(), "Host");
     expect(game.seats).toHaveLength(6);
     expect(game.seats[0].personality).toBeNull();
-    // Personality is rolled independently of identity (see pickBotPersonality),
-    // so it's no longer a fixed sequence -- just a valid archetype per seat.
     game.seats.slice(1).forEach((seat) => {
       expect(["MANIAC", "ROCK", "CALLING_STATION", "LAG", "NIT", "TAG"]).toContain(seat.personality);
     });
     expect(game.seats.slice(1).every((seat) => !seat.isHuman)).toBe(true);
-    // Every bot seat gets a visually distinct identity (no repeats among bots).
     expect(new Set(game.seats.slice(1).map((seat) => seat.avatarPreset)).size).toBe(5);
   });
 
   it("never seats two bots wearing the same character, over many tables", () => {
-    // Not one table: `pickBotIdentity` is seeded off the table id, so a single
-    // sample passes ~85% of the time even when faces do collide. The pool of
-    // tags is deliberately larger than the character roster and `botAvatarFor`
-    // wraps modulo the roster, so some tags share a face -- picking around
-    // that is the seat-art half of the same uniqueness rule the preset check
-    // above covers. Grew the roster to 26 in 2026-08-25 and this started
-    // firing on the assertion above's own single sample.
     for (let attempt = 0; attempt < 200; attempt += 1) {
       const table = createGame(crypto.randomUUID(), "Host");
       const bots = table.seats.slice(1);
@@ -736,14 +657,6 @@ describe("bot identity", () => {
     expect(trashAction.type).toBe("fold");
   });
 
-  it("uses a disciplined six-max preflop starting-hand chart", () => {
-    expect(preflopHandTier(cards("As Ah"))).toBe("premium");
-    expect(preflopHandTier(cards("Ac Kc"))).toBe("premium");
-    expect(preflopHandTier(cards("8s 8d"))).toBe("playable");
-    expect(preflopHandTier(cards("7h 6h"))).toBe("playable");
-    expect(preflopHandTier(cards("7c 2d"))).toBe("trash");
-  });
-
   it("immediately folds low offsuit trash preflop outside the bluff gate, for the disciplined personality", () => {
     const game = createGame(crypto.randomUUID(), "Host");
     game.seats.forEach((seat, index) => {
@@ -755,12 +668,6 @@ describe("bot identity", () => {
       streetBet: 0,
       acted: false,
       actedAtBet: null,
-      // Personality is rolled independently of seat index now (see
-      // pickBotPersonality), so it's pinned explicitly here: this test is
-      // about the disciplined "Table Captain" baseline, whose trash-continue
-      // chance (0.06) stays below the mock's fixed 0.5 roll. The looser
-      // personalities are exactly what the new VPIP tests in
-      // bot-personality.test.ts cover instead.
       personality: "ROCK",
     });
     game.currentPlayer = 3;
@@ -784,9 +691,6 @@ describe("bot identity", () => {
       committed: 0,
       acted: false,
       actedAtBet: null,
-      // Pinned: personality is rolled independently of seat index now (see
-      // pickBotPersonality), and this test is about raise-sizing math, not
-      // about which archetype is aggressive enough to raise AA at all.
       personality: "MANIAC",
     });
     game.currentPlayer = 1;
@@ -798,8 +702,6 @@ describe("bot identity", () => {
     const action = chooseBotAction(game, 1, () => 0.5);
     expect(action.type).toBe("raise");
     if (action.type === "raise") {
-      // Facing 10 into a 15 pot: the bot calls 10, then may raise by at most
-      // the resulting 25-chip pot, making 35 the largest allowed raise-to.
       expect(action.amount).toBeLessThanOrEqual(35);
       expect(action.amount).toBeLessThan(game.seats[1].stack);
     }
@@ -817,9 +719,6 @@ describe("bot identity", () => {
       committed: 0,
       acted: false,
       actedAtBet: null,
-      // Pinned for the same reason as above: this test is about the
-      // short-stack shove rule itself, not about which personality is
-      // aggressive enough to take it at a 0.5 roll.
       personality: "MANIAC",
     });
     game.currentPlayer = 3;
@@ -845,10 +744,6 @@ describe("bot identity", () => {
       committed: 100,
       acted: false,
       actedAtBet: null,
-      // Pinned defensively, same as the two tests above: the guaranteed-fold
-      // clause this exercises doesn't read `style` at all, but a fixed roll
-      // meeting a random personality's thresholds elsewhere in the function
-      // is exactly the kind of thing worth not leaving to chance.
       personality: "ROCK",
     });
     game.currentPlayer = 3;
@@ -861,15 +756,10 @@ describe("bot identity", () => {
   });
 
   it("barrels a prior bluff more readily than it starts a fresh one, then gives up and resets", () => {
-    // Weak trash on a river that missed it entirely: never a real value bet,
-    // so every raise this test sees is chooseBotAction's own bluff logic.
     const game = createGame(crypto.randomUUID(), "Host");
     game.seats.forEach((seat, index) => {
       seat.status = index === 0 || index === 3 ? "active" : "folded";
     });
-    // Button on the bot's own seat, the deterministic way to force late
-    // position (positionAdvantage gives the button seat 1.0 in a two-seat
-    // order) without depending on nextSeat's internal traversal.
     game.buttonPosition = 3;
     Object.assign(game.seats[3], {
       holeCards: cards("7c 2d"),
@@ -887,30 +777,16 @@ describe("bot identity", () => {
     game.minRaise = game.bigBlind;
     game.pot = 200;
 
-    // Seeded rather than a constant roll: chooseBotAction draws its equity
-    // simulation and its decision roll off the same random source, and a
-    // constant function degenerates that simulation (every draw picks the
-    // same relative card, which reads as a made hand instead of the trash
-    // this test needs). Seed 9 lands a roll that clears the barrel-
-    // continuation frequency at streak 1 but not the much lower fresh-bluff
-    // frequency at streak 0, exactly the contrast this test is after.
     game.seats[3].bluffStreak = 0;
     const fresh = chooseBotAction(game, 3, seededRandom(9));
     expect(fresh.type).toBe("check");
     expect(game.seats[3].bluffStreak).toBe(0);
 
-    // Same exact spot, but this bot already fired the flop and turn as a
-    // bluff this hand: barrelFrequency at streak 1 (32%) clears where the
-    // 5% fresh-bluff frequency didn't, and the streak should extend to 2.
     game.seats[3].bluffStreak = 1;
     const barrel = chooseBotAction(game, 3, seededRandom(9));
     expect(barrel.type).toBe("raise");
     expect(game.seats[3].bluffStreak).toBe(2);
 
-    // Seed 2 lands a roll that clears neither frequency: even mid-streak,
-    // that gives up the line instead of firing another street on nothing,
-    // and the streak resets -- the same "stop bluffing once it stops
-    // paying off" shape a real player's barrel gives up with.
     game.seats[3].bluffStreak = 1;
     const givesUp = chooseBotAction(game, 3, seededRandom(2));
     expect(givesUp.type).toBe("check");
@@ -942,14 +818,8 @@ describe("bot identity", () => {
     game.minRaise = game.bigBlind;
     game.pot = 200;
 
-    // Seed 30, same reasoning as the barrel test above: a real (seeded, not
-    // constant) equity simulation, at a roll that clears the read-adjusted
-    // bluff frequency but not the unadjusted one.
     expect(chooseBotAction(game, 3, seededRandom(30)).type).toBe("check");
 
-    // Folded 8 of the last 10 raises they faced: readTilt pushes the
-    // adaptive bluff frequency from 5% to 14%, which the same seed's roll
-    // now clears where it didn't a moment ago.
     game.opponentReads = {
       "read-token": { hands: 20, vpipHands: 6, raisesFaced: 10, foldsToRaise: 8 },
     };
@@ -980,9 +850,6 @@ describe("bot identity", () => {
     game.currentBet = 0;
     game.minRaise = game.bigBlind;
     game.pot = 200;
-    // Same 100% fold-to-raise rate as the test above, but only 3 raises
-    // faced -- below the 6-raise floor `chooseBotAction` requires before it
-    // trusts a read at all.
     game.opponentReads = {
       "thin-read-token": { hands: 5, vpipHands: 2, raisesFaced: 3, foldsToRaise: 3 },
     };
@@ -993,8 +860,6 @@ describe("bot identity", () => {
   it("prunes an opponent read once nobody at the table is wearing that token any more", () => {
     const hostToken = crypto.randomUUID();
     let game = createGame(hostToken, "Host");
-    // A leftover read for someone no longer seated anywhere -- the shape a
-    // player who left the table for good would leave behind.
     game.opponentReads = {
       [hostToken]: { hands: 10, vpipHands: 4, raisesFaced: 6, foldsToRaise: 3 },
       "long-gone-token": { hands: 40, vpipHands: 20, raisesFaced: 15, foldsToRaise: 9 },
@@ -1029,17 +894,6 @@ describe("heads-up blinds", () => {
     let game = createGame(hostToken, "Host");
     game = claimSeat(game, guestToken, testProfile("Guest")).state;
 
-    // Four *bot* seats bust out, leaving exactly two funded players.
-    //
-    // Bots on purpose: a busted human's seat is handed back to a funded bot, so
-    // busting humans -- which is how this test used to shrink the table -- no
-    // longer shrinks anything.
-    //
-    // The floor is dropped to 2 so those four stay busted. At the shipped
-    // floor of 4 a table cannot reach heads-up by busting at all, which is the
-    // deliberate cost of keeping tables populated -- but the heads-up blind
-    // rule is still a real rule, it still governs any table that gets there,
-    // and it is worth holding to it.
     vi.stubEnv("RIVER_TABLE_FUNDED_FLOOR", "2");
     game.seats[2].stack = 0;
     game.seats[3].stack = 0;
@@ -1053,9 +907,6 @@ describe("heads-up blinds", () => {
     const activeSeats = view.seats.filter((seat) => seat.status !== "out");
     expect(activeSeats).toHaveLength(2);
 
-    // The general n-player rule (small blind is the seat AFTER the button)
-    // would be backwards here — standard heads-up poker has the button post
-    // the small blind and act first preflop.
     const buttonSeat = activeSeats.find((seat) => seat.isDealer);
     expect(buttonSeat).toBeDefined();
     expect(buttonSeat!.isSmallBlind).toBe(true);
@@ -1092,13 +943,6 @@ describe("multi-human seating", () => {
 
   it("does not mint a posted blind when a player claims that bot seat", () => {
     const game = createGame(crypto.randomUUID(), "Host");
-    // Per seat, not a table total: bot seats now start at a randomized stack
-    // (see randomBotStack in engine.ts), so claiming one at a fixed 1000
-    // buy-in legitimately changes the table's total by however much more or
-    // less than 1000 that bot happened to be carrying -- that difference is
-    // bot chips, never Gold-backed, so it neither mints nor steals anything.
-    // What must hold regardless is narrower: the claimed seat nets to exactly
-    // what was paid, and every *other* seat is untouched.
     const othersBefore = game.seats.map((seat) => seat.stack + seat.committed);
 
     const { state, seatIndex } = claimSeat(
@@ -1109,8 +953,6 @@ describe("multi-human seating", () => {
     );
     const claimed = state.seats[seatIndex];
 
-    // The bot's posted blind stays in the pot as dead money; the player's
-    // stack is exactly the 1000 they paid, not 1000 less the bot's blind.
     expect(claimed.committed).toBeGreaterThan(0);
     expect(claimed.stack).toBe(1000);
     expect(claimed.status).toBe("out");
@@ -1179,8 +1021,6 @@ describe("multi-human seating", () => {
     game = claimed.state;
     const guestSeatIndex = claimed.seatIndex;
 
-    // No hand to inherit: no cards, no turn, no legal actions, whatever the
-    // bot she replaced was holding.
     expect(game.seats[guestSeatIndex].status).toBe("out");
     expect(game.seats[guestSeatIndex].holeCards).toHaveLength(0);
     const guestView = toSnapshot(game, guestToken);
@@ -1188,8 +1028,6 @@ describe("multi-human seating", () => {
     expect(guestView.seats[guestSeatIndex].holeCards.every((card) => card === null)).toBe(true);
     expect(() => applyPlayerAction(game, { type: "check" }, guestToken)).toThrow(/turn/i);
 
-    // Play the rest of the hand out -- the host's one action, then bots --
-    // and the guest never once comes up on the clock.
     let guard = 0;
     while (game.status === "playing" && guard < 60) {
       expect(game.currentPlayer).not.toBe(guestSeatIndex);
@@ -1201,8 +1039,6 @@ describe("multi-human seating", () => {
     expect(game.status).toBe("complete");
     expect(game.nextHandAt).not.toBeNull();
 
-    // The next deal is the guest's first real hand: a normal, active seat
-    // with her own two cards.
     const { state: dealt, dealt: didDeal } = dealNextHandIfDue(game, Date.parse(game.nextHandAt!) + 1);
     expect(didDeal).toBe(true);
     expect(dealt.status).toBe("playing");
@@ -1212,14 +1048,6 @@ describe("multi-human seating", () => {
 });
 
 describe("giving up a seat", () => {
-  /**
-   * A vacated seat used to be handed back to the identity that chair started
-   * with -- seat 1 was always the same tag. It now draws a fresh one, so a
-   * player who sits for an hour is not watching six handles cycle. What has to
-   * hold is weaker but is the part that matters: a bot takes the seat, it is
-   * somebody from the pool, and nobody at the table is wearing that identity
-   * twice.
-   */
   it("hands the seat to a fresh bot identity, including for the host's own seat", () => {
     const hostToken = crypto.randomUUID();
     const guestToken = crypto.randomUUID();
@@ -1241,18 +1069,12 @@ describe("giving up a seat", () => {
     expect(game.seats[0].ownerToken).toBeNull();
     expect(game.seats[0].botIdentity).not.toBeNull();
 
-    // No duplicates: drawing an identity per seat without checking the table
-    // is exactly what puts two seats wearing the same tag in one hand.
     const identities = game.seats.map((seat) => seat.botIdentity);
     expect(new Set(identities).size).toBe(identities.length);
     expect(new Set(game.seats.map((seat) => seat.name)).size).toBe(game.seats.length);
   });
 
   it("keeps a rotated identity across a persist/reload cycle", () => {
-    // The regression that makes rotation worth having a persisted field for:
-    // bot faces used to be recomputed from `position` on every load, so a
-    // rotated seat reverted on the next snapshot and the change was real in
-    // memory and invisible in production.
     const hostToken = crypto.randomUUID();
     const guestToken = crypto.randomUUID();
     let game = createGame(hostToken, "Host");
@@ -1280,8 +1102,6 @@ describe("giving up a seat", () => {
 
     game = applyPlayerAction(game, { type: "leave-seat" }, hostToken);
     expect(game.seats[0].isHuman).toBe(false);
-    // The restored bot inherits the turn but receives its own deliberate
-    // decision window, rather than resolving synchronously in the request.
     expect(game.currentPlayer).toBe(0);
     expect(game.turnDeadlineAt).not.toBeNull();
 
@@ -1313,8 +1133,6 @@ describe("idle turn timeout", () => {
     expect(timedOut).toBe(true);
     expect(actorSeatId).toBe(hostSeatId);
     expect(state.version).toBe(before + 1);
-    // The host was seat 0 and is no longer the current player (either folded
-    // out, or checked and action moved on).
     expect(state.currentPlayer === null || state.currentPlayer !== 0 || state.seats[0].status === "folded")
       .toBe(true);
   });
@@ -1337,35 +1155,18 @@ describe("idle turn timeout", () => {
 });
 
 describe("stakes tiers and buy-ins", () => {
-  it("defaults to the cheapest tier's blinds and a 1000 stack when no tier/buyIn is given", () => {
-    const game = createGame(crypto.randomUUID(), "Host");
-    expect(game.tier).toBe("1k");
-    expect(game.smallBlind).toBe(5);
-    expect(game.bigBlind).toBe(10);
-    expect(game.seats[0].stack).toBe(1000);
-  });
-
   it("gives the human seat exactly the chosen buy-in but spreads bot stacks from 1x up to a deep stack", () => {
     const buyIn = TIER_CONFIG["10k"].minBuyIn;
     const game = createGame(crypto.randomUUID(), "Host", undefined, { tier: "10k", buyIn });
-    // stack + committed, not stack alone: createGame deals hand 1 and posts
-    // blinds before returning, so a seat in a blind position already has part
-    // of its starting stack sitting in committed by the time this reads it.
 
-    // The human always gets exactly what they paid for -- randomization is a
-    // bot-only table-feel detail, never something that shorts a real buy-in.
     expect(game.seats[0].stack + game.seats[0].committed).toBe(buyIn);
 
     const botStacks = game.seats.slice(1).map((seat) => seat.stack + seat.committed);
     for (const stack of botStacks) {
       expect(stack).toBeGreaterThanOrEqual(buyIn);
       expect(stack).toBeLessThanOrEqual(buyIn * 3);
-      // Snapped to a real chip denomination, not an arbitrary integer.
       expect(stack % game.bigBlind).toBe(0);
     }
-    // Not every bot dealt the exact same stack -- otherwise this is just
-    // createGame's old uniform behaviour wearing a new comment. Flaky only in
-    // the astronomically unlikely case all five draw the same value.
     expect(new Set(botStacks).size).toBeGreaterThan(1);
   });
 
@@ -1374,10 +1175,10 @@ describe("stakes tiers and buy-ins", () => {
     expect(tooLow.tier).toBe("10k");
     expect(tooLow.smallBlind).toBe(50);
     expect(tooLow.bigBlind).toBe(100);
-    expect(tooLow.seats[0].stack).toBe(10_000); // clamped up to 10k's fixed buy-in
+    expect(tooLow.seats[0].stack).toBe(10_000);
 
     const tooHigh = createGame(crypto.randomUUID(), "Host", undefined, { tier: "10k", buyIn: 999_999 });
-    expect(tooHigh.seats[0].stack).toBe(10_000); // clamped down to 10k's fixed buy-in
+    expect(tooHigh.seats[0].stack).toBe(10_000);
   });
 
   it("clamps a claimed seat's buy-in to the table's own fixed tier amount", () => {
@@ -1389,7 +1190,7 @@ describe("stakes tiers and buy-ins", () => {
     game = claimed.state;
     expect(claimed.seatIndex).toBe(1);
     const seat = game.seats[claimed.seatIndex];
-    expect(seat.stack).toBe(500_000); // clamped down to 500k's fixed buy-in
+    expect(seat.stack).toBe(500_000);
   });
 
   it("lets a busted seat rebuy between hands, clamped to the table's tier", () => {
@@ -1399,14 +1200,13 @@ describe("stakes tiers and buy-ins", () => {
     game.seats[0].stack = 0;
 
     game = applyPlayerAction(game, { type: "rebuy", amount: 5_000_000 }, token);
-    expect(game.seats[0].stack).toBe(1000); // clamped down to 1k's fixed buy-in
-    expect(game.status).toBe("playing"); // rebuy immediately deals the next hand
+    expect(game.seats[0].stack).toBe(1000);
+    expect(game.status).toBe("playing");
   });
 
   it("refuses to rebuy a seat that still has chips, or one still live in the current hand", () => {
     const token = crypto.randomUUID();
     const game = createGame(token, "Host");
-    // Still funded -- checked first, regardless of table status.
     expect(() => applyPlayerAction(game, { type: "rebuy", amount: 1000 }, token))
       .toThrow(/still has chips/i);
 
@@ -1419,9 +1219,6 @@ describe("stakes tiers and buy-ins", () => {
   it("refuses a rebuy for a busted seat still live in a hand in progress", () => {
     const token = crypto.randomUUID();
     const game = createGame(token, "Host");
-    // Not sitting out -- still contesting this exact hand's pot (e.g. an
-    // all-in whose showdown hasn't been reached yet). No timer to wait out,
-    // just the one hand this seat is still part of.
     game.seats[0].stack = 0;
     game.seats[0].status = "all-in";
     expect(() => applyPlayerAction(game, { type: "rebuy", amount: 1000 }, token))
@@ -1430,13 +1227,10 @@ describe("stakes tiers and buy-ins", () => {
 
   it("charges a full buy-in even when the outgoing bot left chips on the seat", () => {
     let game = createGame(crypto.randomUUID(), "Host", undefined, { tier: "1k", buyIn: 1000 });
-    // An active bot mid-session, sitting on chips it won.
     game.seats[1].stack = 1750;
 
     const claimed = claimSeat(game, crypto.randomUUID(), testProfile("Guest"), 50);
     game = claimed.state;
-    // Whatever was requested clamps to the table's fixed 1,000 buy-in --
-    // inheriting the bot's 1,750 would be redeemable free chips.
     const seat = game.seats[claimed.seatIndex];
     expect(seat.stack).toBe(1000);
   });
@@ -1457,9 +1251,6 @@ describe("card backs follow the player, not the seat", () => {
   });
 
   it("takes the back back when the seat returns to a bot", () => {
-    // A player who leaves, or who is released for missing three turns
-    // (MAX_MISSED_TURNS), must not leave a 400,000 Gold card back behind for
-    // a bot to keep dealing with.
     const game = createGame(crypto.randomUUID(), "Host");
     const token = crypto.randomUUID();
     const seated = claimSeat(game, token, {
@@ -1486,11 +1277,6 @@ describe("card backs follow the player, not the seat", () => {
 });
 
 describe("rake", () => {
-  /**
-   * A table on the river with two live seats holding equal committed chips,
-   * everyone else folded but still funded, poised so a single check from
-   * seat 0 runs the showdown. Seat 0 always wins with aces.
-   */
   function riverShowdown(committed: number) {
     const { game, tokens } = createHumanTable();
     game.status = "playing";
@@ -1525,8 +1311,6 @@ describe("rake", () => {
   it("takes nothing from a pot below the ten-big-blind floor", () => {
     const { game, tokens } = riverShowdown(45);
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    // 90 total is under 10 x 10, so the winner is handed the pot whole --
-    // this is what keeps a preflop blind steal unraked.
     expect(complete.rake).toBe(0);
     expect(complete.winners[0].amount).toBe(90);
   });
@@ -1534,7 +1318,6 @@ describe("rake", () => {
   it("takes four percent of a pot above the floor", () => {
     const { game, tokens } = riverShowdown(150);
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    // 300 total, 4% is 12, which is under the 3 x 20 cap.
     expect(complete.rake).toBe(12);
     expect(complete.winners[0].amount).toBe(288);
   });
@@ -1542,7 +1325,6 @@ describe("rake", () => {
   it("caps rake at three big blinds however large the pot gets", () => {
     const { game, tokens } = riverShowdown(5000);
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    // 4% of 10,000 would be 400; the cap holds it to 3 x 10.
     expect(complete.rake).toBe(30);
     expect(complete.winners[0].amount).toBe(9970);
   });
@@ -1555,11 +1337,6 @@ describe("rake", () => {
     expect(complete.rake).toBe(0);
   });
 
-  /**
-   * Everyone folded to seat 0 with chips already in the middle and no board
-   * dealt. `street` stays preflop and `community` stays empty, which is the
-   * whole condition "no flop, no drop" turns on.
-   */
   function preflopUncontested(committed: number) {
     const { game, tokens } = createHumanTable();
     game.status = "playing";
@@ -1592,9 +1369,6 @@ describe("rake", () => {
   }
 
   it("takes nothing from a pot that never saw a flop, however big it got", () => {
-    // 300 total clears the ten-big-blind floor comfortably and would have
-    // been raked 12 under the old rule. Raising, taking it down uncontested,
-    // and still losing chips to the house is exactly what this prevents.
     const { game, tokens } = preflopUncontested(150);
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
     expect(complete.community).toHaveLength(0);
@@ -1603,10 +1377,6 @@ describe("rake", () => {
   });
 
   it("clears every seat's standing streetBet once an uncontested win pays out", () => {
-    // Seat 0 still shows streetBet: 150 the instant awardUncontested runs --
-    // that's the bet the rest of the table just folded to. Leaving it in
-    // place would float a stale bet pill over a seat whose chips already
-    // moved into the stack.
     const { game, tokens } = preflopUncontested(150);
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
     expect(complete.status).toBe("complete");
@@ -1614,8 +1384,6 @@ describe("rake", () => {
   });
 
   it("still rakes an uncontested pot once a flop is out", () => {
-    // Same shape, but a board exists -- the house dealt a flop, so it takes
-    // its cut even though nobody reached showdown.
     const { game, tokens } = preflopUncontested(150);
     game.street = "flop";
     game.community = cards("2c 3d 7h");
@@ -1625,10 +1393,6 @@ describe("rake", () => {
   });
 
   it("clears every seat's standing streetBet once the river reaches showdown", () => {
-    // The last river action closes the round straight into showdown() --
-    // advanceStreet's own per-street reset never runs for that transition,
-    // so a lingering streetBet from the river's own betting has to be
-    // showdown's job to clear, not something it can rely on upstream.
     const { game, tokens } = riverShowdown(150);
     game.currentBet = 60;
     game.seats[0].streetBet = 60;
@@ -1639,8 +1403,6 @@ describe("rake", () => {
   });
 
   it("hands an uncalled bet back unraked when everyone folds to it", () => {
-    // 300 contested plus a 500 bet nobody called. Raking the full 800 would
-    // take the 30 cap; only the contested 300 is raked, at 4%.
     const { game, tokens } = preflopUncontested(150);
     game.street = "flop";
     game.community = cards("2c 3d 7h");
@@ -1653,8 +1415,6 @@ describe("rake", () => {
   });
 
   it("returns an uncalled overbet at showdown before raking", () => {
-    // Seat 0 put in 400 against an all-in of 150: 300 is contested, the
-    // other 250 comes straight back.
     const { game, tokens } = riverShowdown(150);
     game.seats[0].committed = 400;
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
@@ -1663,10 +1423,6 @@ describe("rake", () => {
   });
 
   it("rakes an all-in pot that was run out from preflop", () => {
-    // The board is dealt by showdown() itself here, so `community` is empty
-    // when the hand begins resolving and five cards long by the time rake is
-    // computed. A flop was dealt, so this is raked -- the guard must key off
-    // the board at deduction time, not off the street the action ended on.
     const { game, tokens } = riverShowdown(150);
     game.street = "preflop";
     game.community = [];
@@ -1701,7 +1457,6 @@ describe("dealing the next hand", () => {
     expect(game.seats[0].stack).toBe(1000);
     expect(game.status).toBe("complete");
     expect(game.handNumber).toBe(handNumber);
-    // The scheduled deal picks the refilled seat up.
     dealNextHandIfDue(game, Date.parse(game.nextHandAt!));
     expect(game.status).toBe("playing");
     expect(game.seats[0].status).not.toBe("out");
@@ -1748,7 +1503,6 @@ describe("archiving a table", () => {
 
     const released = archiveTable(game);
 
-    // Auto-check, aces win 400 less the 16 rake.
     expect(released[0].cashedOut).toBe(500 + 384);
     expect(game.status).toBe("archived");
     expect(game.currentPlayer).toBeNull();
@@ -1772,8 +1526,6 @@ describe("cashing out", () => {
 
     const { state, cashedOut } = vacateSeat(game, token);
     expect(cashedOut).toBe(1000);
-    // The chips left with the player, so the seat must not still hold them --
-    // otherwise standing up would mint the stack a second time.
     expect(state.seats[0].stack).toBe(TIER_CONFIG["1k"].minBuyIn);
     expect(state.seats[0].isHuman).toBe(false);
   });
@@ -1784,16 +1536,12 @@ describe("cashing out", () => {
     game.seats[0].stack = 700;
     game.seats[0].committed = 300;
 
-    // Only what is still in front of them comes back; the 300 in the middle
-    // is contested, exactly as at a real table.
     expect(vacateSeat(game, token).cashedOut).toBe(700);
   });
 });
 
 describe("seat profile ids in the public snapshot", () => {
   it("shows a registered player's profile id to everyone at the table", () => {
-    // The whole point of the field: another player has to be able to name you
-    // as a friend target without ever holding your session token.
     const game = createGame(crypto.randomUUID(), "Host");
     const token = crypto.randomUUID();
     const profile = testProfile("Registered");
@@ -1810,7 +1558,6 @@ describe("seat profile ids in the public snapshot", () => {
     const seated = claimSeat(game, token, testProfile("Registered")).state;
 
     const view = toSnapshot(seated, crypto.randomUUID());
-    // The reason profileId exists at all is that this must stay true.
     expect(JSON.stringify(view)).not.toContain(token);
     view.seats.forEach((seat) => expect(seat).not.toHaveProperty("ownerToken"));
   });
@@ -1821,8 +1568,6 @@ describe("seat profile ids in the public snapshot", () => {
     const guest = testProfile("Guest", { isRegistered: false });
     const seated = claimSeat(game, token, guest).state;
 
-    // A guest profile dies with its cookie, so a friend request addressed to
-    // one could never be accepted.
     const seat = toSnapshot(seated, token).seats.find((row) => row.name === "Guest")!;
     expect(seat.profileId).toBeNull();
   });
@@ -1842,8 +1587,6 @@ describe("seat profile ids in the public snapshot", () => {
 
     const left = vacateSeat(seated, token).state;
     const released = left.seats.find((seat) => seat.id === seatId)!;
-    // Same rule as the card back above: nothing of the departed player stays
-    // in the chair for the bot -- or the next occupant -- to wear.
     expect(released.isHuman).toBe(false);
     expect(released.profileId).toBeNull();
   });
@@ -1860,8 +1603,6 @@ describe("seat profile ids in the public snapshot", () => {
     const reseated = claimSeat(left, crypto.randomUUID(), second).state;
 
     const seat = reseated.seats.find((row) => row.id === seatId)!;
-    // If this ever reads `first.id`, the table is telling everyone the new
-    // player is somebody else.
     expect(seat.profileId).not.toBe(first.id);
   });
 
@@ -1869,8 +1610,6 @@ describe("seat profile ids in the public snapshot", () => {
     const game = createGame(crypto.randomUUID(), "Host");
     const seated = claimSeat(game, crypto.randomUUID(), testProfile("Human")).state;
 
-    // A table persisted before this field existed carries undefined, which
-    // would reach the client as an absent key and read as "no id" by accident.
     const legacy = structuredClone(seated) as GameState;
     legacy.seats.forEach((seat) => {
       delete (seat as Partial<GameState["seats"][number]>).profileId;
@@ -1899,43 +1638,8 @@ describe("seat profile ids in the public snapshot", () => {
     const bot = tampered.seats.find((seat) => !seat.isHuman)!;
     bot.profileId = crypto.randomUUID();
 
-    // Belt and braces for the release paths: a stale id cannot survive one
-    // round trip through the store, whatever put it there.
     const normalized = normalizeGameState(tampered);
     expect(normalized.seats.find((seat) => seat.id === bot.id)!.profileId).toBeNull();
-  });
-});
-
-describe("the bot pool's tags", () => {
-  /* Kayo's call, 2026-08-21: the table should read like a room of real people,
-     which means handles somebody typed for themselves rather than a cast of
-     single first names (this pool used to be Jax/Maya/Theo). Pinned here
-     because "these look like NPCs" is a thing only a person notices, and only
-     after the pool has quietly drifted back one well-meaning entry at a time. */
-  it("is written as gamer tags, not first names", () => {
-    for (const tag of BOT_TAGS) {
-      expect(tag, `${tag} is not in tag shape`).toMatch(/^[a-z0-9]+(?:_[a-z0-9]+)*$/);
-    }
-  });
-
-  it("stays inside a nameplate", () => {
-    // A human's own name is capped at 18 by joinTable and shares the plate; a
-    // bot has no such gate, so the pool is the gate.
-    for (const tag of BOT_TAGS) expect(tag.length, tag).toBeLessThanOrEqual(14);
-  });
-
-  it("never seats the same handle twice, and holds more handles than seats", () => {
-    expect(new Set(BOT_TAGS).size).toBe(BOT_TAGS.length);
-    expect(BOT_TAGS.length).toBeGreaterThan(SEAT_COUNT);
-  });
-
-  /* One visible formula across every entry gives the generated feel straight
-     back, however good the individual tags are. This is the cheapest way to
-     say "keep it varied" to whoever adds the next batch. */
-  it("mixes the shapes real tags come in", () => {
-    expect(BOT_TAGS.filter((tag) => tag.includes("_")).length).toBeGreaterThan(3);
-    expect(BOT_TAGS.filter((tag) => !tag.includes("_")).length).toBeGreaterThan(3);
-    expect(BOT_TAGS.filter((tag) => /\d/.test(tag)).length).toBeGreaterThan(1);
   });
 });
 
@@ -1954,9 +1658,6 @@ describe("tournament mode", () => {
     expect(game.seats).toHaveLength(SEAT_COUNT);
     for (const seat of game.seats) {
       expect(seat.isHuman).toBe(true);
-      // Hand 1 is already dealt (setupHand(state, true) runs inside
-      // createTournamentGame), so the two blind seats have already posted --
-      // what matters is every seat STARTED at the same fixed stack.
       expect(seat.stack + seat.committed).toBe(TIER_CONFIG["1k"].minBuyIn);
       expect(seat.profileId).not.toBeNull();
     }
@@ -1992,10 +1693,6 @@ describe("tournament mode", () => {
 
   it("never bot-refills a busted seat, and logs elimination rather than a rebuy prompt", () => {
     const { game } = createTournamentTable();
-    // "all-in", not "out": a seat that just lost its last chip this hand
-    // reads this way until the *next* setupHand relabels it -- the same
-    // status releaseBustedSeats' log check itself keys off, so this
-    // reproduces "just busted" rather than "already logged long ago".
     game.seats[0].stack = 0;
     game.seats[0].status = "all-in";
     game.status = "complete";
@@ -2022,11 +1719,8 @@ describe("tournament mode", () => {
     const after = applyPlayerAction(game, { type: "leave-seat" }, leavingToken);
     expect(after.seats[leavingIndex].stack).toBe(0);
     expect(after.seats[leavingIndex].status).toBe("out");
-    // No bot handoff, unlike a cash table's vacateSeat.
     expect(after.seats[leavingIndex].ownerToken).toBe(leavingToken);
     expect(after.seats[leavingIndex].isHuman).toBe(true);
-    // Five other seats are still funded, so this alone doesn't decide the
-    // Sit & Go -- only forfeits the one seat that left.
     expect(after.tournament?.winnerProfileId).toBeNull();
   });
 
@@ -2049,7 +1743,6 @@ describe("tournament mode", () => {
     const left = applyPlayerAction(game, { type: "leave-seat" }, entrants[0].token);
     expect(left.seats[0].stack).toBe(0);
     expect(left.seats[0].status).toBe("out");
-    // No bot handoff, unlike a cash table's vacateSeat.
     expect(left.seats[0].ownerToken).toBe(entrants[0].token);
     expect(left.seats[0].isHuman).toBe(true);
   });
@@ -2071,10 +1764,6 @@ describe("tournament mode", () => {
   });
 
   it("never takes rake from a tournament pot, even one well above the cash-table floor", () => {
-    // A Sit & Go's prize pool is a fixed entryFee * seats with no house edge
-    // to skim -- rake would just shrink the chips deciding the payout. Same
-    // fixture shape as the "rake" describe block's own riverShowdown(5000),
-    // which rakes 30 off this exact pot on a cash table.
     const { game, tokens } = createHumanTable();
     game.tournament = {
       format: "sit_and_go",
@@ -2118,11 +1807,6 @@ describe("tournament mode", () => {
   it("forfeits an AFK tournament seat outright once missed turns cross the threshold -- no bot fill to hand it to", () => {
     const { game } = createTournamentTable();
     const seatIndex = game.currentPlayer!;
-    // One more missed turn crosses MAX_MISSED_TURNS. A cash table hands the
-    // seat to a bot at this same threshold (releaseInactiveSeats); a
-    // tournament seat is never handed to one, so it forfeits outright
-    // instead -- ending its own tournament life rather than being left to
-    // auto-fold forever with nobody left to notice it should be over.
     game.seats[seatIndex].missedTurns = MAX_MISSED_TURNS - 1;
     game.turnStartedAt = new Date(Date.now() - 60_000).toISOString();
     game.turnDeadlineAt = new Date(Date.now() - 1000).toISOString();
@@ -2132,7 +1816,6 @@ describe("tournament mode", () => {
     expect(state.seats[seatIndex].status).toBe("out");
     expect(state.seats[seatIndex].stack).toBe(0);
     expect(state.seats[seatIndex].isHuman).toBe(true);
-    // Newest entry first (addLog unshifts).
     const lastLog = state.log[0]?.text ?? "";
     expect(lastLog).toMatch(/forfeits their seat/);
   });

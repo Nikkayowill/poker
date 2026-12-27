@@ -11,15 +11,7 @@ const GUEST_MESSAGE = "Create an account to manage blocked players.";
 
 const bodySchema = z.object({ profileId: z.string().uuid() });
 
-/**
- * Blocks a player.
- *
- * More than an insert: the store also drops any friendship and cancels live
- * requests in both directions. Unlike a friend request this does not verify
- * the target exists first -- blocking is one-sided and needs no consent, and
- * a lookup here would hand back exactly the enumeration oracle the request
- * route is rate-limited to deny.
- */
+/** Does not check that the target exists: that lookup would be an enumeration oracle. */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "friends:block", 30, 60 * 1000);
   if (limited) return limited;
@@ -44,7 +36,6 @@ export async function POST(request: NextRequest) {
   }
 }
 
-/** Lifts a block. Does not restore the friendship it tore down. */
 export async function DELETE(request: NextRequest) {
   const limited = await enforceRateLimit(request, "friends:block", 30, 60 * 1000);
   if (limited) return limited;

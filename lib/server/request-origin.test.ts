@@ -36,16 +36,7 @@ describe("cross-origin mutation guard", () => {
     expect(isCrossOriginMutation(request("POST"))).toBe(false);
   });
 
-  /**
-   * The host the browser addressed decides this, not the framework's own view
-   * of the URL. Next's dev server reports `http://localhost:<port>` as
-   * nextUrl.origin whatever host the request arrived on, so comparing against
-   * that rejected every same-origin write made over 127.0.0.1 -- which is the
-   * address playwright.config.ts uses, so no E2E spec could sign in.
-   */
   it("trusts the host the browser actually addressed", () => {
-    // What `next dev --hostname 127.0.0.1` produces: nextUrl normalised to
-    // localhost, Host carrying the address the browser really used.
     expect(isCrossOriginMutation(request(
       "POST",
       "http://127.0.0.1:3107",
@@ -81,8 +72,6 @@ describe("cross-origin mutation guard", () => {
   });
 
   it("takes the proxy hop nearest this server, not the caller's own claim", () => {
-    // A caller-supplied x-forwarded-host with the real one appended after it.
-    // Reading the first entry would let that caller name its own origin.
     expect(isCrossOriginMutation(request("POST", "https://attacker.example", undefined, {
       "x-forwarded-host": "attacker.example, www.stackchips.app",
       "x-forwarded-proto": "https, https",

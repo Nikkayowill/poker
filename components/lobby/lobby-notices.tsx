@@ -5,14 +5,6 @@ import { CHEAPEST_TIER, TIER_CONFIG } from "@/lib/game/tiers";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 
-/**
- * The four status notices that sit above the lobby's own hero content --
- * a cash-out receipt, a one-line auth confirmation, the guest "save your
- * progress" upsell, and the below-the-minimum top-up offer. Byte-for-byte
- * duplicated between lobby.tsx's desktop render and mobile-shell.tsx's
- * PlayPane before this was pulled out; both render it identically, so this
- * is the only copy of the markup either needs to agree with.
- */
 export function LobbyNotices({
   loading,
   cashOutNotice,
@@ -25,7 +17,6 @@ export function LobbyNotices({
   needsTopUp,
   onClaimBackstop,
 }: {
-  /** Disables the top-up button while a request the pane is already tracking is in flight. */
   loading: boolean;
   cashOutNotice: number | null;
   onDismissCashOut: () => void;
@@ -89,10 +80,6 @@ export function LobbyNotices({
           <button type="button" className="secondary-action" disabled={loading} onClick={() => { selectSound(); onClaimBackstop(); }}>
             Claim a top-up
           </button>
-          {/* The button above is the one-time backstop grant specifically --
-              this points at every other free source (missions, the daily
-              streak, rewarded ads) for whenever the backstop itself is on
-              cooldown or already spent. */}
           <GoldShortfallHint needed={TIER_CONFIG[CHEAPEST_TIER].minBuyIn} compact />
         </div>
       )}

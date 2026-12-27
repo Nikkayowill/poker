@@ -12,35 +12,12 @@ import { awardCosmetic } from "./cosmetics-store";
 import { createNotification } from "./notifications-store";
 import { creditGoldByProfile } from "./profile-store";
 import { getProgression } from "./progression-store";
-import { getPlayerStanding, type PlayerStats } from "./stats-store";
+import { getLifetimeStats, type PlayerStats } from "./stats-store";
 import { adminClient } from "./supabase-admin";
 import { createTtlCache } from "./ttl-cache";
 
-/**
- * Achievements: permanent, one-time Gold and cosmetic rewards for lifetime
- * milestones, covering hands played, hands won, net profit, biggest pot,
- * chips won, duels won, brain games completed, and rank reached. Unlike
- * missions, nothing here has a period: a tier crossed stays crossed, and
- * there is no reset.
- *
- * This module is the only thing that calls apply_achievement_counter and
- * grant_achievement_reward, the same "one funnel" shape lib/server/
- * mission-store.ts keeps for its own RPCs.
- */
+// Memory-mode copy of the catalog seeded by the achievements migrations; Postgres reads its own table.
 
-// ---- catalog ----------------------------------------------------------
-//
-// Mirrors the seed insert in supabase/migrations/20260820184604_achievements.sql.
-// Real Postgres reads its own achievement_definitions table; this is the
-// memory-mode fallback, kept in step with the migration by hand, the same
-// duplication every memory-mode store here carries against its own table's
-// defaults.
-
-// Tier-2/3 reward amounts were bumped in supabase/migrations/
-// 20260820184815_mission_achievement_reward_bumps.sql, tier 1 left as-is
-// since it's already an onboarding-speed reward. Keep this array matching
-// that migration's UPDATE statements exactly. Lifetime ceiling across the
-// whole 24-achievement catalog is roughly 331,000 Gold.
 const DEFAULT_DEFINITIONS: AchievementDefinition[] = [
   { code: "hands_played_100", category: "hands_played", tier: 1, sourceKind: "stat", metric: "hands_played", threshold: 100, rewardGold: 300, rewardCosmeticId: null, title: "Ante Up", description: "Play 100 hands.", sortOrder: 11 },
   { code: "hands_played_1000", category: "hands_played", tier: 2, sourceKind: "stat", metric: "hands_played", threshold: 1000, rewardGold: 3000, rewardCosmeticId: "back-riverwood", title: "Regular", description: "Play 1,000 hands in this room.", sortOrder: 12 },
@@ -55,9 +32,6 @@ const DEFAULT_DEFINITIONS: AchievementDefinition[] = [
   { code: "net_profit_1m", category: "net_profit", tier: 3, sourceKind: "stat", metric: "net_profit", threshold: 1000000, rewardGold: 50000, rewardCosmeticId: null, title: "High Roller", description: "Reach 1,000,000 lifetime net profit.", sortOrder: 33 },
 
   { code: "biggest_pot_10k", category: "biggest_pot_won", tier: 1, sourceKind: "stat", metric: "biggest_pot_won", threshold: 10000, rewardGold: 500, rewardCosmeticId: null, title: "Nice Pot", description: "Win a single pot of 10,000 chips or more.", sortOrder: 41 },
-  // rewardCosmeticId was "avatar-housename" until the illustrated 2D avatar
-  // roster it named was retired in favor of the seat-art-backed catalog.
-  // Gold-only until a replacement cosmetic exists to name this tier after.
   { code: "biggest_pot_50k", category: "biggest_pot_won", tier: 2, sourceKind: "stat", metric: "biggest_pot_won", threshold: 50000, rewardGold: 6000, rewardCosmeticId: null, title: "House Name", description: "Win a single high-stakes pot of 50,000 chips or more.", sortOrder: 42 },
   { code: "biggest_pot_250k", category: "biggest_pot_won", tier: 3, sourceKind: "stat", metric: "biggest_pot_won", threshold: 250000, rewardGold: 50000, rewardCosmeticId: null, title: "The Big One", description: "Win a single pot of 250,000 chips or more.", sortOrder: 43 },
 
@@ -76,20 +50,7 @@ const DEFAULT_DEFINITIONS: AchievementDefinition[] = [
   { code: "level_10", category: "levels_gained", tier: 1, sourceKind: "live", metric: "rank_tier", threshold: 2, rewardGold: 500, rewardCosmeticId: null, title: "On The Board", description: "Reach Silver tier.", sortOrder: 81 },
   { code: "level_25", category: "levels_gained", tier: 2, sourceKind: "live", metric: "rank_tier", threshold: 4, rewardGold: 5000, rewardCosmeticId: null, title: "Made Man", description: "Reach Emerald tier.", sortOrder: 82 },
   { code: "level_50", category: "levels_gained", tier: 3, sourceKind: "live", metric: "rank_tier", threshold: 6, rewardGold: 40000, rewardCosmeticId: null, title: "Legend Of The Room", description: "Reach Master tier.", sortOrder: 83 },
-
-  // The "museum_secrets_1" ("Ray's Best Friend") achievement that used to sit
-  // here was removed along with Ray's Museum -- the feature that fed its
-  // counter no longer exists. Its row may still exist in a deployed
-  // achievement_definitions table (supabase/migrations/
-  // 20260905022110_stackacres_museum_secrets.sql) since removing it there is
-  // a migration change, out of scope here -- see this repo's CLAUDE.md on
-  // migrations shipping separately from code.
 ];
-
-// ---- memory-mode mirror -------------------------------------------------
-//
-// Twin branches, same as every other store here. globalThis so the maps
-// survive Next.js' dev-mode module reloads.
 
 declare global {
   var __riverRoomAchievementCounters: Map<string, number> | undefined;
@@ -101,7 +62,6 @@ globalThis.__riverRoomAchievementCounters = memoryCounters;
 const memoryGrants = globalThis.__riverRoomAchievementGrants ?? new Map<string, string>();
 globalThis.__riverRoomAchievementGrants = memoryGrants;
 
-/** Test-only reset. */
 export function __resetAchievementMemory(): void {
   memoryCounters.clear();
   memoryGrants.clear();
@@ -114,8 +74,6 @@ function counterKey(profileId: string, metric: string): string {
 function grantKey(profileId: string, code: string): string {
   return `${profileId}:${code}`;
 }
-
-// ---- catalog reads --------------------------------------------------------
 
 const CATALOG_CACHE_MS = 2 * 60 * 1000;
 const catalogCache = createTtlCache<AchievementDefinition[]>(CATALOG_CACHE_MS);
@@ -155,22 +113,11 @@ async function loadCatalog(now: number): Promise<AchievementDefinition[]> {
   return rows;
 }
 
-/** The catalog title for one achievement code, or null if it doesn't (or no
- * longer does) exist. Reads through loadCatalog's cache rather than a second
- * copy of the titles; used by badge-store.ts to label an
- * 'achievement-<code>' profile_badges row. */
 export async function achievementTitle(code: string, now: Date = new Date()): Promise<string | null> {
   const catalog = await loadCatalog(now.getTime());
   return catalog.find((definition) => definition.code === code)?.title ?? null;
 }
 
-// ---- per-player reads -----------------------------------------------------
-
-/** Every achievement this profile has already been granted, code -> awardedAt ISO.
- * Exported for lib/server/badge-store.ts's memory-mode branch: memory mode has
- * no profile_badges table to mirror (see stats-store.ts's rollover comment for
- * the season-badge half of that gap), so a memory-mode badge readout is built
- * from this instead of a second grants map. */
 export async function grantedCodes(profileId: string): Promise<Map<string, string>> {
   const supabase = adminClient();
   if (!supabase) {
@@ -189,7 +136,6 @@ export async function grantedCodes(profileId: string): Promise<Map<string, strin
   return new Map((data ?? []).map((row) => [String(row.achievement_code), String(row.awarded_at)]));
 }
 
-/** Lifetime counter values for exactly the metrics asked for. */
 async function readCounters(profileId: string, metrics: string[]): Promise<Map<string, number>> {
   const result = new Map<string, number>();
   if (metrics.length === 0) return result;
@@ -213,21 +159,20 @@ async function readCounters(profileId: string, metrics: string[]): Promise<Map<s
   return result;
 }
 
-/** What this profile currently stands at against one definition's metric. */
 function currentValueFor(
   definition: AchievementDefinition,
-  standing: { stats: PlayerStats } | null,
+  stats: PlayerStats | null,
   tier: number | null,
   counters: Map<string, number>,
 ): number {
   if (definition.sourceKind === "stat") {
-    if (!standing) return 0;
+    if (!stats) return 0;
     switch (definition.metric) {
-      case "hands_played": return standing.stats.handsPlayed;
-      case "hands_won": return standing.stats.handsWon;
-      case "net_profit": return standing.stats.netProfit;
-      case "biggest_pot_won": return standing.stats.biggestPotWon;
-      case "total_chips_won": return standing.stats.totalChipsWon;
+      case "hands_played": return stats.handsPlayed;
+      case "hands_won": return stats.handsWon;
+      case "net_profit": return stats.netProfit;
+      case "biggest_pot_won": return stats.biggestPotWon;
+      case "total_chips_won": return stats.totalChipsWon;
       default: return 0;
     }
   }
@@ -235,33 +180,31 @@ function currentValueFor(
   return counters.get(definition.metric) ?? 0;
 }
 
-/** Batches the three possible data sources a catalog subset can need. */
 async function readSources(
   profileId: string,
   definitions: AchievementDefinition[],
-): Promise<{ standing: { stats: PlayerStats } | null; tier: number | null; counters: Map<string, number> }> {
+): Promise<{ stats: PlayerStats | null; tier: number | null; counters: Map<string, number> }> {
   const needsStat = definitions.some((definition) => definition.sourceKind === "stat");
   const needsLive = definitions.some((definition) => definition.sourceKind === "live");
   const counterMetrics = [...new Set(
     definitions.filter((definition) => definition.sourceKind === "counter").map((definition) => definition.metric),
   )];
 
-  const [standing, tier, counters] = await Promise.all([
-    needsStat ? getPlayerStanding(profileId, "lifetime") : Promise.resolve(null),
+  const [stats, tier, counters] = await Promise.all([
+    needsStat ? getLifetimeStats(profileId) : Promise.resolve(null),
     needsLive ? getProgression(profileId).then((progression) => progression.tier.number) : Promise.resolve(null),
     readCounters(profileId, counterMetrics),
   ]);
 
-  return { standing, tier, counters };
+  return { stats, tier, counters };
 }
 
-/** Where the player stands on every achievement, unlocked or not. */
 export async function getAchievementsView(profileId: string, now: Date = new Date()): Promise<AchievementsPayload> {
   const catalog = await loadCatalog(now.getTime());
   const [granted, sources] = await Promise.all([grantedCodes(profileId), readSources(profileId, catalog)]);
 
   const achievements: AchievementView[] = catalog.map((definition) => {
-    const current = currentValueFor(definition, sources.standing, sources.tier, sources.counters);
+    const current = currentValueFor(definition, sources.stats, sources.tier, sources.counters);
     const unlockedAt = granted.get(definition.code) ?? null;
     return {
       code: definition.code,
@@ -285,8 +228,6 @@ export async function getAchievementsView(profileId: string, now: Date = new Dat
   };
 }
 
-// ---- writes -------------------------------------------------------------
-
 async function bumpCounter(profileId: string, metric: string, delta: number): Promise<void> {
   const supabase = adminClient();
   if (!supabase) {
@@ -308,9 +249,7 @@ async function grantOne(profileId: string, definition: AchievementDefinition, no
   if (!supabase) {
     const key = grantKey(profileId, definition.code);
     if (memoryGrants.has(key)) return;
-    // Side effects first, mark granted only after they succeed. Marking it
-    // first and crediting/awarding second would lose the reward for good if
-    // either throws, since a retry would then see the key already claimed.
+    // Mark granted only after the credit succeeds, or a failed credit loses the reward for good.
     if (definition.rewardCosmeticId) await awardCosmetic(profileId, definition.rewardCosmeticId);
     if (definition.rewardGold > 0) await creditGoldByProfile(profileId, definition.rewardGold);
     memoryGrants.set(key, now.toISOString());
@@ -332,20 +271,10 @@ async function grantOne(profileId: string, definition: AchievementDefinition, no
   }, now);
 }
 
-/**
- * Grants any achievement in the catalog these profiles have just crossed the
- * threshold for. Mirrors lib/server/avatar-unlocks.ts's checkAvatarUnlocks
- * exactly: no internal try/catch, callers isolate it the same way
- * hand-completion.ts isolates checkAvatarUnlocks, so an achievement bug can
- * never surface as a broken poker action, duel or puzzle.
- */
 export async function checkAchievements(profileIds: string[], now: Date = new Date()): Promise<void> {
   const catalog = await loadCatalog(now.getTime());
   if (catalog.length === 0) return;
 
-  // Same fan-out shape as hand-completion.ts's per-seat Promise.all: every
-  // profile's reads and grants are independent of every other profile's,
-  // so there's nothing to serialize between them.
   await Promise.all(profileIds.map(async (profileId) => {
     const granted = await grantedCodes(profileId);
     const remaining = catalog.filter((definition) => !granted.has(definition.code));
@@ -353,27 +282,13 @@ export async function checkAchievements(profileIds: string[], now: Date = new Da
 
     const sources = await readSources(profileId, remaining);
     for (const definition of remaining) {
-      const current = currentValueFor(definition, sources.standing, sources.tier, sources.counters);
+      const current = currentValueFor(definition, sources.stats, sources.tier, sources.counters);
       if (current >= definition.threshold) await grantOne(profileId, definition, now);
     }
   }));
 }
 
-/**
- * Applies one domain event to the lifetime counters it feeds, then checks
- * whether any achievement on those counters just unlocked.
- *
- * Never throws, the same contract applyMissionEvent keeps: a duel win or a
- * completed puzzle must not become a failed request because an achievement
- * bug got in the way. The reward is lost in that case, the same trade-off
- * applyMissionEvent makes.
- *
- * Only wired at the duel_won and puzzle_completed call sites: poker_hand_played
- * and tier achievements are stat/live-sourced, so their call sites
- * (hand-completion.ts, progression-store.ts) call checkAchievements directly
- * instead, and achievementCountersForEvent returns no signal for those two
- * kinds here.
- */
+/** Never throws: an achievement bug must not fail the play that triggered it. */
 export async function applyAchievementEvent(
   profileId: string,
   event: DomainEvent,

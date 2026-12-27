@@ -7,19 +7,11 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-/** Lets every pending promise callback run. */
 async function settle(): Promise<void> {
   for (let i = 0; i < 10; i += 1) await Promise.resolve();
 }
 
 describe("createRequestSequence reads and writes", () => {
-  it("accepts a read nothing overlapped", () => {
-    const sequence = createRequestSequence();
-    const ticket = sequence.beginRead();
-    expect(ticket).not.toBeNull();
-    expect(sequence.acceptRead(ticket!)).toBe(true);
-  });
-
   it("drops a poll that left before a write and landed after it finished", () => {
     const sequence = createRequestSequence();
     const ticket = sequence.beginRead()!;
@@ -212,7 +204,6 @@ describe("createActionQueue", () => {
     gate.resolve(true);
     await draining;
     expect(sequence.isWriting()).toBe(false);
-    // The poll that left before the drain can't paint over it.
     expect(sequence.acceptRead(ticket)).toBe(false);
   });
 

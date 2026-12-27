@@ -84,7 +84,6 @@ test("resuming after lost replies replays the committed planting with the same k
     if (body.action !== "stock") return route.continue();
     keys.push(body.key);
     if (!resumed) {
-      // The server commits, but the browser loses every answer in its retry window.
       const response = await route.fetch();
       expect(response.ok()).toBe(true);
       await route.abort("failed");
@@ -95,7 +94,6 @@ test("resuming after lost replies replays the committed planting with the same k
   expect(keys).toHaveLength(3);
   expect((await view(context)).seedStock.radish).toBe(2);
   resumed = true;
-  // Exercise the browser lifecycle handler without changing the farm's state.
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide")));
   await page.evaluate(() => {
     document.dispatchEvent(new Event("visibilitychange"));
@@ -116,8 +114,6 @@ test("pagehide flushes a sowing stroke before its batching timer can fire", asyn
   await page.clock.install();
   await page.clock.pauseAt(new Date());
   const sent = page.waitForRequest((request) => request.url().endsWith("/api/stackacres/actions") && request.postDataJSON().action === "stock");
-  // Deliver the same stroke event the scene emits while holding Use along a row.
-  // Frozen timers ensure the ordinary 200ms sow timer cannot send this request.
   await page.evaluate(({ tile, point }) => {
     const scene = (window as unknown as { __stackacres: { scene: {
       callbacks: { onUseSquare: (square: UseSquare) => void };

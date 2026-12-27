@@ -8,7 +8,6 @@ export const runtime = "nodejs";
 
 const GUEST_MESSAGE = "Create an account to get an invite code.";
 
-/** The caller's reusable invite code, creating one on first call. */
 export async function GET(request: NextRequest) {
   const limited = await enforceRateLimit(request, "friends:invite-code:read", 60, 60 * 1000);
   if (limited) return limited;
@@ -24,10 +23,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/**
- * Replaces the caller's code with a new one -- for a leaked or over-shared
- * link. Regeneration itself needs no body; there is nothing to choose.
- */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "friends:invite-code:regenerate", 10, 60 * 1000);
   if (limited) return limited;

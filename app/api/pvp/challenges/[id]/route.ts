@@ -11,19 +11,6 @@ import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server
 
 export const runtime = "nodejs";
 
-/**
- * Settling one challenge: accept it, or withdraw your own.
- *
- * Both move Gold. Accepting DEBITS the caller and opens the match; cancelling
- * REFUNDS the caller's escrow. Each goes through a status-guarded write that
- * can succeed at most once, which is what makes a double-tapped Accept pay one
- * stake and a double-tapped Cancel refund one -- see the ordering rules in
- * lib/server/pvp-match-service.ts.
- *
- * No game in the path: a challenge id already names its game, and taking one
- * from the caller would let a request address a challenge under the wrong
- * engine.
- */
 const actionSchema = z.object({
   action: z.enum(["accept", "cancel"]),
 });

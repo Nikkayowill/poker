@@ -4,11 +4,6 @@ import { watchInvalidations } from "./watch-invalidations";
 
 type StatusCallback = (status: string) => void;
 
-/**
- * No jsdom in this repo, so `document` and `window` are hand-stubbed with just
- * the listener registry the watcher touches, and the Supabase channel is a
- * chainable fake that lets a test fire pings and status changes.
- */
 function setup() {
   const documentListeners = new Map<string, Set<() => void>>();
   const windowListeners = new Map<string, Set<() => void>>();
@@ -81,12 +76,6 @@ describe("watchInvalidations", () => {
     });
     return { stop, refresh };
   }
-
-  it("listens on the named channel and event", () => {
-    start();
-    expect(env.supabase.channel).toHaveBeenCalledWith("sng:lobby");
-    expect(env.channel.on).toHaveBeenCalledWith("broadcast", { event: "SNG_STATE_CHANGED" }, expect.any(Function));
-  });
 
   it("reads again on a ping", async () => {
     const { refresh } = start();

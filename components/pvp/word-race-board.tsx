@@ -3,33 +3,11 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import clsx from "clsx";
 import type { DuelBoardProps } from "./duel-shell";
-// The clock constants come from word-race-timing, NOT from the engine, and the
-// types come from the engine as `import type` so the compiler erases them.
-// lib/pvp/word-race.ts value-imports the server-only bank; a value import of it
-// here would ship all 478 words to the browser, which is a lookup table for a
-// game whose whole difficulty is the lookup. See word-race-words.ts's header.
+// Constants from word-race-timing and engine types as `import type`: a value import of the engine would ship the
+// whole word bank to the browser.
 import { WORD_RACE_REVEAL_MS, WORD_RACE_ROUND_MS } from "@/lib/pvp/word-race-timing";
 import type { WordRaceMove, WordRaceSnapshot } from "@/lib/pvp/word-race";
 
-/**
- * The Word Race board: the tiles, the clock and the input.
- *
- * Everything on screen comes out of the snapshot, which is the redacted view.
- * This component couldn't show the answer early if it tried, because the
- * field isn't there until the round ends. That's worth stating here as well
- * as in the engine: a board that had the word and merely declined to paint
- * it would put the whole game one devtools breakpoint away.
- *
- * The clock doesn't run through React. The shell re-reads the match every
- * two seconds, so `round.remainingMs` is a value that arrives fifteen times
- * in a thirty-second round. Animating from it with state would either judder
- * at 2 Hz or cost sixty renders a second of the whole board. Instead the
- * arrival is turned into a deadline once, and from there the browser runs
- * the countdown itself: the bar is a CSS animation given a duration and a
- * negative delay, and the digit is written straight into one element's
- * textContent from a requestAnimationFrame loop. Both are lifted from
- * components/table/use-fuse.ts, the house pattern for exactly this.
- */
 export function WordRaceBoard({
   state,
   yourSeat,
@@ -43,17 +21,8 @@ export function WordRaceBoard({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const digitRef = useRef<HTMLSpanElement | null>(null);
-  /** When the current phase runs out, in this browser's clock. */
   const deadlineRef = useRef(0);
 
-  /**
-   * Re-syncs the deadline on every poll.
-   *
-   * Declared before the animation effect since effects run in order, so a
-   * new round's deadline is already stored by the time the effect below
-   * reads it. Later polls land here and nowhere else, which keeps the
-   * server the authority on the clock without re-rendering anything.
-   */
   useEffect(() => {
     deadlineRef.current = Date.now() + round.remainingMs;
   }, [round.remainingMs, round.number, round.phase]);
@@ -62,9 +31,6 @@ export function WordRaceBoard({
     const total = revealing ? WORD_RACE_REVEAL_MS : WORD_RACE_ROUND_MS;
     const bar = barRef.current;
     if (bar) {
-      // Negative elapsed, so a player who joined the match part-way through a
-      // round (accepting a challenge, reloading) picks the bar up where it
-      // actually is rather than restarting it full.
       const elapsed = Math.max(0, Math.min(total, total - (deadlineRef.current - Date.now())));
       bar.style.setProperty("--wr-duration", `${total}ms`);
       bar.style.setProperty("--wr-delay", `-${elapsed}ms`);
@@ -78,16 +44,12 @@ export function WordRaceBoard({
         shown = seconds;
         if (digitRef.current) digitRef.current.textContent = String(seconds);
       }
-      // Keeps running at zero: the next poll may push the deadline back out
-      // (a round that ends, a reveal that opens the next one), and a loop
-      // that stopped would leave the digit stuck on 0 until a re-render.
       frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [round.number, round.phase, revealing]);
 
-  /** Focus the box the moment a round opens; this is a speed game. */
   useEffect(() => {
     if (revealing) return;
     const input = inputRef.current;
@@ -96,17 +58,6 @@ export function WordRaceBoard({
     input.focus();
   }, [round.number, revealing]);
 
-  /**
-   * The lockout, re-enabling itself without waiting for the next poll.
-   *
-   * `yourLockoutMs` is only as fresh as the last read, so trusting it alone
-   * would leave the box dead for up to two seconds after a 1.5s penalty. A
-   * timer fixes that, and the state it sets is a token rather than a boolean
-   * so nothing has to be reset on the way in, keeping setState out of the
-   * effect body, where react-hooks/set-state-in-effect rightly rejects it.
-   * The token includes the round, since guess counts restart each round and
-   * "one guess into round three" must not inherit round two's expiry.
-   */
   const lockToken = `${round.number}:${yourGuesses.length}`;
   const [freedToken, setFreedToken] = useState("");
   useEffect(() => {

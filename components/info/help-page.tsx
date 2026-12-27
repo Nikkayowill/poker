@@ -42,7 +42,6 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
   },
 ];
 
-/** The Help / FAQ / Contact page. Reuses the /legal shell, same as About. */
 export function HelpPage() {
   return (
     <main className="legal-page">

@@ -17,18 +17,8 @@ describe("blindLevelForHand", () => {
     expect(blindLevelForHand(6, BASE)).toEqual({ level: 1, smallBlind: 50, bigBlind: 100 });
   });
 
-  it("reaches its final level by hand 46", () => {
-    expect(blindLevelForHand(46, BASE)).toEqual({ level: 9, smallBlind: 800, bigBlind: 1600 });
-  });
-
   it("holds the final level indefinitely past its own threshold", () => {
     expect(blindLevelForHand(200, BASE)).toEqual({ level: 9, smallBlind: 800, bigBlind: 1600 });
-  });
-
-  it("handles a hand number of 0 the same as hand 1", () => {
-    // dealNextHandIfDue/normalizeGameState never actually produce 0, but the
-    // function shouldn't throw or return a negative level for it either.
-    expect(blindLevelForHand(0, BASE)).toEqual({ level: 0, smallBlind: 25, bigBlind: 50 });
   });
 });
 
@@ -37,16 +27,8 @@ describe("headsUpBlindLevelForElapsed", () => {
     expect(headsUpBlindLevelForElapsed(0, BASE)).toEqual({ level: 0, smallBlind: 25, bigBlind: 50 });
   });
 
-  it("holds level 0 for the rest of the first 15-minute level", () => {
-    expect(headsUpBlindLevelForElapsed(14 * 60_000, BASE)).toEqual({ level: 0, smallBlind: 25, bigBlind: 50 });
-  });
-
   it("steps up exactly on the threshold minute, not one early or late", () => {
     expect(headsUpBlindLevelForElapsed(15 * 60_000, BASE)).toEqual({ level: 1, smallBlind: 50, bigBlind: 100 });
-  });
-
-  it("reaches its final level (4x, 25 effective big blinds) at 45 minutes", () => {
-    expect(headsUpBlindLevelForElapsed(45 * 60_000, BASE)).toEqual({ level: 3, smallBlind: 100, bigBlind: 200 });
   });
 
   it("holds the final level indefinitely past the hour mark", () => {

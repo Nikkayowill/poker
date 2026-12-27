@@ -61,6 +61,7 @@ import {
   comboSound,
   expandSound,
   feedSound,
+  tendSound,
   forageSound,
   goldSound,
   hoeSound,
@@ -346,6 +347,7 @@ import { useEmpireBuild } from "./empire-build";
 import { useGreenhousePlace } from "./greenhouse-place";
 import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { useHerdPlace } from "./herd-place";
+import { useHerdRoundUp } from "./herd-round-up";
 import { comboLabel, nextCombo, type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
 import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
@@ -616,6 +618,8 @@ interface StackAcresResponse {
     bonus: number;
     gift: { servings: number; line: string } | null;
   };
+  /** Set by a `settle-herd` response: who was settled, and how many of them that was today's visit for. */
+  herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
   /** The Hunting Tag counter. Absent from a response older than the Deep Woods. */
   hunt?: HuntView;
   /** Only on `start-hunt`: what the woods turned up. */
@@ -2756,8 +2760,11 @@ function StackAcresFarmScreen({
         // settles under the finger. Ray's care gift does, though: it is the
         // one thing about the barn routine the player would otherwise never
         // see happen, and it happens exactly three times in a farm's life.
-        if (body.action === "care" && data.cared?.gift) {
-          setRayLine({ text: data.cared.gift.line, mood: "happy", nonce: Date.now() });
+        const careGift = body.action === "care" ? data.cared?.gift : body.action === "settle-herd" ? data.herdSettled?.gift : null;
+        if (careGift) setRayLine({ text: careGift.line, mood: "happy", nonce: Date.now() });
+        if (body.action === "settle-herd" && data.herdSettled) {
+          const { unitIds, tended } = data.herdSettled;
+          setLastCollect({ text: `${unitIds.length} settled${tended > 0 ? ` · ${tended} looked after today` : ""}`, nonce: Date.now() });
         }
         // A cast pays no Gold -- it fills the shelf, same as a harvest. This
         // is the server's dice roll, the first point anything knows which fish
@@ -3502,6 +3509,8 @@ function StackAcresFarmScreen({
     farmerTile,
   });
 
+  const roundUp = useHerdRoundUp({ active: onHomesteadMap || onEmpireMap, busy: herdPlace.buildMode || build.buildMode || greenhousePlace.buildMode, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs.length, world, act });
+
   /** Right click or Escape over the farm: put away whatever is half started. Sheets and dialogs close themselves. */
   const onCancelControls = () => {
     setSeedWheelOpen(false);
@@ -3512,6 +3521,7 @@ function StackAcresFarmScreen({
     arrange.cancel();
     restaurant.cancel();
     herdPlace.cancel();
+    roundUp.cancel();
     greenhousePlace.cancel();
   };
   const onRestaurantStaffTap = restaurant.onStaffTap;
@@ -3599,6 +3609,7 @@ function StackAcresFarmScreen({
    *  today, which `predictStackAcresAction` and the server both catch. */
   const onTendAnimal = useCallback(
     (unitId: string) => {
+      world.current?.animalReact(unitId, "love");
       void act({ action: "care", unitId });
     },
     [act],
@@ -3608,6 +3619,7 @@ function StackAcresFarmScreen({
     (zone: ZoneId) => {
       const resident = liveUnits.find((unit) => stockZone(unit.stock) === zone);
       if (resident) feedSound(resident.stock);
+      for (const unit of liveUnits) if (unit.state === "hungry" && stockZone(unit.stock) === zone) world.current?.animalReact(unit.id, null);
       world.current?.farmerAction("harvest");
       void act({ action: "feed-pen", zone });
     },
@@ -4358,9 +4370,10 @@ function StackAcresFarmScreen({
       stone: processing.inventory.stone ?? 0,
       sprinklerKind,
       hoeLifts,
+      careDay: barnToday,
     };
     return { targetFor, beltContext };
-  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts]);
+  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday]);
 
   /**
    * What the Smart Action key will do, from what the map says is in front of him. The map only
@@ -4542,9 +4555,14 @@ function StackAcresFarmScreen({
             return;
           }
           if (unit) feedSound(unit.stock);
+          world.current?.animalReact(action.unitId, null);
           void act({ action: "feed", unitId: action.unitId });
           return;
         }
+        case "tend":
+          if (unit) tendSound(unit.stock);
+          onTendAnimal(action.unitId);
+          return;
         case "clear":
           muckSound();
           void act({ action: "clear", unitId: action.unitId });
@@ -4600,7 +4618,7 @@ function StackAcresFarmScreen({
         }
       }
     },
-    [act, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
+    [act, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onTendAnimal, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
   );
 
   const onMoveSoilTileGroup = useCallback(
@@ -5128,6 +5146,7 @@ function StackAcresFarmScreen({
       {arrange.controls}
       {restaurant.ui}
       {herdPlace.controls}
+      {roundUp.controls}
       {greenhousePlace.controls}
       {acreDeed.controls}
       {desk && grocery && (
@@ -6369,6 +6388,15 @@ function StackAcresFarmScreen({
             setShowBarn(false);
             herdPlace.buyDog?.();
           } : null}
+          onRoundUp={
+            roundUp.open
+              ? () => {
+                  panelSound();
+                  setShowBarn(false);
+                  roundUp.open?.();
+                }
+              : null
+          }
           onMoveAnimals={
             openHerd
               ? () => {

@@ -37,17 +37,18 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 Keep invitations and public release separate from the playtest.
 
-## Before an app store release
+## Livestock and hunting, asked for on 27 December
 
-Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).
-
-## Hunting, asked for on 27 December
-
-Another exception Kayo asked for. No database change and no Gold or yield changed, so it can go out before or after the playtest, at Kayo's choice. What comes after it is in the [roadmap](stackacres-living-world-roadmap.md).
+Kayo asked for big upgrades to both, so they are an exception to the no new gameplay rule. Neither changes the database, a price or a yield, so either can go out before or after the playtest. Which one is Kayo's choice. #965 includes #964, so one preview plays both. Merge #964 first. What comes after them is in the [roadmap](stackacres-living-world-roadmap.md).
 
 | Work | Branch | State |
 |---|---|---|
+| Animals that behave like animals, and rounding them up on foot. [Design](stackacres-livestock-design.md) | `feat/stackacres-living-herd` | Built, waiting for Kayo to play it |
 | The hunt as a full mini game: trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | `feat/stackacres-big-hunt` | Built, waiting for Kayo to play it |
+
+## Before an app store release
+
+Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).
 
 ## Open pull requests
 

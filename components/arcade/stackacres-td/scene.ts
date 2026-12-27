@@ -9,7 +9,7 @@ import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacre
 import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
-import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, lineClear, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   clampCentre,
   clampZoom,
@@ -157,7 +157,9 @@ import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import { isTravelerId, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackacres/world";
-import { isHerdStock } from "@/lib/stackacres/herd";
+import { isLivestock } from "@/lib/stackacres/catalogue";
+import { herdKey, isHerdMapTile, isHerdStock } from "@/lib/stackacres/herd";
+import { SETTLE_MAX, settleSquares, type HerdMove } from "@/lib/stackacres/herd-settle";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import { MAP_AREA_NAMES, type MapAreaId, type MapPin } from "@/lib/stackacres/map-layout";
@@ -483,6 +485,17 @@ const ZOOM_SETTLE_RATE = 0.3;
 const CAMERA_HOME_EPSILON = 0.5;
 /** Zoom the settle may still be short of a whole number and count as landed. */
 const ZOOM_SETTLE_EPSILON = 0.01;
+
+/** What an animal gives up, as it hops into his hands (./livestock.ts draws the animal itself). */
+const PRODUCE_ART = { "produce-hen": "food-egg-16", "produce-pig": "product-wool-16", "produce-cattle": "tool-milk-16" } as const;
+/** How near a spot in front of him an animal has to stand to be the one he means. */
+const ANIMAL_REACH = 20;
+/** How long he waits for an animal he walked over to, while it comes to the near side of its pen. */
+const ANIMAL_WAIT_MS = 1600;
+/** An animal over a fence is close enough at this distance, in map px. */
+const ANIMAL_ARMS_LENGTH = 34;
+/** How long the bell rings in their ears, and how long before it can be rung again. */
+const BELL_MS = 4200;
 
 type Dir = "down" | "up" | "left" | "right";
 
@@ -882,10 +895,14 @@ export class TopdownScene extends Phaser.Scene {
   private water!: WaterFilm;
   private people!: PeopleLife;
   private livestock!: Livestock;
+  /** The animal in front of him on the last look, so the Smart Action hears when one wanders up or off. */
+  private animalAhead: string | null = null;
+  /** He has walked over to an animal and it is still coming to meet him. */
+  private awaiting: { target: Extract<Target, { kind: "unit" }>; until: number } | null = null;
+  private farmerWas: Point = { x: 0, y: 0 };
   private rain!: RainLayer;
   /** A stalk going on across this map, or null. */
   private hunt: HuntGround | null = null;
-  private farmerWas: Point = { x: 0, y: 0 };
   /** Today is a rainy one: rain falls outdoors. */
   private rainy = false;
   /** The area's water squares, for the ducks. */
@@ -1037,6 +1054,7 @@ export class TopdownScene extends Phaser.Scene {
     this.load.image("sprinkler-wooden", `${ASSETS}/common/sprinkler-wooden.png`);
     this.load.image("sprinkler-stone", `${ASSETS}/common/sprinkler-stone.png`);
     this.load.spritesheet("fence", `${ASSETS}/common/fence.png`, { frameWidth: FENCE_FRAME.width, frameHeight: FENCE_FRAME.height });
+    for (const [key, file] of Object.entries(PRODUCE_ART)) this.load.image(key, `${ASSETS}/icons/${file}.png`);
     this.load.image("waterfall", `${ASSETS}/common/waterfall.png`);
     this.load.image("water-film", `${ASSETS}/common/water-film.png`);
     this.load.spritesheet("fish", `${ASSETS}/common/fish.png`, { frameWidth: FISH_CELL, frameHeight: FISH_CELL });
@@ -1189,10 +1207,12 @@ export class TopdownScene extends Phaser.Scene {
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
     if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined);
     this.water.update(time, this.reducedMotion, cityView);
-    this.livestock.update(time, delta, this.pos, this.animalOpenAt, this.reducedMotion);
+    // What he really covered since the last frame, in px a second: the animals go by this. A jump is not a dash.
     const covered = Math.hypot(this.pos.x - this.farmerWas.x, this.pos.y - this.farmerWas.y);
     this.farmerWas = { x: this.pos.x, y: this.pos.y };
-    this.hunt?.update(time, delta, this.pos, delta > 0 && covered < 40 ? (covered * 1000) / delta : 0, this.daylight.hour(), this.reducedMotion);
+    const speed = delta > 0 && covered < 40 ? (covered * 1000) / delta : 0;
+    this.updateLivestock(time, delta, speed);
+    this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
     this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion);
     this.walkers.update(
       time,
@@ -2353,6 +2373,160 @@ export class TopdownScene extends Phaser.Scene {
     return null;
   }
 
+  private isAnimal(id: string): boolean {
+    const unit = this.units.find((candidate) => candidate.id === id);
+    return unit !== undefined && isLivestock(unit.stock);
+  }
+
+  /** Where to stand for an animal at `at`: a step off it on his own side, so he never walks round to it. */
+  private besideAnimal(at: Point): Point {
+    const dx = this.pos.x - at.x;
+    const dy = this.pos.y - at.y;
+    const d = Math.hypot(dx, dy) || 1;
+    const spot = { x: at.x + (dx / d) * 18, y: at.y + (dy / d) * 18 };
+    return this.isOpenTile(Math.floor(spot.x / SOIL_TILE), Math.floor(spot.y / SOIL_TILE)) ? spot : at;
+  }
+
+  /** The herd's frame: where he is, how fast he is going, and which one he is on his way to. */
+  private updateLivestock(time: number, delta: number, speed: number): void {
+    const held = this.awaiting?.target.id ?? (this.pending?.kind === "unit" ? this.pending.id : null);
+    this.livestock.setStanding(this.buildMode);
+    this.livestock.update(
+      time,
+      delta,
+      { farmer: this.pos, farmerSpeed: speed, hour: this.daylight.hour(), raining: this.rainy, heldId: held },
+      this.animalOpenAt,
+      this.reducedMotion,
+    );
+    if (this.awaiting) this.meetAnimal(time);
+    if (this.unitNodes.size > 0 && !this.livestock.roundingUp) {
+      const ahead = this.livestock.nearest(tileCentre(facedTile(this.pos, this.facing, SOIL_TILE), SOIL_TILE), ANIMAL_REACH);
+      if (ahead !== this.animalAhead) {
+        this.animalAhead = ahead;
+        this.frontDirty = true;
+      }
+    }
+  }
+
+  /** Works the animal he is waiting on once it is in reach. Walking off, or its not coming, ends the wait. */
+  private meetAnimal(time: number): void {
+    const wait = this.awaiting;
+    if (!wait) return;
+    if (this.isWalking() || this.pending) {
+      this.awaiting = null;
+      return;
+    }
+    const node = this.unitNodes.get(wait.target.id);
+    const at = node ? { x: node.sprite.x, y: node.sprite.y - 2 } : null;
+    if (at && Math.hypot(at.x - this.pos.x, at.y - this.pos.y) <= ANIMAL_ARMS_LENGTH) {
+      this.awaiting = null;
+      this.facing = this.headingFor(at.x - this.pos.x, at.y - this.pos.y);
+      this.stand();
+      this.fire({ ...wait.target, anchor: at, face: at });
+      return;
+    }
+    if (time < wait.until) return;
+    this.awaiting = null;
+    this.floatAt(this.mapToCss(at ?? wait.target.anchor), "Can't reach that from here", "deny");
+    this.emote("farmer", "sweat");
+  }
+
+  // ---------------------------------------------------------------- rounding up
+
+  /** Starts a round-up of every animal the player has set down on this map. Returns how many. */
+  startRoundUp(): number {
+    if (!this.booted || this.travelling || this.cast || (this.areaName !== "homestead" && this.areaName !== "empire")) return 0;
+    const ids = this.units.filter((unit) => isHerdStock(unit.stock) && this.unitNodes.has(unit.id)).map((unit) => unit.id);
+    const count = this.livestock.startRoundUp(ids.slice(0, SETTLE_MAX));
+    if (count > 0) {
+      this.pending = null;
+      this.awaiting = null;
+      this.frontDirty = true;
+    }
+    return count;
+  }
+
+  /** Rings the bell where he stands: the ones that trust him come. */
+  ringBell(): void {
+    if (!this.livestock.roundingUp) return;
+    this.livestock.ringBell(this.pos, BELL_MS);
+    this.emote("farmer", "note");
+    if (this.reducedMotion) return;
+    const ring = this.keep(this.add.ellipse(this.pos.x, this.pos.y, 16, 9).setStrokeStyle(2, 0xf6e7b0, 0.9).setDepth(-1));
+    this.tweens.add({ targets: ring, scaleX: 9, scaleY: 9, alpha: 0, duration: 900, ease: "Quad.easeOut", onComplete: () => ring.destroy() });
+  }
+
+  /** The nearest free square to each animal, as it stands. The server checks every one. */
+  settleMoves(): HerdMove[] {
+    const { tile } = this.area;
+    const far = this.areaName === "empire";
+    const taken = new Set<string>();
+    for (const { tx, ty } of this.soil) {
+      const at = soilTileOnArea(tx, ty, far ? "empire" : "homestead") ? soilTileToMap(tx, ty, far ? "empire" : "homestead") : null;
+      if (at) taken.add(herdKey(Math.floor(at.x / tile), Math.floor(at.y / tile)));
+    }
+    if (!far) for (const dog of this.guardDogs) taken.add(herdKey(dog.tx, dog.ty));
+    const herd = this.livestock.roundedUp();
+    const moving = new Set(herd.map((animal) => animal.id));
+    for (const unit of this.units) {
+      if (moving.has(unit.id) || unit.mapTx == null || unit.mapTy == null) continue;
+      taken.add(herdKey(unit.mapTx - (far ? FAR_FIELD_MAP_X : 0), unit.mapTy));
+    }
+    return settleSquares(
+      herd,
+      tile,
+      (tx, ty) => isHerdMapTile(far ? tx + FAR_FIELD_MAP_X : tx, ty, far ? "empire" : "homestead") && this.isOpenTile(tx, ty) && !taken.has(herdKey(tx, ty)),
+      (animal, tx, ty) => lineClear(this.grid, { x: animal.x, y: animal.y - 1 }, { x: (tx + 0.5) * tile, y: (ty + 1) * tile - 2 }),
+    );
+  }
+
+  roundUpCount(): { together: number; total: number } {
+    return this.livestock.bunched();
+  }
+
+  endRoundUp(settled: readonly string[]): void {
+    this.livestock.endRoundUp(new Set(settled));
+    this.frontDirty = true;
+  }
+
+  /** Something nice happened to an animal: it hops, and says so. */
+  animalReact(unitId: string, cue: "love" | "settled" | null): void {
+    if (this.livestock.hop(unitId) && cue) this.livestock.say(unitId, cue);
+  }
+
+  /** What an animal gives up hops out of it and into his hands. The animal stays where it is. */
+  private gatherFromAnimal(unitId: string): void {
+    const node = this.unitNodes.get(unitId);
+    const unit = this.units.find((candidate) => candidate.id === unitId);
+    if (!node || !unit) return;
+    this.livestock.hop(unitId);
+    const key = `produce-${unit.stock}`;
+    if (this.reducedMotion || !this.textures.exists(key)) return;
+    const pieces = unit.stock === "cattle" ? 1 : 3;
+    for (let i = 0; i < pieces; i++) {
+      const from = { x: node.sprite.x + (i - (pieces - 1) / 2) * 7, y: node.sprite.y - 10 };
+      const image = this.keep(this.add.image(from.x, from.y, key).setScale(0.2).setDepth(10_000));
+      this.tweens.add({ targets: image, scale: 0.8, duration: 140, delay: i * 60, ease: "Back.easeOut" });
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        delay: 170 + i * 60,
+        duration: 330,
+        ease: "Sine.easeIn",
+        onUpdate: (tween) => {
+          if (!image.active) return;
+          const at = pullHopPoint(tween.getValue() ?? 1, from, { x: this.player.x, y: this.player.y - PULL_HANDS_ABOVE_FEET });
+          image.setPosition(at.x, at.y);
+        },
+        onComplete: () => {
+          image.destroy();
+          piecesSound();
+          this.squashFarmer(1.04, 0.95, 60);
+        },
+      });
+    }
+  }
+
   /** The ground in front of a coop where its hens scratch about. */
   private henYard(coop: PlacedEmpireBuilding): Roam {
     const { tile } = this.area;
@@ -2360,13 +2534,14 @@ export class TopdownScene extends Phaser.Scene {
     return { x: (coop.tx - 1) * tile, y: (coop.ty + size.h) * tile, w: (size.w + 2) * tile, h: 3 * tile };
   }
 
-  /** How far one of the player's animals may wander: hens over the coop yard, the herd a step either way of its square. */
+  /** How far one of the player's animals may wander: hens over the coop yard, the herd a few squares round its own.
+   *  A pen's fences are walls to them (`animalOpenAt`), so a penned animal keeps to its pen. */
   private unitRoam(unit: StackAcresSceneUnit, at: { x: number; y: number }): Roam {
     if (stockZone(unit.stock) === "henhaven") {
       const coop = this.empireBuildings.find((building) => (building.area ?? "empire") === "homestead" && building.kind === "coop" && isPlaced(building));
       if (coop) return this.henYard(coop);
     }
-    return { x: at.x - 20, y: at.y - 14, w: 40, h: 24 };
+    return { x: at.x - 60, y: at.y - 46, w: 120, h: 88 };
   }
 
   private unitFrame(unit: StackAcresSceneUnit): string {
@@ -2405,7 +2580,8 @@ export class TopdownScene extends Phaser.Scene {
         const { tx, ty } = soilTileAt(world.x, world.y);
         const key = soilTileKey(tx, ty);
         tileKey = key;
-        this.unitTiles.set(key, unit.id);
+        // An animal is wherever it has wandered to, so a square never answers for one.
+        if (!isLivestock(unit.stock)) this.unitTiles.set(key, unit.id);
         this.tileOfUnit.set(unit.id, { tx, ty });
         this.occupiedTiles.add(key);
         if (bedIsWet(unit)) this.wetTiles.add(key);
@@ -2415,7 +2591,13 @@ export class TopdownScene extends Phaser.Scene {
       const frame = breed ? `livestock:${breed}` : this.unitFrame(unit);
       const signature = `${frame}|${at.x},${at.y}`;
       const existing = this.unitNodes.get(unit.id);
+      if (breed) this.livestock.tell(unit.id, { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0 });
       if (existing?.signature === signature) continue;
+      // The same animal on a new square walks there.
+      if (breed && existing?.signature.startsWith(`${frame}|`) && this.livestock.rehome(unit.id, at, this.unitRoam(unit, at))) {
+        existing.signature = signature;
+        continue;
+      }
       const isNew = !existing;
       existing?.sprite.destroy();
       // A plant stands up out of the lower half of its square; seed lies in the
@@ -2426,7 +2608,10 @@ export class TopdownScene extends Phaser.Scene {
       const sprite = walker
         ? this.keep(walker)
         : this.keep(this.add.image(at.x, baseY, "common", this.unitFrame(unit)).setOrigin(0.5, 1).setDepth(baseY));
-      if (walker && breed) this.livestock.own(unit.id, breed, walker, this.unitRoam(unit, at));
+      if (walker && breed && isLivestock(unit.stock)) {
+        this.livestock.own(unit.id, unit.stock, breed, walker, this.unitRoam(unit, at));
+        this.livestock.tell(unit.id, { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0 });
+      }
       this.unitNodes.set(unit.id, { sprite, signature });
       // A crop this small, on a bed the farmer is standing right next to, is otherwise easy to
       // miss under his own swing and the toast that lands on the same spot -- see stackacres-farm.tsx's
@@ -2875,7 +3060,8 @@ export class TopdownScene extends Phaser.Scene {
     // ends up standing on what he is working. Already beside it, he just turns
     // and works it. An animal in a pen is still walked up to from below.
     const from = this.pos;
-    const square = this.bedSquareOf(target);
+    const animal = target.kind === "unit" && this.isAnimal(target.id);
+    const square = animal ? null : this.bedSquareOf(target);
     if (square) {
       const here = { mx: Math.floor(from.x / SOIL_TILE), my: Math.floor(from.y / SOIL_TILE) };
       const facing = tileCentre(square, SOIL_TILE);
@@ -2909,7 +3095,7 @@ export class TopdownScene extends Phaser.Scene {
       target.kind === "nothing"
         ? map
         : target.kind === "unit"
-          ? { x: target.anchor.x, y: target.anchor.y + SOIL_TILE * 2 + 2 }
+          ? this.besideAnimal(target.anchor)
           : target.anchor;
     this.pending = target.kind === "nothing" ? null : target;
     if (this.pending && target.kind !== "nothing" && this.inReach(target, from)) {
@@ -3125,7 +3311,8 @@ export class TopdownScene extends Phaser.Scene {
       if (!best || depth > best.depth) best = { target, depth };
     };
 
-    for (const [id, node] of this.unitNodes) {
+    // Rounding them up, a tap on the herd is somewhere to walk, not an animal to work.
+    if (!this.livestock.roundingUp) for (const [id, node] of this.unitNodes) {
       if (hitImage(node.sprite, 3)) consider({ kind: "unit", id, anchor: { x: node.sprite.x, y: node.sprite.y - 2 }, face: { x: node.sprite.x, y: node.sprite.y - 2 } }, node.sprite.depth + 1000);
     }
     if (best) return (best as { target: Target }).target;
@@ -3246,6 +3433,15 @@ export class TopdownScene extends Phaser.Scene {
     // `propApproach` already chooses a reachable standing point for props, so
     // the action should only fire inside the same reach window used by the
     // early-arrival fast path and by nearby-unit targeting.
+    if (target.kind === "unit" && this.isAnimal(target.id)) {
+      // It has been walking to meet him, so what counts is where it is now.
+      const node = this.unitNodes.get(target.id);
+      const at = node ? { x: node.sprite.x, y: node.sprite.y - 2 } : target.anchor;
+      const met = { ...target, anchor: at, face: at };
+      if (Math.hypot(at.x - this.pos.x, at.y - this.pos.y) <= ANIMAL_ARMS_LENGTH) this.fire(met);
+      else this.awaiting = { target: met, until: this.time.now + ANIMAL_WAIT_MS };
+      return;
+    }
     if (!this.inReach(target, this.pos)) {
       this.floatAt(this.mapToCss(target.anchor), "Can't reach that from here", "deny");
       this.emote("farmer", "sweat");
@@ -4288,7 +4484,8 @@ export class TopdownScene extends Phaser.Scene {
     const front = tileCentre(facedTile(this.pos, this.facing, SOIL_TILE), SOIL_TILE);
     const tile = this.soilSquareAt(front);
     const key = tile ? soilTileKey(tile.tx, tile.ty) : null;
-    const unitId = key !== null ? this.unitTiles.get(key) ?? null : this.nearestUnit();
+    const animal = this.livestock.roundingUp ? null : this.livestock.nearest(front, ANIMAL_REACH);
+    const unitId = animal ?? (key !== null ? this.unitTiles.get(key) ?? null : this.nearestUnit());
     return { tile, unitId, at: this.mapToCss(front), stroke, facing: this.facing, world: this.frontWorld() };
   }
 
@@ -5513,6 +5710,10 @@ export class TopdownScene extends Phaser.Scene {
   pullCrop(unitId: string): void {
     const node = this.unitNodes.get(unitId);
     if (!node || !this.booted) return;
+    if (this.isAnimal(unitId)) {
+      this.gatherFromAnimal(unitId);
+      return;
+    }
     this.unitNodes.delete(unitId);
     const crop = node.sprite;
     if (this.reducedMotion) {
@@ -5631,7 +5832,7 @@ export class TopdownScene extends Phaser.Scene {
 
   popUnit(unitId: string): void {
     const node = this.unitNodes.get(unitId);
-    if (!node) return;
+    if (!node || this.livestock.hop(unitId)) return;
     this.tweens.add({ targets: node.sprite, scaleX: 1.2, scaleY: 0.85, duration: 70, yoyo: true, ease: "Quad.easeOut" });
   }
 
@@ -5820,7 +6021,8 @@ export class TopdownScene extends Phaser.Scene {
   /** Starts a stalk on this map (./hunt-ground.ts). False when there is no room for one here. */
   startHunt(options: HuntGroundOptions): boolean {
     this.endHunt();
-    if (!this.booted || this.travelling || this.area.indoor) return false;
+    if (!this.booted || this.travelling || this.area.indoor || this.livestock.roundingUp) return false;
+    this.awaiting = null;
     this.hunt = HuntGround.begin(this, this.grid, (object) => this.keep(object), this.pos, options);
     if (!this.hunt) return false;
     this.path = [];

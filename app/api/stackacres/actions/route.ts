@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { MAX_ARROWS } from "@/lib/stackacres/hunt-shot";
+import { SETTLE_MAX } from "@/lib/stackacres/herd-settle";
 import { CITY_HOMES } from "@/lib/stackacres/housing";
 import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
 import { z } from "zod";
@@ -45,6 +46,7 @@ import {
   feedStackAcres,
   feedStackAcresPen,
   careForStackAcresAnimal,
+  settleStackAcresHerd,
   eatStackAcresFoodAction,
   buyStackAcresLounge,
   buyStackAcresLoungeRefreshment,
@@ -533,6 +535,14 @@ const bodySchema = z.discriminatedUnion("action", [
   // Cobblestone path pieces, by map square. Stone only, both ways; no Gold.
   z.object({ action: z.literal("place-path"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
   z.object({ action: z.literal("remove-path"), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }),
+  z.object({
+    action: z.literal("settle-herd"),
+    moves: z
+      .array(z.object({ unitId: z.string().uuid(), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) }))
+      .min(1)
+      .max(SETTLE_MAX),
+    area: z.enum(["homestead", "empire"]).optional(),
+  }),
   z.object({ action: z.literal("place-animal"), unitId: z.string().uuid(), tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255), area: z.enum(["homestead", "empire"]).optional() }),
   z.object({ action: z.literal("pick-up-animal"), unitId: z.string().uuid() }),
   // The guard dog (lib/stackacres/guard-dog.ts), by Homestead map square. Buying SPENDS Gold, priced on
@@ -857,6 +867,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return removeStackAcresSprinklerPiece(token, { tx: action.tx, ty: action.ty }, now);
     case "place-animal":
       return placeStackAcresAnimal(token, { unitId: action.unitId, tx: action.tx, ty: action.ty, area: action.area }, now);
+    case "settle-herd":
+      return settleStackAcresHerd(token, { moves: action.moves, area: action.area }, now);
     case "pick-up-animal":
       return pickUpStackAcresAnimal(token, { unitId: action.unitId }, now);
     case "buy-cat":

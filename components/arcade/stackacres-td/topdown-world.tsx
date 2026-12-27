@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { liveCareStreak } from "@/lib/stackacres/barn";
+import { isLivestock } from "@/lib/stackacres/catalogue";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { Point } from "@/lib/stackacres-td/movement";
 // Type-only, so neither Phaser nor the gauge scene lands in this file's
@@ -64,6 +67,7 @@ export function pickZoom(hostWidth: number, hostHeight: number, dpr: number): nu
 }
 
 function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
+  const today = stackacresExchangeDay(new Date());
   return units.map((unit) => ({
     id: unit.id,
     stock: unit.stock,
@@ -76,6 +80,12 @@ function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
     mapTy: unit.mapTy,
     away: unit.away,
     seed: unit.seed,
+    ...(isLivestock(unit.stock)
+      ? {
+          tended: unit.caredOn === today,
+          trust: liveCareStreak({ caredOn: unit.caredOn ?? null, careStreak: unit.careStreak ?? 0, careBonus: 0 }, today),
+        }
+      : null),
   }));
 }
 
@@ -536,6 +546,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           );
         })();
       },
+      startRoundUp: () => sceneRef.current?.startRoundUp() ?? 0,
+      ringBell: () => sceneRef.current?.ringBell(),
+      roundUpCount: () => sceneRef.current?.roundUpCount() ?? { together: 0, total: 0 },
+      settleMoves: () => sceneRef.current?.settleMoves() ?? [],
+      endRoundUp: (settled) => sceneRef.current?.endRoundUp(settled),
+      animalReact: (unitId, cue) => sceneRef.current?.animalReact(unitId, cue),
       endHunt: () => endHunt("left"),
       startHunt: (request) => {
         const game = gameRef.current;

@@ -17,6 +17,7 @@ import {
   buyStackAcresFeed,
   buyStackAcresStock,
   placeStackAcresAnimal,
+  settleStackAcresHerd,
   buyStackAcresCat,
   buyStackAcresGuardDog,
   moveStackAcresGuardDog,
@@ -2565,6 +2566,8 @@ describe("the currency wall", () => {
       "restaurant-work",
       "retire",
       "sell",
+      // Moves no Gold either way: a round-up's animals set down on their squares, and looked in on for the day.
+      "settle-herd",
       // Moves no Gold either way: today's rain on the crops outdoors.
       "settle-rain",
       // Pays each full hour of rent once per owned home.
@@ -5485,6 +5488,92 @@ describe("the herd stands where the player puts it", () => {
       status: 404,
     });
     await expect(pickUpStackAcresAnimal(mine.token, { unitId: sheep.id }, T0)).rejects.toMatchObject({ status: 404 });
+  });
+
+  describe("settling a round-up", () => {
+    async function flock(count: number) {
+      const { token, id } = await funded(500_000, { land: [], beds: false });
+      const squares = yardSquares(count + 3);
+      for (let i = 0; i < count; i += 1) await buyStackAcresStock(token, { stock: "pig" }, T0);
+      const units = (await readStackAcres(token, T0)).units.filter((u) => u.stock === "pig");
+      for (const [i, unit] of units.entries()) await placeStackAcresAnimal(token, { unitId: unit.id, ...squares[i] }, T0);
+      return { token, id, units, squares };
+    }
+    const at = (view: { units: { id: string; mapTx?: number | null; mapTy?: number | null }[] }, id: string) => {
+      const unit = view.units.find((u) => u.id === id);
+      return { tx: unit?.mapTx, ty: unit?.mapTy };
+    };
+
+    it("moves everyone, tends each once a day, and moves no Gold", async () => {
+      const { token, units, squares } = await flock(2);
+      const gold = await balance(token);
+      const moves = units.map((unit, i) => ({ unitId: unit.id, ...squares[i + 2] }));
+      const settled = await settleStackAcresHerd(token, { moves }, T0);
+      expect(settled.herdSettled).toMatchObject({ tended: 2, gift: null });
+      expect(settled.herdSettled?.unitIds).toHaveLength(2);
+      units.forEach((unit, i) => expect(at(settled, unit.id)).toEqual(squares[i + 2]));
+      expect(settled.units.filter((u) => u.stock === "pig").every((u) => u.careStreak === 1)).toBe(true);
+
+      const again = await settleStackAcresHerd(token, { moves: units.map((unit, i) => ({ unitId: unit.id, ...squares[i] })) }, T0);
+      expect(again.herdSettled?.tended).toBe(0);
+      units.forEach((unit, i) => expect(at(again, unit.id)).toEqual(squares[i]));
+      expect(again.units.filter((u) => u.stock === "pig").every((u) => u.careStreak === 1)).toBe(true);
+      expect(await balance(token)).toBe(gold);
+    });
+
+    it("lets two animals trade squares", async () => {
+      const { token, units, squares } = await flock(2);
+      const swapped = await settleStackAcresHerd(
+        token,
+        { moves: [{ unitId: units[0].id, ...squares[1] }, { unitId: units[1].id, ...squares[0] }] },
+        T0,
+      );
+      expect(at(swapped, units[0].id)).toEqual(squares[1]);
+      expect(at(swapped, units[1].id)).toEqual(squares[0]);
+    });
+
+    it("skips a square that will not do and leaves that animal where it was", async () => {
+      const { token, id, units, squares } = await flock(3);
+      const bed = mapToSoilTile(squares[4].tx, squares[4].ty);
+      await laySoilBed(id, bed.tx, bed.ty);
+      const settled = await settleStackAcresHerd(
+        token,
+        {
+          moves: [
+            { unitId: units[0].id, ...squares[3] },
+            // A bed, and then the square of the one that could not go to it.
+            { unitId: units[1].id, ...squares[4] },
+            { unitId: units[2].id, ...squares[1] },
+          ],
+        },
+        T0,
+      );
+      expect(settled.herdSettled?.unitIds).toEqual([units[0].id]);
+      expect(at(settled, units[0].id)).toEqual(squares[3]);
+      expect(at(settled, units[1].id)).toEqual(squares[1]);
+      expect(at(settled, units[2].id)).toEqual(squares[2]);
+    });
+
+    it("gives one square to one animal", async () => {
+      const { token, units, squares } = await flock(2);
+      const settled = await settleStackAcresHerd(token, { moves: units.map((unit) => ({ unitId: unit.id, ...squares[3] })) }, T0);
+      expect(settled.herdSettled?.unitIds).toEqual([units[0].id]);
+      expect(at(settled, units[1].id)).toEqual(squares[1]);
+    });
+
+    it("leaves other players' animals and hens alone", async () => {
+      const mine = await flock(1);
+      const theirs = await flock(1);
+      const hen = unitOf(await buyStackAcresStock(mine.token, { stock: "hen" }, T0), "hen");
+      await expect(
+        settleStackAcresHerd(
+          mine.token,
+          { moves: [{ unitId: theirs.units[0].id, ...mine.squares[2] }, { unitId: hen.id, ...mine.squares[3] }] },
+          T0,
+        ),
+      ).rejects.toMatchObject({ status: 409 });
+      expect(at(await readStackAcres(theirs.token, T0), theirs.units[0].id)).toEqual(theirs.squares[0]);
+    });
   });
 
   describe("a night in the open", () => {

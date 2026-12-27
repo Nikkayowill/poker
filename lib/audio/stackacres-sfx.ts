@@ -75,6 +75,14 @@ export function feedSound(stock: StackAcresStock) {
   }
 }
 
+/** Looking in on an animal: straw underfoot, and it answers. */
+export function tendSound(stock: StackAcresStock) {
+  playFarmVoice("straw-rustle", 0.7);
+  if (stock === "hen" || stock === "pig" || stock === "cattle") {
+    window.setTimeout(() => playFarmAnimal(stock, 0.4), 160);
+  }
+}
+
 /** Watering a dry field: a splash over the row. */
 export function waterSound() {
   playFarmSample("water-splash", 0.9);
@@ -196,6 +204,11 @@ export function bowDrawSound() {
 /** An arrow let go. */
 export function bowLooseSound() {
   playFarmVoice("bow-loose", 1);
+}
+
+/** The hand bell that calls the herd in. */
+export function herdBellSound() {
+  playFarmVoice("farm-bell", 1.3);
 }
 
 /** Walking into or out of a building. */

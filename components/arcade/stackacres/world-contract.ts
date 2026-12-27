@@ -1,6 +1,7 @@
 import type { Arrow, Miss, ShotResult } from "@/lib/stackacres/hunt-shot";
 import type { StalkCue } from "../stackacres-td/hunt-ground";
 import type { AimCue } from "../stackacres-td/hunt-aim-scene";
+import type { HerdMove } from "@/lib/stackacres/herd-settle";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { NpcId } from "@/lib/stackacres/friendship";
@@ -75,6 +76,10 @@ export interface StackAcresSceneUnit {
   mapTy?: number | null;
   /** Away for the night (lib/stackacres/herd-risk.ts): not standing on its square, so not drawn. */
   away?: "wandered" | "predator" | null;
+  /** Livestock: looked in on today, and how many days running (lib/stackacres/barn.ts). They only change how the
+   *  animal behaves on the map. Absent reads as looked after, by nobody in particular. */
+  tended?: boolean;
+  trust?: number;
 }
 
 /** Where a tap landed, in CSS pixels relative to the canvas host -- which is
@@ -272,6 +277,19 @@ export interface StackAcresWorldApi {
    * `onLost` fires, always followed by `onClosed`.
    */
   startHunt: (request: HuntRequest) => void;
+  /**
+   * Rounding up the herd on foot (lib/stackacres/herd-mind.ts). Starts moving every animal set down on the map
+   * he is on and answers how many that is; the bell calls the ones that trust him; `settleMoves` reads the free
+   * square nearest each one, for `settle-herd`; ending it lets go, and sends anyone not settled back.
+   */
+  startRoundUp: () => number;
+  ringBell: () => void;
+  /** How many of them are bunched together, of how many are being moved. */
+  roundUpCount: () => { together: number; total: number };
+  settleMoves: () => HerdMove[];
+  endRoundUp: (settled: readonly string[]) => void;
+  /** An animal hops, with a heart when it was looked after. */
+  animalReact: (unitId: string, cue: "love" | null) => void;
   endHunt: () => void;
   /**
    * Hands the gauge's answer back to the map, so the farmer can act it out:

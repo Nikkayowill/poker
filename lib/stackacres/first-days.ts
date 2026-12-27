@@ -8,8 +8,10 @@ export const HOMESTEAD_PORCH: Point = { x: 300, y: 380 };
 export const RAY_LETTER_AT: Point = { x: 328, y: 346 };
 
 export const RAY_LETTER: readonly string[] = [
-  "I've worked this place most of my life and my knees have had enough of it. So it's yours now. It's run down, I know. Don't let that put you off. The ground is better than it looks.",
-  "I sold the livestock before I left, so the barn and the doghouse are yours to fill.",
+  "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",
+  "Some folks in town have no home and not much to eat. They get by on food sent in from other places. I'd like it to come from here again.",
+  "The buildings need repairing, but the ground is better than it looks. I need somebody to lead and get this farm growing again. I think you can do it.",
+  "I sold the livestock a while back, so the barn and the doghouse are yours to fill.",
   "My old kitchen garden is beside the house. It's dry and a little weedy, but the soil's still good. Pull the weeds, dig a couple of beds with the hoe, put the radish seed in and water it from the well. Radishes come up by the next morning.",
   "I left a few carrots from my cellar in the barn. The general store in Town Square, down the west road, buys vegetables, if you want some money in your pocket.",
   "Most mornings I'm by the well. Come say hello.",

@@ -1,18 +1,5 @@
 import Link from "next/link";
 
-/**
- * Art/audio attribution for StackAcres and StackDead. StackAcres' world is
- * LimeZu art; what is still from other sources is credited here.
- *
- * Reuses the /legal shell + .info-page-section like How to Play. Sourcing
- * here came from stackacres-sprites.ts's own header comment and the git
- * history of each asset's introducing commit — see that file before editing
- * this page, since a new sprite belongs there first and here second.
- *
- * Two assets are marked unattributed on purpose rather than guessed: the
- * "isometric plant pack" (44 flora sprites) and the day/dusk/night music
- * have no vendor recorded anywhere in the repo.
- */
 export function CreditsPage() {
   return (
     <main className="legal-page">

@@ -6,19 +6,6 @@ import { X } from "lucide-react";
 import { StackChipsLogo } from "@/components/brand/stackchips-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
 
-/**
- * The app-shell loading beat -- the cold-boot wait before a profile exists
- * to render the lobby from (lobby.tsx's `!profile` branch), and anywhere
- * else a genuine "nothing to show yet" gap needs more than bare text.
- *
- * There's no real byte-level progress to report here (no asset manifest,
- * just "is the profile back yet"), so the fill bar below is a fake-but-honest
- * progress indicator: it eases toward 92% while still waiting and only
- * completes to 100% once `active` actually goes false, the same trick most
- * apps use for a load with no real progress events. The wordmark stands in
- * for the old dealer cutout at Kayo's request -- no character art here now.
- */
-
 const MIN_VISIBLE_MS = 450;
 const FADE_MS = 350;
 const PROGRESS_TICK_MS = 120;

@@ -10,7 +10,6 @@ export type PublicIdentity = {
   accent: string;
 };
 
-/** Name, initials, avatar and accent for a profile, with the fallbacks used when it did not resolve. */
 export function publicIdentity(profile: PublicProfileSummary | undefined): PublicIdentity {
   return {
     displayName: profile?.displayName ?? "Player",
@@ -20,7 +19,6 @@ export function publicIdentity(profile: PublicProfileSummary | undefined): Publi
   };
 }
 
-/** Rank plus public-profile identity, with the fallbacks every leaderboard uses for an unresolved profile. */
 export type RankedIdentity = {
   profileId: string;
   rank: number;
@@ -32,15 +30,6 @@ export type RankedIdentity = {
   accent: string;
 };
 
-/**
- * Attaches rank and public-profile identity (name, avatar, accent, with the
- * same "Player" / null / gold fallbacks every board uses) to an already-
- * sorted row list.
- *
- * Shared across every leaderboard-shaped decorator (the global board and
- * every registered game's board) so none of them can drift on the fallback
- * values by building the same shape twice.
- */
 export async function decorateRankedRows<Row extends { profileId: string }, Extra>(
   rows: Row[],
   extra: (row: Row) => Extra,

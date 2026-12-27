@@ -12,12 +12,6 @@ function formatPrice(unitAmount: number, currency: string): string {
   return new Intl.NumberFormat("en-CA", { style: "currency", currency: currency.toUpperCase() }).format(unitAmount / 100);
 }
 
-/**
- * Voluntary support: one-time or monthly, any tier, any time. No tier here
- * ever grants Gold, a gameplay advantage, or anything with in-game economic
- * effect. See lib/legal/documents.ts's support_disclosure, which this
- * panel's copy is written to match exactly.
- */
 export function SupportPanel({ gameId }: { gameId?: string }) {
   const [options, setOptions] = useState<ResolvedSupportTier[]>([]);
   const [membership, setMembership] = useState<StoredStripeSubscription | null>(null);
@@ -51,9 +45,6 @@ export function SupportPanel({ gameId }: { gameId?: string }) {
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  // Payment recovery: a player landing back here from Stripe's hosted page.
-  // Shares the same server-side idempotent fulfillment/sync the webhook
-  // uses, so a refresh of this exact URL is always safe.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const payment = params.get("payment");
@@ -110,9 +101,6 @@ export function SupportPanel({ gameId }: { gameId?: string }) {
       });
       const data = await response.json();
       if (!response.ok) {
-        // 412 means the accept step above did not actually clear server-side
-        // (a second tab, a stale page). Send them back through it rather
-        // than showing a bare error for something they thought they did.
         if (response.status === 412 && data.pendingAcceptances) {
           await load();
           throw new Error(data.error ?? "Please accept the Terms first.");
@@ -165,8 +153,6 @@ export function SupportPanel({ gameId }: { gameId?: string }) {
           {pendingDocuments.map((doc) => (
             <div className="support-panel-legal-doc" key={doc.slug}>
               <h3>{doc.title}</h3>
-              {/* One line up front, the rest tucked behind a toggle; see
-                  GoldStore's identical block for why. */}
               <p className="support-panel-legal-summary">{doc.body[0]}</p>
               {doc.body.length > 1 && (
                 <details className="support-panel-legal-details">

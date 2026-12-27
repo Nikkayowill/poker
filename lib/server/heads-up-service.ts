@@ -40,41 +40,15 @@ import {
 import { awardWager } from "./progression-store";
 
 /**
- * Everything between a heads-up match request and the wallet.
- *
- * This table is only the pre-deal lobby and the escrow around a real poker
- * table -- the hands themselves are played through the ordinary poker
- * engine/routes (lib/game/engine.ts's createHeadsUpGame, the same
- * app/api/games/[id]/actions and /advance routes every table uses), not
- * through anything in this file. See the migration's own header
- * (supabase/migrations/20260826174136_heads_up_tables.sql) for why this is
- * shaped like cribbage's table/service pair rather than pvp_matches.
- *
- * Same four money-ordering rules as every staked game in this app:
- *
- *   1. **A stake leaves a wallet before the seat it pays for exists**, and
- *      anything that fails afterwards refunds it. Opening a table debits the
- *      host before the table row exists; joining debits the joiner before
- *      their seat row exists.
- *   2. **The pot is credited only after the version-guarded write that
- *      settles the table is confirmed.** settleHeadsUpTable returns null
- *      when it loses that race, and null must never pay.
- *   3. **Settlement is a single credit, never a second debit.** Both stakes
- *      already left in rule 1; a win always credits `stake * 2` to exactly
- *      one profile.
- *   4. **A pre-deal leave refunds exactly once**, via a status-guarded write
- *      (leave_heads_up_table) that returns the removed seat at most once.
- *
- * One code path deals a table -- dealHeadsUpTableIfReady, the only place
- * dealHeadsUpTable is called, whether the 2nd seat filled through quick play
- * or through an accepted invite.
+ * Money rules. 1: a stake leaves the wallet before the seat it pays for exists, and any later failure refunds it.
+ * 2: pay only after the version-guarded settle returns a row. 3: settlement is one credit of stake * 2, never a
+ * second debit. 4: a pre-deal leave refunds once, through a guarded write. The hands themselves run through the
+ * ordinary poker engine and routes.
  */
 
 export class HeadsUpRequestError extends ArcadeRequestError<never> {
   readonly name = "HeadsUpRequestError";
 }
-
-// ---- wire shapes -----------------------------------------------------------
 
 interface HeadsUpPlayerView {
   profileId: string;
@@ -91,23 +65,14 @@ export interface HeadsUpTableView {
   version: number;
   tier: StakesTier;
   stake: number;
-  /** stake * 2. Stated rather than left for the client to multiply. */
   pot: number;
   hostId: string;
   yourSeat: 0 | 1 | null;
   isHost: boolean;
   players: HeadsUpPlayerView[];
   winnerId: string | null;
-  /**
-   * The real poker table this match dealt into, once both seats are filled.
-   * The client's own waiting room redirects to `/?table=<gameId>` the
-   * instant this appears -- there is no bespoke heads-up table UI, same as
-   * every other private-table flow in this app.
-   */
   gameId: string | null;
 }
-
-// ---- helpers ----------------------------------------------------------------
 
 async function playerViews(seats: HeadsUpSeatRow[]): Promise<HeadsUpPlayerView[]> {
   if (seats.length === 0) return [];
@@ -141,9 +106,8 @@ async function tableView(
 }
 
 /**
- * The correlation id a seat's refund credits against: the stake's own id, so
- * the reconcile cron and this app can never both refund it. Seats claimed
- * before stake ids were stored get a fixed per-seat id instead.
+ * The stake's own ledger id, so this app and the reconcile cron can never both refund it. Seats from before stake
+ * ids get a fixed id.
  */
 function seatRefundCorrelationId(tableId: string, seat: HeadsUpSeatRow): string {
   return seat.stakeCorrelationId ?? `heads_up_seat_refund:${tableId}:${seat.playerId}:${seat.joinedAt}`;
@@ -152,9 +116,8 @@ function seatRefundCorrelationId(tableId: string, seat: HeadsUpSeatRow): string 
 const RETIRE_ACTION: PlayerAction = { type: "leave-seat" };
 
 /**
- * Archives a game that was written but never linked to its table because the
- * deal guard refused it. Stale sweeps only look at "playing" games, so the
- * full starting stacks in it can never be credited out as cash.
+ * The deal guard refused this game. Archive it: stale sweeps only read "playing" games, so its stacks can never be
+ * paid out as cash.
  */
 async function retireUnlinkedGame(state: GameState): Promise<void> {
   const retired: GameState = {
@@ -171,25 +134,8 @@ async function retireUnlinkedGame(state: GameState): Promise<void> {
 }
 
 /**
- * Deals the table the instant both seats are filled -- the one place
- * dealHeadsUpTable is called. Builds the real poker GameState from both
- * seated players' full profiles (createHeadsUpGame needs each seat's
- * cosmetics, not just an id) and persists it before linking
- * heads_up_tables.game_id to it (that column is a foreign key, so the game
- * row has to exist first).
- *
- * The deal guard checks that the seated players and tokens are exactly the
- * ones the game was built from. If they changed in between (a leave and a
- * rejoin), the unlinked game is archived and the deal is tried once more
- * from fresh seats.
- *
- * Entrants are built from getHeadsUpSeats' own seat-ascending order, which is
- * what makes heads_up_table_players.seat and the dealt GameState's Seat.position
- * the same number for the same player.
- *
- * Never throws for a failed deal: every caller has already seated a paying
- * player, and the table staying 'waiting' is an honest answer (either player
- * can still leave for a refund).
+ * The game row is written before the table links to it because game_id is a foreign key; the deal guard then
+ * checks the exact seated players.
  */
 async function dealHeadsUpTableIfReady(tableId: string): Promise<StoredHeadsUpTable | null> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -198,9 +144,6 @@ async function dealHeadsUpTableIfReady(tableId: string): Promise<StoredHeadsUpTa
 
     const profiles = await Promise.all(seats.map((seat) => getProfileById(seat.playerId)));
     if (profiles.some((profile) => !profile)) {
-      // A seated player's profile row is gone (deleted account). Nothing to
-      // deal into -- the caller's own guard (dealt === null) surfaces as "try
-      // again", the same honest answer a seat-count race gets.
       return null;
     }
 
@@ -220,9 +163,6 @@ async function dealHeadsUpTableIfReady(tableId: string): Promise<StoredHeadsUpTa
     try {
       dealt = await dealHeadsUpTable({ tableId, seats, gameId: state.id });
     } catch (error) {
-      // The answer was lost, not necessarily the write. Only the table row
-      // can say whether this game got linked, and if it can't be read the
-      // game is left alone rather than risk archiving a live match.
       console.error("heads_up.deal_guard_failed", { tableId, gameId: state.id, error });
       const current = await getHeadsUpTableById(tableId).catch(() => undefined);
       if (current === undefined) return null;
@@ -238,11 +178,6 @@ async function dealHeadsUpTableIfReady(tableId: string): Promise<StoredHeadsUpTa
   return null;
 }
 
-/**
- * Bookkeeping once a table is durably dealt. Seats are re-read because the
- * table is now 'active', so they can no longer change. Nothing here may fail
- * the request: the match has started.
- */
 async function afterHeadsUpDeal(dealt: StoredHeadsUpTable): Promise<void> {
   try {
     const seats = await getHeadsUpSeats(dealt.id);
@@ -257,18 +192,11 @@ async function afterHeadsUpDeal(dealt: StoredHeadsUpTable): Promise<void> {
           : undefined,
       ),
     );
-    // Every seated player wagered, so every seated player earns XP at the
-    // ordinary rate -- same parity argument cribbage-service.ts's
-    // dealTableIfReady makes. `null` throughout: only the caller who
-    // triggered the deal has a live session token here, and awardWager's
-    // Gold-crediting path is keyed just as well by profile id.
     await Promise.all(seats.map((seat) => awardWager(seat.playerId, null, dealt.stake)));
   } catch (error) {
     console.error("heads_up.after_deal_failed", { tableId: dealt.id, error });
   }
 }
-
-// ---- tables ------------------------------------------------------------
 
 function requireTier(tier: string): StakesTier {
   if (!isStakesTier(tier)) throw new HeadsUpRequestError("Choose a real stakes tier.", 400);
@@ -276,11 +204,8 @@ function requireTier(tier: string): StakesTier {
 }
 
 /**
- * Quick play: joins the oldest open table at this tier, or opens one if none
- * is waiting. Debits the entry fee either way (rule 1) -- a join that lands
- * on a table which turns out to have just filled refunds and retries the
- * matchmaking search once, the same "somebody beat you to it" race every
- * other open-seat flow in this app accepts.
+ * Joins the oldest open table at this tier or opens one. Debits first (rule 1); a join that loses its seat refunds
+ * and searches once more.
  */
 export async function openHeadsUpQuickPlay(
   token: string,
@@ -294,10 +219,8 @@ export async function openHeadsUpQuickPlay(
     throw new HeadsUpRequestError("You are already in a heads-up match.", 409);
   }
 
-  // Ledgered rather than plain spendGoldByProfile: a quick-play table can sit
-  // waiting for an opponent for a while, the same crash-window risk
-  // openDuelChallenge in pvp-match-service.ts documents. See
-  // app/api/cron/reconcile-stale-stakes.
+  // Ledgered: a table can wait for an opponent a while, and the reconcile cron can only refund a crash it has a
+  // ledger row for.
   const stakeCorrelationId = `heads_up_quick_play_stake:${randomUUID()}`;
   const debited = await spendGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "heads_up_quick_play");
   if (!debited.success) throw new HeadsUpRequestError(`You need ${stake.toLocaleString()} Gold to play this tier.`, 400);
@@ -324,14 +247,6 @@ export async function openHeadsUpQuickPlay(
         console.error("heads_up.quick_play_refund_failed", { profileId: profile.id, stake, error: refundError });
       },
     );
-    // A failure between createHeadsUpTableRow and claimHeadsUpSeat succeeding
-    // would otherwise leave a host-less 'waiting' row sitting in front of
-    // every later quick-play search at this tier forever -- the exact shape
-    // of the live table admin-live-tables.ts had to learn to clean up.
-    // openHeadsUpInvite/openCribbageTable/openSitAndGoTable all already do
-    // this in the same spot; this was the one call site that didn't. Never
-    // applies to the `open` branch above: that table is someone else's, and
-    // this call's own failure must not touch it.
     if (created) await cancelEmptyHeadsUpTable(created.id, profile.id).catch(() => null);
     if (error instanceof HeadsUpTableNotJoinable) throw new HeadsUpRequestError(error.message, 409);
     throw error;
@@ -346,14 +261,6 @@ export async function openHeadsUpQuickPlay(
   return { table: await tableView(current, seats, profile.id), profile: { ...profile, goldBalance: debited.goldBalance } };
 }
 
-/**
- * Opens a table reserved for one specific friend and seats the host. The
- * friend sees it via readPendingHeadsUpInviteFor (their own drawer poll) and
- * joins it through the ordinary joinHeadsUpTable path -- no separate accept
- * step or notification row, since invitee_id on the table itself already IS
- * the reservation; see this file's own header on why that's simpler than
- * widening table_invites for a lobby row that isn't a dealt game yet.
- */
 export async function openHeadsUpInvite(
   token: string,
   tierInput: string,
@@ -389,8 +296,6 @@ export async function openHeadsUpInvite(
     throw error;
   }
 
-  // The invite table (and the host's own seat) now exist: this debit can
-  // legitimately stay uncredited for as long as the friend takes to join.
   await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
     console.error("heads_up.invite_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
   });
@@ -399,7 +304,6 @@ export async function openHeadsUpInvite(
   return { table: await tableView(table, seats, profile.id), profile: { ...profile, goldBalance: debited.goldBalance } };
 }
 
-/** Tables a specific friend has invited the caller to, still waiting. */
 export async function readPendingHeadsUpInviteFor(profileId: string): Promise<HeadsUpTableView[]> {
   const tables = await getHeadsUpTablesInvitingPlayer(profileId);
   if (tables.length === 0) return [];
@@ -408,7 +312,6 @@ export async function readPendingHeadsUpInviteFor(profileId: string): Promise<He
   );
 }
 
-/** Joins an open or invite-locked table. If this join fills the 2nd seat, the table deals in the same call. */
 export async function joinHeadsUpTable(
   token: string,
   tableId: string,
@@ -482,9 +385,7 @@ export async function leaveHeadsUpTable(token: string, tableId: string): Promise
   const left = await leaveHeadsUpTableRow(tableId, profile.id);
   if (!left) throw new HeadsUpRequestError("You are not in that match, or it has already started.", 409);
 
-  // Credited against the stake's own ledger id: if the reconcile cron
-  // already refunded it (its confirm failed), this is a no-op, not a second
-  // refund.
+  // Credited against the stake's own ledger id, so this is a no-op if the reconcile cron already refunded it.
   const correlationId = seatRefundCorrelationId(tableId, left);
   const refunded = await creditGoldByProfileLedgered(profile.id, table.stake, correlationId, "heads_up_leave_refund")
     .catch((error: unknown) => {
@@ -495,26 +396,8 @@ export async function leaveHeadsUpTable(token: string, tableId: string): Promise
 }
 
 /**
- * Settles a heads-up match once the poker engine says the loser is out of
- * chips (state.tournament.winnerProfileId set -- see lib/game/engine.ts's
- * setupHand). Called from both app/api/games/[id]/actions/route.ts and
- * .../advance/route.ts after every mutation, since either route can be the
- * one that discovers the finish; settleHeadsUpTable's version guard makes a
- * redundant call from the other route a safe no-op rather than a double
- * payout. Never throws -- a settlement failure here must not turn a
- * finished poker hand into a broken response for the players who just
- * played it.
- *
- * Identifies the winner by winnerProfileId directly, the same shape
- * settleSitAndGoIfFinished uses -- every tournament seat carries a real
- * profileId unconditionally (see TournamentState's own comment on why a
- * guest is not excluded here the way an ordinary seat normally would be),
- * so there's no seat-position indirection to resolve.
- *
- * Returns the winner's just-credited profile (or null if nothing was paid
- * here) so the calling route can hand it back to the browser that happens to
- * be the winner -- without it, the header's Gold balance would not reflect
- * the payout until some unrelated later request reloaded the profile.
+ * Called after every mutation from both the actions and advance routes, since either can discover the finish. The
+ * version guard makes the second call a no-op.
  */
 export async function settleHeadsUpIfFinished(state: GameState): Promise<PlayerProfile | null> {
   const winnerId = state.tournament?.winnerProfileId;
@@ -523,9 +406,6 @@ export async function settleHeadsUpIfFinished(state: GameState): Promise<PlayerP
   try {
     const table = await getHeadsUpTableByGameId(state.id);
     if (!table) return null;
-    // A completed table is never paid again here. Tables settled before the
-    // payout moved onto the ledger have no ledger row under its key, so a
-    // "retry" would land a second pot. Only the call that wins the settle pays.
     if (table.status !== "active") return null;
 
     const settled = await settleHeadsUpTable(table, winnerId);
@@ -535,9 +415,6 @@ export async function settleHeadsUpIfFinished(state: GameState): Promise<PlayerP
 
     const profile = await payHeadsUpPot(settled, winnerId);
 
-    // Awaited rather than fired-and-forgotten, same reasoning cribbage's own
-    // payOutTable gives: a serverless invocation can be frozen right after
-    // this function's caller responds.
     await applyMissionEvent(winnerId, { kind: "heads_up_won" });
     await applyAchievementEvent(winnerId, { kind: "heads_up_won" });
     const seats = await getHeadsUpSeats(table.id);
@@ -554,11 +431,7 @@ export async function settleHeadsUpIfFinished(state: GameState): Promise<PlayerP
   }
 }
 
-/**
- * Credits the pot (rule 3: one credit of stake * 2) under a correlation id
- * fixed to the table, so a retry can never pay it twice. Returns the
- * winner's profile only when this call is the one that paid.
- */
+/** Rule 3. The correlation id is fixed to the table, so a retry can never pay twice. */
 async function payHeadsUpPot(table: StoredHeadsUpTable, winnerId: string): Promise<PlayerProfile | null> {
   const pot = table.stake * 2;
   try {

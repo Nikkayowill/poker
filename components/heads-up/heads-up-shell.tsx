@@ -17,17 +17,6 @@ import { watchInvalidations } from "@/lib/realtime/watch-invalidations";
 import { hasStackAcresReturn, keepStackAcresReturn } from "@/lib/stackacres-return";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 
-/**
- * The client half of heads-up poker: the lobby (quick play, invites), the
- * waiting room, and the poll. There is no match frame here at all -- the
- * instant a table deals (table.gameId is set), this redirects to
- * `/?table=<gameId>` and PokerApp takes over from its own existing
- * `?table=` deep-link bootstrap, the same way every other private-table
- * flow in this app works. Modeled on components/cribbage/cribbage-shell.tsx,
- * simplified for exactly two seats and no browsable open-table list --
- * heads-up is quick-play-or-invite, never pick-a-table-off-a-list.
- */
-
 interface HeadsUpPlayer {
   profileId: string;
   seat: 0 | 1;
@@ -63,9 +52,6 @@ export function HeadsUpShell() {
   const router = useRouter();
   const [table, setTable] = useState<HeadsUpTable | null>(null);
   const [invites, setInvites] = useState<HeadsUpTable[]>([]);
-  // The persistent shell owns the profile now -- this screen still gets it
-  // back from its own GET /api/heads-up response too (unchanged this phase),
-  // it just writes that into the shared setter instead of a local copy.
   const { profile, setProfile } = useAppShell();
   const [tier, setTier] = useState<StakesTier>(CHEAPEST_TIER);
   const [inviteTarget, setInviteTarget] = useState<{ id: string; name: string } | null>(null);
@@ -78,7 +64,6 @@ export function HeadsUpShell() {
     () => false,
   );
 
-  // Keeps a poll that left before a join or leave from flipping the lobby back.
   const [sequence] = useState(() => createRequestSequence<HeadsUpTable>());
   const mounted = useRef(true);
 
@@ -95,7 +80,6 @@ export function HeadsUpShell() {
         if (data.invites) setInvites(data.invites);
       }
     } catch {
-      // A dropped read is not worth a banner; the next ping or reconnect reads again.
     } finally {
       if (mounted.current) setLoaded(true);
     }
@@ -129,22 +113,12 @@ export function HeadsUpShell() {
     }
   }, [sequence, setProfile]);
 
-  // The friend this lobby was opened to invite, from the friends drawer's
-  // own picker (`?invite=<profileId>&name=<displayName>`) -- a prefill only,
-  // same contract components/pvp/duel-shell.tsx's own `?challenge=` reads.
-  // Deferred a tick so setting state isn't done straight from the effect
-  // body (react-hooks/set-state-in-effect), same reasoning duel-shell.tsx
-  // gives for its own identical effect.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const params = new URLSearchParams(window.location.search);
       const id = params.get("invite");
       const name = params.get("name");
       if (id) setInviteTarget({ id, name: name || "your friend" });
-      // The tier picked one level up, in the main buy-in flow's own format
-      // picker (BuyInModal / MobileShell) -- carried through rather than
-      // asking again. A prefill only: the picker below stays freely
-      // changeable.
       const requestedTier = params.get("tier");
       if (isStakesTier(requestedTier)) setTier(requestedTier);
     }, 0);
@@ -160,10 +134,6 @@ export function HeadsUpShell() {
     };
   }, [refresh]);
 
-  // Cross-browser sync: an opponent joining, an invite arriving, the match
-  // dealing. A trigger pings hu:<profileId> on every write to the heads-up
-  // tables and this re-reads, so nothing polls. The channel needs the profile
-  // id, which is only known after the first read above lands.
   const profileId = profile?.id;
   useEffect(() => {
     const supabase = browserSupabase();
@@ -176,8 +146,6 @@ export function HeadsUpShell() {
     });
   }, [profileId, refresh]);
 
-  // The whole reason this shell exists: the instant the match deals, hand
-  // off to the real table. No in-shell match frame at all.
   useEffect(() => {
     if (table?.gameId) navigateWithOrb(() => router.push(keepStackAcresReturn(`/?table=${table.gameId}`, window.location.search)));
   }, [table?.gameId, router]);
@@ -233,8 +201,6 @@ export function HeadsUpShell() {
     </main>
   );
 }
-
-/* ------------------------------------------------------------------ lobby */
 
 function HeadsUpLobby({
   loaded,
@@ -355,8 +321,6 @@ function HeadsUpLobby({
     </div>
   );
 }
-
-/* ------------------------------------------------------------ waiting room */
 
 function HeadsUpWaitingRoom({
   table,

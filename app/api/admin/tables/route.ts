@@ -22,15 +22,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-/**
- * Manually drains the stale-table backlog rather than waiting for ordinary
- * matchmaking traffic to work through it a batch at a time (see
- * archiveStaleGames's own comment) -- meant for a one-off cleanup, not a
- * cron this app doesn't have. Loops the bounded sweep itself so one call can
- * actually clear a backlog instead of returning the same small batch size
- * the organic path uses; capped at MAX_SWEEP_ROUNDS so a very large backlog
- * still returns promptly rather than holding the request open indefinitely.
- */
 const MAX_SWEEP_ROUNDS = 40;
 
 export async function POST(request: NextRequest) {

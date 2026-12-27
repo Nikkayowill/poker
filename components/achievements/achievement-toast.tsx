@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import type { AchievementView } from "@/lib/achievements/types";
 import { cosmeticById } from "@/lib/cosmetics/catalog";
 
-/** Same as components/missions/mission-toast.tsx's TOAST_MS. */
 const TOAST_MS = 3200;
 
 interface ToastItem {
@@ -12,19 +11,11 @@ interface ToastItem {
   achievement: AchievementView;
 }
 
-/**
- * "Achievement unlocked" toasts. Copied from components/missions/mission-toast.tsx
- * rather than shared -- same reasoning that file gives for not reusing
- * share-result-button.tsx: crossing the missions/achievements boundary for
- * one shared idiom isn't warranted for two call sites, and this one has an
- * extra cosmetic-reward line missions never needed.
- */
 export function AchievementToast({
   queue,
   onQueued,
 }: {
   queue: AchievementView[];
-  /** Called once `queue` has been absorbed, so the caller can clear its source. */
   onQueued: () => void;
 }) {
   const [items, setItems] = useState<ToastItem[]>([]);

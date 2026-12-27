@@ -8,18 +8,6 @@ import { tapSound } from "@/lib/audio/ui-sounds";
 import { MissionToast } from "./mission-toast";
 import { useMissions } from "./use-missions";
 
-/**
- * The challenges floor: the daily/weekly missions catalogue, on its own route.
- *
- * Eight rows of title/description/progress bar don't belong stacked above
- * the hub grid, the same reasoning the rewards hub gives for
- * /games. The lobby keeps a compact "3/4 today" door (missions-panel.tsx);
- * this is what it opens.
- *
- * Fetches its own missions rather than taking them as a prop, matching
- * the rewards hub's wallet fetch: this route does not mount PokerApp, so
- * there is nothing to receive them from.
- */
 export function ChallengesFloor() {
   const { data, justCompleted, clearCompleted } = useMissions();
 
@@ -66,7 +54,6 @@ export function ChallengesFloor() {
   );
 }
 
-/** "in 6h" / "in 3d", coarse: this is a period boundary, not a countdown. */
 function resetLabel(periodEndIso: string): string {
   const ms = new Date(periodEndIso).getTime() - Date.now();
   if (!Number.isFinite(ms) || ms <= 0) return "soon";
@@ -87,7 +74,6 @@ function MissionRow({ mission }: { mission: MissionView }) {
 
       <p className="mission-row-desc">{mission.description}</p>
 
-      {/* aria-hidden: the same numbers are stated in words right below it. */}
       <div className="mission-track" aria-hidden="true">
         <div className="mission-fill" style={{ width: `${Math.round(ratio * 100)}%` }} />
       </div>

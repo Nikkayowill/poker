@@ -6,16 +6,7 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * Drops one device's subscription -- the player-menu notification toggle's
- * server half (lib/push/client.ts's disablePushOnThisDevice).
- *
- * Deletes by endpoint alone, not scoped to the caller's profile_id: the
- * endpoint is unique to the device that unsubscribed, so there's nothing to
- * check ownership against, and requiring a session here would break the
- * service worker's own pushsubscriptionchange path if it ever needs to
- * clean up a stale endpoint outside a normal page load.
- */
+/** By endpoint alone: a service worker calls this with no session, and an endpoint is unique to its device. */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "push:unsubscribe", 20, 60 * 1000);
   if (limited) return limited;

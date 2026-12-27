@@ -33,10 +33,6 @@ export function ProfileModal({
   const idCopied = copiedPlayerId === profile.id;
   const [badges, setBadges] = useState<ProfileBadge[] | null>(null);
 
-  // Fetched separately from the profile prop, same reasoning as
-  // achievements/missions: badges are only ever needed here, so folding them
-  // into every /api/profile response (poker-app.tsx's hot path) would be
-  // paid on every load for a section most loads never open.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -46,8 +42,6 @@ export function ProfileModal({
         const data = (await response.json()) as ProfileBadgesPayload;
         setBadges(data.badges);
       } catch {
-        // Silent, same contract as the achievements/missions hooks: a
-        // readout beside working controls should fail quietly.
       }
     })();
     return () => { cancelled = true; };

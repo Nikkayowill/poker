@@ -1,21 +1,3 @@
-/**
- * The StackChips wordmark, hero variant: tilted -2deg with a soft two-colour
- * glow, per the Neon Marquee brand concept. Sign-in uses it at hero size
- * (`.entry-logo`); the lobby header also uses it, clamped small
- * (`.header-logo` in 02-app-shell.css) -- Kayo asked for the recognizable
- * wordmark in the lobby nav specifically, not the single-glyph mark.
- * components/brand/stackchips-mark.tsx (the lone "S") is still what the
- * in-game header and the app icon/favicon use, where there's no room even
- * for the small wordmark.
- *
- * Inline SVG, not an <Image> pointed at a rasterized copy: the glyphs are
- * outlined straight from Bungee-Regular (see
- * public/brand/concepts/neon-marquee/README.md for how they were built), so
- * there is no font to load and no raster to go soft at an arbitrary display
- * size. Sizing is left entirely to the caller's CSS (see .entry-logo in
- * 04-lobby.css) -- this only fixes the SVG's own aspect ratio via its
- * viewBox.
- */
 export function StackChipsLogo({ className }: { className?: string }) {
   return (
     <svg

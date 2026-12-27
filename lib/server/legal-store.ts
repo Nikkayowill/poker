@@ -13,12 +13,7 @@ function memoryKey(profileId: string, slug: LegalDocumentSlug, version: number):
   return `${profileId}:${slug}:${version}`;
 }
 
-/**
- * Records that a profile accepted a document at its *current* version.
- * Idempotent: accepting twice (a duplicate submit, a retried request) is a
- * no-op, enforced by a unique constraint in Supabase and a Set in memory
- * mode -- the same shape as every other idempotent write in this app.
- */
+/** Idempotent: accepting twice is a no-op. */
 export async function recordAcceptance(profileId: string, slug: LegalDocumentSlug): Promise<void> {
   const version = currentVersion(slug);
   const supabase = adminClient();
@@ -33,7 +28,6 @@ export async function recordAcceptance(profileId: string, slug: LegalDocumentSlu
   if (error) throw new Error(`Could not record acceptance: ${error.message}`);
 }
 
-/** Whether a profile has accepted a document at the version currently in force. */
 export async function hasAcceptedCurrent(profileId: string, slug: LegalDocumentSlug): Promise<boolean> {
   const version = currentVersion(slug);
   const supabase = adminClient();
@@ -51,12 +45,6 @@ export async function hasAcceptedCurrent(profileId: string, slug: LegalDocumentS
   return data !== null;
 }
 
-/**
- * Every document a profile still needs to accept at the current version --
- * empty once they have accepted all of them. Purchasing checks this itself
- * (belt and suspenders against a client that skipped the prompt); the UI
- * uses it to decide whether to show the prompt at all.
- */
 export async function pendingAcceptances(profileId: string): Promise<LegalDocumentSlug[]> {
   const results = await Promise.all(
     LEGAL_DOCUMENT_SLUGS.map((slug) => hasAcceptedCurrent(profileId, slug)),

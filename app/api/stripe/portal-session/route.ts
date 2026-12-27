@@ -9,13 +9,6 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * A Stripe-hosted Customer Portal session for the "Manage membership"
- * button -- cancellation, payment-method updates, and receipts all happen
- * inside Stripe's own UI, never a custom in-app cancel flow. Always live:
- * the public support panel never manages a test-mode subscription this way
- * (same "the browser never picks a mode" rule the checkout route follows).
- */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "stripe:portal", 10, 60 * 1000);
   if (limited) return limited;

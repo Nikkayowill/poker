@@ -12,16 +12,6 @@ import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server
 
 export const runtime = "nodejs";
 
-/**
- * One table's registration: read it, join it, or leave it before it deals.
- *
- * There is no "start" or "move" or "resign" action here, unlike
- * app/api/cribbage/[id]/route.ts -- once a table deals, play happens
- * entirely through the ordinary poker routes
- * (app/api/games/[id]/actions|advance) against the gameId this table
- * carries. This route's whole job ends at "the table is now active."
- */
-
 const joinSchema = z.object({ action: z.literal("join") });
 const leaveSchema = z.object({ action: z.literal("leave") });
 
@@ -51,9 +41,6 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  // Joining escrows Gold; leaving doesn't (it refunds). Generous either way,
-  // same posture as cribbage:act -- there's no version-guarded move here to
-  // worry about racing.
   const limited = await enforceRateLimit(request, "sit-and-go:act", 60, 60 * 1000);
   if (limited) return limited;
 
@@ -69,9 +56,6 @@ export async function POST(
       );
     }
 
-    // Leaving is walking away from your own stake, and a suspended account
-    // must still be able to do that -- same posture the cribbage route
-    // takes for leave/resign. Joining (which stakes Gold) is what's gated.
     if (parsed.data.action === "join" && (await isBanned(token))) {
       return withRequestSessionCookie(
         request,

@@ -11,12 +11,7 @@ const COOKIE_MAX_AGE = 60 * 60 * 24 * 365;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function safeTextEqual(first: string, second: string): boolean {
-  // Hash both to a fixed length first: timingSafeEqual throws on a length
-  // mismatch, and comparing raw attacker-controlled strings would make that
-  // throw itself an oracle. Duplicated from admin-auth.ts's helper, same
-  // reasoning CLAUDE.md gives for not sharing the Gold RPCs' bodies: this is
-  // a live security primitive, not something to couple two modules over
-  // saving four lines.
+  // Hash to a fixed length first: timingSafeEqual throws on a length mismatch, which would itself be an oracle.
   const firstHash = createHash("sha256").update(first).digest();
   const secondHash = createHash("sha256").update(second).digest();
   return timingSafeEqual(firstHash, secondHash);
@@ -27,16 +22,8 @@ function sessionSignature(uuid: string, secret: string): string {
 }
 
 /**
- * Signs a bearer session token against SESSION_SECRET, so a client-supplied
- * cookie value can round-trip a previously server-issued identity but never
- * mint one. Optional: unset, every function here behaves exactly as it
- * always has (a bare UUID, unsigned). This is additive hardening against a
- * future injection primitive (nothing today reflects request input into a
- * Set-Cookie header, so there is currently no way to plant a chosen value in
- * a victim's cookie jar), not a fix for a reachable exploit. It must never
- * become a second way for guest play to go dark the way credit_gold's
- * missing migration did (see CLAUDE.md's deploy checklist): an unset secret
- * has to mean "no signing," never "no session."
+ * With SESSION_SECRET set, a client can present a token the server issued but never mint one. Unset, tokens are
+ * unsigned UUIDs.
  */
 function signToken(uuid: string): string {
   const secret = process.env.SESSION_SECRET;
@@ -44,11 +31,6 @@ function signToken(uuid: string): string {
   return `${uuid}.${sessionSignature(uuid, secret)}`;
 }
 
-/**
- * Verifies a raw cookie value and returns the bare UUID identity it names,
- * or null. With SESSION_SECRET set only a correctly signed token passes.
- * Without it signing is off and a bare UUID is the whole token.
- */
 function verifyToken(value: string): string | null {
   const secret = process.env.SESSION_SECRET;
   if (!secret) return UUID_PATTERN.test(value) ? value : null;
@@ -79,12 +61,6 @@ function expireCookie(response: NextResponse, name: string): void {
   response.cookies.set(name, "", { ...cookieOptions(false), maxAge: 0 });
 }
 
-/**
- * The same read as readSessionToken, for a caller holding a cookie store
- * rather than a NextRequest -- a server component using next/headers, which
- * has no request object to hand. Both go through verifyToken, so a page and a
- * route can never disagree about whether a cookie is valid.
- */
 export function readSessionTokenFromCookies(
   get: (name: string) => string | undefined,
 ): string | null {
@@ -94,12 +70,7 @@ export function readSessionTokenFromCookies(
 
 export function readSessionToken(request: NextRequest): string | null {
   const raw = request.cookies.get(sessionCookieName())?.value ?? null;
-  // Reject malformed bearer values before they reach a UUID comparison in
-  // Postgres. This turns garbage-cookie probes into a cheap local miss rather
-  // than a database error and keeps every session consumer on one contract.
-  // verifyToken also checks a signature when one is present/configured (see
-  // its own doc comment) but always returns a bare UUID or null, so every
-  // caller downstream of this function is unchanged.
+  // Rejects malformed values before they reach a UUID comparison in Postgres.
   return raw ? verifyToken(raw) : null;
 }
 
@@ -117,9 +88,6 @@ export function withSessionCookie<T extends NextResponse>(
   options: { persistent?: boolean } = {},
 ): T {
   const persistent = options.persistent ?? true;
-  // `token` is always the bare identity UUID; every other caller in the
-  // app (game-store, profile-store, ...) reads/writes that value directly
-  // and none of it changes. Only the cookie's stored bytes gain a signature.
   response.cookies.set(sessionCookieName(), signToken(token), cookieOptions(persistent));
   return response;
 }
@@ -141,10 +109,8 @@ export function withSessionPreferenceCookie<T extends NextResponse>(
 }
 
 /**
- * Drops the session cookie, which is what actually ends a sign-in: this
- * cookie is the credential every gameplay route trusts, so clearing the
- * provider's session alone would leave the next person at this browser
- * holding the previous player's profile.
+ * This cookie is the credential gameplay routes trust; clearing only the provider's session would leave the next
+ * person holding this profile.
  */
 export function withoutSessionCookie<T extends NextResponse>(response: T): T {
   for (const name of new Set([

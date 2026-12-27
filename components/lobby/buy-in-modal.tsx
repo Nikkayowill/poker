@@ -10,12 +10,6 @@ import { CHEAPEST_TIER, STAKES_TIERS, TIER_CONFIG, type StakesTier } from "@/lib
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import { TABLE_FORMATS, type TableFormat } from "./table-format";
 
-/**
- * Picks a stakes tier (unless locked, e.g. rebuying at an already-seated
- * table) and a buy-in amount within that tier's range. Reused for
- * quick-play, hosting a private table, and rebuying after busting.
- * Resolves to (tier, buyIn); the caller decides what request that becomes.
- */
 export function BuyInModal({
   title,
   description,
@@ -37,24 +31,8 @@ export function BuyInModal({
   lockedTier?: StakesTier;
   confirmLabel: string;
   pending: boolean;
-  /**
-   * The name to sit down under. Optional because the rebuy caller opens this
-   * with a locked tier at a table the player is already named at; asking
-   * them to re-confirm who they are mid-hand would be absurd.
-   */
   playerName?: string;
   onPlayerNameChange?: (name: string) => void;
-  /**
-   * Offers heads-up and tournament alongside the ordinary cash game --
-   * "choose blinds, then choose Texas Hold'em / Heads-Up / Tournament" in
-   * one flow, Kayo's own framing. Only the quick-play/join modal instance
-   * passes this: hosting a private table and rebuying at an already-seated
-   * table have no format to choose (private heads-up/tournament tables
-   * don't exist yet; a rebuy's format was decided when the table was
-   * created). Picking heads-up or tournament here navigates straight to
-   * that format's own lobby with the chosen tier carried along, rather than
-   * calling `onConfirm` -- see TableFormat's own header for why.
-   */
   allowFormats?: boolean;
   onClose: () => void;
   onConfirm: (tier: StakesTier, buyIn: number) => void;
@@ -75,9 +53,6 @@ export function BuyInModal({
   };
 
   const canAfford = (candidate: StakesTier) => unlimitedGold || goldBalance >= TIER_CONFIG[candidate].minBuyIn;
-  // Heads-up/tournament buy in for the tier's own fixed stake, not the
-  // slider's `buyIn` (not even rendered for either format -- see below), so
-  // only the tier itself needs to be affordable.
   const affordableNow = format === "cash" ? canAfford(tier) && buyIn <= affordableMax : canAfford(tier);
 
   return (
@@ -95,11 +70,6 @@ export function BuyInModal({
         <div className="buyin-body">
           <p className="buyin-description">{description}</p>
 
-          {/* Moved here from the hub head, where it was an empty text input
-              sitting above the game tiles asking a question nobody had. It's
-              the same control with the same accessible name: taking a seat
-              is when the name is actually used, and this is the one dialog
-              that leads to one. */}
           {onPlayerNameChange && (
             <label className="buyin-name" htmlFor="player-name">
               <span>Player name</span>
@@ -140,17 +110,8 @@ export function BuyInModal({
             </div>
           )}
 
-          {/* Selected tier only -- the grid above already flags every
-              unaffordable card on its own, so a second hint per card would
-              just repeat "Need X Gold" in two places. This one instead
-              answers the question the grid can't: where to go about it. */}
           {!unlimitedGold && !canAfford(tier) && <GoldShortfallHint needed={config.minBuyIn} />}
 
-          {/* Heads-up and tournament both buy in for the tier's fixed stack
-              (same reasoning createHeadsUpGame/createTournamentGame give for
-              why neither offers a buy-in choice), so the amount slider below
-              is cash-only -- asking for an amount that format is just going
-              to ignore would be a control that lies about what it does. */}
           {format === "cash" && (
             <div className="buyin-amount">
               <div className="range-row">
@@ -207,12 +168,6 @@ export function BuyInModal({
               className="primary-action"
               type="button"
               disabled={pending || !affordableNow}
-              // The press that asks for a seat, so it answers like every
-              // other choice. Arriving is the game-on cue's job; firing that
-              // here would celebrate a request that can still be refused.
-              // Cash seats directly through onConfirm; heads-up/tournament
-              // each already have their own matchmaking/registration lobby,
-              // so picking either just hands the chosen tier off to it.
               onClick={() => {
                 selectSound();
                 if (format === "cash") {

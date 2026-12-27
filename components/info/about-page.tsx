@@ -1,11 +1,5 @@
 import Link from "next/link";
 
-/**
- * The one-paragraph "who's behind this" page. Reuses the /legal shell
- * (35-legal.css) rather than inventing a second plain-page layout -- this is
- * the same register, a reference page nobody is meant to decode, not another
- * product surface.
- */
 export function AboutPage() {
   return (
     <main className="legal-page">

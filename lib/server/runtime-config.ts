@@ -7,16 +7,6 @@ export interface SupabaseRuntimeConfig {
   serviceKey: string;
 }
 
-/**
- * Returns a complete Supabase configuration, or null for the intentional
- * in-memory development mode. Production fails closed so a misconfigured
- * deployment cannot silently host disposable games in one server instance.
- *
- * The browser-safe key may arrive under either env var name -- see
- * lib/supabase/public-env.ts -- so the missing-variable report below names
- * both, rather than a single name an operator may have deliberately
- * migrated away from.
- */
 export function readSupabaseRuntimeConfig(): SupabaseRuntimeConfig | null {
   const resolved = {
     url: readSupabaseUrl(),
@@ -32,8 +22,6 @@ export function readSupabaseRuntimeConfig(): SupabaseRuntimeConfig | null {
     resolved.serviceKey ? null : "SUPABASE_SERVICE_ROLE_KEY",
   ].filter((name): name is string => name !== null);
 
-  // Nothing configured at all is the deliberate memory mode, not a mistake.
-  // A partial configuration always is one.
   if (missing.length === 3 && process.env.NODE_ENV !== "production") {
     return null;
   }

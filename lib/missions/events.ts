@@ -1,29 +1,12 @@
-/**
- * The event-to-mission fan-out.
- *
- * Pure and closed-form, same reasoning as lib/progression/rank.ts: nothing
- * here reads a clock, a database or the mission catalog, so the whole mapping
- * is reachable from `npm test`. This is what keeps mission hooks from
- * becoming N ad-hoc calls scattered through the game/duel/puzzle services --
- * every hook site emits exactly one of the four event kinds below, and this
- * module decides which metrics that feeds and by how much. Adding a mission
- * against an existing metric is a migration and a catalog row, not a code
- * change here; adding a *new* metric is.
- */
-
 import type { DomainEvent } from "@/lib/domain-events";
 
 export type MissionEvent = DomainEvent;
 
-/** One increment to apply to every enabled mission on this metric. */
 export interface MissionSignal {
   metric: string;
   delta: number;
 }
 
-// Every event that counts as "played something today" also feeds the
-// cross-category weekly total and the deduped "active this many days"
-// weekly total -- shared here so the three don't drift out of step.
 function playedSomething(metric: string): MissionSignal[] {
   return [
     { metric, delta: 1 },

@@ -5,18 +5,7 @@ import { getClientIp } from "./rate-limit";
 import { readOrCreateSessionToken, withRequestSessionCookie } from "./session";
 import type { PlayerProfile } from "@/lib/profile/types";
 
-/**
- * The shared "who is this and can they play" resolution every table-entry
- * route (host, join, quick-play) needs before it can touch Gold or a seat:
- * resolve or create the profile, apply a chosen display name, refuse a
- * banned account, and log the IP for abuse tracking. This used to be
- * copy-pasted near-verbatim across all three routes -- a route that forgot
- * the ban check would be a real money-safety gap, not just duplicated noise.
- *
- * Returns the resolved token/profile to continue with, or a NextResponse to
- * return immediately (the banned case, already cookie-stamped so the caller
- * doesn't have to remember to stamp it again).
- */
+/** Every route that seats a player must come through here: it holds the ban check. */
 export async function resolvePlayerForTableEntry(
   request: NextRequest,
   name: string | undefined,

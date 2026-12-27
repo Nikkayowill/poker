@@ -4,16 +4,6 @@ import { X } from "lucide-react";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 
-/**
- * Shown when the OAuth callback route deferred a Google sign-in because it
- * would otherwise discard this tab's own guest progress -- see
- * `findRestoreConflict` in lib/server/link-account.ts and the
- * `?restoreConfirm=1` effect in poker-app.tsx.
- *
- * Backdrop/Escape dismiss behaves as Cancel, the non-destructive choice: an
- * accidental dismiss must never silently pick "discard the guest run,"
- * which is exactly the surprise this modal exists to prevent.
- */
 export function RestoreConflictModal({
   onConfirm,
   onCancel,

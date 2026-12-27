@@ -82,15 +82,6 @@ export function compareScores(a: HandScore, b: HandScore): number {
   return 0;
 }
 
-/**
- * The same exhaustive search, carrying the winning combination out with the
- * score instead of discarding it.
- *
- * Scoring is untouched: scoreFive and compareScores decide, exactly as
- * before, and evaluateHand still returns precisely what it always returned.
- * The only new thing is that the five cards which produced the best score are
- * no longer thrown away, so a showdown can point at them.
- */
 function searchBestFive(cards: Card[]): { score: HandScore; cards: Card[] } {
   if (cards.length < 5) throw new Error("At least five cards are required.");
   let best: HandScore | null = null;
@@ -120,32 +111,15 @@ export function evaluateHand(cards: Card[]): HandScore {
   return searchBestFive(cards).score;
 }
 
-/**
- * The exact five cards that make the best hand out of `cards`.
- *
- * Used to show a player *why* they won rather than only that they did.
- * Callers must be sure the cards are legitimately visible first, at a
- * genuine showdown, because this is derived from hole cards.
- */
+/** Derived from hole cards, so only call it on cards the reader may already see. */
 export function bestFiveCards(cards: Card[]): Card[] {
   return searchBestFive(cards).cards;
 }
 
-/**
- * Both `evaluateHand` and `bestFiveCards` in one pass, for a caller (showdown)
- * that needs the winning five cards for the same hand it already scored:
- * calling both separately would run the C(7,5) search over the same cards
- * twice.
- */
 export function evaluateHandDetailed(cards: Card[]): { score: HandScore; cards: Card[] } {
   return searchBestFive(cards);
 }
 
-/**
- * Beginner-facing made-hand label. Before five cards are available it reports
- * rank groups (or the high card); from the flop onward it uses the exact
- * server evaluator, so the hint can never disagree with showdown scoring.
- */
 export function describeHand(cards: Card[]): string {
   if (cards.length >= 5) return evaluateHand(cards).name;
   if (cards.length === 0) return "";

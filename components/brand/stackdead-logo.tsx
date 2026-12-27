@@ -1,10 +1,3 @@
-/**
- * StackDead's logo: "Stack" and "Dead" as one word of green slime, set the
- * way StackChips and StackAcres set their names. Drawn by
- * art/stackdead/keyart.html, which also draws the menu icon (card.png).
- * "title" is the big one for the title screen, "wordmark" the small one for
- * lobby tiles.
- */
 import type { ImgHTMLAttributes } from "react";
 import clsx from "clsx";
 

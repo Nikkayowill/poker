@@ -19,10 +19,8 @@ import {
   writeStoredPreference,
 } from "@/lib/profile/stored-preference";
 
-/** Nothing mutates this key from outside the tab, so there is nothing to subscribe to. */
 const noSubscribe = () => () => {};
 
-/** The server has no storage, so it renders no strip and the client fills it in. */
 const serverSnapshot = () => null;
 
 function readRetirementFlag(): string | null {
@@ -32,32 +30,7 @@ function readRetirementFlag(): string | null {
   });
 }
 
-/**
- * The one numbered strip at the top of the hub, and the app's only onboarding.
- *
- * All of the rules (what the steps are, what retires it, how the counter
- * reads) are in `lib/lobby/first-run.ts` where `npm test` can see them. This
- * file is the markup and the two pieces of browser state: which step is
- * showing, and whether the strip has retired.
- *
- * This uses useSyncExternalStore rather than useStoredPreference, which the
- * app's other localStorage values go through. useStoredPreference defers the
- * restored value by a tick so the server's markup isn't swapped underneath a
- * hydration in progress; that's right for a mute (one frame at the wrong
- * volume is nothing) and wrong here, since a deferred read means every
- * returning player watches an onboarding strip appear and then vanish on
- * every single load of the hub, a worse impression than the strip itself
- * ever makes.
- *
- * `useSyncExternalStore` is the shape that fits: it renders the server
- * snapshot (null, since no storage exists there, so no strip) and then the
- * client snapshot in the same commit as hydration, with no effect, no
- * deferred setState, and no mismatch to reconcile. Nothing outside this tab
- * writes the key, so the subscribe callback has nothing to listen to;
- * retirement inside the tab is held in ordinary state beside it.
- */
 export function FirstRunStrip({
-  /** Opens the buy-in modal, the same handler the Texas Hold'em tile drives. */
   onTakeSeat,
   profile,
 }: {
@@ -65,7 +38,6 @@ export function FirstRunStrip({
   profile: PlayerProfile;
 }) {
   const stored = useSyncExternalStore(noSubscribe, readRetirementFlag, serverSnapshot);
-  /** Retired during this render pass, before the storage read would notice. */
   const [retiredNow, setRetiredNow] = useState(false);
   const [index, setIndex] = useState(0);
 
@@ -96,10 +68,6 @@ export function FirstRunStrip({
       <p className="first-run-body">{step.body}</p>
 
       <div className="first-run-actions">
-        {/* The primary carries the accent as a line and the light off it, not
-            as a fill: the gold Play/Join controls elsewhere in the hub are the
-            things a player is meant to find first, and an onboarding hint that
-            outshouts them has its priorities backwards. */}
         {step.action.kind === "link" ? (
           <Link className="first-run-go" href={step.action.href} onClick={() => { tapSound(); retire(); }}>
             {step.actionLabel}
@@ -122,9 +90,6 @@ export function FirstRunStrip({
         </button>
       </div>
 
-      {/* One dash per step. aria-hidden because the counter above already
-          states the same position in words, and a screen reader should hear
-          it once. */}
       <div className="first-run-ticks" aria-hidden="true">
         {FIRST_RUN_STEPS.map((each, position) => (
           <span key={each.id} className={clsx("first-run-tick", position <= index && "is-done")} />
@@ -134,19 +99,8 @@ export function FirstRunStrip({
   );
 }
 
-/**
- * Retires the strip from outside it: called when a player reaches a table.
- *
- * Exported rather than duplicated in components/poker-app.tsx so the key and
- * the value are written in exactly one place. The strip is unmounted at the
- * moment this fires (Lobby has been replaced by PokerTable), so the flag,
- * not a prop, is what makes the retirement stick when the player stands up
- * and comes back.
- */
 export function retireFirstRunStrip(): void {
   const storage = browserPreferenceStorage();
-  // Read first so a player who finished the strip weeks ago does not have the
-  // key rewritten on every table they join.
   const already = readStoredPreference(storage, {
     key: FIRST_RUN_STORAGE_KEY,
     parse: (raw) => raw,

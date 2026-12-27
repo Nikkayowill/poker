@@ -1,14 +1,3 @@
-/**
- * What a player is allowed to read when a route fails.
- *
- * Services throw plain `Error`s for two different things: refusals we wrote for
- * the player ("Not enough Gold.") and faults that carry database or code text
- * ("Could not spend Gold: relation ... does not exist"). Routes used to send
- * `error.message` either way, so schema errors reached the screen. This keeps
- * the first kind, trims the second back to our own words, and falls back to
- * the route's plain message for anything else. The real error is logged.
- */
-
 /** Words that only show up in database, network or code errors. */
 const INTERNAL_TEXT =
   /\b(relation|column|constraint|violates|syntax|duplicate key|null value|PGRST\w*|JWT|schema|function|rpc|row-level|permission denied|returned no row|undefined|null|NaN|fetch failed|ECONN\w*|ETIMEDOUT|uuid)\b/i;
@@ -29,7 +18,6 @@ export function playerFacingMessage(raw: string): string | null {
   return sentence;
 }
 
-/** The message a route should send for a caught error. */
 export function publicErrorMessage(error: unknown, fallback: string): string {
   const safe = error instanceof Error && !CODE_ERRORS.has(error.name) ? playerFacingMessage(error.message) : null;
   if (safe === null || (error instanceof Error && safe !== error.message)) {

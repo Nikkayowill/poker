@@ -5,40 +5,9 @@ import clsx from "clsx";
 import type { DuelBoardProps } from "./duel-shell";
 import type { TriviaSnapshot } from "@/lib/pvp/trivia";
 
-/**
- * Trivia Showdown's board.
- *
- * `import type` and nothing else from lib/pvp/trivia: that module imports the
- * question bank, which is `server-only`, so a value import here would ship the
- * answer key to the browser and fail the build on the way. The type import is
- * erased by the compiler and costs nothing at runtime; see the header of
- * lib/pvp/trivia-questions.ts.
- *
- * Everything on screen is drawn from the snapshot the server built for this
- * seat. The board decides nothing: which choice is right, whether the player
- * has already answered, and how long is left are all read, never inferred.
- */
-
-/**
- * Runs the visible clock without re-rendering anything.
- *
- * The snapshot only refreshes on the shell's two-second poll, so a countdown
- * driven from it would tick in two-second lurches; and pushing a 60 Hz
- * animation through React state would re-render the whole board, the exact
- * stutter components/table/use-fuse.ts was written to remove. So the bar is
- * a CSS animation given its remaining time as a custom property, and the
- * digit is written straight into one span through a ref.
- *
- * `remainingMs` is a duration rather than a deadline: the server's clock and
- * the player's are not the same clock, and a phone that's four minutes fast
- * would otherwise show every question as already over.
- */
 function useQuestionClock(phaseKey: string, remainingMs: number, phaseMs: number) {
   const barRef = useRef<HTMLDivElement | null>(null);
   const digitRef = useRef<HTMLSpanElement | null>(null);
-  // Mirrored into refs so the animation effect can depend on the phase alone.
-  // Depending on `remainingMs` would restart the sweep on every poll, which is
-  // the lurch this hook exists to avoid.
   const remaining = useRef(remainingMs);
   const total = useRef(phaseMs);
 
@@ -53,9 +22,6 @@ function useQuestionClock(phaseKey: string, remainingMs: number, phaseMs: number
     const bar = barRef.current;
     if (bar) {
       bar.style.setProperty("--trivia-remaining", `${left}ms`);
-      // Where the bar starts. A board that mounts halfway through a question
-      // (a reload, a reconnect) picks the sweep up part way rather than
-      // promising a full window it doesn't have.
       bar.style.setProperty("--trivia-from", String(span > 0 ? left / span : 0));
     }
 
@@ -69,8 +35,6 @@ function useQuestionClock(phaseKey: string, remainingMs: number, phaseMs: number
         const digit = digitRef.current;
         if (digit) digit.textContent = String(seconds);
       }
-      // Stops itself at zero, and rAF stops in a background tab, so a phone
-      // in a pocket is not burning frames on a clock nobody is reading.
       if (seconds > 0) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
@@ -81,14 +45,7 @@ function useQuestionClock(phaseKey: string, remainingMs: number, phaseMs: number
 }
 
 export function TriviaBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<TriviaSnapshot>) {
-  /**
-   * The choice this player just tapped, before the server has confirmed it.
-   *
-   * Stamped with the question it belongs to and compared on render rather than
-   * cleared by an effect: the question rolling over is what makes a stale pick
-   * stale, and deriving that is both simpler and what react-hooks/
-   * set-state-in-effect is asking for.
-   */
+  /** Stamped with its question and compared on render, so a pick goes stale by itself when the question rolls over. */
   const [pending, setPending] = useState<{ question: number; choice: number } | null>(null);
 
   const opponentSeat = yourSeat === 0 ? 1 : 0;
@@ -132,9 +89,6 @@ export function TriviaBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<Tr
         </span>
       </div>
 
-      {/* Keyed on the phase so the element is replaced when the question
-          changes, which restarts the CSS sweep; a property change alone
-          doesn't. */}
       <div className="trivia-clock" key={phaseKey}>
         <div
           className={clsx("trivia-clock-bar", revealing && "trivia-clock-bar-reveal")}
@@ -152,8 +106,6 @@ export function TriviaBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<Tr
 
           <div className="trivia-choices">
             {state.question.choices.map((choice, index) => {
-              // `answerIndex` is absent from the snapshot until the reveal, so
-              // there is nothing to be right or wrong about before then.
               const isAnswer = revealing && state.question?.answerIndex === index;
               const isMine = myChoice === index;
               return (

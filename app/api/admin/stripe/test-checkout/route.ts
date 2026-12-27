@@ -15,17 +15,8 @@ const bodySchema = z.object({
 });
 
 /**
- * The only way a Stripe test-mode Checkout Session ever gets created for
- * this app: admin-gated, and only for a profile already on the
- * STRIPE_TEST_ALLOWED_PROFILE_IDS allowlist. The public panel
- * (app/api/stripe/checkout-session/route.ts) never takes a mode from the
- * browser and never will -- this route exists so verifying the test-mode
- * webhook path (one-time fulfillment, or the initial leg of the
- * subscription lifecycle) doesn't require hand-writing a Stripe API call
- * every time. It only ever produces the *initial* Checkout Session --
- * exercising renewal/payment-failed/cancellation for a subscription needs
- * Stripe CLI's `stripe trigger` or the Dashboard's test clocks against the
- * subscription this route creates.
+ * The only way a test-mode Checkout Session is created: admin-gated and allowlisted. The public checkout route
+ * never takes a mode from the browser.
  */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "admin:stripe:test-checkout", 10, 60 * 1000);

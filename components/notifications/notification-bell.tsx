@@ -16,15 +16,8 @@ const KIND_ICON: Record<NotificationKind, React.ReactNode> = {
   mission_completed: <Target size={14} aria-hidden="true" />,
 };
 
-/**
- * What the service worker posts to an already-open tab when a push is
- * tapped, so the inbox opens without a navigation. See public/sw.js: the
- * app is a single route with the table rendered in place, so client.navigate()
- * would reload and yank a player out of the hand they're in.
- */
 const OPEN_INBOX_MESSAGE = "stackchips:open-notifications";
 
-/** The same intent for a cold start, where there is no open tab to message and the notification's own URL is all that carries it. */
 const OPEN_INBOX_PARAM = "notifications";
 
 /** "3m ago" / "2h ago" / "5d ago", falling back to a plain date past a week. Deliberately local rather than a shared util -- this is the only place in the app formatting a relative timestamp. */
@@ -40,41 +33,15 @@ function relativeTime(iso: string, now: number): string {
   return new Date(iso).toLocaleDateString();
 }
 
-/**
- * Which incoming friend requests are still open, and who is already a friend.
- *
- * A notification's payload carries the requester, not the friend_requests row
- * id, and the row id is what /api/friends/requests/[id] settles -- so the
- * pending list is what turns "X sent you a friend request" into something
- * answerable. Resolving it live rather than snapshotting the id into the
- * payload also means a request answered somewhere else (the Friends drawer,
- * another device) stops offering its buttons here, and that notifications
- * written before this existed still work.
- */
 interface FriendRequestLookup {
-  /** Requester profile id -> open friend_requests row id. */
   openRequests: Map<string, string>;
   friendIds: Set<string>;
 }
 
 const EMPTY_LOOKUP: FriendRequestLookup = { openRequests: new Map(), friendIds: new Set() };
 
-/** What happened to one friend-request row since the popover opened, so it can stop offering buttons it already spent. */
 type RowOutcome = "accepted" | "declined" | "stale";
 
-/**
- * The lobby-header bell: unread badge, opens a popover of recent
- * notifications. Same portal + overlay technique
- * components/table/challenge-seat-control.tsx already uses, rather than the
- * generic Menu component -- Menu's MenuItem shape (link/action/separator)
- * doesn't fit a timestamped read/unread list.
- *
- * A friend-request row answers itself here (Accept/Decline) instead of
- * deep-linking into the Friends drawer, whose open state is owned locally by
- * Lobby and PokerTable rather than anywhere a global component could reach.
- * Everything else in the list is informational. Opening the popover marks
- * everything in it read.
- */
 export function NotificationBell({ profileId }: { profileId: string | null | undefined }) {
   const { notifications, unreadCount, markAllRead } = useNotifications(profileId);
   const [open, setOpen] = useState(false);
@@ -84,11 +51,6 @@ export function NotificationBell({ profileId }: { profileId: string | null | und
 
   const close = useCallback(() => setOpen(false), []);
 
-  // Stable across renders on purpose: the service-worker message listener
-  // below subscribes on it, and an identity that changed with unreadCount
-  // would tear that listener down and rebuild it on every poll. Marking read
-  // unconditionally is the cost of that, and it is one POST on a path that
-  // only runs when a player deliberately opens the inbox.
   const openPanel = useCallback(() => {
     setOpen(true);
     void markAllRead();
@@ -103,8 +65,6 @@ export function NotificationBell({ profileId }: { profileId: string | null | und
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, close]);
 
-  // Tapping a push with the app already running: the service worker focuses
-  // this tab and posts the message this listens for.
   useEffect(() => {
     if (!profileId || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
     const onMessage = (event: MessageEvent) => {
@@ -114,15 +74,8 @@ export function NotificationBell({ profileId }: { profileId: string | null | und
     return () => navigator.serviceWorker.removeEventListener("message", onMessage);
   }, [profileId, openPanel]);
 
-  // Tapping a push with no tab open: the notification's URL carries the
-  // intent instead. Stripped from the address bar once read so a reload or a
-  // shared link doesn't reopen the inbox forever -- which is exactly why the
-  // answer is parked in a ref rather than re-read from the URL on every run.
-  // The open itself is deferred (opening is a setState, and
-  // react-hooks/set-state-in-effect rejects that inline), so a re-run --
-  // StrictMode's own double-invoke is enough -- cancels the pending timer,
-  // and a second read of a URL this effect already cleaned would find
-  // nothing and silently drop the request.
+  // A push opened with no tab carries its intent in the URL. It is stripped once read so a reload does not reopen
+  // the inbox, hence the ref.
   const deepLinkPending = useRef<boolean | null>(null);
   useEffect(() => {
     if (deepLinkPending.current === null) {
@@ -154,8 +107,6 @@ export function NotificationBell({ profileId }: { profileId: string | null | und
         friendIds: new Set(overview.friends.map((row) => row.profileId.toLowerCase())),
       });
     } catch {
-      // Silent, same contract as useNotifications' own load: the rows still
-      // render, they just don't offer buttons this time round.
     }
   }, []);
 
@@ -273,15 +224,6 @@ function NotificationRow({
   );
 }
 
-/**
- * Accept/Decline for one friend-request row.
- *
- * Renders nothing at all when there is no open request behind it and nothing
- * to report -- an old row for a request answered long ago is just history,
- * and a stale pair of buttons on it would be worse than none. `stale` is the
- * one status the pending list can't predict: the route answers 404 when the
- * request was settled between the popover opening and the tap.
- */
 function FriendRequestActions({
   notificationId,
   fromProfileId,
@@ -313,9 +255,7 @@ function FriendRequestActions({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action }),
       });
-      // 404 is the route's "that request is no longer open" -- someone
-      // answered it elsewhere first. Reported as stale rather than as a
-      // failure, since nothing actually went wrong.
+      // 404 means the request was answered elsewhere first.
       onSettled(notificationId, response.ok ? (action === "accept" ? "accepted" : "declined") : "stale");
     } catch {
       setBusy(false);

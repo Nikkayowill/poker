@@ -4,35 +4,10 @@ import type { NotificationKind, NotificationPayloadMap, NotificationsPayload, St
 import { sendPushToProfile } from "./push-service";
 import { adminClient } from "./supabase-admin";
 
-/**
- * In-app notifications: a friend request landing or being accepted, an
- * achievement unlocking, a mission completing. Everything a player would
- * otherwise only notice by happening to open the Friends drawer or the
- * achievements/challenges pages -- this is the bell + inbox that surfaces it
- * everywhere, including mid-hand at the table.
- *
- * Same twin-branch shape every store here uses: a real deployment writes
- * through Supabase, memory mode approximates it in-process. globalThis so the
- * map survives Next.js dev-mode module reloads.
- *
- * The wire types (NotificationKind etc.) live in lib/notifications/types.ts,
- * not here -- see that file's own comment for why.
- */
-
-// Re-exported so existing server callers keep importing these from the store,
-// the same convention friends-store.ts follows for its own social types.
 export type { NotificationKind, NotificationPayloadMap, NotificationsPayload, StoredNotification };
 
-/** How many notifications a single fetch returns. The inbox is a recent list, not a full history. */
 const NOTIFICATIONS_PAGE_SIZE = 30;
 
-// ---- memory-mode mirror ----------------------------------------------------
-
-// A wrapper, not an intersection (StoredNotification & { profileId }): a
-// discriminated union's kind/payload correlation only survives an update
-// that spreads an existing member (see markAllNotificationsRead below), never a
-// property-by-property rebuild -- keeping `notification` as one opaque field
-// means every read/update here copies it whole instead of reconstructing it.
 interface MemoryRow {
   profileId: string;
   notification: StoredNotification;
@@ -45,23 +20,10 @@ declare global {
 const memoryNotifications = globalThis.__riverRoomNotifications ?? new Map<string, MemoryRow>();
 globalThis.__riverRoomNotifications = memoryNotifications;
 
-/** Test-only reset. The memory mirror is process-global, so suites must clear it. */
 export function __resetNotificationsMemory(): void {
   memoryNotifications.clear();
 }
 
-// ---- push copy --------------------------------------------------------
-
-/**
- * Where a tapped push lands.
- *
- * The lobby with the inbox already open, not the lobby in general: a push is
- * only worth tapping if it reaches the thing it was about, and for a friend
- * request that thing is the row with the Accept button on it.
- * NotificationBell reads this param once on mount and then strips it. It is
- * the cold-start path only -- with a tab already open the service worker
- * messages it instead of navigating, see public/sw.js.
- */
 const INBOX_URL = "/?notifications=1";
 
 /** One line of push copy per kind, or null for a kind that shouldn't push (none today, but keeps the door open). */
@@ -91,20 +53,6 @@ function pushPayloadFor<K extends NotificationKind>(
   }
 }
 
-// ---- writes -------------------------------------------------------------
-
-/**
- * Records a notification and fires its push, in one call so every caller
- * below is a single `await createNotification(...)` with nothing else to
- * remember -- the same "one funnel" shape achievement-store.ts and
- * mission-store.ts keep for their own RPCs.
- *
- * Never throws: a notification is best-effort, the same contract
- * applyAchievementEvent/applyMissionEvent keep. Whatever just happened (a
- * friend request sent, an achievement granted) has already succeeded by the
- * time this is called, and a notification bug must not turn that into a
- * failed request.
- */
 export async function createNotification<K extends NotificationKind>(
   profileId: string,
   kind: K,
@@ -115,10 +63,6 @@ export async function createNotification<K extends NotificationKind>(
     const supabase = adminClient();
     if (!supabase) {
       const id = randomUUID();
-      // The cast is safe, not a type-hole: kind and payload are correlated by
-      // createNotification's own generic <K>, which is exactly what
-      // StoredNotification's distributed union requires -- TS just can't see
-      // through a generic parameter to confirm that itself.
       const notification = { id, kind, payload, createdAt: now.toISOString(), readAt: null } as StoredNotification;
       memoryNotifications.set(id, { profileId, notification });
     } else {
@@ -134,8 +78,6 @@ export async function createNotification<K extends NotificationKind>(
     console.error("notifications.create_failed", { profileId, kind, error });
   }
 }
-
-// ---- reads ----------------------------------------------------------------
 
 export async function listNotifications(profileId: string): Promise<NotificationsPayload> {
   const supabase = adminClient();
@@ -167,9 +109,6 @@ export async function listNotifications(profileId: string): Promise<Notification
   if (unreadResult.error) throw new Error(`Could not load your notifications: ${unreadResult.error.message}`);
 
   return {
-    // The cast is the DB read's equivalent of createNotification's own: kind
-    // and payload are correlated by what the app itself wrote, not something
-    // a jsonb column lets TS verify on the way back out.
     notifications: (listResult.data ?? []).map((row) => ({
       id: String(row.id),
       kind: row.kind as NotificationKind,
@@ -181,9 +120,6 @@ export async function listNotifications(profileId: string): Promise<Notification
   };
 }
 
-// ---- marking read -----------------------------------------------------
-
-/** Marks every unread notification for this profile read. */
 export async function markAllNotificationsRead(profileId: string): Promise<void> {
   const supabase = adminClient();
   if (!supabase) {

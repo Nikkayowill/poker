@@ -28,11 +28,6 @@ const bodySchema = z.object({
   tableId: z.string().uuid(),
 });
 
-/**
- * Force-cancels one waiting (pre-deal) table and refunds every seated
- * player -- see lib/server/admin-live-tables.ts's own header for why this
- * is scoped to one admin-picked table rather than an automatic sweep.
- */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "admin:pvp-tables:cancel", 20, 60 * 1000);
   if (limited) return limited;

@@ -8,36 +8,6 @@ import { Swords, UserPlus, X } from "lucide-react";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { CHALLENGEABLE_DUELS } from "@/lib/pvp/duel-list";
 
-/**
- * The seat-level "Challenge" affordance -- a direct shortcut to the same
- * `/games/<duel>?challenge=<profileId>&name=<name>` contract the friends
- * drawer's Challenge select already opens
- * (components/social/friends-drawer.tsx), skipping the
- * Friends -> Add friend -> Friends -> Challenge detour. Only ever rendered
- * for a seat `lib/game/seat-presence.ts`'s `isChallengeableSeat` allows --
- * a registered human, not yourself, not a bot.
- *
- * Also carries its own "Add friend" row, doing exactly what
- * friends-drawer.tsx's "At this table" section does (POST
- * /api/friends/requests) -- previously the only way to friend a seated
- * stranger you'd just challenged was to close this panel, open the Friends
- * drawer, and find them in that list separately.
- *
- * No friendship gate on the challenge itself: this is exactly the same
- * request `openDuelChallenge` already accepts from a stranger -- it only
- * refuses a blocked pairing (see lib/server/pvp-match-service.ts). Gating
- * this control on friendship would be inventing a policy the server does not
- * enforce, and the friends drawer's own "At this table" row already lets a
- * stranger be challenged this way once they're a friend; this just removes
- * the detour.
- *
- * The picker is portaled to <body> and fixed to the viewport rather than
- * anchored off the trigger's own position: a seat can land anywhere on the
- * felt, including a few pixels from the racetrack stage's own
- * overflow:hidden edge (see the winner badge's own clamp in
- * 42-racetrack-table.css), and a portal sidesteps that clipping instead of
- * re-deriving it for a second element.
- */
 export function ChallengeSeatControl({
   profileId,
   displayName,
@@ -48,10 +18,6 @@ export function ChallengeSeatControl({
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  // Mirrors friends-drawer.tsx's own addFriend: a POST against the same
-  // /api/friends/requests route, just with its own local status rather than
-  // that drawer's shared `overview`/`busy` state, since this control has
-  // neither.
   const [friendStatus, setFriendStatus] = useState<"idle" | "sending" | "sent" | "already_pending" | "already_friends" | "blocked" | "error">("idle");
 
   const close = useCallback(() => setOpen(false), []);

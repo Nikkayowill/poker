@@ -10,12 +10,6 @@ export interface PlayerStats {
   vpipHands: number;
   netProfit: number;
   biggestPotWon: number;
-  /**
-   * Gold won across every hand ever won, lifetime scope only. Unlike
-   * netProfit this never nets out a loss, which is what makes it usable as
-   * avatar-unlock progress: a losing streak can't make it go backwards.
-   * Not tracked per-season, so this is 0 outside the "lifetime" scope.
-   */
   totalChipsWon: number;
 }
 
@@ -29,14 +23,6 @@ const emptyStats = (profileId: string): PlayerStats => ({
   totalChipsWon: 0,
 });
 
-// ---- memory-mode mirror --------------------------------------------------
-//
-// Same twin-branch shape as every other store here: a real deployment writes
-// through the Supabase RPCs below, and local/dev/test runs against an
-// in-process approximation so the app and its tests do not require a live
-// project. globalThis, not module scope, so it survives Next.js's dev-mode
-// module reloads the same way lib/server/game-store.ts's maps do.
-
 declare global {
   var __riverRoomHandResults: Set<string> | undefined;
   var __riverRoomPlayerStats: Map<string, PlayerStats> | undefined;
@@ -48,8 +34,6 @@ globalThis.__riverRoomHandResults = handResultKeys;
 const memoryPlayerStats = globalThis.__riverRoomPlayerStats ?? new Map<string, PlayerStats>();
 globalThis.__riverRoomPlayerStats = memoryPlayerStats;
 
-// ---- recording ------------------------------------------------------------
-
 interface HandOutcome {
   profileId: string;
   won: boolean;
@@ -58,29 +42,11 @@ interface HandOutcome {
   vpip: boolean;
 }
 
-/**
- * Records every human seat's result for a hand that has just finished.
- *
- * Idempotent per (game, hand, profile) at the database layer (see the
- * record_hand_result migration), so it is safe to call from more than one
- * code path without a shared "have I already recorded this" flag here. That
- * matters because a hand can complete via either a human's own action or a
- * server-timed bot/timeout resolution, and both call sites call this.
- *
- * Deliberately best-effort: a stats failure must never surface as a failed
- * poker action. Callers wrap this in a catch that only logs.
- *
- * Returns the profile ids whose lifetime stats this call touched, so a
- * caller can check those specific profiles for newly-earned avatar unlocks
- * without rescanning every player at the table.
- */
+/** Idempotent per (game, hand, profile): both hand-completion paths call this. Returns the profile ids it touched. */
 export async function recordHandStats(state: GameState): Promise<string[]> {
   const outcomes: HandOutcome[] = [];
 
   for (const seat of state.seats) {
-    // Only seats actually dealt into this hand, and only real players --
-    // bots have no profile to credit, and holeCards is empty for anyone who
-    // was not in the hand (busted before it started, or seated after).
     if (!seat.isHuman || !seat.ownerToken || seat.holeCards.length === 0) continue;
     const winner = state.winners.find((candidate) => candidate.seatId === seat.id);
     const profile = await ensureProfile(seat.ownerToken);
@@ -135,8 +101,6 @@ export async function recordHandStats(state: GameState): Promise<string[]> {
   return outcomes.map((outcome) => outcome.profileId);
 }
 
-// ---- reading ---------------------------------------------------------------
-
 function rowToPlayerStats(row: Record<string, unknown>): PlayerStats {
   return {
     profileId: String(row.profile_id),
@@ -161,12 +125,6 @@ export async function getLifetimeStats(profileId: string): Promise<PlayerStats |
   return data ? rowToPlayerStats(data) : null;
 }
 
-/**
- * Closes the active season if its 30-day window has passed and opens the
- * next one, archiving the top 10 with a permanent badge on the way. Meant to
- * be called on a schedule (see app/api/cron/rollover-season); safe to call
- * more often than that, since it is a no-op whenever nothing is due.
- */
 export async function rolloverSeasonIfDue(): Promise<string | null> {
   const supabase = adminClient();
   if (!supabase) return null;

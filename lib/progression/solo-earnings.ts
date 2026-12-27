@@ -1,30 +1,9 @@
 import { STAKE_PRESSURE_LABELS } from "@/lib/arcade/stake-pressure";
 
-/**
- * Solo earnings: what a player has won and lost on PVE and solo wagers, and the
- * rank that follows from it.
- *
- * Rank counts wins, weighted by how hard the stake band was. How much Gold was
- * staked or paid has no part in it: a 500 Gold win and a 5M Gold win on the
- * same band are worth the same, and a loss costs nothing. Rank used to be the
- * weighted Gold net, which let one big losing stake wipe out a whole climb.
- * Pure and closed-form, like rank.ts, so the whole rule is reachable from the
- * unit tests.
- *
- * "Solo" here is every arcade wager that pays from the house rather than from
- * another player: Sudoku, Minesweeper, Nonogram, Blockudoku, Word Fill-In,
- * Memory Match, Word Stack, Connections and the brain games. PVP has its own
- * boards and does not move this rank.
- */
-
-/** Rank points for one win on the bottom band. Harder bands multiply it by bandRankWeight. */
 export const RANK_POINTS_PER_WIN = 50;
 
-/** One stake band's running totals for a player. */
 export interface BandTotals {
-  /** Settled wagers that paid something. */
   wins: number;
-  /** Settled wagers that paid nothing. */
   losses: number;
   /** Gold staked across all of them. */
   staked: number;
@@ -34,18 +13,10 @@ export interface BandTotals {
 
 export const EMPTY_BAND: BandTotals = { wins: 0, losses: 0, staked: 0, paidOut: 0 };
 
-/** Totals keyed by stake band index (see stakePressure). A band with no play is simply absent. */
 export type EarningsByBand = Readonly<Record<number, BandTotals>>;
 
-/** What the top band counts for, against 1x for the bottom one. */
 export const TOP_BAND_RANK_WEIGHT = 10;
 
-/**
- * How much a win on each band counts toward rank: the bottom band 1x, growing
- * geometrically to 10x at the top band, whatever the number of bands. Steep on
- * purpose, so a player who wins on the hard bands out-ranks one who grinds the
- * easy band.
- */
 export function bandRankWeight(band: number): number {
   const top = stakeBandIndexes().length - 1;
   if (top <= 0) return 1;
@@ -58,30 +29,17 @@ export function bandNet(totals: BandTotals): number {
   return totals.paidOut - totals.staked;
 }
 
-/** Rank points earned by wins, across every band. */
 export function weightedWins(byBand: EarningsByBand): number {
   let sum = 0;
   for (const [band, totals] of Object.entries(byBand)) sum += totals.wins * RANK_POINTS_PER_WIN * bandRankWeight(Number(band));
   return sum;
 }
 
-/**
- * Rank points: the starting base plus every win, weighted by band. Losses and
- * stake size do not enter into it, so rank only climbs.
- *
- * `base` carries a player over from the old wager-volume rank: it is the points
- * at the start of the level they held when the solo rank shipped. Everyone
- * else's base is 0.
- */
+/** Losses and stake size do not count, so rank only climbs. */
 export function rankPointsFrom(base: number, byBand: EarningsByBand): number {
   return Math.max(0, Math.floor(base + weightedWins(byBand)));
 }
 
-/**
- * The totals as they stood before one result was recorded: the inverse of what
- * the store adds. Lets the caller price a single settle in rank points from the
- * after-state alone, with no second read.
- */
 export function withoutResult(byBand: EarningsByBand, band: number, wager: number, payout: number): EarningsByBand {
   const current = byBand[band] ?? EMPTY_BAND;
   const won = payout > 0;
@@ -124,7 +82,6 @@ export interface SoloEarningsSummary {
   totalStaked: number;
   /** Gold earned: everything solo wagers have paid back. */
   totalPaidOut: number;
-  /** Paid out minus staked. Negative when the player is down. */
   net: number;
   bands: BandShare[];
   difficulty: DifficultyGauge;
@@ -137,7 +94,6 @@ export function stakeBandIndexes(): number[] {
     .sort((a, b) => a - b);
 }
 
-/** Everything the earnings tracker and the difficulty gauge draw, from one set of totals. */
 export function summarizeSoloEarnings(byBand: EarningsByBand): SoloEarningsSummary {
   const indexes = stakeBandIndexes();
   const labels = STAKE_PRESSURE_LABELS as Record<number, string>;

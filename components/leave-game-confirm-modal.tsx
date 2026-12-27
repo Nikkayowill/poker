@@ -3,19 +3,6 @@
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 
-/**
- * Shared "leave while Gold is on the line" confirmation — used by
- * FloorBackLink (every arcade/duel/cribbage header) and by
- * poker-table.tsx's own leave controls, which don't route through that link.
- *
- * Deliberately not built on the fuller .profile-modal-header chrome
- * (RestoreConflictModal's eyebrow + serif headline + circular close button):
- * that fits a real account decision, but this fires mid-game and should ask
- * one plain question, not stage it. Default focus lands on Cancel, and
- * backdrop/Escape dismiss resolves the same way, for the same reason
- * RestoreConflictModal keeps that rule: an accidental dismiss must never
- * silently pick the destructive option.
- */
 export function LeaveGameConfirmModal({
   body,
   onConfirm,

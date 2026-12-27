@@ -1,17 +1,5 @@
 "use client";
 
-/**
- * The persistent desktop header for every route except `/`, which keeps its
- * own full header (components/poker-app.tsx's `.lobby-header`) untouched --
- * that one carries the daily-Gold claim, push-notification toggle, and other
- * poker-app-local actions that would drag a lot of unrelated state up into
- * the shell for no real benefit. This is deliberately a leaner sibling, not
- * an extraction of that one: just enough to orient and navigate from
- * anywhere else in the app, since desktop has never had persistent chrome
- * outside `/` at all. Never rendered at `/` itself -- see
- * components/shell/persistent-chrome.tsx.
- */
-
 import Link from "next/link";
 import { Coins, LayoutGrid, Settings2, Trophy } from "lucide-react";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -26,10 +14,6 @@ export function DesktopHeader({ profile }: { profile: PlayerProfile }) {
   const { musicEnabled, toggleMenuMusic } = useAppShell();
   const hidePurchases = useHidePurchases();
 
-  // Deliberately no sign-in/out or edit-profile row here: those live behind
-  // Supabase auth flows and modal state that stay local to poker-app.tsx (see
-  // this file's own header comment). "Manage account" is the one link out to
-  // where they still live, at `/`, rather than duplicating that logic here.
   const items: MenuItem[] = [
     { kind: "link", label: "Collection", href: "/collection", icon: <LayoutGrid size={15} /> },
     ...(hidePurchases ? [] : [{ kind: "link" as const, label: "Buy Gold", href: "/store/gold", icon: <Coins size={15} /> }]),

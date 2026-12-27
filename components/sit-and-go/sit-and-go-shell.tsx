@@ -17,18 +17,6 @@ import { watchInvalidations } from "@/lib/realtime/watch-invalidations";
 import { SNG_STATE_CHANGED, sitAndGoLobbyChannelName, sitAndGoTableChannelName } from "@/lib/sit-and-go/sit-and-go-channel";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 
-/**
- * The client half of a Sit & Go: the tier lobby, the waiting room, and the
- * poll. There is no match frame here at all, unlike components/cribbage/
- * cribbage-shell.tsx -- once a table deals, this hands the browser straight
- * to `/?table=<gameId>`, the SAME deep-link bootstrap poker-app.tsx already
- * uses for a shared table link (see its own `?table=` effect). That path
- * already carries every bit of table plumbing a Sit & Go's hands need
- * (action dispatch, the clock, sound, backstop, the works), so reusing it
- * outright is a smaller, safer surface than a second, parallel frame trying
- * to rebuild any slice of it.
- */
-
 const MAX_SEATS = 6;
 
 export interface SitAndGoTable {
@@ -68,26 +56,15 @@ export function SitAndGoShell() {
   const router = useRouter();
   const [table, setTable] = useState<SitAndGoTable | null>(null);
   const [openTables, setOpenTables] = useState<SitAndGoOpenTable[]>([]);
-  // The persistent shell owns the profile now -- this screen still gets it
-  // back from its own GET /api/sit-and-go response too (unchanged this
-  // phase), it just writes that into the shared setter instead of a local
-  // copy.
   const { profile, setProfile } = useAppShell();
   const [tier, setTier] = useState<StakesTier>(STAKES_TIERS[0]);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Keeps a poll that left before a join or leave from flipping the lobby back.
   const [sequence] = useState(() => createRequestSequence());
   const mounted = useRef(true);
   const redirected = useRef(false);
-  // Load-bearing even though its return value goes unused: this is what
-  // syncs the module-level mute flag for selectSound() below, the same
-  // "call it once at the route's root" contract lib/audio/ui-sounds.ts's own
-  // header documents. No gameSounds priming -- this shell never plays a
-  // round-outcome cue itself; gameOnSound() fires from poker-app.tsx on the
-  // real edge of arriving at the dealt table, once the redirect below lands.
   useArcadeSound();
 
   const refresh = useCallback(async () => {
@@ -103,7 +80,6 @@ export function SitAndGoShell() {
         if (data.table !== undefined) setTable(data.table ?? null);
       }
     } catch {
-      // A dropped read is not worth a banner; the next ping or reconnect reads again.
     } finally {
       if (mounted.current) setLoaded(true);
     }
@@ -137,12 +113,6 @@ export function SitAndGoShell() {
     }
   }, [sequence, setProfile]);
 
-  // The tier picked one level up, in the main buy-in flow's own format
-  // picker (BuyInModal / MobileShell) -- `?tier=<id>`, carried straight
-  // through rather than asking again. A prefill only: the picker below stays
-  // freely changeable. Deferred a tick so setting state isn't done straight
-  // from the effect body (react-hooks/set-state-in-effect), same reasoning
-  // components/pvp/duel-shell.tsx's own `?challenge=` effect gives.
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const requested = new URLSearchParams(window.location.search).get("tier");
@@ -160,11 +130,6 @@ export function SitAndGoShell() {
     };
   }, [refresh]);
 
-  // Cross-browser sync: a table appearing or filling in the open list, a seat
-  // taken, the table dealing. A trigger pings sng:lobby and sng:<tableId> on
-  // every write to the sit-and-go tables and this re-reads, so nothing polls.
-  // Keyed on the table id rather than the table object, so a version bump
-  // does not tear the channel down.
   const tableId = table?.id ?? null;
   useEffect(() => {
     const supabase = browserSupabase();
@@ -177,9 +142,6 @@ export function SitAndGoShell() {
     });
   }, [tableId, refresh]);
 
-  // The instant the 6th seat fills, the table is active with a real gameId.
-  // Edge-triggered (once per table id) so a stray extra poll after the
-  // redirect has already fired can't push the same URL twice.
   useEffect(() => {
     if (table?.status !== "active" || !table.gameId || redirected.current) return;
     redirected.current = true;
@@ -239,8 +201,6 @@ export function SitAndGoShell() {
     </main>
   );
 }
-
-/* ------------------------------------------------------------------ lobby */
 
 function SitAndGoLobby({
   loaded,
@@ -334,8 +294,6 @@ function SitAndGoLobby({
     </div>
   );
 }
-
-/* ------------------------------------------------------------ waiting room */
 
 function SitAndGoWaitingRoom({
   table,

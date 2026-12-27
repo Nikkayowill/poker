@@ -16,21 +16,9 @@ import {
 } from "@/lib/loading/orb-transition";
 import { coinSprites, drawCoin, sprite } from "@/lib/loading/coin-sprites";
 
-/**
- * Draws the page-change orb (timeline in lib/loading/orb-transition.ts).
- * Plain 2D canvas and a handful of pre-rendered sprites, and the frame loop
- * only runs while the orb is on screen, so an idle page pays nothing for it.
- *
- * Starts on any plain click of an in-app link, or when code calls startOrb
- * (router.push call sites use navigateWithOrb). Leaves once the URL changes
- * or releaseOrb is called. Players with reduced motion never get a layer.
- */
-
 const MAX_DPR = 2;
-/** Radians per second the ring turns, and each coin flips. */
 const ORBIT_SPEED = 1.1;
 const SPIN_SPEED = 6.5;
-/** How flat the ring sits: 1 is face-on, 0 is edge-on. */
 const RING_TILT = 0.36;
 
 type Phase = "idle" | "forming" | "leaving";
@@ -39,11 +27,6 @@ function locationKey(): string {
   return window.location.pathname + window.location.search;
 }
 
-/**
- * The arcade's own ground (DESIGN.md "Neon Marquee"): violet-black with a
- * violet glow from the top left and a faint gold one from the bottom right.
- * Painted small, since it's all soft light, and stretched to the screen.
- */
 function groundSprite(width: number, height: number): HTMLCanvasElement {
   const w = Math.max(1, Math.round(width / 4));
   const h = Math.max(1, Math.round(height / 4));
@@ -64,7 +47,6 @@ function groundSprite(width: number, height: number): HTMLCanvasElement {
   });
 }
 
-/** A plain left click on a link to another page of this app. */
 function isInAppNavigation(event: MouseEvent): boolean {
   if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return false;
   const anchor = event.target instanceof Element ? event.target.closest("a[href]") : null;
@@ -160,7 +142,6 @@ export function OrbTransitionLayer() {
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = presence * 0.8;
       ctx.drawImage(art.violetGlow, cx - ring * 2.4, cy - ring * 2.4, ring * 4.8, ring * 4.8);
-      // The coins gather into a warm core on the way out.
       const gathered = leaving ? Math.sin((1 - presence) * Math.PI) : 0;
       ctx.globalAlpha = 0.25 * presence + 0.6 * gathered;
       ctx.drawImage(art.goldGlow, cx - ring, cy - ring, ring * 2, ring * 2);

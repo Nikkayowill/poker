@@ -11,11 +11,6 @@ import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { subscribeHub } from "@/lib/hub/hub-poller";
 import type { GameSnapshot, PublicSeat } from "@/lib/game/types";
 import { TIER_CONFIG } from "@/lib/game/tiers";
-// Type-only: heads-up-shell.tsx is a "use client" component, but this import
-// is erased at compile time, so it carries none of that module's own code
-// into this bundle -- the same reasoning lib/social/types.ts's own header
-// gives for keeping wire shapes out of server-only files, just the client
-// side of it.
 import type { HeadsUpTable } from "@/components/heads-up/heads-up-shell";
 import { formatRecord } from "@/lib/leaderboard/contract";
 import { CHALLENGEABLE_DUELS } from "@/lib/pvp/duel-list";
@@ -29,39 +24,15 @@ import type {
   RecentOpponent,
 } from "@/lib/social/types";
 
-/**
- * The empty overview, used before the first fetch lands and after a failure.
- *
- * A constant rather than null so every render below can read `.friends`
- * without a guard, and so a failed refetch shows an empty list plus the error
- * rather than blanking the drawer to a spinner it will never leave.
- */
 const EMPTY: FriendsOverview = { friends: [], incoming: [], outgoing: [], recentOpponents: [] };
 
-/**
- * The two ways this feature says no. They're different problems with
- * different buttons, the same split lib/server/api-auth.ts makes.
- *
- * 401 is no session at all; 403 is a real guest session that is simply not a
- * registered account. Collapsing either into the generic error would tell a
- * signed-out visitor that something went wrong, when nothing did.
- */
 const SIGNED_OUT_STATUS = 401;
 const GUEST_STATUS = 403;
 
-/**
- * How often the expiry countdown on each invite row re-renders.
- *
- * An invite is live for five minutes (TABLE_INVITE_TTL_MS) and points at a
- * table running right now, so a row that has lapsed has to stop being
- * offered rather than just read "Expired". Re-reading the list itself is the
- * hub poller's job (lib/hub/hub-poller.ts), on this same cadence.
- */
 const INVITE_POLL_MS = 15_000;
 
 type Gate = "none" | "signed-out" | "guest";
 
-/** The invite's remaining life, in the coarsest unit that is still honest. */
 function expiresIn(expiresAt: string, now: number): string {
   const remaining = new Date(expiresAt).getTime() - now;
   if (remaining <= 0) return "Expired";
@@ -69,23 +40,10 @@ function expiresIn(expiresAt: string, now: number): string {
   return minutes >= 1 ? `${minutes}m left` : `${Math.max(1, Math.ceil(remaining / 1000))}s left`;
 }
 
-/**
- * The prefilled wager offered against one specific friend: the floor, raised
- * 500 Gold for every time you've beaten them. Only ever a starting point,
- * since the duel lobby's stake input stays editable down to MIN_DUEL_STAKE,
- * so this can be generous without needing to be exact.
- */
 function suggestedWager(record: FriendSummary["duelRecord"]): number {
   return MIN_DUEL_STAKE + 500 * (record?.wins ?? 0);
 }
 
-/**
- * "4-2" against a friend, or "4-2-1" once a draw has actually happened.
- *
- * Formatted through the leaderboard contract's shared helper: this badge and
- * the leaderboard's Friends tab show the same record from the same store, so
- * they must spell it identically.
- */
 function DuelRecordBadge({ record }: { record: NonNullable<FriendSummary["duelRecord"]> }) {
   if (record.wins === 0 && record.losses === 0 && record.draws === 0) return null;
   return (
@@ -95,25 +53,10 @@ function DuelRecordBadge({ record }: { record: NonNullable<FriendSummary["duelRe
   );
 }
 
-/**
- * Reuses the table/profile avatar rather than drawing another circle.
- *
- * `avatarCosmetic` is empty because the friends payload carries no
- * cosmetics: FriendSummary is a narrow projection, not a profile. An
- * unrecognised id makes ProfileAvatar fall through to the monogram on the
- * player's accent, which is the correct rendering for a list that never
- * fetched an equipped avatar, not a fallback for a failure.
- */
 function Avatar({ person }: { person: FriendSummary | PendingRequest | TableSeatPerson | RecentOpponent }) {
   return <ProfileAvatar profile={{ ...person, avatarCosmetic: "" }} />;
 }
 
-/**
- * A seated stranger, projected into the same shape a friend row already
- * renders. Built from PublicSeat rather than re-declared to match it, so a
- * field this drawer needs added to a seat later shows up here as a type
- * error instead of a silently blank row.
- */
 interface TableSeatPerson {
   profileId: string;
   displayName: string;
@@ -123,12 +66,6 @@ interface TableSeatPerson {
   accent: string;
 }
 
-/**
- * One row in "Recently played", the shortcut this whole feature exists
- * for: someone you settled a duel or cribbage table against who is no
- * longer seated with you, findable again instead of gone the moment the
- * table ended.
- */
 function RecentOpponentRow(
   { person, busy, onAdd }: { person: RecentOpponent; busy: boolean; onAdd: () => void },
 ) {
@@ -160,31 +97,8 @@ function RecentOpponentRow(
 
 export interface FriendsDrawerProps {
   onClose: () => void;
-  /**
-   * The private table the player is sitting at, when the drawer was opened
-   * from one. Its presence is what turns each friend row into an invite: a
-   * table invite carries a room code server-side, so there is nothing to
-   * invite anyone *to* from the lobby.
-   */
   inviteGameId?: string | null;
-  /**
-   * Where an accepted invite lands.
-   *
-   * Accepting is a join: the route redeems the room code into a seat and
-   * returns the snapshot, so the drawer has a live table on its hands and no
-   * business rendering one. Optional because the drawer is also opened from
-   * places that have nowhere to put a table; where it is absent, Join is not
-   * offered rather than being offered and doing nothing.
-   */
   onJoinedTable?: (payload: { game: GameSnapshot; profile: PlayerProfile }) => void;
-  /**
-   * The table's current seats, when the drawer was opened from one.
-   *
-   * This is what turns a stranger at your table into an "Add friend" row:
-   * Seat.profileId exists specifically for this (see its own doc comment).
-   * Bots, open seats, and guests carry no profileId and are filtered out
-   * before this ever reaches the drawer's own dedupe against known people.
-   */
   tableSeats?: PublicSeat[];
 }
 
@@ -192,74 +106,26 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
   const router = useRouter();
   const [overview, setOverview] = useState<FriendsOverview>(EMPTY);
   const [invites, setInvites] = useState<PendingTableInvite[]>([]);
-  /**
-   * Pending Heads-Up challenges from a friend.
-   *
-   * A parallel, unrelated system from `invites` above -- see
-   * lib/server/heads-up-service.ts's own doc comment on openHeadsUpInvite:
-   * a Heads-Up invite is a reserved seat on a heads_up_tables row, not a
-   * table_invites row, so it needs its own fetch. Before this, the only
-   * place that ever read it was HeadsUpShell's own poll on /games/heads-up
-   * itself -- an invited friend who hadn't already navigated there saw
-   * nothing at all.
-   */
   const [headsUpInvites, setHeadsUpInvites] = useState<HeadsUpTable[]>([]);
-  /**
-   * Friends already invited to this table in this session.
-   *
-   * The server is the authority (a second invite comes back
-   * `already_pending` from the partial unique index), but the *sender* has no
-   * feed of their own outgoing invites to read, so without this the button
-   * they just pressed would look untouched.
-   */
   const [invited, setInvited] = useState<ReadonlySet<string>>(new Set());
-  /** Ticks the countdowns. Kept beside the list rather than inside each row so one timer serves all of them. */
   const [now, setNow] = useState(() => Date.now());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  /** A confirmation that isn't an error: "Friend added", not a failure, so it can't be styled or read like one. */
   const [notice, setNotice] = useState<string | null>(null);
   const [gate, setGate] = useState<Gate>("none");
   /** This player's own reusable "add me" code, fetched alongside the overview. Null until it has loaded. */
   const [inviteCode, setInviteCode] = useState<string | null>(null);
   const { copiedValue: copiedInviteUrl, copy: copyInviteUrl } = useClipboardCopy();
-  /** The "have a code?" field, and whether a redeem is in flight. */
   const [redeemValue, setRedeemValue] = useState("");
   const [redeeming, setRedeeming] = useState(false);
-  /** Which profile/request ids have a mutation in flight, so their row can disable. */
   const [busy, setBusy] = useState<ReadonlySet<string>>(new Set());
   const drawerRef = useRef<HTMLElement | null>(null);
-  /**
-   * Guards every setState after an await. The drawer is unmounted by closing
-   * it, which is the single most likely thing to happen while a request is in
-   * flight, and a mutation that resolves afterwards would otherwise be a
-   * state update on a dead component.
-   */
   const mounted = useRef(true);
-  /**
-   * Which load is the newest, so a slow one cannot overwrite a newer answer.
-   *
-   * Loads overlap in ordinary use: every mutation refetches, so accepting two
-   * requests quickly puts two GETs in flight, and nothing guarantees they
-   * resolve in order. Without this, the older response lands last and the
-   * drawer shows the list as it was *before* the second accept: a row that
-   * reappears after the player watched it go.
-   */
   const loadSeq = useRef(0);
 
-  /**
-   * Sets no loading flag of its own.
-   *
-   * `loading` starts true, so the first call has nothing to announce, and a
-   * refetch after a mutation must not blank the list back to a spinner: the
-   * row that triggered it is already disabled through `busy`, which is the
-   * feedback that belongs there.
-   */
   const load = useCallback(async () => {
     const seq = (loadSeq.current += 1);
-    // Still mounted, and still the newest request. Both have to be re-checked
-    // after every await, not just the first: parsing the body is a second
-    // suspension point, and a newer load can win the race during it.
+    // Re-check after every await: parsing the body is a second suspension point a newer load can win.
     const current = () => mounted.current && seq === loadSeq.current;
     try {
       const response = await fetch("/api/friends", { cache: "no-store" });
@@ -284,14 +150,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
     }
   }, []);
 
-  /**
-   * The caller's own invite code, fetching-and-creating it on first open.
-   *
-   * Silent on failure, like the invite lists the hub poller feeds: the code
-   * is a convenience this drawer offers on top of everything else, and a
-   * transient miss just leaves that one control showing its own loading
-   * state rather than blanking the whole drawer with an error banner.
-   */
   const loadInviteCode = useCallback(async () => {
     try {
       const response = await fetch("/api/friends/invite-code", { cache: "no-store" });
@@ -299,35 +157,22 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
       const data = (await response.json()) as { code: string };
       if (mounted.current) setInviteCode(data.code);
     } catch {
-      // Left as-is; the widget below just keeps its "Loading…" placeholder.
     }
   }, []);
 
   useEffect(() => {
     mounted.current = true;
-    // Deferred through a timer rather than called straight from the effect
-    // body, matching the profile load in components/poker-app.tsx: a fetch
-    // kicked off synchronously here sets state during the same commit.
     const timer = window.setTimeout(() => {
       void load();
       void loadInviteCode();
     }, 0);
 
-    // Both invite lists ride lib/hub/hub-poller.ts's shared request rather
-    // than two fetches of their own. Same cadence as before -- an invite
-    // expires, so it stays on the fast tick -- but folded in beside whatever
-    // else the lobby already has subscribed.
     const stopHub = subscribeHub(["invites", "headsUp"], (payload) => {
       if (!mounted.current) return;
-      // Left standing on a miss, not blanked: the previous list is closer to
-      // the truth than an empty one, and every row carries its own expiry,
-      // which the countdown below enforces.
       if (payload.invites) setInvites(payload.invites.invites);
       if (payload.headsUp) setHeadsUpInvites(payload.headsUp.invites);
     });
 
-    // The countdown still needs its own beat: a row that has just lapsed
-    // should stop being offered, not merely read "Expired".
     const countdown = window.setInterval(() => setNow(Date.now()), INVITE_POLL_MS);
 
     return () => {
@@ -339,12 +184,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
   }, [load, loadInviteCode]);
 
   useEffect(() => {
-    // Whatever opened the drawer, the lobby's Friends tile in practice.
-    // Captured rather than selected by class so focus returns to the real
-    // trigger even if something else ever opens this. Captured in its own
-    // effect, declared before useModalDismiss's own call below, so this runs
-    // (and reads document.activeElement) before that hook's effect moves
-    // focus onto the close button.
     const opener = document.activeElement as HTMLElement | null;
     // Captured now because the cleanup below runs after React has already
     // detached the node, at which point drawerRef.current is null.
@@ -352,9 +191,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Tab") return;
-      // Without this, Tab walks straight out of an aria-modal dialog into the
-      // lobby behind it: the hub tiles stay in the tab order, so a keyboard
-      // user ends up operating controls they cannot see.
       const focusable = drawerRef.current?.querySelectorAll<HTMLElement>(
         'button:not([disabled]), a[href], input:not([disabled]), [tabindex]:not([tabindex="-1"])',
       );
@@ -362,8 +198,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       const active = document.activeElement;
-      // Wrap at both ends, and treat focus that has already escaped the drawer
-      // as "at the start" so it is pulled back in rather than left outside.
       if (event.shiftKey && (active === first || !drawerRef.current?.contains(active))) {
         event.preventDefault();
         last.focus();
@@ -376,29 +210,14 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
     window.addEventListener("keydown", onKeyDown);
     return () => {
       window.removeEventListener("keydown", onKeyDown);
-      // Only if focus is still ours to move. Something else may legitimately
-      // have taken it (the sign-in flow, say), and yanking it back to the
-      // tile then would be the bug rather than the fix.
       if (!drawer || drawer.contains(document.activeElement)) {
         opener?.focus?.();
       }
     };
   }, []);
 
-  // Escape-to-close, focus-the-close-button-on-mount and
-  // close-on-backdrop-click, shared with the other three modal/drawer
-  // overlays; see the hook's own doc comment for why this call has to stay
-  // textually after the Tab-trap effect above.
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
 
-  /**
-   * Runs one mutation and refetches.
-   *
-   * Refetch rather than patching local state: accepting a request moves a row
-   * from `incoming` to `friends`, and the server is the only thing that knows
-   * whether it actually did (the other party may have cancelled first). A
-   * list this short costs one cheap GET to be certain instead of guessing.
-   */
   const mutate = useCallback(async (key: string, request: () => Promise<Response>, failure: string) => {
     setBusy((current) => new Set(current).add(key));
     try {
@@ -438,14 +257,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
     "Could not update that request.",
   );
 
-  /**
-   * Offers a friend the seat next to you.
-   *
-   * `already_pending` is treated as success, because to the player it is one:
-   * they asked for this person to be invited and this person is invited. The
-   * distinction only exists because the partial unique index refuses the
-   * second row.
-   */
   const invite = useCallback(async (profileId: string) => {
     if (!inviteGameId) return;
     const key = `invite:${profileId}`;
@@ -467,8 +278,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
         setError(null);
         return;
       }
-      // `blocked` reaches here, and stays undifferentiated for the reason the
-      // route gives: naming the direction of a block undoes it.
       setError("That player can't be invited right now.");
     } catch {
       if (mounted.current) setError("Could not send that invite.");
@@ -482,17 +291,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
     }
   }, [inviteGameId]);
 
-  /**
-   * Asks a seated stranger to be friends.
-   *
-   * Not routed through `mutate`: that helper only ever reports one failure
-   * string, and `sendFriendRequest`'s ordinary outcomes (`already_pending`,
-   * `already_friends`) are successes from here just like `invite`'s
-   * `already_pending` is, since the request now exists whether or not this
-   * call is the one that created it. Only `blocked` is worth a distinct
-   * message, and stays undirected for the reason the route gives: naming who
-   * blocked whom undoes the block.
-   */
   const addFriend = useCallback(async (profileId: string) => {
     setBusy((current) => new Set(current).add(profileId));
     try {
@@ -512,10 +310,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
         return;
       }
       setError(null);
-      // The row that triggered this drops out of `atTable` once `overview`
-      // includes it as pending. There is no local set to maintain the way
-      // `invited` maintains one for table invites, because this list is
-      // recomputed from `overview` on every render rather than patched.
       await load();
     } catch {
       if (mounted.current) setError("Could not send that friend request.");
@@ -534,12 +328,10 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
     : null;
   const codeCopied = inviteUrl !== null && copiedInviteUrl === inviteUrl;
 
-  /** Copies the invite link to the clipboard. */
   const copyInviteLink = useCallback(() => {
     if (inviteUrl) void copyInviteUrl(inviteUrl);
   }, [inviteUrl, copyInviteUrl]);
 
-  /** Retires the current code and issues a new one, for a link shared somewhere it shouldn't have been. */
   const regenerateInviteCode = useCallback(async () => {
     setBusy((current) => new Set(current).add("invite-code"));
     try {
@@ -564,7 +356,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
     }
   }, []);
 
-  /** Redeems someone else's code, pasted or typed into the "have a code?" field. */
   const submitRedeem = useCallback(async (event: FormEvent) => {
     event.preventDefault();
     const code = redeemValue.trim();
@@ -598,7 +389,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
         case "self":
           setError("That's your own invite code.");
           break;
-        // Undirected, same reasoning as addFriend's own `blocked`.
         case "blocked":
           setError("That player can't be friended right now.");
           break;
@@ -612,13 +402,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
     }
   }, [redeemValue, redeeming, load]);
 
-  /**
-   * Answers an invite. Accepting seats the player, so the snapshot goes up.
-   *
-   * The row is dropped locally before the refetch rather than after: accepting
-   * unmounts this drawer (the app swaps the lobby for a table), and declining
-   * should not leave a dead row on screen for a poll interval.
-   */
   const answerInvite = useCallback(async (inviteId: string, action: "accept" | "decline") => {
     setBusy((current) => new Set(current).add(inviteId));
     try {
@@ -657,16 +440,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
   const liveInvites = invites.filter((row) => new Date(row.expiresAt).getTime() > now);
   const total = overview.friends.length + overview.incoming.length + overview.outgoing.length;
 
-  /**
-   * Seated strangers worth offering an "Add friend" row.
-   *
-   * Excludes anyone already a friend or already in either request direction.
-   * `overview` is the truth for that, not a locally-tracked set, so a
-   * friend request sent from the seat menu on a different device still
-   * removes this row here on the next `load()`. `isMine` stands in for a
-   * profile-id equality check against the viewer's own id, which this drawer
-   * is never handed; the table already worked that comparison out.
-   */
   const known = new Set([
     ...overview.friends.map((person) => person.profileId),
     ...overview.incoming.map((person) => person.profileId),
@@ -841,9 +614,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
                     </small>
                   </div>
                   <div className="friend-actions">
-                    {/* Join is offered only where there is somewhere to land.
-                        Accepting redeems the invite: it is spent whether or
-                        not this drawer can render the table it just joined. */}
                     {onJoinedTable && (
                       <button
                         type="button"
@@ -885,14 +655,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
                       <small>{invite.stake.toLocaleString()} Gold · {TIER_CONFIG[invite.tier].label} · Heads-Up</small>
                     </div>
                     <div className="friend-actions">
-                      {/* Navigates rather than joining inline: HeadsUpShell
-                          already owns the join call and the redirect once
-                          the match deals (heads-up-shell.tsx), so acting on
-                          the invite here too would be a second copy of that
-                          logic to keep in sync. Same "route to where the
-                          action lives" choice this file already makes for
-                          the outbound Heads-Up button and the duel
-                          Challenge… select above. */}
                       <button
                         type="button"
                         className="friend-accept invite-join"
@@ -975,14 +737,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
                           : <><Send size={13} aria-hidden="true" />Invite</>}
                       </button>
                     )}
-                    {/* A <select> rather than a fifth button plus a popover:
-                        this is the drawer's only four-way choice, and a native
-                        control answers "which game" without a second layer of
-                        open/close state or an outside-click handler to get
-                        wrong. Navigating rather than opening the challenge
-                        from here, since the stake tier and the board both
-                        belong to that game's own page, which already owns
-                        opening an untargeted one the same way. */}
                     <select
                       className="friend-challenge"
                       value=""
@@ -995,11 +749,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
                         const params = new URLSearchParams({
                           challenge: person.profileId,
                           name: person.displayName,
-                          // A prefill only: the wager step on the other end
-                          // stays freely editable down to MIN_DUEL_STAKE. Scaled
-                          // by wins against this friend specifically, so beating
-                          // someone repeatedly is what raises the suggested ante
-                          // against them, not against everyone.
                           suggested: String(suggestedWager(person.duelRecord)),
                         });
                         navigateWithOrb(() => router.push(`/games/${game}?${params.toString()}`));
@@ -1010,13 +759,6 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
                         <option key={duel.id} value={duel.id}>{duel.label}</option>
                       ))}
                     </select>
-                    {/* Not folded into the Challenge select above: heads-up
-                        poker isn't a lib/pvp/ duel (CHALLENGEABLE_DUELS'
-                        own header explains why that list is scoped to just
-                        the four), and it's the one game here staked by
-                        tier rather than a freely-editable wager, so it
-                        needs its own prefill shape (?invite=, not
-                        ?challenge=) on the other end. */}
                     <button
                       type="button"
                       className="friend-invite"

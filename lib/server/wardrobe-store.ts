@@ -6,23 +6,15 @@ declare global {
   var __riverRoomFarmerWardrobe: Map<string, { state: unknown; revision: number }> | undefined;
 }
 
-/** Memory-mode wardrobes, keyed by profile id. Mirrors the column pair the database keeps. */
 const memoryWardrobe = globalThis.__riverRoomFarmerWardrobe ?? new Map<string, { state: unknown; revision: number }>();
 globalThis.__riverRoomFarmerWardrobe = memoryWardrobe;
 
-/** A look and the revision it was saved at. `revision` starts at 1 and moves up by one per saved look. */
 export interface FarmerWardrobeRecord {
   /** Raw `profiles.avatar_config.farmer`; undefined when the player has never saved a look. */
   raw: unknown;
   revision: number;
 }
 
-/**
- * The farmer's stored wardrobe, raw, plus its revision: `profiles.avatar_config.farmer` and
- * `profiles.farmer_look_rev`. The column was added for a layered avatar that never shipped and
- * nothing else reads it. The caller checks the raw look against the catalogue
- * (lib/stackacres/wardrobe/look.ts).
- */
 export async function readFarmerWardrobe(profileId: string): Promise<FarmerWardrobeRecord> {
   const supabase = adminClient();
   if (!supabase) {
@@ -47,11 +39,6 @@ export type FarmerWardrobeWrite =
   | { ok: true; revision: number }
   | { ok: false; revision: number; state: unknown };
 
-/**
- * Saves the farmer's wardrobe only if the player's copy is the current one. One database function
- * compares the revision, writes the look and bumps the revision in a single statement, so two tabs
- * holding the same revision cannot both win: the second gets `ok: false` with what is stored now.
- */
 export async function writeFarmerWardrobe(
   profileId: string,
   state: FarmerWardrobeState,

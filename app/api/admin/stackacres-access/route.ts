@@ -8,13 +8,6 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * Lets one player into the StackAcres while it is unreleased, or takes it back.
- *
- * The whole guest list lives here now -- there is no code and no env var to
- * set. Same shape as the ban and unlimited-Gold toggles beside it: admin
- * cookie, one profile, one boolean.
- */
 const bodySchema = z.object({
   profileId: z.string().uuid(),
   allowed: z.boolean(),

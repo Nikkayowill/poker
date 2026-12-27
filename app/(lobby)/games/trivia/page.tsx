@@ -6,7 +6,6 @@ export const metadata: Metadata = {
   title: "Trivia Showdown · StackChips",
 };
 
-/** `(lobby)` is a route group, so the URL is /games/trivia -- the parens are not a path segment. */
 export default function TriviaDuelPage() {
   return (
     <DuelShell

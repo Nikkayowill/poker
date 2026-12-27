@@ -1,10 +1,5 @@
 import type { StoredNotification } from "@/lib/notifications/types";
 
-/**
- * One line of display copy per notification, shared by the toast and the
- * inbox popover so the two can never say something different about the same
- * row.
- */
 export function notificationLine(notification: StoredNotification): string {
   switch (notification.kind) {
     case "friend_request_received":

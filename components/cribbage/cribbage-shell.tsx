@@ -18,31 +18,11 @@ import { MIN_DUEL_STAKE } from "@/lib/pvp/match-contract";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 import { createRequestSequence } from "@/lib/ui/request-sequence";
 
-/**
- * The client half of cribbage: the open-table lobby, the waiting room, the
- * poll, and the match frame.
- *
- * Not components/pvp/duel-shell.tsx: that shell's whole lobby model is "your
- * one open challenge vs. everyone else's" and its match frame is built
- * around a fixed [player, player] pair. Cribbage's lobby is a joinable table
- * list, and a table has a waiting room (N of 4 seated, a host-start button)
- * that a 1v1 duel never needs. Same underlying discipline as that shell
- * though: the server is the sole authority, this owns polling/staking/
- * joining/starting, and the board (passed in) owns only how the game itself
- * is drawn and what a move looks like.
- */
-
 const STAKE_QUICK_PICKS = [MIN_DUEL_STAKE, 1000, 5000, 10_000, 25_000] as const;
 
-/**
- * The Realtime-path safety-net poll. Normal sync is instant, driven by
- * lib/cribbage/crib-channel.ts's `crib:lobby`/`crib:<tableId>` broadcast
- * (see the effect below); this just guards against a socket that has gone
- * quietly stale without firing CHANNEL_ERROR/CLOSED.
- */
+/** Safety net for a realtime socket that went stale without reporting an error. */
 const BACKUP_POLL_MS = 15_000;
 
-/** Fallback pause on a 429 with no usable Retry-After header. */
 const DEFAULT_RETRY_AFTER_SECONDS = 5;
 
 interface CribbagePlayer {
@@ -83,11 +63,7 @@ interface CribbageOpenTable {
   mine: boolean;
 }
 
-/**
- * What a board receives. `onMove` never carries a version; this shell
- * stamps it, the same reason duel-shell.tsx's onMove does, so no board can
- * forget the concurrency guard.
- */
+/** `onMove` carries no version: the shell stamps it, so no board can forget the concurrency guard. */
 export interface CribbageBoardProps {
   state: CribbageSnapshot;
   yourSeat: CribbageSeat | null;
@@ -109,33 +85,18 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
   // resubscribes on join/leave -- not on every version bump a move causes.
   const tableId = table?.id ?? null;
   const [openTables, setOpenTables] = useState<CribbageOpenTable[]>([]);
-  // The persistent shell owns the profile now -- this screen still gets it
-  // back from its own GET /api/cribbage response too (unchanged this phase),
-  // it just writes that into the shared setter instead of a local copy.
   const { profile, setProfile, setImmersive } = useAppShell();
   const [stake, setStake] = useState<number>(MIN_DUEL_STAKE);
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Tells the shell a table is joined -- hides the persistent nav chrome the
-  // same way poker-app.tsx does for a hand in progress, and duel-shell.tsx
-  // now does for a match. Not narrowed to a live round: the completed-table
-  // result screen is still this screen, not the open-table lobby.
   useEffect(() => {
     setImmersive(Boolean(table));
   }, [table, setImmersive]);
 
-  // Keeps a poll that left before a join, leave or move from painting the older table back.
   const [sequence] = useState(() => createRequestSequence<CribbageTable>());
   const mounted = useRef(true);
-  /**
-   * A timestamp (Date.now()-scale) refresh-driven sync must not fire before.
-   * Set by refresh() when the server answers 429, from that response's own
-   * Retry-After; the backup poll and the realtime handler both check it
-   * before spending a request. Same pattern duel-shell.tsx carries for its
-   * own poll.
-   */
   const pausedUntil = useRef(0);
   const play = useArcadeSound({ gameSounds: true });
 
@@ -144,13 +105,6 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
     if (data.tables) setOpenTables(data.tables);
     if (data.table !== undefined && sequence.admit(data.table)) {
       setTable((current) => {
-        // Once a table completes, getActiveCribbageTableFor correctly stops
-        // listing it as the caller's "active" table, but the player still
-        // needs to see the result card until they explicitly move on
-        // (Play again), which is what actually clears it below. Without
-        // this, the very next poll (at most 2s later) would return `null`
-        // and wipe the result screen out from under a player who is still
-        // reading it.
         if (data.table === null && current?.status === "completed") return current;
         return data.table ?? null;
       });
@@ -178,7 +132,6 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
     }
   }, [applyResponse, sequence]);
 
-  /** Sends an intent and takes whatever comes back as the new truth, the same "a 409 still resyncs" contract duel-shell.tsx keeps. */
   const send = useCallback(async (url: string, body: unknown) => {
     const done = sequence.beginWrite();
     setBusy(true);
@@ -210,9 +163,6 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
 
   useEffect(() => {
     mounted.current = true;
-    // Deferred a tick so the first paint is the empty lobby rather than a
-    // suspended render, matching every arcade machine. This is the one fetch
-    // every mount gets regardless of how sync is wired below.
     const first = window.setTimeout(() => void refresh(), 0);
     return () => {
       mounted.current = false;
@@ -220,33 +170,6 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
     };
   }, [refresh]);
 
-  /**
-   * Cross-browser sync: a table appearing or filling in the open list, an
-   * opponent's move, a settled table. This replaces the fixed 2s poll the
-   * shell used to run unconditionally -- lib/cribbage/crib-channel.ts's
-   * channels carry the same invalidation-ping contract
-   * lib/pvp/duel-channel.ts established for duels, fired by the
-   * `broadcast_crib_signal()` trigger on every write to `cribbage_tables` or
-   * `cribbage_table_players`.
-   *
-   * Which channel depends on which screen this is: no live table means the
-   * join screen, watching the single global `crib:lobby` channel every
-   * browser there shares (the open-table list has no per-viewer filter to
-   * key a narrower channel on); a live table switches to that table's own
-   * `crib:<tableId>`. Keyed on the table id rather than the table object
-   * itself, so a move that only bumps `table.version` doesn't tear down and
-   * resubscribe the channel on every poll -- the same reason
-   * poker-app.tsx's channel effect depends on `gameId`, not `game`.
-   *
-   * No Supabase configured at all (memory-mode dev) means no channel this
-   * effect can subscribe to -- same gap poker-app.tsx's own Realtime effect
-   * accepts (`if (!gameId || !supabase) return;`), rather than falling back
-   * to a poll. Once subscribed, a slow BACKUP_POLL_MS poll still runs
-   * alongside the channel as a safety net against a socket gone quietly
-   * stale without firing CHANNEL_ERROR/CLOSED -- a cribbage table has no
-   * other seated human's turn-clock tick to notice for it the poker table
-   * does.
-   */
   useEffect(() => {
     const supabase = browserSupabase();
     if (!supabase) return;
@@ -256,9 +179,6 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
     };
     document.addEventListener("visibilitychange", resyncOnReturn);
 
-    // Same in-flight guard shape as poker-app.tsx's refreshLatest: a
-    // broadcast landing mid-fetch queues one more refresh rather than
-    // firing a second overlapping request.
     let refreshRunning = false;
     let refreshQueued = false;
     const refreshLatest = () => {
@@ -345,12 +265,6 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
             play={play}
             onMove={(move) => onMove(table, move)}
             onResign={() => void send(`/api/cribbage/${table.id}`, { action: "resign" })}
-            // Clears the finished table from the client only; it's already
-            // settled and paid, so there's nothing left to tell the server.
-            // Directly, rather than through the next poll: the server has
-            // already stopped listing a completed table as "active" (that's
-            // what settling means), so waiting on a poll to clear this would
-            // never actually happen on its own.
             onLeave={() => setTable(null)}
           />
         )
@@ -369,8 +283,6 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
     </main>
   );
 }
-
-/* ------------------------------------------------------------------ lobby */
 
 function CribbageLobby({
   loaded,
@@ -412,9 +324,6 @@ function CribbageLobby({
         <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onOpen}>
           {!loaded ? "…" : !canAfford ? "Not enough Gold" : `Open a ${stake.toLocaleString()} Gold table`}
         </button>
-        {/* Only the actual Gold shortfall -- a stake below MIN_DUEL_STAKE is
-            a slider issue duel-pot-note above already covers, not a "go
-            earn more" one. */}
         {loaded && stake >= MIN_DUEL_STAKE && balance < stake && <GoldShortfallHint needed={stake} />}
       </section>
 
@@ -449,8 +358,6 @@ function CribbageLobby({
     </div>
   );
 }
-
-/* ------------------------------------------------------------ waiting room */
 
 function CribbageWaitingRoom({
   table,
@@ -511,8 +418,6 @@ function CribbageWaitingRoom({
   );
 }
 
-/* ------------------------------------------------------------------ match */
-
 function CribbageMatchFrame({
   table,
   busy,
@@ -547,10 +452,6 @@ function CribbageMatchFrame({
         ? table.state?.winReason === "Timeout" ? "You ran out of time" : "You resigned"
         : "Table ended early";
 
-  // Same edge-triggered announcement duel-shell.tsx's own match frame makes:
-  // once per table, on the edge of it actually completing, not on every poll
-  // that still reports the same completed table. Silence on a loss is
-  // intentional: "lose" has no asset behind it (manifest.ts's own call).
   const announcedRef = useRef<string | null>(null);
   useEffect(() => {
     if (!completed || announcedRef.current === table.id) return;

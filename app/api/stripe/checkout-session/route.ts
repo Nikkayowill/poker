@@ -18,20 +18,6 @@ export const runtime = "nodejs";
 
 const noCashValueNotice = "StackChips Gold is virtual entertainment currency with no cash value and cannot be redeemed, exchanged, or withdrawn for real money.";
 
-/**
- * Two request shapes, distinguished by the presence of `billing`:
- *
- *  - {tierKey, billing, gameId?} is a voluntary support payment (one-time or
- *    monthly), unchanged from before.
- *  - {tierKey, gameId?} (no `billing`) is a Gold purchase -- always one-time.
- *    Tried second in the union: an object carrying `billing` would still
- *    structurally satisfy this looser shape (z.object ignores extra keys by
- *    default), so the stricter support shape must be tried first.
- *
- * There is no rebuy-with-money flow anymore -- a busted seat is recovered
- * through the backstop grant / lobby faucets or a Gold purchase, never a
- * dedicated rebuy product.
- */
 const bodySchema = z.union([
   z.object({
     tierKey: z.string().min(1),
@@ -61,9 +47,6 @@ export async function POST(request: NextRequest) {
 
     const profile = await ensureProfile(ownerToken);
 
-    // Required before any Checkout Session exists. Checked here rather than
-    // trusted from a client-side checkbox, because the client is never
-    // trusted with anything that gates a charge.
     const pending = await pendingAcceptances(profile.id);
     if (pending.length > 0) {
       return NextResponse.json(

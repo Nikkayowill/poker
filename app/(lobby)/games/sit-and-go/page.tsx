@@ -5,7 +5,6 @@ export const metadata: Metadata = {
   title: "Sit & Go · StackChips",
 };
 
-/** `(lobby)` is a route group, so the URL is /games/sit-and-go -- the parens are not a path segment. */
 export default function SitAndGoPage() {
   return <SitAndGoShell />;
 }

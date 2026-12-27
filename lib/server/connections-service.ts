@@ -51,60 +51,14 @@ import { awardWager } from "./progression-store";
 import { recordSoloResult } from "./solo-earnings-store";
 
 /**
- * Everything between a Connections request and the board.
- *
- * The shape is word-stack-service.ts's, and the rules that govern both are
- * restated rather than referenced because breaking one silently ruins the
- * feature for everyone rather than for one player. The core rule: **the
- * groups never leave this file.**
- *
- * Here that rule has a second edge the Word Stack service does not need. The
- * answer is not only the four groups, it is also *which group each word is
- * in*, which the server necessarily computes on every guess. Reporting those
- * per-word would turn four wrong guesses into a complete solution, so a wrong
- * guess reports "one away" or nothing at all, and the per-word colour matrix
- * the share text is built from is withheld until the round is over. That
- * redaction lives in toConnectionsSnapshot; this file's job is to make sure
- * every path out to the browser goes through it.
- *
- * The day rule: one board per player per UTC day, enforced by the store's
- * unique index rather than by a check here. **A wager does not relax this**,
- * same call as Word Stack's (see word-stack-service.ts's header for the full
- * reasoning): Connections keeps its once-a-day limit no matter how it is
- * played, and a wager attaches to that one attempt.
- *
- * Money now moves here when wagered, following the same three rules
- * word-stack-service.ts restates: debit before the row exists (refund on a
- * failed insert), credit only after the version-guarded settle write is
- * confirmed, and a wager replaces the free path's daily bonus rather than
- * stacking with it.
- *
- * The puzzle archive: every function below takes an optional `day`, same
- * shape and same two rules as Word Stack's -- see word-stack-service.ts's
- * header for the full reasoning, restated only in brief here: archive plays
- * are free-only (no wager on any day but today's, checked in
- * startConnectionsPuzzle), and an archive completion earns no mission/
- * achievement/daily-bonus credit (the isToday guards in
- * playConnectionsGuess). The puzzle for a given day is resolved through
- * getOrCreateCanonicalAnswer (daily-puzzle-store.ts) rather than calling
- * pickDaily directly, for the same pool-size-drift reason Word Stack's does.
+ * The groups never leave this file except through toConnectionsSnapshot. A wrong guess reports "one away" or
+ * nothing: naming which word was wrong would give the solution away.
  */
 
 export const CONNECTIONS_GAME = "connections";
 
-/** The stored round, plus the wager it was opened with. Zero for the free daily play. */
 export interface StoredConnectionsRound extends ConnectionsRound {
   wager: number;
-  /**
-   * The payout ladder this round was opened under, copied in at open and
-   * never re-read from the module afterwards. A daily board can be opened in
-   * the morning and finished at night; without this, a retune landing in
-   * between pays the player at a rate they never agreed to. Optional: rounds
-   * written before this field existed fall back to the live table. See
-   * lib/arcade/ante-up-ladder.ts.
-   *
-   * Only meaningful when `wager > 0`; a free round has no payout to protect.
-   */
   wagerLadder?: WagerLadder;
 }
 
@@ -117,7 +71,6 @@ export interface ConnectionsView {
   msUntilNextPuzzle: number;
 }
 
-/** `repeat` is ordinary play: a selection already tried, refused without charging a mistake. */
 export class ConnectionsRequestError extends ArcadeRequestError<
   ConnectionsSnapshot,
   "repeat" | "rolled-over" | "stale"
@@ -132,7 +85,6 @@ function today(now = new Date()) {
   return { day, number: puzzleNumber(day), msUntilNext: msUntilNextPuzzle(now) };
 }
 
-/** The base redacted snapshot, no wager/payout: what error payloads carry. */
 function snapshot(stored: StoredConnections): ConnectionsSnapshot {
   return toConnectionsSnapshot(stored.round, {
     day: stored.day,
@@ -141,12 +93,6 @@ function snapshot(stored: StoredConnections): ConnectionsSnapshot {
   });
 }
 
-/**
- * `viewDay` describes whichever day the board being shown belongs to --
- * today's by default, or an archive day when one is passed in. `msUntilNext`
- * always describes the real countdown to tomorrow regardless: that is a
- * property of "today," not of whichever day happens to be on screen.
- */
 function view(
   stored: StoredConnections | null,
   profile: PlayerProfile,
@@ -172,11 +118,6 @@ function view(
   };
 }
 
-/**
- * A board as it stands, or null if it has not been opened. Today's by
- * default; pass `day` to read an archive day instead. Read-only; opening is
- * POST.
- */
 export async function readConnectionsPuzzle(token: string, day?: string): Promise<ConnectionsView> {
   const profile = await ensureProfile(token);
   const clock = today();
@@ -185,19 +126,6 @@ export async function readConnectionsPuzzle(token: string, day?: string): Promis
   return view(stored, profile, clock, targetDay);
 }
 
-/**
- * Opens a board at a wager (0 for the free play this has always been), or
- * hands back the one already in progress, including a finished one. Today's
- * board by default; pass `day` to open an archive day instead, which is
- * always free (see below). A completed attempt resumes rather than
- * re-deals, for the same reason it does at Word Stack: replaying a board
- * you have already solved would make the shared grid a lie, and the wager
- * chosen on a resume is ignored; the one that opened the row is the one
- * that is live.
- *
- * Rule 1: the wager leaves before the row exists, and a row that fails to
- * persist refunds it.
- */
 export async function startConnectionsPuzzle(
   token: string,
   wagerInput = 0,
@@ -219,9 +147,6 @@ export async function startConnectionsPuzzle(
   if (!Number.isInteger(wagerInput) || wagerInput < 0) {
     throw new ConnectionsRequestError("That is not a wager.", 400);
   }
-  // Archive plays are free-only, checked here rather than only at the route
-  // so a caller cannot reach the wager path by skipping route-level
-  // validation. See this file's header for why.
   if (isArchive && wagerInput > 0) {
     throw new ConnectionsRequestError("Archive puzzles are free to play — wagering is only on today's board.", 400);
   }
@@ -231,27 +156,11 @@ export async function startConnectionsPuzzle(
       400,
     );
   }
-  // No ceiling: a bigger stake allows fewer mistakes instead
-  // (connectionsMaxMistakesFor below). Deliberately after the resume
-  // short-circuit above.
   const stakeProblem = anteUpStakeProblem(CONNECTIONS_GAME, null, wagerInput);
   if (stakeProblem) throw new ConnectionsRequestError(stakeProblem, 400);
 
-  // The puzzle is the canonical one for this day: pickDaily only actually
-  // runs on that day's first-ever ask and is cached forever after -- see
-  // getOrCreateCanonicalAnswer's own doc comment for why recomputing
-  // pickDaily fresh for an old day is unsafe once the pool has grown. The
-  // tile order (randomInt) is not part of the canon: the board is shared,
-  // the shuffle is not, and node:crypto's randomInt is used rather than
-  // Math.random for the same reason the deck uses it -- this is the only
-  // randomness the server owns here.
-  //
-  // Deliberately before the debit. This reads and writes no money and needs
-  // nothing the debit produces, but it CAN throw (it talks to the database),
-  // and it used to sit between the debit and the try/catch below that refunds
-  // -- so a throw here charged the player and handed back no board. Rule 1
-  // still holds with it up here: the stake leaves before the round it pays
-  // for exists.
+  // The canonical puzzle for the day, cached on first ask: recomputing pickDaily for an old day is wrong once the
+  // pool has grown.
   const puzzle = await getOrCreateCanonicalAnswer(
     CONNECTIONS_GAME,
     targetDay,
@@ -273,7 +182,6 @@ export async function startConnectionsPuzzle(
   const round: StoredConnectionsRound = {
     ...startConnectionsRound(puzzle, randomInt, { maxMistakes: stakeRules.maxMistakes }),
     wager: wagerInput,
-    // Copied in only for a real wager; see the field's own doc comment.
     ...(wagerInput > 0 ? { wagerLadder: stakeRules.ladder } : {}),
   };
 
@@ -321,20 +229,6 @@ export async function startConnectionsPuzzle(
   return { ...view(stored, profile, clock, targetDay), resumed: false };
 }
 
-/**
- * Plays one selection of four words.
- *
- * `day` and `version` are checked for the reasons they are at Word Stack: the
- * day used to have to equal today's exactly; the puzzle archive loosens that
- * on purpose to any day from PUZZLE_EPOCH_DAY through today -- `profile.id`
- * scoping in getPuzzleRound below is what stops a player addressing anyone
- * else's board, not this equality check. A day still strictly after today is
- * rejected (no puzzle to play yet), which is also what catches a board that
- * rolled over at 00:00 UTC while the player was staring at today's. The
- * version pins the guess to the exact state they were looking at, so a
- * double-fired submit cannot spend two of the player's four mistakes on one
- * selection.
- */
 export async function playConnectionsGuess(
   token: string,
   input: { day: string; version: number; selection: string[] },
@@ -355,8 +249,6 @@ export async function playConnectionsGuess(
 
   const current = await getPuzzleRound<StoredConnectionsRound>(profile.id, CONNECTIONS_GAME, input.day);
   if (!current) throw new ConnectionsRequestError("You have not started that puzzle.", 404);
-  // Only today's completion earns mission/achievement/daily-bonus credit --
-  // see the two isToday guards below and this file's header.
   const isToday = current.day === clock.day;
 
   if (current.version !== input.version) {
@@ -373,9 +265,6 @@ export async function playConnectionsGuess(
     });
   }
   if (problem === "repeat") {
-    // Ordinary play, not a fault: refused without charging a mistake, because
-    // charging for a selection the player already paid for reads as the game
-    // cheating.
     throw new ConnectionsRequestError("You have already tried that group.", 400, {
       reason: "repeat",
       round: snapshot(current),
@@ -403,21 +292,10 @@ export async function playConnectionsGuess(
     });
   }
 
-  // Awaited because the route responds with this function's own return value,
-  // so a fire-and-forget call here could be dropped by a frozen serverless
-  // invocation right after the response goes out. applyMissionEvent never
-  // throws, so this only costs latency, not reliability. Archive completions
-  // earn none of this -- see isToday above and this file's header.
+  // Awaited: a serverless instance can freeze right after responding and drop an unawaited call.
   if (complete && isToday) await applyMissionEvent(profile.id, { kind: "puzzle_completed" });
   if (complete && isToday) await applyAchievementEvent(profile.id, { kind: "puzzle_completed" });
 
-  // A wager replaces the daily completion bonus, it does not stack with it,
-  // same call as Word Stack's. A win credits wager * multiplier only after
-  // the settle write above is confirmed; a loss credits nothing, the wager
-  // already having left the wallet when the board was opened. The wager
-  // branch is naturally unreachable on an archive day (startConnectionsPuzzle
-  // forces wager to 0 there), but the daily-bonus branch still needs its own
-  // isToday guard so an archive win doesn't quietly collect it.
   if (complete && current.round.wager > 0) {
     const payout = anteUpConnectionsPayout({
       wager: current.round.wager,
@@ -438,9 +316,6 @@ export async function playConnectionsGuess(
       payout,
     });
   } else if (complete && isToday) {
-    // The per-game daily bonus, replacing the retired flat "daily_brain_game"
-    // mission; see lib/server/daily-puzzle-bonus.ts. Pays even on a loss, at
-    // the floor multiplier. Only today's free path earns this.
     await creditDailyBonus(profile.id, connectionsDailyBonusMultiplier(next));
   }
 
@@ -455,23 +330,7 @@ export interface ConnectionsArchiveDay {
   status: ConnectionsArchiveStatus;
 }
 
-/**
- * This player's status on every Connections day from yesterday back through
- * the epoch -- "days you missed." Today is deliberately excluded: it's the
- * live puzzle the main page already handles, not part of the archive.
- *
- * `token` is nullable and never mints a profile when it's missing, same
- * reasoning as listWordStackArchive's twin: a direct link straight to
- * /games/connections/archive is a read with no session cookie yet, and
- * visiting a read-only page must never be what creates a player -- see
- * lib/server/session-minting.test.ts. With no token there is by definition
- * no history, so every day is reported "not-started" without a database
- * call.
- *
- * One query (getPuzzleRoundsForProfile, index-backed), not one per day: a
- * day absent from that result set defaults to "not-started" here rather than
- * being queried for individually or erroring.
- */
+/** Today is excluded. A null token reads as no progress and never mints a profile. */
 export async function listConnectionsArchive(token: string | null): Promise<ConnectionsArchiveDay[]> {
   const clock = today();
   const profile = token ? await ensureProfile(token) : null;
@@ -499,7 +358,6 @@ export async function listConnectionsArchive(token: string | null): Promise<Conn
   return days;
 }
 
-/** Maps a thrown error to the response both Connections routes send. Same placement rationale as Word Stack's. */
 export function toConnectionsErrorResponse(error: unknown): NextResponse {
   return toArcadeErrorResponse(error, "That puzzle could not be played.");
 }

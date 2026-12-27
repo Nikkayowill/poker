@@ -15,7 +15,6 @@ export function ProfileAvatar({
   profile: AvatarView;
   className?: string;
 }) {
-  // The head crop, not the figure: this is always drawn as a small circle.
   const artwork = cosmeticById(profile.avatarCosmetic) ? avatarFace(profile.avatarCosmetic) : null;
   return (
     <span
@@ -31,9 +30,6 @@ export function ProfileAvatar({
       role="img"
       aria-label={`${profile.displayName}'s avatar`}
     >
-      {/* An uploaded photo wins outright. Otherwise the monogram sits
-          underneath and the artwork lays over it, so the disc is never empty
-          while the file loads or when there is no cosmetic to draw. */}
       {!profile.avatarUrl && (
         <>
           <span className="avatar-initials">{profile.initials}</span>

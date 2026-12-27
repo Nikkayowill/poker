@@ -50,11 +50,6 @@ export async function POST(
 
     const wasAlreadyFinished = Boolean(game.tournament?.winnerProfileId);
     const advanced = await advanceStoredGameWithTimeouts(game);
-    // Awaited, same reasoning as the actions route: this credits real Gold,
-    // via the ONE other path (besides an explicit action) a tournament's
-    // final hand can resolve through -- a human's expired clock, or the
-    // auto-fold/auto-check that follows it. Neither settle function ever
-    // throws. Format-dispatched the same way the actions route is.
     let profile: PlayerProfile | undefined;
     if (advanced.tournament?.winnerProfileId && !wasAlreadyFinished) {
       const settledProfile = advanced.tournament.format === "sit_and_go"
@@ -66,15 +61,11 @@ export async function POST(
             console.error("heads_up.settle_failed", { gameId: advanced.id, error });
             return null;
           });
-      // Only when the requester (whoever's clock just expired into this
-      // advance) is the winner -- see the actions route's identical guard.
       const requesterProfileId = advanced.seats.find((seat) => seat.ownerToken === ownerToken)?.profileId;
       if (settledProfile && requesterProfileId === advanced.tournament.winnerProfileId) {
         profile = settledProfile;
       }
     }
-    // Measured on this clock, so a browser whose own clock runs fast knows how
-    // long to wait before asking again. A finished hand waits on nextHandAt.
     const deadline = Date.parse(advanced.turnDeadlineAt ?? advanced.nextHandAt ?? "");
     const retryAfterMs = Number.isFinite(deadline)
       ? Math.max(0, deadline - Date.now())

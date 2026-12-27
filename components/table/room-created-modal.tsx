@@ -5,15 +5,6 @@ import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { useClipboardCopy } from "@/components/use-clipboard-copy";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 
-/**
- * Shown once, immediately after hosting a private table.
- *
- * The room code used to live permanently in the table header. It does not
- * need to: a code matters intensely for about thirty seconds -- while you are
- * sending it to people -- and never again for the rest of the session. So it
- * gets one prominent moment here, and afterwards lives in the avatar menu for
- * whoever asks late.
- */
 export function RoomCreatedModal({ code, onClose }: { code: string; onClose: () => void }) {
   const { copiedValue, copy } = useClipboardCopy();
   const copied = copiedValue === code;
@@ -22,9 +13,6 @@ export function RoomCreatedModal({ code, onClose }: { code: string; onClose: () 
     ? ""
     : `${window.location.origin}/?code=${encodeURIComponent(code)}`;
 
-  // navigator.share exists on phones and almost nowhere else, so the button
-  // is only offered where it will actually do something rather than being
-  // rendered and then failing.
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 
   return (
@@ -47,8 +35,6 @@ export function RoomCreatedModal({ code, onClose }: { code: string; onClose: () 
 
         <div className="room-created-body">
           <p>Share this code and everyone lands on the same felt.</p>
-          {/* Letter-spaced and large: this is meant to be read aloud over a
-              call or copied by eye, not just clicked. */}
           <strong className="room-created-code" aria-label={`Room code ${code.split("").join(" ")}`}>
             {code}
           </strong>
@@ -66,8 +52,6 @@ export function RoomCreatedModal({ code, onClose }: { code: string; onClose: () 
                   text: `Join my table with code ${code}`,
                   url: shareUrl,
                 }).catch(() => {
-                  // Dismissing the share sheet rejects; that is a choice, not
-                  // an error, and needs no message.
                 }); }}
               >
                 <Share2 size={15} /> Share

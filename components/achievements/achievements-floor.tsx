@@ -9,19 +9,6 @@ import { tapSound } from "@/lib/audio/ui-sounds";
 import { AchievementToast } from "./achievement-toast";
 import { useAchievements } from "./use-achievements";
 
-/**
- * The achievements floor: every lifetime milestone, grouped by category, on
- * its own route -- the "Coming" card components/rewards/rewards-hub.tsx used
- * to show now opens this. Same floor-shell/floor-bar/floor-head shell as
- * challenges-floor.tsx, and the same .missions-list/.mission-row classes --
- * an achievement row and a mission row read the same way (title, reward,
- * description, progress bar), so there is nothing achievement-specific to
- * style beyond the reward line's optional cosmetic.
- *
- * Unlike missions, tiers are cumulative and permanent: a crossed tier stays
- * checked forever (no "resets in..." copy anywhere, because nothing resets),
- * and a locked tier still shows real progress toward it.
- */
 export function AchievementsFloor() {
   const { data, justUnlocked, clearUnlocked } = useAchievements();
 
@@ -81,7 +68,6 @@ function groupByCategory(achievements: AchievementView[]): [AchievementCategory,
   return [...groups.entries()];
 }
 
-/** The lowest not-yet-unlocked tier in a category is the one worth calling out. */
 function isNextTarget(achievement: AchievementView, categoryAchievements: AchievementView[]): boolean {
   if (achievement.unlocked) return false;
   const firstLocked = categoryAchievements.find((candidate) => !candidate.unlocked);
@@ -110,8 +96,6 @@ function AchievementRow({ achievement, isNext }: { achievement: AchievementView;
 
       <p className="mission-row-desc">{achievement.description}</p>
 
-      {/* aria-hidden: the same numbers are stated in words right below it,
-          same reasoning as .mission-track in challenges-floor.tsx. */}
       <div className="mission-track" aria-hidden="true">
         <div className="mission-fill" style={{ width: `${Math.round(ratio * 100)}%` }} />
       </div>

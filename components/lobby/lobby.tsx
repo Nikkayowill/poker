@@ -33,27 +33,9 @@ import { ArcadePanel } from "./arcade-panel";
 import { BuyInModal } from "./buy-in-modal";
 import { MobileShell } from "./mobile-shell";
 
-/**
- * `--tile-index` for the entrance stagger (see `@keyframes hub-tile-in` in
- * 04-lobby.css): one shared helper so the numbers stay in DOM order without
- * being repeated as magic literals at every tile. Not a `.map()` over a
- * list; the tiles are individually authored JSX for their own reasons (see
- * the comments at each one), so the index is assigned by hand in source
- * order instead.
- */
 function tileIndexStyle(index: number): CSSProperties {
   return { "--tile-index": index } as CSSProperties;
 }
-
-/*
- * The tap and select cues live in lib/audio/ui-sounds.ts, which is where the
- * rest of the chrome reaches for them. Lobby is only ever mounted under
- * poker-app.tsx, which keeps sound-effects.ts's enabled flag in sync with
- * the player's mute, so these call playSound directly rather than reaching
- * for the arcade route's useArcadeSound. Tap-only, never on hover: a chime
- * on every pointer pass would be noisy and does nothing for touch, which is
- * most of this traffic.
- */
 
 export function Lobby({
   profile,
@@ -122,9 +104,6 @@ export function Lobby({
   onContinueAccount: () => void;
   onContinueAsGuest: () => void;
   onSignOut: () => void;
-  /* The phone shell's third pane is where these live on a phone. They stay
-   * in the in-game table menu too, since that copy is the one reachable
-   * mid-hand, which is when a player actually reaches for the mute. */
   soundEnabled: boolean;
   onToggleSound: () => void;
   musicEnabled: boolean;
@@ -137,66 +116,29 @@ export function Lobby({
   claimingGold: boolean;
   onClaimDailyGold: () => void;
   onEditProfile: () => void;
-  /* Same push state poker-app.tsx's own player menu already tracks -- the
-   * phone shell has no equivalent dropdown, so the third pane is the only
-   * place a phone player can ever reach this toggle. */
   pushPermission: NotificationPermission | "unsupported";
   pushSubscribed: boolean;
   onTogglePushNotifications: () => void;
 }) {
-  /*
-   * The buy-in modal's name field: the player's own edit if they have made one,
-   * and otherwise whatever the profile currently says.
-   *
-   * Derived rather than seeded, because seeding is what forced the remount.
-   * `useState(profile?.displayName)` only reads the prop once, so the only way
-   * to pick up a renamed or newly-arrived profile was for poker-app.tsx to key
-   * this whole component on `profile.updatedAt`, rebuilding the entire hub on
-   * every gold change just to keep one text input honest. Holding the
-   * *override* instead means the default tracks the profile for free, and a
-   * name being typed survives a profile update rather than being wiped by it.
-   */
   const [nameOverride, setNameOverride] = useState<string | null>(null);
   const name = nameOverride ?? profile?.displayName ?? "";
   const [joinCode, setJoinCode] = useState("");
   const [buyInMode, setBuyInMode] = useState<"join" | "host" | null>(null);
-  // Local rather than lifted to poker-app.tsx: nothing outside the lobby opens
-  // this, and the drawer owns its own fetch, so there is no shared state for
-  // the parent to hold.
   const [friendsOpen, setFriendsOpen] = useState(false);
-  /* Phone widths get the swipeable shell instead of the hub grid. False
-   * through the server render and hydration, then the real measurement; see
-   * the hook for why that is the honest default and how 45-mobile-shell.css
-   * covers the gap. Must stay above the early returns below: it is a hook. */
+  /* A hook, so it must stay above the early returns below. */
   const phone = usePhoneViewport();
   const submitJoin = (event: FormEvent) => {
     event.preventDefault();
     if (joinCode.trim().length !== 6) return;
-    // `select`, not `tap`: this commits a code and asks the server for a seat.
-    // The game-on cue answers if it works; nothing answers if it does not.
     selectSound();
     onJoinCode(name.trim() || "You", joinCode.trim());
   };
-  // Below the cheapest buy-in there is no seat in the house they can take,
-  // so offer the recovery grant rather than letting them hit a dead end,
-  // but only while it is actually claimable. Keying this off goldBalance
-  // alone let a player who topped up and then busted back below the
-  // threshold, within claimBackstopGold's cooldown, see the banner reappear
-  // with a "you've already had a top-up recently" error on the very button
-  // it showed them; backstopState knows the cooldown too.
   const needsTopUp = backstopState(profile, new Date(), TIER_CONFIG[CHEAPEST_TIER].minBuyIn) === "ready";
-  // Only nudge a guest once they have actually played. A profile still
-  // sitting on its untouched starting balance has nothing worth saving yet,
-  // and prompting then is asking for a signup with no reason behind it.
   const showSavePrompt = Boolean(
     !savePromptDismissed && accountsEnabled() && profile && !profile.isRegistered
     && profile.lastDailyClaimAt === null
     && (profile.goldBalance !== 2000 || profile.updatedAt !== profile.createdAt),
   );
-  // Independent of FirstRunStrip above: that strip answers "what is this
-  // app" for a guest who hasn't picked a game yet, this spotlights specific
-  // controls for anyone (guest or registered) who hasn't seen them, and only
-  // once the hub has actually rendered its real tiles.
   useOnboardingTour(profile, LOBBY_TOUR_STEPS, entryComplete && sessionReady);
   useEntryOrb(entryComplete, signInPending);
 
@@ -224,13 +166,6 @@ export function Lobby({
     );
   }
 
-  // Everything below reads a balance, a name or an avatar off the profile,
-  // so there is genuinely nothing to render until one exists.
-  //
-  // This is reached rarely: poker-app.tsx carries this tab's last profile
-  // across a remount, so returning from the arcade paints the hub directly.
-  // A first-time visitor waiting on one POST is the case that still lands
-  // here, which is the honest thing to show them.
   if (!profile) {
     return (
       <main className="lobby lobby-hub">
@@ -263,11 +198,6 @@ export function Lobby({
             onDismissSaveProgress={onDismissSaveProgress}
             needsTopUp={needsTopUp}
             onClaimBackstop={onClaimBackstop}
-            /* Opens the same buy-in modal the desktop hub's "Texas Hold'em"
-               tile does, rather than quick-playing straight off a stake
-               already picked in the pane -- picking the format and the
-               stakes now both happen inside the "Take a seat" flow, not on
-               the main Play screen. */
             onOpenBuyIn={() => setBuyInMode("join")}
             onHostPrivate={() => setBuyInMode("host")}
             onJoinCode={(code) => onJoinCode(name.trim() || "You", code)}
@@ -332,40 +262,17 @@ export function Lobby({
           onClaimBackstop={onClaimBackstop}
         />
         <InstallPrompt />
-        {/* The same pairing the landing page's sections use: a micro-label
-            at 10px/.25em tracking over a large light serif line. */}
-        {/* Two lines and nothing else. A player-name field doesn't belong
-            here: it would be an empty text input as the first thing on a
-            screen whose whole job is "pick your game", and it was already
-            the third control in the app setting the same name. It lives in
-            the buy-in modal instead, beside the decision it belongs to; the
-            profile modal's "Display name" is where it's changed for good. */}
         <div className="hub-head">
           <div className="lobby-kicker">{profile.displayName}</div>
           <h1>Pick your game</h1>
           {error && <p className="form-error"><X size={14} /> {error}</p>}
         </div>
 
-        {/* Above the grid, never in it: .hub-grid's spans are arithmetic and
-            a fifth small tile reopens the empty cell the arcade panel was
-            added to close. Both render nothing until they have something to
-            say (the first-run strip once it retires, the rank strip until
-            its fetch lands), so neither can push the tiles down and then
-            pull them back either. */}
         <FirstRunStrip profile={profile} onTakeSeat={() => setBuyInMode("join")} />
         <RankStrip />
         <MissionsPanel />
 
-        {/* Tiles carry the real artwork, the same table plate the game
-            renders and the chip/avatar art from public/, rather than a flat
-            card with an icon dropped in it. */}
         <div className="hub-grid" data-tour="game-tiles">
-          {/* Named for the game, not for the verb.
-              "Join table" was unambiguous when a table was the only thing in
-              this app; next to Word Stack and Connections it is
-              the one tile that never says what it deals. The title is
-              therefore constant and the status moved into the sub-line, so
-              the hero cannot stop naming the game while it is busy. */}
           <button
             type="button"
             className="hub-tile hub-tile-wide hub-tile-play"
@@ -385,32 +292,8 @@ export function Lobby({
                     : "Six-max cash tables · Take the next open seat"}
               </small>
             </span>
-            {/* No arrow. The hero's felt plate already occupies the right of
-                the tile, and a gold chevron floated over it was one more
-                thing in a corner that is doing work. The whole tile is the
-                target, which is what the artwork says. */}
           </button>
 
-          {/* Right under Texas Hold'em, not filed away on the Ante Up floor
-              (it moved out of that catalogue -- see lib/arcade/games.ts).
-              Named StackAcres now, not "StackChips Homestead" -- Kayo's
-              call, a name that reads as its own game on the floor rather
-              than a StackChips sub-page (components/brand/stackacres-logo.
-              tsx has the full reasoning). The route, modules and CSS
-              classes were renamed to match in the district-map pass; only
-              the database still says "homestead", deliberately -- see
-              stackacres-farm.tsx's doc comment. A player without access
-              still gets a link, to the door at /games/stackacres: that page
-              shows the price and sells it, or says to ask for access while
-              it is not for sale. Unadvertised by default beyond that: a
-              player without access sees nothing here at all unless
-              STACKACRES_TILE_ADVERTISED is on -- see that constant's own
-              header.
-
-              prefetch={false}: App Router links prefetch on intersection by
-              default, which would pull the app's heaviest route for every
-              player who merely scrolled past this tile, most of whom only
-              play poker. */}
           {profile.stackacresAccess ? (
             <Link
               className="hub-tile hub-tile-stackacres"
@@ -441,9 +324,6 @@ export function Lobby({
             )
           )}
 
-          {/* Next to StackAcres, not after the room-code form. The code form
-              spans the whole row, so anything rendered after it landed alone
-              on a row of its own underneath. */}
           <Link
             className="hub-tile hub-tile-strike"
             href="/stackstrike"
@@ -484,9 +364,6 @@ export function Lobby({
             </Link>
           </BrowserOnly>
 
-          {/* Placement is by DOM order, so the order of these tiles is the
-              layout. See the cell count above .hub-grid's media queries in
-              04-lobby.css before moving one. */}
           <ArcadePanel profile={profile} style={tileIndexStyle(5)} />
 
           <Link className="hub-tile hub-tile-collection" href="/collection" style={tileIndexStyle(6)} onClick={tapSound}>
@@ -503,9 +380,6 @@ export function Lobby({
             </span>
           </Link>
 
-          {/* Shown to guests too. The drawer answers the 403 with the reason
-              an account is needed, which is a better prompt to sign up than a
-              tile that is simply missing. */}
           <button
             type="button"
             className="hub-tile hub-tile-friends"

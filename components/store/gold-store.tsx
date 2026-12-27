@@ -20,14 +20,6 @@ function formatPrice(unitAmount: number, currency: string): string {
   return new Intl.NumberFormat("en-CA", { style: "currency", currency: currency.toUpperCase() }).format(unitAmount / 100);
 }
 
-/**
- * Buy Gold: two one-time tiers, any time. Reuses SupportPanel's CSS classes
- * (.support-panel-*): the layout is identical (header, legal gate, tier
- * cards, buy buttons), so a parallel stylesheet would add nothing but
- * upkeep. Distinct component and route from SupportPanel/`/store`
- * (`/store/gold`) so a Gold-purchase regression can never take the already-
- * shipped support flow down with it.
- */
 export function GoldStore({ gameId }: { gameId?: string }) {
   const [tiers, setTiers] = useState<GoldTier[]>([]);
   const [pendingDocuments, setPendingDocuments] = useState<LegalDocument[]>([]);
@@ -48,11 +40,7 @@ export function GoldStore({ gameId }: { gameId?: string }) {
         fetch("/api/stripe/gold-tiers", { cache: "no-store" }),
         fetch("/api/profile", { cache: "no-store" }),
       ]);
-      // Read the profile before the tiers response can throw. A player's Gold
-      // balance is real regardless of whether the store's own tiers loaded --
-      // this used to sit behind the tiers check and a Stripe-side hiccup
-      // there discarded an already-successful profile read, showing "0 Gold"
-      // for a fully funded account.
+      // Set the profile before the tiers can throw, or a Stripe failure shows a funded player "0 Gold".
       const profileData = await profileResponse.json().catch(() => null);
       if (profileResponse.ok && profileData?.profile) setProfile(profileData.profile);
 
@@ -72,10 +60,6 @@ export function GoldStore({ gameId }: { gameId?: string }) {
     return () => window.clearTimeout(timer);
   }, [load]);
 
-  // Payment recovery: a player landing back here from Stripe's hosted page.
-  // Shares the same server-side idempotent fulfillment the webhook uses, so
-  // a refresh of this exact URL is always safe; see the route's own
-  // comment for why.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const payment = params.get("payment");
@@ -131,9 +115,7 @@ export function GoldStore({ gameId }: { gameId?: string }) {
       });
       const data = await response.json();
       if (!response.ok) {
-        // 412 means the accept step above did not actually clear server-side
-        // (a second tab, a stale page); send them back through it rather
-        // than showing a bare error for something they thought they did.
+        // The accept step did not clear server-side (second tab, stale page): send them back through it.
         if (response.status === 412 && data.pendingAcceptances) {
           await load();
           throw new Error(data.error ?? "Please accept the Terms first.");
@@ -178,10 +160,6 @@ export function GoldStore({ gameId }: { gameId?: string }) {
           {pendingDocuments.map((doc) => (
             <div className="support-panel-legal-doc" key={doc.slug}>
               <h3>{doc.title}</h3>
-              {/* One line up front, the rest tucked behind a toggle. Printing
-                  all four documents' full paragraphs every time was the
-                  "wall of text" a first-time buyer had to scroll past
-                  before they could see a price. */}
               <p className="support-panel-legal-summary">{doc.body[0]}</p>
               {doc.body.length > 1 && (
                 <details className="support-panel-legal-details">

@@ -8,18 +8,6 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/**
- * Saves (or refreshes) a device's Web Push subscription against the calling
- * profile. Called by lib/push/client.ts right after the browser grants
- * notification permission, and again by public/sw.js's
- * pushsubscriptionchange handler when the push service rotates an endpoint.
- *
- * Guest profiles are accepted, not rejected -- the sign-up prompt this is
- * wired to (see AccountEntryCard) runs before a fresh guest necessarily has
- * an account, and there's nothing unsafe about holding a subscription for
- * one; the cron sender's own query only ever selects registered profiles,
- * so a guest's subscription just sits unused until they register.
- */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "push:subscribe", 20, 60 * 1000);
   if (limited) return limited;

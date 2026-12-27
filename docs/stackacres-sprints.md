@@ -35,7 +35,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 6 | Check that the live rate limit actually stops repeated requests. Both Upstash variables are reported set in Vercel | | Not done. Send 45 quick requests to `/api/stackacres/save-slots` on the live site. After 30 in a minute they should return 429 |
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
 | 8 | Fishing overhaul: apply `20261227164815_stackacres_fish_and_fish_log.sql` **before** its code goes live. Then play it by hand on a real phone: feel of the fight, sound, frame rate | `claude/kind-einstein-6zwdcj` | Built and unit tested. The migration ran on a throwaway Postgres only. Not on a real phone. See [fishing](stackacres-fishing.md) |
-| 9 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
+| 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 
 Keep invitations and public release separate from the playtest.
 

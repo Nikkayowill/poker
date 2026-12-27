@@ -196,7 +196,10 @@ describe("a whole life", () => {
     const view = await readStackAcres(token, AUTUMN);
     expect(view.units[0].life).toMatchObject({ idle: null, bonus: -1 });
     const wool = await harvestStackAcres(token, {}, new Date(AUTUMN.getTime() + 120_000));
-    expect(wool.harvest.tally).toEqual([{ item: expect.any(String), quantity: 3 }]);
+    // A lucky harvest adds to the tally, so take it off: the test is about what an old animal gives.
+    const [given] = wool.harvest.tally;
+    const lucky = wool.harvest.critBonus.find((line) => line.item === given.item)?.quantity ?? 0;
+    expect(given.quantity - lucky).toBe(3);
 
     __ageStackAcresHerdForTest(id, FARM_YEAR * 4);
     expect((await readStackAcres(token, later(AUTUMN, 200))).units[0]).toMatchObject({ state: "working", hungryAt: null, life: { idle: "resting" } });

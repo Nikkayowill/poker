@@ -10,7 +10,7 @@ export function BuildCostLines({ cost }: { cost: BuildCost }) {
       {cost.lines.map((line) => (
         <span key={line.label} className={clsx("sa-build-cost-item", { "is-short": !line.met })}>
           {line.need.toLocaleString()} {line.label}
-          {Number.isFinite(line.have) && <em> (have {line.have.toLocaleString()})</em>}
+          {!line.met && Number.isFinite(line.have) && <em> (have {line.have.toLocaleString()})</em>}
         </span>
       ))}
     </p>

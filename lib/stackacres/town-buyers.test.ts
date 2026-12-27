@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_MACHINE_ITEM_IDS } from "./machine-items";
+import { ALL_MACHINE_ITEM_IDS, machineItemSellPrice } from "./machine-items";
 import {
   TOWN_BUYER_IDS,
   buyerTakes,
@@ -9,7 +9,7 @@ import {
 } from "./town-buyers";
 
 const KEPT_FOR_BUILDING = ["stone"] as const;
-const NOT_GOODS = ["hunting_tag"] as const;
+const NOT_GOODS = ["hunting_tag", "straw"] as const;
 
 describe("town buyers", () => {
   it("gives every sellable item exactly one buyer", () => {
@@ -23,6 +23,13 @@ describe("town buyers", () => {
     const listed = TOWN_BUYER_IDS.flatMap((buyer) => itemsBoughtBy(buyer));
     expect(listed.length).toBe(new Set(listed).size);
     expect(new Set(listed)).toEqual(new Set(sellable));
+  });
+
+  it("never lists something it would pay nothing for", () => {
+    for (const buyer of TOWN_BUYER_IDS) {
+      for (const item of itemsBoughtBy(buyer)) expect(machineItemSellPrice(item), item).toBeGreaterThan(0);
+    }
+    expect(whoBuysLine("straw")).toBe("Nobody in town buys this. Keep it for bedding.");
   });
 
   it("buys no Stone anywhere, so the farm keeps it for building", () => {

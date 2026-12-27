@@ -72,12 +72,11 @@ export function RestaurantSaleSheet({
               </button>
             )}
           </div>
-          <p className="sa-grocery-till-amount">
-            <StackAcresPixelIcon name="coin" />
-            <strong>{price.toLocaleString()}</strong>
-          </p>
+          <h3 className="sa-sale-own">
+            Own it for <StackAcresPixelIcon name="coin" /> {price.toLocaleString()}
+          </h3>
           <p className="sa-grocery-intro">
-            {bakery ? "Breakfast 6–10 AM and tea noon–4 PM." : "Lunch 11 AM–2 PM and dinner 5–10 PM."} Buy the business to set menus, supply the kitchen and hire staff.
+            Set the menu, supply the kitchen and hire staff. {bakery ? "Opens 6–10 AM and noon–4 PM." : "Opens 11 AM–2 PM and 5–10 PM."}
           </p>
           {refused && (
             <p className="sa-grocery-said is-bad" role="alert">

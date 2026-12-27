@@ -49,7 +49,7 @@ const STORE: TownBuyerId = "general-store";
 
 const ITEM_BUYER: Readonly<Record<MachineItemId, TownBuyerId | null>> = {
   wheat: GRAIN,
-  straw: STORE,
+  straw: null,
   corn: GRAIN,
   flour: GRAIN,
   cattle_feed: GRAIN,
@@ -135,7 +135,8 @@ const cap = (text: string): string => text.charAt(0).toUpperCase() + text.slice(
 export function whoBuysLine(item: MachineItemId): string {
   const buyer = townBuyerFor(item);
   if (buyer === null) {
-    return item === "hunting_tag" ? "A licence. Nobody in town buys it." : "Nobody in town buys this. Keep it for building.";
+    if (item === "hunting_tag") return "A licence. Nobody in town buys it.";
+    return `Nobody in town buys this. Keep it for ${item === "straw" ? "bedding" : "building"}.`;
   }
   return `${cap(TOWN_BUYERS[buyer].place)} in town buys this.`;
 }

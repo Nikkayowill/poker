@@ -461,10 +461,19 @@
 }
 
 /* The map's gaps are woodland, not empty card, and its heading sits on the parchment like the other sheets. */
-.sa-theme .sa-map-sheet > .sa-sheet-head { background: none; }
+.sa-theme .sa-sheet-head { background: #d0be9c; }
 .sa-theme .sa-map-world { background: #2f6b4f; padding: 0; }
 .sa-map-canvas { margin: 8px; }
 .sa-theme .sa-map-area { box-shadow: 0 0 0 2px #24523d; }
 .sa-theme .sa-map-label { padding: 0 5px; font-size: 9.5px; background: #fff5dd; }
 .sa-theme .sa-map-area-name { font-size: 12px; }
 .sa-theme .sa-map-hint { font-size: 13px; }
+
+/* A price in a plain line of text: the coin chip is the only frame, and it never sits on its unit. */
+.sa-theme .sa-store-card .sa-stock-yield:has(> .sa-store-cost) { gap: 6px; padding: 0; border: 0; background: none; }
+.sa-theme .sa-stock-yield > .sa-store-cost { margin: 0; }
+.sa-theme .sa-stock-card h3:has(> .sa-ico, > .sa-asset-icon) { display: flex; align-items: center; gap: 8px; }
+
+.sa-theme .sa-sale-own { display: flex; align-items: center; gap: 6px; margin: 12px 0 2px; font-size: 17px; font-weight: 800; color: var(--sa-ink); }
+.sa-theme .sa-buy-btn:not(:disabled) .sa-buy-price { color: var(--sa-ink); }
+.sa-theme .sa-store-card .sa-kitchen-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }

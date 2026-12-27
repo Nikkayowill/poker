@@ -229,7 +229,7 @@ import { WindSway } from "./wind-sway";
 import { LandmarkLabel } from "./landmark-label";
 import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import { HandRig, type HandJobKind } from "./hand-rig";
-import { depthStrips, type DepthStrip } from "@/lib/stackacres-td/building-depth";
+import { depthStrips, hitsCityFacade, type DepthStrip } from "@/lib/stackacres-td/building-depth";
 import { SeeThrough } from "./see-through";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
@@ -291,7 +291,7 @@ const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   thicket: "thicket",
 };
 /** Atlases an area draws from beyond its own props sheet. */
-const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
+const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
 /** A second look's ground: the bakery is the restaurant's room in its own walls and floors (bakery.json). */
 const AREA_GROUNDS: Partial<Record<TopdownArea, readonly string[]>> = { restaurant: ["bakery"] };
 
@@ -3309,14 +3309,6 @@ export class TopdownScene extends Phaser.Scene {
     }
     if (this.rayLetter?.active && hitImage(this.rayLetter, 4)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
-    // The inn's facade is a single large City prop. Keep its door hitbox
-    // stable even when the tall facade is occluded by the camera's depth
-    // ordering or a town walker.
-    const inn = this.areaName === "city" ? this.area.props.find((spec) => spec.tag === "inn") : undefined;
-    if (inn && map.x >= inn.x - inn.ax && map.x <= inn.x - inn.ax + inn.w && map.y >= inn.y - inn.ay && map.y <= inn.y - inn.ay + inn.h) {
-      const door = { x: inn.x, y: inn.y + 22 };
-      return { kind: "tag", tag: "inn", anchor: door, face: door };
-    }
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
     // of whichever overlapping prop happens to have the greater draw depth.
@@ -3344,8 +3336,13 @@ export class TopdownScene extends Phaser.Scene {
     for (const { spec, image } of this.propImages) {
       if (!spec.tag || !image.visible) continue;
       if (!image.getBounds().contains(map.x, map.y)) continue;
+      if (this.areaName === "city" && !hitsCityFacade(spec, map, this.area.tile)) continue;
       // Faded because he's behind it, so the tap is for what's behind.
       if (this.seeThrough.passesTap(image, map)) continue;
+      if (this.areaName === "city" && spec.tag === "inn") {
+        const door = { x: spec.x, y: spec.y + 22 };
+        return { kind: "tag", tag: "inn", anchor: door, face: door };
+      }
       // The dock is walked to from its dry end and cast from side-on, so it
       // wants its own spot rather than the step-up-from-below every other prop
       // is approached with.

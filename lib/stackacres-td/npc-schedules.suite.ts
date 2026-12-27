@@ -23,7 +23,7 @@ const AREA_DIR = join(process.cwd(), "public/stackacres-td/areas");
 // The Country Road has no stations but is the way between the Homestead and the City, so people walk through it.
 const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead", "roadside"];
 interface AreaSpecFull extends AreaSpecForRoutines {
-  props: { x: number; y: number; ax: number; ay: number; w: number; h: number; blocks?: [number, number][] }[];
+  props: { x: number; y: number; ax: number; ay: number; w: number; h: number; flat?: boolean; blocks?: [number, number][] }[];
 }
 const specs: Record<string, AreaSpecFull> = Object.fromEntries(
   areaNames.map((name) => [name, JSON.parse(readFileSync(join(AREA_DIR, name, "area.json"), "utf8")) as AreaSpecFull]),
@@ -43,9 +43,9 @@ const nearWildLand = (x: number, y: number) => {
 
 /** A tall prop drawn in front of someone standing at (x, y), covering the middle of their body: a tree's
  *  canopy, a roof. Props are drawn from (x - ax, y - ay), w by h map px, in front of anyone whose feet are
- *  above their own ground line. */
+ *  above their own ground line. Flat layers always render under everyone at depth -5. */
 const hiddenBehind = (area: string, x: number, y: number) =>
-  specs[area].props.find((prop) => prop.h >= 24 && prop.y > y && x >= prop.x - prop.ax && x <= prop.x - prop.ax + prop.w && y - 14 >= prop.y - prop.ay && y - 14 <= prop.y - prop.ay + prop.h);
+  specs[area].props.find((prop) => !prop.flat && prop.h >= 24 && prop.y > y && x >= prop.x - prop.ax && x <= prop.x - prop.ax + prop.w && y - 14 >= prop.y - prop.ay && y - 14 <= prop.y - prop.ay + prop.h);
 
 const openAt = (area: string, x: number, y: number) => {
   const { grid } = areas[area];

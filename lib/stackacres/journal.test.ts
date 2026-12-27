@@ -206,10 +206,19 @@ describe("the one line", () => {
 
   it("gives the chip the first sentence and the sheet the whole line", () => {
     const gather = journalView(farm()).now;
-    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood. Chop the trees by the workshop and the house.");
+    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood. Chop the trees by the workshop and the house. It grinds your wheat into flour, and flour makes bread.");
     expect(gather.short).toBe("The Feed Grinder still wants 15 more Wood.");
     const build = journalView(farm({ gold: 200, inventory: holding("wood", 15) })).now;
-    expect(build.short).toBe(build.line);
+    expect(build.short).toBe("You can put up the Feed Grinder now.");
+    expect(build.where).toBe("Workshop");
+  });
+
+  it("keeps the milestone's own step to hand when something more urgent leads", () => {
+    const view = journalView(farm({ units: [unit("ready")], gold: 200, inventory: holding("wood", 15) }));
+    expect(view.now.kind).toBe("harvest");
+    expect(view.milestoneStep).toContain("Feed Grinder");
+    const finished = { built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) };
+    expect(journalView(farm(finished)).milestoneStep).toBeNull();
   });
 });
 
@@ -237,6 +246,15 @@ describe("what filled up while you were away", () => {
       detail: "1 still running",
       ready: false,
     });
+  });
+
+  it("never lights the dot for trees and bushes, and only lists trees that are growing back", () => {
+    const up = { ready: true };
+    const down = { ready: false };
+    const untouched = journalView(farm({ units: [], woodNodes: [up, up], forageNodes: [up] })).waiting;
+    expect(untouched.map((row) => [row.key, row.ready])).toEqual([["bushes", false]]);
+    const chopped = journalView(farm({ units: [], woodNodes: [up, down] })).waiting;
+    expect(chopped).toEqual([expect.objectContaining({ key: "trees", detail: "1 growing back", ready: false })]);
   });
 
   it("leads the pens with hunger, because hunger is a loss and a harvest is not", () => {

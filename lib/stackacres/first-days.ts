@@ -96,6 +96,11 @@ export function rayGreeting(state: FirstDaysState, hour: number, rainy = false):
   return { text: "Place is looking better already. Keep at it.", mood: "happy" };
 }
 
+/** What Ray says once his list is done, while the farm has not baked its first loaf. */
+export function rayAfterList(nextStep: string): string {
+  return `That's my list done. Next I'd get a loaf of bread on the table. ${nextStep}`;
+}
+
 export function firstDaysStorageKey(profileId: string): string {
   return `stackacres-first-days:${profileId}`;
 }

@@ -53,24 +53,26 @@ export const TABLE_TOUR_STEPS: DriveStep[] = [
 /** The farm is a canvas, so `farm-world` covers all of it; there is no DOM node per bed or NPC. */
 export const STACKACRES_TOUR_STEPS: DriveStep[] = [
   {
-    element: '[data-tour="sa-kit-key"]',
+    element: '[data-tour="sa-farm-world"]',
     popover: {
-      title: "Use button and kit key",
-      description: "Face a square and the big Use button lights up with the one job that fits: dig, plant, water, harvest, talk. The tool comes out on its own. This small key swaps seeds, and holding it opens the kit to pick a tool by hand.",
+      title: "Getting around",
+      description: "Tap the ground to walk there. Tap a weed, a bed, a person or a building to use it. Ray left you a letter on the step by the front door.",
     },
   },
   {
-    element: '[data-tour="sa-farm-world"]',
+    element: '[data-tour="sa-kit-key"]',
     popover: {
-      title: "Tap to work the land",
-      description: "Tap the ground to walk there, or tap a bed, animal, or building to use it. Sell what you grow at the grain elevator, general store and sale barn in town.",
+      title: "Your kit",
+      description: "The right tool comes out on its own. Tap this to change seeds, or hold it to pick a tool yourself.",
     },
   },
   {
     element: '[data-tour="sa-gold-balance"]',
     popover: {
-      title: "One shared balance",
-      description: "This is the same Gold from the tables. Spend it here on land, buildings and stock — win it back at the tables.",
+      title: "Your Gold",
+      description: "Sell what you grow in town to earn more, and put it into seed, buildings and animals. It's one purse across StackChips.",
     },
   },
 ];
+
+export const STACKACRES_TOUR_LOOK = { popoverClass: "sa-tour", overlayColor: "#1a1525" };

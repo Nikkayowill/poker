@@ -24,7 +24,7 @@ export function StackAcresKeyboardSettings() {
     } catch { setMessage("This browser could not save your controls."); }
   };
   return (
-    <section aria-label="Keyboard controls">
+    <section className="sa-keyboard-settings" aria-label="Keyboard controls">
       <h3>Keyboard controls</h3>
       <p>Choose a control, then press any key. Escape cancels. Arrows also move, Space also uses, and the number pad also picks tools, unless you give those keys another job. Left click uses, right click cancels.</p>
       {(Object.keys(CONTROL_LABELS) as ControlAction[]).map((action) => (

@@ -41,10 +41,12 @@ export function StackAcresRayLetter({ onClose }: { onClose: () => void }) {
 
 export function FirstDaysCard({
   state,
+  nextStep,
   onReadLetter,
   onHide,
 }: {
   state: FirstDaysState;
+  nextStep: string | null;
   onReadLetter: () => void;
   onHide: () => void;
 }) {
@@ -56,7 +58,7 @@ export function FirstDaysCard({
         <img src={rayPortrait(complete ? "happy" : "neutral")} alt="" className="sa-first-days-face" />
         <div>
           <h3 id="sa-first-days-title">First days</h3>
-          <p>{complete ? "You've got the hang of it." : "Ray's list. Any order, or none at all."}</p>
+          <p>{complete ? `You've got the hang of it.${nextStep ? ` Next: ${nextStep}` : ""}` : "Ray's list. Any order, or none at all."}</p>
         </div>
       </div>
       <ul className="sa-first-days-list">

@@ -174,7 +174,7 @@ import {
 import { PEN_ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { useOnboardingTour } from "@/lib/onboarding/use-onboarding-tour";
-import { STACKACRES_TOUR_STEPS } from "@/lib/onboarding/tour-steps";
+import { STACKACRES_TOUR_LOOK, STACKACRES_TOUR_STEPS } from "@/lib/onboarding/tour-steps";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresBuySection } from "./stackacres-district-panel";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -203,7 +203,7 @@ import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { firstDaysNext, rayGreeting } from "@/lib/stackacres/first-days";
+import { firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import { StackAcresStoryDialogue } from "./stackacres-story-dialogue";
@@ -1122,7 +1122,7 @@ function StackAcresFarmScreen({
   useEffect(() => {
     noteFirstDaysAction.current = firstDays.noteAction;
   }, [firstDays.noteAction]);
-  useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree);
+  useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree, STACKACRES_TOUR_LOOK);
 
   useStackAcresMusic(hasStarted && !openingOn, gameHourNow);
   useFarmPlaytime(hasStarted, farmFetch);
@@ -2252,8 +2252,16 @@ function StackAcresFarmScreen({
     [clearing, landObstacles],
   );
 
+  // The way to the first loaf, until it is baked. Ray says it once a visit, and once unasked when his list is done.
+  const loafStep = useRef<string | null>(null);
+  const rayPointed = useRef(false);
   const onWorldRayTap = useCallback(() => {
     const state = firstDays.state ?? { done: ["letter"], hidden: true };
+    if (loafStep.current && firstDaysComplete(state) && !rayPointed.current) {
+      rayPointed.current = true;
+      setRayLine({ text: rayAfterList(loafStep.current), mood: "happy", nonce: Date.now() });
+      return;
+    }
     if ((state.hidden || !firstDaysNext(state)) && world.current?.startTalk("ray")) return;
     setRayLine({ ...rayGreeting(state, gameHourNow(), rainy), nonce: Date.now() });
   }, [firstDays.state, gameHourNow, rainy]);
@@ -3569,6 +3577,17 @@ function StackAcresFarmScreen({
   );
 
   const journal = useMemo(() => journalView(journalInput), [journalInput]);
+  const listDone = firstDays.state ? firstDaysComplete(firstDays.state) : null;
+  const listWasDone = useRef<boolean | null>(null);
+  useEffect(() => {
+    loafStep.current = journal.chapters[0]?.current ? journal.milestoneStep : null;
+    const justDone = listWasDone.current === false && listDone === true;
+    if (listDone !== null) listWasDone.current = listDone;
+    if (!justDone || !loafStep.current) return;
+    const text = rayAfterList(loafStep.current);
+    // Not cancelled on re-render: the clock renews the journal, and this only gets one chance.
+    window.setTimeout(() => setRayLine({ text, mood: "happy", nonce: Date.now() }), 0);
+  }, [journal, listDone]);
 
   const livestockBuyOptions: BuyOption[] = useMemo(
     () =>

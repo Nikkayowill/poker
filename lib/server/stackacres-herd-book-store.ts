@@ -8,7 +8,7 @@ import { adminClient } from "./supabase-admin";
 /**
  * Persistence for the herd book (lib/stackacres/bloodlines.ts): the farm's
  * count of days its player was there, and one row per animal, kept after it
- * has gone (20261227080000_stackacres_herd_book.sql).
+ * has gone (20261227173828_stackacres_herd_book.sql).
  *
  * THE BOOK CAN BE MISSING. Until that migration is applied every read answers
  * null, and the farm plays exactly as it did before there was one.

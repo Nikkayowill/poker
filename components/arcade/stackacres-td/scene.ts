@@ -83,7 +83,7 @@ import {
   twitchRope,
   type Rope,
 } from "@/lib/stackacres-td/fishing-line";
-import { PERFECT_CAST } from "@/lib/stackacres/fishing";
+import { PERFECT_CAST, type FishingWater } from "@/lib/stackacres/fishing";
 import { SOIL_TILE, createSoilMap, hasSoilTile, soilNeighborMask, soilTileAt, soilTileKey, type SoilTile } from "@/lib/stackacres/soil";
 import { surfaceOfColour, type StepSurface } from "@/lib/stackacres-td/step-surface";
 import { isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
@@ -163,7 +163,7 @@ import { MAP_AREA_NAMES, type MapAreaId, type MapPin } from "@/lib/stackacres/ma
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { FrontProbe, StackAcresSceneUnit, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
 import { interactWordForTag, type SmartWorldTarget } from "@/lib/stackacres/smart-action";
-import type { EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
+import type { CastOut, EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
 import { AmbientLife, type AmbientSpec } from "./ambient-life";
 import { AmbientAnims } from "./ambient-anim";
 import { ChimneySmoke, type Emitter } from "./chimney-smoke";
@@ -613,8 +613,10 @@ export interface TopdownCallbacks {
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
-  /** Something bit. `castPower` is the power bar the cast was thrown on, 0 to 1. */
-  onDockTap: (at: TapPoint, castPower: number) => void;
+  /** Something bit, on this cast. */
+  onDockTap: (at: TapPoint, cast: CastOut) => void;
+  /** The float is in the water and nothing has bitten yet. */
+  onCastOut: (cast: CastOut) => void;
   onThicketTap: (at: TapPoint) => void;
   /** A finger landed on one of the Homestead's own choppable trees (see
    *  lib/stackacres/tree-nodes.ts's `WOOD_NODE_IDS` and area.json's own
@@ -711,7 +713,7 @@ interface CastRun {
   /** The power bar over his head while he aims (see `showMeter`). */
   meter: { root: HTMLDivElement; fill: HTMLDivElement; hint: HTMLDivElement } | null;
   /** The float: thrown off the rod tip, then sitting on the water. */
-  bobber: Phaser.GameObjects.Ellipse;
+  bobber: Phaser.GameObjects.Image;
   /** The line from the rod tip to the float, once the cast is thrown (./fishing-line.ts). */
   line: Rope | null;
   /** How much line is out against the gap between its ends: droop above 1, taut below. */
@@ -723,6 +725,44 @@ interface CastRun {
   fish: Phaser.GameObjects.Image | null;
   /** Water dripping off it while he holds it up. */
   drips: Phaser.Time.TimerEvent | null;
+  /** The dark shape nosing round the float while he waits. */
+  shadow: Phaser.GameObjects.Image | null;
+  /** What to tell the shell when he puts the fish away. */
+  onDone: (() => void) | null;
+}
+
+/** Which water a cast from this map goes into: the farm's lake, or the City's river and harbour. */
+function waterOf(area: TopdownArea): FishingWater {
+  return area === "homestead" ? "lake" : "harbour";
+}
+
+/** The float, drawn once: a red top, a white band, a red foot and the stick through it. */
+const FLOAT_ART = [
+  "..k..",
+  "..k..",
+  ".krk.",
+  "krork",
+  "krrrk",
+  "kwwwk",
+  "kwwwk",
+  ".krk.",
+] as const;
+const FLOAT_INK: Readonly<Record<string, string>> = { k: "#2a1420", r: "#e2483c", o: "#ff9a80", w: "#fff6e6" };
+
+function floatTexture(scene: Phaser.Scene): string {
+  const key = "cast-float";
+  if (scene.textures.exists(key)) return key;
+  const texture = scene.textures.createCanvas(key, FLOAT_ART[0].length, FLOAT_ART.length);
+  if (!texture) return key;
+  FLOAT_ART.forEach((row, y) =>
+    [...row].forEach((cell, x) => {
+      if (cell === ".") return;
+      texture.context.fillStyle = FLOAT_INK[cell];
+      texture.context.fillRect(x, y, 1, 1);
+    }),
+  );
+  texture.refresh();
+  return key;
 }
 
 export class TopdownScene extends Phaser.Scene {
@@ -4476,7 +4516,7 @@ export class TopdownScene extends Phaser.Scene {
     this.stand();
 
     // Hidden until it leaves the rod on the throw.
-    const bobber = this.keep(this.add.ellipse(0, 0, 3, 3, 0xd8564a).setStrokeStyle(1, 0x140c1c).setVisible(false));
+    const bobber = this.keep(this.add.image(0, 0, floatTexture(this)).setOrigin(0.5, 0.7).setVisible(false));
     const lineGfx = this.keep(this.add.graphics());
     const run: CastRun = {
       phase: "aim",
@@ -4493,6 +4533,8 @@ export class TopdownScene extends Phaser.Scene {
       timer: null,
       fish: null,
       drips: null,
+      shadow: null,
+      onDone: null,
     };
     this.cast = run;
     this.callbacks.onInputLocked(true);
@@ -4609,7 +4651,56 @@ export class TopdownScene extends Phaser.Scene {
         ease: "Sine.easeInOut",
       });
     }
-    run.timer = this.time.delayedCall(rollNibbleMs(), () => this.bite(run));
+    this.callbacks.onCastOut(this.castOut(run));
+    const wait = rollNibbleMs();
+    run.timer = this.time.delayedCall(wait, () => this.bite(run));
+    this.stalkFloat(run, wait);
+  }
+
+  /**
+   * The wait, made worth watching: rings off the float, and a dark shape that comes in from the
+   * deep, circles, bumps the float, and is right under it when the bite comes.
+   */
+  private stalkFloat(run: CastRun, wait: number): void {
+    const { x, y } = run.bobber;
+    const ripple = (): void => {
+      if (this.cast !== run || run.phase !== "nibble") return;
+      this.splashAt(x, y + 1, 0.55);
+      this.time.delayedCall(780, ripple);
+    };
+    this.time.delayedCall(420, ripple);
+    if (this.reducedMotion) return;
+    const shadow = this.keep(this.add.image(x, y, "fish", fishFrame("trout")).setTintFill(0x0b2c46).setAlpha(0).setDepth(y - 6));
+    run.shadow = shadow;
+    const turns = 1.25;
+    const start = Math.random() * Math.PI * 2;
+    let bumped = false;
+    let last = x;
+    this.tweens.addCounter({
+      from: 0,
+      to: 1,
+      duration: wait,
+      onUpdate: (tween) => {
+        if (this.cast !== run || run.phase !== "nibble") return;
+        const k = tween.getValue() ?? 1;
+        const reach = 34 * (1 - k) ** 1.2 + 5;
+        const angle = start + k * turns * Math.PI * 2;
+        const at = { x: x + Math.cos(angle) * reach, y: y + 4 + Math.sin(angle) * reach * 0.5 };
+        if (Math.abs(at.x - last) > 0.02) shadow.setFlipX(at.x < last);
+        last = at.x;
+        shadow.setPosition(this.snap(at.x), this.snap(at.y)).setAlpha(this.isPondAt(at.x, at.y) ? Math.min(0.42, k * 1.4) : 0).setScale(0.7 + 0.3 * k);
+        if (!bumped && k > 0.62) {
+          bumped = true;
+          this.splashAt(x, y + 1, 0.8);
+          if (run.line) twitchRope(run.line, 2);
+          floatPlopSound();
+        }
+      },
+    });
+  }
+
+  private castOut(run: CastRun): CastOut {
+    return { water: waterOf(this.areaName), hour: this.daylight.hour(), power: run.power };
   }
 
   /** Something took it: the float goes under, the line snaps tight, and the shell puts the gauge up. */
@@ -4619,17 +4710,20 @@ export class TopdownScene extends Phaser.Scene {
     run.timer = null;
     run.slack = SLACK_TAUT;
     this.tweens.killTweensOf(run.bobber);
+    run.shadow?.destroy();
+    run.shadow = null;
     this.splashAt(run.bobber.x, run.bobber.y);
+    this.dropsAt(run.bobber.x, run.bobber.y, 9);
     if (run.line) twitchRope(run.line, 5);
     if (!this.reducedMotion) {
       this.shake = { left: BITE_SHAKE_PX, ms: BITE_SHAKE_MS };
-      this.tweens.add({ targets: run.bobber, y: run.bobber.y + 1.5, duration: 90, yoyo: true, ease: "Quad.easeOut" });
+      this.tweens.add({ targets: run.bobber, y: run.bobber.y + 4, duration: 90, yoyo: true, ease: "Quad.easeOut" });
     }
     this.emote("farmer", "exclaim");
     this.player.play({ key: castAnimKey("tension", run.side) });
     reelStart(0.3);
     run.at = this.mapToCss({ x: run.bobber.x, y: run.bobber.y });
-    this.callbacks.onDockTap(run.at, run.power);
+    this.callbacks.onDockTap(run.at, this.castOut(run));
   }
 
   /** Where the rod ends on the frame he is showing, or null on a frame with no rod out (fishing-cast.ts `ROD_TIP`). */
@@ -4667,7 +4761,8 @@ export class TopdownScene extends Phaser.Scene {
     const tip = this.rodTip();
     if (!line || !tip) return;
     const end = run.fish ?? run.bobber;
-    const far = { x: end.x, y: end.y };
+    // Tied to the top of the float, or to the fish.
+    const far = { x: end.x, y: run.fish ? end.y : end.y - 4 };
     line.length = Math.max(0.5, distance(tip, far) * run.slack);
     if ((run.phase === "tension" || run.phase === "landing") && !this.reducedMotion && Math.random() < 0.35) {
       twitchRope(line, 1.2);
@@ -4739,6 +4834,7 @@ export class TopdownScene extends Phaser.Scene {
     run.slack = 1;
     const from = { x: run.bobber.x, y: run.bobber.y };
     this.splashAt(from.x, from.y);
+    this.dropsAt(from.x, from.y, 14);
     waterSound();
     const hands = { x: this.player.x + FISH_AT_CHEST.x, y: this.player.y + FISH_AT_CHEST.y };
     const flight = fishFlight(from, hands);
@@ -4750,7 +4846,7 @@ export class TopdownScene extends Phaser.Scene {
     );
     run.fish = fish;
     if (this.reducedMotion) {
-      this.holdUp(run, caught.noun);
+      this.holdUp(run, caught);
       return;
     }
     // The rod yanks back as it comes out.
@@ -4772,16 +4868,16 @@ export class TopdownScene extends Phaser.Scene {
         const at = flight.at(tween.getValue() ?? flight.ms);
         fish.setPosition(at.x, at.y);
       },
-      onComplete: () => this.holdUp(run, caught.noun),
+      onComplete: () => this.holdUp(run, caught),
     });
   }
 
   /**
    * It lands in his hands at his chest and he lifts it over his head, the
    * sheet's `hold_down`, with the fish riding up on his hands. Then it drips
-   * while "+1 Trout" shows over it, until a tap or `SHOW_MS` puts it away.
+   * while the shell shows the catch card, until a tap or `SHOW_MS` puts it away.
    */
-  private holdUp(run: CastRun, noun: string): void {
+  private holdUp(run: CastRun, caught: RevealedFish): void {
     const fish = run.fish;
     if (this.cast !== run || !fish) return;
     this.facing = "down";
@@ -4795,12 +4891,8 @@ export class TopdownScene extends Phaser.Scene {
       if (this.cast !== run) return;
       place(LIFT_END_MS);
       run.phase = "show";
-      this.floatAt(
-        this.mapToCss({ x: fish.x, y: fish.y - FISH_CELL / 2 }),
-        `+1 ${noun}`,
-        "gain",
-        SHOW_MS,
-      );
+      run.onDone = caught.onDone ?? null;
+      caught.onShown?.();
       run.drips = this.time.addEvent({ delay: DRIP_EVERY_MS, loop: true, callback: () => this.drip(fish) });
       run.timer = this.time.delayedCall(SHOW_MS, () => this.putAway(run));
     };
@@ -4843,6 +4935,8 @@ export class TopdownScene extends Phaser.Scene {
     const fish = run.fish;
     if (this.cast !== run || run.phase !== "show" || !fish) return;
     run.phase = "reel";
+    run.onDone?.();
+    run.onDone = null;
     run.timer?.remove();
     run.timer = null;
     run.drips?.remove();
@@ -4879,6 +4973,8 @@ export class TopdownScene extends Phaser.Scene {
   /** The float wound back up to the rod on an empty line, the reel clicking, and he has himself back. */
   private reelIn(run: CastRun): void {
     run.phase = "reel";
+    run.shadow?.destroy();
+    run.shadow = null;
     this.tweens.killTweensOf(run.bobber);
     run.slack = 1.05;
     reelStart(1);
@@ -4896,6 +4992,7 @@ export class TopdownScene extends Phaser.Scene {
     const run = this.cast;
     if (!run) return;
     this.cast = null;
+    run.onDone?.();
     this.stopCastSounds();
     this.callbacks.onInputLocked(false);
     run.timer?.remove();
@@ -4905,6 +5002,7 @@ export class TopdownScene extends Phaser.Scene {
     this.tweens.killTweensOf(run.bobber);
     this.tweens.killTweensOf(this.player);
     run.bobber.destroy();
+    run.shadow?.destroy();
     run.fish?.destroy();
     this.player.setScale(1);
     this.setPlayerAt(this.pos);
@@ -4923,17 +5021,37 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /** A ring spreading off the water, for a bite and again for a catch. */
-  private splashAt(x: number, y: number): void {
-    const ring = this.keep(this.add.ellipse(x, y, 6, 3).setStrokeStyle(1, 0x6fc6f2).setDepth(y + 0.2));
+  private splashAt(x: number, y: number, size = 1): void {
+    const ring = this.keep(this.add.ellipse(x, y, 6, 3).setStrokeStyle(1, size < 1 ? 0xb9e6f6 : 0x6fc6f2, size < 1 ? 0.7 : 1).setDepth(y - 0.2));
     this.tweens.add({
       targets: ring,
-      scaleX: 4,
-      scaleY: 4,
+      scaleX: 4 * size,
+      scaleY: 4 * size,
       alpha: 0,
       duration: 460,
       ease: "Quad.easeOut",
       onComplete: () => ring.destroy(),
     });
+  }
+
+  /** Drops thrown up where something breaks the surface. */
+  private dropsAt(x: number, y: number, count: number): void {
+    if (this.reducedMotion) return;
+    for (let i = 0; i < count; i += 1) {
+      const drop = this.keep(this.add.rectangle(x, y, 1, 1, i % 3 === 0 ? 0xffffff : 0x9fd8f2).setDepth(y + 0.5));
+      const away = (Math.random() - 0.5) * 30;
+      const up = 6 + Math.random() * 14;
+      this.tweens.addCounter({
+        from: 0,
+        to: 1,
+        duration: 320 + Math.random() * 220,
+        onUpdate: (tween) => {
+          const k = tween.getValue() ?? 1;
+          drop.setPosition(x + away * k, y - up * 4 * k * (1 - k));
+        },
+        onComplete: () => drop.destroy(),
+      });
+    }
   }
 
   // ------------------------------------------------------------------ coordinates

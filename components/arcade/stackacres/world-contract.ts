@@ -26,7 +26,7 @@ import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { TravelerId } from "@/lib/stackacres/story/travelers";
-import type { FishSpecies } from "@/lib/stackacres/fishing";
+import type { FishSpecies, FishingWater } from "@/lib/stackacres/fishing";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { PainterName } from "./stackacres-art";
 import type { WorldPoint } from "@/lib/stackacres/world";
@@ -116,22 +116,29 @@ export interface FrontProbe {
   world: SmartWorldTarget | null;
 }
 
+/** What a cast went into, said by the map when the float lands. */
+export interface CastOut {
+  readonly water: FishingWater;
+  /** The farm clock's hour, 0 to 24. */
+  readonly hour: number;
+  /** The power bar the cast was thrown on, 0 to 1: how far out it landed. */
+  readonly power: number;
+}
+
 /**
  * One fishing fight, as the shell asks for it.
  *
- * `species` picks the profile the gauge plays at -- how short the bar is and
- * how hard the fish darts -- and nothing else. It is NOT the catch: which
- * fish a landed cast gives is rolled server-side inside `catch-fish`, which
- * is why the copy fields exist and why the shell passes a species-free line
- * (see `rollGaugeDifficulty` in lib/stackacres/fishing-gauge.ts).
+ * `species` is the fish the server says is on the line (`/api/stackacres/bite`), so the one
+ * the player fights is the one `catch-fish` hands over.
  */
 export interface FishingGaugeRequest {
   readonly species: FishSpecies;
-  /** Heading on the gauge panel. */
-  readonly title?: string;
-  /** Hint under the gauge once the fish is landed. */
-  readonly landedHint?: string;
-  /** The farmer's Fishing level, which lengthens the capture bar a little. */
+  readonly water: FishingWater;
+  readonly hour: number;
+  /** Whether the farmer has landed one of these before. If not, the fight doesn't name it. */
+  readonly known: boolean;
+  readonly raining: boolean;
+  /** The farmer's Fishing level, which lengthens the net a little. */
   readonly fishingLevel?: number;
   readonly onLanded?: () => void;
   readonly onEscaped?: () => void;
@@ -177,10 +184,13 @@ export interface HuntScopeRequest {
 /** How a fight ended, as the map needs to act it out. */
 export type FishingCastOutcome = "landed" | "escaped";
 
-/** The fish a landed cast gave, as the server rolled it, and its name for "+1 Trout". */
+/** The fish a landed cast gave, as the server settled it. */
 export interface RevealedFish {
   readonly species: FishSpecies;
-  readonly noun: string;
+  /** He is holding it up: the moment for the catch card. */
+  readonly onShown?: () => void;
+  /** He has put it away, or the catch was cut short. */
+  readonly onDone?: () => void;
 }
 
 
@@ -295,7 +305,7 @@ export interface StackAcresWorldApi {
   /**
    * After a landed fight, once `catch-fish` has answered and the gauge is
    * off the screen: the fish jumps out of the water into the farmer's hands
-   * and he holds it up with "+1 Trout" over it. Null when there is no fish
+   * and he holds it up while the shell's catch card says what it is. Null when there is no fish
    * after all (the request failed), and the line comes in empty. Either way
    * this is what gives him back after a landed fight.
    */
@@ -547,11 +557,13 @@ export interface StackAcresWorldProps {
    * water, the swing, the wait for a bite -- and only calls this once there is
    * something to fight, so a cast the player backs out of never reaches the
    * shell at all. `at` is where the bobber is sitting, which is where the
-   * cast's own lines belong. `castPower` is the power bar the cast was thrown
-   * on, 0 to 1: how far out it landed, which `catch-fish` rolls against.
+   * cast's own lines belong. `cast` is the water,
+   * the hour and how far out it landed, which `catch-fish` rolls against.
    * See scene.ts's `beginCast`.
    */
-  onDockTap: (at: TapPoint, castPower: number) => void;
+  onDockTap: (at: TapPoint, cast: CastOut) => void;
+  /** The float has landed and nothing has bitten yet: the shell's cue to ask the server what is down there. */
+  onCastOut: (cast: CastOut) => void;
   /** A finger landed on the Deep Woods' brush -- the entryway to a hunt, the
    *  way the dock is the entryway to a cast. The shell asks the server what
    *  the woods turn up; the map only reports the tap. */

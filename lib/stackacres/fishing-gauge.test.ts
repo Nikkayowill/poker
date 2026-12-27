@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_FRAME_MS, seededRandom } from "./world";
-import { FISH_SPECIES } from "./fishing";
+import { FISH_SPECIES, fishRarity, type FishSpecies } from "./fishing";
 import {
   FISH_GAUGE_PROFILES,
   FISH_MARKER_SPAN,
@@ -39,14 +39,56 @@ function chaseFish(state: FishingGaugeState): boolean {
 
 describe("FISH_GAUGE_PROFILES", () => {
 
-  it("gets harder as the fish gets rarer", () => {
-    const [common, fair, rare] = FISH_SPECIES.map((species) => FISH_GAUGE_PROFILES[species]);
-    expect(common.barSpan).toBeGreaterThan(fair.barSpan);
-    expect(fair.barSpan).toBeGreaterThan(rare.barSpan);
-    expect(common.fishSpeed).toBeLessThan(fair.fishSpeed);
-    expect(fair.fishSpeed).toBeLessThan(rare.fishSpeed);
-    expect(common.drainPerSec).toBeLessThan(fair.drainPerSec);
-    expect(fair.drainPerSec).toBeLessThan(rare.drainPerSec);
+  /** How often a player who looks every 180ms and aims a little off lands it. */
+  const landRate = (species: FishSpecies) => {
+    let landed = 0;
+    for (let seed = 1; seed <= 200; seed += 1) {
+      const random = seededRandom(seed);
+      const hands = seededRandom(seed + 5_000);
+      let hold = false;
+      let nextLook = 0;
+      const end = playOut(
+        createFishingGaugeState(species, random),
+        (state) => {
+          if (state.elapsedMs >= nextLook) {
+            nextLook = state.elapsedMs + 180;
+            const ahead = state.barPos + state.barSpan / 2 + state.barVel * 0.2;
+            hold = ahead < state.fishPos + FISH_MARKER_SPAN / 2 + (hands() - 0.5) * 0.12;
+          }
+          return hold;
+        },
+        random,
+        6_000,
+      );
+      if (end.phase === "landed") landed += 1;
+    }
+    return landed / 200;
+  };
+
+  it("gets harder as the fish gets rarer, and every fish stays winnable", () => {
+    const BAND = { common: [0.97, 1], uncommon: [0.75, 1], rare: [0.7, 0.98], legendary: [0.6, 0.9] } as const;
+    for (const species of FISH_SPECIES) {
+      const [low, high] = BAND[fishRarity(species)];
+      const rate = landRate(species);
+      expect(rate, species).toBeGreaterThanOrEqual(low);
+      expect(rate, species).toBeLessThanOrEqual(high);
+    }
+  });
+
+  it("shivers before every bolt", () => {
+    const random = seededRandom(8);
+    let state = createFishingGaugeState("marlin", random);
+    let bolts = 0;
+    for (let i = 0; i < 6_000; i += 1) {
+      const next = stepFishingGauge({ ...state, phase: "playing", progress: 0.5 }, FRAME_MS, false, random);
+      if (next.bolting && !state.bolting) {
+        bolts += 1;
+        expect(state.tellMs).toBeGreaterThan(0);
+        expect(Math.abs(state.fishVel)).toBeLessThan(0.05);
+      }
+      state = next;
+    }
+    expect(bolts).toBeGreaterThan(3);
   });
 
   it("leaves every bar and the fish room on the track", () => {
@@ -117,9 +159,7 @@ describe("gaugeOverlap", () => {
   });
 
   it("is the covered fraction of the fish when they only half meet", () => {
-    // Bar 0.34 long from 0.3 covers up to 0.64; a fish from 0.58 is
-    // 0.12 long, so 0.06 of it is inside.
-    expect(gaugeOverlap({ ...base, barPos: 0.3, fishPos: 0.58 })).toBeCloseTo(0.5, 5);
+    expect(gaugeOverlap({ ...base, barPos: 0.3, fishPos: 0.3 + base.barSpan - FISH_MARKER_SPAN / 2 })).toBeCloseTo(0.5, 5);
   });
 });
 

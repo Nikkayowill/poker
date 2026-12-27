@@ -1,6 +1,6 @@
 /**
  * A landed fish: it jumps out of the water, lands in the farmer's hands and
- * he holds it out in front of him while "+1 Trout" shows above it.
+ * he holds it out in front of him while the catch card says what it is.
  *
  * Timed off Stardew Valley's own catch (decompiled 1.6, FishingRod.cs
  * `doPullFishFromWater` and `tickUpdate`). There the fish flies on a gravity
@@ -16,8 +16,8 @@
  * stays in his hands. ./fish-catch.test.ts reads the frames out of the sheet
  * so a redraw that moves the hands fails a test instead of drifting.
  *
- * The art is public/stackacres-td/common/fish.png, one 18px cell per
- * species in `FISH_SPECIES` order (art/stackacres-td/rich/fish.py), drawn
+ * The art is public/stackacres-td/common/fish.png, one 32px cell per
+ * species in `FISH_SPECIES` order (art/stackacres-td/fishing/fish_art.py), drawn
  * facing right.
  *
  * Pure and renderer-free, same split as ./pull.ts and ./fishing-cast.ts.
@@ -30,7 +30,7 @@ export interface Point {
 }
 
 /** One fish's cell in common/fish.png, square. */
-export const FISH_CELL = 18;
+export const FISH_CELL = 32;
 
 /** The fish's frame in common/fish.png. */
 export function fishFrame(species: FishSpecies): number {
@@ -62,7 +62,7 @@ export const LIFT_START_MS = HOLD_FRAME_MS[0];
 export const LIFT_END_MS = HOLD_FRAME_MS[0] + HOLD_FRAME_MS[1] + HOLD_FRAME_MS[2];
 
 /** How long he shows it off once it is up. A tap lets go sooner. */
-export const SHOW_MS = 1600;
+export const SHOW_MS = 4200;
 
 /** Drips off the held fish: one about this often, falling this far. */
 export const DRIP_EVERY_MS = 280;

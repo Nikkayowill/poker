@@ -5,7 +5,10 @@
  * town going about its day.
  */
 
-import { FISH_SPECIES, type FishSpecies } from "@/lib/stackacres/fishing";
+import { fishInWater, type FishSpecies } from "@/lib/stackacres/fishing";
+
+/** The people who fish do it off the City's banks and pier. */
+const TOWN_FISH = fishInWater("harbour");
 
 export type AnglingPhase = "cast" | "wait" | "bite" | "reel" | "show" | "lose" | "rest";
 
@@ -50,7 +53,7 @@ export function startAngling(now: number, random: () => number): Angling {
     since: now,
     until: now + ANGLE_CAST_MS,
     hooked: random() < ANGLE_CATCH_CHANCE,
-    species: FISH_SPECIES[Math.floor(random() * FISH_SPECIES.length)],
+    species: TOWN_FISH[Math.floor(random() * TOWN_FISH.length)],
     reach: between(ANGLE_REACH, random),
   };
 }

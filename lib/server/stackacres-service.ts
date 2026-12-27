@@ -528,7 +528,10 @@ import {
   machineItemNoun,
   type MachineRawItem,
 } from "@/lib/stackacres/machine-items";
-import { FISHING_BAIT_ITEM, castTier, pickCaughtFish, type FishSpecies } from "@/lib/stackacres/fishing";
+import { FISHING_BAIT_ITEM, type Bite } from "@/lib/stackacres/fishing";
+import { EMPTY_FISH_LOG, catchNews, type FishLog } from "@/lib/stackacres/fish-log";
+import { readStackAcresFishLog, recordStackAcresCatch } from "./stackacres-fish-log-store";
+import { biteFor, settledHookedAt, type CastReport } from "./stackacres-fishing";
 import {
   ENERGY_MAX,
   FISHING_CAST_ENERGY,
@@ -993,6 +996,8 @@ export interface StackAcresView {
   hand: HiredHandView | null;
   /** XP in each skill (lib/stackacres/skills.ts). Levels come from it; the server alone adds to it. */
   skills: SkillXp;
+  /** Every kind of fish landed, how many and the longest (lib/stackacres/fish-log.ts). */
+  fishLog: FishLog;
   /** The Hunting Tag counter and how long the woods stay quiet (lib/stackacres/hunting-tags.ts). */
   hunt: HuntView;
   /** The farm clock (lib/stackacres/clock.ts): this farm's offset, and the
@@ -1312,7 +1317,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing] = await Promise.all([
+  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, fishLog] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     readAllStoneNodes(now),
     supabase
@@ -1375,6 +1380,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     listStackAcresFilledSupply(profile.id),
     readStackAcresRevival(profile.id),
     readCityHomes(profile.id),
+    fishLogOrEmpty(profile.id),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -1636,6 +1642,7 @@ async function view(profile: PlayerProfile, now: Date, placeholderRevision = 0):
     equipment,
     hand: storedHand ? handView(storedHand) : null,
     skills,
+    fishLog,
     hunt: huntView(storedHunt, gameDayAt(now.getTime(), clockOffset), now),
     clock: { offsetMs: clockOffset, serverNowMs: now.getTime(), fresh: clockOffset === 0 && !storedHand },
     revision,
@@ -1902,7 +1909,7 @@ export type StackAcresActionResult = StackAcresView & {
   } | null;
   /** Set by `catchStackAcresFish` to which fish THIS cast landed -- every
    *  other action leaves this undefined. */
-  fishCaught?: { species: FishSpecies };
+  fishCaught?: Bite & { news: "new" | "record" | null };
   /** Set by `feedStackAcres`/`feedStackAcresPen` when a serving earned extra
    *  eggs (Spinach), with the line to show. Absent on a plain feeding. */
   fed?: { toast: string };
@@ -2010,6 +2017,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     equipment: true,
     hand: true,
     skills: true,
+    fishLog: true,
     hunt: true,
     clock: true,
     revision: true,
@@ -4356,28 +4364,27 @@ async function restStackAcresEnergy(profileId: string, now: Date): Promise<Stack
 }
 
 /**
- * A completed cast at the dock. Which fish it lands is decided HERE, never
- * by the client -- the drag-in/wait/drag-out gesture only decides when a
- * cast is complete, same separation `harvestStackAcres` keeps between "the
- * tap happened" and "here is what it was worth".
+ * A landed fish. Which one it is was settled at the bite and is worked out again HERE
+ * (./stackacres-fishing.ts), never taken from the client: it says how it cast and when the fish
+ * bit, and those can only name the same fish the bite did.
  *
  * A cast costs FISHING_CAST_ENERGY. The energy is spent before the fish is
  * credited and handed back if that credit fails, the same order Gold keeps.
  * A baited cast spends one Radish the same way, right after the energy, and
- * lands from better odds (`BAIT_FISH_WEIGHTS` in lib/stackacres/fishing.ts).
+ * lands from better odds (`CAST_RARITY` in lib/stackacres/fishing.ts).
  *
- * `cast` is the power bar the throw was let go on, 0 to 1. It sets how far out
+ * `report.cast` is the power bar the throw was let go on, 0 to 1. It sets how far out
  * the float landed and so the odds (`castTier`); the route checks its range.
- * Like the gauge's "landed", it is the player's own skill reported by the
+ * Like the fight's "landed", it is the player's own skill reported by the
  * client, and the worst it can buy is a mid cast's better cousin, never a
  * fish the energy was not spent on.
  */
 export async function catchStackAcresFish(
   token: string,
-  bait: boolean,
-  cast: number,
+  report: CastReport & { hookedAt?: number },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
+  const { bait } = report;
   const profile = await ensureProfile(token);
   const castEnergy = await fitnessDrain(profile.id, FISHING_CAST_ENERGY);
   const spent = await moveStackAcresEnergy(profile.id, -castEnergy, now);
@@ -4402,7 +4409,18 @@ export async function catchStackAcresFish(
       });
     }
   }
-  const species: FishSpecies = pickCaughtFish(secureRandom, bait, castTier(cast));
+  let bite: Bite;
+  let news: "new" | "record" | null;
+  try {
+    const [skills, log] = await Promise.all([readStackAcresSkillXp(profile.id), fishLogOrEmpty(profile.id)]);
+    bite = biteFor(profile.id, skills.fishing, report, settledHookedAt(report.hookedAt, now.getTime()));
+    news = catchNews(log, bite.species, bite.length);
+  } catch (error) {
+    if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(() => null);
+    await refundEnergy();
+    throw error;
+  }
+  const { species } = bite;
   try {
     await adjustStackAcresInventory(profile.id, species, 1);
   } catch (error) {
@@ -4410,8 +4428,23 @@ export async function catchStackAcresFish(
     await refundEnergy();
     throw error;
   }
-  await Promise.all([recordStoryEvents(profile.id, [{ kind: "fish-caught", species }], now), grantSkillXp(profile.id, "fishing", SKILL_XP.fish)]);
-  return { ...(await view(profile, now)), fishCaught: { species } };
+  await Promise.all([
+    recordStoryEvents(profile.id, [{ kind: "fish-caught", species }], now),
+    grantSkillXp(profile.id, "fishing", SKILL_XP.fish),
+    // The fish is in the bag either way. A hiccup here only costs a line in the log.
+    recordStackAcresCatch(profile.id, species, bite.length).catch((error) => console.error("stackacres.fish_log_failed", { profileId: profile.id, species, error })),
+  ]);
+  return { ...(await view(profile, now)), fishCaught: { ...bite, news } };
+}
+
+/** The Fish Log, or an empty one if it can't be read: it is a record, and never a reason the farm won't open. */
+async function fishLogOrEmpty(profileId: string): Promise<FishLog> {
+  try {
+    return await readStackAcresFishLog(profileId);
+  } catch (error) {
+    console.error("stackacres.fish_log_unread", { profileId, error });
+    return EMPTY_FISH_LOG;
+  }
 }
 
 /**

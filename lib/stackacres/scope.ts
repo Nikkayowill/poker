@@ -18,6 +18,7 @@
  * until their land is cleared.
  */
 
+import { FISH_SPECIES } from "./fishing";
 import type { MachineKind } from "./machines";
 import type { MachineItemId } from "./machine-items";
 import { type StackAcresLivestock, type StackAcresStock, isStackAcresCrop } from "./catalogue";
@@ -51,9 +52,7 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "fish_chowder",
   "catfish_stew",
   // What the pond and the Vat and Loom give: held goods that sell, so each needs a row.
-  "bluegill",
-  "trout",
-  "catfish",
+  ...FISH_SPECIES,
   "cheese",
   "cloth",
   "wool_blanket",

@@ -157,6 +157,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { stackacresLocked } from "@/lib/server/stackacres-access";
 import { readSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { resolveChronoNow } from "@/lib/server/chrono-delorean";
+import { FISHING_WATERS } from "@/lib/stackacres/fishing";
 import { farmTarget, withStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
 
 export const runtime = "nodejs";
@@ -317,7 +318,15 @@ const bodySchema = z.discriminatedUnion("action", [
   // The dock's cast, completed. Fills the shelf, same as a harvest -- moves
   // no Gold. Which fish is the server's own dice roll.
   // `bait` spends one Radish for better odds.
-  z.object({ action: z.literal("catch-fish"), bait: z.boolean(), cast: z.number().min(0).max(1) }),
+  z.object({
+    action: z.literal("catch-fish"),
+    bait: z.boolean(),
+    cast: z.number().min(0).max(1),
+    // Left out by a page opened before there were two waters.
+    water: z.enum(FISHING_WATERS).default("lake"),
+    night: z.boolean().default(false),
+    hookedAt: z.number().int().positive().optional(),
+  }),
   // The Deep Woods. A tag spends Gold; a harvest moves none. The server rolls
   // the animal and replays the shot, so none of this names a prize.
   z.object({ action: z.literal("buy-hunting-tag") }),
@@ -722,7 +731,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "pay-upkeep":
       return payStackAcresUpkeep(token, now);
     case "catch-fish":
-      return catchStackAcresFish(token, action.bait, action.cast, now);
+      return catchStackAcresFish(token, action, now);
     case "eat":
       return eatStackAcresFoodAction(token, action.item, now);
     case "buy-lounge-refreshment":

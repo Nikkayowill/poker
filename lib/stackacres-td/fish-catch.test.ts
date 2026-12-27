@@ -73,7 +73,7 @@ describe("common/fish.png", () => {
   it("has one cell per species, in the order fishFrame reads them", () => {
     expect(fish.height).toBe(FISH_CELL);
     expect(fish.width).toBe(FISH_CELL * FISH_SPECIES.length);
-    expect(FISH_SPECIES.map(fishFrame)).toEqual([0, 1, 2]);
+    expect(FISH_SPECIES.map(fishFrame)).toEqual(FISH_SPECIES.map((_, i) => i));
   });
 });
 

@@ -140,7 +140,7 @@ export function StackAcresBag({
             <StackAcresMuiIcon name="rod" />
             <span className="sa-bag-text">
               <strong>Rod</strong>
-              <span>Cast from the dock.</span>
+              <span>Cast into any open water.</span>
             </span>
           </button>
           <button
@@ -148,14 +148,14 @@ export function StackAcresBag({
             className={clsx("sa-bag-row", { "is-held": baitOn && baitHeld > 0, "is-spent": baitHeld === 0 })}
             role="switch"
             aria-checked={baitOn && baitHeld > 0}
-            title={baitHeld > 0 ? `${baitHeld} left. Catches more trout and catfish.` : "Grow Radishes to use as bait."}
+            title={baitHeld > 0 ? `${baitHeld} left. Brings up rarer fish.` : "Grow Radishes to use as bait."}
             disabled={baitHeld === 0}
             onClick={onToggleBait}
           >
             <StackAcresIcon name="ico-radish" size={24} />
             <span className="sa-bag-text">
               <strong>Radish bait: {baitOn && baitHeld > 0 ? "on" : "off"}</strong>
-              <span>{baitHeld > 0 ? `${baitHeld} left. Catches more trout and catfish.` : "Grow Radishes to use as bait."}</span>
+              <span>{baitHeld > 0 ? `${baitHeld} left. Brings up rarer fish.` : "Grow Radishes to use as bait."}</span>
             </span>
           </button>
         </>

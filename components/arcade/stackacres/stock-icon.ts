@@ -7,6 +7,7 @@
  */
 
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
+import { FISH_SPECIES } from "@/lib/stackacres/fishing";
 import type { PainterName } from "./stackacres-art";
 
 /** Which painter stands for a stock, matching the sidebar's own buy rows so the
@@ -37,6 +38,9 @@ export const STOCK_ICON: Readonly<Record<StackAcresStock, PainterName>> = {
   steer: "ox",
 };
 
+/** Every fish's own picture (art/stackacres-td/fishing/fish_art.py). */
+const FISH_ASSET: Readonly<Partial<Record<PainterName, string>>> = Object.fromEntries(FISH_SPECIES.map((species) => [`ico-fish-${species}`, `fish-${species}`]));
+
 /** LimeZu Farm assets used by the shared chrome icon component. Missing crops
  * deliberately stay on their existing painter rather than becoming guesses. */
 export const LIMEZU_PRODUCE_ASSET: Readonly<Partial<Record<PainterName, string>>> = {
@@ -55,6 +59,7 @@ export const LIMEZU_PRODUCE_ASSET: Readonly<Partial<Record<PainterName, string>>
   "ico-cloth": "product-wool",
   "ico-fleece": "product-wool",
   "ico-milk": "tool-milk",
+  ...FISH_ASSET,
 };
 
 export const LIMEZU_SEED_ASSET: Readonly<Partial<Record<PainterName, string>>> = {

@@ -32,7 +32,7 @@ import {
   isStackAcresItem,
   type StackAcresItem,
 } from "./items";
-import { FISH_SPECIES } from "./fishing";
+import { FISH, FISH_SPECIES, isFishSpecies, type FishSpecies } from "./fishing";
 
 /** Wheat, the pond's three catchable fish, and what a stalk in the Oak's
  *  brush brings back: nothing crafted, nothing harvested off a stocked unit
@@ -135,15 +135,40 @@ export interface MachineItemDef {
   sellPrice: number;
 }
 
+/** A fish's name is the same for one or a dozen. */
+function fishItem(species: FishSpecies, sellPrice: number): MachineItemDef {
+  const { label } = FISH[species];
+  return { label, plural: label, icon: `ico-fish-${species}`, sellPrice };
+}
+
 export const MACHINE_ITEM_CATALOGUE: Readonly<
   Record<MachineRawItem | MachineProcessedItem, MachineItemDef>
 > = {
-  // Common/uncommon/rare -- see ./fishing.ts's FISH_WEIGHTS for the odds.
+  // Common, uncommon, rare, legendary -- see ./fishing.ts's CAST_RARITY for the odds.
   // Cut 5x on 2026-10-05: one instant Stew is ten casts, and at the old
   // prices that turned about 10 Gold of crops into about 720 Gold of fish.
-  bluegill: { label: "Bluegill", plural: "Bluegill", icon: "ico-fish-bluegill", sellPrice: 3 },
-  trout: { label: "Trout", plural: "Trout", icon: "ico-fish-trout", sellPrice: 9 },
-  catfish: { label: "Catfish", plural: "Catfish", icon: "ico-fish-catfish", sellPrice: 26 },
+  // Fish of one rarity sell for about the same, so more kinds of fish never
+  // makes a cast worth more (fishing.test.ts pins what a cast is worth).
+  bluegill: fishItem("bluegill", 3),
+  perch: fishItem("perch", 3),
+  trout: fishItem("trout", 9),
+  bass: fishItem("bass", 9),
+  carp: fishItem("carp", 8),
+  walleye: fishItem("walleye", 10),
+  catfish: fishItem("catfish", 26),
+  pike: fishItem("pike", 24),
+  eel: fishItem("eel", 22),
+  koi: fishItem("koi", 36),
+  sturgeon: fishItem("sturgeon", 80),
+  herring: fishItem("herring", 3),
+  mackerel: fishItem("mackerel", 3),
+  flounder: fishItem("flounder", 9),
+  striped_bass: fishItem("striped_bass", 10),
+  snapper: fishItem("snapper", 25),
+  pufferfish: fishItem("pufferfish", 7),
+  squid: fishItem("squid", 9),
+  tuna: fishItem("tuna", 27),
+  marlin: fishItem("marlin", 85),
   // What a clean harvest brings home (./hunting.ts). Priced so a deer or boar
   // taken with a Hunting Tag (50 Gold, ./hunting-tags.ts) comes out a little
   // ahead on average, with the weekly tag cap holding the total down. Rabbit
@@ -264,6 +289,7 @@ export function machineItemPurpose(item: MachineItemId): string {
   if (item === "bluegill") return "Fry it at the stew pot, fill a supply order, or give it as a gift.";
   if (item === "trout") return "Cook it into chowder, fill a supply order, or give it as a gift.";
   if (item === "catfish") return "Stew it at the stew pot, fill a supply order, or give it as a gift.";
+  if (isFishSpecies(item)) return "Sell it at the general store, or give it as a gift.";
   if ((FRESH_SUPPLY_CROPS as readonly string[]).includes(item)) return "Fresh produce for grocery and shelter supply orders, or a gift.";
   if (item === "meat" || item === "prime_venison") return "From a clean harvest in the Deep Woods. Cook it, ship it or sell it.";
   if (item === "pelt") return "A clean pelt. Cure it at the kitchen counter, or sell it.";

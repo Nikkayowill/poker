@@ -6270,3 +6270,157 @@
 .sa-forecast tr { border-bottom: 1px solid var(--sa-paint-line-soft); }
 .sa-forecast th, .sa-forecast td { padding: 4px 2px; text-align: center; }
 .sa-forecast th:first-child { text-align: left; }
+
+/* ---- fishing ----------------------------------------------------------
+ * While a fight has the screen (stackacres/fishing-gauge-scene.ts) it draws
+ * its own few labels on the canvas, so everything pinned over the map steps
+ * aside. The catch card comes up beside him once the fish is in his hands. */
+.sa-shell.is-fishing :is(.floor-bar, .sa-field > :not(.sa-world), .sa-field ~ *),
+.sa-shell.is-fishing > :not(.sa-main, .floor-bar) {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 160ms ease-out;
+}
+
+.sa-catch-card {
+  position: absolute;
+  top: 50%;
+  left: calc(50% + clamp(56px, 9vw, 110px));
+  z-index: 30;
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  width: 250px;
+  padding: 12px 12px 11px;
+  pointer-events: none;
+  color: var(--sa-ink);
+  background: var(--sa-paint-fill-open);
+  border: 3px solid var(--sa-ink);
+  border-radius: 8px;
+  box-shadow: inset 0 0 0 2px #bc7656, 0 6px 0 rgb(20 12 28 / .35);
+  transform: translateY(-50%);
+  animation: sa-catch-in 260ms cubic-bezier(.2, 1.5, .4, 1);
+}
+@keyframes sa-catch-in {
+  from { opacity: 0; transform: translateY(-40%) scale(.86); }
+}
+.sa-catch-window {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 106px;
+  overflow: hidden;
+  background: linear-gradient(#6fd0c0, #3faeb0 18%, #24889d 18% 42%, #186a8a 42% 72%, #124f73 72%);
+  border: 2px solid var(--sa-ink);
+  border-radius: 4px;
+}
+.sa-catch-window img { image-rendering: pixelated; }
+.sa-catch-card[data-rarity="rare"] .sa-catch-window,
+.sa-fish-tile[data-rarity="rare"]:not(.is-unseen) .sa-catch-window {
+  background: linear-gradient(#b79be8, #8c74cf 18%, #6a58b4 18% 42%, #4c4497 42% 72%, #353275 72%);
+}
+.sa-catch-card[data-rarity="legendary"] .sa-catch-window,
+.sa-fish-tile[data-rarity="legendary"]:not(.is-unseen) .sa-catch-window {
+  background: linear-gradient(#ffeaa0, #ffd05c 18%, #f3a93a 18% 42%, #dd8230 42% 72%, #b75f2e 72%);
+}
+/* The pixel font joins "fi" into something like an A. Spaced letters are never joined. */
+.sa-catch-card, .sa-fish-tile { letter-spacing: .03em; }
+.sa-catch-name { font: 700 25px/1 var(--sa-font-pixel); text-align: center; }
+.sa-catch-news {
+  position: absolute;
+  top: -15px;
+  left: 50%;
+  z-index: 1;
+  padding: 5px 12px 6px;
+  font: 700 18px/1 var(--sa-font-pixel);
+  white-space: nowrap;
+  color: var(--sa-ink);
+  background: var(--sa-corn);
+  border: 2px solid var(--sa-ink);
+  border-radius: 4px;
+  box-shadow: 0 2px 0 rgb(20 12 28 / .4);
+  transform: translateX(-50%);
+  animation: sa-catch-news 420ms 180ms cubic-bezier(.2, 1.8, .4, 1) backwards;
+}
+@keyframes sa-catch-news {
+  from { opacity: 0; transform: translateX(-50%) scale(.3); }
+}
+.sa-fish-stars { display: inline-flex; gap: 2px; }
+.sa-fish-stars > i {
+  width: 14px;
+  height: 14px;
+  background: var(--sa-trim-2);
+  clip-path: polygon(50% 0, 64% 34%, 100% 38%, 73% 61%, 82% 97%, 50% 78%, 18% 97%, 27% 61%, 0 38%, 36% 34%);
+}
+.sa-fish-stars > i.is-lit { background: #eb9a1c; }
+.sa-catch-size {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  font: 700 18px/1 var(--sa-font-pixel);
+}
+.sa-catch-rule {
+  height: 9px;
+  padding: 1px;
+  background: var(--sa-trim-2);
+  border: 1px solid var(--sa-ink);
+  border-radius: 2px;
+}
+.sa-catch-rule > i {
+  display: block;
+  height: 100%;
+  background: var(--sa-sprout);
+  transform-origin: left;
+  animation: sa-catch-rule 520ms 200ms ease-out backwards;
+}
+@keyframes sa-catch-rule {
+  from { transform: scaleX(0); }
+}
+.sa-catch-worth { font: 700 12px/1 var(--sa-font); color: var(--sa-ink-soft); }
+@media (orientation: portrait) {
+  .sa-catch-card { top: auto; bottom: calc(50% + 74px); left: 50%; transform: translateX(-50%); }
+  @keyframes sa-catch-in {
+    from { opacity: 0; transform: translateX(-50%) scale(.86); }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-catch-card, .sa-catch-news, .sa-catch-rule > i { animation: none; }
+}
+
+.sa-fish-tally { margin: 0; font: 700 14px/1.2 var(--sa-font); }
+.sa-fish-tally strong { font: 700 24px/1 var(--sa-font-pixel); }
+.sa-fish-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 8px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.sa-fish-tile {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  padding: 6px;
+  font: 12px/1.3 var(--sa-font);
+  background: var(--sa-paint-fill-ctl);
+  border: 2px solid var(--sa-paint-line-soft);
+  border-radius: 6px;
+}
+.sa-fish-tile .sa-catch-window { height: 74px; }
+.sa-fish-tile strong { font: 700 19px/1.1 var(--sa-font-pixel); }
+.sa-fish-tile em { font-size: 11px; font-style: normal; color: var(--sa-ink-soft); }
+.sa-fish-tile.is-unseen { background: none; border-style: dashed; color: var(--sa-ink-soft); }
+.sa-fish-tile.is-unseen .sa-catch-window { background: linear-gradient(#3b7086, #2c5a74 45%, #21475f 45%); }
+.sa-fish-tile.is-unseen .sa-catch-window img { filter: brightness(0); opacity: .5; }
+.sa-fish-count {
+  position: absolute;
+  right: 3px;
+  bottom: 2px;
+  font: 700 16px/1 var(--sa-font-pixel);
+  color: #fff6e6;
+  text-shadow: 0 1px 0 #140c1c, 0 0 3px #140c1c;
+}

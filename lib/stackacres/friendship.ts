@@ -38,6 +38,7 @@
  * race can safely re-derive the same answer from the same stored row.
  */
 
+import { FISH_SPECIES } from "./fishing";
 import { displayName } from "./display-names";
 import { FRESH_SUPPLY_CROPS, type MachineItemId } from "./machine-items";
 
@@ -128,9 +129,7 @@ export const GIFTABLE_ITEMS: readonly MachineItemId[] = [
     "cheese",
     "cloth",
     "cake",
-    "bluegill",
-    "trout",
-    "catfish",
+    ...FISH_SPECIES,
     "fish_fry",
     "fish_chowder",
     "catfish_stew",

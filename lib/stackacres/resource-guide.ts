@@ -14,7 +14,7 @@ import { CONTRACT_RUNGS } from "./contracts";
 import { FOOD_ENERGY, isFoodItem } from "./energy";
 import { EMPIRE_BUILDINGS, EMPIRE_BUILDING_KINDS } from "./empire-buildings";
 import { SHELF_FEED_ORDERS } from "./feeding";
-import { FISHING_BAIT_ITEM, FISH_SPECIES } from "./fishing";
+import { FISH, FISHING_BAIT_ITEM, isFishSpecies, FISH_SPECIES, type FishSpecies } from "./fishing";
 import { GIFTABLE_ITEMS, NPC_GIFT_CATALOGUE, FRIENDSHIP_NPCS } from "./friendship";
 import { STACKACRES_YIELDS, STACKACRES_ITEMS } from "./items";
 import { MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine, type MachineKind } from "./machines";
@@ -94,6 +94,8 @@ export interface ResourceGuideEntry {
 /* Descriptions                                                        */
 /* ------------------------------------------------------------------ */
 
+const FISH_NOTES = Object.fromEntries(FISH_SPECIES.map((species) => [species, FISH[species].note])) as Record<FishSpecies, string>;
+
 const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   eggs: "Laid by your hens.",
   wool: "Fleece from your sheep.",
@@ -115,9 +117,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   eggplant: "A slow, valuable crop.",
   wheat: `Grind ${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat into Flour at the Feed Grinder, then bake Bread in the Oven.`,
   straw: "Harvest Wheat for coop construction and animal bedding.",
-  bluegill: "The common catch from the Homestead lake.",
-  trout: "A fair catch from the Homestead lake.",
-  catfish: "The rare catch from the Homestead lake.",
+  ...FISH_NOTES,
   meat: "Game meat from a clean harvest in the Deep Woods or the Far Field.",
   prime_venison: "The best cut, from a shot in the heart of the green.",
   pelt: "A clean pelt from a deer or boar.",
@@ -154,8 +154,9 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
  * the day a boulder or a thicket lands on a map the test fails until the
  * flag is flipped.
  */
-export const GATHER_SOURCES: Readonly<Record<"fishing" | "hunting" | "wood" | "stone", ResourceSource>> = {
+export const GATHER_SOURCES: Readonly<Record<"fishing" | "harbour" | "hunting" | "wood" | "stone", ResourceSource>> = {
   fishing: { label: "Fish off the dock at the Homestead lake", open: true },
+  harbour: { label: "Fish off the pier at the City harbour", open: true },
   hunting: { label: "Hunt in the Deep Woods or choose Hunt in the Far Field", open: true },
   wood: { label: "Chop the trees on the Homestead or in the Far Field", open: true },
   stone: { label: "Break the boulders in the wild land round the yard", open: true },
@@ -208,7 +209,7 @@ export function resourceSources(item: GuideItemId): ResourceSource[] {
     });
   }
 
-  if ((FISH_SPECIES as readonly string[]).includes(item)) sources.push(GATHER_SOURCES.fishing);
+  if (isFishSpecies(item)) sources.push(FISH[item].water === "lake" ? GATHER_SOURCES.fishing : GATHER_SOURCES.harbour);
   if (item === "meat" || item === "prime_venison" || item === "pelt") sources.push(GATHER_SOURCES.hunting);
   if (item === "hunting_tag") sources.push({ label: "Buy at the Supply Store, up to three a game week", open: true });
   if (item === "wood") sources.push(GATHER_SOURCES.wood);

@@ -36,6 +36,7 @@ import {
   type Painter,
 } from "./art-kit";
 import { RAMPS, tint, type Ramp } from "./art-palette";
+import type { FishSpecies } from "@/lib/stackacres/fishing";
 import { PROP_PAINTERS, type PropPainterName } from "./art-props";
 import { WATER_PAINTERS, type WaterPainterName } from "./art-water";
 import { ZONE_PAINTERS, type ZonePainterName } from "./art-zones";
@@ -256,9 +257,7 @@ type CorePainterName =
   | "ico-cake"
   | "ico-drone"
   | "ico-rod"
-  | "ico-fish-bluegill"
-  | "ico-fish-trout"
-  | "ico-fish-catfish"
+  | `ico-fish-${FishSpecies}`
   | "ico-bow"
   | "ico-longbow"
   | "ico-meat"
@@ -1007,6 +1006,18 @@ const FACTORY_FALLBACK = painter(100, 70, (c) => {
  *
  *  Exported as `PAINTERS` below, with the four image-backed sprites wrapped
  *  over the top of their drawn versions. */
+const plainFish = (back: string, belly: string): Painter =>
+  painter(24, 24, (c) => {
+    poly(c, [[8, 13], [2, 7.5], [4.4, 13], [2, 18.5]]);
+    F(c, back);
+    ell(c, 13.5, 13, 7, 4.6);
+    F(c, back);
+    ell(c, 13.5, 15.2, 5.8, 2.2);
+    F(c, belly);
+    ell(c, 18.3, 11.8, 1, 1);
+    F(c, "#12233a");
+  });
+
 const DRAWN: Record<PainterName, Painter> = {
   ...WATER_PAINTERS,
   ...PROP_PAINTERS,
@@ -2052,57 +2063,27 @@ const DRAWN: Record<PainterName, Painter> = {
     F(c, "#fff");
   }),
 
-  // The pond's three catches, all built on the same body/tail/fin shape so
-  // they read as one family -- see machine-items.ts's MACHINE_ITEM_CATALOGUE
-  // for the label/sell-price side. Common bluegill is the plain one; trout
-  // gets speckles, catfish gets whiskers, the two traits an angler would
-  // actually use to tell them apart.
-  "ico-fish-bluegill": painter(24, 24, (c) => {
-    poly(c, [[8, 13], [2, 7.5], [4.4, 13], [2, 18.5]]);
-    F(c, "#2a5a94");
-    ell(c, 13.5, 13, 7, 4.6);
-    F(c, lin(c, 13.5, 8.4, 13.5, 17.6, [[0, "#5b9bdb"], [1, "#2f6bab"]]));
-    ell(c, 13.5, 15.6, 5.8, 2.2);
-    F(c, "#bfe3f5");
-    poly(c, [[12, 8.6], [15.5, 8.6], [13.7, 5.4]]);
-    F(c, "#3f7fc4");
-    ell(c, 18.3, 11.6, 1, 1);
-    F(c, "#12233a");
-  }),
-
-  "ico-fish-trout": painter(24, 24, (c) => {
-    poly(c, [[8, 13], [2, 7.5], [4.4, 13], [2, 18.5]]);
-    F(c, "#4a6a38");
-    ell(c, 13.5, 13, 7, 4.6);
-    F(c, lin(c, 13.5, 8.4, 13.5, 17.6, [[0, "#7a9c5c"], [1, "#526f3a"]]));
-    ell(c, 13.5, 15.6, 5.8, 2.2);
-    F(c, "#e9c8c2");
-    for (const [x, y] of [[11, 11], [15, 10.4], [17, 13.2], [12.5, 14.6]] as const) {
-      ell(c, x, y, 0.6, 0.6);
-      F(c, "#33421f");
-    }
-    poly(c, [[12, 8.6], [15.5, 8.6], [13.7, 5.4]]);
-    F(c, "#5c7e42");
-    ell(c, 18.3, 11.6, 1, 1);
-    F(c, "#1c2413");
-  }),
-
-  "ico-fish-catfish": painter(24, 24, (c) => {
-    poly(c, [[8, 13], [2, 8], [4.4, 13], [2, 18]]);
-    F(c, "#5b544a");
-    ell(c, 13, 13, 7.6, 4.2);
-    F(c, lin(c, 13, 8.8, 13, 17.2, [[0, "#8b8375"], [1, "#5b544a"]]));
-    ell(c, 13, 15.2, 6.2, 2);
-    F(c, "#c9c2b0");
-    c.beginPath();
-    c.moveTo(19.5, 12.4);
-    c.quadraticCurveTo(22.5, 11, 22.8, 9.4);
-    c.moveTo(19.5, 13.6);
-    c.quadraticCurveTo(22.5, 15, 22.8, 16.6);
-    stroke(c, "#3f3a32", 0.9);
-    ell(c, 19.3, 12, 0.9, 0.9);
-    F(c, "#161310");
-  }),
+  // Only seen until a fish's own picture loads (stock-icon.ts): one plain fish in each kind's colours.
+  "ico-fish-bluegill": plainFish("#4b90ae", "#f2b64a"),
+  "ico-fish-perch": plainFish("#b9ab3a", "#f6eaa0"),
+  "ico-fish-trout": plainFish("#8fa352", "#e07c86"),
+  "ico-fish-bass": plainFish("#42693a", "#eceacb"),
+  "ico-fish-carp": plainFish("#ab8538", "#ecd48a"),
+  "ico-fish-walleye": plainFish("#9f8d36", "#efe8c4"),
+  "ico-fish-catfish": plainFish("#565153", "#d8cdb8"),
+  "ico-fish-pike": plainFish("#466230", "#e6e2b8"),
+  "ico-fish-eel": plainFish("#2b3130", "#e3d796"),
+  "ico-fish-koi": plainFish("#e8502c", "#fffaf3"),
+  "ico-fish-sturgeon": plainFish("#525c64", "#ded9c8"),
+  "ico-fish-herring": plainFish("#4685a3", "#f4f7f2"),
+  "ico-fish-mackerel": plainFish("#2f8c84", "#f3f6ee"),
+  "ico-fish-flounder": plainFish("#856742", "#a58455"),
+  "ico-fish-striped_bass": plainFish("#5d7d87", "#f7f8f1"),
+  "ico-fish-snapper": plainFish("#c43436", "#fcd4bf"),
+  "ico-fish-pufferfish": plainFish("#d6ae4a", "#fff9ea"),
+  "ico-fish-squid": plainFish("#b9577a", "#fbd8d6"),
+  "ico-fish-tuna": plainFish("#294b7c", "#eff4f3"),
+  "ico-fish-marlin": plainFish("#26499a", "#f1f5f2"),
 
   // The two bows (lib/stackacres/hunting.ts) and what a clean harvest brings
   // home. The bow is drawn on its own with an arrow nocked, never in use.

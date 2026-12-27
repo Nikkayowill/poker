@@ -32,6 +32,7 @@ import type { TownBuyerId } from "./town-buyers";
 import type { MachineKind } from "./machines";
 import type { RecipeId } from "./recipes";
 import type { FoodItem } from "./energy";
+import type { FishingWater } from "./fishing";
 import type { LoungeSnack } from "./lounge";
 import type { ZoneId } from "./zones";
 import type { QuestPlaceId } from "./story/places";
@@ -84,10 +85,10 @@ export type Action =
   | { action: "claim-starter-seeds" }
   // Today's land upkeep out of Gold, sent once when the farm opens.
   | { action: "pay-upkeep" }
-  // The dock's cast, completed: which fish it lands is the server's own
-  // dice roll, same posture as `collect`'s Gold.
+  // A landed fish: how it was cast and when it bit. Which fish that was is the
+  // server's to work out, same posture as `collect`'s Gold.
   // `bait` spends one Radish on the hook for better odds.
-  | { action: "catch-fish"; bait: boolean; cast: number }
+  | { action: "catch-fish"; bait: boolean; cast: number; water: FishingWater; night: boolean; hookedAt?: number }
   | { action: "eat"; item: FoodItem }
   // The Lounge bar: the energy lands on the spot and nothing goes in the pack.
   | { action: "buy-lounge-refreshment"; item: LoungeSnack }

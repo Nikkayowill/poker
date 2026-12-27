@@ -1,3 +1,4 @@
+import { biteFor } from "./stackacres-fishing";
 import { randomUUID } from "crypto";
 import { WOOD_NODE_IDS, treeThickness } from "@/lib/stackacres/tree-nodes";
 import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "@/lib/stackacres/wood";
@@ -290,6 +291,8 @@ const CATTLE = STACKACRES_CATALOGUE.cattle;
 const SPROUT = STACKACRES_CATALOGUE.carrot;
 const HEN_READY = new Date(T0.getTime() + HEN.durationMs);
 const HEN_YIELD = STACKACRES_YIELDS.hen;
+/** A middling, unbaited daytime cast into the lake. */
+const CAST = { water: "lake", night: false, bait: false, cast: 0.5 } as const;
 
 /**
 /**
@@ -4635,7 +4638,7 @@ describe("Chapter 1: the bread basket", () => {
 
   it("spends 5 energy per landed cast and refuses a tired one with nothing credited", async () => {
     const { token, id } = await funded();
-    const caught = await catchStackAcresFish(token, false, 0.5, T0);
+    const caught = await catchStackAcresFish(token, CAST, T0);
     expect(caught.energy.level).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
 
     await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))!.version, {
@@ -4643,7 +4646,7 @@ describe("Chapter 1: the bread basket", () => {
       updatedAt: T0.toISOString(),
     });
     const shelfBefore = await readStackAcresInventory(id);
-    await expect(catchStackAcresFish(token, false, 0.5, T0)).rejects.toThrow(TOO_TIRED_TO_FISH);
+    await expect(catchStackAcresFish(token, CAST, T0)).rejects.toThrow(TOO_TIRED_TO_FISH);
     expect(await readStackAcresInventory(id)).toEqual(shelfBefore);
   });
 
@@ -4832,15 +4835,13 @@ describe("Chapter 3: greens for the table and the coop", () => {
   it("spends a Radish on a baited cast and lands from the baited odds", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "radish", 2);
-    // 0.5 is a bluegill unbaited and a trout baited.
-    const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
-    let caught: Awaited<ReturnType<typeof catchStackAcresFish>>;
-    try {
-      caught = await catchStackAcresFish(token, true, 0.5, T0);
-    } finally {
-      random.mockRestore();
-    }
-    expect(caught.fishCaught).toEqual({ species: "trout" });
+    const report = { ...CAST, bait: true };
+    const caught = await catchStackAcresFish(token, report, T0);
+    // The one the browser was shown at the bite, not a fresh roll.
+    const bite = biteFor(id, 0, report, T0.getTime());
+    expect(caught.fishCaught).toEqual({ ...bite, news: "new" });
+    expect(caught.inventory[bite.species]).toBe(1);
+    expect(caught.fishLog[bite.species]).toEqual({ caught: 1, best: bite.length });
     expect(caught.inventory.radish).toBe(1);
     expect(caught.energy.level).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
   });
@@ -4848,7 +4849,7 @@ describe("Chapter 3: greens for the table and the coop", () => {
   it("refuses a baited cast with no Radish and hands the energy back", async () => {
     const { token, id } = await funded();
     const shelfBefore = await readStackAcresInventory(id);
-    await expect(catchStackAcresFish(token, true, 0.5, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    await expect(catchStackAcresFish(token, { ...CAST, bait: true }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await readStackAcresInventory(id)).toEqual(shelfBefore);
     expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX);
   });
@@ -4860,7 +4861,7 @@ describe("Chapter 3: greens for the table and the coop", () => {
       if (isFishSpecies(item)) throw new Error("shelf write failed");
       return REAL.adjustStackAcresInventory(profileId, item, delta);
     });
-    await expect(catchStackAcresFish(token, true, 0.5, T0)).rejects.toThrow("shelf write failed");
+    await expect(catchStackAcresFish(token, { ...CAST, bait: true }, T0)).rejects.toThrow("shelf write failed");
     vi.mocked(adjustStackAcresInventory).mockImplementation(REAL.adjustStackAcresInventory);
     expect((await readStackAcresInventory(id)).radish).toBe(1);
     expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX);
@@ -5943,7 +5944,7 @@ describe("skills", () => {
 
   it("earns Fishing for a landed fish", async () => {
     const { token, id } = await funded();
-    await catchStackAcresFish(token, false, 0.5, T0);
+    await catchStackAcresFish(token, CAST, T0);
     expect(await xpOf(id, "fishing")).toBe(SKILL_XP.fish);
   });
 
@@ -6056,7 +6057,7 @@ describe("skills", () => {
       const { token, id } = await funded();
       await addStackAcresSkillXp(id, "fishing", xpForLevel(10));
       const gold = await balance(token);
-      const caught = await catchStackAcresFish(token, false, 0.5, T0);
+      const caught = await catchStackAcresFish(token, CAST, T0);
       expect(caught.energy.level).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
       expect(await balance(token)).toBe(gold);
       expect(levelForXp(await xpOf(id, "fishing"))).toBe(10);

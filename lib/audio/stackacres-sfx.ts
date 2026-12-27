@@ -256,6 +256,19 @@ export function lineOutStop() {
   lineOut = null;
 }
 
+/** Under the water with the fish: a low rush and a few bubbles, for as long as a fight lasts. */
+let underwater: FarmLoop | null = null;
+
+export function underwaterStart() {
+  underwater?.stop();
+  underwater = startFarmLoop("underwater", 0.5, 1);
+}
+
+export function underwaterStop() {
+  underwater?.stop(0.3);
+  underwater = null;
+}
+
 /** The rod coming over as the cast is let go. */
 export function castSwishSound() {
   playFarmSample("rod-swish", 0.9, 0.08);

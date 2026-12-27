@@ -50,6 +50,12 @@ Branches `codex/acres-launch-next` and `feat/stackacres-balance-numbers`. See [b
 - [ ] Build a coop, add four adjacent fence sections and buy a hen outright. Feed it, reopen the farm the following day and check progress, Straw and Gold.
 - [x] Set base carrot yield to three, bake two loaves per Flour, charge 12 Straw per coop and limit accrued rent to 24 hours per home.
 
+## Sprint 2 · Social kitchen gate
+
+- [x] Introduce Marlowe, the restaurant manager, when the player enters the kitchen.
+- [x] Require manager check-in before taking a prep, cook or plate station, serving an order, or receiving automatic shift attendance.
+- [ ] Manually play the manager conversation and cooking loop on desktop and phone; tune dialogue after the first video pass.
+
 ## Native release preparation · #916
 
 Native background events use the same save queue as web visibility changes. Native purchases stay hidden. Verify landscape, background and resume on a physical device before store submission. The Android emulator preview runs on manual dispatch. See [native release checks](native-app-launch-readiness.md).

@@ -1,34 +1,6 @@
-/* Ante Up: Sudoku.
- *
- * The shell is .duel-shell/.ante-shell from 36-duels.css. What is here is the
- * grid, which is the one piece of this app where getting the *lines* right is
- * most of getting it right: a sudoku with uniform borders is unreadable,
- * because the three-by-three boxes are how a solver actually parses the board.
- */
+/* Ante Up: Sudoku. * The shell is .duel-shell/.ante-shell from 36-duels.css. */
 
-/* ---- The grid ----
- *
- * Square, centred, and capped so it never outgrows a desktop viewport. The
- * cell size follows from the container rather than being set per cell, so
- * there is one number to change: `--sk-board-w`, set once on `.ante-match`
- * and read by the grid, the toolbar and the pad so all three always agree.
- *
- * The third term is the one that keeps the whole game on screen with no
- * scroll: everything BELOW the grid (toolbar, pad, "Give up") is fixed-height
- * content that doesn't shrink, so on a short viewport the grid is the one
- * thing with room to give. `100dvh` is the real usable height (browser
- * chrome included, unlike `vh`); 380px is the measured height of the shell's
- * padding, header, scoreline and everything below the grid, plus margin for
- * device variance -- not the width cap's job, and a width media query was
- * tried for this once already and over-applied to every phone regardless of
- * how much vertical room it actually had (see the git history on this file).
- * The floor (170px) exists only for a rotated phone in landscape, where
- * `100dvh` is suddenly tiny -- without it the board would shrink toward zero
- * instead of asking for a little scroll, which is worse. It's set below what
- * any real portrait phone needs on purpose: a floor that wins on a genuine
- * short-portrait phone stops the calc from shrinking the board as far as
- * that phone actually needs, which is exactly the bug this replaced a fixed
- * breakpoint to fix in the first place. */
+/* The grid  * Square, centred, and capped so it never outgrows a desktop viewport. */
 .ante-match {
   --sk-board-w: min(100%, 420px, max(170px, calc(100dvh - 380px)));
 }
@@ -50,19 +22,6 @@
   justify-content: center;
   padding: 0;
   color: var(--brand-gold-light);
-  /* The thin interior grid, plus one slot per side for the heavy box rule.
-     Composed from custom properties rather than from a rule per combination:
-     `box-shadow` does not add across declarations, so the enumerated version
-     silently DROPPED a side wherever two of the four classes met and neither
-     rule was more specific -- the later one simply won. Both such cells
-     exist. A cell in the last column that also opens a band (row 0, 3 and 6
-     of column 8) lost its heavy top rule, so the grid's top edge and both
-     band separators stopped one column short; a bottom-row cell that also
-     opens a band (columns 0, 3 and 6 of row 8) lost its heavy left rule, so
-     the outer left edge and both vertical separators stopped one row short.
-     The frame was open at four places on every board. Four variables cannot
-     have that bug: each side is set independently and all four are always
-     listed. */
   border: 0;
   --sk-rule-top: 0 0 rgba(0,0,0,0);
   --sk-rule-right: 0 0 rgba(0,0,0,0);
@@ -79,16 +38,13 @@
   font-weight: 650;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  /* Nine columns of tap targets a thumb repeatedly double-taps in quick
-     succession -- without this, iOS occasionally reads that as a text
-     selection and pops the copy/lookup callout over the board. */
+  /* Nine columns of tap targets a thumb repeatedly double-taps in quick succession -- without this,
+     iOS occasionally reads that as a text selection and pops the copy/lookup callout over the board. */
   user-select: none;
   transition: background .12s ease, color .12s ease;
 }
 
-/* A given is the puzzle; an entry is the player's. Different weight and colour
-   so a solver can always tell which digits they can still change -- without
-   that, an error is impossible to unpick. */
+/* A given is the puzzle; an entry is the player's. */
 .sk-cell-given {
   color: var(--ink);
   font-weight: 750;
@@ -96,21 +52,13 @@
   cursor: default;
 }
 
-/* The heavy box rules. Drawn as insets on the first cell of each band so the
-   nine boxes read as nine boxes -- this is the single most important visual
-   rule on the page. Each class fills one slot, so any combination composes. */
+/* The heavy box rules. */
 .sk-cell-box-left { --sk-rule-left: inset 2px 0 0 rgba(155,63,240,.4); }
 .sk-cell-box-top { --sk-rule-top: inset 0 2px 0 rgba(155,63,240,.4); }
 .sk-cell-box-right { --sk-rule-right: inset -2px 0 0 rgba(155,63,240,.4); }
 .sk-cell-box-bottom { --sk-rule-bottom: inset 0 -2px 0 rgba(155,63,240,.4); }
 
-/* Selection, and the three things it highlights. The peers (same row, column
-   or box) are what a player is actually scanning when they pick a cell, and
-   the twins (same digit anywhere) are how you spot where a number can still
-   go -- both are standard in every good sudoku app and both are why a
-   selection here is more than a cursor. Purple, not gold, for the same reason
-   Connections' .cx-tile-on is purple: a digit's own ink is gold, so a
-   selection wash in that same hue would read as a value, not a cursor. */
+/* Selection, and the three things it highlights. */
 .sk-cell-peer { background: rgba(155,63,240,.08); }
 .sk-cell-twin { background: rgba(155,63,240,.18); }
 .sk-cell-selected {
@@ -130,11 +78,6 @@
   25% { transform: translateX(-3px); }
   75% { transform: translateX(3px); }
 }
-
-/* A digit that completed its row, column or box: every cell of that unit
-   glows gold and settles back, staggered by `--sk-complete-i` (set inline:
-   the cell's position in the completed unit's ascending-order list) so the
-   line reads as a sweep rather than every cell flashing in lockstep. */
 .sk-cell-complete {
   animation: sk-complete 500ms ease-out both;
   animation-delay: calc(var(--sk-complete-i, 0) * 12ms);
@@ -153,12 +96,10 @@
   100% { box-shadow: 0 0 0 0 rgba(255, 210, 63, 0); }
 }
 
-/* ---- Pencil marks ----
- *
- * Candidates, not answers -- a 3x3 grid of the digit's own position (1 top-
- * left, 5 centre, 9 bottom-right) so a solver can find "is 7 still possible
- * here" without reading a list. Dimmer gold than a committed digit gets, on
- * purpose: the two must never be confusable at a glance. */
+/* Pencil marks  * Candidates, not answers -- a 3x3 grid of the digit's own position (1 top- left,
+   5 centre, 9 bottom-right) so a solver can find "is 7 still possible here" without reading a
+   list. Dimmer gold than a committed digit gets, on purpose: the two must never be confusable at a
+   glance. */
 
 .sk-notes {
   display: grid;
@@ -173,11 +114,6 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* A smaller floor than the committed digit gets, deliberately -- a note
-     that read as large as an answer would stop being a note. But it still
-     has to clear real legibility on a phone screen, not just a desktop one,
-     so the floor is 7.5px, not whatever 1.7vw happens to round to on a
-     390px viewport (6.6px -- genuinely too small to read). */
   font-size: clamp(7.5px, 1.9vw, 10px);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -250,21 +186,8 @@
 .sk-key-erase { color: var(--muted-slate); display: flex; align-items: center; justify-content: center; }
 
 @media (max-width: 640px) {
-  /* 44px, not the old 38 -- this pad is the one control on the page a thumb
-     actually taps repeatedly, and every other keypad in the app (Word Stack,
-     the action bar) already holds that floor. */
   .sk-key { min-height: 44px; font-size: 15px; }
 }
-
-/* `--sk-board-w` (defined on `.ante-match` above) is deliberately NOT a width
- * media-query step-down, on two counts of the same lesson learned twice on
- * this file: a WIDTH breakpoint here once shrank the board on every phone
- * regardless of how much vertical room it had (measured: a 340px cap on a
- * 390px viewport with 366px genuinely free), and a discrete HEIGHT breakpoint
- * replacing it still under- or over-shrank depending which side of its one
- * cutoff a device landed on (a 320x568 phone still overflowed by 94px even
- * under the height version). `calc(100dvh - 380px)` scales continuously with
- * whatever vertical room a device actually has instead of guessing a cutoff. */
 
 @media (prefers-reduced-motion: reduce) {
   .sk-cell-wrong,

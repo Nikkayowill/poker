@@ -1,13 +1,5 @@
-/*
- * Shared loading treatments: the app-shell splash (LoadingScreen), the
- * skeleton-to-content crossfade (FadeSwap + Skeleton), and each panel's own
- * skeleton shape. See components/loading/ for the React side.
- *
- * Every animation here has a prefers-reduced-motion fallback -- the shimmer
- * and the progress bar's fill transition both stop, and CSS opacity/height
- * transitions that exist purely as motion are removed rather than left to
- * snap instantly.
- */
+/* * Shared loading treatments: the app-shell splash (LoadingScreen), the skeleton-to-content
+   crossfade (FadeSwap + Skeleton), and each panel's own skeleton shape. */
 
 /* ---------------------------------------------------------------------------
    Skeleton primitive
@@ -43,11 +35,7 @@
   min-width: 0;
   transition: opacity var(--fade-ms, 220ms) ease;
 }
-/* Rest states: the skeleton starts opaque, the content starts invisible
-   underneath it. Once the hold elapses (fade-swap.tsx's `revealing`) each
-   flips to the other -- skeleton fades out via .fade-swap-hidden, content
-   fades in via .fade-swap-shown -- at the same moment, so the crossfade
-   genuinely overlaps instead of leaving a gap where neither is visible. */
+/* Rest states: the skeleton starts opaque, the content starts invisible underneath it. */
 .fade-swap-skeleton { opacity: 1; }
 .fade-swap-content { opacity: 0; }
 .fade-swap-hidden { opacity: 0; }
@@ -58,11 +46,8 @@
   .fade-swap-layer { transition: none; }
 }
 
-/* ---------------------------------------------------------------------------
-   RankStrip / MissionsPanel skeleton shapes -- sized to their real
-   counterparts in 04-lobby.css so nothing shifts when FadeSwap reveals the
-   real content.
---------------------------------------------------------------------------- */
+/* RankStrip / MissionsPanel skeleton shapes -- sized to their real counterparts in 04-lobby.css so
+   nothing shifts when FadeSwap reveals the real content. */
 
 .skeleton-rank-badge { flex: 0 0 auto; width: 56px; height: 56px; border-radius: 14px; }
 .skeleton-rank-line { width: 130px; height: 15px; margin-bottom: 8px; }
@@ -107,9 +92,6 @@
   opacity: 0;
   pointer-events: none;
 }
-
-/* The wordmark stands in for the old dealer cutout -- no character art on
-   this screen any more, just the brand lockup where she used to sit. */
 .app-loading-logo {
   width: clamp(200px, 46vw, 320px);
   height: auto;
@@ -155,9 +137,7 @@
   .app-loading-bar-fill { transition: none; }
 }
 
-/* The page-change coin ring (components/loading/orb-transition-layer.tsx).
-   It sits above the boot loading screen and swallows taps only while the
-   ring is forming, so nothing on the old page gets a second tap mid-change. */
+/* The page-change coin ring (components/loading/orb-transition-layer.tsx). */
 .orb-transition {
   position: fixed;
   inset: 0;

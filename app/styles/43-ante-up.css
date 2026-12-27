@@ -1,26 +1,3 @@
-/* Ante Up: Sudoku -- the solo half of Ante Up.
- *
- * Deliberately not a third copy of anything: the in-progress match frame and
- * result card reuse 36-duels.css's classes as-is (.duel-match, .duel-result,
- * .duel-resign...) since a solo skill wager settles the same shape as a duel
- * does. The grid and digit pad reuse 33-sudoku.css's .sk-* classes untouched.
- * This file holds what neither of those has: the difficulty tiles (which need
- * to show a time limit and a multiplier, not just a name), the countdown
- * clock, and the pre-play card below.
- */
-
-/* ---- Pre-play card (Sudoku, Memory Match, Minesweeper) ----
- *
- * Before an attempt starts, all three borrow 25-puzzles.css's `.puzzle-summary`
- * card -- the same one Word Stack/Connections open on -- rather than the
- * arcade hub's own page-headline furniture (`.floor-head`, `.lobby-kicker`).
- * That furniture is sized and worded for the hub itself (a 56px "N more ways
- * in." headline, a repeated "Ante Up" kicker); reused on the way into a single
- * game it read as the hub screen appearing a second time before the game did.
- * `.ante-lobby-card` only adds what `.puzzle-summary` doesn't already give a
- * centered card: its own width, since these three live in the wider
- * `.duel-shell` rather than `.puzzle-shell`.
- */
 .ante-lobby-card {
   width: 100%;
   max-width: 480px;
@@ -29,8 +6,8 @@
 .ante-lobby-card > * { width: 100%; }
 
 .ante-lobby-heading { display: grid; gap: 6px; }
-.ante-lobby-heading h1 { margin: 0; font: 600 22px Georgia, serif; color: var(--text-primary); }
-.ante-lobby-heading p { margin: 0; color: var(--text-secondary); font-size: 13.5px; line-height: 1.5; }
+.ante-lobby-heading h1 { margin: 0; font: 600 22px Georgia, serif; }
+.ante-lobby-heading p { margin: 0; font-size: 13.5px; line-height: 1.5; }
 
 .ante-difficulties {
   display: grid;
@@ -44,25 +21,19 @@
   gap: 3px;
   padding: 10px 14px;
   border: 0;
-  border-radius: var(--radius-control);
-  background: var(--brand-surface);
   color: var(--text-secondary);
   text-align: left;
   cursor: pointer;
 }
-.ante-difficulty strong { color: var(--text-primary); font-size: 13px; }
-.ante-difficulty span { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
+.ante-difficulty strong { font-size: 13px; }
+.ante-difficulty span { font-size: 11px; font-variant-numeric: tabular-nums; }
 
 /* Inset, same reasoning as .duel-tier-active: selecting a rung must not
    reflow the row. */
-.ante-difficulty-active {
-  box-shadow: inset 0 0 0 1px var(--accent-edge), 0 0 12px var(--accent-glow);
-}
 .ante-difficulty-active strong { color: var(--text-primary); }
 
-/* The scoreline carries the clock where a duel's carries the opponent --
-   there is no opponent here, so the pot side of the row is the only thing
-   shared with .duel-scoreline. */
+/* The scoreline carries the clock where a duel's carries the opponent -- there is no opponent
+   here, so the pot side of the row is the only thing shared with .duel-scoreline. */
 .ante-scoreline { justify-content: space-between; }
 
 .ante-clock {

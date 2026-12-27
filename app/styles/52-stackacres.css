@@ -1,49 +1,11 @@
-/* StackAcres. The route, components/arcade/stackacres/, lib/stackacres/ and the
- * sa- prefix all say so; only the database still says "homestead".
- *
- * After 22-arcade.css and 36-duels.css. Like the poker felt, this sheet is its
- * own visual world: nothing here reaches for --brand-*, --neon-* or --accent-*,
- * and every shared class it restyles is qualified by `.sa-theme`.
- *
- * Barn paint (2026-09-23, replacing the smoked glass). The chrome is pixel art
- * drawn on the map's own grid, one art pixel to two CSS pixels: barn-red
- * boards with white trim, whitewash inside, ink outlines and ink text. The
- * frames are 9-slice PNGs in public/stackacres-td/ui/, built by
- * art/stackacres-td/brand/export.py. Colours are sampled off the Homestead's
- * own art. Harvest gold means Gold and nothing else; sprout green means go.
- *
- * The world is a Phaser canvas filling .sa-field. Everything else is DOM pinned
- * over it; overlay wrappers are pointer-events: none with their controls set
- * back to auto, so a drag that starts between two buttons still reaches the
- * map. Phones hold this sideways at ~390px tall, so every band of chrome comes
- * out of the map.
- *
- * Source order decides ties here. The 9-slice pieces are the last section in
- * the file so they win over the flat rules above them.
- */
+/* StackAcres. */
 
 .sa-theme {
-  /* Adds no box of its own -- it exists to carry the tokens below and the
-     Baloo 2 variable, both of which inherit straight through it. See
-     app/(lobby)/games/stackacres/page.tsx for why the theme has to sit above
-     .sa-shell rather than on it. */
   display: contents;
 
   /* ---- materials, straight off art-palette.ts's ramps ---------------- */
 
-  --sa-wood: #dd9a4a;
-  --sa-wood-side: #b8762c;
-  --sa-wood-rim: #79491b;
-
   --sa-cream: #f8f1dc;
-  --sa-cream-side: #e0d4b2;
-  --sa-cream-rim: #b9a87e;
-
-  /* `muck` in the palette. The darkest brown in the world and therefore the
-     colour every outline, every piece of body text and every deep shadow on
-     this screen is made of. */
-  --sa-choc: #7a5636;
-  --sa-choc-side: #5c3f26;
   --sa-choc-rim: #3c2817;
 
   --sa-corn: #ffd24d;
@@ -51,48 +13,17 @@
   --sa-corn-rim: #a87d14;
 
   --sa-leaf: #6bd041;
-  --sa-leaf-side: #429322;
   --sa-leaf-rim: #235411;
 
   --sa-roof: #f05c42;
-  --sa-roof-side: #ce3f2c;
-  --sa-roof-rim: #9c2b1c;
-
-  --sa-carrot: #ff9a3c;
   --sa-carrot-side: #e1741f;
-  --sa-carrot-rim: #ae5312;
-
-  /* The pond's own ramp (RAMPS.water in components/arcade/stackacres/
-     art-palette.ts), reused for the watering loop: a dry field is marked in
-     the colour of what it is short of. */
-  --sa-water: #63c8e8;
-  --sa-water-side: #3fa6cc;
-  --sa-water-rim: #2a7e9e;
-
-  /* Sprite colours, not chrome: they exist to agree with artwork the palette
-     knows nothing about. --sa-grass matches the grass painter's own fill, so
-     the DOM frame and the canvas background read as one continuous lawn.
-     2026-09-25: darkened/enriched to match grass-tile.webp's own repaint. */
   --sa-grass: #6dbf50;
   --sa-hungry: var(--sa-carrot-side);
-  --sa-muck: var(--sa-choc);
-
-  /* The districts' ground, one token each, matching the `ground.base` values
-     in lib/stackacres/zones.ts. Same rule as --sa-grass and the same reason
-     for being here rather than in the palette: they are the colour of dirt
-     and grass in a drawing, not a decision the design system gets to make.
-     They are hand-copied from that module and nothing enforces the two
-     agreeing, so recolour a district in both places -- the signpost's swatch
-     and the drawer's header band are what a reader would notice going
-     wrong. */
   --sa-zone-farmstead: var(--sa-grass);
   --sa-zone-henhaven: #e0c96a;
   --sa-zone-meadow: #8fce66;
   --sa-zone-oxfields: #7a5a34;
   --sa-zone-wallow: #54402c;
-  /* The four the 2026-09-07 map re-lay reserved. Every one of these is a tone
-     lifted off art-palette.ts's own RAMPS rather than a new colour: stone for
-     the town, iron for the mine, water for the coast, pine for the oak. */
   --sa-zone-townsquare: #a3a199;
   --sa-zone-mine: #5c5851;
   --sa-zone-coast: #3fa6cc;
@@ -102,12 +33,10 @@
 
   --sa-barn: #ab372b;
   --sa-barn-2: #8a2822;
-  --sa-barn-3: #621c19;
   --sa-trim: #eeebe4;
   --sa-trim-2: #d9d3c7;
   --sa-wash: #f7f4ee;
   --sa-sprout: #84bf44;
-  --sa-sprout-hi: #b4e06a;
   --sa-sprout-3: #386a30;
   --sa-harvest: #f4c542;
   --sa-harvest-2: #dd9a26;
@@ -153,13 +82,9 @@
      enough to read as text on it. */
   --sa-tint-corn: #fcefc4;
   --sa-tint-leaf: #e2f2cf;
-  --sa-tint-carrot: #fde3cf;
-  --sa-tint-water: #d5eff7;
   --sa-tint-roof: #f5d6ce;
   --sa-lit-corn: #8a5a0a;
   --sa-lit-leaf: #2f6a1e;
-  --sa-lit-carrot: #a4460f;
-  --sa-lit-water: #135f86;
   --sa-lit-roof: #8a2822;
 
   /* The 9-slice pieces, shown at 2x. */
@@ -170,10 +95,7 @@
   --sa-9-go-down: url("/stackacres-td/ui/btn-green-down.png");
   --sa-9-wash: url("/stackacres-td/ui/btn-wash.png");
   --sa-9-wash-down: url("/stackacres-td/ui/btn-wash-down.png");
-  --sa-9-card: url("/stackacres-td/ui/card.png");
-  --sa-9-card-on: url("/stackacres-td/ui/card-sel.png");
   --sa-9-plaque: url("/stackacres-td/ui/plaque.png");
-  --sa-9-meter: url("/stackacres-td/ui/meter.png");
   --sa-9-tab: url("/stackacres-td/ui/tab.png");
   --sa-9-tab-on: url("/stackacres-td/ui/tab-on.png");
 
@@ -185,23 +107,15 @@
      is a drawer that argues with you. */
   --sa-bounce: cubic-bezier(.175, .885, .32, 1.275);
   --sa-ease-out: cubic-bezier(.33, 1, .68, 1);
-
-  /* The display voice. --font-sa-display is set by next/font (see
-     stackacres-font.ts); the stack after it is what paints if that request is
-     still in flight or has failed outright. */
   --sa-font: var(--font-sa-display), ui-rounded, "SF Pro Rounded",
     "Segoe UI Variable Display", Nunito, system-ui, sans-serif;
   /* Titles, names and numbers. */
   --sa-font-pixel: var(--font-sa-pixel), var(--font-sa-display), ui-monospace, monospace;
 
-  /* A chocolate ring drawn behind light text, so a label stays readable over
-     whatever the map happens to be showing under it. Four offsets rather than
-     -webkit-text-stroke: the stroke property thins the glyph from the inside,
-     which at 800 weight eats the counters out of an `a` at 13px. */
-  --sa-text-ring:
-    -1.5px -1.5px 0 var(--sa-outline), 1.5px -1.5px 0 var(--sa-outline),
-    -1.5px 1.5px 0 var(--sa-outline), 1.5px 1.5px 0 var(--sa-outline),
-    0 2px 0 var(--sa-outline), 0 3px 6px rgba(52, 34, 18, .5);
+  /* A chocolate ring drawn behind light text, so a label stays readable over whatever the map
+     happens to be showing under it. Four offsets rather than -webkit-text-stroke: the stroke
+     property thins the glyph from the inside, which at 800 weight eats the counters out of an `a` at
+     13px. */
 }
 
 /* LimeZu Farm pixels stay at their native grid and only use integer-sized
@@ -215,9 +129,8 @@
   image-rendering: pixelated;
 }
 
-/* Every glyph on this surface, including the ones inside shared components
-   the farm borrows (the how-to-play modal, the error line, Ray's welcome).
-   The lobby's Inter/Georgia pairing stops at the edge of this route. */
+/* Every glyph on this surface, including the ones inside shared components the farm borrows (the
+   how-to-play modal, the error line, Ray's welcome). */
 .sa-theme,
 .sa-theme .sa-sheet,
 .sa-theme .profile-modal,
@@ -248,49 +161,7 @@
 }
 
 .sa-shell {
-  /* A fixed viewport, not a page. .duel-shell gives min-height and a gap
-     sized for a scrolling lobby; the map needs a hard height to fill.
-     .duel-shell's own width cap and padding are sized for a card of lobby
-     text, not a game -- every mobile game (and this one, on a desktop
-     browser too) uses the whole screen, so this opts all the way out of
-     that shared shell rather than just narrowing it. Positioned so
-     .floor-bar below has something to pin itself to.
-
-     No safe-area inset on the shell itself, on any side -- this game is
-     landscape-only, and landscape is exactly where a notch or the home
-     indicator sits on a SIDE rather than top/bottom, on whichever edge
-     depends on which way the phone is held. A blanket inset here can only
-     guess, and guessing wrong still leaves a bare margin on the edge that
-     had no notch. The canvas bleeding under a notch it can't see costs
-     nothing (it's a picture); every overlay that actually needs protecting
-     -- .floor-bar, .sa-controls, .sa-camera, .sa-destinations,
-     -- .floor-bar, .sa-ground-tools -- read
-     var(--safe-left)/var(--safe-right) itself instead.
-
-     --safe-top/--safe-bottom used to be in this padding too, which is what
-     leaves a green strip along the top and bottom edges on a notched
-     iPhone in landscape: env(safe-area-inset-bottom) does NOT go to 0
-     there -- it keeps reporting the home indicator's ~21px even though the
-     indicator itself is now sitting on a side edge, because WebKit reports
-     it against the CSS "bottom" of the viewport regardless of which way
-     the device is rotated. Padding the shell by that value reserved a real
-     band along the true bottom edge for a hazard that isn't there.
-     --safe-top is a harmless 0 in landscape, but it was still costing a
-     flat few px for nothing. Both are gone now, same call as the
-     left/right one above: nothing here needs protecting from the top or
-     bottom edges either, only from whichever side the notch and home
-     indicator actually land on. */
   position: relative;
-  /* Layered as progressive enhancement, same as .app-root (02-app-shell.css)
-     and .lobby (04-lobby.css): if `dvh` fails to parse -- an older WebKit, or
-     an in-app browser's WKWebView lagging behind system Safari's engine --
-     the whole `height` declaration it's on is invalid and dropped, and the
-     shell falls back to content-height (`auto`). That collapses .sa-shell to
-     whatever size the Phaser canvas boots at before its own ResizeObserver
-     ever fires, which looks like a small boxed video pillarboxed in the
-     middle of the room, not a few missing pixels of safe-area. `svh` is
-     supported everywhere `dvh` reasonably isn't, so it's the fallback rung,
-     with plain `vh` under that for anything older still. */
   height: 100vh;
   height: 100svh;
   height: 100dvh;
@@ -301,29 +172,9 @@
   padding: 0;
   background: var(--sa-grass);
   color: var(--sa-ink);
-
-  /* The title pill and the ground tools below all anchor a `top` offset to
-     this rather than to 0 -- .floor-bar is chrome pinned over the same
-     top-left corner now, and without it they'd sit under the header instead
-     of below it. 52px is .floor-bar's own min-height in this
-     theme (the HUD pills are chunkier than the shared 44px bar), which --
-     border-box, and content that never exceeds it -- is also its real height
-     at every breakpoint this file has, safe area aside. */
-  --sa-header-h: 52px;
 }
 
 /* ---- the header ------------------------------------------------------ */
-
-/* Chrome pinned over the canvas, the same overlay treatment as
-   .sa-ground-tools below: .sa-main is the shell's only flex
-   child and stretches to fill the space this bar used to reserve. z-index is
-   explicit because .sa-main is also a `position: relative` sibling with
-   z-index: auto -- without this the two would stack in DOM order and the map
-   would paint over the header, not under it.
-
-   The scrim that used to sit behind it was a violet-black wash, which over
-   grass reads as a bruise. Each thing in the bar carries its own board now,
-   so the sky between them stays sky. */
 .sa-theme .floor-bar {
   position: absolute;
   top: 0;
@@ -333,16 +184,10 @@
   align-items: flex-start;
   min-height: var(--sa-header-h);
   margin-bottom: 0;
-  padding: max(8px, var(--safe-top)) max(10px, var(--safe-right)) 10px max(10px, var(--safe-left));
   background: none;
   pointer-events: none;
 }
 .sa-theme .floor-bar > * { pointer-events: auto; }
-
-.sa-theme .floor-bar-left {
-  gap: 16px;
-  align-items: stretch;
-}
 
 /* The back link and the map key: whitewash tags at the touch floor. */
 .sa-theme .floor-back,
@@ -350,14 +195,6 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-height: 32px;
-  padding: 0 10px;
-  border: 2px solid var(--sa-paint-line-soft);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  color: var(--sa-ink);
-  font-family: var(--sa-font);
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
@@ -375,7 +212,6 @@
 .sa-hud {
   display: flex;
   align-items: center;
-  gap: 6px;
 }
 
 /* Feed and Gold, each on its own tag. A harvest pays Gold directly, so the
@@ -384,13 +220,6 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  min-height: 38px;
-  padding: 0 11px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  color: var(--sa-ink);
   font-family: var(--sa-font);
   font-size: 15px;
   font-weight: 800;
@@ -398,23 +227,11 @@
 }
 
 /* Gold keeps the plain tag; the coin icon says what it is. */
-.sa-theme .gold-balance.floor-wallet {
-  background: var(--sa-tint-corn);
-  color: var(--sa-ink);
-}
 
 .sa-music-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
-  padding: 0;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  color: var(--sa-ink);
   cursor: pointer;
   transition:
     transform var(--duration-fast) var(--sa-ease-out),
@@ -469,13 +286,6 @@
   /* No radius, no shadow: this is the screen, not a card sitting on it. */
   background: var(--sa-grass);
 }
-
-/* The canvas host, and the element every gesture is read off (see
-   stackacres-scene.ts's bindInput). touch-action: none hands every touch to the
-   map -- the browser would otherwise claim a two-finger move as page zoom and
-   a one-finger move as scroll, and the map would get neither.
-   -webkit-touch-callout stops iOS turning a held thumb into a callout menu,
-   which cancels the touch and abandons the pan mid-drag. */
 .sa-world {
   position: absolute;
   inset: 0;
@@ -492,13 +302,8 @@
   height: 100% !important;
 }
 
-
-/* ---- the thumb controls -----------------------------------------------
- * Movement bottom-left, action bottom-right: where both thumbs rest with the phone on its side
- * (stackacres-td/joystick.tsx, use-key.tsx). Both are fixed on screen so a young player sees them
- * before touching them, both sit on the one bottom line, and both size off --hud-thumb. Both are for
- * touch only; a mouse has the left button and the E key. Holding Use while walking strokes a whole
- * row. Neither carries text. */
+/* the thumb controls  Movement bottom-left, action bottom-right: where both thumbs rest with the
+   phone on its side (stackacres-td/joystick.tsx, use-key.tsx). */
 .sa-joystick,
 .sa-use-key {
   position: absolute;
@@ -569,10 +374,6 @@
   background: var(--sa-harvest);
   box-shadow: inset 0 2px 0 #fff0a8, inset 0 -2px 0 var(--sa-harvest-2);
 }
-
-/* Both stand down for a cast: the farmer is locked on the dock and neither would do anything
-   (topdown-world.tsx's `castLocked`). Faded, not unmounted, so a thumb already resting on one
-   still gets its release. */
 .sa-joystick.is-away,
 .sa-use-key.is-away {
   opacity: 0;
@@ -586,11 +387,8 @@
   .sa-use-key.is-held { transform: none; }
 }
 
-/* ---- the cast's power bar --------------------------------------------
- * Over the farmer's head while he aims at the dock (stackacres-td/scene.ts
- * `showMeter`): hold anywhere to fill it, let go to throw. The scene moves it
- * every frame with the camera; the fill's colour runs red to green with the
- * power, as Stardew's does. */
+/* the cast's power bar  Over the farmer's head while he aims at the dock (stackacres-td/scene.ts
+   `showMeter`): hold anywhere to fill it, let go to throw. */
 .sa-cast-meter {
   position: absolute;
   left: 0;
@@ -643,10 +441,8 @@
   .sa-cast-meter.is-thrown { transition: none; }
 }
 
-/* Every icon on this screen -- tool, HUD purse/feed, unit row, barn row -- is
-   a <StackAcresIcon>: a vector painter drawn into a small DOM canvas rather
-   than a pixel-art PNG. This is the fallback size; every context below sets
-   its own, the same contract the old <img> icons had. */
+/* Every icon on this screen -- tool, HUD purse/feed, unit row, barn row -- is a <StackAcresIcon>:
+   a vector painter drawn into a small DOM canvas rather than a pixel-art PNG. */
 .sa-ico {
   display: inline-block;
   width: 24px;
@@ -726,11 +522,8 @@
   .sa-loading-track::before { animation: none; width: 100%; }
 }
 
-/* ---- the pressable key -----------------------------------------------
- * Everything here that can be pressed shares its font, tap handling, press
- * and focus ring, so two buttons meant to be the same object can't drift.
- * The barn-paint pieces at the end of the file swap each one's image on
- * press. */
+/* the pressable key  Everything here that can be pressed shares its font, tap handling, press and
+   focus ring, so two buttons meant to be the same object can't drift. */
 
 .sa-theme .floor-back,
 .sa-theme .htp-trigger,
@@ -747,11 +540,7 @@
   touch-action: manipulation;
 }
 
-/* The press. Instant (no transition on the way down -- a key has no easing
-   into the bottom of its travel), and the lit edge moves to the bottom as
-   the light comes off the top of the shape. The scale is small on purpose:
-   at .95 a 48px key visibly changes size, which reads as the button
-   shrinking rather than as the button being pushed. */
+/* The press. */
 .sa-theme .floor-back:active,
 .sa-theme .htp-trigger:active,
 .sa-music-toggle:active,
@@ -765,9 +554,8 @@
   transition: none;
 }
 
-/* Keyboard focus is a corn ring outside the outline, not the browser's own
-   blue -- and never `outline: none`. Offset past the 3px border so it reads as
-   a light around the block rather than as a second border on it. */
+/* Keyboard focus is a corn ring outside the outline, not the browser's own blue -- and never
+   `outline: none`. */
 .sa-theme .floor-back:focus-visible,
 .sa-theme .htp-trigger:focus-visible,
 .sa-music-toggle:focus-visible,
@@ -782,9 +570,8 @@
   outline-offset: 3px;
 }
 
-/* Disabled keys lose their colour rather than fading, so a Seed button you
-   can't afford still reads as a button. Each one carries a `title` saying
-   why (see district-panel.ts's `seedReason`). */
+/* Disabled keys lose their colour rather than fading, so a Seed button you can't afford still
+   reads as a button. */
 .sa-buy-btn:disabled,
 .sa-gel-token:disabled,
 .sa-cta:disabled {
@@ -797,8 +584,6 @@
    beside the belt's pouch slot because the pouch is what opens it. */
 .sa-seed-wheel {
   position: absolute;
-  top: calc(var(--sa-header-h) + 10px + 3 * (var(--sa-tap) + 6px));
-  left: calc(10px + var(--safe-left) + var(--sa-tap) + 8px);
   z-index: 4;
   display: flex;
   align-items: center;
@@ -808,9 +593,8 @@
   --sa-gel-rise: -12px;
 }
 
-/* Nothing is dragged out of this row any more, so the browser may have the
-   touch for a native horizontal scroll -- the very thing the dock had to fake.
-   Overrides .sa-gel-token's own `touch-action: none` and grab cursor. */
+/* Nothing is dragged out of this row any more, so the browser may have the touch for a native
+   horizontal scroll -- the very thing the dock had to fake. */
 .sa-seed-wheel .sa-gel-token {
   cursor: pointer;
   touch-action: pan-x;
@@ -826,9 +610,8 @@
 /* ---- the hint and the toast ------------------------------------------ */
 /* ---- the world map (stackacres-map-sheet.tsx) ------------------------- */
 
-/* The world as a picture, laid out the way the gates join up: Town Square, the Country Road, the Homestead and
-   the Far Field in a row, the Deep Woods above. Wider than a phone, so it scrolls sideways. Nothing on it is a
-   button. */
+/* The world as a picture, laid out the way the gates join up: Town Square, the Country Road, the
+   Homestead and the Far Field in a row, the Deep Woods above. */
 .sa-map-world {
   overflow: auto;
   max-height: min(calc(100dvh - 170px), 460px);
@@ -946,11 +729,8 @@
   100% { opacity: 0; transform: translate(-50%, -20px) scale(.96); }
 }
 
-/* ---- the refusal notice ----------------------------------------------
- * Above the farmer, over any open sheet: a barn-red sign with white lettering,
- * so it reads over bright grass. It never takes a tap, so it can't
- * land on a thumb holding a control, and it fades on its own (NOTICE_MS in
- * stackacres-farm.tsx). */
+/* the refusal notice  Above the farmer, over any open sheet: a barn-red sign with white lettering,
+   so it reads over bright grass. */
 .sa-notice {
   position: absolute;
   top: 30%;
@@ -987,36 +767,14 @@
   .sa-notice { animation: none; }
 }
 
-/* Springs out of the tap on the same overshoot curve the drawer opens with.
-   Scale only: the centring lives in `translate` and the press in `transform`,
-   so this is the one thing left for the animation to carry. */
+/* Springs out of the tap on the same overshoot curve the drawer opens with. */
 @keyframes sa-radial-in {
   from { opacity: 0; transform: scale(.7); }
   to { opacity: 1; transform: scale(1); }
 }
 
-/* ---- the Crop Fields' own gel dock -------------------------------------
- * stackacres-gel-dock.tsx: replaced both the ring's seed options and the old
- * bottom-docked seed strip inside the Crop Fields. Anchored at the tap, the
- * same posture `.sa-radial` takes -- not glued to a screen edge the way the
- * old strip was -- but nothing in the row fires on a tap alone; every token
- * has to be DRAGGED into the circle pinned on the tapped tile, the same
- * physical gesture `.sa-drag`'s water can and feed scoop already use, just
- * picked from a scrollable row instead of floating pre-chosen. `.sa-gel-row`
- * still scrolls sideways rather than wrapping, the same reasoning the old
- * strip's own header gave for the Long Meadow's 22 crops -- that ceiling is
- * exactly why a drag was worth building here rather than sizing another
- * fixed arc.
- */
-
-/* The scrollable strip inside the row above -- split out from `.sa-gel-row`
-   so the outer padding/edge stay put while only this part scrolls. Capped to
-   `VISIBLE_TOKENS` (stackacres-gel-dock.tsx) tokens wide rather than however
-   many the row holds: the Long Meadow alone has 22 crops, and a wheel a
-   whole screen wide would just be the old edge-to-edge seed strip again.
-   `.is-scrollable`'s mask only turns on past that count -- with one or two
-   tokens the strip is exactly as wide as its content, and fading an edge
-   with nothing past it would read as a token silently vanishing. */
+/* The scrollable strip inside the row above -- split out from `.sa-gel-row` so the outer
+   padding/edge stay put while only this part scrolls. */
 .sa-gel-scroll {
   --sa-gel-token-w: 72px;
   --sa-gel-gap: 7px;
@@ -1077,11 +835,6 @@
   font-size: 13px;
   font-weight: 700;
   color: var(--sa-cream);
-  /* Only text left floating with no shell behind it now that `.sa-gel-row`
-     carries no fill -- a soft dark halo keeps cream lettering legible over
-     whatever the map is showing underneath, same trick `.sa-gel-close`
-     already uses. Cream, not ink: dark letters under a dark halo vanished
-     into the grass. */
   text-shadow: 0 1px 3px rgba(20, 15, 10, .75), 0 1px 1px rgba(20, 15, 10, .6);
 }
 
@@ -1109,15 +862,6 @@
   box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
   color: var(--sa-ink);
   cursor: grab;
-  /* The browser gets no say in this gesture. It used to be `pan-x`, which
-     let it scroll the row natively -- but a touch it has claimed for a pan
-     cannot be handed back, so the drag-out gesture had to be nearly
-     vertical to be sure the pan had not already started, and a thumb that
-     reached diagonally toward the circle (which is what reaching for the
-     circle from either end of the row actually looks like) got a scroll it
-     did not ask for. The row scrolls under our own hand now, one scrollLeft
-     write per frame, and the drag is free to start in any direction. See
-     `rowGesture`/`BROWSE_BIAS` in lib/stackacres/drag-affordance.ts. */
   touch-action: none;
   transition: box-shadow var(--duration-fast) var(--sa-ease-out),
     transform var(--duration-fast) var(--sa-ease-out), background var(--duration-fast) ease;
@@ -1149,14 +893,6 @@
 .sa-gel-token.is-lifted {
   visibility: hidden;
 }
-
-/* The shell's own drop-in: a bead of gel pooling into shape while rising up
-   out of the target circle (`.sa-gel-target`), rather than the ring's plain
-   scale-fade (`sa-radial-in` above) or fading in already parked at its
-   resting spot. `--sa-gel-rise` (set inline in stackacres-gel-dock.tsx, sign
-   flipped the same way `rowTop` itself flips) is how far back toward the tap
-   the shell starts; `translate: -50% 0` on `.sa-gel-row` still owns the
-   horizontal centering, so this only ever moves it vertically. */
 @keyframes sa-gel-in {
   0% { opacity: 0; transform: translateY(var(--sa-gel-rise)) scale(.82, .68); filter: blur(6px); }
   65% { opacity: 1; transform: translateY(0) scale(1.04, 1.05); filter: blur(0); }
@@ -1169,20 +905,11 @@
   line-height: 1.15;
   text-align: center;
 }
-
-/* How many of this seed or soil bag are on hand -- a count rather than a
-   price, the same distinction the old seed strip's own qty badge drew.
-   `--sa-ink-soft`, not `--sa-choc` -- see `.sa-gel-cost` just above. */
 .sa-gel-qty {
   font-size: 11px;
   font-weight: 800;
   color: var(--sa-ink-soft);
 }
-
-/* ---- the pinned dialogue card (the bed's "Go to sleep?") --------------
- * A screen-anchored speech bubble, same posture as .sa-radial above: pinned
- * at the tap point, real DOM (not a canvas overlay), closed by the next
- * world tap or its own close button rather than a scrim of its own. */
 .sa-monk-dialogue {
   position: absolute;
   z-index: 5;
@@ -1280,23 +1007,11 @@
 .sa-monk-dialogue-no:hover { filter: brightness(1.05); }
 
 .sa-monk-dialogue-yes:disabled { opacity: .6; cursor: default; }
-
-/* ---- the NPC friendship gift dialogue ---------------------------------
- * A card in the dialog dock (.sa-dock) -- a separate block rather than a
- * shared class with .sa-monk-dialogue because the "greeting" phase
- * here draws an item picker (a variable-length list of buttons) that the
- * plain yes/no card never needs. */
 .sa-gift-dialogue-card {
   position: absolute;
   left: 16px;
   top: -18px;
-  width: 260px;
-  padding: 12px 14px 14px;
   border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
-  color: var(--sa-ink);
   pointer-events: auto;
   animation: sa-radial-in 160ms var(--sa-bounce) backwards;
 }
@@ -1409,11 +1124,6 @@
 }
 
 .sa-gift-dialogue-no:hover { filter: brightness(1.05); }
-
-/* Same treatment .sa-monk-dialogue-yes gives a prayer's own "yes" -- the
- * one warm, primary action in a dialogue that otherwise reads as neutral
- * chrome. Always present in the greeting phase, so it also carries the
- * dialogue's default focus (see the component's own `firstRef`). */
 .sa-gift-dialogue-greet {
   flex: 1;
   min-height: var(--sa-tap);
@@ -1432,22 +1142,10 @@
 
 .sa-gift-dialogue-greet:hover:not(:disabled) { filter: brightness(1.05); }
 .sa-gift-dialogue-greet:disabled { opacity: .6; cursor: default; }
-
-/* ---- the travelers' story dialogue -------------------------------------
- * A card in the dialog dock (.sa-dock): the traveler's speech box, then
- * however many choices the current node has -- one for a locked/home beat
- * that only closes, two for hello/turn-in beats where one commits. */
 .sa-story-dialogue-card {
   position: absolute;
   left: 16px;
   top: -18px;
-  width: 250px;
-  padding: 12px 14px 14px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
-  color: var(--sa-ink);
   pointer-events: auto;
   animation: sa-radial-in 160ms var(--sa-bounce) backwards;
 }
@@ -1476,8 +1174,6 @@
 .sa-story-dialogue-no {
   flex: 1;
   min-height: var(--sa-tap);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
   font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
@@ -1486,29 +1182,12 @@
     box-shadow var(--duration-fast) var(--sa-ease-out);
 }
 
-.sa-story-dialogue-yes {
-  background: var(--sa-tint-corn);
-  box-shadow: var(--sa-paint-rim-lit);
-  color: var(--sa-ink);
-}
-
-.sa-story-dialogue-no {
-  background: var(--sa-paint-fill-quiet);
-  box-shadow: var(--sa-paint-rim-sm);
-  color: var(--sa-ink);
-}
-
 .sa-story-dialogue-yes:hover:not(:disabled),
 .sa-story-dialogue-no:hover { filter: brightness(1.05); }
 
 .sa-story-dialogue-yes:disabled { opacity: .6; cursor: default; }
 
-/* ---- buy ---------------------------------------------------------------
- * One block per stock kind this district sells. The rule is separation, not
- * decoration: seeding with Bushels and buying outright with Gold are genuinely
- * different purchases (one cycle versus the animal), so each kind reads as its
- * own small counter rather than a row of buttons.
- */
+/* buy  One block per stock kind this district sells. */
 
 .sa-buy-section {
   display: flex;
@@ -1568,10 +1247,6 @@
   min-width: 132px;
   min-height: var(--sa-tap);
   padding: 7px 12px;
-  border: 2px solid var(--sa-paint-line-soft);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-quiet);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
   cursor: pointer;
   text-align: left;
   transition:
@@ -1592,12 +1267,6 @@
   font-variant-numeric: tabular-nums;
   color: var(--sa-ink-soft);
 }
-
-/* Both prices are Gold now, so what separates these is what you GET rather
-   than what you pay with: the two committal purchases -- the animal itself,
-   and the room to keep it -- get the lit rim, against the quiet fill for
-   seeding a single cycle, which is spent and gone with its own harvest. Their
-   price colour is what tells those two apart, not two different fills. */
 .sa-buy-btn.is-gold,
 .sa-buy-btn.is-expand {
   background: var(--sa-paint-fill-ctl);
@@ -1627,22 +1296,11 @@
   from { opacity: 0; }
   to { opacity: 1; }
 }
-
-/* Ray's counter, slid up from the bottom edge with the same overshoot the
-   drawer opens on -- and the shell most of the farm's panels are actually
-   made of: Town Contracts, the Workshop, the Fermenting Vat and both
-   clearing sheets all render into it. One
-   rule here is what keeps them one material. */
 .sa-sheet {
   width: min(100%, 560px);
   max-height: 84dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 0 16px calc(18px + env(safe-area-inset-bottom));
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-panel);
-  background: var(--sa-paint-fill);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
   animation: sa-sheet-up 380ms var(--sa-bounce) both;
 }
 
@@ -1651,12 +1309,8 @@
   to { transform: translateY(0); opacity: 1; }
 }
 
-/* Sticky: the sign stays put while the shelves scroll under it, which is also
-   what keeps Done reachable from the bottom of a long barn list. It carries
-   the quiet fill rather than nothing at all, since content has to pass behind
-   it, but no second border of its own -- the divider is the same hairline the
-   rest of the panel uses, so the head reads as the top of one sheet rather
-   than a separate bar sitting on it. */
+/* Sticky: the sign stays put while the shelves scroll under it, which is also what keeps Done
+   reachable from the bottom of a long barn list. */
 .sa-sheet-head {
   position: sticky;
   top: 0;
@@ -1665,31 +1319,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  margin: 0 -16px 4px;
-  padding: 10px 16px;
-  border-bottom: 1px solid var(--sa-paint-line-soft);
-  border-radius: calc(var(--sa-r-panel) - 1px) calc(var(--sa-r-panel) - 1px) 0 0;
   background: var(--sa-paint-fill-head);
 }
 
 .sa-sheet-head h2 {
   margin: 2px 0 0;
   font-size: 21px;
-  font-weight: 800;
-  letter-spacing: -.01em;
-  color: var(--sa-ink);
 }
 
 .sa-theme .sa-sheet-close {
   min-height: var(--sa-tap);
-  padding: 6px 18px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim-sm);
-  color: var(--sa-ink);
   font-size: 15px;
-  font-weight: 800;
   cursor: pointer;
   transition:
     transform var(--duration-fast) var(--sa-ease-out),
@@ -1698,11 +1338,8 @@
 
 /* ---- the Supply Store: a centered popup, one shelf at a time ---------- */
 
-/* Replaces .sa-sheet-scrim/.sa-sheet for the barn's own popup only -- every
-   other sheet in here (the Vat, Town Contracts) still slides up from the bottom edge and is unaffected.
-   The barn used to be the same bottom sheet with eight shelves stacked in
-   one long scroll; centered + tabbed replaces that with one shelf on
-   screen at a time, `sa-store-panel` below the only part that scrolls. */
+/* Replaces .sa-sheet-scrim/.sa-sheet for the barn's own popup only -- every other sheet in here
+   (the Vat, Town Contracts) still slides up from the bottom edge and is unaffected. */
 .sa-store-scrim {
   position: fixed;
   inset: 0;
@@ -1715,43 +1352,23 @@
   animation: sa-scrim var(--duration-base) ease-out both;
 }
 
-/* Tapping a store key leaves a ring. It's a real, short-lived DOM node
-   (`addStoreSplash` in stackacres-farm.tsx drops one at the pointer), not an
-   :active rule, so the ring finishes fading after the finger lifts. Every
-   splashable surface (`.sa-store-close`, `.sa-store-tab`) needs
-   `position: relative; overflow: hidden` to clip it. */
+/* Tapping a store key leaves a ring. */
 /* The store's own shape. */
 .sa-store-card {
   display: flex;
   flex-direction: column;
-  /* Sized for the only shape this game is ever played in: a phone on its
-     side, roughly 930x430 CSS pixels. The old 420px column put two stock
-     cards on screen in a viewport with 900 pixels of width going spare, so
-     every shelf was a scroll. Wide enough for four cards a row, capped so it
-     does not become a billboard on a desktop. Height is capped in absolute
-     pixels as well as dvh, since 88dvh of a 430px-tall viewport is 378px and
-     leaves the panel scrolling for no reason on anything taller. */
   width: min(100% - 32px, 780px);
   max-height: min(92dvh, 560px);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-panel);
-  background: var(--sa-paint-fill);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
   overflow: hidden;
   animation: sa-sheet-up 380ms var(--sa-bounce) both;
 }
 
-/* One line: the store's mark, its name, a close key. No fill and no second
-   border of its own -- the divider is the same hairline the rest of the
-   panel uses, and the head reads as the top of one sheet rather than a
-   separate bar sitting on it. */
+/* One line: the store's mark, its name, a close key. */
 .sa-store-head {
   display: flex;
   align-items: center;
   gap: 10px;
   flex: none;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--sa-paint-line-soft);
   background: none;
 }
 
@@ -1762,17 +1379,9 @@
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
-  font-size: 16px;
-  font-weight: 800;
-  letter-spacing: -.01em;
-  color: var(--sa-ink);
 }
 
-/* The Town Favor rung, sitting under the store head as its own quiet strip.
-   Deliberately not a pill inside `.sa-store-head` -- that line is already
-   mark + name + close on a narrow phone, and a fourth thing in it pushes the
-   store's own name into an ellipsis. Flat, no fill: it explains the struck-
-   through prices below it and should not compete with them. */
+/* The Town Favor rung, sitting under the store head as its own quiet strip. */
 .sa-store-favor {
   display: flex;
   flex: none;
@@ -1781,7 +1390,6 @@
   gap: 4px 7px;
   margin: 0;
   padding: 7px 12px;
-  border-bottom: 1px solid var(--sa-paint-line-soft);
   color: var(--sa-ink-soft);
   font-size: 12.5px;
   font-weight: 600;
@@ -1795,7 +1403,6 @@
 
 .sa-store-favor svg {
   flex: none;
-  color: var(--sa-corn);
 }
 
 .sa-store-mark {
@@ -1811,28 +1418,14 @@
   box-shadow: var(--sa-paint-rim-sm);
 }
 
-/* The small close key: its own droplet, splashable (see the card's own
-   comment above for why the click feedback is a real DOM ripple, not an
-   :active rule). No squish transform any more -- the splash below carries
-   the whole "you tapped this" feeling by itself. */
+/* The small close key: its own droplet, splashable (see the card's own comment above for why the
+   click feedback is a real DOM ripple, not an :active rule). */
 .sa-store-close {
   position: relative;
-  display: flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
   overflow: hidden;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: 12px;
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim-sm), 0 5px 14px -10px rgba(20, 20, 24, .3);
-  color: var(--sa-ink);
   cursor: pointer;
 }
-
-.sa-store-close:active { box-shadow: var(--sa-paint-rim-press); }
 
 .sa-store-close:hover { filter: brightness(1.05) saturate(1.1); }
 
@@ -1843,36 +1436,17 @@
 
 .sa-store-tabs {
   display: flex;
-  gap: 4px;
   flex: none;
-  margin: 10px 12px 0;
-  padding: 4px;
-  border: 2px solid var(--sa-paint-line-soft);
   border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-quiet);
 }
 
-/* Lozenges in a trough, not six separate keys. Landscape is all width and
-   no height, so icon and label sit side by side rather than stacked -- the
-   row that cost 62px of a 430px-tall screen now costs 44px, and the labels
-   come up from 11px to 12.5px in the same move. Splashable, same posture as
-   `.sa-store-close`; the shared pressable-block family further up this file
-   still owns font, tap highlight and touch-action. */
+/* Lozenges in a trough, not six separate keys. */
 .sa-store-tab {
   position: relative;
   flex: 1;
-  display: flex;
   flex-direction: row;
-  align-items: center;
-  justify-content: center;
   gap: 6px;
-  min-height: 36px;
-  padding: 6px 4px;
   overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: var(--sa-r-chip);
-  background: none;
-  color: var(--sa-ink-soft);
   font-size: 12.5px;
   font-weight: 800;
   white-space: nowrap;
@@ -1883,22 +1457,13 @@
 .sa-store-tab .sa-ico { flex: none; opacity: .8; }
 .sa-store-tab-active .sa-ico { opacity: 1; }
 
-/* Corn is gone from this row. A yellow fill on the selected tab is the one
-   thing loud enough to sink a near-invisible panel, and the shelf you are
-   on is a state, not an action -- the lit rim and the ink stepping to full
-   strength carry it, same as every other selected surface in here. */
+/* Corn is gone from this row. */
 .sa-store-tab-active {
   border-color: var(--sa-paint-line);
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim-sm), 0 5px 14px -10px rgba(20, 20, 24, .3);
   color: var(--sa-ink);
 }
 
-/* The ring itself. A short-lived DOM node (see the card's own comment for
-   why), positioned at the exact pointer coordinates by inline style. Sized
-   tiny and scaled way up rather than laid out large from the start, so the
-   ring's edge is what's visible spreading outward -- a filled circle
-   growing would just read as a fading dot. */
+/* The ring itself. */
 @keyframes sa-splash-ring {
   0% { transform: translate(-50%, -50%) scale(0); opacity: .9; }
   55% { opacity: .5; }
@@ -1912,7 +1477,6 @@
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, .95) 0%, rgba(210, 235, 255, .6) 45%, rgba(210, 235, 255, 0) 72%);
   border: 1px solid rgba(255, 255, 255, .85);
   pointer-events: none;
   animation: sa-splash-ring 520ms cubic-bezier(.16, .84, .32, 1) forwards;
@@ -1993,22 +1557,13 @@
 .sa-day-summary-net strong { font-size: 24px; font-variant-numeric: tabular-nums; }
 .sa-day-summary .sa-cta { width: 100%; }
 
-/* The one part of the popup that scrolls. Seeds is Ray's whole crop
-   catalogue and will always run past one screen; every other shelf is
-   short enough to just fit, so this rule does not need to know which shelf
-   is showing -- it only ever engages when the content actually runs long. */
+/* The one part of the popup that scrolls. */
 .sa-store-panel {
   flex: 1 1 auto;
   min-height: 0;
-  /* x hidden is a backstop, not the fix -- the real fix is every flex/grid
-     ancestor between the card and the price text getting its own
-     `min-width: 0` (see `.sa-stock-card`'s comment). This just guarantees
-     that if some future shelf gets that wrong, the overflow is invisible
-     instead of a card poking out past the panel's rounded corner. */
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
 }
 
 .sa-store-panel > .sa-sheet-note:first-child { margin-top: 0; }
@@ -2032,9 +1587,8 @@
   text-transform: uppercase;
 }
 
-/* A shelf in the store carries the painted badge of what is on it (see
-   `StoreShelf` in stackacres-farm.tsx). The badge is what a thumb finds while
-   scrolling; the lettering is what confirms it. */
+/* A shelf in the store carries the painted badge of what is on it (see `StoreShelf` in
+   stackacres-farm.tsx). */
 .sa-shelf {
   display: flex;
   align-items: center;
@@ -2070,22 +1624,14 @@
 
 /* ---- the primary key -------------------------------------------------- */
 
-/* The one full-width action a screen or a sheet section is actually for: Buy
-   this feed, Sell this haul, Thanks Ray. The brightest rim in the system and
-   nothing else -- weight comes from the lit edge, never from a fuller fill.
-   The moment this goes back to a solid pill the panel it sits in reads as a
-   paper form again. */
+/* The one full-width action a screen or a sheet section is actually for: Buy this feed, Sell this
+   haul, Thanks Ray. The brightest rim in the system and nothing else -- weight comes from the lit
+   edge, never from a fuller fill. */
 .sa-cta {
   margin-top: 10px;
   min-height: 52px;
   padding: 10px 22px;
-  border: 2px solid var(--sa-paint-line-lit);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim-lit);
-  color: var(--sa-ink);
   font-size: 16px;
-  font-weight: 800;
   letter-spacing: -.005em;
   cursor: pointer;
   transition:
@@ -2127,7 +1673,6 @@
 
 .sa-stock-yield {
   margin: 3px 0 0;
-  color: var(--sa-ink);
   font-size: 14px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -2135,10 +1680,8 @@
 
 .sa-stock-yield span { color: var(--sa-ink-soft); font-weight: 600; }
 
-/* The list price, struck through, when a Town Favor discount (see
-   influence-tiers.ts) has already cut the number just after it. Kept in
-   the same line as the price rather than a separate row -- this is a
-   discount reason, not a second fact competing for space. */
+/* The list price, struck through, when a Town Favor discount (see influence-tiers.ts) has already
+   cut the number just after it. */
 .sa-stock-was {
   color: var(--sa-ink-soft);
   font-weight: 600;
@@ -2204,15 +1747,6 @@
   box-shadow: var(--sa-paint-rim-sm);
   color: var(--sa-ink-soft);
 }
-
-/* The Gold cost under the Nx label, quieted a step so the two aren't read as
-   the same fact twice -- a 1x button on a 1-Gold seed prices exactly at "1"
-   either way, and without this the quantity and the cost sit at identical
-   size and weight, stacked directly on top of each other. Scoped to
-   `<StoreCost>` (see stackacres-farm.tsx) inside this one row rather than
-   named `.sa-buy-qty-cost` and left unattached to any element, which is
-   what shipped originally: the cost span had already moved to `StoreCost`'s
-   own `.sa-store-cost` class and this rule stopped matching anything. */
 .sa-buy-qty-row .sa-cta .sa-store-cost {
   font-size: 11px;
   font-weight: 600;
@@ -2221,17 +1755,8 @@
 
 /* ---- the store's own shape ------------------------------------------- */
 
-/* The store's own sizing and type, which is tighter
-   than the sheets' since it fits four cards across a landscape phone.
-
-   The grid-blowout gotcha, kept because it is easy to undo by accident: a
-   grid item's default `min-width` is `auto`, which floors it at its own
-   content's min-content width, not at the track's `minmax(172px, 1fr)`
-   share. Broccoli's "20x 1,100" button is wider than 172px of min-content,
-   so without `min-width: 0` the card refuses to shrink to its column and
-   drags the whole grid past the panel's edge. Every flex/grid parent between
-   the card and the actual text needs its own, or the floor just moves down a
-   level instead of going away. */
+/* The store's own sizing and type, which is tighter than the sheets' since it fits four cards
+   across a landscape phone. */
 .sa-store-card .sa-stock-card {
   min-width: 0;
   gap: 2px;
@@ -2240,10 +1765,8 @@
 
 /* ---- the store's own type scale ------------------------------------- */
 
-/* Four sizes, and every one of them is a job: the thing's name, what it
-   does, what it costs, and how many you already have. The shelf used to run
-   17 / 14 / 13.5 / 14 with the last two carrying different facts at the same
-   weight, which is why a card read as a wall rather than a stack. */
+/* Four sizes, and every one of them is a job: the thing's name, what it does, what it costs, and
+   how many you already have. */
 .sa-store-card .sa-stock-card h3 {
   font-size: 15px;
   line-height: 1.2;
@@ -2257,9 +1780,9 @@
   color: var(--sa-ink-soft);
 }
 
-/* The unit price, as a chip rather than a line of text -- it is a label on
-   the goods, not a sentence, and pulling it out of the flow is what lets
-   the name and the buy keys sit next to each other. */
+/* The unit price, as a chip rather than a line of text -- it is a label on the goods, not a
+   sentence, and pulling it out of the flow is what lets the name and the buy keys sit next to each
+   other. */
 .sa-store-card .sa-stock-yield {
   align-self: flex-start;
   margin: 6px 0 8px;
@@ -2305,7 +1828,6 @@
 /* The Buy key, sized for a shelf rather than for the full width of a sheet.
    Its material is the shared primary key's. */
 .sa-store-card .sa-cta {
-  min-height: 42px;
   padding: 8px 14px;
   border-radius: 13px;
   font-size: 14px;
@@ -2314,14 +1836,13 @@
 
 /* The quantity picker and one commit action. Quantity is chosen before buying;
    there is no second "buy max" action competing for room on a phone card. */
-.sa-store-card .sa-buy-qty-row { min-width: 0; gap: 6px; }
+.sa-store-card .sa-buy-qty-row { min-width: 0; }
 
 /* Keep the purchase key compact: the quantity and total are readable at a
    glance, while the card's price chip remains the unit price. */
 .sa-store-card .sa-buy-qty-row .sa-cta {
   display: flex;
   align-items: center;
-  justify-content: center;
   min-width: 0;
   min-height: 42px;
   padding: 6px 8px;
@@ -2334,19 +1855,7 @@
 
 /* ---- a shelf row the farm has not unlocked yet ----------------------- */
 
-/* Stock Ray is holding back, not a half-rendered card.
-   
-   NOT `filter: saturate()` ON THE CARD, which is the obvious way to grey
-   something out and was the first attempt here. It takes the card's own rim
-   down with everything on it, and a locked row stopped looking locked and
-   started looking like a rendering fault. So the card keeps its paint and
-   what steps back is the copy and the art sitting on it. The Locked button
-   unlights itself through the shared `.sa-cta:disabled` rule above, which is
-   where "you cannot press this" is already said in this surface's own voice.
-
-   The hint is deliberately left at full ink. It is the one line telling you
-   what to go and do, and dimming it would fade out the only part of a locked
-   row that is worth showing at all. */
+/* Stock Ray is holding back, not a half-rendered card. */
 .sa-stock-card.is-locked {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1);
 }
@@ -2389,10 +1898,7 @@
 
 /* ---- the equipment rack ---------------------------------------------- */
 
-/* What is currently in hand, above the shelf's one buyable rung. A row rather
-   than a card on purpose: it is a statement of fact, not an offer, and giving
-   it the same card frame as the thing below it made the two read as a choice
-   between two tools. */
+/* What is currently in hand, above the shelf's one buyable rung. */
 .sa-tool-rack {
   display: flex;
   align-items: center;
@@ -2408,10 +1914,8 @@
 .sa-tool-copy { min-width: 0; }
 .sa-tool-copy h3 { margin: 0; font-size: 17px; font-weight: 800; color: var(--sa-ink); }
 
-/* The sprites are square cut-outs with their own transparent margin, so they
-   need no frame of their own -- and no background, or the cut-out stops being
-   one. Sized in CSS rather than trusting the intrinsic 192px, which is twice
-   what either slot wants. */
+/* The sprites are square cut-outs with their own transparent margin, so they need no frame of
+   their own -- and no background, or the cut-out stops being one. */
 .sa-tool-art {
   flex: none;
   width: 72px;
@@ -2424,9 +1928,9 @@
 
 /* ---- Ray ------------------------------------------------------------- */
 
-/* Ray's portrait on the chapter card (stackacres-chapters.tsx): centred and
-   a good deal bigger than the byline above, since this is the one place he is
-   the whole point of the screen rather than a small attribution. */
+/* Ray's portrait on the chapter card (stackacres-chapters.tsx): centred and a good deal bigger
+   than the byline above, since this is the one place he is the whole point of the screen rather
+   than a small attribution. */
 .sa-ray-welcome-portrait {
   width: 128px;
   height: 128px;
@@ -2453,27 +1957,17 @@
   .sa-ray-welcome-portrait { display: none; }
   .sa-theme .htp-modal .htp-body { gap: 10px; padding-bottom: 16px; }
 }
-/* The shared modals scroll when a short screen cannot hold their copy, and
-   nothing says so. The one button stays pinned at the bottom of the scroll,
-   so it is always there to press. */
+/* The shared modals scroll when a short screen cannot hold their copy, and nothing says so. */
 .sa-theme .htp-modal .htp-body > .sa-cta {
   position: sticky;
   bottom: 0;
   z-index: 1;
-  /* The sheet's own paper behind and around it, so whatever scrolls under the
-     pinned button doesn't show through the painted edge (the Greenhouse's
-     material cards did). */
   background-color: var(--sa-paint-fill-open);
   box-shadow: 0 0 0 6px var(--sa-paint-fill-open);
 }
 /* Disabled keys fade elsewhere; a pinned one fading lets the copy under it show
    through, so it keeps full opacity and says "not yet" with the washed-out colour. */
 .sa-theme .htp-modal .htp-body > .sa-cta:disabled { opacity: 1; }
-
-/* The checklist/card grid shell, originally built for the now-deleted Ray's
-   Museum panel and kept because the Greenhouse panel
-   (stackacres-greenhouse-panel.tsx) reuses it for both of its screens -- the
-   build-cost checklist and the six-slot grow grid. */
 .sa-checklist-intro {
   margin: 0 0 4px;
   color: var(--sa-ink-soft);
@@ -2532,11 +2026,7 @@
   letter-spacing: .04em;
 }
 
-/* The Greenhouse panel (stackacres-greenhouse-panel.tsx). Reuses the checklist
-   grid/card shell above (.sa-checklist-items/.sa-checklist-item) for both of
-   its screens -- the build-cost checklist and the six-slot grow grid -- and
-   adds only what those two do not already cover: room for a slot card's own
-   button(s), and a wider column so a two-button empty slot does not clip. */
+/* The Greenhouse panel (stackacres-greenhouse-panel.tsx). */
 .sa-greenhouse-slots {
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
 }
@@ -2568,43 +2058,11 @@
   width: 100%;
 }
 
-/* Ray's welcome, the Greenhouse panel, the Journal and the how-to-play modal
-   render the shared .profile-modal, whose violet-black card belongs to the
-   lobby. Under .sa-theme only it's repainted in the farm's colours; the barn
-   frame itself is in the pieces section at the end of the file. */
+/* Ray's welcome, the Greenhouse panel, the Journal and the how-to-play modal render the shared
+   .profile-modal, whose violet-black card belongs to the lobby. */
 .sa-theme .profile-overlay { background: rgba(52, 34, 18, .6); }
 
-.sa-theme .profile-modal {
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-panel);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
-  color: var(--sa-ink);
-}
-
-.sa-theme .profile-modal-header {
-  border-bottom: 1px solid var(--sa-paint-line-soft);
-  background: var(--sa-paint-fill-quiet);
-  border-radius: calc(var(--sa-r-panel) - 1px) calc(var(--sa-r-panel) - 1px) 0 0;
-}
-
-.sa-theme .profile-modal-header span { color: var(--sa-ink-soft); font-weight: 800; }
-.sa-theme .profile-modal-header h2 { color: var(--sa-ink); font-weight: 800; }
-
-.sa-theme .modal-close {
-  width: var(--sa-tap);
-  height: var(--sa-tap);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-ctl);
-  box-shadow: var(--sa-paint-rim-sm);
-  color: var(--sa-ink);
-}
-
-.sa-theme .modal-close:active {
-  transform: scale(.98);
-  box-shadow: var(--sa-paint-rim-press);
-}
+.sa-theme .profile-modal-header span { font-weight: 800; }
 
 .sa-theme .htp-body { color: var(--sa-ink-soft); }
 .sa-theme .htp-body p,
@@ -2624,10 +2082,6 @@
 .sa-gate-card {
   width: min(100%, 400px);
   padding: 24px 22px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-panel);
-  background: var(--sa-paint-fill);
-  box-shadow: var(--sa-paint-rim), var(--sa-drop-lg);
   text-align: center;
 }
 
@@ -2778,9 +2232,8 @@
 
 /* ---- the orientation gate -------------------------------------------- */
 
-/* A player holding the phone upright should already be looking at the farm:
-   the Homestead's own ground behind a phone that tips onto its side, and the
-   farmer walking across it once it has. One loop, 4.2s: upright, tip, walk, back. */
+/* A player holding the phone upright should already be looking at the farm: the Homestead's own
+   ground behind a phone that tips onto its side, and the farmer walking across it once it has. */
 .sa-rotate {
   position: relative;
   display: grid;
@@ -3192,7 +2645,6 @@
 }
 .sa-save-confirm-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-
 .sa-settings-row {
   display: flex;
   align-items: center;
@@ -3240,25 +2692,13 @@
 .sa-credits p { margin: 0; font-size: 14.5px; line-height: 1.45; color: var(--sa-ink); }
 .sa-credits a { color: var(--sa-lake); font-weight: 800; }
 
-/* Motion in the DOM layer is the toast, the drawer, the sheet and the splash
-   prompt; the map's own motion (animals, the ripe bob) is switched off inside
-   the scene from the same media query. The press states stay: a button that
-   does not move when pressed is a button a player taps twice. */
+/* Motion in the DOM layer is the toast, the drawer, the sheet and the splash prompt; the map's own
+   motion (animals, the ripe bob) is switched off inside the scene from the same media query. */
 /* ---- uncleared land --------------------------------------------------- */
 
-/* Three of the four districts start under wild growth (lib/stackacres/
-   sectors.ts). Everything below is chrome for that state, and all of it obeys
-   one rule the map itself obeys: NOTHING IS GREYED OUT. A locked district is
-   not a control the player is forbidden to press, it is a place they have not
-   been -- so it keeps the full wooden treatment every other sign gets and
-   says its state in words and a small lock, rather than by going flat and
-   dead the way a disabled button does. Greying it out was the first cut and
-   it read as broken art, which is exactly the impression the whole approach
-   exists to avoid. */
+/* Three of the four districts start under wild growth (lib/stackacres/ sectors.ts). */
 
-/* The clearing offer. Ray's counter re-used wholesale -- it is the same
-   surface, and a second sheet shape for the one purchase that is not made at
-   the store would be a new thing to learn for no reason. */
+/* The clearing offer. */
 .sa-clear-kicker {
   display: flex;
   align-items: center;
@@ -3346,10 +2786,9 @@
   text-wrap: pretty;
 }
 
-/* Met lines go leaf, unmet lines stay plain. Colour is carried by the
-   MARK rather than by the row's own text, so an unmet requirement never reads
-   as an error -- it is a thing still to do, and most of them are met in the
-   ordinary course of playing. */
+/* Met lines go leaf, unmet lines stay plain. Colour is carried by the MARK rather than by the
+   row's own text, so an unmet requirement never reads as an error -- it is a thing still to do,
+   and most of them are met in the ordinary course of playing. */
 .sa-clear-req.is-met { background: var(--sa-tint-leaf); }
 
 .sa-clear-req-mark {
@@ -3403,11 +2842,7 @@
   font-variant-numeric: initial;
 }
 
-/* The rung-up moment. Reuses the standing block's shape so it reads as that
-   readout celebrating rather than as a fourth kind of panel, but takes a corn
-   rim and a brighter fill for the few seconds it is up. It clears itself after
-   RUNG_UP_HOLD_MS (TownContractsModal.tsx), so this never has to be dismissed
-   and never becomes furniture. */
+/* The rung-up moment. */
 .sa-rung-up {
   display: flex;
   align-items: center;
@@ -3428,7 +2863,6 @@
 }
 
 .sa-rung-up strong {
-  color: var(--sa-corn);
   font-size: 15px;
   font-weight: 800;
   letter-spacing: -.01em;
@@ -3436,7 +2870,6 @@
 
 .sa-rung-up svg {
   flex: none;
-  color: var(--sa-corn);
 }
 
 @keyframes sa-rung-up-in {
@@ -3487,9 +2920,8 @@
   list-style: none;
 }
 
-/* An offered rung is a notice on the board; the posted one is the notice
-   somebody has actually signed. It gets the corn edge the allowance meter
-   uses -- the marker for "this is the number to plan around". */
+/* An offered rung is a notice on the board; the posted one is the notice somebody has actually
+   signed. */
 .sa-contract {
   padding: 12px;
   border: 2px solid var(--sa-paint-line-soft);
@@ -3536,9 +2968,8 @@
   margin-top: 10px;
 }
 
-/* Fills as the shelf fills, the opposite of the allowance meter next door --
-   and right for the opposite reason. That bar is what is LEFT of the day, so
-   it drains; this is progress toward a thing, so it grows. */
+/* Fills as the shelf fills, the opposite of the allowance meter next door -- and right for the
+   opposite reason. */
 .sa-contract-bar {
   flex: 1;
   height: 14px;
@@ -3600,15 +3031,9 @@
 
 .sa-contract-rewards li.is-gold { background: var(--sa-tint-corn); color: var(--sa-lit-corn); }
 
-/* ---- a delivered contract's own answer --------------------------------
-   Every other Gold payout on this farm is answered in the world, because every
-   other one is earned there -- a harvest tap has a finger position and the
-   scene floats the reward out of it. A contract is settled from inside this
-   sheet with the map hidden behind a scrim, so the effect has to come to the
-   press instead. The burst rises out of the row that was filled and the
-   count-up sits over it; see components/arcade/stackacres/contract-payout.tsx.
-
-   The row is the positioning context, so nothing here escapes the board. */
+/* a delivered contract's own answer  Every other Gold payout on this farm is answered in the
+   world, because every other one is earned there -- a harvest tap has a finger position and the
+   scene floats the reward out of it. */
 .sa-contract { position: relative; }
 
 .sa-contract.is-paid {
@@ -3697,10 +3122,7 @@
 
 /* ---- the Fermenting Vat ------------------------------------------------ */
 
-/* The chamber: what is sealed inside right now, or the empty state. The same
-   quiet fill .sa-contract uses, sealed swapping to the posted-contract's
-   corn ring for the same reason: it is the one state on this sheet with a
-   live Gold number riding on it. */
+/* The chamber: what is sealed inside right now, or the empty state. */
 .sa-vat-chamber {
   margin: 12px 0 0;
   padding: 14px;
@@ -3736,7 +3158,6 @@
 }
 
 .sa-vat-star { color: rgba(247, 241, 230, .3); }
-.sa-vat-star.is-lit { color: var(--sa-corn); }
 
 .sa-vat-countdown {
   display: flex;
@@ -3777,9 +3198,9 @@
 
 .sa-vat-value strong { font-weight: 800; font-variant-numeric: tabular-nums; }
 
-/* The ladder: every tier, always shown, the same "board draws three rungs,
-   only one is live" posture .sa-contracts-board takes -- a player sees the
-   whole payoff curve, not just the rung they are currently on. */
+/* The ladder: every tier, always shown, the same "board draws three rungs, only one is live"
+   posture .sa-contracts-board takes -- a player sees the whole payoff curve, not just the rung
+   they are currently on. */
 .sa-vat-ladder {
   display: flex;
   flex-direction: column;
@@ -3818,7 +3239,6 @@
   display: inline-flex;
   gap: 1px;
   flex: none;
-  color: var(--sa-corn);
 }
 
 .sa-vat-rung-label { flex: 1; }
@@ -3838,14 +3258,11 @@
 .sa-vat-actions { margin-top: 12px; }
 .sa-vat-actions .sa-cta { width: 100%; }
 
-/* ---- the Workshop sheet (WorkshopModal.tsx) ----------------------------
-   The processing track in one sheet: the shelf and the machine cards. Rides the same
-   chrome as the town board (sa-contracts-note, sa-contract-bar) and the
-   supply store's cards (sa-stock-card) rather than growing its own. */
+/* the Workshop sheet (WorkshopModal.tsx)  The processing track in one sheet: the shelf and the
+   machine cards. */
 
-/* Two columns once there is room (a tablet, or a phone on its side): your
-   goods on the left, the machines on the right. In
-   portrait it is one column in that same order. */
+/* Two columns once there is room (a tablet, or a phone on its side): your goods on the left, the
+   machines on the right. */
 .sa-workshop-col { min-width: 0; }
 
 .sa-workshop-empty,
@@ -3946,14 +3363,9 @@
 /* What a machine costs to build, and what the player already has of it.
    Same read as the recipe line above: a short part is the loud one. */
 .sa-build-cost {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 2px 8px;
   margin: 8px 0 0;
   color: var(--sa-ink);
   font-size: 13.5px;
-  font-weight: 800;
 }
 
 .sa-build-where {
@@ -4003,9 +3415,8 @@
   .sa-workshop-machines { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 }
 
-/* A phone on its side is about 390px tall with the sheet taking 92% of it, so
-   everything gives back height: tighter type, shorter keys, less air. The keys
-   keep a 40px+ floor. */
+/* A phone on its side is about 390px tall with the sheet taking 92% of it, so everything gives
+   back height: tighter type, shorter keys, less air. */
 @media (orientation: landscape) and (max-height: 520px) {
   .sa-workshop { padding-bottom: 12px; }
   .sa-workshop .sa-sheet-head { padding-top: 6px; padding-bottom: 6px; }
@@ -4020,12 +3431,6 @@
   .sa-workshop-shelf li { padding-top: 3px; padding-bottom: 3px; }
   .sa-workshop-machines { gap: 8px; }
 }
-
-
-
-
-
-
 
 /* A destructive action's CTA, roof-toned. */
 .sa-cta.is-danger {
@@ -4045,77 +3450,43 @@
   .sa-sheet-scrim { animation: none; }
   .sa-cta,
   .sa-contract-bar > span { transition: none; }
-  /* No spreading ring -- just a brief dot at the tap point, same posture
-     `.sa-toast` takes just above: still says "this was tapped," just not
-     with motion. */
+  /* No spreading ring -- just a brief dot at the tap point, same posture `.sa-toast` takes just
+     above: still says "this was tapped," just not with motion. */
   .sa-splash { animation: none; opacity: .5; }
-  /* The figure still arrives and still says what was paid; it just does not
-     spring in, and the component throws no motes at all (it checks the same
-     query in JS and counts straight to the total). */
+  /* The figure still arrives and still says what was paid; it just does not spring in, and the
+     component throws no motes at all (it checks the same query in JS and counts straight to the
+     total). */
   .sa-contract-ticker { animation: none; }
   /* The gel dock's tokens hold still too. */
   .sa-gel-token,
   .sa-gel-token .sa-ico { animation: none; }
 }
 
-/* ---- the drag-and-drop tools ------------------------------------------
- * A token that floats next to whatever was tapped, with a curved arrow
- * to where it has to be dropped. See stackacres-drag-affordance.tsx. Water
- * is tinted blue and feed is tinted corn, and everything else is shared. */
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+/* the drag-and-drop tools  A token that floats next to whatever was tapped, with a curved arrow to
+   where it has to be dropped. */
 
 /* On a good drop the can tips over the soil and the scoop shakes out over
    the trough, then both fade. */
 
-
-
-
-
-
-
-
-
-
 /* The can's level in the HUD, next to feed. Roof-red once it runs dry. */
 .sa-water.is-empty strong { color: var(--sa-lit-roof); }
 
-/* ---- landscape phones ------------------------------------------------
-   Height is the scarce axis here: at 844x390 every band of chrome above the
-   map comes straight out of the map. The layout is the same fixed column as
-   everywhere else; this block only shrinks what sits over and above it.
-
-   The keys keep their outline and their touch floor, so what gives here is
-   padding, type size and the drawer's own generosity. */
+/* landscape phones  Height is the scarce axis here: at 844x390 every band of chrome above the map
+   comes straight out of the map. */
 @media (orientation: landscape) and (max-height: 520px) {
   .sa-shell { --sa-header-h: 46px; }
   .sa-theme { --sa-tap: 44px; }
 
   .sa-theme .floor-bar { padding-bottom: 6px; }
   .sa-theme .gold-balance.floor-wallet,
-  .sa-music-toggle { min-height: 34px; font-size: 13.5px; }
+  .sa-music-toggle { font-size: 13.5px; }
   .sa-theme .floor-back,
   .sa-theme .htp-trigger { font-size: 13.5px; }
-  .sa-music-toggle { width: 34px; }
 
   .sa-contract-head h3 { font-size: 15px; }
   .sa-contract-req { margin-top: 8px; }
 
-  /* The drawer is the tallest thing on a short landscape phone. It gives back
-     padding rather than width: a narrower drawer wraps every buy button onto
-     two lines, which costs more height than the padding saved. */
+  /* The drawer is the tallest thing on a short landscape phone. */
   .sa-panel-section { margin: 10px 12px 0; padding-top: 10px; }
 
   .sa-toast { font-size: 17px; padding: 7px 17px; }
@@ -4128,27 +3499,15 @@
 .sa-energy {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 0 11px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  color: var(--sa-ink);
   font-family: var(--sa-font);
   font-size: 15px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
-/* The farm clock: a read-only glass pill under the right end of the top bar,
-   sun by day and moon by night. The bar itself has no room left on a narrow
-   landscape phone. Taps go through it to the map. Under the header (z-index
-   2) so the More drawer still opens over it. The minimum width keeps
-   "6:00 AM" and "12:50 PM" about the same size. */
+/* The farm clock: a read-only glass pill under the right end of the top bar, sun by day and moon
+   by night. */
 .sa-clock {
-  position: absolute;
   top: calc(var(--sa-header-h) + 4px);
   right: max(10px, var(--safe-right));
   z-index: 1;
@@ -4158,19 +3517,7 @@
   align-items: center;
   justify-content: center;
   gap: 5px;
-  min-width: 96px;
-  min-height: 38px;
-  padding: 0 10px;
-  border: 1px solid var(--sa-glass-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-glass-fill-open);
-  -webkit-backdrop-filter: var(--sa-glass-blur-ctl);
-  backdrop-filter: var(--sa-glass-blur-ctl);
-  box-shadow: var(--sa-glass-rim-sm), var(--sa-drop);
   color: var(--sa-ink);
-  font-family: var(--sa-font);
-  font-size: 14px;
-  font-weight: 800;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -4183,12 +3530,6 @@
 
 /* The bed's card: only the pin turns night blue. */
 .sa-sleep-dialogue .sa-monk-dialogue-pin { background: #3d4a86; }
-
-/* ---- the player's house: the kitchen -----------------------------------
- * Rides the barn store's popup (`.sa-store-scrim`/`.sa-store-card`), so the
- * rules here are only what the kitchen adds: an energy pill in the head, and
- * each tab's contents laid out as a grid of cards across the width of a
- * phone held sideways rather than one long column. */
 .sa-house-mark {
   flex: none;
   color: var(--sa-ink);
@@ -4201,7 +3542,6 @@
   border-radius: var(--sa-r-chip);
   background: var(--sa-paint-fill-quiet);
   color: var(--sa-ink-soft);
-  font-size: 12.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -4353,10 +3693,9 @@
   font-weight: 700;
 }
 
-/* ---- a character's card on a phone held sideways ------------------------
- * The card itself never scrolls (that would clip the name tab riding its top
- * edge); Ivy's gift picker scrolls on its own and lays its items two across
- * instead of in one tall column. */
+/* a character's card on a phone held sideways  The card itself never scrolls (that would clip the
+   name tab riding its top edge); Ivy's gift picker scrolls on its own and lays its items two
+   across instead of in one tall column. */
 @media (orientation: landscape) and (max-height: 520px) {
   .sa-gift-dialogue-items {
     display: grid;
@@ -4374,20 +3713,8 @@
 
 .sa-place-tag {
   position: fixed;
-  top: 14px;
   left: 50%;
   z-index: 30;
-  padding: 6px 16px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  color: var(--sa-ink);
-  font-family: var(--sa-font);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   white-space: nowrap;
   pointer-events: none;
   transform: translateX(-50%);
@@ -4472,13 +3799,11 @@
   gap: 4px;
   cursor: pointer;
 }
-/* Building on the Far Field (empire-build.tsx): the contextual bar you place
-   with and the tray of buildings. The entry point lives in the bag so the map
-   stays clear when the player is doing something else. */
+/* Building on the Far Field (empire-build.tsx): the contextual bar you place with and the tray of
+   buildings. */
 .sa-build-bar {
   position: fixed;
   left: 50%;
-  bottom: calc(14px + env(safe-area-inset-bottom, 0px));
   z-index: 40;
   transform: translateX(-50%);
 }
@@ -4487,7 +3812,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  width: min(520px, calc(100vw - 32px));
   padding: 0 2px;
   border: 10px solid transparent;
   border-image: var(--sa-9-panel) 5 fill / 10px stretch;
@@ -4553,7 +3877,7 @@
 .sa-grocery-said { margin: 6px 0 0; font-size: 13px; font-weight: 800; }
 .sa-grocery-said.is-good { color: var(--sa-sprout-3); }
 .sa-grocery-said.is-bad { color: var(--sa-ember); }
-.sa-grocery-foot { margin: 2px 0 0; color: var(--sa-ink-soft); font-size: 12px; text-align: center; }
+.sa-grocery-foot { margin: 2px 0 0; font-size: 12px; text-align: center; }
 .sa-grocery-kicker {
   margin: 0 0 4px;
   color: var(--sa-barn);
@@ -4580,7 +3904,7 @@
   line-height: 1;
 }
 .sa-grocery-till-amount .sa-px { width: 28px; height: 28px; }
-.sa-grocery-till-split { margin: 0 0 6px; color: var(--sa-ink-soft); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sa-grocery-till-split { margin: 0 0 6px; font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .sa-grocery-bar {
   position: relative;
   width: 100%;
@@ -4755,10 +4079,7 @@
 .sa-journal-foot { margin: 6px 0 0; font-size: 11px; color: var(--sa-ink-soft); }
 .sa-journal-callers { display: grid; gap: 3px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; }
 .sa-journal-callers > li.is-ready { color: var(--sa-ink); font-weight: 700; }
-/* The board. Same two-column tick-then-text grid as .sa-journal-reach, so a
-   finished line reads the same way a finished flag does; the meter inside
-   each line is a plain block rather than a grid child, which is why it needs
-   no column span of its own. */
+/* The board. */
 .sa-journal-board { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .sa-journal-board > li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; opacity: 0.78; }
 .sa-journal-board > li.is-done { opacity: 1; }
@@ -4776,7 +4097,7 @@
   color: var(--sa-ink-soft); background: transparent; border: 2px solid var(--sa-trim-2); border-radius: 8px; cursor: pointer;
 }
 .sa-journal-tab.is-on { color: var(--sa-ink); background: var(--sa-paint-fill-ctl); border-color: var(--sa-ink); }
-.sa-journal-tab-dot { position: absolute; top: 3px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--sa-sprout-3); }
+.sa-journal-tab-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; }
 .sa-journal-panel { display: grid; gap: 12px; }
 .sa-journal-order {
   display: grid; gap: 4px; padding: 10px 12px; border: 2px solid var(--sa-ink); border-radius: 10px; background: var(--sa-paint-fill-ctl);
@@ -4819,19 +4140,12 @@
 .sa-journal-meter {
   grid-column: 1 / -1;
   display: block;
-  height: 3px;
-  border-radius: 2px;
-  background: rgba(0, 0, 0, 0.3);
   overflow: hidden;
 }
-.sa-journal-meter > span { display: block; height: 100%; background: var(--sa-ink-soft); }
-.sa-journal-waiting > li.is-ready .sa-journal-meter > span { background: var(--sa-ink); }
+.sa-journal-meter > span { display: block; height: 100%; }
 .sa-journal-costs > span { display: inline-flex; align-items: center; gap: 3px; }
 
-/* One scroller, and it is the modal's. The goals sheet this replaced was a
-   single list, so giving that list its own max-height was harmless; the
-   Journal is three blocks inside the same modal, and a scroller per block
-   leaves the player dragging one pane past another. */
+/* One scroller, and it is the modal's. */
 .sa-journal,
 .sa-journal .sa-goals-list { max-height: none; overflow: visible; }
 
@@ -4850,9 +4164,8 @@
 /* ---------------------------------------------------------------------- */
 /* ---- barn paint: the 9-slice pieces --------------------------------- */
 /* ---------------------------------------------------------------------- */
-/* Each piece is a small PNG shown at 2x through border-image, so its pixels
-   line up with the map's. `fill` paints the middle, so there's no separate
-   background. Pressed pieces swap to their -down image. */
+/* Each piece is a small PNG shown at 2x through border-image, so its pixels line up with the
+   map's. */
 
 /* Tags on the top bar: whitewash with an ink outline, readable over grass,
    dirt and roofs alike. */
@@ -4861,7 +4174,6 @@
 .sa-theme .gold-balance.floor-wallet,
 .sa-energy,
 .sa-music-toggle {
-  min-height: 44px;
   border: 10px solid transparent;
   border-image: var(--sa-9-chip) 5 fill / 10px stretch;
   border-radius: 0;
@@ -4874,7 +4186,7 @@
 .sa-theme .htp-trigger,
 .sa-theme .gold-balance.floor-wallet,
 .sa-energy { padding: 0 4px 2px; }
-.sa-music-toggle { width: 44px; padding: 0 0 2px; }
+.sa-music-toggle { padding: 0 0 2px; }
 .sa-theme .floor-back:active,
 .sa-theme .htp-trigger:active,
 .sa-music-toggle:active {
@@ -4996,14 +4308,12 @@
 
 /* Store shelves: whitewash tabs, the open one in barn red. */
 .sa-store-tabs {
-  gap: 6px;
   margin: 8px 4px 0;
   padding: 0;
   border: 0;
   background: none;
 }
 .sa-store-tab {
-  min-height: 40px;
   border: 10px solid transparent;
   border-image: var(--sa-9-tab) 5 fill / 10px stretch;
   border-radius: 0;
@@ -5145,10 +4455,7 @@
 
 .sa-guide-row-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; font-size: 13.5px; }
 .sa-guide-row-text small { font-size: 12px; font-weight: 700; color: var(--sa-ink-soft); }
-/* ---- the barn: who lives here -------------------------------------------
-   The HUD badge and the panel behind it. Every colour is the barn-paint
-   palette above; nothing here reaches for a shared token. The badge only
-   ever shows when there are animals, so it has no empty state.            */
+/* the barn: who lives here  The HUD badge and the panel behind it. */
 
 .sa-barn-list {
   display: flex;
@@ -5302,9 +4609,8 @@
   cursor: default;
 }
 
-/* Landscape phones: the three-column row has nowhere to go at this height,
-   so the state line folds under the name and the button keeps its own
-   column. */
+/* Landscape phones: the three-column row has nowhere to go at this height, so the state line folds
+   under the name and the button keeps its own column. */
 @media (max-height: 500px) {
   .sa-barn-list { max-height: 40vh; }
   .sa-barn-card { grid-template-columns: minmax(0, 1fr) auto; }
@@ -5317,13 +4623,7 @@
 .sa-barn .sa-sheet-head { flex-wrap: wrap; }
 .sa-barn .sa-sheet-head-keys { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
 
-/* ---- the HUD grid ------------------------------------------------------
-   One spacing rule for everything pinned over the map. Every box sits the same
-   distance in from its screen edge, every tag and belt slot is one height, and
-   the gap between neighbours is one size. The belt starts one gap under the
-   top row, the Next card starts at the same line, and the stick and Use key
-   share the bottom line. Earlier sections still own colours and art; this one
-   owns where things sit and how big they are. */
+/* the HUD grid  One spacing rule for everything pinned over the map. */
 .sa-shell {
   --hud-edge: 10px;
   --hud-gap: 6px;
@@ -5381,28 +4681,16 @@
 }
 
 /* The seed wheel opens beside the pouch, the fourth slot. */
-.sa-seed-wheel {
-  top: calc(var(--hud-below-top) + 3 * (var(--hud-u) + var(--hud-gap)));
-  left: calc(var(--hud-left) + var(--hud-u) + var(--hud-gap));
-}
 
 /* The bag opens beside its slot, the fifth. One tool to a row, named and priced in words. */
 .sa-bag {
   position: absolute;
-  top: calc(var(--hud-below-top) + 4 * (var(--hud-u) + var(--hud-gap)));
-  left: calc(var(--hud-left) + var(--hud-u) + var(--hud-gap));
   z-index: 4;
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: min(250px, calc(100vw - var(--hud-left) - var(--hud-u) - var(--hud-gap) - var(--hud-right)));
   max-height: calc(100dvh - var(--hud-below-top) - 4 * (var(--hud-u) + var(--hud-gap)) - var(--hud-bottom));
   overflow-y: auto;
-  padding: 6px 30px 6px 6px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
   animation: sa-gel-in 240ms var(--sa-bounce) backwards;
   --sa-gel-rise: -12px;
 }
@@ -5423,10 +4711,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: var(--hud-u);
   padding: 4px 8px;
   border: 2px solid transparent;
-  border-radius: var(--sa-r-chip);
   background: none;
   color: var(--sa-ink);
   font-family: var(--sa-font);
@@ -5456,9 +4742,8 @@
   .sa-play-screen::after { transition: none; }
 }
 
-/* The wardrobe (wardrobe-sheet.tsx): the store's card, with the farmer on a
-   stage to the left and the picker to the right. Landscape phone first, so
-   the two sit side by side. Tap targets are big for young hands. */
+/* The wardrobe (wardrobe-sheet.tsx): the store's card, with the farmer on a stage to the left and
+   the picker to the right. */
 .sa-wardrobe-card { width: min(100% - 32px, 820px); }
 .sa-wardrobe-body {
   display: grid;
@@ -5726,9 +5011,7 @@
 .sa-journal-foot-actions { display: flex; flex-wrap: wrap; gap: 0 18px; }
 .sa-journal-replay { margin-top: 12px; min-height: 40px; background: none; border: 0; color: inherit; text-decoration: underline; opacity: 0.85; }
 
-/* The speech box every character talks in (stackacres-speech.tsx). Its frame, portrait inset and name tab are
-   LimeZu Modern UI pieces cut at twice size (art/stackacres-td/portraits/speech_box.py); --sa-px is one art pixel,
-   so the frame and the portrait always share a pixel size. */
+/* The speech box every character talks in (stackacres-speech.tsx). */
 .sa-speech {
   --sa-px: 2px;
   position: relative;
@@ -5860,8 +5143,8 @@
 }
 .sa-dock .sa-gift-dialogue-items { max-height: 30dvh; overflow-y: auto; }
 
-/* A townsperson's card is a slim strip, so the people on the map stay in view while they talk: a small portrait,
-   the line, and what the farmer can do stacked on the right. One art pixel is 1px here at every screen size. */
+/* A townsperson's card is a slim strip, so the people on the map stay in view while they talk: a
+   small portrait, the line, and what the farmer can do stacked on the right. */
 .sa-dock-card,
 .sa-dock-card .sa-speech { --sa-px: 1px; }
 .sa-dock-card {
@@ -5885,8 +5168,8 @@
 }
 .sa-dock-card .sa-dock-choice { min-height: 28px; font-size: 13px; white-space: nowrap; }
 
-/* Someone starts talking: their card pops up with a warm glow, and a band of light sweeps across it. A dock card
-   sweeps again on every new line (.sa-dock-shine is keyed by the line). */
+/* Someone starts talking: their card pops up with a warm glow, and a band of light sweeps across
+   it. */
 .sa-dock-card,
 .sa-dock .sa-gift-dialogue-card,
 .sa-dock .sa-story-dialogue-card {

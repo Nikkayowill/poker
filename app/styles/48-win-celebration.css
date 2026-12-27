@@ -1,13 +1,6 @@
 /* components/celebration/win-celebration.tsx -- a canvas-drawn particle orb
-   (lib/celebration/win-orb.ts) swarms together over the result panel, holds,
-   then splits into coins that fly to the header's Gold badge. No text of its
-   own: every caller already states the win in its own copy right where this
-   plays (action-bar.tsx's "You won the match!", cribbage's "You win", each
-   arcade game's own result label), and an earlier version centred its own
-   "You win! +N" over that same spot, which read as one payout overlapping
-   another. Fixed-position and self-contained, so it doesn't need the
-   caller's layout -- it plays over Ante Up's result panel and the PvP duel
-   shell's alike without either needing a positioned ancestor. */
+   (lib/celebration/win-orb.ts) swarms together over the result panel, holds, then splits into
+   coins that fly to the header's Gold badge. */
 
 .win-celebration {
   position: fixed;

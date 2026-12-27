@@ -1,10 +1,8 @@
 /* Narrow and short viewports. ORDER MATTERS: these override everything above. */
 
 @media (max-width: 600px) {
-  /* The header's own height, and with it .lobby's and .account-entry-page's,
-     all move together now -- they read it from here rather than each carrying
-     a literal 68px. The header's height/padding-top rule in 02-app-shell.css
-     still adds var(--safe-top) on top of this. */
+  /* The header's own height, and with it .lobby's and .account-entry-page's, all move together now
+     -- they read it from here rather than each carrying a literal 68px. */
   :root { --lobby-header-h: 68px; }
   .lobby-header {
     padding: 0 18px;
@@ -12,39 +10,10 @@
     padding-left: max(18px, var(--safe-left));
     padding-right: max(18px, var(--safe-right));
   }
-  /* Nothing to hide here any more: both headers are the mark alone, so the
-     wordmark and its tagline can no longer wrap to two lines and shove the
-     Gold badge and avatar off the right edge -- which is what these rules
-     existed to prevent, measured on a real render at 390px. */
   .lobby {
     width: calc(100% - 24px);
-    /* 18px of gutter above the home indicator instead of 32. The inset is
-       already the OS's own clearance; adding a desktop-sized margin on top of
-       it left a visibly empty band under the last tile at the end of the
-       scroll -- space a phone does not have to spare. */
     padding: 24px 0 calc(18px + var(--safe-bottom));
   }
-
-  /* Two columns on a phone, not one.
-   *
-   * Every small tile ran the full width with its label on the bottom-left and
-   * its artwork bottom-right, which on a 390px screen is a 116px-tall band
-   * that is mostly empty in the middle -- five of them stacked, so the hub
-   * was a long scroll of near-empty cards. Two up is both denser and the
-   * shape a phone actually expects; it is also the same layout the desktop
-   * already uses, just narrower.
-   *
-   * The spans are what keep every cell filled, exactly as at 1024px:
-   *
-   *   [        Texas Hold'em         ]
-   *   [ private  ][      gold        ]
-   *   [        arcade x2             ]
-   *   [ collect' ][   leaderboard    ]
-   *   [        friends x2            ]
-   *   [        room code x2          ]
-   *
-   * Placement is DOM order (see components/lobby/lobby.tsx), so moving a
-   * panel in the source moves it here too. */
   .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .hub-tile-arcade,
   .hub-tile-friends,
@@ -54,15 +23,7 @@
   .hub-tile-body strong { font-size: 15.5px; }
   .hub-tile-body small { font-size: 11px; line-height: 1.35; }
 
-  /* Art in the BOTTOM corner, label along the top -- they must not share a
-     line. On the full-width tile the two sat side by side with 330px between
-     them; at half that the chips landed straight across "Open a room, share
-     the code", and the fix here was to put the art in the corner the text was
-     not in. When the base rule flipped the label from the bottom to the top,
-     this had to flip with it in the same commit -- art top-right against a
-     label that now also starts at the top reproduced the exact collision,
-     which is what a render caught. The scrim runs top-left to bottom-right
-     and agrees with this; if either moves, both move. */
+  /* Art in the BOTTOM corner, label along the top -- they must not share a line. */
   .hub-tile-private,
   .hub-tile-strike,
   .hub-tile-gold,
@@ -73,62 +34,25 @@
   .hub-tile-private { background-size: auto, auto, 52px, auto; }
   .hub-tile-strike { background-size: auto, auto, 46px, auto; }
   .hub-tile-gold { background-size: auto, auto, 58px, auto; }
-  /* The avatar crop is a face, so it is anchored so the chin clears the edge
-     rather than being inset like the chip renders -- a face cropped at the
-     chin reads as a mistake in a way a chip cut off at the edge does not. */
+  /* The avatar crop is a face, so it is anchored so the chin clears the edge rather than being inset
+     like the chip renders -- a face cropped at the chin reads as a mistake in a way a chip cut off
+     at the edge does not. */
   .hub-tile-collection { background-size: auto, auto, 56px, auto; background-position: center, center, right 8px bottom -4px, center; }
   .hub-tile-leaderboard { background-size: auto, auto, 50px, auto; }
-  /* The hero's table is a 2:1 object on a 390px-wide tile, so at the desktop
-     78% it reached back under "POKER · NO-LIMIT HOLD'EM". Smaller, and bled
-     further off the right edge: the label owns the left two thirds. */
+  /* The hero's table is a 2:1 object on a 390px-wide tile, so at the desktop 78% it reached back
+     under "POKER · NO-LIMIT HOLD'EM". */
   .hub-tile-play {
     background-size: auto, auto, auto 56%, auto;
     background-position: center, center, right -30px center, center;
   }
-  /* This whole block through .entry-footer below was re-tuned 2026-08-29 by
-     Kayo directly, dragging real sliders against the real rendered page on
-     an iPhone 14-sized viewport (390x844) rather than guessed -- every
-     number below is the exact value he landed on, not an approximation.
-     Older comments on individual rules describe the PRIOR tuning pass and
-     are kept for the reasoning that's still load-bearing (why a graze
-     exists, why the footer eats fixed space), not because the numbers in
-     them are still current -- re-derive from a real render again before
-     trusting an old comment's specific px value over the rule beneath it. */
   .account-entry-page {
     width: 100%;
-    /* 124px, up from an earlier 104px (Kayo's call, 2026-08-29 follow-up: the
-       whole block still read too high against a real phone). A first pass at
-       154px pushed too far the other way: on a real *short* notched phone
-       (375x667, ~47px inset -- iPhone SE-class height with a taller phone's
-       inset) it turned a pre-existing 3px scroll into 47px. 124px was
-       measured against both ends: the 844-tall target render still gets a
-       clearly visible push down with no scroll, and the 667-tall/47px-inset
-       case only grows that pre-existing 3px scroll to ~17px, not something
-       new. Re-check both renders before pushing this further. */
-    /* 22px flat, where this was `40px + safe-bottom` while .entry-footer
-       floated over the page. The footer sits in flow now and brings its own
-       ~52px at this breakpoint (its padding-top drops to 6px below, plus a
-       12px row, plus the 34px capped safe-area strip), so the space under
-       the card is the same 74px it was tuned to. Move the two together. */
     padding: calc(198px + var(--safe-top)) 14px 22px;
   }
-  /* No card padding to restate -- the form stands on the page now. The
-     headline still steps down: at clamp(32px...) over a star field it was
-     the one line wide enough to reach both edges of a 390px screen. */
+  /* No card padding to restate -- the form stands on the page now. */
   .account-entry-card h1 { font-size: 25px; }
   .account-entry-card > .entry-head > p:not(.account-entry-status) { font-size: 13px; }
-  /* Re-tuned graze for this width's own page padding -- see the base rule's
-     note in 04-lobby.css. The 30px was the actual reported bug: on a real
-     phone (not a render with no status-bar inset simulated) it put the
-     cast's heads inside the safe area, grazing the status bar/battery icon
-     -- + var(--safe-top) is the same fix as the base rule's, so both
-     breakpoints clear real device chrome. Moved 30px -> 40px alongside the
-     page padding's own 104px -> 124px bump just above, at roughly half the
-     delta on purpose: the card is centred on the space *below* this padding
-     (`margin: auto 0`), which only moves it down by half of any padding-top
-     increase, so the hero -- absolutely positioned, no auto-margin involved
-     -- needs a matching half-sized delta to keep grazing the wordmark
-     rather than drifting away from it. */
+  /* Re-tuned graze for this width's own page padding -- see the base rule's note in 04-lobby.css. */
   .entry-hero { top: calc(40px + var(--safe-top)); width: 371px; }
   .entry-logo { width: 340px; margin-bottom: 3px; }
   .account-entry-actions { margin-top: 8px; }
@@ -140,28 +64,15 @@
   .account-email-toggle { padding-left: 12px; padding-right: 12px; }
   .entry-footer { padding-top: 6px; }
 
-  /* The hub's head, tightened. On the landing page the huge display line is
-     the whole point; on the hub it is a signpost above the thing you came to
-     tap, and at clamp(38px…) plus the name field that used to sit under it,
-     it ate 162px of an 844px screen before the first tile. The field has
-     since moved into the buy-in modal; the pairing is intact, one size
-     down. */
+  /* The hub's head, tightened. */
   .hub-head { margin-bottom: 20px; }
   .hub-head .lobby-kicker { margin-bottom: 10px; }
   .hub-head h1 { font-size: 32px; }
-
-  /* The first-run strip is the one thing above the tiles on a phone, so it
-     pays for its own height: a size down on the body copy and tighter
-     padding, but the counter and the dashes stay -- they are what make it
-     read as three steps rather than an advert. */
   .first-run { padding: 14px 15px 12px; }
   .first-run-body { font-size: 15px; }
   .first-run-actions { margin-top: 12px; }
   .floor-head p { font-size: 14px; }
-  /* Height via the token, so 05-game-header.css can keep adding the top inset
-     to it. Setting `height` here directly is what used to leave the in-game
-     HUD -- pot, blinds, Leave -- drawn underneath a standalone iPhone's
-     status bar while the lobby header beside it cleared fine. */
+  /* Height via the token, so 05-game-header.css can keep adding the top inset to it. */
   :root { --game-header-h: 56px; }
   .game-header {
     padding: 0 12px;
@@ -170,10 +81,8 @@
     padding-right: max(12px, var(--safe-right));
   }
   .leave-button { padding: 7px; font-size: 9px; }
-  /* However much still doesn't fit -- the exact count varies by auth state
-     and whether a seat is claimed -- scrolls instead of clipping or
-     overlapping the wordmark beside it. Nothing here is ever literally
-     unreachable, just occasionally a swipe away. */
+  /* However much still doesn't fit -- the exact count varies by auth state and whether a seat is
+     claimed -- scrolls instead of clipping or overlapping the wordmark beside it. */
   .header-actions, .game-header-actions {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -183,35 +92,18 @@
   }
   .header-actions::-webkit-scrollbar, .game-header-actions::-webkit-scrollbar { display: none; }
   .header-actions > *, .game-header-actions > * { flex-shrink: 0; }
-  /* The 122px desktop offset clears a one-row action bar; on mobile, a
-     decision with the raise slider expanded is taller than that and the
-     toast lands on top of Fold/Call instead of above them. */
+  /* The 122px desktop offset clears a one-row action bar; on mobile, a decision with the raise
+     slider expanded is taller than that and the toast lands on top of Fold/Call instead of above
+     them. */
   .timeout-toast { bottom: 250px; }
   .table-area {
     padding: 4px 4px 0;
     padding-left: max(4px, var(--safe-left));
     padding-right: max(4px, var(--safe-right));
   }
-  /* The band is 38px and the seat below it grows by about 12px when the turn
-     clock mounts its ring. Trimming the padding here buys back the margin
-     that variance needs, rather than sizing to the seat's quiet state and
-     colliding the moment it is someone's turn. */
+  /* The band is 38px and the seat below it grows by about 12px when the turn clock mounts its ring. */
   .table-hud { padding-top: 2px; }
-  /* Two entries on a phone, at a size meant to be read rather than sensed.
-     This is the only running account of the hand now that the per-seat
-     status pills are gone, so 8px single-line -- which is what it was -- is
-     no longer a trade worth making.
-
-     The width is the hard constraint, and it is measured, not chosen:
-     at 390px the top seat's box begins at x=147 and the feed starts at
-     x=12, so anything wider than about 135px reaches into it. tests/e2e/
-     table-feed.spec.ts holds that line. 33vw leaves ~6px of margin.
-
-     Which is why these wrap instead of ellipsing. In a column this narrow
-     a single nowrap line would truncate nearly every message -- "Fenwick
-     raises to…" is not an account of anything -- so each entry gets up to
-     two wrapped lines and grows downward into the empty corner above the
-     left seat, which does not start until y=200. */
+  /* Two entries on a phone, at a size meant to be read rather than sensed. */
   .table-feed {
     font-size: 12px;
     max-width: 33vw;
@@ -231,13 +123,6 @@
   .game-shell { --action-bar-height: 68px; --foreground-allowance: 100px; }
   .poker-table-wrap {
     width: min(calc(100% - 6px), var(--table-height-cap));
-    /* A portrait phone gets the tall plate, so the box turns tall with it.
-       Not the artwork's own 0.497 -- that is nearly twice as tall as it is
-       wide and, once the header and action bar take their share, leaves the
-       table too narrow to seat anyone. 0.62 keeps the oval unmistakably
-       vertical while still reaching most of the screen's width.
-       lib/game/table-geometry.ts switches the seat ring to its portrait
-       radii off the measured box, so the ring follows this automatically. */
     --table-aspect: 0.62;
   }
   /* Same reasoning as the desktop inset: the band left around the plate is
@@ -246,46 +131,21 @@
     inset: 9% 7%;
     background-image: url("/pokertable/table-mobile.webp");
   }
-  /* The board, grown into the room the bigger table left behind. Five cards
-     plus their gaps come to 246px inside a 323px felt at 390 wide, so this is
-     width the board had and was not using. The indices scale themselves now
-     (container units in 07-cards.css), so a bigger card is a proportionally
-     bigger rank rather than the same fixed glyph on more white. */
+  /* The board, grown into the room the bigger table left behind. */
   .playing-card { width: clamp(44px, 12vw, 54px); }
   .card-large { width: clamp(56px, 16vw, 68px); }
   .card-small { width: clamp(28px, 7.6vw, 36px); }
   .community-cards {
     gap: 3px;
   }
-  /* Lifted on a narrow table, where the ring is proportionally larger and
-     the seats either side of the near edge otherwise sit across the bottom
-     row of the board. Verified: removing this puts two figures over it.
-     Was `.community-cards { top: 47% }` before the pot amount joined it in
-     .board-stack -- same coordinate, now shared by both. */
+  /* Lifted on a narrow table, where the ring is proportionally larger and the seats either side of
+     the near edge otherwise sit across the bottom row of the board. */
   .board-stack {
     top: 47%;
   }
-  /* --deck-y has no mobile override elsewhere, and 06-table.css's own value
-     changed (33%, up from 26%) to match a corrected crop on
-     table-desktop.webp -- desktop only. table-mobile.webp was never
-     recropped and wasn't part of that bug, so this table's felt is exactly
-     as it was; restating the old value here is what keeps this breakpoint's
-     pot-anchor, chip flights and dealt-card origin untouched by a fix that
-     was never about them. */
   .poker-felt { --deck-y: 26%; }
-  /* The showdown, at a size a phone can actually settle a hand with.
-     Everything below had no mobile rule at all and inherited the desktop
-     values, which are the smallest type in the app: an 11px winner line, a
-     10px hand name and a 9px badge, read at arm's length, deciding whether
-     you just won or what you lost to. This is the one moment on the table
-     where nothing is time-critical, so it can afford the room. */
-  /* Stacked here, not laid out in a row as it is on desktop. At this type
-     size the row ran 179px wide and, being right-aligned in the band, its
-     left edge landed at x=199 -- inside the top seat's box, which begins at
-     x=147. Measured: at the old 11px it cleared, so the collision arrived
-     with the enlargement and had to be paid for somewhere. Stacking spends
-     the height the band has rather than the width it does not, and the
-     result reads as three facts about one hand either way. */
+  /* The showdown, at a size a phone can actually settle a hand with. */
+  /* Stacked here, not laid out in a row as it is on desktop. */
   .hand-result { gap: 4px; max-width: 32vw; }
   .hand-result-line {
     flex-direction: column;
@@ -303,16 +163,7 @@
   .hand-result-amount { font-size: 19px; }
   .hand-result-line i { font-size: 14px; letter-spacing: .02em; }
   .win-amount-float { font-size: 20px; top: -12px; }
-  /* The winner's revealed hole cards, and only theirs. Opponent cards are
-     sized off their seat so they stay in proportion to the figure holding
-     them (08-seat.css); scaling that rule for every seat would enlarge six
-     face-down backs through the whole hand. This lifts the one pair the
-     result is about, once the hand is over and there is nothing left to
-     collide with. The standalone `scale` property, not `transform: scale()`
-     -- 08-seat.css's base rule already carries a translate for the outward
-     side-nudge, and a transform declared here would replace that entirely
-     rather than compose with it. `scale` composes with `transform`
-     independently, which is exactly what growing the pair in place needs. */
+  /* The winner's revealed hole cards, and only theirs. */
   .seat-winner .seat-cards:not(.own-cards) {
     scale: 1.5;
     transform-origin: center;
@@ -323,17 +174,11 @@
   .blind-label span { display: none; }
   .seat-stack { font-size: 9px; }
   .seat-stack strong { font-size: 10px; }
-  /* 08-seat.css split the one shared `--bet-reach` into `--bet-reach-x` /
-     `--bet-reach-y` (a single reach cannot fit a DOM ellipse whose x and y
-     radii aren't proportional to the canvas one's -- see its own note).
-     This portrait tier's ellipse was not part of that regression and has
-     not been re-measured per-axis, so both keep the old flat 106px rather
-     than silently changing behaviour nobody has verified here.
-
-     Doubly a fallback now: the racetrack room (the only live table) is
-     landscape-only and gates portrait behind a rotate prompt, so this
-     breakpoint never actually shows a table. Left as-is rather than
-     deleted -- see app/styles/CLAUDE.md's positioning map. */
+  /* 08-seat.css split the one shared `--bet-reach` into `--bet-reach-x` / `--bet-reach-y` (a single
+     reach cannot fit a DOM ellipse whose x and y radii aren't proportional to the canvas one's --
+     see its own note). Doubly a fallback now: the racetrack room (the only live table) is
+     landscape-only and gates portrait behind a rotate prompt, so this breakpoint never actually
+     shows a table. */
   .table-bet { --bet-reach-x: 106px; --bet-reach-y: 106px; }
       .action-layer { padding: 0 4px 6px; padding-left: max(4px, var(--safe-left)); padding-right: max(4px, var(--safe-right)); }
   .profile-overlay { padding: 0; align-items: end; }
@@ -356,10 +201,6 @@
     max-height: 75svh;
     border-radius: 20px 20px 0 0;
     box-shadow: 0 -20px 60px rgba(0,0,0,.4);
-    /* No longer pinned to the top edge, so the base rule's top inset would
-       just be dead space here; left now matters since the sheet spans full
-       width edge to edge, and bottom gets a floor because this is the form
-       that actually sits over a home-indicator gesture bar. */
     padding-top: 0;
     padding-left: var(--safe-left);
     padding-bottom: max(16px, var(--safe-bottom));
@@ -367,23 +208,13 @@
   @keyframes history-in { from { transform: translateY(100%); } }
 }
 
-/* A phone held sideways for the table view is short, not narrow: the
-   width-keyed breakpoints above don't fire, and without this the top seat
-   and the action bar both run past the viewport edge. */
+/* A phone held sideways for the table view is short, not narrow: the width-keyed breakpoints above
+   don't fire, and without this the top seat and the action bar both run past the viewport edge. */
 @media (max-height: 500px) and (orientation: landscape) {
-  /* Keeps .lobby/.account-entry-page in step with the shorter header -- they
-     were subtracting the desktop 82px here, which is 40px of page hanging off
-     the bottom of a sideways phone. */
+  /* Keeps .lobby/.account-entry-page in step with the shorter header -- they were subtracting the
+     desktop 82px here, which is 40px of page hanging off the bottom of a sideways phone. */
   :root { --lobby-header-h: 42px; --game-header-h: 42px; }
-  /* Both headers derive their height from those tokens plus the top inset
-     (02-app-shell.css), so there is nothing to restate here. A phone in
-     landscape usually reports 0 at the top and its real inset on the sides,
-     which the padding-left/right maxima below and in .table-area absorb. */
   .game-header, .lobby-header { padding-top: var(--safe-top); }
-  /* Same fix as the narrow-portrait breakpoint: a wide phone in landscape is
-     still not wide enough for the wordmark and every header action at once,
-     and without this the Gold badge sits on top of the wordmark instead of
-     beside it. */
   .header-actions, .game-header-actions {
     flex-wrap: nowrap;
     overflow-x: auto;
@@ -397,54 +228,14 @@
     padding-top: 2px;
     padding-bottom: 0;
   }
-  .game-shell { --action-bar-height: 56px; --foreground-allowance: 48px; }
 
-  /* ---------------------------------------------------------------------
-     ASPECT-LOCKED LETTERBOX.
-
-     The shell stops being a viewport-shaped box that every child reacts to
-     and becomes a fixed 844:390 stage -- an iPhone 14 held sideways --
-     centred in whatever the viewport actually is, with the leftover black.
-     A percentage inside a box whose *shape* cannot change resolves to the
-     same relative point on every handset, which is what stops the seats and
-     the HUD drifting between one phone and the next.
-
-     IT IS THE RATIO THAT IS PINNED, NOT THE PIXEL COUNT, and that is a
-     deliberate departure from the brief this implements. `width: 844px` with
-     `max-width: 100vw` does not scale down: `max-width` clamps the box while
-     its contents keep their own sizes, so on anything narrower than 844 the
-     `overflow: hidden` below crops the right-hand seats off instead of
-     shrinking them. Most landscape handsets are narrower than 844 (SE 667,
-     12 mini 812), so that is the common case, not the edge. Locking the
-     ratio and letting both axes shrink together keeps the whole stage on
-     screen at every size and preserves the property the fixed box was for.
-
-     The other way to do this is a fixed 844x390 box under a JS-computed
-     `transform: scale()`, which is what a game engine does. Rejected on two
-     counts: CSS cannot express the scale factor on its own (`calc()` will
-     not divide a length by a length, so there is no pure-CSS
-     `min(100vw/844px, 100dvh/390px)`), and scaling the whole subtree resamples
-     every glyph at a fractional factor. Text on this stage is 8-11px; that is
-     where blur shows first.
-
-     `position: fixed` rather than `absolute` so the stage is measured against
-     the viewport and not against whatever ancestor happens to be positioned.
-     The safe-area tokens still apply inside it -- the stage is centred, so on
-     a notched handset the letterbox bars absorb the insets rather than
-     fighting them. */
+  /* ASPECT-LOCKED LETTERBOX. */
   .game-shell {
     position: fixed;
     top: 50%;
     left: 50%;
     /* 844 / 390 and its reciprocal. Written as decimals because calc() takes
        a number here, not a ratio literal. */
-    /* --browser-chrome-px (components/shell/browser-chrome-width.tsx, 0 on
-       an installed PWA) is a mobile browser's own toolbar height, added back
-       into 100dvh here because this term sizes a WIDTH: without it, a
-       toolbar that only ate vertical room reads as "the screen is narrower"
-       and pillarboxes both sides for no reason tied to the screen's actual
-       width. `height` below stays on plain 100dvh -- the toolbar really is
-       covering that strip and nothing should size itself as if it weren't. */
     width: min(100vw, calc((100dvh + var(--browser-chrome-px)) * 2.1641));
     height: min(100dvh, calc(100vw * 0.46209));
     max-width: 100vw;
@@ -453,47 +244,14 @@
     overflow: hidden;
   }
 
-  /* Measured at 844x390 there are 18px between the top of .table-area and the
-     highest seat, so the band itself is only good for one short pill. The
-     feed used to overlay this corner as a one-line absolute-positioned
-     plate; it now moves into the header instead, beside the logo (see
-     .game-header-feed, 05-game-header.css, and poker-table.tsx's
-     tightLandscape branch) -- there was nowhere over the felt for it that
-     didn't collide with the seat or the stakes pill, and the header had an
-     empty column going to waste right next to it. The band keeps its stakes
-     pill and its own height, untouched. */
+  /* Measured at 844x390 there are 18px between the top of .table-area and the highest seat, so the
+     band itself is only good for one short pill. */
   .table-hud { gap: 10px; padding: 2px 8px 0; }
-  /* The feed no longer renders down here at this tier, so .table-hud-left is
-     empty and space-between would otherwise leave the blinds pinned to the
-     left, directly under the header's own feed. margin-left:auto restores
-     the two-ends layout the band has at every other width. */
   .table-hud .blind-structure { padding: 2px 7px; font-size: 9px; margin-left: auto; }
   .card-large { width: clamp(32px, 7.5vw, 42px); }
 
-  /* FLOATING HUD CONTROLS.
-
-     The action bar stops being a row in the shell's flex column and floats
-     over the felt in the bottom-right corner. On a 390px-tall stage a
-     56px reserved strip plus its margin was a seventh of the screen spent on
-     a band that is empty except when it is your turn; the table gets it back.
-
-     Taking .action-layer out of flow is what actually frees the height --
-     .table-area is `flex: 1`, so it expands into the row the controls
-     vacated. The reserve tokens have to go with it or the table would be
-     sized for a strip that is no longer in the column: --action-bar-height
-     is the term --table-reserve subtracts for exactly this band (06-table.css),
-     and --foreground-allowance reserved room below the felt for the near
-     seat, which is now clipped against the stage edge instead (17-landscape.css).
-
-     Right-hand corner, not centred: the near seat is centred and its cards
-     are the one thing on this stage that must never be covered. The bar is
-     `width: min(950px, 100%)` at every other breakpoint, so it is pinned to
-     `auto` here to stop it spanning the whole stage and re-covering the seat
-     it was moved off. `max-width` keeps it clear of the left flank seats.
-
-     The left inset is deliberately absent -- `right` + `width: auto` lets
-     the bar size to its own buttons, which is what makes it read as floating
-     chrome rather than a bar with a transparent left half. */
+  /* FLOATING HUD CONTROLS. Right-hand corner, not centred: the near seat is centred and its cards
+     are the one thing on this stage that must never be covered. */
   .game-shell { --action-bar-height: 0px; --foreground-allowance: 0px; }
   .action-layer {
     position: absolute;
@@ -501,18 +259,14 @@
     bottom: 12px;
     right: max(16px, var(--safe-right));
     padding: 0;
-    /* The layer is only a positioning shell now, so it must not swallow taps
-       aimed at the felt in the corner it happens to cover. The bar itself
-       takes them back below. */
+    /* The layer is only a positioning shell now, so it must not swallow taps aimed at the felt in the
+       corner it happens to cover. */
     pointer-events: none;
   }
   .action-layer .action-bar {
     width: auto;
     max-width: min(560px, 68vw);
     margin: 0;
-    /* Sized by its content now that it fills no reserved strip. `align-items`
-       comes off the base rule's `stretch`, which would otherwise let the
-       tools column -- empty on most turns -- set the bar's height. */
     height: auto;
     align-items: center;
     pointer-events: auto;
@@ -521,20 +275,8 @@
   .history-drawer { width: min(300px, 82%); }
 }
 
-/* Landscape handsets whose own aspect is narrower than the 844:390 stage, so
-   the letterbox takes real height off the top and bottom.
-
-   The tier exists because THE MEDIA QUERIES ABOVE MEASURE THE VIEWPORT AND
-   THE LAYOUT NOW LIVES ON THE STAGE, and on these phones the two are no
-   longer the same number. An iPhone SE reports 667x375, comfortably outside
-   the 340px tier, but 375 is taller than 667 / 2.1641 -- so the stage is
-   308px and every fixed-pixel piece of chrome is spending 22% more of it
-   than the breakpoint that sized it assumed.
-
-   2/1 rather than the stage's exact 2.1641 ratio: 812x375 comes out at
-   2.1653, which letterboxes by half a pixel and does not want any of this.
-   The threshold sits in the gap between "letterboxes measurably" and
-   "letterboxes at all". */
+/* Landscape handsets whose own aspect is narrower than the 844:390 stage, so the letterbox takes
+   real height off the top and bottom. */
 @media (max-height: 500px) and (orientation: landscape) and (max-aspect-ratio: 2/1) {
   .action-layer .action-bar { padding: 4px 8px; gap: 7px; }
   .action-layer .action-slot-controls { gap: 6px; }
@@ -544,26 +286,8 @@
     border-radius: 9px;
   }
 
-  /* KNOWN RESIDUAL, and it is a device limit rather than an untuned number.
-     At 667x375 the stage is 308px tall and must hold a 42px header, a ring
-     of six seats whose boxes are ~100px each, and a floating control bar.
-     The bar's top-left corner still crosses the lower-right seat's box by
-     3.8px after the compaction above, measured -- down from 22.6px, but not
-     to zero.
-
-     It cannot go to zero by moving anything. The bar cannot clear that seat
-     horizontally: the seat spans x 562-644 and the bar's right edge is
-     pinned 16px off a 667px stage, so any bar wider than 7px overlaps its
-     column. It cannot clear it vertically either: raising the ring is
-     bounded the other way by the header, which the far seat already clears
-     by only 3.8px on this device. Six seats, a header and a floating bar do
-     not simultaneously fit a 308px stage.
-
-     Recorded the way POT_DEPTH_FRACTION and NEAR_SEAT_BET_INSET record
-     their own landscape limits: the trade was measured and chosen, so the
-     next person reads a decision rather than rediscovering a bug. Larger
-     landscape phones -- 844x390 and 812x375, the two this was solved
-     against -- have no overlap at all. */
+  /* KNOWN RESIDUAL, and it is a device limit rather than an untuned number. Six seats, a header and
+     a floating bar do not simultaneously fit a 308px stage. */
 }
 
 /* Older/smaller handsets (e.g. iPhone SE 1st-gen landscape, 568x320) need a
@@ -588,19 +312,8 @@
     animation: none;
   }
   .gold-badge-dot { opacity: 1; }
-  /* Not `animation: none` -- this exists only to be in motion, and turning
-     the motion off leaves it parked instead of gone. Verified with
-     Playwright's reducedMotion emulation on the chip sprays that used to be
-     listed here alongside it: they computed to animation-name none, opacity
-     1, and sat stacked at the middle of the felt for the whole 2.8s between
-     hands. A player who has asked for less motion wants the transient not to
-     fly, not to be littered.
-
-     The chips are the scene's now, and they honour the same preference in
-     the place that can do it properly: ChipLayer.update snaps each chip onto
-     its landing spot instead of sliding it there, so the pot still visibly
-     arrives on the player who won it. Removing them the way this rule
-     removes the muck drift would have removed information, not motion. */
+  /* Not `animation: none` -- this exists only to be in motion, and turning the motion off leaves it
+     parked instead of gone. */
   .muck-drift {
     display: none;
   }

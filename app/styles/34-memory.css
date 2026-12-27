@@ -1,7 +1,4 @@
-/* Memory Match.
- *
- * The shell is .bj-* from 23-blackjack.css. This file is the grid of tiles.
- */
+/* Memory Match. * The shell is .bj-* from 23-blackjack.css. */
 
 .mm-grid {
   display: grid;
@@ -20,10 +17,6 @@
   border-radius: 7px;
   background: none;
   cursor: pointer;
-  /* The turn itself. A short rotate rather than a full 3D flip: the card
-     component is a flat element and a preserve-3d flip would need a second
-     face behind it that does not exist -- the server sends the card only once
-     it is turned, so there is genuinely nothing to put on the back. */
   transition: transform .16s ease, filter .2s ease;
 }
 .mm-tile:hover:not(:disabled) { transform: translateY(-3px); }
@@ -42,9 +35,7 @@
 /* Tapped, waiting on the server to say what the card is. */
 .mm-tile-pending { transform: translateY(-3px); filter: brightness(1.15); }
 
-/* Paired off. Dimmed and ringed rather than removed: the board keeps its shape
-   and the player can still see what they have taken, which is most of how the
-   remaining tiles get located. */
+/* Paired off. */
 .mm-tile-matched {
   filter: saturate(.5) brightness(.78);
 }

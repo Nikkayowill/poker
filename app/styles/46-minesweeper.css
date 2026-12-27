@@ -1,24 +1,4 @@
-/* Ante Up: Minesweeper.
- *
- * After 36-duels.css and 43-ante-up.css: the shell, the wager step, the result
- * block and the difficulty tiles all come from those two, so what is here is
- * the board and the two controls only this game has (the mine counter and the
- * Flag-mode toggle).
- *
- * The one hard problem is fitting a board that is not square. Sudoku is always
- * 9x9, so 33-sudoku.css can size it from width alone; here the grid is 9x9,
- * 9x14 or 10x18, and expert is nearly twice as tall as it is wide. Sizing from
- * width alone would run expert off the bottom of every phone, so the width is
- * derived from the height the viewport can actually spare and then converted
- * through the board's own aspect ratio -- see .ms-grid.
- */
-
 .ms-match {
-  /* Everything below the board (toolbar, hint, "Give up") plus the shell's own
-     header and scoreline. Same reasoning as 33-sudoku.css's 380px: the board is
-     the one element with room to give on a short viewport. The 200px floor is
-     for a rotated phone, where 100dvh collapses and an un-floored calc would
-     shrink the board toward nothing instead of asking for a little scroll. */
   --ms-spare-h: max(200px, calc(100dvh - 300px));
 }
 
@@ -54,9 +34,6 @@
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
-  /* A grid of small tap targets a thumb hits repeatedly, and this game's flag
-     gesture is a deliberate long press -- without this, both platforms read
-     that as a text selection and pop a callout over the board mid-game. */
   user-select: none;
   -webkit-touch-callout: none;
   transition: background .1s ease, transform .1s ease;
@@ -64,13 +41,8 @@
 .ms-cell:focus-visible { outline: 2px solid var(--brand-gold-light); outline-offset: -2px; }
 .ms-cell:disabled { cursor: default; }
 
-/* Covered vs uncovered is the single distinction a player scans, constantly,
-   for the whole game -- so the gap between these two blocks is deliberately
-   much wider than a normal hover/rest pair. A first pass had them 5% apart in
-   the same direction (both lighter than the board) and the board read as one
-   flat grid: you could not see the shape of what you had opened, which is the
-   only thing Minesweeper asks you to look at. They now sit on opposite sides
-   of the board colour -- covers lighter and raised, opened darker and sunk. */
+/* Covered vs uncovered is the single distinction a player scans, constantly, for the whole game --
+   so the gap between these two blocks is deliberately much wider than a normal hover/rest pair. */
 .ms-cell-hidden {
   background: rgba(255, 255, 255, .14);
   box-shadow:
@@ -98,9 +70,8 @@
 .ms-cell-open.ms-cell-7,
 .ms-cell-open.ms-cell-8 { cursor: pointer; }
 
-/* The classic number colours, pulled toward this app's palette so they still
-   read against a dark board. Distinguishable at a glance is the whole job:
-   1s and 2s carry most of the game. */
+/* The classic number colours, pulled toward this app's palette so they still read against a dark
+   board. */
 .ms-cell-1 { color: #6aa9ff; }
 .ms-cell-2 { color: #57c98a; }
 .ms-cell-3 { color: #ff7b7b; }
@@ -112,10 +83,9 @@
 
 .ms-cell-flagged { color: var(--brand-gold-light); }
 
-/* A safe reveal pops in rather than just swapping the covered/open colors
-   instantly. `--ms-reveal-i` (set inline: the cell's position in a cascade's
-   ascending-order opened list) staggers a flood-fill so it ripples outward
-   instead of every square opening in lockstep. */
+/* A safe reveal pops in rather than just swapping the covered/open colors instantly.
+   `--ms-reveal-i` (set inline: the cell's position in a cascade's ascending-order opened list)
+   staggers a flood-fill so it ripples outward instead of every square opening in lockstep. */
 .ms-cell-revealing {
   animation: ms-reveal 260ms ease-out both;
   animation-delay: calc(var(--ms-reveal-i, 0) * 18ms);
@@ -144,10 +114,8 @@
 .ms-cell-mine { color: #ff9b9b; background: rgba(255, 255, 255, .04); }
 .ms-cell-wrong-flag { color: #ff7b7b; background: rgba(220, 70, 70, .16); text-decoration: line-through; }
 
-/* ---- Scoreline ----
- * Three things instead of the duel scoreline's two, so the clock keeps the
- * middle and the counters sit either side of it.
- */
+/* Scoreline  Three things instead of the duel scoreline's two, so the clock keeps the middle and
+   the counters sit either side of it. */
 .ms-scoreline { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ms-scoreline .ante-clock { flex: 1; text-align: center; }
 

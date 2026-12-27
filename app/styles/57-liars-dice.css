@@ -1,13 +1,5 @@
-/* Liar's Dice: only what the board adds.
- *
- * The lobby, match frame and result card come from 36-duels.css. The
- * buttons here wear the same chamfer, lip and sheen as the shared recipes in
- * 55-ante-up-neon.css, restated under .ld-* so this board doesn't lean on
- * classes whose layout rules belong to other screens.
- *
- * Phone upright is the base layout: one column, table on top, controls under
- * it. A short landscape screen puts the controls beside the table instead.
- */
+/* Liar's Dice: only what the board adds. * The lobby, match frame and result card come from
+   36-duels.css. */
 
 .ld {
   display: flex;

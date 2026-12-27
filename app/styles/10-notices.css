@@ -22,9 +22,9 @@
   to { opacity: 1; transform: translate(-50%, 0); }
 }
 
-/* Hand history is an overlay, not a document-flow sidebar: position:fixed
-   guarantees it can never affect the table/action-layer's size regardless of
-   whether it's open, closed, or how much content it holds. */
+/* Hand history is an overlay, not a document-flow sidebar: position:fixed guarantees it can never
+   affect the table/action-layer's size regardless of whether it's open, closed, or how much
+   content it holds. */
 .history-overlay {
   position: fixed;
   inset: 0;
@@ -41,17 +41,9 @@
   width: min(360px, 100%);
   display: flex;
   flex-direction: column;
-  /* No edge line: the drawer already casts a 70px shadow across whatever it
-     slides over, which separates it far better than a 1px rule and is the
-     borderless treatment the rest of the chrome uses. */
   background: #12101c;
   box-shadow: -30px 0 70px rgba(0,0,0,.5);
   animation: history-in .22s ease both;
-  /* Pinned flush to the top/right/bottom edges above, so a notch or a
-     landscape home-indicator sits directly over the close button and the
-     history list otherwise -- unlike the header/action-bar chrome, nothing
-     else in this shell was already absorbing that inset. Zero on any
-     display without one. */
   padding-top: var(--safe-top);
   padding-right: var(--safe-right);
   padding-bottom: var(--safe-bottom);

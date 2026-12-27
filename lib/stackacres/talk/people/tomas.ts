@@ -1,6 +1,5 @@
 import { rainy, type Persona } from "../types";
 
-/** Tomas: lives up the quiet end of the road. Dry, understated, content with nothing happening. */
 export const TOMAS: Persona = {
   asks: { general: "Quiet up your way?", story: "What do you do all day?" },
   hello: {

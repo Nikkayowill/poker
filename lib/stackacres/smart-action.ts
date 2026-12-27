@@ -1,21 +1,6 @@
 /**
- * The Smart Action button: one press does the most useful thing on the square he faces.
- *
- * Priority, first match wins:
- *  1. Interact: someone to talk to, a counter, a shop, a door-like building.
- *  2. Harvest or forage: a ripe crop, a hungry animal, a bush with something on it.
- *  3. The owned tool that fits: dry crop gets the can, a bare bed gets the seed, a tree gets the
- *     axe, a rock gets the pickaxe, open grass gets the hoe.
- *  4. Whatever is pinned in the drawer (fence, sprinkler, cobble, rod, or a tool picked by hand).
- *
- * One exception to the order: taking something down (lifting a bed, a fence piece, a sprinkler, a path
- * piece) is never matched on its own, so a tool he picked by hand and aimed at something built does it
- * ahead of step 3. Without that, a bed could never be lifted while there were seeds in the pouch. For the
- * same reason a fence, sprinkler or path piece picked from the bag goes ahead of step 3: the hoe would
- * otherwise win every square of open grass.
- *
- * It only chooses. What each tool then does, costs and sends is `resolveBeltAction` and the
- * scene's own swing and tap paths, untouched. Pure, so it is tested without React or Phaser.
+ * The Smart Action button: one press does the most useful thing on the square he faces. Taking something down runs
+ * only for a tool he picked by hand; without that a bed could never be lifted with seeds in the pouch.
  */
 
 import {
@@ -28,14 +13,13 @@ import {
   type BeltTool,
 } from "./toolbelt";
 
-/** What the scene found in front of him that is not a bed: a person, a counter, a tree, a rock, a bush. */
 export type SmartWorldTarget =
   | { kind: "interact"; word: string }
   | { kind: "forage" }
   | { kind: "axe" }
   | { kind: "pickaxe" };
 
-export type SmartKind =
+type SmartKind =
   | "interact"
   | "harvest"
   | "forage"
@@ -47,33 +31,24 @@ export type SmartKind =
   | "pinned"
   | "none";
 
-/** Which picture the button draws (components/arcade/stackacres/stackacres-mui-icon.tsx). */
 export type SmartIcon =
   | "hand" | "hoe" | "can" | "pouch" | "fence" | "sprinkler" | "cobble" | "axe" | "pick" | "rod" | "bag"
   | "shop" | "open" | "read" | "talk" | "play" | "build" | "lift" | "sleep" | "search";
 
-export interface SmartPlan {
+interface SmartPlan {
   kind: SmartKind;
-  /** Which of the four priority steps decided it, or null when nothing does. */
   tier: 1 | 2 | 3 | 4 | null;
-  /** The belt tool that does it, or null when the scene's own swing or tap path does. */
   tool: BeltTool | null;
-  /** True when the press goes to the scene (talk, pick a bush, swing) rather than the belt. */
   world: boolean;
-  /** One word, shown on the button. */
   word: string;
   icon: SmartIcon;
 }
 
 export interface SmartInput {
-  /** The non-bed thing in front, or null. */
   world: SmartWorldTarget | null;
-  /** The square in front, read the way the belt reads it. */
   soil: BeltTarget;
   ctx: BeltContext;
-  /** What he chose by hand in the drawer. */
   pinned: BeltTool;
-  /** By the dock, where the rod can cast. */
   nearWater: boolean;
 }
 
@@ -90,8 +65,7 @@ const TOOL_ICON: Readonly<Record<BeltTool, SmartIcon>> = {
   rod: "rod",
 };
 
-/** The picture a prop's one word gets on the button. */
-export function iconForWord(word: string): SmartIcon {
+function iconForWord(word: string): SmartIcon {
   switch (word) {
     case "Shop":
       return "shop";
@@ -116,7 +90,6 @@ export function iconForWord(word: string): SmartIcon {
   }
 }
 
-/** The belt actions that take something down. */
 function isRemoval(action: BeltAction): boolean {
   switch (action.kind) {
     case "arm-lift":
@@ -133,8 +106,7 @@ function isRemoval(action: BeltAction): boolean {
   }
 }
 
-/** One word for what a belt action does. */
-export function actionWord(action: BeltAction): string {
+function actionWord(action: BeltAction): string {
   switch (action.kind) {
     case "collect":
     case "replant":
@@ -179,24 +151,19 @@ const belt = (tool: BeltTool, kind: SmartKind, tier: 2 | 3 | 4, action: BeltActi
 });
 
 export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: SmartInput): SmartPlan {
-  // 1. Someone or something to use.
   if (world?.kind === "interact") {
     return { kind: "interact", tier: 1, tool: null, world: true, word: world.word, icon: iconForWord(world.word) };
   }
 
-  // 2. Harvest and forage. The empty hand is the one that picks and feeds.
   const hand = resolveBeltAction("hand", soil, ctx);
   if (isLiveAction(hand)) return belt("hand", "harvest", 2, hand);
   if (world?.kind === "forage") return { kind: "forage", tier: 2, tool: null, world: true, word: "Pick", icon: "hand" };
 
-  // The exception: something picked by hand from the bag (a fence, a sprinkler, a path) is a decision, so it goes
-  // ahead of the auto-match, and so does any picked tool that takes something built down.
   if (pinned !== "rod") {
     const picked = resolveBeltAction(pinned, soil, ctx);
     if (isRemoval(picked) || (isBagTool(pinned) && isLiveAction(picked))) return belt(pinned, "pinned", 4, picked);
   }
 
-  // 3. The tool that fits. Lifting and taking down are never matched: they only run from the pinned slot.
   const water = resolveBeltAction("can", soil, ctx);
   if (water.kind === "water") return belt("can", "water", 3, water);
   const plant = resolveBeltAction("seeds", soil, ctx);
@@ -206,7 +173,6 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
   const dig = resolveBeltAction("hoe", soil, ctx);
   if (dig.kind === "till" || dig.kind === "deed") return belt("hoe", "dig", 3, dig);
 
-  // 4. What he picked by hand.
   if (pinned === "rod") {
     return nearWater ? { kind: "pinned", tier: 4, tool: "rod", world: false, word: "Cast", icon: "rod" } : NO_PLAN;
   }
@@ -215,19 +181,16 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
   return NO_PLAN;
 }
 
-/** Which belt tools have something to do on this square, for the drawer to list. The rod rides along by the dock. */
 export function liveTools(soil: BeltTarget, ctx: BeltContext, nearWater: boolean): ReadonlySet<BeltTool> {
   const live = new Set<BeltTool>();
   for (const tool of ["hand", "hoe", "can", "seeds", "fence", "sprinkler", "path"] as const) {
     if (isLiveAction(resolveBeltAction(tool, soil, ctx))) live.add(tool);
   }
-  // The hoe stays in the drawer over a bed it could lift, so it can be picked and switched to lifting.
   if (isLiveAction(resolveBeltAction("hoe", soil, { ...ctx, hoeLifts: !ctx.hoeLifts }))) live.add("hoe");
   if (nearWater) live.add("rod");
   return live;
 }
 
-/** The next seed the pouch should sow after `current`, among the ones he has any of; null when there is nothing to cycle to. */
 export function nextSeed<T extends string>(order: readonly T[], held: Readonly<Partial<Record<T, number>>>, current: T | null): T | null {
   const owned = order.filter((crop) => (held[crop] ?? 0) > 0);
   if (owned.length < 2) return null;
@@ -235,7 +198,6 @@ export function nextSeed<T extends string>(order: readonly T[], held: Readonly<P
   return owned[(at + 1) % owned.length];
 }
 
-/** The word a button shows for a prop the farmer stands facing, or null when a tap on it is not something Use does. */
 export function interactWordForTag(tag: string): string | null {
   switch (tag.split(":")[0]) {
     case "home":

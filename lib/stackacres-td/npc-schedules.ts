@@ -1,16 +1,4 @@
-/**
- * Who does what on the farm, and when: the routines npc-routine.ts turns into walks and chores.
- *
- * Ray keeps the place going. He walks in from the east road in the morning, draws water at the well,
- * tends the greenhouse beds, minds his counter in the barn, feeds the hens at noon, picks berries in
- * the afternoon, sits on the porch at dusk and turns in by the east road again at night. Pierre and
- * Ivy work their corner but break at midday and wander for the evening. On day 6 of each week Ray
- * keeps a rest day (Routine.weekly) and Pierre and Ivy go over to the Town Square's market.
- *
- * Every spot is a map point on open ground (npc-schedules.test.ts checks each one against the
- * exported area.json, and that every walk between them can be made). When the Homestead is redrawn,
- * that test says which spots need moving.
- */
+/** Who does what on the farm, and when: the routines npc-routine.ts turns into walks and chores. */
 
 import { greenhousePoint, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { Temperament } from "./npc-mind";
@@ -20,18 +8,12 @@ import { TOWNSFOLK_ROUTINES, TOWNSFOLK_STATIONS, TOWNSFOLK_TEMPERAMENTS, withTow
 const spot = (x: number, y: number, facing: Spot["facing"], chore: Spot["chore"], ms: number, seat?: Spot["seat"]): Spot => ({ x, y, facing, chore, ms, ...(seat ? { seat } : {}) });
 
 const FOUNDING_STATIONS: Record<string, Station> = {
-  // Ray's home used to be in Town Square, off the east road -- gone with that district (2026-09-28,
-  // ../story/travelers.ts's own header). He still turns in for the night by the same road, at the
-  // gate that leads to the Far Field now.
   "ray-home": { area: "homestead", spots: [spot(976, 536, "down", "idle", 60_000)] },
-  // Sunday mornings he sings in the church choir (Kayo's personality board, 2026-12-19): the City chapel's pews.
   "ray-church": { area: "city", spots: [spot(84, 746, "up", "idle", 60_000)] },
   "ray-well": {
     area: "homestead",
     spots: [spot(246, 414, "up", "water", 7000), spot(272, 414, "left", "idle", 3000)],
   },
-  // Behind his counter in the barn, stocking the shelves between customers. The counter walls that
-  // corner off, so he steps round behind it the way a shopkeeper would.
   "ray-counter": {
     area: "barn",
     spots: [spot(312, 84, "down", "idle", 9000), spot(288, 68, "up", "harvest", 4000), spot(344, 68, "up", "harvest", 4000)],
@@ -40,7 +22,6 @@ const FOUNDING_STATIONS: Record<string, Station> = {
     area: "homestead",
     spots: [spot(318, 482, "down", "harvest", 4200), spot(494, 470, "left", "harvest", 4200), spot(326, 458, "down", "idle", 3600)],
   },
-  // The two berry bushes at the yard's edge, picked from the yard side.
   "ray-berries": {
     area: "homestead",
     spots: [spot(884, 560, "right", "harvest", 6000), spot(916, 640, "right", "harvest", 6000)],
@@ -50,30 +31,23 @@ const FOUNDING_STATIONS: Record<string, Station> = {
     spots: [spot(296, 372, "down", "idle", 14_000), spot(284, 396, "up", "idle", 5000)],
   },
 
-  // A rest by the well, west of where Ray draws water. Pierre takes his evening break here.
   "well-bench": {
     area: "homestead",
     spots: [spot(304, 420, "up", "idle", 10_000), spot(312, 440, "left", "idle", 6000)],
   },
 
-  // Two of the travelers who stay on the Homestead once they've arrived. They keep to their corner.
   "pierre-yard": {
     area: "homestead",
     spots: [spot(520, 404, "down", "idle", 7000), spot(486, 440, "down", "harvest", 4000), spot(540, 440, "left", "idle", 5000)],
   },
   "pierre-rest": { area: "homestead", spots: [spot(520, 404, "down", "idle", 60_000)] },
-  // Where Ivy turns in for the night when there is no Greenhouse to turn in beside.
   "ivy-rest": { area: "homestead", spots: [spot(470, 440, "down", "idle", 60_000)] },
 
-  // Market day, the weekly rest day: Pierre and Ivy walk over to the Town Square.
   "pierre-market": { area: "city", spots: [spot(625, 600, "up", "idle", 9000), spot(675, 600, "up", "idle", 9000)] },
   "pierre-bakery": { area: "city", spots: [spot(695, 449, "up", "idle", 12_000)] },
   "ivy-market": { area: "city", spots: [spot(430, 478, "up", "idle", 9000), spot(396, 548, "left", "idle", 7000)] },
   "ivy-allotments": { area: "city", spots: [spot(246, 916, "up", "idle", 9000), spot(214, 920, "up", "idle", 9000)] },
 
-  // The Town Square's shopkeepers (lib/stackacres/town-buyers.ts, seed-seller.ts). Each keeps a stall or a
-  // doorstep through the day (Iris and Gus break for an hour at midday), and goes in at their own door at
-  // night, when the shop is shut. The spots are open ground in the City's own area.json.
   "cora-stall": { area: "city", spots: [spot(543, 594, "up", "harvest", 4200), spot(639, 594, "down", "idle", 8000)] },
   "cora-home": { area: "city", spots: [{ ...spot(682, 860, "up", "idle", 60_000), indoors: true }] },
   "hank-stall": { area: "city", spots: [spot(670, 522, "down", "idle", 9000), spot(654, 522, "right", "idle", 5000)] },
@@ -86,8 +60,6 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "gus-lunch": { area: "city", spots: [spot(253, 583, "right", "idle", 60_000)] },
   "gus-home": { area: "city", spots: [{ ...spot(270, 304, "up", "idle", 60_000), indoors: true }] },
 
-  // The rest of the Town Square. They shop, sit, tend the garden beds and watch the harbour through the
-  // day, and go in at their own door at night. Each place is open ground in the City's own area.json.
   "mabel-stalls": { area: "city", spots: [spot(421, 606, "down", "idle", 9_000), spot(515, 600, "up", "idle", 9_000)] },
   "mabel-board": { area: "city", spots: [spot(362, 474, "up", "idle", 9_000)] },
   "mabel-well": { area: "city", spots: [spot(461, 505, "up", "idle", 9_000)] },
@@ -120,7 +92,6 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "sam-hall": { area: "city", spots: [spot(419, 879, "up", "idle", 9_000)] },
   "sam-bench": { area: "city", spots: [spot(392, 600, "right", "sit", 12_000, { x: 24, y: 17 })] },
   "sam-inn-2": { area: "city", spots: [spot(241, 571, "down", "idle", 14_000)] },
-  // Fishing from the harbour pier, facing the water (CITY_FISHING has the same pier spots).
   "sam-river": { area: "city", spots: [spot(812, 920, "right", "fish", 24_000)] },
   "sam-river-2": { area: "city", spots: [spot(812, 920, "right", "fish", 26_000)] },
   "sam-river-3": { area: "city", spots: [spot(812, 920, "right", "fish", 26_000)] },
@@ -165,11 +136,6 @@ const FOUNDING_STATIONS: Record<string, Station> = {
   "tilly-home": { area: "city", spots: [{ ...spot(1044, 866, "up", "idle", 60_000), indoors: true }] },
 };
 
-/**
- * The Greenhouse is something the player puts down (lib/stackacres/greenhouse-site.ts), so the two people who
- * tend it keep to wherever it stands. Their spots are offsets from the corner of its plan, all inside it, which
- * is open ground by the placement rules and blocks nothing. With none built, Ray and Ivy skip those steps.
- */
 const GREENHOUSE_STATIONS = ["ray-greenhouse", "ivy-greenhouse"] as const;
 
 function greenhouseStations(site: GreenhouseSite): Record<string, Station> {
@@ -188,13 +154,11 @@ function greenhouseStations(site: GreenhouseSite): Record<string, Station> {
       area: "homestead",
       spots: [at(18, 10, "down", "idle", 6000), at(68, 18, "left", "water", 5200), at(52, 42, "up", "harvest", 4200)],
     },
-    // She turns in at the glasshouse rather than across the yard.
     "ivy-rest": { area: "homestead", spots: [at(18, 10, "down", "idle", 60_000)] },
   };
 }
 
 const FOUNDING_ROUTINES: Record<string, Routine> = {
-  // Ray is old and in no hurry: he walks at about half the farmer's pace.
   ray: {
     speed: 34,
     steps: [
@@ -207,10 +171,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
       { hour: 18, station: "ray-porch" },
       { hour: 20.5, station: "ray-home" },
     ],
-    // Day 6 of the week the barn stays shut: he lies in, still feeds the hens, and spends the rest of
-    // the day on the porch and at the berries.
     weekly: {
-      // Church day (day 0): choir in the morning, back for the hens, then his usual afternoon.
       0: [
         { hour: 6, station: "ray-well" },
         { hour: 7, station: "ray-church" },
@@ -229,7 +190,6 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 20.5, station: "ray-home" },
       ],
     },
-    // Rain: no well run, the day at his barn counter, out to the hens at noon, then the covered porch.
     rainy: [
       { hour: 7, station: "ray-counter" },
       { hour: 12, station: "ray-hens" },
@@ -248,8 +208,6 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
       { hour: 19, station: "pierre-yard" },
       { hour: 21, station: "pierre-rest" },
     ],
-    // Market day (day 6, Ray's rest day): out to the stalls and the bakery, home by the
-    // afternoon.
     weekly: {
       6: [
         { hour: 7, station: "pierre-yard" },
@@ -261,7 +219,6 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 21, station: "pierre-rest" },
       ],
     },
-    // Rain: no market trip, most of the day under the porch roof.
     rainy: [
       { hour: 7, station: "pierre-yard" },
       { hour: 9, station: "ray-porch" },
@@ -279,7 +236,6 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
       { hour: 19, station: "ivy-greenhouse" },
       { hour: 21, station: "ivy-rest" },
     ],
-    // Market day: the stalls, then the town's garden beds, which a botanist would want to see.
     weekly: {
       6: [
         { hour: 7, station: "ivy-greenhouse" },
@@ -291,7 +247,6 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 21, station: "ivy-rest" },
       ],
     },
-    // Rain: under glass all day, out only to help with the hens.
     rainy: [
       { hour: 7, station: "ivy-greenhouse" },
       { hour: 17, station: "ray-hens" },
@@ -299,9 +254,9 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
       { hour: 21, station: "ivy-rest" },
     ],
   },
-  // The Town Square. Cora's seed stall and Hank's stock stall are open from before six until the night, with
-  // no break in the middle, because a day is only 13 minutes long and a stall that is shut for a lunch or
-  // half the evening leaves the player with nowhere to buy seed. Iris and Gus keep their lunches.
+  // Cora's seed stall and Hank's stock stall are open from before six until the night, with no break in the
+  // middle, because a day is only 13 minutes long and a stall that is shut for a lunch or half the evening leaves
+  // the player with nowhere to buy seed.
   cora: {
     speed: 42,
     steps: [
@@ -336,8 +291,6 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     ],
   },
 
-  // The rest of the square's people keep a slower, looser day than the shopkeepers: an errand, a sit, a
-  // look toward the harbour. Nobody is out after ten.
   mabel: {
     speed: 38,
     steps: [
@@ -466,25 +419,13 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
   },
 };
 
-/**
- * How each person carries themselves (npc-mind.ts): how quick they are to react, how long they give the
- * farmer their attention, how often a quiet moment turns into a look around, and how keen they are to
- * stop for a word with someone. Nobody is instant: the fastest still takes a fifth of a second to notice.
- */
 const FOUNDING_TEMPERAMENTS: Record<string, Temperament> = {
-  // Old, warm and unhurried: slow to look up, but once he has he's glad of the company.
   ray: { react: [320, 620], attention: [6000, 10_000], fidget: [3500, 8000], chatty: 0.8, tempo: 0.88 },
-  // Restless and curious: quick to notice, can't keep still.
   pierre: { react: [200, 380], attention: [3500, 6500], fidget: [2200, 5000], chatty: 0.7, tempo: 1.08 },
-  // Shy: notices you quickly, looks away soon, then keeps sneaking glances.
   ivy: { react: [220, 420], attention: [2000, 3800], fidget: [3000, 6500], chatty: 0.55, tempo: 1 },
-  // Warm and talkative: always has a word for whoever comes to the stall.
   cora: { react: [220, 420], attention: [5000, 9000], fidget: [3000, 6500], chatty: 0.8, tempo: 1 },
-  // Brisk and a little gruff about business, but he likes a chat once the stall is quiet.
   hank: { react: [260, 480], attention: [3500, 6500], fidget: [3500, 7500], chatty: 0.6, tempo: 1.02 },
-  // Quick to look up, easy with strangers.
   iris: { react: [200, 360], attention: [4000, 7500], fidget: [2800, 6000], chatty: 0.7, tempo: 1.05 },
-  // Slow and weathered, says little: the harbour has taught him to wait.
   gus: { react: [340, 640], attention: [3000, 5500], fidget: [4500, 9000], chatty: 0.35, tempo: 0.9 },
   mabel: { react: [360, 660], attention: [6000, 10_000], fidget: [3500, 8000], chatty: 0.75, tempo: 0.86 },
   priya: { react: [220, 400], attention: [4000, 7000], fidget: [2800, 6000], chatty: 0.7, tempo: 1.04 },
@@ -499,9 +440,6 @@ const FOUNDING_TEMPERAMENTS: Record<string, Temperament> = {
   tilly: { react: [180, 340], attention: [2500, 4800], fidget: [2000, 4800], chatty: 0.6, tempo: 1.12 },
 };
 
-// The Town Square's later arrivals (npc-townsfolk.ts) keep the same kind of day as everyone else here.
-// and the square gets its week: church on day 0, market day on day 6.
-/** A routine with the steps at the given stations left out: the chore is skipped, not moved. */
 function without(routine: Routine, stations: readonly string[]): Routine {
   const keep = (steps: Routine["steps"]) => steps.filter((step) => !stations.includes(step.station));
   const weekly = routine.weekly && Object.fromEntries(Object.entries(routine.weekly).map(([day, steps]) => [day, keep(steps ?? [])]));
@@ -515,10 +453,6 @@ export interface FarmSchedule {
 
 const schedules = new Map<string, FarmSchedule>();
 
-/**
- * Everyone's day on a farm whose Greenhouse stands at `site`, or with none built (null). Cached by site, since
- * a farm asks every frame.
- */
 export function scheduleFor(site: GreenhouseSite | null): FarmSchedule {
   const key = site ? `${site.tx},${site.ty}` : "none";
   let kept = schedules.get(key);
@@ -527,15 +461,12 @@ export function scheduleFor(site: GreenhouseSite | null): FarmSchedule {
       ? FOUNDING_ROUTINES
       : Object.fromEntries(Object.entries(FOUNDING_ROUTINES).map(([name, routine]) => [name, name === "ray" || name === "ivy" ? without(routine, GREENHOUSE_STATIONS) : routine]));
     const stations = site ? { ...FOUNDING_STATIONS, ...greenhouseStations(site) } : FOUNDING_STATIONS;
-    // and the square gets its week: church on day 0, market day on day 6.
     kept = withTownWeek({ ...routines, ...TOWNSFOLK_ROUTINES }, { ...stations, ...TOWNSFOLK_STATIONS });
     schedules.set(key, kept);
   }
   return kept;
 }
 
-// The Town Square's later arrivals (npc-townsfolk.ts) keep the same kind of day as everyone else here.
-// The default is a farm that has not built its Greenhouse yet.
 const DEFAULT = scheduleFor(null);
 export const NPC_STATIONS: Record<string, Station> = DEFAULT.stations;
 export const NPC_ROUTINES: Record<string, Routine> = DEFAULT.routines;

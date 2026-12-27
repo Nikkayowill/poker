@@ -1,13 +1,12 @@
 import type { Point } from "./movement";
 
-/** Every action a key can be assigned to. The `toolN` slots follow the belt's order (lib/stackacres/toolbelt.ts). */
 export const CONTROL_LABELS = {
   up: "Move up", left: "Move left", down: "Move down", right: "Move right", use: "Use / interact",
   tool1: "Hand", tool2: "Hoe", tool3: "Watering can", tool4: "Seed pouch",
   tool5: "Fence", tool6: "Sprinkler", tool7: "Cobblestone", tool8: "Rod",
 } as const;
 export type ControlAction = keyof typeof CONTROL_LABELS;
-export type KeyBindings = Record<ControlAction, string>;
+type KeyBindings = Record<ControlAction, string>;
 export const DEFAULT_BINDINGS: KeyBindings = {
   up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "KeyE",
   tool1: "Digit1", tool2: "Digit2", tool3: "Digit3", tool4: "Digit4",
@@ -18,14 +17,12 @@ export const BINDINGS_CHANGED = "stackacres-keybindings-changed";
 
 const ACTIONS = Object.keys(DEFAULT_BINDINGS) as ControlAction[];
 const CORE: readonly ControlAction[] = ["up", "left", "down", "right", "use"];
-/** Second keys that work without being assigned, until the player gives one of them another job. */
 const FALLBACKS: Record<string, ControlAction> = {
   ArrowUp: "up", ArrowLeft: "left", ArrowDown: "down", ArrowRight: "right", Space: "use",
   Numpad1: "tool1", Numpad2: "tool2", Numpad3: "tool3", Numpad4: "tool4",
   Numpad5: "tool5", Numpad6: "tool6", Numpad7: "tool7", Numpad8: "tool8",
 };
 
-/** Any physical key, except Escape (it cancels) and the OS key (the system takes it first). */
 export function isBindableKey(code: string): boolean {
   return code !== "" && code !== "Unidentified" && code !== "Escape" && !/^(Meta|OS)/.test(code);
 }
@@ -66,7 +63,6 @@ export function readBindings(): KeyBindings {
   try { return parseBindings(localStorage.getItem(BINDINGS_STORAGE_KEY)); }
   catch { return { ...DEFAULT_BINDINGS }; }
 }
-/** Gives `action` the key. Whatever had it takes the old one, so two actions never share a key. */
 export function assignKey(bindings: KeyBindings, action: ControlAction, code: string): { bindings: KeyBindings; swapped: ControlAction | null } {
   const swapped = ACTIONS.find((other) => other !== action && bindings[other] === code) ?? null;
   return { bindings: { ...bindings, [action]: code, ...(swapped ? { [swapped]: bindings[action] } : {}) }, swapped };
@@ -74,12 +70,10 @@ export function assignKey(bindings: KeyBindings, action: ControlAction, code: st
 export function actionForKey(code: string, bindings: KeyBindings): ControlAction | undefined {
   return ACTIONS.find((action) => bindings[action] === code) ?? FALLBACKS[code];
 }
-/** The belt slot this key picks, counted from 1. */
 export function toolSlotForKey(code: string, bindings: KeyBindings): number | null {
   const action = actionForKey(code, bindings);
   return action?.startsWith("tool") ? Number(action.slice(4)) : null;
 }
-/** A browser shortcut: a held modifier that is not one of the player's own keys. */
 export function isShortcut(event: { ctrlKey: boolean; altKey: boolean; metaKey: boolean }, bindings: KeyBindings): boolean {
   const bound = (prefix: string) => ACTIONS.some((action) => bindings[action].startsWith(prefix));
   return event.metaKey || (event.ctrlKey && !bound("Control")) || (event.altKey && !bound("Alt"));

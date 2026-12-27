@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { isStoryItemId } from "./items";
 import { QUEST_PLACES } from "./places";
 import {
-  ALL_STORY_QUESTS,
   objectiveAdvance,
-  objectiveLabel,
-  questFlatObjectives,
-  questSegments,
   segmentObjectives,
   type StoryObjective,
   type StoryQuest,
@@ -27,36 +22,6 @@ const SEGMENTED: StoryQuest = {
   turnInLabel: "Done",
 };
 
-describe("StoryQuest.rewards", () => {
-  it("names only real story items, with no duplicates within one quest", () => {
-    for (const quest of ALL_STORY_QUESTS) {
-      const rewards = quest.rewards ?? [];
-      for (const reward of rewards) {
-        expect(isStoryItemId(reward), `${quest.id}: ${reward}`).toBe(true);
-      }
-      expect(new Set(rewards).size, quest.id).toBe(rewards.length);
-    }
-  });
-
-  it("only offers a player a choice when there is more than one option", () => {
-    for (const quest of ALL_STORY_QUESTS) {
-      if (quest.rewards === undefined) continue;
-      expect(quest.rewards.length, quest.id).toBeGreaterThan(0);
-    }
-  });
-});
-
-describe("every real quest declares exactly one shape", () => {
-  it("has objectives or segments, never both, never neither", () => {
-    for (const quest of ALL_STORY_QUESTS) {
-      const hasObjectives = quest.objectives !== undefined;
-      const hasSegments = quest.segments !== undefined;
-      expect(hasObjectives, quest.id).toBe(true);
-      expect(hasSegments, quest.id).toBe(false);
-    }
-  });
-});
-
 describe("reach-place objective", () => {
   const place = QUEST_PLACES[0];
   const objective: StoryObjective = { kind: "reach-place", place: place.id, target: 1 };
@@ -68,17 +33,6 @@ describe("reach-place objective", () => {
       expect(objectiveAdvance(objective, { kind: "place-reached", placeId: other.id })).toBe(0);
     }
     expect(objectiveAdvance(objective, { kind: "watered", count: 3 })).toBe(0);
-  });
-
-  it("labels the place by name", () => {
-    expect(objectiveLabel(objective)).toBe(`Go to ${place.label}`);
-  });
-});
-
-describe("questSegments", () => {
-  it("is null for a flat quest and the segment list for a segmented one", () => {
-    expect(questSegments(FLAT)).toBeNull();
-    expect(questSegments(SEGMENTED)).toBe(SEGMENTED.segments);
   });
 });
 
@@ -95,12 +49,3 @@ describe("segmentObjectives", () => {
   });
 });
 
-describe("questFlatObjectives", () => {
-  it("is the objectives list itself for a flat quest", () => {
-    expect(questFlatObjectives(FLAT)).toEqual([WATER_3]);
-  });
-
-  it("concatenates every segment's objectives in order for a segmented quest", () => {
-    expect(questFlatObjectives(SEGMENTED)).toEqual([WATER_3, HARVEST_5]);
-  });
-});

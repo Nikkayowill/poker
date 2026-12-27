@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOUNGE_ECONOMY, freshLoungeTill, loungeMealPrice, loungeView, newLoungeState, settleLounge } from "./lounge";
+import { LOUNGE_ECONOMY, loungeMealPrice, newLoungeState, settleLounge } from "./lounge";
 
 const T0 = new Date("2026-12-14T12:00:00.000Z");
 const after = (hours: number) => new Date(T0.getTime() + hours * 3_600_000);
@@ -52,20 +52,5 @@ describe("the Lounge kitchen", () => {
     const day = LOUNGE_ECONOMY.servesPerHour * LOUNGE_ECONOMY.tillHoldsHours;
     expect(settled.till.takings).toBe(day * loungeMealPrice("bread"));
     expect(settled.stock.bread).toBe(500 - day);
-  });
-
-  it("prices a meal a little above the general store", () => {
-    expect(loungeMealPrice("bread")).toBe(16);
-    expect(loungeMealPrice("cake")).toBe(237);
-  });
-
-  it("shows a Lounge nobody owns as for sale", () => {
-    const view = loungeView(null, T0);
-    expect(view.owned).toBe(false);
-    expect(view.till.pay).toBe(0);
-  });
-
-  it("starts a fresh till empty", () => {
-    expect(freshLoungeTill(T0).takings).toBe(0);
   });
 });

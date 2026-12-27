@@ -1,6 +1,5 @@
 import { below, has, morning, stage, type Persona } from "../types";
 
-/** Ray: the farm's old hand, from Preston, Nova Scotia. Few words at work, dry and plain, funnier when he's easy. */
 export const RAY: Persona = {
   asks: { general: "How's the farm, Ray?", story: "Tell me about Preston" },
   hello: {

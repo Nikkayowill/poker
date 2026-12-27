@@ -1,18 +1,4 @@
-/**
- * A grocery market and the staff who run it, all working off one bulletin board.
- *
- * The store (work-store.ts) posts what needs doing: a display running low, a customer at the produce
- * counter, a customer at a till. Each member of staff takes the notes their job covers (work-crew.ts) and
- * goes back to their post when there's nothing to do. This owns the clock and steps them all in order: the
- * store and its customers, then the staff.
- *
- * The layout comes off the room itself: the grocery's area.json carries a zone on every square someone
- * works or shops from the exported grocery `area.json`, and `marketLayout` reads them. Nothing
- * here reads the wall clock or Math.random: time only moves through `step`, and the randomness is seeded,
- * so the same day plays out the same on any device, or on the server. It holds no Gold.
- *
- * Pure, tested without Phaser (worksite.test.ts).
- */
+/** A grocery market and the staff who run it, all working off one bulletin board. */
 
 import { mulberry32 } from "@/lib/seeded-random";
 import { tileKey, type Grid } from "./movement";
@@ -33,22 +19,15 @@ import {
   type StoreTuning,
 } from "./work-store";
 
-export interface WorksiteTuning extends StoreTuning {
-  /** A member of staff's walking pace. The farmer walks a 16px tile in about 220ms. */
+interface WorksiteTuning extends StoreTuning {
   msPerTile: number;
-  /** A break, from worn out to rested. */
   restMs: number;
 }
 
-/**
- * The same shop when the last supply bus left short: the displays open a quarter full and the one delivery that
- * does come is a trickle, so people reach for shelves that are empty and some walk out. The next full bus ends it.
- */
 export function bareShelves(tuning: WorksiteTuning): WorksiteTuning {
   return { ...tuning, openStock: 0.25, delivery: 40, deliveries: [13] };
 }
 
-/** The shop while it is still Marlowe's: a few shoppers now and then. Once it is the farmer's it opens up to the full crowd. */
 export function quietShop(tuning: WorksiteTuning): WorksiteTuning {
   return { ...tuning, maxCustomers: Math.min(tuning.maxCustomers, 8), customerEvery: [10_000, 20_000] };
 }
@@ -83,25 +62,22 @@ export const WORKSITE_TUNING: WorksiteTuning = {
 
 export type WorksiteEvent = StoreEvent;
 
-/** A worker as a view sees them: the walker, plus their job and how much they have left in them. */
-export interface WorkerView extends WalkerView {
+interface WorkerView extends WalkerView {
   job: Job;
   energy: number;
   onBreak: boolean;
 }
 
-export interface WorksiteView {
+interface WorksiteView {
   workers: WorkerView[];
   customers: CustomerView[];
   displays: DisplayView[];
   stockroom: number;
-  /** The store's standing with its customers, 0 to 100. */
   reputation: number;
   open: boolean;
   notes: Task[];
 }
 
-/** The part of an area.json this reads. */
 export interface MarketArea {
   width: number;
   height: number;
@@ -111,7 +87,6 @@ export interface MarketArea {
   zones: { tag: string; x: number; y: number; w: number; h: number }[];
 }
 
-/** The area's walk grid: its walls, and what its furniture stands on. */
 export function marketGrid(area: MarketArea): Grid {
   const blocked = new Set<string>();
   for (const [tx, ty] of area.blocked) blocked.add(tileKey(tx, ty));
@@ -121,10 +96,6 @@ export function marketGrid(area: MarketArea): Grid {
 
 const manhattan = (a: Tile, b: Tile) => Math.abs(a.tx - b.tx) + Math.abs(a.ty - b.ty);
 
-/**
- * The market's layout off its area's zones. Every square faces what it's in front of: the shelf, the
- * counter, the till, or (in a queue) the person ahead.
- */
 export function marketLayout(area: MarketArea): MarketLayout {
   const grid = marketGrid(area);
   const byTag = new Map<string, Tile[]>();
@@ -137,7 +108,6 @@ export function marketLayout(area: MarketArea): MarketLayout {
     if (!t) throw new Error(`The market has no ${tag} square`);
     return t;
   };
-  // Facing whatever solid thing is beside the square, the one above first.
   const facingSolid = (t: Tile, fallback: Dir = "up"): Dir => {
     const solid = (dx: number, dy: number) => grid.blocked.has(tileKey(t.tx + dx, t.ty + dy));
     if (solid(0, -1)) return "up";
@@ -147,7 +117,6 @@ export function marketLayout(area: MarketArea): MarketLayout {
     return fallback;
   };
   const spot = (t: Tile, facing?: Dir): Spot => ({ ...t, facing: facing ?? facingSolid(t) });
-  // A queue behind `front`: each next-nearest square in turn, each facing the one ahead.
   const behind = (tiles: Tile[], front: Tile): Spot[] => {
     const left = [...tiles];
     const out: Spot[] = [];
@@ -167,8 +136,6 @@ export function marketLayout(area: MarketArea): MarketLayout {
     if (kind === "shelf") displays.push({ id: name, kind: "shelf", spots: tiles.map((t) => spot(t)) });
     if (kind === "produce" && name.startsWith("table-")) displays.push({ id: name, kind: "produce", spots: tiles.map((t) => spot(t)) });
   }
-  // A till or a place at the produce counter: the clerk and the customer face each other across it, and
-  // the station's own queue (if it has one) runs back from the customer's square.
   const station = (n: number, kind: "till" | "produce", front: "pay" | "order"): Station => {
     const c = one(`${kind}:${n}:clerk`);
     const f = one(`${kind}:${n}:${front}`);
@@ -181,7 +148,6 @@ export function marketLayout(area: MarketArea): MarketLayout {
       .filter((m): m is RegExpExecArray => m !== null)
       .map((m) => Number(m[1]))
       .sort((a, b) => a - b);
-  // A queue the stations share: its front is the square nearest a counter, facing it.
   const shared = (tag: string, stations: Station[]): Spot[] => {
     const tiles = byTag.get(tag) ?? [];
     if (tiles.length === 0) return [];
@@ -192,7 +158,6 @@ export function marketLayout(area: MarketArea): MarketLayout {
   };
   const tills = numbered("till").map((n) => station(n, "till", "pay"));
   const counters = numbered("produce").map((n) => station(n, "produce", "order"));
-  // "door" squares are both ways; "door:in" and "door:out" only one.
   const doorway = (tag: string) => [...(byTag.get("door") ?? []), ...(byTag.get(tag) ?? [])].map((t) => spot(t, "up"));
   const entrances = doorway("door:in");
   const exits = doorway("door:out");
@@ -213,20 +178,16 @@ export function marketLayout(area: MarketArea): MarketLayout {
   };
 }
 
-/** A member of staff stuck on the way out is taken off the floor after this long. */
 const LEAVING_MS = 20_000;
 
-/** On the floor, on their way out the back at the end of a shift, or off. */
 type Shift = "on" | "leaving" | "off";
 
-/** Where each member of staff works from. */
 export type Post = { at: "till"; till: number } | { at: "produce"; counter: number } | { at: "stockroom" };
 
 export class Worksite {
   readonly board = new Board();
   readonly store: GroceryMarket;
   private readonly workers: { worker: Worker; post: Post; shift: Shift; exit: Tile | null; leftAt: number }[] = [];
-  /** Whether the crew keep shifts (see shifts.ts) rather than all standing at their posts all day. */
   private readonly shifts: boolean;
   private readonly hourAt: ((now: number) => number) | null;
   private shiftsStarted = false;
@@ -245,9 +206,7 @@ export class Worksite {
       seed: number;
       customerSprites: readonly string[];
       tuning?: WorksiteTuning;
-      /** The hour of the day (0 to 24) at a given site time, for opening hours, deliveries and the rush; none means always open. */
       hourAt?: (now: number) => number;
-      /** Staff keep shifts (shifts.ts) and come and go by the stockroom. Needs `hourAt`. */
       shifts?: boolean;
     },
   ) {
@@ -275,21 +234,14 @@ export class Worksite {
   private postSpot(post: Post): Spot {
     if (post.at === "till") return this.layout.tills[post.till].clerk;
     if (post.at === "produce") return this.layout.counters[post.counter].clerk;
-    // A stocker waits just out from the stockroom doors, each on their own square along the front of them.
     const already = this.workers.filter((w) => w.post.at === "stockroom").length;
     return { ...this.layout.stockroom, tx: this.layout.stockroom.tx + already, ty: this.layout.stockroom.ty + 1, facing: "up" };
   }
 
-  /**
-   * Take someone on at a post. `sprite` is their character sheet; `profile` how fast and how long they work,
-   * and their traits. They start at their post; their first look at the board is staggered from the last hire's.
-   */
   hire(name: string, job: Job, sprite: string, post: Post, profile: WorkerProfile = DEFAULT_PROFILE): void {
     if (this.workers.some(({ worker }) => worker.name === name)) throw new Error(`${name} is already on the staff`);
     const at = this.postSpot(post);
     const start = this.workers.some(({ worker }) => sameTile(worker.walker.tile, at)) ? { tx: at.tx, ty: at.ty + 1 } : at;
-    // A cashier serves their own till and a produce clerk their own place at the counter; covering another
-    // is a manager's call, not theirs.
     const mine =
       post.at === "till"
         ? (task: Task) => task.kind !== "checkout" || task.key === `checkout:${post.till}`
@@ -299,7 +251,6 @@ export class Worksite {
     this.workers.push({ worker: new Worker(name, job, sprite, start, this.now + (this.workers.length % 4) * 125, profile, at, mine), post, shift: "on", exit: null, leftAt: 0 });
   }
 
-  /** Where staff come in and go home by: a free square just out from the stockroom doors. */
   private stockroomEntry(worker: Worker): Tile {
     const { tx, ty } = this.layout.stockroom;
     const squares = [0, 1, 2].flatMap((dx) => [1, 2].map((dy) => ({ tx: tx + dx, ty: ty + dy })));
@@ -310,15 +261,9 @@ export class Worksite {
     return reachable.find((square) => !busy(square)) ?? reachable[0] ?? squares[0];
   }
 
-  /**
-   * Who is on the floor by the clock. The first look puts whoever is wanted at their post, as if they had been
-   * there all morning; after that, a member of staff turns up through the stockroom and walks to their post, and
-   * goes home the same way.
-   */
   private changeShifts(): void {
     if (!this.hourAt) return;
     const wanted = onDuty(this.workers.map(({ worker }) => ({ name: worker.name, job: worker.job })), this.hourAt(this.now), this.tuning);
-    // After closing, the last shoppers still get served: the first cashier and produce clerk stay until they have gone.
     if (this.store.walkers().length > 0 && !this.store.isOpen(this.now)) {
       for (const job of ["cashier", "produce"] as const) {
         const lead = this.workers.find(({ worker, shift }) => worker.job === job && shift === "on");
@@ -342,13 +287,11 @@ export class Worksite {
         entry.shift = "leaving";
         entry.leftAt = this.now;
         entry.exit = this.stockroomEntry(entry.worker);
-        // Out the back the way they came in: they walk to the doors, then are off the floor.
         entry.worker.walker.path = this.staffRoute(entry.worker.walker.tile, entry.exit) ?? [];
       }
     }
   }
 
-  /** Tills with a cashier on duty, and places at the produce counter with a clerk on duty. */
   private openStations(): Record<QueueKind, number[]> {
     const till = new Set<number>();
     const produce = new Set<number>();
@@ -361,30 +304,25 @@ export class Worksite {
     return { till: sorted(till), produce: sorted(produce) };
   }
 
-  /** Run the site on unseen for `ms`, so it is already mid-day when it is first looked at. Nothing is reported. */
   settle(ms: number, stepMs = 50): void {
     for (let elapsed = 0; elapsed < ms; elapsed += stepMs) this.step(stepMs);
   }
 
-  /** Move the site on by `dt` ms. Returns what happened, oldest first. */
   step(dt: number): WorksiteEvent[] {
     this.now += dt;
     if (this.shifts) this.changeShifts();
     const staff = this.workers.filter(({ shift }) => shift !== "off").map(({ worker }) => worker);
     this.store.tick(this.board, this.now, dt, this.route, new Crowd([...staff.map((w) => w.walker), ...this.store.walkers()]), this.openStations());
     const planner = (task: Task, worker: Worker): Plan | null => this.store.plan(task, worker, this.route);
-    // Rebuilt after the store's turn: people came in and left.
     const everyone = new Crowd([...staff.map((w) => w.walker), ...this.store.walkers()]);
     for (const entry of this.workers) {
       const { worker, shift } = entry;
       if (shift === "off") continue;
       if (shift === "leaving") {
         const arrived = walkAmong(worker.walker, entry.exit ?? worker.walker.tile, dt, this.tuning.msPerTile * worker.profile.walk, everyone, this.staffRoute);
-        // Gone once at the doors, or if the way is blocked for too long.
         if (arrived || this.now - entry.leftAt > LEAVING_MS) entry.shift = "off";
         continue;
       }
-      // A brisk colleague wears everyone else out a fifth faster.
       const wear = staff.some((w) => w !== worker && w.has("brisk")) ? 1.2 : 1;
       worker.step(this.now, dt, {
         board: this.board,

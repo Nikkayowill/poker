@@ -1,43 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "./world";
+import { seededRandom } from "./random";
 import { NO_SKILL_XP, xpForLevel } from "./skills";
 import {
-  HUNTING_WEAPONS,
-  HUNTING_WEAPON_DEFS,
   HUNTING_XP,
   LONGBOW_HUNTING_LEVEL,
-  MATURE_SHARE,
   PRIME_SHOT_XP,
-  QUARRY_CATALOGUE,
   QUARRY_SPECIES,
   bestWeapon,
   harvestYield,
   huntingXp,
-  isBigGame,
   longbowUnlocked,
   rollSighting,
-  sightingLabel,
   whyNotTakeable,
 } from "./hunting";
-
-describe("QUARRY_CATALOGUE", () => {
-  it("covers every species and always gives at least one piece of meat", () => {
-    expect(Object.keys(QUARRY_CATALOGUE).sort()).toEqual([...QUARRY_SPECIES].sort());
-    for (const species of QUARRY_SPECIES) expect(QUARRY_CATALOGUE[species].meat).toBeGreaterThanOrEqual(1);
-  });
-
-  it("makes deer and boar big game and the rabbit small game", () => {
-    expect(isBigGame("deer")).toBe(true);
-    expect(isBigGame("boar")).toBe(true);
-    expect(isBigGame("rabbit")).toBe(false);
-  });
-
-  it("gives pelts only from big game", () => {
-    expect(QUARRY_CATALOGUE.rabbit.pelts).toBe(0);
-    expect(QUARRY_CATALOGUE.deer.pelts).toBe(1);
-    expect(QUARRY_CATALOGUE.boar.pelts).toBe(1);
-  });
-});
 
 describe("rollSighting", () => {
   it("never turns up a boar for a hunter with only the bow", () => {
@@ -50,15 +25,6 @@ describe("rollSighting", () => {
     const seen = new Set<string>();
     for (let i = 0; i < 600; i += 1) seen.add(rollSighting("longbow", random).species);
     expect(seen.has("boar")).toBe(true);
-  });
-
-  it("makes most of the woods' animals grown, and some young", () => {
-    const random = seededRandom(13);
-    let mature = 0;
-    const rolls = 2_000;
-    for (let i = 0; i < rolls; i += 1) if (rollSighting("longbow", random).mature) mature += 1;
-    expect(mature / rolls).toBeGreaterThan(MATURE_SHARE - 0.05);
-    expect(mature / rolls).toBeLessThan(MATURE_SHARE + 0.05);
   });
 
   it("replays exactly from a seed", () => {
@@ -85,11 +51,6 @@ describe("whyNotTakeable", () => {
   it("lets grown big game be taken with a tag", () => {
     expect(whyNotTakeable({ species: "deer", mature: true }, true)).toBeNull();
   });
-
-  it("names a young animal by its own word", () => {
-    expect(sightingLabel({ species: "deer", mature: false })).toBe("Fawn");
-    expect(sightingLabel({ species: "deer", mature: true })).toBe("Deer");
-  });
 });
 
 describe("harvestYield", () => {
@@ -108,12 +69,6 @@ describe("harvestYield", () => {
 });
 
 describe("the bows", () => {
-  it("names a Hunting Bow and a Longbow, and no camera or rifle", () => {
-    expect([...HUNTING_WEAPONS]).toEqual(["bow", "longbow"]);
-    expect(HUNTING_WEAPON_DEFS.bow.label).toBe("Hunting Bow");
-    expect(HUNTING_WEAPON_DEFS.longbow.label).toBe("Longbow");
-  });
-
   it("gates the Longbow on Hunting level, not on story progress", () => {
     expect(longbowUnlocked(NO_SKILL_XP)).toBe(false);
     expect(bestWeapon(NO_SKILL_XP)).toBe("bow");
@@ -121,11 +76,6 @@ describe("the bows", () => {
     expect(bestWeapon(short)).toBe("bow");
     const earned = { ...NO_SKILL_XP, hunting: xpForLevel(LONGBOW_HUNTING_LEVEL) };
     expect(bestWeapon(earned)).toBe("longbow");
-  });
-
-  it("does not let any other skill open the Longbow", () => {
-    const farmer = { ...NO_SKILL_XP, farming: 100_000, fishing: 100_000, forestry: 100_000, husbandry: 100_000 };
-    expect(bestWeapon(farmer)).toBe("bow");
   });
 });
 

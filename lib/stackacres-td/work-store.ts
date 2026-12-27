@@ -1,40 +1,4 @@
-/**
- * A grocery market: the stock, the displays, the produce counter, the tills and their queue, and the
- * customers. Staff (work-crew.ts) do the work the store posts on the board.
- *
- * The goods come in by delivery: crates land in the stockroom behind the back doors at opening time and
- * again after lunch. A display at or below its low mark posts "restock me", and the stocker fetches a
- * crate from the stockroom and fills it.
- *
- * The shelves (packaged goods, dairy, bulk bins, bakery) are self-serve: a customer browses from a free
- * square in front and takes what they came for. The produce is not. It sits on tables in the market behind
- * the produce counter, and a customer asks for it at the counter; the produce clerk takes the order, walks
- * to the table, picks it, and hands it across.
- *
- * Customers, after Chef RPG's diners:
- *
- * - Each comes in with a short list (one to three things) and works through it, the shelves first and
- *   the produce counter last.
- * - The tills and the produce counter are stations: a clerk's square behind a counter and the customer's
- *   square in front of it. A station either has its own queue (a checkout lane: people pick the shortest
- *   open one, and move if its cashier goes on a break) or shares one queue with the others (the produce
- *   counter: the front of the queue goes to whichever clerk comes free). Only once a customer is at the
- *   counter does "need serving" go up. Each item takes a moment to ring through, then they hand the money
- *   over.
- * - Patience only runs down while they wait: held up in a crowd, at an empty shelf, in a queue, at the
- *   counter or the till. When it runs out they put everything back, throw up their hands, and walk out.
- *   Except in a checkout lane with a cashier on duty, or once it's their turn at the produce counter with
- *   a clerk on duty: then they see it through, getting crosser (and scoring the visit lower) the longer it
- *   takes. Someone giving up halfway down a lane would have nowhere to go but through the people in it.
- * - Leaving, they score the visit: how long they waited, what they couldn't get. The store's reputation is
- *   a running average of those scores, and a good one brings people in more often. So do the lunch and
- *   dinner rushes, when the site is given a clock, and nobody comes in outside opening hours.
- *
- * A sale here is a picture of a sale and pays nothing. Where Gold comes from and goes to (the takings,
- * payroll) is still open in docs/stackacres-second-map-direction.md, and the server will decide it.
- *
- * Pure, tested without Phaser (worksite.test.ts).
- */
+/** A grocery market: the stock, the displays, the produce counter, the tills and their queue, and the customers. */
 
 import type { Dir } from "./npc-routine";
 import {
@@ -60,21 +24,15 @@ export interface Spot extends Tile {
   facing: Dir;
 }
 
-/** Something on display: self-serve shelving, or produce the clerk picks from. */
 export interface DisplayLayout {
   id: string;
   kind: "shelf" | "produce";
-  /** The squares it is browsed, stocked or picked from, each facing it. */
   spots: Spot[];
 }
 
-/** A till or a place at the produce counter: where the clerk stands, and where the customer is served. */
 export interface Station {
-  /** Where the clerk stands, behind the counter. */
   clerk: Spot;
-  /** Where the customer stands to be served, across the counter from them. */
   front: Spot;
-  /** This station's own queue, the square behind `front` first. Empty where the stations share one. */
   line: Spot[];
 }
 
@@ -82,63 +40,42 @@ export type QueueKind = "till" | "produce";
 
 export interface MarketLayout {
   displays: DisplayLayout[];
-  /** In front of the stockroom's doors, where the stocker fetches a crate. */
   stockroom: Spot;
-  /** The places at the produce counter, and the queue they share, front first (empty if each has its own). */
   counters: Station[];
   produceLine: Spot[];
-  /** The tills, and the queue they share, front first (empty where each till has its own lane). */
   tills: Station[];
   tillLine: Spot[];
-  /** The doorway's squares people come in on, and the ones they leave by (the nearest). A shop with
-   *  separate ways in and out keeps the two streams from walking into each other at the door. */
   entrances: Spot[];
   exits: Spot[];
-  /** The cart rack: where a customer picks a cart up on the way in and puts it back on the way out. A shop
-   *  without one has everybody walking in already holding theirs. */
   carts?: Spot[];
-  /** Squares customers never step on: behind the tills and the counter, the staff corner, the market floor. */
   staffOnly: Tile[];
-  /** Where staff sit on their break. */
   breakSpot: Spot | null;
 }
 
 export interface StoreTuning {
-  /** How much each display square holds; a display holds this times its squares. */
   perSpot: number;
-  /** A display at or below this share of full asks to be restocked. */
   restockAt: number;
-  /** Most a stocker carries out of the stockroom at once. */
   crate: number;
   fetchMs: number;
   stockMs: number;
-  /** Goods in the stockroom at opening, and what each delivery brings. */
   delivery: number;
-  /** The hours deliveries land. */
   deliveries: readonly number[];
   takeOrderMs: number;
   pickMs: number;
   handMs: number;
-  /** A checkout takes this, plus `scanMs` an item, plus `payMs` for the money. */
   checkoutMs: number;
   scanMs: number;
   payMs: number;
   browseMs: number;
   takeMs: number;
-  /** A new customer every [min, max] ms at an average reputation, off-peak. */
   customerEvery: readonly [number, number];
   maxCustomers: number;
-  /** How long someone waits at an empty shelf for a restock before giving that item up. */
   shelfWaitMs: number;
-  /** Each customer's patience for waiting, in ms, somewhere between these. */
   patience: readonly [number, number];
   customerMsPerTile: number;
-  /** Open from and until these hours, when the site has a clock. */
   opens: number;
   closes: number;
-  /** How much busier the lunch and dinner rushes are: people come in (1 + this) times as often at the peak. */
   rushLift: number;
-  /** The share of each display that is stocked at opening; left out, full. A short supply bus sets this low. */
   openStock?: number;
 }
 
@@ -172,30 +109,23 @@ interface Customer {
   sprite: string;
   walker: Walker;
   state: CustomerState;
-  /** What they came for: display ids, in the order they'll go round. */
   list: string[];
   wanted: number;
-  /** Whether they have a cart with them: picked up at the rack, put back before they go. */
   cart: boolean;
-  /** Where each item in the basket came from, so it can go back. */
   basket: string[];
   missed: number;
   goal: Tile;
-  /** Their place in whichever queue they're in (-1 while waiting to join): a station's own queue
-   *  (`lineOf`), or the shared one (`lineOf` null). Then the station they're served at. */
   place: number;
   lineOf: number | null;
   station: number | null;
   patience: number;
   patienceLeft: number;
   since: number;
-  /** A short action being played (taking an item, paying, giving up), from and until when. */
   act: Act | null;
   actFrom: number;
   actUntil: number;
 }
 
-/** A customer as a view draws them: the walker, plus how they feel. */
 export interface CustomerView extends WalkerView {
   mood: Mood;
   cart: boolean;
@@ -209,26 +139,20 @@ export interface DisplayView {
 }
 
 export class GroceryMarket {
-  /** Goods in the stockroom behind the back doors. */
   stockroom: number;
   readonly displays: { layout: DisplayLayout; stock: number; cap: number }[];
-  /** A running average of how happy customers left, 0 to 100. Starts middling. */
   reputation = 60;
   private customers: Customer[] = [];
-  /** Who stands where in each kind of queue: the shared one, each station's own, and at each station. */
   private readonly queues: Record<QueueKind, { shared: (string | null)[]; own: (string | null)[][]; serving: (string | null)[] }>;
   private nextCustomerAt: number;
   private admitted = 0;
   private readonly staffOnly: ReadonlySet<string>;
-  /** Each checkout lane's squares (a till with its own queue): the queue, and the till's square. */
   private readonly lanes: { queue: string[]; pay: string }[];
   private readonly laneAt = new Map<string, number>();
-  /** The site's router, and the routes built on it for each way of being placed among the lanes. */
   private siteRoute: Router = () => null;
   private routedBy: Router | null = null;
   private readonly routes = new Map<string, Router>();
   private lastDelivery = -1;
-  /** Which stations have a clerk on duty, handed in by the site each step. */
   private open: Record<QueueKind, number[]> = { till: [], produce: [] };
 
   constructor(
@@ -266,9 +190,8 @@ export class GroceryMarket {
   }
 
   /**
-   * Someone's way round the shop: never through a checkout lane, except the one they queue in (entered at
-   * its back, never up past the till), their own till's square when it's their turn, and whichever lane
-   * they're standing in, so they can always get out of it.
+   * Someone's way round the shop: never through a checkout lane except the one they queue in, and out of whichever
+   * lane they are standing in.
    */
   private router(customer: Customer, lane: number | null, withPay = false): Router {
     const site = this.siteRoute;
@@ -280,7 +203,6 @@ export class GroceryMarket {
     const key = `${here}|${lane ?? -1}|${withPay}`;
     const known = this.routes.get(key);
     if (known) return known;
-    // Every customer's route never goes through or onto a staff-only square, either.
     const allowed = new Set<string>();
     if (here >= 0) for (const k of [...this.lanes[here].queue, this.lanes[here].pay]) allowed.add(k);
     if (lane !== null && this.lanes[lane]?.pay) {
@@ -293,8 +215,6 @@ export class GroceryMarket {
     return route;
   }
 
-  /** Post whatever the store needs, then move everyone shopping along. `open` says which tills and which
-   *  places at the produce counter have a clerk on duty. */
   tick(board: Board, now: number, dt: number, siteRoute: Router, crowd: Crowd, open: Record<QueueKind, number[]>): void {
     this.siteRoute = siteRoute;
     this.open = open;
@@ -306,7 +226,6 @@ export class GroceryMarket {
     }
     for (const customer of this.customers) this.shop(customer, board, now, dt, crowd);
     this.customers = this.customers.filter((customer) => customer.state !== "GONE");
-    // New people come in after everyone has moved, never through someone standing in the doorway.
     if (now >= this.nextCustomerAt) {
       this.nextCustomerAt = now + this.customerGap(now);
       const door = this.layout.entrances.find((d) => !crowd.isTaken(d, standingAt(d)) && !this.customers.some((c) => sameTile(c.walker.tile, d)));
@@ -324,7 +243,6 @@ export class GroceryMarket {
     return hour >= this.tuning.opens && hour < this.tuning.closes;
   }
 
-  /** A delivery lands at each delivery hour, once a day. */
   private deliver(now: number): void {
     if (!this.hourAt) return;
     const hour = Math.floor(this.hourAt(now));
@@ -348,7 +266,6 @@ export class GroceryMarket {
     return null;
   }
 
-  /** Fetch a crate from the stockroom, carry it out, and fill the display from the square nearest the doors. */
   private restockPlan(task: Task, worker: Worker): Plan | null {
     const d = this.display(task.key.slice("restock:".length));
     if (!d) return null;
@@ -392,7 +309,6 @@ export class GroceryMarket {
     };
   }
 
-  /** Take the order at the counter, pick it off the table, and hand it across. */
   private servePlan(task: Task, worker: Worker): Plan | null {
     const n = Number(task.key.split(":")[1]);
     const station = this.layout.counters[n];
@@ -402,7 +318,6 @@ export class GroceryMarket {
     if (!customer) return null;
     const counter = station.clerk;
     const want = this.display(customer.list[0]);
-    // The table with what they asked for; failing that, whatever the market still has.
     const table = want && want.stock > 0 ? want : this.displays.find((x) => x.layout.kind === "produce" && x.stock > 0);
     const legs: Leg[] = [
       { at: counter, facing: counter.facing, doing: "idle", ms: this.tuning.takeOrderMs, ready: () => waiting() !== undefined, finish: () => {} },
@@ -460,7 +375,6 @@ export class GroceryMarket {
     };
   }
 
-  /** Ring each item through, take the money, and see them off. */
   private checkoutPlan(task: Task, worker: Worker): Plan | null {
     const t = Number(task.key.split(":")[1]);
     const till = this.layout.tills[t];
@@ -479,7 +393,6 @@ export class GroceryMarket {
           ms: scanning + this.tuning.payMs,
           ready: () => paying() !== undefined,
           start: (now) => {
-            // The customer hands the money across once everything is through.
             const c = paying();
             if (c) this.play(c, "give", now + scanning, now + scanning + this.tuning.payMs);
           },
@@ -534,7 +447,6 @@ export class GroceryMarket {
     return walking ? "walk" : "idle";
   }
 
-  /** The wait before the next customer: shorter with a good reputation and at the lunch and dinner rush. */
   private customerGap(now: number): number {
     const [min, max] = this.tuning.customerEvery;
     const base = min + this.random() * (max - min);
@@ -542,7 +454,6 @@ export class GroceryMarket {
     return (base * standing) / (this.rush(now) * this.drawn());
   }
 
-  /** Bare shelves bring fewer people in: 1 while they are at least half full, down to a trickle when empty. */
   private drawn(): number {
     let stock = 0;
     let cap = 0;
@@ -553,16 +464,13 @@ export class GroceryMarket {
     return cap === 0 ? 1 : Math.max(0.15, Math.min(1, (stock / cap) * 2));
   }
 
-  /** How many times busier than usual it is: 1 off-peak, 1 + rushLift at the height of lunch and dinner. */
   rush(now: number): number {
     if (!this.hourAt) return 1;
     const hour = this.hourAt(now);
     return 1 + this.tuning.rushLift * rushShape(hour);
   }
 
-  /** In through the door with a short list. It's a produce market: fresh produce is what most come for. */
   private admit(now: number, door: Spot): void {
-    // A face nobody in the shop has on right now, so the same person isn't in two places at once.
     const inStore = new Set(this.customers.map((c) => c.sprite));
     const free = this.customerSprites.filter((name) => !inStore.has(name));
     const pool = free.length > 0 ? free : this.customerSprites;
@@ -576,7 +484,6 @@ export class GroceryMarket {
       const pick = shelves[Math.floor(this.random() * shelves.length)];
       if (!list.includes(pick)) list.push(pick);
     }
-    // Shelves first, on the way round; the produce counter last, nearest the tills.
     if (produce.length > 0 && (this.random() < 0.65 || list.length === 0)) list.push(produce[Math.floor(this.random() * produce.length)]);
     if (list.length === 0) return;
     const [lo, hi] = this.tuning.patience;
@@ -609,7 +516,6 @@ export class GroceryMarket {
     this.afterItem(customer, now);
   }
 
-  /** Off to the cart rack, to the square nobody else is heading for, nearest first. */
   private headForCart(customer: Customer, state: "GET_CART" | "RETURN_CART"): boolean {
     const rack = this.layout.carts ?? [];
     const claimed = new Set(this.customers.filter((c) => c !== customer && (c.state === "GET_CART" || c.state === "RETURN_CART")).map((c) => keyOf(c.goal)));
@@ -628,7 +534,6 @@ export class GroceryMarket {
     return false;
   }
 
-  /** On to the next thing on their list, or to the tills when it's done. */
   private afterItem(customer: Customer, now: number): void {
     const next = customer.list[0];
     if (next === undefined) {
@@ -654,7 +559,6 @@ export class GroceryMarket {
     }
   }
 
-  /** Off to browse the next shelf, from whichever of its squares nobody else is making for, nearest first. */
   private headForShelf(customer: Customer, route: Router): boolean {
     const d = this.display(customer.list[0]);
     if (!d) return false;
@@ -680,14 +584,12 @@ export class GroceryMarket {
     return kind === "till" ? this.layout.tills : this.layout.counters;
   }
 
-  /** The queue a customer is standing in, and its squares. */
   private lineOf(customer: Customer, kind: QueueKind): { line: (string | null)[]; spots: Spot[] } {
     const q = this.queues[kind];
     if (customer.lineOf === null) return { line: q.shared, spots: kind === "till" ? this.layout.tillLine : this.layout.produceLine };
     return { line: q.own[customer.lineOf], spots: this.stations(kind)[customer.lineOf].line };
   }
 
-  /** Into the shared queue, or where each station has its own, the shortest one with a clerk on duty. */
   private joinQueue(customer: Customer, kind: QueueKind): boolean {
     const q = this.queues[kind];
     const stations = this.stations(kind);
@@ -700,7 +602,6 @@ export class GroceryMarket {
     return order.some((i) => this.joinLine(customer, q.own[i], stations[i].line, i, this.router(customer, kind === "till" ? i : null)));
   }
 
-  /** Into a queue behind the last person in it. False when it is full (they wait where they are). */
   private joinLine(customer: Customer, line: (string | null)[], spots: Spot[], station: number | null, route: Router): boolean {
     let last = -1;
     for (let i = line.length - 1; i >= 0; i--) {
@@ -721,10 +622,6 @@ export class GroceryMarket {
     return true;
   }
 
-  /**
-   * Held up on the way to their place by someone further back in the same queue who got there first and
-   * stands in the way: they swap places, the way people in a real queue wave each other on.
-   */
   private letThrough(customer: Customer, line: (string | null)[], spots: Spot[], route: Router): void {
     const inTheWay = customer.walker.path[0];
     if (!inTheWay || customer.walker.blockedMs < 300) return;
@@ -747,7 +644,6 @@ export class GroceryMarket {
     customer.walker.blockedMs = 0;
   }
 
-  /** Step up into the place ahead when it comes free. */
   private stepUp(customer: Customer, line: (string | null)[], spots: Spot[], route: Router): void {
     if (customer.place <= 0 || line[customer.place - 1] !== null) return;
     const ahead = customer.place - 1;
@@ -766,9 +662,7 @@ export class GroceryMarket {
     const atTill = customer.state === "TO_TILL" || customer.state === "PAY" ? customer.station : null;
     const route = this.router(customer, inLane ?? atTill, atTill !== null);
     const arrive = () => walkAmong(customer.walker, customer.goal, dt, msPerTile, crowd, route);
-    // In a checkout lane with a cashier on duty, or at its till, they see it through.
     const committed = this.committed(customer);
-    // Held up by other people counts as waiting.
     const heldUp = () => customer.walker.blockedMs > 0 && this.wait(customer, dt, now, committed);
     switch (customer.state) {
       case "GET_CART": {
@@ -785,7 +679,6 @@ export class GroceryMarket {
 
       case "RETURN_CART": {
         if (!arrive()) {
-          // The rack is blocked: leave the cart where they stand rather than stall in the aisle.
           if (customer.walker.blockedMs > 4000) {
             customer.cart = false;
             this.leave(customer, route);
@@ -818,11 +711,9 @@ export class GroceryMarket {
           customer.basket.push(d.layout.id);
           this.play(customer, "reach", now, now + this.tuning.takeMs);
         } else {
-          // Empty: hang on a little for a restock, then give that one up.
           if (this.wait(customer, dt, now)) return;
           if (now - customer.since < this.tuning.browseMs + this.tuning.shelfWaitMs) return;
           customer.missed += 1;
-          // A second empty shelf is enough: they put it all back and leave.
           if (customer.missed >= 2) {
             this.walkOut(customer, "empty-shelf", now);
             return;
@@ -837,7 +728,6 @@ export class GroceryMarket {
       case "TILL_LINE": {
         const kind: QueueKind = customer.state === "ORDER_LINE" ? "produce" : "till";
         if (customer.place < 0) {
-          // Off one queue and not yet in another: finish the step they're on rather than stand on two squares.
           if (customer.walker.stepLeft > 0) {
             customer.walker.path = [];
             stepWalk(customer.walker, dt, msPerTile);
@@ -847,7 +737,6 @@ export class GroceryMarket {
           return;
         }
         const { line, spots } = this.lineOf(customer, kind);
-        // Their lane's clerk has gone on a break: off to another lane.
         if (customer.lineOf !== null && !this.open[kind].includes(customer.lineOf) && this.open[kind].length > 0) {
           line[customer.place] = null;
           customer.place = -1;
@@ -926,7 +815,6 @@ export class GroceryMarket {
     }
   }
 
-  /** From the front of the queue to the counter: their own lane's, or whichever open one is free. */
   private toStation(customer: Customer, kind: QueueKind, line: (string | null)[], route: Router): boolean {
     const q = this.queues[kind];
     const open = this.open[kind];
@@ -947,7 +835,6 @@ export class GroceryMarket {
     return true;
   }
 
-  /** Their place at the produce counter has lost its clerk to a break: over to a free place that has one. */
   private otherCounter(customer: Customer, board: Board, route: Router): boolean {
     const n = customer.station;
     if (n === null || this.open.produce.includes(n)) return false;
@@ -968,15 +855,12 @@ export class GroceryMarket {
     return true;
   }
 
-  /** In a checkout lane (or at its till) whose cashier is on duty, or at the produce counter with its clerk on. */
   private committed(customer: Customer): boolean {
     if (customer.state === "TO_COUNTER" || customer.state === "ORDERED") return customer.station !== null && this.open.produce.includes(customer.station);
     const lane = customer.state === "TILL_LINE" ? customer.lineOf : customer.state === "TO_TILL" || customer.state === "PAY" ? customer.station : null;
     return lane !== null && this.layout.tills[lane].line.length > 0 && this.open.till.includes(lane);
   }
 
-  /** Time spent waiting wears patience down. True when it has run out and they have walked out, which
-   *  someone `committed` to a checkout lane never does. */
   private wait(customer: Customer, dt: number, now: number, committed = false): boolean {
     customer.patienceLeft -= dt;
     if (customer.patienceLeft > 0 || committed) return false;
@@ -984,14 +868,12 @@ export class GroceryMarket {
     return true;
   }
 
-  /** What a visit scored: 100, less for time spent waiting and for things they couldn't get. */
   private satisfaction(customer: Customer): number {
     const waited = 1 - Math.max(0, customer.patienceLeft) / customer.patience;
     const missing = customer.missed / Math.max(1, customer.wanted);
     return Math.round(Math.max(0, Math.min(100, 100 - 45 * waited - 35 * missing)));
   }
 
-  /** Out of patience or out of luck: everything goes back, they throw up their hands, then they leave. */
   private walkOut(customer: Customer, reason: "patience" | "empty-shelf", now: number): void {
     for (const id of customer.basket) {
       const d = this.display(id);
@@ -1012,7 +894,6 @@ export class GroceryMarket {
     this.emit({ kind: "visit", customer: customer.id, satisfaction, bought });
   }
 
-  /** Their place in any queue or at any counter comes free. */
   private freePlaces(customer: Customer): void {
     for (const q of Object.values(this.queues)) {
       for (const line of [q.shared, q.serving, ...q.own]) {
@@ -1025,10 +906,8 @@ export class GroceryMarket {
     customer.place = -1;
   }
 
-  /** They make for the nearest door. */
   private leave(customer: Customer, route: Router): void {
     this.freePlaces(customer);
-    // The cart goes back on the rack first.
     if (customer.cart && customer.state !== "RETURN_CART" && this.headForCart(customer, "RETURN_CART")) return;
     customer.cart = false;
     const door = nearest(this.layout.exits, customer.walker.tile);

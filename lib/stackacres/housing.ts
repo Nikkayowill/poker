@@ -13,8 +13,6 @@ export const HOME_BLOCKS = {
   funds: "You need more Gold to buy this home.",
 };
 
-/** Real elapsed hours only. Sleeping on the farm cannot accelerate rent. */
 export const RENT_HOUR_MS = 3_600_000;
 export const HOURLY_RENT = 25;
-/** A house holds this many unpaid hours, the same day's limit as the grocery till. */
 export const RENT_HOLDS_HOURS = 24;

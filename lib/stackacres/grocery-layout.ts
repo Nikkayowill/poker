@@ -1,22 +1,6 @@
 /**
- * The city grocery's floor, as things the owner can move: its shelving, checkout lanes, produce island and
- * bakery counter (fixtures), and its plants, lamps and rugs (decor). The same rules run in the browser (to
- * paint green and red squares while placing) and on the server, which has the final say.
- *
- * The room itself (walls, the stockroom bay, the doorway, the manager's corner and its desk, the Help Wanted
- * board) never moves: it is the exported room (public/stackacres-td/areas/grocery/area.json) with every
- * default fixture lifted out. Each fixture's picture is the pieces of that room that stood on it, so a
- * fixture that moves looks exactly as it did where the floor plan put it. Decor comes from its own sheet
- * (the shipped grocery decor export).
- *
- * A fixture brings its own squares with it: the ones it stands on, the ones people work or shop from (the
- * zones the store simulation reads, lib/stackacres-td/worksite.ts), and the ones that must stay open floor
- * (the way out of a checkout lane). No square is used twice. Rugs lie under everything and only mind
- * other rugs. And whatever the owner builds, shoppers must still reach every shelf, counter and lane from
- * the door and get back out, and staff must reach every post, shelf and the break chair from the stockroom
- * without cutting down a checkout lane.
- *
- * Gold enters nowhere here. It leaves once per thing bought (lib/server/stackacres-service.ts).
+ * The city grocery's floor as things the owner can move: fixtures and decor. No square is used twice, and shoppers
+ * and staff must still reach every place they need from the door and the stockroom.
  */
 
 import room from "@/public/stackacres-td/areas/grocery/area.json";
@@ -29,7 +13,7 @@ export interface Cell {
 
 type Rel = readonly [number, number];
 
-export interface RoomProp {
+interface RoomProp {
   frame: string;
   frames: string[];
   x: number;
@@ -42,13 +26,11 @@ export interface RoomProp {
   blocks: [number, number][];
   tag?: string;
   passable?: boolean;
-  /** The texture it's drawn from, when not the room's own props sheet. */
   atlas?: string;
-  /** Lies on the floor under everything (a rug). */
   flat?: boolean;
 }
 
-export interface RoomZone {
+interface RoomZone {
   tag: string;
   x: number;
   y: number;
@@ -56,14 +38,13 @@ export interface RoomZone {
   h: number;
 }
 
-export interface RoomLight {
+interface RoomLight {
   kind: string;
   x: number;
   y: number;
 }
 
-/** The part of an area.json this builds on; the rest passes through untouched. */
-export interface GroceryRoomSpec {
+interface GroceryRoomSpec {
   width: number;
   height: number;
   tile: number;
@@ -73,8 +54,7 @@ export interface GroceryRoomSpec {
   lights: RoomLight[];
 }
 
-/** A picture of part of a fixture or a piece of decor, placed from its item's top-left corner in map px. */
-export interface GroceryPiece {
+interface GroceryPiece {
   atlas: "props" | "decor";
   frame: string;
   x: number;
@@ -116,38 +96,24 @@ export function isGroceryItemKind(value: string): value is GroceryItemKind {
 }
 
 interface ZoneDef {
-  /** The zone's tag; `{id}` becomes the item's own name in the store, `{n}` the till's number. */
   tag: string;
   cells: readonly Rel[];
 }
 
-export interface GroceryItemDef {
+interface GroceryItemDef {
   label: string;
-  /** One line for the tray. */
   blurb: string;
   group: "fixture" | "decor";
-  /** The item's plan in squares; a placed item's (tx, ty) is its top-left square. */
   w: number;
   h: number;
-  /** Squares it stands on, from its top-left. */
   solid: readonly Rel[];
-  /** Squares people work or shop from. */
   zones: readonly ZoneDef[];
-  /** Squares that must stay open floor: the way out of a checkout lane, the cashier's way in. */
   keepOpen: readonly Rel[];
-  /** Stands against the back wall, so its top row must be the first row of floor. */
   backWall: boolean;
-  /** A rug: blocks nothing, lies under everything, and only minds other rugs. */
   flat: boolean;
-  /** Buying another costs this. Moving, picking up and putting down are free. */
   gold: number;
-  /** How much it adds to the store's appeal (decor). */
   appeal: number;
-  /** Most the store can have, placed or stored. */
   max: number;
-  /** Backroom category served by this fixture; the stockroom is the source of truth for quantities. */
-  stockBin?: "produce" | "cold-goods" | "bakery" | "general-goods";
-  /** A lamp's glow, from the top-left in map px. */
   light?: { x: number; y: number; kind: string };
 }
 
@@ -171,7 +137,6 @@ const decorDef = (label: string, blurb: string, w: number, h: number, gold: numb
   ...extra,
 });
 
-// Prices are a first pass for the economy tuning to revisit (docs/stackacres-second-map-direction.md).
 export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = {
   lane: {
     label: "Checkout lane",
@@ -179,14 +144,12 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     group: "fixture",
     w: 3,
     h: 3,
-    // The belt down the middle, the sweets rack above the cashier.
     solid: [...col(1, 0, 2), ...col(2, 0, 1)],
     zones: [
       { tag: "till:{n}:clerk", cells: [[2, 2]] },
       { tag: "till:{n}:pay", cells: [[0, 2]] },
       { tag: "till:{n}:line", cells: [[0, 1], [0, 0]] },
     ],
-    // Shoppers leave out of the bottom of the lane; the cashier comes in from below their square.
     keepOpen: [[0, 3], [2, 3]],
     backWall: false,
     flat: false,
@@ -211,7 +174,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1500,
     appeal: 0,
     max: 4,
-    stockBin: "general-goods",
   },
   produce: {
     label: "Produce island",
@@ -232,7 +194,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
       { tag: "produce:0:order", cells: [[3, 4]] },
       { tag: "produce:1:order", cells: [[4, 4]] },
       { tag: "produce:line", cells: row(5, 9, 4) },
-      // The clerks' floor inside the island, open at both ends.
       { tag: "staff", cells: [...row(0, 7, 1), ...row(0, 7, 2)] },
     ],
     keepOpen: [],
@@ -241,7 +202,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 4000,
     appeal: 0,
     max: 1,
-    stockBin: "produce",
   },
   fridge: {
     label: "Dairy fridges",
@@ -257,7 +217,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1200,
     appeal: 0,
     max: 3,
-    stockBin: "cold-goods",
   },
   wallshelf: {
     label: "Wall shelving",
@@ -273,7 +232,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1000,
     appeal: 0,
     max: 3,
-    stockBin: "general-goods",
   },
   pantry: {
     label: "Pantry bins",
@@ -289,7 +247,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 900,
     appeal: 0,
     max: 2,
-    stockBin: "general-goods",
   },
   bulk: {
     label: "Bulk bins",
@@ -305,7 +262,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 800,
     appeal: 0,
     max: 3,
-    stockBin: "produce",
   },
   bakery: {
     label: "Bakery counter",
@@ -321,7 +277,6 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
     gold: 1200,
     appeal: 0,
     max: 2,
-    stockBin: "bakery",
   },
   fern: decorDef("Fern box", "A planter of ferns.", 1, 1, 150, 6, 12),
   flowerbox: decorDef("Flower pot", "Pink flowers in a painted pot.", 1, 1, 200, 8, 12),
@@ -340,12 +295,11 @@ export const GROCERY_ITEMS: Readonly<Record<GroceryItemKind, GroceryItemDef>> = 
 export interface GroceryPlacement {
   id: string;
   kind: GroceryItemKind;
-  /** Top-left square, or null while it waits in storage. */
   tx: number | null;
   ty: number | null;
 }
 
-export interface PlacedGroceryItem extends GroceryPlacement {
+interface PlacedGroceryItem extends GroceryPlacement {
   tx: number;
   ty: number;
 }
@@ -354,7 +308,6 @@ export function isPlacedItem(item: GroceryPlacement): item is PlacedGroceryItem 
   return item.tx !== null && item.ty !== null;
 }
 
-/** The floor plan the store comes with (the shipped grocery export). */
 export const DEFAULT_GROCERY_LAYOUT: readonly PlacedGroceryItem[] = [
   { id: "fridge-1", kind: "fridge", tx: 1, ty: 3 },
   { id: "wallshelf-1", kind: "wallshelf", tx: 5, ty: 3 },
@@ -374,7 +327,6 @@ export const DEFAULT_GROCERY_LAYOUT: readonly PlacedGroceryItem[] = [
 ];
 
 const ROOM = room as unknown as GroceryRoomSpec;
-/** The decor sheet's pieces by kind (the shipped grocery export). */
 const DECOR_SHEET = decorPieces as unknown as Record<string, Omit<GroceryPiece, "atlas">[] | undefined>;
 const TILE = ROOM.tile;
 const key = (tx: number, ty: number) => `${tx},${ty}`;
@@ -389,15 +341,8 @@ export function itemFootprint(kind: GroceryItemKind, tx: number, ty: number): Ce
   return cellsOf(block(w, h), tx, ty);
 }
 
-/** Where a room prop stands: the square under its base point. */
 const propCell = (prop: RoomProp): Cell => ({ tx: Math.floor(prop.x / TILE), ty: Math.floor((prop.y - 1) / TILE) });
 
-/**
- * What the room looks like without its fixtures and default decor, and each item's pictures, cut from the
- * room: every prop standing on a default item's squares belongs to it. Every default item of a kind gives
- * that kind a look (the two runs of shelving carry different goods, the lanes alternate their racks), and
- * items bought later take them in turn.
- */
 const CUT = (() => {
   const variants = new Map<GroceryItemKind, GroceryPiece[][]>();
   const claimed = new Set<number>();
@@ -441,12 +386,10 @@ const CUT = (() => {
   return { variants, shell };
 })();
 
-/** An item kind's looks. Every kind has at least one. */
 export function itemVariants(kind: GroceryItemKind): GroceryPiece[][] {
   return CUT.variants.get(kind) ?? [[]];
 }
 
-/** The room with nothing in it but what never moves. */
 export const GROCERY_SHELL: GroceryRoomSpec = CUT.shell;
 
 const SHELL_BLOCKED = new Set(GROCERY_SHELL.blocked.map(([tx, ty]) => key(tx, ty)));
@@ -459,16 +402,11 @@ for (const z of GROCERY_SHELL.zones) {
 const shellCells = (tag: string): Cell[] =>
   GROCERY_SHELL.zones.filter((z) => z.tag === tag).map((z) => ({ tx: Math.floor(z.x / TILE), ty: Math.floor(z.y / TILE) }));
 
-/** The room's first row of floor, along the back wall: what stands against it goes here. */
 const BACK_ROW = (() => {
   for (let ty = 0; ty < ROOM.height; ty++) if (!SHELL_BLOCKED.has(key(1, ty))) return ty;
   return 0;
 })();
 
-/**
- * Squares kept open whatever is built: the floor in front of the doorway, and where the owner stands to use
- * the manager's desk (beside it, on the shop side) and the Help Wanted board (under it, by the mop).
- */
 export const OWNER_SQUARES: Readonly<Record<"desk" | "board", readonly Cell[]>> = {
   desk: [{ tx: 21, ty: 15 }, { tx: 21, ty: 16 }],
   board: [{ tx: 13, ty: 5 }],
@@ -482,19 +420,16 @@ const KEEP_CLEAR = new Set<string>(
   ].map((c) => key(c.tx, c.ty)),
 );
 
-/** Squares a shopper may never set foot on, from the room itself. */
 const SHELL_STAFF_ONLY = new Set(shellCells("staff").map((c) => key(c.tx, c.ty)));
 
 function inFloor(c: Cell): boolean {
   return c.tx > 0 && c.ty > 0 && c.tx < ROOM.width - 1 && c.ty < ROOM.height - 1 && !SHELL_BLOCKED.has(key(c.tx, c.ty));
 }
 
-/** Items of a kind in a stable order (top to bottom, left to right), which is how tills are numbered. */
 function ordered(items: readonly PlacedGroceryItem[]): PlacedGroceryItem[] {
   return [...items].sort((a, b) => a.ty - b.ty || a.tx - b.tx || (a.id < b.id ? -1 : 1));
 }
 
-/** Each placed item's name in the store (the display ids the simulation uses) and, for a lane, its till number. */
 function names(placed: readonly PlacedGroceryItem[]): Map<string, { id: string; n: number }> {
   const out = new Map<string, { id: string; n: number }>();
   const count = new Map<GroceryItemKind, number>();
@@ -506,21 +441,16 @@ function names(placed: readonly PlacedGroceryItem[]): Map<string, { id: string; 
   return out;
 }
 
-export interface ItemZone extends Cell {
+interface ItemZone extends Cell {
   tag: string;
 }
 
-/** The zones a placed item brings, tags filled in. */
 function zonesOf(item: PlacedGroceryItem, name: { id: string; n: number }): ItemZone[] {
   return GROCERY_ITEMS[item.kind].zones.flatMap((zone) =>
     cellsOf(zone.cells, item.tx, item.ty).map((c) => ({ ...c, tag: zone.tag.replace("{id}", name.id).replace("{n}", String(name.n)) })),
   );
 }
 
-/**
- * The room with these items in it, as an area.json the scene draws and the store simulation reads. Items in
- * storage are left out.
- */
 export function composeGroceryRoom<T extends GroceryRoomSpec>(base: T, layout: readonly GroceryPlacement[]): T {
   const placed = layout.filter(isPlacedItem);
   const named = names(placed);
@@ -529,7 +459,6 @@ export function composeGroceryRoom<T extends GroceryRoomSpec>(base: T, layout: r
   const zones: RoomZone[] = [...base.zones];
   const lights: RoomLight[] = [...base.lights];
   const seen = new Map<GroceryItemKind, number>();
-  // Rugs first, so they're under everything even before depth sorting.
   const drawOrder = [...placed].sort((a, b) => Number(GROCERY_ITEMS[b.kind].flat) - Number(GROCERY_ITEMS[a.kind].flat));
   for (const item of drawOrder) {
     const def = GROCERY_ITEMS[item.kind];
@@ -565,7 +494,7 @@ export function composeGroceryRoom<T extends GroceryRoomSpec>(base: T, layout: r
   };
 }
 
-export type ArrangeProblem = "edge" | "wall" | "taken" | "door" | "path" | "lane" | "max" | "last-till" | "last-display";
+type ArrangeProblem = "edge" | "wall" | "taken" | "door" | "path" | "lane" | "max" | "last-till" | "last-display";
 
 export const ARRANGE_MESSAGES: Readonly<Record<ArrangeProblem, string>> = {
   edge: "It doesn't fit there.",
@@ -579,14 +508,12 @@ export const ARRANGE_MESSAGES: Readonly<Record<ArrangeProblem, string>> = {
   "last-display": "The shop needs something to sell.",
 };
 
-/** Every square an item claims for itself, once each: what it stands on and where people stand to use it. */
 function claims(item: PlacedGroceryItem): Cell[] {
   const def = GROCERY_ITEMS[item.kind];
   const all = [...itemSolid(item.kind, item.tx, item.ty), ...def.zones.flatMap((zone) => cellsOf(zone.cells, item.tx, item.ty))];
   return [...new Map(all.map((c) => [key(c.tx, c.ty), c])).values()];
 }
 
-/** Why this layout doesn't work, or null when it does. Checked whole, so a move is its layout after the move. */
 export function layoutProblem(layout: readonly GroceryPlacement[], alsoReach: readonly Cell[] = []): ArrangeProblem | null {
   const placed = layout.filter(isPlacedItem);
   for (const kind of GROCERY_ITEM_KINDS) {
@@ -597,7 +524,6 @@ export function layoutProblem(layout: readonly GroceryPlacement[], alsoReach: re
     return "last-display";
   }
 
-  // Everything in the room, on the floor, against the wall where it must be; no square used twice.
   const used = new Set<string>();
   const open = new Set<string>();
   const rugs = new Set<string>();
@@ -631,7 +557,6 @@ export function layoutProblem(layout: readonly GroceryPlacement[], alsoReach: re
   return reachProblem(placed, alsoReach);
 }
 
-/** Shoppers reach everything they shop from and get out; staff reach everything they work from. */
 function reachProblem(placed: readonly PlacedGroceryItem[], alsoReach: readonly Cell[]): ArrangeProblem | null {
   const named = names(placed);
   const solid = new Set<string>(SHELL_BLOCKED);
@@ -673,7 +598,6 @@ function reachProblem(placed: readonly PlacedGroceryItem[], alsoReach: readonly 
   for (const z of tagged((tag) => tag.startsWith("shelf:") || tag.endsWith(":order") || tag === "produce:line")) {
     if (!has(shoppers, z)) return "path";
   }
-  // Each lane is joined at the back of its queue and left out of the bottom.
   for (const item of placed.filter((i) => i.kind === "lane")) {
     const back = { tx: item.tx, ty: item.ty };
     if (!beside(shoppers, back)) return "path";
@@ -686,7 +610,6 @@ function reachProblem(placed: readonly PlacedGroceryItem[], alsoReach: readonly 
     if (!has(staff, z)) return "path";
   }
   for (const c of shellCells("break")) if (!has(staff, c)) return "path";
-  // The owner, from the door: the desk, the board, and wherever the browser says (where they stand).
   const owner = walk(shellCells("door:in"), () => false);
   for (const k of KEEP_CLEAR) {
     const [tx, ty] = k.split(",").map(Number);
@@ -696,15 +619,12 @@ function reachProblem(placed: readonly PlacedGroceryItem[], alsoReach: readonly 
   return null;
 }
 
-/** The layout with one item moved, put down or picked up (null squares), by id; a new id is added. */
 export function withItem(layout: readonly GroceryPlacement[], item: GroceryPlacement): GroceryPlacement[] {
   return layout.some((i) => i.id === item.id) ? layout.map((i) => (i.id === item.id ? item : i)) : [...layout, item];
 }
 
-/** Which squares, if any, a placed item's picture covers, for a tap on the map in arrange mode. */
 export function itemAt(layout: readonly GroceryPlacement[], cell: Cell): PlacedGroceryItem | null {
   const placed = layout.filter(isPlacedItem);
-  // Solid things before rugs, and the last put down first.
   const hits = placed.filter((item) => {
     const def = GROCERY_ITEMS[item.kind];
     const cells = def.flat ? itemFootprint(item.kind, item.tx, item.ty) : itemSolid(item.kind, item.tx, item.ty);
@@ -714,7 +634,6 @@ export function itemAt(layout: readonly GroceryPlacement[], cell: Cell): PlacedG
   return hits[0] ?? null;
 }
 
-/** What the layout gives the store to work with, for its takings (./grocery-economy.ts). */
 export interface GroceryCapacity {
   tills: number;
   produceIslands: number;
@@ -722,9 +641,7 @@ export interface GroceryCapacity {
   fridgeSpots: number;
   bakerySpots: number;
   generalShelfSpots: number;
-  /** Squares shoppers browse shelves from. */
   shelfSpots: number;
-  /** Squares of produce on the market tables. */
   produceSpots: number;
   appeal: number;
 }
@@ -763,10 +680,6 @@ export function layoutCapacity(layout: readonly GroceryPlacement[]): GroceryCapa
   };
 }
 
-/**
- * The layout as one string, placed items by id as `id:kind:tx:ty`, sorted. The server checks the rules against
- * the layout it read and writes only if the layout is still that one.
- */
 export function layoutFingerprint(layout: readonly GroceryPlacement[]): string {
   return layout
     .map((item) => `${item.id}:${item.kind}:${item.tx ?? "-"}:${item.ty ?? "-"}`)

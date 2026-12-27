@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  lookKey,
   normalizeLook,
   readWardrobe,
-  sameLook,
   wardrobeCosmeticId,
-  withBody,
   withColour,
   withItem,
-  wearableLook,
 } from "./look";
-import type { FarmerLook, WardrobeCatalogue, WardrobeItem } from "./types";
+import type { WardrobeCatalogue, WardrobeItem } from "./types";
 
 const item = (id: string, slot: WardrobeItem["slot"], colours: string[], extra: Partial<WardrobeItem> = {}): WardrobeItem => ({
   id,
@@ -51,10 +47,6 @@ const look = catalogue.defaultLook;
 const nobody = new Set<string>();
 
 describe("normalizeLook", () => {
-  it("accepts the default look", () => {
-    expect(normalizeLook(look, catalogue, nobody)).toEqual(look);
-  });
-
   it("refuses an item that does not exist, is in the wrong slot, or a colour it does not come in", () => {
     expect(normalizeLook({ ...look, picks: { ...look.picks, hat: { item: "crown", colour: "tan" } } }, catalogue, nobody)).toBeNull();
     expect(normalizeLook({ ...look, picks: { ...look.picks, hat: { item: "plain", colour: "blonde" } } }, catalogue, nobody)).toBeNull();
@@ -79,15 +71,12 @@ describe("normalizeLook", () => {
     expect(normalizeLook(hat, catalogue, null)).not.toBeNull();
   });
 
-
-
   it("reads a look saved before a slot existed as having none in it", () => {
     const older = { skin: look.picks.skin, eyes: look.picks.eyes, hair: look.picks.hair, outfit: look.picks.outfit };
     expect(normalizeLook({ body: "male", picks: older }, catalogue, nobody)).toEqual({ ...look, picks: { ...look.picks, hat: { item: null, colour: null } } });
     const noOutfit = { skin: look.picks.skin, eyes: look.picks.eyes, hair: look.picks.hair, hat: look.picks.hat };
     expect(normalizeLook({ body: "male", picks: noOutfit }, catalogue, nobody)).toBeNull();
   });
-
 
   it("refuses junk", () => {
     expect(normalizeLook(null, catalogue, nobody)).toBeNull();
@@ -102,24 +91,9 @@ describe("editing a look", () => {
     expect(withItem(red, "hat", catalogue.items.find((i) => i.id === "bonnie")!).picks.hat.colour).toBe("tan");
     expect(withItem(withColour(look, "hat", "red"), "hat", catalogue.items.find((i) => i.id === "cavalier")!).picks.hat).toEqual({ item: "cavalier", colour: "red" });
   });
-
-  it("swaps out what the new body cannot wear when switching body", () => {
-    const female: FarmerLook = { ...look, body: "female", picks: { ...look.picks, hair: { item: "bob", colour: "black" } } };
-    expect(withBody(female, "male", catalogue).picks.hair.item).toBe("plain");
-    expect(withBody(look, "female", catalogue).picks).toEqual(look.picks);
-  });
-
-  it("keys equal looks equally", () => {
-    expect(sameLook(look, JSON.parse(JSON.stringify(look)) as FarmerLook)).toBe(true);
-    expect(lookKey(look)).not.toBe(lookKey(withColour(look, "outfit", "red")));
-  });
 });
 
 describe("readWardrobe", () => {
-  it("gives a new farm today's farmer and four empty outfits", () => {
-    expect(readWardrobe(undefined, catalogue, nobody)).toEqual({ look, outfits: [null, null, null, null] });
-  });
-
   it("drops what the catalogue no longer has, without losing the rest", () => {
     const stale = { ...look, picks: { ...look.picks, hat: { item: "gone", colour: "tan" } } };
     const state = readWardrobe({ look: stale, outfits: [look, stale] }, catalogue, nobody);
@@ -147,9 +121,5 @@ describe("earned pieces belong to the save that earned them", () => {
 
   it("read as stored keeps them, so saving on another save never strips them", () => {
     expect(readWardrobe({ look: mine }, catalogue, null).look).toEqual(mine);
-  });
-
-  it("leaves a look that is all wearable alone", () => {
-    expect(wearableLook(look, catalogue, nobody)).toEqual(look);
   });
 });

@@ -1,6 +1,5 @@
 import { has, type Persona } from "../types";
 
-/** Luis: garden coordinator. Patient, warm, unhurried, talks about plants like old friends. */
 export const LUIS: Persona = {
   asks: { general: "How's the garden?", needs: "What should I grow?" },
   hello: {

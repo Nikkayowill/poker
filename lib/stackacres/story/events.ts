@@ -1,27 +1,4 @@
-/**
- * What the story engine listens for. Every event here is a fact the SERVER
- * already establishes while running an existing action; nothing in this
- * union is reported by the browser. The client only replays the same
- * events locally so a counter can tick before the round trip lands.
- *
- *   harvested            <- collect (a crop unit; livestock reports too)
- *   watered              <- water
- *   fed                  <- feed, feed-pen
- *   feed-bought          <- buy-feed (servings, not sacks)
- *   processed            <- process, work
- *   fish-caught          <- catch-fish
- *   secret-zone-tapped   <- tap-secret-zone
- *   sector-cleared       <- clear-sector
- *   pipe-placed          <- place-pipe
- *   soil-placed          <- place-soil-tile
- *   contract-fulfilled   <- fulfill-contract
- *   place-reached        <- reach-quest-place
- *   wood-chopped         <- chop-tree (the Wood a landed swing paid)
- *   stone-mined          <- mine-stone (the Stone a landed swing paid)
- *   forage-picked        <- gather-forage (the berries a picked bush gave)
- *
- * `deliver` objectives are not events. They read the inventory at turn-in.
- */
+/** What the story engine listens for. */
 
 import type { StackAcresStock } from "../catalogue";
 import type { FishSpecies } from "../fishing";
@@ -43,12 +20,6 @@ export type StoryEvent =
   | { readonly kind: "soil-placed"; readonly count: number }
   | { readonly kind: "contract-fulfilled" }
   | { readonly kind: "place-reached"; readonly placeId: QuestPlaceId }
-  // The three gathering actions. Added for the Daily Farm Board
-  // (../farm-board.ts), which needs the early-game actions a new farm can
-  // actually do; no traveler quest asks for them yet, and the board is why
-  // they emit at all. `count` is what the swing or the pick really paid, not
-  // one per tap -- an axe rung pays more Wood per swing, and a bush gives
-  // a couple of berries.
   | { readonly kind: "wood-chopped"; readonly count: number }
   | { readonly kind: "stone-mined"; readonly count: number }
   | { readonly kind: "forage-picked"; readonly count: number };

@@ -1,9 +1,8 @@
 /**
- * The pixel operations the farmer's sheet is made with, each one integer-exact with the Pillow call
- * art/stackacres-td/limezu/characters.py makes, so a baked sheet uses the same source pixels.
+ * The pixel operations the farmer's sheet is made with, integer-exact with the Pillow calls in
+ * art/stackacres-td/limezu/characters.py.
  */
 
-/** Straight (not premultiplied) RGBA, row-major. */
 export interface RgbaImage {
   readonly width: number;
   readonly height: number;
@@ -14,11 +13,6 @@ export function blankImage(width: number, height: number): RgbaImage {
   return { width, height, data: new Uint8ClampedArray(width * height * 4) };
 }
 
-/**
- * Pillow's `Image.alpha_composite(src, dest)` for a region of `src`: the rectangle (sx, sy, sw, sh)
- * of `src` drawn over `dst` with its corner at (dx, dy). Off-canvas pixels are dropped, as Pillow's
- * crop-composite-paste drops them. Integer maths from libImaging/AlphaComposite.c.
- */
 export function compositeOver(
   dst: RgbaImage,
   src: RgbaImage,

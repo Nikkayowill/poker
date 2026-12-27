@@ -1,24 +1,19 @@
-/**
- * The farm chapters. Bread and Stew are done once the food has been made, which the server records
- * as a per-farm flag. The other chapters are done when all their buildings are built.
- */
+/** The farm chapters. Bread and Stew finish when the food has been made; the others when their buildings are up. */
 
 import type { StackAcresInventory } from "./inventory";
 import { inventoryQuantity } from "./inventory";
 import { machineItemLabel } from "./machine-items";
-import { MACHINE_CATALOGUE, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
+import { type MachineKind, type StackAcresMachineSnapshot } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
 
 export const CHAPTER_GOALS = ["bread", "stew"] as const;
 
-/** A food a chapter asks the player to make. */
 export type ChapterGoal = (typeof CHAPTER_GOALS)[number];
 
 export function isChapterGoal(item: string): item is ChapterGoal {
   return (CHAPTER_GOALS as readonly string[]).includes(item);
 }
 
-/** The secret-ledger key that says this farm has made `goal` at least once. */
 export function chapterMadeKey(goal: ChapterGoal): string {
   return `chapter-made:${goal}`;
 }
@@ -26,13 +21,9 @@ export function chapterMadeKey(goal: ChapterGoal): string {
 export interface Chapter {
   number: number;
   title: string;
-  /** One line on what the chapter is about. */
   blurb: string;
-  /** The buildings this chapter needs. */
   steps: readonly MachineKind[];
-  /** The food that finishes the chapter. Left out, building the steps finishes it. */
   makes?: ChapterGoal;
-  /** What Ray says when the chapter is finished. */
   doneLine: string;
 }
 
@@ -69,85 +60,29 @@ export const CHAPTERS: readonly Chapter[] = [
   },
 ];
 
-/** What the player has, for working out how close a building is. */
-export interface FarmStock {
-  gold: number;
-  inventory: StackAcresInventory;
-}
-
-/** One thing a building costs, and how much of it the player has. */
 export interface Need {
   label: "Gold" | "Wood" | "Stone";
   have: number;
   need: number;
 }
 
-export interface StepView {
-  kind: MachineKind;
-  name: string;
-  built: boolean;
-  /** Gold first, then materials. */
-  needs: Need[];
-}
-
-export interface ChapterView {
-  chapter: Chapter;
-  steps: StepView[];
-  done: boolean;
-}
-
-const MATERIAL_LABEL = { wood: "Wood", stone: "Stone" } as const;
-
-function stepView(kind: MachineKind, built: ReadonlySet<MachineKind>, stock: FarmStock): StepView {
-  const def = MACHINE_CATALOGUE[kind];
-  const needs: Need[] = [{ label: "Gold", have: Math.min(stock.gold, def.placeCost), need: def.placeCost }];
-  for (const material of def.materials ?? []) {
-    const label = MATERIAL_LABEL[material.item as keyof typeof MATERIAL_LABEL];
-    if (!label) continue;
-    needs.push({ label, have: Math.min(inventoryQuantity(stock.inventory, material.item), material.quantity), need: material.quantity });
-  }
-  return { kind, name: def.label, built: built.has(kind), needs };
-}
-
 export function isChapterDone(chapter: Chapter, built: ReadonlySet<MachineKind>, made: ReadonlySet<ChapterGoal>): boolean {
   return chapter.makes ? made.has(chapter.makes) : chapter.steps.every((step) => built.has(step));
 }
 
-export function chapterViews(built: ReadonlySet<MachineKind>, stock: FarmStock, made: ReadonlySet<ChapterGoal>): ChapterView[] {
-  return CHAPTERS.map((chapter) => {
-    const steps = chapter.steps.map((kind) => stepView(kind, built, stock));
-    return { chapter, steps, done: isChapterDone(chapter, built, made) };
-  });
-}
-
-/** The first chapter not finished, or null once all six are. */
-export function currentChapter(views: readonly ChapterView[]): ChapterView | null {
-  return views.find((view) => !view.done) ?? null;
-}
-
-/** The first building still to build in a chapter. */
-export function nextStep(view: ChapterView): StepView | null {
-  return view.steps.find((step) => !step.built) ?? null;
-}
-
-/** The chapter that building `kind` just finished, or null. `built` includes `kind`. */
 export function chapterFinishedBy(kind: MachineKind, built: ReadonlySet<MachineKind>): Chapter | null {
   return CHAPTERS.find((chapter) => !chapter.makes && chapter.steps.includes(kind) && chapter.steps.every((step) => built.has(step))) ?? null;
 }
 
-/** The chapter that making `goal` for the first time finishes. */
 export function chapterMadeBy(goal: ChapterGoal): Chapter | null {
   return CHAPTERS.find((chapter) => chapter.makes === goal) ?? null;
 }
 
 export interface GoalCue {
-  /** The next thing to do, as one or two plain sentences. */
   line: string;
-  /** The building that thing happens at, or null for work out in the beds. */
   at: MachineKind | null;
 }
 
-/** The next action towards making `goal`, once its buildings are up. */
 export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory, machines: readonly StackAcresMachineSnapshot[]): GoalCue {
   const running = (kind: MachineKind) => machines.find((machine) => machine.kind === kind && machine.status !== "idle");
   const short = (recipe: "bread" | "flour" | "stew") =>

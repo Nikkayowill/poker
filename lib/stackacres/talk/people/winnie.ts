@@ -1,6 +1,5 @@
 import { rainy, type Persona } from "../types";
 
-/** Winnie: tends the churchyard and old stones. Gentle, quiet, bees and lavender, at peace with the dead and the living. */
 export const WINNIE: Persona = {
   asks: { general: "How's the churchyard?", story: "Tell me about the stones" },
   hello: {

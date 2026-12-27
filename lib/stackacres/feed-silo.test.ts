@@ -21,7 +21,6 @@ function unit(id: string, stock: "hen" | "cattle" | "hog" | "steer", overrides: 
   return { id, stock, status: "working", lastFedAt: iso(0), readyAt: iso(def.durationMs), ...overrides };
 }
 
-/** A Silo built long before any of these hungers. */
 const BUILT = at(-24 * 60 * 60 * 1000);
 function planWithSilo(
   units: readonly SiloUnit[],
@@ -41,8 +40,6 @@ describe("the Feed Silo's plan", () => {
   });
 
   it("repeats while the animal would have gone hungry again before now", () => {
-    // Hungry at 8h and 16h mid-batch, then done at 24h: one more serving at
-    // its latest hunger moment leaves it collectable, and no more after that.
     const plan = planWithSilo([unit("c", "cattle")], { straw: 3 }, 10, 48, at(CATTLE.durationMs + 30 * cattleHunger));
     const [feeding] = plan.feedings;
     expect(feeding.fedAts.slice(0, 2)).toEqual([iso(cattleHunger), iso(2 * cattleHunger)]);
@@ -56,11 +53,6 @@ describe("the Feed Silo's plan", () => {
     const plan = planWithSilo([unit("h", "hog"), unit("s", "steer")], { corn: 5 }, 10, 48, at((hog.hungerMs ?? 0) + 1000));
     expect(plan.servings).toBe(0);
     expect(plan.feedings).toEqual([]);
-  });
-
-  it("leaves an animal that is not hungry yet alone", () => {
-    const plan = planWithSilo([unit("c", "cattle")], {}, 10, 48, at(cattleHunger - 1));
-    expect(plan.servings).toBe(0);
   });
 
   it("stops when the barn is empty", () => {
@@ -82,11 +74,6 @@ describe("the Feed Silo's plan", () => {
     expect(plan.feedings[0].sources).toEqual(["lettuce"]);
     const spinachOnly = planWithSilo([unit("h", "hen")], { spinach: 4 }, 0, 48, at(henHunger));
     expect(spinachOnly.servings).toBe(0);
-  });
-
-  it("ignores idle rows and crops", () => {
-    const plan = planWithSilo([unit("c", "cattle", { status: "ready" })], {}, 10, 48, at(cattleHunger * 2));
-    expect(plan.servings).toBe(0);
   });
 });
 

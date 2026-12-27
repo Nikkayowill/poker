@@ -1,6 +1,5 @@
 import { has, rainy, type Persona } from "../types";
 
-/** Sam: runs the inn. Wry, a good listener, believes regulars are the whole trade. */
 export const SAM: Persona = {
   asks: { general: "How's business?", needs: "What's on the menu?" },
   hello: {

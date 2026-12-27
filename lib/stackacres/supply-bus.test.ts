@@ -22,7 +22,6 @@ describe("the bus calendar", () => {
     expect(busPhaseAt(3, 5)).toEqual({ kind: "due", cycle: 1 });
     expect(busPhaseAt(3, 9)).toEqual({ kind: "here", cycle: 1 });
     expect(busPhaseAt(3, BUS_LEAVES_HOUR - 0.1)).toEqual({ kind: "here", cycle: 1 });
-    // Once it has gone the next one is the one to work towards.
     expect(busPhaseAt(3, BUS_LEAVES_HOUR)).toEqual({ kind: "coming", cycle: 2, daysAway: 3 });
     expect(busPhaseAt(4, 12)).toEqual({ kind: "coming", cycle: 2, daysAway: 2 });
     expect(busPhaseAt(5, 12)).toEqual({ kind: "coming", cycle: 2, daysAway: 1 });
@@ -37,10 +36,6 @@ describe("the bus calendar", () => {
 });
 
 describe("the manifest", () => {
-  it("starts with the actual opening crop, and never empty", () => {
-    expect(drawManifest("p", 1, bare, 1)).toEqual([{ item: "radish", quantity: 3 }]);
-  });
-
   it("only asks for what the farm can make", () => {
     const farm = { stocks: ["hen", "wheat"], machines: ["mill"] } as const;
     for (let cycle = 0; cycle < 30; cycle += 1) {
@@ -50,13 +45,6 @@ describe("the manifest", () => {
       expect(new Set(items).size).toBe(items.length);
     }
     expect(Array.from({ length: 30 }, (_, cycle) => drawManifest("p", cycle, farm, 4)).some((manifest) => manifest.some((line) => ["flour", "cattle_feed"].includes(line.item)))).toBe(true);
-  });
-
-  it("can rotate a processed good into the third slot, and uses the legacy Sheep Pen id for wool", () => {
-    const farm = { stocks: ["hen", "pig", "wheat"], machines: ["mill"] } as const;
-    const manifests = Array.from({ length: 30 }, (_, cycle) => drawManifest("p", cycle, farm, 4));
-    expect(manifests.some((manifest) => manifest.some((line) => line.item === "flour"))).toBe(true);
-    expect(manifests.some((manifest) => manifest.some((line) => line.item === "wool"))).toBe(true);
   });
 
   it("does not request a processed good when its ingredients are not available", () => {

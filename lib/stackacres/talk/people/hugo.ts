@@ -1,6 +1,5 @@
 import { rainy, type Persona } from "../types";
 
-/** Hugo: old, sat on the green before the bridge was stone. Gruff, remembers everything, sees plenty by sitting still. */
 export const HUGO: Persona = {
   asks: { general: "What have you seen?", story: "How old is this town?" },
   hello: {

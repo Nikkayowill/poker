@@ -14,7 +14,6 @@ export function calendar(day: number) {
   return { season, name: seasons[season], date: index % 14 + 1 };
 }
 
-// Comfortable daytime temperatures in Celsius and principal supplier.
 export const crops: Record<StackAcresCrop, readonly [number, number, Region]> = {
   wheat: [-5, 31, "valley"], carrot: [2, 26, "valley"], radish: [1, 26, "hills"],
   lettuce: [7, 20, "hills"], spinach: [-2, 19, "hills"], cabbage: [0, 21, "hills"],
@@ -35,7 +34,6 @@ export function plantingWindow(crop: StackAcresCrop) {
 }
 
 // Price in the whole cycle at sowing, preserving the existing stored duration.
-// Two unsuitable days cost one extra day. Short starter cycles have a grace day.
 export function outdoorDays(crop: StackAcresCrop, day: number, base = STACKACRES_CATALOGUE[crop].growDays!) {
   let poor = 0;
   for (let i = 0; i < base; i++) {

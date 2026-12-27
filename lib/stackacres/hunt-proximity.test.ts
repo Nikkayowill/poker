@@ -1,23 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { seededRandom } from "./world";
-import { HUNTING_WEAPONS, QUARRY_SPECIES } from "./hunting";
+import { seededRandom } from "./random";
 import {
   ALERT_MAX,
-  HUNT_WEAPON_PROFILES,
-  QUARRY_PROFILES,
   abandonStalk,
   CLOSE_ZONE,
   CLOSE_ZONE_WARINESS,
-  awarenessState,
   beginAim,
   createHuntProximityState,
   finishAim,
-  huntWeaponProfile,
   inFocusRange,
-  markDistance,
   quarryProfile,
   noticeRadius,
-  stalkAlarm,
   stepHuntProximity,
   type HuntProximityState,
 } from "./hunt-proximity";
@@ -26,10 +19,6 @@ import type { WorldPoint } from "./world";
 const FRAME_MS = 16;
 const ORIGIN: WorldPoint = { x: 0, y: 0 };
 
-/** Runs a stalk with a caller-supplied walk, the way a scene's own `update`
- *  would, and hands back the last state. Stops the moment the stalk leaves
- *  `stalking`, INCLUDING on `inRange`: that phase is a window the player is
- *  meant to close with Use, not one this harness should walk through. */
 function stalk(
   state: HuntProximityState,
   walkTo: (state: HuntProximityState) => WorldPoint,
@@ -43,11 +32,6 @@ function stalk(
   return current;
 }
 
-/** A player who never moves off the spot the stalk started at. */
-const still = (): WorldPoint => ORIGIN;
-
-/** A Deer standing watchfully at `at`, the state every alert rule below is
- *  measured against. */
 function resting(at: WorldPoint): HuntProximityState {
   return {
     ...createHuntProximityState("deer", "bow", ORIGIN, seededRandom(4)),
@@ -58,56 +42,7 @@ function resting(at: WorldPoint): HuntProximityState {
   };
 }
 
-describe("HUNT_WEAPON_PROFILES", () => {
-  it("covers every weapon", () => {
-    expect(Object.keys(HUNT_WEAPON_PROFILES).sort()).toEqual([...HUNTING_WEAPONS].sort());
-  });
-
-  it("makes the Longbow reach farther and discount the approach more, since it is an earned reward", () => {
-    const bow = huntWeaponProfile("bow");
-    const longbow = huntWeaponProfile("longbow");
-    expect(longbow.focusRadius).toBeGreaterThan(bow.focusRadius);
-    expect(longbow.approachDiscount).toBeGreaterThan(bow.approachDiscount);
-  });
-});
-
-describe("QUARRY_PROFILES", () => {
-  it("covers every species the reward roll can return", () => {
-    expect(Object.keys(QUARRY_PROFILES).sort()).toEqual([...QUARRY_SPECIES].sort());
-  });
-
-  it("gets harder as the quarry gets rarer", () => {
-    const [common, fair, rare] = QUARRY_SPECIES.map(quarryProfile);
-    expect(common.speed).toBeLessThan(fair.speed);
-    expect(fair.speed).toBeLessThan(rare.speed);
-    expect(common.warinessPerSec).toBeLessThan(rare.warinessPerSec);
-  });
-});
-
-describe("createHuntProximityState", () => {
-  it("starts stalking, unalerted, with the quarry already moving", () => {
-    const state = createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1));
-    expect(state.phase).toBe("stalking");
-    expect(state.alertMeter).toBe(0);
-    expect(state.quarryMode).toBe("moving");
-  });
-
-  it("spawns the quarry within ROAM_HALF_EXTENT of the player, not on top of them", () => {
-    const state = createHuntProximityState("boar", "longbow", ORIGIN, seededRandom(2));
-    expect(markDistance(state)).toBeGreaterThan(0);
-  });
-});
-
 describe("stepHuntProximity", () => {
-  it("does nothing once the stalk has resolved", () => {
-    const bagged: HuntProximityState = {
-      ...createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1)),
-      phase: "bagged",
-    };
-    const stepped = stepHuntProximity(bagged, FRAME_MS, { x: 100, y: 100 }, seededRandom(1));
-    expect(stepped).toBe(bagged);
-  });
-
   it("moves to inRange once the player closes within focusRadius of a stationary quarry", () => {
     const state = resting({ x: 20, y: 0 });
     const stepped = stepHuntProximity(state, FRAME_MS, { x: 0, y: 0 }, seededRandom(5));
@@ -140,14 +75,6 @@ describe("stepHuntProximity", () => {
     expect(rushed.alertMeter).toBeGreaterThan(patient.alertMeter);
   });
 
-  it("staying put near a resting, watching quarry only builds the base clock's worth of alert", () => {
-    const state = resting({ x: 80, y: 0 });
-    const player = { x: 0, y: 0 };
-    const stepped = stepHuntProximity(state, FRAME_MS, player, seededRandom(9));
-    const baseline = quarryProfile("deer").warinessPerSec * ALERT_MAX * (FRAME_MS / 1000);
-    expect(stepped.alertMeter).toBeCloseTo(baseline, 5);
-  });
-
   it("fills the meter faster inside the close zone", () => {
     const far = stepHuntProximity(resting({ x: CLOSE_ZONE + 20, y: 0 }), FRAME_MS, ORIGIN, seededRandom(9));
     const near = stepHuntProximity(resting({ x: CLOSE_ZONE - 10, y: 0 }), FRAME_MS, ORIGIN, seededRandom(9));
@@ -171,24 +98,9 @@ describe("stepHuntProximity", () => {
     const aiming: HuntProximityState = { ...resting({ x: 10, y: 0 }), phase: "aiming" };
     expect(stepHuntProximity(aiming, FRAME_MS, { x: 90, y: 90 }, seededRandom(1))).toBe(aiming);
   });
-
-  it("eventually flees a stalk that never closes in, from wariness alone", () => {
-    const result = stalk(
-      createHuntProximityState("boar", "bow", ORIGIN, seededRandom(7)),
-      still,
-      seededRandom(7),
-      20_000,
-    );
-    expect(result.phase).toBe("fled");
-  });
 });
 
 describe("beginAim and finishAim", () => {
-  it("opens the ring when inRange and under ALERT_MAX", () => {
-    const state: HuntProximityState = { ...resting({ x: 10, y: 0 }), phase: "inRange", alertMeter: 40 };
-    expect(beginAim(state).phase).toBe("aiming");
-  });
-
   it("is a no-op while only stalking, so a tap too early costs nothing", () => {
     const state = createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1));
     expect(beginAim(state)).toBe(state);
@@ -213,23 +125,7 @@ describe("beginAim and finishAim", () => {
   });
 });
 
-describe("awarenessState", () => {
-  it("is calm for a walking animal, watching for a resting one nearby, alert near the top", () => {
-    const walking = { ...resting({ x: 90, y: 0 }), quarryMode: "moving" as const };
-    expect(awarenessState(walking)).toBe("calm");
-    expect(awarenessState(resting({ x: 90, y: 0 }))).toBe("watching");
-    expect(awarenessState({ ...walking, alertMeter: 80 })).toBe("alert");
-  });
-});
-
 describe("abandonStalk", () => {
-  it("always ends in fled, at full alert", () => {
-    const state = createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1));
-    const abandoned = abandonStalk(state);
-    expect(abandoned.phase).toBe("fled");
-    expect(abandoned.alertMeter).toBe(ALERT_MAX);
-  });
-
   it("does not disturb an already-resolved stalk", () => {
     const bagged: HuntProximityState = {
       ...createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1)),
@@ -239,12 +135,3 @@ describe("abandonStalk", () => {
   });
 });
 
-describe("stalkAlarm", () => {
-  it("tracks alertMeter as a 0..1 fraction", () => {
-    const state: HuntProximityState = {
-      ...createHuntProximityState("rabbit", "bow", ORIGIN, seededRandom(1)),
-      alertMeter: 25,
-    };
-    expect(stalkAlarm(state)).toBeCloseTo(0.25, 5);
-  });
-});

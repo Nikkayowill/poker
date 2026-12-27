@@ -5900,6 +5900,25 @@
   .sa-speech-line { font-size: 13.5px; }
 }
 
+/* Ray's lines in the opening movie. */
+.sa-speech.sa-intro-speech {
+  --sa-px: 1px;
+  position: absolute;
+  inset: auto 0 6%;
+  width: min(390px, calc(100vw - 32px));
+  margin: 0 auto;
+  animation: sa-dock-in 220ms cubic-bezier(.2, 1.4, .4, 1) both;
+}
+.sa-intro-speech .sa-speech-name { font-size: 10px; line-height: 9px; }
+@media (min-height: 521px) and (min-width: 700px) {
+  .sa-speech.sa-intro-speech { --sa-px: 2px; width: min(760px, calc(100vw - 32px)); }
+  .sa-intro-speech .sa-speech-name { font-size: 18px; line-height: 18px; }
+  .sa-intro-speech .sa-speech-line { font-size: 26px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-speech.sa-intro-speech { animation: none; }
+}
+
 /* A speech box inside a card that is itself the wooden window: the name tab rides the card's top edge. */
 .sa-speech.is-bare {
   margin-top: 0;

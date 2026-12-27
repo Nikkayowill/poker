@@ -41,19 +41,19 @@ Keep invitations and public release separate from the playtest.
 
 The playback check is to-do item 1.
 
-- [x] Add the 45-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, meets Granddaddy Ray and sees the farmhouse key. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
+- [x] Add the 59-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, and meets Granddaddy Ray. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
 
 ### Picture and title passes
 
-The scene renders at 320 × 180 with one palette and ordered dithering across all nine shots. The approach and key insert share a 4% logarithmic zoom per second at the cut. `drawArrivalPlate` produces text-free frames for start-image references. `drawArrival` adds the matte, bitmap dialogue, title and fades. Scale the finished frame by four with nearest-neighbor sampling for a 720p master.
+The scene renders at 640 × 360 with one palette and ordered dithering. The people are drawn after the grade in their farm colours, at 3 or 5 whole pixels per art pixel when the camera is still. The farmer turns side-on at the first gravel step and Ray faces them until both look up at the farm. The window melts into the road and the road into the porch. The camera makes one continuous move on the road (`arrivalCamera`). `drawArrivalPlate` produces text-free frames. `drawArrival` adds the matte, the StackAcres wordmark and the fades. Ray talks in the farm’s own speech box, placed over the canvas by `stackacres-intro.tsx`.
 
 ### Sound and picture checks
 
-The audio clock selects one of 1,080 frames at 24 fps. The contact frames in `lib/stackacres/arrival-timing.ts` correspond to the impacts in `arrival.mp3`. At 48 kHz the sample offset is the frame number multiplied by 2,000. If the walk cycles or the edit change, check the contact frames against the boot poses and retime the sound with them.
+The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `lib/stackacres/arrival-timing.ts` correspond to the impacts in `arrival.mp3`. At 48 kHz the sample offset is the frame number multiplied by 2,000. If the walk cycles or the edit change, check the contact frames against the boot poses and retime the sound with them.
 
 - At 11.50 and 12.125 seconds the boots land on metal. At 12.75 and 13.375 seconds they land on gravel.
-- The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before the key appears. The last footfall starts at 25.25 seconds.
-- The brass key and the closing chimes have separate cues. Ray’s lines appear as subtitles.
+- The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
+- Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
 
 ## Before an app store release
 

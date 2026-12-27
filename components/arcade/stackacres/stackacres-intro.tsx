@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ARRIVAL_FPS } from "@/lib/stackacres/arrival-timing";
+import { ARRIVAL_FPS, arrivalLine } from "@/lib/stackacres/arrival-timing";
 import { INTRO_ASSETS } from "@/lib/stackacres/intro";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
 import { bakeLookImage } from "./wardrobe-bake";
 import { drawArrival } from "./arrival-film";
+import { StackAcresSpeech } from "./stackacres-speech";
 
 async function picture(src: string) {
   const image = new Image();
@@ -26,6 +27,7 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [needsTap, setNeedsTap] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [line, setLine] = useState<string | null>(null);
 
   useEffect(() => {
     const modal = dialog.current!;
@@ -36,20 +38,23 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
     let frame = 0;
     async function start() {
       if (!context) throw new Error("Canvas unavailable");
-      const [valley, coach, farmer, ray, key, porch] = await Promise.all([
+      const [valley, coach, farmer, ray, porch, title] = await Promise.all([
         picture(INTRO_ASSETS.valley),
         picture(INTRO_ASSETS.coach),
         look ? bakeLookImage(look) : picture(INTRO_ASSETS.farmer),
         picture(INTRO_ASSETS.ray),
-        picture(INTRO_ASSETS.key),
         picture(INTRO_ASSETS.porch),
+        picture(INTRO_ASSETS.title),
       ]);
       if (!active) return;
-      const cast = { valley, coach, farmer, ray, key, porch };
+      const cast = { valley, coach, farmer, ray, porch, title };
       let last = -1;
       const paint = () => {
         const tick = Math.floor(track.currentTime * ARRIVAL_FPS);
-        if (last !== tick) drawArrival(context, cast, tick);
+        if (last !== tick) {
+          drawArrival(context, cast, tick);
+          setLine(arrivalLine(tick));
+        }
         last = tick;
         if (active) frame = requestAnimationFrame(paint);
       };
@@ -77,9 +82,10 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
   return (
     <dialog ref={dialog} className="sa-intro" aria-label="Homecoming" onCancel={onDone}
       onKeyDown={(event) => event.stopPropagation()}>
-      <canvas ref={canvas} width={320} height={180} className="sa-intro-image" role="img"
-        aria-label="Your farmer steps off the bus. Granddaddy Ray offers a brass key and says, ‘Welcome home, kiddo.’ Together you look up the hill at the farm." />
+      <canvas ref={canvas} width={640} height={360} className="sa-intro-image" role="img"
+        aria-label="Your farmer steps off the bus. Ray is waiting across the road and thanks you for volunteering. Together you look up the hill at the farm." />
       <audio ref={audio} muted={muted} src={INTRO_ASSETS.sound} onEnded={onDone} onError={onDone} />
+      {line && <StackAcresSpeech className="sa-intro-speech" who="ray" name="Ray" line={line} />}
       {needsTap && (
         <button type="button" className="sa-intro-play" onClick={() => {
           setNeedsTap(false);

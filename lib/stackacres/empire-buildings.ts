@@ -255,7 +255,7 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   edge: "It doesn't fit there.",
   blocked: "Something's in the way.",
   bridge: "Keep the way to the bridge clear.",
-  bed: "Clear the beds and paths there first.",
+  bed: "Something is standing there. Clear it first.",
   overlap: "Another building is there.",
   door: "Leave room in front of the door.",
   path: "That would block a door or you in.",
@@ -266,8 +266,8 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
  * Why `kind` can't go with its top-left at (tx, ty), or null when it can. `placed` is everything already
  * standing; `movingId` is the building being moved, which doesn't get in its own way. `alsoReach` are more
  * squares that must stay reachable from the bridge, as every door must (the browser passes the farmer's, so
- * nobody builds themselves into a corner; the server doesn't know where he stands). `beds` are the Far Field
- * tiles (as "x,y" keys) with a bed dug or a path laid on them, which a building may not cover.
+ * nobody builds themselves into a corner; the server doesn't know where he stands). `beds` are the map's tiles
+ * (as "x,y" keys) with a bed, fence, path, animal or anything else on them (`takenGround`, ./building-ground.ts).
  */
 export function placementProblemForArea(
   area: BuildingArea,

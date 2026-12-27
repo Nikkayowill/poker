@@ -2214,17 +2214,18 @@ export class TopdownScene extends Phaser.Scene {
     if (!world) return null;
     const { tx, ty } = soilTileAt(world.x, world.y);
     if (this.hasBed(tx, ty)) return { tx, ty };
-    // Under a Far Field building is not ground for a bed, whatever the map under it says.
-    if (this.areaName === "empire" && this.builtOver(map)) return null;
+    // Under a building is not ground for a bed, whatever the map under it says.
+    if (this.builtOver(map)) return null;
     return isBedSquare(tx, ty) ? { tx, ty } : null;
   }
 
-  /** Whether a Far Field building stands on this map pixel. */
+  /** Whether one of this map's buildings stands on this map pixel. */
   private builtOver(map: { x: number; y: number }): boolean {
     const { tile } = this.area;
     const tx = Math.floor(map.x / tile);
     const ty = Math.floor(map.y / tile);
     return this.empireBuildings.some((building) =>
+      (building.area ?? "empire") === this.areaName &&
       buildingTiles(building.kind, building.tx, building.ty).some((t) => t.tx === tx && t.ty === ty),
     );
   }

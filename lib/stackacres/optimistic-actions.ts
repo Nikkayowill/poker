@@ -116,6 +116,7 @@ import { buyerTakes } from "./town-buyers";
 import { acreGate } from "./acres";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "./hoeable";
 import { herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "./herd";
+import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { greenhouseCovers, type GreenhouseSite } from "./greenhouse-site";
 import type { PathPiece } from "./cobblestone";
 import type { Sprinkler } from "./sprinklers";
@@ -190,6 +191,8 @@ export interface FarmPredictContext {
   secretDonations: Record<SecretItemId, boolean>;
   /** Where the Greenhouse stands, or null while the farm has none. */
   greenhouse: GreenhouseSite | null;
+  /** Every map square a placed building covers (./building-ground.ts). Missing reads as none. */
+  built?: ReadonlySet<string>;
   /** Whether the Crop Fields (./crop-fields.ts) have been unlocked. Same
    *  posture as the Greenhouse: a permanent flag, not a `SectorId`, since
    *  the 2026-09-08 district merge folded that district into the Farmstead. */
@@ -275,6 +278,7 @@ function predictedBed(ctx: FarmPredictContext, tx: number, ty: number): SoilTile
   if (!ownsMapTile(ctx, soilToMapTile(tx, ty))) return null;
   const under = soilToMapTile(tx, ty);
   if (greenhouseCovers(ctx.greenhouse, under.mx, under.my)) return null;
+  if (ctx.built?.has(`${under.mx},${under.my}`)) return null;
   // Every slot a crop currently holds, so the new bed's order clears them
   // all -- see `nextSoilOrder` on why max-plus-one over the beds alone would
   // let a fresh bed adopt an orphaned crop.
@@ -960,6 +964,7 @@ export function predictStackAcresAction(
       if (!isFenceableMapTile(body.tx, body.ty)) return null;
       if (!ownsMapTile(ctx, { mx: body.tx, my: body.ty })) return null;
       if (greenhouseCovers(ctx.greenhouse, body.tx, body.ty)) return null;
+      if (ctx.built?.has(`${body.tx},${body.ty}`)) return null;
       if (ctx.fences.some((piece) => piece.tx === body.tx && piece.ty === body.ty)) return null;
       if (ctx.fences.length >= FENCE_CAP) return null;
       const bed = mapToSoilTile(body.tx, body.ty);
@@ -979,17 +984,20 @@ export function predictStackAcresAction(
       // The server's own refusals, so an animal never lands and lifts back off.
       const unit = ctx.units.find((u) => u.id === body.unitId);
       if (!unit || !isHerdStock(unit.stock)) return null;
-      if (greenhouseCovers(ctx.greenhouse, body.tx, body.ty)) return null;
-      const problem = herdPlacementProblem(body.tx, body.ty, {
+      const area = body.area ?? "homestead";
+      const mapTx = area === "empire" ? FAR_FIELD_MAP_X + body.tx : body.tx;
+      if (greenhouseCovers(ctx.greenhouse, mapTx, body.ty)) return null;
+      if (ctx.built?.has(`${mapTx},${body.ty}`)) return null;
+      const problem = herdPlacementProblem(mapTx, body.ty, {
         beds: new Set(ctx.soilTiles.map((tile) => {
           const { mx, my } = soilToMapTile(tile.tx, tile.ty);
           return herdKey(mx, my);
         })),
         fences: new Set(ctx.fences.map((piece) => herdKey(piece.tx, piece.ty))),
         animals: herdSquares(ctx.units, unit.id),
-      });
+      }, area);
       if (problem) return null;
-      return { units: ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx: body.tx, mapTy: body.ty } : u)) };
+      return { units: ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx, mapTy: body.ty } : u)) };
     }
     case "pick-up-animal": {
       const unit = ctx.units.find((u) => u.id === body.unitId);

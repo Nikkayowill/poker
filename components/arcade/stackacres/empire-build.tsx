@@ -3,9 +3,7 @@
 import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
-import { farFieldPathKeys, type PathPiece } from "@/lib/stackacres/cobblestone";
-import { farFieldBedKeys, soilToMapTile } from "@/lib/stackacres/hoeable";
-import type { SoilTile } from "@/lib/stackacres/soil";
+import { takenGround, type FarmGround } from "@/lib/stackacres/building-ground";
 import {
   EMPIRE_BUILDINGS,
   EMPIRE_BUILDING_KINDS,
@@ -105,10 +103,8 @@ export interface EmpireBuildProps {
   unlimitedGold: boolean;
   act: (action: Action) => Promise<ContractActionResult>;
   farmerTile: () => Tile | null;
-  /** Every bed the farm has: a building can't be put down on the ones dug in the Far Field. */
-  soilTiles: readonly SoilTile[];
-  /** And the cobblestone paths laid. */
-  paths: readonly PathPiece[];
+  /** What already stands on the farm's ground, which a building can't be put down on. */
+  ground: FarmGround;
   /** Standing Far Field obstacles remain unavailable until cleared. */
   landObstacles: readonly LandObstacleSnapshot[];
 }
@@ -125,17 +121,8 @@ export interface EmpireBuild {
   controls: React.ReactNode;
 }
 
-export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act, farmerTile, soilTiles, paths, landObstacles }: EmpireBuildProps): EmpireBuild {
-  const beds = useMemo(
-    () =>
-      area === "empire"
-        ? new Set([...farFieldBedKeys(soilTiles), ...farFieldPathKeys(paths)])
-        : new Set(soilTiles.map((tile) => {
-            const mapTile = soilToMapTile(tile.tx, tile.ty);
-            return `${mapTile.mx},${mapTile.my}`;
-          })),
-    [area, soilTiles, paths],
-  );
+export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act, farmerTile, ground, landObstacles }: EmpireBuildProps): EmpireBuild {
+  const beds = useMemo(() => takenGround(area, ground), [area, ground]);
   const [mode, setMode] = useState<Mode>({ at: "off" });
   const [pending, setPending] = useState<Pending | null>(null);
   /** The last refusal, said on the bar until the next thing is tried. */

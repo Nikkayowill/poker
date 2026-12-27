@@ -27,7 +27,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 [PR #950](https://github.com/Nikkayowill/poker/pull/950) covers the remaining save and payment fixes. See the [26 December review](stackacres-sprint-review-2026-12-26.md) for evidence and limitations. Production has the reset guard `20261226180858`. Both receipt checks and service-only execution were verified. The two December 20 account migrations from #916 match the production ledger and are included for fresh installs. Do not reapply them.
 
-## Homecoming · art/acres-films
+## Homecoming · art/acres-homecoming-sound
 
 - [x] Add the 45-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, meets Granddaddy Ray and sees the farmhouse key. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
 - Check playback on a fresh farm or append `?intro=1` to replay. Try Restart, Skip, Escape and the farm mute. Browsers that block sound offer Play intro. Returning to an existing save skips the movie even if the pouch is unclaimed.

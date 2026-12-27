@@ -1058,6 +1058,7 @@ function StackAcresFarmScreen({
     claimOff: FIRST_RUN_OFF && !firstRunAsked,
   });
   const [newSlot, setNewSlot] = useState(false);
+  const [firstFarm, setFirstFarm] = useState(false);
   const [moviePending, setMoviePending] = useState(false);
   const willOpen = (newFarm: boolean) =>
     introOwed({ newFarm, replay: new URLSearchParams(window.location.search).get("intro") === "1", off: FIRST_RUN_OFF });
@@ -1128,7 +1129,12 @@ function StackAcresFarmScreen({
   useEffect(() => {
     noteFirstDaysAction.current = firstDays.noteAction;
   }, [firstDays.noteAction]);
-  useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree, STACKACRES_TOUR_LOOK);
+  // The poker lobby marks the same tour as done, and a poker player's first farm still wants this one.
+  const tourProfile = useMemo(
+    () => (profile && firstFarm && !FIRST_RUN_OFF ? { ...profile, onboardingTourCompletedAt: null } : profile),
+    [profile, firstFarm],
+  );
+  useOnboardingTour(tourProfile, STACKACRES_TOUR_STEPS, farmFree, STACKACRES_TOUR_LOOK);
 
   useStackAcresMusic(hasStarted && !openingOn, gameHourNow);
   useFarmPlaytime(hasStarted, farmFetch);
@@ -2343,7 +2349,7 @@ function StackAcresFarmScreen({
     (at: TapPoint) => {
       if (!canSleepAt(gameHourNow())) {
         refusedSound();
-        setError(NOT_SLEEPY);
+        setLastCollect({ text: NOT_SLEEPY, nonce: Date.now() });
         return;
       }
       panelSound();
@@ -3860,7 +3866,8 @@ function StackAcresFarmScreen({
     return (
       <StackAcresPlayScreen
         notice={notice}
-        onStart={(fresh) => {
+        onStart={(fresh, first) => {
+          setFirstFarm(first);
           setNewSlot(fresh);
           setMoviePending(willOpen(fresh));
           setHasStarted(true);

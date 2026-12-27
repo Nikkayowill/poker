@@ -12,6 +12,7 @@ import {
   StackAcresRequestError, buyStackAcresHuntingTag, buyStackAcresStock, placeStackAcresAnimal, readStackAcres,
 } from "./stackacres-service";
 import { adjustStackAcresInventory, listStackAcresUnits, recordStackAcresSectorCleared } from "./stackacres-store";
+import { listStackAcresSaveSlots, touchStackAcresSaveSlot } from "./stackacres-save-slot-store";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -76,5 +77,8 @@ export async function makePracticeFarm(now: Date): Promise<string> {
   for (const unit of await listStackAcresUnits(profile.id)) if (isHerdStock(unit.stock)) await standInYard(token, unit.id, now);
   await buyStackAcresHuntingTag(token, now);
   await readStackAcres(token, now);
+  // A farm already in use: no farmer to make, no opening film.
+  const [first] = await listStackAcresSaveSlots(profile.id);
+  await touchStackAcresSaveSlot(profile.id, first.slot, first.generation);
   return token;
 }

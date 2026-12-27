@@ -5,7 +5,7 @@ import type { RayMood } from "./ray-portrait";
 
 export const HOMESTEAD_PORCH: Point = { x: 300, y: 380 };
 
-export const RAY_LETTER_AT: Point = { x: 328, y: 346 };
+export const RAY_LETTER_AT: Point = { x: 310, y: 358 };
 
 export const RAY_LETTER: readonly string[] = [
   "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",

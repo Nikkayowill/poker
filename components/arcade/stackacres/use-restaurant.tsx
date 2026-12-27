@@ -209,6 +209,8 @@ export function useRestaurant({
         setNotice("Check in with Marlowe before taking a station.");
         return;
       }
+      // Getting to work ends the chat, which otherwise covers half the room and the wages button.
+      setManagerLine(null);
       const at = farmNow();
       const { shift } = settleRestaurant(saved, at);
       const ticket = ticketFor(shift.tickets, step, restaurantPlan(saved.layout));
@@ -249,6 +251,7 @@ export function useRestaurant({
           setNotice("Check in with Marlowe before handling an order.");
           return;
         }
+        setManagerLine(null);
         const saved = stateRef.current;
         if (!saved || cookingRef.current) return;
         void handingIn.current.then(async () => {

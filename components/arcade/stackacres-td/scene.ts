@@ -5793,10 +5793,15 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private drawRayLetter(): void {
+    if (this.rayLetter) this.tweens.killTweensOf(this.rayLetter);
     if (this.rayLetter?.active) this.rayLetter.destroy();
     this.rayLetter = null;
     if (!this.rayLetterShown || this.areaName !== "homestead") return;
     this.rayLetter = this.keep(this.add.image(RAY_LETTER_AT.x, RAY_LETTER_AT.y, "ray-letter").setOrigin(0.5, 1).setDepth(RAY_LETTER_AT.y));
+    // A little hop now and then: it is the first thing a new player is asked to find, and it is small.
+    if (!this.reducedMotion) {
+      this.tweens.add({ targets: this.rayLetter, y: RAY_LETTER_AT.y - 4, duration: 180, yoyo: true, repeat: -1, repeatDelay: 1600, ease: "Quad.easeOut" });
+    }
   }
 
   setMarketForSale(forSale: boolean): void {

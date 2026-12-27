@@ -15,12 +15,14 @@ import type { PlayerProfile } from "@/lib/profile/types";
 import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
 import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
 import { StackAcresLake } from "./stackacres-lake";
+import { neverPlayed } from "@/lib/stackacres/intro";
 import { dropCachedStackAcresView } from "@/lib/stackacres/save-visit";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 interface StackAcresPlayScreenProps {
   notice: string | null;
-  onStart: (newSlot: boolean) => void;
+  /** `firstFarm` is a player with no other farm behind them. */
+  onStart: (newSlot: boolean, firstFarm: boolean) => void;
   /** Loads the save just picked, and settles once it is on hand or failed. Nothing of a farm is read before this. */
   onSaveChosen: (save: string) => Promise<void>;
   willOpen: (newSlot: boolean) => boolean;
@@ -54,7 +56,7 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
     };
   }, []);
 
-  const startFarm = async (music: Promise<void>, newSlot: boolean) => {
+  const startFarm = async (music: Promise<void>, newSlot: boolean, firstFarm: boolean) => {
     if (isStarting) return;
     setIsStarting(true);
     await music;
@@ -65,7 +67,7 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
     setIsActive(false);
     transitionTimerRef.current = setTimeout(() => {
       transitionTimerRef.current = null;
-      onStart(newSlot);
+      onStart(newSlot, firstFarm);
     }, opening ? PLAY_TO_BLACK_MS : 300);
   };
 
@@ -121,7 +123,7 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen, 
       if (response.status === 409) setSavesNonce((n) => n + 1);
       if (!response.ok) throw new Error(data?.error ?? "Could not open that farm save.");
       await onSaveChosen(`${slot}:${save.generation}`);
-      await startFarm(music, !save.exists);
+      await startFarm(music, neverPlayed(save), saveSlots.every(neverPlayed));
     } catch (error) {
       stopAmbience();
       stopStackAcresMusic();
@@ -364,14 +366,14 @@ function StackAcresSaveSlotsPanel({
                   }}
                   aria-label={slot.exists ? `Open farm save ${slot.slot}` : `Start a new farm in save slot ${slot.slot}`}
                 >
-                  <span className="sa-save-card-icon"><StackAcresPixelIcon name={slot.exists ? "journal" : "plus"} /></span>
+                  <span className="sa-save-card-icon"><StackAcresPixelIcon name={neverPlayed(slot) ? "plus" : "journal"} /></span>
                   <span className="sa-save-card-copy">
                     <strong>{slot.exists ? (slot.name ?? `Farm ${slot.slot}`) : `Empty slot ${slot.slot}`}</strong>
-                    <span>{busy ? "Opening farm…" : slot.exists ? (lastPlayed ? `Last played ${lastPlayed}` : "Ready to play") : "Start a new farm"}</span>
+                    <span>{busy ? "Opening farm…" : neverPlayed(slot) ? "Start a new farm" : lastPlayed ? `Last played ${lastPlayed}` : "Ready to play"}</span>
                   </span>
                   <span className="sa-save-card-action" aria-hidden="true">{busy ? "…" : "›"}</span>
                 </button>
-                {slot.exists && (
+                {!neverPlayed(slot) && (
                   <button
                     type="button"
                     className="sa-save-delete-open"

@@ -506,3 +506,27 @@
 .sa-theme .sa-barn-tend { min-height: 44px; padding: 0 14px; font-size: 13.5px; }
 .sa-barn-pets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .sa-theme .sa-animal-blood { gap: 10px 28px; }
+
+/* On the shortest phones the seed counter shows its Buy buttons without a scroll. */
+@media (max-height: 400px) {
+  .sa-theme .sa-store-panel > header { padding-block: 0 4px; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-stock-card { padding-block: 6px; gap: 3px; }
+  .sa-theme .sa-seed-weather .sa-stock-terms { display: none; }
+}
+/* Two seed cards to a row on a small phone: the price stays on the Buy button. */
+@media (max-width: 720px) {
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-cta { padding-inline: 6px; gap: 4px; font-size: 13px; }
+}
+
+/* A shop for sale: working there and owning it sit side by side, so neither is under the fold. */
+.sa-theme .sa-restaurant-sale { width: min(640px, 100%); max-width: 640px; }
+.sa-sale-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px 20px; }
+.sa-sale-ways .sa-sale-own { margin-top: 0; }
+.sa-sale-ways .sa-swipe { margin-top: 10px; }
+/* Paying with Gold uses the swipe on a computer too: a mouse can drag it, and there is no second button here. */
+.sa-theme :is(.sa-sale-ways, .sa-lounge-actions, .sa-contracts) .sa-swipe { display: block; }
+.sa-lounge-actions .sa-swipe { grid-column: 1 / -1; }
+/* The Arrange key sat on top of the middle answer while somebody was talking. */
+.sa-theme:has(.sa-story-dialogue-card) .sa-build-open { display: none; }
+/* Stock bins are named by their ids, which are lowercase. */
+.sa-grocery-card .sa-stock-card h3::first-letter { text-transform: uppercase; }

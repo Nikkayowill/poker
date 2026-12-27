@@ -4,15 +4,16 @@ import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, toolSlotForKey } from "@/lib/stackacres-td/keyboard-controls";
 
-const BLOCKING_UI = '[role="dialog"], [aria-modal="true"], .sa-play-screen, .sa-opening';
+const BLOCKING_UI = 'dialog[open], [role="dialog"], [aria-modal="true"], .sa-play-screen, .sa-opening';
 function inputBlocked() {
   return !!document.querySelector(BLOCKING_UI) || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 }
-export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCancel, hidden }: {
+export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCancel, onAbortUse, hidden }: {
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;
   onToolKey: (slot: number) => void;
   onCancel: () => void;
+  onAbortUse?: () => void;
   hidden: boolean;
 }) {
   useEffect(() => {
@@ -28,7 +29,15 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
       if (using !== nextUse) onUseHeld(nextUse);
       using = nextUse;
     };
-    const release = () => { held.clear(); sync(); };
+    const release = () => {
+      // A cancelled cast must not throw when focus moves into the kit.
+      if (using && onAbortUse) {
+        using = false;
+        onAbortUse();
+      }
+      held.clear();
+      sync();
+    };
     const down = (event: KeyboardEvent) => {
       if (event.code === "Escape") {
         if (!event.repeat && !event.defaultPrevented && !inputBlocked()) { release(); onCancel(); }
@@ -56,7 +65,7 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
     const refresh = () => { release(); bindings = readBindings(); };
     const guard = () => { if (document.hidden || inputBlocked()) release(); };
     const observer = new MutationObserver(guard);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["role", "aria-modal"] });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["role", "aria-modal", "open"] });
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", release);
@@ -75,7 +84,7 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
       document.removeEventListener("visibilitychange", guard);
       document.removeEventListener("focusin", guard);
     };
-  }, [hidden, onStick, onUseHeld, onToolKey, onCancel]);
+  }, [hidden, onStick, onUseHeld, onToolKey, onCancel, onAbortUse]);
 
   return null;
 }

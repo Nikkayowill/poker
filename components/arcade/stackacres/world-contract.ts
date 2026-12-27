@@ -1,3 +1,7 @@
+import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
+import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
+import type { FishingRun } from "@/lib/stackacres/fishing-score";
+import type { FishingGear } from "@/lib/stackacres/toolbelt";
 import type { Arrow, ShotResult } from "@/lib/stackacres/hunt-shot";
 import type { Miss } from "@/lib/stackacres/hunt-words";
 import type { AimCue } from "../stackacres-td/hunt-aim-scene";
@@ -29,7 +33,7 @@ import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { TravelerId } from "@/lib/stackacres/story/travelers";
-import type { FishSpecies, FishingWater } from "@/lib/stackacres/fishing";
+import type { FishSpecies, FishingDepth, FishingWater } from "@/lib/stackacres/fishing";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { WorldPoint } from "@/lib/stackacres/world";
 import type { SoilTile } from "@/lib/stackacres/soil";
@@ -83,6 +87,15 @@ export interface FrontProbe {
 
 /** What a cast went into, said by the map when the float lands. */
 export interface CastOut {
+  readonly side: CastSide;
+  readonly directions: CastSide[];
+  readonly bank: FishingBank;
+  readonly day: number;
+  readonly rain: boolean;
+  readonly spot: FeedingSpot;
+  readonly legend: boolean;
+  readonly depth: FishingDepth;
+  readonly gear: FishingGear;
   readonly water: FishingWater;
   /** The farm clock's hour, 0 to 24. */
   readonly hour: number;
@@ -97,6 +110,10 @@ export interface CastOut {
  * the player fights is the one `catch-fish` hands over.
  */
 export interface FishingGaugeRequest {
+  readonly legend?: boolean;
+  readonly precision?: boolean;
+  readonly heirloom?: boolean;
+  readonly gear: FishingGear;
   readonly species: FishSpecies;
   readonly water: FishingWater;
   readonly hour: number;
@@ -105,7 +122,7 @@ export interface FishingGaugeRequest {
   readonly raining: boolean;
   /** The farmer's Fishing level, which lengthens the net a little. */
   readonly fishingLevel?: number;
-  readonly onLanded?: () => void;
+  readonly onLanded?: (accuracy: number) => void;
   readonly onEscaped?: () => void;
   readonly onClosed?: () => void;
 }
@@ -204,7 +221,9 @@ export interface StackAcresWorldApi {
   endHunt: () => void;
   /** Escaped takes the cast's input lock off; landed keeps it until `revealCatch`. */
   endFishingCast: (outcome: FishingCastOutcome) => void;
-/** A landed fish jumping into his hands. Null brings the line in empty and gives him his controls back. */
+  castAgain: () => void;
+  dismissCatch: () => void;
+  /** A landed fish jumping into his hands. Null brings the line in empty and gives him his controls back. */
   revealCatch: (fish: RevealedFish | null) => void;
   floatAt: (at: TapPoint, text: string, tone: "gain" | "deny" | "hint") => void;
   setTravelerUnlocks: (unlocked: TravelerUnlocks) => void;
@@ -298,7 +317,13 @@ export interface StackAcresWorldProps {
   useKeyIdle: boolean;
   onFront: (probe: FrontProbe | null) => void;
   smartLit: boolean;
-  rodHeld: boolean;
+  fishingRun: FishingRun;
+  angler: Angler;
+  baitHeld: number;
+  baitOn: boolean;
+  onToggleBait: () => void;
+  fishingGear: FishingGear | null;
+  onPickGear: (gear: FishingGear) => void;
   onNearWater: (near: boolean) => void;
   onUseSquare: (square: UseSquare) => void;
   onToolKey: (slot: number) => void;

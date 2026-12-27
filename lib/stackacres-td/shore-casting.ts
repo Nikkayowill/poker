@@ -25,7 +25,7 @@ const SIDE_VECTOR: Readonly<Record<CastSide, readonly [number, number]>> = {
   down: [0, 1],
 };
 
-function scan(isWater: (x: number, y: number) => boolean, at: Point, side: CastSide): Shore | null {
+export function shoreInDirection(isWater: (x: number, y: number) => boolean, at: Point, side: CastSide): Shore | null {
   const [dx, dy] = SIDE_VECTOR[side];
   const y = at.y + FLOAT_DY;
   let near = -1;
@@ -47,15 +47,15 @@ function scan(isWater: (x: number, y: number) => boolean, at: Point, side: CastS
 export function shoreAt(isWater: (x: number, y: number) => boolean, at: Point, prefer: CastSide = "left"): Shore | null {
   let best: Shore | null = null;
   for (const side of [prefer, ...CAST_SIDES.filter((each) => each !== prefer)]) {
-    const shore = scan(isWater, at, side);
+    const shore = shoreInDirection(isWater, at, side);
     if (shore && (!best || shore.near < best.near)) best = shore;
   }
   return best;
 }
 
 export function shoreReach(shore: Shore, usual: number): number {
-  const lowest = Math.max(CAST_MIN_REACH, shore.near + MIN_WATER / 2);
-  const highest = Math.max(lowest, shore.far - 4);
+  const highest = shore.far - 4;
+  const lowest = Math.min(highest, Math.max(CAST_MIN_REACH, shore.near + MIN_WATER / 2));
   return Math.min(highest, Math.max(lowest, usual));
 }
 

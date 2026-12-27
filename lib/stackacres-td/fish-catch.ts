@@ -54,9 +54,6 @@ const LIFT_START_MS = HOLD_FRAME_MS[0];
 
 export const LIFT_END_MS = HOLD_FRAME_MS[0] + HOLD_FRAME_MS[1] + HOLD_FRAME_MS[2];
 
-/** How long he shows it off once it is up. A tap lets go sooner. */
-export const SHOW_MS = 4200;
-
 export const DRIP_EVERY_MS = 280;
 export const DRIP_FALL_PX = 7;
 export const DRIP_MS = 420;

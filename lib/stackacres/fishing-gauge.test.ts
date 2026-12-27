@@ -10,6 +10,9 @@ import {
   createFishingGaugeState,
   fishGaugeProfile,
   gaugeOverlap,
+  gaugeAccuracy,
+  netReady,
+  pullNet,
   gaugeTension,
   stepFishingGauge,
   type FishingGaugeState,
@@ -366,5 +369,49 @@ describe("Fishing skill", () => {
       return landed;
     };
     expect(rate(10)).toBeGreaterThanOrEqual(rate(0));
+  });
+});
+
+describe("cast net", () => {
+  it("requires an aimed release and reopens between pulls", () => {
+    const rng = mulberry32(2);
+    const start = createFishingGaugeState("perch", rng, 0, "net");
+    expect(pullNet(start)).toBe(start);
+    const miss = pullNet(stepFishingGauge(start, 16, true, rng));
+    expect(miss.net).toMatchObject({ tries: 1, pulls: 0 });
+    const hit = pullNet({ ...miss, barPos: 0.35, net: { ...miss.net!, heldMs: 200, resetMs: 0 } });
+    expect(hit.progress).toBe(0.5);
+    expect(gaugeAccuracy(hit)).toBe(0.5);
+    expect(hit.bolting).toBe(true);
+    expect(pullNet(hit)).toBe(hit);
+    expect(netReady(stepFishingGauge(hit, 16, true, rng))).toBe(false);
+    expect(pullNet(createFishingGaugeState("perch", rng)).net).toBeUndefined();
+  });
+
+  it("expires on idle or permanent hold for every fish", () => {
+    for (const species of FISH_SPECIES) {
+      for (const hold of [true, false]) {
+        const rng = mulberry32(4);
+        const start = createFishingGaugeState(species, rng, 0, "net");
+        const end = playOut(start, () => hold, rng);
+        expect(end.phase).toBe("escaped");
+        expect(pullNet(end)).toBe(end);
+      }
+    }
+  });
+
+  it("can land every species by timing each lift", () => {
+    for (const species of FISH_SPECIES) {
+      const rng = mulberry32(99);
+      let state = createFishingGaugeState(species, rng, 0, "net");
+      for (let frame = 0; frame < 1500 && state.phase === "playing"; frame++) {
+        const lifting = state.barPos <= state.fishPos + FISH_MARKER_SPAN / 2;
+        state = stepFishingGauge(state, FRAME_MS, lifting, rng);
+        if (netReady(state)) state = pullNet(state);
+      }
+      expect(state.phase, species).toBe("landed");
+      expect(gaugeAccuracy(state)).toBe(1);
+      expect(pullNet(state)).toBe(state);
+    }
   });
 });

@@ -1,0 +1,324 @@
+.sa-trip-panel {
+  margin: auto;
+  width: min(430px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 16px;
+  color: #f9edce;
+  background: linear-gradient(#204357, #142739);
+  border: 2px solid #e9bc73;
+  border-radius: 10px;
+  font: 600 14px/1.4 var(--sa-font);
+}
+.sa-trip-panel::backdrop { background: #081725a6; }
+.sa-trip-panel :is(h3, h4) { color: #ffdf96; margin: 0; font-size: 16px; }
+.sa-trip-panel section { border-top: 1px solid #80b8b87a; padding-block: 10px; }
+.sa-trip-panel p, .sa-trophy-room p { margin: 6px 0 10px; }
+.sa-trip-panel button, .sa-trophy-room :is(button, select), .sa-fish-tile .sa-fish-pin {
+  padding: 6px 11px;
+  min-height: 40px;
+  font: 700 13px/1.2 var(--sa-font);
+  color: #302536;
+  background: #ffdd94;
+  border: 1px solid #8d5939;
+  box-shadow: 0 2px 0 #623c32;
+  border-radius: 6px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.sa-fish-tile .sa-fish-pin[aria-pressed=true], .sa-trip-panel button:disabled {
+  color: #e4fff5;
+  background: #286563;
+  border-color: #89bb9e;
+}
+.sa-trip-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sa-skiff { display: grid; gap: 9px; text-align: center; }
+.sa-skiff svg { width: 100%; border: 2px solid #c69252; border-radius: 5px; }
+.sa-skiff-boat { transition: transform 1.1s ease-in-out; }
+.sa-skiff .sa-trip-actions button { flex: 1; }
+.sa-skiff p { margin: 0; }
+.sa-haul-meter { position: relative; height: 18px; background: #071e29; border: 1px solid #88bfbc; }
+.sa-haul-meter i, .sa-haul-meter span { position: absolute; inset-block: 0; background: #cc8829; }
+.sa-haul-meter span { inset-block: -3px; width: 4px; background: #fff; box-shadow: 0 0 3px #101221; }
+@media (prefers-reduced-motion: reduce) {
+  .sa-skiff-boat { transition: none; }
+}
+.sa-trophy-room { color: var(--sa-ink); font: 600 14px/1.4 var(--sa-font); padding: 6px; }
+.sa-trophy-room h3 { font-size: 17px; margin: 0; }
+.sa-trophy-room section { padding: 12px 6px; border-bottom: 1px dashed #92543b; }
+.sa-trophy-room .sa-trip-actions { margin-bottom: 12px; }
+.sa-trophy-plaque {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 14px;
+  background: repeating-linear-gradient(#5b3429 0 22px, #512d26 22px 23px, #6b4030 24px 46px);
+  color: #fff1c1;
+  box-shadow: inset 0 0 16px #281521, 0 3px 0 #562c25;
+  border: 4px double #ebb969;
+  border-radius: 12px;
+}
+.sa-trophy-plaque strong { font-size: 19px; color: #ffe297; }
+.sa-trophy-plaque select { margin: 6px 0 0 10px; }
+.sa-trophy-portrait {
+  height: 88px;
+  width: min(100%, 240px);
+  image-rendering: pixelated;
+  background: center / contain no-repeat;
+  filter: drop-shadow(2px 4px 0 #210f16a6);
+}
+@media (max-width: 510px) {
+  .sa-house-card .sa-store-tab { flex-direction: column; gap: 1px; font-size: 11px; padding-inline: 0; }
+}
+
+/* Keep the map and active fishing controls clear of the farm HUD. */
+.sa-shell:has(.sa-world.is-casting) > :not(.sa-main, .sa-catch-card),
+.sa-field:has(.sa-world.is-casting) > :not(.sa-world, .sa-cast-gear, .sa-trip-panel),
+.sa-field:has(.sa-world.is-casting) ~ * { visibility: hidden; }
+
+/* The two thumb keys sit in the same places as the farm kit and Smart Action.
+   Keep the space between them and the exit transparent to casts on the map. */
+.sa-cast-gear {
+  position: absolute;
+  inset-inline: var(--hud-left) var(--hud-right);
+  bottom: var(--hud-bottom);
+  z-index: 25;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  font: 700 14px/1.15 var(--sa-font);
+}
+.sa-cast-gear > * { pointer-events: auto; }
+.sa-shell .sa-cast-gear :is(.sa-kit-key, .sa-use-key) {
+  position: relative;
+  inset: auto;
+  flex: none;
+  touch-action: none;
+}
+.sa-cast-note {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  margin-right: auto;
+  padding-right: 13px;
+  background: #112435e8;
+  color: #fff2cb;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px #ffffff30, 0 2px 0 #1b152859;
+}
+.sa-cast-note button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.sa-cast-note span { display: block; color: #a9e2d9; font-size: 13px; }
+.sa-cast-gear:has(.sa-tackle[open]) > :not(dialog),
+.sa-world:has(.is-charging) ~ .sa-cast-gear > :is(.sa-cast-note, .sa-kit-key) { visibility: hidden; }
+.sa-world:has(.is-charging) ~ .sa-cast-gear .sa-use-key { opacity: .45; }
+
+.sa-tackle {
+  position: fixed;
+  inset: auto var(--hud-right) var(--kit-rise) auto;
+  margin: 0;
+  width: min(350px, 100vw - var(--hud-left) - var(--hud-right));
+  max-width: none;
+  max-height: calc(100dvh - var(--kit-rise) - var(--hud-top));
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 3px 6px 6px;
+  border: 10px solid transparent;
+  border-image: url("/stackacres-td/ui/mui/plate-panel.png") 10 fill / 10px stretch;
+  background: none;
+  color: var(--kit-ink);
+  image-rendering: pixelated;
+  font: 700 14px/1.2 var(--sa-font);
+}
+.sa-tackle[open] { display: grid; gap: 6px; }
+.sa-tackle::backdrop { background: #08172540; }
+.sa-tackle :is(header, footer, [role="group"], header span, button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.sa-tackle header strong { margin-right: auto; font: 700 18px/1 var(--sa-font-pixel); }
+.sa-tackle header span { font-size: 12px; }
+.sa-tackle :is(button, select) {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  color: inherit;
+  background: #fff3cf;
+  border: 1px solid #aa7852;
+  box-shadow: 0 2px 0 #945c49;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sa-tackle button:disabled { opacity: .6; cursor: default; }
+.sa-tackle header button { flex: none; padding-inline: 12px; }
+.sa-tackle button[aria-pressed=true], .sa-tackle header button {
+  background: #235951;
+  color: #fff2cb;
+  border-color: #153636;
+  box-shadow: 0 2px 0 #183940;
+}
+.sa-tackle .sa-mui { zoom: .75; }
+.sa-tackle .sa-water-reading {
+  display: grid;
+  gap: 2px;
+  padding: 5px 2px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.sa-tackle .sa-water-reading strong { font-size: 14px; color: #1d514d; }
+@media (max-height: 390px) {
+  .sa-tackle { inset: 0 var(--hud-right) 0 auto; margin-block: auto; max-height: calc(100dvh - var(--hud-top) - var(--hud-bottom)); }
+}
+@media (max-width: 360px) {
+  .sa-cast-note { font-size: 12px; padding-right: 6px; }
+  .sa-cast-note span, .sa-tackle header span { font-size: 11px; }
+  .sa-tackle { font-size: 13px; padding-inline: 2px; }
+  .sa-tackle header strong { font-size: 16px; }
+}
+
+.sa-catch-card {
+  box-sizing: border-box;
+  position: absolute;
+  z-index: 25;
+  display: grid;
+  gap: 7px;
+  padding: 8px 11px 11px;
+  border-radius: 10px;
+  border: 3px solid #211d31;
+  background: linear-gradient(#204456, #122c3c);
+  color: #ffefd0;
+  font: 700 14px/1.18 var(--sa-font);
+  box-shadow: inset 0 0 0 2px #edb873, inset 0 0 0 4px #654136, 0 4px 0 #1a1429a8;
+  text-shadow: none;
+}
+.sa-catch-card header, .sa-catch-score, .sa-catch-card footer {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.sa-catch-card header strong {
+  font: 700 21px/1 var(--sa-font-pixel);
+  letter-spacing: .03em;
+  color: #ffdc90;
+}
+.sa-catch-card button, .sa-fish-retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  padding: 2px 4px;
+  color: #f8f7e3;
+  font: 700 14px/1.1 var(--sa-font);
+  background: #244d60;
+  border: 1px solid #528198;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #0d1d2f;
+  cursor: pointer;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.sa-cast-gear button:focus-visible, .sa-catch-card button:focus-visible, .sa-trip-panel button:focus-visible {
+  outline: 3px solid #97ffdf;
+  outline-offset: 1px;
+}
+.sa-catch-card .sa-fish-recast, .sa-fish-retry {
+  min-height: 44px;
+  color: #fbffe9;
+  background: linear-gradient(#178673, #106253);
+  box-shadow: inset 0 -3px 0 #09463f, 0 2px 0 #0d1d2f;
+  border: 1px solid #66d6b4;
+  font-size: 16px;
+  text-shadow: 0 1px 1px #073532;
+}
+.sa-catch-card button:active { transform: translateY(1px); }
+.sa-cast-meter {
+  position: absolute;
+  z-index: 6;
+  left: 50%;
+  top: max(6px, var(--safe-top));
+  transform: translateX(-50%);
+  width: min(310px, 80%);
+  pointer-events: none;
+  text-align: center;
+  opacity: 0;
+}
+.sa-cast-meter.is-charging:not(.is-thrown) { opacity: 1; }
+.sa-cast-meter-bar {
+  position: relative;
+  height: 19px;
+  padding: 2px;
+  border: 2px solid #121828;
+  border-radius: 4px;
+  background: #132939;
+  box-shadow: 0 0 0 2px #e6b173, 0 3px 0 2px #2c1c32;
+}
+.sa-cast-meter-fill { height: 100%; width: 0; background: #ffe098; box-shadow: inset 0 -3px #db8a43; }
+.sa-cast-mark {
+  position: absolute;
+  inset-block: -4px;
+  border: 2px solid #a4f6ff;
+  background: #20bafa75;
+  box-shadow: 0 0 0 1px #16283a;
+}
+.sa-cast-mark.is-legend { border-color: #ffdf71; background: #edaa3066; }
+.sa-cast-meter-hint {
+  margin: 7px auto 0;
+  width: max-content;
+  padding: 3px 12px;
+  color: #fff6d6;
+  background: #132939;
+  border-radius: 5px;
+  font: 800 14px/1.15 var(--sa-font);
+}
+.sa-cast-meter.is-full .sa-cast-meter-hint { background: #ffdc7f; color: #261b2b; }
+.sa-catch-card {
+  top: 50%;
+  right: max(var(--hud-right), 6vw);
+  transform: translateY(-50%);
+  width: min(340px, 46vw);
+  grid-template-columns: 37% minmax(0, 1fr);
+  padding: 13px;
+  gap: 10px;
+  font-size: 13px;
+}
+.sa-catch-card header, .sa-catch-card footer, .sa-catch-score, .sa-derby-result { grid-column: 1 / -1; justify-content: space-between; }
+.sa-catch-card .sa-catch-window { height: 90px; }
+.sa-catch-window > div { width: 94%; height: 94%; background: center / contain no-repeat; image-rendering: pixelated; }
+.sa-catch-details { display: grid; align-content: center; gap: 7px; }
+.sa-catch-name { font: 700 21px/1 var(--sa-font-pixel); }
+.sa-catch-size > span:first-child { display: inline-flex; gap: 4px; align-items: center; }
+.sa-catch-score { border-top: 1px solid #487280; padding-top: 9px; color: #bedde5; }
+.sa-catch-score b { color: #8dedce; font-size: 16px; }
+.sa-derby-result { color: #ffda8c; }
+.sa-catch-card .sa-fish-recast { flex: 1.7; }
+.sa-fish-retry { position: absolute; z-index: 5; bottom: var(--hud-bottom); left: 50%; transform: translateX(-50%); padding: 8px 20px; }
+@media (orientation: portrait), (max-width: 620px) {
+  .sa-catch-card { width: min(350px, 94vw); top: auto; inset-inline: 0; margin: auto; bottom: var(--hud-bottom); transform: none; }
+}
+@media (max-height: 400px) {
+  .sa-catch-card { gap: 6px; padding: 10px; }
+  .sa-catch-card .sa-catch-window { height: 70px; }
+}

@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Archive, CookingPot, House, Utensils, X, type LucideIcon } from "lucide-react";
+import { Archive, CookingPot, House, Utensils, Trophy, X, type LucideIcon } from "lucide-react";
 import clsx from "clsx";
+import type { Angler } from "@/lib/stackacres/fishing-trips";
+import { TrophyRoom } from "./trophy-room";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { ENERGY_MAX } from "@/lib/stackacres/energy";
 import { COOK_STEPS, cookScore } from "@/lib/stackacres/restaurant-cooking";
@@ -10,18 +12,21 @@ import type { DishId } from "@/lib/stackacres/restaurant-menu";
 import { RestaurantCookGame } from "./restaurant-cook-game";
 import { StackAcresKitchen, type KitchenTab, type StackAcresKitchenProps } from "./stackacres-kitchen";
 
-const HOUSE_TABS: { id: KitchenTab; label: string; icon: LucideIcon }[] = [
+type Room = KitchenTab | "trophies";
+const HOUSE_TABS: { id: Room; label: string; icon: LucideIcon }[] = [
   { id: "cook", label: "Cook", icon: CookingPot },
   { id: "eat", label: "Eat", icon: Utensils },
   { id: "cellar", label: "Cellar", icon: Archive },
+  { id: "trophies", label: "Trophies", icon: Trophy },
 ];
 
 interface StackAcresHouseProps extends Omit<StackAcresKitchenProps, "tab"> {
+  angler: Angler;
   onClose: () => void;
 }
 
-export function StackAcresHouse({ onClose, ...kitchen }: StackAcresHouseProps) {
-  const [tab, setTab] = useState<KitchenTab>("cook");
+export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouseProps) {
+  const [tab, setTab] = useState<Room>("cook");
 
   const [lesson, setLesson] = useState<{ dish: DishId; seed: number; stage: number; practice: boolean } | null>(null);
   const [result, setResult] = useState("");
@@ -109,11 +114,13 @@ export function StackAcresHouse({ onClose, ...kitchen }: StackAcresHouseProps) {
 
         <div key={tab} className="sa-store-panel" role="tabpanel">
           {result && tab === "cook" && <p role="status" className="sa-kitchen-note">{result}</p>}
-          <StackAcresKitchen tab={tab} {...kitchen} onHandCook={(dish, practice) => {
+          {tab === "trophies"
+            ? <TrophyRoom angler={angler} inventory={kitchen.inventory} onCook={() => setTab("cook")} />
+            : <StackAcresKitchen tab={tab} {...kitchen} onHandCook={(dish, practice) => {
             setScores([]);
             setResult("");
             setLesson({ dish, stage: 0, seed: Date.now(), practice });
-          }} />
+          }} />}
         </div>
       </div>
     </div>

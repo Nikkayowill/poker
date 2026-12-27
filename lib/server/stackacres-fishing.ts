@@ -1,7 +1,7 @@
 import "server-only";
 
 import { createHmac } from "crypto";
-import { castTier, rollBite, type Bite, type FishingWater } from "@/lib/stackacres/fishing";
+import { castTier, rollBite, type Bite, type FishingDepth, type FishingWater } from "@/lib/stackacres/fishing";
 
 /**
  * Which fish is on the line, worked out the same way twice.
@@ -26,6 +26,7 @@ export const BITE_MAX_AGE_MS = 5 * 60_000;
 
 export interface CastReport {
   readonly water: FishingWater;
+  readonly depth?: FishingDepth;
   readonly night: boolean;
   readonly bait: boolean;
   /** The power bar, 0 to 1. */
@@ -48,7 +49,7 @@ export function biteFor(profileId: string, fishingXp: number, report: CastReport
   const tier = castTier(report.cast);
   const window = Math.floor(hookedAt / BITE_WINDOW_MS);
   const random = keyedRandom([profileId, fishingXp, window].join(":"));
-  return rollBite(random, { water: report.water, night: report.night, bait: report.bait, cast: tier });
+  return rollBite(random, { water: report.water, depth: report.depth, night: report.night, bait: report.bait, cast: tier });
 }
 
 /** The bite time a landing may claim: its own, unless it is in the future or too long ago. */

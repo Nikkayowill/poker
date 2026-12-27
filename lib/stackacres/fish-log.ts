@@ -5,7 +5,7 @@
  * and the catch card. It pays nothing. It only remembers.
  */
 
-import { FISH_SPECIES, isFishSpecies, type FishSpecies } from "./fishing";
+import { fishSizeShare, FISH_SPECIES, isFishSpecies, type FishSpecies } from "./fishing";
 
 export interface FishLogEntry {
   readonly caught: number;
@@ -44,4 +44,36 @@ export function catchNews(before: FishLog, species: FishSpecies, length: number)
 
 export function kindsCaught(log: FishLog): number {
   return FISH_SPECIES.filter((species) => log[species]).length;
+}
+
+export function isTrophy(species: FishSpecies, length: number): boolean {
+  return fishSizeShare(species, length) >= 0.8;
+}
+
+/** Each page is earned by the catches already in the server log, including older farms. */
+export const JONAH_PAGES = [
+  {
+    title: "Sunday supper",
+    fish: ["bluegill", "trout", "catfish"],
+    note: "Three bluegill and a scoop of flour for a fry. Two trout, two potatoes and an onion for chowder. Save a carrot for the catfish stew.",
+  },
+  {
+    title: "After chores",
+    fish: ["walleye", "eel", "squid"],
+    note: "I used to think Dad liked the quiet after dark. Then I saw what he was pulling up. Try midwater for walleye, then go deep for eel. The squid are down by the harbour.",
+  },
+  {
+    title: "A day on the pier",
+    fish: ["herring", "mackerel", "flounder", "tuna"],
+    note: "Herring up top, mackerel in the middle, flounder on the sand. Keep a radish from the garden for a long cast at tuna before dark.",
+  },
+  {
+    title: "The two big ones",
+    fish: ["sturgeon", "marlin"],
+    note: "Give it some distance. Try the lake for sturgeon or the harbour for marlin. When you see the shiver, get ready for a run across the water.",
+  },
+] as const satisfies readonly { title: string; fish: readonly FishSpecies[]; note: string }[];
+
+export function pageCount(log: FishLog, fish: readonly FishSpecies[]): number {
+  return fish.filter((s) => log[s]).length;
 }

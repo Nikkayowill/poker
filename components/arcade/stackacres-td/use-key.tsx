@@ -1,12 +1,13 @@
 "use client";
 
 import clsx from "clsx";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { SmartIcon } from "@/lib/stackacres/smart-action";
 import { StackAcresMuiIcon } from "../stackacres/stackacres-mui-icon";
 
 export function StackAcresUseKey({
   onHeld,
+  onAbort,
   label,
   word,
   icon,
@@ -15,6 +16,7 @@ export function StackAcresUseKey({
   hidden,
 }: {
   onHeld: (down: boolean) => void;
+  onAbort?: () => void;
   label: string;
   word: string;
   icon: SmartIcon | null;
@@ -26,37 +28,42 @@ export function StackAcresUseKey({
   const held = useRef(false);
   const [down, setDown] = useState(false);
   const onHeldRef = useRef(onHeld);
+  const abortRef = useRef(onAbort);
   useEffect(() => {
     onHeldRef.current = onHeld;
+    abortRef.current = onAbort;
   });
 
-  const release = () => {
+  const release = useCallback((cancelled = false) => {
     if (!held.current) return;
     held.current = false;
     setDown(false);
-    onHeldRef.current(false);
-  };
+    if (cancelled && abortRef.current) abortRef.current();
+    else onHeldRef.current(false);
+  }, []);
+
+  const abort = useCallback(() => release(true), [release]);
 
   // An app switch never sends the pointerup, so a held key would stroke forever.
   useEffect(() => {
     const onHidden = () => {
-      if (document.visibilityState === "hidden") release();
+      if (document.visibilityState === "hidden") abort();
     };
-    window.addEventListener("blur", release);
+    window.addEventListener("blur", abort);
     document.addEventListener("visibilitychange", onHidden);
     return () => {
-      window.removeEventListener("blur", release);
+      window.removeEventListener("blur", abort);
       document.removeEventListener("visibilitychange", onHidden);
-      if (held.current) onHeldRef.current(false);
+      abort();
     };
-  }, []);
+  }, [abort]);
 
   useEffect(() => {
-    if (hidden) release();
-  }, [hidden]);
+    if (hidden) abort();
+  }, [hidden, abort]);
 
-  const press = (event: { currentTarget: HTMLElement; pointerId: number; preventDefault: () => void }) => {
-    if (held.current) return;
+  const press = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (held.current || (onAbort && (!event.isPrimary || event.button !== 0))) return;
     event.preventDefault();
     held.current = true;
     setDown(true);
@@ -75,8 +82,8 @@ export function StackAcresUseKey({
       title={label}
       onPointerDown={press}
       onPointerUp={lift}
-      onPointerCancel={lift}
-      onLostPointerCapture={lift}
+      onPointerCancel={abort}
+      onLostPointerCapture={abort}
       onKeyDown={(event) => {
         if (event.key !== " " && event.key !== "Enter") return;
         event.preventDefault();
@@ -89,7 +96,7 @@ export function StackAcresUseKey({
         if (event.key !== " " && event.key !== "Enter") return;
         release();
       }}
-      onBlur={release}
+      onBlur={abort}
     >
       {icon && <StackAcresMuiIcon name={icon} />}
       {glyph}

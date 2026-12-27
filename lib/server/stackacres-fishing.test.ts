@@ -10,6 +10,18 @@ describe("biteFor", () => {
     expect(biteFor("me", 40, CAST, AT + 30_000)).toEqual(biteFor("me", 40, CAST, AT));
   });
 
+  it("targets species at depth without granting another rarity roll", () => {
+    let changed = 0;
+    for (let xp = 0; xp < 200; xp++) {
+      const top = biteFor("me", xp, { ...CAST, depth: "surface" }, AT);
+      const deep = biteFor("me", xp, { ...CAST, depth: "bottom" }, AT);
+      expect(FISH[top.species].rarity).toBe(FISH[deep.species].rarity);
+      expect(deep).toEqual(biteFor("me", xp, { ...CAST, depth: "bottom" }, AT + 5000));
+      if (top.species !== deep.species) changed++;
+    }
+    expect(changed).toBeGreaterThan(10);
+  });
+
   it("moves on when a fish is landed, when the water does, and for another farmer", () => {
     const from = (each: (i: number) => ReturnType<typeof biteFor>) =>
       new Set(Array.from({ length: 40 }, (_, i) => each(i).length)).size;

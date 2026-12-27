@@ -81,7 +81,7 @@ export function recordsOf(herd: StoredHerd, rows: readonly StoredStackAcresUnit[
   ];
 }
 
-export function lifeOf(record: HerdRecord, days: number): UnitLife {
+function lifeOf(record: HerdRecord, days: number): UnitLife {
   const stage = stageOf(record, days);
   return { name: record.name, idle: stage === "young" || stage === "resting" ? stage : null, grown: grownShare(record, days), bonus: lineBonus(record, days), coat: coatOf(record.coat) };
 }

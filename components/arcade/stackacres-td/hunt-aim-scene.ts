@@ -43,14 +43,14 @@ import { RIG_BOX, RigCanvas, drawQuarry } from "./quarry-rig";
  * reports only what the hands did.
  */
 
-export const HUNT_AIM_KEY = "stackacres-hunt-aim";
+const HUNT_AIM_KEY = "stackacres-hunt-aim";
 const WOODS = "hunt-woods";
 const ASSETS = "/stackacres-td/areas/thicket";
 
 /** What the line of help should say. */
 export type AimCue = "ready" | "hold" | "steady" | "loose" | "tired" | "second" | "over";
 
-export interface HuntAimOptions extends ShotParams {
+interface HuntAimOptions extends ShotParams {
   readonly antlers: boolean;
   /** The farm's hour, for the light. */
   readonly hour: number;
@@ -61,7 +61,7 @@ export interface HuntAimOptions extends ShotParams {
   readonly practice: boolean;
 }
 
-export interface HuntAimCallbacks {
+interface HuntAimCallbacks {
   onCue?: (cue: AimCue, miss: Miss | null) => void;
   /** A finger came up on a drawn bow. For the sound. */
   onDraw?: () => void;
@@ -101,7 +101,7 @@ const NIGHT: Light = {
   ground: ["#3f6f62", "#315a57", "#25474d", "#1a3340"], wash: 0x1b2a5c, washAlpha: 0.26, shafts: 0.05,
 };
 
-export function lightAt(hour: number): Light {
+function lightAt(hour: number): Light {
   if (hour >= 20 || hour < 5) return NIGHT;
   return hour < 8 || hour >= 17 ? GOLD : DAY;
 }

@@ -1,6 +1,6 @@
 /** How a ripe crop comes out of the ground and into the farmer's hands. */
 
-export interface Point {
+interface Point {
   x: number;
   y: number;
 }

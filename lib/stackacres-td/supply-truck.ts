@@ -26,7 +26,7 @@ function facingOf(a: Point, b: Point): TruckFacing {
   return b.y >= a.y ? "down" : "up";
 }
 
-export function pathLength(path: readonly Point[]): number {
+function pathLength(path: readonly Point[]): number {
   let total = 0;
   for (let i = 1; i < path.length; i++) total += Math.hypot(path[i].x - path[i - 1].x, path[i].y - path[i - 1].y);
   return total;

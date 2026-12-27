@@ -27,7 +27,7 @@ import type { StackAcresWorldApi } from "./world-contract";
 const BELL_REST_MS = 4200;
 const COUNT_EVERY_MS = 350;
 
-export interface HerdRoundUpProps {
+interface HerdRoundUpProps {
   /** The farmer is out on a map where animals stand. */
   active: boolean;
   /** Something else is being placed, so the map's taps are taken. */
@@ -39,7 +39,7 @@ export interface HerdRoundUpProps {
   act: (action: Action) => Promise<ContractActionResult>;
 }
 
-export interface HerdRoundUp {
+interface HerdRoundUp {
   /** Starts it. Null where there is nobody to round up. */
   open: (() => void) | null;
   cancel: () => void;

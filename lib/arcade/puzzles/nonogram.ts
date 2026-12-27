@@ -6,7 +6,7 @@ export type NonogramMark = "fill" | "cross" | "clear";
 
 export type NonogramMoveProblem = "finished" | "out-of-bounds" | "already-known" | "no-change";
 
-export interface NonogramDifficultyConfig {
+interface NonogramDifficultyConfig {
   readonly id: NonogramDifficulty;
   readonly label: string;
   readonly size: number;
@@ -408,7 +408,7 @@ export function nonogramClueProgress(
   return { rows, cols };
 }
 
-export interface NonogramStrokeResult {
+interface NonogramStrokeResult {
   round: NonogramRound;
   applied: number;
   aborted: boolean;

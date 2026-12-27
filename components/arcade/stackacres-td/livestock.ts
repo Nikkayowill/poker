@@ -119,7 +119,7 @@ export interface ResidentFacts {
 }
 
 /** What is going on around the herd this frame, from the scene. */
-export interface LivestockAround {
+interface LivestockAround {
   farmer: { x: number; y: number };
   farmerSpeed: number;
   hour: number;

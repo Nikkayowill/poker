@@ -204,7 +204,7 @@ export async function pairStackAcresAnimals(profileId: string, carrierId: string
   return data === true;
 }
 
-export interface NewYoung {
+interface NewYoung {
   stake: number;
   yieldQuantity: number;
   startedAt: Date;

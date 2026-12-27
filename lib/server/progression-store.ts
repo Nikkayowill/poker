@@ -9,8 +9,6 @@ import { adminClient } from "./supabase-admin";
 
 /** Lifetime wagered and the daily streak. Rank comes from solo-earnings-store.ts. */
 
-export type { ProgressionSnapshot };
-
 interface WagerAward {
   tierUps: TierReward[];
   /** Gold actually credited for those tiers. */

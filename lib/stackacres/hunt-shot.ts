@@ -70,9 +70,9 @@ export interface Arrow {
   readonly y: number;
 }
 
-export type QuarryAct = "graze" | "look" | "walk" | "startle" | "listen" | "gone";
+type QuarryAct = "graze" | "look" | "walk" | "startle" | "listen" | "gone";
 
-export interface QuarryAt {
+interface QuarryAt {
   readonly act: QuarryAct;
   /** Where its middle is. */
   readonly x: number;
@@ -132,10 +132,10 @@ const VITALS: Readonly<Record<QuarrySpecies, Vitals>> = {
 export const RIG_SPAN: Readonly<Record<QuarrySpecies, number>> = { deer: 1, boar: 1, rabbit: 0.52 };
 
 /** Share of the mark, from its middle, that is the heart. */
-export const PRIME_SHARE = 0.42;
+const PRIME_SHARE = 0.42;
 const PRIME_PER_LEVEL = 0.015;
 
-export function primeShareFor(p: ShotParams): number {
+function primeShareFor(p: ShotParams): number {
   return p.assist ? 0 : PRIME_SHARE + PRIME_PER_LEVEL * clampLevel(p.level);
 }
 

@@ -53,8 +53,6 @@ export async function resolveChronoNow(token: string): Promise<Date> {
   return offsetMs === 0 ? new Date() : new Date(Date.now() + offsetMs);
 }
 
-export type { ChronoDeloreanStatus };
-
 export async function readChronoDeloreanStatus(token: string): Promise<ChronoDeloreanStatus> {
   const realNow = new Date();
   if (!CHRONO_DELOREAN_ENABLED) {

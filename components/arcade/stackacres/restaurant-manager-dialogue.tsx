@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { RESTAURANT_MANAGER, RESTAURANT_MANAGER_NAME } from "@/lib/stackacres/restaurant-manager";
 import { StackAcresSpeech } from "./stackacres-speech";
 
-export interface RestaurantManagerDialogueProps {
+interface RestaurantManagerDialogueProps {
   line: string;
   approved: boolean;
   onShift: () => void;

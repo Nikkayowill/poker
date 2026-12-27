@@ -4,7 +4,7 @@
  * Chrome fires `beforeinstallprompt` once, possibly before the page's own code arrives, so this listens from the
  * first import and remembers which page it fired on.
  */
-export type BeforeInstallPromptEvent = Event & {
+type BeforeInstallPromptEvent = Event & {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 };

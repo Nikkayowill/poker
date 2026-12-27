@@ -7,7 +7,7 @@ interface Rostered {
   job: Job;
 }
 
-export interface Hours {
+interface Hours {
   opens: number;
   closes: number;
 }

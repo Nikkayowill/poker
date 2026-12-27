@@ -4,10 +4,10 @@ import type { Vec } from "./types";
 /** Each sheet is 64 px frames, nine columns (standing, then an eight-frame walk) by four rows: up, left, down, right. */
 
 export const FRAME = 64;
-export const COLUMNS = 9;
+const COLUMNS = 9;
 export const WALK_FRAMES = 8;
 
-export type Facing = "up" | "left" | "down" | "right";
+type Facing = "up" | "left" | "down" | "right";
 const ROWS: Record<Facing, number> = { up: 0, left: 1, down: 2, right: 3 };
 
 export function facingFor(angle: number): Facing {
@@ -202,7 +202,7 @@ export function portAt(body: Vec, aim: number, id: string): Vec {
 
 const MAX_STRETCH = 1.08;
 
-export interface Hold {
+interface Hold {
   hand: Vec;
   rotation: number;
   arms: HeldArms;

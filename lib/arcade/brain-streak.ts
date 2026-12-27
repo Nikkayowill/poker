@@ -110,7 +110,7 @@ export function tickBrainStreakAttempt(attempt: BrainStreakAttempt, now: Date): 
   return { ...attempt, status: finishedStatus(attempt.ladder, attempt.score), finishedAt: attempt.expiresAt };
 }
 
-export interface BrainStreakAnswerResult {
+interface BrainStreakAnswerResult {
   attempt: BrainStreakAttempt;
   correct: boolean;
 }
@@ -199,7 +199,7 @@ export function toBrainStreakSnapshot(
   };
 }
 
-export interface SequenceRecallBand {
+interface SequenceRecallBand {
   pads: number;
   startLength: number;
   flashMs: number;

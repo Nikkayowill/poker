@@ -51,7 +51,7 @@ const REFUSALS: Record<WordFillInPlaceProblem | WordFillInClearProblem, string> 
   "no-slot": "That slot is not on the grid.",
 };
 
-export type WordFillInMove = { version: number; slot: number } & (
+type WordFillInMove = { version: number; slot: number } & (
   | { action: "place"; word: string }
   | { action: "clear" }
 );

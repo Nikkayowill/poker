@@ -1,7 +1,7 @@
 /** A landed fish: it jumps out of the water into the farmer's hands and he holds it up. */
 import { FISH_SPECIES, type FishSpecies } from "@/lib/stackacres/fishing";
 
-export interface Point {
+interface Point {
   x: number;
   y: number;
 }

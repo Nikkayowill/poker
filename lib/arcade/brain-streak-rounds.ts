@@ -14,7 +14,7 @@ function between(randomInt: RandomInt, low: number, high: number): number {
   return low + randomInt(high - low + 1);
 }
 
-export const SEQUENCE_RECALL_CONFIG: BrainStreakConfig = {
+const SEQUENCE_RECALL_CONFIG: BrainStreakConfig = {
   ...BRAIN_STREAK_RULES["sequence-recall"],
   nextRound: (score, randomInt, pressure) => {
     const band = pressure === null ? SEQUENCE_RECALL_LEGACY_BAND : SEQUENCE_RECALL_BANDS[pressure];
@@ -96,7 +96,7 @@ function stakedMathProblem(score: number, randomInt: RandomInt, pressure: Exclud
   }
 }
 
-export const QUICK_MATH_CONFIG: BrainStreakConfig = {
+const QUICK_MATH_CONFIG: BrainStreakConfig = {
   ...BRAIN_STREAK_RULES["quick-math"],
   nextRound: (score, randomInt, pressure) => {
     const problem = !pressure ? classicMathProblem(score, randomInt) : stakedMathProblem(score, randomInt, pressure);
@@ -306,7 +306,7 @@ export function generatePattern(level: number, randomInt: RandomInt): Pattern {
   return pattern;
 }
 
-export const PATTERN_PREDICTOR_CONFIG: BrainStreakConfig = {
+const PATTERN_PREDICTOR_CONFIG: BrainStreakConfig = {
   ...BRAIN_STREAK_RULES["pattern-predictor"],
   nextRound: (score, randomInt, pressure) => {
     const pattern = generatePattern(score + PATTERN_HEAD_START[pressure ?? 0], randomInt);
@@ -348,7 +348,7 @@ const TRIVIA_STATEMENTS: readonly { statement: string; answer: boolean }[] = [
   { statement: "The Statue of Liberty was a gift from France.", answer: true },
 ];
 
-export const TRIVIA_BLITZ_CONFIG: BrainStreakConfig = {
+const TRIVIA_BLITZ_CONFIG: BrainStreakConfig = {
   ...BRAIN_STREAK_RULES["trivia-blitz"],
   nextRound: (_score, randomInt, pressure) => {
     const skip = !pressure ? 0 : TRIVIA_STATEMENTS.length;

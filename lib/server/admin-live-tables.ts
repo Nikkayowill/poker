@@ -29,7 +29,7 @@ import { creditGoldByProfile, getPublicProfilesByIds } from "./profile-store";
  * table automatically.
  */
 
-export type PvpTableKind = "heads-up" | "cribbage" | "sit-and-go";
+type PvpTableKind = "heads-up" | "cribbage" | "sit-and-go";
 
 interface WaitingPvpTableView {
   kind: PvpTableKind;

@@ -8,7 +8,7 @@ import type * as Phaser from "phaser";
 import type { StackAcresLivestock } from "@/lib/stackacres/catalogue";
 import type { HerdCue } from "@/lib/stackacres/herd-mind";
 
-export type AnimalBubble = "feed" | "egg" | "fleece" | "milk" | "sale" | "heart" | "sleep" | "exclaim";
+type AnimalBubble = "feed" | "egg" | "fleece" | "milk" | "sale" | "heart" | "sleep" | "exclaim";
 
 /** `.` clear, `K` the rim, `W` paper, `S` its shaded side. Same 11 by 12 cell as the emotes. */
 const BUBBLE = [
@@ -53,7 +53,7 @@ const MARKS: Readonly<Partial<Record<AnimalBubble, { colours: Readonly<Record<st
   },
 };
 
-export function cueTextureKey(bubble: AnimalBubble): string {
+function cueTextureKey(bubble: AnimalBubble): string {
   return `stackacres-cue-${bubble}`;
 }
 

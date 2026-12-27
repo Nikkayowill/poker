@@ -38,7 +38,7 @@ const SILENT: AmbienceMix = { grass: 0, water: 0, insects: 0 };
 
 const BASE_MIX: AmbienceMix = { grass: 0, water: 0.22, insects: 0.6 };
 
-export function ambienceMix(tod: AmbienceTimeOfDay): AmbienceMix {
+function ambienceMix(tod: AmbienceTimeOfDay): AmbienceMix {
   const day = timeBed(tod);
   return {
     grass: clamp01(BASE_MIX.grass * day.grass),

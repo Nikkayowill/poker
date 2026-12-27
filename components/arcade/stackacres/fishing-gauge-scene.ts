@@ -52,7 +52,7 @@ const SPECIES_LABEL: Readonly<Record<FishSpecies, string>> = {
   catfish: "Catfish",
 };
 
-export interface FishingGaugeSceneOptions {
+interface FishingGaugeSceneOptions {
   readonly species: FishSpecies;
   readonly host: HTMLElement;
   readonly dpr: number;

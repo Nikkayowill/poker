@@ -1,6 +1,6 @@
 import type { SimState } from "./types";
 
-export interface Medal {
+interface Medal {
   id: string;
   name: string;
   earned: (state: SimState) => boolean;

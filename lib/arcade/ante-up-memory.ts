@@ -37,7 +37,7 @@ export const LEGACY_MEMORY_RUNGS: readonly MemoryPayoutRung[] = [
   { upTo: 16, multiplier: 0.6 },
 ];
 
-export interface MemoryStakeRules {
+interface MemoryStakeRules {
   pairs: number;
   maxTurns: number;
   rungs: readonly MemoryPayoutRung[];

@@ -2,7 +2,7 @@ import "server-only";
 
 // Every drawing must be solvable from its clues alone; nonogram-pictures.test.ts checks each one.
 
-export interface NonogramPicture {
+interface NonogramPicture {
   readonly name: string;
   readonly size: number;
   readonly cells: string;
@@ -807,7 +807,7 @@ const PICTURES_15: readonly NonogramPicture[] = [
   ]),
 ];
 
-export const NONOGRAM_PICTURES: Readonly<Record<number, readonly NonogramPicture[]>> = {
+const NONOGRAM_PICTURES: Readonly<Record<number, readonly NonogramPicture[]>> = {
   5: PICTURES_5,
   10: PICTURES_10,
   15: PICTURES_15,

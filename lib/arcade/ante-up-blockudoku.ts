@@ -20,7 +20,7 @@ import { stakePressure } from "./stake-pressure";
 
 export type BlockudokuDifficulty = "casual" | "standard" | "hardcore";
 
-export interface AnteUpBlockudokuTier {
+interface AnteUpBlockudokuTier {
   readonly targetScore: number;
   readonly timeLimitMs: number;
   readonly multiplier: number;

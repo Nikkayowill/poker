@@ -70,7 +70,7 @@ export function temperOf(unitId: string): HerdTemper {
 /* Kinds                                                               */
 /* ------------------------------------------------------------------ */
 
-export interface HerdKindProfile {
+interface HerdKindProfile {
   /** Map px a second at an amble, and flat out. */
   readonly amble: number;
   readonly run: number;
@@ -129,7 +129,7 @@ export interface HerdAnimal {
   cueAfter: number;
 }
 
-export interface NewHerdAnimal {
+interface NewHerdAnimal {
   id: string;
   kind: StackAcresLivestock;
   at: HerdPoint;
@@ -202,13 +202,13 @@ export interface HerdSurroundings {
   roundUp: RoundUp | null;
 }
 
-export interface HerdCueEvent {
+interface HerdCueEvent {
   id: string;
   cue: HerdCue;
 }
 
 /** He is close enough to touch it, so it stands and looks at him and a tap lands. */
-export const STAND_REACH = 30;
+const STAND_REACH = 30;
 /** How far off an animal notices him coming. */
 const GREET_REACH = 96;
 const BEG_REACH = 130;
@@ -216,9 +216,9 @@ const GREET_AGAIN_MS = 25_000;
 /** Bubbles are a glance, not a siren. */
 const CUE_EVERY_MS = 9_000;
 /** Days of care before an animal comes over of its own accord. A curious one does it from the first. */
-export const GREET_TRUST = 3;
+const GREET_TRUST = 3;
 
-export function isNight(hour: number): boolean {
+function isNight(hour: number): boolean {
   return hour >= 21 || hour < 5.5;
 }
 
@@ -593,7 +593,7 @@ function slide(body: { x: number; y: number; vx: number; vy: number }, dt: numbe
  * bunch together the dog holds the far side from the farmer, so the herd is
  * between the two of them and comes on toward him.
  */
-export function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], around: HerdSurroundings, up: RoundUp, dt: number): void {
+function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], around: HerdSurroundings, up: RoundUp, dt: number): void {
   let mx = 0;
   let my = 0;
   let count = 0;
@@ -666,7 +666,7 @@ export function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[]
 /* ------------------------------------------------------------------ */
 
 /** The longest slice one step takes. A tab coming back is not a stampede. */
-export const HERD_MAX_STEP_MS = 100;
+const HERD_MAX_STEP_MS = 100;
 
 /** Advances every animal, and the dogs at work, by `dtMs`. Returns the bubbles to show. */
 export function stepHerd(herd: readonly HerdAnimal[], around: HerdSurroundings, dtMs: number, random: () => number = Math.random): HerdCueEvent[] {

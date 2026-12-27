@@ -5,7 +5,7 @@ export const PUZZLE_EPOCH_DAY = "2026-01-01";
 
 const MS_PER_DAY = 86_400_000;
 
-export type PuzzleDay = string;
+type PuzzleDay = string;
 
 export function puzzleDay(now: Date): PuzzleDay {
   return now.toISOString().slice(0, 10);

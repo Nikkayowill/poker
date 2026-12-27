@@ -13,7 +13,7 @@ import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacre
 import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
-import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, lineClear, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   clampCentre,
   clampZoom,
@@ -316,7 +316,6 @@ const TRAVEL_MS = 320;
 const WARM_GATE_REACH = 360;
 const WARM_RELEASE_REACH = 720;
 const WARM_RETRY_MS = 15_000;
-const EDGE_GATE_REACH = 14;
 const PA_CHECK_MS = 1000;
 const PA_GAP_MS = [45_000, 100_000] as const;
 const PA_FIRST_MS = [20_000, 45_000] as const;
@@ -892,7 +891,7 @@ export class TopdownScene extends Phaser.Scene {
       this.reducedMotion = event.matches;
     };
     motion.addEventListener("change", onMotion);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => {
       this.host.removeEventListener("pointerdown", this.onPointerDown);
       this.host.removeEventListener("pointermove", this.onPointerMove);
       this.host.removeEventListener("pointerup", this.onPointerUp);
@@ -931,7 +930,7 @@ export class TopdownScene extends Phaser.Scene {
       (to) => this.walkToGate(to),
       () => this.reducedMotion,
     );
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+    this.events.once(Phaser.Scenes.Events.DESTROY, () => {
       this.speech.clear();
       this.choices.close();
       this.gates.clear();
@@ -1103,13 +1102,14 @@ export class TopdownScene extends Phaser.Scene {
   private walk(delta: number): void {
     const from = this.pos;
     const next = this.path[0];
+    const goal = this.path[this.path.length - 1];
     if (Math.hypot(next.x - from.x, next.y - from.y) > 0.01) this.facing = this.headingFor(next.x - from.x, next.y - from.y);
     const pace = WALK_SPEED * this.huntPace();
     this.playWalk(pace);
     const { at, path } = advance(from, this.path, (pace * delta) / 1000);
     this.path = path;
     this.setPlayerAt(at);
-    if (this.takeExit(at)) return;
+    if (this.takeExit(at, goal)) return;
     if (this.path.length === 0) this.arrive();
   }
 
@@ -1154,16 +1154,13 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
-  private takeExit(at: Point): boolean {
+  /** `goal` is where he is headed. A walk that only brushes past a door doesn't go in. */
+  private takeExit(at: Point, goal = at): boolean {
     if (this.travelling) return false;
     const mapW = this.area.width * this.area.tile;
-    this.checkSaleDoor(at);
-    const exit = this.area.exits.find((e) => {
-      const thin = e.w <= 12 && e.h > e.w;
-      const left = thin && e.x + e.w / 2 > mapW / 2 ? e.x - EDGE_GATE_REACH : e.x;
-      const right = thin && e.x + e.w / 2 <= mapW / 2 ? e.x + e.w + EDGE_GATE_REACH : e.x + e.w;
-      return at.x >= left && at.x < right && at.y >= e.y && at.y < e.y + e.h && this.canEnter(e.to);
-    });
+    const through = (door: AreaExit) => inDoorway(door, at, mapW) && inDoorway(door, goal, mapW);
+    this.checkSaleDoor(through);
+    const exit = this.area.exits.find((e) => through(e) && this.canEnter(e.to));
     if (!exit) return false;
     this.path = [];
     this.pending = null;
@@ -1278,10 +1275,10 @@ export class TopdownScene extends Phaser.Scene {
     return area !== "empire" || EMPIRE_ENABLED;
   }
 
-  private checkSaleDoor(at: Point): void {
+  private checkSaleDoor(through: (door: AreaExit) => boolean): void {
     if (this.areaName !== "city" || this.restaurant !== null) return;
     const door = this.area.exits.find((e) => e.to === "restaurant");
-    const here = door !== undefined && at.x >= door.x && at.x < door.x + door.w && at.y >= door.y && at.y < door.y + door.h;
+    const here = door !== undefined && through(door);
     if (here && !this.atSaleDoor) {
       this.path = [];
       this.pending = null;

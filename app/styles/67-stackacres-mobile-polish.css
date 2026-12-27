@@ -1,0 +1,27 @@
+/* Native landscape gameplay and mobile browser fallback hygiene. */
+.sa-shell {
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  overscroll-behavior: none;
+}
+
+.sa-shell .sa-field {
+  overscroll-behavior: none;
+}
+
+/* The Phaser surface owns tile gestures (including drags and rapid tool taps),
+   while DOM controls use manipulation to retain their normal press behavior
+   without a legacy tap delay. */
+.sa-shell .sa-world { touch-action: none; }
+.sa-shell :is(
+  .sa-belt-slot,
+  .sa-bag-row,
+  .sa-kit-key,
+  .sa-use-key,
+  .sa-field-hunt,
+  .sa-hud-more-btn,
+  .floor-back,
+  .htp-trigger
+) {
+  touch-action: manipulation;
+}

@@ -42,6 +42,8 @@ import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
 import { useLandscape } from "@/components/use-landscape";
 import { useTightLandscape } from "@/components/use-tight-landscape";
+import { useLandscapeLock } from "./use-landscape-lock";
+import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
 import {
   setAmbienceAwake,
@@ -1416,6 +1418,7 @@ function StackAcresFarmScreen({
   // real gesture, which also doubles as the autoplay-policy unlock every
   // browser requires before it will let audio start on its own.
   const [hasStarted, setHasStarted] = useState(false);
+  useLandscapeLock(hasStarted);
   // Whether Ray's seed pouch has been claimed, from the server's first answer. A cached copy of the farm never
   // says, so an offline visit is never treated as a new farm.
   const [starterClaimed, setStarterClaimed] = useState<boolean | null>(null);
@@ -3089,6 +3092,8 @@ function StackAcresFarmScreen({
       window.removeEventListener("pagehide", onPageHide);
     };
   }, [drainFarm, flushFarmQueues]);
+
+  useBackgroundSaveFlush(hasStarted, flushFarmQueues);
 
   const leaveFarm = useCallback(async () => {
     if (transitionInProgress.current) return;

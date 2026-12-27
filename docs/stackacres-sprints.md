@@ -47,6 +47,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 [PR #950](https://github.com/Nikkayowill/poker/pull/950) covers the remaining save and payment fixes. See the [26 December review](stackacres-sprint-review-2026-12-26.md) for evidence and limitations. Before deployment, verify the production migration ledger and apply outstanding migrations in order, including `20261226180858_stackacres_pending_payments_block_reset.sql`.
 
+## Native release preparation · #916
+
+Native background events use the same save queue as web visibility changes. Native purchases stay hidden. Verify landscape, background and resume on a physical device before store submission. The Android emulator preview runs on manual dispatch. See [native release checks](native-app-launch-readiness.md).
+
 ## Kitchen and business expansion
 
 Requested gameplay exception to the launch freeze.

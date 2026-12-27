@@ -1,3 +1,5 @@
+import { RestoreFarm } from "./restore-farm";
+import { BrowserOnly } from "@/components/shell/browser-only";
 import { Lock } from "lucide-react";
 import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
@@ -47,6 +49,7 @@ export function StackAcresLock({
               aria-hidden="true"
             />
           </div>
+          <BrowserOnly fallback={<RestoreFarm registered={registered} />}>
           {offer ? (
             <>
               <div className="sa-gate-price">
@@ -62,6 +65,7 @@ export function StackAcresLock({
           ) : (
             <p>StackAcres is not open yet. Ask for access and it will be waiting.</p>
           )}
+          </BrowserOnly>
         </div>
       </div>
     </main>

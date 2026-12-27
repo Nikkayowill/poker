@@ -57,7 +57,7 @@ export function siblingOrigin(origin: string | null | undefined): string | null 
 
 type HostRule = { source: string; destination: string; has: { type: "host"; value: string }[] };
 
-const onFarmSite = [{ type: "host" as const, value: STACKACRES_SITE_HOST.replace(/\./g, "\\.") }];
+const onFarmSite = [{ type: "host" as const, value: STACKACRES_SITE_HOST.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") }];
 
 /** Next checks these before any page or file, so the farm's address never serves the poker lobby. */
 export function stackAcresSiteRewrites(): HostRule[] {

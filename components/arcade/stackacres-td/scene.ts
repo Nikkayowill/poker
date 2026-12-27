@@ -47,8 +47,10 @@ import {
   REEL_IN_MS,
   ROD_TIP,
   aimFrame,
+  netBundle,
   netHand,
   netSpread,
+  tackleDepth,
   castAnimKey,
   castAnims,
   castApex,
@@ -61,6 +63,7 @@ import {
   type CastSide,
 } from "@/lib/stackacres-td/fishing-cast";
 import type { FishingDepth } from "@/lib/stackacres/fishing";
+import { northRodPixels, northRodPose } from "@/lib/stackacres-td/north-rod";
 import { castNetTexture } from "./cast-net";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
 import { castFrame, castLane, castOptions, directions, fishingWater, landingAt, type CastOptions, type Landing } from "@/lib/stackacres-td/cast-water";
@@ -4123,11 +4126,11 @@ export class TopdownScene extends Phaser.Scene {
     if (!available.includes(run.side)) run.side = available[0] ?? run.side;
     this.facing = run.side;
     if (run.gear === "net") {
-      const hand = netHand(this.player, run.side);
+      const bundle = netBundle(this.player, run.side);
       const folded = netSpread(0);
       this.player.setFrame(STANDING[run.side]);
-      run.bobber.setTexture(castNetTexture(this)).setOrigin(0.5).setPosition(hand.x, hand.y)
-        .setScale(folded.x, folded.y).setDepth(this.player.depth + 0.4).setVisible(true);
+      run.bobber.setTexture(castNetTexture(this)).setOrigin(0.5).setPosition(bundle.x, bundle.y)
+        .setScale(folded.x, folded.y).setDepth(tackleDepth(this.player.depth, run.side, 0.4)).setVisible(true);
     } else {
       this.player.setFrame(aimFrame(run.side));
       run.bobber.setTexture(floatTexture(this)).setOrigin(0.5, 0.7).setScale(1).setVisible(false);
@@ -4220,12 +4223,11 @@ export class TopdownScene extends Phaser.Scene {
     if (run.gear === "net") {
       if (this.reducedMotion) return this.throwGear(run);
       this.player.play({ key: `harvest_${run.side}`, repeat: 0 });
-      // Swing the bundled weights behind the throwing shoulder and back to
-      // the release point. The north throw sweeps across the farmer's back.
-      const hand = netHand(this.player, run.side);
-      const dx = run.side === "right" ? -12 : 12;
+      // Keep the north wind-up on the throwing side of the body.
+      const bundle = netBundle(this.player, run.side);
+      const dx = run.side === "up" ? 6 : run.side === "right" ? -12 : 12;
       this.tweens.add({
-        targets: run.bobber, x: hand.x + dx, y: hand.y + (run.side === "up" ? 6 : -7),
+        targets: run.bobber, x: bundle.x + dx, y: bundle.y - (run.side === "up" ? 4 : 7),
         angle: dx * 3, duration: 170, yoyo: true, ease: "Sine.easeInOut",
         onComplete: () => this.throwGear(run),
       });
@@ -4244,9 +4246,10 @@ export class TopdownScene extends Phaser.Scene {
     const landing = landingAt(run.options[run.side]?.[run.gear] ?? [], run.power);
     if (!landing) return this.finishCast();
     const { reach, spot } = landing;
-    const flight = fishFlight(tip, spot, castApex(reach), CAST_GRAVITY);
-    run.bobber.setPosition(tip.x, tip.y).setDepth(this.player.depth + 0.4).setVisible(true);
-    run.line = createRope(tip, tip, 0.5);
+    const release = net ? netBundle(this.player, run.side) : tip;
+    const flight = fishFlight(release, spot, castApex(reach), CAST_GRAVITY);
+    run.bobber.setPosition(release.x, release.y).setDepth(tackleDepth(this.player.depth, run.side, 0.4)).setVisible(true);
+    run.line = createRope(tip, release);
     run.slack = 1.04;
     if (!net) lineOutStart();
     this.tweens.addCounter({
@@ -4382,7 +4385,8 @@ export class TopdownScene extends Phaser.Scene {
 
   private castTip(run: CastRun): Point | null {
     if (run.gear === "net") return netHand(this.player, run.side);
-    const tip = ROD_TIP[String(this.player.frame.name)];
+    const frame = this.player.frame.name;
+    const tip = run.side === "up" ? northRodPose(frame)?.tip : ROD_TIP[String(frame)];
     return tip ? { x: this.player.x + tip.x, y: this.player.y + tip.y } : null;
   }
 
@@ -4419,12 +4423,23 @@ export class TopdownScene extends Phaser.Scene {
     }
     const gfx = run.lineGfx;
     gfx.clear();
+    gfx.setDepth(tackleDepth(this.player.depth, run.side, 0.3));
+    if (run.side === "up" && run.gear === "net" && !run.line && run.bobber.visible) {
+      // The handline stays attached as the bundle swings out before release.
+      if (run.phase === "aim") run.bobber.setX(netBundle(this.player, run.side).x);
+      const hand = netHand(this.player, run.side);
+      gfx.lineStyle(1, 0xeeb96c, 0.95).lineBetween(hand.x, hand.y, run.bobber.x, run.bobber.y);
+    }
+    if (run.side === "up" && run.gear === "rod" && this.facing === "up") {
+      northRodPixels(this.player.frame.name, (x, y, colour) => {
+        gfx.fillStyle(colour).fillRect(this.player.x + x, this.player.y + y, 1, 1);
+      });
+    }
     if (run.phase === "aim") {
       const lane = run.options[run.side]?.[run.gear] ?? [];
       const target = landingAt(lane, run.spot.power);
       if (!target) return;
       const { spot } = target;
-      gfx.setDepth(this.player.depth + 0.3);
       drawFeedingWater(gfx, spot.x, spot.y, run.spot.depth, run.legend, this.reducedMotion ? 780 : this.time.now);
       if (run.chargeFrom != null) {
         const power = castPowerAt(this.time.now - run.chargeFrom);
@@ -4449,7 +4464,6 @@ export class TopdownScene extends Phaser.Scene {
       twitchRope(line, 1.2);
     }
     stepRope(line, tip, far, delta);
-    gfx.setDepth(this.player.depth + 0.3);
     if (net) gfx.lineStyle(1, 0xeeb96c, 0.95);
     else gfx.lineStyle(1.3 / this.zoom, 0xeef4ea, run.phase === "snap" ? 0.5 : 0.85);
     gfx.strokePoints(line.points, false);
@@ -4501,7 +4515,7 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     if (run.gear === "rod") run.bobber.setVisible(false);
-    else run.bobber.setDepth(this.player.depth + 0.6).setAlpha(0.74);
+    else run.bobber.setDepth(tackleDepth(this.player.depth, run.side, 0.6)).setAlpha(0.74);
     reelStop();
     run.slack = 1;
     const from = { x: run.bobber.x, y: run.bobber.y };
@@ -4514,7 +4528,7 @@ export class TopdownScene extends Phaser.Scene {
       this.add
         .image(from.x, from.y, "fish", fishFrame(caught.species))
         .setFlipX(flight.heading < 0)
-        .setDepth(this.player.depth + 0.5),
+        .setDepth(tackleDepth(this.player.depth, run.side, 0.5)),
     );
     run.fish = fish;
     if (this.reducedMotion) {
@@ -4655,10 +4669,10 @@ export class TopdownScene extends Phaser.Scene {
     run.slack = 1.05;
     if (run.gear === "net") {
       run.bobber.setAngle(0);
-      const hand = netHand(this.player, run.side);
+      const bundle = netBundle(this.player, run.side);
       const folded = netSpread(0);
       this.tweens.add({
-        targets: run.bobber, x: hand.x, y: hand.y, scaleX: folded.x, scaleY: folded.y,
+        targets: run.bobber, x: bundle.x, y: bundle.y, scaleX: folded.x, scaleY: folded.y,
         duration: this.reducedMotion ? 0 : REEL_IN_MS, ease: "Quad.easeIn",
         onComplete: () => { if (this.cast === run) this.finishCast(); },
       });

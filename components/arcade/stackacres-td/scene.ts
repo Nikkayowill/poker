@@ -15,10 +15,12 @@ import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, 
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
+  HUD_TOP_CSS,
   clampCentre,
   clampZoom,
   ease,
   nearestWholeZoom,
+  roomCentreY,
   roomZoom,
   settled,
   zoomRange,
@@ -1320,7 +1322,7 @@ export class TopdownScene extends Phaser.Scene {
       ? { x: this.pos.x, y: this.castCentreY } : this.following ? this.pos : this.centre;
     const room = this.snap(this.headroom);
     const clamped = clampCentre({ x: this.snap(wanted.x), y: this.snap(wanted.y) + room }, viewW, viewH, mapW, mapH + room);
-    const at = { x: clamped.x, y: clamped.y - room };
+    const at = { x: clamped.x, y: this.area.indoor ? this.roomCentre(wanted.y) : clamped.y - room };
     if (this.following) this.centre = at;
     const kick = this.shake.ms > 0 ? (Math.round(this.shake.ms / 40) % 2 === 0 ? this.shake.left : -this.shake.left) : 0;
     const left = this.snap(at.x - viewW / 2 + kick);
@@ -2501,13 +2503,21 @@ export class TopdownScene extends Phaser.Scene {
 
   private clampFreeCentre(): void {
     const cam = this.cameras.main;
-    this.centre = clampCentre(
-      this.centre,
+    const free = this.centre;
+    const clamped = clampCentre(
+      free,
       cam.width / this.zoom,
       cam.height / this.zoom,
       this.area.width * this.area.tile,
       this.area.height * this.area.tile,
     );
+    this.centre = this.area.indoor ? { x: clamped.x, y: this.roomCentre(free.y) } : clamped;
+  }
+
+  private roomCentre(y: number): number {
+    const viewH = this.cameras.main.height / this.zoom;
+    const hud = (HUD_TOP_CSS * viewH) / Math.max(1, this.hostSize?.height ?? this.host.clientHeight);
+    return this.snap(roomCentreY(this.snap(y), viewH, this.area.height * this.area.tile, this.snap(hud)));
   }
 
   private applyZoom(zoom: number): void {

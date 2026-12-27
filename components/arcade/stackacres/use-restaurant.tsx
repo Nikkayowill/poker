@@ -102,7 +102,10 @@ export function useRestaurant({
   const [cooking, setCooking] = useState<Cooking | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [managerLine, setManagerLine] = useState<string | null>(null);
-  const [managerApproved, setManagerApproved] = useState(false);
+  const [checkedIn, setCheckedIn] = useState(false);
+  const employee = Boolean(state?.shift.employee);
+  // A paid worker was taken on at the door, so there is nobody left to ask.
+  const managerApproved = checkedIn || employee;
   const active = here && state !== null;
   if (!here && desk) setDesk(null);
 
@@ -123,15 +126,16 @@ export function useRestaurant({
   }), [now, state]);
   const openManager = useCallback(() => setManagerLine(managerGreeting(managerContext)), [managerContext]);
   const askManagerForShift = useCallback(() => {
-    if (managerCanWork(managerContext) || !managerContext.status.fix) setManagerApproved(true);
+    if (managerCanWork(managerContext) || !managerContext.status.fix) setCheckedIn(true);
     setManagerLine(managerShiftOffer(managerContext));
     setNotice(managerContext.status.fix && !managerCanWork(managerContext) ? "Marlowe needs the room ready first." : "Marlowe put you on the floor.");
   }, [managerContext]);
   const askManagerNeeds = useCallback(() => setManagerLine(managerNeedsLine(managerContext)), [managerContext]);
   const openManagerDesk = useCallback(() => {
     setManagerLine(null);
-    setDesk({ tab: "till", focus: null });
-  }, []);
+    if (employee) setSelling(true);
+    else setDesk({ tab: "till", focus: null });
+  }, [employee]);
 
   useEffect(() => {
     if (!active) {
@@ -141,7 +145,7 @@ export function useRestaurant({
     if (activeBefore.current) return;
     activeBefore.current = true;
     const timer = window.setTimeout(() => {
-      setManagerApproved(false);
+      setCheckedIn(false);
       setManagerLine(null);
       openManager();
     }, 0);
@@ -304,8 +308,8 @@ export function useRestaurant({
 
   const ui = (
     <>
-      {controls}
-      {active && state.shift.employee && (
+      {!managerLine && controls}
+      {active && employee && !managerLine && (
         <button type="button" className="sa-build-open" onClick={() => setSelling(true)}>
           {state.till.takings ? `Collect ${state.till.takings} Gold` : "Shift board"}
         </button>
@@ -316,6 +320,7 @@ export function useRestaurant({
           <RestaurantManagerDialogue
             line={managerLine}
             approved={managerApproved}
+            employee={employee}
             onShift={askManagerForShift}
             onNeeds={askManagerNeeds}
             onDesk={openManagerDesk}

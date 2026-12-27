@@ -155,8 +155,8 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   await expect(page.getByRole("button", { name: "Arrange", exact: true })).toHaveCount(0);
   const manager = page.getByRole("dialog", { name: "Restaurant manager" });
   await expect(manager).toContainText("Marlowe, manager");
-  await manager.getByRole("button", { name: "Ask for a shift" }).click();
-  await expect(manager).toContainText("You are on the floor");
+  await expect(page.locator(".sa-build-open")).toHaveCount(0);
+  await manager.getByRole("button", { name: "I'll get to work" }).click();
   await place(page, "restaurant", KITCHEN);
   const round = page.getByRole("dialog", { name: /^(Fold|Cook|Plate): / });
   await tap(page, PREP);

@@ -1,10 +1,10 @@
 /* the restaurant (use-restaurant.tsx and what it opens)  The desk is the Market's, with a picker
    for menus and jobs and a two-key row for the fridge. */
 
-/* The Arrange key, here and in the Market (grocery-arrange.tsx). */
+/* The Arrange key, here and in the Market (grocery-arrange.tsx). Beside the stick, off the door in the middle. */
 .sa-build-open {
   position: fixed;
-  left: 50%;
+  left: calc(var(--hud-left) + var(--hud-thumb) + 8px);
   bottom: var(--hud-bottom);
   z-index: 40;
   display: flex;
@@ -21,9 +21,10 @@
   font-weight: 700;
   cursor: pointer;
   image-rendering: pixelated;
-  transform: translateX(-50%);
 }
-.sa-build-open:active { border-image-source: var(--sa-9-chip-down); transform: translate(-50%, 1px); }
+.sa-build-open:active { border-image-source: var(--sa-9-chip-down); transform: translateY(1px); }
+[data-sa-input="mouse"] .sa-build-open { left: var(--hud-left); }
+[data-sa-input="touch"] .sa-cook-key-hint { display: none; }
 
 .sa-restaurant-sale { width: min(420px, calc(100vw - 32px)); }
 

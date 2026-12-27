@@ -34,6 +34,17 @@ export function clampCentre(centre: Point, viewW: number, viewH: number, mapW: n
   return { x: axis(centre.x, viewW, mapW), y: axis(centre.y, viewH, mapH) };
 }
 
+/** How much of the top of the screen the clock, energy and Gold buttons cover, in CSS pixels. */
+export const HUD_TOP_CSS = 52;
+
+/** The view's middle in a room, kept low enough that the back wall's stations stay clear of the buttons (`hud`, in map
+ *  pixels). A room is short enough to fill a phone, so its top row would otherwise sit right under them. */
+export function roomCentreY(y: number, viewH: number, mapH: number, hud: number): number {
+  if (viewH >= mapH + 2 * hud) return mapH / 2;
+  const top = viewH / 2 - hud;
+  return Math.min(Math.max(y, top), Math.max(top, mapH - viewH / 2));
+}
+
 export function ease(from: number, to: number, rate: number, deltaMs: number): number {
   const t = 1 - Math.pow(1 - rate, Math.max(0, deltaMs) / 16);
   return from + (to - from) * t;

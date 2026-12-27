@@ -7,13 +7,14 @@ import { StackAcresSpeech } from "./stackacres-speech";
 interface RestaurantManagerDialogueProps {
   line: string;
   approved: boolean;
+  employee: boolean;
   onShift: () => void;
   onNeeds: () => void;
   onDesk: () => void;
   onClose: () => void;
 }
 
-export function RestaurantManagerDialogue({ line, approved, onShift, onNeeds, onDesk, onClose }: RestaurantManagerDialogueProps) {
+export function RestaurantManagerDialogue({ line, approved, employee, onShift, onNeeds, onDesk, onClose }: RestaurantManagerDialogueProps) {
   const first = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -43,8 +44,8 @@ export function RestaurantManagerDialogue({ line, approved, onShift, onNeeds, on
         ) : (
           <>
             <button type="button" className="sa-story-dialogue-yes" ref={first} onClick={onClose}>I&apos;ll get to work</button>
-            <button type="button" className="sa-story-dialogue-no" onClick={onDesk}>Open the manager&apos;s desk</button>
-            <button type="button" className="sa-story-dialogue-no" onClick={onClose}>Goodbye</button>
+            <button type="button" className="sa-story-dialogue-no" onClick={onDesk}>{employee ? "Shift board" : "Open the manager's desk"}</button>
+            {!employee && <button type="button" className="sa-story-dialogue-no" onClick={onClose}>Goodbye</button>}
           </>
         )}
       </div>

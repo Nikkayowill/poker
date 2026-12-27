@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { liveTools, nextSeed, resolveSmartAction, type SmartInput } from "./smart-action";
+import { interactWordForTag, liveTools, nextSeed, resolveSmartAction, type SmartInput } from "./smart-action";
 import type { BeltContext, BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
@@ -160,3 +160,11 @@ describe("nextSeed", () => {
   });
 });
 
+
+describe("interactWordForTag", () => {
+  it("fits on the action key, which has room for about seven letters", () => {
+    for (const tag of ["restaurant-plate", "restaurant-seat", "restaurant-prep", "barn", "thicket", "signpost", "inn"]) {
+      expect(interactWordForTag(tag)?.length, tag).toBeLessThanOrEqual(7);
+    }
+  });
+});

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import clsx from "clsx";
+import { BuildBar } from "./build-bar";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { GREENHOUSE_BUILD_GOLD, greenhouseBuildCheck } from "@/lib/stackacres/greenhouse";
 import {
@@ -134,37 +134,25 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
     ...check.lines.map((line) => `${line.needed.toLocaleString()} ${machineItemNoun(line.item, line.needed)}`),
   ].join(", ");
 
-  let controls: React.ReactNode = null;
-  if (placing) {
-    controls = (
-      <div className="sa-build-bar" role="toolbar" aria-label="Placing the Greenhouse">
-        <p className={clsx("sa-build-say", (notice ?? problem) && "is-problem")}>
-          {notice ?? problem ?? (check.ok ? `Tap to move it. The tick builds the Greenhouse here for ${cost}.` : `The Greenhouse takes ${cost}, and you are short.`)}
-        </p>
-        <div className="sa-build-keys">
-          <button type="button" className="sa-cta" disabled={problem !== null || !check.ok} onClick={confirm} aria-label="Build it here">
-            ✓
-          </button>
-          <button
-            type="button"
-            className="sa-sheet-close"
-            onClick={() => {
-              setSpot(null);
-              setNotice(null);
-            }}
-            aria-label="Cancel"
-          >
-            ✕
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const cancel = () => {
     setSpot(null);
     setNotice(null);
   };
+
+  const controls = placing && (
+    <BuildBar
+      label="Placing the Greenhouse"
+      problem={notice ?? problem}
+      say={check.ok ? `Tap to move it. The tick builds the Greenhouse here for ${cost}.` : `The Greenhouse takes ${cost}, and you are short.`}
+    >
+      <button type="button" className="sa-cta" disabled={problem !== null || !check.ok} onClick={confirm} aria-label="Build it here">
+        ✓
+      </button>
+      <button type="button" className="sa-sheet-close" onClick={cancel} aria-label="Cancel">
+        ✕
+      </button>
+    </BuildBar>
+  );
 
   return {
     buildMode: placing !== null,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import clsx from "clsx";
+import { BuildBar } from "./build-bar";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { herdKey, isHerdStock, isPlaced, unplacedHerd, type HerdUnit } from "@/lib/stackacres/herd";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
@@ -149,45 +149,28 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
   else if (inHandUnit) say = `Tap open grass to set down your ${noun(inHandUnit)}.${waiting.length > 1 ? ` ${waiting.length} waiting.` : ""}`;
   else say = dogs.length > 0 ? "Tap an animal or your dog to pick it up and move it." : "Tap an animal to pick it up and move it.";
 
-  let controls: React.ReactNode = null;
-  if (open) {
-    controls = (
-      <div className="sa-build-bar" role="toolbar" aria-label="Herd">
-        <p className={clsx("sa-build-say", notice && "is-problem")}>{notice ?? say}</p>
-        <div className="sa-build-keys">
-          {canBuyDog && inHand?.kind !== "new-dog" ? (
-            <button
-              type="button"
-              className="sa-sheet-close"
-              onClick={() => {
-                setNotice(null);
-                setCarrying({ kind: "new-dog" });
-              }}
-            >
-              {`Dog (${GUARD_DOG_GOLD.toLocaleString()} Gold)`}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            className="sa-sheet-close"
-            onClick={() => {
-              setMode("closed");
-              setCarrying(null);
-              setNotice(null);
-            }}
-          >
-            Done
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const cancel = () => {
     setMode("closed");
     setCarrying(null);
     setNotice(null);
   };
+  const carryNewDog = () => {
+    setNotice(null);
+    setCarrying({ kind: "new-dog" });
+  };
+
+  const controls = open && (
+    <BuildBar label="Herd" problem={notice} say={say}>
+      {canBuyDog && inHand?.kind !== "new-dog" ? (
+        <button type="button" className="sa-sheet-close" onClick={carryNewDog}>
+          {`Dog (${GUARD_DOG_GOLD.toLocaleString()} Gold)`}
+        </button>
+      ) : null}
+      <button type="button" className="sa-sheet-close" onClick={cancel}>
+        Done
+      </button>
+    </BuildBar>
+  );
 
   return {
     buildMode: open,
@@ -196,8 +179,7 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
     controls,
     open: active && (herd.length > 0 || hasDog) ? () => setMode("open") : null,
     buyDog: active && canBuyDog ? () => {
-      setNotice(null);
-      setCarrying({ kind: "new-dog" });
+      carryNewDog();
       setMode("open");
     } : null,
   };

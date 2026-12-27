@@ -18,6 +18,7 @@ import {
   type PlacedEmpireBuilding,
   type Tile,
 } from "@/lib/stackacres/empire-buildings";
+import { BuildBar, InStorage, PlacingBar } from "./build-bar";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
@@ -272,19 +273,14 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     controls = (
       <>
         {mode.at === "arrange" && (
-          <div className="sa-build-bar" role="toolbar" aria-label="Building">
-            <p className={clsx("sa-build-say", notice && "is-problem")}>
-              {notice ?? (placed.length > 0 ? "Tap a building to move it." : "Add your first building.")}
-            </p>
-            <div className="sa-build-keys">
-              <button type="button" className="sa-cta" onClick={() => setMode({ at: "tray" })}>
-                Add building
-              </button>
-              <button type="button" className="sa-sheet-close" onClick={() => setMode({ at: "off" })}>
-                Done
-              </button>
-            </div>
-          </div>
+          <BuildBar label="Building" problem={notice} say={placed.length > 0 ? "Tap a building to move it." : "Add your first building."}>
+            <button type="button" className="sa-cta" onClick={() => setMode({ at: "tray" })}>
+              Add building
+            </button>
+            <button type="button" className="sa-sheet-close" onClick={() => setMode({ at: "off" })}>
+              Done
+            </button>
+          </BuildBar>
         )}
         {mode.at === "tray" && (
           <div className="sa-build-tray-wrap">
@@ -308,7 +304,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
                         <h3>{def.label}</h3>
                         <p>{def.blurb}</p>
                         {inStorage > 0 ? (
-                          <p className="sa-build-stored">{inStorage === 1 ? "One in storage" : `${inStorage} in storage`}: free to put down.</p>
+                          <InStorage count={inStorage} />
                         ) : (
                           <p className="sa-build-cost">
                             <span className={clsx(!unlimitedGold && gold < def.gold && "is-short")}>
@@ -338,24 +334,16 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
           </div>
         )}
         {mode.at === "placing" && (
-          <div className="sa-build-bar" role="toolbar" aria-label={`Placing the ${EMPIRE_BUILDINGS[mode.placing.kind].label}`}>
-            <p className={clsx("sa-build-say", (notice ?? problem) && "is-problem")}>
-              {notice ?? problem ?? (mode.placing.from === "buy" ? `Tap to move it. ✓ builds the ${EMPIRE_BUILDINGS[mode.placing.kind].label} here.` : "Tap to move it. ✓ puts it here.")}
-            </p>
-            <div className="sa-build-keys">
-              <button type="button" className="sa-cta" disabled={problem !== null} onClick={confirm} aria-label="Put it here">
-                ✓
-              </button>
-              {mode.placing.from === "owned" && !mode.placing.stored && (
-                <button type="button" className="sa-sheet-close" onClick={pickUp}>
-                  Pick up
-                </button>
-              )}
-              <button type="button" className="sa-sheet-close" onClick={() => setMode({ at: "arrange" })} aria-label="Cancel">
-                ✕
-              </button>
-            </div>
-          </div>
+          <PlacingBar
+            label={EMPIRE_BUILDINGS[mode.placing.kind].label}
+            notice={notice}
+            problem={problem}
+            say={mode.placing.from === "buy" ? `Tap to move it. ✓ builds the ${EMPIRE_BUILDINGS[mode.placing.kind].label} here.` : "Tap to move it. ✓ puts it here."}
+            storeLabel="Pick up"
+            onConfirm={confirm}
+            onStore={mode.placing.from === "owned" && !mode.placing.stored ? pickUp : null}
+            onCancel={() => setMode({ at: "arrange" })}
+          />
         )}
       </>
     );

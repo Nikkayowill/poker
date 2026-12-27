@@ -104,7 +104,7 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
   return { page, errors, close };
 }
 
-async function castFromDock(page: Page, holdMs = 600, net = false) {
+async function aimFromDock(page: Page) {
   await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), NEAR_DOCK);
   await page.waitForTimeout(300);
   const target = await page.evaluate(
@@ -113,6 +113,10 @@ async function castFromDock(page: Page, holdMs = 600, net = false) {
   );
   await page.touchscreen.tap(target.x, target.y);
   await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "aim", null, { timeout: 15_000 });
+}
+
+async function castFromDock(page: Page, holdMs = 600, net = false) {
+  await aimFromDock(page);
   if (net) {
     const panel = page.locator(".sa-cast-gear");
     await panel.getByRole("button", { name: "Cast net" }).click();
@@ -331,6 +335,29 @@ test("switching at the dock throws an open net and keeps it selected for a retry
     await expect(panel.getByRole("button", { name: "Bottom" })).toHaveAttribute("aria-pressed", "true");
     await panel.getByRole("button", { name: "Rod" }).click();
     await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.cast?.gear)).toBe("rod");
+    expect(errors).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test("a derby starts from the dock without charging a cast, and Back releases the farmer", async ({ browser }) => {
+  const { page, errors, close } = await openFarm(browser);
+  try {
+    await aimFromDock(page);
+    const setup = page.locator(".sa-cast-gear");
+    await expect(page.locator(".sa-cast-mark")).toBeVisible();
+    await setup.getByRole("button", { name: "Trips & records" }).click();
+    const trips = page.getByRole("dialog", { name: "Fishing trips" });
+    const bounds = await trips.boundingBox();
+    expect(bounds!.y).toBeGreaterThanOrEqual(0);
+    expect(bounds!.y + bounds!.height).toBeLessThanOrEqual(LANDSCAPE_PHONE.height);
+    await trips.getByRole("button", { name: "Start derby" }).click();
+    await expect(trips).toBeHidden();
+    await expect(setup).toContainText("Cast 1/3");
+    await setup.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(page.locator(".sa-cast-meter")).toHaveCount(0);
+    await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.cast)).toBeNull();
     expect(errors).toEqual([]);
   } finally {
     await close();

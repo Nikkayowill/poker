@@ -1,0 +1,103 @@
+/* Water marks sit inside the same padded track as the moving fill. */
+.sa-cast-meter .sa-cast-meter-bar { width: 124px; }
+.sa-cast-mark {
+  position: absolute;
+  inset-block: -3px;
+  border: 2px solid #96f6ff;
+  background: #3acbff57;
+  box-shadow: 0 0 0 1px #16283a;
+  z-index: 1;
+}
+.sa-cast-mark.is-legend { border-color: #ffdf71; background: #edaa3066; }
+.sa-cast-gear .sa-trip-controls { align-items: center; }
+.sa-cast-gear small { color: #ffdf8b; font-size: 12px; }
+.sa-cast-gear button:disabled { opacity: .5; }
+.sa-cast-gear > span { max-width: min(300px, 84vw); }
+.sa-cast-gear { max-height: 62dvh; overflow: auto; touch-action: pan-y; }
+@media (min-width: 640px) {
+  .sa-cast-gear .sa-trip-controls { grid-column: 1; grid-row: 3; }
+  .sa-cast-gear small { grid-column: 2; grid-row: 3; max-width: 260px; }
+}
+@media (max-height: 440px) {
+  .sa-shell .sa-cast-gear .sa-belt-slot { height: 42px; }
+  .sa-cast-gear { gap: 3px 10px; padding-block: 4px; }
+}
+@media (max-width: 370px) {
+  .sa-cast-gear button:not(.sa-belt-slot) { padding-inline: 6px; }
+  .sa-cast-gear > div { gap: 4px; }
+}
+.sa-trip-panel {
+  margin: auto;
+  width: min(430px, 94vw);
+  max-height: 88dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 16px;
+  color: #f9edce;
+  background: linear-gradient(#204357, #142739);
+  border: 2px solid #e9bc73;
+  border-radius: 10px;
+  font: 600 14px/1.4 var(--sa-font);
+}
+.sa-trip-panel::backdrop { background: #081725a6; }
+.sa-trip-panel :is(h3, h4) { color: #ffdf96; margin: 0; font-size: 16px; }
+.sa-trip-panel section { border-top: 1px solid #80b8b87a; padding-block: 10px; }
+.sa-trip-panel p, .sa-trophy-room p { margin: 6px 0 10px; }
+.sa-trip-panel button, .sa-trophy-room :is(button, select), .sa-fish-tile .sa-fish-pin {
+  padding: 6px 11px;
+  min-height: 40px;
+  font: 700 13px/1.2 var(--sa-font);
+  color: #302536;
+  background: #ffdd94;
+  border: 1px solid #8d5939;
+  box-shadow: 0 2px 0 #623c32;
+  border-radius: 6px;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+.sa-fish-tile .sa-fish-pin[aria-pressed=true], .sa-trip-panel button:disabled {
+  color: #e4fff5;
+  background: #286563;
+  border-color: #89bb9e;
+}
+.sa-trip-actions { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sa-skiff { display: grid; gap: 9px; text-align: center; }
+.sa-skiff svg { width: 100%; border: 2px solid #c69252; border-radius: 5px; }
+.sa-skiff-boat { transition: transform 1.1s ease-in-out; }
+.sa-skiff .sa-trip-actions button { flex: 1; }
+.sa-skiff p { margin: 0; }
+.sa-haul-meter { position: relative; height: 18px; background: #071e29; border: 1px solid #88bfbc; }
+.sa-haul-meter i, .sa-haul-meter span { position: absolute; inset-block: 0; background: #cc8829; }
+.sa-haul-meter span { inset-block: -3px; width: 4px; background: #fff; box-shadow: 0 0 3px #101221; }
+@media (prefers-reduced-motion: reduce) {
+  .sa-skiff-boat { transition: none; }
+}
+.sa-trophy-room { color: var(--sa-ink); font: 600 14px/1.4 var(--sa-font); padding: 6px; }
+.sa-trophy-room h3 { font-size: 17px; margin: 0; }
+.sa-trophy-room section { padding: 12px 6px; border-bottom: 1px dashed #92543b; }
+.sa-trophy-room .sa-trip-actions { margin-bottom: 12px; }
+.sa-trophy-plaque {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 14px;
+  background: repeating-linear-gradient(#5b3429 0 22px, #512d26 22px 23px, #6b4030 24px 46px);
+  color: #fff1c1;
+  box-shadow: inset 0 0 16px #281521, 0 3px 0 #562c25;
+  border: 4px double #ebb969;
+  border-radius: 12px;
+}
+.sa-trophy-plaque strong { font-size: 19px; color: #ffe297; }
+.sa-trophy-plaque select { margin: 6px 0 0 10px; }
+.sa-trophy-portrait {
+  height: 88px;
+  width: min(100%, 240px);
+  image-rendering: pixelated;
+  background: center / contain no-repeat;
+  filter: drop-shadow(2px 4px 0 #210f16a6);
+}
+@media (max-width: 510px) {
+  .sa-house-card .sa-store-tab { flex-direction: column; gap: 1px; font-size: 11px; padding-inline: 0; }
+}

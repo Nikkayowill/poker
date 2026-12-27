@@ -2,13 +2,15 @@
 
 import clsx from "clsx";
 import { DEPTH_LABEL, FISH_DEPTH, FISH, FISHING_WATERS, FISH_SPECIES, WATER_LABEL, fishInWater, fishLengthLabel } from "@/lib/stackacres/fishing";
-import { isTrophy, JONAH_PAGES, pageCount, kindsCaught, type FishLog } from "@/lib/stackacres/fish-log";
+import { isTrophy, JONAH_PAGES, pageCount, kindsCaught } from "@/lib/stackacres/fish-log";
+import { BANKS, LEGENDS, LEGEND_UNLOCK, memoryOf, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
+import { clockLabel } from "@/lib/stackacres/clock";
 import { RarityStars } from "./stackacres-catch-card";
 
 const WHEN = { any: "Day or night", day: "By day", night: "After dark" } as const;
 
 /** The Fish tab: every kind there is, a shadow until it has been landed, then its best. */
-export function StackAcresFishLog({ log }: { log: FishLog }) {
+export function StackAcresFishLog({ angler: { log, book, update } }: { angler: Angler }) {
   return (
     <>
       <p className="sa-fish-tally">
@@ -35,10 +37,16 @@ export function StackAcresFishLog({ log }: { log: FishLog }) {
       {FISHING_WATERS.map((water) => (
         <section key={water} className="sa-journal-block" aria-labelledby={`sa-fish-${water}`}>
           <h3 id={`sa-fish-${water}`}>{WATER_LABEL[water]}</h3>
+          <details className="sa-fish-page">
+            <summary>{LEGENDS[water].name} · {waterCount(log, water) < LEGEND_UNLOCK
+              ? `${waterCount(log, water)}/${LEGEND_UNLOCK} kinds to track` : `${book.releases[water]?.count ?? 0} releases`}</summary>
+            <p>{LEGENDS[water].story} {LEGENDS[water].tell} Choose Trips & records at the water to track this fish.</p>
+          </details>
           <ul className="sa-fish-grid">
             {fishInWater(water).map((species) => {
               const def = FISH[species];
               const held = log[species];
+              const memory = memoryOf(book, log, species);
               return (
                 <li key={species} className={clsx("sa-fish-tile", !held && "is-unseen")} data-rarity={def.rarity}>
                   <div className="sa-catch-window">
@@ -50,6 +58,11 @@ export function StackAcresFishLog({ log }: { log: FishLog }) {
                   <span>{DEPTH_LABEL[FISH_DEPTH[species]]} · {WHEN[def.when]}</span>
                   {held && <strong>{isTrophy(species, held.best) ? "Trophy" : "Best"} {fishLengthLabel(held.best)}</strong>}
                   {held && <em>{def.note}</em>}
+                  {memory && <span>{BANKS[memory.bank]} · {clockLabel(memory.hour)} · {DEPTH_LABEL[memory.depth]} · {memory.gear}</span>}
+                  {held && <button type="button" className="sa-fish-pin" aria-pressed={book.pinned === species}
+                    onClick={() => update((b) => ({ ...b, pinned: species }))}>
+                    {book.pinned === species ? "On display" : "Pin at home"}
+                  </button>}
                 </li>
               );
             })}

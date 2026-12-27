@@ -144,7 +144,9 @@ import { RevivalSheet } from "./RevivalSheet";
 import { type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, isFishingNight, rollBite, type Bite } from "@/lib/stackacres/fishing";
 import { scoreCatch, startFishingRun } from "@/lib/stackacres/fishing-score";
-import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
+import { useFishingBook } from "./use-fishing-book";
+import { HEIRLOOM_UNLOCK, LEGENDS, LEGEND_UNLOCK, onFeedingSpot, recordOuting, recordTag, waterCount } from "@/lib/stackacres/fishing-trips";
+import { EMPTY_FISH_LOG, kindsCaught, type FishLog } from "@/lib/stackacres/fish-log";
 import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";
 import {
   NO_SKILL_XP,
@@ -1173,6 +1175,9 @@ function StackAcresFarmScreen({
   const biteAsked = useRef<Promise<{ bite: Bite; hookedAt: number } | null> | null>(null);
   /** A fight has the screen: everything pinned over the map steps aside. */
   const [fighting, setFighting] = useState(false);
+  const { book, load: loadBook, update: updateBook } = useFishingBook();
+  const angler = { book, log: fishLog, update: updateBook };
+  const anglerSave = useRef("");
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());
   const [catchCard, setCatchCard] = useState<LandedFish | null>(null);
   /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
@@ -1383,6 +1388,18 @@ function StackAcresFarmScreen({
       skillXpSeen.current = merged;
       setSkills(merged);
     }
+    if (data.profile?.id && slotRef.current) {
+      const key = `${data.profile.id}:${slotRef.current}`;
+      if (key !== anglerSave.current) {
+        anglerSave.current = key;
+        loadBook(key);
+        try {
+          setFishingRun(startFishingRun(Number(localStorage.getItem(`sa-fishing-best:${key}`))));
+        } catch {
+          setFishingRun(startFishingRun());
+        }
+      }
+    }
     if (data.fishLog) setFishLog(data.fishLog);
     if (data.grocery !== undefined) setGrocery(data.grocery);
     if (data.lounge) setLounge(data.lounge);
@@ -1414,7 +1431,7 @@ function StackAcresFarmScreen({
     if (data.farmBoard) setFarmBoard(data.farmBoard);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
     return true;
-  }, [acceptRevision, layFarm, syncClock]);
+  }, [acceptRevision, layFarm, loadBook, syncClock]);
 
   useEffect(() => {
     if (!farmFree || !clockFresh) return;
@@ -1582,11 +1599,6 @@ function StackAcresFarmScreen({
   const loadSave = useCallback(
     async (slot: string) => {
       slotRef.current = slot;
-      try {
-        setFishingRun(startFishingRun(Number(localStorage.getItem(`sa-fishing-best:${slot}`))));
-      } catch {
-        setFishingRun(startFishingRun());
-      }
       await refresh();
     },
     [refresh],
@@ -2875,6 +2887,37 @@ function StackAcresFarmScreen({
       const conditions = { water: cast.water, depth: cast.depth, night: isFishingNight(cast.hour), bait: baitOnCast.current };
       const asked = biteAsked.current;
       biteAsked.current = null;
+      const precision = onFeedingSpot(cast.spot, cast.depth, cast.power);
+      const heirloom = kindsCaught(fishLog) >= HEIRLOOM_UNLOCK;
+      // A conservation challenge. No bite, settlement, inventory or run score.
+      if (cast.legend) {
+        const legend = LEGENDS[cast.water];
+        if (!precision || waterCount(fishLog, cast.water) < LEGEND_UNLOCK) {
+          world.current?.endFishingCast("escaped");
+          world.current?.floatAt(at, "Missed the fin · Release in gold", "hint");
+          return;
+        }
+        let tagged = false;
+        setFighting(true);
+        world.current?.startFishingGauge({
+          species: legend.species, gear: cast.gear, water: cast.water, hour: cast.hour,
+          legend: true, known: true, heirloom, raining: cast.rain, fishingLevel: levelForXp(skills.fishing),
+          onLanded: (accuracy) => {
+            tagged = true;
+            world.current?.endFishingCast("landed");
+            updateBook((b) => recordTag(b, cast.water, cast.day, cast.gear, accuracy));
+          },
+          onClosed: () => {
+            setFighting(false);
+            if (!tagged) world.current?.endFishingCast("escaped");
+            else {
+              world.current?.revealCatch(null);
+              world.current?.floatAt(at, `${legend.name} · Released`, "gain");
+            }
+          },
+        });
+        return;
+      }
       // Checked before the fight, so a tired player never lands a fish the server would refuse.
       if (energyAt(energy, new Date()) < drainedEnergy(FISHING_CAST_ENERGY, levelForXp(skills.fitness))) {
         world.current?.endFishingCast("escaped");
@@ -2890,6 +2933,7 @@ function StackAcresFarmScreen({
         setFighting(true);
         world.current?.startFishingGauge({
           species: known.bite.species,
+          precision, heirloom,
           gear: cast.gear,
           water: cast.water,
           hour: cast.hour,
@@ -2905,6 +2949,7 @@ function StackAcresFarmScreen({
           onEscaped: () => {
             world.current?.endFishingCast("escaped");
             setFishingRun((run) => startFishingRun(run.best));
+            updateBook((b) => recordOuting(b, null));
           },
           // After a landed fight, the reveal. Otherwise a no-op after the
           // escape above, and the thing that saves the player from a farmer
@@ -2927,12 +2972,19 @@ function StackAcresFarmScreen({
                 caught && {
                   species: caught.species,
                   onShown: () => {
-                    const run = scoreCatch(fishingRun, caught.species, cast.power, accuracy);
+                    const run = scoreCatch(fishingRun, caught.species, cast.power, accuracy, precision);
+                    updateBook((b) => recordOuting(b, {
+                      fish: caught, accuracy,
+                      moment: {
+                        bank: cast.bank, day: cast.day, rain: cast.rain, hour: cast.hour, gear: cast.gear,
+                        depth: cast.depth, length: caught.length, bait: conditions.bait, precision,
+                      },
+                    }));
                     setFishingRun(run);
                     setCatchCard(caught);
                     if (run.best > fishingRun.best) {
                       try {
-                        localStorage.setItem(`sa-fishing-best:${slotRef.current}`, String(run.best));
+                        localStorage.setItem(`sa-fishing-best:${anglerSave.current}`, String(run.best));
                       } catch {
                         // The record still holds for this visit.
                       }
@@ -2954,12 +3006,17 @@ function StackAcresFarmScreen({
       void Promise.race([asked, new Promise<null>((resolve) => window.setTimeout(() => resolve(null), BITE_PATIENCE_MS))])
         .then((answer) => (answer ? fight(answer) : guess()));
     },
-    [act, energy, fishLog, fishingRun, rainy, skills.fishing, skills.fitness],
+    [act, energy, fishLog, fishingRun, rainy, skills.fishing, skills.fitness, updateBook],
   );
 
   /** The float is down: ask what is under it. The hook is baited, or not, from here on. */
   const onWorldCastOut = useCallback(
     (cast: CastOut) => {
+      if (cast.legend) {
+        biteAsked.current = null;
+        baitOnCast.current = false;
+        return;
+      }
       baitOnCast.current = baitOnHook.current;
       const query = new URLSearchParams({
         water: cast.water,
@@ -3100,9 +3157,12 @@ function StackAcresFarmScreen({
     [workshopAct],
   );
   const onProcessRecipe = useCallback(
-    (recipe: RecipeId, batches = 1) =>
-      workshopAct(batches > 1 ? { action: "process", recipe, batches } : { action: "process", recipe }),
-    [workshopAct],
+    async (recipe: RecipeId, batches = 1) => {
+      const answer = await workshopAct(batches > 1 ? { action: "process", recipe, batches } : { action: "process", recipe });
+      if (answer.ok && recipe === "fish_chowder") updateBook((b) => ({ ...b, chowders: b.chowders + batches }));
+      return answer;
+    },
+    [workshopAct, updateBook],
   );
   const onWork = useCallback(() => workshopAct({ action: "work" }), [workshopAct]);
   const onUpgradeAxe = useCallback(
@@ -3841,7 +3901,7 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {catchCard && <StackAcresCatchCard fish={catchCard} run={fishingRun} onRecast={() => world.current?.castAgain()} />}
+      {catchCard && <StackAcresCatchCard fish={catchCard} run={fishingRun} derby={book.derby} onRecast={() => world.current?.castAgain()} />}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">
@@ -4026,6 +4086,7 @@ function StackAcresFarmScreen({
               useKeyIdle={smart.kind === "none"}
               onFront={setFront}
               smartLit={smart.kind !== "none"}
+              angler={angler}
               fishingRun={fishingRun}
               baitHeld={radishesHeld}
               baitOn={useBait}
@@ -4865,6 +4926,7 @@ function StackAcresFarmScreen({
       )}
       {showHouse && (
         <StackAcresHouse
+          angler={angler}
           onClose={() => { panelSound(); setShowHouse(false); }}
           energy={energyAt(energy, new Date(nowMs))}
           inventory={processing.inventory}
@@ -4896,7 +4958,7 @@ function StackAcresFarmScreen({
           settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}
             musicOn={!farmSound.muted} onToggleMusic={farmSound.toggle} />}
           view={journal}
-          fishLog={fishLog}
+          angler={angler}
           onClaimBoard={onClaimBoard}
           firstDays={{
             state: firstDays.state ?? { done: [], hidden: true },

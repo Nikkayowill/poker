@@ -1,3 +1,4 @@
+import { LEGENDS } from "@/lib/stackacres/fishing-trips";
 /**
  * The fight: the Phaser side of lib/stackacres/fishing-gauge.ts.
  *
@@ -64,6 +65,9 @@ const PAPER_EDGE = 0xb9854e;
 const WOOD_INK = 0x3a2230;
 
 interface FishingGaugeSceneOptions {
+  readonly legend?: boolean;
+  readonly precision?: boolean;
+  readonly heirloom?: boolean;
   readonly gear: FishingGear;
   /** The fish on the line: what is drawn, how it swims and how hard it is to land. */
   readonly species: FishSpecies;
@@ -228,7 +232,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.random = options.random ?? Math.random;
     this.light = waterLight(options.hour);
     this.palette = waterPalette(options.water, this.light);
-    this.state = createFishingGaugeState(options.species, this.random, options.fishingLevel ?? 0, options.gear);
+    this.state = createFishingGaugeState(options.species, this.random, options.fishingLevel ?? 0, options.gear, options);
   }
 
   /** Lets the shell swap handlers without rebuilding the scene. */
@@ -561,7 +565,7 @@ export class FishingGaugeScene extends Phaser.Scene {
 
     // The fish's name and how rare it is.
     const def = FISH[options.species];
-    const name = this.words(0, 0, options.known ? def.label : "???", 24, "#3a2230");
+    const name = this.words(0, 0, options.legend ? LEGENDS[options.water].name : options.known ? def.label : "???", 24, "#3a2230");
     const g = this.keep(this.add.graphics());
     const x = Math.round(5 + safe.left);
     const y = Math.round(5 + safe.top);
@@ -1007,7 +1011,7 @@ export class FishingGaugeScene extends Phaser.Scene {
 
     const landed = phase === "landed";
     const perfect = landed && gaugeAccuracy(this.state) >= PERFECT_FIGHT;
-    this.banner.setText(landed ? (perfect ? "Perfect catch!" : "Got it!") : "It got away");
+    this.banner.setText(landed && this.options.legend ? "Tagged & released!" : landed ? (perfect ? "Perfect catch!" : "Got it!") : "It got away");
     this.banner.setColor(landed ? (perfect ? "#fff2a0" : "#ffe07a") : "#e8eef6");
     // A narrow phone gets the same words a little smaller.
     const fit = Math.min(1, (this.w - 16) / this.banner.displayWidth);
@@ -1017,6 +1021,11 @@ export class FishingGaugeScene extends Phaser.Scene {
     else this.callbacks.onEscaped?.(this.options.species);
 
     const hold = landed ? LANDED_HOLD_MS : ESCAPED_HOLD_MS;
+    if (landed && this.options.legend && !this.state.net) {
+      reelStop();
+      this.lineGone = true;
+      this.hook.setVisible(false);
+    }
     if (this.options.reducedMotion) {
       this.banner.setAlpha(1).setScale(size);
       if (!landed) this.fish.setVisible(false);
@@ -1025,7 +1034,18 @@ export class FishingGaugeScene extends Phaser.Scene {
     }
     this.banner.setScale(size * 0.4);
     this.tweens.add({ targets: this.banner, alpha: 1, scale: size, duration: 240, ease: "Back.easeOut" });
-    if (landed) this.haulUp(perfect);
+    if (landed && this.options.legend) {
+      perfectCastSound();
+      this.puff(this.fish.x, this.fish.y, 16, 48);
+      this.fish.setScale(1, 1).setAngle(0);
+      this.tweens.add({
+        targets: this.fish, x: this.w + 200, duration: hold, ease: "Quad.easeIn",
+        onUpdate: () => {
+          this.swim = (this.swim + 0.45) % SWIM_FRAMES;
+          this.fish.setFrame(`${this.options.species}_${Math.floor(this.swim)}`);
+        },
+      });
+    } else if (landed) this.haulUp(perfect);
     else this.breakFree();
     this.time.delayedCall(hold, () => this.close());
   }

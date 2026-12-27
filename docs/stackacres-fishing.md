@@ -12,6 +12,21 @@ An exception to the no new gameplay rule, asked for by Kayo on 27 December 2026.
 - The catch card shows size, records, points and Cast again. An escape ends the streak and offers a retry. The personal best is local to the save on this device.
 - Jonah's notebook in the Fish Log groups catches into four sets. The log shows time, preferred depth and trophy sizes. Old catches count.
 
+## Plan an outing
+
+- Watch the water on approach. Rising fish feed at the surface, diving gulls mark midwater schools and clouds of silt point to bottom feeders. Select that depth and release the cast in the blue window for a faster bite, wider capture zone and 75 extra base points. For a rare fish, consider casting farther instead.
+- Open **Trips & records** while aiming. Start a personal derby for the next three normal fights. Size and accuracy score, with a rotating farm-day bonus. Escapes use a turn. Coming back another day preserves the rule of an unfinished derby.
+- Log three species in one water to track a named fish there. Release in the gold window. Old Ironback dives and Blue Lantern rises. A first tag records the season and day. Return with the other tool to earn a second accuracy record.
+- Land five species across both waters to inherit Jonah’s cane rod. It automatically widens the rod band. Old entries count.
+- At the City pier, select **Skiff** to sail between two survey sites on a chart. The flats hold rock crab and the reef holds lobster. Leave a pot for 37.5 real seconds. It keeps soaking ashore. Return and pull when the marker crosses gold. A missed pull loses a section of line.
+- Choose **Pin at home** in the Fish Log. **House → Trophies** displays the record and, when available, the conditions of the catch. The chowder checklist uses the farm inventory. Cook two trout, two potatoes and an onion in the stew pot. Ray and Jonah love chowder as a gift.
+
+## What travels with a save
+
+The server keeps ordinary fish, lengths, inventory, skills and cooking results. It decides the species and length on settlement. The run, derby, tag records, pot timers, display choice, cooking tally and trip notes use browser storage per farm profile and save generation. These extras stay in memory if storage is unavailable. Clearing site data loses them. An older best or a larger catch on another device can have no local notes.
+
+Tracking named fish and surveying shellfish are release activities. They use no energy or bait and award no sellable catch, XP or Gold. A tagged marlin does not complete the ordinary marlin entry in the Fish Log. The derby is a personal challenge without a public leaderboard.
+
 See the [design research and playtest guide](stackacres-fishing-design.md) for scoring, sources and proposed follow-ups.
 
 ## Gold

@@ -1,3 +1,4 @@
+import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
 import type { Arrow, Miss, ShotResult } from "@/lib/stackacres/hunt-shot";
@@ -84,6 +85,11 @@ export interface FrontProbe {
 
 /** What a cast went into, said by the map when the float lands. */
 export interface CastOut {
+  readonly bank: FishingBank;
+  readonly day: number;
+  readonly rain: boolean;
+  readonly spot: FeedingSpot;
+  readonly legend: boolean;
   readonly depth: FishingDepth;
   readonly gear: FishingGear;
   readonly water: FishingWater;
@@ -100,6 +106,9 @@ export interface CastOut {
  * the player fights is the one `catch-fish` hands over.
  */
 export interface FishingGaugeRequest {
+  readonly legend?: boolean;
+  readonly precision?: boolean;
+  readonly heirloom?: boolean;
   readonly gear: FishingGear;
   readonly species: FishSpecies;
   readonly water: FishingWater;
@@ -302,6 +311,7 @@ export interface StackAcresWorldProps {
   onFront: (probe: FrontProbe | null) => void;
   smartLit: boolean;
   fishingRun: FishingRun;
+  angler: Angler;
   baitHeld: number;
   baitOn: boolean;
   onToggleBait: () => void;

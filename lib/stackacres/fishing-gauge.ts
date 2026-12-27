@@ -127,6 +127,8 @@ interface NetFight {
 }
 
 export interface FishingGaugeState {
+  /** One signature run per tagged fish, even if progress dips below halfway again. */
+  readonly signatureRun?: "waiting" | "spent";
   readonly net?: NetFight;
   readonly species: FishSpecies;
   readonly barSpan: number;
@@ -181,14 +183,17 @@ export function createFishingGaugeState(
   random: () => number = Math.random,
   fishingLevel = 0,
   gear: FishingGear = "rod",
+  modifiers: { legend?: boolean; precision?: boolean; heirloom?: boolean } = {},
 ): FishingGaugeState {
   const profile = fishGaugeProfile(species);
-  const barSpan = profile.barSpan + fishingBarBonus(fishingLevel);
+  const barSpan = profile.barSpan + fishingBarBonus(fishingLevel)
+    + (modifiers.precision ? 0.025 : 0) + (modifiers.heirloom && gear === "rod" ? 0.02 : 0);
   const fishPos = maxPos(FISH_MARKER_SPAN) / 2;
   const needed = 1 + rarityStars(fishRarity(species));
   const centred = fishPos + FISH_MARKER_SPAN / 2 - barSpan / 2;
   return {
     species,
+    signatureRun: modifiers.legend ? "waiting" : undefined,
     barSpan,
     phase: "playing",
     net: gear === "net" ? { needed, pulls: 0, tries: 0, remainingMs: 6000 + needed * 900, heldMs: 0, resetMs: 0, missed: false } : undefined,
@@ -269,6 +274,13 @@ export function stepFishingGauge(
   // rest timer runs out. All of it rolls from the same RNG, so a seeded
   // sequence replays a whole fight exactly.
   let { restMs, fishTarget, tellMs, bolting } = state;
+  let signatureRun = state.signatureRun;
+  if (signatureRun === "waiting" && state.progress >= 0.5) {
+    signatureRun = "spent";
+    fishTarget = state.species === "marlin" ? maxPos(FISH_MARKER_SPAN) : 0;
+    tellMs = BOLT_TELL_MS * 1.5;
+    bolting = false;
+  }
   let want = 0;
   if (tellMs > 0) {
     tellMs -= frameMs;
@@ -298,7 +310,7 @@ export function stepFishingGauge(
     fishVel = 0;
   }
 
-  const moved: FishingGaugeState = { ...state, barPos, barVel, fishPos, fishVel, fishTarget, restMs, tellMs, bolting };
+  const moved: FishingGaugeState = { ...state, barPos, barVel, fishPos, fishVel, fishTarget, restMs, tellMs, bolting, signatureRun };
   if (state.net) {
     const remainingMs = Math.max(0, state.net.remainingMs - frameMs);
     return {

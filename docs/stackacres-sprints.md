@@ -14,7 +14,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 - Checked against `origin/main` at `fd12c385` (through #969).
 - Every migration on main is applied to production, through `20261227173840`. Both sides hold 272. Do not reapply them.
-- Every pull request in this file has merged. Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
+- The fishing expansion is in #976 for review. Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
 ## Verification for StackAcres
@@ -37,6 +37,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server, except two entries that no longer match the game. Not done on the live site |
 | 8 | Play the fishing overhaul by hand on a real phone: feel of the fight, sound, frame rate | #969 | Live, with its migration applied. Not on a real phone. See [fishing](stackacres-fishing.md) |
 | 8a | Choose rod or cast net, target depths, time net pulls, track runs and complete Jonah’s notebook. See [research and playtest notes](stackacres-fishing-design.md) | `codex/acres-cast-net` | Unit and balance tests pass. Needs a hands-on check at the lake and harbour on a phone |
+| 8b | Read feeding signs, enter a three-cast derby, track the two named fish, inherit Jonah’s cane rod, haul pots from the skiff and pin catches at home | #976 | Rules tested. Check the release cues, skiff and trophy room on a phone. Trip progress stays on the device |
 | 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | `claude/kind-einstein-6zwdcj` | Built. Seen in a browser at phone size, not on a real phone |
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 

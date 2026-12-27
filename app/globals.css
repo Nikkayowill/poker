@@ -117,6 +117,7 @@
 @import "./styles/67-stackacres-mobile-polish.css";
 @import "./styles/68-stackacres-hunt.css";
 @import "./styles/69-stackacres-herd-book.css";
+@import "./styles/70-stackacres-fishing.css";
 /* Last, and it has to be: the canvas room's rules override the painted felt
    and rail from 06-table.css, and the cascade here is load order. Moved
    earlier, the room draws underneath the flat green ellipse it exists to

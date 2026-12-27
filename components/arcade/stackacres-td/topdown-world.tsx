@@ -455,6 +455,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             {
               species: request.species,
               gear: request.gear,
+              legend: request.legend,
+              precision: request.precision,
+              heirloom: request.heirloom,
               water: request.water,
               hour: request.hour,
               known: request.known,
@@ -653,6 +656,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       {choosingGear && (
         <FishingSetup
           cast={choosingGear}
+          angler={props.angler}
+          onTrack={(track) => sceneRef.current?.trackLegend(track)}
+          onBack={() => sceneRef.current?.cancelAim()}
           gear={fishingGear ?? "rod"}
           depth={depth}
           run={props.fishingRun}

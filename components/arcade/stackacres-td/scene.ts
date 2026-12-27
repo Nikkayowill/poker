@@ -1,3 +1,6 @@
+import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
+import { WAKE_HOUR } from "@/lib/stackacres/clock";
+import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
@@ -537,6 +540,11 @@ interface UnitNode {
 }
 
 interface CastRun {
+  bank: CastOut["bank"];
+  spot: CastOut["spot"];
+  day: number;
+  rain: boolean;
+  legend: boolean;
   hour: number;
   depth: FishingDepth;
   gear: FishingGear;
@@ -546,7 +554,7 @@ interface CastRun {
   at: TapPoint;
   power: number;
   chargeFrom: number | null;
-  meter: { root: HTMLDivElement; fill: HTMLDivElement; hint: HTMLDivElement } | null;
+  meter: { mark: HTMLDivElement; root: HTMLDivElement; fill: HTMLDivElement; hint: HTMLDivElement } | null;
   /** The float or net in flight and on the water. */
   bobber: Phaser.GameObjects.Image;
   /** Fishing line or the net’s handline. */
@@ -645,6 +653,8 @@ export class TopdownScene extends Phaser.Scene {
   private fishingDepth: FishingDepth = "midwater";
   private fishingGear: FishingGear | null = null;
   private nearWater = false;
+  private feedingWater: Phaser.GameObjects.Graphics | null = null;
+  private nextWaterFrame = 0;
   private stroked = new Set<string>();
   private acting = false;
   private pourQueue: Point[] = [];
@@ -945,6 +955,7 @@ export class TopdownScene extends Phaser.Scene {
       else if (this.isWalking()) this.useSquare(true);
     }
     this.checkNearWater();
+    this.showFeedingWater(time);
     this.checkFront();
     this.updateHover(time);
     if (this.shake.ms > 0) this.shake.ms = Math.max(0, this.shake.ms - delta);
@@ -1370,6 +1381,7 @@ export class TopdownScene extends Phaser.Scene {
     this.headroom = 0;
     for (const object of [...this.layer]) object.destroy();
     this.layer.clear();
+    this.feedingWater = null;
     this.animated = [];
     this.falls = [];
     this.propImages = [];
@@ -3696,6 +3708,37 @@ export class TopdownScene extends Phaser.Scene {
     this.callbacks.onNearWater(near);
   }
 
+  /** From shore you can see where to walk. During aim the cast draws its own
+   * sign with the same reach and boat clearance as the selected tackle. */
+  private showFeedingWater(time: number): void {
+    if (this.cast || !this.nearWater || this.travelling) {
+      if (this.feedingWater?.visible) this.feedingWater.setVisible(false);
+      return;
+    }
+    if (time < this.nextWaterFrame) return;
+    this.nextWaterFrame = time + (this.reducedMotion ? 500 : 80);
+    const g = this.feedingWater ??= this.keep(this.add.graphics());
+    g.clear().setVisible(true).setDepth(this.player.depth - 0.1);
+    const hour = this.daylight.hour();
+    const day = this.routineDay() - (hour < WAKE_HOUR ? 1 : 0);
+    const sign = (bank: CastOut["bank"], origin: Point, side: CastSide, maxReach: number) => {
+      const feeding = feedingSpot(bank, day, hour, this.rainy);
+      const reach = Math.min(castReach(feeding.power), maxReach);
+      const spot = besideBoats(this.areaName, bobberSpot(origin, side, reach));
+      drawFeedingWater(g, spot.x, spot.y, feeding.depth, false, this.reducedMotion ? 780 : time);
+    };
+    if (this.areaName === "city") {
+      for (const bank of CITY_BANKS) {
+        if (Math.hypot(bank.anchor.x - this.pos.x, bank.anchor.y - this.pos.y) <= NEAR_WATER) {
+          sign(bank.side === "left" ? "west" : "east", bank.anchor, bank.side, bank.maxReach);
+        }
+      }
+    } else if (this.areaName === "homestead") {
+      const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
+      if (dock?.image.visible) sign("dock", DOCK_CAST_SPOT, castSideFor(DOCK_CAST_SPOT.x, dock.spec.x), Infinity);
+    }
+  }
+
   private walkToCast(): void {
     const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
     let target: Extract<Target, { kind: "tag" }>;
@@ -3990,9 +4033,14 @@ export class TopdownScene extends Phaser.Scene {
 
     const bobber = this.keep(this.add.image(0, 0, floatTexture(this)).setOrigin(0.5, 0.7).setVisible(false));
     const lineGfx = this.keep(this.add.graphics());
+    const hour = this.daylight.hour();
+    const day = this.routineDay() - (hour < WAKE_HOUR ? 1 : 0);
+    const place = bank ? (side === "left" ? "west" : "east") : DOCK_PLANKS.contains(this.pos.x, this.pos.y) ? "dock" : "shore";
     const run: CastRun = {
+      bank: place, day, rain: this.rainy, legend: false,
+      spot: feedingSpot(place, day, hour, this.rainy),
       gear: this.fishingGear ?? "rod",
-      hour: this.daylight.hour(),
+      hour,
       depth: this.fishingDepth,
       phase: "aim",
       side,
@@ -4016,6 +4064,7 @@ export class TopdownScene extends Phaser.Scene {
     this.acting = true;
     this.player.anims.stop();
     this.equipCast(run);
+    this.markTarget(run);
     this.callbacks.onChoosingGear(this.castOut(run));
   }
 
@@ -4040,13 +4089,41 @@ export class TopdownScene extends Phaser.Scene {
     bar.className = "sa-cast-meter-bar";
     const fill = document.createElement("div");
     fill.className = "sa-cast-meter-fill";
-    bar.appendChild(fill);
+    const mark = document.createElement("div");
+    mark.className = "sa-cast-mark";
+    bar.append(fill, mark);
     const hint = document.createElement("div");
     hint.className = "sa-cast-meter-hint";
     hint.textContent = "Hold, then let go";
     root.append(bar, hint);
     this.host.appendChild(root);
-    return { root, fill, hint };
+    return { root, fill, hint, mark };
+  }
+
+  cancelAim(): void {
+    if (this.cast?.phase !== "aim" || this.cast.chargeFrom != null) return;
+    this.callbacks.onChoosingGear(null);
+    this.finishCast();
+  }
+
+  trackLegend(track: boolean): void {
+    const run = this.cast;
+    if (run?.phase !== "aim" || run.chargeFrom != null) return;
+    run.legend = track;
+    run.spot = track ? legendSpot(waterOf(this.areaName)) : feedingSpot(run.bank, run.day, run.hour, run.rain);
+    if (track) run.depth = run.spot.depth;
+    this.markTarget(run);
+    this.callbacks.onChoosingGear(this.castOut(run));
+  }
+
+  private markTarget(run: CastRun): void {
+    if (!run.meter) return;
+    const { mark, hint } = run.meter;
+    const { power, radius } = run.spot;
+    mark.style.left = `calc(2px + (100% - 4px) * ${power - radius})`;
+    mark.style.width = `calc((100% - 4px) * ${2 * radius})`;
+    mark.classList.toggle("is-legend", run.legend);
+    hint.textContent = run.legend ? "Release in gold" : "Hold · Release in blue";
   }
 
   private startCharge(): void {
@@ -4072,7 +4149,7 @@ export class TopdownScene extends Phaser.Scene {
       this.time.delayedCall(260, () => meter.root.remove());
     }
     this.setPlayerAt(this.pos);
-    if (run.power >= PERFECT_CAST) {
+    if (!run.legend && run.power >= PERFECT_CAST) {
       perfectCastSound();
       this.floatAt(this.mapToCss({ x: this.player.x, y: this.player.y - 40 }), "Perfect cast!", "gain", 1300);
     }
@@ -4090,14 +4167,19 @@ export class TopdownScene extends Phaser.Scene {
     });
   }
 
+  private castLanding(run: CastRun, power: number) {
+    const bank = this.bankUnderFoot();
+    const usual = castReach(power);
+    const reach = bank ? bankReach(bank, usual) : run.shore ? shoreReach(run.shore, usual) : usual;
+    const spot = besideBoats(this.areaName, bobberSpot(this.pos, run.side, reach), run.gear === "net" ? 12 : 0);
+    return { reach, spot };
+  }
+
   private throwGear(run: CastRun): void {
     if (this.cast !== run || run.phase !== "cast") return;
     const net = run.gear === "net";
     const tip = this.castTip(run) ?? { x: this.player.x, y: this.player.y - 20 };
-    const bank = this.bankUnderFoot();
-    const usual = castReach(run.power);
-    const reach = bank ? bankReach(bank, usual) : run.shore ? shoreReach(run.shore, usual) : usual;
-    const spot = besideBoats(this.areaName, bobberSpot(this.pos, run.side, reach), net ? 12 : 0);
+    const { reach, spot } = this.castLanding(run, run.power);
     const flight = fishFlight(tip, spot, castApex(reach), CAST_GRAVITY);
     run.bobber.setPosition(tip.x, tip.y).setDepth(this.player.depth + 0.4).setVisible(true);
     run.line = createRope(tip, tip, 0.5);
@@ -4154,7 +4236,9 @@ export class TopdownScene extends Phaser.Scene {
     // The bite and settlement must agree even if dusk falls during the wait.
     run.hour = this.daylight.hour();
     this.callbacks.onCastOut(this.castOut(run));
-    const wait = rollNibbleMs();
+    const hit = onFeedingSpot(run.spot, run.depth, run.power);
+    const wait = rollNibbleMs() * (hit ? 0.6 : 1);
+    if (hit) this.floatAt(this.mapToCss(run.bobber), run.legend ? "On the trail!" : "Right on the shoal!", "gain");
     run.timer = this.time.delayedCall(wait, () => this.bite(run));
     this.stalkFloat(run, wait);
   }
@@ -4172,7 +4256,8 @@ export class TopdownScene extends Phaser.Scene {
     };
     this.time.delayedCall(420, ripple);
     if (this.reducedMotion) return;
-    const shadow = this.keep(this.add.image(x, y, "fish", fishFrame("trout")).setTintFill(0x0b2c46).setAlpha(0).setDepth(y - 6));
+    const silhouette = run.legend ? LEGENDS[waterOf(this.areaName)].species : "trout";
+    const shadow = this.keep(this.add.image(x, y, "fish", fishFrame(silhouette)).setTintFill(0x0b2c46).setAlpha(0).setDepth(y - 6));
     run.shadow = shadow;
     const turns = 1.25;
     const start = Math.random() * Math.PI * 2;
@@ -4202,7 +4287,8 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private castOut(run: CastRun): CastOut {
-    return { gear: run.gear, depth: run.depth, water: waterOf(this.areaName), hour: run.hour, power: run.power };
+    return { bank: run.bank, spot: run.spot, day: run.day, rain: run.rain, legend: run.legend,
+      gear: run.gear, depth: run.depth, water: waterOf(this.areaName), hour: run.hour, power: run.power };
   }
 
   private bite(run: CastRun): void {
@@ -4238,6 +4324,20 @@ export class TopdownScene extends Phaser.Scene {
   private stepCast(delta: number): void {
     const run = this.cast;
     if (!run) return;
+    if (run.meter && run.chargeFrom == null) {
+      // An outing in the skiff can span a whole feeding spell. Keep the
+      // preview live but freeze the target the instant charging starts.
+      const hour = this.daylight.hour();
+      const day = this.routineDay() - (hour < WAKE_HOUR ? 1 : 0);
+      if (Math.floor(hour / 3) !== Math.floor(run.hour / 3) || run.rain !== this.rainy || run.day !== day) {
+        run.hour = hour;
+        run.day = day;
+        run.rain = this.rainy;
+        if (!run.legend) run.spot = feedingSpot(run.bank, day, hour, run.rain);
+        this.markTarget(run);
+        this.callbacks.onChoosingGear(this.castOut(run));
+      }
+    }
     if (run.meter) {
       const at = this.mapToCss({ x: this.player.x, y: this.player.y - 36 });
       run.meter.root.style.transform = `translate(${at.x}px, ${at.y}px) translate(-50%, -100%)`;
@@ -4253,6 +4353,12 @@ export class TopdownScene extends Phaser.Scene {
     }
     const gfx = run.lineGfx;
     gfx.clear();
+    if (run.phase === "aim") {
+      const { spot } = this.castLanding(run, run.spot.power);
+      gfx.setDepth(this.player.depth + 0.3);
+      drawFeedingWater(gfx, spot.x, spot.y, run.spot.depth, run.legend, this.reducedMotion ? 780 : this.time.now);
+      return;
+    }
     const line = run.line;
     const tip = this.castTip(run);
     if (!line || !tip) return;

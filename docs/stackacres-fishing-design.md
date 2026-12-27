@@ -13,8 +13,8 @@ That is the kind of story to look for in a playtest. The strongest idea for Stac
 | [Fishing Planet's fishing guide](https://wiki.fishingplanet.com/Basic_fishing_tips) connects bait, water conditions, time and fish behavior. Its [lure guide](https://wiki.fishingplanet.com/Lure_fishing) encourages changing depth and retrieval. | A quiet stretch gives the player a question they can investigate. | Let players choose the depth and show what feeds there at this hour. Keep a chance of a surprise. |
 | [WEBFISHING](https://store.steampowered.com/app/3146520/WEBFISHING/) combines a journal, rare finds, equipment and hanging out with other players. | Even an ordinary fish can fill the last gap in a collection. A remarkable one gives people a story to share. | Jonah's four sets give common fish a purpose. The log shows sizes worth chasing after the first catch. A social record board would be a later project. |
 | [Final Fantasy XIV ocean fishing](https://na.finalfantasyxiv.com/lodestone/topics/detail/cd927661a344f9996c8adf16fbb412570d4b7cab) uses trip scores, conditional bonuses and short bursts of unusual activity. | A fishing trip can have its own result even when the rarest fish stays away. | Power, accuracy, rarity and consecutive catches contribute to a personal run. Keep points separate from Gold. |
-| [DREDGE's second update](https://www.team17.com/news/dredge-update-2) pairs wildlife sightings and photography with a passive option. | The water can be worth watching on a quiet day. Players have different appetites for pressure. | Keep the familiar rod available alongside the timed net. Use the existing shadow, splash and warning before a bolt. A future wildlife sighting should have a useful meaning. |
-| [Nintendo's Animal Crossing activities](https://www.nintendo.com/en-za/News/2020/May/Top-tips-for-playing-Animal-Crossing-New-Horizons-with-friends-1783708.html) include short fishing contests and group tournaments. | A clear finish makes a few minutes feel like a complete outing. | Make it easy to cast again. Test a voluntary three-cast contest before considering a live event schedule. |
+| [DREDGE's second update](https://www.team17.com/news/dredge-update-2) pairs wildlife sightings and photography with a passive option. | The water can be worth watching on a quiet day. Players have different appetites for pressure. | Keep the familiar rod available alongside the timed net. Use the existing shadow, splash and warning before a bolt. A diving gull marks the midwater school. |
+| [Nintendo's Animal Crossing activities](https://www.nintendo.com/en-za/News/2020/May/Top-tips-for-playing-Animal-Crossing-New-Horizons-with-friends-1783708.html) include short fishing contests and group tournaments. | A clear finish makes a few minutes feel like a complete outing. | Make it easy to cast again. Offer a voluntary three-cast contest with a rotating bonus. |
 
 These are design observations. The sources describe mechanics and do not establish that a particular mechanic improves retention.
 
@@ -26,12 +26,21 @@ These are design observations. The sources describe mechanics and do not establi
 - **Chase a run.** Each star contributes 100 points. Cast power contributes 0, 10, 25 or 50. Fight accuracy adds up to 100. Each previous consecutive catch adds 20% up to double. An escape ends the run. Only server-confirmed catches score. The best score stays on this device for that save.
 - **Give a familiar fish a second life.** The top fifth of each species' length range earns a trophy mark. Sizes cluster around the middle, so fewer than one fish in five earn it. The existing server log backs the four notebook pages and trophy marks.
 
-## What to prototype next
+## Choices that should pull in different directions
 
-1. **A lake you can read.** Pick three places on the existing map. A ring beside reeds means feeding near the surface. Birds over open water signal a moving school. A plume of silt hints at bottom feeders. Let Jonah explain one sign and let the player discover the others. Keep the evidence visible for several casts. Validate location, time and weather on the server before they affect rewards.
-2. **A family recipe with a memory.** Have a town cook ask for the first chowder of the season. A player can plan a crop, catch their own fish and serve the meal. The next time they sit at the dock, let the cook remember it. Use a specific family detail only when the family supplies it.
-3. **The best three casts.** Offer an optional session at the pier with a different goal each farm day. One day favors three species, another rewards precision with the net. Start the timer only during the fight so reading a clue or taking a break is free. Keep casual fishing available all day. Public competition would need independently verifiable results.
-4. **A record with a story.** Preserve the spot, conditions, gear and date of a personal best. Let players pin a single catch in the farmhouse. A friend should be able to read enough of the story to try that spot themselves.
+**Fish the sign or fish for distance.** Each bank has a feeding depth and distance for three farm hours. The morning and evening rises, rain and winter influence the pattern. A precise cast cuts the wait by 40%, widens the working band by 2.5 percentage points and adds 75 points before the streak multiplier. A long cast may still make more sense for rarity. Keep this decision visible and freeze the mark once the cast starts charging.
+
+**Stay with familiar gear or learn the other technique.** A five-species log earns Jonah’s cane rod and another two percentage points of working room on rod fights. Each named fish has a story, a signature run at halfway and separate rod and net accuracy records. The releases protect the scarcity of ordinary legendary catches. The first tag and gear records give players a reason to revisit the same fish.
+
+**Finish a quick outing or plan a day.** The derby scores 100 per catch, plus up to 100 each for relative length and accuracy. The rotating bonus is 150 for each distinct species, 200 per feeding spot hit or 200 for a fight at 90% or better. Escapes score zero. The last turn banks a personal best. While a pot soaks, another cast, a crop check or a trip to the stove advances the day. Crabs take two pulls and lobsters take three through a smaller window.
+
+**Keep a memory or try to beat it.** A portrait at home carries the bank, season, date, time, weather, depth, gear, bait and placement of the local record. The chowder checklist reads the recipe and current inventory. A successful cook changes Jonah’s note. All family details are fictional game dialogue.
+
+## Questions for a later iteration
+
+- Would players seek out other farmers to exchange location tips or enter a shared derby? Competitive records need independently verified results before scores can carry prizes.
+- Would sailing freely and choosing where to set a pot justify the longer trip compared with the current two-stop chart? Observe how often people come back for the second haul.
+- What part of an actual family fishing day would the player recognize in a conversation or recipe? Ask before using a real person’s story.
 
 ## What to watch in playtests
 

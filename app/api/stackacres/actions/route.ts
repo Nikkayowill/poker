@@ -163,7 +163,7 @@ import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { stackacresLocked } from "@/lib/server/stackacres-access";
 import { readSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { resolveChronoNow } from "@/lib/server/chrono-delorean";
-import { FISHING_WATERS } from "@/lib/stackacres/fishing";
+import { FISHING_DEPTHS, FISHING_WATERS } from "@/lib/stackacres/fishing";
 import { farmTarget, withStackAcresSaveSlot } from "@/lib/server/stackacres-save-slot-context";
 
 export const runtime = "nodejs";
@@ -230,6 +230,7 @@ const bodySchema = z.discriminatedUnion("action", [
     bait: z.boolean(),
     cast: z.number().min(0).max(1),
     // Left out by a page opened before there were two waters.
+    depth: z.enum(FISHING_DEPTHS).optional(),
     water: z.enum(FISHING_WATERS).default("lake"),
     night: z.boolean().default(false),
     hookedAt: z.number().int().positive().optional(),

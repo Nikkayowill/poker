@@ -1,8 +1,8 @@
 "use client";
 
 import clsx from "clsx";
-import { FISH, FISHING_WATERS, FISH_SPECIES, WATER_LABEL, fishInWater, fishLengthLabel } from "@/lib/stackacres/fishing";
-import { kindsCaught, type FishLog } from "@/lib/stackacres/fish-log";
+import { DEPTH_LABEL, FISH_DEPTH, FISH, FISHING_WATERS, FISH_SPECIES, WATER_LABEL, fishInWater, fishLengthLabel } from "@/lib/stackacres/fishing";
+import { isTrophy, JONAH_PAGES, pageCount, kindsCaught, type FishLog } from "@/lib/stackacres/fish-log";
 import { RarityStars } from "./stackacres-catch-card";
 
 const WHEN = { any: "Day or night", day: "By day", night: "After dark" } as const;
@@ -14,6 +14,24 @@ export function StackAcresFishLog({ log }: { log: FishLog }) {
       <p className="sa-fish-tally">
         <strong>{kindsCaught(log)}</strong> of {FISH_SPECIES.length} kinds landed
       </p>
+      <p className="sa-fish-tally">
+        <strong>{FISH_SPECIES.filter((s) => isTrophy(s, log[s]?.best ?? 0)).length}</strong> trophy sizes · Land a fish in the top fifth of its size range.
+      </p>
+      <section className="sa-journal-block" aria-label="Jonah’s notebook">
+        <h3>Jonah’s notebook</h3>
+        {JONAH_PAGES.map(({ title, fish, note }) => {
+          const count = pageCount(log, fish);
+          return (
+            <details key={title} className="sa-fish-page">
+              <summary>{title} · {count === fish.length ? "Complete" : `${count}/${fish.length}`}</summary>
+              <p>{note}</p>
+              {fish.map((s) => (
+                <span key={s}>{log[s] ? "✓" : "○"} {FISH[s].label} · {DEPTH_LABEL[FISH_DEPTH[s]]} · {WHEN[FISH[s].when]}</span>
+              ))}
+            </details>
+          );
+        })}
+      </section>
       {FISHING_WATERS.map((water) => (
         <section key={water} className="sa-journal-block" aria-labelledby={`sa-fish-${water}`}>
           <h3 id={`sa-fish-${water}`}>{WATER_LABEL[water]}</h3>
@@ -29,7 +47,8 @@ export function StackAcresFishLog({ log }: { log: FishLog }) {
                   </div>
                   <strong>{held ? def.label : "???"}</strong>
                   <RarityStars rarity={def.rarity} />
-                  <span>{held ? `Best ${fishLengthLabel(held.best)}` : WHEN[def.when]}</span>
+                  <span>{DEPTH_LABEL[FISH_DEPTH[species]]} · {WHEN[def.when]}</span>
+                  {held && <strong>{isTrophy(species, held.best) ? "Trophy" : "Best"} {fishLengthLabel(held.best)}</strong>}
                   {held && <em>{def.note}</em>}
                 </li>
               );

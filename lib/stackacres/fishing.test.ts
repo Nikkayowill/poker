@@ -5,6 +5,9 @@ import {
   FISH_RARITIES,
   FISH_SPECIES,
   FISHING_WATERS,
+  FISHING_DEPTHS,
+  biteWeight,
+  type FishingDepth,
   PERFECT_CAST,
   castTier,
   fishAbout,
@@ -77,12 +80,12 @@ describe("what a cast is worth", () => {
     perfect: [(40 * 3 + 40 * 9 + 20 * 26) / 100, (15 * 3 + 45 * 9 + 40 * 26) / 100],
   };
 
-  const value = (cast: CastTier, bait: boolean, water: (typeof FISHING_WATERS)[number], night: boolean) => {
+  const value = (cast: CastTier, bait: boolean, water: (typeof FISHING_WATERS)[number], night: boolean, depth?: FishingDepth) => {
     const odds = CAST_RARITY[cast][bait ? "bait" : "plain"];
     return FISH_RARITIES.reduce((sum, rarity) => {
       const about = fishAbout(rarity, water, night);
-      const weight = about.reduce((total, species) => total + FISH[species].weight, 0);
-      const worth = about.reduce((total, species) => total + FISH[species].weight * MACHINE_ITEM_CATALOGUE[species].sellPrice, 0);
+      const weight = about.reduce((total, species) => total + biteWeight(species, depth), 0);
+      const worth = about.reduce((total, species) => total + biteWeight(species, depth) * MACHINE_ITEM_CATALOGUE[species].sellPrice, 0);
       return sum + (odds[rarity] / 100) * (worth / weight);
     }, 0);
   };
@@ -92,10 +95,12 @@ describe("what a cast is worth", () => {
       for (const bait of BAITS) {
         for (const water of FISHING_WATERS) {
           for (const night of NIGHTS) {
-            const ratio = value(cast, bait, water, night) / THREE_FISH[cast][bait ? 1 : 0];
-            const label = `${cast} ${bait ? "bait" : "plain"} ${water} ${night ? "night" : "day"}`;
-            expect(ratio, label).toBeGreaterThan(0.9);
-            expect(ratio, label).toBeLessThan(1.1);
+            for (const depth of [undefined, ...FISHING_DEPTHS]) {
+              const ratio = value(cast, bait, water, night, depth) / THREE_FISH[cast][bait ? 1 : 0];
+              const label = `${depth} ${cast} ${bait ? "bait" : "plain"} ${water} ${night ? "night" : "day"}`;
+              expect(ratio, label).toBeGreaterThan(0.9);
+              expect(ratio, label).toBeLessThan(1.1);
+            }
           }
         }
       }

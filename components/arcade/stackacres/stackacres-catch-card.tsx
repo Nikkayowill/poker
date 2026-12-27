@@ -1,6 +1,8 @@
 "use client";
 
 import { FISH, FISH_RARITIES, RARITY_LABEL, fishLengthLabel, fishSizeShare, rarityStars, type Bite, type FishRarity } from "@/lib/stackacres/fishing";
+import { isTrophy } from "@/lib/stackacres/fish-log";
+import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import fishArt from "@/lib/stackacres-td/fish-art.json";
 import { MACHINE_ITEM_CATALOGUE } from "@/lib/stackacres/machine-items";
 
@@ -21,7 +23,7 @@ export function RarityStars({ rarity }: { rarity: FishRarity }) {
 }
 
 /** What he has just pulled out, up beside him while he holds it. Taps go through it to the map, which puts the fish away. */
-export function StackAcresCatchCard({ fish }: { fish: LandedFish }) {
+export function StackAcresCatchCard({ fish, run, onRecast }: { fish: LandedFish; run: FishingRun; onRecast: () => void }) {
   const def = FISH[fish.species];
   return (
     <div className="sa-catch-card" data-rarity={def.rarity} role="status">
@@ -32,12 +34,14 @@ export function StackAcresCatchCard({ fish }: { fish: LandedFish }) {
       <strong className="sa-catch-name">{def.label}</strong>
       <RarityStars rarity={def.rarity} />
       <div className="sa-catch-size">
-        <span>{fishLengthLabel(fish.length)}</span>
+        <span>{isTrophy(fish.species, fish.length) && "Trophy · "}{fishLengthLabel(fish.length)}</span>
         <span className="sa-catch-rule" aria-hidden="true">
           <i style={{ width: `${Math.round(fishSizeShare(fish.species, fish.length) * 100)}%` }} />
         </span>
       </div>
       <span className="sa-catch-worth">Sells for {MACHINE_ITEM_CATALOGUE[fish.species].sellPrice} Gold</span>
+      <strong className="sa-catch-score">+{run.gained} · {run.catches} in a row · {run.score} pts</strong>
+      <button className="sa-fish-recast" type="button" onClick={onRecast}>Cast again</button>
     </div>
   );
 }

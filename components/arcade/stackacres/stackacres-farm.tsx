@@ -143,6 +143,7 @@ import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type Gy
 import { RevivalSheet } from "./RevivalSheet";
 import { type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, isFishingNight, rollBite, type Bite } from "@/lib/stackacres/fishing";
+import { scoreCatch, startFishingRun } from "@/lib/stackacres/fishing-score";
 import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
 import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";
 import {
@@ -231,6 +232,7 @@ import {
   BELT_TOOL_DEFS,
   BELT_TOOLS,
   WATER_TOOLS,
+  isFishingGear,
 } from "@/lib/stackacres/toolbelt";
 import type { FrontProbe, UseSquare } from "./world-contract";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
@@ -889,7 +891,7 @@ function StackAcresFarmScreen({
   const [wasNearWater, setWasNearWater] = useState(nearWater);
   if (nearWater !== wasNearWater) {
     setWasNearWater(nearWater);
-    if (!nearWater && pinned === "rod") setBelt("hand");
+    if (!nearWater && isFishingGear(pinned)) setBelt("hand");
   }
   const [front, setFront] = useState<FrontProbe | null>(null);
   const [kitOpen, setKitOpen] = useState(false);
@@ -1171,6 +1173,7 @@ function StackAcresFarmScreen({
   const biteAsked = useRef<Promise<{ bite: Bite; hookedAt: number } | null> | null>(null);
   /** A fight has the screen: everything pinned over the map steps aside. */
   const [fighting, setFighting] = useState(false);
+  const [fishingRun, setFishingRun] = useState(() => startFishingRun());
   const [catchCard, setCatchCard] = useState<LandedFish | null>(null);
   /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
   const lastHarvests = useRef(new Map<string, { crit: boolean; units: StackAcresUnitSnapshot[] }>());
@@ -1579,6 +1582,11 @@ function StackAcresFarmScreen({
   const loadSave = useCallback(
     async (slot: string) => {
       slotRef.current = slot;
+      try {
+        setFishingRun(startFishingRun(Number(localStorage.getItem(`sa-fishing-best:${slot}`))));
+      } catch {
+        setFishingRun(startFishingRun());
+      }
       await refresh();
     },
     [refresh],
@@ -2668,6 +2676,11 @@ function StackAcresFarmScreen({
     [feed, feedPen, liveUnits, processing.inventory],
   );
 
+  const toggleBait = useCallback(() => {
+    toolSound();
+    setUseBait((on) => !on);
+  }, []);
+
   const pickBeltTool = useCallback((next: BeltTool) => {
     toolSound();
     setError(null);
@@ -2693,7 +2706,7 @@ function StackAcresFarmScreen({
   const onToolKey = useCallback(
     (slot: number) => {
       const next = [...BELT_TOOLS, ...WATER_TOOLS][slot - 1];
-      if (!next || (next === "rod" && !nearWater)) return;
+      if (!next || (isFishingGear(next) && !nearWater)) return;
       const openWheel = next === "seeds" && (pinned === "seeds" || !seed);
       if (next !== pinned) pickBeltTool(next);
       else if (next === "hoe") return toggleHoeLift();
@@ -2859,7 +2872,7 @@ function StackAcresFarmScreen({
   const onWorldFishHooked = useCallback(
     (at: TapPoint, cast: CastOut) => {
       tapAnchor.current = at;
-      const conditions = { water: cast.water, night: isFishingNight(cast.hour), bait: baitOnCast.current };
+      const conditions = { water: cast.water, depth: cast.depth, night: isFishingNight(cast.hour), bait: baitOnCast.current };
       const asked = biteAsked.current;
       biteAsked.current = null;
       // Checked before the fight, so a tired player never lands a fish the server would refuse.
@@ -2871,24 +2884,27 @@ function StackAcresFarmScreen({
       }
       panelSound();
       let landing: Promise<unknown> | null = null;
+      let accuracy = 0;
       const fight = (known: { bite: Bite; hookedAt?: number }) => {
         if (!mounted.current) return;
         setFighting(true);
         world.current?.startFishingGauge({
           species: known.bite.species,
+          gear: cast.gear,
           water: cast.water,
           hour: cast.hour,
           known: known.hookedAt !== undefined && fishLog[known.bite.species] !== undefined,
           raining: rainy,
           fishingLevel: levelForXp(skills.fishing),
-          onLanded: () => {
+          onLanded: (result) => {
+            accuracy = result;
             world.current?.endFishingCast("landed");
             landedFish.current = null;
             landing = act({ action: "catch-fish", ...conditions, cast: cast.power, hookedAt: known.hookedAt });
           },
           onEscaped: () => {
             world.current?.endFishingCast("escaped");
-            // No catch, no cost: the line just went slack.
+            setFishingRun((run) => startFishingRun(run.best));
           },
           // After a landed fight, the reveal. Otherwise a no-op after the
           // escape above, and the thing that saves the player from a farmer
@@ -2910,7 +2926,18 @@ function StackAcresFarmScreen({
               world.current?.revealCatch(
                 caught && {
                   species: caught.species,
-                  onShown: () => setCatchCard(caught),
+                  onShown: () => {
+                    const run = scoreCatch(fishingRun, caught.species, cast.power, accuracy);
+                    setFishingRun(run);
+                    setCatchCard(caught);
+                    if (run.best > fishingRun.best) {
+                      try {
+                        localStorage.setItem(`sa-fishing-best:${slotRef.current}`, String(run.best));
+                      } catch {
+                        // The record still holds for this visit.
+                      }
+                    }
+                  },
                   onDone: () => setCatchCard(null),
                 },
               );
@@ -2927,7 +2954,7 @@ function StackAcresFarmScreen({
       void Promise.race([asked, new Promise<null>((resolve) => window.setTimeout(() => resolve(null), BITE_PATIENCE_MS))])
         .then((answer) => (answer ? fight(answer) : guess()));
     },
-    [act, energy, fishLog, rainy, skills.fishing, skills.fitness],
+    [act, energy, fishLog, fishingRun, rainy, skills.fishing, skills.fitness],
   );
 
   /** The float is down: ask what is under it. The hook is baited, or not, from here on. */
@@ -2936,6 +2963,7 @@ function StackAcresFarmScreen({
       baitOnCast.current = baitOnHook.current;
       const query = new URLSearchParams({
         water: cast.water,
+        depth: cast.depth,
         night: isFishingNight(cast.hour) ? "1" : "0",
         bait: baitOnCast.current ? "1" : "0",
         cast: String(cast.power),
@@ -3813,7 +3841,7 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {catchCard && <StackAcresCatchCard fish={catchCard} />}
+      {catchCard && <StackAcresCatchCard fish={catchCard} run={fishingRun} onRecast={() => world.current?.castAgain()} />}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">
@@ -3998,7 +4026,12 @@ function StackAcresFarmScreen({
               useKeyIdle={smart.kind === "none"}
               onFront={setFront}
               smartLit={smart.kind !== "none"}
-              rodHeld={belt === "rod"}
+              fishingRun={fishingRun}
+              baitHeld={radishesHeld}
+              baitOn={useBait}
+              onToggleBait={toggleBait}
+              fishingGear={isFishingGear(pinned) ? pinned : null}
+              onPickGear={pickBeltTool}
               onNearWater={setNearWater}
               celebrate={celebrate}
               onReady={onWorldReady}
@@ -4151,11 +4184,8 @@ function StackAcresFarmScreen({
                   pickBeltTool("sprinkler");
                 }}
                 onPickPath={() => pickBeltTool("path")}
-                onPickRod={() => pickBeltTool("rod")}
-                onToggleBait={() => {
-                  toolSound();
-                  setUseBait((on) => !on);
-                }}
+                onPickGear={pickBeltTool}
+                onToggleBait={toggleBait}
                 onClose={() => setBagOpen(false)}
               />
             )}

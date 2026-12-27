@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import type { FishingDepth } from "@/lib/stackacres/fishing";
+import { FishingSetup } from "./fishing-setup";
 import { liveCareStreak } from "@/lib/stackacres/barn";
 import { isLivestock } from "@/lib/stackacres/catalogue";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
@@ -10,7 +12,7 @@ import type { Point } from "@/lib/stackacres-td/movement";
 // bundle: both are loaded at runtime by the effect below.
 import type * as PhaserNS from "phaser";
 import type { HuntAimScene } from "./hunt-aim-scene";
-import type { HuntRequest, StackAcresSceneUnit } from "../stackacres/world-contract";
+import type { CastOut, HuntRequest, StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresDesktopControls } from "./desktop-controls";
@@ -97,7 +99,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     groceryGhost,
     restaurant,
     restaurantGhost,
-    rodHeld,
+    fishingGear,
     smartLit,
     marketForSale,
     rayLetter,
@@ -120,6 +122,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   const [aiming, setAiming] = useState(false);
   /** The world has the farmer (a cast), so the stick and the Use key stand down. A stalk does not set this: it is
    *  walked with the stick, and the Use key settles him to aim. `aiming` puts them away for the shot itself. */
+  const [choosingGear, setChoosingGear] = useState<CastOut | null>(null);
+  const [depth, setDepth] = useState<FishingDepth>("midwater");
+  const [retry, setRetry] = useState(false);
+  useEffect(() => {
+    if (!retry) return;
+    const timer = window.setTimeout(() => setRetry(false), 5000);
+    return () => window.clearTimeout(timer);
+  }, [retry]);
   const [castLocked, setCastLocked] = useState(false);
   const [hunting, setHunting] = useState(false);
 
@@ -272,11 +282,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onTravelerTap: (traveler, at) => p().onTravelerTap(traveler, at),
           onSecretZoneTap: (zoneId, at) => p().onSecretZoneTap(zoneId, at),
           onQuestPlaceTap: (placeId, at) => p().onQuestPlaceTap(placeId, at),
-          onViewMoved: () => p().onViewMoved(),
+          onViewMoved: () => { setRetry(false); p().onViewMoved(); },
           onPlaceEntered: (name) => {
             p().onPlaceEntered(name);
           },
           onInputLocked: setCastLocked,
+          onChoosingGear: (cast) => { setRetry(false); setChoosingGear(cast); },
           onHuntLeft: () => endHunt("left"),
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
@@ -339,7 +350,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setGroceryGhost(now.groceryGhost);
       scene.setRestaurant(now.restaurant);
       scene.setRestaurantGhost(now.restaurantGhost);
-      scene.setRodHeld(now.rodHeld);
+      scene.setFishingGear(now.fishingGear);
       scene.setSmartHighlight(now.smartLit);
       scene.setMarketForSale(now.marketForSale);
       scene.setRayLetter(now.rayLetter);
@@ -416,6 +427,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         else await whileDark();
       },
       endFishingCast: (outcome) => sceneRef.current?.endFishingCast(outcome),
+      castAgain: () => sceneRef.current?.castAgain(),
       revealCatch: (fish) => sceneRef.current?.revealCatch(fish),
       startFishingGauge: (request) => {
         const game = gameRef.current;
@@ -437,10 +449,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             request.onClosed?.();
             return;
           }
+          let escaped = false;
           launchFishingGauge(
             game,
             {
               species: request.species,
+              gear: request.gear,
               water: request.water,
               hour: request.hour,
               known: request.known,
@@ -452,13 +466,16 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               fontFamily,
             },
             {
-              onLanded: () => request.onLanded?.(),
-              onEscaped: () => request.onEscaped?.(),
+              onLanded: (_, accuracy) => request.onLanded?.(accuracy),
+              onEscaped: () => { escaped = true; request.onEscaped?.(); },
               // The water hides the whole farm, so the farm needn't be drawn under it.
               onCovered: (covered) => {
                 if (gameRef.current === game) sceneRef.current?.sys.setVisible(!covered);
               },
-              onClosed: () => request.onClosed?.(),
+              onClosed: () => {
+                if (escaped) setRetry(true);
+                request.onClosed?.();
+              },
             },
           );
         })();
@@ -584,7 +601,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setWoodNodes", woodNodes);
   useScenePush(sceneRef, "setStoneNodes", stoneNodes);
   useScenePush(sceneRef, "setBuildMode", buildMode);
-  useScenePush(sceneRef, "setRodHeld", rodHeld);
+  useScenePush(sceneRef, "setFishingGear", fishingGear);
+  useScenePush(sceneRef, "setFishingDepth", depth);
   useScenePush(sceneRef, "setRestaurant", restaurant);
   useScenePush(sceneRef, "setRestaurantGhost", restaurantGhost);
   useLayoutEffect(() => {
@@ -627,6 +645,24 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   return (
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
+      {retry && !castLocked && (
+        <button className="sa-fish-recast sa-fish-retry" type="button" onClick={() => sceneRef.current?.castAgain()}>
+          Try again
+        </button>
+      )}
+      {choosingGear && (
+        <FishingSetup
+          cast={choosingGear}
+          gear={fishingGear ?? "rod"}
+          depth={depth}
+          run={props.fishingRun}
+          baitHeld={props.baitHeld}
+          baitOn={props.baitOn}
+          onToggleBait={props.onToggleBait}
+          onGear={props.onPickGear}
+          onDepth={setDepth}
+        />
+      )}
       <StackAcresJoystick onStick={onStick} hidden={castLocked || aiming} />
       <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} onToolKey={onToolKey} onCancel={cancel} hidden={castLocked} />
       <StackAcresUseKey

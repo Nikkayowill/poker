@@ -5,6 +5,8 @@ import {
   castPowerAt,
   castSideFor,
   isCancellable,
+  netHand,
+  netSpread,
   type CastPhase,
 } from "./fishing-cast";
 
@@ -41,5 +43,14 @@ describe("besideBoats", () => {
     expect(besideBoats("homestead", { x: 300, y: 90 })).toEqual({ x: 300, y: 90 });
     expect(besideBoats("city", { x: 880, y: 950 })).toEqual({ x: 880, y: 968 });
     expect(besideBoats("nowhere", { x: 340, y: 90 })).toEqual({ x: 340, y: 90 });
+  });
+});
+
+describe("throwing a net", () => {
+  it("leaves the hand folded and opens before it splashes clear of boats", () => {
+    expect(netHand({ x: 100, y: 20 }, "right")).toEqual({ x: 108, y: 10 });
+    expect(netSpread(0).x).toBeLessThan(netSpread(0.5).x);
+    expect(netSpread(1)).toEqual({ x: 1, y: 1 });
+    expect(besideBoats("city", { x: 844, y: 945 }, 12)).toEqual({ x: 844, y: 980 });
   });
 });

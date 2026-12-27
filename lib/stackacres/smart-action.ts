@@ -5,6 +5,8 @@
 
 import {
   isBagTool,
+  isFishingGear,
+  WATER_TOOLS,
   isLiveAction,
   resolveBeltAction,
   type BeltAction,
@@ -32,7 +34,7 @@ type SmartKind =
   | "none";
 
 export type SmartIcon =
-  | "hand" | "hoe" | "can" | "pouch" | "fence" | "sprinkler" | "cobble" | "axe" | "pick" | "rod" | "bag"
+  | "hand" | "hoe" | "can" | "pouch" | "fence" | "sprinkler" | "cobble" | "axe" | "pick" | "rod" | "net" | "bag"
   | "shop" | "open" | "read" | "talk" | "play" | "build" | "lift" | "sleep" | "search";
 
 interface SmartPlan {
@@ -63,6 +65,7 @@ const TOOL_ICON: Readonly<Record<BeltTool, SmartIcon>> = {
   sprinkler: "sprinkler",
   path: "cobble",
   rod: "rod",
+  net: "net",
 };
 
 function iconForWord(word: string): SmartIcon {
@@ -153,6 +156,9 @@ const belt = (tool: BeltTool, kind: SmartKind, tier: 2 | 3 | 4, action: BeltActi
 });
 
 export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: SmartInput): SmartPlan {
+  if (nearWater && isFishingGear(pinned)) {
+    return { kind: "pinned", tier: 4, tool: pinned, world: false, word: pinned === "net" ? "Throw" : "Cast", icon: pinned };
+  }
   if (world?.kind === "interact") {
     return { kind: "interact", tier: 1, tool: null, world: true, word: world.word, icon: iconForWord(world.word) };
   }
@@ -161,7 +167,7 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
   if (isLiveAction(hand)) return belt("hand", "harvest", 2, hand);
   if (world?.kind === "forage") return { kind: "forage", tier: 2, tool: null, world: true, word: "Pick", icon: "hand" };
 
-  if (pinned !== "rod") {
+  if (!isFishingGear(pinned)) {
     const picked = resolveBeltAction(pinned, soil, ctx);
     if (isRemoval(picked) || (isBagTool(pinned) && isLiveAction(picked))) return belt(pinned, "pinned", 4, picked);
   }
@@ -175,9 +181,6 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
   const dig = resolveBeltAction("hoe", soil, ctx);
   if (dig.kind === "till" || dig.kind === "deed") return belt("hoe", "dig", 3, dig);
 
-  if (pinned === "rod") {
-    return nearWater ? { kind: "pinned", tier: 4, tool: "rod", world: false, word: "Cast", icon: "rod" } : NO_PLAN;
-  }
   const held = resolveBeltAction(pinned, soil, ctx);
   if (isLiveAction(held)) return belt(pinned, "pinned", 4, held);
   return NO_PLAN;
@@ -189,7 +192,7 @@ export function liveTools(soil: BeltTarget, ctx: BeltContext, nearWater: boolean
     if (isLiveAction(resolveBeltAction(tool, soil, ctx))) live.add(tool);
   }
   if (isLiveAction(resolveBeltAction("hoe", soil, { ...ctx, hoeLifts: !ctx.hoeLifts }))) live.add("hoe");
-  if (nearWater) live.add("rod");
+  if (nearWater) for (const tool of WATER_TOOLS) live.add(tool);
   return live;
 }
 

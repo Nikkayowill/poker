@@ -23,7 +23,9 @@ interface TopdownHandle {
       phase: string;
       side: string;
       power: number;
-      bobber: { x: number };
+      bobber: { x: number; texture: { key: string }; scaleX: number };
+      gear: string;
+      depth: string;
       line: { points: { x: number; y: number }[] } | null;
       fish: { frame: { name: string | number } } | null;
     } | null;
@@ -102,7 +104,7 @@ async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[
   return { page, errors, close };
 }
 
-async function castFromDock(page: Page, holdMs = 600) {
+async function castFromDock(page: Page, holdMs = 600, net = false) {
   await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), NEAR_DOCK);
   await page.waitForTimeout(300);
   const target = await page.evaluate(
@@ -111,6 +113,15 @@ async function castFromDock(page: Page, holdMs = 600) {
   );
   await page.touchscreen.tap(target.x, target.y);
   await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "aim", null, { timeout: 15_000 });
+  if (net) {
+    const panel = page.locator(".sa-cast-gear");
+    await panel.getByRole("button", { name: "Cast net" }).click();
+    await panel.getByRole("button", { name: "Bottom" }).click();
+    await expect(panel.getByRole("button", { name: "Cast net" })).toHaveAttribute("aria-pressed", "true");
+    const box = await panel.boundingBox();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(LANDSCAPE_PHONE.width);
+  }
   await page.evaluate((minimumMs) => new Promise<void>((resolve) => {
     const scene = (window as unknown as Handle).__stackacres.scene as unknown as {
       cast: { chargeFrom: number | null } | null;
@@ -296,6 +307,30 @@ test("the stick and the belt are refused mid-cast, and a tap backs out of one", 
     await page.waitForTimeout(400);
     expect((await read(page)).walking).toBe(false);
 
+    expect(errors).toEqual([]);
+  } finally {
+    await close();
+  }
+});
+
+test("switching at the dock throws an open net and keeps it selected for a retry", async ({ browser }) => {
+  const { page, errors, close } = await openFarm(browser);
+  try {
+    await castFromDock(page, 600, true);
+    await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "nibble");
+    const gear = await page.evaluate(() => {
+      const cast = (window as unknown as Handle).__stackacres.scene.cast!;
+      return [cast.gear, cast.depth, cast.bobber.texture.key, cast.bobber.scaleX];
+    });
+    expect(gear).toEqual(["net", "bottom", "cast-net", 1]);
+    await expect.poll(() => read(page), { timeout: 15000 }).toMatchObject({ gauge: true });
+    await page.evaluate((key) => (window as unknown as Handle).__stackacres.game.scene.getScene(key)?.giveUp(), GAUGE_SCENE_KEY);
+    await page.locator(".sa-fish-retry").click();
+    const panel = page.locator(".sa-cast-gear");
+    await expect(panel.getByRole("button", { name: "Cast net" })).toHaveAttribute("aria-pressed", "true");
+    await expect(panel.getByRole("button", { name: "Bottom" })).toHaveAttribute("aria-pressed", "true");
+    await panel.getByRole("button", { name: "Rod" }).click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.cast?.gear)).toBe("rod");
     expect(errors).toEqual([]);
   } finally {
     await close();

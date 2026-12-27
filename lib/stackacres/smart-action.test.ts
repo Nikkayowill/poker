@@ -126,6 +126,12 @@ describe("resolveSmartAction priority", () => {
     expect(plan({ soil: noGround, pinned: "fence" }).kind).toBe("none");
   });
 
+  it("lets the farmer throw a net only by water", () => {
+    expect(plan({ soil: offField, pinned: "net", nearWater: true })).toMatchObject({ tool: "net", word: "Throw", icon: "net" });
+    expect(plan({ soil: offField, pinned: "net", nearWater: false }).kind).toBe("none");
+    expect([...liveTools(offField, ctx(), true)]).toEqual(["rod", "net"]);
+  });
+
   it("the pinned rod casts only by the water", () => {
     expect(plan({ soil: offField, pinned: "rod", nearWater: true })).toMatchObject({ kind: "pinned", tool: "rod", word: "Cast" });
     expect(plan({ soil: offField, pinned: "rod", nearWater: false }).kind).toBe("none");

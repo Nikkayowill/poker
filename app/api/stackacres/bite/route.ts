@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { FISHING_WATERS } from "@/lib/stackacres/fishing";
+import { FISHING_DEPTHS, FISHING_WATERS } from "@/lib/stackacres/fishing";
 import { toArcadeErrorResponse } from "@/lib/server/arcade-request";
 import { resolveChronoNow } from "@/lib/server/chrono-delorean";
 import { ensurePlayerAndFarmSave } from "@/lib/server/profile-store";
@@ -15,6 +15,7 @@ export const runtime = "nodejs";
 
 const flag = z.enum(["0", "1"]).transform((value) => value === "1");
 const querySchema = z.object({
+  depth: z.enum(FISHING_DEPTHS).optional(),
   water: z.enum(FISHING_WATERS),
   night: flag,
   bait: flag,

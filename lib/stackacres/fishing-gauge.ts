@@ -25,7 +25,8 @@
  * does): a test hands it a fixed sequence instead of patching Math.random.
  */
 
-import type { FishSpecies } from "./fishing";
+import { fishRarity, rarityStars, type FishSpecies } from "./fishing";
+import type { FishingGear } from "./toolbelt";
 import { fishingBarBonus } from "./skills";
 import { clampFrameMs } from "./world";
 
@@ -115,7 +116,18 @@ export const FISH_GAUGE_PROFILES: Readonly<Record<FishSpecies, FishGaugeProfile>
 
 type FishingGaugePhase = "playing" | "landed" | "escaped";
 
+interface NetFight {
+  readonly needed: number;
+  readonly pulls: number;
+  readonly tries: number;
+  readonly remainingMs: number;
+  readonly heldMs: number;
+  readonly resetMs: number;
+  readonly missed: boolean;
+}
+
 export interface FishingGaugeState {
+  readonly net?: NetFight;
   readonly species: FishSpecies;
   readonly barSpan: number;
   readonly phase: FishingGaugePhase;
@@ -168,16 +180,19 @@ export function createFishingGaugeState(
   species: FishSpecies,
   random: () => number = Math.random,
   fishingLevel = 0,
+  gear: FishingGear = "rod",
 ): FishingGaugeState {
   const profile = fishGaugeProfile(species);
   const barSpan = profile.barSpan + fishingBarBonus(fishingLevel);
   const fishPos = maxPos(FISH_MARKER_SPAN) / 2;
+  const needed = 1 + rarityStars(fishRarity(species));
   const centred = fishPos + FISH_MARKER_SPAN / 2 - barSpan / 2;
   return {
     species,
     barSpan,
     phase: "playing",
-    barPos: clamp(centred, 0, maxPos(barSpan)),
+    net: gear === "net" ? { needed, pulls: 0, tries: 0, remainingMs: 6000 + needed * 900, heldMs: 0, resetMs: 0, missed: false } : undefined,
+    barPos: gear === "net" ? 0 : clamp(centred, 0, maxPos(barSpan)),
     barVel: 0,
     fishPos,
     fishVel: 0,
@@ -185,7 +200,7 @@ export function createFishingGaugeState(
     bolting: false,
     fishTarget: rollFishTarget(profile, random, fishPos, false),
     restMs: rollRestMs(profile, random),
-    progress: START_PROGRESS,
+    progress: gear === "net" ? 0 : START_PROGRESS,
     elapsedMs: 0,
     overlapMs: 0,
   };
@@ -196,6 +211,30 @@ export function gaugeOverlap(state: FishingGaugeState): number {
   const fishTop = state.fishPos + FISH_MARKER_SPAN;
   const covered = Math.min(barTop, fishTop) - Math.max(state.barPos, state.fishPos);
   return clamp(covered / FISH_MARKER_SPAN, 0, 1);
+}
+
+/** Hold to lift. Releasing with the fish's centre inside the rim makes one pull.
+ * The net has to reopen between pulls, so repeated taps cannot scoop a fish. */
+export function netReady(state: FishingGaugeState): boolean {
+  return !!state.net && state.phase === "playing" && state.net.heldMs >= 120 && gaugeOverlap(state) >= 0.5;
+}
+
+export function pullNet(state: FishingGaugeState): FishingGaugeState {
+  const { net } = state;
+  if (!net || state.phase !== "playing" || !net.heldMs) return state;
+  const hit = netReady(state);
+  const pulls = net.pulls + Number(hit);
+  const landed = pulls === net.needed;
+  const remainingMs = hit ? net.remainingMs : Math.max(0, net.remainingMs - 1000);
+  return {
+    ...state,
+    net: { ...net, pulls, tries: net.tries + 1, remainingMs, missed: !hit, resetMs: 380, heldMs: 0 },
+    progress: pulls / net.needed,
+    phase: landed ? "landed" : remainingMs ? "playing" : "escaped",
+    barVel: landed ? 0 : -BAR_MAX_SPEED,
+    // Send it into open water so the next lift has a different target.
+    ...(hit && !landed ? { fishTarget: state.fishPos > 0.44 ? 0.14 : 0.74, restMs: 1050, tellMs: 0, bolting: true } : {}),
+  };
 }
 
 export function stepFishingGauge(
@@ -212,10 +251,11 @@ export function stepFishingGauge(
 
   const profile = fishGaugeProfile(state.species);
 
-  const accel = holding ? BAR_LIFT - BAR_GRAVITY : -BAR_GRAVITY;
+  const lifting = holding && !state.net?.resetMs;
+  const accel = lifting ? BAR_LIFT - BAR_GRAVITY : -BAR_GRAVITY;
   let barVel = clamp(state.barVel + accel * dt, -BAR_MAX_SPEED, BAR_MAX_SPEED);
   const barLimit = maxPos(state.barSpan);
-  const barFloor = -state.barSpan * BAR_SINK;
+  const barFloor = state.net ? -state.barSpan * 0.45 : -state.barSpan * BAR_SINK;
   let barPos = state.barPos + barVel * dt;
   if (barPos <= barFloor) {
     barPos = barFloor;
@@ -259,6 +299,19 @@ export function stepFishingGauge(
   }
 
   const moved: FishingGaugeState = { ...state, barPos, barVel, fishPos, fishVel, fishTarget, restMs, tellMs, bolting };
+  if (state.net) {
+    const remainingMs = Math.max(0, state.net.remainingMs - frameMs);
+    return {
+      ...moved,
+      elapsedMs: state.elapsedMs + frameMs,
+      net: {
+        ...state.net, remainingMs,
+        heldMs: lifting ? state.net.heldMs + frameMs : 0,
+        resetMs: Math.max(0, state.net.resetMs - frameMs),
+      },
+      phase: remainingMs ? "playing" : "escaped",
+    };
+  }
   const overlap = gaugeOverlap(moved);
   const graced = state.elapsedMs < GRACE_MS;
   const delta = overlap > 0 ? profile.gainPerSec * overlap * dt : graced ? 0 : -profile.drainPerSec * dt;
@@ -274,11 +327,13 @@ export function stepFishingGauge(
 }
 
 export function gaugeTension(state: FishingGaugeState): number {
+  if (state.net) return clamp(1 - state.net.remainingMs / 3000, 0, 1);
   return clamp(1 - state.progress / START_PROGRESS, 0, 1);
 }
 
-/** Share of the fight the net spent on the fish, 0..1. From `PERFECT_FIGHT` up the scene calls it a perfect catch. */
+/** Successful releases for the net, time on target for the rod. */
 export function gaugeAccuracy(state: FishingGaugeState): number {
+  if (state.net) return state.net.pulls / Math.max(1, state.net.tries);
   return state.elapsedMs > 0 ? state.overlapMs / state.elapsedMs : 0;
 }
 

@@ -87,9 +87,9 @@ const MOORED: Readonly<Record<string, readonly { left: number; right: number; to
 };
 
 /** The same spot, or the water just below the boat it would have landed in. */
-export function besideBoats(area: string, spot: { x: number; y: number }): { x: number; y: number } {
-  const boat = MOORED[area]?.find((b) => spot.x > b.left && spot.x < b.right && spot.y > b.top && spot.y < b.bottom);
-  return boat ? { x: spot.x, y: boat.bottom } : spot;
+export function besideBoats(area: string, spot: { x: number; y: number }, clearance = 0): { x: number; y: number } {
+  const boat = MOORED[area]?.find((b) => spot.x > b.left - clearance && spot.x < b.right + clearance && spot.y > b.top - clearance && spot.y < b.bottom + clearance);
+  return boat ? { x: spot.x, y: boat.bottom + clearance } : spot;
 }
 
 /** Where the float lands, `reach` map pixels out on the side he cast to (`castReach`). */
@@ -145,3 +145,16 @@ export function castApex(reach: number): number {
 }
 
 export const REEL_IN_MS = 360;
+
+/** The net leaves the farmer's hands bundled and spreads flat as the weights fly out. */
+export function netSpread(progress: number): { x: number; y: number } {
+  const open = Math.min(1, Math.max(0, progress));
+  return { x: 0.3 + 0.7 * open, y: 0.6 + 0.4 * open };
+}
+
+export function netHand(stand: { x: number; y: number }, side: CastSide): { x: number; y: number } {
+  return {
+    x: stand.x + (side === "left" ? -8 : side === "right" ? 8 : 0),
+    y: stand.y - (side === "up" ? 16 : side === "down" ? 7 : 10),
+  };
+}

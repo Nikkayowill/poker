@@ -13,15 +13,20 @@ export const BELT_TOOLS = ["hand", "hoe", "can", "seeds", "fence", "sprinkler", 
 
 export const QUICK_TOOLS = ["hand", "hoe", "can", "seeds"] as const;
 
-const BAG_TOOLS = ["fence", "sprinkler", "path", "rod"] as const;
+export const WATER_TOOLS = ["rod", "net"] as const;
+export type FishingGear = (typeof WATER_TOOLS)[number];
+
+const BAG_TOOLS = ["fence", "sprinkler", "path", ...WATER_TOOLS] as const;
 
 export function isBagTool(tool: BeltTool): boolean {
   return (BAG_TOOLS as readonly string[]).includes(tool);
 }
 
-export const WATER_TOOLS = ["rod"] as const;
+export function isFishingGear(tool: BeltTool): tool is FishingGear {
+  return tool === "rod" || tool === "net";
+}
 
-export type BeltTool = (typeof BELT_TOOLS)[number] | (typeof WATER_TOOLS)[number];
+export type BeltTool = (typeof BELT_TOOLS)[number] | FishingGear;
 
 interface BeltToolDef {
   label: string;
@@ -67,8 +72,13 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
   },
   rod: {
     label: "Rod",
-    hint: "Press Use to walk out on the dock and cast.",
+    hint: "Cast a line and reel in a fish.",
     icon: "ico-rod",
+  },
+  net: {
+    label: "Cast net",
+    hint: "Throw the net and lift it around a fish.",
+    icon: "ico-net",
   },
 };
 
@@ -170,6 +180,7 @@ export function resolveBeltAction(tool: BeltTool, target: BeltTarget, ctx: BeltC
     case "path":
       return pathAction(target, ctx);
     case "rod":
+    case "net":
       return { kind: "idle" };
   }
 }

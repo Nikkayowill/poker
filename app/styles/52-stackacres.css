@@ -5605,9 +5605,32 @@
 @keyframes sa-catch-rule {
   from { transform: scaleX(0); }
 }
+.sa-catch-score { color: #165559; font: 700 13px/1.15 var(--sa-font); }
+.sa-fish-recast {
+  pointer-events: auto;
+  padding: 9px 20px;
+  min-height: 42px;
+  color: #fff4c4;
+  background: #17615d;
+  border: 2px solid #173244;
+  border-radius: 6px;
+  box-shadow: 0 2px 0 #102030;
+  font: 700 16px/1 var(--sa-font-pixel);
+}
+.sa-fish-retry {
+  position: absolute;
+  z-index: 5;
+  bottom: var(--hud-bottom);
+  left: 50%;
+  transform: translateX(-50%);
+}
+@media (max-height: 380px), (max-height: 800px) and (orientation: portrait) {
+  .sa-catch-card .sa-catch-window { height: 62px; }
+  .sa-catch-card .sa-catch-window img { max-height: 58px; object-fit: contain; }
+}
 .sa-catch-worth { font: 700 12px/1 var(--sa-font); color: var(--sa-ink-soft); }
 @media (orientation: portrait) {
-  .sa-catch-card { top: auto; bottom: calc(50% + 74px); left: 50%; transform: translateX(-50%); }
+  .sa-catch-card { top: auto; bottom: min(calc(50% + 60px), calc(100% - 310px)); left: 50%; transform: translateX(-50%); }
   @keyframes sa-catch-in {
     from { opacity: 0; transform: translateX(-50%) scale(.86); }
   }
@@ -5618,6 +5641,18 @@
 
 .sa-fish-tally { margin: 0; font: 700 14px/1.2 var(--sa-font); }
 .sa-fish-tally strong { font: 700 24px/1 var(--sa-font-pixel); }
+.sa-fish-page {
+  margin: 6px 0;
+  padding: 0 10px;
+  border: 2px solid var(--sa-paint-line-soft);
+  border-radius: 6px;
+  background: var(--sa-paint-fill-ctl);
+  font: 13px/1.4 var(--sa-font);
+}
+.sa-fish-page summary { padding: 11px 0; font-weight: 700; cursor: pointer; }
+.sa-fish-page p { margin: 0 0 6px; }
+.sa-fish-page span { display: block; }
+.sa-fish-page span:last-child { margin-bottom: 10px; }
 .sa-fish-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));

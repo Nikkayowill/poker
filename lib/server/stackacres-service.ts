@@ -591,7 +591,7 @@ import {
 } from "@/lib/stackacres/hired-hand";
 import { isActiveStock } from "@/lib/stackacres/scope";
 import { isUnbuiltCutter } from "@/lib/stackacres/unbuilt";
-import { feedingToast, requiresBedding, servingBonus, shelfFeedOrder, type ServingSource } from "@/lib/stackacres/feeding";
+import { feedingToast, requiresBedding, servingBonus, servingOrder, type ServingSource } from "@/lib/stackacres/feeding";
 import { planSiloFeeding, siloFeedsLeft, siloFeedsUsed } from "@/lib/stackacres/feed-silo";
 import { isSeedUnlocked, seedLockedMessage } from "@/lib/stackacres/seed-unlocks";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
@@ -3044,6 +3044,21 @@ export async function buyStackAcresStock(
     );
   }
 
+  // Buying a crop outright puts a plant in the ground exactly like sowing
+  // one does, so it needs a bed the same way (`stockStackAcres`'s own gate).
+  // Without this the Buy outright button was the way around it: it never
+  // asked for a slot, so a crop bought on an untilled farm stood in the
+  // grass on the rank-hash fallback. Livestock has no bed to need. Read
+  // before the Gold leaves, so a failed read here costs the player nothing.
+  let soilAssignment = await assignSoilSlot(profile.id, stock, false, null);
+  if (isStackAcresCrop(stock) && soilAssignment.slot === null) {
+    throw new StackAcresRequestError(
+      `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`,
+      409,
+      { round: await snapshots(profile.id, now) },
+    );
+  }
+
   // Rule 1: the Gold leaves first. Null is "cannot afford", not an error --
   // spendGoldByProfile is the authority.
   const debited = await spendGoldByProfile(profile.id, price);
@@ -3051,21 +3066,6 @@ export async function buyStackAcresStock(
     throw new StackAcresRequestError(`A ${def.label} costs ${price.toLocaleString()} Gold.`, 400, {
       round: await snapshots(profile.id, now),
     });
-  }
-
-  // Buying a crop outright puts a plant in the ground exactly like sowing
-  // one does, so it needs a bed the same way (`stockStackAcres`'s own gate).
-  // Without this the Buy outright button was the way around it: it never
-  // asked for a slot, so a crop bought on an untilled farm stood in the
-  // grass on the rank-hash fallback. Livestock has no bed to need.
-  let soilAssignment = await assignSoilSlot(profile.id, stock, false, null);
-  if (isStackAcresCrop(stock) && soilAssignment.slot === null) {
-    await refundGold(profile.id, price);
-    throw new StackAcresRequestError(
-      `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`,
-      409,
-      { round: await snapshots(profile.id, now) },
-    );
   }
 
   const baseYield = baseYieldQuantity(stock);
@@ -3619,20 +3619,19 @@ function feedPushFor(
  * fed it moves on.
  */
 /**
- * Spends one serving for `stock`: a hen or cattle eats off the shelf first,
- * in its own order (`shelfFeedOrder`: Spinach, Wheat, Lettuce, Cabbage for a
- * hen, Cattle Feed for cattle), and falls back to the bought Feed Sack, so it
- * is always feedable. Everything else eats from the Feed Sack as before. Returns where the serving came from, or null when
- * there was none. See `planServings` in lib/stackacres/feeding.ts, the same
- * rule the client predicts with.
+ * Spends one serving for `stock`, from the first place in `servingOrder` that has one: feed made for
+ * the animal, then the bought Feed Sack, then (hens only) the Wheat, Lettuce and Cabbage the farm grows
+ * for the mill and the kitchen. Returns where it came from, or null when there was none. `planServings`
+ * in lib/stackacres/feeding.ts is the same rule, which the client predicts with.
  */
 async function spendServing(profileId: string, stock: StackAcresStock): Promise<ServingSource | null> {
-  for (const item of shelfFeedOrder(stock)) {
-    const left = await adjustStackAcresInventory(profileId, item, -1);
-    if (left !== null) return item;
+  for (const source of servingOrder(stock)) {
+    const left = source === "feed"
+      ? await adjustStackAcresFeed(profileId, -1)
+      : await adjustStackAcresInventory(profileId, source, -1);
+    if (left !== null) return source;
   }
-  const feedLeft = await adjustStackAcresFeed(profileId, -1);
-  return feedLeft === null ? null : "feed";
+  return null;
 }
 
 /** Hands a serving back to wherever `spendServing` took it from. */
@@ -3737,6 +3736,9 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
   return served;
 }
 
+const NEEDS_BEDDING = "You need Straw bedding before this animal can eat.";
+const OUT_OF_FEED = "You are out of feed. Buy a shipment first.";
+
 /** What a feeding tells the player, when a serving earned extra eggs. */
 function fedResult(sources: readonly ServingSource[]): Pick<StackAcresActionResult, "fed"> {
   const toast = feedingToast(sources);
@@ -3786,14 +3788,14 @@ export async function feedStackAcres(
   // race because it is one.
   const beddingSpent = await spendBedding(profile.id, unit.stock);
   if (!beddingSpent) {
-    throw new StackAcresRequestError("You need Straw bedding before this animal can eat.", 400, {
+    throw new StackAcresRequestError(NEEDS_BEDDING, 400, {
       round: await snapshots(profile.id, now),
     });
   }
   const source = await spendServing(profile.id, unit.stock);
   if (source === null) {
     await refundBedding(profile.id, unit.stock);
-    throw new StackAcresRequestError("You are out of feed. Buy a shipment first.", 400, {
+    throw new StackAcresRequestError(OUT_OF_FEED, 400, {
       round: await snapshots(profile.id, now),
     });
   }
@@ -3880,10 +3882,14 @@ export async function feedStackAcresPen(
   }
 
   let fedCount = 0;
+  let outOfBedding = false;
   const sources: ServingSource[] = [];
   for (const unit of hungry) {
     const beddingSpent = await spendBedding(profile.id, unit.stock);
-    if (!beddingSpent) break;
+    if (!beddingSpent) {
+      outOfBedding = true;
+      break;
+    }
     const source = await spendServing(profile.id, unit.stock);
     if (source === null) {
       await refundBedding(profile.id, unit.stock);
@@ -3930,7 +3936,7 @@ export async function feedStackAcresPen(
   }
 
   if (fedCount === 0) {
-    throw new StackAcresRequestError("You are out of feed. Buy a shipment first.", 400, {
+    throw new StackAcresRequestError(outOfBedding ? NEEDS_BEDDING : OUT_OF_FEED, 400, {
       round: await snapshots(profile.id, now),
     });
   }

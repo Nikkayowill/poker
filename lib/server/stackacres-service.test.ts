@@ -77,6 +77,7 @@ import {
 import { resetStoneNodeStoreForTests } from "./stone-node-store";
 import { HITS_TO_BREAK, REGROW_MS } from "@/lib/stackacres/stone-nodes";
 import { BERRY_ENERGY, FORAGE_BERRIES_PER_PICK, FORAGE_REGROW_MS } from "@/lib/stackacres/forage";
+import { planServings } from "@/lib/stackacres/feeding";
 import type { StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
@@ -905,6 +906,16 @@ describe("feeding a whole pen", () => {
 
     await expect(feedStackAcresPen(token, "oxfields", fedAt)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await readStackAcresFeed(id)).toBe(0);
+  });
+
+  it("says it is the Straw that is missing when there is feed but no bedding", async () => {
+    const { token, id } = await funded();
+    await stockStackAcres(token, { stock: "cattle" }, T0);
+    await adjustStackAcresFeed(id, 2);
+    await adjustStackAcresInventory(id, "straw", -((await readStackAcresInventory(id)).straw ?? 0));
+
+    await expect(feedStackAcresPen(token, "oxfields", fedAt)).rejects.toThrow(/Straw/);
+    expect(await readStackAcresFeed(id)).toBe(2);
   });
 
   it("refuses ground that is not a pen", async () => {
@@ -4408,23 +4419,36 @@ describe("Chapter 1: the bread basket", () => {
   const fedAt = new Date(henHungryAt.getTime() + 60_000);
   const hensOf = async (id: string) => (await listStackAcresUnits(id)).filter((unit) => unit.stock === "hen");
 
-  it("feeds a hen from the wheat on the shelf before the Feed Sack", async () => {
+  it("feeds hens from the Feed Sack first, and from the wheat only once it is empty", async () => {
     const { token, id } = await funded();
     await stockStackAcres(token, { stock: "hen" }, T0);
     await stockStackAcres(token, { stock: "hen" }, T0);
-    await adjustStackAcresInventory(id, "wheat", 1);
-    const feedBefore = await readStackAcresFeed(id);
+    await adjustStackAcresInventory(id, "wheat", 2);
     await adjustStackAcresFeed(id, 1);
 
     await feedStackAcresPen(token, "henhaven", fedAt);
 
     for (const hen of await hensOf(id)) expect(hen.lastFedAt).toBe(fedAt.toISOString());
-    expect((await readStackAcresInventory(id)).wheat ?? 0).toBe(0);
-    // One hen ate the wheat, the other ate from the sack.
-    expect(await readStackAcresFeed(id)).toBe(feedBefore);
+    // One hen ate from the sack, the other ate the wheat.
+    expect(await readStackAcresFeed(id)).toBe(0);
+    expect((await readStackAcresInventory(id)).wheat).toBe(1);
   });
 
-  it("feeds a single hen with wheat too, leaving the sack alone", async () => {
+  it("spends the same serving the browser predicted when a hen has both a sack and wheat", async () => {
+    const { token, id } = await funded();
+    const view = await stockStackAcres(token, { stock: "hen" }, T0);
+    await adjustStackAcresInventory(id, "wheat", 4);
+    await adjustStackAcresFeed(id, 6);
+    const guess = planServings(["hen"], { wheat: 4 }, 6);
+
+    await feedStackAcres(token, unitOf(view, "hen").id, fedAt);
+
+    expect(await readStackAcresFeed(id)).toBe(6 - guess.feedUsed);
+    expect((await readStackAcresInventory(id)).wheat).toBe(4 - (guess.shelfUsed.wheat ?? 0));
+    expect(guess.feedUsed).toBe(1);
+  });
+
+  it("feeds a single hen with wheat when there is no sack", async () => {
     const { token, id } = await funded();
     const view = await stockStackAcres(token, { stock: "hen" }, T0);
     await adjustStackAcresInventory(id, "wheat", 2);
@@ -4777,18 +4801,17 @@ describe("Chapter 3: greens for the table and the coop", () => {
     await adjustStackAcresInventory(id, "cabbage", 2);
     await adjustStackAcresInventory(id, "wheat", 1);
     await adjustStackAcresInventory(id, "spinach", 1);
-    const feedBefore = await readStackAcresFeed(id);
     await adjustStackAcresFeed(id, 1);
 
     const result = await feedStackAcresPen(token, "henhaven", fedAt);
 
     expect(result.fed).toEqual({ toast: "Fed spinach: +1 egg!" });
-    // Spinach, then Wheat, then one Cabbage. The sack is not touched.
+    // Spinach, then the sack, then the Wheat. The Cabbage is not touched.
     const shelf = await readStackAcresInventory(id);
     expect(shelf.spinach ?? 0).toBe(0);
     expect(shelf.wheat ?? 0).toBe(0);
-    expect(shelf.cabbage).toBe(1);
-    expect(await readStackAcresFeed(id)).toBe(feedBefore + 1);
+    expect(shelf.cabbage).toBe(2);
+    expect(await readStackAcresFeed(id)).toBe(0);
     const hens = await hensOf(id);
     for (const hen of hens) expect(hen.lastFedAt).toBe(fedAt.toISOString());
     expect(hens.map((hen) => hen.feedBonus).sort()).toEqual([0, 0, 1]);

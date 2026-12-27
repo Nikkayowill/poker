@@ -4431,10 +4431,10 @@ function StackAcresFarmScreen({
                   <strong>{tier.label}</strong>
                   <span>
                     {tier.discountBps > 0
-                      ? `${tier.discountBps / 100}% off tools, cutters and feed`
-                      : "no discount yet"}
+                      ? `${tier.discountBps / 100}% off tools, cutters and feed.`
+                      : "No discount yet."}
                     {next &&
-                      ` — ${(next.threshold - influence).toLocaleString()} Influence to ${next.label}`}
+                      ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
                   </span>
                 </p>
               );

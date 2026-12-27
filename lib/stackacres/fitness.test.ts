@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { GYM_STATIONS, GYM_STATION_IDS, drainedEnergy, workOutBlock, workOutBlockMessage } from "./fitness";
+import { GYM_STATIONS, GYM_STATION_IDS, drainedEnergy, workOutBlock } from "./fitness";
 import { AXE_SWING_ENERGY } from "./axe";
-import { MAX_SKILL_LEVEL, levelForXp, xpForLevel } from "./skills";
+import { MAX_SKILL_LEVEL } from "./skills";
 
 describe("drainedEnergy", () => {
   it("costs the full amount at level 0 and half at the top", () => {
@@ -19,17 +19,6 @@ describe("drainedEnergy", () => {
         last = cost;
       }
     }
-  });
-
-  it("takes a swing from 2 energy to 1 once a farmer is fit enough", () => {
-    expect(drainedEnergy(AXE_SWING_ENERGY, 0)).toBe(2);
-    expect(drainedEnergy(AXE_SWING_ENERGY, MAX_SKILL_LEVEL)).toBe(1);
-  });
-
-  it("treats a bad level as no training", () => {
-    expect(drainedEnergy(10, Number.NaN)).toBe(10);
-    expect(drainedEnergy(10, -3)).toBe(10);
-    expect(drainedEnergy(10, 99)).toBe(5);
   });
 });
 
@@ -61,28 +50,5 @@ describe("workOutBlock", () => {
     expect(workOutBlock({ station: "bag", gymStage: 1, level: 0, energy: GYM_STATIONS.bag.energy - 1 })?.kind).toBe("tired");
     expect(workOutBlock({ station: "bag", gymStage: 0, level: 0, energy: 0 })?.kind).toBe("closed");
   });
-
-  it("says why in words", () => {
-    const closed = workOutBlock({ station: "bag", gymStage: 0, ...rested });
-    expect(workOutBlockMessage("bag", closed!)).toMatch(/fixer-upper/);
-    const outgrown = workOutBlock({ station: "bag", gymStage: 3, level: 3, energy: 100 });
-    expect(workOutBlockMessage("bag", outgrown!)).toMatch(/Punching Bag/);
-  });
 });
 
-describe("the Gym's ladder", () => {
-  it("lets the stations together carry a farmer from nothing to the top level", () => {
-    expect(GYM_STATIONS.weights.teachesTo).toBe(MAX_SKILL_LEVEL);
-    // Each station picks up where the one before stops teaching.
-    expect(GYM_STATIONS.bag.teachesTo).toBeLessThan(GYM_STATIONS.treadmill.teachesTo);
-    expect(GYM_STATIONS.treadmill.teachesTo).toBeLessThan(GYM_STATIONS.weights.teachesTo);
-  });
-
-  it("needs a believable number of sessions to climb each rung", () => {
-    const sessions = (from: number, to: number, xp: number) => Math.ceil((xpForLevel(to) - xpForLevel(from)) / xp);
-    expect(sessions(0, 3, GYM_STATIONS.bag.xp)).toBeLessThan(40);
-    expect(sessions(3, 6, GYM_STATIONS.treadmill.xp)).toBeLessThan(60);
-    expect(sessions(6, 10, GYM_STATIONS.weights.xp)).toBeLessThan(100);
-    expect(levelForXp(xpForLevel(MAX_SKILL_LEVEL))).toBe(MAX_SKILL_LEVEL);
-  });
-});

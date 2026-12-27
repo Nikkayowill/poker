@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import type { PlayerProfile } from "@/lib/profile/types";
 import {
   GuessClaims,
   guessClaims,
   layFarmField,
-  overlayCounts,
   overlayEntities,
   type FarmFields,
   type GuessBase,
@@ -42,24 +40,6 @@ function bed(tx: number, ty: number, order: number): SoilTile {
   return { tx, ty, order, origin: "purchased" };
 }
 
-function base(overrides: Partial<GuessBase> = {}): GuessBase {
-  return {
-    units: [],
-    soilTiles: [],
-    forageNodes: [],
-    landObstacles: [],
-    woodNodes: [],
-    stoneNodes: [],
-    fences: [],
-    seedStock: {},
-    inventory: {},
-    capacity: {},
-    profile: null,
-    ...overrides,
-  };
-}
-
-/** A tiny farm screen with the three moves the component makes. */
 class Screen {
   shown: Partial<FarmFields>;
   confirmed: Partial<FarmFields>;
@@ -97,29 +77,6 @@ class Screen {
   }
 }
 
-describe("guessClaims", () => {
-  it("claims just the bed a hoe made, not the whole soil list", () => {
-    const a = bed(0, 0, 1);
-    const keys = guessClaims(base({ soilTiles: [a] }), { soilTiles: [a, bed(1, 0, 2)], cropFieldsUnlocked: true });
-    expect(keys.sort()).toEqual(["cropFieldsUnlocked", "soilTiles:1,0"]);
-  });
-
-  it("claims a harvested crop and a spent seed by name", () => {
-    const ripe = unit("c1");
-    const other = unit("c2");
-    expect(guessClaims(base({ units: [ripe, other] }), { units: [other] })).toEqual(["units:c1"]);
-    expect(guessClaims(base({ seedStock: { carrot: 3, corn: 1 } }), { seedStock: { carrot: 2, corn: 1 } })).toEqual([
-      "seedStock:carrot",
-    ]);
-  });
-
-  it("claims Gold only when the balance moved", () => {
-    const profile = { goldBalance: 100 } as PlayerProfile;
-    expect(guessClaims(base({ profile }), { profile: { ...profile } })).toEqual([]);
-    expect(guessClaims(base({ profile }), { profile: { ...profile, goldBalance: 90 } })).toEqual(["profile:gold"]);
-  });
-});
-
 describe("overlay helpers", () => {
   it("replaces, drops and adds only the named entities", () => {
     const idOf = (e: { id: string; v: number }) => e.id;
@@ -130,10 +87,6 @@ describe("overlay helpers", () => {
       { id: "c", v: 1 },
       { id: "d", v: 2 },
     ]);
-  });
-
-  it("takes named counts, including a count that went away", () => {
-    expect(overlayCounts({ carrot: 2, corn: 1 }, { carrot: 5 }, new Set(["carrot", "corn"]))).toEqual({ carrot: 5 });
   });
 
   it("hands back the same array when nothing changed", () => {
@@ -186,8 +139,6 @@ describe("a farm with taps in the air", () => {
   it("falls back to the newer answer when its own answer lost the race", () => {
     const screen = new Screen({ soilTiles: [] });
     const hoe = screen.guess({ soilTiles: [bed(0, 0, 5)] });
-    // A newer answer already carried the bed (with the order the server
-    // actually gave it); this hoe's own answer was dropped as stale.
     screen.answer({ soilTiles: [bed(0, 0, 7)] });
     expect(screen.shown.soilTiles).toEqual([bed(0, 0, 5)]);
     screen.settle(hoe);

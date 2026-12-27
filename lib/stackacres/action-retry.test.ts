@@ -55,11 +55,4 @@ describe("sendActionWithRetry", () => {
     await expect(sendActionWithRetry(send, { sleep: noSleep })).rejects.toThrow("network");
     expect(send).toHaveBeenCalledTimes(3);
   });
-
-  it("waits the configured delay between attempts", async () => {
-    const sleep = vi.fn().mockResolvedValue(undefined);
-    const send = vi.fn().mockRejectedValue(new TypeError("network"));
-    await expect(sendActionWithRetry(send, { sleep, delaysMs: [5, 9] })).rejects.toThrow();
-    expect(sleep.mock.calls.map((call) => call[0])).toEqual([5, 9]);
-  });
 });

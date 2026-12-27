@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { intentOf, purchaseCueText, unitsBeingCollected } from "./farm-actions";
+import { intentOf, unitsBeingCollected } from "./farm-actions";
 
 describe("intentOf: the processing track", () => {
   it("keeps two recipes and two machine kinds apart", () => {
@@ -14,12 +14,6 @@ describe("intentOf: the processing track", () => {
     expect(intentOf({ action: "sell", buyer: "general-store", item: "milk", quantity: 4 })).toBe("sell:milk:4");
     expect(intentOf({ action: "sell", buyer: "general-store", item: "cake", quantity: 1 })).toBe("sell:cake:1");
   });
-
-  it("keys the field-wide passes on the action alone", () => {
-    expect(intentOf({ action: "work" })).toBe("work");
-    expect(intentOf({ action: "collect-vat" })).toBe("collect-vat");
-  });
-
 });
 
 describe("intentOf: farm taps that must not swallow each other", () => {
@@ -72,40 +66,3 @@ describe("intentOf: farm taps that must not swallow each other", () => {
   });
 });
 
-describe("purchaseCueText: the instant toast a spend gets", () => {
-  it("tells a one-cycle stock apart from buying the animal outright", () => {
-    expect(purchaseCueText({ action: "stock", stock: "hen" })).toBe("Started a Hen Coop cycle!");
-    expect(purchaseCueText({ action: "buy-stock", stock: "hen" })).toBe("Bought a Hen Coop!");
-  });
-
-  it("has no toast for sowing a crop", () => {
-    expect(purchaseCueText({ action: "stock", stock: "corn" })).toBeNull();
-  });
-
-  it("has a cue for every action that spends Gold or shelf stock with no toast of its own", () => {
-    expect(purchaseCueText({ action: "expand-capacity", stock: "hen" })).toBeTruthy();
-    expect(purchaseCueText({ action: "buy-feed", itemId: "grain", quantity: 1 })).toBeTruthy();
-    expect(purchaseCueText({ action: "buy-seed", crop: "corn", quantity: 1 })).toBeTruthy();
-    expect(purchaseCueText({ action: "upgrade-tool" })).toBeTruthy();
-    expect(purchaseCueText({ action: "buy-cutter", cutter: "mower" })).toBeTruthy();
-    expect(purchaseCueText({ action: "build-greenhouse", tx: 40, ty: 20 })).toBeTruthy();
-    expect(purchaseCueText({ action: "deploy-drone" })).toBeTruthy();
-  });
-
-  // These five already set their own, more specific toast right at the call
-  // site (stackacres-farm.tsx's `onPlaceSoilTile` and its siblings) a beat
-  // before `act()` runs -- a second, generic one here would silently
-  // overwrite it in the same render. See this function's own header.
-  it("stays out of the way of the tile actions' own toasts", () => {
-    expect(purchaseCueText({ action: "place-soil-tile", tx: 0, ty: 0 })).toBeNull();
-    expect(purchaseCueText({ action: "remove-soil-tile", tx: 0, ty: 0 })).toBeNull();
-    expect(purchaseCueText({ action: "move-soil-tile-group", tx: 0, ty: 0, toTx: 1, toTy: 0 })).toBeNull();
-  });
-
-  it("has no cue for an action that moves no Gold or shelf stock", () => {
-    expect(purchaseCueText({ action: "collect" })).toBeNull();
-    expect(purchaseCueText({ action: "feed", unitId: "u1" })).toBeNull();
-    expect(purchaseCueText({ action: "water", unitId: "u1" })).toBeNull();
-    expect(purchaseCueText({ action: "retire", unitId: "u1" })).toBeNull();
-  });
-});

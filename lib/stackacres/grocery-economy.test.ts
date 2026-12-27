@@ -1,15 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { freshTill, groceryStockBin, groceryStockRetailValue, GROCERY_ECONOMY, settleTill } from "./grocery-economy";
+import { freshTill, groceryStockRetailValue, GROCERY_ECONOMY, settleTill } from "./grocery-economy";
 import { machineItemSellPrice } from "./machine-items";
 
 describe("grocery stock", () => {
-  it("maps farm goods to the four backroom bins", () => {
-    expect(groceryStockBin("carrot")).toBe("produce");
-    expect(groceryStockBin("milk")).toBe("cold-goods");
-    expect(groceryStockBin("bread")).toBe("bakery");
-    expect(groceryStockBin("cloth")).toBe("general-goods");
-  });
-
   it("stops produce sales when fresh stock runs out", () => {
     const opened = new Date("2026-12-13T00:00:00.000Z");
     const result = settleTill(

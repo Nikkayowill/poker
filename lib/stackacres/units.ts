@@ -389,7 +389,6 @@ export function optimisticallyCaredUnit(
 
 export function optimisticallyWateredUnit(
   unit: StackAcresUnitSnapshot,
-  nowMs: number,
   day: number,
 ): StackAcresUnitSnapshot {
   const careBonus = Math.min(CARE_BONUS_CAP, (unit.careBonus ?? 0) + 1);

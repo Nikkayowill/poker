@@ -367,7 +367,7 @@ export function predictStackAcresAction(
       const wateredCount = Math.min(targets.length, ctx.water);
       const watered = new Set(targets.slice(0, wateredCount).map((u) => u.id));
       return {
-        units: ctx.units.map((u) => (watered.has(u.id) ? optimisticallyWateredUnit(u, ctx.nowMs, ctx.day) : u)),
+        units: ctx.units.map((u) => (watered.has(u.id) ? optimisticallyWateredUnit(u, ctx.day) : u)),
         water: ctx.water - wateredCount,
       };
     }

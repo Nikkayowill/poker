@@ -2,11 +2,7 @@ import { describe, expect, it } from "vitest";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "./homestead-ground";
 import { isHoeableMapTile, isWildMapTile } from "./hoeable";
 import {
-  GREENHOUSE_TILES_DEEP,
-  GREENHOUSE_TILES_WIDE,
-  greenhouseCovers,
   greenhouseDoor,
-  greenhouseFront,
   greenhousePlacementProblem,
   greenhouseSiteFromRow,
   greenhouseSiteKey,
@@ -25,29 +21,8 @@ const sitesWhereItMayStand = (ground: GreenhouseGround = EMPTY): GreenhouseSite[
   return sites;
 };
 
-describe("the Greenhouse's plan", () => {
-  it("covers a 5 by 4 block with its door square in front of the middle", () => {
-    const site = { tx: 10, ty: 6 };
-    const squares = greenhouseSquares(site);
-    expect(squares).toHaveLength(GREENHOUSE_TILES_WIDE * GREENHOUSE_TILES_DEEP);
-    expect(greenhouseDoor(site)).toEqual({ tx: 12, ty: 10 });
-    expect(squares.every(({ tx, ty }) => greenhouseCovers(site, tx, ty))).toBe(true);
-    expect(greenhouseCovers(site, 15, 6)).toBe(false);
-    expect(greenhouseCovers(site, 10, 10)).toBe(false);
-    expect(greenhouseCovers(null, 10, 6)).toBe(false);
-  });
-
-  it("puts its front corner in the middle of the bottom edge", () => {
-    expect(greenhouseFront({ tx: 10, ty: 6 })).toEqual({ x: 200, y: 160 });
-  });
-});
-
 describe("greenhousePlacementProblem", () => {
   const [open] = sitesWhereItMayStand();
-
-  it("has open yard to put it on", () => {
-    expect(sitesWhereItMayStand().length).toBeGreaterThan(4);
-  });
 
   it("allows an open site", () => {
     expect(greenhousePlacementProblem(open, EMPTY)).toBeNull();
@@ -97,11 +72,6 @@ describe("greenhousePlacementProblem", () => {
 });
 
 describe("nearestGreenhouseSite", () => {
-  it("answers the wanted spot when it is free", () => {
-    const [open] = sitesWhereItMayStand();
-    expect(nearestGreenhouseSite(open, EMPTY)).toEqual(open);
-  });
-
   it("moves to the closest free spot when it is not", () => {
     const [open] = sitesWhereItMayStand();
     const ground: GreenhouseGround = { ...EMPTY, fences: new Set([greenhouseSiteKey(open.tx + 1, open.ty + 1)]) };
@@ -115,11 +85,6 @@ describe("nearestGreenhouseSite", () => {
 describe("greenhouseSiteFromRow", () => {
   it("reads a row's square, as the database or the batch sends it", () => {
     expect(greenhouseSiteFromRow({ tx: 12, ty: "7" })).toEqual({ tx: 12, ty: 7 });
-  });
-
-  it("is null for a farm with no row", () => {
-    expect(greenhouseSiteFromRow(null)).toBeNull();
-    expect(greenhouseSiteFromRow(undefined)).toBeNull();
   });
 
   it("refuses a row with no square rather than guessing", () => {

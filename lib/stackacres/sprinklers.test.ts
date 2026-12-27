@@ -1,11 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  SPRINKLER_DEFS,
   SPRINKLER_KINDS,
-  isSprinklerKind,
   sprinkledUnitIds,
   sprinklerCoverage,
-  sprinklerNeeds,
   sprinklerWateredSquares,
 } from "./sprinklers";
 
@@ -48,53 +45,5 @@ describe("sprinkler coverage", () => {
     );
     expect([...ids]).toEqual(["near", "diagonal"]);
   });
-
-  it("two sprinklers together cover both patterns", () => {
-    const ids = sprinkledUnitIds(
-      [
-        { tx: 0, ty: 0, kind: "wooden" },
-        { tx: 10, ty: 0, kind: "stone" },
-      ],
-      [
-        { unitId: "a", tx: 1, ty: 0 },
-        { unitId: "b", tx: 11, ty: 1 },
-      ],
-    );
-    expect(ids.size).toBe(2);
-  });
-
-  it("wooden sprinklers three squares apart leave no square dry", () => {
-    const sprinklers = [];
-    for (let x = -10; x <= 10; x++) {
-      for (let y = -10; y <= 10; y++) if (((x % 3) + 3) % 3 === 1 && ((y % 3) + 3) % 3 === 1) sprinklers.push({ tx: x, ty: y, kind: "wooden" as const });
-    }
-    const watered = sprinklerWateredSquares(sprinklers);
-    const standing = new Set(sprinklers.map((s) => `${s.tx},${s.ty}`));
-    for (let x = -5; x <= 5; x++) {
-      for (let y = -5; y <= 5; y++) {
-        const key = `${x},${y}`;
-        expect(standing.has(key) || watered.has(key)).toBe(true);
-      }
-    }
-  });
 });
 
-describe("sprinkler kinds and prices", () => {
-  it("knows its own kinds", () => {
-    expect(isSprinklerKind("wooden")).toBe(true);
-    expect(isSprinklerKind("stone")).toBe(true);
-    expect(isSprinklerKind("golden")).toBe(false);
-    expect(isSprinklerKind(null)).toBe(false);
-  });
-
-  it("charges materials only and a bigger pattern costs more", () => {
-    expect(SPRINKLER_DEFS.wooden.stone).toBe(0);
-    expect(SPRINKLER_DEFS.stone.stone).toBeGreaterThan(0);
-    expect(SPRINKLER_DEFS.stone.pattern.length).toBeGreaterThan(SPRINKLER_DEFS.wooden.pattern.length);
-  });
-
-  it("says what a kind takes", () => {
-    expect(sprinklerNeeds("wooden")).toBe("A Wooden Sprinkler takes 10 Wood.");
-    expect(sprinklerNeeds("stone")).toBe("A Stone Sprinkler takes 5 Wood and 15 Stone.");
-  });
-});

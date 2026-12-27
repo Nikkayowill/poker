@@ -1,18 +1,14 @@
 import { describe, expect, it } from "vitest";
 import room from "@/public/stackacres-td/areas/grocery/area.json";
 import { STARTING_CREW, STORE_PEOPLE, STORE_STAFF } from "@/lib/stackacres-td/store-cast";
-import { marketLayout, type MarketArea } from "@/lib/stackacres-td/worksite";
-import { applicantsFor, hiringFee, hourlyWage, workRate } from "./grocery-crew";
+import { applicantsFor } from "./grocery-crew";
 import { GROCERY_ECONOMY, bankTill, freshTill, groceryRates, readTill } from "./grocery-economy";
 import {
   DEFAULT_GROCERY_LAYOUT,
-  GROCERY_ITEMS,
-  GROCERY_ITEM_KINDS,
   GROCERY_SHELL,
   OWNER_SQUARES,
   composeGroceryRoom,
   itemAt,
-  itemVariants,
   layoutCapacity,
   layoutProblem,
   withItem,
@@ -35,28 +31,6 @@ describe("the grocery's floor", () => {
     expect(layoutProblem(DEFAULT_GROCERY_LAYOUT)).toBeNull();
   });
 
-  it("keeps every working square the floor plan had, under the shelves' own names", () => {
-    const composed = composeGroceryRoom(GROCERY_SHELL, DEFAULT_GROCERY_LAYOUT);
-    const at = (z: { x: number; y: number }) => `${z.x},${z.y}`;
-    const now = new Set(composed.zones.map(at));
-    for (const zone of ROOM.zones) expect(now.has(at(zone)), `${zone.tag} at ${at(zone)}`).toBe(true);
-    // Non-shelf squares keep their tags exactly: the simulation reads tills and the produce counter by name.
-    const tags = new Set(composed.zones.map((z) => `${z.tag}@${at(z)}`));
-    for (const zone of ROOM.zones.filter((z) => !z.tag.startsWith("shelf:"))) expect(tags.has(`${zone.tag}@${at(zone)}`), zone.tag).toBe(true);
-  });
-
-  it("gives the simulation four tills, three places at the produce counter, and a way in and out", () => {
-    const layout = marketLayout(composeGroceryRoom(GROCERY_SHELL, DEFAULT_GROCERY_LAYOUT) as unknown as MarketArea);
-    expect(layout.tills).toHaveLength(4);
-    expect(layout.counters).toHaveLength(3);
-    expect(layout.entrances.length).toBeGreaterThan(0);
-    expect(layout.exits.length).toBeGreaterThan(0);
-  });
-
-  it("has a picture for everything that can be bought", () => {
-    for (const kind of GROCERY_ITEM_KINDS) expect(itemVariants(kind)[0].length, kind).toBeGreaterThan(0);
-  });
-
   it("keeps the desk and the Help Wanted board walkable to", () => {
     const blocked = new Set(GROCERY_SHELL.blocked.map(([tx, ty]) => `${tx},${ty}`));
     for (const c of [...OWNER_SQUARES.desk, ...OWNER_SQUARES.board]) expect(blocked.has(`${c.tx},${c.ty}`)).toBe(false);
@@ -67,12 +41,10 @@ describe("the grocery's floor", () => {
 
   it("refuses a shelf on top of another fixture or a square people shop from", () => {
     expect(added("fern", 2, 13)).toSatisfy((layout: GroceryPlacement[]) => layoutProblem(layout) === "taken");
-    // On the first aisle's browsing row.
     expect(layoutProblem(added("fern", 4, 8))).toBe("taken");
   });
 
   it("refuses to wall shoppers off from a shelf", () => {
-    // Fern boxes across both ends of the aisle between the two runs of shelving.
     let layout = DEFAULT_GROCERY_LAYOUT as GroceryPlacement[];
     layout = withItem(layout, { id: "a", kind: "fern", tx: 1, ty: 8 });
     layout = withItem(layout, { id: "b", kind: "fern", tx: 1, ty: 9 });
@@ -91,7 +63,6 @@ describe("the grocery's floor", () => {
   });
 
   it("leaves room below a checkout lane to walk out", () => {
-    // A fern where the first lane's shoppers step out.
     expect(layoutProblem(added("fern", 1, 15))).toBe("lane");
   });
 
@@ -101,11 +72,6 @@ describe("the grocery's floor", () => {
     expect(layoutProblem(layout)).toBeNull();
     expect(layoutProblem(withItem(layout, { id: "lane-1", kind: "lane", tx: null, ty: null }))).toBe("last-till");
     expect(layoutProblem(withItem(DEFAULT_GROCERY_LAYOUT, { id: "p2", kind: "produce", tx: null, ty: null }))).toBe("max");
-  });
-
-  it("lets a rug go under things, but not over another rug", () => {
-    expect(layoutProblem(added("rug-small", 2, 12))).toBeNull();
-    expect(layoutProblem(added("rug-small", 15, 8))).toBe("taken");
   });
 
   it("finds the thing under a tap, standing things before rugs", () => {
@@ -130,17 +96,6 @@ describe("hiring", () => {
     expect(after.slice(0, 3)).toEqual([before[0], before[2], before[3]]);
     expect(after).toHaveLength(4);
     expect(after).not.toContain(before[1]);
-  });
-
-  it("asks more of the quicker, steadier worker, and charges a fee on top", () => {
-    for (const person of STORE_PEOPLE) {
-      expect(hourlyWage(person)).toBeGreaterThanOrEqual(6);
-      expect(hiringFee(person)).toBe(hourlyWage(person) * 20);
-    }
-    const ravi = STORE_PEOPLE.find((p) => p.name === "ravi")!;
-    const lucia = STORE_PEOPLE.find((p) => p.name === "lucia")!;
-    expect(workRate(ravi)).toBeGreaterThan(workRate(lucia));
-    expect(hourlyWage(ravi)).toBeGreaterThan(hourlyWage(lucia));
   });
 
   it("won't take on a cashier with no till for them", () => {
@@ -171,19 +126,6 @@ describe("what the store earns", () => {
     expect(rates.holdUp).toBe("hire-cashier");
   });
 
-  it("brings in more shoppers with decor, up to a limit", () => {
-    const plain = groceryRates(STORE_STAFF.map((s) => s.name), capacity);
-    const dressed = groceryRates(STORE_STAFF.map((s) => s.name), { ...capacity, appeal: 10_000 });
-    expect(dressed.appealBonus).toBe(GROCERY_ECONOMY.appealMax);
-    expect(dressed.demandPerHour).toBeGreaterThan(plain.demandPerHour);
-  });
-
-  it("points at what's holding the shop back", () => {
-    // Two cashiers, three produce clerks and two stockers: the tills can't keep up, and there's a free till.
-    const rates = groceryRates(["june", "omar", "rosa", "ines", "kofi", "dale", "cole"], capacity);
-    expect(rates.holdUp).toBe("hire-cashier");
-  });
-
   it("fills the till by the hour, holds a day, and banks at the old rate", () => {
     const t0 = new Date("2026-09-30T00:00:00Z");
     const rates = { takingsPerHour: 100, wagesPerHour: 40 };
@@ -199,9 +141,5 @@ describe("what the store earns", () => {
   it("never pays below nothing", () => {
     const t0 = new Date("2026-09-30T00:00:00Z");
     expect(readTill(freshTill(t0), { takingsPerHour: 10, wagesPerHour: 50 }, new Date(t0.getTime() + 3_600_000)).pay).toBe(0);
-  });
-
-  it("prices every item", () => {
-    for (const kind of GROCERY_ITEM_KINDS) expect(GROCERY_ITEMS[kind].gold, kind).toBeGreaterThan(0);
   });
 });

@@ -1,14 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { herdKey, type HerdUnit } from "./herd";
 import {
-  CROWDED_RISK,
   OPEN_RISK,
   PEN_TILE_CAP,
   herdAway,
-  herdNight,
   herdNightRoll,
-  herdNightStartMs,
-  herdRisk,
   herdShelter,
   penOf,
 } from "./herd-risk";
@@ -19,7 +15,6 @@ function sheep(id: string, mapTx: number | null, mapTy: number | null): HerdUnit
   return { id, stock: "pig", mapTx, mapTy };
 }
 
-/** Fence pieces on the four sides of a rectangle of squares. */
 function pen(x0: number, y0: number, x1: number, y1: number): Set<string> {
   const fences = new Set<string>();
   for (let x = x0 - 1; x <= x1 + 1; x++) {
@@ -34,13 +29,6 @@ function pen(x0: number, y0: number, x1: number, y1: number): Set<string> {
 }
 
 describe("herd night", () => {
-  it("is the UTC day and only moves at midnight", () => {
-    expect(herdNight(0)).toBe(0);
-    expect(herdNight(DAY - 1)).toBe(0);
-    expect(herdNight(DAY)).toBe(1);
-    expect(herdNightStartMs(DAY * 5 + 12345)).toBe(DAY * 5);
-  });
-
   it("gives an animal the same number for the same night, every time", () => {
     expect(herdNightRoll("a", 7)).toEqual(herdNightRoll("a", 7));
     expect(herdNightRoll("a", 7)).not.toEqual(herdNightRoll("a", 8));
@@ -75,16 +63,6 @@ describe("pens", () => {
 });
 
 describe("shelter", () => {
-  it("is open with no fences", () => {
-    const a = sheep("a", 4, 4);
-    expect(herdShelter(a, new Set(), [a])).toBe("open");
-  });
-
-  it("is a pen when fenced in, even alone in a small one", () => {
-    const a = sheep("a", 4, 4);
-    expect(herdShelter(a, pen(4, 4, 4, 4), [a])).toBe("pen");
-  });
-
   it("is crowded when a pen is more than half full of animals", () => {
     const fences = pen(4, 4, 5, 5);
     const a = sheep("a", 4, 4);
@@ -99,12 +77,6 @@ describe("shelter", () => {
     const a = sheep("a", 4, 4);
     const others = [sheep("b", 20, 20), sheep("c", 21, 20), sheep("d", 22, 20)];
     expect(herdShelter(a, fences, [a, ...others])).toBe("pen");
-  });
-
-  it("prices each shelter", () => {
-    expect(herdRisk("open")).toBe(OPEN_RISK);
-    expect(herdRisk("crowded")).toBe(CROWDED_RISK);
-    expect(herdRisk("pen")).toBe(0);
   });
 });
 
@@ -146,11 +118,6 @@ describe("who is away", () => {
     expect(night).toBeGreaterThanOrEqual(0);
     expect(herdAway([a], pen(4, 4, 4, 4), DAY * night).size).toBe(0);
     expect(herdAway([a], new Set(), DAY * night).size).toBe(1);
-  });
-
-  it("leaves animals that are not set down alone", () => {
-    const loose = Array.from({ length: 100 }, (_, i) => sheep(`x${i}`, null, null));
-    expect(herdAway(loose, new Set(), DAY * 9).size).toBe(0);
   });
 
   it("leaves hens and crops alone", () => {

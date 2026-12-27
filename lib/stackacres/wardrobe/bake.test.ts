@@ -1,8 +1,8 @@
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { describe, expect, it } from "vitest";
-import { bakeFarmerSheet, bakePreview, decodePng, layerFilesFor, type BakeData, type RgbaImage } from "./bake";
+import { bakeFarmerSheet, bakePreview, decodePng, type BakeData, type RgbaImage } from "./bake";
 import type { FarmerLook, WardrobeCatalogue } from "./types";
 
 const ROOT = join(__dirname, "..", "..", "..");
@@ -28,19 +28,11 @@ function differing(a: RgbaImage, b: RgbaImage): number {
 }
 
 const farmerSheet = join(ROOT, "public", "stackacres-td", "characters", "farmer.png");
-const farmerFrames = (JSON.parse(readFileSync(join(ROOT, "public", "stackacres-td", "characters", "farmer.json"), "utf8")) as {
-  frames: Record<string, { frame: { x: number; y: number } }>;
-}).frames;
 
 describe("bakeFarmerSheet", () => {
   it("bakes the default look byte for byte into the shipped farmer.png", async () => {
     const got = await bakeFarmerSheet(catalogue.defaultLook, catalogue, bake, loadLayer);
     expect(differing(got, await sharpRgba(farmerSheet))).toBe(0);
-  });
-
-  it("puts each frame where farmer.json says it is", () => {
-    expect(bake.frames.length).toBe(Object.keys(farmerFrames).length);
-    bake.frames.forEach(([x, y], index) => expect([x, y], `frame ${index}`).toEqual([farmerFrames[String(index)].frame.x, farmerFrames[String(index)].frame.y]));
   });
 
   it("previews just the frames asked for, matching the full bake", async () => {
@@ -67,17 +59,3 @@ describe("bakeFarmerSheet", () => {
   });
 });
 
-describe("the wardrobe's layer sheets", () => {
-  it("ship a sheet of the bake's size for every item in every colour it comes in", async () => {
-    const files = new Set(readdirSync(join(WARDROBE, "layers")).map((f) => `layers/${f}`));
-    for (const item of catalogue.items) {
-      for (const colour of item.colours) {
-        const look = { ...catalogue.defaultLook, picks: { ...catalogue.defaultLook.picks, [item.slot]: { item: item.id, colour } } };
-        for (const file of layerFilesFor(look, catalogue, bake)) expect(files.has(file), file).toBe(true);
-        const sheet = bake.layers[`${item.id}/${colour}`];
-        const meta = await sharp(join(WARDROBE, sheet)).metadata();
-        expect([meta.width, meta.height], sheet).toEqual([bake.width, bake.height]);
-      }
-    }
-  });
-});

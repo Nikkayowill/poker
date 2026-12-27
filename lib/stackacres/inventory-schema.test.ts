@@ -6,14 +6,8 @@ import { CONTRACT_RUNGS } from "./contracts";
 import { RECIPE_IDS } from "./recipes";
 
 /**
- * Every item the code can put in `homestead_processing_inventory` has to be
- * in the table's item CHECK, or the credit is rejected and the game never
- * notices. Wood and Stone went missing that way: the chop and mine routes
- * paid out in tests (memory mode has no CHECK) while production rejected
- * every credit.
- *
- * This reads the newest migration that defines the constraint, the same one
- * a fresh database ends up with.
+ * Wood and Stone were once missing from the CHECK: tests passed in memory mode while production rejected every
+ * credit.
  */
 
 const CONSTRAINT = "homestead_processing_inventory_item_check";

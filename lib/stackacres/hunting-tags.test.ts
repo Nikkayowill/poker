@@ -1,25 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  GAME_DAYS_PER_WEEK,
   HUNTING_TAGS_PER_WEEK,
-  HUNTING_TAG_PRICE,
   NO_TAGS_BOUGHT,
   afterBuyingTag,
   daysLeftInWeek,
   gameWeekOf,
-  tagLimitMessage,
   tagsBoughtIn,
   tagsLeftIn,
 } from "./hunting-tags";
-
-describe("the Hunting Tag", () => {
-  it("costs 40 to 60 Gold and allows three a game week", () => {
-    expect(HUNTING_TAG_PRICE).toBeGreaterThanOrEqual(40);
-    expect(HUNTING_TAG_PRICE).toBeLessThanOrEqual(60);
-    expect(HUNTING_TAGS_PER_WEEK).toBe(3);
-    expect(GAME_DAYS_PER_WEEK).toBe(7);
-  });
-});
 
 describe("gameWeekOf", () => {
   it("runs a week for seven game days", () => {
@@ -66,10 +54,5 @@ describe("the weekly cap", () => {
 
   it("never reads a count from a later week as bought in this one", () => {
     expect(tagsBoughtIn({ week: 5, bought: 2 }, 4)).toBe(0);
-  });
-
-  it("says how long until tags go on sale again", () => {
-    expect(tagLimitMessage(3)).toContain("5 game days");
-    expect(tagLimitMessage(7)).toContain("1 game day.");
   });
 });

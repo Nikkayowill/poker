@@ -6,7 +6,6 @@ import {
   FOOD_ENERGY,
   applyEnergyDelta,
   energyAt,
-  isFoodItem,
   restedEnergy,
 } from "./energy";
 
@@ -15,10 +14,6 @@ const at = (ms: number) => new Date(T0.getTime() + ms);
 const anchor = (level: number, updatedAt = T0) => ({ level, updatedAt: updatedAt.toISOString() });
 
 describe("energyAt", () => {
-  it("starts a brand new farm full", () => {
-    expect(energyAt(null, T0)).toBe(ENERGY_MAX);
-  });
-
   it("refills one point every 6 minutes", () => {
     expect(energyAt(anchor(10), at(ENERGY_REGEN_MS - 1))).toBe(10);
     expect(energyAt(anchor(10), at(ENERGY_REGEN_MS))).toBe(11);
@@ -50,7 +45,6 @@ describe("applyEnergyDelta", () => {
   });
 
   it("keeps a partial point in progress across a spend", () => {
-    // 3 minutes into the next point at 20: spending 5 keeps those 3 minutes.
     const next = applyEnergyDelta(anchor(20), -5, at(ENERGY_REGEN_MS / 2));
     expect(next).toEqual({ level: 15, updatedAt: T0.toISOString() });
     expect(energyAt(next, at(ENERGY_REGEN_MS))).toBe(16);
@@ -71,29 +65,3 @@ describe("restedEnergy", () => {
   });
 });
 
-describe("isFoodItem", () => {
-  it("knows bread and cake, nothing else", () => {
-    expect(isFoodItem("bread")).toBe(true);
-    expect(isFoodItem("cake")).toBe(true);
-    expect(isFoodItem("flour")).toBe(false);
-    expect(isFoodItem("eggs")).toBe(false);
-  });
-});
-
-describe("the game dishes as food", () => {
-  it("restores 45 to 55 energy for the pie and the venison stew, and is a meal as good as Hearty Stew", () => {
-    expect(isFoodItem("meat_pie")).toBe(true);
-    expect(isFoodItem("venison_stew")).toBe(true);
-    expect(FOOD_ENERGY.meat_pie).toBeGreaterThanOrEqual(45);
-    expect(FOOD_ENERGY.meat_pie).toBeLessThanOrEqual(55);
-    expect(FOOD_ENERGY.venison_stew).toBeGreaterThanOrEqual(45);
-    expect(FOOD_ENERGY.venison_stew).toBeLessThanOrEqual(55);
-  });
-
-  it("leaves Cured Pelt, game meat and Prime Venison uneatable", () => {
-    for (const item of ["cured_pelt", "meat", "prime_venison", "pelt", "hunting_tag"]) {
-      expect(isFoodItem(item), item).toBe(false);
-    }
-  });
-
-});

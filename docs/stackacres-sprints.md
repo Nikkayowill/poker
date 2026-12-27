@@ -39,6 +39,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Live. Seen in a browser at phone size, not on a real phone |
 | 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | `claude/practical-heisenberg-gonjyg` | Built and unit tested. No migration |
 | 11 | A tap on the world could also press whatever opened under the finger, such as a Buy button or a link out of the farm. `world-tap-guard.ts` stops it. The Lounge can be closed from the top | `claude/kind-einstein-6zwdcj` | Built and unit tested. Try on a real phone: tap shop counters and doors |
+| 12 | Admin sign-in can ask for a code texted to the admin's phone, through Twilio Verify. Off until all four settings are in Vercel. Steps are in `SECURITY-ACTIONS.md` | `claude/kind-einstein-6zwdcj` | Built and unit tested. No real text sent yet |
 
 Keep invitations and public release separate from the playtest.
 

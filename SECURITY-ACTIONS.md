@@ -66,6 +66,13 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
   screen. Ordinary admin routes no longer accept the raw secret; rotation also
   invalidates every previously issued signed admin cookie.
 
+- [ ] **Turn on two-step admin sign-in.** In Twilio, create a Verify service
+  with SMS on and code length 6, and limit its SMS countries to your own. Add
+  `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID` and
+  `ADMIN_PHONE` to Vercel's production environment in one go, then redeploy.
+  Existing admin sessions end. Check that `/admin` asks for a code. If you lose
+  the phone, change `ADMIN_PHONE` in Vercel and redeploy.
+
 - [ ] **Verify production secrets and webhook configuration.** Ensure
   `SUPABASE_SERVICE_ROLE_KEY`, Stripe secret/webhook keys, `ADMIN_SECRET`,
   and `CRON_SECRET` exist only in encrypted production

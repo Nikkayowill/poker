@@ -343,9 +343,12 @@ class Building:
         rec["base"] += z
         self.objs.append(rec); return rec
 
-def export(b, exits, spawn, lights, zones=(), npcs=()):
+def export(b, exits, spawn, lights, zones=(), npcs=(), variant=None, extra=None):
+    """writes a room's ground, props and area files. `variant` writes a second look of the same room beside the first, as
+    ground-<variant>.png, <variant>-props.* and <variant>.json, its props drawn from the atlas "<variant>-props:<room>"."""
     out = f"{OUTROOT}/{b.name}"; os.makedirs(out, exist_ok=True)
-    b.canvas.resize((b.W * T * 2, b.H * T * 2), Image.NEAREST).save(f"{out}/ground-0.png", optimize=True)
+    sheet_name, area_name, ground_name = (f"{variant}-props", variant, f"ground-{variant}") if variant else ("props", "area", "ground-0")
+    b.canvas.resize((b.W * T * 2, b.H * T * 2), Image.NEAREST).save(f"{out}/{ground_name}.png", optimize=True)
     frames, uniq = {}, []
     def frame_of(im):
         key = hashlib.md5(im.size[0].to_bytes(2, "big") + im.tobytes()).hexdigest()
@@ -360,11 +363,11 @@ def export(b, exits, spawn, lights, zones=(), npcs=()):
         atlas[name] = (cx, cy, w, h); cx += w + PAD; rh = max(rh, h)
     sheet = Image.new("RGBA", (SHEET_W, max(1, cy + rh)), (0, 0, 0, 0))
     for name, im in uniq: sheet.paste(im, atlas[name][:2])
-    sheet.save(f"{out}/props.png", optimize=True)
+    sheet.save(f"{out}/{sheet_name}.png", optimize=True)
     json.dump({"frames": {n: {"frame": {"x": x, "y": y, "w": w, "h": h}, "rotated": False, "trimmed": False,
                                "spriteSourceSize": {"x": 0, "y": 0, "w": w, "h": h}, "sourceSize": {"w": w, "h": h}}
                         for n, (x, y, w, h) in atlas.items()},
-               "meta": {"image": "props.png", "size": {"w": SHEET_W, "h": sheet.height}}}, open(f"{out}/props.json", "w"), separators=(",", ":"))
+               "meta": {"image": f"{sheet_name}.png", "size": {"w": SHEET_W, "h": sheet.height}}}, open(f"{out}/{sheet_name}.json", "w"), separators=(",", ":"))
     props, stand = [], set()
     for rec in sorted(b.objs, key=lambda r: r["base"]):
         w, h = rec["im"].size
@@ -373,12 +376,13 @@ def export(b, exits, spawn, lights, zones=(), npcs=()):
         p = {"frame": rec["frame"], "frames": [rec["frame"]], "x": rec["lx"] + w // 2, "y": rec["base"], "ax": w // 2,
              "ay": max(0, min(h, rec["base"] - rec["ty"])), "w": w, "h": h, "scale": 1, "blocks": [list(c) for c in blocks]}
         if rec["tag"]: p["tag"] = rec["tag"]
+        if variant: p["atlas"] = f"{variant}-props:{b.name}"
         props.append(p)
     blocked = [[x, y] for y in range(b.H) for x in range(b.W) if not b.walk[y, x]]
     area = {"name": b.name, "width": b.W, "height": b.H, "tile": T, "frames": 1, "spawn": spawn, "npcs": list(npcs), "indoor": True,
             "zones": list(zones), "exits": exits, "lights": lights, "emitters": [], "ambient": {"meadow": [], "pond": [], "canopies": []},
-            "water": None, "props": props, "blocked": blocked}
-    json.dump(area, open(f"{out}/area.json", "w"), separators=(",", ":"))
+            "water": None, "props": props, "blocked": blocked, **(extra or {})}
+    json.dump(area, open(f"{out}/{area_name}.json", "w"), separators=(",", ":"))
     sx, sy = spawn["x"] // T, spawn["y"] // T
     print(b.name, f"{b.W}x{b.H}", len(props), "props", len(uniq), "frames | spawn open", bool(b.walk[sy, sx]) and (sx, sy) not in stand)
     return area
@@ -715,46 +719,181 @@ def grocery_decor(out):
     json.dump(pieces, open(os.path.join(out, "decor-pieces.json"), "w"), separators=(",", ":"), sort_keys=True)
 
 
-def restaurant():
-    """The restaurant on the City plaza, as bare as it is sold: warm boards in the dining room, white tiles in the kitchen at the back
-    right, a steel fridge against the kitchen wall and the owner's desk by the door. Everything else is furniture the owner places
-    (restaurant_pieces below; plans and rules in lib/stackacres/restaurant-layout.ts, which has the same squares for the kitchen,
-    the fridge, the desk and the door)."""
-    b = Building("restaurant", 26, 17)
-    def plain(gx, gy):
-        """the floor patch's own lit tile, without the wall shadow drawn on its top and left tiles"""
-        lit = FLOORS.crop((gx + T, gy + T, gx + 2 * T, gy + 2 * T)); out = Image.new("RGBA", (2 * T, 2 * T))
-        for x in (0, T):
-            for y in (0, T): out.paste(lit, (x, y))
-        return out
-    b.room((0, 0, 25, 16), plain(64, 192), wall_kit(128, 720))
-    b.door([(12, 16), (13, 16)])
+# ---- the restaurant and the bakery. One floor plan, two sets of walls, floors and fixed furniture, so the placing rules
+# in lib/stackacres/restaurant-layout.ts serve both: the kitchen, door, fridge and desk squares below go into area.json
+# and the rules read them from there. Everything is stood on whole squares.
+KITCHEN_W, KITCHEN_H = 34, 22
+KITCHEN_RECT = {"x": 23, "y": 2, "w": 10, "h": 7}                  # where stoves, prep boards and pass counters go
+KITCHEN_DOOR = (17, 20)                                            # the square guests come in on
+FRIDGE_USE, DESK_USE = (31, 3), (21, 20)                           # where whoever uses them stands
+KITCHEN_WINDOWS = (3, 9, 15)                                       # each two squares of back wall
+KITCHEN_RACKS = (25, 27)                                           # pan racks over the cooking line, two squares each
+KITCHEN_HANGINGS = (6, 12)                                         # lights or bunting either side of the middle window
+KITCHEN_SINK, KITCHEN_FRIDGE = 23, 31                              # two squares each, tall enough to cover the wall behind
+PASS_GAP = range(26, 30)                                           # the divider's open squares, for two pass counters
+EDGE_SPOTS = (23, 25, 29, 31)                                      # the two-wide pieces edging the patio and the tearoom
+
+def stood(b, sprite, tx, ty_foot, w=1, tag=None, block=True, lift=0, z=0):
+    """a fixed piece in the middle of its w squares, its bottom on the bottom of row ty_foot"""
+    im = sprite.crop(sprite.getbbox())
+    rec = b.put(im, (tx * T + (w * T - im.width) // 2) / T, ty_foot, tag=tag, block=False, lift=lift, z=z)
+    if block: rec["blocks"] = [(c, ty_foot) for c in range(tx, tx + w)]
+    return rec
+
+def hung(b, sprite, tx, w=2):
+    """a fixed picture on the back wall, in the middle of its w squares"""
+    im = sprite.crop(sprite.getbbox())
+    b.canvas.alpha_composite(im, (tx * T + (w * T - im.width) // 2, max(1, 2 * T - im.height - 1)))
+
+def laid(b, patch, x0, y0, x1, y1):
+    """a floor zone, in the patch's own lit square so no wall shadow repeats across it"""
+    lit = patch.crop((T, T, 2 * T, 2 * T))
+    for ty in range(y0, y1 + 1):
+        for tx in range(x0, x1 + 1): b.canvas.alpha_composite(lit, (tx * T, ty * T))
+
+def kitchen_shell(name, walls, floors):
+    """the walls and floors. The patch's shaded squares go only where a wall casts onto the floor."""
+    W, H = KITCHEN_W, KITCHEN_H
+    b = Building(name, W, H)
+    b.room((0, 0, W - 1, H - 1), floor_tile(*floors["dining"]), wall_kit(*walls))
+    b.door([(16, H - 1), (17, H - 1)])
     b.build()
-    for (tx, ty) in [(x, y) for x in range(14, 25) for y in range(2, 8)]:          # the kitchen floor
-        b.canvas.alpha_composite(plain(192, 64).crop((0, 0, T, T)), (tx * T, ty * T))
-    b.put(single("grocery", 256), 23.1, 2, tag="restaurant-fridge")
-    b.put(single("living", 54), 21.4, 14, tag="restaurant-desk")
-    mat = obj("mat_red"); b.decal(mat, (13 * T - mat.width / 2) / T, 15)
+    laid(b, floor_tile(*floors["dining"]), 1, 2, W - 2, H - 2)
+    for x0, y0, x1, y1, key in ((KITCHEN_RECT["x"] - 1, 2, W - 2, 8, "kitchen"), (1, 13, 10, H - 2, "lounge"), (23, 13, W - 2, H - 2, "corner")):
+        laid(b, floor_tile(*floors[key]), x0, y0, x1, y1)
+    shade = floor_tile(*floors["dining"])
+    for tx in range(1, KITCHEN_RECT["x"] - 1): b.canvas.alpha_composite(shade.crop((T, 0, 2 * T, T)), (tx * T, 2 * T))
+    shade = floor_tile(*floors["kitchen"])
+    for tx in range(KITCHEN_RECT["x"] - 1, W - 1): b.canvas.alpha_composite(shade.crop((T, 0, 2 * T, T)), (tx * T, 2 * T))
+    return b
+
+def abreast(sprite, n=2):
+    """`n` of a counter side by side, a square each"""
+    im = sprite.crop(sprite.getbbox())
+    out = Image.new("RGBA", (n * T, im.height))
+    for i in range(n): out.alpha_composite(im, (i * T + (T - im.width) // 2, 0))
+    return out
+
+def drawn_out(sprite, height, end=10):
+    """the pack's short run of worktop drawn out to `height` pixels: its two ends as they are and its middle repeated"""
+    im = sprite.crop(sprite.getbbox())
+    out = Image.new("RGBA", (im.width, height))
+    middle = im.crop((0, end, im.width, im.height - end))
+    for y in range(end, height - end, middle.height):
+        out.paste(middle.crop((0, 0, im.width, min(middle.height, height - end - y))), (0, y))
+    out.paste(im.crop((0, 0, im.width, end)), (0, 0))
+    out.paste(im.crop((0, im.height - end, im.width, im.height)), (0, height - end))
+    return out
+
+def kitchen_fixed(b, k):
+    """what both rooms have standing in them, on the same squares, in each room's own pictures"""
+    for tx in KITCHEN_WINDOWS: hung(b, k["window"], tx)
+    for i, tx in enumerate(KITCHEN_RACKS): hung(b, k["rack"][i], tx)
+    # the divider: a run of counter down the kitchen's left side and along its front, with a way through at the side and
+    # two squares left in the front for the owner's pass counters
+    side = drawn_out(k["upright"], 4 * T)
+    for i, goods in enumerate(k["side_goods"]):
+        im = goods.crop(goods.getbbox())
+        side.alpha_composite(im, ((T - im.width) // 2, 18 + i * 19 - im.height))
+    stood(b, side, 22, 5, block=False)
+    for ty in range(2, 6): b.walk[ty, 22] = False
+    for i, run in enumerate((range(22, 26), range(30, 33))):
+        for n, tx in enumerate(run):
+            end = "left" if n == 0 else "right" if n == len(run) - 1 else "mid"
+            stood(b, k["counter"](end, (i * 4 + n) % 6), tx, 8)
+    stood(b, k["fridge"], KITCHEN_FRIDGE, 2, w=2, tag="restaurant-fridge")
+    stood(b, topped(abreast(k["worktop"]), (k["sink"], 0, 11)), KITCHEN_SINK, 2, w=2)
+    for i, tx in enumerate(EDGE_SPOTS): stood(b, k["edge"][i % 2], tx, 12, w=2)
+    stood(b, single("living", 54), 19, 19, w=3, tag="restaurant-desk")
+    for tx in (15, 18): stood(b, k["door_plant"], tx, 20)
+    for tx in (1, 32): stood(b, k["corner_plant"], tx, 20)
+    # the runner from the door up the middle of the room, and the mat
+    top, mid, foot = (single("conference", n) for n in (60, 61, 62))
+    for ty in range(11, 21):
+        piece = top if ty == 11 else foot if ty == 20 else mid
+        part = piece.crop((piece.getbbox()[0], 0, piece.getbbox()[2], piece.height))
+        b.canvas.alpha_composite(part, (17 * T - part.width // 2, ty * T))
+    mat = obj(k["mat"]); mat = mat.crop(mat.getbbox())
+    b.canvas.alpha_composite(mat, (17 * T - mat.width // 2, 21 * T - mat.height))
+
+def kitchen_exits():
     city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
     door = next(e for e in city["exits"] if e["to"] == "restaurant")
-    exits = [{"to": "city", "x": 12 * T, "y": 16 * T, "w": 2 * T, "h": 16, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 26}}]
-    spawn = {"x": 13 * T, "y": 15 * T + 6}
-    lights = [{"kind": "lamp", "x": x * T, "y": y * T} for x, y in [(5, 5), (5, 11), (13, 9), (20, 4), (20, 11)]]
-    return b, exits, spawn, lights
+    exits = [{"to": "city", "x": 16 * T, "y": (KITCHEN_H - 1) * T, "w": 2 * T, "h": 16, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 26}}]
+    spawn = {"x": KITCHEN_DOOR[0] * T, "y": KITCHEN_DOOR[1] * T + 6}
+    lights = [{"kind": "lamp", "x": x * T, "y": y * T} for x, y in [(5, 5), (13, 5), (5, 16), (17, 13), (28, 4), (28, 16)]]
+    return exits, spawn, lights
+
+def kitchen_rules():
+    """what the placing rules need that the walking grid can't say"""
+    wall = sorted({x for w in KITCHEN_WINDOWS + KITCHEN_RACKS + KITCHEN_HANGINGS + (KITCHEN_SINK, KITCHEN_FRIDGE) for x in (w, w + 1)})
+    return {"kitchen": KITCHEN_RECT, "door": {"tx": KITCHEN_DOOR[0], "ty": KITCHEN_DOOR[1]}, "wallTaken": wall,
+            "use": [{"tx": x, "ty": y} for x, y in (FRIDGE_USE, DESK_USE)]}
+
+def restaurant():
+    """The restaurant on the City plaza: green panelled walls with curtained windows, golden boards, a brick herringbone lounge, a
+    stone garden corner edged with flower boxes, and a red panelled counter round a checked kitchen. The rest of the furniture is the
+    owner's (restaurant_pieces below)."""
+    k = lambda n: single("kitchen", n)
+    g = lambda n: single("grocery", n)
+    b = kitchen_shell("restaurant", (0, 112), {"dining": (0, 192), "lounge": (128, 160), "corner": (192, 32), "kitchen": (192, 64)})
+    tops = [(k(382), 8), (obj("jar_a"), 7), (g(478), 6), (g(478), 6), (k(397), 8), (k(382), 8)]
+    kitchen_fixed(b, {
+        "window": obj("curtain_red"), "rack": (k(376), k(377)), "upright": k(304),
+        "counter": lambda end, i: topped(k(313), (tops[i][0], 0, tops[i][1])),
+        "worktop": k(313), "side_goods": (k(382), obj("jar_a"), g(478)),
+        "fridge": g(256), "sink": k(142), "edge": (g(423), g(424)), "door_plant": g(449), "corner_plant": single("living", 13), "mat": "mat_red"})
+    for tx in KITCHEN_HANGINGS: hung(b, g(394), tx)
+    exits, spawn, lights = kitchen_exits()
+    return b, exits, spawn, lights, (), ()
+
+def bakery():
+    """The bakery: the restaurant's floor plan in rose walls and bunting, honey herringbone and a rose tiled tearoom, a white
+    bakehouse behind a long pastry counter, and bread stands."""
+    k = lambda n: single("kitchen", n)
+    g = lambda n: single("grocery", n)
+    b = kitchen_shell("restaurant", (256, 448), {"dining": (64, 160), "lounge": (0, 320), "corner": (128, 128), "kitchen": (0, 64)})
+    cases = [k(408), k(407), k(408), k(407), k(408), k(407)]
+    goods = [obj("cake"), obj("pie_a"), obj("bread_b"), obj("bread_b"), obj("pie_b"), obj("cake")]
+    def pastry(end, i):
+        """a glass case of donuts on the counter, with a bake standing on top of it"""
+        case = cases[i].crop(cases[i].getbbox()).crop((8, 0, 24, 17))
+        return topped(k(316), (topped(case, (goods[i], 0, 4)), 0, 9))
+    kitchen_fixed(b, {
+        "window": obj("curtain_brown"), "rack": (k(376), k(377)), "upright": k(307), "counter": pastry,
+        "worktop": k(316), "side_goods": (obj("cake"), obj("bread_b"), obj("pie_a")),
+        "fridge": g(256), "sink": k(141), "edge": (topped(g(421), (g(210), -6, 13), (g(211), 7, 13)), topped(g(421), (g(212), -6, 13), (g(213), 7, 13))),
+        "door_plant": g(478), "corner_plant": single("living", 18), "mat": "mat_red"})
+    for tx in KITCHEN_HANGINGS: hung(b, g(469), tx)
+    exits, spawn, lights = kitchen_exits()
+    return b, exits, spawn, lights, (), ()
 
 def restaurant_pieces(out):
-    """Every piece of furniture the restaurant's owner can place, and the plates that land on the tables. A standing piece sits on the
-    middle of its plan's bottom edge, a rug is flat from its top-left corner, a picture hangs on the back wall's lower row."""
+    """Every piece of furniture the restaurant's or the bakery's owner can place, and the plates that land on the tables. A piece
+    stands in the middle of its squares on the bottom edge of the last row, a rug is centred over its squares, a picture hangs on
+    the back wall."""
     k = lambda n: single("kitchen", n)
-    board = topped(single("grocery", 330), (k(207), -5, 11), (k(209), 8, 11))
-    passer = topped(k(121), (k(382), -8, 8), (k(382), 3, 8))
-    stand = {"host-stand": (single("conference", 45), 1), "stove": (k(153), 1), "stove-on": (k(154), 1), "prep-board": (board, 2), "pass-counter": (passer, 2),
-             "table-wood": (k(311), 2), "table-check": (k(336), 2), "table-linen": (k(338), 2),
+    g = lambda n: single("grocery", n)
+    board = topped(g(330), (k(207), -5, 11), (k(209), 8, 11))
+    tank = Image.new("RGBA", (g(382).width + g(381).width, g(382).height))          # the pack's tank and its right end
+    tank.alpha_composite(g(382), (0, 0)); tank.alpha_composite(g(381), (g(382).width, 0))
+    sheet_obj = lambda box: img(f"{MINT}/Theme_Sorter/14_Basement_16x16.png").crop(box)
+    pastry = topped(k(322), (k(407), 0, 9))
+    stand = {"host-stand": (single("conference", 45), 1), "stove": (k(153), 1), "stove-on": (k(154), 1), "prep-board": (board, 2), "pass-counter": (abreast(k(313)), 2), "pass-counter-bakery": (abreast(k(316)), 2),
+             "table-wood": (k(311), 2), "table-check": (k(336), 2), "table-linen": (k(338), 2), "table-rose": (k(337), 2), "table-wine": (k(339), 2),
              "chair-oak-r": (k(283), 1), "chair-oak-l": (k(287), 1), "chair-dark-r": (k(281), 1), "chair-dark-l": (k(285), 1),
-             "palm": (single("living", 14), 1), "ivy": (single("living", 18), 1), "flowers": (single("grocery", 484), 2),
-             "lamp": (single("living", 87), 1), "hearth": (single("living", 107), 2), "bottle-shelf": (obj("bottles_a"), 2)}
-    wall = {"painting": (obj("painting_d"), 1), "botanical": (k(271), 1), "wall-lights": (single("living", 12), 2)}
-    rugs = {"rug-red": (obj("rug_red"), 4, 3), "rug-gold": (obj("rug_bluegold"), 4, 3), "rug-green": (obj("rug_greenborder"), 3, 2)}
+             "booth-tan-r": (sheet_obj((209, 70, 231, 112)), 1), "booth-tan-l": (sheet_obj((185, 70, 207, 112)), 1),
+             "booth-lilac-r": (sheet_obj((81, 134, 103, 176)), 1), "booth-lilac-l": (sheet_obj((57, 134, 79, 176)), 1),
+             "palm": (single("living", 14), 1), "ivy": (single("living", 18), 1), "flowers": (g(484), 2),
+             "lamp": (single("living", 87), 1), "hearth": (single("living", 107), 2), "bottle-shelf": (obj("bottles_a"), 2),
+             "topiary": (g(449), 1), "topiary-trio": (g(452), 2), "cactus": (g(460), 1),
+             "box-red": (g(423), 2), "box-violet": (g(424), 2), "box-herbs": (g(425), 2),
+             "piano": (single("music", 3), 2), "fish-tank": (tank, 3), "pastry-case": (pastry, 2), "bread-rack": (g(250), 2),
+             "bread-stand": (topped(g(421), (g(210), -6, 13), (g(213), 7, 13)), 2)}
+    wall = {"painting": (obj("painting_d"), 1), "botanical": (k(271), 1), "wall-lights": (single("living", 12), 2),
+            "bunting": (g(469), 2), "lanterns": (g(394), 2), "chalk-menu": (obj("chalkboard"), 2), "seascape": (obj("fish_painting_a"), 2)}
+    rugs = {"rug-red": (obj("rug_red"), 4, 3), "rug-gold": (obj("rug_bluegold"), 4, 3), "rug-green": (obj("rug_greenborder"), 3, 2),
+            "rug-beige": (obj("rug_beige"), 3, 2)}
     plates = {"salad": 386, "coleslaw": 383, "stew": 398, "bread": 382, "pot_pie": 387, "meat_pie": 390, "venison_stew": 400, "fish_fry": 384, "fish_chowder": 399, "catfish_stew": 389, "empty": 381}
     named, pieces = [], {}
     def add(kind, spr, piece):
@@ -762,7 +901,7 @@ def restaurant_pieces(out):
         named.append((kind, spr.resize((spr.width * 2, spr.height * 2), Image.NEAREST)))
         pieces[kind] = [{"frame": kind, "w": spr.width, "h": spr.height, "scale": 0.5, **piece(spr)}]
     for kind, (spr, w) in stand.items(): add(kind, spr, lambda s: {"x": w * T // 2, "y": T - 1, "ax": s.width // 2, "ay": s.height})
-    for kind, (spr, w) in wall.items(): add(kind, spr, lambda s: {"x": w * T // 2, "y": T - 1, "ax": s.width // 2, "ay": s.height + 4})
+    for kind, (spr, w) in wall.items(): add(kind, spr, lambda s: {"x": w * T // 2, "y": T - 1, "ax": s.width // 2, "ay": s.height + max(0, min(4, 2 * T - 1 - s.height))})
     for kind, (spr, w, h) in rugs.items(): add(kind, spr, lambda s: {"x": (w * T - s.width) // 2, "y": (h * T - s.height) // 2, "ax": 0, "ay": 0, "flat": True})
     for dish, n in plates.items(): add(f"plate-{dish}", topped(k(381), (obj("bread_b"), 0, 7)) if dish == "bread" else k(n), lambda s: {"x": T // 2, "y": T - 1, "ax": s.width // 2, "ay": s.height})
     WIDE, x, y, row, spots = 512, 0, 0, 0, {}
@@ -990,6 +1129,12 @@ ROOMS = {"farmhouse": farmhouse, "barn": barn, "workshop": workshop, "lounge": l
 for name, make in ROOMS.items():
     if ONLY and name not in ONLY: continue
     made = make()
+    if name == "restaurant":
+        first = export(*made, extra=kitchen_rules())
+        second = export(*bakery(), variant="bakery", extra={**kitchen_rules(), "ground": "bakery"})
+        walls = lambda a: (a["blocked"], sorted(c for p in a["props"] for c in p["blocks"]))
+        assert walls(first) == walls(second), "the bakery and the restaurant must share one floor plan"
+        restaurant_pieces(os.path.join(OUTROOT, "restaurant"))
+        continue
     export(*made)
     if name == "grocery": grocery_decor(os.path.join(OUTROOT, "grocery"))
-    if name == "restaurant": restaurant_pieces(os.path.join(OUTROOT, "restaurant"))

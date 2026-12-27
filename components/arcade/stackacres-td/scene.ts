@@ -289,12 +289,15 @@ const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
   thicket: "thicket",
 };
 /** Atlases an area draws from beyond its own props sheet. */
-const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { grocery: ["decor"], restaurant: ["pieces"] };
+const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
+/** A second look's ground: the bakery is the restaurant's room in its own walls and floors (bakery.json). */
+const AREA_GROUNDS: Partial<Record<TopdownArea, readonly string[]>> = { restaurant: ["bakery"] };
 
 /** An area's own pictures: a ground per water frame, the water's mask, and its atlases. `file` is without ".png". */
 function areaArt(area: TopdownArea, spec: AreaSpec): { key: string; file: string; atlas: boolean }[] {
   const dir = `${ASSETS}/areas/${area}`;
   const art = Array.from({ length: spec.frames }, (_, f) => ({ key: `ground:${area}:${f}`, file: `${dir}/ground-${f}`, atlas: false }));
+  for (const look of AREA_GROUNDS[area] ?? []) art.push({ key: `ground:${area}:${look}`, file: `${dir}/ground-${look}`, atlas: false });
   if (spec.water) art.push({ key: `water:${area}`, file: `${dir}/water`, atlas: false });
   for (const sheet of ["props", "anims", ...(AREA_ATLASES[area] ?? [])]) art.push({ key: `${sheet}:${area}`, file: `${dir}/${sheet}`, atlas: true });
   return art;
@@ -560,6 +563,8 @@ interface AreaSpec {
   height: number;
   tile: number;
   frames: number;
+  /** A named ground drawn in place of the water frames. */
+  ground?: string;
   spawn: Point;
   props: PropSpec[];
   npcs: { name: string; x: number; y: number }[];
@@ -1013,6 +1018,7 @@ export class TopdownScene extends Phaser.Scene {
       }
       this.load.json(`area:${area}`, `${ASSETS}/areas/${area}/area.json`);
     }
+    this.load.json("look:bakery", `${ASSETS}/areas/restaurant/bakery.json`);
     this.load.atlas("common", `${ASSETS}/common/sprites.png`, `${ASSETS}/common/sprites.json`);
     this.load.atlas("critters", `${ASSETS}/common/critters.png`, `${ASSETS}/common/critters.json`);
     this.load.atlas(LIVESTOCK_TEXTURE, `${ASSETS}/common/livestock.png`, `${ASSETS}/common/livestock.json`);
@@ -1047,8 +1053,8 @@ export class TopdownScene extends Phaser.Scene {
       loop: true,
       callback: () => {
         this.waterFrame = (this.waterFrame + 1) % this.area.frames;
-        this.ground.setTexture(`ground:${this.areaName}:${this.waterFrame}`);
-        this.mirror?.setTexture(`ground:${this.areaName}:${this.waterFrame}`);
+        this.ground.setTexture(this.groundKey());
+        this.mirror?.setTexture(this.groundKey());
         for (const { sprite, frames } of this.animated) sprite.setFrame(frames[this.waterFrame % frames.length]);
       },
     });
@@ -1547,6 +1553,10 @@ export class TopdownScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ areas
 
+  private groundKey(): string {
+    return `ground:${this.areaName}:${this.area.ground ?? this.waterFrame % this.area.frames}`;
+  }
+
   private queueAreaArt(area: TopdownArea, spec: AreaSpec): void {
     for (const { key, file, atlas } of areaArt(area, spec)) {
       if (atlas) this.load.atlas(key, `${file}.png`, `${file}.json`);
@@ -1709,7 +1719,7 @@ export class TopdownScene extends Phaser.Scene {
     // the texels per world unit, same size on screen, and no coordinate moved.
     this.ground = this.keep(
       this.add
-        .image(0, 0, `ground:${name}:${this.waterFrame % this.area.frames}`)
+        .image(0, 0, this.groundKey())
         .setOrigin(0, 0)
         .setDepth(-10)
         .setDisplaySize(this.area.width * this.area.tile, this.area.height * this.area.tile),
@@ -6261,8 +6271,9 @@ export class TopdownScene extends Phaser.Scene {
 
   /** The restaurant's room with its owner's furniture in it (lib/stackacres/restaurant-layout.ts). */
   private composeRestaurant(): void {
-    const loaded = this.cache?.json.get("area:restaurant") as AreaSpec | undefined;
-    if (loaded) this.specs.set("restaurant", composeRestaurantRoom(loaded, this.restaurant?.layout ?? STARTING_RESTAURANT_LAYOUT));
+    const venue = this.restaurant?.shift.venue;
+    const loaded = this.cache?.json.get(venue === "bakery" ? "look:bakery" : "area:restaurant") as AreaSpec | undefined;
+    if (loaded) this.specs.set("restaurant", composeRestaurantRoom(loaded, this.restaurant?.layout ?? STARTING_RESTAURANT_LAYOUT, venue));
   }
 
   /**
@@ -6272,7 +6283,7 @@ export class TopdownScene extends Phaser.Scene {
   setRestaurant(restaurant: RestaurantState | null): void {
     const was = this.restaurant;
     this.restaurant = restaurant;
-    const floorOf = (r: RestaurantState | null) => restaurantFingerprint(r?.layout ?? STARTING_RESTAURANT_LAYOUT);
+    const floorOf = (r: RestaurantState | null) => `${r?.shift.venue ?? "restaurant"}|${restaurantFingerprint(r?.layout ?? STARTING_RESTAURANT_LAYOUT)}`;
     const staffOf = (r: RestaurantState | null) => (r?.staff ?? []).map((hire) => `${hire.name}:${hire.role}`).join(",");
     const newFloor = floorOf(was) !== floorOf(restaurant);
     if (newFloor) this.composeRestaurant();
@@ -6347,7 +6358,7 @@ export class TopdownScene extends Phaser.Scene {
   private drawRestaurantLaid(): void {
     const { tile } = this.area;
     const out = new Set<string>();
-    for (const { key, piece, at } of this.restaurantFloor?.laid() ?? []) {
+    for (const { key, piece, at, lift = 0 } of this.restaurantFloor?.laid() ?? []) {
       const id = `${key}:${piece}:${at.tx},${at.ty}`;
       out.add(id);
       if (this.restaurantLaid.has(id)) continue;
@@ -6357,7 +6368,7 @@ export class TopdownScene extends Phaser.Scene {
           const x = at.tx * tile + part.x;
           const y = at.ty * tile + part.y;
           return this.add
-            .image(x - part.ax, y - part.ay, "pieces:restaurant", part.frame)
+            .image(x - part.ax, y - part.ay - lift, "pieces:restaurant", part.frame)
             .setOrigin(0, 0)
             .setScale(part.scale)
             .setDepth(y + 0.5);
@@ -6400,7 +6411,7 @@ export class TopdownScene extends Phaser.Scene {
       square(station.use, 0.14);
       if (station.pickUp) square(station.pickUp, 0.14);
     }
-    for (const piece of restaurantPieces(ghost.kind, chairFaces(withPiece(this.restaurant.layout, placed), placed))) {
+    for (const piece of restaurantPieces(ghost.kind, chairFaces(withPiece(this.restaurant.layout, placed), placed), this.restaurant.shift.venue)) {
       const x = ghost.tx * tile + piece.x;
       const y = ghost.ty * tile + piece.y;
       this.restaurantObjects.push(

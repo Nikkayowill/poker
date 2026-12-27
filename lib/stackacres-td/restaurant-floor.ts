@@ -14,8 +14,8 @@ import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
 import type { Dir } from "./npc-routine";
 import { sameTile, standingAt, stepWalk, type Act, type Router, type Tile, type Walker, type WalkerView } from "./work-board";
 
-/** A brisk indoor walk, ms a square. */
-const MS_PER_TILE = 170;
+/** A brisk indoor walk, ms a square. Quick enough to cross the room inside a serving step. */
+const MS_PER_TILE = 130;
 /** A seated guest is drawn over the chair they sit on, whose picture stands in front of their feet. */
 const SEATED_RAISE = 10;
 /** A server this far behind skips the oldest errand rather than trailing the room all night. */
@@ -54,7 +54,13 @@ export interface FloorPiece {
   /** Which picture (piece-plans.json), from `at`'s corner. */
   piece: string;
   at: Tile;
+  /** Map pixels to draw it above its square, so a plate sits on the top and not the front. */
+  lift?: number;
 }
+
+/** How high a ready plate sits on the pass counter, and a served one on its table. */
+const PASS_TOP = 13;
+const TABLE_TOP = 7;
 
 export class RestaurantFloor {
   private readonly staff: Actor[];
@@ -147,11 +153,11 @@ export class RestaurantFloor {
       if (!seat) continue;
       const pass = this.plan.pass[Math.floor(up / 2) % Math.max(1, this.plan.pass.length)];
       if (ticket.step === "serve" && ticket.by !== YOU && pass) {
-        pieces.push({ key: `up:${ticket.id}`, piece: platePicture(ticket.dish), at: { tx: pass.at.tx + (up % 2), ty: pass.at.ty } });
+        pieces.push({ key: `up:${ticket.id}`, piece: platePicture(ticket.dish), at: { tx: pass.at.tx + (up % 2), ty: pass.at.ty }, lift: PASS_TOP });
         up += 1;
       }
-      if (ticket.step === "eat") pieces.push({ key: `on:${ticket.id}`, piece: platePicture(ticket.dish), at: seat.plate });
-      if (ticket.step === "clear") pieces.push({ key: `on:${ticket.id}`, piece: "plate-empty", at: seat.plate });
+      if (ticket.step === "eat") pieces.push({ key: `on:${ticket.id}`, piece: platePicture(ticket.dish), at: seat.plate, lift: TABLE_TOP });
+      if (ticket.step === "clear") pieces.push({ key: `on:${ticket.id}`, piece: "plate-empty", at: seat.plate, lift: TABLE_TOP });
       if (ticket.by !== null && (ticket.step === "serve" || ticket.step === "clear")) {
         const table: Stop = { at: seat.serveFrom, face: "up", act: "give", ms: 500 };
         const pickUp: Stop[] = ticket.step === "serve" && pass?.pickUp ? [{ at: pass.pickUp, face: "up", act: "reach", ms: 200 }] : [];

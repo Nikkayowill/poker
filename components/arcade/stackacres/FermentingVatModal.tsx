@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
 import clsx from "clsx";
 import { Coins, Lock, Star } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import { serverNow } from "@/lib/stackacres/server-clock";
 import {
   AGING_TIERS,
   vatTierForElapsed,
@@ -61,7 +62,7 @@ export function FermentingVatModal({
   onCollect,
   onClose,
 }: FermentingVatModalProps) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(serverNow);
   const [working, setWorking] = useState(false);
   const [note, setNote] = useState<Note | null>(null);
 
@@ -72,7 +73,7 @@ export function FermentingVatModal({
 
   useEffect(() => {
     if (!manifest) return;
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    const id = window.setInterval(() => setNow(serverNow()), 1000);
     return () => window.clearInterval(id);
   }, [manifest]);
 

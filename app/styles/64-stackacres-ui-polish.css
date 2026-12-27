@@ -477,3 +477,32 @@
 .sa-theme .sa-sale-own { display: flex; align-items: center; gap: 6px; margin: 12px 0 2px; font-size: 17px; font-weight: 800; color: var(--sa-ink); }
 .sa-theme .sa-buy-btn:not(:disabled) .sa-buy-price { color: var(--sa-ink); }
 .sa-theme .sa-store-card .sa-kitchen-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+
+/* The Lounge can always be left from the top, and its heading stays put while the bar scrolls. */
+.sa-theme .sa-lounge-header { position: sticky; top: 0; z-index: 1; }
+.sa-theme .sa-lounge-header > :first-child { flex: 1; min-width: 0; }
+.sa-lounge-close { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 2px solid #9d6244; border-radius: 8px; background: #3a2024; color: #fff1c8; cursor: pointer; }
+@media (max-width: 600px) { .sa-theme .sa-lounge-header { flex-direction: row; align-items: center; } }
+@media (max-height: 520px) {
+  .sa-theme .sa-lounge { padding: 8px; }
+  .sa-theme .sa-lounge-room { padding: 0 12px 12px; gap: 8px; }
+  .sa-theme .sa-lounge-header { padding: 6px 12px; }
+}
+.sa-theme .sa-workshop .sa-stock-wanted { margin: 4px 0; font-size: 13px; line-height: 1.35; }
+/* Room for the speaker's name tab, which sits above the box. */
+.sa-theme .sa-store-panel > .sa-speech:first-child { margin-top: 14px; }
+.sa-theme .sa-store-panel > .sa-stock-cards + .sa-stock-cards { margin-top: 10px; }
+/* The tab scales with the speech box, but its text does not, so a small box cut the name off. */
+.sa-theme .sa-store-panel .sa-speech:not(.is-bare) .sa-speech-name { top: auto; bottom: calc(100% + 2px); line-height: 13px; }
+
+/* Who lives here: two animals to a row on a sideways phone, and the whole sheet scrolls rather than a box inside it. */
+.sa-theme .sa-barn { width: min(760px, 100%); max-width: 760px; }
+.sa-theme .sa-barn-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 8px; max-height: none; overflow: visible; }
+.sa-theme .sa-barn-card { grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; gap: 6px 10px; }
+.sa-theme .sa-barn-state { grid-column: 1 / -1; grid-row: 2; }
+.sa-theme .sa-barn-weight { grid-row: 3; }
+.sa-theme :is(.sa-barn-kind, .sa-barn-state, .sa-barn-weight, .sa-barn-streak, .sa-barn-bonus) { font-size: 12.5px; line-height: 1.25; }
+.sa-theme .sa-barn-care { flex-direction: column; align-items: flex-end; gap: 2px; }
+.sa-theme .sa-barn-tend { min-height: 44px; padding: 0 14px; font-size: 13.5px; }
+.sa-barn-pets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sa-theme .sa-animal-blood { gap: 10px 28px; }

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "crypto";
 import type { NextRequest } from "next/server";
+import { secondStepRequired } from "./admin-second-step";
 
 export const ADMIN_SESSION_COOKIE = "river_room_admin_session";
 export const ADMIN_SESSION_TTL_SECONDS = 4 * 60 * 60;
@@ -16,9 +17,10 @@ export function isAdminSecretValid(provided: string): boolean {
   return Boolean(configured) && safeTextEqual(provided, configured!);
 }
 
+/** Turning two-step sign-in on ends every session that was opened with the key alone. */
 function sessionSignature(payload: string, secret: string): string {
   return createHmac("sha256", secret)
-    .update(`river-room-admin:${payload}`)
+    .update(`river-room-admin${secondStepRequired() ? "-two-step" : ""}:${payload}`)
     .digest("base64url");
 }
 

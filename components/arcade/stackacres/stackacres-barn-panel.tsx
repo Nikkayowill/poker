@@ -211,16 +211,6 @@ export function StackAcresBarnPanel({
             <h2 id="sa-barn-title">Who lives here</h2>
           </div>
           <div className="sa-sheet-head-keys">
-            {onBuyCat && (
-              <button type="button" className="sa-sheet-close" disabled={catPurchaseDisabled} onClick={contain(onBuyCat)}>
-                Buy cat ({HOMESTEAD_CAT_GOLD.toLocaleString()} Gold)
-              </button>
-            )}
-            {onBuyDog && (
-              <button type="button" className="sa-sheet-close" onClick={contain(onBuyDog)}>
-                Buy dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
-              </button>
-            )}
             {onRoundUp && (
               <button type="button" className="sa-sheet-close" onClick={contain(onRoundUp)}>
                 Round up
@@ -307,6 +297,21 @@ export function StackAcresBarnPanel({
               </li>
             ))}
           </ul>
+        )}
+
+        {(onBuyCat || onBuyDog) && (
+          <div className="sa-barn-pets">
+            {onBuyCat && (
+              <button type="button" className="sa-sheet-close" disabled={catPurchaseDisabled} onClick={contain(onBuyCat)}>
+                Buy cat ({HOMESTEAD_CAT_GOLD.toLocaleString()} Gold)
+              </button>
+            )}
+            {onBuyDog && (
+              <button type="button" className="sa-sheet-close" onClick={contain(onBuyDog)}>
+                Buy dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
+              </button>
+            )}
+          </div>
         )}
 
         <p className="sa-sheet-note">

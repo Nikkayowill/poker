@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { hiringFee } from "@/lib/stackacres/grocery-crew";
 import { RESTAURANT_PRICE, newRestaurant } from "@/lib/stackacres/restaurant";
-import { RESTAURANT_ITEMS } from "@/lib/stackacres/restaurant-layout";
+import { RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, restaurantLayoutProblem, restaurantPlan } from "@/lib/stackacres/restaurant-layout";
 import { deliveryPrice } from "@/lib/stackacres/restaurant-menu";
 import { SERVICE, YOU } from "@/lib/stackacres/restaurant-shift";
 import { storePerson } from "@/lib/stackacres-td/store-cast";
@@ -11,7 +11,7 @@ import { creditGoldByProfile, ensureProfile } from "./profile-store";
 import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { __resetStackAcresForTest } from "./stackacres-store";
 import { adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
-import { __resetStackAcresRestaurantForTest, readRestaurant, writeRestaurant } from "./stackacres-restaurant-store";
+import { __resetStackAcresRestaurantForTest, createRestaurant, readRestaurant, writeRestaurant } from "./stackacres-restaurant-store";
 import {
   assignStackAcresRestaurantWorker,
   attendStackAcresRestaurant,
@@ -52,6 +52,22 @@ beforeEach(() => {
 });
 
 describe("owning the restaurant", () => {
+  it("refits legacy bakeries on read, retaining purchases and a reachable active order", async () => {
+    const id = randomUUID();
+    const old = newRestaurant(id, at(8).getTime(), "bakery");
+    old.layout = [...STARTING_RESTAURANT_LAYOUT, { id: "purchase", kind: "piano", tx: 28, ty: 15 }];
+    old.shift.tickets = [{ id: "order", seat: "chair-4", guest: "rhea", dish: "bread", step: "serve", by: YOU, scores: {}, orderedAt: 1, from: 1, until: 100 }];
+    await createRestaurant(id, old);
+    const fitted = (await readRestaurant(id, "bakery"))!;
+    expect(fitted.layout.map((item) => item.id)).toEqual(old.layout.map((item) => item.id));
+    expect(fitted.layout.at(-1)).toMatchObject({ id: "purchase", tx: null, ty: null });
+    expect(restaurantLayoutProblem(fitted.layout, [], "bakery")).toBeNull();
+    expect(restaurantPlan(fitted.layout, "bakery").seats.some((s) => s.id === fitted.shift.tickets[0].seat)).toBe(true);
+    expect(fitted.version).toBe(0);
+    expect(await writeRestaurant(id, 0, fitted)).toBe(true);
+    expect((await readRestaurant(id, "bakery"))?.layout).toEqual(fitted.layout);
+  });
+
   it("sells once, for its price", async () => {
     const token = randomUUID();
     const { id } = await ensureProfile(token);

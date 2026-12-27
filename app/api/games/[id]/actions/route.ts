@@ -73,6 +73,13 @@ export async function POST(
 
     let profile: PlayerProfile | undefined = (await settleTournamentIfDecided(game, ownerToken)) ?? undefined;
 
+    const actorSeat = game.seats.find((seat) => seat.ownerToken === ownerToken);
+    if (game.isPrivate && !actorSeat) {
+      return NextResponse.json({ error: "You are not seated at this table." }, { status: 403 });
+    }
+    // Kept from before the action, because leaving clears the seat's owner.
+    const actorSeatId = actorSeat?.id;
+
     // A retried or double-tapped action carries the version its player saw. Applying it to a newer table would be
     // a second bet, so answer 409 with the current state.
     const { expectedVersion } = parsed.data;
@@ -134,7 +141,7 @@ export async function POST(
       if (cashOutAmount > 0) {
         // The seat is already released, so a failure here loses the player
         // their chips. Retried under one id so a late retry cannot pay twice.
-        const correlationId = `cashout:${updated.id}:${updated.version}:${ownerToken}`;
+        const correlationId = `cashout:${updated.id}:${updated.version}:${actorSeatId}`;
         profile = (await creditCashOut(ownerToken, cashOutAmount, correlationId)) ?? profile;
       }
       if (updated.tournament?.winnerProfileId && !wasAlreadyDecided) {

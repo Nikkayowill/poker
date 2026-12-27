@@ -403,7 +403,8 @@ export async function saveAvatar(
     .select("avatar_path")
     .eq("session_token", token)
     .single();
-  const path = `${token}/avatar-${randomUUID()}.${extension}`;
+  // This path is public, so it must never hold the session token.
+  const path = `${randomUUID()}/avatar.${extension}`;
   const { error: uploadError } = await supabase.storage
     .from("avatars")
     .upload(path, bytes, { contentType, upsert: false, cacheControl: "3600" });
@@ -536,6 +537,8 @@ export async function claimDailyGold(
   return publicProfile(fromRow(row));
 }
 
+const BALANCE_WRITE_ATTEMPTS = 5;
+
 /**
  * Idempotent for the same account, and refuses to re-point a profile at another one, which would hand over its
  * balance.
@@ -558,28 +561,30 @@ export async function linkProfileToUser(token: string, userId: string): Promise<
     return publicProfile(next);
   }
 
-  const { data: row, error: readError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("session_token", token)
-    .single();
-  if (readError) throw new Error("Profile not found.");
-  const current = fromRow(row);
-  if (current.userId && current.userId !== userId) {
-    throw new Error("This profile already belongs to another account.");
+  for (let attempt = 0; attempt < BALANCE_WRITE_ATTEMPTS; attempt += 1) {
+    const { data: row, error: readError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("session_token", token)
+      .single();
+    if (readError) throw new Error("Profile not found.");
+    const current = fromRow(row);
+    if (current.userId === userId) return publicProfile(current);
+    if (current.userId) throw new Error("This profile already belongs to another account.");
+
+    // Matching the balance just read stops this write from undoing a spend or a credit that landed in between.
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({ user_id: userId, gold_balance: Math.max(current.goldBalance, SIGNUP_GOLD_TARGET), updated_at: now })
+      .eq("session_token", token)
+      .is("user_id", null)
+      .eq("gold_balance", current.goldBalance)
+      .select("*")
+      .maybeSingle();
+    if (error) throw new Error(`Could not link your account: ${error.message}`);
+    if (data) return publicProfile(fromRow(data));
   }
-
-  const isFirstLink = current.userId === null;
-  const goldBalance = isFirstLink ? Math.max(current.goldBalance, SIGNUP_GOLD_TARGET) : current.goldBalance;
-
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ user_id: userId, gold_balance: goldBalance, updated_at: now })
-    .eq("session_token", token)
-    .select("*")
-    .single();
-  if (error) throw new Error(`Could not link your account: ${error.message}`);
-  return publicProfile(fromRow(data));
+  throw new Error("Could not link your account. Try again.");
 }
 
 /** Returns the session token too, so a returning player's browser can be pointed back at their profile. */
@@ -629,30 +634,34 @@ export async function claimBackstopGold(token: string, threshold: number): Promi
     return publicProfile(next);
   }
 
-  const { data: row, error: readError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("session_token", token)
-    .single();
-  if (readError) throw new Error("Profile not found.");
-  const current = fromRow(row);
-  eligible(current.goldBalance, current.unlimitedGold, current.lastBackstopAt);
+  for (let attempt = 0; attempt < BALANCE_WRITE_ATTEMPTS; attempt += 1) {
+    const { data: row, error: readError } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("session_token", token)
+      .single();
+    if (readError) throw new Error("Profile not found.");
+    const current = fromRow(row);
+    // Rechecked on every try, so of two requests at once the second one meets the cooldown.
+    eligible(current.goldBalance, current.unlimitedGold, current.lastBackstopAt);
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({
-      gold_balance: current.goldBalance + BACKSTOP_GRANT,
-      last_backstop_at: now.toISOString(),
-      updated_at: now.toISOString(),
-    })
-    .eq("session_token", token)
-    // Only pay out if the balance is still under the threshold, so two
-    // concurrent requests can't both pass the check above and double-grant.
-    .lt("gold_balance", threshold)
-    .select("*")
-    .single();
-  if (error) throw new Error("You've already had a top-up recently. Try again later.");
-  return publicProfile(fromRow(data));
+    const write = supabase
+      .from("profiles")
+      .update({
+        gold_balance: current.goldBalance + BACKSTOP_GRANT,
+        last_backstop_at: now.toISOString(),
+        updated_at: now.toISOString(),
+      })
+      .eq("session_token", token)
+      .eq("gold_balance", current.goldBalance);
+    const { data, error } = await (current.lastBackstopAt
+      ? write.eq("last_backstop_at", current.lastBackstopAt)
+      : write.is("last_backstop_at", null)
+    ).select("*").maybeSingle();
+    if (error) throw new Error("Could not add your top-up. Try again.");
+    if (data) return publicProfile(fromRow(data));
+  }
+  throw new Error("Could not add your top-up. Try again.");
 }
 
 export async function getPublicProfilesByIds(ids: string[]): Promise<Map<string, PublicProfileSummary>> {

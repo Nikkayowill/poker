@@ -171,3 +171,18 @@ describe("POST /api/games/[id]/actions", () => {
     expect(body.profile.goldBalance).toBeGreaterThanOrEqual(10_000 + STAKE);
   });
 });
+
+describe("a private table and someone without a seat", () => {
+  it("answers a stale action without the table or its room code", async () => {
+    const host = await funded();
+    const game = createGame(host.token, "Host", await ensureProfile(host.token), { isPrivate: true, tier: "1k", buyIn: STAKE });
+    await createStoredGame(game);
+    const outsider = await funded();
+    const response = await POST(
+      actionRequest(outsider.token, game.id, { action: { type: "check" }, expectedVersion: 999 }),
+      { params: Promise.resolve({ id: game.id }) },
+    );
+    expect(response.status).toBe(403);
+    expect(await response.text()).not.toContain(game.roomCode!);
+  });
+});

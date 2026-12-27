@@ -56,8 +56,8 @@ export async function POST(
     if (!preview || preview.status !== "playing") {
       return NextResponse.json({ error: "That table has finished." }, { status: 410 });
     }
-    const alreadySeated = preview.seats.some((seat) => seat.ownerToken === token);
-    if (!alreadySeated && !preview.seats.some((seat) => seat.ownerToken === null)) {
+    const wasSeated = preview.seats.some((seat) => seat.ownerToken === token);
+    if (!wasSeated && !preview.seats.some((seat) => seat.ownerToken === null)) {
       return NextResponse.json({ error: "That table filled up." }, { status: 409 });
     }
 
@@ -65,7 +65,7 @@ export async function POST(
     const buyIn = clampBuyIn(preview.tier, parsedBody.data.buyIn ?? config.minBuyIn);
     // Re-seating an existing seat costs nothing, so only a genuine sit-down is
     // gated on the balance.
-    if (!alreadySeated && !auth.profile.unlimitedGold && auth.profile.goldBalance < config.minBuyIn) {
+    if (!wasSeated && !auth.profile.unlimitedGold && auth.profile.goldBalance < config.minBuyIn) {
       return NextResponse.json(
         { error: `You need at least ${config.minBuyIn.toLocaleString()} Gold to join this table.` },
         { status: 400 },
@@ -84,6 +84,9 @@ export async function POST(
       return NextResponse.json({ error: "That table has finished." }, { status: 410 });
     }
 
+    // Judged on the copy being written. The player may have left or sat down since the first read, and a stale
+    // answer here hands out a free stack or charges for nothing.
+    const alreadySeated = game.seats.some((seat) => seat.ownerToken === token);
     let profile = auth.profile;
     if (!alreadySeated) profile = await spendGold(token, buyIn);
 

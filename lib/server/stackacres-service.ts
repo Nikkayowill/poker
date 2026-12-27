@@ -1003,8 +1003,15 @@ interface RevisionScope {
   profileId: string;
   /** null once a bump has failed. */
   revision: Promise<number | null> | null;
+  /** The action did its work and only has the farm left to read back, so it must not be run again. */
+  finished: boolean;
 }
 const revisionScope = new AsyncLocalStorage<RevisionScope>();
+
+function markActionFinished(): void {
+  const scope = revisionScope.getStore();
+  if (scope) scope.finished = true;
+}
 
 /** Never throws: the action's write has already landed by now, and a throw
  *  would release its intent key and let a retry run it a second time. */
@@ -1022,11 +1029,18 @@ function adoptCommittedRevision(revision: number | null): void {
   if (scope && revision !== null) scope.revision = Promise.resolve(revision);
 }
 
+/** The farm for an action that moved Gold: the profile is read again for the new balance. */
+async function viewAfresh(token: string, now: Date): Promise<StackAcresView> {
+  markActionFinished();
+  return view(await ensureProfile(token), now);
+}
+
 /**
  * The whole farm. With Supabase the per-profile reads come from one batch RPC; memory mode reads each store. Both
  * fill the same locals. Keep new reads few: stackacres-read-budget.test.ts counts them.
  */
 async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> {
+  markActionFinished();
   const scope = revisionScope.getStore();
   const revision =
     (scope && scope.profileId === profile.id ? await bumpRevisionOnce(scope) : null) ?? 0;
@@ -1520,10 +1534,12 @@ async function payForChange(profileId: string, now: Date, purchase: FarmPurchase
       throw await withRound(profileId, now, error);
     }
     if (made === null) {
+      markActionFinished();
       await confirmGoldSpent(spent);
       throw new StackAcresRequestError("Couldn't confirm that went through. Reload to see where it stands.", 503);
     }
   }
+  markActionFinished();
   await confirmGoldSpent(spent);
 }
 
@@ -1732,7 +1748,7 @@ function replayDelta(result: StackAcresActionResult): Record<string, unknown> | 
 /**
  * Runs one action at most once per intent key. A duplicate is never refused: it gets a fresh view plus the first
  * run's recorded answer, or just the view while the first is still running. A throw releases the claim so the next
- * press is a real attempt. Requests without a key (older clients) run unguarded.
+ * press is a real attempt, unless the work was already done. Requests without a key (older clients) run unguarded.
  */
 export async function runStackAcresAction(
   token: string,
@@ -1743,10 +1759,15 @@ export async function runStackAcresAction(
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
 
+  const scope: RevisionScope = { profileId: profile.id, revision: null, finished: false };
   // Covers an action that never read the farm back; `view()` bumps otherwise.
   const bumped = async (): Promise<StackAcresActionResult> => {
-    const scope: RevisionScope = { profileId: profile.id, revision: null };
-    const result = await revisionScope.run(scope, run);
+    const result = await revisionScope.run(scope, run).catch((error: unknown) => {
+      if (!scope.finished || error instanceof StackAcresRequestError) throw error;
+      console.error("stackacres.read_back_failed", { profileId: profile.id, action, error });
+      // 503 because the client resends it with the same key, and the replay reads the farm instead of acting again.
+      throw new StackAcresRequestError("That worked, but the farm is slow to answer. Give it a moment.", 503);
+    });
     const revision = await bumpRevisionOnce(scope);
     return revision === null ? result : { ...result, revision };
   };
@@ -1773,7 +1794,8 @@ export async function runStackAcresAction(
     await completeStackAcresIntent(profile.id, key, replayDelta(result));
     return result;
   } catch (error) {
-    await releaseStackAcresIntent(profile.id, key);
+    if (scope.finished) await completeStackAcresIntent(profile.id, key, null);
+    else await releaseStackAcresIntent(profile.id, key);
     throw error;
   }
 }
@@ -1853,7 +1875,7 @@ export async function payStackAcresUpkeep(
   const correlation = `upkeep:${ledgerScope(profile.id)}:${day}:${target}`;
   const paid = await spendGoldByProfileLedgered(profile.id, charge, correlation, "stackacres_upkeep");
   // Not enough Gold after all (spent in another tab), or this exact charge was already made.
-  if (!paid.success || paid.alreadyApplied) return { ...(await view(await ensureProfile(token), now)), upkeepCharged: 0 };
+  if (!paid.success || paid.alreadyApplied) return { ...(await viewAfresh(token, now)), upkeepCharged: 0 };
 
   const fee = upkeepPaid + due;
   let taken: number;
@@ -1866,7 +1888,7 @@ export async function payStackAcresUpkeep(
   // A sale or another tab paid part of the day meanwhile: hand back what the fee no longer needed.
   if (taken < charge) await refundGoldLedgered(profile.id, charge - taken, correlation);
   if (taken > 0) await confirmGoldSpent(correlation);
-  return { ...(await view(await ensureProfile(token), now)), upkeepCharged: taken };
+  return { ...(await viewAfresh(token, now)), upkeepCharged: taken };
 }
 
 async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {
@@ -1975,7 +1997,7 @@ export async function buildStackAcresGreenhouse(
     landed: async () => (await readStackAcresGreenhouse(profile.id)) !== null,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function expandStackAcresCapacity(
@@ -2023,7 +2045,7 @@ export async function expandStackAcresCapacity(
     giveBack: refundMaterials,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /**
@@ -2059,7 +2081,7 @@ export async function upgradeStackAcresTool(
     landed: async () => (await readStackAcresToolTier(profile.id)) === next,
   });
 
-  return { ...(await view(await ensureProfile(token), now)), upgraded: { from: current, to: next } };
+  return { ...(await viewAfresh(token, now)), upgraded: { from: current, to: next } };
 }
 
 /** Walked one level at a time from what the server says is held; the write is guarded on that level. */
@@ -2106,7 +2128,7 @@ export async function upgradeStackAcresAxe(
       landed,
     });
   }
-  return { ...(await view(await ensureProfile(token), now)), axeUpgraded: { from: current, to: next, pay } };
+  return { ...(await viewAfresh(token, now)), axeUpgraded: { from: current, to: next, pay } };
 }
 
 export async function buyStackAcresCutter(
@@ -2142,7 +2164,7 @@ export async function buyStackAcresCutter(
     landed: async () => (await readStackAcresCutters(profile.id)).includes(cutter),
   });
 
-  return { ...(await view(await ensureProfile(token), now)), boughtCutter: cutter };
+  return { ...(await viewAfresh(token, now)), boughtCutter: cutter };
 }
 
 /** A write whose answer was lost but which did land is kept and stays paid for. */
@@ -2174,7 +2196,7 @@ export async function buyStackAcresEquipment(
     },
     landed: async () => (await readStackAcresEquipment(profile.id)).includes(kind),
   });
-  return { ...(await view(await ensureProfile(token), now)), boughtEquipment: kind };
+  return { ...(await viewAfresh(token, now)), boughtEquipment: kind };
 }
 
 function handView(hand: StoredHiredHand): HiredHandView {
@@ -2239,7 +2261,7 @@ export async function hireStackAcresHand(
     },
     landed: async () => (await readStackAcresHiredHand(profile.id)) !== null,
   });
-  return { ...(await view(await ensureProfile(token), now)), hiredHand: true };
+  return { ...(await viewAfresh(token, now)), hiredHand: true };
 }
 
 /**
@@ -2308,7 +2330,7 @@ export async function runStackAcresHiredHand(
     const paid = await spendGoldByProfileLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation, "stackacres_hired_hand");
     if (!paid.success) {
       const left = await deleteStackAcresHiredHand(profile.id, hand.version);
-      return { ...(await view(await ensureProfile(token), now)), handChores: { ...NO_HAND_CHORES, quit: left } };
+      return { ...(await viewAfresh(token, now)), handChores: { ...NO_HAND_CHORES, quit: left } };
     }
     const giveBack = async () => {
       if (!paid.alreadyApplied) await refundGoldLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation);
@@ -2328,7 +2350,7 @@ export async function runStackAcresHiredHand(
     }
     if (!moved) {
       await giveBack();
-      return { ...(await view(await ensureProfile(token), now)), handChores: NO_HAND_CHORES };
+      return { ...(await viewAfresh(token, now)), handChores: NO_HAND_CHORES };
     }
     hand = moved;
     await confirmGoldSpent(correlation);
@@ -2336,7 +2358,7 @@ export async function runStackAcresHiredHand(
   }
 
   const idle = async () => ({
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     handChores: { ...NO_HAND_CHORES, wagePaid },
   });
   if (!hiredHandChoresDue(Date.parse(hand.choresAt), now.getTime())) return idle();
@@ -2365,12 +2387,12 @@ export async function runStackAcresHiredHand(
     }
     if (done) {
       const sown = await resowHarvestedBeds(token, profile.id, rows, picked.harvest, now);
-      const final = sown > 0 ? { ...done, ...(await view(await ensureProfile(token), now)) } : done;
+      const final = sown > 0 ? { ...done, ...(await viewAfresh(token, now)) } : done;
       return { ...final, handChores: { watered, harvested: picked.harvest, wagePaid, quit: false } };
     }
   }
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     handChores: { watered, harvested: [], wagePaid, quit: false },
   };
 }
@@ -2464,7 +2486,7 @@ export async function buyStackAcresStock(
 
   await spendSoilEnrichment(profile.id, soilAssignment.slot, soilAssignment.enriched);
   await waterIrrigatedCrops(profile.id, now);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Sows one cycle of a crop or an animal. The yield and readiness are snapshots, never re-read for this unit. */
@@ -2607,7 +2629,7 @@ export async function stockStackAcres(
   }
 
   await waterIrrigatedCrops(profile.id, now);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /**
@@ -2750,7 +2772,7 @@ export async function buyStackAcresFeed(
   });
 
   await recordStoryEvents(profile.id, [{ kind: "feed-bought", servings: item.servings * quantity }], now);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /**
@@ -3213,7 +3235,7 @@ export async function pairStackAcresAnimalsFor(
     landed: async () =>
       (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === withId,
   });
-  return { ...(await view(await ensureProfile(token), now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: carryDays } };
+  return { ...(await viewAfresh(token, now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: carryDays } };
 }
 
 /**
@@ -3584,7 +3606,7 @@ export async function buyStackAcresLoungeRefreshment(
     change: () => moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now),
     landed: async () => energyAt(await readStackAcresEnergy(profile.id), now) > before,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 // --- The Lantern Lounge ---
@@ -3637,7 +3659,7 @@ export async function buyStackAcresLounge(token: string, now = new Date()): Prom
     },
     landed: async () => (await readLounge(profile.id)) !== null,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function stockStackAcresLounge(
@@ -3663,7 +3685,7 @@ export async function stockStackAcresLounge(
   } catch (error) {
     await undoUnlessSaved(error, saved, () => adjustStackAcresInventory(profile.id, item, input.quantity));
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** The till is emptied under its version guard with the receipt written alongside, so it is paid at most once. */
@@ -3679,7 +3701,7 @@ export async function collectStackAcresLoungeTill(token: string, now = new Date(
     return { till: freshLoungeTill(now), collected: current.collected + reading.pay };
   }, till.write);
   await payReceipt(till.receipt(), profile.id);
-  return { ...(await view(await ensureProfile(token), now)), loungePaid: pay };
+  return { ...(await viewAfresh(token, now)), loungePaid: pay };
 }
 
 /**
@@ -3784,7 +3806,7 @@ export async function buyStackAcresHuntingTag(
     },
     landed,
   });
-  return { ...(await view(await ensureProfile(token), now)), boughtTag: true };
+  return { ...(await viewAfresh(token, now)), boughtTag: true };
 }
 
 /** The animal is rolled here. A refused sighting quiets the woods for a moment so it cannot be rerolled for free. */
@@ -4282,7 +4304,7 @@ export async function buyStackAcresGuardDog(
       (await listStackAcresGuardDogs(profile.id))
         .some((dog) => dog.tx === tx && dog.ty === ty && !before.some((old) => old.id === dog.id)),
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function buyStackAcresCat(token: string, now = new Date()): Promise<StackAcresView> {
@@ -4301,7 +4323,7 @@ export async function buyStackAcresCat(token: string, now = new Date()): Promise
   } catch {
     throw new StackAcresRequestError("Your cat is paid for. Try again to bring it home.", 503);
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function moveStackAcresGuardDog(
@@ -4419,7 +4441,7 @@ export async function buyEmpireBuilding(
         .some((b) => b.kind === kind && b.area === area && b.tx === tx && b.ty === ty && !before.some((old) => old.id === b.id)),
     giveBack: refundMaterials,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 async function requireOwnedGround(
@@ -4475,7 +4497,7 @@ export async function buyStackAcresAcre(
     landed: async () => (await listStackAcresAcres(profile.id)).some((entry) => entry.id === acreId),
     giveBack: refundMaterials,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function placeOwnedEmpireBuilding(
@@ -4600,7 +4622,7 @@ export async function buyStackAcresMarket(
   } else {
     await open().catch(async (error: unknown) => { throw await withRound(profile.id, now, error); });
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function payStackAcresMarketLoan(token: string, input: { amount: number }, now = new Date()): Promise<StackAcresView> {
@@ -4629,7 +4651,7 @@ export async function payStackAcresMarketLoan(token: string, input: { amount: nu
   });
   // The till may have paid some of it off while this was in flight: only what was needed is kept.
   if (applied < asked) await refundGoldLedgered(profile.id, asked - applied, `stackacres_market_loan_spare:${profile.id}:${randomUUID()}`);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function hireStackAcresGroceryWorker(token: string, input: { name: string }, now = new Date()): Promise<StackAcresView> {
@@ -4662,7 +4684,7 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
     }),
     landed: async () => (await readGrocery(profile.id))?.staff.includes(person.name) ?? false,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function fireStackAcresGroceryWorker(token: string, input: { name: string }, now = new Date()): Promise<StackAcresView> {
@@ -4702,7 +4724,7 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
     };
   }, till.write);
   await payReceipt(till.receipt(), profile.id);
-  return { ...(await view(await ensureProfile(token), now)), groceryPaid: pay, groceryToLoan: toLoan };
+  return { ...(await viewAfresh(token, now)), groceryPaid: pay, groceryToLoan: toLoan };
 }
 
 export async function orderStackAcresGrocery(token: string, input: OrderIntent, now = new Date()) {
@@ -4753,7 +4775,7 @@ export async function depositStackAcresGroceryStock(
   } catch (error) {
     await undoUnlessSaved(error, saved, () => adjustStackAcresInventory(profile.id, item, input.quantity));
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 function arrangeRefusal(layout: readonly GroceryPlacement[]): StackAcresRequestError | null {
@@ -4788,7 +4810,7 @@ export async function buyStackAcresGroceryItem(
     }),
     landed: async () => (await readGrocery(profile.id))?.layout.some(({ id }) => id === item.id) ?? false,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function placeStackAcresGroceryItem(
@@ -4914,7 +4936,7 @@ export async function buyStackAcresRestaurant(token: string, now = new Date(), v
       return mine !== null && !mine.shift.employee;
     },
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function hireStackAcresRestaurantWorker(token: string, input: { name: string; role: string }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
@@ -4952,7 +4974,7 @@ export async function hireStackAcresRestaurantWorker(token: string, input: { nam
     }, venue),
     landed: async () => workersAt(await readRestaurant(profile.id, venue)).includes(person.name),
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Whatever this person had in hand goes back in the queue. */
@@ -5033,7 +5055,7 @@ export async function stockStackAcresRestaurant(
       change: () => changeRestaurant(profile.id, now, putIn, venue),
       landed: saved,
     });
-    return view(await ensureProfile(token), now);
+    return viewAfresh(token, now);
   }
   if ((await adjustStackAcresInventory(profile.id, item, -quantity)) === null) throw await refusal(profile.id, now, "You do not have enough of that.", 400);
   try {
@@ -5068,7 +5090,7 @@ export async function buyStackAcresRestaurantItem(token: string, input: { kind: 
     }, venue),
     landed: async () => (await readRestaurant(profile.id, venue))?.layout.some(({ id }) => id === piece.id) ?? false,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** With no square, the piece goes into storage. */
@@ -5177,7 +5199,7 @@ export async function collectStackAcresRestaurantTill(token: string, now = new D
     return { till: { takings: 0, wages: 0, openedAt: farmNow }, collected: current.collected + pay, shift: { ...current.shift, served: 0, lost: 0 } };
   }, venue, true, till.write);
   await payReceipt(till.receipt(), profile.id);
-  return { ...(await view(await ensureProfile(token), now)), restaurantPaid: pay };
+  return { ...(await viewAfresh(token, now)), restaurantPaid: pay };
 }
 
 /** An obstacle with no row has never been touched, so it is standing. */
@@ -5403,7 +5425,7 @@ export async function clearStackAcresUnit(
     landed: async () => (await getStackAcresUnit(profile.id, unit.id)) === null,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 // --- Hidden secrets ---
@@ -5919,7 +5941,7 @@ export async function shipStackAcresLivestock(
   await payReceipt(receipt, profile.id);
 
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     shipped: { animals: lines, gold, paid: receipt.net },
   };
 }
@@ -5996,7 +6018,7 @@ export async function placeStackAcresMachine(
     giveBack: refundMaterials,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Neither the Vat nor the Cellar takes a new batch any more; one sealed before that can still be collected. */
@@ -6064,7 +6086,7 @@ async function collectStackAcresAging(
   await payReceipt(receipt, profile.id);
 
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     vatCollected: {
       quantity: manifest.quantity,
       tier: tier.tier,
@@ -6403,7 +6425,7 @@ export async function fulfillStackAcresTownContract(
 
   await recordStoryEvents(profile.id, [{ kind: "contract-fulfilled" }], now);
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     contractReward: { gold: contract.goldReward, influence: contract.influenceReward },
   };
 }
@@ -6452,7 +6474,7 @@ export async function loadStackAcresSupplyBus(
   if (!result.ok) {
     throw await refusal(profile.id, now, BUS_REFUSALS[result.reason], result.reason === "busy" ? 409 : 400);
   }
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 export async function settleStackAcresSupplyBuses(token: string, now = new Date()): Promise<StackAcresView & { busSettled: { settled: number; gold: number } }> {
@@ -6461,7 +6483,7 @@ export async function settleStackAcresSupplyBuses(token: string, now = new Date(
   const { unpaid, ...busSettled } = await settleSupplyBuses(profile.id, await readStackAcresClockOffset(profile.id), now);
   // 500, not 503: resending would find the bus already gone.
   if (unpaid) throw new StackAcresRequestError(PAYOUT_OWED, 500);
-  return { ...(await view(await ensureProfile(token), now)), busSettled };
+  return { ...(await viewAfresh(token, now)), busSettled };
 }
 
 export async function claimStackAcresFarmBoard(
@@ -6477,7 +6499,7 @@ export async function claimStackAcresFarmBoard(
   }
   if (claim.unpaid) throw new StackAcresRequestError(PAYOUT_OWED, 500);
   return {
-    ...(await view(await ensureProfile(token), now)),
+    ...(await viewAfresh(token, now)),
     farmBoardClaim: { gold: claim.entry.goldReward, influence: claim.entry.influenceReward },
   };
 }
@@ -6566,7 +6588,7 @@ export async function sellStackAcresItem(
   try {
     await payStackAcresSale(receipt, profile.id);
     return {
-      ...(await view(await ensureProfile(token), now)),
+      ...(await viewAfresh(token, now)),
       sold: { item, quantity: receipt.quantity, gold: receipt.gross, net: receipt.net },
     };
   } catch (error) {
@@ -6957,7 +6979,7 @@ export async function buyStackAcresSeed(
     landed: async () => ((await readStackAcresSeedStock(profile.id))[crop] ?? 0) > held,
   });
 
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /**
@@ -7222,7 +7244,7 @@ export function toStackAcresErrorResponse(error: unknown): NextResponse {
 export async function settleStackAcresRent(token: string, now = new Date()): Promise<StackAcresView & { rentPaid: number }> {
   const profile = await ensureProfile(token);
   const rentPaid = await settleCityRent(profile.id, now);
-  return { ...(await view(await ensureProfile(token), now)), rentPaid };
+  return { ...(await viewAfresh(token, now)), rentPaid };
 }
 
 export async function buyStackAcresHome(token: string, home: string, now = new Date()): Promise<StackAcresView> {
@@ -7230,7 +7252,7 @@ export async function buyStackAcresHome(token: string, home: string, now = new D
   const profile = await ensureProfile(token);
   const result = await purchaseCityHome(profile.id, home, now);
   if (result !== "bought") throw new StackAcresRequestError(HOME_BLOCKS[result], 409);
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Materials leave first, then Gold, then the stage moves, guarded on the stage it was at. */
@@ -7275,7 +7297,7 @@ export async function repairStackAcresInstitution(token: string, institutionInpu
     landed: () => confirmRevivalStage(profile.id, institution, next.number),
     giveBack: refundMaterials,
   });
-  return view(await ensureProfile(token), now);
+  return viewAfresh(token, now);
 }
 
 /** Whether `institution` has reached `stage`, read up to twice, or null when neither read answered. */

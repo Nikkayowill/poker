@@ -9,6 +9,7 @@ import { storePerson } from "@/lib/stackacres-td/store-cast";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { __resetStackAcresGroceryForTest, readGrocery } from "./stackacres-grocery-store";
 import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
+import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { __resetStackAcresLoungeForTest, readLounge } from "./stackacres-lounge-store";
 import { __resetStackAcresRestaurantForTest, readRestaurant } from "./stackacres-restaurant-store";
 import { __resetStackAcresSeedStockForTest, readStackAcresSeedStock } from "./stackacres-seed-store";
@@ -35,7 +36,8 @@ import {
 
 /**
  * A database write can land and its answer still be lost on the way back. Refunding then hands the thing out free,
- * so every farm purchase is run both ways: the save fails, and the save lands without saying so.
+ * so every farm purchase is run both ways: the save fails, and the save lands without saying so. A third run has
+ * the farm fail to read back afterwards, which must not let a resend buy it again.
  */
 const broken = vi.hoisted(() => ({ write: null as string | null, lands: false, after: 0 }));
 
@@ -208,6 +210,7 @@ async function normally(purchase: Purchase) {
 beforeEach(() => {
   Object.assign(broken, { write: null, after: 0 });
   __resetStackAcresForTest();
+  __resetStackAcresIntentsForTest();
   __resetStackAcresSeedStockForTest();
   __resetStackAcresHuntForTest();
   __resetStackAcresLoungeForTest();
@@ -225,6 +228,21 @@ describe.each(Object.entries(PURCHASES))("buying %s", (_name, purchase) => {
     Object.assign(broken, { write: purchase.write, lands: true });
     await purchase.buy(token, id);
     expect(broken.write).toBeNull();
+    expect((await purchase.held(id)) - held).toBe(gained);
+    expect(purse - (await gold(token))).toBe(purchase.price?.(id) ?? price);
+  });
+
+  it("is bought once when the farm can't be read back, however often it is sent", async () => {
+    const { price, gained } = await normally(purchase);
+    const { token, id } = await ready(purchase);
+    const [purse, held] = [await gold(token), await purchase.held(id)];
+    const key = randomUUID();
+    const send = () => farm.runStackAcresAction(token, key, "buy", () => purchase.buy(token, id) as ReturnType<typeof farm.buyStackAcresFeed>, NOON);
+    // Only the full read at the end of an action asks for the museum.
+    Object.assign(broken, { write: "readStackAcresMuseum", lands: false });
+    await expect(send()).rejects.toMatchObject({ status: 503 });
+    await send();
+    await send();
     expect((await purchase.held(id)) - held).toBe(gained);
     expect(purse - (await gold(token))).toBe(purchase.price?.(id) ?? price);
   });

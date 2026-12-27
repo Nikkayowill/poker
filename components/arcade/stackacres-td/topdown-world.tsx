@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import type { FishingDepth } from "@/lib/stackacres/fishing";
+import { BELT_TOOLS, WATER_TOOLS } from "@/lib/stackacres/toolbelt";
 import { FishingSetup } from "./fishing-setup";
 import { liveCareStreak } from "@/lib/stackacres/barn";
 import { isLivestock } from "@/lib/stackacres/catalogue";
@@ -527,6 +528,15 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     propsRef.current.onCancel();
   }, [endHunt]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
+  const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
+  const aimCast = useCallback((push: Point | null) => {
+    if (!push) return;
+    sceneRef.current?.setCastSide(push.x ? (push.x < 0 ? "left" : "right") : (push.y < 0 ? "up" : "down"));
+  }, []);
+  const onTackleKey = useCallback((slot: number) => {
+    const gear = WATER_TOOLS[slot - BELT_TOOLS.length - 1];
+    if (gear && sceneRef.current?.canChangeTackle()) propsRef.current.onPickGear(gear);
+  }, []);
   const onStick = useCallback((push: Point | null) => {
     if (aimRef.current) aimRef.current.setPush(push);
     else sceneRef.current?.setStick(push);
@@ -663,7 +673,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onSide={(side) => sceneRef.current?.setCastSide(side)}
           onHeight={(height) => sceneRef.current?.setCastPanelHeight(height)}
           onCast={onUseHeld}
-          onAbort={() => sceneRef.current?.abortCharge()}
+          onAbort={abortCast}
           gear={fishingGear ?? "rod"}
           depth={depth}
           run={props.fishingRun}
@@ -675,15 +685,22 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         />
       )}
       <StackAcresJoystick onStick={onStick} hidden={castLocked || aiming} />
-      <StackAcresDesktopControls onStick={onStick} onUseHeld={onUseHeld} onToolKey={onToolKey} onCancel={cancel} hidden={castLocked} />
-      <StackAcresUseKey
+      <StackAcresDesktopControls
+        onStick={choosingGear ? aimCast : onStick}
+        onUseHeld={onUseHeld}
+        onAbortUse={choosingGear ? abortCast : undefined}
+        onToolKey={choosingGear ? onTackleKey : onToolKey}
+        onCancel={cancel}
+        hidden={castLocked && !choosingGear}
+      />
+      {!choosingGear && <StackAcresUseKey
         onHeld={onUseHeld}
         label={props.useKeyLabel}
         word={props.useKeyWord}
         icon={props.useKeyIcon}
         idle={props.useKeyIdle && !hunting}
         hidden={castLocked || aiming}
-      />
+      />}
     </>
   );
 }

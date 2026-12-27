@@ -79,7 +79,124 @@
 .sa-field:has(.sa-world.is-casting) > :not(.sa-world, .sa-cast-gear, .sa-trip-panel),
 .sa-field:has(.sa-world.is-casting) ~ * { visibility: hidden; }
 
-.sa-cast-gear, .sa-catch-card {
+/* The two thumb keys sit in the same places as the farm kit and Smart Action.
+   Keep the space between them and the exit transparent to casts on the map. */
+.sa-cast-gear {
+  position: absolute;
+  inset-inline: var(--hud-left) var(--hud-right);
+  bottom: var(--hud-bottom);
+  z-index: 25;
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  font: 700 14px/1.15 var(--sa-font);
+}
+.sa-cast-gear > * { pointer-events: auto; }
+.sa-shell .sa-cast-gear :is(.sa-kit-key, .sa-use-key) {
+  position: relative;
+  inset: auto;
+  flex: none;
+  touch-action: none;
+}
+.sa-cast-note {
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  margin-right: auto;
+  padding-right: 13px;
+  background: #112435e8;
+  color: #fff2cb;
+  border-radius: 9px;
+  box-shadow: inset 0 0 0 1px #ffffff30, 0 2px 0 #1b152859;
+}
+.sa-cast-note button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.sa-cast-note span { display: block; color: #a9e2d9; font-size: 13px; }
+.sa-cast-gear:has(.sa-tackle[open]) > :not(dialog),
+.sa-world:has(.is-charging) ~ .sa-cast-gear > :is(.sa-cast-note, .sa-kit-key) { visibility: hidden; }
+.sa-world:has(.is-charging) ~ .sa-cast-gear .sa-use-key { opacity: .45; }
+
+.sa-tackle {
+  position: fixed;
+  inset: auto var(--hud-right) var(--kit-rise) auto;
+  margin: 0;
+  width: min(350px, 100vw - var(--hud-left) - var(--hud-right));
+  max-width: none;
+  max-height: calc(100dvh - var(--kit-rise) - var(--hud-top));
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 3px 6px 6px;
+  border: 10px solid transparent;
+  border-image: url("/stackacres-td/ui/mui/plate-panel.png") 10 fill / 10px stretch;
+  background: none;
+  color: var(--kit-ink);
+  image-rendering: pixelated;
+  font: 700 14px/1.2 var(--sa-font);
+}
+.sa-tackle[open] { display: grid; gap: 6px; }
+.sa-tackle::backdrop { background: #08172540; }
+.sa-tackle :is(header, footer, [role="group"], header span, button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+.sa-tackle header strong { margin-right: auto; font: 700 18px/1 var(--sa-font-pixel); }
+.sa-tackle header span { font-size: 12px; }
+.sa-tackle :is(button, select) {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 4px;
+  color: inherit;
+  background: #fff3cf;
+  border: 1px solid #aa7852;
+  box-shadow: 0 2px 0 #945c49;
+  border-radius: 5px;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sa-tackle button:disabled { opacity: .6; cursor: default; }
+.sa-tackle header button { flex: none; padding-inline: 12px; }
+.sa-tackle button[aria-pressed=true], .sa-tackle header button {
+  background: #235951;
+  color: #fff2cb;
+  border-color: #153636;
+  box-shadow: 0 2px 0 #183940;
+}
+.sa-tackle .sa-mui { zoom: .75; }
+.sa-tackle .sa-water-reading {
+  display: grid;
+  gap: 2px;
+  padding: 5px 2px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.sa-tackle .sa-water-reading strong { font-size: 14px; color: #1d514d; }
+@media (max-height: 390px) {
+  .sa-tackle { inset: 0 var(--hud-right) 0 auto; margin-block: auto; max-height: calc(100dvh - var(--hud-top) - var(--hud-bottom)); }
+}
+@media (max-width: 360px) {
+  .sa-cast-note { font-size: 12px; padding-right: 6px; }
+  .sa-cast-note span, .sa-tackle header span { font-size: 11px; }
+  .sa-tackle { font-size: 13px; padding-inline: 2px; }
+  .sa-tackle header strong { font-size: 16px; }
+}
+
+.sa-catch-card {
   box-sizing: border-box;
   position: absolute;
   z-index: 25;
@@ -94,36 +211,17 @@
   box-shadow: inset 0 0 0 2px #edb873, inset 0 0 0 4px #654136, 0 4px 0 #1a1429a8;
   text-shadow: none;
 }
-.sa-cast-gear {
-  width: min(744px, 100% - var(--hud-left) - var(--hud-right));
-  inset-inline: var(--hud-left) var(--hud-right);
-  margin-inline: auto;
-  bottom: var(--hud-bottom);
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 152px;
-  grid-template-areas: "heading heading heading" "gear depth action" "reading reading action";
-  touch-action: manipulation;
-  user-select: none;
-  -webkit-touch-callout: none;
-}
-.sa-cast-gear header, .sa-catch-card header, .sa-catch-score, .sa-catch-card footer,
-.sa-cast-gear [role="group"], .sa-cast-gear header span, .sa-cast-actions {
+.sa-catch-card header, .sa-catch-score, .sa-catch-card footer {
   display: flex;
   gap: 6px;
   align-items: center;
 }
-.sa-cast-gear header { grid-area: heading; }
-.sa-cast-gear header strong, .sa-catch-card header strong {
+.sa-catch-card header strong {
   font: 700 21px/1 var(--sa-font-pixel);
   letter-spacing: .03em;
   color: #ffdc90;
 }
-.sa-cast-gear header span { margin-right: auto; font-size: 13px; color: #c4e9e1; }
-.sa-cast-gear header strong:first-child { margin-inline: 3px 6px; }
-.sa-tackle { grid-area: gear; }
-.sa-depths { grid-area: depth; }
-.sa-cast-actions { grid-area: action; flex-direction: column; align-items: stretch; }
-.sa-cast-actions > div { justify-content: center; }
-.sa-cast-gear button, .sa-catch-card button, .sa-fish-retry {
+.sa-catch-card button, .sa-fish-retry {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -142,31 +240,11 @@
   white-space: nowrap;
   touch-action: manipulation;
 }
-.sa-cast-gear header button { flex: none; min-width: 36px; min-height: 35px; padding: 0 8px; font-size: 13px; }
-.sa-cast-gear header button:last-child { background: transparent; border-color: transparent; box-shadow: none; }
-.sa-cast-gear button[aria-pressed=true] {
-  color: #242237;
-  background: linear-gradient(#ffe5a0,#f2b75c);
-  border-color: #ffe6a4;
-  box-shadow: inset 0 -3px 0 #c67b3f, 0 2px 0 #0d1d2f;
-}
-.sa-cast-gear button:disabled { opacity: .55; cursor: default; }
 .sa-cast-gear button:focus-visible, .sa-catch-card button:focus-visible, .sa-trip-panel button:focus-visible {
   outline: 3px solid #97ffdf;
   outline-offset: 1px;
 }
-.sa-cast-gear .sa-mui { zoom: .78; }
-.sa-water-reading {
-  grid-area: reading;
-  display: grid;
-  align-content: center;
-  gap: 2px;
-  padding: 2px 6px;
-  font-size: 13px;
-  color: #bdd8e1;
-}
-.sa-water-reading strong { color: #8dedce; font-size: 14px; }
-.sa-cast-gear .sa-cast-trigger, .sa-catch-card .sa-fish-recast, .sa-fish-retry {
+.sa-catch-card .sa-fish-recast, .sa-fish-retry {
   min-height: 44px;
   color: #fbffe9;
   background: linear-gradient(#178673, #106253);
@@ -175,39 +253,7 @@
   font-size: 16px;
   text-shadow: 0 1px 1px #073532;
 }
-.sa-cast-gear .sa-cast-trigger { touch-action: none; -webkit-user-select: none; }
-.sa-cast-gear button:active, .sa-catch-card button:active { transform: translateY(1px); }
-.sa-world:has(.is-charging) ~ .sa-cast-gear { opacity: .38; }
-.sa-world:has(.is-charging) ~ .sa-cast-gear button:not(.sa-cast-trigger) { pointer-events: none; }
-@media (max-width: 730px) and (orientation: landscape), (max-height: 410px) {
-  .sa-cast-gear { gap: 5px; padding: 6px 9px 9px; grid-template-columns: 1fr 1fr 132px; }
-  .sa-cast-gear [role="group"] { gap: 3px; }
-  .sa-cast-gear [role="group"] button { font-size: 12px; padding: 0 2px; min-height: 39px; }
-  .sa-water-reading { font-size: 12px; }
-  .sa-cast-gear header button { min-height: 32px; }
-}
-@media (max-width: 766px) and (orientation: landscape) {
-  .sa-cast-gear .sa-mui, .sa-cast-gear .sa-tackle .sa-asset-icon, .sa-cast-gear .sa-depths svg { display: none; }
-}
-@media (orientation: portrait) and (max-width: 770px), (max-width: 559px) {
-  .sa-cast-gear {
-    width: min(410px, 100% - var(--hud-left) - var(--hud-right));
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "heading" "gear" "depth" "reading" "action";
-  }
-  .sa-cast-actions { flex-direction: row; }
-  .sa-cast-actions > div { flex: 0 0 44%; }
-  .sa-cast-gear header { gap: 3px; }
-  .sa-cast-gear header strong:first-child { font-size: 19px; margin-right: auto; }
-  .sa-cast-gear header span { display: none; }
-  .sa-cast-gear [role="group"] button { font-size: 13px; }
-  .sa-cast-gear header button { padding-inline: 6px; }
-  .sa-cast-gear { max-height: 54dvh; overflow: auto; touch-action: pan-y; }
-}
-@media (max-width: 359px) {
-  .sa-cast-gear .sa-mui { display: none; }
-  .sa-cast-gear header button svg:not(:only-child), .sa-cast-gear .sa-depths svg { display: none; }
-}
+.sa-catch-card button:active { transform: translateY(1px); }
 .sa-cast-meter {
   position: absolute;
   z-index: 6;

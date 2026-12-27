@@ -66,7 +66,7 @@ import type { FishingDepth } from "@/lib/stackacres/fishing";
 import { northRodPixels, northRodPose } from "@/lib/stackacres-td/north-rod";
 import { castNetTexture } from "./cast-net";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
-import { castFrame, castLane, castOptions, directions, fishingWater, landingAt, type CastOptions, type Landing } from "@/lib/stackacres-td/cast-water";
+import { castFrame, castLane, castOptions, castToward, directions, fishingWater, landingAt, type CastOptions, type Landing } from "@/lib/stackacres-td/cast-water";
 import { CITY_BANKS, type FishingBank } from "@/lib/stackacres-td/city-fishing";
 import { nearestShoreSpot, shoreAt, type Shore } from "@/lib/stackacres-td/shore-casting";
 import {
@@ -2241,8 +2241,12 @@ export class TopdownScene extends Phaser.Scene {
     } catch {
       // Some pointer ids cannot be captured (a mouse leaving the window mid-drag). The drag still works.
     }
-    this.touches.set(event.pointerId, this.hostPoint(event));
+    const point = this.hostPoint(event);
+    this.touches.set(event.pointerId, point);
     if (this.cast?.phase === "aim") {
+      const run = this.cast;
+      const side = castToward(this.castWater, this.pos, this.cssToMap(point.x, point.y), directions(run.options, run.gear));
+      if (side && side !== run.side) this.setCastSide(side);
       this.startCharge();
       return;
     }
@@ -2313,6 +2317,11 @@ export class TopdownScene extends Phaser.Scene {
 
   cancel(): void {
     if (!this.booted || this.travelling) return;
+    if (this.cast?.phase === "aim") {
+      if (this.cast.chargeFrom != null) this.abortCharge();
+      else this.cancelAim();
+      return;
+    }
     if (this.cast) {
       this.cancelCast();
       return;
@@ -4110,6 +4119,10 @@ export class TopdownScene extends Phaser.Scene {
     this.equipCast(run);
     this.markTarget(run);
     this.callbacks.onChoosingGear(this.castOut(run));
+  }
+
+  canChangeTackle(): boolean {
+    return this.cast?.phase === "aim" && this.cast.chargeFrom == null;
   }
 
   setCastSide(side: CastSide): void {

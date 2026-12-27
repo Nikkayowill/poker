@@ -6,7 +6,9 @@ An exception to the no new gameplay rule, asked for by Kayo on 27 December 2026.
 
 - Twenty fish in two waters: eleven in the Homestead lake, nine in the City harbour. Four rarities. Some only bite
   by day or by night. The list is `lib/stackacres/fishing.ts`.
-- Pick Rod or Cast net while aiming, or open the bag by water. The keyboard shortcuts are 8 and 9. Pick a depth and, if available, toggle radish bait. At the Homestead dock, the farmer starts facing north. The arrows show directions with room for the selected tool. Choose one, then hold the cast button or the water. Watch the landing ring move outward. Release near the end of the first sweep for distance. The meter takes a second to fill, then comes back down.
+- The dock starts facing north. Hold on the water to aim and charge, then release to cast. On touchscreens, the usual Smart Action key casts in the chosen direction. On desktop, movement keys aim and holding Use charges the cast. Escape leaves aiming.
+- Open the bag beside Cast to change rod, net, bait, direction or depth. On desktop the bag sits alone in the lower right. The default shortcuts for rod and net are 8 and 9. The kit lists directions with room for that tool and tells you which fish feed at that depth.
+- Watch the landing ring move outward. Release near the end of the first sweep for distance. The meter takes a second to fill, then comes back down.
 - The rod uses a hook and a moving depth band. Hold to lift it and release to let it fall. Follow the fish until the tube fills.
 - The net opens in flight. Hold to lift, then release when the mesh turns gold. Make two to five pulls depending on rarity. A miss costs a second.
 - The catch card stays open to show size, records and points. Choose Done, tap the map or select Cast again. An escape ends the streak and offers a retry. The personal best is local to the save on this device.
@@ -16,12 +18,12 @@ An exception to the no new gameplay rule, asked for by Kayo on 27 December 2026.
 
 The renderer draws the Homestead dock over pond tiles. The fishing mask removes those tiles before looking for any shore or landing. The City map already excludes its pier. At aim time the game checks the entire tool footprint, including the float bob and the bite dip, against open water and moored boats. A place too small for the net can still fit a rod. A blocked direction has no throw.
 
-The landing ring and splash use the same list of clear positions. A full north throw from the dock reaches the farthest valid point along the centre of the throw. The camera accounts for the actual height of the tackle panel. Check the near and far ends of the power bar with both tools in portrait and landscape.
+The landing ring and splash use the same list of clear positions. A full north throw from the dock reaches the farthest valid point along the centre of the throw. The camera accounts for the actual height of the bottom controls. Check the near and far ends of the power bar with both tools in portrait and landscape.
 
 ## Plan an outing
 
 - Watch the water on approach. Rising fish feed at the surface, diving gulls mark midwater schools and clouds of silt point to bottom feeders. Select that depth and release the cast in the blue window for a faster bite, wider capture zone and 75 extra base points. For a rare fish, consider casting farther instead.
-- Open **Trips & records** while aiming. Start a personal derby for the next three normal fights. Size and accuracy score, with a rotating farm-day bonus. Escapes use a turn. Coming back another day preserves the rule of an unfinished derby.
+- Open **Trips** in the fishing kit. Start a personal derby for the next three normal fights. Size and accuracy score, with a rotating farm-day bonus. Escapes use a turn. Coming back another day preserves the rule of an unfinished derby.
 - Log three species in one water to track a named fish there. Release in the gold window. Old Ironback dives and Blue Lantern rises. A first tag records the season and day. Return with the other tool to earn a second accuracy record.
 - Land five species across both waters to inherit Jonah’s cane rod. It automatically widens the rod band. Old entries count.
 - At the City pier, select **Skiff** to sail between two survey sites on a chart. The flats hold rock crab and the reef holds lobster. Leave a pot for 37.5 real seconds. It keeps soaking ashore. Return and pull when the marker crosses gold. A missed pull loses a section of line.

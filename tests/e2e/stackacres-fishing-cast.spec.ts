@@ -119,10 +119,12 @@ async function castFromDock(page: Page, holdMs = 600, net = false) {
   await aimFromDock(page);
   if (net) {
     const panel = page.locator(".sa-cast-gear");
+    await panel.getByRole("button", { name: "Fishing kit" }).tap();
     await panel.getByRole("button", { name: "Cast net" }).click();
     await panel.getByRole("button", { name: "Bottom" }).click();
     await expect(panel.getByRole("button", { name: "Cast net" })).toHaveAttribute("aria-pressed", "true");
-    const box = await panel.boundingBox();
+    const box = await panel.getByRole("dialog", { name: "Fishing kit" }).boundingBox();
+    await panel.getByRole("button", { name: "Done" }).tap();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(LANDSCAPE_PHONE.width);
   }
@@ -331,6 +333,7 @@ test("switching at the dock throws an open net and keeps it selected for a retry
     await page.evaluate((key) => (window as unknown as Handle).__stackacres.game.scene.getScene(key)?.giveUp(), GAUGE_SCENE_KEY);
     await page.locator(".sa-fish-retry").click();
     const panel = page.locator(".sa-cast-gear");
+    await panel.getByRole("button", { name: "Fishing kit" }).tap();
     await expect(panel.getByRole("button", { name: "Cast net" })).toHaveAttribute("aria-pressed", "true");
     await expect(panel.getByRole("button", { name: "Bottom" })).toHaveAttribute("aria-pressed", "true");
     await panel.getByRole("button", { name: "Rod" }).click();
@@ -346,9 +349,18 @@ test("a derby starts from the dock without charging a cast, and Back releases th
   try {
     await aimFromDock(page);
     const setup = page.locator(".sa-cast-gear");
-    await expect(setup.getByRole("button", { name: "Cast North" })).toHaveAttribute("aria-pressed", "true");
-    await setup.getByRole("button", { name: "Cast East" }).click();
-    await expect(setup.getByRole("button", { name: "Cast East" })).toHaveAttribute("aria-pressed", "true");
+    await expect(setup.getByRole("button")).toHaveCount(3);
+    await expect(setup.getByRole("button", { name: "Cast net" })).toBeHidden();
+    await page.keyboard.press("KeyD");
+    await expect(setup.getByRole("status")).toContainText("East");
+    await page.keyboard.press("KeyW");
+    await setup.getByRole("button", { name: "Fishing kit" }).tap();
+    const direction = setup.getByRole("combobox", { name: "Cast direction" });
+    await expect(direction).toHaveValue("up");
+    await direction.selectOption("right");
+    await expect(direction).toHaveValue("right");
+    await page.keyboard.press("KeyE");
+    await expect(page.locator(".sa-cast-meter.is-charging")).toHaveCount(0);
     await setup.getByRole("button", { name: "Trips & records" }).click();
     const trips = page.getByRole("dialog", { name: "Fishing trips" });
     const bounds = await trips.boundingBox();
@@ -371,7 +383,9 @@ test("hold to cast shows the meter and releases a north-facing net beyond the do
   try {
     await aimFromDock(page);
     const panel = page.locator(".sa-cast-gear");
+    await panel.getByRole("button", { name: "Fishing kit" }).tap();
     await panel.getByRole("button", { name: "Cast net" }).click();
+    await panel.getByRole("button", { name: "Done" }).tap();
     const trigger = panel.getByRole("button", { name: "Hold to cast" });
     await trigger.hover();
     await page.mouse.down();

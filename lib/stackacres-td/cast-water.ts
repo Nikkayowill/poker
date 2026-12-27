@@ -113,6 +113,16 @@ export function directions(options: CastOptions, gear: FishingGear): CastSide[] 
   return (Object.keys(options) as CastSide[]).filter((side) => options[side]?.[gear].length);
 }
 
+/** A press on open water picks a bearing. Distance still comes from the
+ * power meter and every landing must come from an existing clear lane. */
+export function castToward(water: Water, from: Point, at: Point, available: readonly CastSide[]): CastSide | null {
+  if (available.length < 2 || !water.tiles.has(tileKey(Math.floor(at.x / water.tile), Math.floor(at.y / water.tile)))) return null;
+  const dx = at.x - from.x;
+  const dy = at.y - from.y;
+  const side = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? "left" : "right") : (dy < 0 ? "up" : "down");
+  return available.includes(side) ? side : null;
+}
+
 /** Frame the complete throw between the power meter and the measured tackle
  * panel. Zoom is in canvas pixels per world unit, insets in CSS pixels. */
 export function castFrame(feet: number, lane: Landing[], height: number, cssHeight: number, panel: number, zoom: number) {

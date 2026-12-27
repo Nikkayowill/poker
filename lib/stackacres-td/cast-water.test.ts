@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import home from "../../public/stackacres-td/areas/homestead/area.json";
 import city from "../../public/stackacres-td/areas/city/area.json";
 import { WATER_TOOLS } from "../stackacres/toolbelt";
-import { castFrame, castLane, castOptions, clearLanding, directions, fishingWater, landingAt } from "./cast-water";
+import { castFrame, castLane, castOptions, castToward, clearLanding, directions, fishingWater, landingAt } from "./cast-water";
 import { CITY_BANKS } from "./city-fishing";
 import { HOMESTEAD_DOCK, HOMESTEAD_DOCK_END } from "./field";
 import { CAST_SIDES, castAnims, clearOfBoats } from "./fishing-cast";
@@ -40,6 +40,20 @@ describe("casting on the shipped maps", () => {
         expect(screen(at.y)).toBeLessThan(height - panel);
       }
     }
+  });
+
+  it.each(WATER_TOOLS)("aims the %s by pressing water and ignores planks and unavailable bearings", (gear) => {
+    const from = { x: 400, y: 92 };
+    const options = castOptions(lake, from, "up", null);
+    const sides = directions(options, gear);
+    expect(sides).toEqual(expect.arrayContaining(["up", "left", "right"]));
+    for (const side of sides) {
+      const water = landingAt(options[side]![gear], 1)!.spot;
+      expect(castToward(lake, from, water, sides)).toBe(side);
+      expect(castToward(lake, from, water, sides.filter(s => s !== side))).toBeNull();
+    }
+    expect(castToward(lake, from, { x: 390, y: 92 }, sides)).toBeNull();
+    expect(castToward(lake, from, { x: 400, y: 32 }, ["up"])).toBeNull();
   });
 
   it("has distinct north-facing throw, wait, fight and reel frames", () => {

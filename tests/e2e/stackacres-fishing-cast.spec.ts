@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
+import { fishFrame } from "../../lib/stackacres-td/fish-catch";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 /**
@@ -300,7 +301,7 @@ test("a landed fish jumps into his hands and is held up, losing one snaps the ro
     expect(held.anim).toBe("hold_down");
     expect(
       await page.evaluate(() => String((window as unknown as Handle).__stackacres.scene.cast?.fish?.frame.name)),
-    ).toBe("1");
+    ).toBe(String(fishFrame("trout")));
 
     // A tap puts it away and hands him back.
     await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setUseHeld(true));

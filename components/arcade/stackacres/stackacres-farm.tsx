@@ -143,7 +143,7 @@ import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
-import { machineItemLabel, machineItemNoun, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, type MachineItemId, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, isFishingNight, rollBite, type Bite } from "@/lib/stackacres/fishing";
 import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
 import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";

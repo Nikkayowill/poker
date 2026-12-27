@@ -117,6 +117,21 @@ interface Minnow {
   readonly phase: number;
 }
 
+function queueFishingArt(scene: Phaser.Scene): boolean {
+  let queued = false;
+  for (const [key, file] of [["sa-fish", "fish"], ["sa-water", "water"]] as const) {
+    if (scene.textures.exists(key)) continue;
+    scene.load.atlas(key, `${ART}/${file}.png`, `${ART}/${file}.json`);
+    queued = true;
+  }
+  return queued;
+}
+
+/** Fetches the fight's pictures while the float is still settling, so the water comes up the moment something bites. */
+export function warmFishingArt(scene: Phaser.Scene): void {
+  if (queueFishingArt(scene)) scene.load.start();
+}
+
 export class FishingGaugeScene extends Phaser.Scene {
   private readonly options: FishingGaugeSceneOptions;
   private callbacks: FishingGaugeSceneCallbacks;
@@ -127,6 +142,8 @@ export class FishingGaugeScene extends Phaser.Scene {
   /** Set the moment the fight resolves: `update` stops stepping it, while the outcome plays. */
   private outcome: "landed" | "escaped" | null = null;
   private closing = false;
+  /** Given up before its pictures were in. */
+  private abandoned = false;
   /** The water is up and the fight is on. */
   private started = false;
 
@@ -214,8 +231,7 @@ export class FishingGaugeScene extends Phaser.Scene {
   }
 
   preload(): void {
-    if (!this.textures.exists("sa-fish")) this.load.atlas("sa-fish", `${ART}/fish.png`, `${ART}/fish.json`);
-    if (!this.textures.exists("sa-water")) this.load.atlas("sa-water", `${ART}/water.png`, `${ART}/water.json`);
+    queueFishingArt(this);
   }
 
   create(): void {
@@ -226,6 +242,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     underwaterStart();
 
     const begin = (): void => {
+      if (this.closing) return;
       this.started = true;
       this.callbacks.onCovered?.(true);
     };
@@ -233,6 +250,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     if (this.options.reducedMotion) {
       camera.fadeIn(200, 8, 24, 48);
       this.time.delayedCall(200, begin);
+      if (this.abandoned) this.giveUp();
       return;
     }
     this.sky.setAlpha(0);
@@ -241,6 +259,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.tweens.add({ targets: camera, scrollY: 0, duration: RISE_MS, ease: "Cubic.easeOut", onComplete: begin });
     this.tweens.add({ targets: this.sky, alpha: 1, delay: RISE_MS * 0.55, duration: RISE_MS * 0.4 });
     this.tweens.add({ targets: this.hud, alpha: 1, delay: RISE_MS * 0.8, duration: 220 });
+    if (this.abandoned) this.giveUp();
   }
 
   // ------------------------------------------------------------------ building
@@ -541,11 +560,11 @@ export class FishingGaugeScene extends Phaser.Scene {
     const starsW = FISH_RARITIES.length * 9;
     const plateW = Math.round(Math.max(name.displayWidth, starsW) + 12);
     const nameH = Math.round(name.displayHeight);
-    this.plate(g, x, y, plateW, nameH + 15);
+    this.plate(g, x, y, plateW, nameH + 17);
     name.setPosition(x + 6, y + 3);
     this.hud.add([g, name]);
     for (let i = 0; i < FISH_RARITIES.length; i += 1) {
-      const star = this.keep(this.add.image(x + 6 + i * 9, y + nameH + 2, "sa-water", i < rarityStars(def.rarity) ? "star" : "star_off").setOrigin(0, 0));
+      const star = this.keep(this.add.image(x + 6 + i * 9, y + nameH + 4, "sa-water", i < rarityStars(def.rarity) ? "star" : "star_off").setOrigin(0, 0));
       this.hud.add(star);
     }
 
@@ -1060,6 +1079,10 @@ export class FishingGaugeScene extends Phaser.Scene {
    */
   giveUp(): void {
     if (this.outcome) return;
+    if (!this.banner) {
+      this.abandoned = true;
+      return;
+    }
     this.state = { ...this.state, phase: "escaped", progress: 0 };
     this.resolve("escaped");
   }

@@ -243,7 +243,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onWorkshopTap: () => p().onWorkshopTap(),
           onWellTap: (at) => p().onWellTap(at),
           onDockTap: (at, cast) => p().onDockTap(at, cast),
-          onCastOut: (cast) => p().onCastOut(cast),
+          onCastOut: (cast) => {
+            p().onCastOut(cast);
+            void import("../stackacres/fishing-gauge-scene")
+              .then(({ warmFishingArt }) => sceneRef.current && warmFishingArt(sceneRef.current))
+              .catch(() => {});
+          },
           onThicketTap: (at) => p().onThicketTap(at),
           onTreeTap: (nodeId, at) => p().onTreeTap(nodeId, at),
           maySwing: (at) => p().maySwing(at),

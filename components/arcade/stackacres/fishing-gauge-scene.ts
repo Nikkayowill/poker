@@ -176,11 +176,6 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.state = createFishingGaugeState(options.species, options.random ?? Math.random, options.fishingLevel ?? 0);
   }
 
-  /** Lets the shell swap handlers without rebuilding the scene. */
-  setCallbacks(callbacks: FishingGaugeSceneCallbacks): void {
-    this.callbacks = callbacks;
-  }
-
   create(): void {
     const px = this.options.dpr;
     this.scale1 = px;
@@ -500,16 +495,6 @@ export class FishingGaugeScene extends Phaser.Scene {
     if (this.resolved) return;
     this.state = { ...this.state, phase: "escaped", progress: 0 };
     this.resolve("escaped");
-  }
-
-  /** Press and release, exposed so the shell's own gesture layer or a test
-   *  can drive the bar without a real pointer. */
-  hold(): void {
-    if (!this.resolved) this.holding = true;
-  }
-
-  release(): void {
-    this.holding = false;
   }
 
   /**

@@ -1,14 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
 // Type-only, so neither Phaser nor the gauge scene lands in this file's
 // bundle: both are loaded at runtime by the effect below.
 import type * as PhaserNS from "phaser";
-import type { FishingGaugeScene } from "../stackacres/fishing-gauge-scene";
 import type { HuntScopeScene } from "./hunt-scope-scene";
-import type { StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresDesktopControls } from "./desktop-controls";
@@ -59,20 +56,16 @@ export function pickZoom(hostWidth: number, hostHeight: number, dpr: number): nu
   return Math.max(1, Math.min(across, down));
 }
 
-function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
-  return units.map((unit) => ({
-    id: unit.id,
-    stock: unit.stock,
-    state: unit.state,
-    progress: unit.progress,
-    permanent: unit.permanent,
-    soilSlot: unit.soilSlot,
-    housedIn: unit.housedIn,
-    mapTx: unit.mapTx,
-    mapTy: unit.mapTy,
-    away: unit.away,
-    seed: unit.seed,
-  }));
+type ScenePush = {
+  [K in keyof TopdownScene]: K extends `set${string}` ? K : never;
+}[keyof TopdownScene];
+
+/** Hands a prop to the scene whenever it changes. The boot effect hands over the first values. */
+function useScenePush<K extends ScenePush>(sceneRef: RefObject<TopdownScene | null>, method: K, value: Parameters<TopdownScene[K]>[0]): void {
+  useLayoutEffect(() => {
+    const scene = sceneRef.current;
+    if (scene) (scene[method] as (next: typeof value) => void).call(scene, value);
+  }, [sceneRef, method, value]);
 }
 
 export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
@@ -119,8 +112,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   /** The live game, held so a layer can be added over the map after boot --
    *  currently just the fishing gauge (see `startFishingGauge`). */
   const gameRef = useRef<PhaserNS.Game | null>(null);
-  /** The gauge scene while a fishing fight is up, else null. */
-  const gaugeRef = useRef<FishingGaugeScene | null>(null);
   /** The scope scene while a stalk is up, else null. */
   const scopeRef = useRef<HuntScopeScene | null>(null);
   /** The world has the farmer (a cast), so the stick and the Use key stand
@@ -142,50 +133,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   const propsRef = useRef(props);
   useLayoutEffect(() => {
     propsRef.current = props;
-  });
-
-  const sceneUnits = useMemo(() => toSceneUnits(units), [units]);
-  const latest = useRef({
-    sceneUnits,
-    soilTiles,
-    woodNodes,
-    stoneNodes,
-    forageNodes,
-    landObstacles,
-    fences,
-    sprinklers,
-    paths,
-    guardDogs,
-    ownsCat,
-    empireBuildings,
-    buildMode,
-    buildGhost,
-    grocery,
-    groceryGhost,
-    restaurant,
-    restaurantGhost,
-  });
-  useLayoutEffect(() => {
-    latest.current = {
-      sceneUnits,
-      soilTiles,
-      woodNodes,
-      stoneNodes,
-      forageNodes,
-      landObstacles,
-      fences,
-      sprinklers,
-      paths,
-      guardDogs,
-      ownsCat,
-      empireBuildings,
-      buildMode,
-      buildGhost,
-      grocery,
-      groceryGhost,
-      restaurant,
-      restaurantGhost,
-    };
   });
 
   useEffect(() => {
@@ -307,8 +254,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       sceneRef.current = scene;
       scene.setHostSize(host.clientWidth, host.clientHeight);
       scene.setZoom(first.zoom);
-      const now = latest.current;
-      scene.setUnits(now.sceneUnits);
+      const now = propsRef.current;
+      scene.setUnits(now.units);
       scene.setSoil(now.soilTiles);
       scene.setWoodNodes(now.woodNodes);
       scene.setStoneNodes(now.stoneNodes);
@@ -317,9 +264,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setFences(now.fences);
       scene.setSprinklers(now.sprinklers);
       scene.setPaths(now.paths);
-      scene.setChargeable(p().hoeChargeable);
-      scene.setSprinklerPreview(p().sprinklerPreview);
-      scene.setPets(now.guardDogs, now.ownsCat);
+      scene.setChargeable(now.hoeChargeable);
+      scene.setSprinklerPreview(now.sprinklerPreview);
+      scene.setPets(now.guardDogs, now.ownsCat ?? false);
       scene.setEmpireBuildings(now.empireBuildings);
       scene.setBuildMode(now.buildMode);
       scene.setBuildGhost(now.buildGhost);
@@ -327,17 +274,17 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setGroceryGhost(now.groceryGhost);
       scene.setRestaurant(now.restaurant);
       scene.setRestaurantGhost(now.restaurantGhost);
-      scene.setRodHeld(p().rodHeld);
-      scene.setSmartHighlight(p().smartLit);
-      scene.setMarketForSale(p().marketForSale);
-      scene.setRayLetter(p().rayLetter);
-      scene.setShelvesBare(p().shelvesBare);
-      scene.setRainy(p().rainy);
-      scene.setRainyDays(p().rainyDays);
-      scene.setRevival(p().revival);
-      scene.setHandHired(p().handHired);
-      scene.setGreenhouse(p().greenhouse);
-      scene.setGreenhouseGhost(p().greenhouseGhost);
+      scene.setRodHeld(now.rodHeld);
+      scene.setSmartHighlight(now.smartLit);
+      scene.setMarketForSale(now.marketForSale);
+      scene.setRayLetter(now.rayLetter);
+      scene.setShelvesBare(now.shelvesBare);
+      scene.setRainy(now.rainy);
+      scene.setRainyDays(now.rainyDays);
+      scene.setRevival(now.revival);
+      scene.setHandHired(now.handHired);
+      scene.setGreenhouse(now.greenhouse);
+      scene.setGreenhouseGhost(now.greenhouseGhost);
       scene.setClockSource(() => p().clockHour());
       scene.setDaySource(() => p().clockDay());
       scene.setFarmClock(() => p().farmNow());
@@ -362,10 +309,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       cancelled = true;
       observer?.disconnect();
       sceneRef.current = null;
-      // Destroying the game tears the gauge down with it (its own shutdown
-      // handler unbinds the host listeners), so there is nothing to close
-      // here -- only the handle to drop, before the game it points into goes.
-      gaugeRef.current = null;
       scopeRef.current = null;
       gameRef.current = null;
       game?.destroy(true);
@@ -383,18 +326,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       celebrateCascade: (unitIds) => sceneRef.current?.celebrate(unitIds),
       celebrateCrit: (unitId, multiplier) => sceneRef.current?.celebrateCrit(unitId, multiplier),
       handChores: (jobs) => sceneRef.current?.handChores(jobs),
-      walkToPerson: (name) => sceneRef.current?.walkToPerson(name) ?? null,
       startTalk: (name) => sceneRef.current?.startTalk(name) ?? false,
       floatAt: (at, text, tone) => sceneRef.current?.floatAt(at, text, tone),
       setTravelerUnlocks: (unlocked) => sceneRef.current?.setTravelerUnlocks(unlocked),
-      soilTiles: () => sceneRef.current?.soilTiles() ?? [],
-      setSoil: (tiles) => sceneRef.current?.setSoil(tiles),
-      placeSoilAt: (x, y) => sceneRef.current?.placeSoilAt(x, y) ?? false,
-      removeSoilAt: (x, y) => sceneRef.current?.removeSoilAt(x, y) ?? false,
-      previewSoilAt: (world) => sceneRef.current?.previewSoilAt(world),
-      tapAt: (clientX, clientY) => sceneRef.current?.tapAt(clientX, clientY),
       mapPin: () => sceneRef.current?.mapPin() ?? null,
-      currentPlace: () => sceneRef.current?.currentPlace() ?? "farmstead",
       enterKitchen: (state) => sceneRef.current?.enterKitchen(state),
       farmerTile: () => sceneRef.current?.farmerTile() ?? null,
       enterLounge: async () => {
@@ -402,10 +337,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         if (!scene) throw new Error("The world isn't ready.");
         await scene.enterLounge();
       },
-      fieldPointFor: (x, y) => sceneRef.current?.fieldPointFor(x, y) ?? null,
-      // A drag pans and a pinch zooms (scene.ts's free-camera section); these are the same moves without a gesture.
-      zoomBy: (factor) => sceneRef.current?.zoomBy(factor),
-      recenter: () => sceneRef.current?.recenter(),
       farmerAction: (action, impact) => sceneRef.current?.farmerAction(action, impact),
       rowImpact: (tiles, kind) => sceneRef.current?.rowImpact(tiles, kind),
       useFront: () => sceneRef.current?.useFront(),
@@ -441,7 +372,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             request.onClosed?.();
             return;
           }
-          gaugeRef.current = launchFishingGauge(
+          launchFishingGauge(
             game,
             {
               species: request.species,
@@ -454,10 +385,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             {
               onLanded: () => request.onLanded?.(),
               onEscaped: () => request.onEscaped?.(),
-              onClosed: () => {
-                gaugeRef.current = null;
-                request.onClosed?.();
-              },
+              onClosed: () => request.onClosed?.(),
             },
           );
         })();
@@ -568,130 +496,51 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     sceneRef.current?.setUseHeld(down);
   }, []);
 
-  useLayoutEffect(() => {
-    sceneRef.current?.setUnits(sceneUnits);
-  }, [sceneUnits]);
-
-  useLayoutEffect(() => {
-    sceneRef.current?.setSoil(soilTiles);
-  }, [soilTiles]);
-
-  useLayoutEffect(() => {
-    sceneRef.current?.setWoodNodes(woodNodes);
-  }, [woodNodes]);
-
-  useLayoutEffect(() => {
-    sceneRef.current?.setStoneNodes(stoneNodes);
-  }, [stoneNodes]);
-
-  useEffect(() => {
-    sceneRef.current?.setForageNodes(forageNodes);
-  }, [forageNodes]);
-
-  useEffect(() => {
-    sceneRef.current?.setLandObstacles(landObstacles);
-  }, [landObstacles]);
-
-  useEffect(() => {
-    sceneRef.current?.setFences(fences);
-  }, [fences]);
-
-  useEffect(() => {
-    sceneRef.current?.setSprinklers(sprinklers);
-  }, [sprinklers]);
-
-  useEffect(() => {
-    sceneRef.current?.setPaths(paths);
-  }, [paths]);
-
-  useEffect(() => {
-    sceneRef.current?.setChargeable(hoeChargeable);
-  }, [hoeChargeable]);
-
-  useEffect(() => {
-    sceneRef.current?.setWorkPreview(workPreview);
-  }, [workPreview]);
-
-  useEffect(() => {
-    sceneRef.current?.setSprinklerPreview(sprinklerPreview);
-  }, [sprinklerPreview]);
-
-  useEffect(() => {
-    sceneRef.current?.setPets(guardDogs, ownsCat);
-  }, [guardDogs, ownsCat]);
-
-  useEffect(() => {
-    sceneRef.current?.setEmpireBuildings(empireBuildings);
-  }, [empireBuildings]);
-
-  useLayoutEffect(() => {
-    sceneRef.current?.setBuildMode(buildMode);
-  }, [buildMode]);
-
-  useLayoutEffect(() => {
-    sceneRef.current?.setRodHeld(rodHeld);
-  }, [rodHeld]);
-
-  useEffect(() => {
-    sceneRef.current?.setSmartHighlight(smartLit);
-  }, [smartLit]);
-
-  useEffect(() => {
-    sceneRef.current?.setMarketForSale(marketForSale);
-  }, [marketForSale]);
-  useEffect(() => {
-    sceneRef.current?.setRayLetter(rayLetter);
-  }, [rayLetter]);
-  useEffect(() => {
-    sceneRef.current?.setShelvesBare(shelvesBare);
-  }, [shelvesBare]);
-  useEffect(() => {
-    sceneRef.current?.setMillRunning(millRunning);
-  }, [millRunning]);
-  useEffect(() => {
-    sceneRef.current?.setRainy(rainy);
-  }, [rainy]);
-  useEffect(() => {
-    sceneRef.current?.setRevival(revival);
-  }, [revival]);
-  // Keyed on the days themselves, so a fresh array with the same days does not replan anyone.
-  const rainyKey = rainyDays.join(",");
-  useEffect(() => {
-    sceneRef.current?.setRainyDays(rainyKey ? rainyKey.split(",").map(Number) : []);
-  }, [rainyKey]);
-  useEffect(() => {
-    sceneRef.current?.setHandHired(handHired);
-  }, [handHired]);
-  const greenhouseTx = greenhouse?.tx;
-  const greenhouseTy = greenhouse?.ty;
-  useEffect(() => {
-    sceneRef.current?.setGreenhouse(greenhouseTx === undefined || greenhouseTy === undefined ? null : { tx: greenhouseTx, ty: greenhouseTy });
-  }, [greenhouseTx, greenhouseTy]);
-  useEffect(() => {
-    sceneRef.current?.setGreenhouseGhost(greenhouseGhost);
-  }, [greenhouseGhost]);
-
-  useEffect(() => {
-    sceneRef.current?.setBuildGhost(buildGhost);
-  }, [buildGhost]);
-
-  useEffect(() => {
-    sceneRef.current?.setGrocery(grocery);
-  }, [grocery]);
-
-  useEffect(() => {
-    sceneRef.current?.setGroceryGhost(groceryGhost);
-  }, [groceryGhost]);
-  useLayoutEffect(() => {
-    sceneRef.current?.setRestaurant(restaurant);
-  }, [restaurant]);
-  useLayoutEffect(() => {
-    sceneRef.current?.setRestaurantGhost(restaurantGhost);
-  }, [restaurantGhost]);
-
+  useScenePush(sceneRef, "setUnits", units);
+  useScenePush(sceneRef, "setSoil", soilTiles);
+  useScenePush(sceneRef, "setWoodNodes", woodNodes);
+  useScenePush(sceneRef, "setStoneNodes", stoneNodes);
+  useScenePush(sceneRef, "setBuildMode", buildMode);
+  useScenePush(sceneRef, "setRodHeld", rodHeld);
+  useScenePush(sceneRef, "setRestaurant", restaurant);
+  useScenePush(sceneRef, "setRestaurantGhost", restaurantGhost);
   useLayoutEffect(() => {
     if (celebrate) sceneRef.current?.celebrate([celebrate.unitId]);
   }, [celebrate]);
+  useScenePush(sceneRef, "setForageNodes", forageNodes);
+  useScenePush(sceneRef, "setLandObstacles", landObstacles);
+  useScenePush(sceneRef, "setFences", fences);
+  useScenePush(sceneRef, "setSprinklers", sprinklers);
+  useScenePush(sceneRef, "setPaths", paths);
+  useScenePush(sceneRef, "setChargeable", hoeChargeable);
+  useScenePush(sceneRef, "setWorkPreview", workPreview);
+  useScenePush(sceneRef, "setSprinklerPreview", sprinklerPreview);
+  useLayoutEffect(() => {
+    sceneRef.current?.setPets(guardDogs, ownsCat);
+  }, [guardDogs, ownsCat]);
+  useScenePush(sceneRef, "setEmpireBuildings", empireBuildings);
+  useScenePush(sceneRef, "setSmartHighlight", smartLit);
+  useScenePush(sceneRef, "setMarketForSale", marketForSale);
+  useScenePush(sceneRef, "setRayLetter", rayLetter);
+  useScenePush(sceneRef, "setShelvesBare", shelvesBare);
+  useScenePush(sceneRef, "setMillRunning", millRunning);
+  useScenePush(sceneRef, "setRainy", rainy);
+  useScenePush(sceneRef, "setRevival", revival);
+  // Keyed on the days themselves, so a fresh array with the same days does not replan anyone.
+  const rainyKey = rainyDays.join(",");
+  useLayoutEffect(() => {
+    sceneRef.current?.setRainyDays(rainyKey ? rainyKey.split(",").map(Number) : []);
+  }, [rainyKey]);
+  useScenePush(sceneRef, "setHandHired", handHired);
+  const greenhouseTx = greenhouse?.tx;
+  const greenhouseTy = greenhouse?.ty;
+  useLayoutEffect(() => {
+    sceneRef.current?.setGreenhouse(greenhouseTx === undefined || greenhouseTy === undefined ? null : { tx: greenhouseTx, ty: greenhouseTy });
+  }, [greenhouseTx, greenhouseTy]);
+  useScenePush(sceneRef, "setGreenhouseGhost", greenhouseGhost);
+  useScenePush(sceneRef, "setBuildGhost", buildGhost);
+  useScenePush(sceneRef, "setGrocery", grocery);
+  useScenePush(sceneRef, "setGroceryGhost", groceryGhost);
 
   return (
     <>

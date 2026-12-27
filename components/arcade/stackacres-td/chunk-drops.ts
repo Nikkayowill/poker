@@ -96,8 +96,4 @@ export class ChunkDrops {
     this.chunks = [];
   }
 
-  /** How many are lying about or in the air, for the e2e hook. */
-  count(): number {
-    return this.chunks.length;
-  }
 }

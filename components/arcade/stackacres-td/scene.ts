@@ -27,9 +27,7 @@ import {
   mapToSoilWorld,
   soilTileOnArea,
   soilTileToMap,
-  soilWorldToMap,
-  worldToMap,
-  type TopdownArea,
+  soilWorldToMap, type TopdownArea,
 } from "@/lib/stackacres-td/field";
 import {
   BITE_SHAKE_MS,
@@ -809,7 +807,6 @@ export class TopdownScene extends Phaser.Scene {
    *  that sets the scroll outright every frame and would overwrite Phaser's
    *  own `shake` before it drew. */
   private shake = { left: 0, ms: 0 };
-  private preview: Phaser.GameObjects.Graphics | null = null;
   /** The squares a held Use key will work, drawn green until it is let go. */
   private workPreview: Phaser.GameObjects.Container | null = null;
   /** The sprinkler on the belt, while one is: the beds it would water are shaded round the square he faces. */
@@ -1676,7 +1673,6 @@ export class TopdownScene extends Phaser.Scene {
     this.restaurantObjects = [];
     this.wetTiles.clear();
     this.unitNodes.clear();
-    this.preview = null;
     this.marker = null;
 
     if (this.touch && (this.areaName === "city") !== (name === "city")) {
@@ -1832,7 +1828,7 @@ export class TopdownScene extends Phaser.Scene {
     this.smoke.build(this.area.emitters);
     this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
     this.loops.build(name, this.propImages);
-    this.life.build(this.area.ambient, this.area.width * this.area.tile, this.area.height * this.area.tile);
+    this.life.build(this.area.ambient);
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
 
     if (name !== "city") this.applyGates();
@@ -4981,26 +4977,6 @@ export class TopdownScene extends Phaser.Scene {
     this.drawUnits();
   }
 
-  soilTiles(): SoilTile[] {
-    return [...this.soil];
-  }
-
-  placeSoilAt(x: number, y: number): boolean {
-    const { tx, ty } = soilTileAt(x, y);
-    if (this.soil.some((t) => t.tx === tx && t.ty === ty)) return false;
-    const order = this.soil.reduce((max, t) => Math.max(max, t.order), 0) + 1;
-    this.setSoil([...this.soil, { tx, ty, order, origin: "purchased" }]);
-    return true;
-  }
-
-  removeSoilAt(x: number, y: number): boolean {
-    const { tx, ty } = soilTileAt(x, y);
-    const next = this.soil.filter((t) => t.tx !== tx || t.ty !== ty);
-    if (next.length === this.soil.length) return false;
-    this.setSoil(next);
-    return true;
-  }
-
   /** The choppable trees' latest snapshots: the ones not ready yet are stumps (lib/stackacres-td/gather-nodes.ts). */
   setWoodNodes(nodes: readonly WoodNodeSnapshot[]): void {
     this.frontDirty = true;
@@ -5695,25 +5671,6 @@ export class TopdownScene extends Phaser.Scene {
     animation.onfinish = () => el.remove();
   }
 
-  /** A world point the shell cares about, in host CSS pixels, when it is on the map the player is looking at. */
-  fieldPointFor(worldX: number, worldY: number): TapPoint | null {
-    if (!this.booted) return null;
-    const map = worldToMap({ x: worldX, y: worldY });
-    if (!map || map.area !== this.areaName) return null;
-    return this.mapToCss(map);
-  }
-
-  previewSoilAt(world: WorldPoint | null): void {
-    this.preview?.destroy();
-    this.preview = null;
-    if (!world || this.areaName !== "homestead") return;
-    const { tx, ty } = soilTileAt(world.x, world.y);
-    const at = this.soilTilePoint(tx, ty);
-    if (!at) return;
-    this.preview = this.keep(this.add.graphics().setDepth(-4));
-    this.preview.lineStyle(1, 0xdeeed6, 1).strokeRect(at.x + 0.5, at.y + 0.5, SOIL_TILE - 1, SOIL_TILE - 1);
-  }
-
   /**
    * topdown-world.tsx picks the follow zoom from the host's size and the device
    * pixel ratio. That also fixes how far a pinch may pull back (the whole area
@@ -5740,22 +5697,6 @@ export class TopdownScene extends Phaser.Scene {
     const next = this.zoomedByPlayer ? nearestWholeZoom(this.zoom, this.zooms) : this.followZoom();
     this.zoomTarget = next;
     this.applyZoom(next);
-  }
-
-  /**
-   * The shell's camera controls, for anything that wants them without a
-   * gesture. A step is a whole zoom, never a fraction, so the art is crisp the
-   * moment it lands (camera.ts).
-   */
-  zoomBy(factor: number): void {
-    if (!this.booted) return;
-    this.zoomedByPlayer = true;
-    this.zoomTarget = nearestWholeZoom(this.zoomTarget + (factor > 1 ? 1 : -1), this.zooms);
-  }
-
-  /** Puts the camera back on the farmer, the same ease a walk does. */
-  recenter(): void {
-    if (this.booted) this.homeCamera();
   }
 
   /** Where the farmer is for the map's pin: the outdoor area and the spot in it, in tiles. A room reports the
@@ -5865,36 +5806,6 @@ export class TopdownScene extends Phaser.Scene {
     return { zoom: this.zoom, following: this.following, centre: { ...this.centre } };
   }
 
-  /**
-   * Walks him to someone who keeps a daily round: straight up to them when they are on this map,
-   * or to the door of the building they are in (Ray behind his counter in the barn). Arriving
-   * opens them the way a tap on them does. Null when they can't be reached from here.
-   */
-  walkToPerson(name: string): "here" | "inside" | null {
-    if (!this.booted || this.travelling) return null;
-    const node = this.npcSprites.get(name);
-    let goal: Point;
-    if (node?.sprite.visible) {
-      goal = { x: node.sprite.x, y: node.sprite.y + 10 };
-      this.pending = { kind: "npc", name, anchor: goal, face: { x: node.sprite.x, y: node.sprite.y } };
-    } else {
-      const pose = this.walkers.pose(name, this.routineDay(), this.routineHour(), this.reducedMotion);
-      const door = pose ? this.area.exits.find((exit) => exit.to === pose.area) : undefined;
-      if (!door) return null;
-      goal = { x: door.x + door.w / 2, y: door.y + door.h / 2 };
-      this.pending = null;
-    }
-    this.homeCamera();
-    this.path = findPath(this.grid, this.pos, goal);
-    if (this.path.length === 0) {
-      if (this.pending) this.arrive();
-      return node?.sprite.visible ? "here" : "inside";
-    }
-    this.callbacks.onViewMoved();
-    this.drawMarker(goal);
-    return node?.sprite.visible ? "here" : "inside";
-  }
-
   /** e2e only: whether Earl is drawn here, where he stands, and whether he has beds to work. */
   handState(): { drawn: boolean; busy: boolean; at: Point } {
     return { drawn: this.hand.drawn, busy: this.hand.busy, at: this.hand.position };
@@ -5902,11 +5813,6 @@ export class TopdownScene extends Phaser.Scene {
 
   isWalking(): boolean {
     return this.path.length > 0 || this.stickWalking;
-  }
-
-  /** e2e only: how many chunks are on the ground or flying at him. */
-  chunksOut(): number {
-    return this.drops.count();
   }
 
   /** e2e only: how a tree or boulder (by its tag, like `tree:homestead-1`) is drawn right now, or null when this map has none. */
@@ -6523,11 +6429,6 @@ export class TopdownScene extends Phaser.Scene {
     return new Promise((resolve) => {
       this.tweens.add({ targets: veil, alpha: to, duration: ms, ease: "Sine.easeInOut", onComplete: () => resolve() });
     });
-  }
-
-  /** Cloud shadows drifting over the map. Off by default until Kayo has seen them. */
-  setCloudShadows(on: boolean): void {
-    this.life.setClouds(on);
   }
 
   private marker: Phaser.GameObjects.Graphics | null = null;

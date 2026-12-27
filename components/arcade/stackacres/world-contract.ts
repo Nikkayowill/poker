@@ -16,11 +16,8 @@ import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
 import type { RestaurantItemKind } from "@/lib/stackacres/restaurant-layout";
 import type { Ref } from "react";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
-import type { StackAcresTool } from "@/lib/stackacres/tools";
-import type { StackAcresCutter } from "@/lib/stackacres/cutters";
 import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import type { MapPin } from "@/lib/stackacres/map-layout";
-import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import type { ZoneId } from "@/lib/stackacres/zones";
@@ -28,7 +25,6 @@ import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { TravelerId } from "@/lib/stackacres/story/travelers";
 import type { FishSpecies } from "@/lib/stackacres/fishing";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
-import type { PainterName } from "./stackacres-art";
 import type { WorldPoint } from "@/lib/stackacres/world";
 import type { SoilTile } from "@/lib/stackacres/soil";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
@@ -49,10 +45,6 @@ export interface StackAcresSceneUnit {
   state: "working" | "hungry" | "dry" | "ready" | "mucked";
   /** 0..1 while working, 1 once ready, null while mucked. */
   progress: number | null;
-  /** True once bought outright with Gold -- drawn no differently, kept only
-   *  because it is part of what makes a unit's own picture change (see
-   *  `signatureOf`), the same way it was on the old cell. */
-  permanent: boolean;
   /** The crop's fixed planting slot, the only thing that puts it on a tile at
    *  all (see `CropPlacement.slot`). Null for livestock, for a Greenhouse
    *  crop, and for a crop sown before soil tiers shipped -- any of which
@@ -197,12 +189,8 @@ export type EmoteTarget = "farmer" | "ray" | TravelerId | NpcId;
 export type EmoteKind = "heart" | "exclaim" | "question" | "note" | "sleep" | "sweat" | "sparkle";
 
 export interface StackAcresWorldApi {
-  zoomBy: (factor: number) => void;
-  recenter: () => void;
   /** Where the farmer is for the map's pin. */
   mapPin: () => MapPin | null;
-  /** Which map place the farmer is standing in right now. */
-  currentPlace: () => MapPlaceId;
   /** The map square under the farmer's feet, in the area he is in. */
   farmerTile: () => Tile | null;
   /** Puts the farmer just inside the Lantern Lounge's door, for a return from a card table. */
@@ -233,9 +221,6 @@ export interface StackAcresWorldApi {
    * alone -- see `critFlashLabel` in lib/stackacres/juice.ts.
    */
   celebrateCrit: (unitId: string, multiplier: number) => void;
-  /** Walks the farmer to a traveler, or to the door of the building they are in. Null when they
-   *  can't be reached from the map he is on. */
-  walkToPerson: (name: string) => "here" | "inside" | null;
   /** Starts a conversation with someone on the map (lib/stackacres/talk/), as if the farmer had tapped them. False when they aren't on this map, so the page can answer another way. */
   startTalk: (name: string) => boolean;
   /** Earl walks to the beds his last chores pass worked and acts each one out (lib/stackacres/hired-hand.ts). */
@@ -302,35 +287,12 @@ export interface StackAcresWorldApi {
   revealCatch: (fish: RevealedFish | null) => void;
   /** A line of text that lifts off the tap and fades -- the reward, or the
    *  reason there wasn't one. */
-  floatAt: (at: TapPoint, text: string, tone: "gain" | "deny" | "hint", icon?: PainterName) => void;
+  floatAt: (at: TapPoint, text: string, tone: "gain" | "deny" | "hint") => void;
   /** Shows or hides each traveler as their own unlock is met -- nobody
    *  stands on the farm before that. Same "push, never rebuild" contract as
    *  `setSoil`: called with the full eleven-entry record whenever the
    *  story view changes, a no-op where nothing flipped. */
   setTravelerUnlocks: (unlocked: TravelerUnlocks) => void;
-  /** Placed soil beds (lib/stackacres/soil.ts), passed straight through to
-   *  the scene's own methods of the same name -- see stackacres-scene.ts's
-   *  "the seam the shop will arrive through" section for what each does.
-   *  Exposed here for the same reason `popUnit`/`floatAt` are: the shell
-   *  drives these off a server response landing, not off a prop the scene
-   *  must always reflect. */
-  soilTiles: () => SoilTile[];
-  setSoil: (tiles: readonly SoilTile[]) => void;
-  placeSoilAt: (x: number, y: number) => boolean;
-  removeSoilAt: (x: number, y: number) => boolean;
-  /** Outlines the tile a pending bed will actually land on, snapped through
-   *  the same `soilTileAt` the placement uses. `null` clears it. Pushed from
-   *  the shell because the shell owns the radial menu the preview belongs
-   *  to -- the scene has no idea a ring is open. */
-  previewSoilAt: (world: WorldPoint | null) => void;
-  /** Replays a tap's own hit-test chain against a point that never actually
-   *  reached the canvas -- see StackAcresScene's own `tapAt` for why the
-   *  seed menu's dismissal scrim needs this. `clientX`/`clientY` are CSS
-   *  pixels, the same space a `PointerEvent` carries. */
-  tapAt: (clientX: number, clientY: number) => void;
-  /** A world point as pixels inside the field, for pointing a drag tool at a
-   *  fixed spot. Null until the scene has booted. */
-  fieldPointFor: (x: number, y: number) => TapPoint | null;
   /**
    * Goes to sleep in the bed: a sleepy bubble, a fade to black, `whileDark`
    * (the shell moves the clock and asks the server), then the room fades back
@@ -459,7 +421,6 @@ export interface StackAcresWorldProps {
   greenhouse: GreenhouseSite | null;
   /** The Greenhouse being placed, drawn see-through over green or red squares, or null. */
   greenhouseGhost: GreenhouseGhost | null;
-  tool: StackAcresTool;
   /** Fired once, by nonce, to trigger the gold-burst effect on one unit --
    *  the client-side twin of a confirmed collect. */
   celebrate: { unitId: string; nonce: number } | null;
@@ -503,10 +464,6 @@ export interface StackAcresWorldProps {
    *  point in world units, alongside the CSS-pixel `at` -- see
    *  StackAcresSceneCallbacks.onGroundTap's own doc for why both travel. */
   onGroundTap: (zone: ZoneId, at: TapPoint, world: WorldPoint) => void;
-  /** A hold-tap relocation landed: the bed group touching `(tx, ty)` should
-   *  move so that tile lands on `(toTx, toTy)`. See
-   *  StackAcresSceneCallbacks.onSoilMoveCommitted's own doc. */
-  onSoilMoveCommitted?: (tx: number, ty: number, toTx: number, toTy: number) => void;
   /** A finger landed on the barn -- Ray's Supply Store's own entryway. */
   onBarnTap: () => void;
   /** A finger landed on Cora, who sells seed at the city market. */
@@ -616,12 +573,6 @@ export interface StackAcresWorldProps {
   onViewMoved: () => void;
   /** The farmer went through a door or a gate and arrived somewhere: its name, for a tag on the HUD. */
   onPlaceEntered: (name: string) => void;
-  /** The cutter in hand, which sets the mow swathe and how long it stays cut. */
-  cutter: StackAcresCutter;
-  /** How much wider than the arrival window the camera frames a district --
-   *  `HUD_VIEW_EXPANSION` while the signpost rail is collapsed into the
-   *  compass quick-nav, 1 otherwise. */
-  viewExpansion: number;
   /** Placed soil beds, ALREADY merged with the starter pair -- the shell owns
    *  that merge (see stackacres-farm.tsx's `applyResponse`), this component
    *  only ever pushes what it is handed straight into the scene, the same

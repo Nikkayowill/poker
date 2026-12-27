@@ -24,11 +24,6 @@ export class LandmarkLabel {
     private readonly reducedMotion: () => boolean,
   ) {}
 
-  /** The name now showing, if any. */
-  get showing(): string | null {
-    return this.el ? this.text : null;
-  }
-
   /** Raises the label over a map point. `ms` is how long it stays, or null to stay until `hide`. */
   show(text: string, at: Point, now: number, ms: number | null): void {
     this.at = at;

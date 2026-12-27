@@ -53,9 +53,7 @@ import {
   beginAim,
   createHuntProximityState,
   finishAim,
-  inFocusRange,
-  markDistance,
-  stalkAlarm,
+  inFocusRange, stalkAlarm,
   stepHuntProximity,
   type HuntProximityState,
   type QuarryWalk,
@@ -190,11 +188,6 @@ export class HuntScopeScene extends Phaser.Scene {
       options.walk,
     );
     this.lastQuarryX = this.state.quarry.x;
-  }
-
-  /** Lets the shell swap handlers without rebuilding the scene. */
-  setCallbacks(callbacks: HuntScopeSceneCallbacks): void {
-    this.callbacks = callbacks;
   }
 
   create(): void {
@@ -544,12 +537,6 @@ export class HuntScopeScene extends Phaser.Scene {
     this.resolveLost();
   }
 
-  /** How far the player currently is from the quarry, in world units --
-   *  exposed so the shell can decide when a wandered-off player should have
-   *  their stalk auto-abandoned rather than left running forever. */
-  distanceToQuarry(): number {
-    return markDistance(this.state);
-  }
 }
 
 /**

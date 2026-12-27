@@ -41,7 +41,6 @@ import { StackAcresLoading } from "./stackacres-loading";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
 import { useLandscape } from "@/components/use-landscape";
-import { useTightLandscape } from "@/components/use-tight-landscape";
 import { useLandscapeLock } from "./use-landscape-lock";
 import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
@@ -103,10 +102,8 @@ import {
 import { HOME_SECTOR, isSectorUnlocked, sectorLabel, type SectorId } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepDay, upkeepState, type StackAcresUpkeepState } from "@/lib/stackacres/upkeep";
 import { withLocalClockUnit, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
-import type { StackAcresTool } from "@/lib/stackacres/tools";
 import { findCascadeTargets } from "@/lib/stackacres/harvest-cascade";
 import {
-  HUD_VIEW_EXPANSION,
   stockZone,
   stocksInZone,
 } from "@/lib/stackacres/world";
@@ -1224,9 +1221,6 @@ function StackAcresFarmScreen({
     const timer = window.setTimeout(() => setError(null), NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, [error]);
-  // Nothing on the map reads a held StackAcresTool any more; the belt replaced it
-  // (lib/stackacres/toolbelt.ts). Kept only to satisfy the world contract's own prop.
-  const tool: StackAcresTool = "inspect";
   /**
    * The tool belt (lib/stackacres/toolbelt.ts). What is held decides what the
    * Use key and a tap on a square do, which is what replaced tapping a thing
@@ -1609,12 +1603,6 @@ function StackAcresFarmScreen({
   // Landscape-only, same posture and same hook as the poker table (see
   // poker-table.tsx) rather than a second orientation check invented here.
   const landscape = useLandscape();
-  // A short landscape phone collapses the signpost rail into the compass
-  // quick-nav (stackacres-destinations.tsx) and hands the map the screen it
-  // used to cover (`viewExpansion`). Also doubles as the HUD's own overflow
-  // trigger below -- see that comment for why a width breakpoint doesn't
-  // work here.
-  const compactNav = useTightLandscape();
   /**
    * No `useArcadeSound` here any more.
    *
@@ -1899,20 +1887,6 @@ function StackAcresFarmScreen({
     revisionRef.current = revision;
     return true;
   }, []);
-  /**
-   * The held equipment rung, read the same way `unitsRef` is and for the same
-   * reason: `act` needs it to name the multiple a crit just paid ("CRIT! x2"),
-   * and it is the only plain VALUE that callback wants. Held in a ref rather
-   * than added to its dependency list so buying an upgrade does not give the
-   * dispatch a new identity -- every other entry in that list is a stable
-   * callback, and this is the file's own convention for a value `act` reads
-   * without depending on.
-   */
-  const toolTierRef = useRef(toolTier);
-  useEffect(() => {
-    toolTierRef.current = toolTier;
-  }, [toolTier]);
-
   /**
    * Lays `fields` over what is on screen, one setter per field, each through
    * `layFarmField` (see its header for the two modes). Every write to the part
@@ -3923,7 +3897,7 @@ function StackAcresFarmScreen({
         return;
       }
       waterSound();
-      world.current?.floatAt(at, `+${canCapacity - water} water`, "gain", "ico-water");
+      world.current?.floatAt(at, `+${canCapacity - water} water`, "gain");
       void act({ action: "draw-water" });
     },
     [act, water, canCapacity],
@@ -4643,14 +4617,6 @@ function StackAcresFarmScreen({
     [act, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
   );
 
-  const onMoveSoilTileGroup = useCallback(
-    (tx: number, ty: number, toTx: number, toTy: number) => {
-      buySound();
-      void act({ action: "move-soil-tile-group", tx, ty, toTx, toTy });
-    },
-    [act],
-  );
-
 
   const districtUnits = useMemo(
     () => liveUnits.filter((unit) => stockZone(unit.stock) === place),
@@ -5318,13 +5284,9 @@ function StackAcresFarmScreen({
               smartLit={smart.kind !== "none"}
               rodHeld={belt === "rod"}
               onNearWater={setNearWater}
-              tool={tool}
-              cutter={cutter}
-              viewExpansion={compactNav ? HUD_VIEW_EXPANSION : 1}
               celebrate={celebrate}
               onReady={onWorldReady}
               onGroundTap={onWorldGroundTap}
-              onSoilMoveCommitted={onMoveSoilTileGroup}
               onBarnTap={onWorldBarnTap}
               onSeedSellerTap={onWorldSeedSellerTap}
               onTownBuyerTap={onWorldTownBuyerTap}

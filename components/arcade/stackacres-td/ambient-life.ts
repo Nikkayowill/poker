@@ -32,7 +32,6 @@ const TILE = 16;
 /** Critters fly above props and people but under the daylight tint, so evening darkens them too. */
 const FLYER_DEPTH = 8_400;
 const BIRD_DEPTH = 8_600;
-const CLOUD_DEPTH = 8_900;
 /** On the water or the ground: over the ground image (-10), under beds (-5) and everything standing. */
 const WATER_DEPTH = -9;
 const GROUND_SHADOW_DEPTH = -8;
@@ -71,7 +70,7 @@ interface Wildlife {
  * the meadow, a dragonfly darting over the pond, now and then a bird crossing the view with its shadow on the ground,
  * leaves falling from broadleaf trees when the wind gusts, a fish jumping, fireflies at night. They stay on the
  * area's `ambient` tiles, which keep clear of everything a player taps, move in whole art pixels, and all vanish under
- * prefers-reduced-motion. Cloud shadows are here too, off until switched on (Kayo signs those off first).
+ * prefers-reduced-motion.
  */
 export class AmbientLife {
   private meadow = new Set<string>();
@@ -79,7 +78,6 @@ export class AmbientLife {
   private pond = new Set<string>();
   private pondTiles: Tile[] = [];
   private canopies: { x: number; y: number }[] = [];
-  private mapWidth = 0;
   private butterflies: Wanderer[] = [];
   private fireflies: (Wanderer & { on: number; off: number })[] = [];
   private dragonfly: (Wanderer & { darting: boolean }) | null = null;
@@ -90,8 +88,6 @@ export class AmbientLife {
   private leaves: { image: Phaser.GameObjects.Image; x: number; y: number; drop: number; born: number }[] = [];
   private nextLeaf = 0;
   private wildlife: Wildlife[] = [];
-  private clouds: { image: Phaser.GameObjects.Image; x: number; y: number }[] = [];
-  private cloudsOn = false;
   private lastTime = 0;
 
   constructor(
@@ -100,13 +96,12 @@ export class AmbientLife {
   ) {}
 
   /** Called on entering an area, after the area's objects were cleared. */
-  build(spec: AmbientSpec, mapWidth: number, mapHeight: number): void {
+  build(spec: AmbientSpec): void {
     this.meadowTiles = spec.meadow;
     this.meadow = new Set(spec.meadow.map(tileId));
     this.pondTiles = spec.pond;
     this.pond = new Set(spec.pond.map(tileId));
     this.canopies = spec.canopies;
-    this.mapWidth = mapWidth;
     this.butterflies = [];
     this.fireflies = [];
     this.dragonfly = null;
@@ -114,14 +109,6 @@ export class AmbientLife {
     this.fish = null;
     this.leaves = [];
     this.wildlife = [];
-    this.clouds = [0, 1].map((i) => {
-      const image = this.keep(this.scene.add.image(0, 0, "common", `cloud_${i}`).setOrigin(0, 0).setDepth(CLOUD_DEPTH).setVisible(false));
-      return { image, x: Math.random() * mapWidth, y: (mapHeight / 3) * (i + 0.5) };
-    });
-  }
-
-  setClouds(on: boolean): void {
-    this.cloudsOn = on;
   }
 
   update(time: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, field?: Grid): void {
@@ -136,14 +123,6 @@ export class AmbientLife {
     this.updateFish(time, active.has("fish"));
     this.updateLeaves(time, active.has("leaves"), view);
     if (field) this.updateWildlife(time, delta, reducedMotion, field);
-    for (const cloud of this.clouds) {
-      const on = this.cloudsOn && !reducedMotion;
-      cloud.image.setVisible(on);
-      if (!on) continue;
-      cloud.x += (5 * delta) / 1000;
-      if (cloud.x > this.mapWidth + 16) cloud.x = -cloud.image.width;
-      cloud.image.setPosition(Math.floor(cloud.x), Math.floor(cloud.y));
-    }
   }
 
   private wanderer(tiles: Tile[], frame: string, seed: number, view: Phaser.Geom.Rectangle, atlas = "common"): Wanderer {

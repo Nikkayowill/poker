@@ -53,7 +53,6 @@ export class GunFx {
   private puffs: Puff[] = [];
   private shots = 0;
   private flashLeft = 0;
-  private flashFrame = 0;
   private muzzle: Vec = { x: 0, y: 0 };
   private readonly image: Phaser.GameObjects.Image;
   /** How far the camera is nudged, in world units. */
@@ -77,7 +76,6 @@ export class GunFx {
   shot(): void {
     const { aim, weaponId } = this.options.holder();
     this.flashLeft = FLASH_SECONDS;
-    this.flashFrame = 0;
     this.shots += 1;
     if (!this.options.reducedMotion()) addKick(this.kick, aim, weaponId);
     // The light of the shot still lights the ground at night, but there is nothing to eject.

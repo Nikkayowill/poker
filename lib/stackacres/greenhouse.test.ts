@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_CROPS } from "./catalogue";
-import { BARN_FOOTPRINT, FARM_ZONE, WHEAT_FIELD, growAreaBounds } from "./world";
 import {
   GREENHOUSE_ALLOWED_STOCK,
   GREENHOUSE_BUILD_COST,
@@ -9,34 +8,11 @@ import {
   GREENHOUSE_PLOT,
   GREENHOUSE_SLOT_CAP,
   environmentModifierFor,
-  greenhouseBoundary,
   greenhouseBuildCheck,
   greenhouseDurationMs,
   greenhouseSlotLayouts,
-  greenhouseSlotLocal,
-  greenhouseSlotWorldPoint,
   isGreenhouseStock,
 } from "./greenhouse";
-import { isoProject, isoProjectLocal, isoUnprojectLocal, } from "./iso";
-
-function overlaps(a: { x: number; y: number; width: number; height: number }, b: typeof a): boolean {
-  return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-}
-
-describe("GREENHOUSE_PLOT", () => {
-  it("sits entirely inside FARM_ZONE", () => {
-    expect(GREENHOUSE_PLOT.x).toBeGreaterThanOrEqual(FARM_ZONE.x);
-    expect(GREENHOUSE_PLOT.y).toBeGreaterThanOrEqual(FARM_ZONE.y);
-    expect(GREENHOUSE_PLOT.x + GREENHOUSE_PLOT.width).toBeLessThanOrEqual(FARM_ZONE.x + FARM_ZONE.width);
-    expect(GREENHOUSE_PLOT.y + GREENHOUSE_PLOT.height).toBeLessThanOrEqual(FARM_ZONE.y + FARM_ZONE.height);
-  });
-
-  it("does not overlap the barn, the Farmstead's grow area, or the wheat field", () => {
-    expect(overlaps(GREENHOUSE_PLOT, BARN_FOOTPRINT)).toBe(false);
-    expect(overlaps(GREENHOUSE_PLOT, growAreaBounds("farmstead"))).toBe(false);
-    expect(overlaps(GREENHOUSE_PLOT, WHEAT_FIELD)).toBe(false);
-  });
-});
 
 describe("greenhouseBoundary / slots", () => {
   it("lays out exactly GREENHOUSE_SLOT_CAP distinct slots, every one inside the plot", () => {
@@ -50,20 +26,6 @@ describe("greenhouseBoundary / slots", () => {
       expect(layout.at.x).toBeLessThanOrEqual(GREENHOUSE_PLOT.x + GREENHOUSE_PLOT.width);
       expect(layout.at.y).toBeLessThanOrEqual(GREENHOUSE_PLOT.y + GREENHOUSE_PLOT.height);
     }
-  });
-
-  it("agrees with isoProjectLocal's additive property", () => {
-    // greenhouseSlotWorldPoint is plain world-space addition (origin + local);
-    // isoProjectLocal projects that same sum via the sub-grid seam. The two
-    // must land on the exact same screen point, or the seam is not actually
-    // inheriting the main projection the way the header claims.
-    const boundary = greenhouseBoundary();
-    const local = greenhouseSlotLocal(1, 2, boundary);
-    const at = greenhouseSlotWorldPoint(1, 2, boundary);
-    const viaWorldSpaceAddition = isoProject(at.x, at.y);
-    const viaLocalProjection = isoProjectLocal(boundary.origin, local);
-    expect(viaLocalProjection.x).toBeCloseTo(viaWorldSpaceAddition.x, 9);
-    expect(viaLocalProjection.y).toBeCloseTo(viaWorldSpaceAddition.y, 9);
   });
 });
 
@@ -153,13 +115,3 @@ describe("greenhouseBuildCheck", () => {
   });
 });
 
-describe("isoProjectLocal / isoUnprojectLocal re-export", () => {
-  it("round-trips through the Greenhouse's own boundary origin", () => {
-    const boundary = greenhouseBoundary();
-    const local = { x: 12, y: 40 };
-    const screen = isoProjectLocal(boundary.origin, local);
-    const back = isoUnprojectLocal(boundary.origin, screen);
-    expect(back.x).toBeCloseTo(local.x, 9);
-    expect(back.y).toBeCloseTo(local.y, 9);
-  });
-});

@@ -78,7 +78,6 @@ import { resetStoneNodeStoreForTests } from "./stone-node-store";
 import { HITS_TO_BREAK, REGROW_MS } from "@/lib/stackacres/stone-nodes";
 import { BERRY_ENERGY, FORAGE_BERRIES_PER_PICK, FORAGE_REGROW_MS } from "@/lib/stackacres/forage";
 import { planServings } from "@/lib/stackacres/feeding";
-import type { StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
 import { __resetStackAcresLoungeForTest } from "./stackacres-lounge-store";
@@ -113,7 +112,6 @@ import {
   adjustStackAcresInfluence,
   adjustStackAcresInventory,
   createStackAcresMachine,
-  buildStackAcresGreenhouseRow,
   readStackAcresEnergy,
   readStackAcresAxeLevel,
   readStackAcresInventory,
@@ -147,7 +145,7 @@ import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { herdKey, isHerdMapTile } from "@/lib/stackacres/herd";
 import { HERD_AWAY_MESSAGES, herdAway } from "@/lib/stackacres/herd-risk";
 import { GUARD_DOG_CAP, GUARD_DOG_GOLD, GUARD_DOG_RANGE } from "@/lib/stackacres/guard-dog";
-import { isHoeableMapTile, isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
+import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
 import { listEmpireBuildings, placeEmpireBuilding as placeEmpireBuildingRow } from "./stackacres-empire-building-store";
 import { layoutFingerprint } from "@/lib/stackacres/empire-buildings";
@@ -174,7 +172,6 @@ import {
   STACKACRES_SEED_BAGS_PER_PURCHASE,
   stackacresCapacityMaterials,
   stackacresCapacityPrice,
-  type StackAcresCrop,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
 import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
@@ -188,7 +185,6 @@ import { stackacresStockPrice } from "@/lib/stackacres/market";
 import { WATER_CAPACITY } from "@/lib/stackacres/water-can";
 import {
   STACKACRES_STARTING_TIER,
-  STACKACRES_TOOL_TIER_DEFS,
   __setTrowelCritChanceForTest,
   nextToolTier,
   toolUpgradePrice,
@@ -197,7 +193,6 @@ import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   HOME_SECTORS,
   SECTOR_LADDER,
-  STACKACRES_SECTORS,
   unlockedPlotCount,
   type SectorId,
 } from "@/lib/stackacres/sectors";
@@ -287,7 +282,6 @@ vi.mock("./stackacres-store", async (importOriginal) => {
 const T0 = new Date("2026-08-31T12:00:00.000Z");
 const HEN = STACKACRES_CATALOGUE.hen;
 const CATTLE = STACKACRES_CATALOGUE.cattle;
-const SPROUT = STACKACRES_CATALOGUE.carrot;
 const HEN_READY = new Date(T0.getTime() + HEN.durationMs);
 const HEN_YIELD = STACKACRES_YIELDS.hen;
 
@@ -1516,7 +1510,7 @@ describe("harvesting", () => {
   });
 
   it("records each unit in the ledger at its own nominal gross", async () => {
-    const { token, id } = await funded();
+    const { token } = await funded();
     const view = await stockStackAcres(token, { stock: "hen" }, T0);
     await collectOne(token, unitOf(view, "hen").id, HEN_READY);
     expect(__stackacresHarvestsForTest()).toHaveLength(1);
@@ -2926,36 +2920,8 @@ describe("retiring bought stock", () => {
  */
 describe("clearing land", () => {
   /** A new farm: nothing cleared, nothing pre-paid, plenty of Gold. */
-  async function greenfield(gold = 500_000, bushelBalance = 100_000) {
+  async function greenfield(gold = 500_000) {
     return funded(gold, { land: [], settled: false });
-  }
-
-  const FIRST = SECTOR_LADDER[0];
-  const SECOND = SECTOR_LADDER[1];
-
-  /**
-   * Stocks `count` units split across hen and carrot (`STACKACRES_BASE_CAP`
-   * free slots each), so neither kind's own capacity ceiling blocks reaching
-   * a `requiresUnits` past 3 -- Wallow needs 4, Ox Fields needs 6, both above
-   * a single kind's own cap since the two-rung ladder replaced the old
-   * three-rung one (2026-09-08 district merge). Hen first, then carrot, in a
-   * fixed order so its exact Gold cost (`stockTowardCost`) stays predictable.
-   */
-  async function stockToward(token: string, count: number) {
-    const hens = Math.min(count, STACKACRES_BASE_CAP);
-    for (let i = 0; i < hens; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
-    const carrots = Math.max(0, count - hens);
-    for (let i = 0; i < carrots; i += 1) await stockStackAcres(token, { stock: "carrot" }, T0);
-  }
-
-  /** The exact Gold `stockToward` spends stocking `count` units. Livestock
-   *  (hen) spends Gold straight out of the purse; a crop (carrot) spends a
-   *  seed off Ray's shelf instead -- and `funded` grants that shelf directly,
-   *  so no Gold moves for the carrot half at all (see `stockStackAcres`'s own
-   *  comment on the two currencies). */
-  function stockTowardCost(count: number): number {
-    const hens = Math.min(count, STACKACRES_BASE_CAP);
-    return hens * HEN.seedCost;
   }
 
   it("opens a new farm with home only", async () => {
@@ -3138,7 +3104,7 @@ describe("idempotency keys", () => {
     // A hen, not a crop: livestock has no thirst clock, so `HEN_READY` is
     // genuinely ready without a watering step in the middle of a test that is
     // about something else.
-    const { token, id } = await funded();
+    const { token } = await funded();
     const view = await stockStackAcres(token, { stock: "hen" }, T0);
     const unitId = unitOf(view, "hen").id;
     const key = randomUUID();
@@ -4395,24 +4361,6 @@ describe("sellStackAcresItem", () => {
     expect((await readStackAcres(token, T0)).inventory.eggs).toBe(5);
   });
 });
-
-/**
- * The hangar's unlock gate: every one of the farm's permanent milestone
- * flags earned (lib/stackacres/shop-locks.ts), the drop-in replacement for
- * the old museum-donation gate this feature used to use. `funded()`'s
- * defaults (every sector cleared, Crop Fields unlocked) already earn three
- * of the five flags on their own; this tops a funded farm up to every one
- * of them so a test can ask for the fully-unlocked case without hand-rolling
- * the whole ladder itself.
- */
-async function earnEveryMilestone(id: string): Promise<void> {
-  await adjustStackAcresInfluence(id, 1);
-  // buildStackAcresGreenhouseRow debits the build cost itself (20 Flour, 12
-  // Cloth) rather than taking it on faith, so it needs stock on hand first.
-  await adjustStackAcresInventory(id, "flour", 20);
-  await adjustStackAcresInventory(id, "cloth", 12);
-  await buildStackAcresGreenhouseRow(id, { tx: 40, ty: 20 });
-}
 
 describe("Chapter 1: the bread basket", () => {
   const henHungryAt = new Date(T0.getTime() + (HEN.hungerMs ?? 0) + 1000);

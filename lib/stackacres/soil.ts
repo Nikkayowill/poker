@@ -12,7 +12,7 @@
  *
  * ANIMALS ARE NOT AFFECTED, deliberately. A wandering animal never came
  * through `cropSpot` in the first place -- it spawns and walks inside
- * `growAreaInterior` (see `spawnCritter`/`stepCritter` in ./world.ts) -- so
+ * `growAreaInterior` (./world.ts) -- so
  * the "keep animals scattered, put crops on a grid" split is a split that
  * already existed at the call site and is preserved by not touching it. The
  * one place the two meet is a MUCKED unit, livestock or crop, which parks at
@@ -23,19 +23,16 @@
  * can reach the arithmetic. The third is what keeps this module a runtime
  * leaf: ./world.ts and ./zones.ts both import THIS file for values, so a
  * value import back the other way would be read before those files finished
- * evaluating and throw -- the same cycle ./paths.ts and ./water.ts already
- * document. Types come back across that line freely; they are erased.
+ * evaluating and throw -- the same cycle ./zones.ts already
+ * documents. Types come back across that line freely; they are erased.
  *
  * That leaf position is why nothing here hashes an id. Ranking a crop needs
  * `seedFromId`, which lives in ./world.ts, so the RANK arrives as a plain
  * number and the slot arithmetic is all this module does with it. There is
  * deliberately no second copy of that hash here -- this codebase has been
- * bitten by hand-copied constants before (STAKES_TIERS, the wager ladders,
- * and `PEN_BLOCKS` two files over).
+ * bitten by hand-copied constants before (STAKES_TIERS, the wager ladders).
  */
 
-import type { StackAcresStock } from "./catalogue";
-import { isoProject } from "./iso";
 // A VALUE import, and safe: ./soil-tiers.ts imports nothing at all, so it is
 // a strictly deeper leaf than this file and cannot close a cycle back.
 import { toSoilTier, type SoilTier } from "./soil-tiers";
@@ -54,14 +51,7 @@ import type { WorldPoint, WorldRect } from "./world";
 
 /**
  * One soil tile's side, in world units: one of ./world.ts's art units --
- * the same lattice ./sprinklers.ts and ./zones.ts's
- * `MEADOW_TILE` already snap to.
- *
- * Projected through ./iso.ts this is a 32x16 screen diamond -- exactly 2:1,
- * which is not a coincidence to be re-checked but a consequence of
- * `isoProject` sending any square to a diamond twice as wide as it is tall.
- * `soilTileDiamond` below returns those corners rather than letting a call
- * site rebuild them, so there is one place the tile's screen shape is known.
+ * the same lattice ./sprinklers.ts already snaps to.
  *
  * ONE TILE, ONE PLANT, deliberately -- this USED TO be 4 art units holding a
  * dozen planting squares under one furrowed bed (`addSoilSlot`, since
@@ -73,10 +63,7 @@ import type { WorldPoint, WorldRect } from "./world";
  * already works one tile at a time.
  *
  * WRITTEN AS A LITERAL, not as `STACKACRES_TILE`, for the cycle reason on
- * the import above. soil.test.ts holds the two equal, so this cannot drift
- * the way `PEN_BLOCKS` drifted from `GROW_AREA` two files over -- that one
- * was restated by hand with no test, and the exclusion it existed to provide
- * silently stopped covering the plot.
+ * the import above. soil.test.ts holds the two equal, so this cannot drift.
  */
 export const SOIL_TILE = 16;
 
@@ -131,9 +118,7 @@ export function soilTileTier(tile: Pick<SoilTile, "tier">): SoilTier {
  * Every placed tile, keyed `"tx,ty"`.
  *
  * A Map rather than an array because every hot path here is a coordinate
- * lookup: the grass SDF probes nine fixed neighbours per meadow tile
- * (`soilSignedDistance`), and the worker hooks ask "is there soil at this
- * point" per query. An array would make both a scan.
+ * lookup, which an array would turn into a scan.
  */
 export type SoilMap = Map<string, SoilTile>;
 
@@ -158,31 +143,6 @@ export function soilTileRect(tx: number, ty: number): WorldRect {
 
 export function soilTileCentre(tx: number, ty: number): WorldPoint {
   return { x: (tx + 0.5) * SOIL_TILE, y: (ty + 0.5) * SOIL_TILE };
-}
-
-/**
- * The tile's four screen-space corners, in ./iso.ts's own N/E/S/W order --
- * what the scene fills and strokes, and the reason no call site there needs
- * to know `SOIL_TILE` at all.
- *
- * Deliberately not `projectedCorners(soilTileRect(...))`: that is exactly
- * what this is, but routing it through here means the tile's shape has one
- * owner, and a future half-tile or L-shaped bed changes this function rather
- * than every painter that guessed at the rect.
- */
-export function soilTileDiamond(tx: number, ty: number): {
-  n: WorldPoint;
-  e: WorldPoint;
-  s: WorldPoint;
-  w: WorldPoint;
-} {
-  const r = soilTileRect(tx, ty);
-  return {
-    n: isoProject(r.x, r.y),
-    e: isoProject(r.x + r.width, r.y),
-    s: isoProject(r.x + r.width, r.y + r.height),
-    w: isoProject(r.x, r.y + r.height),
-  };
 }
 
 /* ------------------------------------------------------------------ */
@@ -433,127 +393,6 @@ export function moveSoilTileGroup(soil: SoilMap, moves: readonly SoilGroupMove[]
   return true;
 }
 
-/**
- * Same 4-neighbour walk as `soilTileGroup`, but a step also has to hold a
- * thirsty crop (`occupantAt` names the dry unit standing on a tile, or null)
- * -- what a water-can drop checks to decide whether it waters one crop or an
- * entire bed at once. `occupantAt` is injected rather than this file reading
- * unit state itself, the same reason `buildCropInstances` takes `spotFor`:
- * this module stays a leaf that knows tiles, not crops.
- *
- * Returns unit ids, seed tile first, but only when the block is at least
- * 2x2 (four tiles) -- Kayo (2026-09-11): a straight two-tile run should not
- * trigger group-watering, only an actual square-ish bed. A smaller or
- * disconnected run returns [], and the caller falls back to watering the one
- * tapped tile, same as always.
- *
- * The algorithm is flood-fill connected-component labelling with a minimum
- * cluster size -- the same core logic behind tile-clearing/grouping puzzle
- * games (SameGame, match-flood clears, and the like): find every same-kind
- * tile reachable from the one tapped, only act once the cluster clears a
- * size floor. Worth remembering if StackAcres ever gets an arcade game built
- * on that mechanic directly -- Kayo's floated the idea, not started.
- *
- * NOTHING CALLS THIS ANY MORE, and that is on purpose rather than an oversight.
- * One tap used to water (and sow) a whole block from anywhere, which is how a
- * farmer standing at the bottom of a 6x2 patch worked the row at the top of it.
- * The tool belt replaced that with holding the Use key and walking the row
- * (lib/stackacres/toolbelt.ts), so a bed is only ever worked by a farmer
- * standing on it. Kept, with its tests, for the grouping arcade game above.
- */
-export function thirstyTileGroup(
-  soil: SoilMap,
-  tx: number,
-  ty: number,
-  occupantAt: (tx: number, ty: number) => string | null,
-): string[] {
-  if (!hasSoilTile(soil, tx, ty) || !occupantAt(tx, ty)) return [];
-  const startKey = soilTileKey(tx, ty);
-  const seen = new Set<string>([startKey]);
-  const queue: SoilTileCoord[] = [{ tx, ty }];
-  const group: SoilTileCoord[] = [];
-  const steps: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    group.push(current);
-    for (const [dx, dy] of steps) {
-      const ntx = current.tx + dx;
-      const nty = current.ty + dy;
-      const key = soilTileKey(ntx, nty);
-      if (seen.has(key) || !hasSoilTile(soil, ntx, nty) || !occupantAt(ntx, nty)) continue;
-      seen.add(key);
-      queue.push({ tx: ntx, ty: nty });
-    }
-  }
-  const minTx = Math.min(...group.map((t) => t.tx));
-  const maxTx = Math.max(...group.map((t) => t.tx));
-  const minTy = Math.min(...group.map((t) => t.ty));
-  const maxTy = Math.max(...group.map((t) => t.ty));
-  const atLeast2x2 = maxTx - minTx + 1 >= 2 && maxTy - minTy + 1 >= 2;
-  if (group.length < 4 || !atLeast2x2) return [];
-  const ids: string[] = [];
-  for (const tile of group) {
-    const id = occupantAt(tile.tx, tile.ty);
-    if (id) ids.push(id);
-  }
-  return ids;
-}
-
-/**
- * Same 4-neighbour flood fill as `thirstyTileGroup`, run over BARE beds
- * instead of thirsty ones -- what a seed drop checks to decide whether it
- * plants one tile or a whole patch at once. `occupiedAt` is injected the
- * same way `thirstyTileGroup`'s `occupantAt` is (this module stays a leaf
- * that knows tiles, not crops): true when a crop already stands on that
- * tile, so a step never crosses into a bed that isn't actually free.
- *
- * Also held to the TAPPED tile's own soil tier -- a mixed-tier group would
- * silently plant some of the batch faster-growing than the rest with
- * nothing on screen distinguishing them, so the fill stops at a tier
- * boundary the same way it stops at an occupied or missing tile.
- *
- * Same >=2x2 minimum-cluster floor as `thirstyTileGroup`, for the identical
- * reason (Kayo, 2026-09-11): a straight two-tile run should not trigger the
- * group gesture, only an actual square-ish patch. Returns tile coordinates
- * rather than unit ids -- there is no unit yet, only the beds to put one on.
- */
-export function plantableTileGroup(
-  soil: SoilMap,
-  tx: number,
-  ty: number,
-  occupiedAt: (tx: number, ty: number) => boolean,
-): SoilTileCoord[] {
-  const start = soil.get(soilTileKey(tx, ty));
-  if (!start || occupiedAt(tx, ty)) return [];
-  const tier = soilTileTier(start);
-  const startKey = soilTileKey(tx, ty);
-  const seen = new Set<string>([startKey]);
-  const queue: SoilTileCoord[] = [{ tx, ty }];
-  const group: SoilTileCoord[] = [];
-  const steps: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  while (queue.length > 0) {
-    const current = queue.shift()!;
-    group.push(current);
-    for (const [dx, dy] of steps) {
-      const ntx = current.tx + dx;
-      const nty = current.ty + dy;
-      const key = soilTileKey(ntx, nty);
-      if (seen.has(key)) continue;
-      const candidate = soil.get(key);
-      if (!candidate || occupiedAt(ntx, nty) || soilTileTier(candidate) !== tier) continue;
-      seen.add(key);
-      queue.push({ tx: ntx, ty: nty });
-    }
-  }
-  const minTx = Math.min(...group.map((t) => t.tx));
-  const maxTx = Math.max(...group.map((t) => t.tx));
-  const minTy = Math.min(...group.map((t) => t.ty));
-  const maxTy = Math.max(...group.map((t) => t.ty));
-  const atLeast2x2 = maxTx - minTx + 1 >= 2 && maxTy - minTy + 1 >= 2;
-  if (group.length < 4 || !atLeast2x2) return [];
-  return group;
-}
-
 /* ------------------------------------------------------------------ */
 /* No free beds                                                        */
 /* ------------------------------------------------------------------ */
@@ -675,139 +514,3 @@ export function nextFreeSoilSlot(soil: SoilMap, taken: Iterable<number>): number
   }
   return best;
 }
-
-/* ------------------------------------------------------------------ */
-/* The grass SDF                                                       */
-/* ------------------------------------------------------------------ */
-
-/**
- * How wide the stubble collar around a bed is, in world units.
- *
- * MUST stay under `SOIL_TILE`, and soil.test.ts holds it there. The probe in
- * `soilSignedDistance` only looks at the 3x3 block of tile coordinates around
- * the point, which is exhaustive exactly while the band cannot reach past one
- * tile -- widen this past `SOIL_TILE` and the SDF starts missing tiles two
- * coordinates away and grass grows in a ring it should have cut.
- *
- * Three quarters of a tile, not half. A meadow tile is `SOIL_TILE` wide too
- * (both lattices are the same one art unit now), so every off-bed meadow
- * tile's CENTRE -- what `meadowBaseDensity` actually measures against, see
- * ./zones.ts -- sits at a distance that is an odd multiple of `SOIL_TILE / 2`
- * from the bed's edge: 8, 24, 40, and so on. A band of exactly half a tile
- * would make `d < SOIL_EDGE_BAND` false for the nearest one at distance 8,
- * and the collar would never fire at all. Three quarters (12) clears that
- * nearest centre while staying under `SOIL_TILE` for the reason above it.
- */
-export const SOIL_EDGE_BAND = SOIL_TILE * 0.75;
-
-/**
- * Signed distance from a world point to the placed soil: negative on a tile,
- * positive off it, zero on the edge.
- *
- * O(1), not a scan. A point can only be within `SOIL_EDGE_BAND` of a tile
- * that is at most one coordinate away in each axis (the band is under one
- * tile wide -- see the constant), so nine `Map.get`s answer it exhaustively
- * however many thousand tiles the player has placed. This is called once per
- * meadow tile per chunk build and again on every scythe sample, so a scan
- * here would be felt.
- *
- * ONE HONEST LIMIT: the sign is exact, the inside MAGNITUDE is conservative.
- * Taking the min over per-rect distances under-reports depth for a point
- * inside one tile but near an edge it shares with another (the union has no
- * boundary there, the individual rects do). Every caller here tests the sign
- * or compares the positive side against the band, so nothing depends on the
- * inside magnitude -- but a future caller wanting true depth into a bed
- * needs to know it is not getting it from this.
- */
-export function soilSignedDistance(soil: SoilMap, x: number, y: number): number {
-  if (soil.size === 0) return Number.POSITIVE_INFINITY;
-  const centre = soilTileAt(x, y);
-  let best = Number.POSITIVE_INFINITY;
-  for (let oy = -1; oy <= 1; oy += 1) {
-    for (let ox = -1; ox <= 1; ox += 1) {
-      const tx = centre.tx + ox;
-      const ty = centre.ty + oy;
-      if (!soil.has(soilTileKey(tx, ty))) continue;
-      const r = soilTileRect(tx, ty);
-      const dx = Math.max(r.x - x, 0, x - (r.x + r.width));
-      const dy = Math.max(r.y - y, 0, y - (r.y + r.height));
-      const outside = Math.hypot(dx, dy);
-      // Inside the rect both gaps are zero, so the distance is the shortest
-      // run to any of its four edges, taken negative. Normalised away from
-      // -0 on the boundary itself: every caller here tests `<= 0`, which -0
-      // satisfies, but -0 propagates through arithmetic and comparisons in
-      // ways that are a nuisance to debug and that no caller wants.
-      const inside = Math.min(x - r.x, r.x + r.width - x, y - r.y, r.y + r.height - y);
-      const d = outside > 0 ? outside : inside === 0 ? 0 : -inside;
-      best = Math.min(best, d);
-    }
-  }
-  return best;
-}
-
-/* ------------------------------------------------------------------ */
-/* State hooks, for the farmhand                                       */
-/* ------------------------------------------------------------------ */
-
-/**
- * One crop as the automation layer sees it: where it is standing and what it
- * wants doing, with no Phaser node and no scene behind it.
- *
- * Flat booleans rather than the raw `state` string on purpose. A worker asks
- * "is there anything to water", and every caller re-deriving that from
- * `state === "dry"` is how a fifth call site eventually gets it wrong.
- */
-export interface CropInstance {
-  unitId: string;
-  stock: StackAcresStock;
-  at: WorldPoint;
-  /** The tile it is standing on, or null if it fell back off the lattice. */
-  tile: SoilTileCoord | null;
-  growthStage: 0 | 1 | 2;
-  isDry: boolean;
-  needsHarvest: boolean;
-}
-
-/**
- * The shape `buildCropInstances` needs off a unit row. Structural rather
- * than an import of the scene's own `StackAcresSceneUnit`, so this module
- * stays clear of components/ and either side can grow a field without
- * dragging the other along.
- */
-export interface CropSource {
-  id: string;
-  stock: StackAcresStock;
-  state: "working" | "hungry" | "dry" | "ready" | "mucked";
-  progress: number | null;
-}
-
-/**
- * Turns unit rows into the worker's view of the field.
- *
- * `spotFor` and `stageFor` are injected rather than called directly for the
- * cycle reason in the file header: both live in ./world.ts, which imports
- * THIS file. Passing them in keeps this module a leaf and, incidentally,
- * makes the queries below testable against a fixture with no world at all.
- */
-export function buildCropInstances(
-  units: readonly CropSource[],
-  spotFor: (unitId: string) => WorldPoint,
-  stageFor: (progress: number | null, ready: boolean) => 0 | 1 | 2,
-  soil: SoilMap,
-): CropInstance[] {
-  return units.map((unit) => {
-    const at = spotFor(unit.id);
-    const coord = soilTileAt(at.x, at.y);
-    const onPlacedSoil = hasSoilTile(soil, coord.tx, coord.ty);
-    return {
-      unitId: unit.id,
-      stock: unit.stock,
-      at,
-      tile: onPlacedSoil ? coord : null,
-      growthStage: stageFor(unit.progress, unit.state === "ready"),
-      isDry: unit.state === "dry",
-      needsHarvest: unit.state === "ready",
-    };
-  });
-}
-

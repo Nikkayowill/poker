@@ -4,7 +4,6 @@ import {
   GOLD_TICKER_DURATION_MS,
   goldTickerValue,
   critFlashLabel,
-  critShakeIntensity,
 } from "./juice";
 
 describe("critFlashLabel", () => {
@@ -24,25 +23,7 @@ describe("critFlashLabel", () => {
   });
 });
 
-describe("critShakeIntensity", () => {
-  it("is at its base with no bonus (a x1 multiplier)", () => {
-    expect(critShakeIntensity(1)).toBeCloseTo(0.0012, 6);
-  });
-
-  it("grows with the multiplier", () => {
-    expect(critShakeIntensity(1.75)).toBeGreaterThan(critShakeIntensity(1.5));
-    expect(critShakeIntensity(2)).toBeGreaterThan(critShakeIntensity(1.75));
-  });
-
-  it("never exceeds the Golden Spade's own cap even for a hypothetically richer crit", () => {
-    const atCap = critShakeIntensity(2); // Golden Spade: critBonus 1 -> multiplier 2
-    expect(critShakeIntensity(5)).toBeCloseTo(atCap, 9);
-  });
-
-  it("stays MICRO -- well under Phaser's own commonly-cited noticeable shake", () => {
-    expect(critShakeIntensity(2)).toBeLessThan(0.01);
-  });
-
+describe("CRIT_SHAKE_DURATION_MS", () => {
   it("has a fixed, short duration", () => {
     expect(CRIT_SHAKE_DURATION_MS).toBeLessThanOrEqual(150);
   });

@@ -496,10 +496,6 @@ describe("SOIL_TILE lattice bounds check", () => {
 });
 
 describe("soil tiers", () => {
-  // The one bed each test in this block places, so its tier is the whole
-  // slot space and every sow in here lands on it.
-  const CELL_A = cropFieldTile();
-
   // A crop needs a bed under it (2026-09-09): with no bed free the sow is
   // refused outright, and the seed it would have spent stays on the shelf,
   // the same "a failed creation refunds" rule the insert path already follows.

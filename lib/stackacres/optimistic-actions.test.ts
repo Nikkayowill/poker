@@ -30,7 +30,6 @@ import {
   isOptimisticUnitId,
   predictStackAcresAction,
   predictedTreeSwing,
-  resolveOptimisticOutcome,
   unitIdsIn,
   withResolvedUnitIds,
   type FarmPredictContext,
@@ -768,7 +767,6 @@ describe("predictStackAcresAction: removing a soil tile", () => {
   });
 });
 
-
 describe("predictStackAcresAction: collect", () => {
   it("removes a ready one-cycle unit, moving no Gold", () => {
     const ready = unit({ id: "r1", state: "ready", permanent: false });
@@ -936,7 +934,6 @@ describe("predictStackAcresAction: the rest of the shop", () => {
     expect(patch?.greenhouse).toEqual({ tx: 40, ty: 20 });
     expect(predictStackAcresAction({ action: "build-greenhouse", tx: 40, ty: 20 }, ctx({ greenhouse: { tx: 1, ty: 1 } }))).toBeNull();
   });
-
 });
 
 describe("predictStackAcresAction: dice rolls stay unpredicted", () => {
@@ -946,18 +943,6 @@ describe("predictStackAcresAction: dice rolls stay unpredicted", () => {
     { action: "work" } as const,
   ])("returns null for %o", (body) => {
     expect(predictStackAcresAction(body, ctx())).toBeNull();
-  });
-});
-
-describe("resolveOptimisticOutcome", () => {
-  it("reconciles on success", () => {
-    expect(resolveOptimisticOutcome({ ok: true, hasJsonBody: true })).toBe("reconcile");
-  });
-  it("restores then overlays the refusal's own round on a clean refusal", () => {
-    expect(resolveOptimisticOutcome({ ok: false, hasJsonBody: true })).toBe("restore-refusal");
-  });
-  it("restores and refetches when the outcome is unknown", () => {
-    expect(resolveOptimisticOutcome({ ok: false, hasJsonBody: false })).toBe("restore-and-refetch");
   });
 });
 

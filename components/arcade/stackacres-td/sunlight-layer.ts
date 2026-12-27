@@ -89,8 +89,6 @@ export class SunlightLayer {
   private sun: Sunlight = sunlightAt(12);
   private sampledAt = Number.NEGATIVE_INFINITY;
   private lastTime = 0;
-  private mapWidth = 0;
-  private mapHeight = 0;
   private indoor = false;
   private readonly webgl: boolean;
 
@@ -104,8 +102,6 @@ export class SunlightLayer {
 
   /** Called on entering an area, after the area's objects were cleared and before its props are built. */
   build(mapWidth: number, mapHeight: number, indoor: boolean): void {
-    this.mapWidth = mapWidth;
-    this.mapHeight = mapHeight;
     this.indoor = indoor;
     this.rays = [];
     this.clouds = [];

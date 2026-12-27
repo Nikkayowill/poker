@@ -324,11 +324,6 @@ export async function getActiveSitAndGoTablesFor(playerId: string): Promise<Stor
   return (data ?? []).map((row) => fromRow(row as TableRow));
 }
 
-export async function getActiveSitAndGoTableFor(playerId: string): Promise<StoredSitAndGoTable | null> {
-  const tables = await getActiveSitAndGoTablesFor(playerId);
-  return tables[0] ?? null;
-}
-
 /** The registration row behind a dealt game, if any -- the settlement path's way back from a GameState to its table. */
 export async function getSitAndGoTableByGameId(gameId: string): Promise<StoredSitAndGoTable | null> {
   const supabase = adminClient();

@@ -12,7 +12,6 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = process.env.OUT || path.resolve(here, "../../../public/brand/stackacres/emblem.webp");
 
 const INK = "#3a1c10";
-const CREAM = "#fff3d6";
 
 /** Kernel rows for the cob: offset rows of small gold ovals, clipped to the cob outline. */
 function kernels() {

@@ -4,18 +4,14 @@ import {
   HOME_SECTOR,
   HOME_SECTORS,
   SECTOR_IDS,
-  OVERGROWTH_SPACING,
   SECTOR_LADDER,
   STACKACRES_SECTORS,
-  cropFieldOvergrowth,
   sectorClearCheck,
   sectorLabel,
-  sectorOvergrowth,
   unlockedPlotCount,
   unlockedSectors,
   type SectorId,
 } from "./sectors";
-import { CROP_FIELD } from "./yard";
 import { STACKACRES_UPKEEP_FREE_PLOTS } from "./upkeep";
 import {
   STACKACRES_LIVESTOCK,
@@ -26,13 +22,11 @@ import {
   type StackAcresLivestock,
   type StackAcresStock,
 } from "./catalogue";
-import { nearPath } from "./paths";
 // Test-only, and Phaser-free at runtime (that module imports Phaser as a
 // TYPE only): the scene's painter table, so overgrowth can be held to what
 // can actually be drawn. Same arrangement props.test.ts has with art-props.
-import { PAINTERS } from "@/components/arcade/stackacres/stackacres-art";
 import { stockZone } from "./world";
-import { STACKACRES_ZONES, ZONE_IDS } from "./zones";
+import { ZONE_IDS } from "./zones";
 
 /** A stand-in for a unit snapshot: `unlockedSectors` only ever reads `stock`. */
 function owning(...stocks: StackAcresStock[]) {
@@ -113,7 +107,6 @@ describe("unlockedSectors", () => {
     expect(a).toEqual(b);
     expect(a).toEqual(SECTOR_IDS.filter((id) => a.includes(id)));
   });
-
 });
 
 describe("sectorClearCheck", () => {
@@ -215,113 +208,6 @@ describe("unlockedPlotCount", () => {
     const locked = unlockedPlotCount([...HOME_SECTORS], {}, false);
     const unlocked = unlockedPlotCount([...HOME_SECTORS], {}, true);
     expect(unlocked).toBe(locked + CROP_FIELDS_UPKEEP_PLOTS);
-  });
-});
-
-describe("sectorOvergrowth", () => {
-  it("grows something on every locked sector", () => {
-    // Measured against the district's own size rather than a fixed count:
-    // the Grid Bench layout made a district its pen plus 16, so the Fold is
-    // 160 square now, and what "overgrown" means is that most of the
-    // lattice `overgrowthOver` walks actually grew something.
-    for (const id of SECTOR_LADDER) {
-      const b = STACKACRES_ZONES[id].bounds;
-      const lattice = Math.ceil(b.width / OVERGROWTH_SPACING) * Math.ceil(b.height / OVERGROWTH_SPACING);
-      expect(sectorOvergrowth(id).length, id).toBeGreaterThan(lattice * 0.4);
-    }
-  });
-
-  it("is deterministic, so panning away and back finds the same trees", () => {
-    expect(sectorOvergrowth("wallow")).toEqual(sectorOvergrowth("wallow"));
-  });
-
-  it("gives each sector its own growth", () => {
-    expect(sectorOvergrowth("wallow")).not.toEqual(sectorOvergrowth("oxfields"));
-  });
-
-  it("only ever grows something the scene can actually paint", () => {
-    // The regression guard for `SECTOR_FLAVOUR`: those pools name kinds by
-    // hand, and a kind with no painter renders as a hole in the sector rather
-    // than as an error anyone would notice. Covers the Crop Fields' own
-    // overgrowth and the ladder sectors too, so the same mistake cannot be
-    // made in the shared pools either.
-    const everywhere = [...SECTOR_IDS.map((id) => sectorOvergrowth(id)), cropFieldOvergrowth()];
-    for (const items of everywhere) {
-      for (const item of items) {
-        expect(PAINTERS[item.kind], `nothing paints ${item.kind}`).toBeDefined();
-      }
-    }
-  });
-
-  // The wild-sector landmark and per-place character tests that used to live
-  // here (the Oak's tree, the Mine's boulder, each of the four wild
-  // districts growing its own mix) went with those four districts on
-  // 2026-09-28 -- see SECTOR_LANDMARK's and SECTOR_FLAVOUR's own headers in
-  // ./sectors.ts, both empty now. The Fold and Cattle Pasture were always
-  // the common-mix sectors these tables never touched, so nothing about
-  // them changes here.
-
-  it("stays inside the sector's own bounds", () => {
-    for (const id of SECTOR_LADDER) {
-      const bounds = STACKACRES_ZONES[id].bounds;
-      for (const item of sectorOvergrowth(id)) {
-        expect(item.x).toBeGreaterThanOrEqual(bounds.x);
-        expect(item.x).toBeLessThanOrEqual(bounds.x + bounds.width);
-        expect(item.y).toBeGreaterThanOrEqual(bounds.y);
-        expect(item.y).toBeLessThanOrEqual(bounds.y + bounds.height);
-      }
-    }
-  });
-
-  it("never grows over a road", () => {
-    // The lane south and the road east both run through locked ground, and a
-    // wood across the road breaks the one promise the map makes about where
-    // you can go.
-    for (const id of SECTOR_LADDER) {
-      for (const item of sectorOvergrowth(id)) {
-        expect(nearPath(item.x, item.y)).toBe(false);
-      }
-    }
-  });
-
-  it("mixes canopy, scrub and ground cover rather than one repeated tree", () => {
-    const kinds = new Set(sectorOvergrowth("oxfields").map((item) => item.kind));
-    expect(kinds.size).toBeGreaterThan(4);
-  });
-
-  it("varies its heights, so a stand has a skyline", () => {
-    const scales = new Set(sectorOvergrowth("wallow").map((item) => item.scale));
-    expect(scales.size).toBeGreaterThan(10);
-  });
-});
-
-describe("cropFieldOvergrowth", () => {
-  it("is deterministic, so panning away and back finds the same trees", () => {
-    expect(cropFieldOvergrowth()).toEqual(cropFieldOvergrowth());
-  });
-
-  it("differs from an ordinary sector's growth", () => {
-    expect(cropFieldOvergrowth()).not.toEqual(sectorOvergrowth("wallow"));
-  });
-
-  it("stays inside the Crop Fields' own bounds", () => {
-    for (const item of cropFieldOvergrowth()) {
-      expect(item.x).toBeGreaterThanOrEqual(CROP_FIELD.x);
-      expect(item.x).toBeLessThanOrEqual(CROP_FIELD.x + CROP_FIELD.width);
-      expect(item.y).toBeGreaterThanOrEqual(CROP_FIELD.y);
-      expect(item.y).toBeLessThanOrEqual(CROP_FIELD.y + CROP_FIELD.height);
-    }
-  });
-
-  it("never grows over a road", () => {
-    for (const item of cropFieldOvergrowth()) {
-      expect(nearPath(item.x, item.y)).toBe(false);
-    }
-  });
-
-  it("mixes canopy, scrub and ground cover rather than one repeated tree", () => {
-    const kinds = new Set(cropFieldOvergrowth().map((item) => item.kind));
-    expect(kinds.size).toBeGreaterThan(4);
   });
 });
 

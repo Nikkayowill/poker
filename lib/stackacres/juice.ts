@@ -40,26 +40,6 @@ export function critFlashLabel(multiplier: number): string {
   return `CRIT! x${fixed}`;
 }
 
-/**
- * Camera-shake intensity for a crit flash: MICRO on purpose. StackAcres often
- * runs in a tab next to a live poker table -- a shake big enough to read as
- * satisfying "juice" here would read as "the page glitched" there. Duration
- * is fixed (see the manager); only intensity rides the multiplier, and even
- * the richest crit live today (the Golden Spade's x2) stays under a third of
- * Phaser's own commonly-cited "noticeable" shake intensity (~0.01).
- */
-const CRIT_SHAKE_BASE = 0.0012;
-const CRIT_SHAKE_PER_BONUS = 0.0015;
-/** The Golden Spade's own critBonus (1) is the richest crit in the game
- *  today; clamping the bonus this scales against means a future, richer
- *  rung cannot shake harder than "micro" without this file changing too. */
-const CRIT_SHAKE_BONUS_CAP = 1;
-
-export function critShakeIntensity(multiplier: number): number {
-  const bonus = Math.min(CRIT_SHAKE_BONUS_CAP, Math.max(0, multiplier - 1));
-  return CRIT_SHAKE_BASE + bonus * CRIT_SHAKE_PER_BONUS;
-}
-
 export const CRIT_SHAKE_DURATION_MS = 90;
 
 /* ------------------------------------------------------------------ */

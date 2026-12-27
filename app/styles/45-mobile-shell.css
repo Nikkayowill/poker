@@ -198,7 +198,6 @@
      pane. Both are written as full pages: a `100svh` floor, their own safe-area
      padding and a centred max-width column. Inside a pane the pane owns all
      three, so strip them rather than fork the components. */
-  .mshell-pane .floor-shell-embedded,
   .mshell-pane .leaderboard-shell-embedded {
     width: 100%;
     max-width: none;
@@ -210,8 +209,7 @@
   /* Both shells set their heading at page scale. In a pane it is a section
      heading, so it takes the pane's own title size -- and the leaderboard's
      header stops reserving a row for the back link it no longer has. */
-  .mshell-pane .leaderboard-shell-embedded h2,
-  .mshell-pane .floor-shell-embedded h1 {
+  .mshell-pane .leaderboard-shell-embedded h2 {
     font-size: 27px;
     line-height: 1.04;
     letter-spacing: -.03em;
@@ -229,7 +227,6 @@
   /* Each shell paints the room itself through a `position: fixed` ::before,
      for the routes where nothing else does. The lobby already has one, and two
      of the same gradient stacked reads as a brighter, wronger room. */
-  .mshell-pane .floor-shell-embedded::before,
   .mshell-pane .leaderboard-shell-embedded::before {
     display: none;
   }

@@ -19,7 +19,7 @@ import {
   placeStackAcresSoilRow,
   readStackAcres,
 } from "./stackacres-service";
-import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacres-store";
+import { __resetStackAcresForTest } from "./stackacres-store";
 
 const T0 = new Date("2026-10-02T12:00:00.000Z");
 const STEEL = STACKACRES_EQUIPMENT_DEFS.steel_hoe;

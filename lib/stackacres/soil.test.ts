@@ -1,34 +1,18 @@
 import { describe, expect, it } from "vitest";
 
+import { cropSpot, CROP_FIELD_BEDS, STACKACRES_TILE } from "./world";
 import {
-  growthStage,
-  cropSpot,
-  CROP_FIELD_BEDS,
-  soilTileInCropFieldBeds,
-  STACKACRES_TILE,
-} from "./world";
-import {
-  MEADOW_TILE,
-  meadowBaseDensity,
-  meadowDensityAt,
-  meadowTileAt,
-} from "./zones";
-import {
-  SOIL_EDGE_BAND,
   SOIL_TILE,
-  buildCropInstances,
   createSoilMap,
   hasSoilTile,
   orderedSoilTiles,
   plantSoilTile,
-  soilSignedDistance,
   soilNeighborMask,
   soilSlotForTile,
   soilSlotOnTile,
   soilSlotPoint,
   soilSlotSpot,
   soilTileAt,
-  soilTileDiamond,
   soilTileKey,
   soilTileRect,
   soilTileTier,
@@ -38,9 +22,6 @@ import {
   soilTilesEqual,
   moveSoilTileGroup,
   planSoilGroupRelocation,
-  plantableTileGroup,
-  thirstyTileGroup,
-  type CropSource,
   type SoilMap,
   type SoilTile,
 } from "./soil";
@@ -73,34 +54,13 @@ function fixtureMap(count = FIXTURE_BED_COUNT): SoilMap {
 /* ------------------------------------------------------------------ */
 
 /**
- * `SOIL_TILE` and `SOIL_EDGE_BAND` are written as literals in ./soil.ts
- * because that module cannot value-import the files those numbers belong to
- * without a runtime cycle (see its header). These are the tests that make
- * the restatement safe -- exactly what `PEN_BLOCKS` never had when it
- * restated `GROW_AREA` and silently drifted out of agreement with it.
+ * `SOIL_TILE` is written as a literal in ./soil.ts because that module cannot
+ * value-import ./world.ts without a runtime cycle (see its header). This test
+ * makes the restatement safe.
  */
 describe("restated constants stay tied to their sources", () => {
   it("a soil tile is one art unit", () => {
     expect(SOIL_TILE).toBe(STACKACRES_TILE);
-  });
-
-  it("the stubble collar is three quarters of a soil tile", () => {
-    expect(SOIL_EDGE_BAND).toBe(SOIL_TILE * 0.75);
-  });
-
-  it("reaches the nearest off-bed meadow tile's own centre", () => {
-    // Meadow tiles are SOIL_TILE wide too, so the nearest one off a bed has
-    // its centre exactly SOIL_TILE/2 from the bed's edge -- the band has to
-    // clear that or the collar can never fire. See SOIL_EDGE_BAND's header.
-    expect(SOIL_EDGE_BAND).toBeGreaterThan(SOIL_TILE / 2);
-  });
-
-  it("the collar cannot reach past one soil tile", () => {
-    // `soilSignedDistance` probes only the 3x3 block of coordinates around
-    // the point. That is exhaustive exactly while the band is under one tile
-    // wide; widen it past this and the SDF starts missing beds two
-    // coordinates away.
-    expect(SOIL_EDGE_BAND).toBeLessThan(SOIL_TILE);
   });
 });
 
@@ -109,7 +69,6 @@ describe("restated constants stay tied to their sources", () => {
 /* ------------------------------------------------------------------ */
 
 describe("the coordinate map tracks what was placed", () => {
-
   it("snaps a world point to its tile, flooring through negative space", () => {
     expect(soilTileAt(0, 0)).toEqual({ tx: 0, ty: 0 });
     expect(soilTileAt(SOIL_TILE - 1, SOIL_TILE - 1)).toEqual({ tx: 0, ty: 0 });
@@ -117,42 +76,6 @@ describe("the coordinate map tracks what was placed", () => {
     // The trap `meadowTileAt` documents: truncation would collapse these two.
     expect(soilTileAt(-1, -1)).toEqual({ tx: -1, ty: -1 });
     expect(soilTileAt(-SOIL_TILE, -SOIL_TILE)).toEqual({ tx: -1, ty: -1 });
-  });
-
-  // What the placement preview relies on: the outline it draws is the tile
-  // the purchase will land on, for EVERY point inside that tile -- not the
-  // point the finger reported. A preview built from the raw point instead
-  // would drift up to a full tile away from the bed it is previewing.
-  it("gives one diamond for every point inside the same tile", () => {
-    const corner = soilTileDiamond(3, -2);
-    for (const [x, y] of [
-      [0, 0],
-      [1, 1],
-      [SOIL_TILE - 1, SOIL_TILE - 1],
-      [SOIL_TILE / 2, SOIL_TILE / 2],
-    ]) {
-      const { tx, ty } = soilTileAt(3 * SOIL_TILE + x, -2 * SOIL_TILE + y);
-      expect(soilTileDiamond(tx, ty)).toEqual(corner);
-    }
-  });
-
-  // The crispness property, stated where it can be checked: a tile's corners
-  // are whole screen pixels, so the outline never straddles one. This holds
-  // because SOIL_TILE is even -- isoProject halves (x + y), and an odd tile
-  // size would put every other corner on a half pixel.
-  it("puts a tile's corners on whole screen pixels", () => {
-    expect(SOIL_TILE % 2).toBe(0);
-    for (const [tx, ty] of [
-      [0, 0],
-      [3, -2],
-      [-5, 7],
-      [11, 11],
-    ]) {
-      for (const corner of Object.values(soilTileDiamond(tx, ty))) {
-        expect(Number.isInteger(corner.x)).toBe(true);
-        expect(Number.isInteger(corner.y)).toBe(true);
-      }
-    }
   });
 
   it("orders tiles by placement, not by Map insertion", () => {
@@ -215,7 +138,6 @@ describe("the slot lattice -- one plant per bed", () => {
       expect(soilTileAt(p!.x, p!.y)).toEqual({ tx: tiles[slot].tx, ty: tiles[slot].ty });
     }
   });
-
 });
 
 /* ------------------------------------------------------------------ */
@@ -223,7 +145,6 @@ describe("the slot lattice -- one plant per bed", () => {
 /* ------------------------------------------------------------------ */
 
 describe("plantSoilTile", () => {
-
   it("hands out orders in placement sequence across multiple beds", () => {
     const soil = createSoilMap();
     plantSoilTile(soil, { tx: 0, ty: 0 }, "dirt");
@@ -237,116 +158,9 @@ describe("plantSoilTile", () => {
 /* The SDF                                                             */
 /* ------------------------------------------------------------------ */
 
-describe("the soil signed distance", () => {
-  const soil = createSoilMap([{ tx: 0, ty: 0, order: 0, origin: "starter" }]);
-
-  it("is negative on a bed and positive off it", () => {
-    expect(soilSignedDistance(soil, SOIL_TILE / 2, SOIL_TILE / 2)).toBeLessThan(0);
-    expect(soilSignedDistance(soil, -10, SOIL_TILE / 2)).toBeGreaterThan(0);
-  });
-
-  it("is zero on the edge", () => {
-    expect(soilSignedDistance(soil, 0, SOIL_TILE / 2)).toBe(0);
-  });
-
-  it("measures the true gap to the nearest edge", () => {
-    expect(soilSignedDistance(soil, -10, SOIL_TILE / 2)).toBeCloseTo(10, 10);
-  });
-
-  it("is infinite when nothing is placed, so no grass is ever cut", () => {
-    expect(soilSignedDistance(createSoilMap(), 0, 0)).toBe(Number.POSITIVE_INFINITY);
-  });
-
-  it("sees a bed one coordinate away, which is what the 3x3 probe buys", () => {
-    const far = createSoilMap([{ tx: 1, ty: 0, order: 0, origin: "starter" }]);
-    // Standing just inside tile 0, looking at the bed in tile 1.
-    const d = soilSignedDistance(far, SOIL_TILE - 5, SOIL_TILE / 2);
-    expect(d).toBeCloseTo(5, 10);
-    expect(d).toBeLessThan(SOIL_EDGE_BAND);
-  });
-});
-
 /* ------------------------------------------------------------------ */
 /* The grass exclusion -- the drift guard                              */
 /* ------------------------------------------------------------------ */
-
-/**
- * THE REGRESSION THIS FILE EXISTS FOR. `PEN_BLOCKS` in ./zones.ts was a
- * hand-copied restatement of `GROW_AREA` guarding `zoneScenery`, and
- * `meadowBaseDensity` never consulted it at all -- so waist-high meadow
- * grass grew straight through the Crop Fields and interleaved with the
- * plants, at full `isoDepthAt` depth, over ground that was supposed to be
- * bare tilled soil. Nothing failed when that happened. These tests are what
- * fails now.
- */
-describe("grass yields to placed soil", () => {
-  // ONE ISOLATED TILE, not `fixtureMap()`'s row of 24 -- with a bed now the
-  // same size as a meadow tile, a run of adjacent beds leaves little to no
-  // bare ground immediately next to any one of them, so a "just outside the
-  // bed" probe would as often land on a NEIGHBOURING bed as on open ground.
-  // A single tile well inside the field's first PATCH keeps every test below
-  // meaningful. It used to be the field's own centre, which stopped working
-  // when the field was cut into patches (./terrain.ts's `CROP_FIELD_LANES`):
-  // the centre is where the two middle lanes cross, no grass grows on a lane,
-  // and so a bed placed there has no grass collar to measure.
-  const centreTile = soilTileAt(CROP_FIELD_BEDS.x + 55, CROP_FIELD_BEDS.y + 55);
-  const soil = createSoilMap([{ ...centreTile, order: 0, origin: "starter" }]);
-  const bed = orderedSoilTiles(soil)[0];
-  const centre = {
-    x: (bed.tx + 0.5) * SOIL_TILE,
-    y: (bed.ty + 0.5) * SOIL_TILE,
-  };
-
-  it("grows normally on the Crop Fields when no soil is placed", () => {
-    // The control. Without this the test below would pass on a function that
-    // had simply stopped growing grass anywhere.
-    const t = meadowTileAt(centre.x, centre.y);
-    expect(meadowBaseDensity(t.tx, t.ty)).toBeGreaterThan(0);
-  });
-
-  it("registers zero density on every meadow tile inside a bed", () => {
-    const r = soilTileRect(bed.tx, bed.ty);
-    let checked = 0;
-    for (let y = r.y + MEADOW_TILE / 2; y < r.y + r.height; y += MEADOW_TILE) {
-      for (let x = r.x + MEADOW_TILE / 2; x < r.x + r.width; x += MEADOW_TILE) {
-        const t = meadowTileAt(x, y);
-        expect(meadowBaseDensity(t.tx, t.ty, soil), `grass on the bed at ${x},${y}`).toBe(0);
-        checked += 1;
-      }
-    }
-    // A loop that checked nothing would pass vacuously.
-    expect(checked).toBeGreaterThan(0);
-  });
-
-  it("leaves a stubble collar just outside the bed rather than a hard edge", () => {
-    const r = soilTileRect(bed.tx, bed.ty);
-    // A step outside the western edge, well inside the collar.
-    const t = meadowTileAt(r.x - MEADOW_TILE / 2, r.y + r.height / 2);
-    expect(meadowBaseDensity(t.tx, t.ty, soil)).toBe(1);
-  });
-
-  it("lets the meadow grow full height beyond the collar", () => {
-    const r = soilTileRect(bed.tx, bed.ty);
-    const x = r.x - SOIL_EDGE_BAND - MEADOW_TILE * 2;
-    const y = r.y + r.height / 2;
-    const t = meadowTileAt(x, y);
-    // Whatever the field's own grain says here, the collar is not capping it.
-    expect(meadowBaseDensity(t.tx, t.ty, soil)).toBe(meadowBaseDensity(t.tx, t.ty));
-  });
-
-  it("caps regrowth on a collar tile at stubble, not at full height", () => {
-    const r = soilTileRect(bed.tx, bed.ty);
-    const t = meadowTileAt(r.x - MEADOW_TILE / 2, r.y + r.height / 2);
-    // Mown long ago: regrowth is capped by the tile's own base density, and
-    // in the collar that base is 1.
-    expect(meadowDensityAt(t.tx, t.ty, 0, 1e12, soil)).toBe(1);
-  });
-
-  it("defaults to the old behaviour for every caller that has no soil map", () => {
-    const t = meadowTileAt(centre.x, centre.y);
-    expect(meadowBaseDensity(t.tx, t.ty)).toBe(meadowBaseDensity(t.tx, t.ty, createSoilMap()));
-  });
-});
 
 /* ------------------------------------------------------------------ */
 /* cropSpot: the crop/animal split                                     */
@@ -393,53 +207,6 @@ describe("cropSpot", () => {
 /* ------------------------------------------------------------------ */
 /* Worker hooks                                                        */
 /* ------------------------------------------------------------------ */
-
-describe("the farmhand's view of the field", () => {
-  const soil = fixtureMap();
-  const units: CropSource[] = [
-    { id: "dry-far", stock: "carrot", state: "dry", progress: 0.5 },
-    { id: "ripe-near", stock: "corn", state: "ready", progress: 1 },
-    { id: "busy", stock: "carrot", state: "working", progress: 0.2 },
-    { id: "dry-near", stock: "carrot", state: "dry", progress: 0.9 },
-  ];
-  // Each unit gets its own fixed slot -- the concrete method every crop
-  // actually uses now, not a rank-hash guess.
-  const slots = new Map(units.map((u, index) => [u.id, index]));
-  const crops = buildCropInstances(
-    units,
-    (id) => cropSpot("farmstead", id, { soil, slot: slots.get(id)! }),
-    growthStage,
-    soil,
-  );
-
-  it("exposes flat state hooks rather than a state string to re-derive", () => {
-    const dry = crops.find((c) => c.unitId === "dry-far")!;
-    expect(dry.isDry).toBe(true);
-    expect(dry.needsHarvest).toBe(false);
-    const ripe = crops.find((c) => c.unitId === "ripe-near")!;
-    expect(ripe.needsHarvest).toBe(true);
-    expect(ripe.growthStage).toBe(2);
-    expect(crops.find((c) => c.unitId === "busy")!.growthStage).toBe(0);
-  });
-
-  it("tells a crop which bed it is standing on", () => {
-    for (const crop of crops) {
-      expect(crop.tile).not.toBeNull();
-      expect(hasSoilTile(soil, crop.tile!.tx, crop.tile!.ty)).toBe(true);
-    }
-  });
-
-  it("reports null for a crop that fell back off the lattice", () => {
-    const [loose] = buildCropInstances(
-      [units[0]],
-      () => ({ x: -9999, y: -9999 }),
-      growthStage,
-      soil,
-    );
-    expect(loose.tile).toBeNull();
-  });
-
-});
 
 /* ------------------------------------------------------------------ */
 /* soilTilesEqual: the client's skip-a-repaint check                  */
@@ -615,124 +382,6 @@ describe("hold-tap relocation: soilTileGroup", () => {
   });
 });
 
-describe("group-watering: thirstyTileGroup", () => {
-  /** A 2x2 block, all four tiles thirsty, plus an unrelated dry tile two
-   *  away that must never be swept in. */
-  const block2x2 = () => {
-    const soil = createSoilMap([
-      { tx: 0, ty: 0, order: 0, origin: "purchased" },
-      { tx: 1, ty: 0, order: 1, origin: "purchased" },
-      { tx: 0, ty: 1, order: 2, origin: "purchased" },
-      { tx: 1, ty: 1, order: 3, origin: "purchased" },
-      { tx: 5, ty: 5, order: 4, origin: "purchased" },
-    ]);
-    const dry: Record<string, string> = {
-      "0,0": "a",
-      "1,0": "b",
-      "0,1": "c",
-      "1,1": "d",
-      "5,5": "e",
-    };
-    const occupantAt = (tx: number, ty: number) => dry[`${tx},${ty}`] ?? null;
-    return { soil, occupantAt };
-  };
-
-  it("is empty when the seed tile has no soil, or no dry crop", () => {
-    const { soil } = block2x2();
-    expect(thirstyTileGroup(soil, 5, 5, () => null)).toEqual([]);
-    // Soil, but the crop on it is not dry (occupantAt says so).
-    expect(thirstyTileGroup(soil, 0, 0, () => null)).toEqual([]);
-  });
-
-  it("returns all four ids for a full 2x2 block, seed tile first", () => {
-    const { soil, occupantAt } = block2x2();
-    expect(thirstyTileGroup(soil, 0, 0, occupantAt)).toEqual(
-      expect.arrayContaining(["a", "b", "c", "d"]),
-    );
-    expect(thirstyTileGroup(soil, 0, 0, occupantAt)).toHaveLength(4);
-  });
-
-  it("falls back to empty for a run narrower than 2x2, even at 4+ tiles", () => {
-    // A straight line of four thirsty tiles is not a square block.
-    const soil = createSoilMap([
-      { tx: 0, ty: 0, order: 0, origin: "purchased" },
-      { tx: 1, ty: 0, order: 1, origin: "purchased" },
-      { tx: 2, ty: 0, order: 2, origin: "purchased" },
-      { tx: 3, ty: 0, order: 3, origin: "purchased" },
-    ]);
-    const dry = new Set(["0,0", "1,0", "2,0", "3,0"]);
-    const occupantAt = (tx: number, ty: number) => (dry.has(`${tx},${ty}`) ? "x" : null);
-    expect(thirstyTileGroup(soil, 0, 0, occupantAt)).toEqual([]);
-  });
-
-  it("stops at a wet tile -- the group only ever includes dry ground", () => {
-    // A 2x2 block where one corner is not dry: only 3 tiles qualify, still
-    // under the 4-tile floor, so no group triggers.
-    const soil = createSoilMap([
-      { tx: 0, ty: 0, order: 0, origin: "purchased" },
-      { tx: 1, ty: 0, order: 1, origin: "purchased" },
-      { tx: 0, ty: 1, order: 2, origin: "purchased" },
-      { tx: 1, ty: 1, order: 3, origin: "purchased" },
-    ]);
-    const dry: Record<string, string> = { "0,0": "a", "1,0": "b", "0,1": "c" };
-    const occupantAt = (tx: number, ty: number) => dry[`${tx},${ty}`] ?? null;
-    expect(thirstyTileGroup(soil, 0, 0, occupantAt)).toEqual([]);
-  });
-});
-
-describe("group-planting: plantableTileGroup", () => {
-  /** A 2x2 block of bare tier-1 beds, plus an unrelated bare tile two away
-   *  that must never be swept in. */
-  const block2x2 = () =>
-    createSoilMap([
-      { tx: 0, ty: 0, order: 0, origin: "purchased", tier: "dirt" },
-      { tx: 1, ty: 0, order: 1, origin: "purchased", tier: "dirt" },
-      { tx: 0, ty: 1, order: 2, origin: "purchased", tier: "dirt" },
-      { tx: 1, ty: 1, order: 3, origin: "purchased", tier: "dirt" },
-      { tx: 5, ty: 5, order: 4, origin: "purchased", tier: "dirt" },
-    ]);
-  const neverOccupied = () => false;
-
-  it("is empty when the seed tile has no soil, or is already occupied", () => {
-    const soil = block2x2();
-    expect(plantableTileGroup(soil, 5, 5, () => true)).toEqual([]);
-    expect(plantableTileGroup(soil, 8, 8, neverOccupied)).toEqual([]);
-    expect(plantableTileGroup(soil, 0, 0, () => true)).toEqual([]);
-  });
-
-  it("returns all four tiles for a full 2x2 bare block, seed tile first", () => {
-    const soil = block2x2();
-    expect(plantableTileGroup(soil, 0, 0, neverOccupied)).toEqual(
-      expect.arrayContaining([
-        { tx: 0, ty: 0 },
-        { tx: 1, ty: 0 },
-        { tx: 0, ty: 1 },
-        { tx: 1, ty: 1 },
-      ]),
-    );
-    expect(plantableTileGroup(soil, 0, 0, neverOccupied)).toHaveLength(4);
-  });
-
-  it("falls back to empty for a run narrower than 2x2, even at 4+ tiles", () => {
-    const soil = createSoilMap([
-      { tx: 0, ty: 0, order: 0, origin: "purchased" },
-      { tx: 1, ty: 0, order: 1, origin: "purchased" },
-      { tx: 2, ty: 0, order: 2, origin: "purchased" },
-      { tx: 3, ty: 0, order: 3, origin: "purchased" },
-    ]);
-    expect(plantableTileGroup(soil, 0, 0, neverOccupied)).toEqual([]);
-  });
-
-  it("stops at an occupied tile -- the group only ever includes bare beds", () => {
-    // A 2x2 block where one corner already has a crop: only 3 tiles qualify,
-    // still under the 4-tile floor, so no group triggers.
-    const soil = block2x2();
-    const occupiedAt = (tx: number, ty: number) => tx === 1 && ty === 1;
-    expect(plantableTileGroup(soil, 0, 0, occupiedAt)).toEqual([]);
-  });
-
-});
-
 describe("hold-tap relocation: planSoilGroupRelocation / moveSoilTileGroup", () => {
   const alwaysInBounds = () => true;
 
@@ -810,29 +459,5 @@ describe("hold-tap relocation: planSoilGroupRelocation / moveSoilTileGroup", () 
     expect(ok).toBe(false);
     expect(hasSoilTile(soil, 0, 0)).toBe(true);
     expect(soil.size).toBe(1);
-  });
-
-  it("agrees with the real Crop Fields bounds check placeStackAcresSoilTile uses", () => {
-    const origin = soilTileAt(MEADOW.x, MEADOW.y);
-    const soil = createSoilMap([{ tx: origin.tx, ty: origin.ty, order: 0, origin: "purchased" }]);
-    // One tile in, still inside -- and one tile past the field's edge.
-    const inside = planSoilGroupRelocation(
-      soil,
-      origin.tx,
-      origin.ty,
-      origin.tx + 1,
-      origin.ty,
-      soilTileInCropFieldBeds,
-    );
-    expect(inside.kind).toBe("ok");
-    const outside = planSoilGroupRelocation(
-      soil,
-      origin.tx,
-      origin.ty,
-      origin.tx - 1,
-      origin.ty,
-      soilTileInCropFieldBeds,
-    );
-    expect(outside.kind).toBe("out-of-bounds");
   });
 });

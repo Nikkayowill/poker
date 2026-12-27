@@ -33,8 +33,7 @@ import { GOLD_TICKER_DURATION_MS, goldTickerValue } from "@/lib/stackacres/juice
  */
 
 /** Motes thrown by one delivery. Enough to read as a handful without turning a
- *  modal row into a fireworks display -- the same restraint `critShakeIntensity`
- *  is sized with, and for the same reason: this runs in a tab next to a live
+ *  modal row into a fireworks display: this runs in a tab next to a live
  *  poker table. */
 const BURST_MOTES = 14;
 

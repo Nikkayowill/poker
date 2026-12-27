@@ -27,15 +27,13 @@
  *   3. The next time the Farmstead moves it is one constant, not sixty edits.
  *
  * A STRICT LEAF, and it has to stay that way. This module imports NOTHING.
- * ./world.ts, ./zones.ts, ./paths.ts, ./water.ts and ./props.ts are tangled in
- * a deliberate import cycle (see any of their headers: world.ts value-imports
- * zones.ts and paths.ts, and they may only type-import it back). A leaf with
+ * ./world.ts and ./zones.ts are in a deliberate import cycle (world.ts
+ * value-imports zones.ts, which may only type-import it back). A leaf with
  * no imports of its own can be value-imported from every one of them without
- * joining that cycle, the same position ./roads.ts and ./soil-tiers.ts already
- * hold.
+ * joining that cycle, the same position ./soil-tiers.ts already
+ * holds.
  *
  * The offset itself is in world units, on ./world.ts's true Cartesian plane.
- * Nothing here knows about ./iso.ts's shear.
  */
 
 /** A point in world units. Restated rather than imported from ./world.ts,

@@ -424,32 +424,6 @@ export function canAffordArcadeGame(game: ArcadeGame, wallet: ArcadeWallet): boo
   return wallet.goldBalance >= game.entryCost;
 }
 
-/** What the row prints where a table tile would print its buy-in. */
-export function arcadeEntryLabel(game: ArcadeGame): string {
-  if (game.entryCost > 0) return game.entryCost.toLocaleString();
-  // A puzzle's zero is "there is nothing to wager here"; a wager row's zero
-  // is "you get to choose". The same number means opposite things, so it
-  // needs two different sentences rather than one that is wrong for either.
-  //
-  // A bare "Free to play" on a wager row reads as "nothing is actually
-  // wagered here", which is backwards for a row where the wager is chosen up
-  // front, before anything deals; see the `ArcadeGameKind` doc comment
-  // above. The exact wording still differs by the two sub-shapes described
-  // there: Sudoku/Memory Match are unlimited (no daily identity to name),
-  // Word Stack/Connections are still the one shared puzzle for the day.
-  // The StackAcres's zero is a third meaning again: nothing is staked here at
-  // all. Its entryCost is 0 so the floor never wallet-gates the door to a
-  // harvest (see its own catalog comment), and what it earns is Bushels --
-  // Gold only ever leaves it through the capped daily exchange, so "sell for
-  // Gold" would misstate the loop. Checked before the `wager` line below,
-  // which would otherwise swallow it and print "Free daily".
-  if (game.kind === "idle") return "Free to open · runs while you're away";
-  if (game.kind !== "wager") return "Free daily";
-  return game.id === "daily-word-stack" || game.id === "connections"
-    ? "Free daily · or wager it"
-    : "Free, or wager Gold";
-}
-
 /**
  * The single reason a row is not playable, in the order the player can act
  * on it: the game not existing yet outranks not being able to afford it.
@@ -584,24 +558,3 @@ export function playRailGames(
   return { featuredDuel, cards, total: solo.length + duelPool.length };
 }
 
-export function arcadeActionLabel(game: ArcadeGame, wallet: ArcadeWallet): string {
-  switch (arcadeBlockedReason(game, wallet)) {
-    case "coming-soon":
-      return "Soon";
-    case "retired":
-      return "Retired";
-    case "insufficient-gold":
-      return "Low Gold";
-    default:
-      // A duel is not dealt on the click, it opens a challenge lobby, and
-      // the button should say so rather than implying a round starts.
-      // Cribbage is `kind: "duel"` too (see its own catalog entry) but opens
-      // a joinable table list, not a 1:1 challenge, so "Challenge" would
-      // name an action the button does not actually offer. Sit & Go and
-      // heads-up poker used to need the same exception here -- both are
-      // gone from this catalog now (see ARCADE_GAMES' own note on why), so
-      // cribbage is the only member left.
-      const opensATableList = game.id === "cribbage-table";
-      return game.kind === "duel" && !opensATableList ? "Challenge" : "Play";
-  }
-}

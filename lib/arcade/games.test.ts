@@ -2,9 +2,6 @@ import { describe, expect, it } from "vitest";
 import type { PlayerProfile } from "@/lib/profile/types";
 import {
   ARCADE_GAMES,
-  arcadeActionLabel,
-  arcadeBlockedReason,
-  arcadeEntryLabel,
   arcadeFloorSummary,
   canAffordArcadeGame,
   playRailGames,
@@ -181,52 +178,6 @@ describe("canAffordArcadeGame", () => {
   it("lets an unlimited profile afford anything", () => {
     expect(canAffordArcadeGame(game({ entryCost: 500000 }), { goldBalance: 0, unlimitedGold: true }))
       .toBe(true);
-  });
-});
-
-describe("labels", () => {
-  it("prints a free puzzle as free and a stake with separators", () => {
-    expect(arcadeEntryLabel(game({ entryCost: 0 }))).toBe("Free daily");
-    expect(arcadeEntryLabel(game({ entryCost: 5000 }))).toBe("5,000");
-  });
-
-  it("tells a zero-cost wager row apart from a zero-cost puzzle row", () => {
-    // The whole reason this label exists as its own function: a bare "Free
-    // to play" on a wager row used to read as "nothing is wagered here",
-    // which is backwards -- see this file's own 2026-08-21 note.
-    expect(arcadeEntryLabel(game({ kind: "wager", entryCost: 0 }))).toBe("Free, or wager Gold");
-    expect(arcadeEntryLabel(game({ kind: "puzzle", entryCost: 0 }))).toBe("Free daily");
-  });
-
-  it("names the daily identity for Word Stack/Connections specifically, unlike Sudoku/Memory Match", () => {
-    expect(arcadeEntryLabel(game({ id: "daily-word-stack", kind: "wager", entryCost: 0 })))
-      .toBe("Free daily · or wager it");
-    expect(arcadeEntryLabel(game({ id: "connections", kind: "wager", entryCost: 0 })))
-      .toBe("Free daily · or wager it");
-    expect(arcadeEntryLabel(game({ id: "daily-sudoku", kind: "wager", entryCost: 0 })))
-      .toBe("Free, or wager Gold");
-    expect(arcadeEntryLabel(game({ id: "memory-match", kind: "wager", entryCost: 0 })))
-      .toBe("Free, or wager Gold");
-  });
-
-  it("reports unavailability ahead of affordability", () => {
-    // Telling a player they cannot afford a game nobody can play is the wrong
-    // sentence, so both unavailable states outrank the wallet check.
-    const broke = { goldBalance: 0, unlimitedGold: false };
-    expect(arcadeBlockedReason(game({ status: "coming-soon" }), broke)).toBe("coming-soon");
-    expect(arcadeBlockedReason(game({ status: "retired" }), broke)).toBe("retired");
-    expect(arcadeBlockedReason(game({ status: "live" }), broke)).toBe("insufficient-gold");
-    expect(arcadeBlockedReason(game({ status: "live" }), { goldBalance: 999, unlimitedGold: false }))
-      .toBeNull();
-    expect(arcadeActionLabel(game({ status: "coming-soon" }), broke)).toBe("Soon");
-    expect(arcadeActionLabel(game({ status: "retired" }), broke)).toBe("Retired");
-    expect(arcadeActionLabel(game({ status: "live" }), broke)).toBe("Low Gold");
-  });
-
-  it("says Challenge on a duel, since the click opens a lobby rather than dealing", () => {
-    const rich = { goldBalance: 999_999, unlimitedGold: false };
-    expect(arcadeActionLabel(game({ status: "live", kind: "duel" }), rich)).toBe("Challenge");
-    expect(arcadeActionLabel(game({ status: "live", kind: "casino" }), rich)).toBe("Play");
   });
 });
 

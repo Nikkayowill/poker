@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { BARN_FOOTPRINT, barnHitAt, growAreaAt } from "./world";
 import {
   HIDDEN_ZONES,
   SECRET_ITEM_CATALOGUE,
@@ -24,7 +23,6 @@ describe("the one secret item", () => {
 });
 
 describe("hidden zone hit-testing", () => {
-
   it("names three distinct zones, each with a positive discovery chance under 1", () => {
     const ids = new Set(HIDDEN_ZONES.map((zone) => zone.id));
     expect(ids.size).toBe(3);
@@ -32,29 +30,6 @@ describe("hidden zone hit-testing", () => {
       expect(zone.discoveryChance).toBeGreaterThan(0);
       expect(zone.discoveryChance).toBeLessThan(1);
     }
-  });
-});
-
-describe("disjointness from GROW_AREA and BARN_FOOTPRINT", () => {
-  it("never lands a hidden zone's corners on a district's grow area or the barn", () => {
-    for (const zone of HIDDEN_ZONES) {
-      const b = zone.bounds;
-      const corners: [number, number][] = [
-        [b.x, b.y],
-        [b.x + b.width, b.y],
-        [b.x, b.y + b.height],
-        [b.x + b.width, b.y + b.height],
-      ];
-      for (const [x, y] of corners) {
-        expect(growAreaAt(x, y)).toBeNull();
-        expect(barnHitAt(x, y)).toBe(false);
-      }
-    }
-  });
-
-  it("sanity-checks BARN_FOOTPRINT is itself non-degenerate (guards the test above from a false pass)", () => {
-    expect(BARN_FOOTPRINT.width).toBeGreaterThan(0);
-    expect(BARN_FOOTPRINT.height).toBeGreaterThan(0);
   });
 });
 

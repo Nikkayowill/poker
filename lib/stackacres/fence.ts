@@ -7,12 +7,12 @@
  *
  * Nothing here draws. Keeping it as plain numbers over ./iso.ts is what
  * makes the invariant that matters testable: a bay's rails have to lean by
- * exactly what `isoProject` does to a bay-length world step. The fence this
+ * exactly the 2:1 slope of a bay-length world step. The fence this
  * replaced failed that -- it was plan-view art rotated flat into the ground
  * plane, so it lay in the grass instead of standing up out of it.
  */
 
-import { ISO_K, } from "./iso";
+import { ISO_K } from "./iso";
 
 /** One bay's length in world units along its own axis. The scene steps its
  *  runs by this; `bayFitsDistrict` is the check that a district is a whole

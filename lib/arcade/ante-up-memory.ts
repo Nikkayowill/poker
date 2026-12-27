@@ -263,8 +263,7 @@ export function anteUpMemoryPayout(attempt: Pick<AnteUpMemoryAttempt, "wager" | 
 
 /**
  * The attempt as the browser may see it. `board` holds a card only where one
- * is genuinely face up, the same redaction toMemorySnapshot applies and for
- * the same reason: a client with the layout wins in eight turns every time.
+ * is genuinely face up, because a client with the layout wins in eight turns every time.
  */
 export interface AnteUpMemorySnapshot {
   id: string;

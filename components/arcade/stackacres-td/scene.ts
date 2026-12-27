@@ -994,8 +994,6 @@ export class TopdownScene extends Phaser.Scene {
   private greenhouseGhostObjects: Phaser.GameObjects.GameObject[] = [];
   /** The Greenhouse's picture has been asked for and has not landed yet. */
   private greenhouseLoading = false;
-  /** When a refused gate last said so, so a stick held into it does not say it every frame. */
-  private gateRefusedAt = 0;
 
   private readonly saveKey: string;
   private readonly touch: boolean;

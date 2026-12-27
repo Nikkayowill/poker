@@ -20,10 +20,8 @@ import {
   rowOf,
   solvedGrid,
   startSudokuRound,
-  sudokuElapsedMs,
   sudokuFillProblem,
   sudokuLogicLevel,
-  toSudokuSnapshot,
   type SudokuDifficulty,
 } from "./sudoku";
 
@@ -380,50 +378,10 @@ describe("fillSudokuCell", () => {
 });
 
 describe("the clock", () => {
-  it("reports nothing while the puzzle is running and a duration once it is done", () => {
-    const start = startSudokuRound(generateSudoku("2026-08-06", "easy"), "easy", START);
-    expect(sudokuElapsedMs(start)).toBeNull();
-    expect(
-      sudokuElapsedMs({ startedAt: START.toISOString(), finishedAt: new Date(START.getTime() + 724_000).toISOString() }),
-    ).toBe(724_000);
-  });
-
-  it("never reports a negative duration", () => {
-    expect(
-      sudokuElapsedMs({ startedAt: START.toISOString(), finishedAt: new Date(START.getTime() - 5000).toISOString() }),
-    ).toBe(0);
-  });
-
   it("formats as minutes and seconds", () => {
     expect(formatDuration(0)).toBe("0:00");
     expect(formatDuration(65_000)).toBe("1:05");
     expect(formatDuration(724_000)).toBe("12:04");
-  });
-});
-
-describe("toSudokuSnapshot", () => {
-  it("has no solution field at all", () => {
-    const round = startSudokuRound(generateSudoku("2026-08-06", "hard"), "hard", START);
-    const snapshot = toSudokuSnapshot(round, { day: "2026-08-06", puzzleNumber: 218, version: 1 });
-    // Not blanked -- absent. With the solution, the puzzle is a formality and
-    // the shared result is worthless.
-    expect("solution" in snapshot).toBe(false);
-    expect(JSON.stringify(snapshot)).not.toContain('"solution"');
-  });
-
-  it("carries the clue count and the difficulty the board was cut at", () => {
-    const round = startSudokuRound(generateSudoku("2026-08-06", "expert"), "expert", START);
-    const snapshot = toSudokuSnapshot(round, { day: "2026-08-06", puzzleNumber: 218, version: 1 });
-    expect(snapshot.difficulty).toBe("expert");
-    expect(snapshot.clues).toBe(round.puzzle.filter((cell) => cell !== 0).length);
-  });
-
-  it("copies the grids, so a caller cannot reach back into the round", () => {
-    const round = startSudokuRound(generateSudoku("2026-08-06", "easy"), "easy", START);
-    const snapshot = toSudokuSnapshot(round, { day: "2026-08-06", puzzleNumber: 1, version: 1 });
-    snapshot.puzzle[0] = 9;
-    snapshot.entries[0] = 9;
-    expect(round.entries[0]).toBe(0);
   });
 });
 

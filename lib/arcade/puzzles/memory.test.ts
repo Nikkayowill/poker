@@ -9,12 +9,10 @@ import {
   dealMemoryRound,
   dealMemoryTiles,
   flipMemoryTile,
-  memoryElapsedMs,
   memoryColumnsFor,
   memoryFlipProblem,
   memoryTilesMatch,
   startMemoryRound,
-  toMemorySnapshot,
   type MemoryRound,
 } from "./memory";
 import type { Card } from "@/lib/game/types";
@@ -159,64 +157,6 @@ describe("flipMemoryTile", () => {
   });
 });
 
-describe("the clock", () => {
-  it("reports nothing while running and a duration once cleared", () => {
-    expect(memoryElapsedMs(orderedRound())).toBeNull();
-    expect(memoryElapsedMs({ startedAt: START.toISOString(), finishedAt: LATER.toISOString() })).toBe(224_000);
-  });
-
-  it("never reports a negative duration", () => {
-    expect(memoryElapsedMs({ startedAt: LATER.toISOString(), finishedAt: START.toISOString() })).toBe(0);
-  });
-});
-
-describe("toMemorySnapshot", () => {
-  const meta = { day: "2026-08-06", puzzleNumber: 218, version: 1 };
-
-  it("sends no card at all for a face-down tile", () => {
-    const snapshot = toMemorySnapshot(orderedRound(), meta);
-    expect(snapshot.board).toHaveLength(MEMORY_TILES);
-    expect(snapshot.board.every((tile) => tile === null)).toBe(true);
-    // Not a card flagged hidden -- absent. A client with the layout clears the
-    // board in eight turns, and the turn count is the entire score.
-    expect("tiles" in snapshot).toBe(false);
-    expect(JSON.stringify(snapshot)).not.toContain('"tiles"');
-  });
-
-  it("reveals exactly the tiles that are face up, and no others", () => {
-    const round = flipMemoryTile(orderedRound(), 5, START);
-    const snapshot = toMemorySnapshot(round, meta);
-    expect(snapshot.board[5]).toEqual(round.tiles[5]);
-    snapshot.board.forEach((tile, index) => {
-      if (index !== 5) expect(tile).toBeNull();
-    });
-  });
-
-  it("keeps matched tiles visible for the rest of the game", () => {
-    const round = flipMemoryTile(takePair(orderedRound(), 0), 4, START);
-    const snapshot = toMemorySnapshot(round, meta);
-    expect(snapshot.board[0]).not.toBeNull();
-    expect(snapshot.board[1]).not.toBeNull();
-    expect(snapshot.board[4]).not.toBeNull();
-    expect(snapshot.board[5]).toBeNull();
-  });
-
-  it("does not leak the partner of a card turned over on its own", () => {
-    // The single most valuable thing a cheat could learn: where the other
-    // copy of the visible card is.
-    const round = flipMemoryTile(orderedRound(), 0, START);
-    const snapshot = toMemorySnapshot(round, meta);
-    expect(snapshot.board[1]).toBeNull();
-  });
-
-  it("copies the cards, so a caller cannot reach back into the round", () => {
-    const round = flipMemoryTile(orderedRound(), 0, START);
-    const snapshot = toMemorySnapshot(round, meta);
-    snapshot.board[0]!.rank = "2";
-    expect(round.tiles[0].rank).not.toBe("2");
-  });
-});
-
 describe("dealMemoryRound", () => {
   it("opens a playable board with the clock running", () => {
     const round = dealMemoryRound((max) => max - 1, START);
@@ -243,10 +183,6 @@ describe("bigger boards", () => {
     expect(counts.size).toBe(pairs);
     for (const count of counts.values()) expect(count).toBe(2);
     expect(memoryColumnsFor(pairs)).toBe(columns);
-    const snapshot = toMemorySnapshot(round, { day: "2026-09-25", puzzleNumber: 1, version: 1 });
-    expect(snapshot.pairs).toBe(pairs);
-    expect(snapshot.columns).toBe(columns);
-    expect(snapshot.board).toHaveLength(pairs * 2);
   });
 
   it("keeps a 16-tile board at four columns", () => {

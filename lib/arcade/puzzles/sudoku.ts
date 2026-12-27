@@ -12,7 +12,7 @@
  * game: if the client held it, every board would be one console command
  * from solved, and the shared result would mean nothing (the same argument
  * lib/arcade/puzzles/connections.ts makes about withholding which group
- * each word is in). So `toSudokuSnapshot` drops `solution` outright, and a
+ * each word is in). So `toAnteUpSnapshot` drops `solution` outright, and a
  * fill is validated by the server one cell at a time: a correct digit is
  * written, a wrong one is refused and counted.
  *
@@ -613,7 +613,7 @@ export interface SudokuRound {
   difficulty: SudokuDifficulty;
   /** The givens. Non-zero cells are fixed and can never be written to. */
   puzzle: number[];
-  /** SECRET. Dropped by toSudokuSnapshot; see the note at the top of this file. */
+  /** SECRET. Dropped by toAnteUpSnapshot; see the note at the top of this file. */
   solution: number[];
   /** What the player has filled in. Zero is empty. Only ever holds correct digits. */
   entries: number[];
@@ -696,12 +696,6 @@ export function fillSudokuCell(round: SudokuRound, index: number, value: number,
   };
 }
 
-/** How long the attempt took, in ms. Null while it is still running. */
-export function sudokuElapsedMs(round: Pick<SudokuRound, "startedAt" | "finishedAt">): number | null {
-  if (!round.finishedAt) return null;
-  return Math.max(0, Date.parse(round.finishedAt) - Date.parse(round.startedAt));
-}
-
 /** "12:04". Minutes and seconds, because no daily sudoku runs to hours worth printing. */
 export function formatDuration(ms: number): string {
   const total = Math.floor(ms / 1000);
@@ -710,44 +704,3 @@ export function formatDuration(ms: number): string {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-/**
- * The board as the browser may see it.
- *
- * `solution` is gone, not blanked, absent. That's the single most
- * important line in this file: with it, the puzzle is a formality and the
- * shared result is worthless.
- */
-export interface SudokuSnapshot {
-  day: string;
-  puzzleNumber: number;
-  version: number;
-  difficulty: SudokuDifficulty;
-  puzzle: number[];
-  entries: number[];
-  mistakes: number;
-  status: SudokuStatus;
-  startedAt: string;
-  finishedAt: string | null;
-  elapsedMs: number | null;
-  clues: number;
-}
-
-export function toSudokuSnapshot(
-  round: SudokuRound,
-  meta: { day: string; puzzleNumber: number; version: number },
-): SudokuSnapshot {
-  return {
-    day: meta.day,
-    puzzleNumber: meta.puzzleNumber,
-    version: meta.version,
-    difficulty: round.difficulty,
-    puzzle: [...round.puzzle],
-    entries: [...round.entries],
-    mistakes: round.mistakes,
-    status: round.status,
-    startedAt: round.startedAt,
-    finishedAt: round.finishedAt,
-    elapsedMs: sudokuElapsedMs(round),
-    clues: round.puzzle.filter((cell) => cell !== 0).length,
-  };
-}

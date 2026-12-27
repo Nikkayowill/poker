@@ -20,7 +20,7 @@
  * day, and posts their time and their turn count. That is a fair contest over
  * a fair board, which is what the shared-daily rule was actually protecting.
  *
- * The face-down cards are genuinely face down: `toMemorySnapshot` sends
+ * The face-down cards are genuinely face down: `toAnteUpMemorySnapshot` sends
  * `null` for every tile that is neither matched nor currently turned over.
  * Not a card marked hidden, no card at all. A client that held the layout
  * could win in eight turns every time, and the score is the only thing this
@@ -79,7 +79,7 @@ function isRed(card: Card): boolean {
 export type MemoryStatus = "playing" | "solved";
 
 export interface MemoryRound {
-  /** SECRET. Dropped by toMemorySnapshot for every tile not already shown. */
+  /** SECRET. Dropped by toAnteUpMemorySnapshot for every tile not already shown. */
   tiles: Card[];
   /** Tile indices already paired off. Stays face up for the rest of the game. */
   matched: number[];
@@ -202,12 +202,6 @@ export function flipMemoryTile(round: MemoryRound, index: number, now: Date): Me
   };
 }
 
-/** How long the attempt took, in ms. Null while it is still running. */
-export function memoryElapsedMs(round: Pick<MemoryRound, "startedAt" | "finishedAt">): number | null {
-  if (!round.finishedAt) return null;
-  return Math.max(0, Date.parse(round.finishedAt) - Date.parse(round.startedAt));
-}
-
 /**
  * The fewest turns the board can be finished in from a cold start.
  *
@@ -216,51 +210,3 @@ export function memoryElapsedMs(round: Pick<MemoryRound, "startedAt" | "finished
  */
 export const PERFECT_TURNS = MEMORY_PAIRS;
 
-/**
- * The board as the browser may see it.
- *
- * `board` holds a card only where one is genuinely face up: matched, or
- * turned over this turn. Everywhere else it is `null`, and `tiles` is absent
- * from the type entirely. A client with the layout wins in eight turns every
- * time, and the score is the only thing this game produces.
- */
-export interface MemorySnapshot {
-  day: string;
-  puzzleNumber: number;
-  version: number;
-  /** Null for a face-down tile. Not a hidden card, no card. */
-  board: (Card | null)[];
-  matched: number[];
-  revealed: number[];
-  turns: number;
-  status: MemoryStatus;
-  pairs: number;
-  columns: number;
-  perfectTurns: number;
-  startedAt: string;
-  finishedAt: string | null;
-  elapsedMs: number | null;
-}
-
-export function toMemorySnapshot(
-  round: MemoryRound,
-  meta: { day: string; puzzleNumber: number; version: number },
-): MemorySnapshot {
-  const shown = new Set([...round.matched, ...round.revealed]);
-  return {
-    day: meta.day,
-    puzzleNumber: meta.puzzleNumber,
-    version: meta.version,
-    board: round.tiles.map((card, index) => (shown.has(index) ? { ...card } : null)),
-    matched: [...round.matched],
-    revealed: [...round.revealed],
-    turns: round.turns,
-    status: round.status,
-    pairs: memoryPairsOf(round),
-    columns: memoryColumnsFor(memoryPairsOf(round)),
-    perfectTurns: memoryPairsOf(round),
-    startedAt: round.startedAt,
-    finishedAt: round.finishedAt,
-    elapsedMs: memoryElapsedMs(round),
-  };
-}

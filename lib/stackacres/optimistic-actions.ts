@@ -10,8 +10,7 @@
  *
  * This module is the pure part of that: given one `Action` and a read-only
  * view of the farm, `predictStackAcresAction` returns the patch to apply
- * before the fetch (or `null` when the outcome cannot be honestly guessed),
- * and `resolveOptimisticOutcome` decides what to do with the response.
+ * before the fetch (or `null` when the outcome cannot be honestly guessed).
  *
  * WHAT IS NOT PREDICTED, and why:
  *   - `collect` payout, `tap-secret-zone`, `request-contract`, `work`: the
@@ -396,7 +395,6 @@ export function withResolvedUnitIds(
   }
   return body;
 }
-
 
 /**
  * The processing track as one patch. The component only ever sets the four
@@ -1115,9 +1113,6 @@ export function predictStackAcresAction(
   }
 }
 
-/** What the response says to do with an optimistic patch that was applied. */
-export type OptimisticOutcome = "reconcile" | "restore-refusal" | "restore-and-refetch";
-
 /**
  * `reconcile`      -- the request succeeded; apply the full view, which
  *                     overwrites any wrong guess.
@@ -1164,14 +1159,6 @@ export function predictLandSwing(
   if (!swing) return null;
   const left = swing.nextState.hitsRemaining;
   return { item: swing.item, quantity: swing.quantity, swingsLeft: Math.ceil(left / damage), left, total: LAND_OBSTACLE_DEFS[obstacle.kind].hits, cleared: swing.cleared };
-}
-
-export function resolveOptimisticOutcome(input: {
-  ok: boolean;
-  hasJsonBody: boolean;
-}): OptimisticOutcome {
-  if (input.ok) return "reconcile";
-  return input.hasJsonBody ? "restore-refusal" : "restore-and-refetch";
 }
 
 /** Beds on `slots` with their enriched flag set to `enriched`, the way a bean harvest or a sow leaves them. */

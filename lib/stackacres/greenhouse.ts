@@ -7,18 +7,10 @@
  * SAME "PLACES, NOT PLOTS" POSTURE THE REST OF STACKACRES TOOK ON
  * 2026-09-03 -- see ./world.ts's own header. There is no tile grid anywhere
  * else on this map any more, and this module does not bring one back for the
- * open world either: `GREENHOUSE_PLOT` is one hand-placed rect (the same
- * convention `WHEAT_FIELD` and `BARN_FOOTPRINT` already use), and the tile
- * matrix inside it is a SUB-grid that exists only once the player has
+ * open world either: `GREENHOUSE_PLOT` is one hand-placed rect (its
+ * offset comes from ./yard.ts), and the tile matrix inside it is a SUB-grid that exists only once the player has
  * stepped inside -- it addresses six growing slots in the Greenhouse's own
  * small local space, never a position anywhere else on the farm.
- *
- * INHERITS THE MAIN WORLD'S PROJECTION, DOES NOT REPLACE IT. Every slot's
- * screen position goes through `isoProjectLocal` (./iso.ts), which is proven
- * additive over the ordinary `isoProject` every other object on this map
- * already uses -- a sub-grid tile at local (row, col) lands on screen exactly
- * where projecting `GREENHOUSE_PLOT`'s origin plus that offset directly
- * would. See iso.ts's own header for the property this rests on.
  *
  * TWO REAL INVARIANTS, NOT COSMETIC FLAVOUR:
  *
@@ -50,23 +42,11 @@ import type { WorldPoint, WorldRect } from "./world";
 // every doc comment here that names one is still true.
 import { yardRect } from "./yard";
 
-/** Re-exported so a caller working entirely in the Greenhouse's local space
- *  never has to import ./iso.ts directly for the two functions this
- *  module's own math is built on (see the doc comments below). */
-export { isoProjectLocal, isoUnprojectLocal } from "./iso";
-
 /* ------------------------------------------------------------------ */
 /* Where it stands                                                     */
 /* ------------------------------------------------------------------ */
 
-/**
- * The Greenhouse's own footprint, in world units -- hand-placed the same way
- * `WHEAT_FIELD` and `BARN_FOOTPRINT` are, and checked against both by
- * greenhouse.test.ts rather than re-derived: clear of the Farmstead's own
- * grow area (170..330 x, 200..360 y), clear of the wheat field just north of
- * it (348..432 x, 140..320 y, with 10 units of air between the two), and
- * inside `FARM_ZONE` (28..440 x, -60..410 y) on both edges.
- */
+/** The Greenhouse's own footprint, in world units. */
 export const GREENHOUSE_PLOT: WorldRect = yardRect(348, 330, 84, 64);
 
 /** A `ZoneBoundary` describes a sub-grid: its world-space origin (local
@@ -113,8 +93,7 @@ export const GREENHOUSE_SLOT_CAP = GREENHOUSE_ROWS * GREENHOUSE_COLS;
 /** One slot's own local offset within the sub-grid's boundary, in the
  *  boundary's own local units -- NOT yet projected, and NOT yet added to the
  *  boundary's world-space origin. Row 0 is the row nearest the door (screen
- *  south), matching every other "S is nearest the camera" convention this
- *  isometric map already holds (see iso.ts's `DiamondCorners`). */
+ *  south), nearest the camera. */
 export function greenhouseSlotLocal(row: number, col: number, boundary: ZoneBoundary = greenhouseBoundary()): WorldPoint {
   return {
     x: (col + 0.5) * boundary.tileSize,
@@ -122,12 +101,7 @@ export function greenhouseSlotLocal(row: number, col: number, boundary: ZoneBoun
   };
 }
 
-/** A slot's absolute world-space centre -- what hit-testing and a crop's own
- *  spawn point use, the same "plain world units, no projection" space every
- *  other hit-test in this codebase (`growAreaAt`, `barnHitAt`) already works
- *  in. Because `isoProject` is additive (see iso.ts), this is exactly the
- *  point `isoProjectLocal(boundary.origin, greenhouseSlotLocal(...))` would
- *  project to -- the two never disagree. */
+/** A slot's absolute world-space centre. */
 export function greenhouseSlotWorldPoint(
   row: number,
   col: number,

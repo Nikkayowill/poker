@@ -15,14 +15,6 @@ import { adminClient } from "./supabase-admin";
 
 const memoryOffsets = new Map<string, number>();
 
-/** Test-only: clears every in-memory offset between runs, the same
- *  `__resetStackAcresForTest`-shaped escape hatch ./stackacres-store.ts
- *  exports for the same reason -- state here would otherwise leak from one
- *  test to the next. */
-export function __resetChronoDeloreanOffsetsForTest(): void {
-  memoryOffsets.clear();
-}
-
 /** The stored offset for a profile, or 0 when none has ever been set. Never
  *  throws on a missing row -- "no row" and "offset zero" are the same fact,
  *  the same convention `adjustStackAcresFeed`/`adjustStackAcresCapacity`

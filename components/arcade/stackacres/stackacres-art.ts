@@ -50,7 +50,6 @@ export type { Painter } from "./art-kit";
 // them without importing this file back (this file spreads those modules'
 // painters into PAINTERS at evaluation time); re-exported here because the
 // scene and the icons have always taken them from this module.
-export { ART_FRAME, ART_SCALE, GRASS_PX } from "./art-kit";
 
 /**
  * The StackAcres's art, drawn rather than downloaded.

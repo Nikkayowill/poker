@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
-import { groceryRates, readTill, settleTill } from "@/lib/stackacres/grocery-economy";
+import { groceryRates, settleTill } from "@/lib/stackacres/grocery-economy";
 import { GROCERY_ITEMS, isPlacedItem, layoutCapacity } from "@/lib/stackacres/grocery-layout";
 import { LOAN_TILL_SHARE, MARKET_PRICE, loanTerms } from "@/lib/stackacres/market-deal";
 import { STARTING_CREW, storePerson } from "@/lib/stackacres-td/store-cast";

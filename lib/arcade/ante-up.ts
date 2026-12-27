@@ -13,7 +13,7 @@
  *
  * Reuses lib/arcade/puzzles/sudoku.ts's engine untouched: same
  * `startSudokuRound`/`fillSudokuCell`/`sudokuFillProblem`, same "the solution
- * never leaves the server" contract via `toSudokuSnapshot`. The one thing this
+ * never leaves the server" contract via `toAnteUpSnapshot`. The one thing this
  * file changes about how that engine is used is that `generateSudoku` is
  * seeded with a fresh random string per attempt rather than a calendar day, so
  * every attempt is its own grid.
@@ -222,7 +222,7 @@ export function anteUpPayout(attempt: Pick<AnteUpAttempt, "wager" | "multiplier"
 /**
  * The attempt as the browser may see it.
  *
- * `sudoku.solution` is gone, not blanked but absent, same as toSudokuSnapshot.
+ * `sudoku.solution` is gone, not blanked but absent.
  * That matters most of anything in this file: with the solution in hand,
  * "beat the clock" is a formality.
  */

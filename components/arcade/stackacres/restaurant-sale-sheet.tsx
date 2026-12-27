@@ -10,7 +10,6 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
 
-/** The board outside the restaurant while it's for sale: what it costs, and the key that buys it. */
 export function RestaurantSaleSheet({
   venue,
   state,

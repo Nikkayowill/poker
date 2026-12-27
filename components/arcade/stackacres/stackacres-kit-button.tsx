@@ -6,14 +6,8 @@ import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresMuiIcon } from "./stackacres-mui-icon";
 
-/** How long a press has to last to count as "open the kit" rather than "next seed". */
 const LONG_PRESS_MS = 420;
 
-/**
- * The small button beside the Smart Action key. A tap swaps to the next seed when there is more
- * than one kind in the pouch; with nothing to swap, or on a long press, it opens the kit drawer
- * (the belt and the bag) for picking a tool by hand.
- */
 export function StackAcresKitButton({
   seedIcon,
   canCycle,
@@ -22,11 +16,9 @@ export function StackAcresKitButton({
   onCycle,
   onToggle,
 }: {
-  /** The seed the pouch sows, drawn here so the next swap is visible. */
   seedIcon: PainterName | null;
   canCycle: boolean;
   open: boolean;
-  /** Indoors or mid-cast: nothing to pick. */
   away: boolean;
   onCycle: () => void;
   onToggle: () => void;
@@ -61,7 +53,6 @@ export function StackAcresKitButton({
       onPointerLeave={clear}
       onPointerCancel={clear}
       onClick={(event) => {
-        // A long press already opened the kit; the click that follows it is not a second tap.
         if (long.current) {
           long.current = false;
           event.preventDefault();

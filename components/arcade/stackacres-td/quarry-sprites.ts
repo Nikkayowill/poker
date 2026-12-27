@@ -1,11 +1,3 @@
-/**
- * The Deep Woods' animals, as small pixel grids drawn to a canvas texture
- * once and reused. Side views facing right, the same string-grid style
- * art/stackacres-td/areas/rig/creatures.py uses for the rest of the map's
- * wildlife. Drawn at about twice the old size, with a light, a mid and a
- * shade tone on each coat, so they hold up at the width the hunt scene shows them.
- */
-
 import type * as Phaser from "phaser";
 import type { QuarrySpecies } from "@/lib/stackacres/hunting";
 
@@ -108,12 +100,9 @@ const GRIDS: Readonly<Record<QuarrySpecies, readonly string[]>> = {
   ],
 };
 
-/** The animal's picture, row by row, before the outline goes on. */
 export function quarryGrid(species: QuarrySpecies, frame = 0): readonly string[] {
   const rows = GRIDS[species];
   if (!frame) return rows;
-  // Two extended poses and two passing poses. Pivot each leg at the
-  // shoulder/hip, lifting the trailing hooves as the other pair plants.
   const top = { rabbit: 11, deer: 19, boar: 15 }[species];
   const feet = species === "boar" ? rows.length - 2 : rows.length - 1;
   const stride = [0, 1, 0, -1, 0][frame];
@@ -138,13 +127,11 @@ export function quarryTextureKey(species: QuarrySpecies): string {
   return `stackacres-quarry-${species}`;
 }
 
-/** The grid's size in pixels, outline included. */
 export function quarrySize(species: QuarrySpecies): { w: number; h: number } {
   const rows = GRIDS[species];
   return { w: rows[0].length + 2, h: rows.length + 2 };
 }
 
-/** Draws the animal into a texture once; later calls are free. */
 export function ensureQuarryTexture(scene: Phaser.Scene, species: QuarrySpecies, frame = 0): string {
   const key = quarryTextureKey(species) + (frame ? `-walk-${frame}` : "");
   if (scene.textures.exists(key)) return key;

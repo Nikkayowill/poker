@@ -2,15 +2,8 @@ import clsx from "clsx";
 import type { CSSProperties } from "react";
 import type { SmartIcon } from "@/lib/stackacres/smart-action";
 
-/**
- * The kit's pictures, cut from LimeZu's Modern User Interface and Modern Farm packs by
- * art/stackacres-td/brand/mui.py. Tools are the pack's own 32 x 32 icons; the glyphs and items are its UI
- * set at 2x, so each is drawn at the size it was cut and never scaled.
- */
-
 const BASE = "/stackacres-td/ui/mui";
 
-/** What each name draws: the file, and the size it was cut at. */
 const ART: Readonly<Record<SmartIcon, readonly [file: string, w: number, h: number]>> = {
   hand: ["cursor-hand", 26, 24],
   hoe: ["tool-hoe", 32, 32],

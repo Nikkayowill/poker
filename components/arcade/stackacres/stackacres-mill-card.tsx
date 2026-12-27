@@ -10,11 +10,6 @@ import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { RECIPE_CATALOGUE, batchesAvailable, type RecipeId } from "@/lib/stackacres/recipes";
 import { whoBuysLine } from "@/lib/stackacres/town-buyers";
 
-/**
- * The Feed Grinder (the `mill` kind) on its own, for a tap on the windmill: wheat in, flour out, without the whole Workshop sheet.
- * Flour is sold in town (lib/stackacres/town-buyers.ts). The Workshop is one button away for everything else.
- */
-
 const FLOUR: RecipeId = "flour";
 
 function countdown(ms: number): string {

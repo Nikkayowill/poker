@@ -9,24 +9,12 @@ import type { BeltTool } from "@/lib/stackacres/toolbelt";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresMuiIcon } from "./stackacres-mui-icon";
 
-/**
- * The bag: the tools that are not on the belt.
- *
- * The belt keeps the four things used all day (hand, hoe, can, seeds). The fence and the sprinklers
- * go here, and by the dock so do the rod and the bait. It opens beside the belt's last slot and one
- * tap on a row picks that tool and closes it, the same as the seed wheel next to it. Each row says
- * its name and what it costs in words, since a small picture alone was not enough to tell them apart.
- */
-
 export interface StackAcresBagProps {
   held: BeltTool;
   sprinklerKind: SprinklerKind;
-  /** He is standing by the dock, so the rod and the bait are in the bag. */
   nearWater: boolean;
   baitOn: boolean;
-  /** Radishes held, which is what the bait is. */
   baitHeld: number;
-  /** Build is available only on the Homestead and Far Field, but is not pinned to either map. */
   canBuild: boolean;
   onOpenBuild: () => void;
   onPickFence: () => void;
@@ -58,7 +46,6 @@ export function StackAcresBag({
 }: StackAcresBagProps) {
   const firstRef = useRef<HTMLButtonElement | null>(null);
 
-  // Opens with the first row focused, and Escape closes it like every other sheet here.
   useEffect(() => {
     firstRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {

@@ -3,18 +3,6 @@
 import { useEffect, useRef } from "react";
 import { stickVector, type Point } from "@/lib/stackacres-td/movement";
 
-/**
- * The thumb stick in the bottom-left corner, for phones: a wood-rimmed dish with a knob and a chevron each way, no text.
- * Tap-to-move still works everywhere else on the map.
- *
- * A fixed base rather than one that appears under the thumb: young players need to see it before
- * they'll use it. A touch anywhere on the base walks at once in that direction, so a thumb that lands
- * off-centre doesn't have to find the knob first. Hidden on a mouse (52-stackacres.css).
- *
- * The knob moves by CSS variables written from a ref, never React state, so a drag re-renders nothing.
- */
-
-/** How far the knob's centre travels from the base's centre, in css px. */
 const REACH = 32;
 
 export function StackAcresJoystick({
@@ -22,8 +10,6 @@ export function StackAcresJoystick({
   hidden,
 }: {
   onStick: (push: Point | null) => void;
-  /** Stood down while the world has the farmer (a cast). Faded, not unmounted:
-   *  a thumb already on the base still needs its pointerup. */
   hidden?: boolean;
 }) {
   const baseRef = useRef<HTMLDivElement | null>(null);

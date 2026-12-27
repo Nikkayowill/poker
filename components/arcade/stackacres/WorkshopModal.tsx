@@ -48,38 +48,6 @@ import { whoBuysLine } from "@/lib/stackacres/town-buyers";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 
-/**
- * The Workshop: the processing track in one sheet. The machines, and the
- * shelf everything sits on between steps. Wheat is NOT planted here: it is a
- * crop, sown on the soil beds like any other, and only lands on this shelf
- * once harvested.
- *
- * Every one of these actions has existed on the server since the Mill
- * shipped; this is the first control that can reach any of them. It is a
- * sheet rather than in-world placement on purpose: a machine row has no
- * position (see lib/stackacres/machines.ts, "a machine is a place a recipe
- * can run, and nothing more"), there is no machine art yet, and the town
- * board next door already established that a thing with nowhere on the map
- * to stand opens as a sheet from the signpost.
- *
- * THE IDLE-WORKER PASS. `work` collects a finished Mill run, and nothing on
- * the farm was asking for it. This sheet does, in two ways: a key the player
- * can press, and an effect below that fires it once the moment a run falls
- * due while the sheet is open -- with a back-off, so a phone clock a second
- * ahead of the server cannot turn "still done by my clock" into a request
- * every tick.
- *
- * Optimistic: `place-machine` and `process` are predicted in
- * lib/stackacres/optimistic-actions.ts and rolled back by the farm on a
- * refusal, so a press answers before the round trip. `work` waits for the
- * real answer, since a machine's own clock is state this sheet cannot
- * honestly guess. Nothing is sold here: the shelf says who in town buys each
- * good (lib/stackacres/town-buyers.ts).
- *
- * Pointer containment: every handler is wrapped in `contain`, same as every
- * other StackAcres sheet. See TownContractsModal's header for why.
- */
-
 export type WorkshopActionResult =
   | {
       readonly ok: true;
@@ -101,29 +69,19 @@ export type WorkshopActionResult =
   | { readonly ok: false; readonly message: string };
 
 export interface WorkshopModalProps {
-  /** The shelf, straight off the last server response (or the optimistic
-   *  layer's guess at it, which the farm rolls back on a refusal). */
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
-  /** Null until a Fermenting Vat is placed. */
   vat: VatContainer | null;
   goldBalance: number;
   unlimitedGold: boolean;
-  /** Whether a given intent is mid-flight -- the farm's own per-intent
-   *  pending set, so one key greys on its own action only. */
   isPending: (intent: string) => boolean;
   onPlaceMachine: (kind: MachineKind) => Promise<WorkshopActionResult>;
-  /** `batches` makes or queues that many in one tap. */
   onProcess: (recipe: RecipeId, batches?: number) => Promise<WorkshopActionResult>;
   onWork: () => Promise<WorkshopActionResult>;
-  /** Opens the vat's own sheet on top of this one. */
   onOpenVat: () => void;
-  /** The axe held, and the Workshop's way to a better one (lib/stackacres/axe.ts). */
   axe: AxeLevel;
   onUpgradeAxe: (pay: AxePayment) => Promise<WorkshopActionResult>;
-  /** Where the Greenhouse stands, or null while the farm has none. */
   greenhouse: GreenhouseSite | null;
-  /** Closes the sheet and starts putting the Greenhouse down on the yard. Null where that cannot be done. */
   onRaiseGreenhouse: (() => void) | null;
   onClose: () => void;
 }
@@ -133,7 +91,6 @@ function swingsLine(level: AxeLevel): string {
   return `${swings} swing${swings === 1 ? "" : "s"}`;
 }
 
-/** The axe held and the next one: made here from Wood and Stone, or bought here for Gold. */
 function AxeCard({
   axe,
   inventory,
@@ -194,7 +151,6 @@ function AxeCard({
   );
 }
 
-/** The Greenhouse: paid for here, then put down on the yard where the player likes. */
 function GreenhouseCard({
   inventory,
   gold,
@@ -241,8 +197,6 @@ function GreenhouseCard({
 
 type Note = { readonly tone: "paid" | "refused" | "pending"; readonly text: string };
 
-/** How long after one automatic `work` this sheet waits before it will fire
- *  another on its own. A manual press is never held back by this. */
 const AUTO_WORK_BACKOFF_MS = 20 * 1000;
 
 function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
@@ -263,10 +217,8 @@ function icon(item: MachineItemId): PainterName {
   return machineItemIcon(item) as PainterName;
 }
 
-/** What the Feed Silo does, in one line. */
 const SILO_LINE = "Feeds hungry animals from your barn while you're away";
 
-/** One plain sentence per machine: what it does and why it is worth building. */
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
   dairy: "Skims your Milk to make Cheese.",
@@ -276,7 +228,6 @@ const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   feed_silo: SILO_LINE,
 };
 
-/** Where an ingredient comes from, for a player who is short of it. */
 const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {
   wheat: "your beds (Cora sells Wheat seed in town)",
   flour: `the ${MACHINE_CATALOGUE.mill.label}`,
@@ -293,8 +244,6 @@ function shortfalls(recipe: RecipeId, inventory: StackAcresInventory) {
     .filter((entry) => entry.short > 0);
 }
 
-/** "3 Wheat (you have 1) -> 1 Flour, takes 20s". The have-count is what tells
- *  a player why the button below is grey and what to go and get. */
 function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory: StackAcresInventory }) {
   const def = RECIPE_CATALOGUE[recipe];
   const pace = isInstantRecipe(recipe) ? "instant" : `takes ${Math.round(def.processingMs / 1000)}s`;
@@ -355,13 +304,7 @@ export function WorkshopModal({
 }: WorkshopModalProps) {
   const [now, setNow] = useState(() => Date.now());
   const [note, setNote] = useState<Note | null>(null);
-  // The Loom stays off the shelf by default (see lib/stackacres/scope.ts's own
-  // header). Already-built machines never hide, whatever their kind: a player
-  // who placed one keeps seeing its state.
   const [showMoreMachines, setShowMoreMachines] = useState(false);
-  // The kitchen machines live in the player's house, not here (stackacres-house.tsx).
-  // Retired machines (RETIRED_MACHINE_KINDS) are never offered; a Vat shows
-  // only while it still holds a batch to collect.
   const workshopKinds = MACHINE_KINDS.filter(
     (kind) =>
       kind !== "oven" &&
@@ -377,7 +320,6 @@ export function WorkshopModal({
   const closeAll = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(closeAll);
 
-  // Ticks once a second only while there is a clock to draw -- a Mill run, or an aging vat -- same guard the vat's own sheet takes.
   const anythingTimed = machines.some((machine) => machine.status === "working") || vat?.status === "aging";
   useEffect(() => {
     if (!anythingTimed) return;
@@ -387,11 +329,8 @@ export function WorkshopModal({
 
   const nowDate = new Date(now);
   const due = workDue(machines, now);
-  // Only what the player holds.
   const shelfItems = STACKACRES_WORKSHOP_SHELF_ITEMS.filter((item) => inventoryQuantity(inventory, item) > 0);
 
-  /** Runs one of the handed-down promises and answers in this sheet's own
-   *  note -- the page's banner sits behind the scrim. */
   const run = useCallback(
     async (request: () => Promise<WorkshopActionResult>, said: (result: Extract<WorkshopActionResult, { ok: true }>) => string | null) => {
       try {
@@ -441,9 +380,6 @@ export function WorkshopModal({
     [run, onUpgradeAxe, axe],
   );
 
-  // The automatic pass: once, the moment something falls due, and then not
-  // again for AUTO_WORK_BACKOFF_MS however the clocks disagree. The farm's
-  // own in-flight set already drops a press that lands while one is out.
   const lastAutoWork = useRef(0);
   useEffect(() => {
     if (!due) return;
@@ -655,12 +591,9 @@ export function WorkshopModal({
                         Running
                       </button>
                     ) : (
-                      // One recipe block per thing this machine makes -- the
-                      // Dairy has two (Cheese, Cake), everything else has one.
                       recipes.map((recipe) => {
                         const missing = shortfalls(recipe, inventory);
                         const output = RECIPE_CATALOGUE[recipe].output;
-                        // The whole stack the pantry can feed, started in one tap.
                         const batches = Math.max(1, batchesAvailable(recipe, (item) => inventoryQuantity(inventory, item)));
                         const sources = [
                           ...new Set(missing.map((entry) => ITEM_SOURCE[entry.item]).filter((v): v is string => !!v)),

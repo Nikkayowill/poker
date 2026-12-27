@@ -1,17 +1,8 @@
 import type { Point } from "@/lib/stackacres-td/movement";
 
 const FADE_MS = 160;
-/** How far above the pointer the label sits, in CSS pixels. */
 const LIFT = 16;
 
-/**
- * A small name label over whatever the pointer is on: a mouse resting on a building or a person, or a tap
- * that just landed on one. One label at a time, held on the map point it was raised at so it stays with the
- * thing when the camera moves. A tap's label goes by itself after a moment; a hover's goes when the pointer
- * moves off. It never takes a tap: the world underneath still gets it.
- *
- * DOM in the host, like the speech bubbles, so the lettering stays crisp at any zoom.
- */
 export class LandmarkLabel {
   private el: HTMLDivElement | null = null;
   private text = "";
@@ -24,7 +15,6 @@ export class LandmarkLabel {
     private readonly reducedMotion: () => boolean,
   ) {}
 
-  /** Raises the label over a map point. `ms` is how long it stays, or null to stay until `hide`. */
   show(text: string, at: Point, now: number, ms: number | null): void {
     this.at = at;
     this.until = ms === null ? Infinity : now + ms;
@@ -61,7 +51,6 @@ export class LandmarkLabel {
     });
   }
 
-  /** Follows the camera and takes the label away once its time is up. */
   update(now: number): void {
     if (!this.el) return;
     if (now >= this.until) {

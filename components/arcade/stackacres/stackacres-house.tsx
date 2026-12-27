@@ -10,17 +10,6 @@ import type { DishId } from "@/lib/stackacres/restaurant-menu";
 import { RestaurantCookGame } from "./restaurant-cook-game";
 import { StackAcresKitchen, type KitchenTab, type StackAcresKitchenProps } from "./stackacres-kitchen";
 
-/**
- * The player's own house, opened by tapping it on the Homestead. It is the
- * house kitchen: cook, and eat for energy. The Cellar tab shows only while
- * jars sealed before the cellar was retired are still down there. Ray lives
- * elsewhere and has his own tap (story and gifts), so nothing of his is here.
- *
- * Same centered, tabbed popup as the barn's store (`.sa-store-*`), since both
- * are played on a phone on its side: one section on screen at a time, laid
- * out across the width instead of down a long scroll.
- */
-
 const HOUSE_TABS: { id: KitchenTab; label: string; icon: LucideIcon }[] = [
   { id: "cook", label: "Cook", icon: CookingPot },
   { id: "eat", label: "Eat", icon: Utensils },

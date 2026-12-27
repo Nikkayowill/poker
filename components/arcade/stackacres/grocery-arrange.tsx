@@ -25,21 +25,6 @@ import { GroceryItemPicture } from "./grocery-art";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { GroceryGhost } from "./world-contract";
 
-/**
- * Arranging the city grocery (lib/stackacres/grocery-layout.ts): the Arrange key, the bar you place with, and the
- * tray of fixtures and decor. The same shape as building on the Far Field (empire-build.tsx).
- *
- * Arranging shuts the shop (the scene sends everyone home) so nobody is standing where a shelf is about to go;
- * Done opens it again on the new floor. A tap on anything picks it up to move. From the tray a fixture or piece
- * of decor is bought or taken out of storage, and appears near the farmer as a see-through picture over green
- * or red squares, the squares people use it from paler, and the floor it needs kept open (a lane's way out)
- * marked. Each tap moves it; the tick puts it down, Store puts it away, the cross gives up. Buying costs Gold;
- * moving, storing and putting back are free.
- *
- * A piece put down, moved or stored shows that way at once and stays so while the server answers; a refusal
- * puts it back and is said on the bar.
- */
-
 type Placing =
   | { from: "buy"; kind: GroceryItemKind; tx: number; ty: number }
   | { from: "owned"; id: string; kind: GroceryItemKind; tx: number; ty: number; stored: boolean };
@@ -52,7 +37,6 @@ const TRAY_GROUPS = [
   { id: "decor", label: "Decor" },
 ] as const;
 
-/** What a fixture gives the shop, for the tray. */
 function offers(kind: GroceryItemKind): string | null {
   const def = GROCERY_ITEMS[kind];
   if (def.group === "decor") return `Appeal +${def.appeal}`;
@@ -64,7 +48,6 @@ function offers(kind: GroceryItemKind): string | null {
 }
 
 export interface GroceryArrangeProps {
-  /** The farmer is in the grocery and owns it. Everything here is off otherwise. */
   active: boolean;
   grocery: GroceryView | null;
   gold: number;
@@ -74,13 +57,11 @@ export interface GroceryArrangeProps {
 }
 
 export interface GroceryArrange {
-  /** The layout to draw, with anything waiting on the server already shown its new way. */
   layout: readonly GroceryPlacement[] | null;
   buildMode: boolean;
   cancel: () => void;
   ghost: GroceryGhost | null;
   onBuildTap: (tile: Cell) => void;
-  /** Start arranging, with the tray open. */
   openTray: () => void;
   controls: React.ReactNode;
 }
@@ -90,7 +71,6 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
   const [pending, setPending] = useState<GroceryPlacement | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Leaving the shop puts everything down.
   const [wasActive, setWasActive] = useState(active);
   if (active !== wasActive) {
     setWasActive(active);
@@ -103,7 +83,6 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
 
   const placing = mode.at === "placing" ? mode.placing : null;
 
-  /** The layout as it would be with `at` put down, and what's wrong with it, the farmer read now. */
   const spotProblem = useCallback(
     (at: Placing): string | null => {
       if (!layout) return null;
@@ -131,7 +110,6 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
     [ghostKind, ghostTx, ghostTy, problem],
   );
 
-  /** Somewhere to start: the nearest spot to the farmer where it fits, searching outward. */
   const startSpot = useCallback(
     (kind: GroceryItemKind, id: string): Cell => {
       const { w, h } = GROCERY_ITEMS[kind];
@@ -288,7 +266,6 @@ export function useGroceryArrange({ active, grocery, gold, unlimitedGold, act, f
     );
   }
 
-  /** One step back: out of placing to arranging, then out. */
   const cancel = () => setMode((now) => (now.at === "tray" || now.at === "placing" ? { at: "arrange" } : { at: "off" }));
   return { layout, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, onBuildTap, openTray, controls, cancel };
 }

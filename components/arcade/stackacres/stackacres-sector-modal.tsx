@@ -12,38 +12,12 @@ import {
 import { STACKACRES_ZONES } from "@/lib/stackacres/zones";
 import { landClearingLine } from "@/lib/stackacres/land-clearing";
 
-/**
- * What a tap on wild ground opens: what this land would become, what clearing
- * it costs, and what is still standing between the player and it.
- *
- * It exists because nothing else on the map can say any of that. The whole
- * point of drawing locked land as trees rather than as a greyed-out pen is
- * that a wood carries no price tag, no padlock and no progress bar -- so the
- * tap has to carry all three, and this is where they live.
- *
- * THE CHECKLIST IS NOT WRITTEN HERE. Every line comes from
- * `sectorClearCheck`, so the sheet and the server can never word the same
- * requirement two different ways.
- *
- * NO PRICE AND NO BUTTON, since land stopped being for sale
- * (lib/stackacres/land-clearing.ts). Clearing happens out on the land itself,
- * one swing at a time, so all this sheet owes the player is what the ground
- * will become and how far the work has got.
- */
-
 export interface StackAcresSectorModalProps {
   sector: SectorId;
-  /** Land already cleared, for the "clear X first" line. */
   unlocked: readonly SectorId[];
-  /** Crops and animals going, for the "keep N going" line. */
   unitCount: number;
-  /** Gold still owed on the land already held, shown as a job to do like
-   *  any other requirement. */
   upkeepOutstanding: number;
-  /** For a wild area: the traveler whose arrival opens its gate, and what
-   *  the player still has to do first (null once nothing is missing). */
   opener: { name: string; hint: string | null } | null;
-  /** How far the clearing has got (lib/stackacres/land-clearing.ts). */
   progress: { cleared: number; total: number };
   onClose: () => void;
 }
@@ -57,14 +31,9 @@ export function StackAcresSectorModal({
   progress,
   onClose,
 }: StackAcresSectorModalProps) {
-  // Escape and a backdrop tap close this, same as every other sheet. Without
-  // it the only way out was the small X, and a gate sheet often has no button
-  // at all.
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose, true);
   const def = STACKACRES_SECTORS[sector];
   const check = sectorClearCheck(sector, { unlocked, unitCount });
-  // The land fee is a requirement like any other, and shown as one rather
-  // than as an error after the fact.
   const requirements = [
     ...check.requirements,
     ...(upkeepOutstanding > 0
@@ -76,8 +45,6 @@ export function StackAcresSectorModal({
         ]
       : []),
   ];
-  // A wild area is never sold: its gate opens when its traveler arrives, so
-  // this says who that is and what to do next. No price, no button.
   if (check.wild) {
     return (
       <div

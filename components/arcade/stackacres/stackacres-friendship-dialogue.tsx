@@ -17,21 +17,6 @@ import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresSpeech } from "./stackacres-speech";
 
-/**
- * The gift card, in two phases: a "greeting" line, then a "result" of what
- * the gift did. Talking earns nothing; only a gift moves friendship.
- *
- * "greeting" -- one of the person's opening lines, then a row per
- * processing-track item the player currently holds at least one of, each
- * tappable to send that exact gift immediately (no separate confirm step).
- *
- * "result" -- shown once a gift answers. Leads with what THIS
- * one did (points earned, or the day-gate/insufficient-item refusal line),
- * then a keepsake-grant line only when one was just earned, then the
- * ongoing standing (title, progress to the next rung, keepsakes held) so a
- * repeat visit is never just a blank restatement of the picker.
- */
-
 export interface StackAcresFriendshipDialogueProps {
   npc: NpcId;
   npcLabel: string;
@@ -46,7 +31,6 @@ export interface StackAcresFriendshipDialogueProps {
         grantedKeepsake: KeepsakeId | null;
       };
   busy: boolean;
-  /** Ray only: hiring and letting go of the hand. Absent when there is nothing to offer. */
   hand?: { hired: boolean; name: string; wage: number; busy: boolean; onHire: () => void; onDismiss: () => void };
   onGift: (item: MachineItemId) => void;
   onClose: () => void;

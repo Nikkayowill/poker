@@ -1,4 +1,3 @@
-/** The farm mini-games' colours: lit, half-lit and darkest tone of each material. */
 export const RAMPS = {
   grass: { top: "#84dc11", side: "#4d9d08", rim: "#295c05" },
   straw: { top: "#efd98a", side: "#d4ba63", rim: "#a8913f" },
@@ -13,7 +12,6 @@ export const RAMPS = {
   iron: { top: "#5c5851", side: "#454138", rim: "#2b2822" },
 } as const;
 
-/** The same colour as the number Phaser Graphics wants. */
 export function hex(colour: string): number {
   return Number.parseInt(colour.slice(1), 16);
 }

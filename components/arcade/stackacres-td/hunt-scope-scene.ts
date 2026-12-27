@@ -1,35 +1,5 @@
-/**
- * HuntScopeScene: the Phaser side of the stalk (lib/stackacres/hunt-proximity.ts)
- * and the breath-and-aim shot (lib/stackacres/hunt-aim.ts).
- *
- * Same split FishingGaugeScene keeps: this file owns GameObjects and holds no
- * opinion about wariness, focus range, ring speed or where the green band
- * sits. Every number comes out of the two pure modules.
- *
- * NOT A MODAL. The farmer walks the open map with the joystick like anywhere
- * else. This scene draws the animal, a small awareness gauge over it, and,
- * once the player taps the animal, the closing ring. It takes no part in
- * movement.
- *
- * A SECOND SCENE rather than a manager on TopdownScene, for the same reason
- * the fishing gauge is one: it wants its own camera so the gauge sits fixed
- * in screen space above the animal, and it is added and torn down without
- * the world scene ever knowing this feature exists.
- *
- * INPUT. Tap the animal while it is in range to open the ring. While the ring
- * is up, press and hold anywhere to steady your breath and let go to shoot.
- * The Use key does the same for a keyboard (topdown-world.tsx forwards it
- * through `useDown`/`useUp`). A press at any other moment is a no-op, never
- * a miss.
- *
- * THE SERVER DECIDES. This scene shows the outcome it computes locally with
- * the same deterministic `resolveAim`, so the banner lands the instant the
- * finger lifts. It then reports only the release timing; the zone that
- * counts is replayed on the server from the attempt's own seed.
- *
- * FIXED COST: every GameObject is allocated in `create` and reused; nothing
- * here allocates per frame.
- */
+/** The Phaser side of the stalk (lib/stackacres/hunt-proximity.ts) and the shot (lib/stackacres/hunt-aim.ts), which
+ *  own every rule and number. */
 
 import * as Phaser from "phaser";
 import {
@@ -66,21 +36,12 @@ import { ensureQuarryTexture, quarrySize } from "./quarry-sprites";
 
 export const HUNT_SCOPE_SCENE_KEY = "stackacres-hunt-scope";
 
-/** Matches the fallback stacks in fishing-gauge-scene.ts and
- *  game-juice-manager.ts: Baloo 2 is loaded by the route, and the rounded
- *  system faces stand in for it until the swap lands. */
 const FALLBACK_FONT_STACK =
   '"Baloo 2", ui-rounded, "SF Pro Rounded", "Segoe UI Variable Display", Nunito, system-ui, sans-serif';
 
-/** How long the banner sits on screen after the shot resolves, before the
- *  scene tears itself down. Long enough to read two words. */
 const RESOLVE_HOLD_MS = 900;
 const EXIT_MS = 190;
 
-/** Layout, in CSS pixels multiplied by the host's DPR at use -- the canvas
- *  is DPR times denser than the screen (see topdown-world.tsx), so a
- *  literal here is a CSS pixel like every other number a designer would
- *  quote. */
 const GAUGE_WIDTH = 74;
 const GAUGE_HEIGHT = 8;
 const GAUGE_LIFT = 46;
@@ -88,14 +49,11 @@ const HINT_SIZE = 13;
 const BANNER_SIZE = 26;
 const PROMPT_SIZE = 15;
 const LABEL_SIZE = 11;
-/** The ring's starting radius on screen. */
 const RING_RADIUS = 78;
 const RING_STROKE = 4;
-/** How far from the animal's centre a tap still opens the shot. */
 const TAP_RADIUS = 52;
 const BREATH_WIDTH = 64;
 
-/** The animal's width on screen, by species. */
 const ANIMAL_WIDTH: Readonly<Record<QuarrySpecies, number>> = { rabbit: 34, deer: 60, boar: 54 };
 
 const AWARENESS_COLOUR = {
@@ -106,36 +64,23 @@ const AWARENESS_COLOUR = {
 const AWARENESS_LABEL = { calm: "Calm", watching: "Watching", alert: "Alert!" } as const;
 
 export interface HuntScopeSceneOptions {
-  /** Which animal the server turned up. */
   readonly species: QuarrySpecies;
   readonly weapon: HuntingWeapon;
-  /** Hunting level: quiets the stalk and steadies the ring. */
   readonly level: number;
   readonly assist: boolean;
-  /** The attempt's seed, so the ring sways the same way on the server. */
   readonly seed: number;
   readonly dpr: number;
   readonly reducedMotion?: boolean;
-  /** Baloo 2's loaded family name, when the route has it. */
   readonly fontFamily?: string;
   readonly random?: () => number;
-  /** Where the farmer really is right now, in world units. Read every
-   *  frame -- TopdownScene.farmerPoint() -- so the joystick keeps driving
-   *  him toward the quarry while the stalk runs. */
   readonly getPlayerWorld: () => WorldPoint;
   readonly walk?: QuarryWalk;
-  /** A world point projected to CSS pixels relative to the canvas host --
-   *  TopdownScene.screenPoint(), the same conversion every other DOM/HUD
-   *  overlay on this screen already uses. */
   readonly worldToScreen: (point: WorldPoint) => { x: number; y: number };
 }
 
 export interface HuntScopeSceneCallbacks {
-  /** The shot was taken, clean or not. The shell's cue to POST `take-shot`. */
   onShot?: (report: HuntShotReport) => void;
-  /** The animal was startled off before a shot, or the player gave up. */
   onLost?: () => void;
-  /** Fired once after either outcome, when the scene has stopped. */
   onClosed?: () => void;
 }
 
@@ -152,11 +97,8 @@ export class HuntScopeScene extends Phaser.Scene {
   private readonly aim: AimParams;
 
   private state: HuntProximityState;
-  /** Set the moment the encounter resolves: `update` stops stepping, while
-   *  the exit tween plays. */
   private resolved = false;
 
-  /** Ring clock, only meaningful while `state.phase === "aiming"`. */
   private aimMs = 0;
   private holdStartMs: number | null = null;
   private holding = false;
@@ -289,16 +231,11 @@ export class HuntScopeScene extends Phaser.Scene {
     this.draw();
   }
 
-  /* ---------------------------------------------------------------- */
-  /* The shot                                                          */
-  /* ---------------------------------------------------------------- */
-
   private stepAim(delta: number): void {
     this.aimMs += Math.min(delta, 100);
     if (this.aimMs >= AIM_CLOSE_MS + AIM_LATE_GRACE_MS) this.release(true);
   }
 
-  /** The world host receives native pointer events in CSS pixels. */
   pressAt(x: number, y: number): boolean {
     if (this.resolved) return false;
     if (this.state.phase === "aiming") {
@@ -322,11 +259,6 @@ export class HuntScopeScene extends Phaser.Scene {
     this.prompt.setAlpha(0);
   }
 
-  /**
-   * Press. Out of range it does nothing. In range it opens the ring (the
-   * keyboard's way of tapping the animal). With the ring up it catches the
-   * breath.
-   */
   useDown(): void {
     if (this.resolved) return;
     if (this.state.phase === "inRange") {
@@ -338,7 +270,6 @@ export class HuntScopeScene extends Phaser.Scene {
     this.holdStartMs = Math.round(this.aimMs);
   }
 
-  /** Release. Lets the shot go, unless the ring has barely opened. */
   useUp(): void {
     if (this.resolved || this.state.phase !== "aiming" || !this.holding) return;
     this.release(false);
@@ -347,7 +278,6 @@ export class HuntScopeScene extends Phaser.Scene {
   private release(forced: boolean): void {
     if (this.state.phase !== "aiming") return;
     if (!forced && this.aimMs < MIN_AIM_MS) {
-      // Too soon to count: keep the ring and drop the hold, so a mashed press is no cost.
       this.holding = false;
       this.holdStartMs = null;
       return;
@@ -361,10 +291,6 @@ export class HuntScopeScene extends Phaser.Scene {
     this.state = finishAim(this.state, isCleanShot(zone));
     this.resolveShot(zone, { releaseMs, holdStartMs, zone });
   }
-
-  /* ---------------------------------------------------------------- */
-  /* Drawing                                                           */
-  /* ---------------------------------------------------------------- */
 
   private draw(): void {
     const px = this.options.dpr;
@@ -424,7 +350,6 @@ export class HuntScopeScene extends Phaser.Scene {
 
     const g = this.ring;
     g.clear();
-    // The edge the ring starts from, and the red either side of the green.
     g.lineStyle(2 * px, hex(RAMPS.cream.top), 0.25);
     g.strokeCircle(cx, cy, R);
     const band = (from: number, to: number, colour: number, alpha: number) => {
@@ -438,14 +363,12 @@ export class HuntScopeScene extends Phaser.Scene {
       band(AIM_TARGET_RADIUS - primeHalf, AIM_TARGET_RADIUS + primeHalf, hex(RAMPS.gold.top), 0.8);
     }
 
-    // The closing ring, swaying.
     const shown = this.state.phase === "aiming" ? this.aimMs : AIM_CLOSE_MS;
     const radius = ringRadiusAt(this.aim, Math.min(shown, AIM_CLOSE_MS), this.holdStartMs);
     const inGreen = Math.abs(radius - AIM_TARGET_RADIUS) <= half;
     g.lineStyle(RING_STROKE * px, inGreen ? hex(RAMPS.gold.top) : hex(RAMPS.cream.top), 1);
     g.strokeCircle(cx, cy, radius * R);
 
-    // Breath.
     const b = this.breath;
     b.clear();
     const left = this.state.phase === "aiming" ? breathLeft(this.aimMs, this.holdStartMs, this.options.level) : 0;
@@ -457,11 +380,6 @@ export class HuntScopeScene extends Phaser.Scene {
     b.fillRoundedRect(cx - w / 2, y, w * left, 6 * px, 3 * px);
   }
 
-  /* ---------------------------------------------------------------- */
-  /* Endings                                                           */
-  /* ---------------------------------------------------------------- */
-
-  /** A shot was taken: say how it went, tell the shell, leave. */
   private resolveShot(zone: AimZone, report: HuntShotReport): void {
     if (this.resolved) return;
     this.resolved = true;
@@ -476,7 +394,6 @@ export class HuntScopeScene extends Phaser.Scene {
     this.finish(clean);
   }
 
-  /** The animal got away before a shot, or the player gave up. */
   private resolveLost(): void {
     if (this.resolved) return;
     this.resolved = true;
@@ -498,7 +415,6 @@ export class HuntScopeScene extends Phaser.Scene {
       return;
     }
     if (!clean) this.cameras.main.shake(180, 0.003);
-    // Fade at the last safe position, even beside water or a forest wall.
     this.tweens.add({ targets: this.animal, alpha: 0, duration: clean ? 120 : 300 });
     this.banner.setAlpha(0).setScale(0.4);
     this.tweens.chain({
@@ -525,12 +441,7 @@ export class HuntScopeScene extends Phaser.Scene {
     done?.();
   }
 
-  /**
-   * Gives the encounter up. The shell calls this when the player leaves some
-   * other way (a menu, a route change, walking far enough off) so a stalk
-   * always ends, never left running with nobody watching. No cost: walking
-   * away is allowed.
-   */
+  /** Ends the stalk when the player leaves another way (a menu, a route change), at no cost. */
   giveUp(): void {
     if (this.resolved) return;
     this.state = abandonStalk(this.state);
@@ -539,14 +450,6 @@ export class HuntScopeScene extends Phaser.Scene {
 
 }
 
-/**
- * Adds the scope over a running StackAcres game and starts it. One call is
- * the whole integration: the world scene keeps rendering, keeps driving the
- * farmer off the joystick, and this scene removes itself on either outcome.
- *
- * Re-launching while one is already up replaces it, so tapping into a
- * second encounter cannot leave two stacked on the same canvas.
- */
 export function launchHuntScope(
   game: Phaser.Game,
   options: HuntScopeSceneOptions,

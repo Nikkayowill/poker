@@ -19,20 +19,9 @@ import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { GreenhouseGhost } from "./world-contract";
 
-/**
- * Putting the Greenhouse down on the Homestead (lib/stackacres/greenhouse-site.ts).
- *
- * The Workshop's card starts it. The glasshouse appears in front of the farmer, see-through over green or red
- * squares, each tap moves it, the tick builds it there and the cross gives up. Nothing is spent until the tick,
- * and a refusal puts it back and says why on the bar. Once built it stays where it was put.
- */
-
 export interface GreenhousePlaceProps {
-  /** The farmer is out on the Homestead. Everything here is off anywhere else. */
   active: boolean;
-  /** Null while the farm has none to put down. */
   greenhouse: GreenhouseSite | null;
-  /** What already stands on the yard, as map squares. */
   ground: GreenhouseGround;
   gold: number;
   unlimitedGold: boolean;
@@ -42,13 +31,11 @@ export interface GreenhousePlaceProps {
 }
 
 export interface GreenhousePlace {
-  /** The map takes taps as squares to place on instead of walking there. */
   buildMode: boolean;
   cancel: () => void;
   onBuildTap: (tile: Tile) => void;
   ghost: GreenhouseGhost | null;
   controls: React.ReactNode;
-  /** Starts placing it, for the Workshop. Null where it cannot be started: off the Homestead or already built. */
   begin: (() => void) | null;
 }
 
@@ -56,7 +43,6 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
   const [spot, setSpot] = useState<GreenhouseSite | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Leaving the Homestead, or the Greenhouse going up, puts it away.
   const [wasActive, setWasActive] = useState(active);
   if (active !== wasActive) {
     setWasActive(active);
@@ -75,7 +61,6 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
     [inventory, gold, unlimitedGold],
   );
 
-  /** What is wrong with the spot, the farmer's square read now (he may have walked since the last tap). */
   const spotProblem = useCallback(
     (at: GreenhouseSite): string | null => {
       const farmer = farmerTile();
@@ -96,7 +81,6 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
   const begin = useCallback(() => {
     setNotice(null);
     const farmer = farmerTile();
-    // The plan sitting just above the farmer, or the nearest spot that fits.
     const want = farmer
       ? { tx: farmer.tx - Math.floor(GREENHOUSE_TILES_WIDE / 2), ty: farmer.ty - GREENHOUSE_TILES_DEEP - 1 }
       : { tx: 36, ty: 18 };

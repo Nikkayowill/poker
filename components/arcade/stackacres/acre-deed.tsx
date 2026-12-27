@@ -8,18 +8,7 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { ContractActionResult } from "./TownContractsModal";
 
-/**
- * Buying an acre of the wild land (lib/stackacres/acres.ts).
- *
- * The hoe or the fence on ground you do not own opens this bar instead of
- * building. It names the acre's size and price, and the Buy key sends
- * `buy-acre`. The server prices it and takes the Wood, Stone and Gold; nothing
- * shows as bought until its answer lands, because a refused purchase should not
- * flash an acre that then goes away.
- */
-
 export interface AcreDeedProps {
-  /** The farmer is out on the Homestead. Everything here is off anywhere else. */
   active: boolean;
   acres: StackAcresAcresView;
   gold: number;
@@ -29,7 +18,6 @@ export interface AcreDeedProps {
 }
 
 export interface AcreDeed {
-  /** Opens the bar for an acre the farm does not own. */
   open: (acreId: string) => void;
   controls: React.ReactNode;
 }
@@ -50,7 +38,6 @@ export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act
   }, []);
 
   const acre = acreId ? acreById(acreId) : null;
-  // Bought, or left the Homestead: nothing left to ask.
   const showing = active && acre !== null && !acres.owned.includes(acre.id) && acres.price !== null;
 
   const buy = () => {

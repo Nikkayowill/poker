@@ -7,25 +7,14 @@ import type { BuyOption } from "@/lib/stackacres/district-panel";
 import { StackAcresIcon } from "./stackacres-icon";
 import { STOCK_ICON } from "./stock-icon";
 
-/**
- * Buy outright, Cycle Lease, expand capacity. All that is left of the old
- * district sidebar, which held these buttons plus a row per standing unit.
- * The sidebar is gone; this section now renders inside the Supply Store's
- * Livestock shelf, which is where buying an animal belongs anyway.
- */
-
 export interface StackAcresBuySectionProps {
   options: readonly BuyOption[];
-  /** Whether a given action intent has a request in the air -- each button
-   *  greys out on its own (`stock:<stock>`, `buy-stock:<stock>`,
-   *  `expand-capacity:<stock>`). */
   isPending: (intent: string) => boolean;
   onSeed: (stock: StackAcresStock) => void;
   onBuyOutright: (stock: StackAcresStock) => void;
   onExpand: (stock: StackAcresStock) => void;
 }
 
-/** What can be bought in this district. */
 export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright, onExpand }: StackAcresBuySectionProps) {
   return (
     <div className="sa-buy-section" aria-label="Buy">
@@ -51,7 +40,6 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
               title={option.seedReason ?? undefined}
               onClick={() => onSeed(option.stock)}
             >
-              {/* A stocked animal runs one cycle and is deleted on collect, so for livestock this is a lease. */}
               <span className="sa-buy-label">
                 {isLivestock(option.stock) ? "Cycle Lease" : "Seed one cycle"}
               </span>
@@ -75,10 +63,6 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
               <button
                 type="button"
                 className="sa-buy-btn is-expand"
-                // Short of timber is a refusal the server would make anyway,
-                // and the count is right there on the button -- same posture
-                // the land-clearing sheet takes. Gold is still left to the
-                // server, as everywhere else in this app.
                 disabled={
                   isPending(`expand-capacity:${option.stock}`) ||
                   option.expand.timber.have < option.expand.timber.need
@@ -88,9 +72,6 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
                 <span className="sa-buy-label">Expand capacity</span>
                 <span className="sa-buy-price">
                   {option.expand.cost.toLocaleString()} Gold
-                  {/* A pen slot costs timber too, and it is the one material
-                      cost a player pays over and over -- so the button says
-                      what is in the barn, not just what the slot wants. */}
                   {option.expand.timber.need > 0 && (
                     <span className={option.expand.timber.have >= option.expand.timber.need ? undefined : "is-short"}>
                       {" + "}

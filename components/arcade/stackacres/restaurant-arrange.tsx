@@ -27,13 +27,6 @@ import { RestaurantPicture } from "./grocery-art";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { RestaurantGhost } from "./world-contract";
 
-/**
- * Furnishing the restaurant (lib/stackacres/restaurant-layout.ts), in the same shape as arranging the Market
- * (grocery-arrange.tsx): a tap picks a piece up, the tray buys new ones or takes them out of storage, and the
- * piece shows see-through over green or red squares until it is put down. Only between shifts. The room's
- * walking squares are worked out again when the owner is done, not while a piece is being moved about.
- */
-
 type Placing = { id: string | null; kind: RestaurantItemKind; tx: number; ty: number; stored: boolean };
 type Group = "working" | "decor";
 type Mode = { at: "off" } | { at: "arrange" } | { at: "tray"; group: Group } | { at: "placing"; placing: Placing };
@@ -63,9 +56,7 @@ export function useRestaurantArrange({
   act,
   farmerTile,
 }: {
-  /** The farmer is in the restaurant and owns it. */
   active: boolean;
-  /** A shift is on, so the floor is left alone. */
   serving: boolean;
   state: RestaurantState | null;
   gold: number;
@@ -77,7 +68,6 @@ export function useRestaurantArrange({
   const [pending, setPending] = useState<RestaurantPlacement | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Leaving the room, or guests coming in, puts everything down.
   const allowed = active && !serving;
   if (!allowed && mode.at !== "off") setMode({ at: "off" });
 
@@ -88,7 +78,6 @@ export function useRestaurantArrange({
   const problemAt = useCallback(
     (at: Placing): string | null => {
       if (!layout) return null;
-      // A rug, a picture or a small plant stops nobody, so where the farmer stands only matters for the rest.
       const farmer = RESTAURANT_ITEMS[at.kind].solid ? farmerTile() : null;
       if (farmer && pieceFootprint(at.kind, at.tx, at.ty).some((c) => c.tx === farmer.tx && c.ty === farmer.ty)) return "Step out of the way first.";
       const rule = restaurantLayoutProblem(withPiece(layout, { id: at.id ?? NEW, kind: at.kind, tx: at.tx, ty: at.ty }), farmer ? [farmer] : []);
@@ -102,7 +91,6 @@ export function useRestaurantArrange({
     [placing, problem],
   );
 
-  /** The nearest spot to the farmer where it fits. */
   const startSpot = (kind: RestaurantItemKind, id: string | null): Cell => {
     const from = farmerTile() ?? { tx: 17, ty: 11 };
     let best: { at: Cell; d: number } | null = null;
@@ -240,7 +228,6 @@ export function useRestaurantArrange({
     );
   }
 
-  /** One step back: out of placing to arranging, then out. */
   const cancel = () => setMode((now) => (now.at === "tray" || now.at === "placing" ? { at: "arrange" } : { at: "off" }));
   return { layout, buildMode: allowed && mode.at !== "off", ghost: allowed ? ghost : null, onBuildTap, open, controls, cancel };
 }

@@ -23,32 +23,16 @@ import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 
-/**
- * The house kitchen: one section at a time, picked by the house panel's tabs
- * (./stackacres-house.tsx). Cook builds the Oven, the Stew Pot and the
- * Kitchen Counter and makes what they make; Eat turns food into energy. Food
- * is mainly for eating, so it sells for little more than what went in. The
- * Oven runs on a short clock: a batch goes in, and the finished tray waits in
- * the Oven until it is collected. The Stew Pot and the Counter are instant.
- * Every recipe can also be made "all you can" in one tap. The
- * Preserves Cellar takes no new jars; its tab shows only while jars sealed
- * before that are still down there. Every button goes through the farm's own
- * `act`, so each one is optimistic like any other farm tap.
- */
-
 export interface KitchenResult {
   ok: boolean;
   message?: string;
-  /** Set when opening the cellar paid out. */
   gold?: number;
 }
 
 export type KitchenTab = "cook" | "eat" | "cellar";
 
-/** The cooking machines, in the order the kitchen lists them. */
 const KITCHEN_MACHINES = ["oven", "stew_pot", "counter"] as const satisfies readonly MachineKind[];
 
-/** What each kitchen machine is for, before it is built. */
 const KITCHEN_PITCH: Record<(typeof KITCHEN_MACHINES)[number], string> = {
   oven: "Bakes bread, biscuits, pies and cake.",
   stew_pot: "Cooks garden stew.",
@@ -68,18 +52,13 @@ export interface StackAcresKitchenProps {
   energy: number;
   inventory: StackAcresInventory;
   nowMs: number;
-  /** The machines the farm has placed, with any run in progress. */
   machines: readonly MachineView[];
-  /** Null while the profile is unknown; unlimited Gold passes Infinity. */
   goldBalance: number | null;
   busy: (intent: string) => boolean;
   onBuild: (kind: MachineKind) => Promise<KitchenResult>;
-  /** `batches` makes that many in one tap. */
   onMake: (recipe: RecipeId, batches?: number) => Promise<KitchenResult>;
-  /** Takes what a finished Oven run made. */
   onCollect: () => Promise<KitchenResult>;
   onEat: (item: FoodItem) => Promise<KitchenResult>;
-  /** Jars sealed in the Preserves Cellar before it stopped taking new ones. */
   cellar: VatContainer | null;
   onOpenCellar: () => Promise<KitchenResult>;
 }
@@ -88,7 +67,6 @@ function icon(item: MachineItemId): PainterName {
   return machineItemIcon(item) as PainterName;
 }
 
-/** "3h 10m", "42m", "under a minute". */
 function waitLabel(ms: number): string {
   const minutes = Math.ceil(ms / 60_000);
   if (minutes < 1) return "under a minute";
@@ -98,7 +76,6 @@ function waitLabel(ms: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
-/** What the sheet says once a tap goes through. */
 function makeNote(recipe: RecipeId, batches: number): string {
   const def = RECIPE_CATALOGUE[recipe];
   if (!isInstantRecipe(recipe)) {
@@ -129,7 +106,6 @@ export function StackAcresKitchen({
   const [note, setNote] = useState<string | null>(null);
   const [clock, setClock] = useState(() => Date.now());
   const full = energy >= ENERGY_MAX;
-  // The sheet is only open for a moment, so the clock just runs while it is.
   useEffect(() => {
     const id = window.setInterval(() => setClock(Date.now()), 1000);
     return () => window.clearInterval(id);
@@ -151,8 +127,7 @@ export function StackAcresKitchen({
     const def = MACHINE_CATALOGUE[kind];
     const opens = seedsOpenedLine(kind);
     const lesson = recipesForMachine(kind).find(isDish);
-    // A null balance means "not loaded yet", which the Gold gate below has
-    // always treated as affordable rather than blocking the button.
+    // A null balance means "not loaded yet" and does not block the button.
     const cost = buildCost(kind, goldBalance ?? Number.POSITIVE_INFINITY, inventory);
     const short = buildShortfall(cost);
     return (
@@ -283,13 +258,11 @@ interface KitchenRecipeProps {
   onHandCook: StackAcresKitchenProps["onHandCook"];
   recipe: RecipeId;
   inventory: StackAcresInventory;
-  /** The machine is busy with another run, so nothing new can go in. */
   inUse: boolean;
   busy: (intent: string) => boolean;
   onMake: (batches: number) => void;
 }
 
-/** One recipe on a built machine, with what is held and what is still missing. */
 function KitchenRecipe({ recipe, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
   const ingredients = recipeIngredients(recipe, inventory);
   const ready = ingredients.every((ingredient) => ingredient.missing === 0);
@@ -348,7 +321,6 @@ interface KitchenRunProps {
   onCollect: () => void;
 }
 
-/** What a machine on a clock is doing now: a countdown, or a finished tray waiting to be taken. */
 function KitchenRun({ machine, now, busy, onCollect }: KitchenRunProps) {
   const done = isMachineDone(machine, now);
   const progress = machineProgress(machine, now);
@@ -386,7 +358,6 @@ interface CellarPanelProps {
   onOpen: () => void;
 }
 
-/** The Preserves Cellar: no new jars, but jars already down there can be opened and sold. */
 function CellarPanel({ cellar, nowMs, busy, onOpen }: CellarPanelProps) {
   const title = <h3>{MACHINE_CATALOGUE.cellar.label}</h3>;
   const manifest = cellar?.manifest ?? null;

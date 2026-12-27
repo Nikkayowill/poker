@@ -4,10 +4,6 @@ import { useEffect, useRef } from "react";
 import { useKeepOnScreen } from "./use-keep-on-screen";
 import type { TapPoint } from "./world-contract";
 
-/**
- * The bed's "Go to sleep?" card. A pinned speech-bubble card on the
- * `sa-monk-dialogue` styles, with a night blue pin. "Not yet" sends nothing. The shell closes it on the next world tap.
- */
 export interface StackAcresSleepDialogueProps {
   at: TapPoint;
   onSleep: () => void;

@@ -18,30 +18,6 @@ import {
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 
-/**
- * The Greenhouse panel: reached by tapping the built Greenhouse on the
- * Homestead (`onGreenhouseTap`, components/arcade/stackacres-td/scene.ts).
- * Paying for it and choosing where it stands happen at the Workshop and on the
- * map (./greenhouse-place.tsx), so this only ever shows the beds inside.
- *
- * THE MAP DRAWS THE GREENHOUSE, NOT WHAT GROWS IN IT, so this panel is the
- * only place a housed crop is sown, watered and collected. A crop goes in as
- * dry seed and only grows once watered, from the same can as a crop outside.
- *
- * SLOTS ARE A CAPACITY VISUALIZATION, NOT A PLOT. `homestead_units` stores
- * no row/col -- only `housed_in = 'greenhouse'` and a count the database
- * caps at `GREENHOUSE_SLOT_CAP`. That is a deliberate continuation of
- * StackAcres' own "places, not plots" rule (lib/stackacres/world.ts's own
- * header): a unit you own has no position of its own to look up, on the open
- * farm or in here. `greenhouseSlotLayouts()` gives this panel six STABLE
- * positions to draw against, and `slotsFor` below pairs them with housed
- * units positionally, in the same creation order the server already returns
- * them in -- a real, deterministic picture, not a claim that unit N truly
- * stands in slot N. Sowing therefore
- * asks for a STOCK KIND, never a slot: whichever slot is empty next is
- * simply the one a fresh crop's picture lands in.
- */
-
 export type GreenhouseSlotView =
   | { readonly kind: "empty" }
   | {
@@ -49,15 +25,10 @@ export type GreenhouseSlotView =
       readonly unitId: string;
       readonly stock: StackAcresStock;
       readonly progress: number;
-      /** Dry soil, including seed waiting for its first water. */
       readonly thirsty: boolean;
     }
   | { readonly kind: "ready"; readonly unitId: string; readonly stock: StackAcresStock };
 
-/** Every housed, unmucked unit paired positionally with a stable slot
- *  layout -- see the file header. Mucked units are surfaced through the
- *  ordinary outdoor sidebar/tap-action path like any other muck, not
- *  through this panel, which only shows growing and ready crops. */
 export function slotsFor(units: readonly StackAcresUnitSnapshot[]): GreenhouseSlotView[] {
   const housed = units.filter((unit) => unit.housedIn === "greenhouse" && unit.state !== "mucked");
   const layout = greenhouseSlotLayouts();
@@ -75,28 +46,17 @@ export function slotsFor(units: readonly StackAcresUnitSnapshot[]): GreenhouseSl
   });
 }
 
-/** How much sooner a crop finishes under glass, as a whole percent, worked
- *  out from the multiplier the server puts on its `ready_at`. Both screens
- *  say it the same way. */
 export const GREENHOUSE_FASTER_PERCENT = Math.round((1 - GREENHOUSE_GROWTH_MULTIPLIER) * 100);
 
-/** What the next empty bed says when there is no seed to sow: the Journal's
- *  own line for it. */
 export const GREENHOUSE_NO_SEED = `You're out of seed. ${SEED_SELLER_NAME} sells it at ${SEED_SELLER_WHERE}.`;
 
-/** What the panel says when a crop is thirsty and the can is empty: the
- *  watering can's own line for it out on the farm. */
 export const GREENHOUSE_CAN_EMPTY = "Your watering can is empty. Fill it at the well.";
 
-/** A crop the farm can sow under glass right now, and how much of its seed
- *  is on hand. */
 export interface GreenhouseSeedChoice {
   readonly stock: StackAcresCrop;
   readonly held: number;
 }
 
-/** Every crop the farm holds seed for, in the catalogue's order. Sowing
- *  spends one seed, so a crop with none is not offered at all. */
 export function greenhouseSeedChoices(seedStock: SeedStock): GreenhouseSeedChoice[] {
   return GREENHOUSE_ALLOWED_STOCK.flatMap((stock) => {
     const held = seedStock[stock] ?? 0;
@@ -104,38 +64,23 @@ export function greenhouseSeedChoices(seedStock: SeedStock): GreenhouseSeedChoic
   });
 }
 
-/** What a sow button says: the crop, and the seed on hand for it. */
 export function greenhouseSowLabel(choice: GreenhouseSeedChoice): string {
   const seeds = choice.held === 1 ? "seed" : "seeds";
   return `Sow ${STACKACRES_CATALOGUE[choice.stock].label} (${choice.held.toLocaleString()} ${seeds})`;
 }
 
 export interface GreenhousePanelProps {
-  /** Every owned unit -- filtered to the housed, unmucked ones by
-   *  `slotsFor`. */
   units: readonly StackAcresUnitSnapshot[];
-  /** Seed on hand, by crop: which crops the next empty bed offers, and how
-   *  much of each. */
   seedStock: SeedStock;
-  /** Water left in the watering can. A thirsty crop drinks one. */
   water: number;
-  /** Something else on the page is already talking to the server. */
   busy: boolean;
-  /** Posts `stock` with `inGreenhouse: true` for the given crop kind. */
   onSow: (stock: StackAcresStock) => void;
-  /** Posts `water` for one thirsty housed crop. Not held back by `busy`: a
-   *  seed sown a moment ago can be watered straight away, like one outside. */
   onWater: (unitId: string) => void;
-  /** Posts `collect` for one ready housed unit. */
   onCollect: (unitId: string) => void;
   onClose: () => void;
 }
 
-/** Same "consume the press here, do not let it fall through to the map
- *  underneath" wrapper TownContractsModal.tsx documents in full -- this
- *  sheet renders outside the Phaser host, so `stopPropagation` alone is the
- *  whole story here (see that file's own header for the scene's own,
- *  different trap). */
+/** Stops a press from reaching the map underneath. */
 function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
   return (event: E) => {
     event.stopPropagation();
@@ -154,8 +99,6 @@ function SlotCard({
   onCollect,
 }: {
   slot: GreenhouseSlotView;
-  /** This is the empty bed the next sowing lands in, so it carries the
-   *  seed list. The other empty beds just say they are empty. */
   sowing: boolean;
   choices: readonly GreenhouseSeedChoice[];
   water: number;

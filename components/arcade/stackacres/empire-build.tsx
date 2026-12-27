@@ -26,26 +26,12 @@ import type { BuildGhost } from "./world-contract";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
 
-/**
- * Building on the Far Field (lib/stackacres/empire-buildings.ts): the Build button, the tray of
- * buildings, and the bar you place one with.
- *
- * Build puts the map into arranging: a tap on a building picks it up to move. From the tray a building
- * is bought or taken out of storage, and appears in front of the farmer as a see-through picture over
- * green or red squares. Each tap moves it; the tick puts it down and the cross gives up. Buying costs
- * Gold, Wood and Metal. Moving, picking up and putting back down are free.
- *
- * A building put down, moved or picked up shows that way at once and stays so while the server
- * answers; a refusal puts it back.
- */
-
 type Placing =
   | { from: "buy"; area: BuildingArea; kind: EmpireBuildingKind; tx: number; ty: number }
   | { from: "owned"; area: BuildingArea; id: string; kind: EmpireBuildingKind; tx: number; ty: number; stored: boolean };
 
 type Mode = { at: "off" } | { at: "arrange" } | { at: "tray" } | { at: "placing"; placing: Placing };
 
-/** What the screen shows ahead of the server: a building put somewhere, or picked up. */
 type Pending = { id: string; area: BuildingArea; kind: EmpireBuildingKind; tx: number; ty: number } | { id: string; pickedUp: true };
 
 const PENDING_NEW = "pending-new";
@@ -71,7 +57,6 @@ function shortOf(kind: EmpireBuildingKind, wallet: Wallet): string | null {
   return null;
 }
 
-/** The nearest top-left tile to `want` where `kind` may stand, searching outward, or `want` itself if none. */
 function nearestFit(
   area: BuildingArea,
   kind: EmpireBuildingKind,
@@ -96,7 +81,6 @@ function nearestFit(
 }
 
 export interface EmpireBuildProps {
-  /** The farmer is on the active buildable map. Everything here is off anywhere else. */
   active: boolean;
   area: BuildingArea;
   empire: EmpireSnapshot;
@@ -104,19 +88,15 @@ export interface EmpireBuildProps {
   unlimitedGold: boolean;
   act: (action: Action) => Promise<ContractActionResult>;
   farmerTile: () => Tile | null;
-  /** What already stands on the farm's ground, which a building can't be put down on. */
   ground: FarmGround;
-  /** Standing Far Field obstacles remain unavailable until cleared. */
   landObstacles: readonly LandObstacleSnapshot[];
 }
 
 export interface EmpireBuild {
-  /** The buildings to draw, with anything waiting on the server already shown its new way. */
   shown: PlacedEmpireBuilding[];
   buildMode: boolean;
   cancel: () => void;
   ghost: BuildGhost | null;
-  /** Opens the contextual arrange controls without pinning a Build key to the map. */
   open: () => void;
   onBuildTap: (tile: Tile) => void;
   controls: React.ReactNode;
@@ -126,10 +106,8 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
   const beds = useMemo(() => takenGround(area, ground), [area, ground]);
   const [mode, setMode] = useState<Mode>({ at: "off" });
   const [pending, setPending] = useState<Pending | null>(null);
-  /** The last refusal, said on the bar until the next thing is tried. */
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Leaving the Far Field puts the hammer down.
   const [wasActive, setWasActive] = useState(active);
   if (active !== wasActive) {
     setWasActive(active);
@@ -160,11 +138,9 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
   const stored = useMemo(() => withPending.filter((b) => !isPlaced(b) && (b.area ?? "empire") === area), [withPending, area]);
 
   const placing = mode.at === "placing" ? mode.placing : null;
-  // A building being moved stays where it stands, solid, until the move is put down: lifting it would open
-  // its squares to the farmer, and a cancel would drop it back on top of him.
+  // A building being moved stays solid where it stands, or a cancel could drop it back on top of the farmer.
   const shown = placed.filter((b) => (b.area ?? "empire") === area);
 
-  /** What's wrong with the spot, the farmer's square read now (he may have walked since the last tap). */
   const spotProblem = useCallback(
     (at: Placing): string | null => {
       const farmer = farmerTile();
@@ -190,7 +166,6 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     [ghostKind, ghostTx, ghostTy, problem],
   );
 
-  /** Somewhere to start: the plan sitting just above the farmer, or the nearest spot that fits. */
   const startSpot = useCallback(
     (kind: EmpireBuildingKind, movingIdNow: string | null): Tile => {
       const def = EMPIRE_BUILDINGS[kind];
@@ -209,7 +184,6 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
         return;
       }
       if (mode.at !== "arrange") return;
-      // Not one still on its way to the server: it has no id to move it by yet.
       const hit = placed.find(
         (b) => (b.area ?? "empire") === area && b.id !== PENDING_NEW && buildingTiles(b.kind, b.tx, b.ty).some((t) => t.tx === tile.tx && t.ty === tile.ty),
       );
@@ -349,7 +323,6 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     );
   }
 
-  /** One step back: out of placing to arranging, then out. */
   const cancel = () => setMode((now) => (now.at === "tray" || now.at === "placing" ? { at: "arrange" } : { at: "off" }));
   return { shown, buildMode: active && mode.at !== "off", ghost: active ? ghost : null, open, onBuildTap, controls, cancel };
 }

@@ -7,37 +7,15 @@ import type { PainterName } from "./stackacres-art";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import { StackAcresIcon } from "./stackacres-icon";
 
-/**
- * The seed wheel: which crop the seed pouch sows.
- *
- * Tapping the pouch on the belt opens this beside it, and tapping a token picks
- * that crop. It is the gel dock's row (`.sa-gel-token`,
- * `.sa-gel-scroll` in 52-stackacres.css, kept) without the drag: the dock used
- * to make the player haul a token into a circle pinned on the tapped tile, and
- * that gesture is gone along with the tap-then-drag flow it belonged to. A tap
- * is the whole commitment now.
- *
- * Because nothing has to be dragged out of the row any more, the row also hands
- * the touch straight back to the browser for native horizontal scrolling
- * (`.sa-seed-wheel` sets `touch-action: pan-x` over the token's own `none`),
- * which is what the old dock had to fight with `rowGesture` to fake.
- *
- * An empty wheel used to offer a button through to Ray's shop. Cora sells seed in town (the barn stopped selling it), and the berry bushes
- * give energy, not seed, so the empty row says where to look.
- */
-
 export interface SeedWheelItem {
   stock: StackAcresCrop;
   label: string;
   icon: PainterName;
-  /** Seeds of this crop on hand. A zero-count crop is shown greyed rather than hidden,
-   *  so the player can see what they have run out of. */
   qty: number;
 }
 
 export interface StackAcresSeedWheelProps {
   items: readonly SeedWheelItem[];
-  /** The crop currently on the wheel, drawn as held. */
   picked: StackAcresCrop | null;
   onPick: (stock: StackAcresCrop) => void;
   onClose: () => void;
@@ -47,8 +25,6 @@ export function StackAcresSeedWheel({ items, picked, onPick, onClose }: StackAcr
   const firstRef = useRef<HTMLButtonElement | null>(null);
   const empty = items.length === 0;
 
-  // Opens with the row focused, and Escape closes it, the same as every other
-  // sheet on this screen.
   useEffect(() => {
     firstRef.current?.focus();
     const onKey = (event: KeyboardEvent) => {

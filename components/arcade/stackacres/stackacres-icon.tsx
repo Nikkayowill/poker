@@ -8,7 +8,6 @@ import { LIMEZU_PRODUCE_ASSET, LIMEZU_SEED_ASSET } from "./stock-icon";
 
 export interface StackAcresIconProps {
   name: PainterName;
-  /** CSS pixels, square. */
   size?: number;
   className?: string;
   variant?: "produce" | "seed";

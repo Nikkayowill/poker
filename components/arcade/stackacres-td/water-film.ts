@@ -16,38 +16,25 @@ import {
   type WaterSpec,
 } from "@/lib/stackacres-td/water";
 
-/** Over the ground picture (-10), under the critters on the water (-9), beds and everything standing. */
 const WATER_FILM_DEPTH = -9.5;
-/** Foam is Stardew's pale blue, laid on nearly solid. */
 const FOAM_RGB = [156 / 255, 222 / 255, 242 / 255] as const;
 const FOAM_ALPHA = 0.8;
 
-/** The shimmer moves in steps this long (about twenty a second) and its clock wraps after this long. */
 const SHIMMER_STEP_MS = 45;
 const SHIMMER_WRAP_MS = 600_000;
 
-/** A texture's size as a shader uniform, or null while it is not loaded. */
 function textureSize(scene: Phaser.Scene, key: string): { x: number; y: number } | null {
   if (!scene.textures.exists(key)) return null;
   const image = scene.textures.get(key).getSourceImage();
   return { x: image.width, y: image.height };
 }
 
-/**
- * The one lake whose film is made once and kept: building it compiles a shader, and the Homestead is entered
- * over and over (every return from the City) with its pictures never dropped. Another place's pictures go when
- * he leaves it, so its film is rebuilt each time.
- */
+/** The one lake whose film is kept: building it compiles a shader, and the Homestead is entered over and over. */
 const KEPT_MASK = "water:homestead";
-/** The lake is nearly half deep water, so the painted picture reads dark and blotchy next to the river; this
- *  brings the deep patches most of the way up to the shallows and leaves the rest as depth. */
 const LAKE_SOFTEN = 0.8;
-/** The river is milder: its deep patches are fewer, but it is still blotchy beside Stardew's flat blue. */
 const RIVER_SOFTEN = 0.35;
-/** The reflections: stood things drawn upside down under their feet, tinted like the water, laid over it by this much. */
 const REFLECT_TINT = 0x8fb4d6;
 const REFLECT_ALPHA = 0.9;
-/** The reflection picture's size is the mask's: two px to a map unit. */
 const REFLECT_PX = 2;
 
 interface KeptFilm {
@@ -58,30 +45,8 @@ interface KeptFilm {
 
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 
-/**
- * The lake's shimmer, drawn by one small shader over the water's box. lib/stackacres-td/water.ts has the timing
- * of the film and foam.
- *
- * It reads three pictures: the area's mask (areas/<area>/water.png: red where water shows, green which set of
- * foam dashes a pixel is in), the film's ten frames (common/water-film.png), and the area's own ground picture.
- * Per pixel, in whole ground-picture px so it stays as crisp as the ground under it:
- *
- *   1. RIPPLE. The ground is read again a pixel or two to the side, row by row, on rolling waves. The shore,
- *      the trees and the sky baked into the lake wobble the way a reflection does. A pixel only borrows from
- *      another water pixel, so the dock, the lily pads and the bank never smear into it.
- *   2. FILM. Stardew's drifting film of light on top, as before.
- *   3. SHEEN. Slow warm bands of sky light sliding across, in a few flat steps rather than a smooth blur.
- *   4. GLINTS. Sparkles that grow from one pixel to a small cross and fade, scattered and clustered on the
- *      brighter swells, stepping at about ten frames a second like the rest of the art.
- *   5. FOAM. The pale dashes round the shore, over everything.
- *
- * The painted lake (its deep water, the stones on the bottom, the shadows under the dock and lily pads) is in
- * the ground picture. Under prefers-reduced-motion the ripple and the glints go away and the sheen holds
- * still. The Canvas renderer has no shaders, so there the lake is just the painted picture.
- */
 export class WaterFilm {
   private shader: Phaser.GameObjects.Shader | null = null;
-  /** The film mirrored above the map's top edge, over the ground's own mirror (see `mirror`). */
   private reflection: Phaser.GameObjects.Shader | null = null;
   private base: Phaser.Display.BaseShader | null = null;
   private water: WaterSpec | null = null;
@@ -97,13 +62,7 @@ export class WaterFilm {
     this.webgl = scene.sys.game.renderer.type === Phaser.WEBGL;
   }
 
-  /**
-   * Called on entering an area, after the area's objects were cleared. No `water`, no film (see AreaSpec).
-   * `standing` is everything drawn on the map that could stand at the water's edge: the ones with water at
-   * their feet get a reflection.
-   */
   build(water: WaterSpec | null | undefined, maskKey: string, groundKey: string, standing: readonly ReflectSource[] = []): void {
-    // The kept film is not among the objects cleared on entering an area, so it is put away by hand.
     this.kept?.shader.setVisible(false);
     this.kept?.reflection?.setVisible(false);
     this.shader = null;
@@ -114,7 +73,6 @@ export class WaterFilm {
     if (!water || !this.webgl) return;
     if (maskKey === KEPT_MASK && this.kept && this.textureStillThere(maskKey, groundKey)) {
       this.groundKey = groundKey;
-      // What stands at the lake changes (a tree felled, a building placed), so its reflections are drawn again.
       this.reflect(water, maskKey, standing);
       this.base = this.kept.base;
       this.shader = this.kept.shader.setVisible(true);
@@ -122,7 +80,6 @@ export class WaterFilm {
     }
     this.kept = null;
     const sheet = filmSheetSize();
-    // The ground picture's own size, for reading it back: it is a map's size at two px to a map unit.
     const ground = textureSize(this.scene, groundKey);
     if (!ground) return;
     this.groundKey = groundKey;
@@ -134,7 +91,6 @@ export class WaterFilm {
       frameMix: { type: "1f", value: 0 },
       drift: { type: "1f", value: 0 },
       foamMix: { type: "1f", value: 0 },
-      // How much of the painted deep water is lifted toward the shallows: the Homestead's lake is half deep.
       soften: { type: "1f", value: maskKey === KEPT_MASK ? LAKE_SOFTEN : RIVER_SOFTEN },
       groundSize: { type: "2f", value: ground },
       clock: { type: "1f", value: 0 },
@@ -151,11 +107,6 @@ export class WaterFilm {
     }
   }
 
-  /**
-   * Draws the mirror images into a picture the size of the mask, for the shader to lay over the water: each
-   * standing thing with water at its feet, flipped about its feet and tinted. The shader only shows it where
-   * there is water, so a flipped tree falling on the bank is simply not seen.
-   */
   private reflect(water: WaterSpec, maskKey: string, standing: readonly ReflectSource[]): void {
     const key = `${maskKey}:reflect`;
     const width = water.w * REFLECT_PX;
@@ -181,7 +132,6 @@ export class WaterFilm {
     }
   }
 
-  /** Whether the mask shows water under map point (x, y) beside a picture's foot: tested at the picture's middle. */
   private waterProbe(maskKey: string, water: WaterSpec): ((x: number, y: number, item: ReflectSource) => boolean) | null {
     if (!this.scene.textures.exists(maskKey)) return null;
     const image = this.scene.textures.get(maskKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
@@ -206,16 +156,9 @@ export class WaterFilm {
     return this.scene.textures.exists(maskKey) && this.scene.textures.exists(groundKey) && this.scene.textures.exists("water-film");
   }
 
-  /**
-   * The film flipped upward over the map's top edge, to go with the ground
-   * the scene mirrors there while a cast lifts the camera past it. Without it
-   * the lake beyond the edge is the bare painted picture, a band darker than
-   * the water it joins.
-   */
   mirror(): void {
     if (this.reflection || !this.base || !this.water) return;
     if (this.kept && this.kept.base === this.base) {
-      // Flipped about the top edge: the quad hangs from -y upward, drawn upside down.
       this.kept.reflection ??= this.quad(this.base, this.water, -this.water.y).setScale(1, -1).setDepth(WATER_FILM_DEPTH);
       this.reflection = this.kept.reflection.setVisible(true);
       return;

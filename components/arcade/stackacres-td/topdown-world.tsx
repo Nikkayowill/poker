@@ -14,42 +14,13 @@ import { useInputMode } from "./use-input-mode";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
-/**
- * The StackAcres map: the farm shell (stackacres-farm.tsx) renders it and talks
- * to it through ../stackacres/world-contract.ts.
- *
- * The ground is worked with the belt: a tool is held, the farmer walks to a
- * square, and `onUseSquare` hands it to the shell on arrival. The Use key beside
- * the thumb stick does the same for the square under his feet, and held down it
- * strokes a whole row.
- *
- * What it does not draw yet, and so ignores from the contract: the scythe
- * (`tool`, `cutter`), the farmhand, irrigation pipes, wildlife and fences,
- * drones, and moving a bed group by hold-and-drag. Those api methods are
- * no-ops below, each named, so the gap is visible rather than silent. None of
- * them has a belt slot either: a key that silently does nothing is what the
- * belt exists to stop, so the scythe and the pipe stay off it until this file
- * draws them. Every area IS drawn now (scene.ts's own list).
- *
- * Pixel art at a whole-number zoom: the canvas is the host at full device
- * resolution (lower in town on touch screens), and the camera zooms by the largest whole number that still
- * shows 20 tiles across and 13 down. Rendering at device resolution rather
- * than one canvas pixel per art pixel is what lets the farmer and the camera
- * glide a device pixel at a time; at art resolution every step was a 4px jump
- * and the farmer shook against the ground (see scene.ts's `placeCamera`).
- */
-
 export const MIN_TILES_ACROSS = 20;
 export const MIN_TILES_DOWN = 13;
 
-/** Device pixels per CSS pixel, capped so a 3x screen does not bake a canvas
- *  nobody can afford. Read in one place so every layer drawn on this canvas
- *  (the map, and the fishing gauge over it) scales by the same number. */
 function canvasDpr(): number {
   return Math.max(1, Math.min(3, window.devicePixelRatio || 1));
 }
 
-/** Device pixels per art pixel: the largest whole number that still shows 16 tiles across and 10 down. */
 export function pickZoom(hostWidth: number, hostHeight: number, dpr: number): number {
   const across = Math.floor((hostWidth * dpr) / (MIN_TILES_ACROSS * 16));
   const down = Math.floor((hostHeight * dpr) / (MIN_TILES_DOWN * 16));
@@ -109,27 +80,15 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   } = props;
   const hostRef = useRef<HTMLDivElement | null>(null);
   const sceneRef = useRef<TopdownScene | null>(null);
-  /** The live game, held so a layer can be added over the map after boot --
-   *  currently just the fishing gauge (see `startFishingGauge`). */
   const gameRef = useRef<PhaserNS.Game | null>(null);
-  /** The scope scene while a stalk is up, else null. */
   const scopeRef = useRef<HuntScopeScene | null>(null);
-  /** The world has the farmer (a cast), so the stick and the Use key stand
-   *  down -- the scene refuses both anyway, and two lit controls that do
-   *  nothing read as the game having frozen. React state rather than a ref
-   *  because this one has to repaint.
-   *
-   *  A STALK does not set this: the scope is driven with the Use key (it is
-   *  what takes the shot, see `startHuntScope`), so hiding the controls there
-   *  would take away the button the player needs. */
+  /** The world has the farmer (a cast), so the stick and the Use key stand down. A stalk does not set this: the Use
+   *  key takes its shot. */
   const [castLocked, setCastLocked] = useState(false);
-  /** A stalk is up: the Use key takes the shot, so it stays lit however little there is to do on the square. */
   const [hunting, setHunting] = useState(false);
 
-  // The scene calls back into whatever the shell currently is, not whatever it was at boot.
-  // A layout effect, like the pushes below: a Phaser frame can land between a
-  // commit and a passive effect, and a tap in it would reach the previous
-  // render's handlers with the previous render's crops.
+  // A layout effect: a Phaser frame can land between a commit and a passive effect, and a tap in it would reach stale
+  // handlers.
   const propsRef = useRef(props);
   useLayoutEffect(() => {
     propsRef.current = props;
@@ -157,15 +116,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             return resize();
           },
           onReady: () => {
-            // e2e specs drive the scene through this, and ChronoDevPanel steps `game`'s clocks.
-            // Set on ready, so its presence means the map is up.
             if (process.env.NODE_ENV !== "production" && game) {
               (window as unknown as { __stackacres?: unknown }).__stackacres = { scene: sceneRef.current, game };
             }
             p().onReady();
           },
           onUseSquare: (square) => p().onUseSquare(square),
-          // The same three things as `cancel` below, which the keyboard's Escape calls.
           onCancel: () => {
             scopeRef.current?.giveUp();
             sceneRef.current?.cancel();
@@ -221,8 +177,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onLoungeCardTableTap: () => p().onLoungeCardTableTap(),
         },
         host,
-        // Fixed at boot, not read through `p()`: the scene keeps it for its
-        // lifetime. It is in this effect's deps, so the one case where it did
         { saveKey, touch },
       );
       const size = () => {
@@ -243,7 +197,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         // The scene snaps to device pixels itself; Phaser's rounding floors in art pixels.
         roundPixels: false,
         backgroundColor: "#140c1c",
-        // The scene reads pointer events off the host itself.
         input: { mouse: false, touch: false, keyboard: false },
         scale: { mode: Phaser.Scale.NONE, width: first.width, height: first.height },
         audio: { noAudio: true },
@@ -291,7 +244,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
 
       const resize = () => {
         const next = size();
-        // Resized first, so the scene works out its zoom (a room's depends on the canvas) from the new size.
         if (instance.scale.width !== next.width || instance.scale.height !== next.height) instance.scale.resize(next.width, next.height);
         return next.zoom;
       };
@@ -349,25 +301,18 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         if (scene) await scene.sleep(whileDark);
         else await whileDark();
       },
-      // Not drawn yet (see this file's header).
       endFishingCast: (outcome) => sceneRef.current?.endFishingCast(outcome),
       revealCatch: (fish) => sceneRef.current?.revealCatch(fish),
       startFishingGauge: (request) => {
         const game = gameRef.current;
         const host = hostRef.current;
-        // No map booted (the player left, or Phaser is still loading): the
-        // fight cannot happen, so hand the shell its close straight back
-        // rather than leaving a cast it thinks is still running.
+        // No map: hand the close straight back, so the shell does not think a cast is still running.
         if (!game || !host) {
           request.onClosed?.();
           return;
         }
-        // Imported here, not at the top: the gauge scene imports Phaser, and
-        // this file keeps Phaser out of the page bundle by loading it only
-        // when the map boots (see the boot effect above).
         void (async () => {
           const { launchFishingGauge } = await import("../stackacres/fishing-gauge-scene");
-          // Booted away while the chunk was in the air.
           if (gameRef.current !== game) {
             request.onClosed?.();
             return;
@@ -394,19 +339,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       startHuntScope: (request) => {
         const game = gameRef.current;
         const host = hostRef.current;
-        // No map booted (the player left, or Phaser is still loading): the
-        // stalk cannot happen, so hand the shell its close straight back
-        // rather than leaving one it thinks is still running.
+        // No map: hand the close straight back, so the shell does not think a stalk is still running.
         if (!game || !host) {
           request.onClosed?.();
           return;
         }
-        // Imported here, not at the top, for the same reason the gauge is:
-        // the scope scene imports Phaser, and this file keeps Phaser out of
-        // the page bundle by loading it only when the map boots.
         void (async () => {
           const { launchHuntScope } = await import("./hunt-scope-scene");
-          // Booted away while the chunk was in the air.
           if (gameRef.current !== game) {
             request.onClosed?.();
             return;
@@ -421,9 +360,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               assist: request.assist,
               seed: request.seed,
               dpr: canvasDpr(),
-              // The stalk plays on the open map now, so the scene reads the
-              // farmer's live position and a screen projection straight off
-              // TopdownScene every frame rather than owning either itself.
               getPlayerWorld: () => sceneRef.current?.farmerPoint() ?? { x: 0, y: 0 },
               walk: (from, random, player) => sceneRef.current?.quarryWalk(from, random, player) ?? from,
               worldToScreen: (point) => sceneRef.current?.screenPoint(point) ?? { x: 0, y: 0 },
@@ -452,8 +388,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, []);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
   const onStick = useCallback((push: Point | null) => sceneRef.current?.setStick(push), []);
-  // Phaser's input manager is disabled. Intercept only an in-range tap
-  // or an aiming hold before the map turns that press into a walk.
+  // Phaser's input is disabled, so catch a press on the quarry before the map turns it into a walk.
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
@@ -483,10 +418,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     };
   }, []);
   const onUseHeld = useCallback((down: boolean) => {
-    // While a hunt is up the Use key works the shot instead of the square
-    // underneath -- the farmer is still walking the open map (the joystick
-    // keeps driving him), but a press opens the ring or catches the breath
-    // and the release lets the shot go.
     const scope = scopeRef.current;
     if (scope) {
       if (down) scope.useDown();
@@ -526,7 +457,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setMillRunning", millRunning);
   useScenePush(sceneRef, "setRainy", rainy);
   useScenePush(sceneRef, "setRevival", revival);
-  // Keyed on the days themselves, so a fresh array with the same days does not replan anyone.
   const rainyKey = rainyDays.join(",");
   useLayoutEffect(() => {
     sceneRef.current?.setRainyDays(rainyKey ? rainyKey.split(",").map(Number) : []);

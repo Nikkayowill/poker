@@ -13,26 +13,15 @@ import {
   type SpeakerId,
 } from "@/lib/stackacres/speech";
 
-/**
- * The one speech box every StackAcres character talks in: a wooden window (LimeZu's Modern UI), the speaker's
- * portrait in its own frame on the left, their name on a tab, and the line. The line types out while the portrait
- * talks, then the face rests. A `gesture` with a new nonce plays a nod or a head shake once.
- *
- * Players who ask for reduced motion get the whole line at once and a still face. Screen readers always get the
- * whole line. Tapping the line finishes typing it.
- */
 export interface StackAcresSpeechProps {
-  /** Whose portrait to show. Townsfolk without one get the name and the line alone. */
   who?: SpeakerId;
   name: string;
   line: string;
   gesture?: { kind: Gesture; nonce: number } | null;
-  /** Inside a card that already wears the wooden frame: no frame of its own. */
   bare?: boolean;
   className?: string;
 }
 
-/** Frames are 64 x 64. The CSS sets --sa-px, the size of one art pixel on screen, so the sheet scales with the frame. */
 const FRAME = 64;
 const art = (n: number) => `calc(var(--sa-px) * ${n})`;
 const SHEET_SIZE = `${art(FRAME * 10)} ${art(FRAME * 3)}`;
@@ -54,7 +43,6 @@ function useReducedMotion(): boolean {
 }
 
 export function StackAcresSpeech(props: StackAcresSpeechProps) {
-  // A new line starts the typing over.
   return <SpeechBody key={props.line} {...props} />;
 }
 

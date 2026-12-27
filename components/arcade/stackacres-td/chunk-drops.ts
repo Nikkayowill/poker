@@ -19,37 +19,25 @@ interface Chunk {
   shadow: Phaser.GameObjects.Ellipse;
   from: Point;
   rest: Point;
-  /** When it pops out. Later chunks of one break pop a beat after the first. */
   popAt: number;
-  /** Set once he draws it in. */
   flight: Flight | null;
 }
 
-/**
- * The chunks lying on the map (lib/stackacres-td/chunks.ts): they pop out,
- * bounce and settle, and fly into the farmer once he is near. What they are
- * worth was paid when the thing came down, so dropping them all on an area
- * change loses nothing.
- */
 export class ChunkDrops {
   private chunks: Chunk[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly keep: <T extends Phaser.GameObjects.GameObject>(object: T) => T,
-    /** His feet (what is near) and his middle (where a chunk flies to), and the depth to draw a flying chunk at. */
     private readonly farmer: () => { feet: Point; middle: Point; depth: number },
-    /** One chunk reached him. `last` when it was the last one on the map. */
     private readonly onCollect: (kind: ChunkKind, last: boolean) => void,
   ) {}
 
-  /** Chunks of `kind` break off at `from` and come to rest at each of `rests`. */
   drop(kind: ChunkKind, from: Point, rests: readonly Point[], now: number): void {
     const texture = CHUNK_ART[kind].texture;
     rests.forEach((rest, index) => {
       const shadow = this.keep(this.scene.add.ellipse(from.x, from.y, 7, 2, 0x140c1c, 0.25).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
       const image = this.keep(this.scene.add.image(from.x, from.y, texture).setOrigin(0.5, 1).setDepth(from.y).setVisible(false));
-      // Alternate chunks lie the other way round, so three logs are not one log three times.
       if (index % 2 === 1) image.setFlipX(true);
       shadow.setVisible(false);
       this.chunks.push({ kind, image, shadow, from, rest, popAt: now + index * CHUNK_STAGGER_MS, flight: null });
@@ -87,7 +75,6 @@ export class ChunkDrops {
     }
   }
 
-  /** Off the map. Called when he leaves the area; they were his already. */
   clear(): void {
     for (const chunk of this.chunks) {
       chunk.image.destroy();

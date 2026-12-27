@@ -3,17 +3,8 @@
 import { ChevronsRight } from "lucide-react";
 import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
 
-/** How far along the track a release has to be to count as a purchase. */
 const COMMIT_AT = 0.85;
 
-/**
- * A slide-to-pay control for phones. Drag the thumb across and let go past the
- * end to start checkout; let go early and it springs back. A tap does nothing,
- * so a stray thumb cannot buy anything.
- *
- * The thumb is a real button. A keyboard or screen reader "click" has no
- * pointer travel (`detail === 0`), and that is treated as the whole gesture.
- */
 export function SwipeToPay({
   label,
   busy,
@@ -55,8 +46,6 @@ export function SwipeToPay({
     if (event.type === "pointerup" && reached >= COMMIT_AT) {
       onConfirm();
     }
-    // Busy parks the thumb at the end through the class; this is what it
-    // returns to if checkout fails and the control comes back.
     setProgress(0);
   };
 

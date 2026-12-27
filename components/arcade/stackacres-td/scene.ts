@@ -149,7 +149,7 @@ import {
   PULL_SETTLE_MS,
   pullHopPoint,
 } from "@/lib/stackacres-td/pull";
-import { besideSquare, facedTile, strokeWorks, tileCentre, workSpot, type MapTile } from "@/lib/stackacres-td/work-square";
+import { besideSquare, isFarTap, facedTile, strokeWorks, tileCentre, workSpot, type MapTile } from "@/lib/stackacres-td/work-square";
 import { fenceFrame, fenceKey, type FencePiece } from "@/lib/stackacres/fences";
 import { pathFrame, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
@@ -2581,6 +2581,7 @@ export class TopdownScene extends Phaser.Scene {
   tapAt(clientX: number, clientY: number, byMouse = false): void {
     if (!this.booted || this.travelling) return;
     this.mouseTap = byMouse;
+    this.walkedToTap = false;
     // A swing plays out; a second tap would cut it off before the blade lands.
     if (this.swing) return;
     // A cast owns the farmer. Before the bite a tap reels in; after it the gauge has the screen.
@@ -2663,6 +2664,7 @@ export class TopdownScene extends Phaser.Scene {
         this.arrive();
         return;
       }
+      this.walkedToTap = isFarTap(here, square);
       this.callbacks.onViewMoved();
       return;
     }
@@ -3482,7 +3484,7 @@ export class TopdownScene extends Phaser.Scene {
     }
     if (target.kind === "field") {
       const { tx, ty } = soilTileAt(target.world.x, target.world.y);
-      cb.onUseSquare({ tile: { tx, ty }, unitId: null, at: this.mapToCss(target.anchor), stroke: false, facing: this.facing, picked: this.mouseTap });
+      cb.onUseSquare({ tile: { tx, ty }, unitId: null, at: this.mapToCss(target.anchor), stroke: false, facing: this.facing, picked: this.mouseTap, walked: this.walkedToTap });
       return;
     }
     if (target.kind === "npc") {
@@ -4018,6 +4020,7 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.booted || this.travelling || this.cast) return;
     this.probeFront();
     this.mouseTap = false;
+    this.walkedToTap = false;
     if (this.frontTarget) this.fire(this.frontTarget);
   }
 
@@ -6162,6 +6165,8 @@ export class TopdownScene extends Phaser.Scene {
   private hover: Point | null = null;
   private hoverMarkAt = 0;
   private mouseTap = false;
+  /** The last tap was well out of reach, so he walked over to it first. */
+  private walkedToTap = false;
 
   private drawMarker(at: Point): void {
     this.clearMarker();

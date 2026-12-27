@@ -224,7 +224,7 @@ import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/item
 import type { CastOut, StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
-import { NO_PLAN, liveTools, nextSeed, resolveSmartAction } from "@/lib/stackacres/smart-action";
+import { NO_PLAN, liveTools, nextSeed, resolveSmartAction, walksWithoutDigging } from "@/lib/stackacres/smart-action";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
 import { StackAcresBag } from "./stackacres-bag";
 import {
@@ -3421,6 +3421,7 @@ function StackAcresFarmScreen({
       }
       const tool = square.picked && locksClicks(pinned) ? pinned : plan.tool ?? pinned;
       const action = resolveBeltAction(tool, soil, beltContext);
+      if (walksWithoutDigging(action, square, pinned)) return;
       const found = square.row ? rowRunFor(square.tile, square.facing, tool) : null;
       if (found && found.run.length > (found.want === "water" ? 0 : 1)) {
         const { want, run } = found;

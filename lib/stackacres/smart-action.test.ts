@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interactWordForTag, liveTools, nextSeed, resolveSmartAction, type SmartInput } from "./smart-action";
+import { interactWordForTag, liveTools, nextSeed, resolveSmartAction, walksWithoutDigging, type SmartInput } from "./smart-action";
 import type { BeltContext, BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
@@ -166,5 +166,20 @@ describe("interactWordForTag", () => {
     for (const tag of ["restaurant-plate", "restaurant-seat", "restaurant-prep", "barn", "thicket", "signpost", "inn"]) {
       expect(interactWordForTag(tag)?.length, tag).toBeLessThanOrEqual(7);
     }
+  });
+});
+
+describe("walksWithoutDigging", () => {
+  const till = { kind: "till", tx: 1, ty: 1 } as Parameters<typeof walksWithoutDigging>[0];
+
+  it("only walks when bare ground was too far to reach", () => {
+    expect(walksWithoutDigging(till, { walked: true }, "hand")).toBe(true);
+    expect(walksWithoutDigging(till, { walked: false }, "hand")).toBe(false);
+    expect(walksWithoutDigging(till, {}, "hand")).toBe(false);
+  });
+
+  it("still digs there with the hoe chosen, and still waters a bed he walked to", () => {
+    expect(walksWithoutDigging(till, { walked: true }, "hoe")).toBe(false);
+    expect(walksWithoutDigging({ kind: "water", unitId: "u1" } as typeof till, { walked: true }, "hand")).toBe(false);
   });
 });

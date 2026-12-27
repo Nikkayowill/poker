@@ -250,3 +250,9 @@ export function interactWordForTag(tag: string): string | null {
       return null;
   }
 }
+
+/** Tapping far off grass is how you get about, so it doesn't dig a bed on arrival. He ends up facing the square, one press
+ *  or tap from digging it. With the hoe chosen, the tap means dig. */
+export function walksWithoutDigging(action: BeltAction, tap: { walked?: boolean }, pinned: BeltTool): boolean {
+  return action.kind === "till" && tap.walked === true && pinned !== "hoe";
+}

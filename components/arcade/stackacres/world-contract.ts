@@ -74,6 +74,8 @@ export interface UseSquare {
   at: TapPoint;
   stroke: boolean;
   picked?: boolean;
+  /** Set when the tap was well out of reach and he walked to it. */
+  walked?: boolean;
   facing?: Facing;
   row?: boolean;
   world?: SmartWorldTarget | null;

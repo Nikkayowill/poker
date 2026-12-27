@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ARRIVAL_FPS } from "@/lib/stackacres/arrival-timing";
 import { INTRO_ASSETS } from "@/lib/stackacres/intro";
 import type { FarmerLook } from "@/lib/stackacres/wardrobe/types";
 import { bakeLookImage } from "./wardrobe-bake";
@@ -35,18 +36,20 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
     let frame = 0;
     async function start() {
       if (!context) throw new Error("Canvas unavailable");
-      const [valley, coach, farmer, ray] = await Promise.all([
+      const [valley, coach, farmer, ray, key, porch] = await Promise.all([
         picture(INTRO_ASSETS.valley),
         picture(INTRO_ASSETS.coach),
         look ? bakeLookImage(look) : picture(INTRO_ASSETS.farmer),
         picture(INTRO_ASSETS.ray),
+        picture(INTRO_ASSETS.key),
+        picture(INTRO_ASSETS.porch),
       ]);
       if (!active) return;
-      const cast = { valley, coach, farmer, ray };
+      const cast = { valley, coach, farmer, ray, key, porch };
       let last = -1;
       const paint = () => {
-        const tick = Math.floor(track.currentTime * 24);
-        if (last !== tick) drawArrival(context, cast, tick / 24);
+        const tick = Math.floor(track.currentTime * ARRIVAL_FPS);
+        if (last !== tick) drawArrival(context, cast, tick);
         last = tick;
         if (active) frame = requestAnimationFrame(paint);
       };
@@ -75,7 +78,7 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
     <dialog ref={dialog} className="sa-intro" aria-label="Homecoming" onCancel={onDone}
       onKeyDown={(event) => event.stopPropagation()}>
       <canvas ref={canvas} width={1280} height={720} className="sa-intro-image" role="img"
-        aria-label="Your farmer steps off the bus. Granddaddy Ray says, ‘Welcome home, kiddo.’ Together you look up the hill at the farm." />
+        aria-label="Your farmer steps off the bus. Granddaddy Ray offers a brass key and says, ‘Welcome home, kiddo.’ Together you look up the hill at the farm." />
       <audio ref={audio} muted={muted} src={INTRO_ASSETS.sound} onEnded={onDone} onError={onDone} />
       {needsTap && (
         <button type="button" className="sa-intro-play" onClick={() => {
@@ -83,7 +86,12 @@ export function StackAcresIntro({ look, muted, onDone }: IntroProps) {
           void audio.current?.play().catch(onDone);
         }}>Play intro</button>
       )}
-      <button type="button" className="sa-intro-skip" onClick={onDone}>Skip</button>
+      <div className="sa-intro-actions">
+        <button type="button" onClick={() => {
+          if (audio.current) audio.current.currentTime = 0;
+        }} disabled={needsTap}>Restart</button>
+        <button type="button" onClick={onDone}>Skip</button>
+      </div>
     </dialog>
   );
 }

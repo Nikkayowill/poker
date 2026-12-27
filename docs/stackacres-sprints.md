@@ -29,8 +29,16 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Homecoming · art/acres-films
 
-- [x] Add the 19-second opening with an original score, coach sounds and footsteps. The saved farmer steps off a bus, meets Granddaddy Ray and turns toward the farm. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
-- Check playback on a fresh farm or append `?intro=1` to replay. Try Skip, Escape and the farm mute. Browsers that block sound offer Play intro. Returning to an existing save skips the movie even if the pouch is unclaimed.
+- [x] Add the 45-second opening with an original score, coach sounds and footsteps. The saved farmer rides into the valley, steps off the coach, meets Granddaddy Ray and sees the farmhouse key. The stop bell returns in the porch chimes. The soundtrack drives the camera and sprite animation. Each empty slot opens the farmer creator before the movie, even if the account already has a look. Appearance remains shared across slots.
+- Check playback on a fresh farm or append `?intro=1` to replay. Try Restart, Skip, Escape and the farm mute. Browsers that block sound offer Play intro. Returning to an existing save skips the movie even if the pouch is unclaimed.
+
+### Sound and picture checks
+
+The audio clock selects one of 1,080 frames at 24 fps. The contact frames in `lib/stackacres/arrival-timing.ts` correspond to the impacts in `arrival.mp3`. At 48 kHz the sample offset is the frame number multiplied by 2,000. If the walk cycles or the edit change, check the contact frames against the boot poses and retime the sound with them.
+
+- At 11.50 and 12.125 seconds the boots land on metal. At 12.75 and 13.375 seconds they land on gravel.
+- The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before the key appears. The last footfall starts at 25.25 seconds.
+- The brass key and the closing chimes have separate cues. Ray’s lines appear as subtitles.
 
 ### Pixel art priorities
 

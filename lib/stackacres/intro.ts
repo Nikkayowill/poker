@@ -1,6 +1,8 @@
 export const INTRO_ASSETS = {
   valley: "/stackacres/films/valley.webp",
   coach: "/stackacres/films/coach.webp",
+  key: "/stackacres/films/key.webp",
+  porch: "/stackacres/films/porch.webp",
   sound: "/stackacres/films/arrival.mp3",
   farmer: "/stackacres-td/characters/farmer.png",
   ray: "/stackacres-td/characters/ray.png",

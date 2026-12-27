@@ -261,9 +261,10 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  flex: none;
   width: 100%;
   min-height: 52px;
-  padding: 0 4px;
+  padding: 5px 4px;
   text-align: left;
 }
 .sa-shell .sa-bag-row.sa-bag-action { margin: 0; }

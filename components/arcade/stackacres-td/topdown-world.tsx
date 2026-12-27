@@ -467,6 +467,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               water: request.water,
               hour: request.hour,
               known: request.known,
+              firstFish: request.firstFish,
               raining: request.raining,
               fishingLevel: request.fishingLevel,
               host,

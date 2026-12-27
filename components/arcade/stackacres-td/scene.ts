@@ -2919,7 +2919,7 @@ export class TopdownScene extends Phaser.Scene {
     if (dock?.image.visible && DOCK_PLANKS.contains(map.x, map.y)) return this.dockTarget(dock.spec);
     const bank = this.bankAt(map);
     if (bank) return this.bankTarget(bank);
-    if (this.fishingGear && this.areaName === "homestead" && this.isPondAt(map.x, map.y)) {
+    if (this.areaName === "homestead" && this.isPondAt(map.x, map.y)) {
       const spot = this.shoreSpotNear(map);
       if (spot) return this.shoreTarget(spot, shoreAt(this.isPondAt, spot)?.side ?? "left");
     }

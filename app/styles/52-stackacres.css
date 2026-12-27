@@ -5523,7 +5523,18 @@
   background: var(--sa-paint-fill-ctl);
   font: 13px/1.4 var(--sa-font);
 }
-.sa-fish-page summary { padding: 11px 0; font-weight: 700; cursor: pointer; }
+.sa-journal-panel .sa-fish-page > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.sa-fish-page > summary::-webkit-details-marker { display: none; }
 .sa-fish-page p { margin: 0 0 6px; }
 .sa-fish-page span { display: block; }
 .sa-fish-page span:last-child { margin-bottom: 10px; }

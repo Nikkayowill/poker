@@ -118,6 +118,7 @@ export interface FishingGaugeRequest {
   readonly hour: number;
   /** Whether the farmer has landed one of these before. If not, the fight doesn't name it. */
   readonly known: boolean;
+  readonly firstFish?: boolean;
   readonly raining: boolean;
   /** The farmer's Fishing level, which lengthens the net a little. */
   readonly fishingLevel?: number;

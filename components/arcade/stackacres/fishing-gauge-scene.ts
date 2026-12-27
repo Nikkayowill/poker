@@ -76,6 +76,8 @@ interface FishingGaugeSceneOptions {
   readonly hour: number;
   /** Whether the farmer has landed one before. If not, the plate says "???". */
   readonly known: boolean;
+  /** The farmer's first fish waits for the first press, so there is time to read how it works. */
+  readonly firstFish?: boolean;
   /** Rain on the farm is rain on the water. */
   readonly raining?: boolean;
   /** The element the world scene reads its pointers off. This scene reads the same one. */
@@ -146,6 +148,7 @@ export class FishingGaugeScene extends Phaser.Scene {
 
   private state: FishingGaugeState;
   private holding = false;
+  private waiting = false;
   /** Set the moment the fight resolves: `update` stops stepping it, while the outcome plays. */
   private outcome: "landed" | "escaped" | null = null;
   private closing = false;
@@ -232,6 +235,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.light = waterLight(options.hour);
     this.palette = waterPalette(options.water, this.light);
     this.state = createFishingGaugeState(options.species, this.random, options.fishingLevel ?? 0, options.gear, options);
+    this.waiting = options.firstFish === true;
   }
 
   /** Lets the shell swap handlers without rebuilding the scene. */
@@ -649,7 +653,7 @@ export class FishingGaugeScene extends Phaser.Scene {
   override update(time: number, delta: number): void {
     const dt = Math.min(delta, 100) / 1000;
     const before = this.state;
-    if (this.started && !this.outcome) {
+    if (this.started && !this.outcome && !this.waiting) {
       this.state = stepFishingGauge(before, delta, this.holding, this.random);
       if (!this.state.net) reelSpeed(this.holding ? 1 : 0.2);
       if (this.state.tellMs > 0 && before.tellMs === 0) this.warn();
@@ -938,10 +942,10 @@ export class FishingGaugeScene extends Phaser.Scene {
     const ready = net ? netReady(state) : gaugeOverlap(state) >= .5;
     let cue: string;
     if (net) {
-      cue = net.resetMs ? (net.missed ? "Missed! −1 sec" : "Good pull!")
+      cue = this.waiting ? "Hold anywhere to lift the net" : net.resetMs ? (net.missed ? "Missed! −1 sec" : "Good pull!")
         : ready ? "Release now!" : this.holding ? (above ? "Lift to the fish" : "Let the net fall") : "Hold to lift the net";
     } else {
-      cue = state.elapsedMs < 1400 ? "Hold to lift · Let go to drop" : ready ? "Keep fish in gold" : above ? "Hold to reel up" : "Let go to drop";
+      cue = this.waiting ? "Hold anywhere to lift the gold box" : state.elapsedMs < 1400 ? "Hold to lift · Let go to drop" : ready ? "Keep fish in gold" : above ? "Hold to reel up" : "Let go to drop";
     }
     if (cue !== this.cue.text) {
       this.cue.setText(cue).setScale(1 / this.zoomBy);
@@ -1158,7 +1162,9 @@ export class FishingGaugeScene extends Phaser.Scene {
   /** Press and release, exposed so the shell's own gesture layer or a test
    *  can drive the net without a real pointer. */
   hold(): void {
-    if (!this.outcome) this.holding = true;
+    if (this.outcome) return;
+    this.holding = true;
+    this.waiting = false;
   }
 
   release(): void {

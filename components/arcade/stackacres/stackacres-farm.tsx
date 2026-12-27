@@ -2984,6 +2984,7 @@ function StackAcresFarmScreen({
           water: cast.water,
           hour: cast.hour,
           known: known.hookedAt !== undefined && fishLog[known.bite.species] !== undefined,
+          firstFish: Object.keys(fishLog).length === 0,
           raining: rainy,
           fishingLevel: levelForXp(skills.fishing),
           onLanded: (result) => {

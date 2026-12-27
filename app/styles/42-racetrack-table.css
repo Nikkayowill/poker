@@ -139,8 +139,6 @@
   top: var(--pot-y, 26%);
 }
 
-/* .table-hud's own .blind-structure (06-table.css) is hidden below for this room since this
-   caption replaces it; .street-label is never rendered here at all (see the JSX). */
 .scene-room-racetrack .board-caption {
   display: flex;
   align-items: center;
@@ -169,10 +167,6 @@
 .scene-room-racetrack .board-caption-blinds b:first-of-type { color: #8fc7ff; }
 .scene-room-racetrack .board-caption-blinds b:last-of-type { color: #ffc06f; }
 .scene-room-racetrack .board-caption-blinds i { color: #53625a; font-style: normal; }
-
-.scene-room-racetrack .table-hud .blind-structure {
-  display: none;
-}
 
 /* The dealer button. */
 .scene-room-racetrack .dealer-puck {

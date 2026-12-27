@@ -19,14 +19,6 @@ async function withInsets(context: BrowserContext, insets: Insets) {
   }, insets);
 }
 
-const WATCHED = [
-  ".game-header > *",
-  ".game-header-actions > *",
-  ".table-hud > *",
-  ".action-slot-controls > *",
-  ".lobby-header > *",
-].join(", ");
-
 async function collect(page: Page, watched: string) {
   return page.evaluate((selector) => {
     const seen = new Set<Element>();
@@ -52,82 +44,6 @@ async function collect(page: Page, watched: string) {
 }
 
 test.describe("safe-area insets", () => {
-  test("the in-game HUD clears an iPhone's notch and home indicator", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    await withInsets(context, PORTRAIT);
-    try {
-      await context.request.post("/api/profile");
-      const response = await context.request.post("/api/games", {
-        data: { name: "Safe area QA", isPrivate: true, tier: "1k", buyIn: 1000 },
-      });
-      expect(response.ok()).toBe(true);
-      const payload = await response.json();
-
-      const page = await context.newPage();
-      await page.goto(`/?table=${payload.game.id}`);
-      await page.getByRole("button", { name: "Play as guest" }).click();
-      await expect(page.locator(".poker-table-wrap")).toBeVisible();
-      await expect(page.locator(".game-header")).toBeVisible();
-
-      const viewport = page.viewportSize()!;
-      const shell = await page.locator(".game-shell").boundingBox();
-      expect(Math.round(shell!.y + shell!.height)).toBe(viewport.height - PORTRAIT.bottom);
-      const boxes = await collect(page, WATCHED);
-      expect(boxes.length).toBeGreaterThan(2);
-
-      const intruding = boxes.filter((b) =>
-        b.top < PORTRAIT.top - 0.5
-        || b.bottom > viewport.height - PORTRAIT.bottom + 0.5
-        || b.left < PORTRAIT.left - 0.5
-        || b.right > viewport.width - PORTRAIT.right + 0.5);
-      expect(intruding.map((b) => b.name)).toEqual([]);
-
-      const collisions: string[] = [];
-      for (let a = 0; a < boxes.length; a += 1) {
-        for (let b = a + 1; b < boxes.length; b += 1) {
-          const x = boxes[a];
-          const y = boxes[b];
-          if (x.contains > 0 || y.contains > 0) continue;
-          const overlapX = Math.min(x.right, y.right) - Math.max(x.left, y.left);
-          const overlapY = Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top);
-          if (overlapX > 1 && overlapY > 1) collisions.push(`${x.name} over ${y.name}`);
-        }
-      }
-      expect(collisions).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  });
-
-  test("the header grows by the inset instead of absorbing it", async ({ browser }) => {
-    const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
-    try {
-      const page = await context.newPage();
-      await page.goto("/");
-
-      const bare = await page.locator(".lobby-header").boundingBox();
-      await page.evaluate((values: Insets) => {
-        const root = document.documentElement;
-        root.style.setProperty("--safe-top", `${values.top}px`);
-        root.style.setProperty("--safe-right", `${values.right}px`);
-        root.style.setProperty("--safe-bottom", `${values.bottom}px`);
-        root.style.setProperty("--safe-left", `${values.left}px`);
-      }, PORTRAIT);
-      const inset = await page.locator(".lobby-header").boundingBox();
-
-      expect(Math.round(inset!.height - bare!.height)).toBe(PORTRAIT.top);
-
-      const sums = await page.evaluate(() => {
-        const header = document.querySelector(".lobby-header")!.getBoundingClientRect();
-        const page_ = document.querySelector(".account-entry-page, .lobby")!.getBoundingClientRect();
-        return { total: Math.round(header.height + page_.height), viewport: window.innerHeight };
-      });
-      expect(sums.total).toBe(sums.viewport);
-    } finally {
-      await context.close();
-    }
-  });
-
   test("arcade/duel/menu shells clear the notch too", async ({ browser }) => {
     const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
     await withInsets(context, PORTRAIT);

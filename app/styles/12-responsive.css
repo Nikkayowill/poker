@@ -247,7 +247,6 @@
   /* Measured at 844x390 there are 18px between the top of .table-area and the highest seat, so the
      band itself is only good for one short pill. */
   .table-hud { gap: 10px; padding: 2px 8px 0; }
-  .table-hud .blind-structure { padding: 2px 7px; font-size: 9px; margin-left: auto; }
   .card-large { width: clamp(32px, 7.5vw, 42px); }
 
   /* FLOATING HUD CONTROLS. Right-hand corner, not centred: the near seat is centred and its cards

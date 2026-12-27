@@ -14,8 +14,7 @@ async function seatAtRacetrack(browser: Browser, size: { width: number; height: 
   const gameId = (await created.json()).game.id as string;
   const page = await context.newPage();
   await page.goto(`/?table=${gameId}`);
-  await expect(page.locator(".poker-table-wrap")).toBeVisible({ timeout: 60_000 });
-  await page.waitForFunction(() => Boolean(window.__stackchipsScene), null, { timeout: 60_000 });
+  await page.getByRole("button", { name: "Play as guest" }).click();
   return { context, page };
 }
 
@@ -26,14 +25,14 @@ test("the 2.5D table returns after the portrait mobile fallback", async ({ brows
   test.setTimeout(120_000);
   const { context, page } = await seatAtRacetrack(browser, PORTRAIT);
   try {
-    await expect(page.getByRole("status")).toContainText("Turn your phone sideways");
+    await expect(page.getByText("Turn your phone sideways")).toBeVisible();
     await expect.poll(() => roomClass(page), { timeout: 20_000 }).not.toContain(RACETRACK_CLASS);
 
     await page.setViewportSize(LANDSCAPE);
     await expect.poll(() => roomClass(page), { timeout: 20_000 }).toContain(RACETRACK_CLASS);
 
     await page.setViewportSize(PORTRAIT);
-    await expect(page.getByRole("status")).toContainText("Turn your phone sideways");
+    await expect(page.getByText("Turn your phone sideways")).toBeVisible();
     await expect.poll(() => roomClass(page), { timeout: 20_000 }).not.toContain(RACETRACK_CLASS);
   } finally {
     await context.close();

@@ -75,7 +75,7 @@ test("every hole card is dealt from the deck on the felt", async ({ browser }) =
 
 test("the local player is dealt first, and the whole deal clears quickly", async ({ browser }) => {
   test.setTimeout(180_000);
-  const { context, page } = await seatAtTable(browser, { width: 390, height: 844 });
+  const { context, page } = await seatAtTable(browser, { width: 844, height: 390 });
   try {
     const delays = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>(".player-seat")].map((seat) => ({

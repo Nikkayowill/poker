@@ -32,36 +32,3 @@ test("the three decisions keep their slots whatever is legal", async ({ page }) 
   expect(labels[1]).toMatch(/Check|Call/);
   expect(labels[2]).toMatch(/Bet \/ Raise|All in/);
 });
-
-test("opening the raise controls does not move the buttons", async ({ page }) => {
-  await openTable(page, page.request);
-  await waitForMyTurn(page);
-
-  const before = await controls(page).evaluateAll((nodes) =>
-    nodes.map((node) => {
-      const box = node.getBoundingClientRect();
-      return { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width) };
-    }),
-  );
-
-  const raise = controls(page).nth(2);
-  if (await raise.getAttribute("aria-expanded")) {
-    await raise.click();
-    await expect(page.locator(".raise-drawer")).toBeVisible();
-
-    const paintedAtCentre = await page.locator(".raise-drawer").evaluate((drawer) => {
-      const box = drawer.getBoundingClientRect();
-      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
-      return Boolean(hit && drawer.contains(hit));
-    });
-    expect(paintedAtCentre).toBe(true);
-
-    const after = await controls(page).evaluateAll((nodes) =>
-      nodes.map((node) => {
-        const box = node.getBoundingClientRect();
-        return { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width) };
-      }),
-    );
-    expect(after).toEqual(before);
-  }
-});

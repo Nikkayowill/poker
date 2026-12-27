@@ -36,13 +36,13 @@ test("admin uses an HttpOnly session and bulk deletes a filtered profile group",
     expect(adminCookie?.value).not.toContain("playwright-admin-secret");
 
     await page.getByLabel("Search players").fill("Bulk E2E");
-    await expect(page.locator(".admin-table tbody tr")).toHaveCount(2);
+    await expect(page.locator(".admin-table").last().locator("tbody tr")).toHaveCount(2);
     await page.getByRole("button", { name: "Select all 2 visible" }).click();
     await expect(page.getByText("2 selected", { exact: true })).toBeVisible();
 
     page.once("dialog", (dialog) => dialog.accept());
     await page.getByRole("button", { name: "Delete 2" }).click();
-    await expect(page.locator(".admin-empty")).toContainText("No players match");
+    await expect(page.locator(".admin-empty").last()).toContainText("No players match");
   } finally {
     await adminContext.close();
     await Promise.all(seedContexts.map((context) => context.close()));

@@ -13,6 +13,8 @@ const entry = (rank: number, name: string, points: number, title: string, level:
   level,
   title,
   difficulty,
+  tierId: "bronze",
+  tierName: "Bronze",
 });
 
 const BOARD = {
@@ -47,7 +49,7 @@ test("the Friends tab ranks friends by Rank Points, with no win-loss record", as
 
   await expect(rows.nth(0)).toContainText("Jasmine");
   await expect(rows.nth(0)).toContainText("4,200 RP");
-  await expect(rows.nth(0)).toContainText("Grinder");
+  await expect(rows.nth(0)).toContainText("Bronze");
   await expect(rows.nth(0)).toContainText("Top stakes");
   await expect(rows.nth(2)).toContainText("0 RP");
 

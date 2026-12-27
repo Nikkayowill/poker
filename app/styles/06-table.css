@@ -203,25 +203,6 @@
 .table-feed .table-feed-deal { color: rgba(226,235,228,.6); }
 
 /* The stakes, on the right margin of the band. */
-.blind-structure {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 4px 9px;
-  border: 1px solid rgba(255,255,255,.07);
-  border-radius: 999px;
-  background: rgba(6,16,12,.55);
-  color: rgba(226, 235, 228, .72);
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: .06em;
-  white-space: nowrap;
-  pointer-events: auto;
-}
-.blind-structure b { font-weight: 700; }
-.blind-structure b:first-of-type { color: #8fc7ff; }
-.blind-structure b:last-of-type { color: #ffc06f; }
-.blind-structure i { color: #53625a; font-style: normal; }
 
 /* Bridges a folded seat's cards from "at the seat" to "gone" -- positioned via inline left/top
    (the seat's measured position, same technique as .seat-chip-flight) so it works for any of the
@@ -358,7 +339,6 @@
 
 /* Two things cannot share column 3. The result is the news; the stakes are
    always true and can wait four seconds. */
-.table-hud:has(.hand-result) .blind-structure { display: none; }
 .player-hud { display: none; }
 
 @media (min-width: 901px) {

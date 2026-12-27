@@ -726,14 +726,6 @@ export function PokerTable({
                 )}
               </div>
             )}
-            <span
-              className="blind-structure"
-              title={`Small Blind ${game.smallBlind.toLocaleString()} · Big Blind ${game.bigBlind.toLocaleString()}`}
-            >
-              <b>SB</b> {game.smallBlind.toLocaleString()}
-              <i aria-hidden="true">/</i>
-              <b>BB</b> {game.bigBlind.toLocaleString()}
-            </span>
           </div>
           {racetrackLayout && (
             <>

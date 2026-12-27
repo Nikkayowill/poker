@@ -34,8 +34,9 @@ export interface EmpireBuildingDef {
   /** Ground plan in tiles: `w` across, `h` deep. A placed building's (tx, ty) is the plan's top-left tile. */
   w: number;
   h: number;
-  /** The door's column within the plan. The square in front of it, just below the plan, must stay open. */
-  doorDx: number;
+  /** The door's column within the plan. The square in front of it, just below the plan, must stay open.
+   *  Null for a fence section, which has no door and may stand against anything. */
+  doorDx: number | null;
   /** Areas where this kind may be placed. */
   areas: readonly BuildingArea[];
   /** Livestock structures must be kept away from the Farmhouse. */
@@ -45,6 +46,27 @@ export interface EmpireBuildingDef {
 // Prices are a first pass for the economy tuning to revisit (docs/stackacres-second-map-direction.md).
 export const COOP_FENCE_COUNT = 4;
 export const COOP_FENCE_HINT = `Place at least ${COOP_FENCE_COUNT} fence sections directly against the sides of the Chicken Coop.`;
+
+/**
+ * Whether one of this farm's placed coops has its fence: at least `COOP_FENCE_COUNT` pieces on squares that
+ * share a side with it, on the coop's own map. `beltFences` are the tool belt's pieces, which only the
+ * Homestead takes.
+ */
+export function hasFencedCoop(placed: readonly PlacedEmpireBuilding[], beltFences: readonly Tile[]): boolean {
+  return placed.some((coop) => {
+    if (coop.kind !== "coop") return false;
+    const area = coop.area ?? "empire";
+    const fences = new Set(area === "homestead" ? beltFences.map((piece) => key(piece.tx, piece.ty)) : []);
+    for (const other of placed) if (other.kind === "fence" && (other.area ?? "empire") === area) fences.add(key(other.tx, other.ty));
+    const touching = new Set<string>();
+    for (const { tx, ty } of buildingTiles(coop.kind, coop.tx, coop.ty)) {
+      for (const beside of [key(tx - 1, ty), key(tx + 1, ty), key(tx, ty - 1), key(tx, ty + 1)]) {
+        if (fences.has(beside)) touching.add(beside);
+      }
+    }
+    return touching.size >= COOP_FENCE_COUNT;
+  });
+}
 
 export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildingDef>> = {
   coop: {
@@ -98,7 +120,7 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     materials: [{ item: "wood", quantity: 4 }],
     w: 1,
     h: 1,
-    doorDx: 0,
+    doorDx: null,
     areas: ["homestead", "empire"],
   },
   doghouse: {
@@ -162,10 +184,10 @@ export function buildingTiles(kind: EmpireBuildingKind, tx: number, ty: number):
   return tiles;
 }
 
-/** The square in front of the door. */
-export function doorTile(kind: EmpireBuildingKind, tx: number, ty: number): Tile {
+/** The square in front of the door, or null for a fence section. */
+export function doorTile(kind: EmpireBuildingKind, tx: number, ty: number): Tile | null {
   const def = EMPIRE_BUILDINGS[kind];
-  return { tx: tx + def.doorDx, ty: ty + def.h };
+  return def.doorDx === null ? null : { tx: tx + def.doorDx, ty: ty + def.h };
 }
 
 /** The Far Field's own walk grid: its size, and what its walls, trees and rocks already take up. */
@@ -233,7 +255,7 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   edge: "It doesn't fit there.",
   blocked: "Something's in the way.",
   bridge: "Keep the way to the bridge clear.",
-  bed: "Clear the beds and paths there first.",
+  bed: "Something is standing there. Clear it first.",
   overlap: "Another building is there.",
   door: "Leave room in front of the door.",
   path: "That would block a door or you in.",
@@ -244,8 +266,8 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
  * Why `kind` can't go with its top-left at (tx, ty), or null when it can. `placed` is everything already
  * standing; `movingId` is the building being moved, which doesn't get in its own way. `alsoReach` are more
  * squares that must stay reachable from the bridge, as every door must (the browser passes the farmer's, so
- * nobody builds themselves into a corner; the server doesn't know where he stands). `beds` are the Far Field
- * tiles (as "x,y" keys) with a bed dug or a path laid on them, which a building may not cover.
+ * nobody builds themselves into a corner; the server doesn't know where he stands). `beds` are the map's tiles
+ * (as "x,y" keys) with a bed, fence, path, animal or anything else on them (`takenGround`, ./building-ground.ts).
  */
 export function placementProblemForArea(
   area: BuildingArea,
@@ -268,12 +290,12 @@ export function placementProblemForArea(
   const tiles = buildingTiles(kind, tx, ty);
   const door = doorTile(kind, tx, ty);
   if (tiles.some((t) => t.tx < 0 || t.ty < 0 || t.tx >= width || t.ty >= height)) return "edge";
-  if (door.ty >= height) return "edge";
+  if (door && door.ty >= height) return "edge";
   if (tiles.some((t) => keepClear.has(key(t.tx, t.ty)))) return "bridge";
   if (tiles.some((t) => blocked.has(key(t.tx, t.ty)) || (area === "empire" && standing.has(key(t.tx, t.ty))))) return "blocked";
   if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
-  if (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty))) return "door";
+  if (door && (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty)))) return "door";
   if (def.livestock && area === "homestead") {
     const tooClose = tiles.some((t) => Math.max(Math.abs(t.tx - HOMESTEAD_FARMHOUSE.tx), Math.abs(t.ty - HOMESTEAD_FARMHOUSE.ty)) <= 7);
     if (tooClose) return "farmhouse";
@@ -294,8 +316,8 @@ export function placementProblemForArea(
       queue.push({ tx: nx, ty: ny });
     }
   }
-  const doors = [door, ...others.map((other) => doorTile(other.kind, other.tx, other.ty)), ...alsoReach];
-  if (doors.some((d) => !reached.has(key(d.tx, d.ty)))) return "path";
+  const doors = [door, ...others.map((other) => doorTile(other.kind, other.tx, other.ty))].filter((d) => d !== null);
+  if ([...doors, ...alsoReach].some((d) => !reached.has(key(d.tx, d.ty)))) return "path";
   return null;
 }
 

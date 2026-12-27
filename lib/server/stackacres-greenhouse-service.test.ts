@@ -21,7 +21,7 @@ import {
 import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacres-store";
 
 const T0 = new Date("2026-12-12T12:00:00.000Z");
-const EMPTY = { beds: new Set<string>(), fences: new Set<string>(), animals: new Set<string>() };
+const EMPTY = { beds: new Set<string>(), fences: new Set<string>(), animals: new Set<string>(), buildings: new Set<string>() };
 
 function openSites(): GreenhouseSite[] {
   const sites: GreenhouseSite[] = [];

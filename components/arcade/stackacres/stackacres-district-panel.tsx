@@ -2,6 +2,7 @@
 
 import { isLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import { COOP_FENCE_HINT } from "@/lib/stackacres/empire-buildings";
+import { COOP_BELT_FENCE_HINT } from "@/lib/stackacres/fences";
 import type { BuyOption } from "@/lib/stackacres/district-panel";
 import { StackAcresIcon } from "./stackacres-icon";
 import { STOCK_ICON } from "./stock-icon";
@@ -40,7 +41,7 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
             </span>
           </div>
           {option.stock === "hen" && (
-            <p className="sa-stock-terms">{COOP_FENCE_HINT} Harvest Wheat for the coop’s bedding Straw.</p>
+            <p className="sa-stock-terms">{COOP_FENCE_HINT} {COOP_BELT_FENCE_HINT} Harvest Wheat for the coop’s bedding Straw.</p>
           )}
           <div className="sa-buy-actions">
             <button

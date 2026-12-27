@@ -136,7 +136,7 @@ describe("cobblestone paths the player lays", () => {
     const piece = { tx: FAR_FIELD_MAP_X + under.tx, ty: under.ty };
     const up = await placeStackAcresPathPiece(token, piece, T0);
     expect(up.paths).toEqual([piece]);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Clear the beds and paths there first.");
+    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
     await removeStackAcresPathPiece(token, piece, T0);
     await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).resolves.toBeDefined();
     // And now the building is up, a piece can't be laid under it.

@@ -20,7 +20,7 @@ interface AreaJson {
   width: number;
   tile: number;
   blocked: [number, number][];
-  props: { frame: string; blocks: [number, number][] }[];
+  props: { frame: string; x: number; y: number; blocks: [number, number][] }[];
   npcs: { name: string; x: number; y: number }[];
   exits: AreaExit[];
 }
@@ -126,7 +126,11 @@ describe("the approach to the square", () => {
   it("leaves lamps and planters walkable and blocks the orchard trunks only", () => {
     for (const p of city.props) {
       if (["c84_0", "n3_0", "c87_0", "n5_0"].includes(p.frame)) expect(p.blocks).toEqual([]);
-      if (["c44_0", "c104_0", "c147_0"].includes(p.frame)) expect(p.blocks).toHaveLength(1);
+      if (["c44_0", "c104_0", "c147_0"].includes(p.frame)) {
+        // The sale barn hides three trunks. The orchard above its roof stays solid.
+        const hidden = ["1046,489", "963,534", "1024,540"].includes(`${p.x},${p.y}`);
+        expect(p.blocks).toEqual(hidden ? [] : [[Math.floor(p.x / city.tile), Math.floor((p.y - 5) / city.tile)]]);
+      }
     }
   });
 });

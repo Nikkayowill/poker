@@ -118,7 +118,7 @@ async function activeRegistrationFor(profileId: string): Promise<StoredSitAndGoT
  * The entry fee's own ledger id, so this app and the reconcile cron can never both refund it. Seats from before
  * stake ids get a fixed id.
  */
-function seatRefundCorrelationId(tableId: string, seat: SitAndGoSeatRow): string {
+export function sitAndGoSeatRefundId(tableId: string, seat: SitAndGoSeatRow): string {
   return seat.stakeCorrelationId ?? `sit_and_go_seat_refund:${tableId}:${seat.playerId}:${seat.joinedAt}`;
 }
 
@@ -191,7 +191,7 @@ async function unwindUndealtSitAndGo(
   if (!cancelled) return getSitAndGoTableById(table.id);
 
   for (const seat of seats) {
-    const correlationId = seatRefundCorrelationId(table.id, seat);
+    const correlationId = sitAndGoSeatRefundId(table.id, seat);
     try {
       await creditGoldByProfileLedgered(seat.playerId, table.entryFee, correlationId, "sit_and_go_deal_failed_refund");
     } catch (error) {
@@ -459,7 +459,7 @@ export async function leaveSitAndGoTable(
 
   // Credited against the fee's own ledger id: if the reconcile cron already
   // refunded it (its confirm failed), this is a no-op, not a second refund.
-  const correlationId = seatRefundCorrelationId(tableId, left);
+  const correlationId = sitAndGoSeatRefundId(tableId, left);
   const refunded = await creditGoldByProfileLedgered(profile.id, table.entryFee, correlationId, "sit_and_go_leave_refund")
     .catch((error: unknown) => {
       console.error("sit_and_go.leave_refund_failed", { tableId, profileId: profile.id, correlationId, error });

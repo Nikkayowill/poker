@@ -1123,6 +1123,38 @@ export async function creditGoldByProfileLedgered(
   return { success: true, goldBalance: result.gold_balance, alreadyApplied: result.already_applied };
 }
 
+/**
+ * The ledger id to refund a stake against, among one player's debits whose ids start with `prefix`. Prefers one not
+ * yet paid back, and a confirmed one over an unconfirmed one, since the reconcile sweep will not return those. When
+ * all are paid back it still names one, so the refund is a no-op. Null when there is no such debit.
+ */
+export async function findStakeToRefund(profileId: string, prefix: string): Promise<string | null> {
+  profileId = goldOwnerProfileId(profileId);
+  const supabase = adminClient();
+  let rows: { correlation_id: string; kind: string }[];
+  if (!supabase) {
+    rows = [...memoryGoldLedger.entries()]
+      .filter(([key, row]) => row.profileId === profileId && key.startsWith(prefix))
+      .map(([key, row]) => ({ correlation_id: key.slice(0, -(row.kind.length + 1)), kind: row.kind }));
+  } else {
+    const { data, error } = await supabase
+      .from("gold_ledger")
+      .select("correlation_id, kind")
+      .eq("profile_id", profileId)
+      .like("correlation_id", `${prefix}%`)
+      .order("id", { ascending: true });
+    if (error) throw new Error(`Could not look up that stake: ${error.message}`);
+    rows = data ?? [];
+  }
+
+  const idsOf = (kind: string) => rows.filter((row) => row.kind === kind).map((row) => row.correlation_id);
+  const debits = idsOf("debit");
+  const credited = new Set(idsOf("credit"));
+  const confirmed = new Set(idsOf("confirmed"));
+  const owed = debits.filter((id) => !credited.has(id));
+  return owed.find((id) => confirmed.has(id)) ?? owed[0] ?? debits[0] ?? null;
+}
+
 /** Call right after creating what the debit paid for, or reconcileOrphanedGoldDebits will refund it. */
 export async function confirmGoldDebitLedgered(correlationId: string): Promise<void> {
   if (!correlationId) throw new Error("correlationId is required.");

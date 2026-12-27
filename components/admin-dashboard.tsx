@@ -380,10 +380,11 @@ export function AdminDashboard() {
   };
 
   const cancelWaitingTable = async (table: WaitingPvpTable) => {
-    const refundCount = Math.max(table.seatedCount, 1);
-    const message = `Force-cancel this ${table.label} table hosted by ${table.hostName}?\n\n`
-      + `Refunds ${(table.stake * refundCount).toLocaleString()} Gold to ${table.hostName}`
-      + `${table.seatedCount > 1 ? " and whoever else is seated" : ""}. This can't be undone.`;
+    const refund = table.seatedCount === 0
+      ? "Nobody is seated, so this refunds nothing: the host's stake is already back, or the nightly check returns it."
+      : `Refunds ${(table.stake * table.seatedCount).toLocaleString()} Gold to ${table.hostName}`
+        + `${table.seatedCount > 1 ? " and whoever else is seated" : ""}.`;
+    const message = `Force-cancel this ${table.label} table hosted by ${table.hostName}?\n\n${refund} This can't be undone.`;
     if (!window.confirm(message)) return;
     setPendingTableId(table.id);
     setError(null);
@@ -398,7 +399,7 @@ export function AdminDashboard() {
       setWaitingTables((current) => current?.filter((entry) => entry.id !== table.id) ?? null);
       if (data.refundFailures > 0) {
         setError(
-          `Cancelled, but ${data.refundFailures} of ${refundCount} refund(s) failed to post -- `
+          `Cancelled, but ${data.refundFailures} of ${data.cancelledSeats} refund(s) failed to post -- `
           + "check that player's Gold balance and credit it manually.",
         );
       }

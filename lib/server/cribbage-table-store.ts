@@ -237,13 +237,18 @@ export async function getRecentlyCompletedCribbageTableFor(playerId: string): Pr
   return data ? fromRow(data as TableRow) : null;
 }
 
-export async function createCribbageTableRow(hostId: string, stake: number): Promise<StoredCribbageTable> {
+/** The caller may pick the id, so the stake's ledger entry can name the table before the table exists. */
+export async function createCribbageTableRow(
+  hostId: string,
+  stake: number,
+  id: string = randomUUID(),
+): Promise<StoredCribbageTable> {
   const supabase = adminClient();
   const now = new Date().toISOString();
 
   if (!supabase) {
     const table: StoredCribbageTable = {
-      id: randomUUID(),
+      id,
       hostId,
       stake,
       status: "waiting",
@@ -261,7 +266,7 @@ export async function createCribbageTableRow(hostId: string, stake: number): Pro
 
   const { data, error } = await supabase
     .from("cribbage_tables")
-    .insert({ host_id: hostId, stake, status: "waiting", version: 1 })
+    .insert({ id, host_id: hostId, stake, status: "waiting", version: 1 })
     .select(TABLE_COLUMNS)
     .single();
   if (error) throw new Error(`Could not open a cribbage table: ${error.message}`);
@@ -394,8 +399,9 @@ export async function leaveCribbageTable(
     .rpc("leave_cribbage_table", { p_table_id: tableId, p_player_id: playerId })
     .maybeSingle();
   if (error) throw new Error(`Could not leave that cribbage table: ${error.message}`);
-  if (!data) return null;
-  const row = data as { seat: number; player_id: string; joined_at: string };
+  const row = data as { seat: number; player_id: string | null; joined_at: string } | null;
+  // A null composite can come back as a row of nulls rather than null.
+  if (!row?.player_id) return null;
   return { seat: row.seat as CribbageSeat, playerId: String(row.player_id), joinedAt: String(row.joined_at) };
 }
 

@@ -33,6 +33,7 @@ import {
   creditGoldByProfile,
   creditGoldByProfileLedgered,
   ensureProfile,
+  findStakeToRefund,
   getPublicProfilesByIds,
   spendGoldByProfileLedgered,
 } from "./profile-store";
@@ -228,6 +229,18 @@ async function dealTableIfReady(
   return dealt;
 }
 
+/** Names the table, because a cribbage seat row has nowhere to keep its stake's ledger id. */
+const stakePrefix = (tableId: string) => `cribbage_stake:${tableId}:`;
+
+/**
+ * The ledger id of the stake behind a seat just left, so this app and the reconcile cron can never both refund it.
+ * A seat with no such entry gets a fixed id.
+ */
+export async function cribbageSeatRefundId(tableId: string, seat: CribbageSeatRow): Promise<string> {
+  return (await findStakeToRefund(seat.playerId, stakePrefix(tableId)))
+    ?? `cribbage_seat_refund:${tableId}:${seat.playerId}:${seat.joinedAt}`;
+}
+
 /** Rule 1: the stake leaves before the table row exists, and a failure after that refunds. */
 export async function openCribbageTable(
   token: string,
@@ -243,7 +256,8 @@ export async function openCribbageTable(
 
   // Ledgered: a table can wait for seats a while, and the reconcile cron can only refund a crash it has a ledger
   // row for.
-  const stakeCorrelationId = `cribbage_open_stake:${randomUUID()}`;
+  const tableId = randomUUID();
+  const stakeCorrelationId = `${stakePrefix(tableId)}${randomUUID()}`;
   const debited = await spendGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "cribbage_open");
   if (!debited.success) {
     throw new CribbageRequestError(`You need ${stake.toLocaleString()} Gold to stake this table.`, 400);
@@ -251,7 +265,7 @@ export async function openCribbageTable(
 
   let table: StoredCribbageTable | null = null;
   try {
-    table = await createCribbageTableRow(profile.id, stake);
+    table = await createCribbageTableRow(profile.id, stake, tableId);
     await claimCribbageSeat(table.id, profile.id);
   } catch (error) {
     await creditGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "cribbage_open_refund").catch(
@@ -349,7 +363,7 @@ export async function joinCribbageTable(
     throw new CribbageRequestError("You are already at a cribbage table.", 409);
   }
 
-  const stakeCorrelationId = `cribbage_join_stake:${randomUUID()}`;
+  const stakeCorrelationId = `${stakePrefix(tableId)}${randomUUID()}`;
   const debited = await spendGoldByProfileLedgered(profile.id, table.stake, stakeCorrelationId, "cribbage_join");
   if (!debited.success) {
     throw new CribbageRequestError(`You need ${table.stake.toLocaleString()} Gold to join this table.`, 400);
@@ -408,8 +422,14 @@ export async function leaveCribbageTable(
   const left = await leaveCribbageTableRow(tableId, profile.id);
   if (!left) throw new CribbageRequestError("You are not seated at that table, or it has already started.", 409);
 
-  const refunded = await creditGoldByProfile(profile.id, table.stake);
-  return { table: null, profile: refunded ?? profile };
+  // Credited against the stake's own ledger id, so this is a no-op if the reconcile cron already refunded it.
+  const refunded = await cribbageSeatRefundId(tableId, left)
+    .then((id) => creditGoldByProfileLedgered(profile.id, table.stake, id, "cribbage_leave_refund"))
+    .catch((error: unknown) => {
+      console.error("cribbage.leave_refund_failed", { tableId, profileId: profile.id, stake: table.stake, error });
+      throw error;
+    });
+  return { table: null, profile: refunded.success ? { ...profile, goldBalance: refunded.goldBalance } : profile };
 }
 
 /** `version` pins the move to the state the player was looking at. */

@@ -223,7 +223,7 @@ import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/item
 import type { CastOut, StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
-import { NO_PLAN, liveTools, nextSeed, resolveSmartAction } from "@/lib/stackacres/smart-action";
+import { NO_PLAN, cropWaitReason, liveTools, nextSeed, resolveSmartAction } from "@/lib/stackacres/smart-action";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
 import { StackAcresBag } from "./stackacres-bag";
 import {
@@ -2039,7 +2039,7 @@ function StackAcresFarmScreen({
         if (body.action === "work-out" && data.workedOut && anchor) {
           const def = GYM_STATIONS[data.workedOut.station];
           world.current?.gymSession(data.workedOut.station);
-          world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · ${def.energy} energy`, "gain");
+          world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · -${def.energy} energy`, "gain");
           if (data.workedOut.leveledUp) setLastCollect({ text: `Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`, nonce: Date.now() });
         }
         if (body.action === "give-gift" && data.gift) {
@@ -3415,7 +3415,11 @@ function StackAcresFarmScreen({
       if (action.kind !== "arm-lift" && action.kind !== "lift" && action.kind !== "arm-unfence" && action.kind !== "unfence" && action.kind !== "arm-unsprinkler" && action.kind !== "unsprinkler" && action.kind !== "arm-unpath" && action.kind !== "unpath" && armedLift) {
         setArmedLift(null);
       }
-      if (action.kind === "idle") return;
+      if (action.kind === "idle" || action.kind === "nothing") {
+        const reason = square.stroke ? null : cropWaitReason(soil, beltContext);
+        if (reason) world.current?.floatAt(square.at, reason, "deny");
+        return;
+      }
       if (action.kind === "arm-lift" || action.kind === "arm-unfence" || action.kind === "arm-unsprinkler" || action.kind === "arm-unpath") {
         if (square.stroke) return;
         setArmedLift({ tx: action.tx, ty: action.ty });
@@ -3427,7 +3431,6 @@ function StackAcresFarmScreen({
         acreDeed.open(action.acreId);
         return;
       }
-      if (action.kind === "nothing") return;
       const animation = beltAnimation(action);
       if (animation) world.current?.farmerAction(animation, square.at);
       tapAnchor.current = square.at;

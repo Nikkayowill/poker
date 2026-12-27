@@ -186,6 +186,13 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
   return NO_PLAN;
 }
 
+/** What to say when a press on a crop does nothing: an empty can, or how long it has left. Bare ground stays quiet. */
+export function cropWaitReason(soil: BeltTarget, ctx: BeltContext): string | null {
+  if (!soil.unit || soil.unit.growDays == null) return null;
+  const action = resolveBeltAction(soil.unit.state === "dry" ? "can" : "hand", soil, ctx);
+  return action.kind === "nothing" ? action.reason : null;
+}
+
 export function liveTools(soil: BeltTarget, ctx: BeltContext, nearWater: boolean): ReadonlySet<BeltTool> {
   const live = new Set<BeltTool>();
   for (const tool of ["hand", "hoe", "can", "seeds", "fence", "sprinkler", "path"] as const) {

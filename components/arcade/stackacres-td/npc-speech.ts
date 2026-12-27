@@ -3,7 +3,7 @@ import type { Point } from "@/lib/stackacres-td/movement";
 const FADE_MS = 220;
 const ABOVE_HEAD = 34;
 /** The clock, energy and Gold keys sit in this strip. A bubble that would cover them waits until it is clear. */
-const HUD_STRIP = 50;
+export const HUD_STRIP = 50;
 const EDGE = 6;
 
 interface Bubble {

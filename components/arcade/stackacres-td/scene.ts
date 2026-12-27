@@ -189,7 +189,7 @@ import { RainLayer } from "./rain-layer";
 import { LIVESTOCK_TEXTURE, Livestock, breedForStock, type AreaAnimal, type ResidentFacts, type Roam } from "./livestock";
 import { NpcWalkers, keepsRoutine } from "./npc-walkers";
 import { GatePointers, type GateTarget } from "./gate-pointers";
-import { SpeechBubbles } from "./npc-speech";
+import { HUD_STRIP, SpeechBubbles } from "./npc-speech";
 import { TownChoices } from "./town-choices";
 import { SupplyBusRig } from "./supply-bus-rig";
 import { busPhaseAt } from "@/lib/stackacres/supply-bus";
@@ -5421,6 +5421,10 @@ export class TopdownScene extends Phaser.Scene {
       zIndex: "5",
     } satisfies Partial<CSSStyleDeclaration>);
     this.host.appendChild(el);
+    // Kept whole on the screen and off the clock and Gold, even over something at the edge of the view.
+    const half = el.offsetWidth / 2 + 6;
+    el.style.left = `${Math.max(half, Math.min(this.host.clientWidth - half, at.x))}px`;
+    el.style.top = `${Math.max(HUD_STRIP + el.offsetHeight * 1.5, at.y)}px`;
     const animation = el.animate(
       [
         { opacity: 0, transform: "translate(-50%, -80%)" },

@@ -562,3 +562,24 @@
   .sa-day-summary-lines { gap: 5px; }
   .sa-day-summary-net { margin: 10px 0; padding-top: 8px; }
 }
+/* The Workshop and the town counters on a sideways phone: every first button whole without scrolling. */
+@media (max-height: 420px) and (min-width: 600px) {
+  .sa-sheet.sa-workshop { width: calc(100vw - 16px); max-width: 760px; }
+  .sa-workshop .sa-clear-kicker { display: none; }
+  .sa-workshop > .sa-sheet-note { margin: 0; max-width: none; font-size: 12px; }
+  .sa-workshop-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: start; }
+  .sa-workshop-col > .sa-group-label { margin-top: 6px; }
+  .sa-workshop-machines { grid-template-columns: minmax(0, 1fr); margin-top: 4px; }
+  .sa-workshop-machine { gap: 3px; padding-block: 5px 8px; }
+  .sa-workshop-machine > :is(.sa-stock-wanted, .sa-workshop-job) { margin: 0; line-height: 1.25; }
+  .sa-workshop-empty { margin-top: 2px; font-size: 12px; line-height: 1.25; }
+  .sa-store-panel > .sa-sheet-note { margin-bottom: 2px; max-width: none; }
+  .sa-store-panel .sa-stock-card .sa-stock-yield { margin: 2px 0; }
+}
+@media (max-height: 420px) {
+  .sa-house-card .sa-store-panel { padding-top: 6px; }
+  .sa-house-card .sa-kitchen-note { margin: 0 0 4px; }
+  .sa-house-card .sa-kitchen-card { gap: 2px; padding-block: 5px 8px; }
+  .sa-house-card .sa-kitchen-card > p { margin-block: 0 2px; }
+  .sa-house-card .sa-build-cost { gap: 2px 8px; }
+}

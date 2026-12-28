@@ -6,7 +6,7 @@ import { panelSound } from "@/lib/audio/stackacres-sfx";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { Cell } from "@/lib/stackacres/grocery-layout";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
-import { inService, restaurantStatus, settleRestaurant, type RestaurantState, type RestaurantView } from "@/lib/stackacres/restaurant";
+import { inService, restaurantStatus, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
 import { managerCanWork, managerFixLabel, managerGreeting, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
@@ -350,7 +350,7 @@ export function useRestaurant({
           {state.till.takings ? `Collect ${state.till.takings} Gold` : "Shift board"}
         </button>
       )}
-      {active && live && !arrange.buildMode && <RoomStrip state={live} now={now} notice={notice} />}
+      {active && live && !arrange.buildMode && <RoomStrip state={live} now={now} notice={notice} working={managerApproved} />}
       {managerLine && active && (
         <div className="sa-dock">
           <RestaurantManagerDialogue
@@ -447,17 +447,17 @@ export function useRestaurant({
   return { scene, ghost: arrange.ghost, buildMode: arrange.buildMode, onBuildTap: arrange.onBuildTap, cancel: arrange.cancel, onTap, onStaffTap, ui };
 }
 
-function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number; notice: string | null }) {
+function RoomStrip({ state, now, notice, working }: { state: RestaurantState; now: number; notice: string | null; working: boolean }) {
   const { employee, venue } = state.shift;
   const bakery = venue === "bakery";
-  const { title, fix } = employee
+  const { title, fix, where }: RestaurantStatus = employee
     ? { title: "Paid shift", fix: "Open the shift board for wages or another order." }
     : restaurantStatus(state, now);
   const { tickets, waiting } = state.shift;
   const open = tickets.filter((ticket) => ticket.step !== "eat" && ticket.step !== "clear");
   const carried = carriedPlate(tickets);
   const ready = plateToPickUp(tickets);
-  let hint = open.length === 0 ? fix : null;
+  let hint = open.length > 0 ? null : working && where === "hiring" ? "You have the kitchen. Orders show up here." : fix;
   if (employee && open[0]) {
     const station = open[0].step === "prep" ? "prep board" : open[0].step === "cook" ? (bakery ? "oven" : "stove") : (bakery ? "bakery counter" : "pass-through counter");
     hint = `${dishLabel(open[0].dish)} · Use the ${station}.`;
@@ -487,7 +487,7 @@ function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number
         </ul>
       )}
       {say && (
-        <p className={clsx("sa-grocery-note", !notice && "is-warn")} role="status">
+        <p className={clsx("sa-grocery-note", say === fix && !employee && "is-warn")} role="status">
           {say}
         </p>
       )}

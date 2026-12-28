@@ -9,6 +9,7 @@ import { MACHINE_CATALOGUE, isMachineDone, machineProgress, type MachineKind } f
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { machineItemIcon, machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
 import {
+  canStartRecipe,
   RECIPE_CATALOGUE,
   RECIPE_VERB,
   batchesAvailable,
@@ -17,7 +18,7 @@ import {
   type RecipeId,
 } from "@/lib/stackacres/recipes";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { cookableFirst, missingLine, recipeIngredients } from "@/lib/stackacres/recipe-uses";
+import { cookableFirst, recipeIngredients, whereToGet } from "@/lib/stackacres/recipe-uses";
 import { flourFor, type FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourSummary, FlourImpact } from "./flour-choices";
 import { BuildCostLines } from "./build-cost-lines";
@@ -38,8 +39,8 @@ const KITCHEN_MACHINES = ["oven", "stew_pot", "counter"] as const satisfies read
 
 const KITCHEN_PITCH: Record<(typeof KITCHEN_MACHINES)[number], string> = {
   oven: "Bakes bread, biscuits, pies and cake.",
-  stew_pot: "Cooks garden stew.",
-  counter: "Tosses garden salad and chops coleslaw.",
+  stew_pot: "Cooks stews, chowder and a fish fry.",
+  counter: "Makes salad and coleslaw, and cures pelts.",
 };
 
 const DONE_NOTE: Partial<Record<RecipeId, string>> = {
@@ -119,6 +120,22 @@ export function StackAcresKitchen({
   const [menu] = useState(() =>
     new Map(KITCHEN_MACHINES.map((kind) => [kind, cookableFirst(recipesForMachine(kind), inventory)] as const)),
   );
+  // The same goes for the machines, with the ones still to buy last.
+  const [stations] = useState(() => {
+    const rank = (kind: MachineKind) => {
+      const machine = machines.find((candidate) => candidate.kind === kind);
+      if (!machine) return 2;
+      return machine.status === "working" || recipesForMachine(kind).some((recipe) => canStartRecipe(inventory, recipe)) ? 0 : 1;
+    };
+    return [...KITCHEN_MACHINES].sort((a, b) => rank(a) - rank(b));
+  });
+  // What there is to eat goes first, sorted as the tab opens: eating the last one must not slide another under the finger.
+  const [foods, setFoods] = useState<readonly (typeof FOOD_ITEMS)[number][]>(FOOD_ITEMS);
+  const [sortedFor, setSortedFor] = useState<typeof tab | null>(null);
+  if (sortedFor !== tab) {
+    setSortedFor(tab);
+    if (tab === "eat") setFoods([...FOOD_ITEMS].sort((a, b) => Number((inventory[b] ?? 0) > 0) - Number((inventory[a] ?? 0) > 0)));
+  }
   const full = energy >= ENERGY_MAX;
   useEffect(() => {
     const id = window.setInterval(() => setClock(serverNow()), 1000);
@@ -177,7 +194,7 @@ export function StackAcresKitchen({
         : <p className="sa-sheet-note">Cook here, then eat when your energy runs low.</p>)}
       {tab === "cook" && (
         <div className="sa-kitchen-grid">
-          {KITCHEN_MACHINES.map((kind) => {
+          {stations.map((kind) => {
             const machine = machines.find((candidate) => candidate.kind === kind);
             if (!machine) return buildCard(kind, KITCHEN_PITCH[kind]);
             const inUse = machine.status === "working";
@@ -226,7 +243,7 @@ export function StackAcresKitchen({
             </span>
           </div>
           <ul className="sa-kitchen-grid sa-kitchen-food">
-            {FOOD_ITEMS.map((item) => {
+            {foods.map((item) => {
               const held = inventory[item] ?? 0;
               const gain = Math.min(FOOD_ENERGY[item], ENERGY_MAX - energy);
               return (
@@ -304,14 +321,14 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
       </p>
       <ul className="sa-kitchen-ingredients">
         {ingredients.map((ingredient) => {
-          const short = missingLine(ingredient);
+          const where = whereToGet(ingredient);
           return (
-            <li key={ingredient.item} className={short ? "is-missing" : "is-ready"}>
+            <li key={ingredient.item} className={ingredient.missing > 0 ? "is-missing" : "is-ready"}>
               <StackAcresIcon name={icon(ingredient.item)} size={18} />
               <span>
                 {Math.min(ingredient.have, ingredient.need)} / {machineItemLabel(ingredient.item, ingredient.need)}
               </span>
-              {short && <span className="sa-kitchen-missing">{short}</span>}
+              {where && <span className="sa-kitchen-missing">{where}</span>}
             </li>
           );
         })}

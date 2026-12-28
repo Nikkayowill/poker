@@ -70,6 +70,10 @@
 .sa-restaurant-dish > button,
 .sa-restaurant-stock-keys > button { min-height: 44px; padding: 0 8px 2px; font-size: 13px; }
 .sa-restaurant-stock-keys { display: grid; gap: 4px; }
+.sa-theme .sa-restaurant-stock-keys > .sa-cta { margin-top: 0; }
+@media (max-height: 460px) {
+  .sa-restaurant-stock-keys { grid-auto-flow: column; align-items: center; }
+}
 .sa-restaurant-dish-facts {
   display: flex;
   align-items: center;

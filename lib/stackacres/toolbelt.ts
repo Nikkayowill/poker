@@ -22,6 +22,11 @@ export function isBagTool(tool: BeltTool): boolean {
   return (BAG_TOOLS as readonly string[]).includes(tool);
 }
 
+/** Tools that only work on the Homestead. They go back in the bag when the farmer leaves it. */
+export function isHomesteadTool(tool: BeltTool): boolean {
+  return tool === "fence" || tool === "sprinkler" || tool === "path";
+}
+
 export function isFishingGear(tool: BeltTool): tool is FishingGear {
   return tool === "rod" || tool === "net";
 }

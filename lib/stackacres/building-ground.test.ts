@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { builtSquares, takenGround, type FarmGround } from "./building-ground";
+import { builtSquares, takenGround, type FarmGround, offLimitsGround } from "./building-ground";
+import { placementProblemForArea } from "./empire-buildings";
+import { farFieldObstaclePlacements } from "./far-field-obstacles";
 import type { EmpireBuilding } from "./empire-buildings";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { mapToSoilTile } from "./hoeable";
@@ -9,7 +11,7 @@ const coop = (area: "homestead" | "empire"): EmpireBuilding => ({ id: area, kind
 describe("the ground a building covers", () => {
   it("keeps the Homestead's squares apart from the Far Field's at the same tile", () => {
     const home = builtSquares([coop("homestead")]);
-    expect(home.size).toBe(12);
+    expect(home.size).toBe(18);
     expect(home.has("39,32")).toBe(true);
     expect(home.has(`${FAR_FIELD_MAP_X + 39},32`)).toBe(false);
     expect(builtSquares([coop("empire")]).has(`${FAR_FIELD_MAP_X + 39},32`)).toBe(true);
@@ -35,5 +37,23 @@ describe("the ground already taken", () => {
     };
     expect([...takenGround("homestead", ground)].sort()).toEqual(["10,5", "11,5", "12,5", "13,5", "14,5", "15,5"]);
     expect([...takenGround("empire", ground)].sort()).toEqual(["10,5", "13,5"]);
+  });
+});
+
+describe("offLimitsGround", () => {
+  const brush = farFieldObstaclePlacements()[0];
+
+  it("keeps buildings off standing brush, and lets them on once it's cleared", () => {
+    const at = `${brush.tx},${brush.ty}`;
+    expect(offLimitsGround("empire", new Set(), new Set()).has(at)).toBe(true);
+    expect(offLimitsGround("empire", new Set([brush.id]), new Set()).has(at)).toBe(false);
+  });
+
+  it("keeps buildings off wild land until its acre is bought", () => {
+    const at = "26,37";
+    expect(offLimitsGround("homestead", new Set(), new Set()).has(at)).toBe(true);
+    expect(offLimitsGround("homestead", new Set(), new Set(["S01"])).has(at)).toBe(false);
+    expect(placementProblemForArea("homestead", "doghouse", 26, 37, [], null, [], new Set(), offLimitsGround("homestead", new Set(), new Set()))).toBe("unowned");
+    expect(placementProblemForArea("homestead", "doghouse", 26, 37, [], null, [], new Set(), offLimitsGround("homestead", new Set(), new Set(["S01"])))).toBeNull();
   });
 });

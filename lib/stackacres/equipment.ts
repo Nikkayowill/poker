@@ -32,7 +32,7 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
   },
   "iron-shovel": {
     label: "Iron Shovel",
-    blurb: "Harvests start coming up rich.",
+    blurb: "About 1 harvest in 7 brings in three quarters more. Your trowel only manages 1 in 16, and half more.",
     price: 45_000,
     sprite: "/stackacres-td/ui/items/tool-iron-shovel.png",
     icon: "toolIronShovel",
@@ -42,7 +42,7 @@ export const STACKACRES_TOOL_TIER_DEFS: Readonly<
   },
   "golden-spade": {
     label: "Golden Spade",
-    blurb: "A quarter of harvests come in double.",
+    blurb: "1 harvest in 4 comes in double.",
     price: 250_000,
     sprite: "/stackacres-td/ui/items/tool-golden-spade.png",
     icon: "toolGoldenSpade",

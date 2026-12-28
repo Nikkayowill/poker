@@ -88,3 +88,20 @@ test("the bridge is walkable and woodcutting and exploring never start a hunt", 
   await expect.poll(() => hunts.length).toBe(1);
   expect(JSON.parse(hunts[0])).toMatchObject({ action: "start-hunt", assist: true });
 });
+
+test("a hunt the woods refuse says why", async ({ context, page }) => {
+  await admitGuest(context);
+  const bow = await context.request.post("/api/stackacres/actions", { data: { action: "buy-hunting-weapon", weapon: "bow" } });
+  expect(bow.ok(), await bow.text()).toBe(true);
+  await openSave(page, { hour: 11 });
+  await standAt(page, "empire", { x: 536, y: 296 });
+  const { units, revision } = await (await page.request.get("/api/stackacres")).json();
+  await page.route("**/api/stackacres/actions", (route) =>
+    route.request().postData()?.includes("start-hunt")
+      ? route.fulfill({ status: 409, json: { error: "The woods are still. Give it a moment.", round: { units, revision } } })
+      : route.continue(),
+  );
+  await page.getByRole("button", { name: "Hunt", exact: true }).click();
+  await page.getByRole("button", { name: /Track game/ }).click();
+  await expect(page.getByText("The woods are still. Give it a moment.")).toBeVisible();
+});

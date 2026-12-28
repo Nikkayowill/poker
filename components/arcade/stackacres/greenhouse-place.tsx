@@ -28,6 +28,8 @@ interface GreenhousePlaceProps {
   inventory: StackAcresInventory;
   act: (action: Action) => Promise<ContractActionResult>;
   farmerTile: () => Tile | null;
+  /** Walks him out into the yard from the Workshop, and says where he will stand. */
+  stepOutside: () => Tile | null;
 }
 
 interface GreenhousePlace {
@@ -39,7 +41,7 @@ interface GreenhousePlace {
   begin: (() => void) | null;
 }
 
-export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimitedGold, inventory, act, farmerTile }: GreenhousePlaceProps): GreenhousePlace {
+export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimitedGold, inventory, act, farmerTile, stepOutside }: GreenhousePlaceProps): GreenhousePlace {
   const [spot, setSpot] = useState<GreenhouseSite | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -80,12 +82,14 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
 
   const begin = useCallback(() => {
     setNotice(null);
-    const farmer = farmerTile();
+    // The plans are in the Workshop and the spot is outside. The outline waits until he is through the door.
+    const farmer = active ? farmerTile() : stepOutside();
+    if (!active && !farmer) return;
     const want = farmer
       ? { tx: farmer.tx - Math.floor(GREENHOUSE_TILES_WIDE / 2), ty: farmer.ty - GREENHOUSE_TILES_DEEP - 1 }
       : { tx: 36, ty: 18 };
     setSpot(nearestGreenhouseSite(want, ground, farmer ? [farmer] : []) ?? want);
-  }, [farmerTile, ground]);
+  }, [active, farmerTile, ground, stepOutside]);
 
   const onBuildTap = useCallback(
     (tile: Tile) => {
@@ -144,6 +148,6 @@ export function useGreenhousePlace({ active, greenhouse, ground, gold, unlimited
     onBuildTap,
     ghost,
     controls,
-    begin: active && greenhouse === null ? begin : null,
+    begin: greenhouse === null ? begin : null,
   };
 }

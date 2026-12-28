@@ -41,6 +41,7 @@ import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
 import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recipesForMachine, type RecipeId } from "@/lib/stackacres/recipes";
 import { FEED_SILO_DAILY_FEEDS } from "@/lib/stackacres/feed-silo";
+import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_WORKSHOP_SHELF_ITEMS, isActiveMachine } from "@/lib/stackacres/scope";
 import { WHEAT_YIELD_QUANTITY } from "@/lib/stackacres/wheat-plot";
 import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
@@ -222,10 +223,11 @@ const SILO_LINE = "Feeds hungry animals from your barn while you're away";
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
   dairy: "Skims your Milk to make Cheese.",
-  loom: "Weaves Wool into Cloth, and Cloth into a Wool Blanket.",
+  loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
   smelter: "It takes no new batches.",
   vat: "It takes no new batches. Open it to collect what is inside.",
   feed_silo: SILO_LINE,
+  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals.`,
 };
 
 const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {
@@ -438,7 +440,7 @@ export function WorkshopModal({
             <p className="sa-group-label">Your goods</p>
             {shelfItems.length === 0 ? (
               <p className="sa-workshop-empty">
-                Nothing yet. Wheat from your beds, and Eggs and Milk from your animals, show up here.
+                Nothing yet. Wheat and Corn from your beds, and Eggs, Milk and Fleeces from your animals, show up here.
               </p>
             ) : (
               <ul className="sa-workshop-shelf">
@@ -564,7 +566,7 @@ export function WorkshopModal({
                   >
                     <h3>{def.label}</h3>
                     {job && <p className="sa-workshop-job">{job}</p>}
-                    {!done && !running && recipes.length === 0 && <p className="sa-stock-terms">Idle</p>}
+                    {!done && !running && recipes.length === 0 && kind !== "barn" && <p className="sa-stock-terms">Idle</p>}
                     {done && machine.recipeId && (
                       <p className="sa-stock-yield">
                         {machineItemLabel(RECIPE_CATALOGUE[machine.recipeId].output.item, machine.unitsProcessing)}

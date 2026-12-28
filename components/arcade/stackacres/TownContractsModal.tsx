@@ -66,7 +66,7 @@ export type ContractActionResult =
       readonly restaurantPaid?: number;
       readonly shipped?: StackAcresShipment;
     }
-  | { readonly ok: false; readonly message: string };
+  | { readonly ok: false; readonly message: string; /** The farm refused it and nothing on screen says why yet. */ readonly unsaid?: boolean };
 
 interface TownContractsModalProps {
   inventory: StackAcresInventory;

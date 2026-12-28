@@ -64,6 +64,11 @@ export function acreGate(tx: number, ty: number, owned: ReadonlySet<string>): Ac
   return { ok: true };
 }
 
+/** Every wild square this farm hasn't bought. */
+export function unownedAcreKeys(owned: ReadonlySet<string>): Set<string> {
+  return new Set([...BY_TILE].filter(([square, entry]) => !owned.has(entry.id) && isWildMapTile(...(square.split(",").map(Number) as [number, number]))).map(([square]) => square));
+}
+
 export function acreGateMessage(gate: Exclude<AcreGate, { ok: true }>): string {
   return gate.reason === "treeline" ? ACRE_TREELINE : ACRE_NOT_YOURS;
 }

@@ -46,7 +46,7 @@ async function purse(token: string, id: string) {
   return { gold: (await ensureProfile(token)).goldBalance, wood: inventory.wood ?? 0 };
 }
 
-function spot(kind: "barn" | "coop", placed: PlacedEmpireBuilding[] = []): { tx: number; ty: number } {
+function spot(kind: "pen" | "coop", placed: PlacedEmpireBuilding[] = []): { tx: number; ty: number } {
   for (let ty = 0; ty < EMPIRE_MAP.height; ty++) {
     for (let tx = 0; tx < EMPIRE_MAP.width; tx++) if (
       placementProblem(kind, tx, ty, placed, null, [], new Set(), farFieldObstacleKeys(new Set())) === null &&
@@ -76,16 +76,23 @@ beforeEach(() => {
 });
 
 describe("Far Field buildings", () => {
+  it("won't sell a building that isn't for sale, and takes nothing", async () => {
+    const { token, id } = await player();
+    const before = await purse(token, id);
+    await expect(buyEmpireBuilding(token, { kind: "greenhouse", ...spot("pen") }, T0)).rejects.toThrow("isn't for sale here");
+    expect(await purse(token, id)).toEqual(before);
+  });
+
   it("buying one takes its Gold and Wood and puts it down", async () => {
     const { token, id } = await player();
     const before = await purse(token, id);
-    const at = spot("barn");
-    const view = await buyEmpireBuilding(token, { kind: "barn", ...at }, T0);
+    const at = spot("pen");
+    const view = await buyEmpireBuilding(token, { kind: "pen", ...at }, T0);
     const after = await purse(token, id);
-    const def = EMPIRE_BUILDINGS.barn;
+    const def = EMPIRE_BUILDINGS.pen;
     expect(after.gold).toBe(before.gold - def.gold);
     expect(after.wood).toBe(before.wood - def.materials.find((m) => m.item === "wood")!.quantity);
-    expect(view.empire.buildings).toEqual([expect.objectContaining({ kind: "barn", ...at })]);
+    expect(view.empire.buildings).toEqual([expect.objectContaining({ kind: "pen", ...at })]);
     expect(view.empire.wood).toBe(after.wood);
   });
 
@@ -105,7 +112,7 @@ describe("Far Field buildings", () => {
   it("short on Wood, nothing is taken", async () => {
     const { token, id } = await player({ wood: 1 });
     const before = await purse(token, id);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    await expect(buyEmpireBuilding(token, { kind: "pen", ...spot("pen") }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await purse(token, id)).toEqual(before);
     expect((await readStackAcres(token, T0)).empire.buildings).toHaveLength(0);
   });
@@ -113,34 +120,34 @@ describe("Far Field buildings", () => {
   it("short on Gold, the Wood comes back", async () => {
     const { token, id } = await player({ gold: 10 });
     const before = await purse(token, id);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    await expect(buyEmpireBuilding(token, { kind: "pen", ...spot("pen") }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await purse(token, id)).toEqual(before);
   });
 
   it("a spot the rules refuse costs nothing", async () => {
     const { token, id } = await player();
     const before = await purse(token, id);
-    await expect(buyEmpireBuilding(token, { kind: "barn", tx: 0, ty: 0 }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    await expect(buyEmpireBuilding(token, { kind: "pen", tx: 0, ty: 0 }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await purse(token, id)).toEqual(before);
   });
 
   it("won't let a second building stand on the first, and refunds it", async () => {
     const { token, id } = await player();
-    const at = spot("barn");
-    await buyEmpireBuilding(token, { kind: "barn", ...at }, T0);
+    const at = spot("pen");
+    await buyEmpireBuilding(token, { kind: "pen", ...at }, T0);
     const before = await purse(token, id);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    await expect(buyEmpireBuilding(token, { kind: "pen", ...at }, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
     expect(await purse(token, id)).toEqual(before);
   });
 
   it("moving, picking up and putting back down are free", async () => {
     const { token, id } = await player();
-    const first = spot("barn");
-    let view = await buyEmpireBuilding(token, { kind: "barn", ...first }, T0);
+    const first = spot("pen");
+    let view = await buyEmpireBuilding(token, { kind: "pen", ...first }, T0);
     const barn = view.empire.buildings[0];
     const before = await purse(token, id);
 
-    const next = spot("barn", [{ ...barn, tx: first.tx, ty: first.ty, id: "elsewhere" }]);
+    const next = spot("pen", [{ ...barn, tx: first.tx, ty: first.ty, id: "elsewhere" }]);
     view = await placeOwnedEmpireBuilding(token, { id: barn.id, ...next }, T0);
     expect(view.empire.buildings[0]).toMatchObject({ id: barn.id, ...next });
 
@@ -157,7 +164,7 @@ describe("Far Field buildings", () => {
     const { token, id } = await player();
     const before = await purse(token, id);
     vi.mocked(profileStore.spendGoldByProfileLedgered).mockRejectedValueOnce(new Error("network down"));
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0)).rejects.toThrow("network down");
+    await expect(buyEmpireBuilding(token, { kind: "pen", ...spot("pen") }, T0)).rejects.toThrow("network down");
     expect(await purse(token, id)).toEqual(before);
   });
 
@@ -168,9 +175,9 @@ describe("Far Field buildings", () => {
       await REAL_BUILDINGS.placeEmpireBuilding(...args);
       throw new Error("timed out");
     });
-    await buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0);
+    await buyEmpireBuilding(token, { kind: "pen", ...spot("pen") }, T0);
     expect((await listEmpireBuildings(id)).filter(isPlaced)).toHaveLength(1);
-    const barn = EMPIRE_BUILDINGS.barn;
+    const barn = EMPIRE_BUILDINGS.pen;
     const wood = barn.materials.find((m) => m.item === "wood")?.quantity ?? 0;
     expect(await purse(token, id)).toEqual({ gold: before.gold - barn.gold, wood: before.wood - wood });
   });
@@ -180,27 +187,27 @@ describe("Far Field buildings", () => {
     await setUnlimitedGold(id, true);
     const before = await purse(token, id);
     vi.mocked(buildingStore.placeEmpireBuilding).mockResolvedValueOnce("overlap");
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...spot("barn") }, T0)).rejects.toThrow();
+    await expect(buyEmpireBuilding(token, { kind: "pen", ...spot("pen") }, T0)).rejects.toThrow();
     expect(await purse(token, id)).toEqual(before);
   });
 
   it("the store refuses a write checked against a layout that has since changed", async () => {
     const { token, id } = await player();
-    const at = spot("barn");
+    const at = spot("pen");
     const stale = layoutFingerprint(await listEmpireBuildings(id));
-    await buyEmpireBuilding(token, { kind: "barn", ...at }, T0);
-    const elsewhere = spot("barn", (await listEmpireBuildings(id)).filter(isPlaced));
-    expect(await placeEmpireBuilding(id, null, "barn", elsewhere.tx, elsewhere.ty, stale)).toBe("stale");
+    await buyEmpireBuilding(token, { kind: "pen", ...at }, T0);
+    const elsewhere = spot("pen", (await listEmpireBuildings(id)).filter(isPlaced));
+    expect(await placeEmpireBuilding(id, null, "pen", elsewhere.tx, elsewhere.ty, stale)).toBe("stale");
     const fresh = layoutFingerprint(await listEmpireBuildings(id));
-    expect(await placeEmpireBuilding(id, null, "barn", elsewhere.tx, elsewhere.ty, fresh)).toMatchObject({ placed: expect.any(String) });
+    expect(await placeEmpireBuilding(id, null, "pen", elsewhere.tx, elsewhere.ty, fresh)).toMatchObject({ placed: expect.any(String) });
   });
 
   it("won't move someone else's building", async () => {
     const owner = await player();
-    const view = await buyEmpireBuilding(owner.token, { kind: "barn", ...spot("barn") }, T0);
+    const view = await buyEmpireBuilding(owner.token, { kind: "pen", ...spot("pen") }, T0);
     const stranger = await player();
     await expect(
-      placeOwnedEmpireBuilding(stranger.token, { id: view.empire.buildings[0].id, ...spot("barn") }, T0),
+      placeOwnedEmpireBuilding(stranger.token, { id: view.empire.buildings[0].id, ...spot("pen") }, T0),
     ).rejects.toBeInstanceOf(StackAcresRequestError);
   });
 });
@@ -222,7 +229,7 @@ describe("a coop's first hen", () => {
     const squares = beside(at).slice(0, 4);
     for (const square of squares.slice(0, 3)) await placeStackAcresFencePiece(token, square, T0);
     const { gold } = await purse(token, id);
-    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/Fence is in your kit/);
+    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/Fence is in your Bag/);
     expect((await purse(token, id)).gold).toBe(gold);
     await placeStackAcresFencePiece(token, squares[3], T0);
     expect((await buyStackAcresStock(token, { stock: "hen" }, T0)).units).toHaveLength(1);
@@ -319,19 +326,19 @@ describe("beds on the Far Field", () => {
 
   it("refuses ground a building stands on", async () => {
     const { token } = await player();
-    const at = spot("barn");
-    await buyEmpireBuilding(token, { kind: "barn", ...at }, T0);
-    const [under] = buildingTiles("barn", at.tx, at.ty);
+    const at = spot("pen");
+    await buyEmpireBuilding(token, { kind: "pen", ...at }, T0);
+    const [under] = buildingTiles("pen", at.tx, at.ty);
     await expect(placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0)).rejects.toThrow("A building is in the way.");
   });
 
   it("won't put a building down on a bed", async () => {
     const { token, id } = await player();
-    const at = spot("barn");
-    const [under] = buildingTiles("barn", at.tx, at.ty);
+    const at = spot("pen");
+    const [under] = buildingTiles("pen", at.tx, at.ty);
     await placeStackAcresSoilTile(token, bedAt(under.tx, under.ty), T0);
     const before = await purse(token, id);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
+    await expect(buyEmpireBuilding(token, { kind: "pen", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
     expect(await purse(token, id)).toEqual(before);
   });
 });

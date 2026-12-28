@@ -115,7 +115,7 @@ test("the inherited farm has no pets until they are bought", async ({ context, p
   expect(retry.profile.goldBalance).toBe(withCat.profile.goldBalance);
 
   await page.getByRole("button", { name: /Buy dog/ }).click();
-  await expect(page.getByRole("toolbar", { name: "Herd" })).toContainText("set your dog down");
+  await expect(page.getByRole("toolbar", { name: "Herd" })).toContainText("buy a dog for 20,000 Gold");
   const x = (GRASS_A.tx + 0.5) * T;
   const y = (GRASS_A.ty + 0.5) * T;
   await sceneCall(page, "placeFarmer", "homestead", { x, y: y + 40 });

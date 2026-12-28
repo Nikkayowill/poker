@@ -3,8 +3,9 @@ import {
   EMPIRE_BUILDINGS,
   EMPIRE_MAP,
   doorTile,
-  hasFencedCoop,
+  coopFencesLeft,
   layoutFingerprint,
+  isSoldIn,
   placementProblem,
   placementProblemForArea,
   type EmpireBuilding,
@@ -101,20 +102,45 @@ describe("empire buildings", () => {
 
 describe("a home for hens", () => {
   const coop: EmpireBuilding = { id: "coop", kind: "coop", area: "homestead", tx: 39, ty: 32 };
-  const fence = [[43, 32], [43, 33], [43, 34], [40, 31]].map(([tx, ty]) => ({ tx, ty }));
+  const fence = [[45, 33], [45, 34], [40, 31], [41, 31]].map(([tx, ty]) => ({ tx, ty }));
 
   it("asks for the coop, then its fence, then nothing", () => {
     expect(henHomeMissing([], fence)).toContain("need a Chicken Coop");
     expect(henHomeMissing([{ ...coop, tx: null, ty: null }], fence)).toContain("need a Chicken Coop");
     expect(henHomeMissing([coop], [])).toContain("4 pieces of fence");
+    expect(henHomeMissing([coop], fence.slice(0, 3))).toContain("needs 1 piece of fence");
     expect(henHomeMissing([coop], fence)).toBeNull();
+  });
+});
+
+describe("Homestead ground", () => {
+  it("takes buildings on open grass only, not the yard, the path or the dock", () => {
+    expect(placementProblemForArea("homestead", "coop", 41, 5, [])).toBeNull();
+    expect(placementProblemForArea("homestead", "coop", 30, 28, [])).toBe("grass");
+    expect(placementProblemForArea("homestead", "doghouse", 24, 9, [])).toBe("grass");
+    expect(placementProblemForArea("homestead", "doghouse", 16, 9, [])).toBe("grass");
+  });
+});
+
+describe("what's for sale", () => {
+  it("sells no building that shares its name with one the Workshop makes", () => {
+    for (const area of ["homestead", "empire"] as const) {
+      expect(isSoldIn("barn", area)).toBe(false);
+      expect(isSoldIn("greenhouse", area)).toBe(false);
+      expect(isSoldIn("coop", area)).toBe(true);
+    }
+  });
+
+  it("sells the Gold fence only where the Wood one can't go", () => {
+    expect(isSoldIn("fence", "homestead")).toBe(false);
+    expect(isSoldIn("fence", "empire")).toBe(true);
   });
 });
 
 describe("the coop's fence", () => {
   const coop: PlacedEmpireBuilding = { id: "coop", kind: "coop", area: "homestead", tx: 39, ty: 32 };
   const section = (tx: number, ty: number, area: "homestead" | "empire" = "homestead"): PlacedEmpireBuilding => ({ id: `${area}:${tx},${ty}`, kind: "fence", area, tx, ty });
-  const beside = [[43, 32], [43, 33], [43, 34], [40, 31]] as const;
+  const beside = [[45, 33], [45, 34], [40, 31], [41, 31]] as const;
 
   it("lets bought sections stand one below another and against the back of the coop", () => {
     const placed = [coop];
@@ -122,7 +148,7 @@ describe("the coop's fence", () => {
       expect(placementProblemForArea("homestead", "fence", tx, ty, placed)).toBeNull();
       placed.push(section(tx, ty));
     }
-    expect(hasFencedCoop(placed, [])).toBe(true);
+    expect(coopFencesLeft(placed, [])).toBe(0);
   });
 
   it("still won't let a section block the coop's own door", () => {
@@ -132,20 +158,20 @@ describe("the coop's fence", () => {
 
   it("counts the tool belt's pieces for a Homestead coop, four of them and not three", () => {
     const pieces = beside.map(([tx, ty]) => ({ tx, ty }));
-    expect(hasFencedCoop([coop], pieces)).toBe(true);
-    expect(hasFencedCoop([coop], pieces.slice(0, 3))).toBe(false);
-    expect(hasFencedCoop([coop], [...pieces.slice(0, 3), { tx: 43, ty: 35 }])).toBe(false);
+    expect(coopFencesLeft([coop], pieces)).toBe(0);
+    expect(coopFencesLeft([coop], pieces.slice(0, 3))).toBeGreaterThan(0);
+    expect(coopFencesLeft([coop], [...pieces.slice(0, 3), { tx: 45, ty: 35 }])).toBeGreaterThan(0);
   });
 
   it("never counts one map's fence for a coop on the other", () => {
     const far: PlacedEmpireBuilding = { ...coop, area: "empire" };
-    expect(hasFencedCoop([far], beside.map(([tx, ty]) => ({ tx, ty })))).toBe(false);
-    expect(hasFencedCoop([coop, ...beside.map(([tx, ty]) => section(tx, ty, "empire"))], [])).toBe(false);
-    expect(hasFencedCoop([far, ...beside.map(([tx, ty]) => section(tx, ty, "empire"))], [])).toBe(true);
+    expect(coopFencesLeft([far], beside.map(([tx, ty]) => ({ tx, ty })))).toBeGreaterThan(0);
+    expect(coopFencesLeft([coop, ...beside.map(([tx, ty]) => section(tx, ty, "empire"))], [])).toBeGreaterThan(0);
+    expect(coopFencesLeft([far, ...beside.map(([tx, ty]) => section(tx, ty, "empire"))], [])).toBe(0);
   });
 
   it("is satisfied by any one coop, not only the first bought", () => {
     const bare: PlacedEmpireBuilding = { id: "bare", kind: "coop", area: "homestead", tx: 50, ty: 34 };
-    expect(hasFencedCoop([bare, coop], beside.map(([tx, ty]) => ({ tx, ty })))).toBe(true);
+    expect(coopFencesLeft([bare, coop], beside.map(([tx, ty]) => ({ tx, ty })))).toBe(0);
   });
 });

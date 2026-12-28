@@ -12,6 +12,7 @@ import {
   type Band,
   type BandAnimal,
   type BandSurroundings,
+  type Sense,
   type Track,
 } from "@/lib/stackacres/hunt-band";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
@@ -37,6 +38,8 @@ export interface HuntGroundOptions {
   readonly weapon: HuntingWeapon;
   readonly raining: boolean;
   readonly onSound: (sound: StalkSound) => void;
+  /** They are running, and this is what gave him away. */
+  readonly onFled?: (by: Sense) => void;
   /** They have gone for good. */
   readonly onLost: (charged: boolean) => void;
   /** Something has come into reach of what he carries, or gone out of it. */
@@ -184,6 +187,7 @@ export class HuntGround {
         if (!reducedMotion) this.scene.cameras.main.shake(260, 0.006);
       } else if (event === "fled") {
         this.options.onSound("fled");
+        if (this.band.gaveAway) this.options.onFled?.(this.band.gaveAway);
         // Running feet mark the ground deep: every one of these can be read at once.
         this.band.tracks = this.onward;
         this.band.read = this.onward.length;

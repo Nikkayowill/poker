@@ -131,6 +131,7 @@ describe("who is away", () => {
   it("says how long the wait is in real hours", () => {
     expect(herdAwayLine("Clover", "wandered", DAY * 100 + 4 * 3_600_000)).toContain("within 20 hours");
     expect(herdAwayLine("Clover", "predator", DAY * 101 - 60_000)).toContain("within the hour");
+    expect(herdAwayLine("Clover", "wandered", DAY * 100)).toContain("question mark");
   });
 
   it("leaves hens and crops alone", () => {

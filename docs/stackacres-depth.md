@@ -101,9 +101,24 @@ Open orders last until passed or filled. To check an obsolete post, we passed th
 
 ### 4. Fishing — teach a recovery the player can use
 
-[The fishing game](stackacres-fishing.md) already has two tools, visible water signs, depth, trophy catches and another cast. Observe a missed cast or escape. If the cause is unclear, show a single cue based on the actual failure in the catch card. Distinguish a depth choice, a mistimed net pull and losing the fish. Never imply a guaranteed catch.
+**Before the change.** A rod held too high, a rod left too low and six quick net taps all ended with “It got away” and a five-second Try again button. The next cast needed a different action in each case.
 
-**Review.** Can a player change a specific action on the next cast? Compare rod and net, touch and desktop. Record input delay and a dropped frame separately from a skill miss. Keep odds, energy, catch authority and rewards fixed.
+**What changed.** The [fishing result](stackacres-fishing.md#reading-the-result) stays until the player dismisses it, moves or casts again. It gives one cue from the [rod position](screenshots/stackacres-fishing/rod.png) or the last [net release](screenshots/stackacres-fishing/net.png). A [landed catch](screenshots/stackacres-fishing/depth.png) can suggest a depth for the feeding bonus when distance was right. The server still decides the catch. Odds, energy, scoring and rewards are unchanged.
+
+**Developer check, 28 December.** Used local Chromium with the in-memory server, shortcuts to the dock and scripted input. We read the gauge to time successful attempts. These checks show what the game does. Whether a new player understands the cue remains open.
+
+| Input | Observation | Next action and result |
+|---|---|---|
+| Touch, net | Five short pulls missed. | Released on gold twice and caught a bluegill. The sign suggested Bottom. Matching it on the next cast cleared the tip. |
+| Desktop, rod | Holding continuously left the box above the fish. | Alternated hold and release with Space and landed a trout. |
+| Desktop, net | A late release was above the fish. By the end the net was at the bottom. | The card reported the high release. Try again retained the net and Bottom. Three releases on gold landed a bass. |
+| Touch, rod | The box fell below the fish. | The card suggested holding to lift it. Done returned to the map. |
+
+**Timing checks.** In one normal touch attempt the down and up events each arrived 35 ms after their timestamp. The longest frame gap was 27 ms. A deliberately delayed press measured 372 ms with a 28 ms maximum frame gap. A separate forced stall produced one 368 ms frame gap with 34–35 ms input delay. The last two attempts showed different interruption messages. These measurements apply only to this Chromium session.
+
+At 568 × 320, 667 × 375 and 812 × 375, a catch with a long name, derby score and depth tip fit without scrolling. Both actions stayed visible and the farmer holding the fish remained clear.
+
+**Player review still open.** On physical phones and desktop, watch players using both tools. After an escape ask “What would you change?” Record the next action and whether it matched their explanation. Record delayed input, a dropped frame and a skill miss separately.
 
 ### 5. Animals and hunting — test whether the world is readable
 

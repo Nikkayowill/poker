@@ -1,9 +1,8 @@
 /** Hank's sale barn: where hogs and steers are bought young and sold fat. */
 
-import { BARN_CAPACITY_BONUS } from "./barn";
+import { animalRoom } from "./barn";
 import {
   STACKACRES_CATALOGUE,
-  capFor,
   STACKACRES_MARKET_ANIMALS,
   STACKACRES_MARKET_LIVESTOCK,
   isMarketLivestock,
@@ -110,7 +109,7 @@ export function saleBarnPens(
     return {
       stock,
       owned: mine.length,
-      cap: capFor(capacity[stock] ?? 0) + (hasBarn ? BARN_CAPACITY_BONUS : 0),
+      cap: animalRoom(capacity[stock] ?? 0, hasBarn),
       ready,
     };
   });

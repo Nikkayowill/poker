@@ -57,7 +57,7 @@ export function TrophyRoom({ angler: { log, book, update }, inventory, onCook }:
         </p>)}
         <p>Best derby · {book.derbyBest} pts</p>
         <p>Harbour tags · {book.pots.flats.tagged} {POT_SITES.flats.catch} · {book.pots.reef.tagged} {POT_SITES.reef.catch}</p>
-        <small>Trip notes, tags, derby scores and display choices stay on this device. Fish sizes come from your farm log.</small>
+        <small>Your best fish, tags and derby best are kept with your farm, so they follow you to another phone or computer.</small>
       </section>
     </div>
   );

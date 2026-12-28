@@ -1,6 +1,7 @@
 /** What the hunt says once a bullet has landed (./hunt-shot.ts). Kept apart so the page need not load the sprites. */
 
 import type { Part } from "./hunt-anatomy";
+import type { Sense } from "./hunt-band";
 
 export type Miss = "high" | "low" | "ahead" | "behind";
 
@@ -11,7 +12,7 @@ export const MISS_WORDS: Readonly<Record<Miss, string>> = {
   high: "Over its back.",
   low: "Under it. Hold higher at range.",
   ahead: "In front of it.",
-  behind: "Behind it. Lead it a little.",
+  behind: "Behind it. Aim further forward.",
 };
 
 export const PART_WORDS: Readonly<Record<Part, string>> = {
@@ -25,6 +26,13 @@ export const PART_WORDS: Readonly<Record<Part, string>> = {
   leg: "In the leg.",
   head: "In the head and neck.",
   tail: "Through the tail.",
+};
+
+/** Said as they run, so the next try goes better. */
+export const FLED_WORDS: Readonly<Record<Sense, string>> = {
+  sight: "They saw you. Stand still when a head comes up.",
+  sound: "They heard you. Go slower when you're close.",
+  scent: "They smelled you. Watch the leaves, and come in against the wind.",
 };
 
 export const FOUL_WORDS: Readonly<Record<ShotFoul, string>> = {

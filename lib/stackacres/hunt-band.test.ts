@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/seeded-random";
 import {
-  LOOK_AT, SHOT_REACH, huntingPace, inSight, newBand, noticing, showing, stalkScore, stepBand, tracksAlong,
+  LOOK_AT, SHOT_REACH, gaveAwayBy, huntingPace, inSight, newBand, noticing, showing, stalkScore, stepBand, tracksAlong,
   type Band, type BandEvent, type BandPoint, type BandSurroundings,
 } from "./hunt-band";
 import { QUARRY_SPECIES, type QuarrySpecies } from "./hunting";
@@ -74,6 +74,21 @@ describe("what they notice", () => {
     Object.assign(b.wind, { force: 0 });
     const around = scene({ farmer: { x: b.animals[0].x - 60, y: b.animals[0].y }, speed: 52, hidden: () => true });
     expect(noticing(b.animals[0], b, { ...around, raining: true })).toBeLessThan(noticing(b.animals[0], b, around));
+  });
+});
+
+describe("what gave him away", () => {
+  it("names the wind, his feet or his moving about", () => {
+    const b = band("deer");
+    const [a] = b.animals;
+    a.act = "graze";
+    a.facing = 1;
+    Object.assign(b.wind, { x: 1, y: 0, force: 1 });
+    expect(gaveAwayBy(a, b, scene({ farmer: { x: a.x - 90, y: a.y }, hidden: () => true }))).toBe("scent");
+    Object.assign(b.wind, { force: 0 });
+    expect(gaveAwayBy(a, b, scene({ farmer: { x: a.x - 40, y: a.y }, speed: 70, hidden: () => true }))).toBe("sound");
+    Object.assign(a, { act: "look", since: -1_000 });
+    expect(gaveAwayBy(a, b, scene({ farmer: { x: a.x + 60, y: a.y }, speed: 30 }))).toBe("sight");
   });
 });
 

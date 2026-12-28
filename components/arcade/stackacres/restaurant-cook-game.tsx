@@ -58,16 +58,39 @@ function Ingredient({ dish, index }: { dish: DishId; index: number }) {
 }
 
 const READY_MS = 700;
+/** Long enough to read what to do, the first time a cook meets a round. */
+const FIRST_READY_MS = 2600;
 const RESULT_MS = 900;
 
-function useRound(lengthMs: number, frame: (ms: number) => void, end: () => void) {
+function roundKey(dish: DishId, step: CookStep): string {
+  return `sa-cooked:${step === "plate" ? step : `${step}:${cookingStyle(dish)}`}`;
+}
+
+function readyMsFor(key: string): number {
+  try {
+    return window.localStorage.getItem(key) ? READY_MS : FIRST_READY_MS;
+  } catch {
+    return READY_MS;
+  }
+}
+
+function markCooked(key: string): void {
+  try {
+    window.localStorage.setItem(key, "1");
+  } catch {
+    // Private browsing: the longer start just comes again.
+  }
+}
+
+function useRound(key: string, lengthMs: number, frame: (ms: number) => void, end: () => void) {
+  const [readyMs] = useState(() => readyMsFor(key));
   const began = useRef(0);
   const calls = useRef({ frame, end });
   useEffect(() => {
     calls.current = { frame, end };
   });
   useEffect(() => {
-    began.current = performance.now() + READY_MS;
+    began.current = performance.now() + readyMs;
     let raf = 0;
     const tick = () => {
       const ms = performance.now() - began.current;
@@ -77,7 +100,7 @@ function useRound(lengthMs: number, frame: (ms: number) => void, end: () => void
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [lengthMs]);
+  }, [lengthMs, readyMs]);
   return () => Math.round(performance.now() - began.current);
 }
 
@@ -108,6 +131,7 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
   const [hit, setHit] = useState<{ n: number; good: boolean; perfect: boolean; side: number } | null>(null);
   const [cuts, setCuts] = useState<number[]>([]);
   const clock = useRound(
+    roundKey(dish, "prep"),
     CHOP.lengthMs,
     (ms) => {
       if (lane.current) lane.current.style.transform = `translateX(${(-ms / 1000) * CHOP_SPEED}px)`;
@@ -204,6 +228,7 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
   const band = useRef<HTMLSpanElement | null>(null);
   const needle = useRef<HTMLSpanElement | null>(null);
   const clock = useRound(
+    roundKey(dish, "cook"),
     HEAT.lengthMs,
     (now) => {
       const s = sim.current;
@@ -332,6 +357,7 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
     onEnd(presses);
   };
   useRound(
+    roundKey(dish, "plate"),
     PLATE.lengthMs,
     (ms) => {
       const next = ms < 0 ? null : ms >= PLATE.showMs ? -1 : Math.floor(ms / (PLATE.showMs / PLATE.parts));
@@ -432,6 +458,7 @@ export function RestaurantCookGame({
                 dish={dish}
                 seed={round}
                 onEnd={(presses) => {
+                  markCooked(roundKey(dish, step));
                   const got = cookScore(step, round, presses, dish);
                   if (got >= 0.65) goldSound();
                   setScore(got);

@@ -14,7 +14,6 @@ import {
   STACKACRES_MAX_EXTRA_CAP,
   STACKACRES_MUCK_CHANCE,
   STACKACRES_SEED_BAGS_PER_PURCHASE,
-  capFor,
   stackacresCapacityMaterials,
   stackacresCapacityPrice,
   isLivestock,
@@ -63,7 +62,7 @@ import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   applyCare,
   barnComfort,
-  BARN_CAPACITY_BONUS,
+  animalRoom,
   CARE_BONUS_CAP,
   CARE_GIFT_LADDER,
   careGiftFor,
@@ -140,7 +139,7 @@ import {
   type SoilTileCoord,
 } from "@/lib/stackacres/soil";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
-import { farFieldObstacleKeys, farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
+import { farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   FENCE_FULL,
@@ -227,6 +226,7 @@ import {
   PLACEMENT_MESSAGES,
   placementProblemForArea,
   isEmpireBuildingKind,
+  isSoldIn,
   isPlaced,
   layoutFingerprint,
   type EmpireBuilding,
@@ -234,7 +234,7 @@ import {
   type BuildingArea,
   type EmpireSnapshot,
 } from "@/lib/stackacres/empire-buildings";
-import { BUILDING_IN_THE_WAY, builtSquares, takenGround } from "@/lib/stackacres/building-ground";
+import { BUILDING_IN_THE_WAY, builtSquares, offLimitsGround, takenGround } from "@/lib/stackacres/building-ground";
 import {
   listEmpireBuildings,
   pickUpEmpireBuilding as pickUpEmpireBuildingRow,
@@ -1893,8 +1893,7 @@ async function capacityFor(profileId: string, stock: StackAcresStock): Promise<n
   ]);
   // Must agree with `homestead_units_enforce_stock_shape`, the real guard: Barn slots sit outside
   // STACKACRES_MAX_EXTRA_CAP.
-  const barnSlots = machines.some((machine) => machine.kind === "barn") ? BARN_CAPACITY_BONUS : 0;
-  return capFor(capacity[stock] ?? 0) + barnSlots;
+  return animalRoom(capacity[stock] ?? 0, machines.some((machine) => machine.kind === "barn"));
 }
 
 // --- Land ---
@@ -3943,7 +3942,7 @@ export async function startStackAcresHunt(
   const hunt = await readStackAcresHunt(profile.id);
   const { weapon } = input;
   if (!hunt.owned[weapon]) {
-    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. The Store sells it under Hunting.`);
+    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. Ray sells it in the Barn, under Hunting.`);
   }
   if (hunt.quietUntilMs > now.getTime()) {
     throw await refusal(profile.id, now, WOODS_ARE_STILL);
@@ -4505,6 +4504,14 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
   return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse });
 }
 
+async function offLimitsForFarm(profileId: string, area: BuildingArea): Promise<Set<string>> {
+  const [obstacles, acres] = await Promise.all([
+    area === "empire" ? listStackAcresLandObstacleStates(profileId) : {},
+    area === "homestead" ? listStackAcresAcres(profileId) : [],
+  ]);
+  return offLimitsGround(area, clearedObstacleIds(obstacles), new Set(acres.map((entry) => entry.id)));
+}
+
 async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {
   if (stock !== "hen") return;
   const missing = henHomeMissing(await listEmpireBuildings(profileId), await listStackAcresFences(profileId));
@@ -4526,10 +4533,8 @@ async function placeEmpireBuildingChecked(
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
     const beds = await occupiedBuildingKeys(profileId, area);
-    const standing = area === "empire"
-      ? farFieldObstacleKeys(clearedObstacleIds(await listStackAcresLandObstacleStates(profileId)))
-      : new Set<string>();
-    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds, standing);
+    const offLimits = await offLimitsForFarm(profileId, area);
+    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds, offLimits);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
     const outcome = await placeEmpireBuildingRow(profileId, id, kind, area, tx, ty, layoutFingerprint(owned));
     if (typeof outcome === "object") return outcome;
@@ -4550,14 +4555,13 @@ export async function buyEmpireBuilding(
   const area = input.area ?? "empire";
   const def = EMPIRE_BUILDINGS[kind];
   const profile = await ensureProfile(token);
+  if (!isSoldIn(kind, area)) throw await refusal(profile.id, now, `The ${def.label} isn't for sale here.`);
   const tx = Math.trunc(input.tx);
   const ty = Math.trunc(input.ty);
   const before = await listEmpireBuildings(profile.id);
   const beds = await occupiedBuildingKeys(profile.id, area);
-  const standing = area === "empire"
-    ? farFieldObstacleKeys(clearedObstacleIds(await listStackAcresLandObstacleStates(profile.id)))
-    : new Set<string>();
-  const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds, standing);
+  const offLimits = await offLimitsForFarm(profile.id, area);
+  const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds, offLimits);
   if (problem) throw await refusal(profile.id, now, PLACEMENT_MESSAGES[problem]);
 
   const { refund: refundMaterials } = await spendStackAcresMaterials(

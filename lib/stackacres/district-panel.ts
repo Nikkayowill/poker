@@ -4,7 +4,6 @@
  */
 
 import {
-  STACKACRES_BASE_CAP,
   STACKACRES_CATALOGUE,
   STACKACRES_LIVESTOCK,
   STACKACRES_MAX_EXTRA_CAP,
@@ -14,6 +13,7 @@ import {
   stackacresCapacityPrice,
   type StackAcresStock,
 } from "./catalogue";
+import { animalRoom, barnComfort } from "./barn";
 import { stackacresStockOwnableOutright, stackacresStockPrice } from "./market";
 import { isActiveStock } from "./scope";
 import { baseYieldQuantity, itemLabel, yieldItemOf } from "./items";
@@ -98,14 +98,14 @@ export function buyOptionsForZone(
     inventory?: StackAcresInventory;
     /** `henHomeMissing` for this farm. */
     henHome?: string | null;
+    /** Whether the Bigger Barn is built. */
+    hasBarn?: boolean;
   },
 ): BuyOption[] {
   return stocksInZone(zone).filter(isActiveStock).map((stock) => {
     const def = STACKACRES_CATALOGUE[stock];
     const extraSlots = context.capacity[stock] ?? 0;
-    const cap = isLivestock(stock)
-      ? STACKACRES_BASE_CAP + Math.max(0, Math.min(STACKACRES_MAX_EXTRA_CAP, extraSlots))
-      : null;
+    const cap = isLivestock(stock) ? animalRoom(extraSlots, context.hasBarn ?? false) : null;
     const owned = occupiedCountFor(context.units, stock);
     const atCap = cap !== null && owned >= cap;
     const outrightCost = stackacresStockOwnableOutright(stock) ? stackacresStockPrice(stock) : null;
@@ -122,7 +122,7 @@ export function buyOptionsForZone(
       seedAfford: why(def.seedCost) === null,
       seedReason: why(def.seedCost),
       gives: good && `Gives ${itemLabel(good, baseYieldQuantity(stock))}, ready ${readyIn(def.durationMs)} after it moves in.`,
-      eats: mealsLine(stock, inventoryQuantity(context.inventory ?? {}, "straw")),
+      eats: mealsLine(stock, inventoryQuantity(context.inventory ?? {}, "straw"), barnComfort(context.hasBarn ?? false)),
       home: stock === "hen" ? (context.henHome ?? null) : null,
       outrightCost,
       outrightReason: outrightCost === null ? null : why(outrightCost),

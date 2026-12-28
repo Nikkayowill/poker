@@ -18,6 +18,7 @@ import type { PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler, SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { SmartIcon, SmartWorldTarget } from "@/lib/stackacres/smart-action";
+import type { Acre } from "@/lib/stackacres/acres";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { EmpireBuildingKind, PlacedEmpireBuilding, Tile } from "@/lib/stackacres/empire-buildings";
 import type { GroceryItemKind, GroceryPlacement } from "@/lib/stackacres/grocery-layout";
@@ -183,6 +184,8 @@ export type EmoteKind = "heart" | "exclaim" | "question" | "note" | "sleep" | "s
 export interface StackAcresWorldApi {
   mapPin: () => MapPin | null;
   farmerTile: () => Tile | null;
+  /** Walks him out of a building into the yard. Where he will stand, or null if he cannot go. */
+  stepOutside: () => Tile | null;
   enterLounge: () => Promise<void>;
   enterKitchen: (state: RestaurantState) => void;
   popUnit: (unitId: string) => void;
@@ -311,6 +314,7 @@ export interface StackAcresWorldProps {
   handHired: boolean;
   greenhouse: GreenhouseSite | null;
   greenhouseGhost: GreenhouseGhost | null;
+  offeredAcre: Acre | null;
   celebrate: { unitId: string } | null;
   onReady: () => void;
   /** The map or its code never arrived, so there is nothing to show. */
@@ -355,6 +359,7 @@ export interface StackAcresWorldProps {
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
   onOldCoopTap: (at: TapPoint) => void;
+  onAwaySpotTap: (unitId: string) => void;
   /** Called on the bite, not on the tap on the dock. */
   onDockTap: (at: TapPoint, cast: CastOut) => void;
   /** The float has landed and nothing has bitten yet: the cue to ask the server what is down there. */

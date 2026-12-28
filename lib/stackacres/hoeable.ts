@@ -4,7 +4,8 @@
  */
 
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "./far-field-ground";
-import { HOMESTEAD_HOEABLE_ROWS, HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOMESTEAD_WILD_ROWS } from "./homestead-ground";
+import { isHomesteadGrass } from "./homestead-grass";
+import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH, HOMESTEAD_WILD_ROWS } from "./homestead-ground";
 import { SOIL_TILE } from "./soil";
 import { CROP_FIELD_BEDS } from "./world";
 
@@ -21,8 +22,7 @@ export const SOIL_TO_MAP = {
  */
 export function isHoeableMapTile(mx: number, my: number): boolean {
   if (mx >= FAR_FIELD_MAP_X) return isFarFieldHoeable(mx - FAR_FIELD_MAP_X, my);
-  if (mx < 0 || my < 0 || mx >= HOMESTEAD_MAP_WIDTH || my >= HOMESTEAD_MAP_HEIGHT) return false;
-  return HOMESTEAD_HOEABLE_ROWS[my]?.[mx] === "1";
+  return isHomesteadGrass(mx, my);
 }
 
 export function isWildMapTile(mx: number, my: number): boolean {

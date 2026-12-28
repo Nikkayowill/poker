@@ -3,6 +3,7 @@
  * Dice rolls are never guessed, so Gold from a collect waits for the real number.
  */
 
+import { barnComfort } from "./barn";
 import { animalNameFrom } from "./bloodlines";
 import type { ChapterGoal } from "./chapters";
 import { AXE_SWING_ENERGY, STARTING_AXE_LEVEL, type AxeLevel } from "./axe";
@@ -179,6 +180,10 @@ export interface FarmStatePatch {
   secretDonations?: Record<SecretItemId, boolean>;
 }
 
+function comfortOf(ctx: FarmPredictContext): number {
+  return barnComfort(ctx.machines.some((machine) => machine.kind === "barn"));
+}
+
 function predictedBed(ctx: FarmPredictContext, tx: number, ty: number): SoilTile | null {
   if (!isHoeableSoilTile(tx, ty)) return null;
   if (overgrownSoilTile(tx, ty, clearedLandIds(ctx.landObstacles))) return null;
@@ -339,7 +344,7 @@ export function predictStackAcresAction(
       const plan = planServings([unit.stock], ctx.inventory, ctx.feed);
       if (plan.fed === 0) return null;
       return {
-        units: ctx.units.map((u) => (u.id === unit.id ? fattened(optimisticallyFedUnit(u, ctx.nowMs), plan.sources[0]) : u)),
+        units: ctx.units.map((u) => (u.id === unit.id ? fattened(optimisticallyFedUnit(u, ctx.nowMs, comfortOf(ctx)), plan.sources[0]) : u)),
         feed: ctx.feed - plan.feedUsed,
         ...shelfSpentPatch(ctx, plan),
       };
@@ -375,7 +380,7 @@ export function predictStackAcresAction(
       return {
         units: ctx.units.map((u) => {
           const at = fedIds.indexOf(u.id);
-          return at === -1 ? u : fattened(optimisticallyFedUnit(u, ctx.nowMs), plan.sources[at]);
+          return at === -1 ? u : fattened(optimisticallyFedUnit(u, ctx.nowMs, comfortOf(ctx)), plan.sources[at]);
         }),
         feed: ctx.feed - plan.feedUsed,
         ...shelfSpentPatch(ctx, plan),

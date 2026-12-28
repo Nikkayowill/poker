@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
-import { dismissRay, enterFarm, grantAccess, unlockAdmin } from "./farm";
+import { dismissRay, enterFarm, grantAccess, unlockAdmin, faceDown } from "./farm";
 
 interface TopdownHandle {
   scene: {
@@ -26,16 +26,6 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext, go
     expect(topped.ok()).toBe(true);
   }
   return profile.id;
-}
-
-async function faceDown(page: Page) {
-  await page.evaluate(async () => {
-    const scene = (window as unknown as { __stackacres: { scene: { setStick: (p: { x: number; y: number } | null) => void } } }).__stackacres.scene;
-    scene.setStick({ x: 0, y: 1 });
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    scene.setStick(null);
-  });
-  await page.waitForTimeout(200);
 }
 
 async function openKit(page: Page) {

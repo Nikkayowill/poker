@@ -1,6 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { ARENA } from "../../lib/stackdead/content";
 
+// Seven of these are timed against software drawing and fail when the graphics card draws them.
+test.use({ launchOptions: { args: [] } });
+
 interface Point {
   x: number;
   y: number;

@@ -350,6 +350,8 @@ const GREENHOUSE = {
 } as const;
 
 const TRAVEL_DEPTH = 20_000;
+/** Over a building held above ground it cannot stand on: the red squares under it are mostly hidden by the building. */
+const GHOST_BLOCKED_TINT = 0xff7a66;
 const SLEEP_BEAT_MS = 450;
 const SLEEP_FADE_MS = 900;
 const SLEEP_FADE_REDUCED_MS = 150;
@@ -5190,6 +5192,18 @@ export class TopdownScene extends Phaser.Scene {
     return { tx: Math.floor(this.pos.x / tile), ty: Math.floor(this.pos.y / tile) };
   }
 
+  /** Out of the building and into the yard, for a plan drawn up indoors. Where he will stand, or null if he cannot go. */
+  stepOutside(): Tile | null {
+    if (!this.booted || this.travelling) return null;
+    const door = this.area.exits.find((exit) => exit.to === "homestead");
+    if (!door) return null;
+    this.path = [];
+    this.pending = null;
+    this.travelTo(door.to, door.spawn);
+    const { tile } = this.specs.get("homestead")!;
+    return { tx: Math.floor(door.spawn.x / tile), ty: Math.floor(door.spawn.y / tile) };
+  }
+
   private buildingBase(kind: PlacedEmpireBuilding["kind"], tx: number, ty: number): { x: number; y: number } {
     const { tile } = this.area;
     const def = EMPIRE_BUILDINGS[kind];
@@ -5339,7 +5353,7 @@ export class TopdownScene extends Phaser.Scene {
     );
     if (!this.greenhouseArtReady()) return;
     const front = greenhouseFront(ghost, tile);
-    const image = this.add.image(0, 0, GREENHOUSE.texture).setOrigin(0, 0).setScale(GREENHOUSE.scale).setAlpha(0.72).setDepth(top + 1);
+    const image = this.add.image(0, 0, GREENHOUSE.texture).setOrigin(0, 0).setScale(GREENHOUSE.scale).setAlpha(0.72).setTint(ghost.ok ? 0xffffff : GHOST_BLOCKED_TINT).setDepth(top + 1);
     image.setPosition(front.x - image.displayWidth * GREENHOUSE.front.x, front.y - image.displayHeight * GREENHOUSE.front.y);
     this.greenhouseGhostObjects.push(image);
   }
@@ -5377,7 +5391,7 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     this.ghostObjects.push(
-      this.add.image(base.x, base.y, "buildings", ghost.kind).setOrigin(0.5, 1).setScale(0.5).setAlpha(0.72).setDepth(top + 1),
+      this.add.image(base.x, base.y, "buildings", ghost.kind).setOrigin(0.5, 1).setScale(0.5).setAlpha(0.72).setTint(ghost.ok ? 0xffffff : GHOST_BLOCKED_TINT).setDepth(top + 1),
     );
   }
 

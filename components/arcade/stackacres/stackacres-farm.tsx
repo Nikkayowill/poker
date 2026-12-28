@@ -2647,6 +2647,7 @@ function StackAcresFarmScreen({
   }, [placeTag]);
 
   const farmerTile = useCallback(() => world.current?.farmerTile() ?? null, []);
+  const stepOutside = useCallback(() => world.current?.stepOutside() ?? null, []);
   const buildingGround = useMemo<FarmGround>(
     () => ({ beds: soilTiles, sprinklers, fences, paths, dogs: guardDogs, units: liveUnits, greenhouse }),
     [soilTiles, sprinklers, fences, paths, guardDogs, liveUnits, greenhouse],
@@ -2688,6 +2689,7 @@ function StackAcresFarmScreen({
     inventory: processing.inventory,
     act,
     farmerTile,
+    stepOutside,
   });
   const beginGreenhouse = greenhousePlace.begin;
   const retryUpkeepAfter = useRef(0);

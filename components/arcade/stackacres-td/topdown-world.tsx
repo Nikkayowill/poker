@@ -439,6 +439,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       mapPin: () => sceneRef.current?.mapPin() ?? null,
       enterKitchen: (state) => sceneRef.current?.enterKitchen(state),
       farmerTile: () => sceneRef.current?.farmerTile() ?? null,
+      stepOutside: () => sceneRef.current?.stepOutside() ?? null,
       enterLounge: async () => {
         const scene = sceneRef.current;
         if (!scene) throw new Error("The world isn't ready.");

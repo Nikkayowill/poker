@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, pickSaveOne, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, pickSaveOne, tapCounter, unlockAdmin } from "./farm";
 import { mapForArea, placementProblemForArea } from "../../lib/stackacres/empire-buildings";
 
 type SceneHandle = {
@@ -99,4 +99,21 @@ test("returns to the inside of the Lounge from ?lounge=1 and offers the card tab
   await expect(page.getByText("Shared Gold:")).toBeVisible();
   await expect(page.getByRole("link", { name: /Texas Hold'em/ })).toHaveAttribute("href", "/?from=stackacres");
   await expect(page.getByRole("link", { name: /1v1 Duels/ })).toHaveAttribute("href", "/games/heads-up?from=stackacres");
+});
+
+test("the Workshop sends you outside to choose a spot for the Greenhouse", async ({ context, page }) => {
+  // Twelve Cloth and twenty Flour take hours to make, so this bag only says it holds them.
+  await page.route(/\/api\/stackacres(\/actions)?$/, async (route) => {
+    const response = await route.fetch();
+    const farm = await response.json().catch(() => null);
+    if (!farm?.inventory) return route.fulfill({ response });
+    Object.assign(farm.inventory, { flour: 20, cloth: 12 });
+    await route.fulfill({ response, json: farm });
+  });
+  await openFarm(context, page);
+  await tapCounter(page, "workshop", "workshop");
+  await page.getByRole("button", { name: "Choose a spot" }).click();
+  await expect(page.getByRole("button", { name: "Build it here" })).toBeEnabled();
+  const area = await page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.areaName);
+  expect(area).toBe("homestead");
 });

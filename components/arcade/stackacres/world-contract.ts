@@ -184,6 +184,8 @@ export type EmoteKind = "heart" | "exclaim" | "question" | "note" | "sleep" | "s
 export interface StackAcresWorldApi {
   mapPin: () => MapPin | null;
   farmerTile: () => Tile | null;
+  /** Walks him out of a building into the yard. Where he will stand, or null if he cannot go. */
+  stepOutside: () => Tile | null;
   enterLounge: () => Promise<void>;
   enterKitchen: (state: RestaurantState) => void;
   popUnit: (unitId: string) => void;

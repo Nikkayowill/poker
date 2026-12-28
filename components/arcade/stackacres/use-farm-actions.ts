@@ -138,6 +138,9 @@ export function useFarmActions({
   transitionInProgressRef,
   hasStarted,
 }: UseFarmActionsInput) {
+  /** A line across the top of the farm. The nonce makes the same words show again. */
+  const toast = useCallback((text: string) => setLastCollect({ text, nonce: Date.now() }), [setLastCollect]);
+
   /** Answers what became of the action, for callers with something of their own to undo. */
   const performAction = useCallback(
     async (requested: Action, options?: { after?: Promise<unknown>; replay?: Replay }): Promise<ContractActionResult> => {
@@ -205,7 +208,7 @@ export function useFarmActions({
       heldGuessesRef.current.claim(ownClaims);
       if (patch) layFarm(patch, { base: "prev", keys: new Set(guessed) });
       const purchaseCue = purchaseCueText(requested);
-      if (purchaseCue) setLastCollect({ text: purchaseCue, nonce: Date.now() });
+      if (purchaseCue) toast(purchaseCue);
       const createGate = createsStackAcresUnit(requested) ? settleable() : null;
       if (createGate) pendingUnitCreatesRef.current.add(createGate.promise);
       let body: Action = requested;
@@ -325,7 +328,7 @@ export function useFarmActions({
           daySummaryRef.current.watered += new Set(actuallyWatered.map((unit) => unit.id)).size;
         }
         if (body.action === "settle-rent" && data.rentPaid) {
-          setLastCollect({ text: `Rent deposited · +${data.rentPaid.toLocaleString()} Gold`, nonce: Date.now() });
+          toast(`Rent deposited · +${data.rentPaid.toLocaleString()} Gold`);
         }
         if (daySummaryOpenRef.current) setDaySummary({ ...daySummaryRef.current });
         // What a tap on the just-made crop will match its provisional id
@@ -355,13 +358,13 @@ export function useFarmActions({
           const returned = taken ? guessedFrom.units.filter((unit) => taken.has(unit.id) && isLivestock(unit.stock) && !unit.permanent) : [];
           const goodbye = rentalsReturnedLine(returned.map((unit) => unit.stock));
           const cared = harvest.careBonus > 0 ? `Well cared for: +${harvest.careBonus} produce` : null;
-          if (cared || goodbye) setLastCollect({ text: [cared, goodbye].filter(Boolean).join(". "), nonce: Date.now() });
+          if (cared || goodbye) toast([cared, goodbye].filter(Boolean).join(". "));
           if (body.action === "replant" && data.replanted === false) {
             setError(data.replantError ?? "Harvested, but the bed needs replanting.");
           }
         }
         if (body.action === "pay-upkeep" && data.upkeepCharged) {
-          setLastCollect({ text: `Land upkeep paid: ${data.upkeepCharged.toLocaleString()} Gold`, nonce: Date.now() });
+          toast(`Land upkeep paid: ${data.upkeepCharged.toLocaleString()} Gold`);
         }
         if (body.action === "upgrade-tool" && data.upgraded) {
           goldSound();
@@ -380,14 +383,14 @@ export function useFarmActions({
         }
         if (body.action === "hire-hand" && data.hiredHand) {
           goldSound();
-          setLastCollect({ text: `${HIRED_HAND_NAME} is on the farm. He waters, picks and sows your beds.`, nonce: Date.now() });
+          toast(`${HIRED_HAND_NAME} is on the farm. He waters, picks and sows your beds.`);
         }
         if (body.action === "hand-chores" && data.handChores) {
           const chores = data.handChores;
           daySummaryRef.current.watered += chores.watered.length;
-          if (chores.quit) setLastCollect({ text: HIRED_HAND_QUIT, nonce: Date.now() });
+          if (chores.quit) toast(HIRED_HAND_QUIT);
           else if (chores.wagePaid > 0) {
-            setLastCollect({ text: `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`, nonce: Date.now() });
+            toast(`Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`);
           }
           worldRef.current?.handChores([
             ...chores.watered.map((unitId) => ({ unitId, kind: "water" as const })),
@@ -411,7 +414,7 @@ export function useFarmActions({
           });
         }
         if ((body.action === "feed" || body.action === "feed-pen") && data.fed) {
-          setLastCollect({ text: data.fed.toast, nonce: Date.now() });
+          toast(data.fed.toast);
         }
         // A tend pays no Gold and needs no toast of its own -- the card
         // settles under the finger. Ray's care gift does, though: it is the
@@ -422,7 +425,7 @@ export function useFarmActions({
         if (body.action === "pair-animals" && data.paired) {
           const { names, days } = data.paired;
           goldSound();
-          setLastCollect({ text: `${names[0]} is expecting, in ${days} farm days`, nonce: Date.now() });
+          toast(`${names[0]} is expecting, in ${days} farm days`);
         }
         if (body.action === "welcome-young" && data.born) {
           const { unitId } = data.born;
@@ -430,12 +433,12 @@ export function useFarmActions({
           const coat = baby ? coatOf(baby.coat) : "plain";
           if (baby && isKeptAnimal(baby.stock)) {
             tendSound(baby.stock);
-            setLastCollect({ text: `A new ${KIND_WORDS[baby.stock].young}!${coat === "plain" ? "" : ` And a ${COAT_WORDS[coat].toLowerCase()} coat!`} Tap it in Animals to name it`, nonce: Date.now() });
+            toast(`A new ${KIND_WORDS[baby.stock].young}!${coat === "plain" ? "" : ` And a ${COAT_WORDS[coat].toLowerCase()} coat!`} Tap it in Animals to name it`);
           }
         }
         if (body.action === "settle-herd" && data.herdSettled) {
           const { unitIds, tended } = data.herdSettled;
-          setLastCollect({ text: `${unitIds.length} settled${tended > 0 ? ` · ${tended} looked after today` : ""}`, nonce: Date.now() });
+          toast(`${unitIds.length} settled${tended > 0 ? ` · ${tended} looked after today` : ""}`);
         }
         if (body.action === "catch-fish" && data.fishCaught) {
           landedFishRef.current = data.fishCaught;
@@ -446,21 +449,21 @@ export function useFarmActions({
         if (body.action === "take-shot" && data.shot) settleHuntRef.current?.(body.attemptId, data.shot);
         if (body.action === "buy-hunting-weapon" && data.boughtWeapon) {
           goldSound();
-          setLastCollect({ text: `${WEAPON_LABELS[data.boughtWeapon]} bought.`, nonce: Date.now() });
+          toast(`${WEAPON_LABELS[data.boughtWeapon]} bought.`);
         }
         if (body.action === "buy-hunting-tag" && data.boughtTag) {
           goldSound();
-          setLastCollect({ text: "Hunting Tag bought.", nonce: Date.now() });
+          toast("Hunting Tag bought.");
         }
         if (data.landCleared) {
           const { sectorOpened, ground } = data.landCleared;
-          if (sectorOpened && isClearableSector(ground)) setLastCollect({ text: `${sectorLabel(ground)} is yours!`, nonce: Date.now() });
+          if (sectorOpened && isClearableSector(ground)) toast(`${sectorLabel(ground)} is yours!`);
         }
         if (body.action === "work-out" && data.workedOut && anchor) {
           const def = GYM_STATIONS[data.workedOut.station];
           worldRef.current?.gymSession(data.workedOut.station);
           worldRef.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · -${def.energy} energy`, "gain");
-          if (data.workedOut.leveledUp) setLastCollect({ text: `Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`, nonce: Date.now() });
+          if (data.workedOut.leveledUp) toast(`Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`);
         }
         if (body.action === "give-gift" && data.gift) {
           setGiftDialogue((prev) => (prev ? { phase: "result", ...data.gift! } : null));
@@ -478,7 +481,7 @@ export function useFarmActions({
             });
           }
         }
-        if (levelUps.length > 0) setLastCollect({ text: levelUpLine(levelUps[0]), nonce: Date.now() });
+        if (levelUps.length > 0) toast(levelUpLine(levelUps[0]));
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
       } catch {
         if (sent) uncertainActionsRef.current.set(intent, sent);
@@ -506,7 +509,7 @@ export function useFarmActions({
         tapAnchorRef.current = null;
       }
     },
-    [offline, swingTailsRef, swingSeqRef, inFlightRef, setError, tapAnchorRef, buildPredictContext, markInFlight, heldGuessesRef, layFarm, setLastCollect, pendingUnitCreatesRef, mountedRef, setOfflineNudge, worldRef, pendingKeysRef, skillXpSeenRef, confirmedFarmRef, applyResponse, noteFirstDaysActionRef, daySummaryOpenRef, setDaySummary, daySummaryRef, unitsFromLastCreateRef, setRayLine, beginHuntRef, settleHuntRef, settleProvisionalTargets, clearInFlight, refresh, farmFetch, slotRef, unitsRef, setCelebrate, lastHarvestsRef, setPickedCutter, landedFishRef, setGiftDialogue, uncertainActionsRef, settleGuess]
+    [offline, swingTailsRef, swingSeqRef, inFlightRef, setError, tapAnchorRef, buildPredictContext, markInFlight, heldGuessesRef, layFarm, toast, pendingUnitCreatesRef, mountedRef, setOfflineNudge, worldRef, pendingKeysRef, skillXpSeenRef, confirmedFarmRef, applyResponse, noteFirstDaysActionRef, daySummaryOpenRef, setDaySummary, daySummaryRef, unitsFromLastCreateRef, setRayLine, beginHuntRef, settleHuntRef, settleProvisionalTargets, clearInFlight, refresh, farmFetch, setLastCollect, slotRef, unitsRef, setCelebrate, lastHarvestsRef, setPickedCutter, landedFishRef, setGiftDialogue, uncertainActionsRef, settleGuess]
   );
 
   const act = useCallback((body: Action, options?: { after?: Promise<unknown>; replay?: Replay }) => {

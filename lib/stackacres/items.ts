@@ -123,3 +123,6 @@ export function itemLabel(item: StackAcresItem, quantity: number): string {
 }
 
 export { STACKACRES_STOCK };
+
+/** Straw that comes in with each bed of wheat harvested. */
+export const STRAW_PER_WHEAT_BED = 3;

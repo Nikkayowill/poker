@@ -68,6 +68,7 @@ import {
 import { runFeedSilo } from "./feeding";
 import { creditGoods, finishPendingPayments, payReceipt, recordPayout, sideBySide } from "./payments";
 import { stockStackAcres } from "./sowing";
+import { STRAW_PER_WHEAT_BED } from "@/lib/stackacres/items";
 
 /** Call only after a guarded write confirms the settlement, or a refetch could re-roll it. */
 function rollMuck(stock: StackAcresStock): number | null {
@@ -237,7 +238,7 @@ export async function harvestStackAcres(
     const inventoryItem: MachineItemId = item;
     finalTally.set(inventoryItem, (finalTally.get(inventoryItem) ?? 0) + quantity);
   }
-  const straw = actual.lines.filter((line) => line.stock === "wheat").length * 3;
+  const straw = actual.lines.filter((line) => line.stock === "wheat").length * STRAW_PER_WHEAT_BED;
   if (straw > 0) finalTally.set("straw", (finalTally.get("straw") ?? 0) + straw);
   for (const [item, bonus] of critBonusTally) finalTally.set(item, (finalTally.get(item) ?? 0) + bonus);
 

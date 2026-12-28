@@ -48,6 +48,7 @@ import {
 } from "./payments";
 import { groceryWithAvailableCrew } from "./restaurant";
 import type { StackAcresActionResult } from "./runner";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 
 async function requireGrocery(profileId: string, now: Date): Promise<GroceryState> {
   const state = await readGrocery(profileId);
@@ -173,7 +174,7 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
   const kitchens = await Promise.all([readRestaurant(profile.id), readRestaurant(profile.id, "bakery")]);
   const elsewhere = kitchens.flatMap(workersAt);
   if (elsewhere.includes(person.name)) throw await refusal(profile.id, now, `${name} works in another kitchen.`);
-  if (!applicantsFor(profile.id, now.toISOString().slice(0, 10), [...state.staff, ...elsewhere]).some((p) => p.name === person.name)) {
+  if (!applicantsFor(profile.id, stackacresExchangeDay(now), [...state.staff, ...elsewhere]).some((p) => p.name === person.name)) {
     throw await refusal(profile.id, now, `${name} isn't looking for work today.`);
   }
   const noPost = noPostFor(person, state);

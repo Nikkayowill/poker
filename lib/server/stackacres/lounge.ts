@@ -41,6 +41,7 @@ import {
   undoUnlessSaved,
 } from "./payments";
 import type { StackAcresActionResult } from "./runner";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 
 const LOUNGE_SNACK_SPEND = "stackacres_lounge_refreshment";
 
@@ -58,7 +59,7 @@ export async function buyStackAcresLoungeRefreshment(
   if (before >= ENERGY_MAX) {
     throw await refusal(profile.id, now, LOUNGE_FULL_OF_ENERGY);
   }
-  const bought = await goldMovesSince(profile.id, LOUNGE_SNACK_SPEND, `${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  const bought = await goldMovesSince(profile.id, LOUNGE_SNACK_SPEND, `${stackacresExchangeDay(now)}T00:00:00.000Z`);
   if (bought.length >= LOUNGE_SNACKS_A_DAY) throw await refusal(profile.id, now, LOUNGE_LAST_ORDERS);
   await payForChange(profile.id, now, {
     gold: price,

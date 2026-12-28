@@ -83,6 +83,7 @@ import {
   undoUnlessSaved,
 } from "./payments";
 import type { StackAcresActionResult } from "./runner";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 
 const SHIFT_IS_ON = "Wait till this shift is over.";
 
@@ -193,7 +194,7 @@ export async function hireStackAcresRestaurantWorker(token: string, input: { nam
   const refused = block(state.staff);
   if (refused) throw await refusal(profile.id, now, refused);
   const taken = [...atMarket, ...state.staff.map((hire) => hire.name)];
-  if (!applicantsFor(profile.id, now.toISOString().slice(0, 10), taken).some((p) => p.name === person.name)) {
+  if (!applicantsFor(profile.id, stackacresExchangeDay(now), taken).some((p) => p.name === person.name)) {
     throw await refusal(profile.id, now, `${name} isn't looking for work today.`);
   }
   const gold = hiringFee(person);

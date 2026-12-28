@@ -398,7 +398,9 @@ interface Replay {
 }
 
 const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
-const firstRunAsked = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("firstrun") === "1";
+/** Whether the page address carries `?name=1`. Read when asked, since the address changes without a reload. */
+const urlAsks = (name: string) => typeof window !== "undefined" && new URLSearchParams(window.location.search).get(name) === "1";
+const firstRunAsked = urlAsks("firstrun");
 
 function locksClicks(tool: BeltTool): boolean {
   return tool !== "hand" && tool !== "seeds";
@@ -778,7 +780,7 @@ function StackAcresFarmScreen({
   const [firstFarm, setFirstFarm] = useState(false);
   const [moviePending, setMoviePending] = useState(false);
   const willOpen = (newFarm: boolean) =>
-    introOwed({ newFarm, replay: new URLSearchParams(window.location.search).get("intro") === "1", off: FIRST_RUN_OFF });
+    introOwed({ newFarm, replay: urlAsks("intro"), off: FIRST_RUN_OFF });
 
   const [wardrobe, setWardrobe] = useState<{ state: FarmerWardrobeState; owned: string[]; chosen: boolean; revision: number } | null>(null);
   const wardrobeRevisionRef = useRef(1);
@@ -836,7 +838,7 @@ function StackAcresFarmScreen({
     chosen: wardrobe?.chosen,
     newSlot,
     creatorClosed: firstLookClosed,
-    requestCreator: hasStarted && new URLSearchParams(window.location.search).get("farmer") === "1",
+    requestCreator: hasStarted && urlAsks("farmer"),
     off: FIRST_RUN_OFF,
     moviePending,
   });
@@ -2156,7 +2158,7 @@ function StackAcresFarmScreen({
   const [onRestaurantMap, setOnRestaurantMap] = useState(false);
   const [inside, setInside] = useState(false);
   const [loungeOpen, setLoungeOpen] = useState(false);
-  const arriveInLounge = useRef(new URLSearchParams(window.location.search).get("lounge") === "1");
+  const arriveInLounge = useRef(urlAsks("lounge"));
   const [loungeCompact, setLoungeCompact] = useState(false);
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
   const settleIn = useCallback((name: string) => {

@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const token = readSessionToken(request);
-    if (!token) return NextResponse.json({ error: "Your table session expired." }, { status: 401 });
+    if (!token) return NextResponse.json({ error: "Your session expired. Reload the page and try again." }, { status: 401 });
 
     const stripe = stripeClient();
     if (!stripe) return NextResponse.json({ error: "Payments are not configured yet." }, { status: 503 });

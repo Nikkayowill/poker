@@ -84,7 +84,8 @@ function markCooked(key: string): void {
 
 function useRound(key: string, lengthMs: number, frame: (ms: number) => void, end: () => void) {
   const [readyMs] = useState(() => readyMsFor(key));
-  const began = useRef(0);
+  // Not started, so a tap that beats the clock reads as early and not as a miss.
+  const began = useRef(Number.POSITIVE_INFINITY);
   const calls = useRef({ frame, end });
   useEffect(() => {
     calls.current = { frame, end };

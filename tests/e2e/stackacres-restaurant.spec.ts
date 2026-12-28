@@ -109,11 +109,14 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   // Space plays the round. It used to land on the close button.
   await tap(page, PREP);
   await expect(page.getByRole("button", { name: "Chop", exact: true })).toBeFocused();
-  await page.waitForTimeout(1_000);
-  for (let i = 0; i < 4; i++) {
+  // The first round of a kind waits for the cook to read it, and a press before it starts does nothing.
+  await expect(async () => {
     await page.keyboard.press("Space");
-    if (i === 0) await expect(page.locator(".sa-chef-knife")).toHaveCSS("animation-name", "sa-cleave");
+    await expect(page.locator(".sa-chef-knife")).toHaveCSS("animation-name", "sa-cleave", { timeout: 300 });
+  }).toPass({ timeout: 10_000 });
+  for (let i = 0; i < 3; i++) {
     await page.waitForTimeout(500);
+    await page.keyboard.press("Space");
   }
   await expect.poll(async () => (await mine())?.step, { timeout: 15_000 }).toBe("cook");
   await expect(round).toHaveCount(0);

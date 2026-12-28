@@ -6,6 +6,7 @@ import {
   contractPassSpent,
   contractableItems,
   drawContract,
+  drawFirstContract,
   isPostedRung,
   type StackAcresContractRow,
 } from "./contracts";
@@ -121,5 +122,54 @@ describe("orders the farm can refill", () => {
     const items = contractableItems({ machineKinds: [], ownedStocks: [], inventory: { wool_blanket: 1, venison_stew: 2 } });
     expect(items).not.toContain("wool_blanket");
     expect(items).not.toContain("venison_stew");
+  });
+});
+
+describe("drawFirstContract", () => {
+  const newFarm = contractableItems({ machineKinds: [], ownedStocks: [], inventory: {} });
+  const rolls = Array.from({ length: 40 }, (_, index) => index / 40);
+
+  it("asks a new farm for a few of the commonest fish, never sixteen of it or a rare one", () => {
+    for (const roll of rolls) {
+      expect(drawFirstContract(newFarm, { carrot: 3, radish: 4 }, () => roll)).toMatchObject({ item: "bluegill", quantity: 4 });
+    }
+  });
+
+  it("asks for a crop already in the barn when the town takes it, so it can be handed straight over", () => {
+    const withOven = contractableItems({ machineKinds: ["oven"], ownedStocks: [], inventory: {} });
+    for (const roll of rolls) {
+      expect(drawFirstContract(withOven, { broccoli: 2, wood: 30 }, () => roll)).toMatchObject({ item: "broccoli", quantity: 3 });
+    }
+  });
+
+  it("asks for the smallest size of a crop the farm can grow before it asks for fish", () => {
+    const withOven = contractableItems({ machineKinds: ["oven"], ownedStocks: [], inventory: {} });
+    for (const roll of rolls) {
+      const order = drawFirstContract(withOven, {}, () => roll)!;
+      expect(["broccoli", "eggplant"]).toContain(order.item);
+      expect(order.quantity).toBe(3);
+    }
+  });
+
+  it("falls back to the rarer fish, then to the smallest order there is", () => {
+    expect(drawFirstContract(["trout", "catfish"], {}, () => 0.5)).toMatchObject({ item: "trout", quantity: 2 });
+    expect(drawFirstContract(["stew", "wool_blanket"], {}, () => 0.5)).toMatchObject({ item: "wool_blanket", quantity: 1 });
+  });
+
+  it("brings something else after a pass, still in its smallest size", () => {
+    for (const roll of rolls) {
+      expect(drawFirstContract(newFarm, {}, () => roll, "bluegill")).toMatchObject({ item: "trout", quantity: 2 });
+    }
+    // Nothing else to ask for: the same good again, not no order at all.
+    expect(drawFirstContract(["bluegill"], {}, () => 0, "bluegill")).toMatchObject({ item: "bluegill", quantity: 4 });
+  });
+
+  it("never draws past the end on a roll near 1, and refuses a farm that can make nothing", () => {
+    expect(drawFirstContract(newFarm, {}, () => 0.999999)).not.toBeNull();
+    expect(drawFirstContract([], {}, () => 0)).toBeNull();
+  });
+
+  it("pays what the same order pays anyone else", () => {
+    expect(CONTRACT_RUNGS).toContainEqual(drawFirstContract(newFarm, {}, () => 0)!);
   });
 });

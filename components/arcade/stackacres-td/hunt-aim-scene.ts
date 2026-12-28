@@ -772,6 +772,13 @@ export class HuntAimScene extends Phaser.Scene {
     }
   }
 
+  /** Leaving gives up any unused shot. A released shot still counts, even in flight. */
+  finishOnExit(): boolean {
+    if (this.options.practice || this.arrows.length === 0) return false;
+    if (this.phase !== "done") this.finish(resolveArrows(this.options, this.arrows));
+    return true;
+  }
+
   private finish(result: ShotResult): void {
     this.phase = "done";
     this.doneAt = this.clock;

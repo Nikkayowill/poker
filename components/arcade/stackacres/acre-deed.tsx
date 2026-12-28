@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { acreById, type StackAcresAcresView } from "@/lib/stackacres/acres";
+import { acreById, type Acre, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { affordable, buildShortfall, costLines, costSummary } from "@/lib/stackacres/build-cost";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
@@ -15,14 +15,17 @@ interface AcreDeedProps {
   unlimitedGold: boolean;
   inventory: StackAcresInventory;
   act: (action: Action) => Promise<ContractActionResult>;
+  onBought: () => void;
 }
 
 interface AcreDeed {
+  /** The acre on offer, for the farm to outline. */
+  offered: Acre | null;
   open: (acreId: string) => void;
   controls: React.ReactNode;
 }
 
-export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act }: AcreDeedProps): AcreDeed {
+export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act, onBought }: AcreDeedProps): AcreDeed {
   const [acreId, setAcreId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [buying, setBuying] = useState(false);
@@ -46,8 +49,9 @@ export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act
     setNotice(null);
     void act({ action: "buy-acre", acreId: acre.id })
       .then((result) => {
-        if (result.ok) setAcreId(null);
-        else setNotice(result.message);
+        if (!result.ok) return setNotice(result.message);
+        setAcreId(null);
+        onBought();
       })
       .finally(() => setBuying(false));
   };
@@ -69,7 +73,7 @@ export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act
     const short = buildShortfall(cost);
     const can = affordable(cost.lines);
     const say = `This acre is ${acre.width} by ${acre.height} squares: ${costSummary(cost)}. ${
-      short ?? `Keeping it costs ${acres.upkeepEach} Gold a day, taken from what you sell.`
+      short ?? `Keeping it costs ${acres.upkeepEach} Gold on each day you play.`
     }`;
     controls = (
       <BuildBar label="Buy this acre" problem={notice ?? (short && say)} say={say}>
@@ -83,5 +87,5 @@ export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act
     );
   }
 
-  return { open, controls };
+  return { offered: showing ? acre : null, open, controls };
 }

@@ -648,6 +648,7 @@ function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: num
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
 
 const OFFLINE_RETRY_MS = 5000;
+const ACRE_BOUGHT_READ_MS = 5_000;
 const UPKEEP_RETRY_MS = 30_000;
 
 /** Sends an action whose answer never came again, as the same intent under the same key. */
@@ -2671,7 +2672,14 @@ function StackAcresFarmScreen({
     farmerTile,
   });
   const beginGreenhouse = greenhousePlace.begin;
+  const retryUpkeepAfter = useRef(0);
+  const onAcreBought = useCallback(() => {
+    // Its first day's upkeep is due at once. Let this be read before that notice replaces it.
+    retryUpkeepAfter.current = serverNow() + ACRE_BOUGHT_READ_MS;
+    setLastCollect({ text: "This acre is yours. Dig, plant and build on it.", nonce: Date.now() });
+  }, []);
   const acreDeed = useAcreDeed({
+    onBought: onAcreBought,
     active: onHomesteadMap,
     acres,
     gold,
@@ -4037,7 +4045,6 @@ function StackAcresFarmScreen({
   }, [handWorking]);
 
   const upkeepAskedFor = useRef<string | null>(null);
-  const retryUpkeepAfter = useRef(0);
   const canPayUpkeep = hasStarted && !offline && bootPhase === "hidden" && upkeep.due > 0 && gold > 0;
   useEffect(() => {
     if (!canPayUpkeep) return;
@@ -4292,6 +4299,7 @@ function StackAcresFarmScreen({
               handHired={hand !== null}
               greenhouse={greenhouse}
               greenhouseGhost={greenhousePlace.ghost}
+              offeredAcre={acreDeed.offered}
               onUseSquare={onUseSquare}
               onToolKey={onToolKey}
               onCancel={onCancelControls}

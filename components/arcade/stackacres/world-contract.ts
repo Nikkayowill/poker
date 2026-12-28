@@ -18,6 +18,7 @@ import type { PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler, SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { SmartIcon, SmartWorldTarget } from "@/lib/stackacres/smart-action";
+import type { Acre } from "@/lib/stackacres/acres";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import type { EmpireBuildingKind, PlacedEmpireBuilding, Tile } from "@/lib/stackacres/empire-buildings";
 import type { GroceryItemKind, GroceryPlacement } from "@/lib/stackacres/grocery-layout";
@@ -311,6 +312,7 @@ export interface StackAcresWorldProps {
   handHired: boolean;
   greenhouse: GreenhouseSite | null;
   greenhouseGhost: GreenhouseGhost | null;
+  offeredAcre: Acre | null;
   celebrate: { unitId: string } | null;
   onReady: () => void;
   /** The map or its code never arrived, so there is nothing to show. */

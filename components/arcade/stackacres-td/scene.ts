@@ -205,6 +205,7 @@ import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/sta
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
+import type { Acre } from "@/lib/stackacres/acres";
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, RestaurantGhost, RestaurantTap, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
@@ -822,6 +823,8 @@ export class TopdownScene extends Phaser.Scene {
   private greenhouse: GreenhouseSite | null = null;
   private greenhouseGhost: GreenhouseGhost | null = null;
   private greenhouseGhostObjects: Phaser.GameObjects.GameObject[] = [];
+  private offeredAcre: Acre | null = null;
+  private acreOutline: Phaser.GameObjects.Rectangle | null = null;
   private greenhouseLoading = false;
 
   private readonly saveKey: string;
@@ -1463,6 +1466,8 @@ export class TopdownScene extends Phaser.Scene {
     this.ghostObjects = [];
     for (const object of this.greenhouseGhostObjects) object.destroy();
     this.greenhouseGhostObjects = [];
+    this.acreOutline?.destroy();
+    this.acreOutline = null;
     for (const object of this.groceryObjects) object.destroy();
     this.groceryObjects = [];
     for (const object of this.restaurantObjects) object.destroy();
@@ -1564,6 +1569,7 @@ export class TopdownScene extends Phaser.Scene {
     this.buildLandObstacles();
     this.placeGreenhouse();
     this.drawGreenhouseGhost();
+    this.drawOfferedAcre();
     this.trackSeeThrough();
     if (name === "city") this.applyGates();
     this.groundUnderfoot.clear();
@@ -5281,6 +5287,28 @@ export class TopdownScene extends Phaser.Scene {
     while (step.width / 2 >= width) step = shrunk(step, Math.round(step.width / 2), Math.round(step.height / 2));
     this.textures.addCanvas(GREENHOUSE.texture, shrunk(step, width, height));
     this.textures.remove(GREENHOUSE.source);
+  }
+
+  setOfferedAcre(acre: Acre | null): void {
+    if (this.offeredAcre === acre) return;
+    this.offeredAcre = acre;
+    if (!this.booted) return;
+    this.drawOfferedAcre();
+    if (acre && this.areaName === "homestead") this.showSpot(acre.tx, acre.ty, acre.width, acre.height);
+    else if (this.pannedToGhost) this.homeCamera();
+  }
+
+  private drawOfferedAcre(): void {
+    this.acreOutline?.destroy();
+    this.acreOutline = null;
+    const acre = this.offeredAcre;
+    if (!acre || this.areaName !== "homestead") return;
+    const { tile } = this.area;
+    this.acreOutline = this.add
+      .rectangle(acre.tx * tile, acre.ty * tile, acre.width * tile, acre.height * tile, 0xf2cd5a, 0.18)
+      .setOrigin(0)
+      .setStrokeStyle(2, 0xf2cd5a, 0.95)
+      .setDepth(1_000_000);
   }
 
   private drawGreenhouseGhost(): void {

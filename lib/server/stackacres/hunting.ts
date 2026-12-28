@@ -1,0 +1,293 @@
+import "server-only";
+
+/**
+ * Hunting on the Far Field: tags, the bow and rifle, starting a hunt, the shot and leaving.
+ */
+
+import { ensureProfile } from "../profile-store";
+import { afterBuyingTag, gameWeekOf, HUNTING_TAG_PRICE, tagLimitMessage } from "@/lib/stackacres/hunting-tags";
+import { readStackAcresHunt, writeStackAcresHunt } from "../stackacres-hunt-store";
+import { adjustStackAcresInventory, readStackAcresInventory } from "../stackacres-store";
+import {
+  harvestYield,
+  type HuntingWeapon,
+  huntingXp,
+  isBigGame,
+  RIFLE_HUNTING_LEVEL,
+  rifleUnlocked,
+  rollTrail,
+  type ShotQuality,
+  WEAPON_LABELS,
+  WEAPON_PRICES,
+} from "@/lib/stackacres/hunting";
+import { readStackAcresSkillXp } from "../stackacres-skill-store";
+import { readStackAcresClockOffset } from "../stackacres-clock-store";
+import { levelForXp } from "@/lib/stackacres/skills";
+import { gameHourAt } from "@/lib/stackacres/clock";
+import { drainedEnergy } from "@/lib/stackacres/fitness";
+import { HUNTING_STALK_ENERGY, TOO_TIRED_TO_HUNT } from "@/lib/stackacres/energy";
+import { randomInt, randomUUID } from "node:crypto";
+import { type Arrow, arrowsProblem, HUNT_MIN_STALK_MS, resolveArrows, type ShotParams } from "@/lib/stackacres/hunt-shot";
+import { FOUL_WORDS, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
+import type { MachineItemId } from "@/lib/stackacres/machine-items";
+import {
+  farmGameDay,
+  grantSkillXp,
+  moveStackAcresEnergy,
+  refusal,
+  StackAcresRequestError,
+  type StackAcresView,
+  view,
+  viewAfresh,
+} from "./core";
+import { payForChange, undoUnlessSaved } from "./payments";
+import type { StackAcresActionResult } from "./runner";
+
+/** How long the woods stay quiet after the arrows go wide. */
+const HUNT_SPOOKED_QUIET_MS = 60_000;
+
+/** After a young one or a wounding hit. */
+const HUNT_FOUL_QUIET_MS = 5 * 60_000;
+
+const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
+
+const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
+
+/** The tag goes on the shelf only after the week's count is written; if the shelf fails, Gold and count go back. */
+export async function buyStackAcresHuntingTag(
+  token: string,
+  now = new Date(),
+): Promise<StackAcresView & { boughtTag: true }> {
+  const profile = await ensureProfile(token);
+  const day = await farmGameDay(profile.id, now);
+  const week = gameWeekOf(day);
+  const hunt = await readStackAcresHunt(profile.id);
+  const nextTags = afterBuyingTag(hunt.tags, week);
+  if (!nextTags) {
+    throw await refusal(profile.id, now, tagLimitMessage(day));
+  }
+  const tagsHeld = async () => (await readStackAcresInventory(profile.id)).hunting_tag ?? 0;
+  const held = await tagsHeld();
+  const landed = async () => (await tagsHeld()) > held;
+
+  await payForChange(profile.id, now, {
+    gold: HUNTING_TAG_PRICE,
+    reason: "stackacres_hunting_tag",
+    short: `A Hunting Tag costs ${HUNTING_TAG_PRICE} Gold.`,
+    change: async () => {
+      if (!(await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, tags: nextTags }, now))) {
+        throw new StackAcresRequestError("The store was busy. Try that again.", 409);
+      }
+      try {
+        await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
+      } catch (error) {
+        if (await landed().catch(() => false)) return;
+        const current = await readStackAcresHunt(profile.id).catch(() => null);
+        if (current) {
+          await writeStackAcresHunt(profile.id, current.version, { ...current, tags: hunt.tags }, now).catch(() => false);
+        }
+        throw error;
+      }
+    },
+    landed,
+  });
+  return { ...(await viewAfresh(token, now)), boughtTag: true };
+}
+
+/** Bought once and kept. The rifle also wants the Hunting level. */
+export async function buyStackAcresHuntingWeapon(
+  token: string,
+  input: { weapon: HuntingWeapon },
+  now = new Date(),
+): Promise<StackAcresView & { boughtWeapon: HuntingWeapon }> {
+  const profile = await ensureProfile(token);
+  const { weapon } = input;
+  const label = WEAPON_LABELS[weapon].toLowerCase();
+  const hunt = await readStackAcresHunt(profile.id);
+  if (hunt.owned[weapon]) throw await refusal(profile.id, now, `You already own the ${label}.`);
+  if (weapon === "rifle" && !rifleUnlocked(await readStackAcresSkillXp(profile.id))) {
+    throw await refusal(profile.id, now, `The rifle needs Hunting level ${RIFLE_HUNTING_LEVEL}.`);
+  }
+
+  await payForChange(profile.id, now, {
+    gold: WEAPON_PRICES[weapon],
+    reason: "stackacres_hunting_weapon",
+    short: `The ${label} costs ${WEAPON_PRICES[weapon].toLocaleString("en-US")} Gold.`,
+    change: async () => {
+      const owned = { ...hunt.owned, [weapon]: true };
+      if (!(await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, owned }, now))) {
+        throw new StackAcresRequestError("The store was busy. Try that again.", 409);
+      }
+    },
+    landed: async () => (await readStackAcresHunt(profile.id)).owned[weapon],
+  });
+  return { ...(await viewAfresh(token, now)), boughtWeapon: weapon };
+}
+
+/** The animal is rolled here. A refused sighting quiets the woods for a moment so it cannot be rerolled for free. */
+export async function startStackAcresHunt(
+  token: string,
+  input: { assist: boolean; weapon: HuntingWeapon },
+  now = new Date(),
+): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  const hunt = await readStackAcresHunt(profile.id);
+  const { weapon } = input;
+  if (!hunt.owned[weapon]) {
+    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. Ray sells it in the Barn, under Hunting.`);
+  }
+  if (hunt.quietUntilMs > now.getTime()) {
+    throw await refusal(profile.id, now, WOODS_ARE_STILL);
+  }
+
+  const [skills, inventory, clockOffset] = await Promise.all([
+    readStackAcresSkillXp(profile.id),
+    readStackAcresInventory(profile.id),
+    readStackAcresClockOffset(profile.id),
+  ]);
+  const level = levelForXp(skills.hunting);
+  const species = rollTrail({ weapon, tag: (inventory.hunting_tag ?? 0) >= 1, hour: gameHourAt(now.getTime(), clockOffset) });
+
+  const stalkEnergy = drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness));
+  const spent = await moveStackAcresEnergy(profile.id, -stalkEnergy, now);
+  if (!spent) {
+    throw await refusal(profile.id, now, TOO_TIRED_TO_HUNT);
+  }
+  const attempt = {
+    id: randomUUID(),
+    species,
+    weapon,
+    seed: randomInt(1, 2 ** 31 - 1),
+    assist: input.assist,
+    startedAtMs: now.getTime(),
+  };
+  let landed = false;
+  try {
+    landed = await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt }, now);
+  } finally {
+    if (!landed) await moveStackAcresEnergy(profile.id, stalkEnergy, now).catch(() => null);
+  }
+  if (!landed) {
+    throw await refusal(profile.id, now, "The woods were busy. Try that again.");
+  }
+  return {
+    ...(await view(profile, now)),
+    huntStarted: { attemptId: attempt.id, species, weapon, level, seed: attempt.seed, assist: attempt.assist },
+  };
+}
+
+/**
+ * The browser reports only its timings; the shot is replayed from the attempt's own seed, so a client cannot claim
+ * a clean shot it did not make.
+ */
+export async function takeStackAcresShot(
+  token: string,
+  input: { attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: readonly Arrow[] },
+  now = new Date(),
+): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  const hunt = await readStackAcresHunt(profile.id);
+  const attempt = hunt.attempt;
+  if (!attempt || attempt.id !== input.attemptId) {
+    throw await refusal(profile.id, now, "That hunt is over.");
+  }
+  const elapsed = now.getTime() - attempt.startedAtMs;
+  if (elapsed > HUNT_ATTEMPT_LIFETIME_MS) {
+    await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt: null }, now).catch(() => false);
+    throw await refusal(profile.id, now, "The animal wandered off.");
+  }
+
+  const [skills, held] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
+  const params: ShotParams = {
+    species: attempt.species,
+    weapon: attempt.weapon,
+    level: levelForXp(skills.hunting),
+    assist: attempt.assist,
+    seed: attempt.seed,
+    stalk: input.stalk,
+    // Only the browser knows which of the band he raised on. Claiming a grown one gains nothing a grown one would not.
+    young: input.young ?? false,
+    antlers: input.antlers ?? false,
+  };
+  const problem = arrowsProblem(params, input.arrows);
+  if (problem) throw await refusal(profile.id, now, problem, 400);
+  if (elapsed < input.arrows[input.arrows.length - 1].releaseMs + HUNT_MIN_STALK_MS) {
+    throw await refusal(profile.id, now, "That shot came too fast.", 400);
+  }
+  const landed = resolveArrows(params, input.arrows);
+
+  const species = attempt.species;
+  const settle = (quietMs: number) =>
+    writeStackAcresHunt(
+      profile.id,
+      hunt.version,
+      { ...hunt, attempt: null, quietUntilMs: quietMs > 0 ? now.getTime() + quietMs : hunt.quietUntilMs },
+      now,
+    );
+  const lost = async () => await refusal(profile.id, now, "That shot was already settled.");
+
+  const scored = { zone: landed.zone, species, stalk: input.stalk, shot: landed.score };
+  if (landed.zone === "miss") {
+    if (!(await settle(HUNT_SPOOKED_QUIET_MS))) throw await lost();
+    return {
+      ...(await view(profile, now)),
+      shot: { ...scored, spooked: landed.miss ? MISS_WORDS[landed.miss] : "It got away.", xp: 0 },
+    };
+  }
+
+  if (landed.foul) {
+    if (!(await settle(HUNT_FOUL_QUIET_MS))) throw await lost();
+    // It was taken all the same, so the tag goes with it.
+    const spent = isBigGame(species) && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) !== null;
+    const where = landed.foul === "wounded" && landed.part ? `${PART_WORDS[landed.part]} ` : "";
+    const words = `${where}${FOUL_WORDS[landed.foul]}${spent ? " Your tag is spent." : ""}`;
+    return { ...(await view(profile, now)), shot: { ...scored, foul: landed.foul, spooked: words, xp: 0 } };
+  }
+
+  // Every hit that is not a heart or lung shot was a foul, above.
+  const quality = landed.zone as ShotQuality;
+  if (!(await settle(0))) throw await lost();
+
+  if (isBigGame(species)) {
+    const left = await adjustStackAcresInventory(profile.id, "hunting_tag", -1);
+    if (left === null) {
+      return {
+        ...(await view(profile, now)),
+        shot: { ...scored, spooked: "You had no tag left, so you let it go.", xp: 0 },
+      };
+    }
+  }
+
+  let harvest = harvestYield(species, quality);
+  const bagged = async (item: MachineItemId) => ((await readStackAcresInventory(profile.id))[item] ?? 0) > (held[item] ?? 0);
+  // A fox or a coyote is taken for its pelt alone, so there the pelt is the write that has to land.
+  const [first, count] = harvest.quantity > 0 ? [harvest.item, harvest.quantity] : (["pelt", harvest.pelts] as const);
+  try {
+    await adjustStackAcresInventory(profile.id, first, count);
+  } catch (error) {
+    await undoUnlessSaved(error, () => bagged(first), async () => {
+      if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
+    });
+  }
+  if (harvest.quantity > 0 && harvest.pelts > 0) {
+    try {
+      await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
+    } catch (error) {
+      // The meat is in the bag, so the kill stands and its tag stays spent.
+      console.error("stackacres.pelts_failed", { profileId: profile.id, species, error });
+      if (!(await bagged("pelt").catch(() => false))) harvest = { ...harvest, pelts: 0 };
+    }
+  }
+  const xp = huntingXp(species, quality);
+  await grantSkillXp(profile.id, "hunting", xp);
+  return { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
+}
+
+export async function abandonStackAcresHunt(token: string, attemptId: string | undefined, now = new Date()): Promise<StackAcresActionResult> {
+  const profile = await ensureProfile(token);
+  const hunt = await readStackAcresHunt(profile.id);
+  if (hunt.attempt && hunt.attempt.id === attemptId) {
+    await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt: null }, now).catch(() => false);
+  }
+  return view(profile, now);
+}

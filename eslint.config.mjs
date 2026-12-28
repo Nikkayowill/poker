@@ -22,7 +22,26 @@ export default defineConfig([
           patterns: [
             {
               regex:
-                "^(\\./|@/lib/server/)(?!(stackacres-)|(stone-node-store|supabase-admin|profile-store|arcade-request)$)",
+                "^(\\./|@/lib/server/)(?!(stackacres[-/])|(stone-node-store|supabase-admin|profile-store|arcade-request)$)",
+              message: "StackAcres server code may only use other lib/server modules through profile-store.",
+            },
+          ],
+        },
+      ],
+    },
+  },
+  // The same rule for the service's own modules, one folder down. Their siblings (`./core`) are always allowed.
+  {
+    files: ["lib/server/stackacres/**/*.ts"],
+    ignores: ["**/*.test.ts"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              regex:
+                "^(\\.\\./|@/lib/server/)(?!(stackacres[-/])|(stone-node-store|supabase-admin|profile-store|arcade-request)$)",
               message: "StackAcres server code may only use other lib/server modules through profile-store.",
             },
           ],

@@ -7,7 +7,7 @@ import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "@/lib/s
 const payFor = (tree: string) => 3 * WOOD_PER_HIT_BY_THICKNESS[treeThickness(tree)] + WOOD_FELL_BONUS_BY_THICKNESS[treeThickness(tree)];
 const TREE_PAYS = payFor("homestead-1");
 import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addStackAcresSkillXp, readStackAcresSkillXp } from "./stackacres-skill-store";
@@ -1823,7 +1823,9 @@ describe("the equipment ladder", () => {
 });
 
 describe("the currency wall", () => {
-  const SERVICE = readFileSync(join(process.cwd(), "lib/server/stackacres-service.ts"), "utf8");
+  // Every module of the service, read as one text.
+  const MODULES = join(process.cwd(), "lib/server/stackacres");
+  const SERVICE = readdirSync(MODULES).sort().map((file) => readFileSync(join(MODULES, file), "utf8")).join("\n");
   const ROUTE = readFileSync(join(process.cwd(), "app/api/stackacres/actions/route.ts"), "utf8");
 
   const calls = (source: string, fn: string) => source.split(`${fn}(`).length - 1;
@@ -1835,7 +1837,7 @@ describe("the currency wall", () => {
     return SERVICE.slice(start, end === -1 ? undefined : end);
   };
 
-  it("credits Gold from this file only as a refund", () => {
+  it("credits Gold from the service only as a refund", () => {
     // Every payout is paid from a receipt written in the same step that emptied its source, so a new direct
     // credit here is a faucet, and a new faucet is the change to stop over.
     expect(calls(SERVICE, "creditGoldByProfile")).toBe(0);

@@ -117,6 +117,7 @@ import {
   readStackAcresEnergy,
   readStackAcresAxeLevel,
   readStackAcresInventory,
+  createStackAcresContract,
   writeStackAcresEnergy,
   listStackAcresMachines,
   writeStackAcresSiloFeeds,
@@ -1985,7 +1986,7 @@ describe("the currency wall", () => {
     const paysGold = ["sell", "fulfill-contract", "collect-vat", "collect-cellar"];
     expect(actions).toEqual(expect.arrayContaining(paysGold));
     expect(ROUTE).toContain("sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer, key: action.key! }, now)");
-    expect(ROUTE).toContain("fulfillStackAcresTownContract(token, now)");
+    expect(ROUTE).toContain("fulfillStackAcresTownContract(token, now, action.contractId)");
     expect(ROUTE).toContain("collectStackAcresVat(token, now)");
     expect(ROUTE).toContain("collectStackAcresCellar(token, now)");
   });
@@ -2615,6 +2616,37 @@ describe("Town Contracts", () => {
     expect(view.contract!.status).toBe("open");
 
     await expect(requestStackAcresContract(token, T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+  });
+
+  it("refuses a stale delivery or pass before touching the replacement order", async () => {
+    const { token, id } = await funded();
+    const current = await createStackAcresContract(id, { item: "flour", quantity: 2, goldReward: 60, influenceReward: 2 });
+    await adjustStackAcresInventory(id, "flour", 2);
+    const before = await balance(token);
+    const oldId = randomUUID();
+    await expect(fulfillStackAcresTownContract(token, T0, oldId)).rejects.toThrow("town order changed");
+    await expect(passStackAcresContract(token, T0, oldId)).rejects.toThrow("town order changed");
+    expect((await readStackAcres(token, T0)).contract?.id).toBe(current!.id);
+    expect((await readStackAcresInventory(id)).flour).toBe(2);
+    expect(await balance(token)).toBe(before);
+    const paid = await fulfillStackAcresTownContract(token, T0, current!.id);
+    expect(paid.contractReward).toEqual({ gold: 60, influence: 2 });
+    await expect(fulfillStackAcresTownContract(token, T0, current!.id)).rejects.toThrow("town order changed");
+    expect(await balance(token)).toBe(before + 60);
+  });
+
+  it("keeps the post open when another action has already spent the flour", async () => {
+    const { token, id } = await funded();
+    const post = await createStackAcresContract(id, { item: "flour", quantity: 2, goldReward: 60, influenceReward: 2 });
+    await adjustStackAcresInventory(id, "flour", 2);
+    await adjustStackAcresInventory(id, "flour", -1);
+    await adjustStackAcresInventory(id, "bread", 2);
+    const before = await balance(token);
+    await expect(fulfillStackAcresTownContract(token, T0, post!.id)).rejects.toThrow("needs 2 Flour");
+    const after = await readStackAcres(token, T0);
+    expect(after.inventory).toMatchObject({ flour: 1, bread: 2 });
+    expect(after.contract?.id).toBe(post!.id);
+    expect(await balance(token)).toBe(before);
   });
 
   it("fulfilling pays Gold and Influence, deducts the goods, and closes the contract", async () => {

@@ -70,6 +70,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 Keep invitations and public release separate from the playtest.
 
+### Depth work following the first farm
+
+| # | Work | Branch | State |
+|---|---|---|---|
+| 34 | [Depth sprint 3](stackacres-depth.md#3-farm-to-town--let-one-harvest-lead-to-a-decision) · Flour for the House, town order or bakery fridge | `codex/acres-flour-choice` | Ready for review. Verified baking, delivery, fridge stock, a changed order and reload in local Chromium. Independent choices and real phones still to check. |
+
 ## Livestock and hunting, asked for on 27 December
 
 Kayo asked for big upgrades to both, so they are an exception to the no new gameplay rule. The first two change no database, price or yield, so either can go out before or after the playtest. All three have merged. What comes after them is in the [roadmap](stackacres-living-world-roadmap.md).

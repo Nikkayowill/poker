@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CONTRACT_RUNGS,
   canFulfillContract,
+  contractBoardRows,
   contractPassSpent,
   contractableItems,
   drawContract,
@@ -73,6 +74,22 @@ describe("isPostedRung", () => {
     status: "open",
     createdAt: "2026-09-04T00:00:00.000Z",
     ...over,
+  });
+
+  it("puts the actual post first and keeps its rewards even if the catalogue differs", () => {
+    const post = row({ quantity: 2, goldReward: 60, influenceReward: 2 });
+    expect(contractBoardRows(post)[0]).toEqual(post);
+    expect(contractBoardRows(post).map((offer) => offer.quantity)).toEqual([2, 4, 8]);
+    expect(contractBoardRows(row({ quantity: 5 })).map((offer) => offer.quantity)).toEqual([5, 2, 4, 8]);
+  });
+
+  it("drops a withdrawn or delivered order and all its possible sizes", () => {
+    for (const status of ["passed", "fulfilled"] as const) {
+      const old = row({ status });
+      expect(contractBoardRows(old)).toEqual([]);
+      expect(isPostedRung(old, old)).toBe(false);
+    }
+    expect(contractBoardRows(null)).toEqual([]);
   });
 
   it("marks exactly one rung of the board as posted", () => {

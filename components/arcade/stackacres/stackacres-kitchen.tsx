@@ -18,6 +18,8 @@ import {
 } from "@/lib/stackacres/recipes";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { cookableFirst, missingLine, recipeIngredients } from "@/lib/stackacres/recipe-uses";
+import { flourFor, type FlourChoices } from "@/lib/stackacres/flour-choice";
+import { FlourSummary, FlourImpact } from "./flour-choices";
 import { BuildCostLines } from "./build-cost-lines";
 import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-cost";
 import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
@@ -49,6 +51,7 @@ const DONE_NOTE: Partial<Record<RecipeId, string>> = {
 
 export interface StackAcresKitchenProps {
   tab: KitchenTab;
+  flour: FlourChoices;
   /** The house keeps the message, so it lives through a round of cooking by hand and there is only ever one. */
   note: string | null;
   onNote: (note: string | null) => void;
@@ -93,6 +96,7 @@ export function makeNote(recipe: RecipeId, batches: number): string {
 
 export function StackAcresKitchen({
   tab,
+  flour,
   note,
   onNote: setNote,
   onHandCook,
@@ -168,7 +172,9 @@ export function StackAcresKitchen({
     <div className="sa-kitchen">
       {note && <p className="sa-kitchen-note" role="status">{note}</p>}
 
-      {tab === "cook" && <p className="sa-sheet-note">Cook here, then eat when your energy runs low.</p>}
+      {tab === "cook" && (flour.oven && (flour.order || (flour.bakery && flour.held > 0))
+        ? <FlourSummary choices={flour} />
+        : <p className="sa-sheet-note">Cook here, then eat when your energy runs low.</p>)}
       {tab === "cook" && (
         <div className="sa-kitchen-grid">
           {KITCHEN_MACHINES.map((kind) => {
@@ -188,6 +194,7 @@ export function StackAcresKitchen({
                 {(menu.get(kind) ?? recipesForMachine(kind)).map((recipe) => (
                   <KitchenRecipe
                     key={recipe}
+                    flour={flour}
                     recipe={recipe}
                     onHandCook={onHandCook}
                     inventory={inventory}
@@ -265,6 +272,7 @@ export function StackAcresKitchen({
 }
 
 interface KitchenRecipeProps {
+  flour: FlourChoices;
   onHandCook: StackAcresKitchenProps["onHandCook"];
   recipe: RecipeId;
   inventory: StackAcresInventory;
@@ -273,12 +281,14 @@ interface KitchenRecipeProps {
   onMake: (batches: number) => void;
 }
 
-function KitchenRecipe({ recipe, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
+function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
   const ingredients = recipeIngredients(recipe, inventory);
   const ready = ingredients.every((ingredient) => ingredient.missing === 0);
   const def = RECIPE_CATALOGUE[recipe];
   const batches = batchesAvailable(recipe, (item) => inventoryQuantity(inventory, item));
   const pending = busy(`process:${recipe}`);
+  const cost = ready && !inUse && (flour.order || flour.bakery) ? flourFor(recipe) : 0;
+  const preview = cost ? `sa-flour-${recipe}` : undefined;
   return (
     <div className={ready ? "sa-stock-card sa-kitchen-card is-ready" : "sa-stock-card sa-kitchen-card"}>
       <h3>
@@ -306,17 +316,19 @@ function KitchenRecipe({ recipe, inventory, inUse, busy, onMake, onHandCook }: K
           );
         })}
       </ul>
-      <button type="button" className="sa-cta" disabled={pending || inUse || !ready} onClick={() => onMake(1)}>
+      {preview && <FlourImpact choices={flour} amount={cost} id={preview} />}
+      <button type="button" className="sa-cta" aria-describedby={preview} disabled={pending || inUse || !ready} onClick={() => onMake(1)}>
         {RECIPE_VERB[recipe]} {def.label}
       </button>
       {isDish(recipe) && onHandCook && (
-        <button type="button" className="sa-restaurant-pick" disabled={pending}
+        <button type="button" className="sa-restaurant-pick" disabled={pending} aria-describedby={preview}
           onClick={() => onHandCook(recipe, !ready || inUse)}>
           {ready && !inUse ? "Cook by hand" : "Practice free"}
         </button>
       )}
+      {preview && batches > 1 && <FlourImpact choices={flour} amount={flourFor(recipe, batches)} id={`${preview}-all`} />}
       {batches > 1 && (
-        <button type="button" className="sa-cta" disabled={pending || inUse} onClick={() => onMake(batches)}>
+        <button type="button" className="sa-cta" aria-describedby={preview && `${preview}-all`} disabled={pending || inUse} onClick={() => onMake(batches)}>
           {RECIPE_VERB[recipe]} all · {machineItemLabel(def.output.item, def.output.quantity * batches)}
         </button>
       )}

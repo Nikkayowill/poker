@@ -321,12 +321,12 @@ const bodySchema = z.discriminatedUnion("action", [
     batches: z.number().int().min(1).max(Math.max(MAX_RUN_BATCHES, MAX_INSTANT_BATCHES)).optional(),
   }),
   z.object({ action: z.literal("request-contract") }),
-  z.object({ action: z.literal("fulfill-contract") }),
+  z.object({ action: z.literal("fulfill-contract"), contractId: z.string().min(1).max(128).optional() }),
   z.object({ action: z.literal("claim-farm-board"), code: z.string().min(1).max(64) }),
   z.object({ action: z.literal("load-supply-bus"), item: z.string().min(1).max(40), quantity: z.number().int().min(1).max(100_000) }),
   z.object({ action: z.literal("settle-rent") }),
   z.object({ action: z.literal("settle-supply-bus") }),
-  z.object({ action: z.literal("pass-contract") }),
+  z.object({ action: z.literal("pass-contract"), contractId: z.string().min(1).max(128).optional() }),
   // The Vat and the Cellar take no new batches (RETIRED_MACHINE_KINDS), but one sealed earlier still collects and
   // pays.
   z.object({ action: z.literal("collect-vat") }),
@@ -560,7 +560,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "request-contract":
       return requestStackAcresContract(token, now);
     case "fulfill-contract":
-      return fulfillStackAcresTownContract(token, now);
+      return fulfillStackAcresTownContract(token, now, action.contractId);
     case "claim-farm-board":
       return claimStackAcresFarmBoard(token, action.code, now);
     case "load-supply-bus":
@@ -570,7 +570,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "settle-supply-bus":
       return settleStackAcresSupplyBuses(token, now);
     case "pass-contract":
-      return passStackAcresContract(token, now);
+      return passStackAcresContract(token, now, action.contractId);
     case "collect-vat":
       return collectStackAcresVat(token, now);
     case "collect-cellar":

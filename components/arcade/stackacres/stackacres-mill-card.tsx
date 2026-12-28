@@ -5,11 +5,12 @@ import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { machineItemLabel } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { RECIPE_CATALOGUE, batchesAvailable, type RecipeId } from "@/lib/stackacres/recipes";
-import { whoBuysLine } from "@/lib/stackacres/town-buyers";
+import type { FlourChoices } from "@/lib/stackacres/flour-choice";
+import { FlourDestinations } from "./flour-choices";
 
 const FLOUR: RecipeId = "flour";
 
@@ -20,6 +21,7 @@ function countdown(ms: number): string {
 
 export function StackAcresMillCard({
   mill,
+  flour,
   inventory,
   isPending,
   onMill,
@@ -28,6 +30,7 @@ export function StackAcresMillCard({
   onClose,
 }: {
   mill: MachineView;
+  flour: FlourChoices;
   inventory: StackAcresInventory;
   isPending: (intent: string) => boolean;
   onMill: (batches: number) => void;
@@ -45,7 +48,6 @@ export function StackAcresMillCard({
   const def = RECIPE_CATALOGUE[FLOUR];
   const perBatch = def.inputs[0].quantity;
   const wheat = inventoryQuantity(inventory, "wheat");
-  const flour = inventoryQuantity(inventory, "flour");
   const batches = batchesAvailable(FLOUR, (item) => inventoryQuantity(inventory, item));
   const nowDate = new Date(now);
   const done = isMachineDone(mill, nowDate);
@@ -63,8 +65,7 @@ export function StackAcresMillCard({
         </header>
         <div className="sa-store-panel">
           <p className="sa-sheet-note">
-            {perBatch} Wheat makes 1 Flour, {Math.round(def.processingMs / 1000)}s a batch. You have{" "}
-            {machineItemLabel("wheat", wheat)}.
+            {perBatch} Wheat → {machineItemLabel("flour", def.output.quantity)} · {Math.round(def.processingMs / 1000)}s per batch · {machineItemLabel("wheat", wheat)} in barn
           </p>
 
           {done && mill.recipeId ? (
@@ -84,14 +85,17 @@ export function StackAcresMillCard({
             </button>
           ) : (
             <p className="sa-stock-terms">
-              Needs {perBatch} Wheat. Grow it on the beds by the house.
+              Need {perBatch - wheat} more Wheat. Grow it on the beds by the house.
             </p>
           )}
 
-          {flour > 0 && (
-            <p className="sa-stock-terms">
-              You have {machineItemLabel("flour", flour)}. {whoBuysLine("flour")}
-            </p>
+          {flour.held > 0 && (
+            <>
+              <FlourDestinations choices={flour} />
+              <p className="sa-stock-terms">
+                The Grain Elevator pays {machineItemSellPrice("flour")} Gold per Flour. The General Store pays {machineItemSellPrice("bread")} Gold per Bread.
+              </p>
+            </>
           )}
 
           <button type="button" className="sa-cta" onClick={onOpenWorkshop}>

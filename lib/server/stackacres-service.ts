@@ -6535,10 +6535,14 @@ export async function requestStackAcresContract(
 export async function passStackAcresContract(
   token: string,
   now = new Date(),
+  expectedContractId?: string,
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
 
   const existing = await readStackAcresOpenContract(profile.id);
+  if (expectedContractId !== undefined && existing?.id !== expectedContractId) {
+    throw await refusal(profile.id, now, "The town order changed. Check the board again.");
+  }
   if (!existing) {
     throw await refusal(profile.id, now, "There is no contract to pass on.");
   }
@@ -6567,11 +6571,15 @@ export async function passStackAcresContract(
 export async function fulfillStackAcresTownContract(
   token: string,
   now = new Date(),
+  expectedContractId?: string,
 ): Promise<StackAcresView & { contractReward: { gold: number; influence: number } }> {
   const profile = await ensureProfile(token);
   await finishPendingPayments(profile.id);
 
   const contract = await readStackAcresOpenContract(profile.id);
+  if (expectedContractId !== undefined && contract?.id !== expectedContractId) {
+    throw await refusal(profile.id, now, "The town order changed. Check the board again.");
+  }
   if (!contract) {
     throw await refusal(profile.id, now, "There is no contract open right now.", 404);
   }

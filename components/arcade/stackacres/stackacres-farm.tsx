@@ -117,6 +117,7 @@ import {
   type SoilTile,
 } from "@/lib/stackacres/soil";
 
+import { flourChoices } from "@/lib/stackacres/flour-choice";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
 import { emptyInventory, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { MachineKind, StackAcresMachineSnapshot } from "@/lib/stackacres/machines";
@@ -1971,7 +1972,10 @@ function StackAcresFarmScreen({
             setLastCollect(null);
           }
           // Re-read: a refused bed or fence may already stand on the server, and a 500 can mean part of it was saved.
-          if (optimisticApplied || waits || response.status >= 500) window.setTimeout(() => void refresh(), 0);
+          const stockOrOrder = body.action === "restaurant-stock" || body.action === "pass-contract" || body.action === "fulfill-contract";
+          if (optimisticApplied || waits || response.status >= 500 || stockOrOrder) {
+            window.setTimeout(() => void refresh(), 0);
+          }
           return { ok: false, message: data.error ?? "That did not go through." };
         }
         const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
@@ -2691,7 +2695,12 @@ function StackAcresFarmScreen({
     };
   }, [enteringKitchen, selectedKitchen]);
 
+  const flour = useMemo(
+    () => flourChoices(processing.inventory, processing.contract, processing.machines, bakeryView),
+    [processing, bakeryView],
+  );
   const restaurant = useRestaurant({
+    flour,
     view: selectedKitchen,
     businesses: { restaurant: restaurantView, bakery: bakeryView, grocery, lounge },
     venue,
@@ -3218,7 +3227,7 @@ function StackAcresFarmScreen({
   );
 
   const onSettleContract = useCallback(
-    () => act({ action: "fulfill-contract" }),
+    (contractId: string) => act({ action: "fulfill-contract", contractId }),
     [act],
   );
 
@@ -3228,7 +3237,7 @@ function StackAcresFarmScreen({
   );
 
   const onPassContract = useCallback(
-    () => act({ action: "pass-contract" }),
+    (contractId: string) => act({ action: "pass-contract", contractId }),
     [act],
   );
 
@@ -4610,6 +4619,7 @@ function StackAcresFarmScreen({
 
       {townBuyer && (
         <TownBuyerSheet
+          flour={flour}
           market={{ profile: profile?.id ?? "", day: growDay }}
           buyer={townBuyer}
           inventory={processing.inventory}
@@ -5135,6 +5145,7 @@ function StackAcresFarmScreen({
       )}
       {showHouse && (
         <StackAcresHouse
+          flour={flour}
           angler={angler}
           onClose={() => { panelSound(); setShowHouse(false); }}
           energy={energyAt(energy, new Date(nowMs))}
@@ -5260,6 +5271,7 @@ function StackAcresFarmScreen({
       )}
       {showMill && millMachine && (
         <StackAcresMillCard
+          flour={flour}
           mill={millMachine}
           inventory={processing.inventory}
           isPending={isPending}

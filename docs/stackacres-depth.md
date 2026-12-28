@@ -78,9 +78,25 @@ At 667 × 375 the shortcut and the full flour directions each fit without scroll
 
 ### 3. Farm to town — let one harvest lead to a decision
 
-Use a prepared farm with an available oven, two flour and a posted two-flour order. Check whether players can compare baking with keeping enough for the board. For owners, show the bakery fridge as another destination. Use [actual contract quantities](../lib/stackacres/contracts.ts), [recipe inputs](../lib/stackacres/recipes.ts) and inventory. Show a shortfall before spending, with no automatic reservation. Avoid suggesting bread is a valid flour delivery.
+The Feed Grinder now compares one batch of bread with the current flour order and, for owners, stocking the bakery. The [oven](screenshots/stackacres-flour/oven.png), Grain Elevator and [fridge](screenshots/stackacres-flour/fridge.png) show what the selected action will leave in the barn. Players can still spend every bag. Bread and fridge contents cannot fill a flour order.
 
-**Review.** Ask the player what will remain, then watch them decide. Two players making different, correctly understood choices is useful evidence. Test an expired post, a partially stocked fridge, a stale inventory and a reload. If one path always dominates financially, document it for balance review before changing prices.
+![The Feed Grinder shows two flour in the barn, one in the fridge and a town order for two](screenshots/stackacres-flour/choices.png)
+
+**What changed on the board.** On a prepared farm the [posted order](screenshots/stackacres-flour/board.png) paid 60 Gold and 2 Influence. The board used to show the catalogue values of 52 and 10. The current post now comes first and supplies its own amount and rewards. A tap on an order that has since changed refreshes the board and leaves its replacement alone.
+
+**Local check, 28 December.** We used Chromium with a mouse and emulated touch, the in-memory server, a test clock and shortcuts to reach counters. Each path started with two flour, an idle oven and a two-flour order.
+
+| Choice | Result after reopening |
+|---|---|
+| Bake once and collect | One flour and two bread. The board still needed one more flour. |
+| Deliver both | Zero flour. Gold rose from 1,294 to 1,354, Influence rose by two and the order closed. |
+| Bring one to the bakery with one already stored | One flour in the barn and two in the fridge. Buying from the Market and bringing farm stock have separate controls. |
+
+Open orders last until passed or filled. To check an obsolete post, we passed the order from another session before tapping Deliver. The original two flour stayed in the barn. A second attempt to transfer the last bag after it was already moved also refreshed the count without moving it twice.
+
+**Balance check.** For two flour, the [standard order](../lib/stackacres/contracts.ts) pays 52 Gold plus 10 Influence. The Grain Elevator pays 48 Gold. Two [bread batches](../lib/stackacres/recipes.ts) take 60 seconds and give four loaves worth 52 Gold together or 20 energy apiece. Delivery has an advantage for immediate income and Influence. A bakery owner could gross 66 Gold if both [bread orders](../lib/stackacres/restaurant-menu.ts) sell from the case, before costs. Sales depend on demand. Prices and yields are unchanged.
+
+**Player review still open.** Give each player the same prepared farm. Ask “What do you want to do with this flour? How much will be left in the barn?” Record the prediction, the unprompted action, the reason and the result on reopening. Try a second round with an owned bakery and one bag already stored. Look for different choices that players understand. Independent players and physical phones are still needed.
 
 ### 4. Fishing — teach a recovery the player can use
 

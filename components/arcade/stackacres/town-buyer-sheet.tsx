@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import type { FlourChoices } from "@/lib/stackacres/flour-choice";
+import { FlourImpact } from "./flour-choices";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   machineItemIcon,
@@ -41,6 +43,7 @@ export function TownBuyerSheet({
   market,
   buyer,
   inventory,
+  flour,
   isPending,
   onSell,
   onClose,
@@ -49,6 +52,7 @@ export function TownBuyerSheet({
   market: { profile: string; day: number };
   buyer: TownBuyerId;
   inventory: StackAcresInventory;
+  flour: FlourChoices;
   isPending: (intent: string) => boolean;
   onSell: (buyer: TownBuyerId, item: MachineItemId, quantity: number) => Promise<WorkshopActionResult>;
   onClose: () => void;
@@ -114,6 +118,13 @@ export function TownBuyerSheet({
                       </span>{" "}
                       each
                     </p>
+                    {item === "flour" && flour.order && (
+                      <div className="sa-stock-terms">
+                        Town needs {flour.order.quantity} Flour.
+                        <FlourImpact choices={flour} amount={1} action="Sell 1" />
+                        {count > 1 && <FlourImpact choices={flour} amount={count} action="Sell all" />}
+                      </div>
+                    )}
                     <div className="sa-buy-qty-row">
                       <button
                         type="button"

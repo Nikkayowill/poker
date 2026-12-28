@@ -68,7 +68,14 @@ const SAMPLE_FILES = {
   // Synthesized by art/stackacres-td/audio/underwater.py.
   underwater: "/audio/stackacres/sfx/underwater.wav",
   "rod-swish": "/audio/stackacres/sfx/rod-swish.mp3",
+  // The hunting rifle, from StackDead's recordings (public/stackstrike/audio/CREDITS.md).
+  "rifle-shot": "/stackstrike/audio/shot-shotgun-1.wav",
+  "rifle-echo": "/stackstrike/audio/tail-shotgun.wav",
+  "rifle-bolt": "/stackstrike/audio/shotgun-rack.wav",
 } as const;
+
+/** Loaded when a hunt starts, not with the farm. */
+const RIFLE_SAMPLES = ["rifle-shot", "rifle-echo", "rifle-bolt"] as const;
 
 type SampleName = keyof typeof SAMPLE_FILES;
 
@@ -77,10 +84,11 @@ const CUE_AND_ANIMAL_SAMPLES = ["windmill-creak", "gate-creak", "hen", "hen-fuss
 type FarmSample = Exclude<SampleName, (typeof CUE_AND_ANIMAL_SAMPLES)[number]>;
 
 const FARM_SAMPLES = (Object.keys(SAMPLE_FILES) as SampleName[]).filter(
-  (name): name is FarmSample => !(CUE_AND_ANIMAL_SAMPLES as readonly string[]).includes(name),
+  (name): name is FarmSample => !([...CUE_AND_ANIMAL_SAMPLES, ...RIFLE_SAMPLES] as readonly string[]).includes(name),
 );
 
 const FARM_SAMPLE_PREFETCH_MS = 2500;
+
 
 function isSample(cue: AmbienceCueName): cue is AmbienceCueName & SampleName {
   return cue === "windmill-creak" || cue === "gate-creak";
@@ -273,6 +281,11 @@ class Ambience {
     source.connect(level);
     source.start(ctx.currentTime + 0.005);
     source.onended = () => level.disconnect();
+  }
+
+  /** Fetched ahead of a moment that cannot wait for them. */
+  loadRifle(): void {
+    for (const name of RIFLE_SAMPLES) this.ensureSample(name);
   }
 
   startLoop(name: FarmSample, gain: number, rate: number): FarmLoop | null {
@@ -649,6 +662,10 @@ export function playFarmVoice(voice: SynthVoice, gain?: number): void {
 
 export function playFarmSample(name: FarmSample, gain?: number, spread?: number): void {
   ambience.playFarmSample(name, gain, spread);
+}
+
+export function loadRifleSamples(): void {
+  ambience.loadRifle();
 }
 
 export function playFarmAnimal(kind: "hen" | "pig" | "cattle", gain?: number): void {

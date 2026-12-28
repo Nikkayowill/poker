@@ -614,8 +614,10 @@ import {
   huntingXp,
   isBigGame,
   rollTrail,
+  type ShotQuality,
 } from "@/lib/stackacres/hunting";
-import { MISS_WORDS, arrowsProblem, resolveArrows, type Arrow, type ShotParams } from "@/lib/stackacres/hunt-shot";
+import { HUNT_MIN_STALK_MS, arrowsProblem, resolveArrows, type Arrow, type ShotParams } from "@/lib/stackacres/hunt-shot";
+import { FOUL_WORDS, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
 import {
   HUNTING_TAG_PRICE,
   HUNTING_TAGS_PER_WEEK,
@@ -3847,8 +3849,9 @@ function huntView(hunt: StoredHunt, gameDay: number, now: Date): HuntView {
 
 /** How long the woods stay quiet after the arrows go wide. */
 const HUNT_SPOOKED_QUIET_MS = 60_000;
+/** After a young one or a wounding hit. */
+const HUNT_FOUL_QUIET_MS = 5 * 60_000;
 const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
-const HUNT_MIN_STALK_MS = 2_000;
 
 const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
 
@@ -3947,7 +3950,7 @@ export async function startStackAcresHunt(
  */
 export async function takeStackAcresShot(
   token: string,
-  input: { attemptId: string; stalk: number; arrows: readonly Arrow[] },
+  input: { attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: readonly Arrow[] },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
@@ -3970,6 +3973,9 @@ export async function takeStackAcresShot(
     assist: attempt.assist,
     seed: attempt.seed,
     stalk: input.stalk,
+    // Only the browser knows which of the band he raised on. Claiming a grown one gains nothing a grown one would not.
+    young: input.young ?? false,
+    antlers: input.antlers ?? false,
   };
   const problem = arrowsProblem(params, input.arrows);
   if (problem) throw await refusal(profile.id, now, problem, 400);
@@ -3997,6 +4003,17 @@ export async function takeStackAcresShot(
     };
   }
 
+  if (landed.foul) {
+    if (!(await settle(HUNT_FOUL_QUIET_MS))) throw await lost();
+    // It was taken all the same, so the tag goes with it.
+    const spent = isBigGame(species) && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) !== null;
+    const where = landed.foul === "wounded" && landed.part ? `${PART_WORDS[landed.part]} ` : "";
+    const words = `${where}${FOUL_WORDS[landed.foul]}${spent ? " Your tag is spent." : ""}`;
+    return { ...(await view(profile, now)), shot: { ...scored, foul: landed.foul, spooked: words, xp: 0 } };
+  }
+
+  // Every hit that is not a heart or lung shot was a foul, above.
+  const quality = landed.zone as ShotQuality;
   if (!(await settle(0))) throw await lost();
 
   if (isBigGame(species)) {
@@ -4009,16 +4026,18 @@ export async function takeStackAcresShot(
     }
   }
 
-  let harvest = harvestYield(species, landed.zone);
+  let harvest = harvestYield(species, quality);
   const bagged = async (item: MachineItemId) => ((await readStackAcresInventory(profile.id))[item] ?? 0) > (held[item] ?? 0);
+  // A fox or a coyote is taken for its pelt alone, so there the pelt is the write that has to land.
+  const [first, count] = harvest.quantity > 0 ? [harvest.item, harvest.quantity] : (["pelt", harvest.pelts] as const);
   try {
-    await adjustStackAcresInventory(profile.id, harvest.item, harvest.quantity);
+    await adjustStackAcresInventory(profile.id, first, count);
   } catch (error) {
-    await undoUnlessSaved(error, () => bagged(harvest.item), async () => {
+    await undoUnlessSaved(error, () => bagged(first), async () => {
       if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
     });
   }
-  if (harvest.pelts > 0) {
+  if (harvest.quantity > 0 && harvest.pelts > 0) {
     try {
       await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
     } catch (error) {
@@ -4027,7 +4046,7 @@ export async function takeStackAcresShot(
       if (!(await bagged("pelt").catch(() => false))) harvest = { ...harvest, pelts: 0 };
     }
   }
-  const xp = huntingXp(species, landed.zone);
+  const xp = huntingXp(species, quality);
   await grantSkillXp(profile.id, "hunting", xp);
   return { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
 }

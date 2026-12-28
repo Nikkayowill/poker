@@ -18,7 +18,7 @@
  *
  * PRESENTATION, NOT RULES. The server chose what the woods hold and when the
  * hunt ends (`startStackAcresHunt`, `finishStackAcresHunt`), and it settles the
- * arrow itself (./hunt-shot.ts). This sim only decides how near and how calm the
+ * shot itself (./hunt-shot.ts). This sim only decides how near and how calm the
  * animal is when he draws, and the server clamps that to what a stalk can be.
  *
  * Pure: no Phaser, no clock, the RNG handed in. It mutates the band it is given,
@@ -49,17 +49,42 @@ interface Senses {
 }
 
 export const SENSES: Readonly<Record<QuarrySpecies, Senses>> = {
-  deer: { sight: 250, hearing: 220, scent: 130, walk: 15, run: 118, feeds: 2_000, looks: 1_300 },
   rabbit: { sight: 180, hearing: 330, scent: 70, walk: 22, run: 132, feeds: 1_300, looks: 900 },
+  // Small and busy: heads are never down for long.
+  squirrel: { sight: 190, hearing: 240, scent: 50, walk: 26, run: 120, feeds: 1_200, looks: 800 },
+  // Birds see everything and smell nothing.
+  turkey: { sight: 260, hearing: 230, scent: 0, walk: 16, run: 112, feeds: 1_800, looks: 1_200 },
+  pheasant: { sight: 220, hearing: 260, scent: 0, walk: 18, run: 140, feeds: 1_500, looks: 1_000 },
+  // Poor eyes, good ears.
+  raccoon: { sight: 200, hearing: 320, scent: 140, walk: 14, run: 90, feeds: 2_200, looks: 1_100 },
+  fox: { sight: 210, hearing: 320, scent: 160, walk: 24, run: 134, feeds: 1_500, looks: 1_200 },
+  coyote: { sight: 230, hearing: 300, scent: 200, walk: 22, run: 136, feeds: 1_700, looks: 1_300 },
+  deer: { sight: 250, hearing: 220, scent: 130, walk: 15, run: 118, feeds: 2_000, looks: 1_300 },
   boar: { sight: 165, hearing: 300, scent: 200, walk: 14, run: 104, feeds: 2_000, looks: 1_300 },
+  elk: { sight: 240, hearing: 230, scent: 180, walk: 13, run: 110, feeds: 2_100, looks: 1_400 },
+  // Short-sighted, with the best nose in the woods.
+  bear: { sight: 210, hearing: 260, scent: 260, walk: 12, run: 100, feeds: 2_200, looks: 1_200 },
 };
 
 /** Who is in a band. The first is the one a hunter hopes for. */
 const BANDS: Readonly<Record<QuarrySpecies, readonly { young?: boolean; antlers?: boolean }[]>> = {
-  deer: [{ antlers: true }, {}, {}, { young: true }],
   rabbit: [{}, {}, {}, { young: true }],
+  squirrel: [{}, {}, {}],
+  turkey: [{}, {}, {}, {}],
+  pheasant: [{}, {}, {}],
+  raccoon: [{}, {}, {}],
+  fox: [{}, {}],
+  coyote: [{}, {}, {}],
+  deer: [{ antlers: true }, {}, {}, { young: true }],
   boar: [{}, {}, { young: true }, { young: true }],
+  elk: [{ antlers: true }, {}, {}, { young: true }],
+  bear: [{}, { young: true }],
 };
+
+/** These keep closer together. */
+const SMALL: ReadonlySet<QuarrySpecies> = new Set(["rabbit", "squirrel", "pheasant", "raccoon"]);
+/** These come at him if he puts them up from too close. */
+const CHARGERS: ReadonlySet<QuarrySpecies> = new Set(["boar", "bear"]);
 
 export type BandAct = "graze" | "look" | "walk" | "rest" | "run" | "gone";
 
@@ -127,8 +152,8 @@ export type BandEvent = "looked" | "fled" | "settled" | "gone" | "charge";
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const dist = (a: BandPoint, b: BandPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** From how far off each bow can take a clean shot, in map px. */
-export const BOW_REACH: Readonly<Record<HuntingWeapon, number>> = { bow: 66, longbow: 92 };
+/** Within this, in map px, a nearer animal is an easier shot with each rifle. Past it, it is as far as it gets. */
+export const RIFLE_REACH: Readonly<Record<HuntingWeapon, number>> = { bow: 100, longbow: 125 };
 /**
  * How much of a walk he goes at, by how far off the nearest one is. He follows a
  * trail at a fair pace and drops to a creep by himself as he nears them, so a
@@ -139,7 +164,7 @@ export function huntingPace(nearest: number): number {
 }
 /** Closer than this he can make out an animal among the trees; past it there are only its tracks. */
 export const PICKED_OUT = 178;
-/** A boar this close when it takes fright comes the wrong way. */
+/** A boar or bear this close when it takes fright comes the wrong way. */
 const CHARGE_REACH = 58;
 
 /* ------------------------------------------------------------------ */
@@ -187,7 +212,7 @@ interface NewBand {
 }
 
 function scatter(at: BandPoint, i: number, species: QuarrySpecies, open: NewBand["open"], random: () => number): BandPoint {
-  const room = species === "rabbit" ? 18 : 24;
+  const room = SMALL.has(species) ? 18 : 24;
   for (let tries = 0; tries < 12; tries++) {
     const angle = (i / 4 + random() * 0.2) * Math.PI * 2;
     const d = i === 0 ? random() * 5 : room * (0.9 + random() * 0.7);
@@ -303,7 +328,7 @@ function putUp(band: Band, around: BandSurroundings, random: () => number, event
   const next = band.spots[band.moved + 1];
   band.phase = "running";
   const nearest = band.animals.filter((a) => !a.young).reduce((a, b) => (dist(a, around.farmer) <= dist(b, around.farmer) ? a : b));
-  const charge = band.species === "boar" && dist(nearest, around.farmer) < CHARGE_REACH;
+  const charge = CHARGERS.has(band.species) && dist(nearest, around.farmer) < CHARGE_REACH;
   band.runUntil = around.now + (next && !charge ? 9_000 : 2_600);
   for (const a of band.animals) {
     a.act = "run";
@@ -432,13 +457,18 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
 /* Settling to shoot                                                   */
 /* ------------------------------------------------------------------ */
 
-/** The nearest grown animal he could draw on from here, or null. */
-export function drawable(band: Band, farmer: BandPoint, weapon: HuntingWeapon, hidden: BandSurroundings["hidden"]): BandAnimal | null {
+/** How far off he can still make one out well enough to shoot at it. */
+export const SIGHT_REACH = PICKED_OUT + 70;
+
+/**
+ * The one he would raise the rifle on: the nearest he can see, young or grown.
+ * Nothing tells him to. Which one to take, and whether to, is his business.
+ */
+export function inSight(band: Band, farmer: BandPoint, hidden: BandSurroundings["hidden"]): BandAnimal | null {
   if (band.phase !== "feeding") return null;
   let best: BandAnimal | null = null;
-  let closest = BOW_REACH[weapon];
+  let closest = SIGHT_REACH;
   for (const a of band.animals) {
-    if (a.young) continue;
     const d = dist(a, farmer);
     if (d <= closest && !hidden(a, farmer)) {
       best = a;
@@ -454,7 +484,7 @@ export function drawable(band: Band, farmer: BandPoint, weapon: HuntingWeapon, h
  * in the shot (./hunt-shot.ts) and is part of the verdict.
  */
 export function stalkScore(band: Band, animal: BandAnimal, farmer: BandPoint, weapon: HuntingWeapon): number {
-  const reach = BOW_REACH[weapon];
-  const close = clamp(1 - (dist(animal, farmer) - 36) / (reach - 36), 0, 1);
+  const reach = RIFLE_REACH[weapon];
+  const close = clamp(1 - (dist(animal, farmer) - 40) / (reach - 40), 0, 1);
   return Math.round(clamp(48 + 52 * close - 26 * animal.alarm - 24 * band.peak - 14 * band.moved, 0, 100));
 }

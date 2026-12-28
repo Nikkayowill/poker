@@ -14,6 +14,7 @@ export function StackAcresUseKey({
   label,
   word,
   icon,
+  glyph,
   idle,
   hidden,
 }: {
@@ -22,6 +23,8 @@ export function StackAcresUseKey({
   label: string;
   word: string;
   icon: SmartIcon | null;
+  /** A picture of its own, where no smart action's fits. */
+  glyph?: React.ReactNode;
   idle: boolean;
   hidden?: boolean;
 }) {
@@ -127,6 +130,7 @@ export function StackAcresUseKey({
       onBlur={abort}
     >
       {icon && <StackAcresMuiIcon name={icon} />}
+      {glyph}
       {word && <span className="sa-use-word">{word}</span>}
     </button>
   );

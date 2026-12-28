@@ -1,0 +1,39 @@
+/** What the hunt says once a bullet has landed (./hunt-shot.ts). Kept apart so the page need not load the sprites. */
+
+import type { Part } from "./hunt-anatomy";
+
+export type Miss = "high" | "low" | "ahead" | "behind";
+
+/** Why a hit was the wrong thing to have done. */
+export type ShotFoul = "young" | "wounded";
+
+export const MISS_WORDS: Readonly<Record<Miss, string>> = {
+  high: "Over its back.",
+  low: "Under it. Hold higher at range.",
+  ahead: "In front of it.",
+  behind: "Behind it. Lead it a little.",
+};
+
+export const PART_WORDS: Readonly<Record<Part, string>> = {
+  heart: "Through the heart.",
+  lungs: "Through the lungs.",
+  spine: "Through the spine.",
+  liver: "In the liver.",
+  gut: "In the gut.",
+  shoulder: "In the shoulder.",
+  haunch: "In the haunch.",
+  leg: "In the leg.",
+  head: "In the head and neck.",
+  tail: "Through the tail.",
+};
+
+export const FOUL_WORDS: Readonly<Record<ShotFoul, string>> = {
+  young: "That was a young one.",
+  wounded: "It ran off hurt.",
+};
+
+/** The hunt's one number: the approach and the shot, the shot counting for more. */
+export function huntScore(stalk: number, shot: number): number {
+  const held = (v: number) => Math.max(0, Math.min(100, v));
+  return Math.round(held(stalk) * 0.4 + held(shot) * 0.6);
+}

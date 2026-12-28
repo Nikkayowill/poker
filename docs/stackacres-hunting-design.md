@@ -1,69 +1,143 @@
 # The hunt
 
-Kayo asked for hunting to be rebuilt on 27 December 2026: organic, intuitive, and a full scoped mini game beside the cooking ones. This is how it plays, who decides what, and what it costs.
+Kayo asked for this on 27 December 2026, after playing the first scoped-down rebuild (#965): the pulsing and the
+messages over and over were awful, and hunting should be realistic and organic, with a scope you aim and shoot and a
+little of StackDead in the shooting. This replaces that build.
 
-It replaces the old hunt, where one animal stood in a ring that shrank and a tap in the green was the whole of it.
+## Research
 
-## How it plays
+| Seen in | What it does | What StackAcres takes |
+|---|---|---|
+| [theHunter: Call of the Wild](https://pcgamer.com/the-hunter-call-of-the-wild-review), [also](https://gamingtrend.com/feature/reviews/its-hunting-seasoned-thehunter-call-of-the-wild-review) | Long quiet stalks. Wind, range and where the bullet lands matter more than reflexes | Patience is the skill. Wind, range and the vitals are the whole shot |
+| [Red Dead Redemption 2](https://redbull.com/us-en/red-dead-redemption-2-hunting), [also](https://www.gamesradar.com/uk/red-dead-redemption-2-hunting-tips/) | Watch first, pick the animal, then one careful shot | The clearing is seen with your own eyes before the scope comes up |
+| [Sniper scope sway](https://www.tvtropes.org/pmwiki/pmwiki.php/Main/SniperScopeSway), [wobble aiming](https://giantbomb.com/wiki/Concepts/Wobble_aiming) | The sight drifts, and holding a breath steadies it for a moment | Hold breath, with a limit that punishes holding too long |
+| [Mobile shooters](https://www.gamedeveloper.com/business/ux-deep-dive-painful-reality-of-building-fps-experiences-on-mobile-part-2), [Hunting Clash](https://m-s-y.com/en/app/review/hunting-clash/) | Landscape, one thumb aims, big separate buttons to scope and fire | Drag to aim, Fire and Hold Breath under each thumb |
 
-A hunt starts where it always did: the brush in the Deep Woods, or **Track game** in the Far Field. It has three parts, and one line of help at the top says what to do in each.
+Two rules came out of it, both Kayo's:
 
-**1. Follow the trail.** Prints wind off through the trees. More of them show as he follows. The animals stay out of sight until he is close.
+- **The woods say things, the screen does not.** An animal's head, the leaves on the wind and the sound of a snort carry
+  what a line of text used to.
+- **Nothing is scripted.** The game never says "now". The player decides when they are set up, and whether to shoot at
+  all. A clean shot is rewarded. A bad kill costs.
 
-**2. Stalk.** Deer, boar and rabbits live in small bands with young ones among them. One rule carries it: *move while their heads are down, freeze when one looks up.* Then it gets richer.
+## What is playable
 
-- He drops to a creep by himself near them. A ring from each footfall shows how far it can be heard.
-- Leaves blow across the screen. That is the wind, and it carries his scent.
-- Trees hide him. Rain covers his noise. Night shortens their sight.
-- Deer see best, rabbits hear best, boar smell best.
-- Put up, they run once, leave deep prints and settle further on. The second time they are gone.
-- A boar put up too close charges past him first.
+A hunt starts where it did: the brush in the Deep Woods, or **Track game** in the Far Field.
 
-**3. The shot.** The first one in reach gets an arrowhead over it. He can shoot from there, or creep nearer for a bigger, calmer target and a better score. Tapping it opens the close-up: hold to draw, drag to aim, let go. The aim breathes, tired arms shake, wind pushes the arrow and a walking animal needs leading. There are two arrows. A miss startles it, and it gives him one more chance.
+**Trail and stalk.** Prints lead off through the trees. Move while heads are down and freeze when one looks up. Nothing
+floats over the animals and nothing is written on the screen.
 
-Then the score, in the kitchen's words: Stalk %, Shot % and **Perfect**, **Well done**, **Not bad** or **It'll do**.
+**The rifle** is up to you, at any moment of the stalk: the Rifle key on a phone, the Use key on desktop, or a tap or
+click on the animal you want. The key takes the nearest one you can see, young or grown. Nearer and calmer is an easier
+shot; from far off the range is long and the bullet drops.
 
-**Practice the shot** is free, as often as wanted, from the Far Field's hunting guide and the Supply Store. **Easy aim** gives a bigger mark and no prime cut, as before.
+**The wide view.** The clearing as he sees it, rifle low. Range and wind sit at the top. **Lower** steps back out: off
+the scope first, then back to the stalk. Until a shot is fired, backing out costs nothing.
 
-## What it never does
+**The scope.** Raise it and the picture narrows to the glass.
 
-- No animal is wounded. An arrow is clean or it misses.
-- A young one can't be taken. The bow never offers it.
-- No blood.
+- It wanders as he breathes. Holding a breath steadies it for a few seconds, then it shakes worse than before.
+- Past 100 yards the bullet drops. The marks under the crosshair are where to hold at 150 and 200.
+- The wind carries the bullet. The chevrons by the range say which way and how hard.
+- A walking animal has to be led.
+- One miss says why in a few words. The animal bounds off, stops to listen and gives one more shot.
 
-## Rules that did not change
+**Controls.** Phone: drag to aim, then Fire, Hold Breath and Lower. Desktop: move the mouse to aim, left click to fire,
+right click to lower, Shift to hold breath. The Use key raises and fires, and the arrow keys aim.
 
-Energy per hunt, Hunting Tags and their price, yields, prime cuts, pelts, Hunting XP and the longbow's level are all as they were. No Gold moves in a hunt. One hunt still brings home one animal at most.
+A clean shot drops the animal, he lowers the rifle to look, and then the score comes up.
 
-One thing did change: without a tag the trail is always a rabbit's. Before, he could find a deer, pay nothing and be told he couldn't take it.
+**Practice the shot** is free, from the Far Field's hunting guide and the Supply Store. It is the only place a mark is
+drawn on the animal, along with **Easy aim**.
 
-Deer are likelier in the first and last light, boar at night.
+## Good shots and bad ones
+
+The bullet is tested against the pixels of the frame that is on screen when it arrives, so what looks like a gap between
+the legs is one. What it goes into is decided by where it is on the body.
+
+| Where the bullet goes | What happens |
+|---|---|
+| Heart, low behind the front leg | Prime cut and a little more XP |
+| Lungs, round the heart | Meat, pelt and XP |
+| Spine, along the top of the back | Meat, pelt and XP, at a lower score |
+| Liver, gut, shoulder, haunch, leg, head, neck or tail | A bad shot. It runs off hurt |
+| Any hit on a fawn, calf, cub, piglet or kit | A bad shot |
+| Past it | A miss. One more round at an animal that is now listening |
+
+A bad shot brings home nothing and earns no XP. For big game the Hunting Tag is spent, and the woods go quiet for five
+minutes instead of one. The score card shows the animal as it stood, a mark where the bullet went in and what it struck.
+No blood is drawn.
+
+`lib/stackacres/hunt-anatomy.ts` holds the organs. `lib/stackacres/hunt-sprites.ts` holds the silhouettes, and the
+packer writes it from the art, so a redrawn animal brings its own hit shape.
+
+## The animals
+
+| Animal | Tag | Rifle | Meat | Pelt | About most |
+|---|---|---|---|---|---|
+| Rabbit | No | Either | 1 | 0 | Day |
+| Squirrel | No | Either | 1 | 0 | Day |
+| Turkey | No | Either | 1 | 0 | Day |
+| Pheasant | No | Either | 1 | 0 | First and last light |
+| Raccoon | No | Either | 1 | 0 | Night |
+| Fox | No | Either | 0 | 1 | First and last light |
+| Coyote | No | Either | 0 | 1 | Night |
+| Deer | Yes | Either | 3 | 1 | First and last light |
+| Boar | Yes | Longbow | 5 | 1 | Night |
+| Elk | Yes | Longbow | 5 | 1 | First and last light |
+| Bear | Yes | Longbow | 4 | 2 | Day |
+
+Deer, boar, elk, bear and rabbits travel with young. A boar or a bear put up from too close comes at him.
+
+## How it ties into the farm
+
+Energy per hunt, Hunting Tags and their price, prime cuts and the level that opens the second rifle are all as they were,
+and there are no new items. No Gold enters or leaves in a hunt. Game meat and pelts go where they went before.
+
+Two things change what comes home. A tag can be lost to a bad shot. A fox or coyote brings a pelt, which sells for a
+little more than the one meat a rabbit does, so an average hunt with no tag is worth about a tenth more than before. No
+tagged animal is worth more than a boar.
+
+The better rifle is the old longbow unlock under the hood (`longbow`): flatter, steadier in wind, longer reach, and the
+only one that hunts boar.
 
 ## Who decides
 
 - `start-hunt`: the server picks the animal and a seed, and spends the energy.
 - `lib/stackacres/hunt-band.ts` moves the band in the browser. It only decides how near and how calm the animal is.
-- `lib/stackacres/hunt-shot.ts` is the whole shot as plain arithmetic on the seed. The browser plays it. `take-shot` sends when each arrow was drawn, when it was loosed and where it pointed, and **the server plays the same shot again** to decide.
-- The stalk score comes from the browser, so it is held between 0 and 100 and can only make the target bigger or smaller. A cheat gets the largest honest target and still has to hit it.
+- `lib/stackacres/hunt-shot.ts` is the whole shot as arithmetic on the seed. The browser plays it. `take-shot` sends when
+  breath was held, when the trigger went, where the rifle pointed and whether it was a young one, and **the server plays
+  the same shot again**.
+- The stalk score comes from the browser, so it is held between 0 and 100 and only changes the range.
 
-A hunt in progress keeps the shape it had in the save, so there is no migration.
+The action keeps its old shape, so there is no migration.
 
-## Tuning
+## Art and sound
 
-All of it sits at the top of `hunt-band.ts` and `hunt-shot.ts`. A simulated hunter on the two real maps gives these, 40 hunts each. "Careful" stops the moment a head comes up. "Careless" never stops.
+Eighteen kinds of animal drawing, the trees, undergrowth and rifle were generated with Higgsfield and cut into pixel sprites by
+`art/stackacres-td/hunting/pack.py`. The map and the scope use the same animals. The shots and the bolt are StackDead's
+CC0 samples.
 
-| | Careful gets a shot | Careless gets a shot | Typical stalk |
-|---|---|---|---|
-| Deer | 37 to 40 in 40 | 14 to 15 in 40 | 11 to 13 s |
-| Boar | 38 to 39 in 40 | 11 to 22 in 40 | 12 to 18 s |
-| Rabbit | 40 in 40 | 9 to 18 in 40 | 12 to 19 s |
+On the map an animal going up or down is drawn from the front or the back. Those come from one standing drawing of each,
+and `pack.py` makes the steps by drawing up one side's legs and then the other's. The scope stays side on, since the
+animals there only cross left and right.
 
-A person reacts later than the simulation does, so real numbers will be lower and the stalk longer. Kayo's hands are the real test.
+## Next, to prototype
 
-## Drawing
+None of these is built.
 
-Every animal is drawn by code from a small skeleton (`quarry-rig.ts`), in the farm's own outline and colors. The map bakes the poses once into a sheet, and the close-up draws the same skeleton large. There are no new image files.
+- Animals known by sight: a buck with a torn ear that comes back.
+- A hunting log beside the Fish Log, with size and best shot.
+- Woods that grow wary when hunted too often.
+- Calls, scent and blinds bought or crafted on the farm.
 
-## Not built yet
+The first three are in the [roadmap](stackacres-living-world-roadmap.md).
 
-Animals you come to know by sight, a journal, and pressure on woods that are hunted too often. They are in the [roadmap](stackacres-living-world-roadmap.md).
+## Watch in playtests
+
+- Does a first-time player find the rifle without being told?
+- Is a bad shot understood, and does five quiet minutes feel fair?
+- Do they work out holding high for range and into the wind from the marks and the miss words?
+- Is the scope's wander fair on a small phone?
+- Does a hunt take long enough to feel like a hunt, and short enough to do again?
+- Real phone: frame rate, thumb reach and the rifle's sound.

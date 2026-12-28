@@ -92,7 +92,7 @@ export type Action =
   ))
   | { action: "buy-hunting-tag" }
   | { action: "start-hunt"; assist: boolean }
-  | { action: "take-shot"; attemptId: string; stalk: number; arrows: Arrow[] }
+  | { action: "take-shot"; attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: Arrow[] }
   | { action: "abandon-hunt" }
   | { action: "bag-quarry" }
   | { action: "chop-tree"; nodeId: string }

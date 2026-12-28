@@ -16,13 +16,8 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
 - [ ] **Vercel Firewall rate-limit rule on `/api/*`:** these block at the edge
   before an invocation is billed. The per-route numbers further down are a
   good start. Keep Attack Challenge Mode handy for an active flood.
-- [ ] **Upstash:** confirm `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`
-  exist in Vercel Production (`vercel env ls production`). The marketplace
-  integration may name them `KV_REST_API_*` instead, which the app doesn't
-  read. Without them the limiter is per-instance and resets on cold start.
-- [ ] **`SESSION_SECRET`:** confirm it is set in Vercel production (32+ random
-  bytes). Without it any made-up UUID cookie is accepted, and a few GET routes
-  create a profile row for it.
+- [x] **Upstash and `SESSION_SECRET`** are set in Vercel Production
+  (checked 2026-12-28).
 - [ ] **Supabase:** keep the spend cap on (Billing, Cost Control) and set
   usage alerts.
 - [ ] **Sentry:** turn on Spike Protection and a per-DSN rate limit. The DSN
@@ -31,14 +26,6 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
 - [ ] **MFA** on Vercel, Supabase, Stripe, Sentry and GitHub.
 
 ## Required before calling production hardened
-
-- [ ] **Deploy this security changeset and apply migration
-  `20260809044511_harden_public_function_privileges.sql`.** Confirm the
-  production migration ledger includes every repository migration, especially
-  friends/table invites, Gold RPCs, arcade rounds, rewarded grants,
-  progression, and this privilege migration. The new migration removes public
-  schema creation and ambient RPC execution; it protects nothing until it is
-  applied to the live database.
 
 - [ ] **Run Supabase's Security and Performance Advisors after the migration.**
   Resolve every high/critical finding, then run both advisors again. Confirm
@@ -126,11 +113,10 @@ need the owner:
   key, the webhook secret and Supabase and Vercel tokens. Keep live keys out of
   local files, delete the unused OpenAI, OpenRouter and Groq keys, and rotate
   anything that has left the machine.
-- [ ] **Confirm in Vercel Production:** `SESSION_SECRET`, `CRON_SECRET`, and the
-  two Upstash variables are set. Without `SESSION_SECRET` any made-up UUID
-  cookie is accepted; without Upstash the rate limits are per instance.
 - [ ] **Supabase Auth (free on every plan):** turn on email confirmation and
-  CAPTCHA protection so sign-ups can't skip the Turnstile widget.
+  CAPTCHA protection so sign-ups can't skip the Turnstile widget. Both were off on
+  2026-12-28. Set `NEXT_PUBLIC_TURNSTILE_SITE_KEY` in Vercel first, or sign-ins
+  will fail.
 - [ ] **Stripe webhook events:** the live endpoint must include
   `charge.refunded`, `charge.dispute.created` and `charge.dispute.closed`. Gold
   purchases are now taken back on a refund or lost dispute, not just StackAcres.

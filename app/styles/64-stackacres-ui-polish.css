@@ -603,6 +603,10 @@
 @media (max-height: 420px) {
   .sa-house-card .sa-store-panel { padding-top: 6px; }
   .sa-house-card .sa-kitchen-note { margin: 0 0 4px; }
+  /* The one-line welcome goes on a short phone, so the first dish's Bake button shows without scrolling. */
+  .sa-house-card .sa-kitchen > .sa-sheet-note { display: none; }
+  /* Cards keep their own height, so the oven's "take it out" button sits under its timer, not under the fold. */
+  .sa-house-card .sa-kitchen-grid { align-items: start; }
   .sa-house-card .sa-kitchen-card { gap: 2px; padding-block: 5px 8px; }
   .sa-house-card .sa-kitchen-card > p { margin-block: 0 2px; }
   .sa-house-card .sa-build-cost { gap: 2px 8px; }

@@ -70,3 +70,9 @@ export function missingLine(ingredient: RecipeIngredient): string | null {
   // Flour is the one ingredient that is neither grown, caught nor cooked, so say where it comes from.
   return ingredient.item === "flour" ? `${need}. Grind Wheat in the Workshop` : need;
 }
+
+/** The same dishes, with the ones every ingredient is on hand for moved to the front. */
+export function cookableFirst(recipes: readonly RecipeId[], inventory: StackAcresInventory): RecipeId[] {
+  const ready = (recipe: RecipeId) => recipeIngredients(recipe, inventory).every((ingredient) => ingredient.missing === 0);
+  return [...recipes].sort((a, b) => Number(ready(b)) - Number(ready(a)));
+}

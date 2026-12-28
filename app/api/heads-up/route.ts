@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { STAKES_TIERS } from "@/lib/game/tiers";
 import {
@@ -9,9 +9,8 @@ import {
   toHeadsUpErrorResponse,
 } from "@/lib/server/heads-up-service";
 import { ensureProfile } from "@/lib/server/profile-store";
-import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { refuseStakedEntry } from "@/lib/server/staked-entry";
+import { refuse, sessionRoute } from "@/lib/server/session-route";
 
 export const runtime = "nodejs";
 
@@ -26,47 +25,33 @@ const inviteSchema = z.object({
 });
 const bodySchema = z.discriminatedUnion("action", [quickPlaySchema, inviteSchema]);
 
-export async function GET(request: NextRequest) {
-  const limited = await enforceRateLimit(request, "heads-up:read", 120, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+export const GET = sessionRoute(
+  "heads-up:read",
+  120,
+  toHeadsUpErrorResponse,
+  async (request, token) => {
     const mine = await readMyHeadsUpTable(token);
     const invites = mine.table ? [] : await readPendingHeadsUpInviteFor((await ensureProfile(token)).id);
-    return withRequestSessionCookie(
-      request,
-      NextResponse.json({ table: mine.table, invites, profile: mine.profile }),
-      token,
-    );
-  } catch (error) {
-    return withRequestSessionCookie(request, toHeadsUpErrorResponse(error), token);
-  }
-}
+    return NextResponse.json({ table: mine.table, invites, profile: mine.profile });
+  },
+);
 
-export async function POST(request: NextRequest) {
-  // Every accepted call here escrows Gold, same posture as cribbage:open.
-  const limited = await enforceRateLimit(request, "heads-up:open", 30, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+// Every accepted call here escrows Gold, same posture as cribbage:open.
+export const POST = sessionRoute(
+  "heads-up:open",
+  30,
+  toHeadsUpErrorResponse,
+  async (request, token) => {
     const refused = await refuseStakedEntry(token);
-    if (refused) return withRequestSessionCookie(request, refused, token);
+    if (refused) return refused;
     const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Choose a stakes tier to play heads-up." }, { status: 400 }),
-        token,
-      );
+      return refuse("Choose a stakes tier to play heads-up.", 400);
     }
 
     const result = parsed.data.action === "quick-play"
       ? await openHeadsUpQuickPlay(token, parsed.data.tier)
       : await openHeadsUpInvite(token, parsed.data.tier, parsed.data.friendProfileId);
-    return withRequestSessionCookie(request, NextResponse.json(result), token);
-  } catch (error) {
-    return withRequestSessionCookie(request, toHeadsUpErrorResponse(error), token);
-  }
-}
+    return NextResponse.json(result);
+  },
+);

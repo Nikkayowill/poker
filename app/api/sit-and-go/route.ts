@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { STAKES_TIERS } from "@/lib/game/tiers";
 import {
@@ -6,9 +6,8 @@ import {
   readSitAndGoLobby,
   toSitAndGoErrorResponse,
 } from "@/lib/server/sit-and-go-service";
-import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
 import { refuseStakedEntry } from "@/lib/server/staked-entry";
+import { refuse, sessionRoute } from "@/lib/server/session-route";
 
 export const runtime = "nodejs";
 
@@ -16,40 +15,30 @@ const openSchema = z.object({
   tier: z.enum(STAKES_TIERS),
 });
 
-export async function GET(request: NextRequest) {
-  const limited = await enforceRateLimit(request, "sit-and-go:read", 120, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+export const GET = sessionRoute(
+  "sit-and-go:read",
+  120,
+  toSitAndGoErrorResponse,
+  async (request, token) => {
     const lobby = await readSitAndGoLobby(token);
-    return withRequestSessionCookie(request, NextResponse.json(lobby), token);
-  } catch (error) {
-    return withRequestSessionCookie(request, toSitAndGoErrorResponse(error), token);
-  }
-}
+    return NextResponse.json(lobby);
+  },
+);
 
-export async function POST(request: NextRequest) {
-  // Every accepted call here escrows Gold, same posture as cribbage:open.
-  const limited = await enforceRateLimit(request, "sit-and-go:open", 30, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+// Every accepted call here escrows Gold, same posture as cribbage:open.
+export const POST = sessionRoute(
+  "sit-and-go:open",
+  30,
+  toSitAndGoErrorResponse,
+  async (request, token) => {
     const parsed = openSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Choose a real stakes tier to open a table." }, { status: 400 }),
-        token,
-      );
+      return refuse("Choose a real stakes tier to open a table.", 400);
     }
     const refused = await refuseStakedEntry(token);
-    if (refused) return withRequestSessionCookie(request, refused, token);
+    if (refused) return refused;
 
     const result = await openSitAndGoTable(token, parsed.data.tier);
-    return withRequestSessionCookie(request, NextResponse.json(result), token);
-  } catch (error) {
-    return withRequestSessionCookie(request, toSitAndGoErrorResponse(error), token);
-  }
-}
+    return NextResponse.json(result);
+  },
+);

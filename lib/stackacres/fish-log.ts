@@ -7,7 +7,7 @@
 
 import { fishSizeShare, FISH_SPECIES, isFishSpecies, type FishSpecies } from "./fishing";
 
-interface FishLogEntry {
+export interface FishLogEntry {
   readonly caught: number;
   /** The longest one, in millimetres. */
   readonly best: number;

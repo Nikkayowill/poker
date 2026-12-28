@@ -6,6 +6,7 @@ import { acreGate } from "@/lib/stackacres/acres";
 import type { SentAction } from "@/lib/stackacres/sent-actions";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { BeltTool } from "@/lib/stackacres/toolbelt";
+import type { GiftOutcome, KeepsakeId, NpcId } from "@/lib/stackacres/friendship";
 
 export function settleable(): { promise: Promise<void>; settle: () => void } {
   let settle = () => {};
@@ -46,3 +47,13 @@ export interface Replay {
 export function locksClicks(tool: BeltTool): boolean {
   return tool !== "hand" && tool !== "seeds";
 }
+
+/** What a townsperson's gift card is showing: the greeting, or how a gift went. */
+export type GiftDialogueState =
+  | { phase: "greeting"; npc: NpcId; line: string }
+  | {
+      phase: "result";
+      npc: NpcId;
+      outcome: GiftOutcome | "insufficient-item";
+      grantedKeepsake: KeepsakeId | null;
+    };

@@ -39,7 +39,6 @@ import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
 import { useFinePointer, useLandscape, useTabletWidth } from "@/components/use-media-query";
 import { rotatePrompt } from "@/lib/stackacres/rotate-prompt";
 import { useLandscapeLock } from "./use-landscape-lock";
-import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
 import { useFarmSite } from "@/components/shell/use-farm-site";
 import {
@@ -57,9 +56,7 @@ import {
   collectSound,
   expandSound,
   feedSound,
-  tendSound,
   forageSound,
-  goldSound,
   journalSound,
   mapSound,
   panelSound,
@@ -74,7 +71,6 @@ import {
   STACKACRES_CATALOGUE,
   STACKACRES_CROPS,
   STACKACRES_LIVESTOCK,
-  isStackAcresCrop,
   isLivestock,
   type SeedStock,
   type StackAcresCrop,
@@ -82,7 +78,7 @@ import {
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
 import { buyOptionsForZone, lockedLivestock, type BuyOption } from "@/lib/stackacres/district-panel";
-import { HOME_SECTOR, isSectorUnlocked, sectorLabel, type SectorId } from "@/lib/stackacres/sectors";
+import { HOME_SECTOR, isSectorUnlocked, type SectorId } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepDay, upkeepState, type StackAcresUpkeepState } from "@/lib/stackacres/upkeep";
 import { withLocalClockUnit, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { findCascadeTargets } from "@/lib/stackacres/harvest-cascade";
@@ -101,14 +97,11 @@ import type { MachineKind } from "@/lib/stackacres/machines";
 import type { RecipeId } from "@/lib/stackacres/recipes";
 import {
   FRIENDSHIP_NPCS,
-  KEEPSAKE_CATALOGUE,
   NPC_GIFT_CATALOGUE,
   freshFriendship,
   friendshipView,
-  type GiftOutcome,
   isGiftableItem,
   isNpcId,
-  type KeepsakeId,
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
@@ -117,21 +110,17 @@ import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib
 import { HousingSheet } from "./HousingSheet";
 import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
-import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
+import { drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
-import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
-import { FISHING_BAIT_ITEM, castTier, isFishingNight, rollBite, type Bite } from "@/lib/stackacres/fishing";
-import { depthTip } from "@/lib/stackacres/fishing-feedback";
-import { scoreCatch, startFishingRun } from "@/lib/stackacres/fishing-score";
+import { type MachineItemId } from "@/lib/stackacres/machine-items";
+import { FISHING_BAIT_ITEM, type Bite } from "@/lib/stackacres/fishing";
+import { startFishingRun } from "@/lib/stackacres/fishing-score";
 import { useFishingBook } from "./use-fishing-book";
-import { HEIRLOOM_UNLOCK, LEGENDS, LEGEND_UNLOCK, onFeedingSpot, recordOuting, recordTag, waterCount } from "@/lib/stackacres/fishing-trips";
-import { EMPTY_FISH_LOG, kindsCaught, type FishLog } from "@/lib/stackacres/fish-log";
+import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
 import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";
 import {
   NO_SKILL_XP,
   levelForXp,
-  levelUpLine,
-  levelUpsBetween,
   mergeSkillXp,
   type SkillXp,
 } from "@/lib/stackacres/skills";
@@ -145,15 +134,8 @@ import {
 import { useHuntGame } from "./hunt-game";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
-import { swingFloatText } from "@/lib/stackacres/swing-preview";
-import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-queue";
 import { forageEnergyGain, type ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import {
-  ACTION_BATCH_WINDOW_MS,
-  actionForUnits,
-  batchWindowRemainingMs,
-  coalesceActionTap,
-  reopenActionBatch,
   type ActionBatchWindow,
   type BatchableAction,
 } from "@/lib/stackacres/action-batch";
@@ -169,7 +151,7 @@ import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
-import { COAT_WORDS, KIND_WORDS, coatOf, isKeptAnimal, type HerdBook } from "@/lib/stackacres/bloodlines";
+import { type HerdBook } from "@/lib/stackacres/bloodlines";
 import { StackAcresLeaveFarm } from "./stackacres-leave-farm";
 import { StackAcresMenuSettings } from "./stackacres-menu-settings";
 import { useFarmSound } from "./stackacres-music-toggle";
@@ -185,13 +167,13 @@ import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { actionToSend, canResend, type SentAction } from "@/lib/stackacres/sent-actions";
+import { type SentAction } from "@/lib/stackacres/sent-actions";
 import { firstDaysChecklist, firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import type { FarmBoardView } from "@/lib/stackacres/farm-board";
 import { StackAcresMapSheet } from "./stackacres-map-sheet";
-import type { CastOut, StackAcresWorldApi, TapPoint } from "./world-contract";
+import type { StackAcresWorldApi, TapPoint } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
 import { nextSeed } from "@/lib/stackacres/smart-action";
@@ -211,8 +193,6 @@ import {
   ENERGY_MAX,
   ENERGY_REGEN_CAP,
   ENERGY_START,
-  FISHING_CAST_ENERGY,
-  TOO_TIRED_TO_FISH,
   HUNTING_STALK_ENERGY,
   TOO_TIRED_TO_HUNT,
   energyAt,
@@ -249,7 +229,6 @@ import { useStackAcresMusic } from "./use-stackacres-music";
 import { StackAcresTopdownWorld } from "../stackacres-td/topdown-world";
 import {
   STACKACRES_STARTING_TIER,
-  stackacresToolTierDef,
   type StackAcresToolTier,
 } from "@/lib/stackacres/equipment";
 import {
@@ -257,12 +236,10 @@ import {
   STACKACRES_STARTING_CUTTER,
   heldStackAcresCutter,
   isStackAcresCutter,
-  stackacresCutterDef,
   type StackAcresCutter,
 } from "@/lib/stackacres/cutters";
 import { isUnbuiltCutter } from "@/lib/stackacres/unbuilt";
 import {
-  STACKACRES_EQUIPMENT_DEFS,
   canRowLength,
   hoeRowLength,
   type StackAcresEquipment,
@@ -272,25 +249,18 @@ import {
   HIRED_HAND_CHORES_EVERY_MS,
   HIRED_HAND_DAILY_WAGE,
   HIRED_HAND_NAME,
-  HIRED_HAND_QUIT,
   type HiredHandView,
 } from "@/lib/stackacres/hired-hand";
 import {
   type StackAcresShopProgress,
 } from "@/lib/stackacres/shop-locks";
-import { type Action, intentOf, newIntentKey, purchaseCueText, unitsBeingCollected } from "@/lib/stackacres/farm-actions";
+import { type Action } from "@/lib/stackacres/farm-actions";
 import {
-  createsStackAcresUnit,
   isOptimisticUnitId,
-  predictLandSwing,
-  predictStackAcresAction,
-  predictedStoneSwing,
-  predictedTreeSwing,
   unitIdsIn,
   withResolvedUnitIds,
   type FarmPredictContext,
 } from "@/lib/stackacres/optimistic-actions";
-import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import { builtSquares, type FarmGround } from "@/lib/stackacres/building-ground";
 import { useEmpireBuild } from "./empire-build";
@@ -302,7 +272,7 @@ import { type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
 import { acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
-import { rentalsReturnedLine, stackacresStockNoun } from "@/lib/stackacres/catalogue";
+import { stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { unitName } from "@/lib/stackacres/barn";
 import { calendar, regions } from "@/lib/stackacres/regional";
@@ -320,8 +290,6 @@ import { isSpeaker, readMs } from "@/lib/stackacres/speech";
 import { nameOfPerson } from "@/lib/stackacres-td/landmark-names";
 import {
   GuessClaims,
-  guessClaims,
-  isClaimOnUnit,
   layFarmField,
   type ClaimKey,
   type FarmFields,
@@ -333,8 +301,10 @@ import { RayShop } from "./ray-shop";
 import { SeedSellerSheet } from "./seed-seller-sheet";
 import { type FarmProcessing, type StackAcresResponse, cacheStackAcresView, farmFieldsOf, readCachedStackAcresView } from "./farm-response";
 import { useStoredPreference } from "@/components/use-stored-preference";
-import { BATCH_FLUSH_ATTEMPTS, BITE_PATIENCE_MS, DEFAULT_RETRY_AFTER_SECONDS, REFUSAL_REPEAT_MS, type Replay, settleable } from "./farm-screen-shared";
+import { type GiftDialogueState } from "./farm-screen-shared";
 import { useFieldWork } from "./use-field-work";
+import { useFishingCatch } from "./use-fishing-catch";
+import { useFarmActions } from "./use-farm-actions";
 
 /** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 const PROVISIONAL_WAIT_PASSES = 3;
@@ -520,14 +490,6 @@ function StackAcresFarmScreen({
     });
     return initial;
   });
-  type GiftDialogueState =
-    | { phase: "greeting"; npc: NpcId; line: string }
-    | {
-        phase: "result";
-        npc: NpcId;
-        outcome: GiftOutcome | "insufficient-item";
-        grantedKeepsake: KeepsakeId | null;
-      };
   const [giftDialogue, setGiftDialogue] = useState<GiftDialogueState | null>(null);
   const [farmBoard, setFarmBoard] = useState<FarmBoardView | null>(null);
   const [supplyBus, setSupplyBus] = useState<StackAcresSupplyBusView | null>(null);
@@ -1385,528 +1347,7 @@ function StackAcresFarmScreen({
     const timer = window.setInterval(() => setNowMs(serverNow()), 1000);
     return () => window.clearInterval(timer);
   }, [anyWorking]);
-
-  /** Answers what became of the action, for callers with something of their own to undo. */
-  const performAction = useCallback(
-    async (requested: Action, options?: { after?: Promise<unknown>; replay?: Replay }): Promise<ContractActionResult> => {
-      if (offline || (typeof navigator !== "undefined" && !navigator.onLine)) {
-        const message = "You are offline. Reconnect to save farm actions.";
-        // The banner already says so. A red message on top of it covered the banner; a nudge shows the press was felt.
-        if (mounted.current) {
-          if (offline) setOfflineNudge((count) => count + 1);
-          else setError(message);
-        }
-        return { ok: false, message };
-      }
-      // Everything the press changes on screen happens before the first await; only the request waits for a sowing or
-      // a bed still in the air.
-      const provisional = unitIdsIn(requested).some(isOptimisticUnitId);
-      // Swings at one target queue rather than drop (lib/stackacres/swing-queue.ts).
-      const swingTarget = options?.replay ? null : queuedSwingTarget(requested);
-      const swingAhead = swingTarget ? swingTails.current.get(swingTarget) : undefined;
-      const waits = provisional || options?.after !== undefined || swingAhead !== undefined;
-      // Any other second press at something already being asked about is a duplicate.
-      const pressIntent = options?.replay
-        ? options.replay.intent
-        : swingTarget ? queuedSwingIntent(swingTarget, ++swingSeq.current) : intentOf(requested);
-      if (inFlight.current.has(pressIntent)) {
-        return { ok: false, message: "That is already on its way." };
-      }
-      setError(null);
-      // Where this tap was. By the time a harvest is answered the player may be on the next bed.
-      const pickedAt = tapAnchor.current;
-      // Assume the server says yes. The guess is held until this action lets go in `finally`, which also undoes it on
-      // a refusal.
-      const guessedFrom = buildPredictContext();
-      const patch = predictStackAcresAction(requested, guessedFrom);
-      const optimisticApplied = patch !== null;
-      if (swingAhead && !patch) {
-        tapAnchor.current = null;
-        return { ok: false, message: "There is nothing left to swing at." };
-      }
-      markInFlight(pressIntent);
-      const swingGate = swingTarget ? settleable() : null;
-      if (swingTarget && swingGate) swingTails.current.set(swingTarget, swingGate.promise);
-      if (patch && (requested.action === "chop-tree" || requested.action === "mine-stone")) {
-        const tree = requested.action === "chop-tree";
-        const swing = tree ? predictedTreeSwing(requested.nodeId, guessedFrom) : predictedStoneSwing(requested.nodeId, guessedFrom);
-        if (swing) {
-          if (tapAnchor.current) world.current?.floatAt(tapAnchor.current, swingFloatText(swing), "gain");
-          world.current?.swingHit(tree ? `tree:${requested.nodeId}` : requested.nodeId, swing.left, swing.total, swing.item);
-        }
-      }
-      const landSwing = patch ? predictLandSwing(requested, guessedFrom) : null;
-      if (landSwing && requested.action === "work-land" && landSwing.item) {
-        const item = landSwing.item === "stone" ? "stone" : "wood";
-        if (tapAnchor.current && landSwing.quantity > 0) {
-          const left = landSwing.cleared ? "Down!" : `${landSwing.swingsLeft} ${landSwing.swingsLeft === 1 ? "swing" : "swings"} left`;
-          world.current?.floatAt(tapAnchor.current, `+${landSwing.quantity} ${item === "stone" ? "Stone" : "Wood"} · ${left}`, "gain");
-        }
-        world.current?.swingHit(`land:${requested.obstacleId}`, landSwing.left, landSwing.total, item);
-      }
-      const guessed = patch ? guessClaims(guessedFrom, patch) : [];
-      // A made-up crop is already held by its own sowing; holding it here too would leave it standing beside the real
-      // one.
-      const ownClaims = new Set(
-        createsStackAcresUnit(requested) ? guessed : guessed.filter((key) => !isClaimOnUnit(key, isOptimisticUnitId)),
-      );
-      heldGuesses.current.claim(ownClaims);
-      if (patch) layFarm(patch, { base: "prev", keys: new Set(guessed) });
-      const purchaseCue = purchaseCueText(requested);
-      if (purchaseCue) setLastCollect({ text: purchaseCue, nonce: Date.now() });
-      const createGate = createsStackAcresUnit(requested) ? settleable() : null;
-      if (createGate) pendingUnitCreates.current.add(createGate.promise);
-      let body: Action = requested;
-      let intent = pressIntent;
-      // False when the real target is another request's, whose in-flight mark this must not clear.
-      let ownsIntent = true;
-      // Set only once the outcome is known. Until then the key survives, so the next press is a retry. A resolved
-      // `fetch` is not enough: the body may not parse.
-      let answered = false;
-      let sent: SentAction<Action> | undefined;
-      try {
-        if (options?.after) await Promise.allSettled([options.after]);
-        if (swingAhead) await swingAhead;
-        if (provisional) {
-          const resolved = await settleProvisionalTargets(requested);
-          if (!resolved) {
-            // The crop it was aimed at never went in. The guess goes back in
-            // `finally`; re-read too, for anything the sowing left behind.
-            if (optimisticApplied) window.setTimeout(() => void refresh(), 0);
-            const notYet = "That one is not in the ground yet. Give it a second.";
-            if (mounted.current) setError(notYet);
-            return { ok: false, message: notYet };
-          }
-          body = resolved;
-          clearInFlight(pressIntent);
-          intent = intentOf(body);
-          if (inFlight.current.has(intent)) {
-            ownsIntent = false;
-            return { ok: false, message: "That is already on its way." };
-          }
-          markInFlight(intent);
-          // The sowing's answer swapped in the real crop, undoing the guess above, so guess again for just the
-          // touched units.
-          const landed = unitsFromLastCreate.current;
-          const carriedFrom = landed ? { ...guessedFrom, units: landed } : null;
-          const carried = optimisticApplied && carriedFrom ? predictStackAcresAction(body, carriedFrom) : null;
-          if (carriedFrom && carried?.units) {
-            const moved = guessClaims(carriedFrom, { units: carried.units });
-            for (const key of moved) ownClaims.add(key);
-            heldGuesses.current.claim(moved);
-            layFarm({ units: carried.units }, { base: "prev", keys: new Set(moved) });
-          }
-        }
-        // A key held from an attempt that never came back makes this a retry; otherwise this is a new intent.
-        sent = options?.replay?.sent ?? actionToSend(pendingKeys.current.get(intent), body, newIntentKey, Date.now());
-        const { key } = sent;
-        pendingKeys.current.set(intent, sent);
-        const { response, data } = await sendActionWithRetry<Partial<StackAcresResponse>>(
-          (attempt, signal) =>
-            farmFetch("/api/stackacres/actions", {
-              method: "POST",
-              cache: "no-store",
-              keepalive: true,
-              signal,
-              headers: { "Content-Type": "application/json", "X-Action-Attempt": String(attempt) },
-              body: JSON.stringify({ ...body, key }),
-            }),
-        );
-        if (response.status === 429) {
-          // Rejected before it reached the farm, so the server applied
-          // nothing. The guess goes back when this action lets go in
-          // `finally`.
-          answered = true;
-          if (waits) window.setTimeout(() => void refresh(), 0);
-          const header = Number(response.headers.get("Retry-After"));
-          const seconds = Number.isFinite(header) && header > 0 ? header : DEFAULT_RETRY_AFTER_SECONDS;
-          const tooFast = `Too many taps. Give it ${seconds}s.`;
-          if (mounted.current) setError(tooFast);
-          return { ok: false, message: tooFast };
-        }
-        if (response.status === 401) {
-          answered = true;
-          window.location.reload();
-          return { ok: false, message: "Your pass expired. Reloading." };
-        }
-        answered = true;
-        if (!mounted.current) return { ok: false, message: "Left the farm." };
-        if (!response.ok) {
-          refusedSound();
-          // Nothing was written. The refusal carries the true round, so paint it.
-          applyResponse(
-            {
-              ...(data.round ? { units: data.round.units, revision: data.round.revision } : {}),
-              ...(data.profile ? { profile: data.profile } : {}),
-            },
-            ownClaims,
-          );
-          if (purchaseCue) setLastCollect(null);
-          if (!data.round) {
-            setError(data.error ?? "That did not go through.");
-          } else if (body.action === "collect") {
-            setLastCollect(null);
-          }
-          // Re-read: a refused bed or fence may already stand on the server, and a 500 can mean part of it was saved.
-          const stockOrOrder = body.action === "restaurant-stock" || body.action === "pass-contract" || body.action === "fulfill-contract";
-          if (optimisticApplied || waits || response.status >= 500 || stockOrOrder) {
-            window.setTimeout(() => void refresh(), 0);
-          }
-          // A banner already says it when the refusal came without a farm to paint.
-          return { ok: false, message: data.error ?? "That did not go through.", unsaid: Boolean(data.round && data.error) };
-        }
-        const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
-        const confirmedBefore = confirmedFarm.current.units ?? [];
-        const goldBefore = confirmedFarm.current.profile?.goldBalance;
-        if (applyResponse(data, ownClaims)) {
-          if (slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
-          const moved = data.profile && goldBefore !== undefined ? data.profile.goldBalance - goldBefore : 0;
-          if (moved > 0) daySummaryRef.current.earned += moved;
-          else daySummaryRef.current.spent -= moved;
-        }
-        noteFirstDaysAction.current(body.action);
-        if (body.action === "water") {
-          const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
-          const actuallyWatered = (data.units ?? []).filter(
-            (unit) => isStackAcresCrop(unit.stock) && !beforeById.get(unit.id)?.isWatered && unit.isWatered,
-          );
-          daySummaryRef.current.watered += new Set(actuallyWatered.map((unit) => unit.id)).size;
-        }
-        if (body.action === "settle-rent" && data.rentPaid) {
-          setLastCollect({ text: `Rent deposited · +${data.rentPaid.toLocaleString()} Gold`, nonce: Date.now() });
-        }
-        if (daySummaryOpen.current) setDaySummary({ ...daySummaryRef.current });
-        // What a tap on the just-made crop will match its provisional id
-        // against, recorded before React has committed the list above.
-        if (createGate && data.units) unitsFromLastCreate.current = data.units;
-        const anchor = tapAnchor.current;
-        if ((body.action === "collect" || body.action === "replant") && data.harvest) {
-          const { harvest } = data;
-          const single = body.action === "collect" && body.unitIds?.length === 1 ? body.unitIds[0] : null;
-          if (body.action === "collect" && single) {
-            lastHarvests.current.set(single, { crit: harvest.crit, units: data.units ?? [] });
-          }
-          const landed = harvest.tally.filter((line) => line.quantity > 0);
-          if (pickedAt && landed.length > 0) {
-            world.current?.floatAt({ x: pickedAt.x, y: pickedAt.y + 16 }, landed.map((line) => `+${machineItemLabel(line.item, line.quantity)}`).join(" · "), "gain");
-          }
-          const sounded = single ? undefined : unitsRef.current.find((candidate) => candidate.state === "ready");
-          if (sounded) collectSound(sounded.stock);
-          if (body.action === "collect" && single) setCelebrate({ unitId: single });
-          // `1 + critBonus`: the label reads as a total.
-          if (body.action === "collect" && single && harvest.crit && harvest.critBonus.length > 0) {
-            const total = harvest.tally.reduce((sum, line) => sum + line.quantity, 0);
-            const bonus = harvest.critBonus.reduce((sum, line) => sum + line.quantity, 0);
-            world.current?.celebrateCrit(single, total > bonus ? total / (total - bonus) : 1 + bonus);
-          }
-          const taken = body.action === "collect" ? new Set(body.unitIds ?? []) : null;
-          const returned = taken ? guessedFrom.units.filter((unit) => taken.has(unit.id) && isLivestock(unit.stock) && !unit.permanent) : [];
-          const goodbye = rentalsReturnedLine(returned.map((unit) => unit.stock));
-          const cared = harvest.careBonus > 0 ? `Well cared for: +${harvest.careBonus} produce` : null;
-          if (cared || goodbye) setLastCollect({ text: [cared, goodbye].filter(Boolean).join(". "), nonce: Date.now() });
-          if (body.action === "replant" && data.replanted === false) {
-            setError(data.replantError ?? "Harvested, but the bed needs replanting.");
-          }
-        }
-        if (body.action === "pay-upkeep" && data.upkeepCharged) {
-          setLastCollect({ text: `Land upkeep paid: ${data.upkeepCharged.toLocaleString()} Gold`, nonce: Date.now() });
-        }
-        if (body.action === "upgrade-tool" && data.upgraded) {
-          goldSound();
-          setLastCollect({
-            text: `${stackacresToolTierDef(data.upgraded.to).label} in hand`,
-            nonce: Date.now(),
-          });
-        }
-        if (body.action === "buy-cutter" && data.boughtCutter) {
-          goldSound();
-          setPickedCutter(data.boughtCutter);
-          setLastCollect({
-            text: `${stackacresCutterDef(data.boughtCutter).label} in hand`,
-            nonce: Date.now(),
-          });
-        }
-        if (body.action === "hire-hand" && data.hiredHand) {
-          goldSound();
-          setLastCollect({ text: `${HIRED_HAND_NAME} is on the farm. He waters, picks and sows your beds.`, nonce: Date.now() });
-        }
-        if (body.action === "hand-chores" && data.handChores) {
-          const chores = data.handChores;
-          daySummaryRef.current.watered += chores.watered.length;
-          if (chores.quit) setLastCollect({ text: HIRED_HAND_QUIT, nonce: Date.now() });
-          else if (chores.wagePaid > 0) {
-            setLastCollect({ text: `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`, nonce: Date.now() });
-          }
-          world.current?.handChores([
-            ...chores.watered.map((unitId) => ({ unitId, kind: "water" as const })),
-            ...chores.harvested.map((unitId) => ({ unitId, kind: "harvest" as const })),
-          ]);
-        }
-        if (body.action === "buy-equipment" && data.boughtEquipment) {
-          goldSound();
-          setLastCollect({
-            text: STACKACRES_EQUIPMENT_DEFS[data.boughtEquipment].tool === "can"
-              ? "A better can. It holds more water. Hold still to pour a whole row."
-              : "A better hoe. It works more beds with each press.",
-            nonce: Date.now(),
-          });
-        }
-        if (body.action === "fulfill-contract" && data.contractReward) {
-          goldSound();
-          setLastCollect({
-            text: `Order filled · +${data.contractReward.gold.toLocaleString()} Gold`,
-            nonce: Date.now(),
-          });
-        }
-        if ((body.action === "feed" || body.action === "feed-pen") && data.fed) {
-          setLastCollect({ text: data.fed.toast, nonce: Date.now() });
-        }
-        // A tend pays no Gold and needs no toast of its own -- the card
-        // settles under the finger. Ray's care gift does, though: it is the
-        // one thing about the barn routine the player would otherwise never
-        // see happen, and it happens exactly three times in a farm's life.
-        const careGift = body.action === "care" ? data.cared?.gift : body.action === "settle-herd" ? data.herdSettled?.gift : null;
-        if (careGift) setRayLine({ text: careGift.line, mood: "happy", nonce: Date.now() });
-        if (body.action === "pair-animals" && data.paired) {
-          const { names, days } = data.paired;
-          goldSound();
-          setLastCollect({ text: `${names[0]} is expecting, in ${days} farm days`, nonce: Date.now() });
-        }
-        if (body.action === "welcome-young" && data.born) {
-          const { unitId } = data.born;
-          const baby = data.herd?.animals.find((animal) => animal.unitId === unitId);
-          const coat = baby ? coatOf(baby.coat) : "plain";
-          if (baby && isKeptAnimal(baby.stock)) {
-            tendSound(baby.stock);
-            setLastCollect({ text: `A new ${KIND_WORDS[baby.stock].young}!${coat === "plain" ? "" : ` And a ${COAT_WORDS[coat].toLowerCase()} coat!`} Tap it in Animals to name it`, nonce: Date.now() });
-          }
-        }
-        if (body.action === "settle-herd" && data.herdSettled) {
-          const { unitIds, tended } = data.herdSettled;
-          setLastCollect({ text: `${unitIds.length} settled${tended > 0 ? ` · ${tended} looked after today` : ""}`, nonce: Date.now() });
-        }
-        if (body.action === "catch-fish" && data.fishCaught) {
-          landedFish.current = data.fishCaught;
-        }
-        // A hunt moves no Gold either. `start-hunt` says whose trail it is and the map plays the hunt against exactly
-        // that; `take-shot` says how the arrows were settled.
-        if (body.action === "start-hunt" && data.huntStarted) beginHunt.current?.(data.huntStarted);
-        if (body.action === "take-shot" && data.shot) settleHunt.current?.(body.attemptId, data.shot);
-        if (body.action === "buy-hunting-weapon" && data.boughtWeapon) {
-          goldSound();
-          setLastCollect({ text: `${WEAPON_LABELS[data.boughtWeapon]} bought.`, nonce: Date.now() });
-        }
-        if (body.action === "buy-hunting-tag" && data.boughtTag) {
-          goldSound();
-          setLastCollect({ text: "Hunting Tag bought.", nonce: Date.now() });
-        }
-        if (data.landCleared) {
-          const { sectorOpened, ground } = data.landCleared;
-          if (sectorOpened && isClearableSector(ground)) setLastCollect({ text: `${sectorLabel(ground)} is yours!`, nonce: Date.now() });
-        }
-        if (body.action === "work-out" && data.workedOut && anchor) {
-          const def = GYM_STATIONS[data.workedOut.station];
-          world.current?.gymSession(data.workedOut.station);
-          world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · -${def.energy} energy`, "gain");
-          if (data.workedOut.leveledUp) setLastCollect({ text: `Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`, nonce: Date.now() });
-        }
-        if (body.action === "give-gift" && data.gift) {
-          setGiftDialogue((prev) => (prev ? { phase: "result", ...data.gift! } : null));
-          if (data.gift.outcome === "gifted") {
-            panelSound();
-            if (anchor) world.current?.floatAt(anchor, "🎁", "gain");
-            world.current?.emote(body.npc, "heart");
-          }
-          if (data.gift.grantedKeepsake) {
-            const keepsake = KEEPSAKE_CATALOGUE[data.gift.grantedKeepsake];
-            goldSound();
-            setLastCollect({
-              text: `${keepsake.icon} ${NPC_GIFT_CATALOGUE[data.gift.npc].label} gives you their ${keepsake.label}`,
-              nonce: Date.now(),
-            });
-          }
-        }
-        if (levelUps.length > 0) setLastCollect({ text: levelUpLine(levelUps[0]), nonce: Date.now() });
-        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
-      } catch {
-        if (sent) uncertainActions.current.set(intent, sent);
-        window.setTimeout(() => void refresh(), 0);
-        const unreachable = "Could not reach the farm. Check your connection.";
-        if (mounted.current) setError(unreachable);
-        return { ok: false, message: unreachable };
-      } finally {
-        // Lets go of the guess. After a success this changes nothing (its
-        // answer is already on screen); otherwise it puts back what the last
-        // accepted answer had.
-        settleGuess(ownClaims);
-        if (createGate) {
-          pendingUnitCreates.current.delete(createGate.promise);
-          createGate.settle();
-        }
-        if (swingTarget && swingGate) {
-          swingGate.settle();
-          if (swingTails.current.get(swingTarget) === swingGate.promise) swingTails.current.delete(swingTarget);
-        }
-        if (ownsIntent) clearInFlight(intent);
-        // A queued swing's key is its own: the next press is a new swing, never a retry of this one.
-        if (answered) uncertainActions.current.delete(intent);
-        if (answered || swingTarget) pendingKeys.current.delete(intent);
-        tapAnchor.current = null;
-      }
-    },
-    [
-      applyResponse,
-      setPickedCutter,
-      farmFetch,
-      offline,
-      refresh,
-      markInFlight,
-      clearInFlight,
-      buildPredictContext,
-      settleProvisionalTargets,
-      layFarm,
-      settleGuess,
-    ],
-  );
-
-  const act = useCallback((body: Action, options?: { after?: Promise<unknown>; replay?: Replay }) => {
-    actionsSent.current += 1;
-    const pending = performAction(body, options);
-    unanswered.current.add(pending);
-    void pending.then(() => unanswered.current.delete(pending), () => unanswered.current.delete(pending));
-    return pending;
-  }, [performAction]);
-
-  const lastRefusal = useRef({ text: "", at: 0 });
-  /** For a tap that shows nothing of its own when the farm says no: the reason, where it was tapped or as a notice. */
-  const ask = useCallback((body: Action, options?: { after?: Promise<unknown> }) => {
-    const at = tapAnchor.current;
-    void act(body, options).then((result) => {
-      if (result.ok || !result.unsaid) return;
-      const said = lastRefusal.current;
-      const now = Date.now();
-      if (said.text === result.message && now - said.at < REFUSAL_REPEAT_MS) return;
-      lastRefusal.current = { text: result.message, at: now };
-      if (at) world.current?.floatAt(at, result.message, "deny");
-      else setLastCollect({ text: result.message, nonce: now });
-    });
-  }, [act]);
-
-  const flushBatchRef = useRef<(kind: BatchableAction, attempt: number) => void>(() => undefined);
-
-  const flushBatch = useCallback(
-    (kind: BatchableAction, attempt: number): void => {
-      const entry = batchWindows.current.get(kind);
-      if (!entry) return;
-      if (entry.timer !== null) window.clearTimeout(entry.timer);
-      batchWindows.current.delete(kind);
-      const collecting = kind === "collect" ? unitsBeingCollected(inFlight.current) : null;
-      const body = actionForUnits(
-        kind,
-        collecting ? entry.window.queued.filter((id) => !collecting.has(id)) : entry.window.queued,
-      );
-      if (!body) return;
-      // The same request can still be out. Waiting a window beats these taps being refused as duplicates.
-      if (inFlight.current.has(intentOf(body)) && attempt < BATCH_FLUSH_ATTEMPTS) {
-        const reopened = reopenActionBatch(kind, entry.window.queued, Date.now());
-        batchWindows.current.set(kind, {
-          window: reopened,
-          timer: window.setTimeout(() => flushBatchRef.current(kind, attempt + 1), ACTION_BATCH_WINDOW_MS),
-        });
-        return;
-      }
-      void act(body);
-    },
-    [act],
-  );
-
-  useEffect(() => {
-    flushBatchRef.current = flushBatch;
-  }, [flushBatch]);
-
-  /** The first press goes out at once; presses within the window after it ride one plural request. */
-  const tapBatched = useCallback(
-    (kind: BatchableAction, unitId: string): void => {
-      if (kind === "collect" && unitsBeingCollected(inFlight.current).has(unitId)) return;
-      const open = batchWindows.current.get(kind);
-      if (open?.timer != null) window.clearTimeout(open.timer);
-      const tap = coalesceActionTap(open?.window ?? null, kind, unitId, Date.now());
-      if (tap.flush) void act(tap.flush);
-      if (tap.send) void act(tap.send);
-      if (tap.full) {
-        batchWindows.current.set(kind, { window: tap.window, timer: null });
-        flushBatchRef.current(kind, 0);
-        return;
-      }
-      const timer =
-        tap.window.queued.length > 0
-          ? window.setTimeout(
-              () => flushBatchRef.current(kind, 0),
-              batchWindowRemainingMs(tap.window, Date.now()),
-            )
-          : null;
-      batchWindows.current.set(kind, { window: tap.window, timer });
-    },
-    [act],
-  );
-
-  const flushFarmQueues = useCallback(() => {
-    flushSowRef.current();
-    for (const kind of [...batchWindows.current.keys()]) flushBatchRef.current(kind, BATCH_FLUSH_ATTEMPTS);
-  }, []);
-
-  useEffect(() => () => flushFarmQueues(), [flushFarmQueues]);
-
-  const drainFarm = useCallback(() => {
-    // Resume, sleep and leave can overlap: share the outcome, so two events never retry the same uncertain intent.
-    if (drainInProgress.current) return drainInProgress.current;
-    const drain = async () => {
-      do {
-        flushFarmQueues();
-        await Promise.all([...unanswered.current]);
-      } while (unanswered.current.size || batchWindows.current.size);
-      // A lost reply may already be committed. Retry the same intent key before
-      // leaving, so a false rollback does not become the last thing the player sees.
-      // Any answer settles it, a refusal included: performAction drops it from the map.
-      let expired = false;
-      for (const [intent, sent] of [...uncertainActions.current]) {
-        if (canResend(sent, Date.now())) await act(sent.body, { replay: { intent, sent } });
-        else {
-          uncertainActions.current.delete(intent);
-          pendingKeys.current.delete(intent);
-          expired = true;
-        }
-      }
-      if (uncertainActions.current.size) {
-        await refresh();
-        setError("Some farm actions could not be confirmed. Check your connection and try again.");
-        return false;
-      }
-      if (expired) await refresh();
-      return true;
-    };
-    const pending = drain();
-    drainInProgress.current = pending;
-    const clear = () => { drainInProgress.current = null; };
-    void pending.then(clear, clear);
-    return pending;
-  }, [act, flushFarmQueues, refresh]);
-
-  useEffect(() => {
-    const onVisibility = () => {
-      if (document.visibilityState === "hidden") flushFarmQueues();
-      else if (!transitionInProgress.current) void drainFarm();
-    };
-    const onPageHide = () => flushFarmQueues();
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("pagehide", onPageHide);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("pagehide", onPageHide);
-    };
-  }, [drainFarm, flushFarmQueues]);
-
-  useBackgroundSaveFlush(hasStarted, flushFarmQueues);
+  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, swingTailsRef: swingTails, swingSeqRef: swingSeq, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, markInFlight, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, pendingUnitCreatesRef: pendingUnitCreates, settleProvisionalTargets, refresh, clearInFlight, unitsFromLastCreateRef: unitsFromLastCreate, pendingKeysRef: pendingKeys, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, daySummaryRef, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, uncertainActionsRef: uncertainActions, settleGuess, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, drainInProgressRef: drainInProgress, transitionInProgressRef: transitionInProgress, hasStarted });
 
   const leaveFarm = useCallback(async () => {
     if (transitionInProgress.current) return;
@@ -2578,158 +2019,7 @@ function StackAcresFarmScreen({
     },
     [ask, water, canCapacity],
   );
-
-  const onWorldFishHooked = useCallback(
-    (at: TapPoint, cast: CastOut) => {
-      tapAnchor.current = at;
-      const conditions = { water: cast.water, depth: cast.depth, night: isFishingNight(cast.hour), bait: baitOnCast.current };
-      const asked = biteAsked.current;
-      biteAsked.current = null;
-      const precision = onFeedingSpot(cast.spot, cast.depth, cast.power);
-      const heirloom = kindsCaught(fishLog) >= HEIRLOOM_UNLOCK;
-      // A conservation challenge. No bite, settlement, inventory or run score.
-      if (cast.legend) {
-        const legend = LEGENDS[cast.water];
-        if (!precision || waterCount(fishLog, cast.water) < LEGEND_UNLOCK) {
-          world.current?.endFishingCast("escaped");
-          world.current?.floatAt(at, "Missed the fin · Release in gold", "hint");
-          return;
-        }
-        let tagged = false;
-        setFighting(true);
-        world.current?.startFishingGauge({
-          species: legend.species, gear: cast.gear, water: cast.water, hour: cast.hour,
-          legend: true, known: true, heirloom, raining: cast.rain, fishingLevel: levelForXp(skills.fishing),
-          onLanded: (accuracy) => {
-            tagged = true;
-            world.current?.endFishingCast("landed");
-            updateBook((b) => recordTag(b, cast.water, cast.day, cast.gear, accuracy));
-          },
-          onClosed: () => {
-            setFighting(false);
-            if (!tagged) world.current?.endFishingCast("escaped");
-            else {
-              world.current?.revealCatch(null);
-              world.current?.floatAt(at, `${legend.name} · Released`, "gain");
-            }
-          },
-        });
-        return;
-      }
-      // Checked before the fight, so a tired player never lands a fish the server would refuse.
-      if (energyAt(energy, new Date(serverNow())) < drainedEnergy(FISHING_CAST_ENERGY, levelForXp(skills.fitness))) {
-        world.current?.endFishingCast("escaped");
-        refusedSound();
-        world.current?.floatAt(at, TOO_TIRED_TO_FISH, "deny");
-        return;
-      }
-      panelSound();
-      let landing: Promise<unknown> | null = null;
-      let accuracy = 0;
-      const fight = (known: { bite: Bite; hookedAt?: number }) => {
-        if (!mounted.current) return;
-        setFighting(true);
-        world.current?.startFishingGauge({
-          species: known.bite.species,
-          precision, heirloom,
-          gear: cast.gear,
-          water: cast.water,
-          hour: cast.hour,
-          known: known.hookedAt !== undefined && fishLog[known.bite.species] !== undefined,
-          firstFish: Object.keys(fishLog).length === 0,
-          raining: rainy,
-          fishingLevel: levelForXp(skills.fishing),
-          onLanded: (result) => {
-            accuracy = result;
-            world.current?.endFishingCast("landed");
-            landedFish.current = null;
-            landing = act({ action: "catch-fish", ...conditions, cast: cast.power, hookedAt: known.hookedAt });
-          },
-          onEscaped: () => {
-            world.current?.endFishingCast("escaped");
-            setFishingRun((run) => startFishingRun(run.best));
-            updateBook((b) => recordOuting(b, null));
-          },
-          // After a landed fight, the reveal. Otherwise a no-op after the
-          // escape above, and the thing that saves the player from a farmer
-          // stuck mid-fight when there was no gauge to fight on:
-          // `startFishingGauge` answers a missing map with `onClosed` alone,
-          // and the cast is still holding input at that point.
-          onClosed: () => {
-            setFighting(false);
-            if (!landing) {
-              world.current?.endFishingCast("escaped");
-              return;
-            }
-            // `act` never rejects. A refusal or a lost connection leaves no
-            // fish, and the line comes in empty.
-            void landing.then(() => {
-              const caught = landedFish.current;
-              landedFish.current = null;
-              if (!mounted.current) return;
-              world.current?.revealCatch(
-                caught && {
-                  species: caught.species,
-                  onShown: () => {
-                    const run = scoreCatch(fishingRun, caught.species, cast.power, accuracy, precision);
-                    updateBook((b) => recordOuting(b, {
-                      fish: caught, accuracy,
-                      moment: {
-                        bank: cast.bank, day: cast.day, rain: cast.rain, hour: cast.hour, gear: cast.gear,
-                        depth: cast.depth, length: caught.length, bait: conditions.bait, precision,
-                      },
-                    }));
-                    setFishingRun(run);
-                    setCatchCard({ fish: caught, tip: depthTip(cast.spot, cast.depth, cast.power) });
-                    if (run.best > fishingRun.best) {
-                      try {
-                        localStorage.setItem(`sa-fishing-best:${anglerSave.current}`, String(run.best));
-                      } catch {
-                        // The record still holds for this visit.
-                      }
-                    }
-                  },
-                  onDone: () => setCatchCard(null),
-                },
-              );
-            });
-          },
-        });
-      };
-      const guess = () => fight({ bite: rollBite(Math.random, { ...conditions, cast: castTier(cast.power) }) });
-      if (!asked) {
-        guess();
-        return;
-      }
-      // Nearly always in long before the bite. A slow line gets a little longer, then the fight goes ahead without it.
-      void Promise.race([asked, new Promise<null>((resolve) => window.setTimeout(() => resolve(null), BITE_PATIENCE_MS))])
-        .then((answer) => (answer ? fight(answer) : guess()));
-    },
-    [act, energy, fishLog, fishingRun, rainy, skills.fishing, skills.fitness, updateBook],
-  );
-
-  /** The float is down: ask what is under it. The hook is baited, or not, from here on. */
-  const onWorldCastOut = useCallback(
-    (cast: CastOut) => {
-      if (cast.legend) {
-        biteAsked.current = null;
-        baitOnCast.current = false;
-        return;
-      }
-      baitOnCast.current = baitOnHook.current;
-      const query = new URLSearchParams({
-        water: cast.water,
-        depth: cast.depth,
-        night: isFishingNight(cast.hour) ? "1" : "0",
-        bait: baitOnCast.current ? "1" : "0",
-        cast: String(cast.power),
-      });
-      biteAsked.current = farmFetch(`/api/stackacres/bite?${query}`)
-        .then(async (response) => (response.ok ? ((await response.json()) as { bite: Bite; hookedAt: number }) : null))
-        .catch(() => null);
-    },
-    [farmFetch],
-  );
+  const { onWorldFishHooked, onWorldCastOut } = useFishingCatch({ tapAnchorRef: tapAnchor, baitOnCastRef: baitOnCast, biteAskedRef: biteAsked, fishLog, worldRef: world, setFighting, skills, updateBook, energy, mountedRef: mounted, rainy, landedFishRef: landedFish, act, setFishingRun, fishingRun, setCatchCard, anglerSaveRef: anglerSave, baitOnHookRef: baitOnHook, farmFetch });
 
   const onWorldGreenhouseTap = useCallback(() => {
     panelSound();

@@ -30,7 +30,7 @@ farm screen (React) ──intent──▶ /api/stackacres/actions ──▶ serv
 1. The player taps the map. The Phaser scene works out what was tapped and calls one of the callbacks in
    `components/arcade/stackacres/world-contract.ts` (`StackAcresWorldCallbacks`).
 2. The farm screen, `components/arcade/stackacres/stackacres-farm.tsx`, turns that into an action: one member
-   of the `Action` union in `lib/stackacres/farm-actions.ts`.
+   of the `Action` union in `lib/stackacres/farm-actions.ts`. `use-farm-actions.ts` sends it.
 3. It shows the result straight away. `predictStackAcresAction` in `lib/stackacres/optimistic-actions.ts` runs
    the same rules the server will and returns the changed farm, or null when it cannot tell.
 4. The action is posted to `/api/stackacres/actions` with an intent key (`newIntentKey`). The key is what makes
@@ -63,7 +63,7 @@ The browser is never trusted with Gold, goods, clocks or outcomes. Time comes fr
 | `lib/server/stackacres-access.ts`, `stackacres-save-slot-*.ts`, `stripe-stackacres.ts` | Who may play, the three save slots, and the purchase |
 | `app/api/stackacres/` | The HTTP routes: read the farm, run an action, save slots, wardrobe, fishing book, playtime, the bite |
 | `app/(lobby)/games/stackacres/` | The page, and the screen shown when the farm page breaks |
-| `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), `farm-response.ts` (what the API answers), and one file per sheet, panel and mini game, such as `ray-shop.tsx` and `seed-seller-sheet.tsx` |
+| `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), `farm-response.ts` (what the API answers), `use-farm-actions.ts` (sending an action and reacting to the answer), `use-field-work.ts`, `use-fishing-catch.ts`, and one file per sheet, panel and mini game, such as `ray-shop.tsx` and `seed-seller-sheet.tsx` |
 | `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `topdown-world.tsx` mounts it for React |
 | `lib/audio/stackacres-*.ts` | Music, ambience and sound effects |
 | `app/styles/52-stackacres.css`, `63` to `72` | The farm's styles. The numbers are the cascade order |
@@ -160,11 +160,12 @@ These were left alone on purpose.
 - **`move_homestead_soil_tile_group`** is a database function nothing calls since bed moving was removed.
 - Two files are still far too long. They were left whole because a split of screen or map code needs to be
   played by hand afterwards.
-  - `stackacres-farm.tsx`, about 4,450 lines. Ray's Shop, Cora's seed stall, the response types and the offline
-    cache have been lifted out. What is left is one component: its state, the action sender and the map's
-    callbacks. Next would be hooks for the farm clock, fishing and the Workshop, then the farm state and action
-    sender together. The block that turns an answer into toasts and sounds inside `performAction` is the hardest
-    part to read.
+  - `stackacres-farm.tsx`, about 3,340 lines, down from 5,260. Lifted out so far, each as it was: Ray's Shop
+    (`ray-shop.tsx`), Cora's seed stall (`seed-seller-sheet.tsx`), the response types and offline cache
+    (`farm-response.ts`), sending actions (`use-farm-actions.ts`), field work (`use-field-work.ts`) and the
+    fishing catch (`use-fishing-catch.ts`). The hooks take a long list of inputs, because they were cut out of
+    one component by a script; narrowing those lists is the next step, and needs the game played by hand. What
+    is left in the screen is its state, the map's callbacks and the layout.
   - `scene.ts`, about 6,300 lines, one Phaser scene. The fishing cast (about 850 lines around one `cast`
     object) is the cleanest piece to lift out, then area loading and travel, the camera, tool swings, and the
     `setX` and `drawX` pairs for things the server places.

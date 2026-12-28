@@ -1257,7 +1257,7 @@ function StackAcresFarmScreen({
   const biteAsked = useRef<Promise<{ bite: Bite; hookedAt: number } | null> | null>(null);
   /** A fight has the screen: everything pinned over the map steps aside. */
   const [fighting, setFighting] = useState(false);
-  const { book, load: loadBook, update: updateBook } = useFishingBook();
+  const { book, load: loadBook, update: updateBook } = useFishingBook(farmFetch);
   const angler = { book, log: fishLog, update: updateBook };
   const anglerSave = useRef("");
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());

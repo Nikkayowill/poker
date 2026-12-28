@@ -148,6 +148,62 @@ export function tagLine(book: FishingBook, water: FishingWater): string {
   return `First tag · ${date.name} ${date.date} · Rod ${best("rod")} · Net ${best("net")}`;
 }
 
+/** A book from anywhere it could have been tampered with or cut short: the account's copy, or a request. */
+export function parseBook(value: unknown): FishingBook | null {
+  const result = bookSchema.safeParse(value);
+  return result.success ? result.data : null;
+}
+
+const most = (a: number | null, b: number | null) => (a === null ? b : b === null ? a : Math.max(a, b));
+
+/**
+ * One book out of two copies of the same farm's, as when a phone and a computer have both been fishing. Nothing
+ * either copy earned is lost: the longer fish is the one remembered, and every count and best is the higher of
+ * the two. The pinned fish is `mine` if there is one. A derby under way is `mine` alone: it is three casts on one
+ * device, and a finished one brought back from the other copy would be shown again after every catch. Its best
+ * score is what travels.
+ */
+export function mergeBooks(mine: FishingBook, theirs: FishingBook): FishingBook {
+  const memories = { ...theirs.memories };
+  for (const species of FISH_SPECIES) {
+    const [a, b] = [mine.memories[species], theirs.memories[species]];
+    if (a && (!b || a.length >= b.length)) memories[species] = a;
+  }
+  const releases = { ...theirs.releases };
+  for (const water of FISHING_WATERS) {
+    const [a, b] = [mine.releases[water], theirs.releases[water]];
+    if (a) {
+      releases[water] = b
+        ? { firstDay: Math.min(a.firstDay, b.firstDay), count: Math.max(a.count, b.count), rod: most(a.rod, b.rod), net: most(a.net, b.net) }
+        : a;
+    }
+  }
+  // A pot that has been hauled more is the newer one; hauling it is what cleared `setAt`.
+  const pot = (site: PotSite) => {
+    const [a, b] = [mine.pots[site], theirs.pots[site]];
+    if (a.tagged !== b.tagged) return a.tagged > b.tagged ? a : b;
+    return a.setAt >= b.setAt ? a : b;
+  };
+  return {
+    memories,
+    pinned: mine.pinned ?? theirs.pinned,
+    releases,
+    derby: mine.derby,
+    derbyBest: Math.max(mine.derbyBest, theirs.derbyBest),
+    chowders: Math.max(mine.chowders, theirs.chowders),
+    pots: { flats: pot("flats"), reef: pot("reef") },
+  };
+}
+
+/** Whether two books say the same thing, whatever order their entries were written in. */
+export function sameBook(a: FishingBook, b: FishingBook): boolean {
+  const flat = (value: unknown): unknown =>
+    value && typeof value === "object" && !Array.isArray(value)
+      ? Object.fromEntries(Object.entries(value).sort(([x], [y]) => x.localeCompare(y)).map(([key, inner]) => [key, flat(inner)]))
+      : Array.isArray(value) ? value.map(flat) : value;
+  return JSON.stringify(flat(a)) === JSON.stringify(flat(b));
+}
+
 export function readBook(raw: string | null): FishingBook {
   if (!raw) return newBook();
   try {

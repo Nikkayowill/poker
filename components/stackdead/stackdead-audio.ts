@@ -22,13 +22,13 @@ export class StackDeadAudio {
   constructor(private readonly scene: Phaser.Scene) {}
 
   static preload(scene: Phaser.Scene): void {
-    for (const name of ALL_SOUNDS) scene.load.audio(`ss-${name}`, `${DIR}/${name}.wav`);
+    for (const name of ALL_SOUNDS) scene.load.audio(`sd-${name}`, `${DIR}/${name}.wav`);
   }
 
   startMusic(): void {
     if (this.musicRequested) return;
     this.musicRequested = true;
-    for (const name of MUSIC_TRACKS) this.scene.load.audio(`ss-${name}`, `${DIR}/${name}.mp3`);
+    for (const name of MUSIC_TRACKS) this.scene.load.audio(`sd-${name}`, `${DIR}/${name}.mp3`);
     this.scene.load.once(Phaser.Loader.Events.COMPLETE, () => {
       this.calm = this.loop("music-calm");
       this.fight = this.loop("music-fight");
@@ -40,8 +40,8 @@ export class StackDeadAudio {
   }
 
   private loop(name: string): Phaser.Sound.BaseSound | null {
-    if (!this.scene.cache.audio.exists(`ss-${name}`)) return null;
-    const sound = this.scene.sound.add(`ss-${name}`, { loop: true, volume: 0 });
+    if (!this.scene.cache.audio.exists(`sd-${name}`)) return null;
+    const sound = this.scene.sound.add(`sd-${name}`, { loop: true, volume: 0 });
     sound.play();
     return sound;
   }
@@ -49,7 +49,7 @@ export class StackDeadAudio {
   /** A delayed cue waits on the scene's clock, so a pause holds it too. */
   play(cues: readonly Cue[]): void {
     for (const cue of cues) {
-      const key = `ss-${cue.name}`;
+      const key = `sd-${cue.name}`;
       if (!this.scene.cache.audio.exists(key)) continue;
       if (this.voices >= MAX_VOICES) return;
       if (!this.limiter.allow(cue.name, this.scene.time.now / 1000)) continue;

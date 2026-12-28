@@ -26,7 +26,10 @@ import type {
 import { poly } from "./geometry";
 import { MAP_BLOCKS, MAP_DECOR, MAP_DOORS, MAP_DRESSING, MAP_FENCES, MAP_FLAT, MAP_HEIGHT, MAP_PLANTS, MAP_POLYS, MAP_ROOMS, MAP_STRUCTURES, MAP_WATER, MAP_WIDTH, MAP_WINDOWS } from "./arena-map";
 
-/** All tuning lives here. The sim reads these tables and never names a weapon or zombie, so a new one is a new row. */
+/**
+ * All tuning lives here, and the sim reads these tables. A new zombie also needs a place in waves.ts and a look in
+ * people.ts.
+ */
 
 export const PLAIN_LOOK: WeaponLook = { projectile: 0xffe066, shotRate: 1, shotVolume: 1, tint: null };
 
@@ -388,8 +391,7 @@ export const ENEMIES: Record<string, EnemyDefinition> = {
     armor: 1,
     ooze: { radius: 70, seconds: 6, damage: 14 },
   },
-  // Its health is not scaled by rounds. Through its armor 16000 is about 250 Chatterbox hits (25 s of fire),
-  // 120 Dead Eye or 24 Gravedigger blasts; each upgraded gun carries more than that in ammo.
+  // Its health is not scaled by rounds.
   foreman: {
     id: "foreman",
     name: "The Foreman",

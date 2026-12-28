@@ -18,8 +18,8 @@ import type { Insets, NetPlay, StackDeadScene } from "./stackdead-scene";
  * fullscreen and a landscape lock. iPhone Safari allows neither, so an upright phone pauses behind a rotate screen.
  */
 
-/** 1.5x is about 40% fewer pixels than 2x, which is most of the battery a frame costs on a phone. */
 const MAX_PIXEL_RATIO = 2;
+/** 1.5x is about 40% fewer pixels than 2x, which is most of the battery a frame costs on a phone. */
 const PHONE_PIXEL_RATIO = 1.5;
 
 function rememberedMuted(): boolean {
@@ -425,16 +425,16 @@ function howToPlay(touch: boolean): string[] {
 }
 
 const TITLE_CSS = `
-@keyframes ss-drift { from { transform: scale(1.03) translate3d(0,0,0); } to { transform: scale(1.1) translate3d(-1.6%, -1%, 0); } }
-@keyframes ss-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(125,255,60,0), 0 6px 0 #1b6a12, 0 12px 24px rgba(0,0,0,.55); } 50% { box-shadow: 0 0 28px 4px rgba(125,255,60,.5), 0 6px 0 #1b6a12, 0 12px 24px rgba(0,0,0,.55); } }
-@keyframes ss-rise { from { opacity: 0; transform: translate3d(0,14px,0); } to { opacity: 1; transform: none; } }
-@keyframes ss-bob { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-5px,0); } }
-.ss-title-bg { animation: ss-drift 24s ease-in-out infinite alternate; }
-.ss-rise { animation: ss-rise .6s ease-out both; }
-.ss-logo { animation: ss-bob 5s ease-in-out infinite; }
-.ss-play { animation: ss-glow 2.4s ease-in-out infinite; }
-.ss-play:active { transform: translate3d(0,4px,0); }
-@media (prefers-reduced-motion: reduce) { .ss-title-bg, .ss-rise, .ss-logo, .ss-play { animation: none; } }
+@keyframes sd-drift { from { transform: scale(1.03) translate3d(0,0,0); } to { transform: scale(1.1) translate3d(-1.6%, -1%, 0); } }
+@keyframes sd-glow { 0%,100% { box-shadow: 0 0 0 0 rgba(125,255,60,0), 0 6px 0 #1b6a12, 0 12px 24px rgba(0,0,0,.55); } 50% { box-shadow: 0 0 28px 4px rgba(125,255,60,.5), 0 6px 0 #1b6a12, 0 12px 24px rgba(0,0,0,.55); } }
+@keyframes sd-rise { from { opacity: 0; transform: translate3d(0,14px,0); } to { opacity: 1; transform: none; } }
+@keyframes sd-bob { 0%,100% { transform: translate3d(0,0,0); } 50% { transform: translate3d(0,-5px,0); } }
+.sd-title-bg { animation: sd-drift 24s ease-in-out infinite alternate; }
+.sd-rise { animation: sd-rise .6s ease-out both; }
+.sd-logo { animation: sd-bob 5s ease-in-out infinite; }
+.sd-play { animation: sd-glow 2.4s ease-in-out infinite; }
+.sd-play:active { transform: translate3d(0,4px,0); }
+@media (prefers-reduced-motion: reduce) { .sd-title-bg, .sd-rise, .sd-logo, .sd-play { animation: none; } }
 `;
 
 function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touch: boolean; progress: Progress; onPlay: () => void; onTogether: () => void; inviteCode: string | null }) {
@@ -443,7 +443,7 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
     <div data-testid="stackdead-gate" style={{ ...COVER, justifyContent: "flex-end", gap: 0, padding: 0, overflow: "hidden", background: "#0a0820" }}>
       <style>{TITLE_CSS}</style>
       <div
-        className="ss-title-bg"
+        className="sd-title-bg"
         aria-hidden
         style={{ position: "absolute", inset: 0, backgroundImage: "url(/stackdead/keyart.webp)", backgroundSize: "cover", backgroundPosition: "50% 60%" }}
       />
@@ -453,7 +453,7 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
         style={{ position: "absolute", inset: 0, background: "linear-gradient(180deg, rgba(6,4,18,.55) 0%, rgba(6,4,18,0) 34%, rgba(6,4,18,0) 58%, rgba(6,4,18,.8) 100%)" }}
       />
       <div
-        className="ss-rise"
+        className="sd-rise"
         style={{
           position: "relative",
           display: "flex",
@@ -472,7 +472,7 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
           </Link>
           <StackDeadLogo
             variant="title"
-            className="ss-logo"
+            className="sd-logo"
             style={{ width: "min(480px, 60vw, 100vh)", height: "auto", filter: "drop-shadow(0 6px 14px rgba(0,0,0,.6))" }}
           />
         </div>
@@ -513,7 +513,7 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
           )}
           <button
             type="button"
-            className="ss-play"
+            className="sd-play"
             data-testid="stackdead-play"
             onClick={onPlay}
             style={{

@@ -49,10 +49,10 @@ export function LoadingScreen() {
         font: "500 15px/1.45 system-ui, sans-serif",
       }}
     >
-      <style>{`@keyframes ss-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } } @media (prefers-reduced-motion: reduce) { .ss-load-bar { animation: none !important; } }`}</style>
+      <style>{`@keyframes sd-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } } @media (prefers-reduced-motion: reduce) { .sd-load-bar { animation: none !important; } }`}</style>
       <div style={{ font: "800 13px system-ui, sans-serif", letterSpacing: 4, color: "#7dff3c" }}>LOADING</div>
       <div style={{ width: 180, height: 4, background: "#1b2029", borderRadius: 2, overflow: "hidden" }}>
-        <div className="ss-load-bar" style={{ width: "40%", height: "100%", background: "#7dff3c", animation: "ss-load 1.1s ease-in-out infinite" }} />
+        <div className="sd-load-bar" style={{ width: "40%", height: "100%", background: "#7dff3c", animation: "sd-load 1.1s ease-in-out infinite" }} />
       </div>
       <div style={{ maxWidth: 520 }}>
         <div style={{ font: "700 11px system-ui, sans-serif", letterSpacing: 2, color: "#d9a441", marginBottom: 4 }}>TIP</div>

@@ -1,4 +1,5 @@
 // Made by art/stackdead/town_export.py from the StackAcres Town Square. Do not edit by hand.
+// The generator scripts under art/stackdead/ were never committed to this repository.
 export const TOWN_WIDTH = 1920;
 export const TOWN_HEIGHT = 1824;
 

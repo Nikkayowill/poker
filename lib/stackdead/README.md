@@ -31,6 +31,8 @@ The sim never draws and the scene never decides an outcome.
   `TOWN_ARENA` in `town.ts` (generated blocks and props are `town-map.ts`).
 - **A new event:** add it to `SimEvent` in `types.ts`, emit it in `sim/`, show it in `scene/reactions.ts`, and give
   it a sound in `audio.ts`.
+- **Maps and drawn art** name generator scripts under `art/stackdead/` that were never committed, so for now those
+  files can only be edited by hand or the scripts recovered.
 - **Determinism:** a seed plus the same inputs must always give the same run. Do not reorder random rolls, the
   calls inside `step`, or the order ids are handed out.
 

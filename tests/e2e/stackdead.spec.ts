@@ -782,15 +782,15 @@ test("sound: your shots and footsteps are heard, a fight brings the fight music,
   await expect.poll(async () => (await heard()).some((name) => name.startsWith("shot-pistol")), { timeout: 10_000 }).toBe(true);
   await page.mouse.up();
 
-  await expect.poll(async () => (await sound("ss-music-calm"))?.volume ?? 0, { timeout: 30_000 }).toBeGreaterThan(0.1);
-  expect((await sound("ss-music-fight"))?.volume ?? 0).toBeLessThan(0.05);
+  await expect.poll(async () => (await sound("sd-music-calm"))?.volume ?? 0, { timeout: 30_000 }).toBeGreaterThan(0.1);
+  expect((await sound("sd-music-fight"))?.volume ?? 0).toBeLessThan(0.05);
 
   await page.evaluate(() => {
     const { scene } = (window as unknown as { __stackdead: Handle }).__stackdead;
     for (let i = 0; i < 40; i += 1) scene.audio.update(0.1, { hunted: true, strain: 0.2, ending: "none" });
   });
-  expect((await sound("ss-music-fight"))?.volume ?? 0).toBeGreaterThan(0.3);
-  expect((await sound("ss-music-calm"))?.volume ?? 1).toBeLessThan(0.1);
+  expect((await sound("sd-music-fight"))?.volume ?? 0).toBeGreaterThan(0.3);
+  expect((await sound("sd-music-calm"))?.volume ?? 1).toBeLessThan(0.1);
 
   const toggle = page.getByTestId("stackdead-sound");
   await expect(toggle).toHaveText("Sound on");

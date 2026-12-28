@@ -325,14 +325,14 @@ export function Lobby({
           )}
 
           <Link
-            className="hub-tile hub-tile-strike"
+            className="hub-tile hub-tile-stackdead"
             href="/stackdead"
             style={tileIndexStyle(2)}
             onClick={tapSound}
             prefetch={false}
           >
             <span className="hub-tile-body">
-              <StackDeadLogo className="hub-tile-strike-logo" />
+              <StackDeadLogo className="hub-tile-stackdead-logo" />
               <small>Zombie survival</small>
             </span>
           </Link>

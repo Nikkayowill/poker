@@ -5376,26 +5376,25 @@
 
 .sa-a2hs-nudge {
   position: fixed;
-  top: max(8px, env(safe-area-inset-top, 0px));
+  top: var(--hud-below-top, 64px);
   left: 50%;
-  z-index: 10000;
+  z-index: 41;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
   gap: 8px;
   width: max-content;
   max-width: calc(100vw - 16px);
-  padding: 8px 12px;
-  border-radius: 14px;
-  background: #fff3d0;
-  color: #472234;
+  padding: 0 4px;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
+  color: var(--sa-ink);
   font: 700 14px/1.3 var(--sa-font);
+  image-rendering: pixelated;
   transform: translateX(-50%);
-  box-shadow: 0 6px 18px #0006;
 }
-
+.sa-a2hs-nudge > button { width: auto; margin: 0; min-height: 44px; padding: 0 14px; font-size: 14px; white-space: nowrap; }
 .sa-a2hs-nudge p { margin: 0; }
+.sa-shell:is(.is-hunting, .is-fishing, :has(.sa-hunt-verdict)) .sa-a2hs-nudge { display: none; }
 
 .sa-store-card .sa-seed-plan .sa-stock-wanted,
 .sa-store-card .sa-seed-plan details {

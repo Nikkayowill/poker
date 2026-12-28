@@ -10,4 +10,7 @@ export function useEntryOrb(entryComplete: boolean, signInPending: boolean) {
     previous.current = { entryComplete, signInPending };
     if ((entryComplete && !before.entryComplete) || (!signInPending && before.signInPending)) releaseOrb();
   }, [entryComplete, signInPending]);
+  // A table link swaps the sign-in screen for the table in the same update, so the effect above never sees it finish.
+  // Without this the loader covers the table until its own timeout, on the player's clock.
+  useEffect(() => releaseOrb, []);
 }

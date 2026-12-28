@@ -6,6 +6,7 @@ import { navigateWithOrb } from "@/lib/loading/orb-transition";
 import clsx from "clsx";
 import { X } from "lucide-react";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
+import { RAKE_CAP_BB, RAKE_MIN_POT_BB, RAKE_PERCENT } from "@/lib/game/rake";
 import { CHEAPEST_TIER, STAKES_TIERS, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import { TABLE_FORMATS, type TableFormat } from "./table-format";
@@ -114,7 +115,7 @@ export function BuyInModal({
 
           {format === "cash" && (
             <div className="buyin-amount">
-              <div className="range-row">
+              <div className="buyin-amount-row">
                 <span>Buy in for</span>
                 <strong>{buyIn.toLocaleString()} chips</strong>
               </div>
@@ -141,6 +142,13 @@ export function BuyInModal({
                 </div>
               )}
             </div>
+          )}
+
+          {format === "cash" && (
+            <p className="buyin-rake">
+              The house keeps {RAKE_PERCENT}% of a pot that sees a flop, at most {(config.bigBlind * RAKE_CAP_BB).toLocaleString()} chips
+              at these stakes. Pots under {(config.bigBlind * RAKE_MIN_POT_BB).toLocaleString()} are free of it.
+            </p>
           )}
 
           {allowFormats && (

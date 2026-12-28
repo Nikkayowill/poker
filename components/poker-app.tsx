@@ -84,7 +84,7 @@ import { GoldBadge } from "@/components/profile/gold-badge";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { RestoreConflictModal } from "@/components/auth/restore-conflict-modal";
 import { RoomCreatedModal } from "@/components/table/room-created-modal";
-import { useLandscape, useTightLandscape, usePhoneViewport } from "@/components/use-media-query";
+import { useLandscape, usePhoneViewport } from "@/components/use-media-query";
 import type { ConnectionState } from "@/components/table/poker-table";
 import { TableLoadingSplash } from "@/components/table/table-loading-splash";
 import { useTableReactions } from "@/lib/game/use-table-reactions";
@@ -160,7 +160,6 @@ export function PokerApp() {
     parse: parseStackInBigBlinds,
   });
   const landscape = useLandscape();
-  const tightLandscape = useTightLandscape();
   const phoneViewport = usePhoneViewport();
 
   useEffect(() => {
@@ -1360,7 +1359,6 @@ export function PokerApp() {
             stackInBigBlinds={stackInBigBlinds}
             onToggleStackInBigBlinds={toggleStackInBigBlinds}
             landscape={landscape}
-            tightLandscape={tightLandscape}
             onSignIn={() => void signIn()}
             onSignOut={() => void signOut()}
             reactions={reactions}

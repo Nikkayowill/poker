@@ -25,6 +25,7 @@ import { DECK_TEMPLATE, makeDeck } from "./deck";
 import { isSeatRebuyEligible } from "./rebuy";
 import { blindLevelForHand, forfeitTournamentSeat, headsUpBlindLevelForElapsed } from "./tournament";
 import { botProfiles } from "./bot-identities";
+import { rakeFor } from "./rake";
 import { hashString } from "@/lib/seeded-random";
 
 const streetOrder: Street[] = ["preflop", "flop", "turn", "river", "showdown"];
@@ -779,16 +780,6 @@ function bettingComplete(state: GameState) {
 
 function remaining(state: GameState) {
   return state.seats.filter((seat) => seat.status !== "folded" && seat.status !== "out");
-}
-
-/** The house's cut of each pot: bot-funded tables would otherwise create Gold without limit. */
-const RAKE_RATE = 0.04;
-const RAKE_CAP_BB = 3;
-const RAKE_MIN_POT_BB = 10;
-
-function rakeFor(pot: number, bigBlind: number): number {
-  if (pot < bigBlind * RAKE_MIN_POT_BB) return 0;
-  return Math.min(Math.floor(pot * RAKE_RATE), bigBlind * RAKE_CAP_BB);
 }
 
 /** Mutates winnings in place and returns the amount taken. */

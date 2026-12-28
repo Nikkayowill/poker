@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RAKE_CAP_BB, RAKE_MIN_POT_BB, RAKE_PERCENT } from "@/lib/game/rake";
 import { STAKES_TIERS, TIER_CONFIG } from "@/lib/game/tiers";
 
 type RankingCard = { rank: string; suit: "♠" | "♥" | "♦" | "♣" };
@@ -168,6 +169,16 @@ export function HowToPlayPage() {
               );
             })}
           </ul>
+        </section>
+
+        <section className="info-page-section">
+          <h2>The house&rsquo;s cut</h2>
+          <p>
+            At a cash table the house keeps {RAKE_PERCENT}% of each pot, and never more than {RAKE_CAP_BB} big
+            blinds. It takes nothing from a hand that ends before the flop or from a pot smaller than{" "}
+            {RAKE_MIN_POT_BB} big blinds, and a bet nobody called comes back whole. Heads-Up and Sit &amp; Go
+            have no cut: the winner gets every Gold that was staked.
+          </p>
         </section>
 
         <section className="info-page-section">

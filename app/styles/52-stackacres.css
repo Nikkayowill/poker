@@ -3745,6 +3745,10 @@
   gap: 4px;
   cursor: pointer;
 }
+.sa-hunt-weapons {
+  display: flex;
+  gap: 16px;
+}
 /* Building on the Far Field (empire-build.tsx): the contextual bar you place with and the tray of
    buildings. */
 .sa-build-bar {

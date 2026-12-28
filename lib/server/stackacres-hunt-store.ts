@@ -1,6 +1,6 @@
 import "server-only";
 
-import { QUARRY_SPECIES, type QuarrySpecies } from "@/lib/stackacres/hunting";
+import { HUNTING_WEAPONS, NO_WEAPONS, QUARRY_SPECIES, type HuntingWeapon, type OwnedWeapons, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { NO_TAGS_BOUGHT, type TagWeek } from "@/lib/stackacres/hunting-tags";
 import { adminClient } from "./supabase-admin";
 
@@ -13,6 +13,7 @@ import { adminClient } from "./supabase-admin";
 interface HuntAttempt {
   readonly id: string;
   readonly species: QuarrySpecies;
+  readonly weapon: HuntingWeapon;
   readonly seed: number;
   readonly assist: boolean;
   readonly startedAtMs: number;
@@ -22,10 +23,11 @@ export interface StoredHunt {
   readonly tags: TagWeek;
   readonly attempt: HuntAttempt | null;
   readonly quietUntilMs: number;
+  readonly owned: OwnedWeapons;
   readonly version: number;
 }
 
-const NO_HUNT: StoredHunt = { tags: NO_TAGS_BOUGHT, attempt: null, quietUntilMs: 0, version: 0 };
+const NO_HUNT: StoredHunt = { tags: NO_TAGS_BOUGHT, attempt: null, quietUntilMs: 0, owned: NO_WEAPONS, version: 0 };
 
 declare global {
   var __riverRoomStackAcresHunt: Map<string, StoredHunt> | undefined;
@@ -45,13 +47,14 @@ function parseAttempt(value: unknown): HuntAttempt | null {
   if (
     typeof row.id !== "string" ||
     !QUARRY_SPECIES.includes(species as QuarrySpecies) ||
+    !HUNTING_WEAPONS.includes(row.weapon as HuntingWeapon) ||
     typeof row.seed !== "number" ||
     typeof row.assist !== "boolean" ||
     typeof row.startedAtMs !== "number"
   ) {
     return null;
   }
-  return { id: row.id, species: species as QuarrySpecies, seed: row.seed, assist: row.assist, startedAtMs: row.startedAtMs };
+  return { id: row.id, species: species as QuarrySpecies, weapon: row.weapon as HuntingWeapon, seed: row.seed, assist: row.assist, startedAtMs: row.startedAtMs };
 }
 
 export async function readStackAcresHunt(profileId: string): Promise<StoredHunt> {
@@ -59,7 +62,7 @@ export async function readStackAcresHunt(profileId: string): Promise<StoredHunt>
   if (!supabase) return memoryHunt.get(profileId) ?? NO_HUNT;
   const { data, error } = await supabase
     .from("homestead_hunt")
-    .select("tag_week, tags_bought, attempt, quiet_until, version")
+    .select("tag_week, tags_bought, attempt, quiet_until, has_bow, has_rifle, version")
     .eq("profile_id", profileId)
     .maybeSingle();
   if (error) throw new Error(`Could not read your hunting record: ${error.message}`);
@@ -69,12 +72,15 @@ export async function readStackAcresHunt(profileId: string): Promise<StoredHunt>
     tags_bought: number;
     attempt: unknown;
     quiet_until: string | null;
+    has_bow: boolean;
+    has_rifle: boolean;
     version: number | string;
   };
   return {
     tags: { week: row.tag_week, bought: row.tags_bought },
     attempt: parseAttempt(row.attempt),
     quietUntilMs: row.quiet_until ? Date.parse(row.quiet_until) : 0,
+    owned: { bow: row.has_bow, rifle: row.has_rifle },
     version: Number(row.version),
   };
 }
@@ -97,6 +103,8 @@ export async function writeStackAcresHunt(
     tags_bought: next.tags.bought,
     attempt: next.attempt,
     quiet_until: next.quietUntilMs > 0 ? new Date(next.quietUntilMs).toISOString() : null,
+    has_bow: next.owned.bow,
+    has_rifle: next.owned.rifle,
     version: expectedVersion + 1,
     updated_at: now.toISOString(),
   };

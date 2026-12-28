@@ -547,7 +547,7 @@
 /* The free practice shot was under the fold on a sideways phone. */
 @media (max-height: 420px) {
   .sa-field-guide { grid-template-columns: 1fr 1fr; gap: 6px 10px; width: min(440px, 90vw); padding: 10px 12px; line-height: 1.3; }
-  .sa-field-guide > :is(strong, span, label, .sa-cta) { grid-column: 1 / -1; }
+  .sa-field-guide > :is(strong, span, label, .sa-cta, .sa-hunt-weapons) { grid-column: 1 / -1; }
   .sa-field-guide > .sa-cta { min-height: 44px; }
 }
 /* The nightly recap was taller than a sideways phone, which cut its title off and pushed the page up. */

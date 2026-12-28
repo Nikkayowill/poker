@@ -2,6 +2,7 @@
 
 import { buildPlace } from "../build-cost";
 import { STACKACRES_CATALOGUE, isLivestock, isStackAcresCrop, type StackAcresCrop } from "../catalogue";
+import { ENERGY_REGEN_CAP } from "../energy";
 import { STACKACRES_TOOL_TIERS, STACKACRES_TOOL_TIER_DEFS, type StackAcresToolTier } from "../equipment";
 import type { NpcId } from "../friendship";
 import { machineItemLabel, type MachineItemId } from "../machine-items";
@@ -138,7 +139,7 @@ export function objectiveLabel(objective: StoryObjective): string {
     case "mine":
       return `Mine ${objective.target} Stone`;
     case "forage":
-      return `Pick ${objective.target} berries from the bushes`;
+      return `Pick ${objective.target} berries once your energy is under ${ENERGY_REGEN_CAP}%`;
   }
 }
 

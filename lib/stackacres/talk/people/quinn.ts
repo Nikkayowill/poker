@@ -1,4 +1,4 @@
-import { below, delivered, has, stage, type Persona } from "../types";
+import { collecting, has, repairable, stage, type Persona } from "../types";
 
 export const QUINN: Persona = {
   asks: { general: "How's the store?", needs: "What's low?" },
@@ -19,10 +19,10 @@ export const QUINN: Persona = {
   needs: [
     { say: "Peppers, tomatoes, broccoli? Those go first. Hand them over.", when: has("tomato", "bell_pepper", "broccoli", "pepper", "green_bean", "celery", "eggplant") },
     { say: "Eggs? Good. Eggs move fast.", when: has("eggs", "milk", "flour") },
-    { say: "Twenty deliveries is where I can start repairs. We're not there yet. Keep going.", when: below("grocery", 1) },
-    { say: "You hit twenty deliveries. Repairs are open. Gold, wood and stone, and the store gets its first fix.", when: delivered("grocery", 20) },
+    { say: "Twenty goods off the Supply Board is where I can start repairs. We're not there yet. Keep going.", when: collecting("grocery") },
+    { say: "That's twenty goods delivered. Repairs are open. Gold, wood and stone, and the store gets its first fix.", when: repairable("grocery") },
     { say: "Shelves look great since the repair. Busier now, too. Good.", when: stage("grocery", 1) },
-    "Eggs, milk, flour, greens. In that order. The board has what's low.",
+    "Flour, fresh vegetables, fish. The Supply Board has what's low.",
     "When the truck comes up short, we feel it two days later.",
   ],
   story: [

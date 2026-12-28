@@ -73,7 +73,7 @@ test("the barn's Livestock tab sells sheep and cattle pens with no land to clear
   await standAt(page, "homestead", { x: BARN.door.x, y: BARN.door.y + 56 });
   await page.waitForTimeout(800);
   await enter(page, BARN);
-  const store = page.getByRole("dialog", { name: "Supply store" });
+  const store = page.getByRole("dialog", { name: "Ray's Shop" });
   await expect(store).toBeVisible();
   await store.getByRole("tab", { name: "Livestock" }).click();
 

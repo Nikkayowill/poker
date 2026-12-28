@@ -21,7 +21,7 @@ export const GEMMA: Persona = {
     { say: "Cloth! Now we're talking.", when: has("cloth") },
     { say: "A cured pelt? That's the warmest collar in town.", when: has("cured_pelt") },
     { say: "Wool blankets go on the Supply Board for the shelter. Every one counts.", when: has("wool_blanket") },
-    { say: "Fixing up the shelter takes cloth, then blankets. Plan ahead.", when: below("shelter", 3) },
+    { say: "Fixing up the shelter takes cloth, then blankets. Plan ahead.", when: below("shelter", 2) },
     { say: "The shelter's done right now. Blankets on every bed. You did that.", when: stage("shelter", 3) },
     "Wool makes cloth. Cloth and wool blankets keep the shelter warm.",
     "Got sheep? Then you've got winter coats waiting to happen.",

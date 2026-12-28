@@ -2804,7 +2804,7 @@ function StackAcresFarmScreen({
       );
       if (feed < 1 && !canEatShelf) {
         refusedSound();
-        world.current?.floatAt(at, "Hungry, and you have no feed. The barn sells it.", "deny");
+        world.current?.floatAt(at, "Hungry, and you have no feed. Ray's Shop in the Barn sells it.", "deny");
         return;
       }
       feedPen(zone);
@@ -4652,7 +4652,7 @@ function StackAcresFarmScreen({
           className="sa-store-scrim"
           role="dialog"
           aria-modal="true"
-          aria-label="Supply store"
+          aria-label="Ray's Shop"
           onMouseDown={(event) => {
             if (event.currentTarget === event.target) { panelSound(); setShowStore(false); }
           }}
@@ -4661,7 +4661,7 @@ function StackAcresFarmScreen({
             <header className="sa-store-head">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={rayPortrait("happy")} alt="" className="sa-store-mark" />
-              <h2>StackAcres Supply Co.</h2>
+              <h2>Ray&apos;s Shop</h2>
               <button
                 type="button"
                 className="sa-store-close"

@@ -238,8 +238,8 @@ test("the barn and the workshop are walked into, and their menus open inside", a
     expect(veil[veil.length - 1]).toBeLessThan(0.3);
     await page.screenshot({ path: test.info().outputPath("inside-barn.png") });
     await tapMap(propCentre("barn", "barn").x, propCentre("barn", "barn").y);
-    await expect(page.getByRole("dialog", { name: "Supply store" })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("dialog", { name: "Supply store" }).getByRole("button", { name: "Close" }).click();
+    await expect(page.getByRole("dialog", { name: "Ray's Shop" })).toBeVisible({ timeout: 15_000 });
+    await page.getByRole("dialog", { name: "Ray's Shop" }).getByRole("button", { name: "Close" }).click();
 
     await tapMap(208, 160);
     await expect.poll(async () => (await scene()).walking, { timeout: 15_000 }).toBe(false);

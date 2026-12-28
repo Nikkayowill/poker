@@ -25,6 +25,42 @@ const convo = (name: string, over: Partial<TalkContext> = {}, seen: string[] = [
   new Conversation(PEOPLE[name], ctx(over), seen, mulberry32(seed));
 const text = (line: Line) => (typeof line === "string" ? line : line.say);
 
+describe("what people say about the repairs", () => {
+  const NEEDS_DOING = {
+    shelter: /shelter can start|enough meals came in|deliveries are in/i,
+    grocery: /not there yet|repairs are open|get the market fixed|once the market's repaired|just needs fixing up|the market fixes up/i,
+    gym: /old gym|gym is waiting|when it opens/i,
+  } as const;
+  const said = (over: Partial<TalkContext>) =>
+    Object.values(PEOPLE).flatMap((who) =>
+      [...who.general, ...who.needs, ...who.story]
+        .filter((line) => typeof line === "string" || !line.when || line.when(ctx(over)))
+        .map(text),
+    );
+
+  it("stops asking for a repair once it is done", () => {
+    const community = { shelter: 999, grocery: 999 };
+    for (const id of ["shelter", "grocery", "gym"] as const) {
+      const done = { ...FRESH_REVIVAL, shelter: 1, [id]: 1 };
+      expect(said({ revival: done, community }).filter((line) => NEEDS_DOING[id].test(line)), id).toEqual([]);
+    }
+  });
+
+  it("never says both that more is needed and that enough has come in", () => {
+    const [short, stocked] = [0, 999].map((n) => said({ community: { shelter: n, grocery: n } }));
+    expect(short.filter((line) => /not there yet/.test(line))).toHaveLength(1);
+    expect(short.filter((line) => /repairs are open|enough meals came in|deliveries are in/i.test(line))).toEqual([]);
+    expect(stocked.filter((line) => /not there yet/.test(line))).toEqual([]);
+    expect(stocked.filter((line) => /repairs are open|enough meals came in|deliveries are in/i.test(line))).toHaveLength(3);
+  });
+
+  it("always has something to say", () => {
+    for (const [name, who] of Object.entries(PEOPLE)) {
+      expect(who.needs.some((line) => typeof line === "string"), name).toBe(true);
+    }
+  });
+});
+
 describe("a conversation", () => {
   it("meets for the first time, then regularly, then again the same day, then after a while away", () => {
     const first = convo("quinn", { talks: 0 }).open().line;

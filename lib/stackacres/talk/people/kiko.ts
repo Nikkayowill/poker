@@ -28,8 +28,8 @@ export const KIKO: Persona = {
   needs: [
     { say: "Spinach! Broccoli! Bell pepper! Now we are talking, those make a strong body.", when: has("spinach", "broccoli", "bell_pepper") },
     { say: "Is that trout? High-protein. Beautiful.", when: has("trout", "prime_venison", "venison_stew") },
-    { say: "The gym is waiting on the shelter. Once people are warm and fed, we rebuild it together.", when: below("gym", 1) },
-    { say: "The gym is open! Bring wood and stone for the next stage, and we will grow it.", when: stage("gym", 1) },
+    { say: "The gym is waiting on the shelter. Once people are warm and fed, we rebuild it together.", when: below("shelter", 1) },
+    { say: "The gym is open! Bring wood and stone for the next stage, and we will grow it.", when: all(stage("gym", 1), below("gym", 3)) },
     { say: "A strong town starts at the shelter. Then the gym. Then everything.", when: below("shelter", 2) },
     "Eat your greens. Spinach, broccoli. Your legs will thank you.",
   ],

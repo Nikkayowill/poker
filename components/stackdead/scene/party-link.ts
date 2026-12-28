@@ -119,14 +119,20 @@ export class PartyLink {
     const wake = (navigator as Navigator & { wakeLock?: { request: (type: "screen") => Promise<Lock> } }).wakeLock;
     if (!wake) return;
     let lock: Lock | null = null;
+    let gone = false;
     const ask = () => {
       if (document.hidden) return;
-      void wake.request("screen").then((got) => (lock = got), () => {});
+      void wake.request("screen").then((got) => {
+        // The game can close while the browser is still deciding.
+        if (gone) void got.release().catch(() => {});
+        else lock = got;
+      }, () => {});
     };
     ask();
     document.addEventListener("visibilitychange", ask);
     this.scene.whenGone(() => {
       document.removeEventListener("visibilitychange", ask);
+      gone = true;
       void (lock as Lock | null)?.release().catch(() => {});
     });
   }

@@ -534,7 +534,7 @@ export type SimEvent =
   | { type: "slam"; pos: Vec; radius: number }
   | { type: "bossdown"; pos: Vec; title: string; last: boolean; goesOn?: boolean }
   | { type: "town" }
-  | { type: "denied"; player: number; reason?: "points" | "power" | "fuses" | "owner" }
+  | { type: "denied"; player: number; reason?: "points" | "power" | "fuses" | "owner" | "full" | "spinning" }
   | { type: "maxammo" }
   | { type: "carpenter" }
   | { type: "reload"; player: number }

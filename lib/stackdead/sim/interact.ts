@@ -38,7 +38,8 @@ export interface Interaction {
   label: string;
   cost: number;
   affordable: boolean;
-  locked?: "power" | "fuses" | "owner";
+  /** Why it is turned down, when that is not the price. */
+  locked?: "power" | "fuses" | "owner" | "full" | "spinning";
   pos: Vec;
 }
 
@@ -55,14 +56,14 @@ function describeBuy(player: PlayerState, buy: WallBuy): Interaction {
   const weapon = heldWeapon(player, at);
   const cost = ammoPrice(player, at, buy.ammoCost);
   const full = player.ammo[at] >= weapon.magazineSize && player.reserve[at] >= weapon.reserve;
-  return { kind: "ammo", id: buy.id, label: `${weapon.name} ammo`, cost, affordable: !full && player.points >= cost, pos: buy.pos };
+  return { kind: "ammo", id: buy.id, label: `${weapon.name} ammo`, cost, affordable: !full && player.points >= cost, locked: full ? "full" : undefined, pos: buy.pos };
 }
 
 function describeBox(state: SimState, player: PlayerState, secret: SecretRoom): Interaction {
   const box = state.box;
   const item = { kind: "box", id: "box", label: "Mystery Box", cost: 0, affordable: false, pos: secret.box.face } as const;
   if (!box) return { ...item, cost: secret.boxCost, affordable: player.points >= secret.boxCost };
-  if (box.rolling > 0) return { ...item, label: "Spinning" };
+  if (box.rolling > 0) return { ...item, label: "Spinning", locked: "spinning" };
   if (box.owner !== player.id) return { ...item, label: "Someone else's gun", locked: "owner" };
   return { ...item, label: `Take the ${weaponAt(box.gun, 0).name}`, affordable: true };
 }
@@ -93,7 +94,7 @@ export function interactionFor(state: SimState, player: PlayerState): Interactio
   for (const crate of arena.grenadeBuys ?? []) {
     if (!roomOpen(state, crate.room)) continue;
     const item = { kind: "grenade", id: crate.id, pos: crate.pos } as const;
-    if (player.grenades >= GRENADES.carry) offer({ ...item, label: "Frags full", affordable: false });
+    if (player.grenades >= GRENADES.carry) offer({ ...item, label: "Frags full", affordable: false, locked: "full" });
     else sell({ ...item, label: "Frag grenade", cost: GRENADES.cost });
   }
   for (const machine of arena.packs ?? []) {

@@ -6,6 +6,7 @@ import type { PickupKind, SimEvent } from "@/lib/stackdead/types";
 import { isHoundRound } from "@/lib/stackdead/waves";
 import { type SceneShared, COLORS, PICKUP_COLORS } from "./shared";
 
+const DENIALS = { points: "NOT ENOUGH POINTS", power: "NEEDS POWER", fuses: "NEEDS ALL THE FUSES", owner: "NOT YOUR GUN", full: "ALREADY FULL", spinning: "STILL SPINNING" };
 const BLOOD = 0x8f1d22;
 const KILL_COLOR: Record<string, number> = { bloater: 0x9fb23a, spitter: 0x6fa83a };
 const PICKUP_NAMES: Record<PickupKind, string> = { instakill: "INSTA-KILL", nuke: "KABOOM", double: "DOUBLE POINTS", maxammo: "MAX AMMO", carpenter: "CARPENTER" };
@@ -245,7 +246,7 @@ export function react(scene: SceneShared, event: SimEvent): void {
       break;
     case "denied":
       if (event.player !== scene.localPlayer) break;
-      scene.hint = { text: event.reason === "power" ? "NEEDS POWER" : event.reason === "fuses" ? "NEEDS ALL THE FUSES" : event.reason === "owner" ? "NOT YOUR GUN" : "NOT ENOUGH POINTS", left: 1.4 };
+      scene.hint = { text: DENIALS[event.reason ?? "points"], left: 1.4 };
       break;
     case "maxammo":
       scene.hint = { text: "MAX AMMO", left: 1.8 };

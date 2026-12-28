@@ -354,6 +354,15 @@ describe("the shop", () => {
   });
 });
 
+describe("turning a purchase down", () => {
+  it("does not blame points when the gun is already full", () => {
+    const state = noWaves(createState(3, field({ buys: [{ id: "b", weaponId: "pistol", cost: 500, ammoCost: 250, pos: { x: 100, y: 100 }, face: { x: 100, y: 100 }, room: "start" }] })));
+    state.players[0].points = 10000;
+    step(state, [press]);
+    expect(state.events).toContainEqual({ type: "denied", player: 0, reason: "full" });
+  });
+});
+
 describe("doors", () => {
   const atDoor = (points: number): SimState => {
     const state = noWaves(createState(40));

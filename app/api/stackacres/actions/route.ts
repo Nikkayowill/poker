@@ -97,6 +97,7 @@ import {
   payStackAcresUpkeep,
   drawStackAcresWater,
   buyStackAcresHuntingTag,
+  buyStackAcresHuntingWeapon,
   startStackAcresHunt,
   takeStackAcresShot,
   abandonStackAcresHunt,
@@ -236,7 +237,8 @@ const bodySchema = z.discriminatedUnion("action", [
     hookedAt: z.number().int().positive().optional(),
   }),
   z.object({ action: z.literal("buy-hunting-tag") }),
-  z.object({ action: z.literal("start-hunt"), assist: z.boolean() }),
+  z.object({ action: z.literal("buy-hunting-weapon"), weapon: z.enum(["bow", "rifle"]) }),
+  z.object({ action: z.literal("start-hunt"), assist: z.boolean(), weapon: z.enum(["bow", "rifle"]) }),
   z.object({
     action: z.literal("take-shot"),
     attemptId: z.string().uuid(),
@@ -527,7 +529,9 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "buy-hunting-tag":
       return buyStackAcresHuntingTag(token, now);
     case "start-hunt":
-      return startStackAcresHunt(token, { assist: action.assist }, now);
+      return startStackAcresHunt(token, { assist: action.assist, weapon: action.weapon }, now);
+    case "buy-hunting-weapon":
+      return buyStackAcresHuntingWeapon(token, { weapon: action.weapon }, now);
     case "take-shot":
       return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, young: action.young, antlers: action.antlers, arrows: action.arrows }, now);
     case "abandon-hunt":

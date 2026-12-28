@@ -3,6 +3,7 @@ import { footClear, findPath, lineClear, type Grid, type Point } from "@/lib/sta
 import {
   LOOK_AT,
   PICKED_OUT,
+  SHOT_REACH,
   inSight,
   newBand,
   stalkScore,
@@ -38,6 +39,8 @@ export interface HuntGroundOptions {
   readonly onSound: (sound: StalkSound) => void;
   /** They have gone for good. */
   readonly onLost: (charged: boolean) => void;
+  /** Something has come into reach of what he carries, or gone out of it. */
+  readonly onReach: (inReach: boolean) => void;
 }
 
 const OVER = 9_990;
@@ -191,6 +194,11 @@ export class HuntGround {
         return;
       }
     }
+    const reached = this.inSight(farmer) !== null;
+    if (reached !== this.reached) {
+      this.reached = reached;
+      this.options.onReach(reached);
+    }
     this.drawAnimals(time, delta, farmer);
     this.drawTrail();
     this.drawWind(delta, farmer, reducedMotion);
@@ -201,21 +209,27 @@ export class HuntGround {
     return Math.min(...this.band.animals.map((a) => Math.hypot(a.x - farmer.x, a.y - farmer.y)));
   }
 
+  private reached = false;
+
   /** How well he has done if he drew on this one now. */
   score(animal: BandAnimal, farmer: Point): number {
-    return stalkScore(this.band, animal, farmer, this.options.weapon);
+    return stalkScore(this.band, animal, farmer);
   }
 
   /** The one he would raise the rifle on from here, if he can see any. */
   inSight(farmer: Point): BandAnimal | null {
-    return inSight(this.band, farmer, this.hidden);
+    return inSight(this.band, farmer, this.hidden, this.options.weapon);
   }
 
   /** The animal under a finger, if he can make it out and has a line to it. */
   hit(at: Point, farmer: Point): BandAnimal | null {
     if (this.band.phase !== "feeding") return null;
     const under = this.drawn.find(
-      ({ animal, shown }) => shown > 0.5 && Math.hypot(at.x - animal.x, at.y - (animal.y - 12)) < 22 && !this.hidden(animal, farmer),
+      ({ animal, shown }) =>
+        shown > 0.5 &&
+        Math.hypot(at.x - animal.x, at.y - (animal.y - 12)) < 22 &&
+        Math.hypot(animal.x - farmer.x, animal.y - farmer.y) <= SHOT_REACH[this.options.weapon] &&
+        !this.hidden(animal, farmer),
     );
     return under?.animal ?? null;
   }

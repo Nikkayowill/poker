@@ -61,6 +61,8 @@ test("the bridge is walkable and woodcutting and exploring never start a hunt", 
     if (request.postData()?.includes("start-hunt")) hunts.push(request.postData()!);
   });
   await admitGuest(context);
+  const bow = await context.request.post("/api/stackacres/actions", { data: { action: "buy-hunting-weapon", weapon: "bow" } });
+  expect(bow.ok(), await bow.text()).toBe(true);
   await openSave(page, { hour: 11 });
   await standAt(page, "empire", { x: 536, y: 296 });
   await tapMap(page, 696, 296);

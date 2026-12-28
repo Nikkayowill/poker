@@ -1,7 +1,7 @@
 """Packs the generated quarry sheets into public/stackacres-td/hunting/.
 
 Each animal source is a 2x2 sheet on flat green, facing right. The props, trees
-and rifle are loose items on the same green. Frames are
+rifle and bow are loose items on the same green. Frames are
 brought down to true pixel size by taking the commonest colour in each block,
 lined up on the standing frame so the animal doesn't jitter, and set with their
 feet on the bottom of the cell.
@@ -46,7 +46,8 @@ CUTOUTS = {
     "props": (("grass", "tuft", "fern", "shrub", "bush", "berries", "log", "stump", "boulder", "flowers", "sapling"), 2752 / 480),
     "trees": (("pine", "fir", "oak", "birch"), 2752 / 384),
 }
-RIFLE_WIDTH = 320
+# What he holds, and how wide each is in art pixels.
+HELD = {"rifle": 320, "bow": 300}
 
 
 def read(path: Path):
@@ -225,16 +226,16 @@ def pack_cutouts(name: str, names, step: float) -> None:
     print(f"{name}: {len(pieces)} frames")
 
 
-def pack_rifle() -> None:
-    rgb, opaque = read(HERE / "source" / "rifle.png")
+def pack_held(name: str, width: int) -> None:
+    rgb, opaque = read(HERE / "source" / f"{name}.png")
     r, g, b = rgb[..., 0], rgb[..., 1], rgb[..., 2]
     # The sheet drew bare wrists. The farmer's skin is the player's choice, so the sleeves cover them.
     skin = opaque & (r > 185) & (g > 115) & (b > 85) & (r - g > 30) & (g - b > 12)
     rgb[skin] = (122, 24, 38)
-    step = rgb.shape[1] / RIFLE_WIDTH
+    step = rgb.shape[1] / width
     part = cropped(rgb, opaque)
-    Image.fromarray(shrunk(*part, palette_of([part]), step)).save(OUT / "rifle.png", optimize=True)
-    print("rifle")
+    Image.fromarray(shrunk(*part, palette_of([part]), step)).save(OUT / f"{name}.png", optimize=True)
+    print(name)
 
 
 def silhouette(cell) -> str:
@@ -392,7 +393,8 @@ def main() -> None:
     pack_quarry(MAP, "quarry-map", 9, directions=True)
     for name, (names, step) in CUTOUTS.items():
         pack_cutouts(name, names, step)
-    pack_rifle()
+    for name, width in HELD.items():
+        pack_held(name, width)
 
 
 if __name__ == "__main__":

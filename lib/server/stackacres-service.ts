@@ -609,8 +609,12 @@ import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-selle
 import { TOWN_BUYERS, buyerTakes, isTownBuyer, townBuyerFor } from "@/lib/stackacres/town-buyers";
 import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
 import {
-  bestWeapon,
   harvestYield,
+  RIFLE_HUNTING_LEVEL,
+  WEAPON_LABELS,
+  WEAPON_PRICES,
+  rifleUnlocked,
+  type HuntingWeapon,
   huntingXp,
   isBigGame,
   rollTrail,
@@ -1725,6 +1729,7 @@ export type StackAcresActionResult = StackAcresView & {
   huntStarted?: HuntStarted;
   shot?: ShotOutcome;
   boughtTag?: true;
+  boughtWeapon?: HuntingWeapon;
   woodChopped?: { nodeId: WoodNodeId; quantity: number; felled: boolean } | null;
   stoneMined?: { landed: boolean; broke: boolean; amount: number };
   workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
@@ -3844,6 +3849,7 @@ function huntView(hunt: StoredHunt, gameDay: number, now: Date): HuntView {
     tagPrice: HUNTING_TAG_PRICE,
     perWeek: HUNTING_TAGS_PER_WEEK,
     quietMs: Math.max(0, hunt.quietUntilMs - now.getTime()),
+    owned: hunt.owned,
   };
 }
 
@@ -3896,14 +3902,48 @@ export async function buyStackAcresHuntingTag(
   return { ...(await viewAfresh(token, now)), boughtTag: true };
 }
 
+/** Bought once and kept. The rifle also wants the Hunting level. */
+export async function buyStackAcresHuntingWeapon(
+  token: string,
+  input: { weapon: HuntingWeapon },
+  now = new Date(),
+): Promise<StackAcresView & { boughtWeapon: HuntingWeapon }> {
+  const profile = await ensureProfile(token);
+  const { weapon } = input;
+  const label = WEAPON_LABELS[weapon].toLowerCase();
+  const hunt = await readStackAcresHunt(profile.id);
+  if (hunt.owned[weapon]) throw await refusal(profile.id, now, `You already own the ${label}.`);
+  if (weapon === "rifle" && !rifleUnlocked(await readStackAcresSkillXp(profile.id))) {
+    throw await refusal(profile.id, now, `The rifle needs Hunting level ${RIFLE_HUNTING_LEVEL}.`);
+  }
+
+  await payForChange(profile.id, now, {
+    gold: WEAPON_PRICES[weapon],
+    reason: "stackacres_hunting_weapon",
+    short: `The ${label} costs ${WEAPON_PRICES[weapon].toLocaleString("en-US")} Gold.`,
+    change: async () => {
+      const owned = { ...hunt.owned, [weapon]: true };
+      if (!(await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, owned }, now))) {
+        throw new StackAcresRequestError("The store was busy. Try that again.", 409);
+      }
+    },
+    landed: async () => (await readStackAcresHunt(profile.id)).owned[weapon],
+  });
+  return { ...(await viewAfresh(token, now)), boughtWeapon: weapon };
+}
+
 /** The animal is rolled here. A refused sighting quiets the woods for a moment so it cannot be rerolled for free. */
 export async function startStackAcresHunt(
   token: string,
-  input: { assist: boolean },
+  input: { assist: boolean; weapon: HuntingWeapon },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
   const hunt = await readStackAcresHunt(profile.id);
+  const { weapon } = input;
+  if (!hunt.owned[weapon]) {
+    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. The Store sells it under Hunting.`);
+  }
   if (hunt.quietUntilMs > now.getTime()) {
     throw await refusal(profile.id, now, WOODS_ARE_STILL);
   }
@@ -3914,7 +3954,6 @@ export async function startStackAcresHunt(
     readStackAcresClockOffset(profile.id),
   ]);
   const level = levelForXp(skills.hunting);
-  const weapon = bestWeapon(skills);
   const species = rollTrail({ weapon, tag: (inventory.hunting_tag ?? 0) >= 1, hour: gameHourAt(now.getTime(), clockOffset) });
 
   const stalkEnergy = drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness));
@@ -3925,6 +3964,7 @@ export async function startStackAcresHunt(
   const attempt = {
     id: randomUUID(),
     species,
+    weapon,
     seed: randomInt(1, 2 ** 31 - 1),
     assist: input.assist,
     startedAtMs: now.getTime(),
@@ -3968,7 +4008,7 @@ export async function takeStackAcresShot(
   const [skills, held] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
   const params: ShotParams = {
     species: attempt.species,
-    weapon: bestWeapon(skills),
+    weapon: attempt.weapon,
     level: levelForXp(skills.hunting),
     assist: attempt.assist,
     seed: attempt.seed,

@@ -1,7 +1,7 @@
 /** What the hunting actions answer with, shared by the server and the browser. */
 
 import type { ShotFoul } from "./hunt-words";
-import type { HarvestYield, HuntingWeapon, QuarrySpecies, ShotQuality } from "./hunting";
+import type { HarvestYield, HuntingWeapon, OwnedWeapons, QuarrySpecies, ShotQuality } from "./hunting";
 
 export interface HuntView {
   tagsLeft: number;
@@ -9,6 +9,8 @@ export interface HuntView {
   tagPrice: number;
   perWeek: number;
   quietMs: number;
+  /** Which weapons he has bought. */
+  owned: OwnedWeapons;
 }
 
 export interface HuntStarted {

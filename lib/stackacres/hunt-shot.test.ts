@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
-  AIM_REACH, AIM_WINDOW_MS, BOLT_MS, SETTLE_MS, STARTLE_MS, arrowsProblem, breathAt, breathMsFor, dropAt, driftFor, flightMsFor, heartFor, markFor, quarryAt, quarryBeats, rangeFor,
+  AIM_REACH, AIM_WINDOW_MS, BOLT_MS, DRAW_MS, SETTLE_MS, STARTLE_MS, arrowsProblem, breathAt, breathMsFor, dropAt, driftFor, flightMsFor, heartFor, markFor, quarryAt, quarryBeats, rangeFor,
   resolveArrow, resolveArrows, shakeAt, swayAt, windFor, type Arrow, type ShotParams,
 } from "./hunt-shot";
 import { huntScore } from "./hunt-words";
 import { QUARRY_SPECIES } from "./hunting";
 
-const params = (over: Partial<ShotParams> = {}): ShotParams => ({ species: "deer", weapon: "bow", level: 0, assist: false, seed: 42, stalk: 70, ...over });
+const params = (over: Partial<ShotParams> = {}): ShotParams => ({ species: "deer", weapon: "rifle", level: 0, assist: false, seed: 42, stalk: 70, ...over });
 const SEEDS = Array.from({ length: 60 }, (_, i) => i * 977 + 3);
 
 /** The shot a perfect hand would fire at `releaseMs`: on the heart where it will be, drop, wind and sway allowed for. */
@@ -53,12 +53,13 @@ describe("the rifle", () => {
   });
 
   it("drops past the range it is sighted in at, so a long shot held on the heart goes under", () => {
-    expect(dropAt("bow", 90)).toBe(0);
-    expect(dropAt("bow", 200)).toBeGreaterThan(dropAt("longbow", 200));
+    expect(dropAt("rifle", 90)).toBe(0);
+    expect(dropAt("bow", 20)).toBe(0);
+    expect(dropAt("bow", 40)).toBeGreaterThan(dropAt("rifle", 200));
     const p = params({ stalk: 0 });
     expect(rangeFor(p)).toBeGreaterThan(rangeFor(params({ stalk: 100 })));
     const held = perfect(p, 3_000);
-    const low = resolveArrow(p, quarryBeats(p), { ...held, y: held.y - dropAt("bow", rangeFor(p)) }, null);
+    const low = resolveArrow(p, quarryBeats(p), { ...held, y: held.y - dropAt("rifle", rangeFor(p)) }, null);
     expect(low.zone === "miss" || low.part === "leg").toBe(true);
     expect(low.y).toBeLessThan(resolveArrow(p, quarryBeats(p), held, null).y - 5);
   });
@@ -164,6 +165,30 @@ describe("what the server will take", () => {
     expect(arrowsProblem(p, [{ ...good, pressMs: 59_000, releaseMs: 60_000 }])).not.toBeNull();
     expect(arrowsProblem(p, [{ ...good, x: Number.NaN }])).not.toBeNull();
     expect(arrowsProblem(p, [{ ...good, y: 5_000 }])).not.toBeNull();
+  });
+});
+
+describe("the bow", () => {
+  const p = params({ weapon: "bow" });
+
+  it("shoots from much nearer than the rifle, and the arrow takes longer to get there", () => {
+    for (const seed of SEEDS) {
+      const bow = params({ weapon: "bow", seed });
+      expect(rangeFor(bow)).toBeLessThan(rangeFor(params({ seed })) / 2);
+      expect(flightMsFor(bow) / rangeFor(bow)).toBeGreaterThan(10);
+    }
+  });
+
+  it("puts a well held arrow through the heart", () => {
+    expect(SEEDS.filter((seed) => resolveArrows(params({ weapon: "bow", seed }), [perfect(params({ weapon: "bow", seed }), 3_000)]).zone === "prime").length).toBeGreaterThan(SEEDS.length * 0.8);
+  });
+
+  it("is not loosed short of a full draw", () => {
+    const good = perfect(p, 3_000);
+    expect(arrowsProblem(p, [good])).toBeNull();
+    expect(arrowsProblem(p, [{ ...good, pressMs: good.releaseMs - DRAW_MS }])).toBeNull();
+    expect(arrowsProblem(p, [{ ...good, pressMs: good.releaseMs - DRAW_MS + 1 }])).not.toBeNull();
+    expect(arrowsProblem(p, [{ ...good, pressMs: good.releaseMs }])).not.toBeNull();
   });
 });
 

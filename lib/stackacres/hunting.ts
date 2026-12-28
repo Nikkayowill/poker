@@ -1,5 +1,5 @@
 /**
- * What lives in the Deep Woods, what a clean harvest brings home, and which bow is in hand. The server decides the
+ * What lives in the Deep Woods, what a clean harvest brings home, and the two weapons a hunter can buy. The server decides the
  * animal, its maturity and how the shot lands.
  */
 
@@ -13,7 +13,7 @@ interface QuarryDef {
   readonly label: string;
   /** Big game needs a Hunting Tag; small game does not. */
   readonly bigGame: boolean;
-  /** Wants the Longbow's rifle. */
+  /** Too much animal for a bow: it wants the rifle. */
   readonly heavy: boolean;
   /** How often its trail turns up beside the others. */
   readonly weight: number;
@@ -62,14 +62,14 @@ interface WoodsRoll {
 
 /**
  * Whose trail he picks up. Boar, elk and bear only roam for a hunter with a
- * Longbow: a bigger animal wants a bigger rifle. Without a tag he keeps to small
+ * rifle: a bow is not enough for them. Without a tag he keeps to small
  * game, so energy is never spent on an animal he cannot take. Takes the RNG as a
  * parameter, same reason `pickCaughtFish` does.
  */
 export function rollTrail({ weapon, tag, hour }: WoodsRoll, random: () => number = Math.random): QuarrySpecies {
   const pool = QUARRY_SPECIES.filter((species) => {
     const { bigGame, heavy } = QUARRY_CATALOGUE[species];
-    return (tag || !bigGame) && (!heavy || weapon === "longbow");
+    return (tag || !bigGame) && (!heavy || weapon === "rifle");
   });
   const weights = pool.map((species) => QUARRY_CATALOGUE[species].weight * hourLean(species, hour));
   let roll = random() * weights.reduce((sum, weight) => sum + weight, 0);
@@ -94,17 +94,24 @@ export function harvestYield(species: QuarrySpecies, quality: ShotQuality): Harv
   return { item: prime ? "prime_venison" : "meat", quantity: def.meat, pelts: def.pelts };
 }
 
-export type HuntingWeapon = "bow" | "longbow";
+export const HUNTING_WEAPONS = ["bow", "rifle"] as const;
 
-export const LONGBOW_HUNTING_LEVEL = 4;
+export type HuntingWeapon = (typeof HUNTING_WEAPONS)[number];
 
-export function longbowUnlocked(skills: SkillXp): boolean {
-  return levelForXp(skills.hunting) >= LONGBOW_HUNTING_LEVEL;
+export const WEAPON_LABELS: Readonly<Record<HuntingWeapon, string>> = { bow: "Bow", rifle: "Rifle" };
+
+/** Gold, paid once at the Store. */
+export const WEAPON_PRICES: Readonly<Record<HuntingWeapon, number>> = { bow: 250, rifle: 1_500 };
+
+export const RIFLE_HUNTING_LEVEL = 4;
+
+export function rifleUnlocked(skills: SkillXp): boolean {
+  return levelForXp(skills.hunting) >= RIFLE_HUNTING_LEVEL;
 }
 
-export function bestWeapon(skills: SkillXp): HuntingWeapon {
-  return longbowUnlocked(skills) ? "longbow" : "bow";
-}
+export type OwnedWeapons = Readonly<Record<HuntingWeapon, boolean>>;
+
+export const NO_WEAPONS: OwnedWeapons = { bow: false, rifle: false };
 
 export const PRIME_SHOT_XP = 4;
 

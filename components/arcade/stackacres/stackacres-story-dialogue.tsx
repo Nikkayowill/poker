@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import type { TravelerId } from "@/lib/stackacres/story/travelers";
 import type { StoryChoice, StoryDialogueNode } from "@/lib/stackacres/story/dialogue";
 import { StackAcresSpeech } from "./stackacres-speech";
+import { useEscape } from "./use-escape";
 
 interface StackAcresStoryDialogueProps {
   traveler: TravelerId;
@@ -21,13 +22,7 @@ export function StackAcresStoryDialogue({ traveler, node, busy, onChoose, onClos
     return () => window.clearTimeout(timer);
   }, [node.id]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   return (
     <div className="sa-story-dialogue-card" role="dialog" aria-label={node.speakerName}>

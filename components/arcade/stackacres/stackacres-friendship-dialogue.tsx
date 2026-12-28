@@ -16,6 +16,7 @@ import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresSpeech } from "./stackacres-speech";
+import { useEscape } from "./use-escape";
 
 interface StackAcresFriendshipDialogueProps {
   npc: NpcId;
@@ -62,13 +63,7 @@ export function StackAcresFriendshipDialogue({
     return () => window.clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const heldItems = (Object.keys(inventory) as MachineItemId[]).filter(
     (item) => isGiftableItem(item) && (inventory[item] ?? 0) > 0,

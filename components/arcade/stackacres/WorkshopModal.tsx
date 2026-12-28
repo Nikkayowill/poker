@@ -10,7 +10,7 @@ import {
   type AxePayment,
 } from "@/lib/stackacres/axe";
 import { WOOD_HITS_TO_FELL } from "@/lib/stackacres/wood";
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
 import { Cog, Coins, Lock } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -48,6 +48,7 @@ import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
 import { whoBuysLine } from "@/lib/stackacres/town-buyers";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
+import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
 
 export interface WorkSummary {
   readonly wheatCollected: number;
@@ -199,20 +200,6 @@ function GreenhouseCard({
 type Note = { readonly tone: "paid" | "refused" | "pending"; readonly text: string };
 
 const AUTO_WORK_BACKOFF_MS = 20 * 1000;
-
-function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
-  return (event: E) => {
-    event.stopPropagation();
-    handler?.(event);
-  };
-}
-
-function formatCountdown(ms: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-}
 
 function icon(item: MachineItemId): PainterName {
   return machineItemIcon(item) as PainterName;
@@ -391,18 +378,7 @@ export function WorkshopModal({
   }, [due, now, handleWork]);
 
   return (
-    <div
-      className="sa-sheet-scrim"
-      role="presentation"
-      onMouseDown={contain(onBackdropMouseDown)}
-      onPointerDown={contain()}
-      onPointerUp={contain()}
-      onPointerMove={contain()}
-      onTouchStart={contain()}
-      onTouchMove={contain()}
-      onClick={contain()}
-      onWheel={contain()}
-    >
+    <SheetScrim onBackdropMouseDown={onBackdropMouseDown}>
       <section
         className="sa-sheet sa-workshop"
         role="dialog"
@@ -656,6 +632,6 @@ export function WorkshopModal({
           </div>
         </div>
       </section>
-    </div>
+    </SheetScrim>
   );
 }

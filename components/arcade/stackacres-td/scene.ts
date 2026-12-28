@@ -178,7 +178,7 @@ import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import { MAP_AREA_NAMES, type MapAreaId, type MapPin } from "@/lib/stackacres/map-layout";
 import type { ZoneId } from "@/lib/stackacres/zones";
-import type { FrontProbe, StackAcresSceneUnit, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
+import type { FrontProbe, StackAcresSceneUnit, StackAcresWorldCallbacks, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
 import { interactWordForTag, type SmartWorldTarget } from "@/lib/stackacres/smart-action";
 import type { CastOut, EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
 import { AmbientLife, type AmbientSpec } from "./ambient-life";
@@ -478,69 +478,12 @@ interface AreaSpec {
   animals?: AreaAnimal[];
 }
 
-interface TopdownCallbacks {
+interface TopdownCallbacks extends StackAcresWorldCallbacks {
   onCityScale: (maxZoom: number | null) => number;
-  onReady: () => void;
-  onLoadFailed: () => void;
-  onUseSquare: (square: UseSquare) => void;
-  onCancel: () => void;
-  onFront: (probe: FrontProbe | null) => void;
-  onUseCharge: (square: UseSquare | null) => void;
-  onGroundTap: (zone: ZoneId, at: TapPoint, world: WorldPoint) => void;
-  onBarnTap: () => void;
-  onSeedSellerTap: () => void;
-  onTownBuyerTap: (buyer: TownBuyerId) => void;
-  onMarketOwnerTap: () => void;
-  onTownTalk: (talk: TownTalk) => void;
-  onTownChoices: (open: TownTalkChoices | null) => void;
-  onGiftTo: (npc: NpcId) => void;
-  talkSituation: (npc: string) => TalkSituation;
-  onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
-  onRevivalTap: (institution: InstitutionId) => void;
-  onGymTap: (station: GymStationId, at: TapPoint) => void;
-  onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
-  onSignpostTap: () => void;
-  onRayLetterTap: () => void;
-  onWorkshopTap: () => void;
-  onWellTap: (at: TapPoint) => void;
-  onOldCoopTap: (at: TapPoint) => void;
-  /** The spot of an animal that ran off in the night. */
-  onAwaySpotTap: (unitId: string) => void;
-  /** Something bit, on this cast. */
-  onDockTap: (at: TapPoint, cast: CastOut) => void;
-  /** The float is in the water and nothing has bitten yet. */
-  onCastOut: (cast: CastOut) => void;
-  onThicketTap: (at: TapPoint) => void;
   /** He walked off the map with a hunt still going. */
   onHuntLeft: () => void;
-  /** A finger landed on one of the Homestead's own choppable trees (see
-   *  lib/stackacres/tree-nodes.ts's `WOOD_NODE_IDS` and area.json's own
-   *  `tag: "tree:<id>"` props). `nodeId` is that id, unvalidated here --
-   *  the shell is what knows the real catalogue. */
-  onTreeTap: (nodeId: string, at: TapPoint) => void;
-  maySwing: (at: TapPoint) => boolean;
-  onStoneTap: (nodeId: string, at: TapPoint) => void;
-  onForageTap: (nodeId: string, at: TapPoint) => void;
-  onLandTap: (obstacleId: string, at: TapPoint) => void;
-  onGreenhouseTap: () => void;
-  onRayTap: (at: TapPoint) => void;
-  onHouseTap: (at: TapPoint) => void;
-  onBedTap: (at: TapPoint) => void;
-  onMirrorTap: () => void;
-  onTravelerTap: (traveler: TravelerId, at: TapPoint) => void;
-  onSecretZoneTap: (zoneId: HiddenZoneId, at: TapPoint) => void;
-  onViewMoved: () => void;
-  onPlaceEntered: (name: string) => void;
   onInputLocked: (locked: boolean) => void;
   onChoosingGear: (choosing: CastOut | null) => void;
-  onNearWater: (near: boolean) => void;
-  onBuildTap: (tile: Tile) => void;
-  onJobBoardTap: () => void;
-  onStoreDeskTap: () => void;
-  onStaffTap: (name: string, at: TapPoint) => void;
-  onRestaurantTap: (what: RestaurantTap) => void;
-  onLoungeDoorTap: () => void;
-  onLoungeCardTableTap: () => void;
 }
 
 type Target =

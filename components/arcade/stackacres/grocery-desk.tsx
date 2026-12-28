@@ -19,6 +19,7 @@ import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { StaffPortrait } from "./grocery-art";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
+import { useEscape } from "./use-escape";
 
 export type DeskTab = "till" | "stock" | "staff" | "hiring";
 
@@ -530,13 +531,7 @@ function LoanCard({
 export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose }: GroceryDeskProps) {
   const [taking, setTaking] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const takeOver = async () => {
     setTaking(true);

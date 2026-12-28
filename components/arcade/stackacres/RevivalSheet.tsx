@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState, type ReactNode, type SyntheticEvent } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import { Check, Hammer } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { INSTITUTION_LABELS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
@@ -15,13 +15,7 @@ import {
 } from "@/lib/stackacres/revival";
 import { repairGives } from "@/lib/stackacres/revival-gives";
 import type { ContractActionResult } from "./TownContractsModal";
-
-function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
-  return (event: E) => {
-    event.stopPropagation();
-    handler?.(event);
-  };
-}
+import { contain } from "./sheet-scrim";
 
 function gateLine(gate: StageGate, have: number): string {
   if (gate.kind === "deliveries") {

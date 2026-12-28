@@ -279,7 +279,70 @@ export interface TownTalkChoices {
   choices: readonly { label: string; pick: () => void }[];
 }
 
-export interface StackAcresWorldProps {
+/** What the map tells the farm screen. The Phaser scene takes the same callbacks, so they are declared once. */
+export interface StackAcresWorldCallbacks {
+  onBuildTap: (tile: Tile) => void;
+  onJobBoardTap: () => void;
+  onStoreDeskTap: () => void;
+  onStaffTap: (name: string, at: TapPoint) => void;
+  onRestaurantTap: (what: RestaurantTap) => void;
+  onLoungeDoorTap: () => void;
+  onLoungeCardTableTap: () => void;
+  onReady: () => void;
+  /** The map or its code never arrived, so there is nothing to show. */
+  onLoadFailed: () => void;
+  onFront: (probe: FrontProbe | null) => void;
+  onNearWater: (near: boolean) => void;
+  onUseSquare: (square: UseSquare) => void;
+  onCancel: () => void;
+  onUseCharge: (square: UseSquare | null) => void;
+  onGroundTap: (zone: ZoneId, at: TapPoint, world: WorldPoint) => void;
+  onBarnTap: () => void;
+  onSeedSellerTap: () => void;
+  onTownBuyerTap: (buyer: TownBuyerId) => void;
+  onMarketOwnerTap: () => void;
+  onTownTalk: (talk: TownTalk) => void;
+  onTownChoices: (open: TownTalkChoices | null) => void;
+  onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
+  onRevivalTap: (institution: InstitutionId) => void;
+  onGymTap: (station: GymStationId, at: TapPoint) => void;
+  onGiftTo: (npc: NpcId) => void;
+  talkSituation: (npc: string) => TalkSituation;
+  onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
+  onSignpostTap: () => void;
+  onRayLetterTap: () => void;
+  onWorkshopTap: () => void;
+  onWellTap: (at: TapPoint) => void;
+  onOldCoopTap: (at: TapPoint) => void;
+  /** The spot of an animal that ran off in the night. */
+  onAwaySpotTap: (unitId: string) => void;
+  /** Called on the bite, not on the tap on the dock. */
+  onDockTap: (at: TapPoint, cast: CastOut) => void;
+  /** The float has landed and nothing has bitten yet: the cue to ask the server what is down there. */
+  onCastOut: (cast: CastOut) => void;
+  onThicketTap: (at: TapPoint) => void;
+  /** A finger landed on one of the Homestead's own choppable trees (see
+   *  lib/stackacres/tree-nodes.ts's `WOOD_NODE_IDS` and area.json's own
+   *  `tag: "tree:<id>"` props). `nodeId` is that id, unvalidated here --
+   *  the shell is what knows the real catalogue. */
+  onTreeTap: (nodeId: string, at: TapPoint) => void;
+  /** Asked before the swing. False once the shell has said why. */
+  maySwing: (at: TapPoint) => boolean;
+  onStoneTap: (nodeId: string, at: TapPoint) => void;
+  onForageTap: (nodeId: string, at: TapPoint) => void;
+  onLandTap: (obstacleId: string, at: TapPoint) => void;
+  onGreenhouseTap: () => void;
+  onRayTap: (at: TapPoint) => void;
+  onHouseTap: (at: TapPoint) => void;
+  onBedTap: (at: TapPoint) => void;
+  onMirrorTap: () => void;
+  onTravelerTap: (traveler: TravelerId, at: TapPoint) => void;
+  onSecretZoneTap: (zoneId: HiddenZoneId, at: TapPoint) => void;
+  onViewMoved: () => void;
+  onPlaceEntered: (name: string) => void;
+}
+
+export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   getSaveKey: () => string | null;
   units: StackAcresUnitSnapshot[];
   woodNodes: readonly WoodNodeSnapshot[];
@@ -294,17 +357,10 @@ export interface StackAcresWorldProps {
   empireBuildings: readonly PlacedEmpireBuilding[];
   buildMode: boolean;
   buildGhost: BuildGhost | null;
-  onBuildTap: (tile: Tile) => void;
   grocery: GroceryScene | null;
   groceryGhost: GroceryGhost | null;
-  onJobBoardTap: () => void;
-  onStoreDeskTap: () => void;
-  onStaffTap: (name: string, at: TapPoint) => void;
   restaurant: RestaurantState | null;
   restaurantGhost: RestaurantGhost | null;
-  onRestaurantTap: (what: RestaurantTap) => void;
-  onLoungeDoorTap: () => void;
-  onLoungeCardTableTap: () => void;
   marketForSale: boolean;
   rayLetter: boolean;
   shelvesBare: boolean;
@@ -316,14 +372,10 @@ export interface StackAcresWorldProps {
   greenhouseGhost: GreenhouseGhost | null;
   offeredAcre: Acre | null;
   celebrate: { unitId: string } | null;
-  onReady: () => void;
-  /** The map or its code never arrived, so there is nothing to show. */
-  onLoadFailed: () => void;
   useKeyLabel: string;
   useKeyWord: string;
   useKeyIcon: SmartIcon | null;
   useKeyIdle: boolean;
-  onFront: (probe: FrontProbe | null) => void;
   smartLit: boolean;
   fishingRun: FishingRun;
   angler: Angler;
@@ -332,57 +384,14 @@ export interface StackAcresWorldProps {
   onToggleBait: () => void;
   fishingGear: FishingGear | null;
   onPickGear: (gear: FishingGear) => void;
-  onNearWater: (near: boolean) => void;
-  onUseSquare: (square: UseSquare) => void;
   onToolKey: (slot: number) => void;
-  onCancel: () => void;
-  onUseCharge: (square: UseSquare | null) => void;
   hoeChargeable: boolean;
   workPreview: readonly { tx: number; ty: number }[];
   sprinklerPreview: SprinklerKind | null;
-  onGroundTap: (zone: ZoneId, at: TapPoint, world: WorldPoint) => void;
-  onBarnTap: () => void;
-  onSeedSellerTap: () => void;
-  onTownBuyerTap: (buyer: TownBuyerId) => void;
-  onMarketOwnerTap: () => void;
-  onTownTalk: (talk: TownTalk) => void;
-  onTownChoices: (open: TownTalkChoices | null) => void;
   revival: RevivalStages;
-  onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
-  onRevivalTap: (institution: InstitutionId) => void;
-  onGymTap: (station: GymStationId, at: TapPoint) => void;
-  onGiftTo: (npc: NpcId) => void;
-  talkSituation: (npc: string) => TalkSituation;
-  onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
-  onSignpostTap: () => void;
-  onRayLetterTap: () => void;
-  onWorkshopTap: () => void;
-  onWellTap: (at: TapPoint) => void;
-  onOldCoopTap: (at: TapPoint) => void;
-  onAwaySpotTap: (unitId: string) => void;
-  /** Called on the bite, not on the tap on the dock. */
-  onDockTap: (at: TapPoint, cast: CastOut) => void;
-  /** The float has landed and nothing has bitten yet: the cue to ask the server what is down there. */
-  onCastOut: (cast: CastOut) => void;
-  onThicketTap: (at: TapPoint) => void;
-  onTreeTap: (nodeId: string, at: TapPoint) => void;
-  /** Asked before the swing. False once the shell has said why. */
-  maySwing: (at: TapPoint) => boolean;
-  onStoneTap: (nodeId: string, at: TapPoint) => void;
-  onForageTap: (nodeId: string, at: TapPoint) => void;
-  onLandTap: (obstacleId: string, at: TapPoint) => void;
-  onGreenhouseTap: () => void;
-  onRayTap: (at: TapPoint) => void;
-  onHouseTap: (at: TapPoint) => void;
-  onBedTap: (at: TapPoint) => void;
   clockHour: () => number;
   clockDay: () => number;
   farmNow: () => number;
-  onMirrorTap: () => void;
-  onTravelerTap: (traveler: TravelerId, at: TapPoint) => void;
-  onSecretZoneTap: (zoneId: HiddenZoneId, at: TapPoint) => void;
-  onViewMoved: () => void;
-  onPlaceEntered: (name: string) => void;
   soilTiles: readonly SoilTile[];
   api: Ref<StackAcresWorldApi | null>;
 }

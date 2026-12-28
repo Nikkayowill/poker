@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { RESTAURANT_MANAGER, RESTAURANT_MANAGER_NAME } from "@/lib/stackacres/restaurant-manager";
 import { StackAcresSpeech } from "./stackacres-speech";
+import { useEscape } from "./use-escape";
 
 interface RestaurantManagerDialogueProps {
   line: string;
@@ -28,13 +29,7 @@ export function RestaurantManagerDialogue({ line, approved, employee, bakeryOwne
     return () => window.clearTimeout(timer);
   }, [line, approved, fixLabel]);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   return (
     <section className="sa-story-dialogue-card sa-restaurant-manager-dialogue" role="dialog" aria-label="Restaurant manager">

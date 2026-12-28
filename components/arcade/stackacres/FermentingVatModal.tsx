@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import clsx from "clsx";
 import { Coins, Lock, Star } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -14,6 +14,7 @@ import {
   type AgingTier,
   type VatContainer,
 } from "@/lib/stackacres/aging";
+import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
 
 export type VatActionResult =
   | {
@@ -30,21 +31,6 @@ interface FermentingVatModalProps {
 }
 
 type Note = { readonly tone: "paid" | "refused"; readonly text: string };
-
-/** Stops a press from reaching the map underneath. */
-function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
-  return (event: E) => {
-    event.stopPropagation();
-    handler?.(event);
-  };
-}
-
-function formatCountdown(ms: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-}
 
 function tierRowState(
   tier: AgingTier,
@@ -117,18 +103,7 @@ export function FermentingVatModal({
   }));
 
   return (
-    <div
-      className="sa-sheet-scrim"
-      role="presentation"
-      onMouseDown={contain(onBackdropMouseDown)}
-      onPointerDown={contain()}
-      onPointerUp={contain()}
-      onPointerMove={contain()}
-      onTouchStart={contain()}
-      onTouchMove={contain()}
-      onClick={contain()}
-      onWheel={contain()}
-    >
+    <SheetScrim onBackdropMouseDown={onBackdropMouseDown}>
       <section
         className="sa-sheet sa-vat"
         role="dialog"
@@ -243,6 +218,6 @@ export function FermentingVatModal({
           </>
         )}
       </section>
-    </div>
+    </SheetScrim>
   );
 }

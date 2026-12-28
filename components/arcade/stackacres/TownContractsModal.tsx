@@ -1,7 +1,7 @@
 "use client";
 
 import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
-import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Check, Coins, Lock, ScrollText, Sparkles } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -33,6 +33,7 @@ import { townFavorSound } from "@/lib/audio/stackacres-sfx";
 import { ContractPayout } from "./contract-payout";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
+import { SheetScrim, contain } from "./sheet-scrim";
 
 interface ContractRequirement {
   readonly item: MachineItemId;
@@ -95,13 +96,6 @@ type RungUp = {
 };
 
 const RUNG_UP_HOLD_MS = 6_000;
-
-function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
-  return (event: E) => {
-    event.stopPropagation();
-    handler?.(event);
-  };
-}
 
 function rungKey(def: ContractDef): string {
   return `${def.item}-${def.quantity}`;
@@ -285,18 +279,7 @@ export function TownContractsModal({
   const working = busy || settling;
 
   return (
-    <div
-      className="sa-sheet-scrim"
-      role="presentation"
-      onMouseDown={contain(onBackdropMouseDown)}
-      onPointerDown={contain()}
-      onPointerUp={contain()}
-      onPointerMove={contain()}
-      onTouchStart={contain()}
-      onTouchMove={contain()}
-      onClick={contain()}
-      onWheel={contain()}
-    >
+    <SheetScrim onBackdropMouseDown={onBackdropMouseDown}>
       <section
         className="sa-sheet sa-contracts"
         role="dialog"
@@ -495,6 +478,6 @@ export function TownContractsModal({
           pass on one order a day.
         </p>
       </section>
-    </div>
+    </SheetScrim>
   );
 }

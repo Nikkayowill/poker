@@ -111,6 +111,17 @@ describe("the one line", () => {
     expect(cue.line).toContain("400 Gold");
   });
 
+  it("tells the owner of a hungry sheep about Straw, and speaks of a missing animal by name", () => {
+    const line = (farmInput: Parameters<typeof farm>[0]) => journalView(farm(farmInput)).now;
+    expect(line({ units: [unit("hungry", "pig")] }).line).toContain("Harvest Wheat");
+    expect(line({ units: [unit("hungry", "hen")] }).line).not.toContain("Wheat");
+    expect(line({ units: [{ ...unit("hungry", "hen"), hungryAt: "2026-09-21T00:03:00.000Z" }] }).line).toContain("Nothing more comes");
+    expect(line({ units: [{ ...unit("hungry", "hen"), hungryAt: "2026-09-21T00:06:00.000Z" }] }).line).toContain("ready to collect once you feed it");
+    const gone = line({ units: [{ ...unit("hungry", "pig"), away: "wandered" }] });
+    expect(gone.kind).toBe("away");
+    expect(gone.line).toContain("wandered off in the night");
+  });
+
   it("puts hungry animals above everything", () => {
     expect(
       cueFor({

@@ -601,7 +601,7 @@ import {
 } from "@/lib/stackacres/hired-hand";
 import { isActiveStock } from "@/lib/stackacres/scope";
 import { isUnbuiltCutter } from "@/lib/stackacres/unbuilt";
-import { feedingToast, requiresBedding, servingBonus, servingOrder, type ServingSource } from "@/lib/stackacres/feeding";
+import { STRAW_SHORT, feedingToast, requiresBedding, servingBonus, servingOrder, type ServingSource } from "@/lib/stackacres/feeding";
 import { planSiloFeeding, siloFeedsLeft, siloFeedsUsed } from "@/lib/stackacres/feed-silo";
 import { isSeedUnlocked, seedLockedMessage } from "@/lib/stackacres/seed-unlocks";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
@@ -2975,7 +2975,6 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
   return served;
 }
 
-const NEEDS_BEDDING = "You need Straw bedding before this animal can eat.";
 const OUT_OF_FEED = "You are out of feed. Buy a shipment first.";
 
 function fedResult(sources: readonly ServingSource[]): Pick<StackAcresActionResult, "fed"> {
@@ -3065,7 +3064,7 @@ export async function feedStackAcres(
   }
 
   const served = await serveMeal(profile.id, unit, now, comfort);
-  if (served === "no-bedding") throw await refusal(profile.id, now, NEEDS_BEDDING, 400);
+  if (served === "no-bedding") throw await refusal(profile.id, now, STRAW_SHORT, 400);
   if (served === "no-feed") throw await refusal(profile.id, now, OUT_OF_FEED, 400);
   if (served === "moved-on") throw await refusal(profile.id, now, "That moved on.");
 
@@ -3119,7 +3118,7 @@ export async function feedStackAcresPen(
 
   const fedCount = sources.length;
   if (fedCount === 0) {
-    throw await refusal(profile.id, now, outOfBedding ? NEEDS_BEDDING : OUT_OF_FEED, 400);
+    throw await refusal(profile.id, now, outOfBedding ? STRAW_SHORT : OUT_OF_FEED, 400);
   }
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: fedCount }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed * fedCount)]);
   return { ...(await view(profile, now)), ...fedResult(sources) };

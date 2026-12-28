@@ -87,7 +87,7 @@ export function evaluateStackAcresShopLock(
 
   if (milestone < required) {
     const next = nextStackAcresMilestone(progress);
-    const suffix = next ? ` — next: ${STACKACRES_QUEST_LABELS[next]}` : "";
+    const suffix = next ? `. Next: ${STACKACRES_QUEST_LABELS[next]}` : "";
     const noun = required === 1 ? "milestone" : "milestones";
     return {
       isUnlocked: false,

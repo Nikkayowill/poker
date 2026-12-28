@@ -143,7 +143,7 @@ import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
-import { type MachineItemId } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, isFishingNight, rollBite, type Bite } from "@/lib/stackacres/fishing";
 import { scoreCatch, startFishingRun } from "@/lib/stackacres/fishing-score";
 import { useFishingBook } from "./use-fishing-book";
@@ -461,7 +461,7 @@ interface StackAcresResponse {
   handChores?: HiredHandChores;
   harvest?: {
     /** Produce credited to inventory. A harvest pays no Gold. */
-    tally: { quantity: number }[];
+    tally: { item: MachineItemId; quantity: number }[];
     crit: boolean;
     critBonus: { quantity: number }[];
     careBonus: number;
@@ -1263,6 +1263,8 @@ function StackAcresFarmScreen({
     ? Number.MAX_SAFE_INTEGER
     : (profile?.goldBalance ?? 0);
 
+  const needGold = (price: number) => `Need ${(price - gold).toLocaleString()} more Gold`;
+
   const isPending = useCallback(
     (intent: string) => pendingIntents.has(intent),
     [pendingIntents],
@@ -1786,6 +1788,8 @@ function StackAcresFarmScreen({
         return { ok: false, message: "That is already on its way." };
       }
       setError(null);
+      // Where this tap was. By the time a harvest is answered the player may be on the next bed.
+      const pickedAt = tapAnchor.current;
       // Assume the server says yes. The guess is held until this action lets go in `finally`, which also undoes it on
       // a refusal.
       const guessedFrom = buildPredictContext();
@@ -1955,6 +1959,10 @@ function StackAcresFarmScreen({
           const single = body.action === "collect" && body.unitIds?.length === 1 ? body.unitIds[0] : null;
           if (body.action === "collect" && single) {
             lastHarvests.current.set(single, { crit: harvest.crit, units: data.units ?? [] });
+          }
+          const landed = harvest.tally.filter((line) => line.quantity > 0);
+          if (pickedAt && landed.length > 0) {
+            world.current?.floatAt({ x: pickedAt.x, y: pickedAt.y + 16 }, landed.map((line) => `+${machineItemLabel(line.item, line.quantity)}`).join(" · "), "gain");
           }
           const sounded = single ? undefined : unitsRef.current.find((candidate) => candidate.state === "ready");
           if (sounded) collectSound(sounded.stock);
@@ -4820,6 +4828,49 @@ function StackAcresFarmScreen({
 
               {storeTab === "equipment" && (
                 <>
+                  {(["can", "hoe"] as const).map((tool) => (
+                  <Fragment key={tool}>
+                  <StoreShelf icon={tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
+                  <div className="sa-stock-cards">
+                    {STACKACRES_EQUIPMENT.filter((kind) => STACKACRES_EQUIPMENT_DEFS[kind].tool === tool).map((kind) => {
+                      const def = STACKACRES_EQUIPMENT_DEFS[kind];
+                      const owned = equipment.includes(kind);
+                      const locked = def.needs !== null && !equipment.includes(def.needs);
+                      const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
+                      return (
+                        <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
+                          <StackAcresPixelIcon name={tool === "hoe" ? "hoe" : "water"} />
+                          <h3>{def.label}</h3>
+                          <p className="sa-stock-terms">{def.blurb}</p>
+                          {owned ? (
+                            <p className="sa-sheet-note">Yours.</p>
+                          ) : locked && def.needs ? (
+                            <p className="sa-sheet-note">Get the {STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.</p>
+                          ) : (
+                            <>
+                              <p className="sa-stock-yield">
+                                <StoreCost amount={def.gold} />
+                              </p>
+                              <button
+                                type="button"
+                                className="sa-cta"
+                                disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
+                                onClick={() => {
+                                  buySound();
+                                  void act({ action: "buy-equipment", kind });
+                                }}
+                              >
+                                {!enoughGold ? needGold(def.gold) : "Buy"}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  </Fragment>
+                  ))}
+
                   <StoreShelf icon="toolGoldenSpade">Spade</StoreShelf>
                   <div className="sa-tool-rack">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -4877,7 +4928,7 @@ function StackAcresFarmScreen({
                             aria-describedby={lock.lockHint ? "sa-lock-hint-tool" : undefined}
                             onClick={() => { buySound(); void act({ action: "upgrade-tool" }); }}
                           >
-                            {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : "Not enough Gold"}
+                            {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
                           </button>
                         </div>
                       </div>
@@ -4943,7 +4994,7 @@ function StackAcresFarmScreen({
                                   void act({ action: "buy-cutter", cutter: id });
                                 }}
                               >
-                                {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : "Not enough Gold"}
+                                {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
                               </button>
                             </>
                           )}
@@ -4953,49 +5004,6 @@ function StackAcresFarmScreen({
                   </div>
                   </>
                   )}
-
-                  {(["hoe", "can"] as const).map((tool) => (
-                  <Fragment key={tool}>
-                  <StoreShelf icon={tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
-                  <div className="sa-stock-cards">
-                    {STACKACRES_EQUIPMENT.filter((kind) => STACKACRES_EQUIPMENT_DEFS[kind].tool === tool).map((kind) => {
-                      const def = STACKACRES_EQUIPMENT_DEFS[kind];
-                      const owned = equipment.includes(kind);
-                      const locked = def.needs !== null && !equipment.includes(def.needs);
-                      const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
-                      return (
-                        <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
-                          <StackAcresPixelIcon name={tool === "hoe" ? "hoe" : "water"} />
-                          <h3>{def.label}</h3>
-                          <p className="sa-stock-terms">{def.blurb}</p>
-                          {owned ? (
-                            <p className="sa-sheet-note">Yours.</p>
-                          ) : locked && def.needs ? (
-                            <p className="sa-sheet-note">Get the {STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.</p>
-                          ) : (
-                            <>
-                              <p className="sa-stock-yield">
-                                <StoreCost amount={def.gold} />
-                              </p>
-                              <button
-                                type="button"
-                                className="sa-cta"
-                                disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
-                                onClick={() => {
-                                  buySound();
-                                  void act({ action: "buy-equipment", kind });
-                                }}
-                              >
-                                {!enoughGold ? "Not enough Gold" : "Buy"}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  </Fragment>
-                  ))}
                 </>
               )}
             </div>

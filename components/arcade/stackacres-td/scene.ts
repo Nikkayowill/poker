@@ -4026,7 +4026,9 @@ export class TopdownScene extends Phaser.Scene {
       }
       this.frontMark = mark;
     }
-    this.frontMark.setPosition(at.x, at.y).setVisible(true);
+    // Facing away, the square ahead is behind him, so its mark goes behind him too instead of across his hat.
+    const depth = this.facing === "up" && Math.abs(at.y - this.pos.y) < 2 * SOIL_TILE ? this.player.depth - 0.5 : 10_001;
+    this.frontMark.setPosition(at.x, at.y).setDepth(depth).setVisible(true);
   }
 
   useFront(): void {

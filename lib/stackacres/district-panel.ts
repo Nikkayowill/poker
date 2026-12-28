@@ -17,7 +17,7 @@ import {
 import { stackacresStockOwnableOutright, stackacresStockPrice } from "./market";
 import { isActiveStock } from "./scope";
 import { baseYieldQuantity, itemLabel, yieldItemOf } from "./items";
-import { requiresBedding, shelfFeedFor } from "./feeding";
+import { STRAW_SHORT, mealsLine, requiresBedding, shelfFeedFor } from "./feeding";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { StackAcresUnitSnapshot } from "./units";
 import { isSectorUnlocked, sectorLabel, type SectorId } from "./sectors";
@@ -48,7 +48,7 @@ export function unitRowAction(
             kind: "feed",
             disabled: true,
             reason: requiresBedding(unit.stock) && (context.shelfFeed?.straw ?? 0) < 1
-              ? "No Straw for its bed. Straw comes with Wheat."
+              ? STRAW_SHORT
               : "Hungry, and you have no feed. The barn sells it.",
           }
         : { kind: "feed", disabled: false, reason: null };
@@ -78,8 +78,10 @@ export interface BuyOption {
   seedCost: number;
   seedAfford: boolean;
   seedReason: string | null;
-  /** "Lays 3 Eggs, ready in 15 minutes." Null for a crop. */
+  /** "Gives 4 Eggs, ready 15 minutes after it moves in." Null for a crop. */
   gives: string | null;
+  /** What it eats and how often. Null for a crop. */
+  eats: string | null;
   /** What has to be built before one can move in, or null. */
   home: string | null;
   outrightCost: number | null;
@@ -120,6 +122,7 @@ export function buyOptionsForZone(
       seedAfford: why(def.seedCost) === null,
       seedReason: why(def.seedCost),
       gives: good && `Gives ${itemLabel(good, baseYieldQuantity(stock))}, ready ${readyIn(def.durationMs)} after it moves in.`,
+      eats: mealsLine(stock, inventoryQuantity(context.inventory ?? {}, "straw")),
       home: stock === "hen" ? (context.henHome ?? null) : null,
       outrightCost,
       outrightReason: outrightCost === null ? null : why(outrightCost),

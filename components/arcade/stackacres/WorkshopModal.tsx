@@ -132,7 +132,7 @@ function AxeCard({
           </button>
           {short.length > 0 && (
             <p className="sa-build-short">
-              Need {short.map((material) => machineItemLabel(material.item, material.short)).join(" and ")} more
+              Need {short.map((material) => `${material.short.toLocaleString()} more ${machineItemNoun(material.item, material.short)}`).join(" and ")}
             </p>
           )}
           <button

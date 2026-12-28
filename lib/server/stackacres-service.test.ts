@@ -639,7 +639,7 @@ describe("hunger", () => {
 
     await expect(feedStackAcres(token, unitId, hungryAt)).rejects.toMatchObject({
       status: 400,
-      message: expect.stringContaining("Straw bedding"),
+      message: expect.stringContaining("Straw goes with the feed"),
     });
     expect(await readStackAcresFeed(id)).toBe(1);
     expect((await readStackAcres(token, hungryAt)).inventory.straw ?? 0).toBe(0);

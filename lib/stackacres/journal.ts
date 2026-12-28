@@ -10,6 +10,7 @@ import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
 import { isLivestock, isMarketLivestock, type SeedStock, stackacresStockNoun } from "./catalogue";
 import { unitName } from "./barn";
+import { STRAW_SHORT, requiresBedding } from "./feeding";
 import { herdAwayLine } from "./herd-risk";
 import { SEED_SELLER_WHERE } from "./seed-seller";
 import { canFulfillContract, type StackAcresContractRow } from "./contracts";
@@ -476,10 +477,15 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
 function candidateCues(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue[] {
   const cues: JournalCue[] = [];
 
-  const hungry = input.units.filter((unit) => unit.state === "hungry" && isLivestock(unit.stock));
+  const hungry = input.units.filter((unit) => unit.state === "hungry" && !unit.away && isLivestock(unit.stock));
   if (hungry.length > 0) {
     const kinds = [...new Set(hungry.map((unit) => unit.stock))].map((stock) => stackacresStockNoun(stock, hungry.filter((unit) => unit.stock === stock).length));
-    cues.push(cue("hungry", `Your ${listOf(kinds)} ${hungry.length === 1 ? "is" : "are"} hungry. Nothing more comes until you feed ${hungry.length === 1 ? "it" : "them"}.`, "The pens"));
+    const noStraw = hungry.every((unit) => requiresBedding(unit.stock)) && inventoryQuantity(input.inventory, "straw") < 1;
+    const [be, them] = hungry.length === 1 ? ["is", "it"] : ["are", "them"];
+    // Done before it got hungry, so one meal is all that stands between the player and the goods.
+    const holding = hungry.some((unit) => unit.hungryAt !== null && Date.parse(unit.hungryAt) >= Date.parse(unit.readyAt));
+    const why = holding ? `There's something ready to collect once you feed ${them}.` : `Nothing more comes until you feed ${them}.`;
+    cues.push(cue("hungry", `Your ${listOf(kinds)} ${be} hungry. ${why}${noStraw ? ` ${STRAW_SHORT}` : ""}`, "The pens"));
   }
 
   const gone = input.units.find((unit) => unit.away);

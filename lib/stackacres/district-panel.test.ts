@@ -109,6 +109,10 @@ describe("buyOptionsForZone", () => {
     expect(hen.gives).toMatch(/^Gives .*Eggs?, ready 15 minutes after it moves in\.$/);
     const [sheep] = buyOptionsForZone("wallow", { units: [], gold: 1_000_000, capacity: {}, henHome: "Hens need a Chicken Coop." });
     expect([sheep.home, sheep.seedReason, sheep.outrightReason]).toEqual([null, null, null]);
+    expect(hen.eats).toBe("Eats 1 feed every 8 minutes, and stops while it's hungry.");
+    expect(sheep.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry. Harvest Wheat to get Straw.");
+    const [stocked] = buyOptionsForZone("wallow", { units: [], gold: 0, capacity: {}, inventory: { straw: 3 } });
+    expect(stocked.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry.");
   });
 
   it("a purchased extra slot raises the cap and clears atCap", () => {

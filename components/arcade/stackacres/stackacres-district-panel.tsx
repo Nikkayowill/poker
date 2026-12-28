@@ -30,7 +30,7 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
           {option.gives && (
             <p className="sa-stock-terms">
               {option.gives}
-              {option.stock === "hen" && " A hen's bed takes Straw, which comes with your Wheat."}
+              {option.eats && ` ${option.eats}`}
             </p>
           )}
           {option.home && <p className="sa-build-short">{option.home}</p>}

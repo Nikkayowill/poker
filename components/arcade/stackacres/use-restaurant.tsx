@@ -93,6 +93,7 @@ export function useRestaurant({
   gold,
   unlimitedGold,
   inventory,
+  flour,
   act: send,
   farmNow,
   farmerTile,
@@ -106,6 +107,7 @@ export function useRestaurant({
   gold: number;
   unlimitedGold: boolean;
   inventory: StackAcresInventory;
+  flour: RestaurantDeskProps["flour"];
   act: (action: Action) => Promise<ContractActionResult>;
   farmNow: () => number;
   farmerTile: () => Cell | null;
@@ -384,6 +386,7 @@ export function useRestaurant({
           gold={gold}
           unlimitedGold={unlimitedGold}
           inventory={inventory}
+          flour={flour}
           act={act}
           onArrange={() => {
             setDesk(null);

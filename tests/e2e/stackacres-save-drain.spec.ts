@@ -52,12 +52,14 @@ test("leaving waits for a delayed planting before opening the title and saves it
   await page.unrouteAll({ behavior: "wait" });
 });
 
-test("a refused queued action keeps the farmer on screen and reports the failed save", async ({ page, context }) => {
+test("a confirmed refusal settles the queue without replanting or spending seeds", async ({ page, context }) => {
   const point = await prepare(page, context);
+  let attempts = 0;
   let release!: () => void;
   const wait = new Promise<void>((resolve) => { release = resolve; });
   await page.route("**/api/stackacres/actions", async (route) => {
     if (route.request().postDataJSON().action === "stock") {
+      attempts += 1;
       await wait;
       await route.fulfill({ status: 409, json: { error: "The planting could not be saved." } });
     } else await route.continue();
@@ -68,9 +70,32 @@ test("a refused queued action keeps the farmer on screen and reports the failed 
   await leave(page);
   await expect(page.getByRole("button", { name: "Saving farm…" })).toBeDisabled();
   release();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  expect(attempts).toBe(1);
+  const farm = await view(context);
+  expect(farm.seedStock.radish).toBe(3);
+  expect(farm.units.filter((unit: { stock: string }) => unit.stock === "radish")).toHaveLength(0);
+  await page.unrouteAll({ behavior: "wait" });
+});
+
+test("an unconfirmed planting keeps the farmer on screen after retries", async ({ page, context }) => {
+  const point = await prepare(page, context);
+  const keys: string[] = [];
+  await page.route("**/api/stackacres/actions", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action !== "stock") return route.continue();
+    keys.push(body.key);
+    await route.abort("failed");
+  });
+  await sow(page, point);
+  await expect(page.getByText("Could not reach the farm. Check your connection.", { exact: true })).toBeVisible();
+  const attempts = keys.length;
+  await leave(page);
   await expect(page.getByRole("button", { name: "Go to the home screen" })).toBeEnabled();
   await expect(page.getByRole("alertdialog", { name: "Leave the farm?" })).toBeVisible();
   await expect(page.locator(".sa-play-screen")).toHaveCount(0);
+  expect(keys.length).toBeGreaterThan(attempts);
+  expect(new Set(keys).size).toBe(1);
   expect((await view(context)).seedStock.radish).toBe(3);
   await page.unrouteAll({ behavior: "wait" });
 });

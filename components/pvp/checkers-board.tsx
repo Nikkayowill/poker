@@ -14,6 +14,7 @@ import {
   type CheckersCell,
   type CheckersSnapshot,
 } from "@/lib/pvp/checkers";
+import { formatCountdown } from "@/lib/ui/countdown";
 
 const FILES = "abcdefgh";
 
@@ -25,11 +26,6 @@ function pieceName(cell: CheckersCell): string {
   const owner = cellOwner(cell);
   if (owner === null) return "empty";
   return `${owner === 0 ? "red" : "black"} ${isKingCell(cell) ? "king" : "man"}`;
-}
-
-function clockLabel(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function samePath(a: number[], b: number[]): boolean {
@@ -108,7 +104,7 @@ export function CheckersBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<
         <span className="ck-side">Opponent · {opponentColor}</span>
         <span className="ck-pieces">{theirPieces} left</span>
         <span className={clsx("ck-clock", !yourTurn && "ck-clock-running")}>
-          {clockLabel(theirClock)}
+          {formatCountdown(theirClock)}
         </span>
       </div>
 
@@ -157,7 +153,7 @@ export function CheckersBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<
         <span className="ck-side">You · {yourColor}</span>
         <span className="ck-pieces">{yourPieces} left</span>
         <span className={clsx("ck-clock", yourTurn && "ck-clock-running")}>
-          {clockLabel(yourClock)}
+          {formatCountdown(yourClock)}
         </span>
       </div>
 

@@ -23,7 +23,7 @@ const PLACE: Record<MachineKind, BuildPlace> = {
 
 const SOURCE: Partial<Record<MachineItemId, string>> = {
   wood: "Chop the trees by the workshop and the house",
-  stone: "Break the boulders in the Crop Fields",
+  stone: "Break the boulders round the yard",
 };
 
 const GOLD_SOURCE = "Sell your harvest in town. The grain elevator buys grain and the general store buys the rest";

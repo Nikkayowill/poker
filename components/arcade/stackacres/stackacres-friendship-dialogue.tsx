@@ -11,7 +11,7 @@ import {
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
-import { machineItemIcon, machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
+import { machineItemIcon, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
@@ -104,7 +104,9 @@ export function StackAcresFriendshipDialogue({
                           <StackAcresIcon name={machineItemIcon(item) as PainterName} size={22} />
                         </span>
                         <span className="sa-gift-dialogue-item-name">
-                          {machineItemLabel(item, inventory[item] ?? 0)}
+                          {/* One is given. "200 Straw" on the button read as giving all two hundred. */}
+                          {machineItemNoun(item, 1)}
+                          <em> · you have {(inventory[item] ?? 0).toLocaleString()}</em>
                         </span>
                         <span className={`sa-gift-dialogue-item-pref is-${preference}`}>
                           {preference === "loved" ? "❤ Loved" : preference === "liked" ? "🙂 Liked" : ""}
@@ -145,15 +147,15 @@ export function StackAcresFriendshipDialogue({
               result.outcome === "already-gifted-today"
                 ? `You have already given ${npcLabel} something today. Come back tomorrow.`
                 : result.outcome === "insufficient-item"
-                  ? "That's already spent -- check what you're still holding."
-                  : `${npcLabel} is glad to have it. ${friendship.points} points now.`
+                  ? "That's already gone. Check what you're still holding."
+                  : `${npcLabel} is glad to have it.`
             }
             gesture={{ kind: result.outcome === "gifted" ? "nod" : "shake", nonce: 1 }}
           />
           {result.grantedKeepsake && (
             <p className="sa-gift-dialogue-keepsake">
               {KEEPSAKE_CATALOGUE[result.grantedKeepsake].icon} {npcLabel} gives you their{" "}
-              {KEEPSAKE_CATALOGUE[result.grantedKeepsake].label} -- {KEEPSAKE_CATALOGUE[result.grantedKeepsake].blurb}
+              {KEEPSAKE_CATALOGUE[result.grantedKeepsake].label}. {KEEPSAKE_CATALOGUE[result.grantedKeepsake].blurb}
             </p>
           )}
           <p className="sa-gift-dialogue-progress">{friendshipProgressLine(friendship, npcLabel)}</p>

@@ -1,13 +1,14 @@
 /** Each traveler's line: an ordered list of quests, each a short list of objectives. */
 
+import { buildPlace } from "../build-cost";
 import { STACKACRES_CATALOGUE, isLivestock, isStackAcresCrop, type StackAcresCrop } from "../catalogue";
 import { STACKACRES_TOOL_TIERS, STACKACRES_TOOL_TIER_DEFS, type StackAcresToolTier } from "../equipment";
 import type { NpcId } from "../friendship";
 import { machineItemLabel, type MachineItemId } from "../machine-items";
-import type { RecipeId } from "../recipes";
+import { RECIPE_CATALOGUE, type RecipeId } from "../recipes";
 import type { StoryEvent } from "./events";
 import type { StoryItemId } from "./items";
-import { QUEST_PLACES, type QuestPlaceId } from "./places";
+import { QUEST_PLACE_JOBS, type QuestPlaceId } from "./places";
 import type { TravelerId } from "./travelers";
 
 export type StoryObjective =
@@ -115,7 +116,7 @@ export function objectiveLabel(objective: StoryObjective): string {
     case "buy-feed":
       return `Buy ${objective.target} servings of feed`;
     case "process":
-      return `Make ${machineItemLabel(objective.recipe, objective.target)} in the Workshop`;
+      return `Make ${machineItemLabel(objective.recipe, objective.target)} in the ${buildPlace(RECIPE_CATALOGUE[objective.recipe].machine)}`;
     case "fish":
       return `Catch ${objective.target} fish`;
     case "secret-zones":
@@ -131,7 +132,7 @@ export function objectiveLabel(objective: StoryObjective): string {
     case "hold-tool":
       return `Own the ${STACKACRES_TOOL_TIER_DEFS[objective.tool].label}`;
     case "reach-place":
-      return `Go to ${QUEST_PLACE_LABEL[objective.place]}`;
+      return QUEST_PLACE_JOBS[objective.place];
     case "chop":
       return `Chop ${objective.target} Wood`;
     case "mine":
@@ -140,10 +141,6 @@ export function objectiveLabel(objective: StoryObjective): string {
       return `Pick ${objective.target} berries from the bushes`;
   }
 }
-
-const QUEST_PLACE_LABEL: Readonly<Record<QuestPlaceId, string>> = Object.fromEntries(
-  QUEST_PLACES.map((place) => [place.id, place.label]),
-) as Record<QuestPlaceId, string>;
 
 interface StoryQuestSegment {
   readonly id: string;

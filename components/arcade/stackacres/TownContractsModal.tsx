@@ -166,7 +166,10 @@ export function TownContractsModal({
           rewards: rewardsOf(def),
           ready: posted && requirements.every((line) => line.held >= line.required),
         } satisfies Contract;
-      }),
+      })
+        // The order the town asked for goes first. It was listed by size, so a two-fish order sat under a
+        // locked one-fish row and off the bottom of a phone, right after the player had asked for it.
+        .sort((a, b) => Number(b.status === "posted") - Number(a.status === "posted")),
     [contract, heldOf],
   );
 
@@ -308,9 +311,9 @@ export function TownContractsModal({
         <header className="sa-sheet-head">
           <div>
             <p className="sa-clear-kicker">
-              <ScrollText size={13} aria-hidden="true" /> Supply board
+              <ScrollText size={13} aria-hidden="true" /> What the town needs
             </p>
-            <h2 id="sa-contracts-title">Community &amp; Market Supply</h2>
+            <h2 id="sa-contracts-title">Supply Board</h2>
           </div>
           <button
             ref={closeButtonRef}

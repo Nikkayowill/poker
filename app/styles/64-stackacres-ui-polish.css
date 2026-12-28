@@ -353,6 +353,26 @@
 }
 .sa-journal-modal .sa-journal :is(.sa-journal-now-line, h3, h4) { font-size: clamp(15px, 2vw, 19px); }
 .sa-journal-panel :is(button, summary) { min-height: 40px; }
+.sa-journal-now .sa-flour-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 0 14px;
+  border: none;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  background: none;
+  color: var(--sa-ink);
+  cursor: pointer;
+  font-weight: 800;
+}
+.sa-toast.sa-crop-hint {
+  width: max-content;
+  max-width: 82vw;
+  font-size: clamp(14px, 2vw, 18px);
+  text-align: center;
+  animation-duration: 4.2s;
+}
 .sa-journal-panel summary { cursor: pointer; border: 1px solid #decdab; }
 .sa-objective-links { display: flex; align-items: start; gap: 10px; }
 .sa-objective-links:has(details[open]) { flex-direction: column; align-items: stretch; }
@@ -603,3 +623,9 @@
 .sa-store-card .sa-sell-cards { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .sa-store-card .sa-buy-qty-row .sa-sell-all { flex: 1.7; flex-flow: row wrap; justify-content: center; gap: 2px 6px; }
 .sa-sell-all > span:first-child { white-space: nowrap; }
+/* A townsperson's card clipped its own name tab. The tab rides the top edge, and on a card of one or two lines,
+   which is most of them, that put it outside the clip and nobody could see who was talking. Nothing in the card
+   needs the clip: the shine is drawn inside it. */
+.sa-dock-card { overflow: visible; }
+/* How many of a gift the player holds, said quietly after its name. */
+.sa-gift-dialogue-item-name em { color: var(--sa-ink-soft); font-style: normal; font-weight: 600; }

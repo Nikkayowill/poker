@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   GATHER_SOURCES,
   isObtainable,
+  resourceGuideEntry,
   resourceSources,
   resourceUses,
 } from "./resource-guide";
@@ -24,6 +25,12 @@ function mapTags(): string[] {
   }
   return tags;
 }
+
+it("locates both machines and gives the recipe amounts even before the first bag of flour", () => {
+  const { description } = resourceGuideEntry("flour");
+  expect(description).toContain(`${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat at the Feed Grinder in the Workshop`);
+  expect(description).toContain(`${RECIPE_CATALOGUE.bread.inputs[0].quantity} Flour to the Oven in the House`);
+});
 
 describe("nothing is sellable but useless", () => {
   it("offers no sale for what the farm builds with, since nobody in town buys it", () => {

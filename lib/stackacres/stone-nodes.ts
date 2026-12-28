@@ -1,4 +1,9 @@
-/** The Mine's tagged boulders, tracked server-side. Each swing pays Stone at once. */
+/**
+ * The yard's boulders, which come back. Wild boulders never do, so without these a farm could spend its last Stone
+ * and be unable to finish the town. Saved per farm beside the land obstacles.
+ */
+
+import type { LandObstacleState } from "./land-clearing";
 
 export const HITS_TO_BREAK = 4;
 
@@ -6,68 +11,48 @@ export const REGROW_MS = 18 * 60 * 1000;
 
 export const STONE_PER_SWING = 2;
 
-export const STONE_NODE_IDS = ["stone:mine-1", "stone:mine-2", "stone:mine-3"] as const;
+/** Saved per farm and tagged in the Homestead's area.json, so an id must not be renamed. */
+export const STONE_NODE_IDS = ["stone:mine-1", "stone:mine-2", "stone:mine-3", "stone:mine-4", "stone:mine-5"] as const;
 export type StoneNodeId = (typeof STONE_NODE_IDS)[number];
 
 export function isStoneNodeId(value: string): value is StoneNodeId {
   return (STONE_NODE_IDS as readonly string[]).includes(value);
 }
 
-export interface StoneNodeRow {
-  readonly nodeId: StoneNodeId;
-  readonly hitsRemaining: number;
-  readonly brokenAt: string | null;
-  readonly version: number;
+export function freshStoneNodeState(): LandObstacleState {
+  return { hitsRemaining: HITS_TO_BREAK, clearedAt: null };
 }
 
-export function freshStoneNode(nodeId: StoneNodeId): StoneNodeRow {
-  return { nodeId, hitsRemaining: HITS_TO_BREAK, brokenAt: null, version: 0 };
+function brokenFor(state: LandObstacleState, now: Date): number | null {
+  if (state.clearedAt === null) return null;
+  const broken = Date.parse(state.clearedAt);
+  return Number.isFinite(broken) ? now.getTime() - broken : REGROW_MS;
 }
 
-export function hasRegrown(node: StoneNodeRow, now: Date): boolean {
-  if (!node.brokenAt) return false;
-  return now.getTime() - Date.parse(node.brokenAt) >= REGROW_MS;
+function standingState(state: LandObstacleState, now: Date): LandObstacleState | null {
+  const elapsed = brokenFor(state, now);
+  if (elapsed === null) return state;
+  return elapsed >= REGROW_MS ? freshStoneNodeState() : null;
 }
 
-/**
- * A broken node whose regrow time has passed reads as fresh. The write happens in the swing's guarded update, so
- * two players cannot both claim a regrow.
- */
-export function effectiveNodeState(node: StoneNodeRow, now: Date): StoneNodeRow {
-  if (hasRegrown(node, now)) return freshStoneNode(node.nodeId);
-  return node;
+interface MiningSwing {
+  readonly nextState: LandObstacleState;
+  readonly item: "stone";
+  readonly quantity: number;
+  readonly cleared: boolean;
 }
 
-export function isNodeMineable(node: StoneNodeRow, now: Date): boolean {
-  const effective = effectiveNodeState(node, now);
-  return effective.brokenAt === null && effective.hitsRemaining > 0;
-}
-
-interface MiningSwingResult {
-  readonly node: StoneNodeRow;
-  readonly broke: boolean;
-  readonly yield: number;
-}
-
-export function applyMiningSwing(
-  node: StoneNodeRow,
-  now: Date,
-): MiningSwingResult {
-  const effective = effectiveNodeState(node, now);
-  if (effective.brokenAt !== null || effective.hitsRemaining <= 0) {
-    return { node: effective, broke: false, yield: 0 };
-  }
-  const hitsRemaining = effective.hitsRemaining - 1;
-  const broke = hitsRemaining <= 0;
+/** Null while the boulder is still coming back. */
+export function swingAtStoneNode(state: LandObstacleState, now: Date): MiningSwing | null {
+  const standing = standingState(state, now);
+  if (!standing) return null;
+  const hitsRemaining = Math.max(0, standing.hitsRemaining - 1);
+  const cleared = hitsRemaining === 0;
   return {
-    node: {
-      nodeId: effective.nodeId,
-      hitsRemaining: broke ? 0 : hitsRemaining,
-      brokenAt: broke ? now.toISOString() : null,
-      version: effective.version + 1,
-    },
-    broke,
-    yield: STONE_PER_SWING,
+    nextState: { hitsRemaining, clearedAt: cleared ? now.toISOString() : null },
+    item: "stone",
+    quantity: STONE_PER_SWING,
+    cleared,
   };
 }
 
@@ -78,20 +63,13 @@ export interface StoneNodeSnapshot {
   readonly respawnProgress: number | null;
 }
 
-function stoneNodeRespawnProgress(node: StoneNodeRow, now: Date): number | null {
-  if (node.brokenAt === null) return null;
-  const broken = Date.parse(node.brokenAt);
-  if (!Number.isFinite(broken)) return 1;
-  const elapsed = now.getTime() - broken;
-  return Math.min(1, Math.max(0, elapsed / REGROW_MS));
-}
-
-export function stoneNodeSnapshot(node: StoneNodeRow, now: Date): StoneNodeSnapshot {
-  const effective = effectiveNodeState(node, now);
+export function stoneNodeSnapshot(nodeId: StoneNodeId, state: LandObstacleState, now: Date): StoneNodeSnapshot {
+  const standing = standingState(state, now);
+  const elapsed = brokenFor(state, now);
   return {
-    nodeId: effective.nodeId,
-    ready: isNodeMineable(effective, now),
-    hitsRemaining: effective.hitsRemaining,
-    respawnProgress: stoneNodeRespawnProgress(node, now),
+    nodeId,
+    ready: standing !== null,
+    hitsRemaining: (standing ?? state).hitsRemaining,
+    respawnProgress: elapsed === null ? null : Math.min(1, Math.max(0, elapsed / REGROW_MS)),
   };
 }

@@ -29,7 +29,6 @@ import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import type { MapPin } from "@/lib/stackacres/map-layout";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
-import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { TravelerId } from "@/lib/stackacres/story/travelers";
@@ -377,7 +376,6 @@ export interface StackAcresWorldProps {
   onMirrorTap: () => void;
   onTravelerTap: (traveler: TravelerId, at: TapPoint) => void;
   onSecretZoneTap: (zoneId: HiddenZoneId, at: TapPoint) => void;
-  onQuestPlaceTap: (placeId: QuestPlaceId, at: TapPoint) => void;
   onViewMoved: () => void;
   onPlaceEntered: (name: string) => void;
   soilTiles: readonly SoilTile[];

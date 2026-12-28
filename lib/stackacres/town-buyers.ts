@@ -1,6 +1,5 @@
 /**
- * Who in town buys what. Stone and Ore are not sold: a farm's boulders never grow back, and later buildings need
- * them.
+ * Who in town buys what. Stone is not sold: buildings and town repairs need it.
  */
 
 import type { MachineItemId } from "./machine-items";
@@ -31,7 +30,7 @@ export const TOWN_BUYERS: Readonly<Record<TownBuyerId, TownBuyerDef>> = {
     name: "Iris",
     place: "the general store",
     title: "General Store",
-    greeting: "Eggs, milk, wool and garden crops are bought here, and so is what the house makes. Kitchen supplies are sold here too.",
+    greeting: "Vegetables, eggs, milk, wool, fish, game and wood are bought here, and so is what you cook and make.",
     buys: "eggs, milk and garden goods",
   },
   "sale-barn": {

@@ -32,12 +32,11 @@ describe("the StackAcres read budget", () => {
     expect(fallbackArray().split("(profile.id").length - 1).toBe(34);
   });
 
-  it("the live-Supabase branch reads the same farm in one batch call plus Stone's global read", () => {
+  it("the live-Supabase branch reads the same farm in one batch call ", () => {
     const body = fanOut();
     expect(body.split("readStackAcresBatch(").length - 1).toBe(1);
     const preFallback = body.slice(0, body.indexOf(": Promise.all([\n"));
     expect(preFallback.split("(profile.id").length - 1).toBe(1);
-    expect(preFallback).toContain("readAllStoneNodes(now)");
   });
 
   it("still issues every branch's reads in parallel", () => {

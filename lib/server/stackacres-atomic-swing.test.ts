@@ -13,7 +13,6 @@ import {
   readStackAcresEnergy,
   readStackAcresInventory,
 } from "./stackacres-store";
-import { mineStoneNodeForProfile, resetStoneNodeStoreForTests } from "./stone-node-store";
 
 const P = "00000000-0000-0000-0000-0000000000d1";
 const TREES = WOOD_NODE_IDS.slice(0, 4) as WoodNodeId[];
@@ -24,7 +23,6 @@ beforeEach(() => {
   __resetStackAcresForTest();
   __resetStackAcresRevisionsForTest();
   __resetStackAcresSkillsForTest();
-  resetStoneNodeStoreForTests();
 });
 
 describe("a wood swing carries its energy and Forestry XP", () => {
@@ -64,21 +62,5 @@ describe("a wood swing carries its energy and Forestry XP", () => {
       commitStackAcresWoodSwingSpendingEnergy(node, swing, 2, { expectedVersion: 0, next: { level: 98, updatedAt: NOW } }, 3)));
     expect(outs.map((o) => o.kind).sort()).toEqual(["energy-stale", "landed"]);
     expect((await readStackAcresSkillXp(P)).forestry).toBe(3);
-  });
-});
-
-describe("a boulder swing carries its Forestry XP", () => {
-  it("pays XP only for a landed swing, with the extra on the one that breaks it", async () => {
-    const t0 = new Date("2026-12-21T00:00:00Z");
-    let swings = 0;
-    for (let i = 0; i < 12; i += 1) {
-      const out = await mineStoneNodeForProfile(P, "stone:mine-1", t0, { swing: 1, finishing: 2 });
-      if (!out.landed) break;
-      swings += 1;
-      if (out.broke) break;
-    }
-    expect(swings).toBeGreaterThan(0);
-    expect((await readStackAcresSkillXp(P)).forestry).toBe(swings + 2);
-    expect(await readStackAcresRevision(P)).toBe(swings);
   });
 });

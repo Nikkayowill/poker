@@ -62,6 +62,20 @@ Use fresh saves. Watch the letter, first crop, sleep, sale and reopening. The [f
 
 **Review.** A new player can tell where to get flour and where to use it, or explain a different goal they chose. Check on touch and mouse. A save or inventory mismatch blocks further playtesting. Do not require a first loaf inside a short fresh-farm test. Use a separate prepared save for equipment.
 
+**Before the change.** In Chromium, on fresh farms at 812 × 375 with touch and 1280 × 720 with a mouse, the first gap came after watering the radish. There was no clue on the field. Ray's tip asked for 11 more Wood for a Feed Grinder. The sleep hint was below the fold on the smaller screen. After harvesting on the touch save, the tip suggested sowing again. Selling the radishes started Ray's bread advice behind the General Store window. It expired there. The reopened farm suggested sowing again.
+
+**What changed.** A [short field hint](screenshots/stackacres-first-days/first-bed.png) explains dawn growth and bedtime. Ray and the Farm menu use the live bed, then [name a buyer](screenshots/stackacres-first-days/first-harvest.png) for produce still in the barn. Rain can cover watering. A fast tour dismissal survives reopening. Finishing the list at a shop lets the player read the receipt before Ray speaks. His optional first-loaf tip opens the [Flour guide](screenshots/stackacres-first-days/flour.png) even at zero stock. Players can put the list away and bring it back. Urgent farm work still comes first.
+
+**Developer check, 28 December.** Used the in-memory server and Chromium. Skipped the film, read the letter and played through the first crop. Used the development clock to reach bedtime and placed the farmer near the bed and counters. Those shortcuts leave unaided navigation untested.
+
+| Save | What happened | After reopening |
+|---|---|---|
+| Fresh, touch emulation | Slept, picked two radishes, sold the three starter carrots for 15 Gold and bought a wheat seed for 3. Left the receipt open for over ten seconds. | Ray spoke after the receipt closed. Saved 2,012 Gold, two radishes, four Wood, two radish seeds, one wheat seed and an empty bed. |
+| Fresh, mouse | Slept, sold two radishes for 4 Gold and bought a wheat seed for 3. Hid the list, reopened and showed it again. | Saved 2,001 Gold, three carrots, four Wood, two radish seeds, one wheat seed and an empty bed. The hidden list stayed hidden until requested. |
+| Separate equipment check | Prepared the earlier baseline farm with 11 extra Wood and advanced the wheat harvest. Built the Feed Grinder in the Workshop and the Oven in the House for 700 Gold and 15 Wood. Ground three wheat into one flour and baked it. | Two bread, one wheat, zero flour and 1,303 Gold remained. The first-loaf suggestion cleared. |
+
+At 667 × 375 the shortcut and the full flour directions each fit without scrolling. The remaining test is whether a new player on a real device chooses a goal and can find it unaided.
+
 ### 3. Farm to town — let one harvest lead to a decision
 
 Use a prepared farm with an available oven, two flour and a posted two-flour order. Check whether players can compare baking with keeping enough for the board. For owners, show the bakery fridge as another destination. Use [actual contract quantities](../lib/stackacres/contracts.ts), [recipe inputs](../lib/stackacres/recipes.ts) and inventory. Show a shortfall before spending, with no automatic reservation. Avoid suggesting bread is a valid flour delivery.

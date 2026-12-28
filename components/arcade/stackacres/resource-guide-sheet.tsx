@@ -22,8 +22,8 @@ function ItemIcon({ entry, size }: { entry: ResourceGuideEntry; size: number }) 
   return <StackAcresIcon name={entry.icon as PainterName} size={size} />;
 }
 
-export function FarmItems({ inventory }: { inventory: StackAcresInventory }) {
-  const [selected, setSelected] = useState<GuideItemId | null>(null);
+export function FarmItems({ inventory, initialItem = null }: { inventory: StackAcresInventory; initialItem?: GuideItemId | null }) {
+  const [selected, setSelected] = useState<GuideItemId | null>(initialItem);
   const [showAll, setShowAll] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const listScroll = useRef(0);

@@ -107,7 +107,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   hunting_tag: "A licence for one head of big game. Bought at the Supply Store.",
   wood: "Chopped from the trees on the Homestead.",
   stone: "Broken out of boulders.",
-  flour: "Ground from wheat at the Feed Grinder.",
+  flour: `Cora sells wheat seed in Town Square. Grind ${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat at the Feed Grinder in the Workshop. Take ${RECIPE_CATALOGUE.bread.inputs[0].quantity} Flour to the Oven in the House to bake Bread.`,
   cheese: "Made from milk at the Cream Separator.",
   cloth: "Woven from wool at the Loom.",
   cake: "Baked from eggs, milk and flour in the kitchen oven.",
@@ -142,7 +142,7 @@ export const GATHER_SOURCES: Readonly<Record<"fishing" | "harbour" | "hunting" |
   harbour: { label: "Fish off the pier at the City harbour", open: true },
   hunting: { label: "Hunt in the Deep Woods or choose Hunt in the Far Field", open: true },
   wood: { label: "Chop the trees on the Homestead or in the Far Field", open: true },
-  stone: { label: "Break the boulders in the wild land round the yard", open: true },
+  stone: { label: "Break the boulders in the yard, which come back, or in the wild land round it", open: true },
 };
 
 function isMachineBuildable(kind: MachineKind): boolean {

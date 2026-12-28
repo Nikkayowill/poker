@@ -2,6 +2,7 @@
 
 import { buildingTiles, isPlaced, type BuildingArea, type EmpireBuilding } from "./empire-buildings";
 import { unownedAcreKeys } from "./acres";
+import { cropFieldObstacleKeys } from "./crop-field-obstacles";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { farFieldObstacleKeys } from "./far-field-obstacles";
 import { greenhouseSquares, type GreenhouseSite } from "./greenhouse-site";
@@ -33,11 +34,13 @@ export interface FarmGround {
   readonly dogs: readonly Square[];
   readonly units: readonly HerdUnit[];
   readonly greenhouse: GreenhouseSite | null;
+  /** Ids of the trees, brush and rocks already cleared. The rest still stand. */
+  readonly cleared: ReadonlySet<string>;
 }
 
-/** Squares no building may stand on yet: uncleared brush on the Far Field, unbought land on the Homestead. */
-export function offLimitsGround(area: BuildingArea, cleared: ReadonlySet<string>, acres: ReadonlySet<string>): Set<string> {
-  return area === "empire" ? farFieldObstacleKeys(cleared) : unownedAcreKeys(acres);
+/** Squares no building may stand on yet: unbought land, which only the Homestead has. */
+export function offLimitsGround(area: BuildingArea, acres: ReadonlySet<string>): Set<string> {
+  return area === "empire" ? new Set() : unownedAcreKeys(acres);
 }
 
 export function takenGround(area: BuildingArea, ground: FarmGround): Set<string> {
@@ -55,7 +58,7 @@ export function takenGround(area: BuildingArea, ground: FarmGround): Set<string>
       return { tx, ty };
     }),
   ];
-  const taken = new Set<string>();
+  const taken = area === "empire" ? farFieldObstacleKeys(ground.cleared) : cropFieldObstacleKeys(ground.cleared);
   for (const { tx, ty } of plane) {
     if (area === "empire" ? tx >= FAR_FIELD_MAP_X : tx < FAR_FIELD_MAP_X) taken.add(`${area === "empire" ? tx - FAR_FIELD_MAP_X : tx},${ty}`);
   }

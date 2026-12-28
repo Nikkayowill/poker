@@ -270,7 +270,7 @@ export function placementProblemForArea(
   if (tiles.some((t) => keepClear.has(key(t.tx, t.ty)))) return "bridge";
   if (tiles.some((t) => blocked.has(key(t.tx, t.ty)))) return "blocked";
   if (area === "homestead" && tiles.some((t) => !isHomesteadGrass(t.tx, t.ty))) return "grass";
-  if (tiles.some((t) => offLimits.has(key(t.tx, t.ty)))) return area === "empire" ? "blocked" : "unowned";
+  if (tiles.some((t) => offLimits.has(key(t.tx, t.ty)))) return "unowned";
   if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
   if (door && (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty)))) return "door";

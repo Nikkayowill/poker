@@ -4492,7 +4492,7 @@ export async function moveStackAcresGuardDog(
 }
 
 async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Promise<Set<string>> {
-  const [beds, sprinklers, fences, paths, dogs, units, greenhouse] = await Promise.all([
+  const [beds, sprinklers, fences, paths, dogs, units, greenhouse, obstacles] = await Promise.all([
     listStackAcresSoilTiles(profileId),
     listStackAcresSprinklers(profileId),
     listStackAcresFences(profileId),
@@ -4500,16 +4500,14 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
     listStackAcresGuardDogs(profileId),
     listStackAcresUnits(profileId),
     readStackAcresGreenhouse(profileId),
+    listStackAcresLandObstacleStates(profileId),
   ]);
-  return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse });
+  return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse, cleared: clearedObstacleIds(obstacles) });
 }
 
 async function offLimitsForFarm(profileId: string, area: BuildingArea): Promise<Set<string>> {
-  const [obstacles, acres] = await Promise.all([
-    area === "empire" ? listStackAcresLandObstacleStates(profileId) : {},
-    area === "homestead" ? listStackAcresAcres(profileId) : [],
-  ]);
-  return offLimitsGround(area, clearedObstacleIds(obstacles), new Set(acres.map((entry) => entry.id)));
+  const acres = area === "homestead" ? await listStackAcresAcres(profileId) : [];
+  return offLimitsGround(area, new Set(acres.map((entry) => entry.id)));
 }
 
 async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {

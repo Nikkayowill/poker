@@ -13,7 +13,7 @@ describe("Far Field clearing deal", () => {
     expect(fit).not.toBeNull();
     const spot = fit as { tx: number; ty: number };
     expect(placementProblem("barn", spot.tx, spot.ty, [])).toBeNull();
-    expect(placementProblem("barn", spot.tx, spot.ty, [], null, [], new Set(), new Set([`${spot.tx},${spot.ty}`]))).toBe("blocked");
+    expect(placementProblem("barn", spot.tx, spot.ty, [], null, [], new Set([`${spot.tx},${spot.ty}`]))).toBe("bed");
     expect(EMPIRE_BUILDINGS.barn.w).toBeGreaterThan(0);
   });
 });

@@ -2649,8 +2649,11 @@ function StackAcresFarmScreen({
   const farmerTile = useCallback(() => world.current?.farmerTile() ?? null, []);
   const stepOutside = useCallback(() => world.current?.stepOutside() ?? null, []);
   const buildingGround = useMemo<FarmGround>(
-    () => ({ beds: soilTiles, sprinklers, fences, paths, dogs: guardDogs, units: liveUnits, greenhouse }),
-    [soilTiles, sprinklers, fences, paths, guardDogs, liveUnits, greenhouse],
+    () => ({
+      beds: soilTiles, sprinklers, fences, paths, dogs: guardDogs, units: liveUnits, greenhouse,
+      cleared: new Set(landObstacles.filter((obstacle) => obstacle.cleared).map((obstacle) => obstacle.id)),
+    }),
+    [soilTiles, sprinklers, fences, paths, guardDogs, liveUnits, greenhouse, landObstacles],
   );
   const build = useEmpireBuild({
     active: onEmpireMap || onHomesteadMap,
@@ -2661,7 +2664,6 @@ function StackAcresFarmScreen({
     act,
     farmerTile,
     ground: buildingGround,
-    landObstacles,
     ownedAcres: acres.owned,
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap || onEmpireMap, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs, gold, act });

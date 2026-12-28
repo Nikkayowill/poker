@@ -154,7 +154,7 @@ function buildNodes(): ReadonlyMap<string, StoryDialogueNode> {
           rewardChoices.length >= 2
             ? [
                 ...rewardChoices.map((reward) => ({
-                  label: `${quest.turnInLabel} -- take the ${STORY_ITEM_CATALOGUE[reward].label}`,
+                  label: `${quest.turnInLabel}, and take the ${STORY_ITEM_CATALOGUE[reward].label}`,
                   commits: true,
                   reward,
                 })),

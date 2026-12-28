@@ -18,7 +18,7 @@ export const STACKACRES_ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
   farmstead: {
     id: "farmstead",
     label: "The Homestead",
-    blurb: "Home base -- the barn, the pond, the yard and the Crop Fields.",
+    blurb: "Home base: the barn, the pond, the yard and the Crop Fields.",
     bounds: { x: -700, y: -256, width: 956, height: 512 },
     approach: { x: -320, y: 0 },
   },

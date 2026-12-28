@@ -733,7 +733,31 @@ export function StackAcresFarm() {
     <>
       <HomeScreenHost />
       <StackAcresFarmScreen key={visit.id} notice={visit.notice} onBackToTitle={backToTitle} />
+      <RotateScreen />
     </>
+  );
+}
+
+/** Over the farm and not instead of it: a phone tilted for a moment must not walk the farmer out of the room he is in. */
+function RotateScreen() {
+  const farmSite = useFarmSite();
+  if (useLandscape()) return null;
+  return (
+    <div className="sa-rotate">
+      <div className="sa-rotate-ground" aria-hidden="true" />
+      <div className="sa-rotate-card" role="status" aria-live="polite">
+        <StackAcresLogo variant={farmSite ? "site" : "stacked"} className="sa-rotate-logo" alt="" aria-hidden="true" />
+        <div className="sa-rotate-stage" aria-hidden="true">
+          <span className="sa-rotate-phone">
+            <span className="sa-rotate-screen" />
+          </span>
+          <span className="sa-rotate-farmer" />
+        </div>
+        <h1>Turn your phone sideways</h1>
+        <p>The farm opens in landscape. Nothing happening? Turn off your phone&apos;s rotation lock.</p>
+        <HomeScreenButton className="sa-a2hs-button is-primary" />
+      </div>
+    </div>
   );
 }
 
@@ -1180,7 +1204,6 @@ function StackAcresFarmScreen({
   }, [hasStarted, openingOn]);
 
   const { setImmersive, soundEnabled, toggleSound: toggleAppSound } = useAppShell();
-  const farmSite = useFarmSite();
   useEffect(() => {
     setImmersive(hasStarted);
   }, [hasStarted, setImmersive]);
@@ -1190,7 +1213,6 @@ function StackAcresFarmScreen({
     setFarmSfxMuted(!soundEnabled);
   }, [soundEnabled]);
 
-  const landscape = useLandscape();
   const [place, setPlace] = useState<ZoneId>("farmstead");
   /** Where the finger that started the request landed. A ref: it must not be a frame behind the response that reads
    *  it. */
@@ -3937,26 +3959,6 @@ function StackAcresFarmScreen({
       upkeepAskedFor.current = null;
     });
   }, [canPayUpkeep, nowMs, act]);
-
-  if (!landscape) {
-    return (
-      <main className="game-shell sa-rotate">
-        <div className="sa-rotate-ground" aria-hidden="true" />
-        <div className="sa-rotate-card" role="status" aria-live="polite">
-          <StackAcresLogo variant={farmSite ? "site" : "stacked"} className="sa-rotate-logo" alt="" aria-hidden="true" />
-          <div className="sa-rotate-stage" aria-hidden="true">
-            <span className="sa-rotate-phone">
-              <span className="sa-rotate-screen" />
-            </span>
-            <span className="sa-rotate-farmer" />
-          </div>
-          <h1>Turn your phone sideways</h1>
-          <p>The farm opens in landscape. Nothing happening? Turn off your phone&apos;s rotation lock.</p>
-          <HomeScreenButton className="sa-a2hs-button is-primary" />
-        </div>
-      </main>
-    );
-  }
 
   if (!hasStarted) {
     return (

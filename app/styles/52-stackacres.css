@@ -2205,10 +2205,11 @@
 /* A player holding the phone upright should already be looking at the farm: the Homestead's own
    ground behind a phone that tips onto its side, and the farmer walking across it once it has. */
 .sa-rotate {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
   display: grid;
   place-items: center;
-  min-height: 100dvh;
   padding: 24px 20px calc(24px + var(--safe-bottom));
   overflow: hidden;
   background: #1c1a10;

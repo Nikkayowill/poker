@@ -1,3 +1,5 @@
+import { MAX_FRAME_MS } from "@/lib/stackacres/world";
+import { escapeFeedback, type FishingMiss, type FightInterruption } from "@/lib/stackacres/fishing-feedback";
 import { LEGENDS } from "@/lib/stackacres/fishing-trips";
 /**
  * The fight: the Phaser side of lib/stackacres/fishing-gauge.ts.
@@ -94,7 +96,7 @@ interface FishingGaugeSceneOptions {
 export interface FishingGaugeSceneCallbacks {
   /** The fish is in the net. The shell's cue to POST `catch-fish`. */
   onLanded?: (species: FishSpecies, accuracy: number) => void;
-  onEscaped?: (species: FishSpecies) => void;
+  onEscaped?: (species: FishSpecies, miss: FishingMiss) => void;
   /** True once the water hides the farm, false when it starts to go back down. */
   onCovered?: (covered: boolean) => void;
   /** Fired once after either outcome, when the scene has stopped. */
@@ -152,8 +154,8 @@ export class FishingGaugeScene extends Phaser.Scene {
   /** Set the moment the fight resolves: `update` stops stepping it, while the outcome plays. */
   private outcome: "landed" | "escaped" | null = null;
   private closing = false;
-  /** Given up before its pictures were in. */
-  private abandoned = false;
+  /** Feedback only. A stall or lost gesture makes a timing diagnosis unreliable. */
+  private interruption?: FightInterruption;
   /** The water is up and the fight is on. */
   private started = false;
 
@@ -263,7 +265,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     if (this.options.reducedMotion) {
       camera.fadeIn(200, 8, 24, 48);
       this.time.delayedCall(200, begin);
-      if (this.abandoned) this.giveUp();
+      if (this.interruption === "left") this.giveUp();
       return;
     }
     this.sky.setAlpha(0);
@@ -272,7 +274,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     this.tweens.add({ targets: camera, scrollY: 0, duration: RISE_MS, ease: "Cubic.easeOut", onComplete: begin });
     this.tweens.add({ targets: this.sky, alpha: 1, delay: RISE_MS * 0.55, duration: RISE_MS * 0.4 });
     this.tweens.add({ targets: this.hud, alpha: 1, delay: RISE_MS * 0.8, duration: 220 });
-    if (this.abandoned) this.giveUp();
+    if (this.interruption === "left") this.giveUp();
   }
 
   // ------------------------------------------------------------------ building
@@ -654,6 +656,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const dt = Math.min(delta, 100) / 1000;
     const before = this.state;
     if (this.started && !this.outcome && !this.waiting) {
+      if (this.game.loop.rawDelta > MAX_FRAME_MS) this.interruption ??= "frame";
       this.state = stepFishingGauge(before, delta, this.holding, this.random);
       if (!this.state.net) reelSpeed(this.holding ? 1 : 0.2);
       if (this.state.tellMs > 0 && before.tellMs === 0) this.warn();
@@ -942,7 +945,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const ready = net ? netReady(state) : gaugeOverlap(state) >= .5;
     let cue: string;
     if (net) {
-      cue = this.waiting ? "Hold anywhere to lift the net" : net.resetMs ? (net.missed ? "Missed! −1 sec" : "Good pull!")
+      cue = this.waiting ? "Hold anywhere to lift the net" : net.resetMs ? (net.lastMiss ? "Missed! −1 sec" : "Good pull!")
         : ready ? "Release now!" : this.holding ? (above ? "Lift to the fish" : "Let the net fall") : "Hold to lift the net";
     } else {
       cue = this.waiting ? "Hold anywhere to lift the gold box" : state.elapsedMs < 1400 ? "Hold to lift · Let go to drop" : ready ? "Keep fish in gold" : above ? "Hold to reel up" : "Let go to drop";
@@ -1031,7 +1034,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     const size = this.banner.scale * fit;
 
     if (landed) this.callbacks.onLanded?.(this.options.species, gaugeAccuracy(this.state));
-    else this.callbacks.onEscaped?.(this.options.species);
+    else this.callbacks.onEscaped?.(this.options.species, escapeFeedback(this.state, this.interruption));
 
     const hold = landed ? LANDED_HOLD_MS : ESCAPED_HOLD_MS;
     if (landed && this.options.legend && !this.state.net) {
@@ -1151,10 +1154,8 @@ export class FishingGaugeScene extends Phaser.Scene {
    */
   giveUp(): void {
     if (this.outcome) return;
-    if (!this.banner) {
-      this.abandoned = true;
-      return;
-    }
+    this.interruption = "left";
+    if (!this.banner) return;
     this.state = { ...this.state, phase: "escaped", progress: 0 };
     this.resolve("escaped");
   }
@@ -1194,15 +1195,24 @@ export class FishingGaugeScene extends Phaser.Scene {
    */
   private bindInput(): void {
     const { host } = this.options;
+    const noteDelay = (event: Event): void => {
+      if (event.timeStamp > 0 && performance.now() - event.timeStamp > MAX_FRAME_MS) this.interruption ??= "input";
+    };
+    const cancelHold = (): void => {
+      if (this.holding) this.interruption ??= "cancelled";
+      this.holding = false;
+    };
     const down = (event: PointerEvent): void => {
+      noteDelay(event);
       event.stopPropagation();
       event.preventDefault();
       this.hold();
     };
     const up = (event: PointerEvent): void => {
       event.stopPropagation();
-      if (event.type === "pointercancel") this.holding = false;
-      else this.release();
+      if (event.type === "pointercancel") return cancelHold();
+      if (this.holding) noteDelay(event);
+      this.release();
     };
     const presses = (event: KeyboardEvent): boolean => event.key === " " || event.key === "Enter" || event.key === "ArrowUp";
     const keyDown = (event: KeyboardEvent): void => {
@@ -1211,14 +1221,14 @@ export class FishingGaugeScene extends Phaser.Scene {
         return;
       }
       if (!presses(event)) return;
+      if (!event.repeat) noteDelay(event);
       event.preventDefault();
       this.hold();
     };
     const keyUp = (event: KeyboardEvent): void => {
-      if (presses(event)) this.release();
-    };
-    const blur = (): void => {
-      this.holding = false;
+      if (!presses(event)) return;
+      if (this.holding) noteDelay(event);
+      this.release();
     };
 
     host.addEventListener("pointerdown", down, { capture: true, passive: false });
@@ -1227,7 +1237,7 @@ export class FishingGaugeScene extends Phaser.Scene {
     window.addEventListener("pointerup", up);
     window.addEventListener("keydown", keyDown, { passive: false });
     window.addEventListener("keyup", keyUp);
-    window.addEventListener("blur", blur);
+    window.addEventListener("blur", cancelHold);
 
     this.unbind = () => {
       host.removeEventListener("pointerdown", down, { capture: true });
@@ -1236,7 +1246,7 @@ export class FishingGaugeScene extends Phaser.Scene {
       window.removeEventListener("pointerup", up);
       window.removeEventListener("keydown", keyDown);
       window.removeEventListener("keyup", keyUp);
-      window.removeEventListener("blur", blur);
+      window.removeEventListener("blur", cancelHold);
     };
 
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.teardown, this);

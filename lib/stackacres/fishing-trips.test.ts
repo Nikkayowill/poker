@@ -5,8 +5,8 @@ import { FISHING_WATERS } from "./fishing";
 import { createFishingGaugeState, stepFishingGauge } from "./fishing-gauge";
 import { scoreCatch, startFishingRun } from "./fishing-score";
 import {
-  LEGENDS, derbyCast, derbyTotal, feedingSpot, haulTarget, legendSpot, memoryOf, newBook,
-  onFeedingSpot, readBook, recordOuting, recordTag, soakRemaining, tendPot, waterCount, type CatchMemory,
+  LEGENDS, derbyCast, derbyTotal, feedingSpot, haulTarget, legendSpot, memoryOf, mergeBooks, newBook,
+  onFeedingSpot, parseBook, readBook, recordOuting, recordTag, sameBook, soakRemaining, tendPot, waterCount, type CatchMemory,
 } from "./fishing-trips";
 
 const moment: CatchMemory = {
@@ -115,5 +115,84 @@ describe("trip records", () => {
     expect(soakRemaining(tagged.pots.flats.setAt, ready)).toBe(500);
     expect(tendPot(tagged, "reef", ready, "tag")).toBe(tagged);
     expect(haulTarget("reef", 0).needed).toBeGreaterThan(haulTarget("flats", 0).needed);
+  });
+});
+
+describe("two copies of one fishing book", () => {
+  const phone = {
+    ...newBook(),
+    memories: { trout: { ...moment, length: 446 }, bluegill: { ...moment, length: 120 } },
+    pinned: "trout" as const,
+    releases: { lake: { firstDay: 20, count: 3, rod: 90, net: null } },
+    derby: { day: 30, rounds: [{ species: "trout" as const, points: 310 }] },
+    derbyBest: 640,
+    chowders: 2,
+    pots: { flats: { setAt: 0, tagged: 3 }, reef: { setAt: 5_000, tagged: 1 } },
+  };
+  const computer = {
+    ...newBook(),
+    memories: { trout: { ...moment, length: 300 }, catfish: { ...moment, length: 700 } },
+    pinned: "catfish" as const,
+    releases: { lake: { firstDay: 12, count: 2, rod: 70, net: 100 }, harbour: { firstDay: 40, count: 1, rod: null, net: 55 } },
+    derby: { day: 30, rounds: [] },
+    derbyBest: 900,
+    chowders: 5,
+    pots: { flats: { setAt: 9_000, tagged: 2 }, reef: { setAt: 0, tagged: 1 } },
+  };
+
+  it("keeps the longer fish of each kind and every kind either copy has", () => {
+    const both = mergeBooks(phone, computer);
+    expect(both.memories.trout?.length).toBe(446);
+    expect(both.memories.bluegill?.length).toBe(120);
+    expect(both.memories.catfish?.length).toBe(700);
+  });
+
+  it("takes the higher of every count and best, and the earliest first tag", () => {
+    const both = mergeBooks(phone, computer);
+    expect(both.releases.lake).toEqual({ firstDay: 12, count: 3, rod: 90, net: 100 });
+    expect(both.releases.harbour).toEqual({ firstDay: 40, count: 1, rod: null, net: 55 });
+    expect(both.derbyBest).toBe(900);
+    expect(both.chowders).toBe(5);
+  });
+
+  it("keeps the pot that has been hauled more, and a set pot over an unset one", () => {
+    const both = mergeBooks(phone, computer);
+    expect(both.pots.flats).toEqual({ setAt: 0, tagged: 3 });
+    expect(both.pots.reef).toEqual({ setAt: 5_000, tagged: 1 });
+  });
+
+  it("lets the first copy decide what only one can hold", () => {
+    expect(mergeBooks(phone, computer).pinned).toBe("trout");
+    expect(mergeBooks(computer, phone).pinned).toBe("catfish");
+  });
+
+  it("leaves a derby on the device fishing it, and never brings one back from the other copy", () => {
+    expect(mergeBooks(phone, computer).derby?.rounds).toHaveLength(1);
+    const finished = { day: 30, rounds: [1, 2, 3].map(() => ({ species: "trout" as const, points: 300 })) };
+    expect(mergeBooks({ ...phone, derby: null }, { ...computer, derby: finished }).derby).toBeNull();
+  });
+
+  it("loses nothing whichever way round the copies are joined, and settles", () => {
+    const one = mergeBooks(phone, computer);
+    const other = mergeBooks(computer, phone);
+    expect(sameBook({ ...one, pinned: null, derby: null }, { ...other, pinned: null, derby: null })).toBe(true);
+    expect(sameBook(mergeBooks(one, computer), one)).toBe(true);
+    expect(sameBook(mergeBooks(phone, newBook()), phone)).toBe(true);
+    // A new phone takes everything but the derby the old one was in the middle of.
+    expect(sameBook(mergeBooks(newBook(), phone), { ...phone, derby: null })).toBe(true);
+  });
+
+  it("tells the same book from a changed one, whatever order it was written in", () => {
+    const reordered = { ...phone, memories: { bluegill: phone.memories.bluegill, trout: phone.memories.trout } };
+    expect(sameBook(phone, reordered)).toBe(true);
+    expect(sameBook(phone, { ...phone, chowders: 3 })).toBe(false);
+  });
+
+  it("refuses a book that is not one", () => {
+    expect(parseBook(phone)).toEqual(phone);
+    expect(parseBook({ ...phone, derbyBest: -1 })).toBeNull();
+    expect(parseBook({ ...phone, memories: { dragon: moment } })).toBeNull();
+    expect(parseBook("{}")).toBeNull();
+    expect(parseBook(null)).toBeNull();
   });
 });

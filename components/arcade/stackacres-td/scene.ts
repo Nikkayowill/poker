@@ -1,3 +1,4 @@
+import { FLED_WORDS } from "@/lib/stackacres/hunt-words";
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
@@ -5655,7 +5656,10 @@ export class TopdownScene extends Phaser.Scene {
     this.endHunt();
     if (!this.booted || this.travelling || this.area.indoor || this.livestock.roundingUp) return false;
     this.awaiting = null;
-    this.hunt = HuntGround.begin(this, this.grid, (object) => this.keep(object), this.pos, options);
+    this.hunt = HuntGround.begin(this, this.grid, (object) => this.keep(object), this.pos, {
+      ...options,
+      onFled: (by) => this.floatAt(this.mapToCss({ x: this.pos.x, y: this.pos.y - 40 }), FLED_WORDS[by], "deny"),
+    });
     if (!this.hunt) return false;
     this.path = [];
     this.pending = null;

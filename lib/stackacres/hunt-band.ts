@@ -131,6 +131,8 @@ export interface Band {
   peak: number;
   /** When the next head comes up. */
   nextLook: number;
+  /** What gave him away the last time they ran. */
+  gaveAway: Sense | null;
 }
 
 export interface BandSurroundings {
@@ -146,6 +148,8 @@ export interface BandSurroundings {
   /** A walk from one point to the other, or null. */
   readonly route: (from: BandPoint, to: BandPoint) => BandPoint[] | null;
 }
+
+export type Sense = "sight" | "sound" | "scent";
 
 export type BandEvent = "looked" | "fled" | "settled" | "gone" | "charge";
 
@@ -247,6 +251,7 @@ export function newBand({ species, spots, tracks, now, open }: NewBand, random: 
     tracks,
     read: TRACK_SIGHT,
     peak: 0,
+    gaveAway: null,
     nextLook: now + SENSES[species].feeds,
   };
 }
@@ -262,26 +267,38 @@ export function showing(speed: number): number {
 
 /** How fast one animal's alarm is climbing, a second. 0 when it has noticed nothing. */
 export function noticing(a: BandAnimal, band: Band, around: BandSurroundings): number {
+  const by = sensing(a, band, around);
+  return by.sight + by.sound + by.scent;
+}
+
+/** What gives him away most to this one, for telling him why it ran. */
+export function gaveAwayBy(a: BandAnimal, band: Band, around: BandSurroundings): Sense {
+  const by = sensing(a, band, around);
+  if (by.scent > by.sight && by.scent > by.sound) return "scent";
+  return by.sound > by.sight ? "sound" : "sight";
+}
+
+function sensing(a: BandAnimal, band: Band, around: BandSurroundings): Record<Sense, number> {
   const senses = SENSES[a.species];
   const { farmer, speed } = around;
   const dx = farmer.x - a.x;
   const dy = farmer.y - a.y;
   const d = Math.hypot(dx, dy) || 0.01;
-  let rate = 0;
+  const by = { sight: 0, sound: 0, scent: 0 };
 
   // A head on its way up has not picked him out yet, which is his moment to stop.
   const headUp = a.act === "look" && around.now - a.since > HEAD_UP_MS;
   const ahead = dx * a.facing > -8;
   const sight = senses.sight * (headUp ? 1 : a.act === "walk" ? 0.55 : 0.2) * (ahead ? 1 : 0.6) * (around.night ? 0.6 : 1);
-  if (d < sight) rate += showing(speed) * (1 - d / sight) * (headUp ? 7.5 : 3.4) * (around.hidden(a, farmer) ? BEHIND_A_TREE : 1);
+  if (d < sight) by.sight = showing(speed) * (1 - d / sight) * (headUp ? 7.5 : 3.4) * (around.hidden(a, farmer) ? BEHIND_A_TREE : 1);
 
   const hearing = senses.hearing * clamp(speed / 60, 0, 1.2) ** 2.4 * (around.raining ? 0.55 : 1) * (around.night ? 1.15 : 1);
-  if (d < hearing) rate += (1 - d / hearing) * 1.7;
+  if (d < hearing) by.sound = (1 - d / hearing) * 1.7;
 
   // The wind carries him to them when it blows from him toward them.
   const down = (-dx * band.wind.x - dy * band.wind.y) / d;
-  if (down > 0.55 && d < senses.scent) rate += ((down - 0.55) / 0.45) * band.wind.force * (1 - d / senses.scent) * 0.55;
-  return rate;
+  if (down > 0.55 && d < senses.scent) by.scent = ((down - 0.55) / 0.45) * band.wind.force * (1 - d / senses.scent) * 0.55;
+  return by;
 }
 
 /** What they can make of him through the trees, beside what they see in the open. */
@@ -414,7 +431,10 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
     const rate = noticing(a, band, around);
     a.alarm = clamp(a.alarm + (rate > 0.1 ? rate : -CALMING) * dt, 0, 1);
     band.peak = Math.max(band.peak, a.alarm);
-    if (a.alarm >= 1) off = true;
+    if (a.alarm >= 1) {
+      if (!off) band.gaveAway = gaveAwayBy(a, band, around);
+      off = true;
+    }
 
     if (a.alarm > LOOK_AT && a.act !== "look") {
       a.act = "look";

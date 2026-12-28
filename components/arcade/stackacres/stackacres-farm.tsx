@@ -648,6 +648,8 @@ function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: num
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
 
 const OFFLINE_RETRY_MS = 5000;
+/** The same refusal is not said again this soon: a drag can earn one from every square. */
+const REFUSAL_REPEAT_MS = 2_500;
 const ACRE_BOUGHT_READ_MS = 5_000;
 const UPKEEP_RETRY_MS = 30_000;
 
@@ -1989,7 +1991,8 @@ function StackAcresFarmScreen({
           if (optimisticApplied || waits || response.status >= 500 || stockOrOrder) {
             window.setTimeout(() => void refresh(), 0);
           }
-          return { ok: false, message: data.error ?? "That did not go through." };
+          // A banner already says it when the refusal came without a farm to paint.
+          return { ok: false, message: data.error ?? "That did not go through.", unsaid: Boolean(data.round && data.error) };
         }
         const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
         const confirmedBefore = confirmedFarm.current.units ?? [];
@@ -2243,6 +2246,21 @@ function StackAcresFarmScreen({
     void pending.then(() => unanswered.current.delete(pending), () => unanswered.current.delete(pending));
     return pending;
   }, [performAction]);
+
+  const lastRefusal = useRef({ text: "", at: 0 });
+  /** For a tap that shows nothing of its own when the farm says no: the reason, where it was tapped or as a notice. */
+  const ask = useCallback((body: Action, options?: { after?: Promise<unknown> }) => {
+    const at = tapAnchor.current;
+    void act(body, options).then((result) => {
+      if (result.ok || !result.unsaid) return;
+      const said = lastRefusal.current;
+      const now = Date.now();
+      if (said.text === result.message && now - said.at < REFUSAL_REPEAT_MS) return;
+      lastRefusal.current = { text: result.message, at: now };
+      if (at) world.current?.floatAt(at, result.message, "deny");
+      else setLastCollect({ text: result.message, nonce: now });
+    });
+  }, [act]);
 
   const flushBatchRef = useRef<(kind: BatchableAction, attempt: number) => void>(() => undefined);
 
@@ -2563,31 +2581,31 @@ function StackAcresFarmScreen({
 
   const onGiveGift = useCallback(
     (npc: NpcId, item: MachineItemId) => {
-      void act({ action: "give-gift", npc, item });
+      ask({ action: "give-gift", npc, item });
     },
-    [act],
+    [ask],
   );
 
   const onSeed = useCallback(
     (stock: StackAcresStock) => {
       sowSound();
-      void act({ action: "stock", stock });
+      ask({ action: "stock", stock });
     },
-    [act],
+    [ask],
   );
   const onBuyOutright = useCallback(
     (stock: StackAcresStock) => {
       buySound();
-      void act({ action: "buy-stock", stock });
+      ask({ action: "buy-stock", stock });
     },
-    [act],
+    [ask],
   );
   const onExpand = useCallback(
     (stock: StackAcresStock) => {
       expandSound();
-      void act({ action: "expand-capacity", stock });
+      ask({ action: "expand-capacity", stock });
     },
-    [act],
+    [ask],
   );
 
   const openMap = useCallback(() => {
@@ -2799,9 +2817,9 @@ function StackAcresFarmScreen({
   const onTendAnimal = useCallback(
     (unitId: string) => {
       world.current?.animalReact(unitId, "love");
-      void act({ action: "care", unitId });
+      ask({ action: "care", unitId });
     },
-    [act],
+    [ask],
   );
 
   const feedPen = useCallback(
@@ -2810,16 +2828,16 @@ function StackAcresFarmScreen({
       if (resident) feedSound(resident.stock);
       for (const unit of liveUnits) if (unit.state === "hungry" && stockZone(unit.stock) === zone) world.current?.animalReact(unit.id, null);
       world.current?.farmerAction("harvest");
-      void act({ action: "feed-pen", zone });
+      ask({ action: "feed-pen", zone });
     },
-    [act, liveUnits],
+    [ask, liveUnits],
   );
 
   const onSowTile = useCallback(
     (tx: number, ty: number, stock: StackAcresCrop) => {
-      void act({ action: "stock", stock, tx, ty }, { after: pendingSoilPlacements.current.get(`${tx},${ty}`) });
+      ask({ action: "stock", stock, tx, ty }, { after: pendingSoilPlacements.current.get(`${tx},${ty}`) });
     },
-    [act],
+    [ask],
   );
 
   const openPenFeed = useCallback(
@@ -3072,9 +3090,9 @@ function StackAcresFarmScreen({
       }
       waterSound();
       world.current?.floatAt(at, `+${canCapacity - water} water`, "gain");
-      void act({ action: "draw-water" });
+      ask({ action: "draw-water" });
     },
-    [act, water, canCapacity],
+    [ask, water, canCapacity],
   );
 
   const onWorldFishHooked = useCallback(
@@ -3242,9 +3260,9 @@ function StackAcresFarmScreen({
   const onSowGreenhouse = useCallback(
     (stock: StackAcresStock) => {
       sowSound();
-      void act({ action: "stock", stock, inGreenhouse: true });
+      ask({ action: "stock", stock, inGreenhouse: true });
     },
-    [act],
+    [ask],
   );
 
   const onCollectGreenhouse = useCallback(
@@ -3302,9 +3320,9 @@ function StackAcresFarmScreen({
         return;
       }
       tapAnchor.current = at;
-      void act({ action: "work-out", station });
+      ask({ action: "work-out", station });
     },
-    [act, energy, revival.gym, skills.fitness],
+    [ask, energy, revival.gym, skills.fitness],
   );
 
   const onWorldRevivalTap = useCallback((institution: InstitutionId) => {
@@ -3408,9 +3426,9 @@ function StackAcresFarmScreen({
   const onRemoveSoilTile = useCallback(
     (tx: number, ty: number) => {
       buySound();
-      void act({ action: "remove-soil-tile", tx, ty });
+      ask({ action: "remove-soil-tile", tx, ty });
     },
-    [act],
+    [ask],
   );
 
   const sowRun = useRef<{ stock: StackAcresCrop; tiles: { tx: number; ty: number }[] } | null>(null);
@@ -3473,9 +3491,9 @@ function StackAcresFarmScreen({
       const waiting = tiles
         .map((tile) => pendingSoilPlacements.current.get(`${tile.tx},${tile.ty}`))
         .filter((pending) => pending !== undefined);
-      void act({ action: "stock", stock, tiles }, { after: waiting.length > 0 ? Promise.allSettled(waiting) : undefined });
+      ask({ action: "stock", stock, tiles }, { after: waiting.length > 0 ? Promise.allSettled(waiting) : undefined });
     },
-    [act, flushSowRun],
+    [ask, flushSowRun],
   );
 
   const beltView = useCallback(() => {
@@ -3656,7 +3674,7 @@ function StackAcresFarmScreen({
           }
           if (unit) feedSound(unit.stock);
           world.current?.animalReact(action.unitId, null);
-          void act({ action: "feed", unitId: action.unitId });
+          ask({ action: "feed", unitId: action.unitId });
           return;
         }
         case "tend":
@@ -3665,7 +3683,7 @@ function StackAcresFarmScreen({
           return;
         case "clear":
           muckSound();
-          void act({ action: "clear", unitId: action.unitId });
+          ask({ action: "clear", unitId: action.unitId });
           return;
         case "till":
           if (voice) window.setTimeout(hoeSound, HOE_STRIKE_MS);
@@ -3686,38 +3704,38 @@ function StackAcresFarmScreen({
         case "fence": {
           if (voice) buySound();
           const { mx, my } = soilToMapTile(action.tx, action.ty);
-          void act({ action: "place-fence", tx: mx, ty: my });
+          ask({ action: "place-fence", tx: mx, ty: my });
           return;
         }
         case "unfence": {
           setArmedLift(null);
           const { mx, my } = soilToMapTile(action.tx, action.ty);
-          void act({ action: "remove-fence", tx: mx, ty: my });
+          ask({ action: "remove-fence", tx: mx, ty: my });
           return;
         }
         case "sprinkler":
           if (voice) buySound();
-          void act({ action: "place-sprinkler", tx: action.tx, ty: action.ty, kind: action.sprinklerKind });
+          ask({ action: "place-sprinkler", tx: action.tx, ty: action.ty, kind: action.sprinklerKind });
           return;
         case "unsprinkler":
           setArmedLift(null);
-          void act({ action: "remove-sprinkler", tx: action.tx, ty: action.ty });
+          ask({ action: "remove-sprinkler", tx: action.tx, ty: action.ty });
           return;
         case "path": {
           if (voice) buySound();
           const { mx, my } = soilToMapTile(action.tx, action.ty);
-          void act({ action: "place-path", tx: mx, ty: my });
+          ask({ action: "place-path", tx: mx, ty: my });
           return;
         }
         case "unpath": {
           setArmedLift(null);
           const { mx, my } = soilToMapTile(action.tx, action.ty);
-          void act({ action: "remove-path", tx: mx, ty: my });
+          ask({ action: "remove-path", tx: mx, ty: my });
           return;
         }
       }
     },
-    [act, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onTendAnimal, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
+    [act, ask, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onTendAnimal, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
   );
 
   const districtUnits = useMemo(
@@ -3919,9 +3937,9 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
         return;
       }
-      void act({ action: "start-hunt", assist: huntAssistRef.current, weapon: weaponRef.current });
+      ask({ action: "start-hunt", assist: huntAssistRef.current, weapon: weaponRef.current });
     },
-    [act, energy, skills.fitness],
+    [ask, energy, skills.fitness],
   );
 
   const onWorldMaySwing = useCallback(
@@ -3937,9 +3955,9 @@ function StackAcresFarmScreen({
   const onWorldTreeTap = useCallback(
     (nodeId: string, at: TapPoint) => {
       tapAnchor.current = at;
-      void act({ action: "chop-tree", nodeId });
+      ask({ action: "chop-tree", nodeId });
     },
-    [act],
+    [ask],
   );
 
   const onWorldForageTap = useCallback(
@@ -3965,17 +3983,17 @@ function StackAcresFarmScreen({
   const onWorldStoneTap = useCallback(
     (nodeId: string, at: TapPoint) => {
       tapAnchor.current = at;
-      void act({ action: "mine-stone", nodeId });
+      ask({ action: "mine-stone", nodeId });
     },
-    [act],
+    [ask],
   );
 
   const onWorldLandTap = useCallback(
     (obstacleId: string, at: TapPoint) => {
       tapAnchor.current = at;
-      void act({ action: "work-land", obstacleId });
+      ask({ action: "work-land", obstacleId });
     },
-    [act],
+    [ask],
   );
 
   // onReady fires before Phaser has painted the frame, so wait two rAF ticks before lifting the loading board.
@@ -4122,9 +4140,9 @@ function StackAcresFarmScreen({
             <section className="sa-field-guide" aria-label="Hunting guide">
               <strong>On the trail</strong>
               <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then {weapon === "rifle" && ownedWeapons.rifle ? "raise the rifle" : "take aim"} when you like.</span>
-              <span>Big game needs a tag. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
+              <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from Ray" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
-                <span>You need a bow or a rifle. The Store sells both, under Hunting.</span>
+                <span>You need a bow or a rifle. Ray sells both in the Barn, under Hunting.</span>
               ) : weapon === "bow" ? (
                 <span>Bow: hold to draw, drag to aim, let go to loose. It needs you much closer than a rifle does.</span>
               ) : null}
@@ -4145,6 +4163,7 @@ function StackAcresFarmScreen({
               <button type="button" className="sa-cta" disabled={isPending("start-hunt") || !(ownedWeapons.bow || ownedWeapons.rifle)}
                 onClick={() => {
                   setHuntGuide(false);
+                  herdPlace.cancel();
                   const field = fieldRef.current?.getBoundingClientRect();
                   onWorldThicketTap({ x: (field?.width ?? window.innerWidth) / 2, y: (field?.height ?? window.innerHeight) / 2 });
                 }}>
@@ -4526,11 +4545,11 @@ function StackAcresFarmScreen({
                         onHire: () => {
                           buySound();
                           setGiftDialogue(null);
-                          void act({ action: "hire-hand" });
+                          ask({ action: "hire-hand" });
                         },
                         onDismiss: () => {
                           setGiftDialogue(null);
-                          void act({ action: "dismiss-hand" });
+                          ask({ action: "dismiss-hand" });
                         },
                       }
                     : undefined
@@ -4621,7 +4640,7 @@ function StackAcresFarmScreen({
                     pending={pending}
                     onBuy={(quantity) => {
                       buySound();
-                      void act({ action: "buy-seed", crop, quantity });
+                      ask({ action: "buy-seed", crop, quantity });
                     }}
                   />
                   {risk && <p className="sa-stock-wanted">Weather risk. Hand-water it or plant under glass, or lose one.</p>}
@@ -4690,13 +4709,13 @@ function StackAcresFarmScreen({
           isPending={isPending}
           onLoad={(item, quantity) => {
             sellSound();
-            void act({ action: "load-supply-bus", item, quantity });
+            ask({ action: "load-supply-bus", item, quantity });
           }}
           inventory={processing.inventory}
           groceryOwned={Boolean(grocery?.owned)}
           onShipToGrocery={(item, quantity) => {
             sellSound();
-            void act({ action: "ship-to-grocery", item, quantity });
+            ask({ action: "ship-to-grocery", item, quantity });
           }}
           onClose={() => {
             panelSound();
@@ -4867,7 +4886,7 @@ function StackAcresFarmScreen({
                               pending={pending}
                               onBuy={(quantity) => {
                                 buySound();
-                                void act({ action: "buy-feed", itemId: id, quantity });
+                                ask({ action: "buy-feed", itemId: id, quantity });
                               }}
                             />
                           ) : (
@@ -4918,7 +4937,7 @@ function StackAcresFarmScreen({
                             }
                             onClick={() => {
                               buySound();
-                              void act({ action: "buy-hunting-weapon", weapon: each });
+                              ask({ action: "buy-hunting-weapon", weapon: each });
                             }}
                           >
                             {owned ? "Owned" : locked ? "Locked" : "Buy"}
@@ -4959,7 +4978,7 @@ function StackAcresFarmScreen({
                         }
                         onClick={() => {
                           buySound();
-                          void act({ action: "buy-hunting-tag" });
+                          ask({ action: "buy-hunting-tag" });
                         }}
                       >
                         {hunt !== null && hunt.tagsLeft === 0 ? "Sold out this week" : "Buy"}
@@ -5012,7 +5031,7 @@ function StackAcresFarmScreen({
                                 disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
                                 onClick={() => {
                                   buySound();
-                                  void act({ action: "buy-equipment", kind });
+                                  ask({ action: "buy-equipment", kind });
                                 }}
                               >
                                 {!enoughGold ? needGold(def.gold) : "Buy"}
@@ -5081,7 +5100,7 @@ function StackAcresFarmScreen({
                             className="sa-cta"
                             disabled={!lock.isUnlocked || isPending("upgrade-tool") || !affordable}
                             aria-describedby={lock.lockHint ? "sa-lock-hint-tool" : undefined}
-                            onClick={() => { buySound(); void act({ action: "upgrade-tool" }); }}
+                            onClick={() => { buySound(); ask({ action: "upgrade-tool" }); }}
                           >
                             {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
                           </button>
@@ -5146,7 +5165,7 @@ function StackAcresFarmScreen({
                                 onClick={() => {
                                   if (!isStackAcresBuyableCutter(id)) return;
                                   buySound();
-                                  void act({ action: "buy-cutter", cutter: id });
+                                  ask({ action: "buy-cutter", cutter: id });
                                 }}
                               >
                                 {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
@@ -5375,16 +5394,16 @@ function StackAcresFarmScreen({
           book={herdBook}
           growDay={growDay}
           gold={gold}
-          onName={(unitId, name) => { panelSound(); void act({ action: "name-animal", unitId, name }); }}
-          onPair={(unitId, withId) => { void act({ action: "pair-animals", unitId, withId }); }}
-          onWelcome={(unitId) => { void act({ action: "welcome-young", unitId }); }}
-          onGoodbye={(unitId) => { panelSound(); void act({ action: "retire", unitId }); }}
+          onName={(unitId, name) => { panelSound(); ask({ action: "name-animal", unitId, name }); }}
+          onPair={(unitId, withId) => { ask({ action: "pair-animals", unitId, withId }); }}
+          onWelcome={(unitId) => { ask({ action: "welcome-young", unitId }); }}
+          onGoodbye={(unitId) => { panelSound(); ask({ action: "retire", unitId }); }}
           now={new Date(nowMs)}
           today={barnToday}
           busy={["care", "pair-animals", "welcome-young", "retire"].some(pendingByPrefix)}
           hasBarn={hasBarn}
           onTend={onTendAnimal}
-          onBuyCat={onHomesteadMap && !ownsCat ? () => { void act({ action: "buy-cat" }); } : null}
+          onBuyCat={onHomesteadMap && !ownsCat ? () => { ask({ action: "buy-cat" }); } : null}
           catPurchaseDisabled={isPending("buy-cat")}
           onBuyDog={herdPlace.buyDog ? () => {
             panelSound();

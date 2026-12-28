@@ -603,3 +603,9 @@
 .sa-store-card .sa-sell-cards { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
 .sa-store-card .sa-buy-qty-row .sa-sell-all { flex: 1.7; flex-flow: row wrap; justify-content: center; gap: 2px 6px; }
 .sa-sell-all > span:first-child { white-space: nowrap; }
+/* A townsperson's card clipped its own name tab. The tab rides the top edge, and on a card of one or two lines,
+   which is most of them, that put it outside the clip and nobody could see who was talking. Nothing in the card
+   needs the clip: the shine is drawn inside it. */
+.sa-dock-card { overflow: visible; }
+/* How many of a gift the player holds, said quietly after its name. */
+.sa-gift-dialogue-item-name em { color: var(--sa-ink-soft); font-style: normal; font-weight: 600; }

@@ -2922,6 +2922,8 @@ function StackAcresFarmScreen({
   }, []);
   const onWorldTownChoices = useCallback((open: TownTalkChoices | null) => setTownChoices(open), []);
   const onWorldGiftTo = useCallback((npc: NpcId) => {
+    // The map hands over a name it has only cast to a friend's. Someone with no gift lines would crash the page.
+    if (!isNpcId(npc)) return;
     setTownChoices(null);
     setGiftDialogue({ npc, phase: "greeting", line: giftGreeting(npc, Math.random()) });
   }, []);

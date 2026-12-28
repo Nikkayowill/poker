@@ -166,7 +166,10 @@ export function TownContractsModal({
           rewards: rewardsOf(def),
           ready: posted && requirements.every((line) => line.held >= line.required),
         } satisfies Contract;
-      }),
+      })
+        // The order the town asked for goes first. It was listed by size, so a two-fish order sat under a
+        // locked one-fish row and off the bottom of a phone, right after the player had asked for it.
+        .sort((a, b) => Number(b.status === "posted") - Number(a.status === "posted")),
     [contract, heldOf],
   );
 

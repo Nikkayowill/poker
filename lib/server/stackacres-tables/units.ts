@@ -453,6 +453,14 @@ export async function waterStackAcresUnit(
   return data ? fromRow(data as UnitDbRow) : null;
 }
 
+/** The memory copy of the guard the SQL makes: still working, the version this caller read, and ripe if an animal. */
+function collectableInMemory(current: StoredStackAcresUnit, now: Date): StoredStackAcresUnit | null {
+  const stored = memoryUnits.get(current.id);
+  if (!stored || stored.status !== "working" || stored.version !== current.version) return null;
+  if (isLivestock(stored.stock) && Date.parse(stored.readyAt) > now.getTime()) return null;
+  return stored;
+}
+
 /**
  * Settles a ready unit once. `restart` set: owned stock starts its next cycle, `last_fed_at` untouched so it
  * cannot be used as a free feed. `muckFee` set: the unit turns mucked. Neither: the row is removed.
@@ -496,15 +504,8 @@ export async function collectStackAcresUnit(
       version,
     };
     if (!supabase) {
-      const stored = memoryUnits.get(current.id);
-      if (
-        !stored ||
-        stored.status !== "working" ||
-        stored.version !== current.version ||
-        isLivestock(stored.stock) && Date.parse(stored.readyAt) > now.getTime()
-      ) {
-        return null;
-      }
+      const stored = collectableInMemory(current, now);
+      if (!stored) return null;
       memoryUnits.set(current.id, clone(next));
       return clone(next);
     }
@@ -540,15 +541,8 @@ export async function collectStackAcresUnit(
 
   if (muckFee === null) {
     if (!supabase) {
-      const stored = memoryUnits.get(current.id);
-      if (
-        !stored ||
-        stored.status !== "working" ||
-        stored.version !== current.version ||
-        isLivestock(stored.stock) && Date.parse(stored.readyAt) > now.getTime()
-      ) {
-        return null;
-      }
+      const stored = collectableInMemory(current, now);
+      if (!stored) return null;
       memoryUnits.delete(current.id);
       return clone(stored);
     }
@@ -567,15 +561,8 @@ export async function collectStackAcresUnit(
 
   const next: StoredStackAcresUnit = { ...current, status: "mucked", muckFee, version };
   if (!supabase) {
-    const stored = memoryUnits.get(current.id);
-    if (
-      !stored ||
-      stored.status !== "working" ||
-      stored.version !== current.version ||
-      isLivestock(stored.stock) && Date.parse(stored.readyAt) > now.getTime()
-    ) {
-      return null;
-    }
+    const stored = collectableInMemory(current, now);
+    if (!stored) return null;
     memoryUnits.set(current.id, clone(next));
     return clone(next);
   }

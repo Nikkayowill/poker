@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { toArcadeErrorResponse } from "@/lib/server/arcade-request";
-import { ensurePlayerAndFarmSave, stackAcresActionGate } from "@/lib/server/profile-store";
+import { ensurePlayerAndFarmSave } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
 import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
 import { readStackAcresFishingBook, writeStackAcresFishingBook } from "@/lib/server/stackacres-fishing-book-store";
 import { farmTarget } from "@/lib/server/stackacres-save-slot-context";
 import { mergeBooks, parseBook, sameBook } from "@/lib/stackacres/fishing-trips";
+import { farmWriteGate } from "../write-gate";
 
 export const runtime = "nodejs";
 
@@ -37,13 +38,9 @@ export async function GET(request: NextRequest) {
  * first, and nothing in it is ever read for Gold, goods or skill.
  */
 export async function POST(request: NextRequest) {
-  const limited = await enforceRateLimit(request, "stackacres:fishing-book:save", 20, 60 * 1000);
-  if (limited) return limited;
-  const token = readSessionToken(request);
-  if (!token) return stackacresLocked();
-  const gate = await stackAcresActionGate(token);
-  if (!gate.access) return stackacresLocked();
-  if (gate.banned) return NextResponse.json({ error: "This account can't do that." }, { status: 403 });
+  const gate = await farmWriteGate(request, { key: "stackacres:fishing-book:save", perMinute: 20 });
+  if ("refusal" in gate) return gate.refusal;
+  const { token } = gate;
 
   const raw = await request.text().catch(() => "");
   if (raw.length === 0 || Buffer.byteLength(raw, "utf8") > MAX_BOOK_BYTES) {

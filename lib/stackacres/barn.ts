@@ -114,7 +114,7 @@ export function liveCareStreak(care: AnimalCare, today: string): number {
   return 0;
 }
 
-export type BarnStatus = "producing" | "hungry" | "needs-attention" | "content";
+export type BarnStatus = "away" | "producing" | "hungry" | "needs-attention" | "content";
 
 const ATTENTION_LEAD_MS = 5 * 60 * 1000;
 
@@ -122,9 +122,11 @@ interface BarnAnimalInput {
   state: "working" | "hungry" | "dry" | "ready" | "mucked";
   hungryAt: string | null;
   care: AnimalCare;
+  away?: string | null;
 }
 
 export function barnStatusFor(animal: BarnAnimalInput, now: Date, today: string): BarnStatus {
+  if (animal.away) return "away";
   if (animal.state === "ready") return "producing";
   if (animal.state === "hungry") return "hungry";
   if (!hasCaredToday(animal.care, today)) return "needs-attention";
@@ -155,7 +157,8 @@ export const MOOD_LABELS: Readonly<Record<AnimalMood, string>> = {
 };
 
 export const BARN_STATUS_LABELS: Readonly<Record<BarnStatus, string>> = {
-  producing: "Producing",
+  away: "Wandered off",
+  producing: "Ready to collect",
   hungry: "Hungry",
   "needs-attention": "Needs attention",
   content: "Content",

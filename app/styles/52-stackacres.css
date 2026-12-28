@@ -4508,6 +4508,7 @@
   font-weight: 800;
 }
 
+.sa-barn-status.is-away,
 .sa-barn-status.is-hungry { color: var(--sa-barn-2); }
 .sa-barn-status.is-producing { color: var(--sa-sprout-3); }
 .sa-barn-status.is-needs-attention { color: var(--sa-harvest-2); }

@@ -19,6 +19,7 @@ import { FirstDaysCard } from "./stackacres-first-days";
 
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   hungry: "sad",
+  away: "sad",
   collect: "happy",
   contract: "happy",
   bus: "surprised",

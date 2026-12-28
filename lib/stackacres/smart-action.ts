@@ -3,6 +3,7 @@
  * only for a tool he picked by hand; without that a bed could never be lifted with seeds in the pouch.
  */
 
+import { isLivestock } from "./catalogue";
 import {
   isBagTool,
   isFishingGear,
@@ -165,6 +166,8 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
 
   const hand = resolveBeltAction("hand", soil, ctx);
   if (isLiveAction(hand)) return belt("hand", "harvest", 2, hand);
+  // An animal answers for itself. Falling through would dig up the square it calls home.
+  if (soil.unit && isLivestock(soil.unit.stock)) return { ...NO_PLAN, tool: "hand" };
   if (world?.kind === "forage") return { kind: "forage", tier: 2, tool: null, world: true, word: "Pick", icon: "hand" };
 
   if (!isFishingGear(pinned)) {

@@ -5435,7 +5435,7 @@ export class TopdownScene extends Phaser.Scene {
 
   private lastHint: { area: TopdownArea; text: string; at: number; attempts: number } | null = null;
 
-  floatAt(at: TapPoint, text: string, tone: "gain" | "deny" | "hint", ms = tone === "gain" ? 1100 : 1600): void {
+  floatAt(at: TapPoint, text: string, tone: "gain" | "deny" | "hint", ms = tone === "gain" ? 1100 : 1200 + text.length * 30): void {
     if (tone === "hint") {
       const now = performance.now();
       const last = this.lastHint;
@@ -5452,7 +5452,9 @@ export class TopdownScene extends Phaser.Scene {
       top: `${at.y}px`,
       transform: "translate(-50%, -100%)",
       pointerEvents: "none",
-      whiteSpace: "nowrap",
+      width: "max-content",
+      maxWidth: "min(300px, 80vw)",
+      textAlign: "center",
       font: "700 15px var(--font-sa-display, system-ui), system-ui, sans-serif",
       color: tone === "gain" ? "#dad45e" : "#deeed6",
       background: tone === "gain" ? "transparent" : "rgba(20, 12, 28, 0.78)",
@@ -5462,6 +5464,8 @@ export class TopdownScene extends Phaser.Scene {
       zIndex: "5",
     } satisfies Partial<CSSStyleDeclaration>);
     this.host.appendChild(el);
+    const reach = el.offsetWidth / 2 + 8;
+    el.style.left = `${Math.max(reach, Math.min(this.host.clientWidth - reach, at.x))}px`;
     const animation = el.animate(
       [
         { opacity: 0, transform: "translate(-50%, -80%)" },

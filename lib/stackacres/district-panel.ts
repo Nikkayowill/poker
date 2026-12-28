@@ -48,8 +48,8 @@ export function unitRowAction(
             kind: "feed",
             disabled: true,
             reason: requiresBedding(unit.stock) && (context.shelfFeed?.straw ?? 0) < 1
-              ? "No Straw bedding in the barn."
-              : "No feed left in the barn.",
+              ? "No Straw for its bed. Straw comes with Wheat."
+              : "Hungry, and you have no feed. The barn sells it.",
           }
         : { kind: "feed", disabled: false, reason: null };
     case "dry":

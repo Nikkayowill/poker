@@ -9,6 +9,8 @@ import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, ty
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
 import { isLivestock, isMarketLivestock, type SeedStock, stackacresStockNoun } from "./catalogue";
+import { unitName } from "./barn";
+import { herdAwayLine } from "./herd-risk";
 import { SEED_SELLER_WHERE } from "./seed-seller";
 import { canFulfillContract, type StackAcresContractRow } from "./contracts";
 import { STACKACRES_TOOL_TIERS, STACKACRES_TOOL_TIER_DEFS } from "./equipment";
@@ -42,6 +44,7 @@ import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-de
 
 export type JournalCueKind =
   | "hungry"
+  | "away"
   | "collect"
   | "contract"
   | "bus"
@@ -60,6 +63,7 @@ export type JournalCueKind =
 
 const CUE_ORDER: readonly JournalCueKind[] = [
   "hungry",
+  "away",
   "bus",
   "collect",
   "contract",
@@ -426,6 +430,7 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
 
   const animals = input.units.filter((unit) => isLivestock(unit.stock));
   if (animals.length > 0) {
+    const away = animals.filter((unit) => unit.away).length;
     const hungry = animals.filter((unit) => unit.state === "hungry").length;
     const ready = animals.filter((unit) => unit.state === "ready" && !isMarketLivestock(unit.stock)).length;
     const toSell = animals.filter((unit) => unit.state === "ready" && isMarketLivestock(unit.stock)).length;
@@ -433,15 +438,17 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
       key: "animals",
       label: "The pens",
       detail:
-        hungry > 0
-          ? `${hungry} hungry`
-          : ready > 0
-            ? `${ready} ready to collect`
-            : toSell > 0
-              ? `${toSell} ready to sell`
-              : `${animals.length} coming along`,
+        away > 0
+          ? `${away} wandered off`
+          : hungry > 0
+            ? `${hungry} hungry`
+            : ready > 0
+              ? `${ready} ready to collect`
+              : toSell > 0
+                ? `${toSell} ready to sell`
+                : `${animals.length} coming along`,
       fill: null,
-      ready: hungry > 0 || ready > 0 || toSell > 0,
+      ready: away > 0 || hungry > 0 || ready > 0 || toSell > 0,
     });
   }
 
@@ -474,6 +481,9 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     const kinds = [...new Set(hungry.map((unit) => unit.stock))].map((stock) => stackacresStockNoun(stock, hungry.filter((unit) => unit.stock === stock).length));
     cues.push(cue("hungry", `Your ${listOf(kinds)} ${hungry.length === 1 ? "is" : "are"} hungry. Nothing more comes until you feed ${hungry.length === 1 ? "it" : "them"}.`, "The pens"));
   }
+
+  const gone = input.units.find((unit) => unit.away);
+  if (gone?.away) cues.push(cue("away", herdAwayLine(unitName(gone), gone.away, input.nowMs), "The pens"));
 
   for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
 

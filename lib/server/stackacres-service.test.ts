@@ -144,7 +144,7 @@ import {
 import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
 import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { herdKey, isHerdMapTile } from "@/lib/stackacres/herd";
-import { HERD_AWAY_MESSAGES, herdAway } from "@/lib/stackacres/herd-risk";
+import { herdAway } from "@/lib/stackacres/herd-risk";
 import { GUARD_DOG_CAP, GUARD_DOG_GOLD, GUARD_DOG_RANGE } from "@/lib/stackacres/guard-dog";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
@@ -4462,7 +4462,7 @@ describe("the herd stands where the player puts it", () => {
       const refusal = await harvestStackAcres(token, { unitIds: [unit.id] }, night).catch((error: unknown) => error);
       expect(refusal).toBeInstanceOf(StackAcresRequestError);
       expect((refusal as StackAcresRequestError).status).toBe(409);
-      expect(Object.values(HERD_AWAY_MESSAGES)).toContain((refusal as StackAcresRequestError).message);
+      expect((refusal as StackAcresRequestError).message).toContain("comes straight home");
     });
 
     it("takes nothing from the player: the animal and Gold are as they were", async () => {
@@ -4499,7 +4499,7 @@ describe("the herd stands where the player puts it", () => {
       expect(view.fences.map((piece) => herdKey(piece.tx, piece.ty)).sort()).toHaveLength(4);
       expect(view.units.find((u) => u.id === unit.id)?.away ?? null).toBeNull();
       const refusal = await harvestStackAcres(token, { unitIds: [unit.id] }, night).catch((error: unknown) => error);
-      expect(Object.values(HERD_AWAY_MESSAGES)).not.toContain((refusal as StackAcresRequestError).message);
+      expect((refusal as StackAcresRequestError).message).not.toContain("comes straight home");
     });
 
     it("never puts an animal that is not set down away", async () => {
@@ -4610,7 +4610,7 @@ describe("the guard dog", () => {
     await placeStackAcresAnimal(token, { unitId: sheep.id, tx: square.tx, ty: square.ty }, T0);
 
     let night = T0;
-    for (let i = 0; i < 400; i += 1) {
+    for (let i = 1; i < 400; i += 1) {
       const at = new Date(T0.getTime() + i * DAY);
       if (herdAway([{ id: sheep.id, stock: "pig", mapTx: square.tx, mapTy: square.ty }], new Set(), at.getTime()).size) {
         night = at;

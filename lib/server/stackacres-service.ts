@@ -151,7 +151,7 @@ import {
   type FencePiece,
   henHomeMissing,
 } from "@/lib/stackacres/fences";
-import { HERD_AWAY_MESSAGES, herdAway, type HerdAway } from "@/lib/stackacres/herd-risk";
+import { herdAway, herdAwayLine, type HerdAway } from "@/lib/stackacres/herd-risk";
 import {
   DOG_PLACEMENT_MESSAGES,
   GUARD_DOG_CAP,
@@ -5766,7 +5766,7 @@ export async function harvestStackAcres(
         throw new StackAcresRequestError(IDLE_MESSAGES[row.life.idle](unitName(row)), 409, { round: await roundNow() });
       }
       const wandered = away.get(row.id);
-      if (wandered) throw new StackAcresRequestError(HERD_AWAY_MESSAGES[wandered], 409, { round: await roundNow() });
+      if (wandered) throw new StackAcresRequestError(herdAwayLine(unitName(row), wandered, now.getTime()), 409, { round: await roundNow() });
       if (isStackAcresUnitHungry(row, now, comfort)) {
         throw new StackAcresRequestError("Feed them first.", 409, { round: await roundNow() });
       }

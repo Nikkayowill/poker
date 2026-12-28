@@ -578,8 +578,10 @@ function BuyQuantityControls({
   maxQuantity,
   gold,
   pending,
+  noun,
   onBuy,
 }: {
+  noun: string;
   unitPrice: number;
   maxQuantity: number;
   gold: number;
@@ -619,7 +621,7 @@ function BuyQuantityControls({
         aria-label={`Buy ${clamped}, ${cost.toLocaleString()} Gold`}
         onClick={() => onBuy(clamped)}
       >
-        <span>Buy {clamped} {clamped === 1 ? "seed" : "seeds"}</span>
+        <span>Buy {clamped} {noun}{clamped === 1 ? "" : "s"}</span>
         <StoreCost amount={cost} />
       </button>
     </div>
@@ -2729,7 +2731,7 @@ function StackAcresFarmScreen({
       );
       if (feed < 1 && !canEatShelf) {
         refusedSound();
-        world.current?.floatAt(at, "No feed left in the barn.", "deny");
+        world.current?.floatAt(at, "Hungry, and you have no feed. The barn sells it.", "deny");
         return;
       }
       feedPen(zone);
@@ -3436,7 +3438,8 @@ function StackAcresFarmScreen({
         if (!square.stroke) world.current?.useFront();
         return;
       }
-      const tool = square.picked && locksClicks(pinned) ? pinned : plan.tool ?? pinned;
+      const animal = unit !== null && isLivestock(unit.stock);
+      const tool = !animal && square.picked && locksClicks(pinned) ? pinned : plan.tool ?? pinned;
       const action = resolveBeltAction(tool, soil, beltContext);
       if (walksWithoutDigging(action, square, pinned)) return;
       const found = square.row ? rowRunFor(square.tile, square.facing, tool) : null;
@@ -3483,7 +3486,10 @@ function StackAcresFarmScreen({
         acreDeed.open(action.acreId);
         return;
       }
-      if (action.kind === "nothing") return;
+      if (action.kind === "nothing") {
+        if (animal && !square.stroke) world.current?.floatAt(square.at, action.reason, "deny");
+        return;
+      }
       const animation = beltAnimation(action);
       if (animation) world.current?.farmerAction(animation, square.at);
       tapAnchor.current = square.at;
@@ -4471,6 +4477,7 @@ function StackAcresFarmScreen({
                   </p>
                   <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold{expected > 1 ? ` (${expected} at ${future.price.toLocaleString()} each)` : ""}</p>
                   <BuyQuantityControls
+                    noun="seed"
                     unitPrice={def.seedCost}
                     maxQuantity={STACKACRES_SEED_BAGS_PER_PURCHASE}
                     gold={gold}
@@ -4714,6 +4721,7 @@ function StackAcresFarmScreen({
                           )}
                           {lock.isUnlocked ? (
                             <BuyQuantityControls
+                              noun={id === "feed_sack" ? "sack" : "shipment"}
                               unitPrice={price}
                               maxQuantity={STACKACRES_FEED_SHIPMENTS_PER_PURCHASE}
                               gold={gold}

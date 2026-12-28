@@ -53,6 +53,13 @@ describe("resolveSmartAction priority", () => {
     expect(result).toMatchObject({ kind: "harvest", tier: 2, tool: "hand", word: "Harvest" });
   });
 
+  it("a hungry animal with no feed never has its ground dug up instead", () => {
+    const sheep: BeltTarget = { unit: unit({ stock: "pig", state: "hungry" }), tile, bedded: false, fenced: false };
+    for (const pinned of ["hand", "hoe", "fence"] as const) {
+      expect(plan({ soil: sheep, ctx: ctx({ feed: 0 }), pinned })).toMatchObject({ kind: "none", tool: "hand" });
+    }
+  });
+
   it("forage beats a tool that fits", () => {
     const result = plan({ world: { kind: "forage" }, soil: grass });
     expect(result).toMatchObject({ kind: "forage", tier: 2, world: true, word: "Pick" });

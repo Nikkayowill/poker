@@ -14,16 +14,25 @@ export const TOO_TIRED_TO_FISH = "You're too tired to fish. Eat in your kitchen,
 export const HUNTING_STALK_ENERGY = 10;
 export const TOO_TIRED_TO_HUNT = "You're too tired to hunt. Eat in your kitchen, or sleep once it's evening.";
 
-export const FOOD_ITEMS = ["bread", "cake", "stew", "salad", "meat_pie", "venison_stew"] as const;
+export const FOOD_ITEMS = [
+  "bread", "biscuits", "cake", "salad", "coleslaw", "stew", "pot_pie", "meat_pie", "venison_stew",
+  "fish_fry", "fish_chowder", "catfish_stew",
+] as const;
 export type FoodItem = (typeof FOOD_ITEMS)[number];
 
 export const FOOD_ENERGY: Readonly<Record<FoodItem, number>> = {
   bread: 20,
+  biscuits: 12,
   cake: 25,
-  stew: 50,
   salad: 15,
+  coleslaw: 15,
+  stew: 50,
+  pot_pie: 50,
   meat_pie: 50,
   venison_stew: 55,
+  fish_fry: 40,
+  fish_chowder: 50,
+  catfish_stew: 50,
 };
 
 export function isFoodItem(value: string): value is FoodItem & MachineItemId {

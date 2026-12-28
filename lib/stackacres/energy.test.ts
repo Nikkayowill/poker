@@ -4,10 +4,13 @@ import {
   ENERGY_REGEN_CAP,
   ENERGY_REGEN_MS,
   FOOD_ENERGY,
+  FOOD_ITEMS,
   applyEnergyDelta,
   energyAt,
   restedEnergy,
 } from "./energy";
+import { RECIPE_CATALOGUE, RECIPE_IDS } from "./recipes";
+import { isDish } from "./restaurant-menu";
 
 const T0 = new Date("2026-09-18T12:00:00.000Z");
 const at = (ms: number) => new Date(T0.getTime() + ms);
@@ -65,3 +68,10 @@ describe("restedEnergy", () => {
   });
 });
 
+
+describe("FOOD_ITEMS", () => {
+  it("holds every dish the kitchen cooks, so nothing you make can't be eaten", () => {
+    const cooked = RECIPE_IDS.filter(isDish).map((recipe) => RECIPE_CATALOGUE[recipe].output.item);
+    expect([...FOOD_ITEMS].sort()).toEqual([...cooked].sort());
+  });
+});

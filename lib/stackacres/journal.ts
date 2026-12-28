@@ -418,6 +418,16 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
       ready: false,
     });
   }
+  const rocks = readyCount(input.stoneNodes);
+  if (rocks < input.stoneNodes.length) {
+    rows.push({
+      key: "boulders",
+      label: "The boulders",
+      detail: `${input.stoneNodes.length - rocks} growing back`,
+      fill: rocks / input.stoneNodes.length,
+      ready: false,
+    });
+  }
   if (input.forageNodes.length > 0) {
     const ripe = readyCount(input.forageNodes);
     rows.push({
@@ -509,7 +519,7 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
   const contract = input.contract;
   if (contract && canFulfillContract(inventoryQuantity(input.inventory, contract.item), contract)) {
     cues.push(
-      cue("contract", `You've got the ${machineItemLabel(contract.item, contract.quantity)} the town asked for.`, "Town Board"),
+      cue("contract", `You've got the ${machineItemLabel(contract.item, contract.quantity)} the town asked for.`, "Supply Board"),
     );
   }
 

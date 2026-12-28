@@ -29,7 +29,7 @@ interface RevivalStage {
 const wood = (quantity: number) => ({ item: "wood", quantity }) as const;
 const stone = (quantity: number) => ({ item: "stone", quantity }) as const;
 
-const REVIVAL_STAGES: Readonly<Record<InstitutionId, readonly RevivalStage[]>> = {
+export const REVIVAL_STAGES: Readonly<Record<InstitutionId, readonly RevivalStage[]>> = {
   shelter: [
     { gate: { kind: "deliveries", to: "shelter", units: 8 }, cost: { gold: 3_000, materials: [wood(30), stone(15)] } },
     { gate: { kind: "deliveries", to: "shelter", units: 25 }, cost: { gold: 8_000, materials: [wood(60), stone(30), { item: "cloth", quantity: 2 }] } },
@@ -50,13 +50,6 @@ const REVIVAL_STAGES: Readonly<Record<InstitutionId, readonly RevivalStage[]>> =
     { gate: { kind: "stage", of: "shelter", atLeast: 2 }, cost: { gold: 8_000, materials: [wood(60), stone(30)] } },
     { gate: { kind: "stage", of: "gym", atLeast: 2 }, cost: { gold: 20_000, materials: [wood(120), stone(60)] } },
   ],
-};
-
-export const REVIVAL_STAGE_TEXT: Readonly<Record<InstitutionId, readonly { readonly title: string; readonly blurb: string }[]>> = {
-  shelter: [{ title: "", blurb: "" }, { title: "", blurb: "" }, { title: "", blurb: "" }],
-  grocery: [{ title: "", blurb: "" }, { title: "", blurb: "" }, { title: "", blurb: "" }],
-  gym: [{ title: "", blurb: "" }, { title: "", blurb: "" }, { title: "", blurb: "" }],
-  safety: [{ title: "", blurb: "" }, { title: "", blurb: "" }, { title: "", blurb: "" }],
 };
 
 export function nextStage(stages: RevivalStages, institution: InstitutionId): { number: number; stage: RevivalStage } | null {

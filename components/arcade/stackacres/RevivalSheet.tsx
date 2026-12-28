@@ -7,13 +7,13 @@ import { INSTITUTION_LABELS, type CommunitySupply, type InstitutionId } from "@/
 import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
 import {
   REVIVAL_MAX_STAGE,
-  REVIVAL_STAGE_TEXT,
   gateProgress,
   nextStage,
   repairBlock,
   type RevivalStages,
   type StageGate,
 } from "@/lib/stackacres/revival";
+import { repairGives } from "@/lib/stackacres/revival-gives";
 import type { ContractActionResult } from "./TownContractsModal";
 
 function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
@@ -64,7 +64,6 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
   const next = nextStage(stages, institution);
   const block = repairBlock({ institution, stages, community, held, gold });
   const gate = next && gateProgress(next.stage.gate, stages, community);
-  const text = next ? REVIVAL_STAGE_TEXT[institution][next.number - 1] : null;
 
   const repair = useCallback(async () => {
     if (working || busy) return;
@@ -106,8 +105,8 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
             {done === 0 ? "Closed until the first repair." : "Tap the door to enter. Tap the roof for repairs."}
           </p>
         )}
-        {institution === "shelter" && (
-          <p className="sa-sheet-note">After stage 1, tap a city home to buy it as affordable housing.</p>
+        {institution === "shelter" && done > 0 && (
+          <p className="sa-sheet-note">Tap a city home to buy it as affordable housing.</p>
         )}
         {note && (
           <p className={`sa-contracts-note is-${note.tone}`} role={note.tone === "refused" ? "alert" : "status"}>
@@ -118,8 +117,7 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
         {next && gate ? (
           <>
             <p className="sa-sheet-note">
-              <strong>{text?.title || `Stage ${next.number} of ${REVIVAL_MAX_STAGE}`}</strong>
-              {text?.blurb ? ` · ${text.blurb}` : null}
+              <strong>Stage {next.number} of {REVIVAL_MAX_STAGE} gives you:</strong> {repairGives(institution, next.number).join(". ")}.
             </p>
             <ul className="sa-revival-needs">
               <Need met={gate.met}>{gateLine(next.stage.gate, gate.have)}</Need>

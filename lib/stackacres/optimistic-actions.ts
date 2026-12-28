@@ -840,7 +840,10 @@ export function predictStackAcresAction(
     case "mine-stone": {
       const swing = predictedStoneSwing(body.nodeId, ctx);
       if (!swing) return null;
+      const energy = applyEnergyDelta(ctx.energy, -drainedEnergy(LAND_SWING_ENERGY, fitnessLevelOf(ctx)), new Date(ctx.nowMs));
+      if (!energy) return null;
       return {
+        energy,
         stoneNodes: ctx.stoneNodes.map((node) => (node.nodeId === body.nodeId ? swungNode(node, swing) : node)),
         ...processingPatch(ctx, { inventory: addToInventory(ctx.inventory, "stone", swing.quantity) }),
       };

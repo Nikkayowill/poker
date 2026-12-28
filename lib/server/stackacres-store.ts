@@ -41,6 +41,7 @@ import {
   landObstacle,
   type LandObstacleState,
 } from "@/lib/stackacres/land-clearing";
+import { freshStoneNodeState, isStoneNodeId } from "@/lib/stackacres/stone-nodes";
 import {
   freshForageNodeState,
   isForageNodeId,
@@ -2911,7 +2912,8 @@ export async function getOrCreateStackAcresLandObstacle(
   obstacleId: string,
 ): Promise<StoredLandObstacle> {
   const known = landObstacle(obstacleId);
-  if (!known) throw new Error(`No such obstacle: ${obstacleId}`);
+  if (!known && !isStoneNodeId(obstacleId)) throw new Error(`No such obstacle: ${obstacleId}`);
+  const seed = known ? freshLandObstacleState(known.kind) : freshStoneNodeState();
   const supabase = adminClient();
   const key = `${profileId}:${obstacleId}`;
 
@@ -2922,7 +2924,7 @@ export async function getOrCreateStackAcresLandObstacle(
       profileId,
       obstacleId,
       version: 1,
-      ...freshLandObstacleState(known.kind),
+      ...seed,
     };
     memoryLandObstacles.set(key, { ...fresh });
     return { ...fresh };
@@ -2937,7 +2939,6 @@ export async function getOrCreateStackAcresLandObstacle(
   if (error) throw new Error(`Could not look at that: ${error.message}`);
   if (data) return landObstacleFromRow(data as LandObstacleDbRow);
 
-  const seed = freshLandObstacleState(known.kind);
   const { data: inserted, error: insertError } = await supabase
     .from("homestead_land_obstacles")
     .insert({

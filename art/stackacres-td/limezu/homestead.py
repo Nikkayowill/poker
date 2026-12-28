@@ -282,8 +282,10 @@ for (cx, cy) in centers:
         elif pick < .66 and SHROOM: s = img(rng.choice(SHROOM)); emit((y * 16, s, int(x * 16), int(y * 16)), "decor")
         else: s = rng.choice(TUFT); emit((y * 16, s, int(x * 16), int(y * 16)), "decor")
         exclude[yi, xi] = True
-for (n, x, y) in [("Rock_Medium", 19.5, 40.2), ("Rock_Big", 38.5, 44.4), ("Rock_Small", 47, 36), ("Rock_Medium", 6.4, 29.5), ("Rock_Small", 49, 31.2)]:
-    put(prop(n), x, y)
+# boulders that grow back (lib/stackacres/stone-nodes.ts)
+for (n, x, y, i) in [("Rock_Medium", 19.5, 40.2, 4), ("Rock_Big", 38.5, 44.4, 5), ("Rock_Small", 47, 36, 3), ("Rock_Medium", 20.6, 32.9, 1), ("Rock_Small", 49, 31.2, 2)]:
+    put(prop(n), x, y, tag=f"stone:mine-{i}")
+put(prop("Rock_Medium"), 6.4, 29.5)  # walled in behind the workshop, so scenery only
 # fruit trees by the farmhouse
 for (x, y, n) in [(5.0, 24.0, "Fruit_Tree_Apple_Ripe_Big"), (8.2, 25.6, "Fruit_Tree_Apple_Unripe_Big"), (2.6, 27.4, "Fruit_Tree_Apple_Ripe_Big")]:
     add_tree(x, y, n, 2.0)

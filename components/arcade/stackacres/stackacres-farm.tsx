@@ -225,7 +225,6 @@ import { storyEventsForAction } from "@/lib/stackacres/story/predict";
 import type { StackAcresStoryView } from "@/lib/stackacres/story/state";
 import type { FarmBoardView } from "@/lib/stackacres/farm-board";
 import type { StoryIntent } from "@/lib/stackacres/story/dialogue";
-import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import { TRAVELER_CATALOGUE, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { StackAcresMapSheet } from "./stackacres-map-sheet";
 import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/items";
@@ -2392,7 +2391,9 @@ function StackAcresFarmScreen({
   // The way to the first loaf, until it is baked. Ray says it once a visit, and once unasked when his list is done.
   const loafStep = useRef<string | null>(null);
   const rayPointed = useRef(false);
+  const rayJob = farmBoard?.lines.some((line) => line.code === "easy_visit_ray" && !line.complete) ?? false;
   const onWorldRayTap = useCallback(() => {
+    if (rayJob && !inFlight.current.has("reach-quest-place")) void act({ action: "reach-quest-place", placeId: "ray_porch" });
     const state = firstDays.state ?? { done: ["letter"], hidden: true };
     if (loafStep.current && firstDaysComplete(state) && !rayPointed.current) {
       rayPointed.current = true;
@@ -2401,7 +2402,7 @@ function StackAcresFarmScreen({
     }
     if ((state.hidden || !firstDaysNext(state)) && world.current?.startTalk("ray")) return;
     setRayLine({ ...rayGreeting(state, gameHourNow(), rainy), nonce: Date.now() });
-  }, [firstDays.state, gameHourNow, rainy]);
+  }, [firstDays.state, gameHourNow, rainy, rayJob, act]);
 
   const onWorldTravelerTap = useCallback(
     (traveler: TravelerId, at: TapPoint) => {
@@ -3208,15 +3209,6 @@ function StackAcresFarmScreen({
       tapAnchor.current = at;
       if (inFlight.current.has("tap-secret-zone")) return;
       void act({ action: "tap-secret-zone", zoneId });
-    },
-    [act],
-  );
-
-  const onWorldQuestPlaceTap = useCallback(
-    (placeId: QuestPlaceId, at: TapPoint) => {
-      tapAnchor.current = at;
-      if (inFlight.current.has("reach-quest-place")) return;
-      void act({ action: "reach-quest-place", placeId });
     },
     [act],
   );
@@ -4294,7 +4286,6 @@ function StackAcresFarmScreen({
               onMirrorTap={onWorldMirrorTap}
               onTravelerTap={onWorldTravelerTap}
               onSecretZoneTap={onWorldSecretZoneTap}
-              onQuestPlaceTap={onWorldQuestPlaceTap}
               onViewMoved={onViewMoved}
               onPlaceEntered={onPlaceEntered}
               soilTiles={mergedSoilTiles}

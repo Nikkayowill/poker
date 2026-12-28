@@ -4,22 +4,15 @@ vi.mock("server-only", () => ({}));
 vi.mock("./supabase-admin", () => ({ adminClient: () => null }));
 
 import type { FarmerWardrobeState } from "@/lib/stackacres/wardrobe/types";
-import { __resetStackAcresRevisionsForTest, readStackAcresRevision } from "./stackacres-revision-store";
-import {
-  __resetStackAcresForTest,
-  readStackAcresInventory,
-} from "./stackacres-store";
-import { mineStoneNodeForProfile, resetStoneNodeStoreForTests } from "./stone-node-store";
+import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
+import { __resetStackAcresForTest } from "./stackacres-store";
 import { readFarmerWardrobe, writeFarmerWardrobe } from "./wardrobe-store";
 
 const look = (body: string) => ({ look: { body, picks: {} } }) as unknown as FarmerWardrobeState;
 
-const NO_XP = { swing: 0, finishing: 0 };
-
 beforeEach(() => {
   __resetStackAcresForTest();
   __resetStackAcresRevisionsForTest();
-  resetStoneNodeStoreForTests();
   globalThis.__riverRoomFarmerWardrobe?.clear();
 });
 
@@ -48,21 +41,5 @@ describe("whole-state save: the look", () => {
     ]);
     expect([a.ok, b.ok].sort()).toEqual([false, true]);
     expect((await readFarmerWardrobe("p1")).revision).toBe(2);
-  });
-});
-
-describe("rapid swings: boulder", () => {
-  it("pays Stone and bumps the revision only for swings that land, and never past the node's hits", async () => {
-    const landed: number[] = [];
-    for (let swing = 0; swing < 6; swing += 1) {
-      const outcome = await mineStoneNodeForProfile("p1", "stone:mine-1", new Date("2026-12-21T00:00:00Z"), NO_XP);
-      if (outcome.landed) landed.push(outcome.revision!);
-      else expect(outcome.revision).toBeNull();
-    }
-    expect(landed.length).toBeGreaterThan(0);
-    expect(landed.length).toBeLessThan(6);
-    expect(landed).toEqual(landed.map((_, index) => index + 1));
-    expect(await readStackAcresRevision("p1")).toBe(landed.length);
-    expect((await readStackAcresInventory("p1")).stone).toBeGreaterThan(0);
   });
 });

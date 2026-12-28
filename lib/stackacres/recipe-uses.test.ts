@@ -36,3 +36,21 @@ describe("recipeIngredients", () => {
   });
 });
 
+
+describe("cookableFirst", () => {
+  it("puts the dish the house can make ahead of the ones it cannot, and keeps the rest in order", async () => {
+    const { cookableFirst } = await import("./recipe-uses");
+    const { recipesForMachine } = await import("./recipes");
+    const oven = recipesForMachine("oven");
+    expect(oven[0]).not.toBe("bread");
+    const withFlour = cookableFirst(oven, { flour: 1 });
+    expect(withFlour[0]).toBe("bread");
+    expect(withFlour.slice(1)).toEqual(oven.filter((recipe) => recipe !== "bread"));
+  });
+
+  it("changes nothing when the cupboard is bare", async () => {
+    const { cookableFirst } = await import("./recipe-uses");
+    const { recipesForMachine } = await import("./recipes");
+    expect(cookableFirst(recipesForMachine("oven"), {})).toEqual(recipesForMachine("oven"));
+  });
+});

@@ -17,7 +17,7 @@ import {
   type RecipeId,
 } from "@/lib/stackacres/recipes";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { missingLine, recipeIngredients } from "@/lib/stackacres/recipe-uses";
+import { cookableFirst, missingLine, recipeIngredients } from "@/lib/stackacres/recipe-uses";
 import { BuildCostLines } from "./build-cost-lines";
 import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-cost";
 import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
@@ -110,6 +110,11 @@ export function StackAcresKitchen({
   onOpenCellar,
 }: StackAcresKitchenProps) {
   const [clock, setClock] = useState(serverNow);
+  // What can be cooked with what is in the house goes first. Decided once, as the kitchen opens, so a card does
+  // not jump away the moment its last egg is used.
+  const [menu] = useState(() =>
+    new Map(KITCHEN_MACHINES.map((kind) => [kind, cookableFirst(recipesForMachine(kind), inventory)] as const)),
+  );
   const full = energy >= ENERGY_MAX;
   useEffect(() => {
     const id = window.setInterval(() => setClock(serverNow()), 1000);
@@ -180,7 +185,7 @@ export function StackAcresKitchen({
                     onCollect={() => void run(onCollect, "Taken out of the oven.")}
                   />
                 )}
-                {recipesForMachine(kind).map((recipe) => (
+                {(menu.get(kind) ?? recipesForMachine(kind)).map((recipe) => (
                   <KitchenRecipe
                     key={recipe}
                     recipe={recipe}

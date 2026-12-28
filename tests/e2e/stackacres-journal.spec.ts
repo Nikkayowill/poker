@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, grassRun, setGold, unlockAdmin } from "./farm";
+import { admitGuest, enterFarm, grantAccess, grassRun, setGold, unlockAdmin } from "./farm";
+import { FIRST_DAYS_ITEMS, firstDaysStorageKey } from "@/lib/stackacres/first-days";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 
 test.use({ viewport: { width: 932, height: 430 } });
@@ -43,6 +44,34 @@ test("the farm menu opens on Farm with a tip and no assigned milestone", async (
   await expect(sheet.getByText("Ray’s tip")).toBeVisible();
   await expect(sheet).not.toContainText(/chapter|next step/i);
   await expect(sheet.locator(".sa-journal-now-line")).toContainText(/Feed Grinder.*Wood/);
+});
+
+test("a completed list opens the flour guide on a small screen with no flour in the barn", async ({ context, page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  const id = await admitGuest(context);
+  expect((await context.request.post("/api/stackacres/actions", { data: { action: "claim-starter-seeds" } })).ok()).toBe(true);
+  const { slots } = await (await context.request.get("/api/stackacres/save-slots")).json();
+  const save = `1:${slots.find((slot: { slot: number }) => slot.slot === 1).generation}`;
+  const checklist = { save, hidden: false, done: FIRST_DAYS_ITEMS.map((item) => item.id) };
+  await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, value), {
+    key: firstDaysStorageKey(id), value: JSON.stringify(checklist),
+  });
+  await enterFarm(page);
+  await openMore(page);
+  const sheet = page.getByRole("dialog", { name: "Farm menu" });
+  const link = sheet.getByRole("button", { name: "Flour guide" });
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await link.click();
+  await expect(sheet.getByRole("tab", { name: "Items" })).toBeFocused();
+  await expect(sheet.getByText("You have 0")).toBeVisible();
+  await expect(sheet.getByText(/Feed Grinder in the Workshop.*Oven in the House/)).toBeInViewport({ ratio: 1 });
+  await sheet.getByRole("button", { name: "Back to items" }).click();
+  await sheet.getByRole("tab", { name: "Farm" }).click();
+  await sheet.getByText("First days checklist").click();
+  await sheet.getByRole("button", { name: "Put the list away" }).click();
+  await expect(link).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Show the first-days list" }).click();
+  await expect(link).toBeVisible();
 });
 
 test("the sheet says what filled up while the player was away", async ({ context, page }) => {

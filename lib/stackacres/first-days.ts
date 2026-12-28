@@ -2,6 +2,8 @@
 
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { RayMood } from "./ray-portrait";
+import { isStackAcresCrop } from "./catalogue";
+import type { StackAcresUnitSnapshot } from "./units";
 
 export const HOMESTEAD_PORCH: Point = { x: 300, y: 380 };
 
@@ -59,6 +61,17 @@ export function firstDaysMark(state: FirstDaysState, task: FirstDaysTask): First
   return { ...state, done: [...state.done, ...ticked] };
 }
 
+/** Rain and self-watering crops can satisfy the bed before the first manual watering.
+ * Only change the displayed list. Picking the crop records the permanent tick. */
+export function firstDaysChecklist(
+  state: FirstDaysState,
+  units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state" | "isWatered">[],
+): FirstDaysState {
+  if (state.hidden || !firstDaysDone(state, "plant") || firstDaysDone(state, "water")) return state;
+  const wet = units.some((unit) => isStackAcresCrop(unit.stock) && unit.isWatered && (unit.state === "working" || unit.state === "ready"));
+  return wet ? firstDaysMark(state, "water") : state;
+}
+
 export function firstDaysComplete(state: FirstDaysState): boolean {
   return FIRST_DAYS_ITEMS.every((item) => state.done.includes(item.id));
 }
@@ -105,7 +118,7 @@ export function rayGreeting(state: FirstDaysState, hour: number, rainy = false):
 
 /** What Ray says once his list is done, while the farm has not baked its first loaf. */
 export function rayAfterList(nextStep: string): string {
-  return `That's my list done. Next I'd get a loaf of bread on the table. ${nextStep}`;
+  return `That's my list done. Fancy baking bread? ${nextStep}`;
 }
 
 export function firstDaysStorageKey(profileId: string): string {

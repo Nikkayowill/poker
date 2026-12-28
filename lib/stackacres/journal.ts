@@ -8,7 +8,7 @@ import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
-import { isLivestock, isMarketLivestock, type SeedStock, stackacresStockNoun } from "./catalogue";
+import { isLivestock, isMarketLivestock, STACKACRES_CROPS, type SeedStock, stackacresStockNoun } from "./catalogue";
 import { unitName } from "./barn";
 import { STRAW_SHORT, requiresBedding } from "./feeding";
 import { herdAwayLine } from "./herd-risk";
@@ -18,7 +18,9 @@ import { STACKACRES_TOOL_TIERS, STACKACRES_TOOL_TIER_DEFS } from "./equipment";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
-import { clockLabel } from "./clock";
+import { canSleepAt, clockLabel } from "./clock";
+import { firstDaysComplete, firstDaysDone, firstDaysTip, type FirstDaysState } from "./first-days";
+import { TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
 import { buildingCues, finishedRunCount, roomHasMachines } from "./building-cues";
@@ -53,6 +55,9 @@ export type JournalCueKind =
   | "bus-soon"
   | "harvest"
   | "water"
+  | "grow"
+  | "sell"
+  | "loaf"
   | "sow"
   | "seeds"
   | "make"
@@ -71,6 +76,9 @@ const CUE_ORDER: readonly JournalCueKind[] = [
   "ship",
   "harvest",
   "water",
+  "grow",
+  "sell",
+  "loaf",
   "sow",
   "seeds",
   "caller",
@@ -233,6 +241,7 @@ export interface JournalInput {
   readonly stoneNodes: readonly { readonly ready: boolean }[];
   readonly forageNodes: readonly { readonly ready: boolean }[];
   readonly newFarm?: boolean;
+  readonly firstDays?: { state: FirstDaysState; hour: number };
   readonly seedStock: SeedStock;
   readonly water?: number;
   readonly farmBoard: FarmBoardView | null;
@@ -474,7 +483,33 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   return cue("gather", `The ${step.name} is ${(gold.need - gold.have).toLocaleString()} Gold away. ${gold.source}.${why}`, step.place);
 }
 
-function candidateCues(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue[] {
+/** A tick remembers past work. Only the live crop and inventory can tell Ray what can be done now. */
+function firstDaysCue(input: JournalInput, milestone: JournalCue | null): JournalCue | null {
+  if (!input.firstDays || input.firstDays.state.hidden) return null;
+  const { state, hour } = input.firstDays;
+  if (firstDaysComplete(state)) {
+    return milestone && !input.made.has("bread") ? { ...milestone, kind: "loaf" } : null;
+  }
+  if (!firstDaysDone(state, "plant")) return null;
+  if (!firstDaysDone(state, "pick")) {
+    const crop = input.units.find((unit) => !isLivestock(unit.stock) && unit.state === "ready");
+    if (crop) return cue("harvest", `Your ${stackacresStockNoun(crop.stock, 1)} is ripe. Tap the plant to pick it.`);
+    const growing = input.units.some(
+      (unit) => !isLivestock(unit.stock) && unit.state === "working" && unit.isWatered && unit.growDays != null,
+    );
+    if (!growing) return null;
+    const sleep = canSleepAt(hour) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
+    return cue("grow", `Crops grow at 6 AM. ${sleep}.`);
+  }
+  if (firstDaysDone(state, "sell")) return null;
+  const crop = STACKACRES_CROPS.find((item) => inventoryQuantity(input.inventory, item) > 0);
+  const buyer = crop && townBuyerFor(crop);
+  if (!crop || !buyer) return null;
+  const held = machineItemLabel(crop, inventoryQuantity(input.inventory, crop));
+  return cue("sell", `You've got ${held}. For a little Gold, take the west road to the ${TOWN_BUYERS[buyer].title} in Town Square.`);
+}
+
+function candidateCues(input: JournalInput, milestone: JournalCue | null): JournalCue[] {
   const cues: JournalCue[] = [];
 
   const hungry = input.units.filter((unit) => unit.state === "hungry" && !unit.away && isLivestock(unit.stock));
@@ -520,6 +555,9 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     cues.push(cue("ship", `${what} ready to sell. Take ${toSell.length === 1 ? "it" : "them"} to the sale barn in town.`, "Town Square"));
   }
 
+  const starter = firstDaysCue(input, milestone);
+  if (starter) cues.push(starter);
+
   const ready = input.units.filter((unit) => unit.state === "ready" && !isMarketLivestock(unit.stock)).length;
   if (ready > 0) {
     cues.push(
@@ -542,7 +580,8 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     const wheatToMill = inventoryQuantity(input.inventory, "wheat") >= RECIPE_CATALOGUE.flour.inputs[0].quantity;
     if (seedCount > 0) {
       // Said after every harvest too, when the beds are already dug: so not "yet", and digging only if it's needed.
-      cues.push(cue("sow", "Nothing's growing. Sow what's in your seed pouch and water it. Dig a bed first if you need one."));
+      const tip = input.firstDays && firstDaysTip(input.firstDays.state);
+      cues.push(cue("sow", tip ?? "Nothing's growing. Sow what's in your seed pouch and water it. Dig a bed first if you need one."));
     } else if (!wheatToMill) {
       cues.push(cue("seeds", `You're out of seed. Cora sells it at ${SEED_SELLER_WHERE}.`, "Town Square"));
     }
@@ -561,7 +600,6 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     );
   }
 
-  const milestone = milestoneCue(input, chapters);
   if (milestone) cues.push(milestone);
 
   const next = nextStackAcresMilestone(input.progress);
@@ -573,8 +611,8 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
   return cues;
 }
 
-function journalCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue {
-  const cues = candidateCues(input, chapters);
+function journalCue(input: JournalInput, milestone: JournalCue | null): JournalCue {
+  const cues = candidateCues(input, milestone);
   for (const kind of CUE_ORDER) {
     const cue = cues.find((candidate) => candidate.kind === kind);
     if (cue) return cue;
@@ -584,10 +622,13 @@ function journalCue(input: JournalInput, chapters: readonly JournalChapter[]): J
 
 export function journalView(input: JournalInput): JournalView {
   const chapters = journalChapters(input);
+  const step = milestoneCue(input, chapters);
   const milestone = stackacresMilestone(input.progress);
   return {
-    now: journalCue(input, chapters),
-    milestoneStep: milestoneCue(input, chapters)?.line ?? null,
+    now: journalCue(input, step),
+    milestoneStep: step?.where && (step.kind === "build" || step.kind === "make")
+      ? `Head to the ${step.where}. ${step.line}`
+      : step?.line ?? null,
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,

@@ -142,6 +142,8 @@ export function dropPickup(state: SimState, at: Vec, forced?: PickupKind): void 
 }
 
 export function popBarrel(state: SimState, barrel: BarrelState, by: PlayerState | null): void {
+  // A chain can reach the same barrel twice: blastAt walks a copy of the list.
+  if (!state.barrels.includes(barrel)) return;
   state.barrels = state.barrels.filter((other) => other !== barrel);
   state.events.push({ type: "barrel", pos: { ...barrel.pos } });
   blastAt(state, barrel.pos, BARRELS, by, "everyone");

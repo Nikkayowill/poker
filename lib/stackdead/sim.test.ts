@@ -667,6 +667,18 @@ describe("explosive barrels", () => {
     expect(state.barrels).toHaveLength(0);
   });
 
+  it("each explode once, however close together they stand", () => {
+    const state = withBarrels([{ x: 300, y: 100 }, { x: 340, y: 100 }, { x: 380, y: 100 }]);
+    state.barrels[0].health = 1;
+    state.projectiles.push({ id: 903, owner: 0, pos: { x: 280, y: 100 }, vel: { x: 600, y: 0 }, damage: 40, travelled: 0, maxRange: 300, precision: 1, knockback: 0, stagger: 0, tint: 0xffe066 });
+    let blasts = 0;
+    for (let n = 0; n < 12; n += 1) {
+      step(state, [NO_INPUT]);
+      blasts += state.events.filter((event) => event.type === "barrel").length;
+    }
+    expect(blasts).toBe(3);
+  });
+
   it("do not wedge a zombie that is heading straight through one", () => {
     // The player is straight on from a zombie with a barrel dead in line between them, in a room with no other way round.
     const state = withBarrels([{ x: 300, y: 300 }], { playerSpawn: { x: 600, y: 300 } });

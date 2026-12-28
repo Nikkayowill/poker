@@ -256,26 +256,6 @@ const ICONS = {
     rr(c, 5, 8, 14, 11, 3);
     stroke(c, "#a8913f", 1);
   }),
-  "ico-cake": painter(24, 24, (c) => {
-    ell(c, 12, 19.5, 9, 1.8);
-    F(c, "#e9e2d6");
-    stroke(c, "#b9ad99", 1);
-    rr(c, 5, 11, 14, 8, 1.6);
-    F(c, lin(c, 5, 11, 19, 19, [[0, "#f3d9a4"], [1, "#d9ae6a"]]));
-    stroke(c, "#a9762a", 1.3);
-    rr(c, 5, 14.2, 14, 1.6, 0.6);
-    F(c, "#e8a0a8");
-    rr(c, 4.5, 9, 15, 3.6, 1.8);
-    F(c, "#fbf4ea");
-    stroke(c, "#c9b899", 1.1);
-    ell(c, 8, 12.6, 1, 1.4);
-    F(c, "#fbf4ea");
-    ell(c, 14.5, 12.9, 1, 1.7);
-    F(c, "#fbf4ea");
-    ell(c, 12, 7.6, 1.9, 1.9);
-    F(c, "#c9364a");
-    stroke(c, "#8e1f30", 0.9);
-  }),
   "ico-scythe": painter(24, 24, (c) => {
     c.beginPath();
     c.moveTo(6, 21);

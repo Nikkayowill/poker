@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampCentre, ease, nearestWholeZoom, roomZoom } from "./camera";
+import { clampCentre, ease, nearestWholeZoom, roomCentreY, roomZoom } from "./camera";
 
 const OLD_FIELDS = { w: 44 * 16, h: 40 * 16 };
 
@@ -24,6 +24,30 @@ describe("clampCentre", () => {
     const at = clampCentre({ x: 0, y: 300 }, 2000, 100, OLD_FIELDS.w, OLD_FIELDS.h);
     expect(at.x).toBe(OLD_FIELDS.w / 2);
     expect(at.y).toBe(300);
+  });
+});
+
+describe("roomCentreY", () => {
+  const topOnScreen = (y: number, viewH: number, mapH: number) => viewH / 2 - roomCentreY(y, viewH, mapH, 50);
+
+  it("starts a room under the buttons when it nearly fills the screen", () => {
+    expect(topOnScreen(20, 390, 352)).toBe(50);
+    expect(topOnScreen(20, 420, 352)).toBe(50);
+  });
+
+  it("still scrolls to the bottom wall", () => {
+    expect(topOnScreen(340, 390, 352)).toBe(38);
+    expect(topOnScreen(340, 300, 352)).toBe(-52);
+  });
+
+  it("brings the front wall clear of the bar while arranging, and the back wall clear of the buttons", () => {
+    const bottomOnScreen = (y: number) => 288 - roomCentreY(y, 390, 288, 52, 84) + 195;
+    expect(bottomOnScreen(264)).toBe(390 - 84);
+    expect(195 - roomCentreY(40, 390, 288, 52, 84)).toBe(52);
+  });
+
+  it("centres a room with space to spare", () => {
+    expect(topOnScreen(20, 600, 352)).toBe(124);
   });
 });
 

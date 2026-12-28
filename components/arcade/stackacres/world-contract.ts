@@ -75,6 +75,8 @@ export interface UseSquare {
   at: TapPoint;
   stroke: boolean;
   picked?: boolean;
+  /** Set when the tap was well out of reach and he walked to it. */
+  walked?: boolean;
   facing?: Facing;
   row?: boolean;
   world?: SmartWorldTarget | null;
@@ -119,6 +121,7 @@ export interface FishingGaugeRequest {
   readonly hour: number;
   /** Whether the farmer has landed one of these before. If not, the fight doesn't name it. */
   readonly known: boolean;
+  readonly firstFish?: boolean;
   readonly raining: boolean;
   /** The farmer's Fishing level, which lengthens the net a little. */
   readonly fishingLevel?: number;
@@ -311,6 +314,8 @@ export interface StackAcresWorldProps {
   greenhouseGhost: GreenhouseGhost | null;
   celebrate: { unitId: string } | null;
   onReady: () => void;
+  /** The map or its code never arrived, so there is nothing to show. */
+  onLoadFailed: () => void;
   useKeyLabel: string;
   useKeyWord: string;
   useKeyIcon: SmartIcon | null;
@@ -345,11 +350,12 @@ export interface StackAcresWorldProps {
   onGymTap: (station: GymStationId, at: TapPoint) => void;
   onGiftTo: (npc: NpcId) => void;
   talkSituation: (npc: string) => TalkSituation;
-  onSupplyBusTap: (area: "homestead" | "city") => void;
+  onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
+  onOldCoopTap: (at: TapPoint) => void;
   /** Called on the bite, not on the tap on the dock. */
   onDockTap: (at: TapPoint, cast: CastOut) => void;
   /** The float has landed and nothing has bitten yet: the cue to ask the server what is down there. */

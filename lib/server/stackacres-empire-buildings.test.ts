@@ -217,12 +217,12 @@ describe("a coop's first hen", () => {
     const { token, id } = await player();
     await adjustStackAcresInventory(id, "straw", 12);
     const at = { tx: 39, ty: 32 };
-    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/Chicken Coop first/);
+    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/need a Chicken Coop/);
     await buyEmpireBuilding(token, { kind: "coop", area: "homestead", ...at }, T0);
     const squares = beside(at).slice(0, 4);
     for (const square of squares.slice(0, 3)) await placeStackAcresFencePiece(token, square, T0);
     const { gold } = await purse(token, id);
-    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/Fence tool counts/);
+    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/Fence is in your kit/);
     expect((await purse(token, id)).gold).toBe(gold);
     await placeStackAcresFencePiece(token, squares[3], T0);
     expect((await buyStackAcresStock(token, { stock: "hen" }, T0)).units).toHaveLength(1);
@@ -234,7 +234,7 @@ describe("a coop's first hen", () => {
     const at = { tx: 14, ty: 8 };
     await placeEmpireBuilding(id, null, "coop", "empire", at.tx, at.ty, "");
     for (const square of beside(at).slice(0, 4)) await placeStackAcresFencePiece(token, square, T0);
-    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/fence sections/);
+    await expect(buyStackAcresStock(token, { stock: "hen" }, T0)).rejects.toThrow(/4 pieces of fence/);
   });
 });
 

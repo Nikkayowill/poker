@@ -44,7 +44,7 @@ export const STACKACRES_SECTORS: Readonly<Record<SectorId, SectorDef>> = {
     clearCost: 0,
     requires: null,
     requiresUnits: 0,
-    promise: "Yours already. Every Hen Coop you keep stands here.",
+    promise: "Yours already. Every hen you keep stands here.",
   },
   wallow: {
     id: "wallow",
@@ -52,7 +52,7 @@ export const STACKACRES_SECTORS: Readonly<Record<SectorId, SectorDef>> = {
     clearCost: 45_000,
     requires: null,
     requiresUnits: 4,
-    promise: "Cleared, this becomes your Sheep Pens -- built where you put them.",
+    promise: "Cleared, this is where your sheep live.",
   },
   oxfields: {
     id: "oxfields",
@@ -60,7 +60,7 @@ export const STACKACRES_SECTORS: Readonly<Record<SectorId, SectorDef>> = {
     clearCost: 100_000,
     requires: "wallow",
     requiresUnits: 6,
-    promise: "Cleared, this becomes your Cattle Pens -- built where you put them.",
+    promise: "Cleared, this is where your cows live.",
   },
 };
 

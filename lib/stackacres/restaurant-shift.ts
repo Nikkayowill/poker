@@ -247,7 +247,7 @@ export function tipRate(ambiance: number): number {
   return Math.min(SERVICE.tipMax, ambiance * SERVICE.tipPerAmbiance);
 }
 
-function ticketPay(ticket: Pick<Ticket, "dish" | "scores">, ambiance: number, waitedMs: number): number {
+export function ticketPay(ticket: Pick<Ticket, "dish" | "scores">, ambiance: number, waitedMs: number): number {
   const quality = orderQuality(ticket.scores);
   const bill = Math.round(dishPrice(ticket.dish) * (1 + SERVICE.qualityBonus * quality));
   const patience = 1 - Math.max(0, Math.min(1, (waitedMs - 25_000) / 45_000));

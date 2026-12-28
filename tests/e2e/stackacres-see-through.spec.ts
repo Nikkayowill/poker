@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, openSave } from "./farm";
+import { admitGuest, openSave, propCentre, tapSettledWorld } from "./farm";
 
 interface Sight {
   base: { x: number; y: number };
@@ -57,4 +57,34 @@ test("the farmhouse stays solid while the farmer stands in its doorway or beside
   await standAt(page, { x: base.x + 96, y: base.y - 30 });
   await page.waitForTimeout(600);
   expect((await sight(page, "farmhouse"))!.alpha).toBe(1);
+});
+
+test("a bush in the empty corner of the house's picture is the bush, not the house", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page);
+  const bush = propCentre("homestead", "forage:homestead-2");
+  await standAt(page, { x: bush.x + 36, y: bush.y + 30 });
+  await page.waitForTimeout(1_200);
+  await tapSettledWorld(page, bush);
+  await expect(page.getByText(/^Berries only help below|^\+\d+ energy$/)).toBeVisible();
+  expect(await page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName)).toBe("homestead");
+});
+
+test("a phone tilted upright and back finds the farmer where he was", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page);
+  const { base } = (await sight(page, "farmhouse"))!;
+  await standAt(page, { x: base.x + 60, y: base.y + 40 });
+  const whereabouts = () =>
+    page.evaluate(() => {
+      const { areaName, pos } = (window as unknown as { __stackacres: { scene: { areaName: string; pos: { x: number; y: number } } } }).__stackacres.scene;
+      return { areaName, x: Math.round(pos.x), y: Math.round(pos.y) };
+    });
+  const before = await whereabouts();
+
+  await page.setViewportSize({ width: 430, height: 932 });
+  await expect(page.getByRole("heading", { name: "Turn your phone sideways" })).toBeVisible();
+  await page.setViewportSize({ width: 932, height: 430 });
+  await expect(page.getByRole("heading", { name: "Turn your phone sideways" })).toHaveCount(0);
+  expect(await whereabouts()).toEqual(before);
 });

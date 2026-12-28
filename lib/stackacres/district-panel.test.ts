@@ -38,7 +38,7 @@ describe("unitRowAction", () => {
     expect(unitRowAction(unit({ state: "hungry" }), { feed: 0, gold: 0 })).toEqual({
       kind: "feed",
       disabled: true,
-      reason: "No feed left in the barn.",
+      reason: "Hungry, and you have no feed. The barn sells it.",
     });
     expect(unitRowAction(unit({ state: "hungry" }), { feed: 2, gold: 0 })).toEqual({
       kind: "feed",
@@ -98,6 +98,21 @@ describe("buyOptionsForZone", () => {
     const [almostFull] = buyOptionsForZone("henhaven", { units: twoOwned, gold: 1000, capacity: {} });
     expect(almostFull.atCap).toBe(false);
     expect(almostFull.expand).toBeNull();
+  });
+
+  it("says what is short before the tap, not after it", () => {
+    const [hen] = buyOptionsForZone("henhaven", { units: [], gold: 20, capacity: {}, henHome: "Hens need a Chicken Coop." });
+    expect(hen.label).toBe("Hen");
+    expect(hen.seedReason).toBe("Need 15 more Gold");
+    expect(hen.outrightReason).toBe("Need 1,730 more Gold");
+    expect(hen.home).toBe("Hens need a Chicken Coop.");
+    expect(hen.gives).toMatch(/^Gives .*Eggs?, ready 15 minutes after it moves in\.$/);
+    const [sheep] = buyOptionsForZone("wallow", { units: [], gold: 1_000_000, capacity: {}, henHome: "Hens need a Chicken Coop." });
+    expect([sheep.home, sheep.seedReason, sheep.outrightReason]).toEqual([null, null, null]);
+    expect(hen.eats).toBe("Eats 1 feed every 8 minutes, and stops while it's hungry.");
+    expect(sheep.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry. Harvest Wheat to get Straw.");
+    const [stocked] = buyOptionsForZone("wallow", { units: [], gold: 0, capacity: {}, inventory: { straw: 3 } });
+    expect(stocked.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry.");
   });
 
   it("a purchased extra slot raises the cap and clears atCap", () => {

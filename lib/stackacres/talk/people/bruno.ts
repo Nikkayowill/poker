@@ -20,9 +20,9 @@ export const BRUNO: Persona = {
   ],
   needs: [
     { say: "Is that fish fry? Okay, now I'm hungry.", when: has("fish_fry", "fish_chowder") },
-    { say: "The grocery runs on the Supply Board. Fresh stuff from farms like yours keeps it open.", when: below("grocery", 1) },
-    { say: "Quinn's got the deliveries she needs. The grocery just needs fixing up now.", when: delivered("grocery", 20) },
-    { say: "Grocery looks great since the fix-up. I go every day now. Twice, sometimes.", when: stage("grocery", 1) },
+    { say: "The Market runs on the Supply Board. Fresh stuff from farms like yours keeps it open.", when: below("grocery", 1) },
+    { say: "Quinn's got the deliveries she needs. The Market just needs fixing up now.", when: delivered("grocery", 20) },
+    { say: "The Market looks great since the fix-up. I go every day now. Twice, sometimes.", when: stage("grocery", 1) },
     "Me? I'm good. But the board always wants fresh food. Tomatoes, corn, the works.",
   ],
   story: [

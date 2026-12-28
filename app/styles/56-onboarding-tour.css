@@ -97,6 +97,9 @@ body .driver-popover.sa-tour {
   font-family: system-ui, sans-serif;
   image-rendering: pixelated;
 }
+body .driver-popover.sa-tour-aside {
+  inset: auto max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) auto !important;
+}
 body .sa-tour .driver-popover-title { padding-right: 28px; color: #874626; font: 800 18px/1.2 system-ui, sans-serif; }
 body .sa-tour .driver-popover-description { color: #382a30; font: 500 15px/1.4 system-ui, sans-serif; }
 body .sa-tour .driver-popover-progress-text { color: #61483b; font-size: 13px; }

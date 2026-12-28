@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FOOT, approachFootprint, approachSpot, footprintOf, findPath, footClear, lineClear, steer, tileKey, type Grid } from "./movement";
+import { FOOT, approachFootprint, approachSpot, footprintOf, findPath, footClear, lineClear, steer, steppedClear, tileKey, type Grid } from "./movement";
 
 function grid(rows: string[]): Grid {
   const blocked = new Set<string>();
@@ -24,6 +24,22 @@ describe("findPath", () => {
   it("never squeezes diagonally between two blocked corners", () => {
     const g = grid(["#.", ".#"]);
     expect(findPath(g, at(1, 0), at(0, 1))).toEqual([]);
+  });
+});
+
+describe("steppedClear", () => {
+  it("leaves him alone on open ground", () => {
+    expect(steppedClear(grid(["...", "..."]), { x: 21, y: 5 }, at(0, 0))).toEqual({ x: 21, y: 5 });
+  });
+
+  it("steps out to the nearest side that leads on", () => {
+    const g = grid([".......", ".#####.", ".#####.", "......."]);
+    expect(steppedClear(g, at(3, 2), at(0, 0))).toEqual(at(3, 3));
+  });
+
+  it("never steps into a walled pocket", () => {
+    const g = grid([".......", ".#####.", ".#.###.", ".#####.", "......."]);
+    expect(steppedClear(g, at(3, 2), at(0, 0))).not.toEqual(at(2, 2));
   });
 });
 

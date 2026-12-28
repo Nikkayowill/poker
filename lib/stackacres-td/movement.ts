@@ -198,6 +198,17 @@ export function advance(from: Point, path: Point[], distance: number): { at: Poi
   return { at, path: rest };
 }
 
+const EDGE_GATE_REACH = 14;
+
+/** Whether `at` stands in a doorway. A thin gate at the map's edge also takes the last few steps up to it. */
+export function inDoorway(door: { x: number; y: number; w: number; h: number }, at: Point, mapWidth: number): boolean {
+  const thin = door.w <= 12 && door.h > door.w;
+  const onRight = door.x + door.w / 2 > mapWidth / 2;
+  const left = thin && onRight ? door.x - EDGE_GATE_REACH : door.x;
+  const right = door.x + door.w + (thin && !onRight ? EDGE_GATE_REACH : 0);
+  return at.x >= left && at.x < right && at.y >= door.y && at.y < door.y + door.h;
+}
+
 export const FOOT = { halfWidth: 5, halfHeight: 3 };
 
 const STICK_DEAD_ZONE = 0.2;
@@ -220,6 +231,25 @@ export function footClear(grid: Grid, p: Point): boolean {
     if (!open(grid, tx, ty)) return false;
   }
   return true;
+}
+
+const CLEAR_RINGS = 8;
+
+/** Where to stand once something solid has landed on `at`: the nearest open square that still leads to `out`. */
+export function steppedClear(grid: Grid, at: Point, out: Point): Point {
+  const [tx, ty] = tileOf(at, grid.tile);
+  if (open(grid, tx, ty)) return at;
+  const spots: Point[] = [];
+  for (let dy = -CLEAR_RINGS; dy <= CLEAR_RINGS; dy++) {
+    for (let dx = -CLEAR_RINGS; dx <= CLEAR_RINGS; dx++) {
+      if (open(grid, tx + dx, ty + dy)) spots.push({ x: (tx + dx + 0.5) * grid.tile, y: (ty + dy + 0.5) * grid.tile });
+    }
+  }
+  const far = (p: Point) => Math.hypot(p.x - at.x, p.y - at.y);
+  // On a tie, the near side: nobody can see him behind a truck.
+  spots.sort((a, b) => far(a) - far(b) || b.y - a.y);
+  const goal = tileOf(out, grid.tile);
+  return spots.find((p) => tilePath(grid, tileOf(p, grid.tile), goal) !== null) ?? spots[0] ?? at;
 }
 
 export function wildlifeStep(grid: Grid, from: Point, random: () => number, near = from): Point {

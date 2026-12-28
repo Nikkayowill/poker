@@ -77,9 +77,9 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   for (const flag of [
     "Break ground in the Crop Fields",
     "Fill an order for the town",
-    "Buy a Sheep Pen",
+    "Buy a Sheep",
     "Raise the Greenhouse",
-    "Buy a Cattle Pen",
+    "Buy a Cow",
   ]) {
     await expect(sheet.locator(".sa-journal-reach")).toContainText(flag);
   }
@@ -99,8 +99,6 @@ test("farm menu and milestones stay navigable on landscape phones and desktop", 
     await expect(sheet.getByRole("tab", { name: "Farm" })).toHaveAttribute("aria-selected", "true");
     await expect(sheet.getByRole("tablist")).toHaveAttribute("aria-orientation", "vertical");
     await expect(sheet.getByRole("tab", { name: "Settings" })).toBeInViewport({ ratio: 1 });
-    await expect(sheet.getByTestId("first-days")).toBeHidden();
-    await sheet.getByText("First days checklist").click();
     await expect(sheet.getByTestId("first-days")).toBeVisible();
     for (const name of ["Board", "Items", "Progress", "Settings", "Farm"]) {
       await sheet.getByRole("tab", { name }).click();

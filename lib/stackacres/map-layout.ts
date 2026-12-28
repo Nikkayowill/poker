@@ -61,13 +61,15 @@ const LABEL_HEIGHT = 13;
 /** The area's own name sits in its top left corner, in bigger type. */
 const TITLE = { left: 4, top: 4, letter: 7, padding: 12, height: 18 };
 
-/** Moves labels down until none covers another, or the area's name. */
+/** Moves labels up or down, whichever is nearer, until none covers another or the area's name. */
 function spread(labels: Label[], title: string): Label[] {
   const nameWidth = title.length * TITLE.letter + TITLE.padding;
   const taken = [{ left: TITLE.left + nameWidth / 2, top: TITLE.top + TITLE.height / 2, width: nameWidth, height: TITLE.height }];
   return [...labels].sort((a, b) => a.left - b.left).map((label) => {
     const box = { left: label.left, top: label.top, width: labelWidth(label.text), height: LABEL_HEIGHT };
-    while (taken.some((t) => Math.abs(t.left - box.left) < (t.width + box.width) / 2 && Math.abs(t.top - box.top) < (t.height + box.height) / 2)) box.top += 1;
+    const covered = () => box.top < TITLE.top + LABEL_HEIGHT / 2
+      || taken.some((t) => Math.abs(t.left - box.left) < (t.width + box.width) / 2 && Math.abs(t.top - box.top) < (t.height + box.height) / 2);
+    for (let moved = 1; covered(); moved++) box.top = label.top + (moved % 2 ? -1 : 1) * Math.ceil(moved / 2);
     taken.push(box);
     return { ...label, top: box.top };
   });

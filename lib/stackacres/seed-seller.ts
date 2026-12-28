@@ -6,7 +6,7 @@ import { calendar, comfortable, regions } from "./regional";
 export const SEED_SELLER = "cora";
 export const SEED_SELLER_NAME = "Cora";
 
-export const SEED_SELLER_WHERE = "the market or the grocery in town, down the west road, in the daytime";
+export const SEED_SELLER_WHERE = "her stall or the Market in town, down the west road, in the daytime";
 
 export const FIRST_VISIT_LINE = "Ray sent you? Wheat is a forgiving crop. It grows without watering. The rest can wait.";
 

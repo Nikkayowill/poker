@@ -42,6 +42,8 @@
   --sa-harvest-2: #dd9a26;
   --sa-lake: #156c99;
   --sa-ember: #d4623a;
+  /* Ember dark enough to read as words on the tan panels (4.6:1). */
+  --sa-ember-ink: #8a2c10;
 
   /* Ink is the outline colour and the text colour. Panels are whitewash, so
      text is dark; --sa-ink-dark is kept for marks on a bright fill. */
@@ -283,6 +285,8 @@
   position: absolute;
   inset: 0;
   overflow: hidden;
+  /* `hidden` can still be scrolled by focusing something past the edge, which slid the whole farm up. */
+  overflow: clip;
   /* No radius, no shadow: this is the screen, not a card sitting on it. */
   background: var(--sa-grass);
 }
@@ -648,10 +652,11 @@
 
 /* What you just collected, over the middle of the map, on the corn wash. */
 .sa-toast {
-  position: absolute;
+  position: fixed;
   top: calc(var(--sa-header-h) + 14px);
   left: 50%;
-  z-index: 4;
+  /* Over the shop sheets: what you just bought is news there most of all. */
+  z-index: 65;
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 20px;
@@ -1098,8 +1103,12 @@
 
 .sa-story-dialogue-close {
   position: absolute;
-  right: 8px;
-  top: 6px;
+  /* The speech fills the card and comes after this, so without it a tap on the X lands on the speech. */
+  z-index: 1;
+  right: -4px;
+  top: -8px;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: none;
   font-size: 16px;
@@ -1165,6 +1174,8 @@
 
 .sa-buy-kind-name .sa-ico { width: 22px; height: 22px; }
 
+.sa-buy-kind .sa-build-short { color: var(--sa-ember-ink); }
+
 /* How many of this kind are standing, out of how many can be. A tally on the
    board, not a sentence. */
 .sa-buy-cap {
@@ -1182,6 +1193,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 6px;
 }
 
 .sa-buy-btn {
@@ -1501,7 +1513,19 @@
 }
 
 .sa-day-summary-net strong { font-size: 24px; font-variant-numeric: tabular-nums; }
-.sa-day-summary .sa-cta { width: 100%; }
+.sa-day-summary .sa-cta { width: 100%; margin-top: 20px; }
+.sa-day-summary-net + .sa-cta { margin-top: 0; }
+
+@media (max-height: 500px) {
+  .sa-day-summary-scrim { padding: 10px; }
+  .sa-day-summary { max-height: 100%; padding: 14px 20px; overflow-y: auto; }
+  .sa-day-summary h2 { font-size: 22px; }
+  .sa-day-summary-subtitle { margin: 2px 0 12px; }
+  .sa-day-summary-lines { gap: 6px; }
+  .sa-day-summary-net { margin: 10px 0; padding-top: 8px; }
+  .sa-day-summary .sa-cta { margin-top: 14px; }
+  .sa-day-summary-net + .sa-cta { margin-top: 0; }
+}
 
 /* The one part of the popup that scrolls. */
 .sa-store-panel {
@@ -2181,10 +2205,11 @@
 /* A player holding the phone upright should already be looking at the farm: the Homestead's own
    ground behind a phone that tips onto its side, and the farmer walking across it once it has. */
 .sa-rotate {
-  position: relative;
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
   display: grid;
   place-items: center;
-  min-height: 100dvh;
   padding: 24px 20px calc(24px + var(--safe-bottom));
   overflow: hidden;
   background: #1c1a10;
@@ -2830,6 +2855,9 @@
 /* The sheet answers its own actions. The page's banner sits behind the
    scrim, so a refusal raised in here has nowhere else to land. */
 .sa-contracts-note {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   margin: 12px 0 0;
   padding: 9px 12px;
   border: 2px solid var(--sa-paint-line-soft);
@@ -3501,6 +3529,11 @@
 }
 
 .sa-kitchen-note {
+  /* Stays in sight when the button that was pressed is far down the list. */
+  position: sticky;
+  /* Over the panel's own top padding, or the list shows through above it. */
+  top: -10px;
+  z-index: 2;
   margin: 0;
   padding: 8px 12px;
   border-radius: var(--sa-r-chip);
@@ -3538,6 +3571,7 @@
 }
 
 .sa-kitchen-card .sa-stock-terms { font-size: 12.5px; }
+.sa-kitchen-card .sa-contract-bar { flex: none; }
 
 .sa-kitchen-card .sa-cta {
   width: 100%;
@@ -3615,7 +3649,7 @@
 }
 
 .sa-kitchen-missing {
-  color: var(--sa-hungry);
+  color: var(--sa-ember-ink);
   font-weight: 700;
 }
 
@@ -3769,7 +3803,7 @@
   image-rendering: pixelated;
 }
 .sa-build-say { flex: 1; margin: 0; font-size: 13px; font-weight: 700; line-height: 1.3; }
-.sa-build-say.is-problem { color: var(--sa-ember); }
+.sa-build-say.is-problem { color: var(--sa-ember-ink); }
 .sa-build-keys { display: flex; flex: none; gap: 6px; }
 .sa-build-keys > button { min-width: 44px; min-height: 44px; padding: 0 6px 2px; font-size: 14px; }
 /* The tray is a sheet, whose slide-up owns its transform, so a full-width
@@ -3802,7 +3836,7 @@
 .sa-build-about p { margin: 2px 0 0; font-size: 12px; line-height: 1.35; }
 .sa-build-cost { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-family: var(--sa-font-pixel); font-weight: 700; font-variant-numeric: tabular-nums; }
 .sa-build-cost > span { display: inline-flex; align-items: center; gap: 2px; }
-.sa-build-cost > span.is-short { color: var(--sa-ember); }
+.sa-build-cost > span.is-short { color: var(--sa-ember-ink); }
 .sa-build-cost .sa-px { width: 18px; height: 18px; }
 .sa-build-stored { font-weight: 700; }
 .sa-build-item .sa-cta { min-height: 44px; padding: 0 6px 2px; font-size: 14px; }
@@ -3823,10 +3857,10 @@
 .sa-grocery-unowned { display: grid; gap: 10px; justify-items: start; }
 .sa-grocery-intro { margin: 0 0 10px; font-size: 14px; line-height: 1.4; }
 .sa-grocery-note { margin: 4px 0 0; color: var(--sa-ink-soft); font-size: 12.5px; line-height: 1.35; }
-.sa-grocery-note.is-warn { color: var(--sa-ember); font-weight: 700; }
+.sa-grocery-note.is-warn { color: var(--sa-ember-ink); font-weight: 700; }
 .sa-grocery-said { margin: 6px 0 0; font-size: 13px; font-weight: 800; }
 .sa-grocery-said.is-good { color: var(--sa-sprout-3); }
-.sa-grocery-said.is-bad { color: var(--sa-ember); }
+.sa-grocery-said.is-bad { color: var(--sa-ember-ink); }
 .sa-grocery-foot { margin: 2px 0 0; font-size: 12px; text-align: center; }
 .sa-grocery-kicker {
   margin: 0 0 4px;
@@ -3870,7 +3904,7 @@
 .sa-grocery-hourly dt { color: var(--sa-ink-soft); font-size: 12px; font-weight: 700; }
 .sa-grocery-hourly dd { margin: 0; font-family: var(--sa-font-pixel); font-size: 20px; font-variant-numeric: tabular-nums; }
 .sa-grocery-hourly .is-good dd { color: var(--sa-sprout-3); }
-.sa-grocery-hourly .is-bad dd { color: var(--sa-ember); }
+.sa-grocery-hourly .is-bad dd { color: var(--sa-ember-ink); }
 .sa-grocery-meter { display: grid; grid-template-columns: 64px 1fr 48px; align-items: center; gap: 8px; margin-top: 6px; font-size: 13px; font-weight: 700; }
 .sa-grocery-meter strong { font-family: var(--sa-font-pixel); font-variant-numeric: tabular-nums; text-align: right; }
 /* What to do next leads the till: one line across the top with its key beside it. */
@@ -4479,6 +4513,7 @@
   font-weight: 800;
 }
 
+.sa-barn-status.is-away,
 .sa-barn-status.is-hungry { color: var(--sa-barn-2); }
 .sa-barn-status.is-producing { color: var(--sa-sprout-3); }
 .sa-barn-status.is-needs-attention { color: var(--sa-harvest-2); }
@@ -4860,9 +4895,10 @@
 }
 
 .sa-letter {
+  display: flex;
+  flex-direction: column;
   width: min(460px, 100%);
   max-height: 100%;
-  overflow-y: auto;
   padding: 14px 16px 16px;
   border: 2px solid var(--sa-paint-line);
   border-radius: var(--sa-r-block);
@@ -4890,14 +4926,16 @@
 
 .sa-letter-head h2 { margin: 0; font-size: 16px; font-weight: 800; }
 .sa-letter-head p { margin: 2px 0 0; font-size: 12px; opacity: .7; }
+.sa-letter-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 .sa-letter-body p { margin: 0 0 10px; font-size: 15px; line-height: 1.45; }
 .sa-letter-sign { font-style: italic; font-weight: 700; }
 
 .sa-letter-close {
-  display: block;
+  flex: none;
+  align-self: flex-end;
   min-width: 112px;
   min-height: var(--sa-tap);
-  margin: 4px 0 0 auto;
+  margin: 10px 0 0;
   border: 2px solid var(--sa-paint-line);
   border-radius: var(--sa-r-chip);
   background: var(--sa-tint-corn);
@@ -5145,7 +5183,7 @@
   gap: 4px;
   margin: 0 24px 0 0;
 }
-.sa-dock-card .sa-dock-choice { min-height: 28px; font-size: 13px; white-space: nowrap; }
+.sa-dock-card .sa-dock-choice { min-height: 36px; font-size: 13px; white-space: nowrap; }
 
 /* Someone starts talking: their card pops up with a warm glow, and a band of light sweeps across
    it. */
@@ -5192,9 +5230,11 @@
 
 .sa-dock-close {
   position: absolute;
-  right: 4px;
-  top: 2px;
+  right: -8px;
+  top: -10px;
   z-index: 1;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: none;
   color: #3a3a50;
@@ -5510,7 +5550,18 @@
   background: var(--sa-paint-fill-ctl);
   font: 13px/1.4 var(--sa-font);
 }
-.sa-fish-page summary { padding: 11px 0; font-weight: 700; cursor: pointer; }
+.sa-journal-panel .sa-fish-page > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  font-weight: 700;
+  list-style: none;
+  cursor: pointer;
+}
+.sa-fish-page > summary::-webkit-details-marker { display: none; }
 .sa-fish-page p { margin: 0 0 6px; }
 .sa-fish-page span { display: block; }
 .sa-fish-page span:last-child { margin-bottom: 10px; }

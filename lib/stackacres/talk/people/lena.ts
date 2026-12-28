@@ -20,7 +20,7 @@ export const LENA: Persona = {
     { say: "Is that flour? The bakery will cry with joy.", when: has("flour", "eggs", "milk") },
     { say: "Cake? Cake! Do you want to see me forget my manners?", when: has("cake", "biscuits", "bread") },
     "Flour, eggs and milk keep the bakery running. Anything you bring helps me, indirectly.",
-    "If the grocery gets fixed up, there'll be even more bread. I'm rooting for it.",
+    "If the Market gets fixed up, there'll be even more bread. I'm rooting for it.",
   ],
   story: [
     "I came here for work and stayed for the bread. That's the whole story.",

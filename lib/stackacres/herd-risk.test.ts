@@ -4,6 +4,7 @@ import {
   OPEN_RISK,
   PEN_TILE_CAP,
   herdAway,
+  herdAwayLine,
   herdNightRoll,
   herdShelter,
   penOf,
@@ -118,6 +119,18 @@ describe("who is away", () => {
     expect(night).toBeGreaterThanOrEqual(0);
     expect(herdAway([a], pen(4, 4, 4, 4), DAY * night).size).toBe(0);
     expect(herdAway([a], new Set(), DAY * night).size).toBe(1);
+  });
+
+  it("never takes one on the day it arrived", () => {
+    const now = DAY * 100 + 5 * 3_600_000;
+    const today = units.map((unit) => ({ ...unit, startedAt: new Date(now - 3_600_000).toISOString() }));
+    expect(herdAway(today, new Set(), now).size).toBe(0);
+    expect(herdAway(today, new Set(), now + DAY).size).toBeGreaterThan(0);
+  });
+
+  it("says how long the wait is in real hours", () => {
+    expect(herdAwayLine("Clover", "wandered", DAY * 100 + 4 * 3_600_000)).toContain("within 20 hours");
+    expect(herdAwayLine("Clover", "predator", DAY * 101 - 60_000)).toContain("within the hour");
   });
 
   it("leaves hens and crops alone", () => {

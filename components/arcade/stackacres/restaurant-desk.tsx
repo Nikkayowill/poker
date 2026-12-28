@@ -121,7 +121,7 @@ function BusinessSummary({ businesses }: Pick<RestaurantDeskProps, "businesses">
         );
       })}
       {grocery?.owned && (
-        <p className="sa-grocery-note"><strong>Grocery</strong> · {grocery.staff.length} staff · stock worth {count(grocery.stockRetailValue)} Gold · {count(grocery.loanOwed)} Gold owed</p>
+        <p className="sa-grocery-note"><strong>Market</strong> · {grocery.staff.length} staff · stock worth {count(grocery.stockRetailValue)} Gold · {count(grocery.loanOwed)} Gold owed</p>
       )}
       {lounge?.owned && (
         <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {lounge.servesPerHour} servings/hour · {count(lounge.till.pay)} Gold in till</p>
@@ -296,9 +296,8 @@ function MenuTab({ state, now, act }: Pick<RestaurantDeskProps, "state" | "now" 
 
 const BATCH = 10;
 
-function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "state" | "now" | "inventory" | "gold" | "unlimitedGold" | "act">) {
+function FridgeTab({ state, inventory, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "state" | "inventory" | "gold" | "unlimitedGold" | "act">) {
   const { busy, press, said } = usePress(act);
-  const locked = inService(state, now);
   const total = fridgeTotal(state.fridge);
   const room = MENU_RULES.fridgeHolds - total;
   const seats = restaurantPlan(state.layout, state.shift.venue).seats.length;
@@ -326,7 +325,6 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
           </button>
         ))}
       </div>
-      {locked && <p className="sa-grocery-note is-warn">{SERVING}</p>}
       <ul className="sa-restaurant-dishes">
         {items.map((item) => {
           const have = inventoryQuantity(inventory, item);
@@ -340,7 +338,7 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
               <div>
                 <h3>{machineItemPlural(item)}</h3>
                 <p className="sa-restaurant-dish-facts">
-                  {state.fridge[item] ?? 0} here <span aria-hidden="true">·</span> {have} on the farm
+                  <span>{state.fridge[item] ?? 0} here</span> <span>{have} on the farm</span>
                 </p>
                 {wanted.has(item) && <p className="sa-grocery-note">{wanted.get(item)} for one of each menu order</p>}
                 {each === null && <p className="sa-grocery-note">The Market doesn&apos;t carry this.</p>}
@@ -350,7 +348,7 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
                 <button
                   type="button"
                   className="sa-cta"
-                  disabled={locked || busy !== null || bring <= 0}
+                  disabled={busy !== null || bring <= 0}
                   onClick={() => void press(item, { action: "restaurant-stock", item, quantity: bring, from: "pack" })}
                 >
                   {have > 0 ? `Bring ${bring}` : "None to bring"}
@@ -359,7 +357,7 @@ function FridgeTab({ state, now, inventory, gold, unlimitedGold, act }: Pick<Res
                   <button
                     type="button"
                     className="sa-cta"
-                    disabled={locked || busy !== null || order <= 0 || (!unlimitedGold && gold < cost)}
+                    disabled={busy !== null || order <= 0 || (!unlimitedGold && gold < cost)}
                     onClick={() => void press(item, { action: "restaurant-stock", item, quantity: order, from: "market" })}
                   >
                     Buy {order} for {cost.toLocaleString()}

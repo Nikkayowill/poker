@@ -12,6 +12,7 @@ import { machineItemLabel, machineItemNoun } from "@/lib/stackacres/machine-item
 import {
   LOUNGE_MEALS,
   LOUNGE_SNACKS,
+  LOUNGE_SNACKS_A_DAY,
   LOUNGE_SNACK_ITEMS,
   loungeSnackEnergy,
   type LoungeMeal,
@@ -72,7 +73,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
           <div>
             <p className="sa-lounge-kicker">Barkeep Marlowe</p>
             <h3>The bar</h3>
-            <p className="sa-lounge-muted">{energy >= 100 ? "You're full of energy. Come back for a bite when it runs low." : `Energy: ${energy}/100. A snack lifts it as soon as you pay.`}</p>
+            <p className="sa-lounge-muted">{energy >= 100 ? "You're full of energy. Come back for a bite when it runs low." : `Energy: ${energy}/100. A snack lifts it as soon as you pay, up to ${LOUNGE_SNACKS_A_DAY} a day.`}</p>
           </div>
           <div className="sa-lounge-actions">
             {LOUNGE_SNACK_ITEMS.map((item) => (

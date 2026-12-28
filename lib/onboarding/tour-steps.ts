@@ -56,6 +56,8 @@ export const STACKACRES_TOUR_STEPS: DriveStep[] = [
     element: '[data-tour="sa-farm-world"]',
     popover: {
       title: "Getting around",
+      // The spotlight is the whole farm, so the card would sit in the middle, on top of the farmer.
+      popoverClass: "sa-tour sa-tour-aside",
       description: "Tap the ground to walk there. Tap a weed, a bed, a person or a building to use it. Ray left you a letter on the step by the front door.",
     },
   },

@@ -1,10 +1,10 @@
 /* the restaurant (use-restaurant.tsx and what it opens)  The desk is the Market's, with a picker
    for menus and jobs and a two-key row for the fridge. */
 
-/* The Arrange key, here and in the Market (grocery-arrange.tsx). */
+/* The Arrange key, here and in the Market (grocery-arrange.tsx). Beside the stick, off the door in the middle. */
 .sa-build-open {
   position: fixed;
-  left: 50%;
+  left: calc(var(--hud-left) + var(--hud-thumb) + 8px);
   bottom: var(--hud-bottom);
   z-index: 40;
   display: flex;
@@ -21,9 +21,10 @@
   font-weight: 700;
   cursor: pointer;
   image-rendering: pixelated;
-  transform: translateX(-50%);
 }
-.sa-build-open:active { border-image-source: var(--sa-9-chip-down); transform: translate(-50%, 1px); }
+.sa-build-open:active { border-image-source: var(--sa-9-chip-down); transform: translateY(1px); }
+[data-sa-input="mouse"] .sa-build-open { left: var(--hud-left); }
+[data-sa-input="touch"] .sa-cook-key-hint { display: none; }
 
 .sa-restaurant-sale { width: min(420px, calc(100vw - 32px)); }
 
@@ -72,7 +73,8 @@
 .sa-restaurant-dish-facts {
   display: flex;
   align-items: center;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 0 8px;
   margin: 2px 0 0;
   font-size: 13px;
   font-weight: 800;
@@ -102,7 +104,7 @@
 .sa-restaurant-strip-head span { font-weight: 700; }
 .sa-restaurant-tickets { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 4px 0 0; padding: 0; list-style: none; }
 .sa-restaurant-tickets li { display: grid; justify-items: center; min-width: 52px; font-size: 11.5px; font-weight: 700; }
-.sa-restaurant-tickets li.is-waiting { color: var(--sa-ember); }
+.sa-restaurant-tickets li.is-waiting { color: var(--sa-ember-ink); }
 .sa-restaurant-tickets li.is-more { align-self: center; min-width: 0; }
 
 .sa-cook { width: min(620px, calc(100vw - 32px)); }

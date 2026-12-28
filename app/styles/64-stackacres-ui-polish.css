@@ -125,10 +125,11 @@
 }
 
 .sa-store-card .sa-buy-qty-row .sa-cta {
-  flex-direction: row;
-  justify-content: space-between;
-  gap: 8px;
-  padding-inline: 12px;
+  flex-flow: row wrap;
+  justify-content: space-evenly;
+  gap: 2px 8px;
+  min-width: 0;
+  padding-inline: 8px;
   white-space: nowrap;
 }
 
@@ -582,4 +583,15 @@
   .sa-house-card .sa-kitchen-card { gap: 2px; padding-block: 5px 8px; }
   .sa-house-card .sa-kitchen-card > p { margin-block: 0 2px; }
   .sa-house-card .sa-build-cost { gap: 2px 8px; }
+}
+
+/* The top of a shelf sits right under its tabs, and the hunting tag's Buy button beside its words on a sideways phone. */
+.sa-theme .sa-store-panel > .sa-shelf:first-child { margin-top: 6px; }
+@media (max-height: 500px) and (min-width: 600px) {
+  .sa-theme .sa-store-panel > .sa-shelf:first-child { margin-top: 0; }
+  .sa-theme [data-testid="sa-buy-hunting-tag"] { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 14px; align-items: center; }
+  .sa-theme [data-testid="sa-buy-hunting-tag"] > .sa-ico { display: none; }
+  .sa-theme [data-testid="sa-buy-hunting-tag"] > .sa-cta { grid-column: 2; min-width: 130px; }
+  .sa-theme [data-testid="sa-buy-hunting-tag"] > .sa-stock-yield { grid-column: 2; grid-row: 1; }
+  .sa-theme [data-testid="sa-buy-hunting-tag"] > :is(h3, p.sa-stock-terms, .sa-sheet-note) { grid-column: 1; }
 }

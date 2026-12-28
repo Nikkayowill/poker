@@ -86,8 +86,15 @@ describe("the one line", () => {
   it("tells a farm with seed and nothing planted to sow first, before any building", () => {
     const cue = journalView(farm({ units: [], seedStock: { wheat: 12 } })).now;
     expect(cue.kind).toBe("sow");
-    expect(cue.line).toContain("empty bed");
-    expect(cue.line).toContain("first experiment");
+    expect(cue.line).toContain("Dig a bed");
+  });
+
+  it("sends the Market's owner to the truck on the farm, not to town where it is only unloaded", () => {
+    const view = { cycle: 1, lines: [{ item: "wood" as const, need: 18, loaded: 4, held: 14 }], full: false, unsettled: false, last: null, bareShelves: false };
+    const cue = journalView(farm({ bus: { view, phase: { kind: "here", cycle: 1 }, hour: 9 } })).now;
+    expect(cue.kind).toBe("bus");
+    expect(cue.where).toContain("The Homestead");
+    expect(cue.line).toContain("14 Wood");
   });
 
   it("sends a farm with nothing planted and no seed to Cora in the city", () => {
@@ -110,6 +117,17 @@ describe("the one line", () => {
     expect(cue.kind).toBe("gather");
     expect(cue.line).toContain("Oven");
     expect(cue.line).toContain("400 Gold");
+  });
+
+  it("tells the owner of a hungry sheep about Straw, and speaks of a missing animal by name", () => {
+    const line = (farmInput: Parameters<typeof farm>[0]) => journalView(farm(farmInput)).now;
+    expect(line({ units: [unit("hungry", "pig")] }).line).toContain("Harvest Wheat");
+    expect(line({ units: [unit("hungry", "hen")] }).line).not.toContain("Wheat");
+    expect(line({ units: [{ ...unit("hungry", "hen"), hungryAt: "2026-09-21T00:03:00.000Z" }] }).line).toContain("Nothing more comes");
+    expect(line({ units: [{ ...unit("hungry", "hen"), hungryAt: "2026-09-21T00:06:00.000Z" }] }).line).toContain("ready to collect once you feed it");
+    const gone = line({ units: [{ ...unit("hungry", "pig"), away: "wandered" }] });
+    expect(gone.kind).toBe("away");
+    expect(gone.line).toContain("wandered off in the night");
   });
 
   it("puts hungry animals above everything", () => {

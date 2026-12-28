@@ -3,6 +3,7 @@
  * only for a tool he picked by hand; without that a bed could never be lifted with seeds in the pouch.
  */
 
+import { isLivestock } from "./catalogue";
 import {
   isBagTool,
   isFishingGear,
@@ -165,6 +166,8 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
 
   const hand = resolveBeltAction("hand", soil, ctx);
   if (isLiveAction(hand)) return belt("hand", "harvest", 2, hand);
+  // An animal answers for itself. Falling through would dig up the square it calls home.
+  if (soil.unit && isLivestock(soil.unit.stock)) return { ...NO_PLAN, tool: "hand" };
   if (world?.kind === "forage") return { kind: "forage", tier: 2, tool: null, world: true, word: "Pick", icon: "hand" };
 
   if (!isFishingGear(pinned)) {
@@ -233,7 +236,7 @@ export function interactWordForTag(tag: string): string | null {
     case "restaurant-cook":
       return "Cook";
     case "restaurant-plate":
-      return "Use counter";
+      return "Plate";
     case "restaurant-seat":
       return "Serve";
     case "lounge-card-table":
@@ -245,15 +248,23 @@ export function interactWordForTag(tag: string): string | null {
       return "Fill";
     case "stall":
     case "seeds":
-    case "supply-bus":
       return "Shop";
+    case "supply-bus":
+      return "Load";
     case "bed":
       return "Sleep";
     case "mirror":
+    case "old-coop":
       return "Look";
     case "thicket":
       return "Search";
     default:
       return null;
   }
+}
+
+/** Tapping far off grass is how you get about, so it doesn't dig a bed on arrival. He ends up facing the square, one press
+ *  or tap from digging it. With the hoe chosen, the tap means dig. */
+export function walksWithoutDigging(action: BeltAction, tap: { walked?: boolean }, pinned: BeltTool): boolean {
+  return action.kind === "till" && tap.walked === true && pinned !== "hoe";
 }

@@ -74,11 +74,7 @@ export function MarketOwnerSheet({
 
           {step === "hello" && (
             <div className="sa-market-owner-choices">
-              <button
-                type="button"
-                className="sa-cta"
-                onClick={() => go("price", `${OWNER_LINES.introduce} ${OWNER_LINES.price}`)}
-              >
+              <button type="button" className="sa-cta" onClick={() => go("price", OWNER_LINES.price)}>
                 I farm just up the road. I want to buy the Market.
               </button>
               <button type="button" className="sa-market-owner-back" onClick={onClose}>

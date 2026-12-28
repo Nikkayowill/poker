@@ -10,7 +10,7 @@ import {
 } from "@/lib/stackacres/save-visit";
 import { FARM_CHANGED, farmChannelName, farmSignalIsAhead, parseFarmChanged } from "@/lib/stackacres/farm-channel";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
-import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
+import { fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
 import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
@@ -143,7 +143,7 @@ import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
-import { type MachineItemId } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, isFishingNight, rollBite, type Bite } from "@/lib/stackacres/fishing";
 import { scoreCatch, startFishingRun } from "@/lib/stackacres/fishing-score";
 import { useFishingBook } from "./use-fishing-book";
@@ -215,6 +215,7 @@ import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
+import { actionToSend, canResend, type SentAction } from "@/lib/stackacres/sent-actions";
 import { firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
@@ -231,7 +232,7 @@ import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/item
 import type { CastOut, StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
-import { NO_PLAN, cropWaitReason, liveTools, nextSeed, resolveSmartAction } from "@/lib/stackacres/smart-action";
+import { NO_PLAN, cropWaitReason, liveTools, nextSeed, resolveSmartAction, walksWithoutDigging } from "@/lib/stackacres/smart-action";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
 import { StackAcresBag } from "./stackacres-bag";
 import {
@@ -467,7 +468,7 @@ interface StackAcresResponse {
   handChores?: HiredHandChores;
   harvest?: {
     /** Produce credited to inventory. A harvest pays no Gold. */
-    tally: { quantity: number }[];
+    tally: { item: MachineItemId; quantity: number }[];
     crit: boolean;
     critBonus: { quantity: number }[];
     careBonus: number;
@@ -586,8 +587,10 @@ function BuyQuantityControls({
   maxQuantity,
   gold,
   pending,
+  noun,
   onBuy,
 }: {
+  noun: string;
   unitPrice: number;
   maxQuantity: number;
   gold: number;
@@ -627,7 +630,7 @@ function BuyQuantityControls({
         aria-label={`Buy ${clamped}, ${cost.toLocaleString()} Gold`}
         onClick={() => onBuy(clamped)}
       >
-        <span>Buy {clamped} {clamped === 1 ? "seed" : "seeds"}</span>
+        <span>Buy {clamped} {noun}{clamped === 1 ? "" : "s"}</span>
         <StoreCost amount={cost} />
       </button>
     </div>
@@ -639,6 +642,15 @@ function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: num
 }
 
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
+
+const OFFLINE_RETRY_MS = 5000;
+const UPKEEP_RETRY_MS = 30_000;
+
+/** Sends an action whose answer never came again, as the same intent under the same key. */
+interface Replay {
+  intent: string;
+  sent: SentAction<Action>;
+}
 
 const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
 const firstRunAsked = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("firstrun") === "1";
@@ -663,7 +675,10 @@ function readCachedStackAcresView(slot: string): Partial<StackAcresResponse> | n
     const raw = window.localStorage.getItem(`${STACKACRES_OFFLINE_CACHE_PREFIX}${slot}`);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { data?: Partial<StackAcresResponse> };
-    return parsed.data?.profile?.id && Array.isArray(parsed.data.units) ? parsed.data : null;
+    if (!parsed.data?.profile?.id || !Array.isArray(parsed.data.units)) return null;
+    // The copy says what time it was when it was saved. Read as the time now, the farm's clock would run that far behind.
+    const { clock } = parsed.data;
+    return clock ? { ...parsed.data, clock: { ...clock, serverNowMs: Date.now() } } : parsed.data;
   } catch {
     return null;
   }
@@ -726,7 +741,31 @@ export function StackAcresFarm() {
     <>
       <HomeScreenHost />
       <StackAcresFarmScreen key={visit.id} notice={visit.notice} onBackToTitle={backToTitle} />
+      <RotateScreen />
     </>
+  );
+}
+
+/** Over the farm and not instead of it: a phone tilted for a moment must not walk the farmer out of the room he is in. */
+function RotateScreen() {
+  const farmSite = useFarmSite();
+  if (useLandscape()) return null;
+  return (
+    <div className="sa-rotate">
+      <div className="sa-rotate-ground" aria-hidden="true" />
+      <div className="sa-rotate-card" role="status" aria-live="polite">
+        <StackAcresLogo variant={farmSite ? "site" : "stacked"} className="sa-rotate-logo" alt="" aria-hidden="true" />
+        <div className="sa-rotate-stage" aria-hidden="true">
+          <span className="sa-rotate-phone">
+            <span className="sa-rotate-screen" />
+          </span>
+          <span className="sa-rotate-farmer" />
+        </div>
+        <h1>Turn your phone sideways</h1>
+        <p>The farm opens in landscape. Nothing happening? Turn off your phone&apos;s rotation lock.</p>
+        <HomeScreenButton className="sa-a2hs-button is-primary" />
+      </div>
+    </div>
   );
 }
 
@@ -788,7 +827,7 @@ function StackAcresFarmScreen({
   const weatherDay = useRef<number | null>(null);
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
-  const daySummaryRef = useRef<StackAcresDaySummaryData>({ watered: 0, ready: 0, truckGold: 0, groceryGold: 0, wages: 0 });
+  const daySummaryRef = useRef<StackAcresDaySummaryData>({ watered: 0, ready: 0, earned: 0, spent: 0 });
   const daySummaryOpen = useRef(false);
   const fieldRef = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState<Partial<Record<StackAcresStock, number>>>({});
@@ -907,6 +946,9 @@ function StackAcresFarmScreen({
   const hasLoadedOnce = useRef(false);
   const [worldReady, setWorldReady] = useState(false);
   const [worldEpoch, setWorldEpoch] = useState(0);
+  /** The map itself could not be built. Trying again builds a new one. */
+  const [worldFailed, setWorldFailed] = useState(false);
+  const [worldAttempt, setWorldAttempt] = useState(0);
   const [pendingIntents, setPendingIntents] = useState<ReadonlySet<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
@@ -1026,6 +1068,12 @@ function StackAcresFarmScreen({
   }, []);
   const [influence, setInfluence] = useState(0);
   const [celebrate, setCelebrate] = useState<{ unitId: string } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    // On again when the effect reruns, as React does in development. Left off, no answer is ever painted.
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [lastCollect, setLastCollect] = useState<{ text: string; nonce: number } | null>(null);
   useEffect(() => {
     if (!lastCollect) return;
@@ -1181,7 +1229,6 @@ function StackAcresFarmScreen({
   }, [hasStarted, openingOn]);
 
   const { setImmersive, soundEnabled, toggleSound: toggleAppSound } = useAppShell();
-  const farmSite = useFarmSite();
   useEffect(() => {
     setImmersive(hasStarted);
   }, [hasStarted, setImmersive]);
@@ -1191,8 +1238,6 @@ function StackAcresFarmScreen({
     setFarmSfxMuted(!soundEnabled);
   }, [soundEnabled]);
 
-  const landscape = useLandscape();
-  const mounted = useRef(true);
   const [place, setPlace] = useState<ZoneId>("farmstead");
   /** Where the finger that started the request landed. A ref: it must not be a frame behind the response that reads
    *  it. */
@@ -1218,11 +1263,13 @@ function StackAcresFarmScreen({
   const lastHarvests = useRef(new Map<string, { crit: boolean; units: StackAcresUnitSnapshot[] }>());
   /** The idempotency key of each action whose fate is unknown (a dropped connection). Pressing again reuses it, so it
    *  is a retry and not a second purchase. */
-  const pendingKeys = useRef(new Map<string, string>());
+  const pendingKeys = useRef(new Map<string, SentAction<Action>>());
   /** Intents already out. A ref, not state: two presses in one frame would both read the old state. */
   const inFlight = useRef(new Set<string>());
   const unanswered = useRef(new Set<Promise<ContractActionResult>>());
-  const uncertainActions = useRef(new Map<string, { body: Action; key: string }>());
+  const actionsSent = useRef(0);
+  const batchWindows = useRef(new Map<BatchableAction, { window: ActionBatchWindow; timer: number | null }>());
+  const uncertainActions = useRef(new Map<string, SentAction<Action>>());
   const flushSowRef = useRef<() => void>(() => undefined);
   const transitionInProgress = useRef(false);
   const drainInProgress = useRef<Promise<boolean> | null>(null);
@@ -1258,11 +1305,12 @@ function StackAcresFarmScreen({
   const heldGuesses = useRef(new GuessClaims());
   /** The farm as the last accepted answer had it: what a guess that lets go is put back to. */
   const confirmedFarm = useRef<Partial<FarmFields>>({});
-  useEffect(() => () => { mounted.current = false; }, []);
 
   const gold = profile?.unlimitedGold
     ? Number.MAX_SAFE_INTEGER
     : (profile?.goldBalance ?? 0);
+
+  const needGold = (price: number) => `Need ${(price - gold).toLocaleString()} more Gold`;
 
   const isPending = useCallback(
     (intent: string) => pendingIntents.has(intent),
@@ -1326,9 +1374,9 @@ function StackAcresFarmScreen({
   /** How fresh the farm on screen is. Two actions can answer out of order, and an older answer must not undo a newer
    *  one. */
   const revisionRef = useRef(-1);
-  const acceptRevision = useCallback((revision: number | undefined): boolean => {
+  const acceptRevision = useCallback((revision: number | undefined, sameToo: boolean): boolean => {
     if (revision === undefined) return true;
-    if (revision <= revisionRef.current) return false;
+    if (revision < revisionRef.current || (revision === revisionRef.current && !sameToo)) return false;
     revisionRef.current = revision;
     return true;
   }, []);
@@ -1392,9 +1440,9 @@ function StackAcresFarmScreen({
     [layFarm],
   );
 
-  const applyResponse = useCallback((data: Partial<StackAcresResponse>, own: ReadonlySet<ClaimKey> = NO_CLAIMS) => {
+  const applyResponse = useCallback((data: Partial<StackAcresResponse>, own: ReadonlySet<ClaimKey> = NO_CLAIMS, sameToo = false) => {
     // A stale response is dropped whole, never merged field by field: that mix was never a real state of the farm.
-    if (!acceptRevision(data.revision)) return false;
+    if (!acceptRevision(data.revision, sameToo)) return false;
     const fields = farmFieldsOf(data);
     confirmedFarm.current = { ...confirmedFarm.current, ...fields };
     layFarm(fields, { base: "next", keys: heldGuesses.current.heldBesides(own) });
@@ -1568,6 +1616,10 @@ function StackAcresFarmScreen({
     const slot = slotRef.current;
     if (slot === null) return;
     let ok = false;
+    // The weather, the boards and the clock change without a new revision. A read no action overlapped is the latest
+    // word on them, and on a cached farm of the same revision.
+    const sentBefore = actionsSent.current;
+    const quiet = unanswered.current.size === 0 && batchWindows.current.size === 0;
     try {
       const response = await farmFetch("/api/stackacres", { cache: "no-store" });
       if (response.status === 429) return;
@@ -1593,7 +1645,7 @@ function StackAcresFarmScreen({
       const data = (await response.json()) as Partial<StackAcresResponse>;
       if (!mounted.current) return;
       if (response.ok) {
-        if (applyResponse(data)) cacheStackAcresView(data, slot);
+        if (applyResponse(data, NO_CLAIMS, quiet && actionsSent.current === sentBefore && batchWindows.current.size === 0)) cacheStackAcresView(data, slot);
         const seen = data.openingSeen;
         if (typeof seen === "boolean") {
           if (starterClaimedRef.current === null && !seen) setNewFarmVisit(true);
@@ -1628,8 +1680,12 @@ function StackAcresFarmScreen({
 
   const retryLoad = useCallback(() => {
     setLoadFailed(false);
+    if (worldFailed) {
+      setWorldFailed(false);
+      setWorldAttempt((n) => n + 1);
+    }
     void refresh();
-  }, [refresh]);
+  }, [refresh, worldFailed]);
 
   // The first read waits for the title screen, so a farm from another save is never on screen.
   const loadSave = useCallback(
@@ -1668,6 +1724,15 @@ function StackAcresFarmScreen({
       window.removeEventListener("online", onOnline);
     };
   }, [refresh]);
+
+  // The browser only says "online" after a real drop. One failed read of the farm needs asking again.
+  useEffect(() => {
+    if (!offline) return;
+    const timer = window.setInterval(() => {
+      if (navigator.onLine) void refresh();
+    }, OFFLINE_RETRY_MS);
+    return () => window.clearInterval(timer);
+  }, [offline, refresh]);
 
   useEffect(() => {
     const onVisible = () => {
@@ -1749,7 +1814,7 @@ function StackAcresFarmScreen({
 
   /** Answers what became of the action, for callers with something of their own to undo. */
   const performAction = useCallback(
-    async (requested: Action, options?: { after?: Promise<unknown>; replayKey?: string }): Promise<ContractActionResult> => {
+    async (requested: Action, options?: { after?: Promise<unknown>; replay?: Replay }): Promise<ContractActionResult> => {
       if (offline || (typeof navigator !== "undefined" && !navigator.onLine)) {
         const message = "You are offline. Reconnect to save farm actions.";
         if (mounted.current) setError(message);
@@ -1759,15 +1824,19 @@ function StackAcresFarmScreen({
       // a bed still in the air.
       const provisional = unitIdsIn(requested).some(isOptimisticUnitId);
       // Swings at one target queue rather than drop (lib/stackacres/swing-queue.ts).
-      const swingTarget = queuedSwingTarget(requested);
+      const swingTarget = options?.replay ? null : queuedSwingTarget(requested);
       const swingAhead = swingTarget ? swingTails.current.get(swingTarget) : undefined;
       const waits = provisional || options?.after !== undefined || swingAhead !== undefined;
       // Any other second press at something already being asked about is a duplicate.
-      const pressIntent = swingTarget ? queuedSwingIntent(swingTarget, ++swingSeq.current) : intentOf(requested);
+      const pressIntent = options?.replay
+        ? options.replay.intent
+        : swingTarget ? queuedSwingIntent(swingTarget, ++swingSeq.current) : intentOf(requested);
       if (inFlight.current.has(pressIntent)) {
         return { ok: false, message: "That is already on its way." };
       }
       setError(null);
+      // Where this tap was. By the time a harvest is answered the player may be on the next bed.
+      const pickedAt = tapAnchor.current;
       // Assume the server says yes. The guess is held until this action lets go in `finally`, which also undoes it on
       // a refusal.
       const guessedFrom = buildPredictContext();
@@ -1816,7 +1885,7 @@ function StackAcresFarmScreen({
       // Set only once the outcome is known. Until then the key survives, so the next press is a retry. A resolved
       // `fetch` is not enough: the body may not parse.
       let answered = false;
-      let sentKey: string | undefined;
+      let sent: SentAction<Action> | undefined;
       try {
         if (options?.after) await Promise.allSettled([options.after]);
         if (swingAhead) await swingAhead;
@@ -1851,9 +1920,9 @@ function StackAcresFarmScreen({
           }
         }
         // A key held from an attempt that never came back makes this a retry; otherwise this is a new intent.
-        const key = options?.replayKey ?? pendingKeys.current.get(intent) ?? newIntentKey();
-        sentKey = key;
-        pendingKeys.current.set(intent, key);
+        sent = options?.replay?.sent ?? actionToSend(pendingKeys.current.get(intent), body, newIntentKey, Date.now());
+        const { key } = sent;
+        pendingKeys.current.set(intent, sent);
         for (const event of storyEventsForAction(body, { units: unitsRef.current })) {
           storyRef.current?.noteEvent(event);
         }
@@ -1909,7 +1978,13 @@ function StackAcresFarmScreen({
         }
         const levelUps = data.skills && skillXpSeen.current ? levelUpsBetween(skillXpSeen.current, data.skills) : [];
         const confirmedBefore = confirmedFarm.current.units ?? [];
-        if (applyResponse(data, ownClaims) && slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
+        const goldBefore = confirmedFarm.current.profile?.goldBalance;
+        if (applyResponse(data, ownClaims)) {
+          if (slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
+          const moved = data.profile && goldBefore !== undefined ? data.profile.goldBalance - goldBefore : 0;
+          if (moved > 0) daySummaryRef.current.earned += moved;
+          else daySummaryRef.current.spent -= moved;
+        }
         noteFirstDaysAction.current(body.action);
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
@@ -1918,14 +1993,8 @@ function StackAcresFarmScreen({
           );
           daySummaryRef.current.watered += new Set(actuallyWatered.map((unit) => unit.id)).size;
         }
-        if (body.action === "grocery-collect" && data.groceryPaid) {
-          daySummaryRef.current.groceryGold += data.groceryPaid;
-        }
         if (body.action === "settle-rent" && data.rentPaid) {
           setLastCollect({ text: `Rent deposited · +${data.rentPaid.toLocaleString()} Gold`, nonce: Date.now() });
-        }
-        if (body.action === "settle-supply-bus" && data.busSettled) {
-          daySummaryRef.current.truckGold += data.busSettled.gold;
         }
         if (daySummaryOpen.current) setDaySummary({ ...daySummaryRef.current });
         // What a tap on the just-made crop will match its provisional id
@@ -1937,6 +2006,10 @@ function StackAcresFarmScreen({
           const single = body.action === "collect" && body.unitIds?.length === 1 ? body.unitIds[0] : null;
           if (body.action === "collect" && single) {
             lastHarvests.current.set(single, { crit: harvest.crit, units: data.units ?? [] });
+          }
+          const landed = harvest.tally.filter((line) => line.quantity > 0);
+          if (pickedAt && landed.length > 0) {
+            world.current?.floatAt({ x: pickedAt.x, y: pickedAt.y + 16 }, landed.map((line) => `+${machineItemLabel(line.item, line.quantity)}`).join(" · "), "gain");
           }
           const sounded = single ? undefined : unitsRef.current.find((candidate) => candidate.state === "ready");
           if (sounded) collectSound(sounded.stock);
@@ -1982,7 +2055,6 @@ function StackAcresFarmScreen({
         if (body.action === "hand-chores" && data.handChores) {
           const chores = data.handChores;
           daySummaryRef.current.watered += chores.watered.length;
-          daySummaryRef.current.wages += chores.wagePaid;
           if (chores.quit) setLastCollect({ text: HIRED_HAND_QUIT, nonce: Date.now() });
           else if (chores.wagePaid > 0) {
             setLastCollect({ text: `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`, nonce: Date.now() });
@@ -2111,7 +2183,7 @@ function StackAcresFarmScreen({
         if (levelUps.length > 0) setLastCollect({ text: levelUpLine(levelUps[0]), nonce: Date.now() });
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
       } catch {
-        if (sentKey) uncertainActions.current.set(intent, { body, key: sentKey });
+        if (sent) uncertainActions.current.set(intent, sent);
         window.setTimeout(() => void refresh(), 0);
         const unreachable = "Could not reach the farm. Check your connection.";
         if (mounted.current) setError(unreachable);
@@ -2150,14 +2222,13 @@ function StackAcresFarmScreen({
     ],
   );
 
-  const act = useCallback((body: Action, options?: { after?: Promise<unknown>; replayKey?: string }) => {
+  const act = useCallback((body: Action, options?: { after?: Promise<unknown>; replay?: Replay }) => {
+    actionsSent.current += 1;
     const pending = performAction(body, options);
     unanswered.current.add(pending);
     void pending.then(() => unanswered.current.delete(pending), () => unanswered.current.delete(pending));
     return pending;
   }, [performAction]);
-
-  const batchWindows = useRef(new Map<BatchableAction, { window: ActionBatchWindow; timer: number | null }>());
 
   const flushBatchRef = useRef<(kind: BatchableAction, attempt: number) => void>(() => undefined);
 
@@ -2228,23 +2299,28 @@ function StackAcresFarmScreen({
     // Resume, sleep and leave can overlap: share the outcome, so two events never retry the same uncertain intent.
     if (drainInProgress.current) return drainInProgress.current;
     const drain = async () => {
-      let failed = false;
       do {
         flushFarmQueues();
-        const results = await Promise.all([...unanswered.current]);
-        if (results.some((result) => !result.ok)) failed = true;
+        await Promise.all([...unanswered.current]);
       } while (unanswered.current.size || batchWindows.current.size);
       // A lost reply may already be committed. Retry the same intent key before
       // leaving, so a false rollback does not become the last thing the player sees.
-      for (const [intent, retry] of [...uncertainActions.current]) {
-        if ((await act(retry.body, { replayKey: retry.key })).ok) uncertainActions.current.delete(intent);
-        else failed = true;
+      // Any answer settles it, a refusal included: performAction drops it from the map.
+      let expired = false;
+      for (const [intent, sent] of [...uncertainActions.current]) {
+        if (canResend(sent, Date.now())) await act(sent.body, { replay: { intent, sent } });
+        else {
+          uncertainActions.current.delete(intent);
+          pendingKeys.current.delete(intent);
+          expired = true;
+        }
       }
-      if (uncertainActions.current.size || failed) {
+      if (uncertainActions.current.size) {
         await refresh();
         setError("Some farm actions could not be confirmed. Check your connection and try again.");
         return false;
       }
+      if (expired) await refresh();
       return true;
     };
     const pending = drain();
@@ -2508,19 +2584,22 @@ function StackAcresFarmScreen({
   const arriveInLounge = useRef(new URLSearchParams(window.location.search).get("lounge") === "1");
   const [loungeCompact, setLoungeCompact] = useState(false);
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
-  const onPlaceEntered = useCallback((name: string) => {
-    setPlaceTag((was) => ({ name, n: (was?.n ?? 0) + 1 }));
+  const settleIn = useCallback((name: string) => {
     setOnHomesteadMap(name === "The Homestead");
     setOnEmpireMap(name === "The Far Field");
     setHuntGuide(false);
-    setOnGroceryMap(name === "The Grocery");
+    setOnGroceryMap(name === "The Market");
     const kitchen = name === "The Restaurant" || name === "The Bakery";
     setOnRestaurantMap(kitchen);
     setEnteringKitchen(false);
     setVenue(name === "The Bakery" ? "bakery" : "restaurant");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Grocery" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
-    if (name !== "The Grocery") setDesk(null);
+    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Market" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
+    if (name !== "The Market") setDesk(null);
   }, []);
+  const onPlaceEntered = useCallback((name: string) => {
+    setPlaceTag((was) => ({ name, n: (was?.n ?? 0) + 1 }));
+    settleIn(name);
+  }, [settleIn]);
   useEffect(() => {
     if (!placeTag) return;
     const timer = window.setTimeout(() => setPlaceTag(null), 1900);
@@ -2720,7 +2799,7 @@ function StackAcresFarmScreen({
       );
       if (feed < 1 && !canEatShelf) {
         refusedSound();
-        world.current?.floatAt(at, "No feed left in the barn.", "deny");
+        world.current?.floatAt(at, "Hungry, and you have no feed. The barn sells it.", "deny");
         return;
       }
       feedPen(zone);
@@ -2874,28 +2953,38 @@ function StackAcresFarmScreen({
         },
       });
     }
-    const card = (name: string, line: string): DockCard => ({
-      key: `town-${name}`,
-      who: isSpeaker(name) ? name : undefined,
-      name: nameOfPerson(name).split(",")[0],
-      line,
-      choices: townChoices?.name === name ? townChoices.choices : undefined,
-      onClose: () => {
+    const card = (name: string, line: string): DockCard => {
+      const close = () => {
         setTownTalk((prev) => prev.filter((t) => t.name !== name));
         if (townChoices?.name === name) setTownChoices(null);
-      },
-    });
+      };
+      const talk = townChoices?.name === name ? townChoices.choices : [];
+      return {
+        key: `town-${name}`,
+        who: isSpeaker(name) ? name : undefined,
+        name: nameOfPerson(name).split(",")[0],
+        line,
+        // The farm sends people to Cora for seed, so talking to Cora has to lead to the seed as well as the stall does.
+        choices: name === SEED_SELLER ? [{ label: "Buy seed", pick: () => { close(); onWorldSeedSellerTap(); } }, ...talk] : talk,
+        onClose: close,
+      };
+    };
     for (const t of townTalk) cards.push({ at: t.at, card: card(t.name, t.text) });
     if (townChoices && !townTalk.some((t) => t.name === townChoices.name)) {
       cards.push({ at: Number.MAX_SAFE_INTEGER, card: card(townChoices.name, "") });
     }
     return cards.sort((a, b) => a.at - b.at).map((c) => c.card);
-  }, [rayLine, townTalk, townChoices, onWorldGiftTo]);
+  }, [rayLine, townTalk, townChoices, onWorldGiftTo, onWorldSeedSellerTap]);
 
-  const onWorldSupplyBusTap = useCallback((area: "homestead" | "city") => {
+  const loadsBus = supplyBus !== null;
+  const onWorldSupplyBusTap = useCallback((area: "homestead" | "city", at: TapPoint) => {
+    if (!loadsBus) {
+      world.current?.floatAt(at, "Only the Market's owner loads this truck", "deny");
+      return;
+    }
     panelSound();
     setBusOpen(area);
-  }, []);
+  }, [loadsBus]);
 
   const onWorldSignpostTap = useCallback(() => {
     panelSound();
@@ -2907,6 +2996,10 @@ function StackAcresFarmScreen({
     if (millMachine) setShowMill(true);
     else setShowWorkshop(true);
   }, [millMachine]);
+
+  const onWorldOldCoopTap = useCallback(() => {
+    setRayLine({ text: `That old coop's had its day. ${henHomeMissing(empire.buildings, fences) ?? "Your hens are better off in the new one."}`, mood: "happy", nonce: Date.now() });
+  }, [empire.buildings, fences]);
 
   const onWorldWellTap = useCallback(
     (at: TapPoint) => {
@@ -2978,6 +3071,7 @@ function StackAcresFarmScreen({
           water: cast.water,
           hour: cast.hour,
           known: known.hookedAt !== undefined && fishLog[known.bite.species] !== undefined,
+          firstFish: Object.keys(fishLog).length === 0,
           raining: rainy,
           fishingLevel: levelForXp(skills.fishing),
           onLanded: (result) => {
@@ -3412,8 +3506,10 @@ function StackAcresFarmScreen({
         if (!square.stroke) world.current?.useFront();
         return;
       }
-      const tool = square.picked && locksClicks(pinned) ? pinned : plan.tool ?? pinned;
+      const animal = unit !== null && isLivestock(unit.stock);
+      const tool = !animal && square.picked && locksClicks(pinned) ? pinned : plan.tool ?? pinned;
       const action = resolveBeltAction(tool, soil, beltContext);
+      if (walksWithoutDigging(action, square, pinned)) return;
       const found = square.row ? rowRunFor(square.tile, square.facing, tool) : null;
       if (found && found.run.length > (found.want === "water" ? 0 : 1)) {
         const { want, run } = found;
@@ -3447,7 +3543,7 @@ function StackAcresFarmScreen({
         setArmedLift(null);
       }
       if (action.kind === "idle" || action.kind === "nothing") {
-        const reason = square.stroke ? null : cropWaitReason(soil, beltContext);
+        const reason = square.stroke ? null : animal && action.kind === "nothing" ? action.reason : cropWaitReason(soil, beltContext);
         if (reason) world.current?.floatAt(square.at, reason, "deny");
         return;
       }
@@ -3613,19 +3709,22 @@ function StackAcresFarmScreen({
   /** The server pays a bus once; this guard only stops asking again. */
   const busSentFor = useRef<number | null>(null);
   useEffect(() => {
-    if (!supplyBus || !hasStarted) return;
+    if (!supplyBus || !hasStarted || offline) return;
     const left = supplyBus.unsettled || busHasLeft(supplyBus.cycle, clockDay, clockHour);
     if (!left || busSentFor.current === supplyBus.cycle) return;
-    busSentFor.current = supplyBus.cycle;
-    void act({ action: "settle-supply-bus" });
-  }, [supplyBus, hasStarted, clockHour, clockDay, act]);
+    const { cycle } = supplyBus;
+    busSentFor.current = cycle;
+    void act({ action: "settle-supply-bus" }).then((result) => {
+      if (!result.ok && busSentFor.current === cycle) busSentFor.current = null;
+    });
+  }, [supplyBus, hasStarted, offline, clockHour, clockDay, act]);
   const busWasUnsettled = useRef(false);
   useEffect(() => {
     if (!supplyBus) return;
     if (busWasUnsettled.current && !supplyBus.unsettled && supplyBus.last) {
       const { status, paid } = supplyBus.last;
       setLastCollect({
-        text: status === "full" ? `The bus left full. ${paid.toLocaleString()} Gold.` : `The bus left short: ${paid.toLocaleString()} Gold. The town's shelves will run bare.`,
+        text: status === "full" ? `The town truck left full: +${paid.toLocaleString()} Gold.` : `The town truck left short: +${paid.toLocaleString()} Gold. The town's shelves will run bare.`,
         nonce: Date.now(),
       });
     }
@@ -3726,9 +3825,9 @@ function StackAcresFarmScreen({
       Array.from(new Set(STACKACRES_LIVESTOCK.map(stockZone)))
         .filter((zone) => isSectorUnlocked(zone, sectors) || stocksInZone(zone).some(isHerdStock))
         .flatMap((zone) =>
-          buyOptionsForZone(zone, { units: liveUnits, gold, capacity, inventory: processing.inventory }),
+          buyOptionsForZone(zone, { units: liveUnits, gold, capacity, inventory: processing.inventory, henHome: henHomeMissing(empire.buildings, fences) }),
         ),
-    [sectors, liveUnits, gold, capacity, processing.inventory],
+    [sectors, liveUnits, gold, capacity, processing.inventory, empire.buildings, fences],
   );
   const lockedPens = useMemo(() => lockedLivestock(sectors), [sectors]);
 
@@ -3780,12 +3879,15 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, "Picked over", "deny");
         return;
       }
-      if (forageEnergyGain(energyAt(energy, new Date(serverNow()))) <= 0) {
-        world.current?.floatAt(at, "Not hungry", "deny");
+      const gain = Math.round(forageEnergyGain(energyAt(energy, new Date(serverNow()))));
+      if (gain <= 0) {
+        world.current?.floatAt(at, `Berries only help below ${ENERGY_REGEN_CAP}% energy`, "deny");
         return;
       }
       forageSound();
-      void act({ action: "gather-forage", nodeId });
+      void act({ action: "gather-forage", nodeId }).then((result) => {
+        if (result.ok) world.current?.floatAt(at, `+${gain} energy`, "gain");
+      });
     },
     [act, forageNodes, energy],
   );
@@ -3808,12 +3910,18 @@ function StackAcresFarmScreen({
 
   // onReady fires before Phaser has painted the frame, so wait two rAF ticks before lifting the loading board.
   const onWorldReady = useCallback(() => {
+    // A new map always starts on the Homestead, wherever the last one was when the phone was turned.
+    settleIn("The Homestead");
     requestAnimationFrame(() =>
       requestAnimationFrame(() => {
         setWorldReady(true);
         setWorldEpoch((epoch) => epoch + 1);
       }),
     );
+  }, [settleIn]);
+  const onWorldLoadFailed = useCallback(() => {
+    setWorldReady(false);
+    setWorldFailed(true);
   }, []);
 
   const bootPhase = useMinHoldFade(!loaded || !worldReady, { minMs: 500, fadeMs: 320 });
@@ -3867,34 +3975,19 @@ function StackAcresFarmScreen({
   }, [handWorking]);
 
   const upkeepAskedFor = useRef<string | null>(null);
-  const canPayUpkeep = hasStarted && bootPhase === "hidden" && upkeep.due > 0 && gold > 0;
+  const retryUpkeepAfter = useRef(0);
+  const canPayUpkeep = hasStarted && !offline && bootPhase === "hidden" && upkeep.due > 0 && gold > 0;
   useEffect(() => {
     if (!canPayUpkeep) return;
     const day = stackacresUpkeepDay(new Date(nowMs));
-    if (upkeepAskedFor.current === day) return;
+    if (upkeepAskedFor.current === day || nowMs < retryUpkeepAfter.current) return;
     upkeepAskedFor.current = day;
-    void act({ action: "pay-upkeep" });
+    void act({ action: "pay-upkeep" }).then((result) => {
+      if (result.ok) return;
+      retryUpkeepAfter.current = serverNow() + UPKEEP_RETRY_MS;
+      upkeepAskedFor.current = null;
+    });
   }, [canPayUpkeep, nowMs, act]);
-
-  if (!landscape) {
-    return (
-      <main className="game-shell sa-rotate">
-        <div className="sa-rotate-ground" aria-hidden="true" />
-        <div className="sa-rotate-card" role="status" aria-live="polite">
-          <StackAcresLogo variant={farmSite ? "site" : "stacked"} className="sa-rotate-logo" alt="" aria-hidden="true" />
-          <div className="sa-rotate-stage" aria-hidden="true">
-            <span className="sa-rotate-phone">
-              <span className="sa-rotate-screen" />
-            </span>
-            <span className="sa-rotate-farmer" />
-          </div>
-          <h1>Turn your phone sideways</h1>
-          <p>The farm opens in landscape. Nothing happening? Turn off your phone&apos;s rotation lock.</p>
-          <HomeScreenButton className="sa-a2hs-button is-primary" />
-        </div>
-      </main>
-    );
-  }
 
   if (!hasStarted) {
     return (
@@ -4087,6 +4180,8 @@ function StackAcresFarmScreen({
         >
           {loaded && (
             <StackAcresTopdownWorld
+              key={worldAttempt}
+              onLoadFailed={onWorldLoadFailed}
               getSaveKey={currentSave}
               units={liveUnits}
               woodNodes={woodNodes}
@@ -4179,6 +4274,7 @@ function StackAcresFarmScreen({
               onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
+              onOldCoopTap={onWorldOldCoopTap}
               onDockTap={onWorldFishHooked}
               onCastOut={onWorldCastOut}
               onThicketTap={onWorldThicketTap}
@@ -4219,7 +4315,7 @@ function StackAcresFarmScreen({
           )}
           {bootPhase !== "hidden" && (
             <StackAcresLoading hiding={bootPhase === "hiding"}>
-              {loadFailed && (
+              {(loadFailed || worldFailed) && (
                 <>
                   <p>The farm didn&apos;t load.</p>
                   <button type="button" className="sa-loading-action" onClick={retryLoad}>
@@ -4336,7 +4432,7 @@ function StackAcresFarmScreen({
               onClose={() => {
                 daySummaryOpen.current = false;
                 setDaySummary(null);
-                daySummaryRef.current = { watered: 0, ready: 0, truckGold: 0, groceryGold: 0, wages: 0 };
+                daySummaryRef.current = { watered: 0, ready: 0, earned: 0, spent: 0 };
               }}
             />
           )}
@@ -4448,6 +4544,7 @@ function StackAcresFarmScreen({
                   </p>
                   <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold{expected > 1 ? ` (${expected} at ${future.price.toLocaleString()} each)` : ""}</p>
                   <BuyQuantityControls
+                    noun="seed"
                     unitPrice={def.seedCost}
                     maxQuantity={STACKACRES_SEED_BAGS_PER_PURCHASE}
                     gold={gold}
@@ -4467,7 +4564,7 @@ function StackAcresFarmScreen({
                     <p>At harvest · {expected} × {future.price} G ≈ {expected * future.price - def.seedCost} G after seed, before care and upkeep</p>
                     {!grocery?.owned && (
                       <p>
-                        Grocery · {stock ? stock + " in stock" : "Sold out"}. {regions[next.region].name} sends {next.quantity} in {next.arrival - growDay}d at 6 AM · {next.wholesale} G each + {next.freight} G freight
+                        Market · {stock ? stock + " in stock" : "Sold out"}. {regions[next.region].name} sends {next.quantity} in {next.arrival - growDay}d at 6 AM · {next.wholesale} G each + {next.freight} G freight
                         {next.condition === "Storm" || next.condition === "Frost" ? " · " + next.condition + " delay" : ""}
                       </p>
                     )}
@@ -4622,7 +4719,7 @@ function StackAcresFarmScreen({
               {storeTab === "livestock" && (
                 <>
                   <p className="sa-sheet-note">
-                    Buy an animal outright, or Cycle Lease one for a single production run.
+                    Rent an animal for one batch, or buy one and it stays.
                   </p>
                   <div className="sa-panel-section">
                     <StackAcresBuySection
@@ -4691,6 +4788,7 @@ function StackAcresFarmScreen({
                           )}
                           {lock.isUnlocked ? (
                             <BuyQuantityControls
+                              noun={id === "feed_sack" ? "sack" : "shipment"}
                               unitPrice={price}
                               maxQuantity={STACKACRES_FEED_SHIPMENTS_PER_PURCHASE}
                               gold={gold}
@@ -4817,6 +4915,49 @@ function StackAcresFarmScreen({
 
               {storeTab === "equipment" && (
                 <>
+                  {(["can", "hoe"] as const).map((tool) => (
+                  <Fragment key={tool}>
+                  <StoreShelf icon={tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
+                  <div className="sa-stock-cards">
+                    {STACKACRES_EQUIPMENT.filter((kind) => STACKACRES_EQUIPMENT_DEFS[kind].tool === tool).map((kind) => {
+                      const def = STACKACRES_EQUIPMENT_DEFS[kind];
+                      const owned = equipment.includes(kind);
+                      const locked = def.needs !== null && !equipment.includes(def.needs);
+                      const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
+                      return (
+                        <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
+                          <StackAcresPixelIcon name={tool === "hoe" ? "hoe" : "water"} />
+                          <h3>{def.label}</h3>
+                          <p className="sa-stock-terms">{def.blurb}</p>
+                          {owned ? (
+                            <p className="sa-sheet-note">Yours.</p>
+                          ) : locked && def.needs ? (
+                            <p className="sa-sheet-note">Get the {STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.</p>
+                          ) : (
+                            <>
+                              <p className="sa-stock-yield">
+                                <StoreCost amount={def.gold} />
+                              </p>
+                              <button
+                                type="button"
+                                className="sa-cta"
+                                disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
+                                onClick={() => {
+                                  buySound();
+                                  void act({ action: "buy-equipment", kind });
+                                }}
+                              >
+                                {!enoughGold ? needGold(def.gold) : "Buy"}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                  </Fragment>
+                  ))}
+
                   <StoreShelf icon="toolGoldenSpade">Spade</StoreShelf>
                   <div className="sa-tool-rack">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -4874,7 +5015,7 @@ function StackAcresFarmScreen({
                             aria-describedby={lock.lockHint ? "sa-lock-hint-tool" : undefined}
                             onClick={() => { buySound(); void act({ action: "upgrade-tool" }); }}
                           >
-                            {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : "Not enough Gold"}
+                            {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
                           </button>
                         </div>
                       </div>
@@ -4940,7 +5081,7 @@ function StackAcresFarmScreen({
                                   void act({ action: "buy-cutter", cutter: id });
                                 }}
                               >
-                                {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : "Not enough Gold"}
+                                {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
                               </button>
                             </>
                           )}
@@ -4950,49 +5091,6 @@ function StackAcresFarmScreen({
                   </div>
                   </>
                   )}
-
-                  {(["hoe", "can"] as const).map((tool) => (
-                  <Fragment key={tool}>
-                  <StoreShelf icon={tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
-                  <div className="sa-stock-cards">
-                    {STACKACRES_EQUIPMENT.filter((kind) => STACKACRES_EQUIPMENT_DEFS[kind].tool === tool).map((kind) => {
-                      const def = STACKACRES_EQUIPMENT_DEFS[kind];
-                      const owned = equipment.includes(kind);
-                      const locked = def.needs !== null && !equipment.includes(def.needs);
-                      const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
-                      return (
-                        <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
-                          <StackAcresPixelIcon name={tool === "hoe" ? "hoe" : "water"} />
-                          <h3>{def.label}</h3>
-                          <p className="sa-stock-terms">{def.blurb}</p>
-                          {owned ? (
-                            <p className="sa-sheet-note">Yours.</p>
-                          ) : locked && def.needs ? (
-                            <p className="sa-sheet-note">Get the {STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.</p>
-                          ) : (
-                            <>
-                              <p className="sa-stock-yield">
-                                <StoreCost amount={def.gold} />
-                              </p>
-                              <button
-                                type="button"
-                                className="sa-cta"
-                                disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
-                                onClick={() => {
-                                  buySound();
-                                  void act({ action: "buy-equipment", kind });
-                                }}
-                              >
-                                {!enoughGold ? "Not enough Gold" : "Buy"}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  </Fragment>
-                  ))}
                 </>
               )}
             </div>

@@ -2,6 +2,7 @@
 
 import { displayName } from "@/lib/stackacres/display-names";
 import type { Chat, Line } from "./npc-talk";
+import { calendar } from "@/lib/stackacres/regional";
 
 type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
 
@@ -113,7 +114,7 @@ const PERSONAS: Record<string, Persona> = {
   },
   bruno: {
     voice: "wry",
-    work: ["Slow morning. Best kind.", "Bakery, grocery, docks. That's my route.", "Work's done by noon. I like it that way.", "Fresh air beats any office."],
+    work: ["Slow day. Best kind.", "Bakery, grocery, docks. That's my route.", "Work's done by noon. I like it that way.", "Fresh air beats any office."],
     fond: "a slow walk down to the docks",
   },
   dev: {
@@ -143,7 +144,7 @@ const PERSONAS: Record<string, Persona> = {
   },
   luis: {
     voice: "gentle",
-    work: ["Tomatoes are almost there. Patience.", "Ten minutes and I'll teach you to plant.", "Garden boxes go to the grocery today.", "Always got seeds in my pocket."],
+    work: ["Tomatoes are almost there. Patience.", "Ten minutes and I'll teach you to plant.", "Garden boxes go to the Market today.", "Always got seeds in my pocket."],
     offer: ["Fresh greens go far. The board takes them.", "Spare vegetables? Families need them."],
     fond: "the garden beds in spring",
   },
@@ -154,7 +155,7 @@ const PERSONAS: Record<string, Persona> = {
   },
   pablo: {
     voice: "wry",
-    work: ["Odds say rain by Friday.", "Hauled cloth for Gemma all morning.", "Supply Board reads like an odds sheet.", "I hear everything at the inn."],
+    work: ["Odds say rain by Friday.", "Hauled cloth for Gemma all week.", "Supply Board reads like an odds sheet.", "I hear everything at the inn."],
   },
   quinn: {
     voice: "brisk",
@@ -199,7 +200,7 @@ const PLACES: Record<string, PlaceTalk> = {
   },
   stall: {
     name: "the stalls",
-    open: ["Stall's been busy.", "Nobody haggles like they used to.", "A good morning for the stalls."],
+    open: ["Stall's been busy.", "Nobody haggles like they used to.", "A good day for the stalls."],
     reply: ["That's good to hear.", "Busy's better than quiet.", "Haggling is half the fun."],
   },
   cross: {
@@ -233,8 +234,8 @@ const PLACES: Record<string, PlaceTalk> = {
     reply: ["They never last, do they?", "I'll take two.", "Never tell the baker anything."],
   },
   grocery: {
-    name: "the grocery",
-    open: ["The grocery's busy again.", "They stock everything these days.", "I only went in for one thing."],
+    name: "the Market",
+    open: ["The Market's busy again.", "They stock everything these days.", "I only went in for one thing."],
     reply: ["That's how it starts.", "It's the queues I mind.", "You always come out with ten."],
   },
   store: {
@@ -351,16 +352,24 @@ const FAIR_WEATHER = new Set<string>([
   "Nice and bright out.",
   "Not a cloud about.",
   "Sun's right overhead.",
-  "Shade's worth its weight.",
   "Makes a change from rain.",
-  "Too hot to think.",
-  "Sit in the shade, then.",
   "Nice light this evening.",
+  "Morning. Beautiful day.",
 ]);
 
-function forWeather(lines: readonly string[], rainy: boolean | undefined): readonly string[] {
-  if (!rainy) return lines;
-  const kept = lines.filter((line) => !FAIR_WEATHER.has(line) && !line.includes("Lovely out"));
+/** Said on a dry summer's day only. */
+const HOT_WEATHER = new Set<string>([
+  "Shade's worth its weight.",
+  "Too hot to think.",
+  "Sit in the shade, then.",
+  "Better find some shade.",
+  "Mind the sun.",
+  "Hot out, isn't it.",
+]);
+
+function forWeather(lines: readonly string[], { rainy, day }: Pick<Moment, "rainy" | "day">): readonly string[] {
+  const hot = !rainy && calendar(day).name === "Summer";
+  const kept = lines.filter((line) => (hot || !HOT_WEATHER.has(line)) && (!rainy || (!FAIR_WEATHER.has(line) && !line.includes("Lovely out"))));
   return kept.length > 0 ? kept : lines;
 }
 
@@ -496,7 +505,7 @@ export class TownTalk {
           evening: [`Evening, ${other}.`, "Evening. Heading home?", `${other}. Nearly done for the day.`],
         }[period];
     if (marketDay && !again) lines.push(`Busy day, ${other}!`, "Market day. Mind the crowd.");
-    const first = this.say(a, this.pick(forWeather(lines, moment.rainy), a), false);
+    const first = this.say(a, this.pick(forWeather(lines, moment), a), false);
     const out = [{ who: a, text: first }];
     if (this.random() < 0.75) {
       const echo = { dawn: "Morning.", morning: "Morning.", midday: "Afternoon.", afternoon: "Afternoon.", evening: "Evening." }[period];
@@ -517,7 +526,7 @@ export class TownTalk {
     this.spoken.set(speaker, times + 1);
     const reply = (text: string) => ({ text, done: times >= 2 });
     if (ask === "chat") {
-      if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : forWeather(PERIOD_OPEN[period], moment.rainy), speaker)));
+      if (times === 0) return reply(this.say(speaker, this.pick(place && this.random() < 0.5 ? place.open : forWeather(PERIOD_OPEN[period], moment), speaker)));
       if (times === 1) return reply(this.say(speaker, this.pick(persona.work, speaker)));
       if (times === 2) return reply(this.say(speaker, persona.fond ? `I do love ${persona.fond}. Never get tired of it.` : this.pick(persona.work, speaker)));
       return { text: this.say(speaker, this.pick(WRAP_UP, speaker)), done: true };
@@ -549,7 +558,7 @@ export class TownTalk {
       afternoon: ["Afternoon, farmer.", "Hello, farmer.", "Afternoon!"],
       evening: ["Evening, farmer.", "Getting late, farmer.", "Evening to you."],
     };
-    return this.say(speaker, this.pick(hello[period], speaker));
+    return this.say(speaker, this.pick(forWeather(hello[period], moment), speaker));
   }
 
   chat(a: string, b: string, moment: Moment): Chat | null {
@@ -570,7 +579,7 @@ export class TownTalk {
     switch (kind) {
       case "place": {
         const place = PLACES[moment.place ?? ""];
-        if (!place) return this.fallbackChat(opener, replier, period, moment.rainy);
+        if (!place) return this.fallbackChat(opener, replier, period, moment);
         op(opener, this.pick(place.open, opener));
         op(replier, this.pick([...place.reply, ...GENERIC_REPLY], replier));
         if (this.random() < 0.5) op(opener, this.pick(lead.work, opener));
@@ -583,7 +592,7 @@ export class TownTalk {
         break;
       }
       case "gossip": {
-        if (!third) return this.fallbackChat(opener, replier, period, moment.rainy);
+        if (!third) return this.fallbackChat(opener, replier, period, moment);
         const about = describeNearby(third);
         op(opener, about);
         op(replier, this.pick([`That's ${cap(third.name)} for you.`, "Leave them to it.", "Someone ought to give them a hand.", `Seems ${cap(third.name)} never stops.`, "Wonder where they're off to.", "Always something, with that one."], replier));
@@ -608,14 +617,14 @@ export class TownTalk {
         break;
       }
       default: {
-        const when = forWeather(PERIOD_OPEN[period], moment.rainy);
+        const when = forWeather(PERIOD_OPEN[period], moment);
         op(opener, this.pick(when, opener));
-        op(replier, this.random() < 0.6 ? this.pick(forWeather(PERIOD_REPLY[period], moment.rainy), replier) : `${this.pick(GENERIC_REPLY, replier)}`);
+        op(replier, this.random() < 0.6 ? this.pick(forWeather(PERIOD_REPLY[period], moment), replier) : `${this.pick(GENERIC_REPLY, replier)}`);
       }
     }
     if (this.random() < 0.55) {
       const closer = plain.length % 2 === 0 ? opener : replier;
-      const last = this.random() < 0.3 && third ? `I'll look in on ${cap(third.name)}.` : this.pick(CLOSERS[period], closer);
+      const last = this.random() < 0.3 && third ? `I'll look in on ${cap(third.name)}.` : this.pick(forWeather(CLOSERS[period], moment), closer);
       op(closer, last);
     }
     const lines: Line[] = [];
@@ -645,9 +654,9 @@ export class TownTalk {
     return candidates[Math.floor(this.random() * candidates.length)];
   }
 
-  private fallbackChat(opener: string, replier: string, period: Exclude<Period, "night">, rainy?: boolean): Chat {
-    const first = this.say(opener, this.pick(forWeather(PERIOD_OPEN[period], rainy), opener));
-    const second = this.say(replier, this.pick(forWeather(PERIOD_REPLY[period], rainy), replier));
+  private fallbackChat(opener: string, replier: string, period: Exclude<Period, "night">, moment: Moment): Chat {
+    const first = this.say(opener, this.pick(forWeather(PERIOD_OPEN[period], moment), opener));
+    const second = this.say(replier, this.pick(forWeather(PERIOD_REPLY[period], moment), replier));
     return {
       topic: "town",
       lines: [
@@ -667,7 +676,7 @@ function describeNearby(n: Nearby): string {
   const name = cap(n.name);
   const place = n.place ? PLACES[n.place]?.name : undefined;
   const work = WORKING[n.doing];
-  if (work && place) return `${name}'s been ${work} by ${place} all morning.`;
+  if (work && place) return `${name}'s been ${work} by ${place} a good while.`;
   if (work) return `${name}'s out ${work} again.`;
   if (n.doing === "walk") return `${name} just went past in a hurry.`;
   if (place) return `${name}'s over at ${place} again.`;

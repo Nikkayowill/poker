@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState, type SyntheticEvent } from "react";
 import { Heart } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, marketAnimalPrice } from "@/lib/stackacres/catalogue";
+import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { marketWeightOf, maxMarketWeight } from "@/lib/stackacres/sale-barn";
 import {
   BARN_STATUS_LABELS,
@@ -33,6 +34,7 @@ function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
 }
 
 const STATUS_ORDER: Readonly<Record<BarnStatus, number>> = {
+  away: -1,
   hungry: 0,
   producing: 1,
   "needs-attention": 2,
@@ -52,6 +54,7 @@ interface BarnAnimalCard {
   bonusIfTended: number;
   canTend: boolean;
   hungryAt: string | null;
+  awayLine: string | null;
   market: { weight: number; maxWeight: number; gold: number; ready: boolean; food: string } | null;
 }
 
@@ -68,7 +71,7 @@ export function barnCardsFor(
         careStreak: unit.careStreak ?? 0,
         careBonus: unit.careBonus ?? 0,
       };
-      const animal = { state: unit.state, hungryAt: unit.hungryAt, care };
+      const animal = { state: unit.state, hungryAt: unit.hungryAt, care, away: unit.away };
       const tended = hasCaredToday(care, today);
       const streak = liveCareStreak(care, today);
       return {
@@ -84,6 +87,7 @@ export function barnCardsFor(
         bonusIfTended: careYieldBonus(tended ? streak : streak + 1),
         canTend: !tended && unit.state !== "mucked",
         hungryAt: unit.hungryAt,
+        awayLine: unit.away ? herdAwayLine(unitName(unit), unit.away, now.getTime()) : null,
         market: isMarketLivestock(unit.stock)
           ? (() => {
               const weight = marketWeightOf({ ...unit, stock: unit.stock });
@@ -286,6 +290,7 @@ export function StackAcresBarnPanel({
                       : "Tended"}
                   </button>
                 </div>
+                {card.awayLine && <p className="sa-barn-weight">{card.awayLine}</p>}
                 {card.market && (
                   <p className="sa-barn-weight">
                     Weight {card.market.weight} of {card.market.maxWeight}.{" "}

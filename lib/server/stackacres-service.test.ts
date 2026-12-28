@@ -83,7 +83,7 @@ import { planServings } from "@/lib/stackacres/feeding";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
 import { __resetStackAcresLoungeForTest } from "./stackacres-lounge-store";
-import { LOUNGE_PRICE } from "@/lib/stackacres/lounge";
+import { LOUNGE_PRICE, LOUNGE_SNACKS_A_DAY } from "@/lib/stackacres/lounge";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
 import {
@@ -146,7 +146,7 @@ import {
 import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
 import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { herdKey, isHerdMapTile } from "@/lib/stackacres/herd";
-import { HERD_AWAY_MESSAGES, herdAway } from "@/lib/stackacres/herd-risk";
+import { herdAway } from "@/lib/stackacres/herd-risk";
 import { GUARD_DOG_CAP, GUARD_DOG_GOLD, GUARD_DOG_RANGE } from "@/lib/stackacres/guard-dog";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
@@ -499,7 +499,7 @@ describe("stocking", () => {
 
     const refused = stockStackAcres(token, { stock: "carrot" }, T0);
     await expect(refused).rejects.toBeInstanceOf(StackAcresRequestError);
-    await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at the market or the grocery in town");
+    await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at her stall or the Market in town");
     expect(await balance(token)).toBe(before);
     expect((await readStackAcres(token, T0)).units).toEqual([]);
   });
@@ -641,7 +641,7 @@ describe("hunger", () => {
 
     await expect(feedStackAcres(token, unitId, hungryAt)).rejects.toMatchObject({
       status: 400,
-      message: expect.stringContaining("Straw bedding"),
+      message: expect.stringContaining("Straw goes with the feed"),
     });
     expect(await readStackAcresFeed(id)).toBe(1);
     expect((await readStackAcres(token, hungryAt)).inventory.straw ?? 0).toBe(0);
@@ -3493,6 +3493,17 @@ describe("Chapter 1: the bread basket", () => {
     await expect(buyStackAcresLoungeRefreshment(token, "salad", T0)).rejects.toMatchObject({ status: 400 });
   });
 
+  it("the barkeep stops serving after a few snacks a day, and takes no Gold for the next", async () => {
+    const { token, id } = await funded();
+    for (let served = 0; served < LOUNGE_SNACKS_A_DAY; served += 1) {
+      await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: 0, updatedAt: T0.toISOString() });
+      await buyStackAcresLoungeRefreshment(token, "stew", T0);
+    }
+    const before = await balance(token);
+    await expect(buyStackAcresLoungeRefreshment(token, "stew", T0)).rejects.toMatchObject({ status: 409 });
+    expect(await balance(token)).toBe(before);
+  });
+
   it("sells the Lounge once, for its price, and refuses a second sale", async () => {
     const { token } = await funded();
     const before = await balance(token);
@@ -4455,7 +4466,7 @@ describe("the herd stands where the player puts it", () => {
       const refusal = await harvestStackAcres(token, { unitIds: [unit.id] }, night).catch((error: unknown) => error);
       expect(refusal).toBeInstanceOf(StackAcresRequestError);
       expect((refusal as StackAcresRequestError).status).toBe(409);
-      expect(Object.values(HERD_AWAY_MESSAGES)).toContain((refusal as StackAcresRequestError).message);
+      expect((refusal as StackAcresRequestError).message).toContain("comes straight home");
     });
 
     it("takes nothing from the player: the animal and Gold are as they were", async () => {
@@ -4492,7 +4503,7 @@ describe("the herd stands where the player puts it", () => {
       expect(view.fences.map((piece) => herdKey(piece.tx, piece.ty)).sort()).toHaveLength(4);
       expect(view.units.find((u) => u.id === unit.id)?.away ?? null).toBeNull();
       const refusal = await harvestStackAcres(token, { unitIds: [unit.id] }, night).catch((error: unknown) => error);
-      expect(Object.values(HERD_AWAY_MESSAGES)).not.toContain((refusal as StackAcresRequestError).message);
+      expect((refusal as StackAcresRequestError).message).not.toContain("comes straight home");
     });
 
     it("never puts an animal that is not set down away", async () => {
@@ -4603,7 +4614,7 @@ describe("the guard dog", () => {
     await placeStackAcresAnimal(token, { unitId: sheep.id, tx: square.tx, ty: square.ty }, T0);
 
     let night = T0;
-    for (let i = 0; i < 400; i += 1) {
+    for (let i = 1; i < 400; i += 1) {
       const at = new Date(T0.getTime() + i * DAY);
       if (herdAway([{ id: sheep.id, stock: "pig", mapTx: square.tx, mapTy: square.ty }], new Set(), at.getTime()).size) {
         night = at;

@@ -8,7 +8,9 @@ import {
   resourceSources,
   resourceUses,
 } from "./resource-guide";
+import { machineItemIcon } from "./machine-items";
 import { RECIPE_CATALOGUE, RECIPE_IDS } from "./recipes";
+import { DISH_IDS } from "./restaurant-menu";
 
 const AREAS_DIR = join(process.cwd(), "public/stackacres-td/areas");
 
@@ -67,5 +69,14 @@ describe("nothing is required before its source is open", () => {
     expect(isObtainable("flour")).toBe(true);
     expect(isObtainable("wood")).toBe(true);
     expect(isObtainable("trout")).toBe(true);
+  });
+});
+
+describe("dish icons", () => {
+  it("gives every dish its own picture in each size", () => {
+    expect(new Set(DISH_IDS.map(machineItemIcon)).size).toBe(DISH_IDS.length);
+    for (const dish of DISH_IDS) {
+      for (const size of [16, 24, 32]) expect(existsSync(`public/stackacres-td/icons/${machineItemIcon(dish).replace("ico-", "")}-${size}.png`), dish).toBe(true);
+    }
   });
 });

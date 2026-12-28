@@ -261,6 +261,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             }
             p().onReady();
           },
+          onLoadFailed: () => p().onLoadFailed(),
           onUseSquare: (square) => p().onUseSquare(square),
           onCancel: () => {
             endHunt("left");
@@ -280,11 +281,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onHomeTap: (home) => p().onHomeTap?.(home),
           onRevivalTap: (institution) => p().onRevivalTap(institution),
           onGymTap: (station, at) => p().onGymTap(station, at),
-          onSupplyBusTap: (area) => p().onSupplyBusTap(area),
+          onSupplyBusTap: (area, at) => p().onSupplyBusTap(area, at),
           onSignpostTap: () => p().onSignpostTap(),
           onRayLetterTap: () => p().onRayLetterTap(),
           onWorkshopTap: () => p().onWorkshopTap(),
           onWellTap: (at) => p().onWellTap(at),
+          onOldCoopTap: (at) => p().onOldCoopTap(at),
           onDockTap: (at, cast) => p().onDockTap(at, cast),
           onCastOut: (cast) => {
             p().onCastOut(cast);
@@ -403,17 +405,16 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       instance.events.once("ready", fit);
       observer = new ResizeObserver(fit);
       observer.observe(host);
-    })();
+    })().catch((error: unknown) => {
+      console.error("stackacres.world_failed", error);
+      if (!cancelled) propsRef.current.onLoadFailed();
+    });
 
     return () => {
       cancelled = true;
       observer?.disconnect();
+      endHunt("left");
       sceneRef.current = null;
-      // Turning a phone upright takes the farm down. The hunt has to end with it, or the shell waits on it for good.
-      huntRef.current?.onLost?.("left");
-      huntRef.current?.onClosed?.();
-      huntRef.current = null;
-      aimRef.current = null;
       gameRef.current = null;
       game?.destroy(true);
       if (process.env.NODE_ENV !== "production") {
@@ -489,6 +490,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               water: request.water,
               hour: request.hour,
               known: request.known,
+              firstFish: request.firstFish,
               raining: request.raining,
               fishingLevel: request.fishingLevel,
               host,

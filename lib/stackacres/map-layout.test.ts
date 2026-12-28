@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { TOWN_BUYERS } from "./town-buyers";
 import { layoutMap, pinNoteFits, pinPoint, type MapAreaId } from "./map-layout";
 
 const area = (id: string) => JSON.parse(readFileSync(`public/stackacres-td/areas/${id}/area.json`, "utf8")) as { width: number; height: number; exits: { to: string }[] };
+const OVERVIEW = JSON.parse(readFileSync("public/stackacres-td/map/overview.json", "utf8")) as { areas: Record<string, { labels: { text: string; y: number }[] }> };
 const OUTDOOR: MapAreaId[] = ["city", "roadside", "homestead", "empire", "thicket"];
 
 describe("the world map layout", () => {
@@ -33,6 +35,20 @@ describe("the world map layout", () => {
         expect(label.top, `${a.name}: ${label.text}`).toBeLessThan(a.height);
         const left = label.left - (label.text.length * 5.5 + 10) / 2;
         expect(left > nameEnds || label.top >= 28, `${a.name}: ${label.text}`).toBe(true);
+      }
+    }
+  });
+
+  it("names every shop that buys from the farm", () => {
+    const names = at("city").labels.map((l) => l.text);
+    expect(names).toEqual(expect.arrayContaining(Object.values(TOWN_BUYERS).map((buyer) => buyer.title)));
+  });
+
+  it.each([3, 4])("keeps each label close to the place it names, at %i px a tile", (px) => {
+    for (const a of layoutMap(px).areas) {
+      for (const label of a.labels) {
+        const place = OVERVIEW.areas[a.id].labels.filter((l) => l.text === label.text);
+        expect(Math.min(...place.map((l) => Math.abs(l.y * px - label.top))), `${a.name}: ${label.text}`).toBeLessThanOrEqual(30);
       }
     }
   });

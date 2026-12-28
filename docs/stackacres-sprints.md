@@ -54,6 +54,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 19 | The farm keeps the server's time (`lib/stackacres/server-clock.ts`), so a phone with the wrong clock no longer shows crops as ready early or tended animals as untended. Animals sheet, Sale Barn, General Store and map tidied for a sideways phone | #977 | Built and unit tested. Not on a real phone |
 | 20 | A smaller bakery with pickup service and one café table | #978 | Built and unit tested. Served a paid bread order for 37 Gold in a local 812 × 375 browser. [Room and service](stackacres-kitchen-expansion.md#the-rooms) |
 | 21 | An account's first farm opens like a new one: farmer, film, then the tour, even after the poker tour. Ray's letter is on the step where it can be seen. Buying the restaurant, bakery, Lounge or a home takes a swipe instead of one tap. Tapping a growing crop says how long is left, or that the can is empty. The nightly recap, Workshop, Sale Barn, House and hunting guide fit a sideways phone | #980 | Built, unit tested and tried in a phone-size browser and with a mouse. Kayo to try on a phone |
+| 22 | [Bakery stations, recipes and display sales](stackacres-kitchen-expansion.md#bakery) | `codex/acres-bakehouse` | Ready for review. Paid shifts, delivery, purchase and recipe carryover checked in local Chromium. |
 
 Keep invitations and public release separate from the playtest.
 

@@ -265,7 +265,8 @@ import {
   withPiece,
   type RestaurantPlacement,
 } from "@/lib/stackacres/restaurant-layout";
-import { BAKED_DISHES, type Venue, MENU_RULES, dishInputs, deliveryPrice, fridgeTotal, isDish, isIngredient, type ShiftId } from "@/lib/stackacres/restaurant-menu";
+import { BAKED_DISHES, takeIngredients, type Venue, MENU_RULES, dishInputs, deliveryPrice, fridgeTotal, isDish, isIngredient, type ShiftId } from "@/lib/stackacres/restaurant-menu";
+import { BAKERY_LOCK_MS, bakeryOrder, bakeryResult, caseSize, type Recipe } from "@/lib/stackacres/bakery";
 import { COOK_MIN_MS, MAX_PRESSES, cookScore } from "@/lib/stackacres/restaurant-cooking";
 import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, orderWage, SERVICE, YOU, advanceTicket, guestSpot, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
 import {
@@ -5008,6 +5009,7 @@ export async function buyStackAcresRestaurant(token: string, now = new Date(), v
     short: `The ${venue} costs ${price.toLocaleString()} Gold.`,
     change: async () => {
       const next = newRestaurant(profile.id, now.getTime() + offset, venue);
+      if (venue === "bakery" && old?.shift.recipes) next.shift.recipes = old.shift.recipes;
       const created = old ? await writeRestaurant(profile.id, old.version, next) : await createRestaurant(profile.id, next);
       if (!created) throw new StackAcresRequestError("The business changed. Try again.", 409);
     },
@@ -5189,6 +5191,20 @@ export async function placeStackAcresRestaurantItem(token: string, input: { id: 
 
 const presentUntil = (state: RestaurantState, farmNow: number) => ({ ...state.shift, presentUntil: farmNow + SERVICE.presentMs });
 
+export async function stockStackAcresDisplay(token: string, { dish, mix }: Recipe, now = new Date()) {
+  const profile = await ensureProfile(token);
+  await changeRestaurant(profile.id, now, (current) => {
+    const { recipes = [], display = [] } = current.shift;
+    const recipe = recipes.find(r => r.dish === dish && r.mix === mix);
+    if (!recipe) throw new StackAcresRequestError("Finish that recipe first.", 409);
+    if (display.length >= caseSize(recipes.length)) throw new StackAcresRequestError("The display case is full.", 409);
+    const fridge = takeIngredients(current.fridge, recipe.dish);
+    if (!fridge) throw new StackAcresRequestError("Stock the fridge for this recipe first.", 409);
+    return { fridge, shift: { ...current.shift, display: [...display, recipe] } };
+  }, "bakery");
+  return view(profile, now);
+}
+
 export async function attendStackAcresRestaurant(token: string, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   await changeRestaurant(profile.id, now, (current, farmNow) => ({ shift: presentUntil(current, farmNow) }), venue, true);
@@ -5203,7 +5219,7 @@ export async function startStackAcresCooking(token: string, input: { ticket: str
     if (!ticket || (ticket.step !== "prep" && ticket.step !== "cook" && ticket.step !== "plate")) throw new StackAcresRequestError("That plate has moved on.", 409);
     if (tickets.some((other) => other.by === YOU)) throw new StackAcresRequestError("Finish the order you have in hand first.", 409);
     if (ticket.by === null && !stationFree(tickets, ticket.step, shiftInput(current).plan)) throw new StackAcresRequestError("Somebody's using that.", 409);
-    const mine = { ...ticket, by: YOU, from: farmNow, until: farmNow + SERVICE.lockMs };
+    const mine = { ...ticket, by: YOU, from: farmNow, until: farmNow + (venue === "bakery" ? BAKERY_LOCK_MS : SERVICE.lockMs) };
     return { shift: { ...presentUntil(current, farmNow), tickets: tickets.map((other) => (other === ticket ? mine : other)) } };
   }, venue, true);
   return view(profile, now);
@@ -5223,10 +5239,24 @@ export async function finishStackAcresCooking(token: string, input: { ticket: st
     if (current.shift.employee && !input.presses.length) {
       return { shift: putDownWork(current, YOU, farmNow) };
     }
-    score = cookScore(step, cookSeed(current.seed, ticket), input.presses.slice(0, MAX_PRESSES), ticket.dish);
-    const done = { ...ticket, scores: { ...ticket.scores, [step]: score } };
+    const done = { ...ticket, scores: { ...ticket.scores } };
+    if (venue === "bakery") {
+      const result = bakeryResult(bakeryOrder(current.seed, ticket, current.shift.recipes?.length), step, input.presses, farmNow - ticket.from);
+      if (!result) throw new StackAcresRequestError("That bake is incomplete. Try the station again.", 400);
+      score = result.score;
+      done.bake = { ...ticket.bake, ...result.bake };
+    } else {
+      score = cookScore(step, cookSeed(current.seed, ticket), input.presses.slice(0, MAX_PRESSES), ticket.dish);
+    }
+    done.scores[step] = score;
+    const shift = presentUntil(current, farmNow);
+    if (venue === "bakery" && step === "plate" && done.bake?.mix !== undefined && done.bake.pull !== undefined) {
+      const mix = done.bake.mix;
+      const recipes = shift.recipes ?? [];
+      if (!recipes.some(r => r.dish === done.dish && r.mix === mix)) shift.recipes = [...recipes, { dish: done.dish, mix }];
+    }
     advanceTicket(done, farmNow);
-    return { shift: { ...presentUntil(current, farmNow), tickets: current.shift.tickets.map((other) => (other === ticket ? done : other)) } };
+    return { shift: { ...shift, tickets: current.shift.tickets.map((other) => (other === ticket ? done : other)) } };
   }, venue, true);
   return { ...(await view(profile, now)), cooked: { score } };
 }

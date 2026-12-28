@@ -1942,6 +1942,7 @@ describe("the currency wall", () => {
       "restaurant-collect",
       "restaurant-cook",
       "restaurant-dish-up",
+      "restaurant-display",
       "restaurant-drop",
       "restaurant-fire",
       "restaurant-furnish",

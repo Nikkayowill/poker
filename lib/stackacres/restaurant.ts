@@ -84,6 +84,8 @@ export function restaurantStatus(state: Pick<RestaurantState, "layout" | "menu" 
   const missing = missingToOpen(restaurantPlan(state.layout, state.shift.venue));
   if (missing.length > 0) return { title: "Closed", fix: `Put out ${missing.join(", ")} to open.` };
   if (state.menu[next].length === 0) return { title, fix: `There's nothing on the ${label.toLowerCase()} menu.` };
+  const ready = state.shift.display?.filter(({dish}) => state.menu[next].includes(dish)).length;
+  if (ready) return { title: `${title} · ${ready} in case`, fix: null };
   if (!state.menu[next].some((dish) => platesLeft(state.fridge, dish) > 0)) return { title, fix: `The fridge can't make anything on the ${label.toLowerCase()} menu.` };
   if (!state.staff.some((hire) => hire.role === "cook")) return { title, fix: "There's no cook. Work the kitchen yourself or hire one." };
   return { title, fix: null };

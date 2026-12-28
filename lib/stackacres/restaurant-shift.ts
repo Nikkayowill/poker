@@ -7,6 +7,7 @@ import { hashString, mulberry32 } from "@/lib/seeded-random";
 import { STORE_SHOPPERS, storePerson } from "@/lib/stackacres-td/store-cast";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS } from "./clock";
 import { hourlyWage, workRate } from "./grocery-crew";
+import type { Bake, Recipe } from "./bakery";
 import type { CookStep } from "./restaurant-cooking";
 import { MAX_SEATS, missingToOpen, type RestaurantPlan } from "./restaurant-layout";
 import { dishPrice, platesLeft, takeIngredients, type DishId, type Fridge, type RestaurantMenu, type ShiftId, type Venue } from "./restaurant-menu";
@@ -91,6 +92,7 @@ export interface Ticket {
   until: number | null;
   orderedAt: number;
   scores: Partial<Record<CookStep, number>>;
+  bake?: Bake;
 }
 
 export function plateToPickUp(tickets: readonly Ticket[]): Ticket | undefined {
@@ -112,6 +114,8 @@ interface WaitingGuest {
 
 export interface Shift {
   venue?: Venue;
+  recipes?: Recipe[];
+  display?: Recipe[];
   employee?: { day: number; orders: number };
   at: number;
   presentUntil: number;
@@ -298,6 +302,7 @@ class Run {
   private tickets: Ticket[];
   private fridge: Fridge;
   private readonly till: ShiftTill;
+  private readonly display: Recipe[];
   private served: number;
   private lost: number;
   private busyUntil: number;
@@ -307,6 +312,7 @@ class Run {
     this.tickets = was.shift.tickets.map((ticket) => ({ ...ticket, scores: { ...ticket.scores } }));
     this.fridge = was.fridge;
     this.till = { ...was.till };
+    this.display = [...(was.shift.display ?? [])];
     this.served = was.shift.served;
     this.lost = was.shift.lost;
     this.busyUntil = was.shift.busyUntil;
@@ -314,7 +320,7 @@ class Run {
 
   done(at: number): ShiftState {
     return {
-      shift: { ...this.was.shift, at, waiting: this.waiting, tickets: this.tickets, busyUntil: this.busyUntil, served: this.served, lost: this.lost },
+      shift: { ...this.was.shift, ...(this.was.shift.display && { display: this.display }), at, waiting: this.waiting, tickets: this.tickets, busyUntil: this.busyUntil, served: this.served, lost: this.lost },
       fridge: this.fridge,
       till: this.till,
     };
@@ -356,10 +362,22 @@ class Run {
     this.waiting = [];
   }
 
+  // Case stock has already consumed ingredients. One sale replaces one pickup order.
+  private sellFromCase(arrival: Arrival): boolean {
+    if (!this.display.length || this.was.shift.venue !== "bakery") return false;
+    const i = this.display.findIndex(({ dish }) => this.input.menu[arrival.shift].includes(dish));
+    if (i < 0) return false;
+    const [sold] = this.display.splice(i, 1);
+    this.till.takings += dishPrice(sold.dish);
+    this.served += 1;
+    return true;
+  }
+
   away(from: number, to: number): void {
     const { perHour } = crewPace(this.input);
     const each = perHour > 0 ? STACKACRES_HOUR_MS / perHour : Infinity;
     for (const guest of this.arrivals(from, to)) {
+      if (this.display.length && Number(guest.id.split("-").at(-1)) % 4 !== 3 && this.sellFromCase(guest)) continue;
       const dish = each === Infinity || this.busyUntil - guest.at > SERVICE.doorPatience ? null : pickDish(this.input.menu[guest.shift], this.fridge, guest.taste);
       const left = dish && takeIngredients(this.fridge, dish);
       if (!dish || !left) {
@@ -411,6 +429,10 @@ class Run {
   private order(guest: WaitingGuest, t: number): void {
     const day = Number(guest.id.slice(0, guest.id.indexOf("-")));
     const arrival = arrivalsOn(this.input.seed, day, this.input.plan.seats.length, this.was.shift.venue).find((other) => other.id === guest.id);
+    if (arrival && this.display.length && this.input.plan.seats.some(s => s.id === guest.seat && s.pickup) && this.sellFromCase(arrival)) {
+      this.waiting = this.waiting.filter(other => other !== guest);
+      return;
+    }
     const dish = arrival ? pickDish(this.input.menu[arrival.shift], this.fridge, arrival.taste) : null;
     const left = dish && takeIngredients(this.fridge, dish);
     if (!dish || !left || guest.seat === null) return this.leave(guest);

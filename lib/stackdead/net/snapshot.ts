@@ -118,6 +118,9 @@ export function snapshotDecoder(farm: Arena): (body: unknown, events: readonly u
     const body = raw as SnapshotBody;
     if (!body || !body.rest || !body.wave || !Array.isArray(body.enemies) || !Array.isArray(body.projectiles) || !Array.isArray(body.grenades) || !Array.isArray(body.spits)) fail("shape");
     if (!Array.isArray(body.rest.players) || body.rest.players.length === 0 || !body.rest.players.every((p) => isVec(p.pos))) fail("players");
+    // The frame loop reads these every frame, so a hole in one would stop the guest's game.
+    if (!body.rest.players.every((p) => Array.isArray(p.weaponIds) && Array.isArray(p.ammo))) fail("player guns");
+    if (![...body.grenades, ...body.spits].every((thrown) => isVec(thrown?.pos))) fail("thrown");
     const wanted = body.chapter === 2 ? TOWN_ARENA : farm;
     const key = (body.rest.doorsOpen ?? []).join("|");
     if (wanted !== arena || key !== doorKey) {

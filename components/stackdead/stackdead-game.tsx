@@ -207,11 +207,14 @@ export function StackDeadGame() {
     stopRun(true);
   };
 
-  const backToMenu = () => {
-    const play = netRef.current;
+  const forgetParty = () => {
     netRef.current = null;
-    leaveRoom(play);
     setNet(null);
+  };
+
+  const backToMenu = () => {
+    leaveRoom(netRef.current);
+    forgetParty();
     setLost("");
     stopRun(false);
   };
@@ -285,7 +288,7 @@ export function StackDeadGame() {
       )}
 
       {touch !== null && !begun && lobby && (
-        <PartyScreen key={net?.room ?? "new"} initialCode={inviteCode} onGesture={goFullscreen} onBack={() => setLobby(false)} onStart={startTogether} resume={net} />
+        <PartyScreen initialCode={inviteCode} onGesture={goFullscreen} onBack={() => setLobby(false)} onStart={startTogether} onLeft={forgetParty} resume={net} />
       )}
 
       {begun && ended && net && !lost && (

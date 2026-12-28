@@ -432,8 +432,14 @@ export class StackDeadScene extends Phaser.Scene implements SceneShared {
         if (this.party?.confirmsGuess()) continue;
         shotFired(this.controls.trigger);
       }
-      react(this, event);
-      this.soundFeed.hearFrom(this.playerOf(event), event);
+      try {
+        react(this, event);
+        this.soundFeed.hearFrom(this.playerOf(event), event);
+      } catch (error) {
+        // In a party the event came off a public channel, and throwing here would stop the frame loop for good.
+        if (!this.net) throw error;
+        console.warn("StackDead: could not show a party event", event.type, error);
+      }
     }
     if (this.lastStatus === "playing" && this.sim.status !== "playing") {
       this.diedAt = this.time.now;

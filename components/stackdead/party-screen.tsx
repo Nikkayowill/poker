@@ -71,9 +71,11 @@ interface Props {
   onBack: () => void;
   onStart: (play: NetPlay) => void;
   resume?: NetPlay | null;
+  /** The party was left or lost, so a resumed one must not be used again. */
+  onLeft: () => void;
 }
 
-export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = null }: Props) {
+export function PartyScreen({ initialCode, onGesture, onBack, onStart, onLeft, resume = null }: Props) {
   const [stage, setStage] = useState<Stage>(resume ? (resume.role.kind === "host" ? "hosting" : "joining") : "choose");
   const [code, setCode] = useState(initialCode ?? "");
   const [room, setRoom] = useState<string | null>(resume?.room ?? null);
@@ -114,6 +116,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
     guestRef.current?.leave();
     hostRef.current = null;
     guestRef.current = null;
+    onLeft();
     setRoster([]);
     setRoom(null);
     setStage("choose");

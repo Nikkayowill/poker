@@ -51,6 +51,9 @@ export class PartyLink {
       if (this.incoming.length > 8) this.incoming.shift();
     });
     this.scene.whenGone(off);
+    // Frames stop behind the rotate screen and in a hidden tab, and a host drops a guest it stops hearing.
+    const beat = window.setInterval(() => net.role.kind === "guest" && net.role.guest.tick(), 500);
+    this.scene.whenGone(() => window.clearInterval(beat));
   }
 
   play(frame: number): void {

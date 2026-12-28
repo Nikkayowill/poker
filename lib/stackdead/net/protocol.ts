@@ -14,6 +14,8 @@ export const SNAPSHOT_HZ = 15;
 export const INPUT_HZ = 15;
 export const INPUT_KEEPALIVE_MS = 500;
 export const HOST_SILENCE_MS = 6000;
+/** A host sends one snapshot at the start, then nothing until its game has loaded, which a slow phone takes a while over. */
+export const HOST_LOADING_MS = 30_000;
 export const GUEST_SILENCE_MS = 3000;
 
 export const MAIN_TOPIC = "main";

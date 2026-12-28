@@ -1,7 +1,7 @@
 import { ARENA } from "../content";
 import { NO_INPUT } from "../sim";
 import type { Arena, PlayerInput, SimState } from "../types";
-import { cleanName, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, isNewer, keepPresses, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, releasePresses, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
+import { cleanName, HOST_LOADING_MS, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, isNewer, keepPresses, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, releasePresses, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
 import { snapshotDecoder } from "./snapshot";
 import type { NetTransport } from "./transport";
 
@@ -62,6 +62,8 @@ export function createGuest(options: GuestOptions): GuestSession {
   let seed: number | null = null;
   let state: SimState | null = null;
   let lastTick = 0;
+  /** Snapshots seen this run. Until the second one, the host may still be loading. */
+  let snapshots = 0;
   let lastHeardHost = now();
   let lastHello = 0;
   let seq = 0;
@@ -120,6 +122,7 @@ export function createGuest(options: GuestOptions): GuestSession {
           status = "lobby";
           playerId = null;
           state = null;
+          snapshots = 0;
           lastSent = null;
           wanted = NO_INPUT;
         }
@@ -137,6 +140,7 @@ export function createGuest(options: GuestOptions): GuestSession {
         if (status === "ended" && message.seed !== seed) {
           state = null;
           lastTick = 0;
+          snapshots = 0;
           lastSent = null;
           wanted = NO_INPUT;
           status = "lobby";
@@ -155,6 +159,7 @@ export function createGuest(options: GuestOptions): GuestSession {
           return;
         }
         lastTick = message.n;
+        snapshots += 1;
         state = decoded;
         if (decoded.status !== "playing") status = "ended";
         for (const handler of stateHandlers) handler(decoded);
@@ -236,7 +241,8 @@ export function createGuest(options: GuestOptions): GuestSession {
       const time = now();
       if ((status === "lobby" || status === "ended") && time - lastHello >= HELLO_EVERY_MS * 2) hello();
       if (status === "playing") sendInput(false);
-      if ((status === "lobby" || status === "playing" || status === "ended") && time - lastHeardHost > HOST_SILENCE_MS) close("host-silent");
+      const patience = status === "playing" && snapshots < 2 ? HOST_LOADING_MS : HOST_SILENCE_MS;
+      if ((status === "lobby" || status === "playing" || status === "ended") && time - lastHeardHost > patience) close("host-silent");
     },
     onState(handler) {
       stateHandlers.add(handler);

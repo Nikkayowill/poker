@@ -7,7 +7,7 @@ import { createGuest, type GuestSession } from "./client";
 import { createHost, type HostSession } from "./host";
 import type { NetTransport } from "./transport";
 import { createMemoryHub } from "./memory-transport";
-import { GUEST_SILENCE_MS, HOST_SILENCE_MS, inputTopic, MAIN_TOPIC, parseGuestMessage, parseHostMessage, parseInputMessage, sanitizeInput } from "./protocol";
+import { GUEST_SILENCE_MS, HOST_LOADING_MS, HOST_SILENCE_MS, inputTopic, MAIN_TOPIC, parseGuestMessage, parseHostMessage, parseInputMessage, sanitizeInput } from "./protocol";
 import { inviteUrl, makeRoomCode, parseRoomCode, roomCodeFromSearch } from "./room";
 import { encodeEvents, encodeSnapshot, snapshotDecoder } from "./snapshot";
 
@@ -210,6 +210,8 @@ describe("snapshots", () => {
     const body = encodeSnapshot(state);
     expect(decode({ ...body, wave: { ...body.wave, left: 1e12 } }, []).wave.queue.length).toBeLessThanOrEqual(5000);
     expect(decode(body, [null, 7, { type: "nuke", pos: { x: 0, y: 0 } }]).events).toHaveLength(1);
+    expect(() => decode({ ...body, grenades: [null] }, [])).toThrow();
+    expect(() => decode({ ...body, rest: { ...body.rest, players: [{ pos: { x: 0, y: 0 } }] } }, [])).toThrow();
     expect(() => decode({ ...body, enemies: [[1, "dragon", 0, 0, 0, 1, 1, 0, 0, 0, 0]] }, [])).toThrow();
   });
 
@@ -438,6 +440,17 @@ describe("a run", () => {
     r.clock.ms += HOST_SILENCE_MS + 500;
     r.guests[0].tick();
     expect(r.guests[0].status).toBe("closed");
+    expect(r.guests[0].closeReason).toBe("host-silent");
+  });
+
+  it("waits longer for a host whose game is still loading", async () => {
+    const r = await room(1);
+    r.host.start();
+    r.clock.ms += HOST_SILENCE_MS + 500;
+    r.guests[0].tick();
+    expect(r.guests[0].status).toBe("playing");
+    r.clock.ms += HOST_LOADING_MS;
+    r.guests[0].tick();
     expect(r.guests[0].closeReason).toBe("host-silent");
   });
 

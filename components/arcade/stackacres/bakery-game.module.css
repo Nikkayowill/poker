@@ -205,6 +205,55 @@
   .line svg { display: none; }
   .line small { font-size: 10px; }
 }
+.desk {
+  grid-template-columns: repeat(auto-fit, minmax(min(265px, 100%), 1fr));
+}
+.desk .till { align-content: start; gap: 5px; }
+.desk .amount { width: 100%; flex-wrap: wrap; }
+.desk .amount button { margin: 0 0 0 auto; min-height: 44px; padding: 0 8px 2px; font-size: 14px; }
+.desk .stockActions button { justify-content: center; flex: 1 1 auto; }
+@media (max-width: 700px) {
+  .desk .stockActions button { font-size: 13px; padding-inline: 4px; }
+}
+.desk .case { background: #fff2cf; border-color: #b4693f; }
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 4px;
+  padding: 4px 4px 0;
+  border-bottom: 5px solid #a45734;
+  background: #f5d7a5;
+  box-shadow: inset 0 3px #dcac70;
+}
+.shelf > span {
+  display: grid;
+  place-items: end center;
+  min-height: 40px;
+  padding-bottom: 3px;
+  background: #fffbeb;
+  border-radius: 10px 10px 0 0;
+}
+.shelf > span:empty { background: #ffedc5; border: 2px dashed #d29c68; border-bottom: none; }
+.fridge, .desk .case button { display: flex; align-items: center; gap: 6px; }
+.fridge {
+  flex-wrap: wrap;
+  margin: 9px 0;
+  padding-top: 7px;
+  border-top: 2px dashed #ddab7c;
+  font-size: 14px;
+}
+.fridge span { color: #186254; font-weight: 700; }
+.sales {
+  width: 100%;
+  margin: 0 0 4px;
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+}
+.sales div { display: flex; justify-content: space-between; gap: 8px; }
+.sales div:nth-last-child(2) { border-top: 1px dashed #b4693f; margin-top: 4px; padding-top: 4px; font-weight: 700; }
+.sales dd { margin: 0; text-align: right; }
 .book {
   grid-column: 1/-1;
   font: 700 15px/1.35 var(--sa-font);
@@ -225,6 +274,13 @@
 .book [data-earned=true] { color: #186254; }
 .book .page { padding: 8px 0; border-top: 2px dashed #ddab7c; margin-top: 6px; }
 .page strong { min-width: 100px; }
+.book .comparison {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 14px;
+  color: #186254;
+  font-variant-numeric: tabular-nums;
+}
 .page button {
   flex: 1; font: inherit; display: flex; align-items: center; flex-direction: column; padding: 4px;
   background: #fffcf1; border: 2px solid #d5ae7b; color: #825a45; border-radius: 10px;

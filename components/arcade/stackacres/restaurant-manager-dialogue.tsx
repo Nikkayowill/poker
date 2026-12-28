@@ -8,6 +8,7 @@ interface RestaurantManagerDialogueProps {
   line: string;
   approved: boolean;
   employee: boolean;
+  bakeryOwner: boolean;
   /** Set while the owner has something to sort out before the room can open. */
   fixLabel: string | null;
   onFix: () => void;
@@ -16,8 +17,11 @@ interface RestaurantManagerDialogueProps {
   onClose: () => void;
 }
 
-export function RestaurantManagerDialogue({ line, approved, employee, fixLabel, onFix, onShift, onDesk, onClose }: RestaurantManagerDialogueProps) {
+export function RestaurantManagerDialogue({ line, approved, employee, bakeryOwner, fixLabel, onFix, onShift, onDesk, onClose }: RestaurantManagerDialogueProps) {
   const first = useRef<HTMLButtonElement | null>(null);
+  const desk = <button type="button" className="sa-story-dialogue-no" onClick={onDesk}>
+    {employee ? "Shift board" : bakeryOwner ? "Check the till" : "Open the desk"}
+  </button>;
 
   useEffect(() => {
     const timer = window.setTimeout(() => first.current?.focus({ preventScroll: true }), 0);
@@ -40,18 +44,19 @@ export function RestaurantManagerDialogue({ line, approved, employee, fixLabel, 
         {fixLabel ? (
           <>
             <button type="button" className="sa-story-dialogue-yes" ref={first} onClick={onFix}>{fixLabel}</button>
+            {bakeryOwner && desk}
             <button type="button" className="sa-story-dialogue-no" onClick={onClose}>I&apos;ll look around</button>
           </>
         ) : !approved ? (
           <>
             <button type="button" className="sa-story-dialogue-yes" ref={first} onClick={onShift}>Work a shift</button>
-            <button type="button" className="sa-story-dialogue-no" onClick={onDesk}>Open the desk</button>
+            {desk}
             <button type="button" className="sa-story-dialogue-no" onClick={onClose}>I&apos;ll look around</button>
           </>
         ) : (
           <>
             <button type="button" className="sa-story-dialogue-yes" ref={first} onClick={onClose}>I&apos;ll get to work</button>
-            <button type="button" className="sa-story-dialogue-no" onClick={onDesk}>{employee ? "Shift board" : "Open the desk"}</button>
+            {desk}
           </>
         )}
       </div>

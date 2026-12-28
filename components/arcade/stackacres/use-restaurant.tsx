@@ -357,6 +357,7 @@ export function useRestaurant({
             line={managerLine}
             approved={managerApproved}
             employee={employee}
+            bakeryOwner={venue === "bakery" && !employee}
             fixLabel={managerFixLabel(managerContext)}
             onFix={() => {
               const { where } = managerContext.status;
@@ -381,7 +382,7 @@ export function useRestaurant({
           state={live}
           now={now}
           tab={desk.tab}
-          onTab={(tab) => setDesk({ tab, focus: null })}
+          onTab={(tab, focus = null) => setDesk({ tab, focus })}
           focus={desk.focus}
           gold={gold}
           unlimitedGold={unlimitedGold}

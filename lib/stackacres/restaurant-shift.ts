@@ -116,6 +116,8 @@ export interface Shift {
   venue?: Venue;
   recipes?: Recipe[];
   display?: Recipe[];
+  /** Prepared pickups in this till. Older tills with unattributed sales stay unsplit until collection. */
+  caseSales?: { count: number; takings: number };
   regulars?: BakeryVisit[];
   employee?: { day: number; orders: number };
   at: number;
@@ -304,6 +306,7 @@ class Run {
   private fridge: Fridge;
   private readonly till: ShiftTill;
   private readonly display: Recipe[];
+  private readonly caseSales: Shift["caseSales"];
   private served: number;
   private lost: number;
   private busyUntil: number;
@@ -314,6 +317,10 @@ class Run {
     this.fridge = was.fridge;
     this.till = { ...was.till };
     this.display = [...(was.shift.display ?? [])];
+    if (was.shift.venue === "bakery") {
+      if (was.shift.caseSales) this.caseSales = { ...was.shift.caseSales };
+      else if (!was.shift.served && !was.till.takings) this.caseSales = { count: 0, takings: 0 };
+    }
     this.served = was.shift.served;
     this.lost = was.shift.lost;
     this.busyUntil = was.shift.busyUntil;
@@ -321,7 +328,12 @@ class Run {
 
   done(at: number): ShiftState {
     return {
-      shift: { ...this.was.shift, ...(this.was.shift.display && { display: this.display }), at, waiting: this.waiting, tickets: this.tickets, busyUntil: this.busyUntil, served: this.served, lost: this.lost },
+      shift: {
+        ...this.was.shift,
+        ...(this.was.shift.display && { display: this.display }),
+        ...(this.caseSales && { caseSales: this.caseSales }),
+        at, waiting: this.waiting, tickets: this.tickets, busyUntil: this.busyUntil, served: this.served, lost: this.lost,
+      },
       fridge: this.fridge,
       till: this.till,
     };
@@ -369,7 +381,12 @@ class Run {
     const i = this.display.findIndex(({ dish }) => this.input.menu[arrival.shift].includes(dish));
     if (i < 0) return false;
     const [sold] = this.display.splice(i, 1);
-    this.till.takings += dishPrice(sold.dish);
+    const price = dishPrice(sold.dish);
+    this.till.takings += price;
+    if (this.caseSales) {
+      this.caseSales.count += 1;
+      this.caseSales.takings += price;
+    }
     this.served += 1;
     return true;
   }

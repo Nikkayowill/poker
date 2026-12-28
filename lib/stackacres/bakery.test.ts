@@ -3,7 +3,7 @@ import { STORE_SHOPPERS } from "@/lib/stackacres-td/store-cast";
 import { bakeryOrder, bakeryResult, caseSize, pourTime, recordBakeryVisit } from "./bakery";
 import { bakeryReaction, mixPrompt } from "./bakery-dialogue";
 import { STACKACRES_HOUR_MS } from "./clock";
-import { newRestaurant, settleRestaurant } from "./restaurant";
+import { newRestaurant, restaurantTillPay, settleRestaurant } from "./restaurant";
 import { BAKED_DISHES, dishPrice } from "./restaurant-menu";
 
 describe("bakery orders", () => {
@@ -62,10 +62,38 @@ describe("bakery orders", () => {
     expect(morning.shift.display).toEqual([{ dish: "cake", mix: 1 }]);
     expect(state.shift.display).toHaveLength(2);
     expect(morning.till.takings).toBe(dishPrice("bread"));
+    expect(morning.shift.caseSales).toEqual({ count: 1, takings: dishPrice("bread") });
     const evening = settleRestaurant(morning, 18 * STACKACRES_HOUR_MS);
     expect(evening.shift.display).toEqual([]);
     expect(evening.shift.served).toBe(2);
     expect(evening.till.takings).toBe(dishPrice("bread") + dishPrice("cake"));
+    expect(evening.shift.caseSales).toEqual({ count: 2, takings: evening.till.takings });
+    expect(morning.shift.caseSales?.count).toBe(1);
+  });
+
+  it("keeps a cook's bread and wages separate from prepared pickups", () => {
+    const state = newRestaurant("staffed", 0, "bakery");
+    state.staff = [{ name: "omar", role: "cook" }];
+    state.shift.display = [{ dish: "bread", mix: 1 }];
+    state.fridge.flour = 2;
+    const after = settleRestaurant(state, 11 * STACKACRES_HOUR_MS);
+    expect(after.shift.served).toBe(3);
+    expect(after.shift.caseSales).toEqual({ count: 1, takings: dishPrice("bread") });
+    expect(after.fridge).toEqual({});
+    expect(after.till.takings).toBeGreaterThanOrEqual(3 * dishPrice("bread"));
+    expect(after.till.wages).toBeGreaterThan(0);
+    expect(restaurantTillPay(after.till)).toBe(after.till.takings - Math.ceil(after.till.wages));
+  });
+
+  it("never infers the source of earlier sales in a legacy till", () => {
+    const state = newRestaurant("legacy", 0, "bakery");
+    delete state.shift.caseSales;
+    state.shift.served = 1;
+    state.till.takings = 45;
+    state.shift.display = [{ dish: "bread", mix: 0 }];
+    const after = settleRestaurant(state, 11 * STACKACRES_HOUR_MS);
+    expect(after.till.takings).toBe(45 + dishPrice("bread"));
+    expect(after.shift.caseSales).toBeUndefined();
   });
 });
 

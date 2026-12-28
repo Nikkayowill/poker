@@ -500,6 +500,8 @@ interface TopdownCallbacks {
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
   onOldCoopTap: (at: TapPoint) => void;
+  /** The spot of an animal that ran off in the night. */
+  onAwaySpotTap: (unitId: string) => void;
   /** Something bit, on this cast. */
   onDockTap: (at: TapPoint, cast: CastOut) => void;
   /** The float is in the water and nothing has bitten yet. */
@@ -656,6 +658,7 @@ export class TopdownScene extends Phaser.Scene {
   private drawnBedsArea: string | null = null;
   private wetTiles = new Set<string>();
   private unitNodes = new Map<string, UnitNode>();
+  private awaySpots = new Map<string, { mark: Phaser.GameObjects.Image; at: Point }>();
   private unitTiles = new Map<string, string>();
   private tileOfUnit = new Map<string, { tx: number; ty: number }>();
   private occupiedTiles = new Set<string>();
@@ -1427,6 +1430,7 @@ export class TopdownScene extends Phaser.Scene {
     this.wind.clear();
     this.people.clear();
     this.livestock.clear();
+    this.awaySpots.clear();
     // Walking out of the woods is the end of the hunt. Its drawings went with the area's.
     if (this.hunt) {
       this.hunt = null;
@@ -1983,17 +1987,18 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
+  private herdSpot(unit: StackAcresSceneUnit): Point | null {
+    if (unit.mapTx == null || unit.mapTy == null) return null;
+    const { tile } = this.area;
+    if (this.areaName === "homestead" && unit.mapTx < FAR_FIELD_MAP_X) return { x: unit.mapTx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
+    if (this.areaName !== "empire" || unit.mapTx < FAR_FIELD_MAP_X) return null;
+    return { x: (unit.mapTx - FAR_FIELD_MAP_X) * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
+  }
+
   private unitPlacement(unit: StackAcresSceneUnit): { x: number; y: number } | null {
     if (unit.housedIn) return null;
     if (isHerdStock(unit.stock)) {
-      if (unit.mapTx == null || unit.mapTy == null || unit.away) return null;
-      const { tile } = this.area;
-      if (this.areaName === "homestead") return { x: unit.mapTx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
-      if (this.areaName === "empire" && unit.mapTx >= FAR_FIELD_MAP_X) {
-        const tx = unit.mapTx - FAR_FIELD_MAP_X;
-        return { x: tx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
-      }
-      return null;
+      return unit.away ? null : this.herdSpot(unit);
     }
     const zone = stockZone(unit.stock);
     if (zone === "farmstead") {
@@ -2259,6 +2264,38 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.livestock.keepOwned(seen);
     this.applySoilMoisture();
+    this.drawAwaySpots();
+  }
+
+  /** A bubble over the square an animal ran off from, so the player knows where to put the fence. */
+  private drawAwaySpots(): void {
+    const gone = new Map<string, Point>();
+    for (const unit of this.units) {
+      const at = unit.away ? this.herdSpot(unit) : null;
+      if (at) gone.set(unit.id, at);
+    }
+    for (const [id, spot] of this.awaySpots) {
+      const at = gone.get(id);
+      if (at && at.x === spot.at.x && at.y === spot.at.y && spot.mark.active) {
+        gone.delete(id);
+        continue;
+      }
+      spot.mark.destroy();
+      this.awaySpots.delete(id);
+    }
+    for (const [id, at] of gone) {
+      const mark = this.keep(this.add.image(at.x, at.y - 2, "common", "emote_question").setOrigin(0.5, 1).setDepth(at.y));
+      this.awaySpots.set(id, { mark, at });
+    }
+    this.frontDirty = true;
+  }
+
+  private awaySpotAt(map: Point): Target | null {
+    for (const [id, { at }] of this.awaySpots) {
+      if (Math.abs(map.x - at.x) > SOIL_TILE / 2 || map.y > at.y + 2 || map.y < at.y - 24) continue;
+      return { kind: "tag", tag: `away:${id}`, anchor: at, face: at };
+    }
+    return null;
   }
 
   private onPointerDown = (event: PointerEvent): void => {
@@ -2927,6 +2964,8 @@ export class TopdownScene extends Phaser.Scene {
       if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth);
     }
     if (this.rayLetter?.active && hitImage(this.rayLetter, 4)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
+    const awaySpot = this.awaySpotAt(map);
+    if (awaySpot) return awaySpot;
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
@@ -3586,6 +3625,8 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onWorkshopTap();
       case "well":
         return cb.onWellTap(at);
+      case "away":
+        return cb.onAwaySpotTap(detail ?? "");
       case "old-coop":
         return cb.onOldCoopTap(at);
       case "dock":

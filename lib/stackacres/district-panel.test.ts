@@ -115,6 +115,16 @@ describe("buyOptionsForZone", () => {
     expect(stocked.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry.");
   });
 
+  it("counts the Bigger Barn's room, and says how long animals go between meals with it", () => {
+    const units = Array.from({ length: 3 }, (_, i) => unit({ id: `h${i}`, stock: "hen" }));
+    const [without] = buyOptionsForZone("henhaven", { units, gold: 100_000, capacity: {} });
+    const [withBarn] = buyOptionsForZone("henhaven", { units, gold: 100_000, capacity: {}, hasBarn: true });
+    expect([without.cap, without.seedReason]).toEqual([3, "No room for another"]);
+    expect([withBarn.cap, withBarn.seedReason]).toEqual([5, null]);
+    expect(without.eats).toContain("every 8 minutes");
+    expect(withBarn.eats).toContain("every 12 minutes");
+  });
+
   it("a purchased extra slot raises the cap and clears atCap", () => {
     const units = [unit({ id: "a" }), unit({ id: "b" }), unit({ id: "c" })];
     const [hen] = buyOptionsForZone("henhaven", { units, gold: 1000, capacity: { hen: 1 } });

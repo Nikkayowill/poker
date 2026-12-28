@@ -255,6 +255,7 @@ export function interactWordForTag(tag: string): string | null {
       return "Sleep";
     case "mirror":
     case "old-coop":
+    case "away":
       return "Look";
     case "thicket":
       return "Search";

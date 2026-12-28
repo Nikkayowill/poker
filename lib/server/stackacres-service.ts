@@ -14,7 +14,6 @@ import {
   STACKACRES_MAX_EXTRA_CAP,
   STACKACRES_MUCK_CHANCE,
   STACKACRES_SEED_BAGS_PER_PURCHASE,
-  capFor,
   stackacresCapacityMaterials,
   stackacresCapacityPrice,
   isLivestock,
@@ -63,7 +62,7 @@ import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   applyCare,
   barnComfort,
-  BARN_CAPACITY_BONUS,
+  animalRoom,
   CARE_BONUS_CAP,
   CARE_GIFT_LADDER,
   careGiftFor,
@@ -1894,8 +1893,7 @@ async function capacityFor(profileId: string, stock: StackAcresStock): Promise<n
   ]);
   // Must agree with `homestead_units_enforce_stock_shape`, the real guard: Barn slots sit outside
   // STACKACRES_MAX_EXTRA_CAP.
-  const barnSlots = machines.some((machine) => machine.kind === "barn") ? BARN_CAPACITY_BONUS : 0;
-  return capFor(capacity[stock] ?? 0) + barnSlots;
+  return animalRoom(capacity[stock] ?? 0, machines.some((machine) => machine.kind === "barn"));
 }
 
 // --- Land ---

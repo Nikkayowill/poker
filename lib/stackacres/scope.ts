@@ -10,7 +10,9 @@ const STACKACRES_ACTIVE_LIVESTOCK: readonly StackAcresLivestock[] = ["hen", "pig
 export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "eggs",
   "milk",
+  "wool",
   "wheat",
+  "corn",
   "flour",
   "cake",
   "bread",
@@ -36,7 +38,7 @@ export const STACKACRES_WORKSHOP_SHELF_ITEMS: readonly MachineItemId[] = [
   "cured_pelt",
 ];
 
-const STACKACRES_ACTIVE_MACHINES: readonly MachineKind[] = ["mill", "dairy", "oven", "stew_pot", "counter", "feed_silo"];
+const STACKACRES_ACTIVE_MACHINES: readonly MachineKind[] = ["mill", "dairy", "loom", "oven", "stew_pot", "counter", "feed_silo", "barn"];
 
 export function isActiveStock(stock: StackAcresStock): boolean {
   if (isStackAcresCrop(stock)) return true;

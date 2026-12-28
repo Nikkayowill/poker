@@ -287,6 +287,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onWorkshopTap: () => p().onWorkshopTap(),
           onWellTap: (at) => p().onWellTap(at),
           onOldCoopTap: (at) => p().onOldCoopTap(at),
+          onAwaySpotTap: (unitId) => p().onAwaySpotTap(unitId),
           onDockTap: (at, cast) => p().onDockTap(at, cast),
           onCastOut: (cast) => {
             p().onCastOut(cast);

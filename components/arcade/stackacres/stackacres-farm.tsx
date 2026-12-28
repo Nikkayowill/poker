@@ -366,6 +366,9 @@ import { comboLabel, nextCombo, type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
 import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
+import { rentalsReturnedLine, stackacresStockNoun } from "@/lib/stackacres/catalogue";
+import { herdAwayLine } from "@/lib/stackacres/herd-risk";
+import { unitName } from "@/lib/stackacres/barn";
 import { marketQuote, npcLine } from "@/lib/stackacres/regional-supply";
 import { calendar, outdoorDays, plantingWindow, regions } from "@/lib/stackacres/regional";
 import { inSeason, seedSellerLine } from "@/lib/stackacres/seed-seller";
@@ -2031,12 +2034,11 @@ function StackAcresFarmScreen({
             const bonus = harvest.critBonus.reduce((sum, line) => sum + line.quantity, 0);
             world.current?.celebrateCrit(single, total > bonus ? total / (total - bonus) : 1 + bonus);
           }
-          if (harvest.careBonus > 0) {
-            setLastCollect({
-              text: `Well cared for: +${harvest.careBonus} produce`,
-              nonce: Date.now(),
-            });
-          }
+          const taken = body.action === "collect" ? new Set(body.unitIds ?? []) : null;
+          const returned = taken ? guessedFrom.units.filter((unit) => taken.has(unit.id) && isLivestock(unit.stock) && !unit.permanent) : [];
+          const goodbye = rentalsReturnedLine(returned.map((unit) => unit.stock));
+          const cared = harvest.careBonus > 0 ? `Well cared for: +${harvest.careBonus} produce` : null;
+          if (cared || goodbye) setLastCollect({ text: [cared, goodbye].filter(Boolean).join(". "), nonce: Date.now() });
           if (body.action === "replant" && data.replanted === false) {
             setError(data.replantError ?? "Harvested, but the bed needs replanting.");
           }
@@ -3029,6 +3031,31 @@ function StackAcresFarmScreen({
     setRayLine({ text: `That old coop's had its day. ${henHomeMissing(empire.buildings, fences) ?? "Your hens are better off in the new one."}`, mood: "happy", nonce: Date.now() });
   }, [empire.buildings, fences]);
 
+  const onWorldAwaySpotTap = useCallback((unitId: string) => {
+    const unit = liveUnits.find((each) => each.id === unitId);
+    if (unit?.away) setRayLine({ text: herdAwayLine(`Your ${stackacresStockNoun(unit.stock, 1)} ${unitName(unit)}`, unit.away, serverNow()), mood: "neutral", nonce: Date.now() });
+  }, [liveUnits]);
+  const tellAwayRef = useRef(onWorldAwaySpotTap);
+  useEffect(() => {
+    tellAwayRef.current = onWorldAwaySpotTap;
+  }, [onWorldAwaySpotTap]);
+
+  // Ray says it once, the first time the player is out on the farm with an animal missing.
+  const toldAway = useRef(new Set<string>());
+  const outside = (onHomesteadMap || onEmpireMap) && front !== null;
+  const goneIds = liveUnits.filter((unit) => unit.away).map((unit) => unit.id).join(" ");
+  useEffect(() => {
+    const gone = goneIds.split(" ").filter(Boolean);
+    for (const id of toldAway.current) if (!gone.includes(id)) toldAway.current.delete(id);
+    const next = gone.find((id) => !toldAway.current.has(id));
+    if (!outside || rayLine || !next) return;
+    const timer = window.setTimeout(() => {
+      toldAway.current.add(next);
+      tellAwayRef.current(next);
+    }, 1200);
+    return () => window.clearTimeout(timer);
+  }, [outside, rayLine, goneIds]);
+
   const onWorldWellTap = useCallback(
     (at: TapPoint) => {
       if (water >= canCapacity) {
@@ -3860,9 +3887,9 @@ function StackAcresFarmScreen({
       Array.from(new Set(STACKACRES_LIVESTOCK.map(stockZone)))
         .filter((zone) => isSectorUnlocked(zone, sectors) || stocksInZone(zone).some(isHerdStock))
         .flatMap((zone) =>
-          buyOptionsForZone(zone, { units: liveUnits, gold, capacity, inventory: processing.inventory, henHome: henHomeMissing(empire.buildings, fences) }),
+          buyOptionsForZone(zone, { units: liveUnits, gold, capacity, inventory: processing.inventory, henHome: henHomeMissing(empire.buildings, fences), hasBarn }),
         ),
-    [sectors, liveUnits, gold, capacity, processing.inventory, empire.buildings, fences],
+    [sectors, liveUnits, gold, capacity, hasBarn, processing.inventory, empire.buildings, fences],
   );
   const lockedPens = useMemo(() => lockedLivestock(sectors), [sectors]);
 
@@ -4309,6 +4336,7 @@ function StackAcresFarmScreen({
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
               onOldCoopTap={onWorldOldCoopTap}
+              onAwaySpotTap={onWorldAwaySpotTap}
               onDockTap={onWorldFishHooked}
               onCastOut={onWorldCastOut}
               onThicketTap={onWorldThicketTap}
@@ -4794,7 +4822,8 @@ function StackAcresFarmScreen({
               {storeTab === "feed" && (
                 <>
                   <p className="sa-sheet-note">
-                    A hungry pen stops working until you feed it. Keep a shipment in the barn.
+                    You have <strong>{feed}</strong> {feed === 1 ? "serving" : "servings"}. A hungry animal makes nothing
+                    until you feed it. Sheep and cows eat Straw too.
                   </p>
                   <div className="sa-stock-cards">
                     {Object.entries(STACKACRES_FEED).map(([id, item]) => {
@@ -4847,10 +4876,6 @@ function StackAcresFarmScreen({
                       );
                     })}
                   </div>
-                  <p className="sa-sheet-note">
-                    You have <strong>{feed}</strong> {feed === 1 ? "serving" : "servings"} in the
-                    barn.
-                  </p>
                 </>
               )}
 

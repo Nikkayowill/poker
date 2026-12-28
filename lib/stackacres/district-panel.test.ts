@@ -38,7 +38,7 @@ describe("unitRowAction", () => {
     expect(unitRowAction(unit({ state: "hungry" }), { feed: 0, gold: 0 })).toEqual({
       kind: "feed",
       disabled: true,
-      reason: "Hungry, and you have no feed. The barn sells it.",
+      reason: "Hungry, and you have no feed. Ray's Shop in the Barn sells it.",
     });
     expect(unitRowAction(unit({ state: "hungry" }), { feed: 2, gold: 0 })).toEqual({
       kind: "feed",

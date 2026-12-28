@@ -5,7 +5,7 @@
 
 import type { CommunitySupply, InstitutionId, SupplyInstitution } from "../institutions";
 import type { MachineItemId } from "../machine-items";
-import type { RevivalStages } from "../revival";
+import { REVIVAL_STAGES, type RevivalStages } from "../revival";
 
 export interface TalkContext {
   hour: number;
@@ -57,10 +57,20 @@ export const below =
   (institution: InstitutionId, stageBelow: number): When =>
   (c) =>
     c.revival[institution] < stageBelow;
-export const delivered =
-  (to: SupplyInstitution, atLeast: number): When =>
+function firstRepairStocked(c: TalkContext, to: SupplyInstitution): boolean {
+  const { gate } = REVIVAL_STAGES[to][0];
+  return gate.kind !== "deliveries" || c.community[to] >= gate.units;
+}
+/** Not repaired yet, and the Supply Board hasn't brought in enough goods to start. */
+export const collecting =
+  (to: SupplyInstitution): When =>
   (c) =>
-    c.community[to] >= atLeast;
+    c.revival[to] < 1 && !firstRepairStocked(c, to);
+/** Not repaired yet, but the goods are in, so only the cost is left. */
+export const repairable =
+  (to: SupplyInstitution): When =>
+  (c) =>
+    c.revival[to] < 1 && firstRepairStocked(c, to);
 export const fitness =
   (atLeast: number): When =>
   (c) =>

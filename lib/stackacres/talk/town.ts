@@ -1,7 +1,7 @@
 /** What anyone in town can bring up: news that is true in this farmer's game right now. */
 
 import { busPhaseAt } from "../supply-bus";
-import { all, below, delivered, not, rainy, stage, type Line, type When } from "./types";
+import { all, below, collecting, rainy, repairable, stage, type Line, type When } from "./types";
 
 const truckDue: When = (c) => {
   const phase = busPhaseAt(c.day, c.hour);
@@ -10,13 +10,13 @@ const truckDue: When = (c) => {
 const marketDay: When = (c) => ((Math.floor(c.day) % 7) + 7) % 7 === 6;
 
 export const TOWN_NEWS: readonly Line[] = [
-  { say: "The shelter's running on hope and donations. Hot meals off the Supply Board help a lot.", when: all(below("shelter", 1), not(delivered("shelter", 8))) },
-  { say: "Word is the shelter has had enough meals in to start repairs. Just needs Gold, wood and stone.", when: all(below("shelter", 1), delivered("shelter", 8)) },
+  { say: "The shelter's running on hope and donations. Hot meals off the Supply Board help a lot.", when: collecting("shelter") },
+  { say: "Word is the shelter has had enough meals in to start repairs. Just needs Gold, wood and stone.", when: repairable("shelter") },
   { say: "Did you see the chapel? The shelter's got a proper roof now. You helped with that.", when: stage("shelter", 1) },
   { say: "The shelter's warm this year. Folks are sleeping inside instead of on the benches.", when: stage("shelter", 2) },
   { say: "The shelter's the best it's ever been. People talk about it in the next town over.", when: stage("shelter", 3) },
-  { say: "The Market's been scraping by. Every fresh crop on the Supply Board keeps it going.", when: all(below("grocery", 1), not(delivered("grocery", 20))) },
-  { say: "Quinn says the Market's had enough deliveries for repairs. She's waiting on someone to pay for it.", when: all(below("grocery", 1), delivered("grocery", 20)) },
+  { say: "The Market's been scraping by. Every fresh crop on the Supply Board keeps it going.", when: collecting("grocery") },
+  { say: "Quinn says the Market's had enough deliveries for repairs. She's waiting on someone to pay for it.", when: repairable("grocery") },
   { say: "The Market got a fix-up. Shelves look proper now.", when: stage("grocery", 1) },
   { say: "The Market is busy every day now. Good busy.", when: stage("grocery", 2) },
   { say: "The old gym's still boarded up. Once the shelter's fixed, Kito wants it next.", when: all(below("gym", 1), stage("shelter", 1)) },

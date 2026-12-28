@@ -58,7 +58,7 @@ A clean shot drops the animal, he lowers the rifle to look, and then the score c
 40. A draw shorter than 0.6 seconds looses nothing, and one held too long starts to shake. Letting go over **Lower**
 lets the string down and puts the pins back where they were.
 
-**Practice the shot** is free, from the Far Field's hunting guide and the Supply Store. It is the only place a mark is
+**Practice the shot** is free, from the Far Field's hunting guide and Ray's Shop. It is the only place a mark is
 drawn on the animal, along with **Easy aim**.
 
 ## Good shots and bad ones

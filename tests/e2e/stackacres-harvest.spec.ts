@@ -107,7 +107,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
     await page.waitForTimeout(WALK_MS);
     await tapWorld(page, BARN_COUNTER);
     await page.waitForTimeout(WALK_MS);
-    const sheet = page.getByRole("dialog", { name: "Supply store" });
+    const sheet = page.getByRole("dialog", { name: "Ray's Shop" });
     await expect(sheet).toBeVisible();
 
     await sheet.getByRole("tab", { name: "Feed" }).click();

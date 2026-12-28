@@ -1,4 +1,4 @@
-import { below, delivered, has, rainy, stage, type Persona } from "../types";
+import { below, collecting, has, rainy, repairable, stage, type Persona } from "../types";
 
 export const ADA: Persona = {
   asks: { general: "You alright?", story: "What's your deal?" },
@@ -21,8 +21,8 @@ export const ADA: Persona = {
   needs: [
     { say: "Is that stew? Don't wave it around if it's not for me.", when: has("stew", "pot_pie") },
     { say: "That a wool blanket? The shelter's short. Just saying.", when: has("wool_blanket") },
-    { say: "The shelter needs hot meals. Stew, pot pie, fish fry. Put them on the Supply Board.", when: below("shelter", 1) },
-    { say: "Enough meals came in. Now the chapel roof needs fixing. Wood, stone, Gold. Your move.", when: delivered("shelter", 8) },
+    { say: "The shelter needs hot meals. Stew, pot pie, fish fry. Put them on the Supply Board.", when: collecting("shelter") },
+    { say: "Enough meals came in. Now the chapel roof needs fixing. Wood, stone, Gold. Your move.", when: repairable("shelter") },
     { say: "Roof doesn't leak anymore. So. Thanks. I guess.", when: stage("shelter", 1) },
     "I don't need anything. The shelter does. Hot food. Blankets.",
   ],
@@ -31,7 +31,7 @@ export const ADA: Persona = {
     "Been on my own since I was a kid. I'm good at it.",
     { say: "People see the shelter and think they know me. They don't.", minTalks: 2 },
     { say: "You keep coming back. Most people don't. I noticed.", minTalks: 4 },
-    { say: "Kito wants me at the gym when it opens. Might go. Might not.", minTalks: 6 },
+    { say: "Kito wants me at the gym when it opens. Might go. Might not.", when: below("gym", 1), minTalks: 6 },
     { say: "Honestly? This town's the first place I've wanted to stay.", minTalks: 9 },
   ],
   gift: ["For me? If this is charity I'm walking away. Okay, let me see.", "You didn't have to. Fine. Show me."],

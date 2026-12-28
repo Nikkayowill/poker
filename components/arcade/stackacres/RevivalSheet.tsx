@@ -25,7 +25,7 @@ function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
 
 function gateLine(gate: StageGate, have: number): string {
   if (gate.kind === "deliveries") {
-    return `${Math.min(have, gate.units).toLocaleString()} / ${gate.units.toLocaleString()} deliveries to the ${INSTITUTION_LABELS[gate.to]}, from Supply Board orders`;
+    return `${Math.min(have, gate.units).toLocaleString()} / ${gate.units.toLocaleString()} goods delivered to the ${INSTITUTION_LABELS[gate.to]} through the Supply Board`;
   }
   return `${INSTITUTION_LABELS[gate.of]} at stage ${gate.atLeast} (now ${have})`;
 }

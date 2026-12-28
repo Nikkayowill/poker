@@ -1,4 +1,4 @@
-import { delivered, has, rainy, type Persona } from "../types";
+import { collecting, has, rainy, type Persona } from "../types";
 
 export const PABLO: Persona = {
   asks: { general: "What's the word?", needs: "Any odds for me?" },
@@ -18,7 +18,7 @@ export const PABLO: Persona = {
   ],
   needs: [
     { say: "Is that cloth? Gemma would trade a coat for that. Just saying.", when: has("cloth") },
-    { say: "The board's wide open. Fill a few orders, the Market fixes up, the Station gets its turn.", when: delivered("grocery", 20) },
+    { say: "The board's wide open. Fill a few orders, the Market fixes up, the Station gets its turn.", when: collecting("grocery") },
     "Supply Board's the surest thing in town. Fill an order, get paid.",
     "Check the board often. Fill what you can, skip what you can't.",
     "Gemma needs hands for heavy supply runs. If you're short, I can haul.",

@@ -57,3 +57,25 @@ describe("the store page's markup", () => {
     expect(html).toContain('id="buy"');
   });
 });
+
+describe("buying without an account", () => {
+  it("offers a button to make one, and no pay control", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { StackAcresBuy } = await import("@/components/arcade/stackacres/stackacres-buy");
+    const html = renderToStaticMarkup(createElement(StackAcresBuy, { offer: { unitAmount: 1299, currency: "usd" }, registered: false }));
+    expect(html).toMatch(/<a [^>]*class="sa-cta sa-gate-account"[^>]*>Create a free account to buy<\/a>/);
+    expect(html).not.toContain("sa-swipe");
+    expect(html).not.toContain("sa-pay-button");
+    expect(html).toContain("/legal/stackacres-refunds");
+  });
+
+  it("shows the pay control with the price to someone signed in", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { StackAcresBuy } = await import("@/components/arcade/stackacres/stackacres-buy");
+    const html = renderToStaticMarkup(createElement(StackAcresBuy, { offer: { unitAmount: 1299, currency: "usd" }, registered: true }));
+    expect(html).toContain("Buy StackAcres for $12.99");
+    expect(html).not.toContain("sa-gate-account");
+  });
+});

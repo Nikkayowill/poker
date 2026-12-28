@@ -73,6 +73,16 @@
 .sa-shop-buy .sa-gate-price { margin-top: 10px; }
 .sa-shop-buy .sa-gate-buy { margin-top: 10px; }
 
+/* The way in for a visitor with no account yet: the same weight as the pay button it stands in for. */
+.sa-gate-buy .sa-gate-account {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 52px;
+  text-align: center;
+  text-decoration: none;
+}
+
 /* ---- what is in it ---------------------------------------------------- */
 
 .sa-shop-section {

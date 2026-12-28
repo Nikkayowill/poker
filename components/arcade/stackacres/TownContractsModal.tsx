@@ -1,11 +1,12 @@
 "use client";
 
 import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
-import { useCallback, useEffect, useMemo, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type SyntheticEvent } from "react";
 import clsx from "clsx";
 import { Check, Coins, Lock, ScrollText, Sparkles } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { INSTITUTION_LABELS, supplyInstitutionOf, type CommunitySupply } from "@/lib/stackacres/institutions";
+import { INSTITUTION_LABELS, supplyInstitutionOf, type CommunitySupply, type FilledSupply } from "@/lib/stackacres/institutions";
+import type { RevivalStages } from "@/lib/stackacres/revival";
 import {
   contractBoardRows,
   contractProgress,
@@ -31,6 +32,7 @@ import {
 } from "@/lib/stackacres/influence-tiers";
 import { townFavorSound } from "@/lib/audio/stackacres-sfx";
 import { ContractPayout } from "./contract-payout";
+import { SupplyReceipt } from "./supply-receipt";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 
@@ -72,6 +74,7 @@ interface TownContractsModalProps {
   inventory: StackAcresInventory;
   contract: StackAcresContractRow | null;
   community: CommunitySupply;
+  revival: RevivalStages;
   influence: number;
   busy: boolean;
   onSettle: (contractId: string) => Promise<ContractActionResult>;
@@ -80,7 +83,9 @@ interface TownContractsModalProps {
   onClose: () => void;
 }
 
-type Note = { readonly tone: "paid" | "refused" | "pending"; readonly text: string };
+type Note =
+  | { tone: "paid"; delivery: FilledSupply; reward: { gold: number; influence: number } }
+  | { tone: "refused" | "pending"; text: string };
 
 type Payout = {
   readonly contractId: string;
@@ -122,6 +127,7 @@ export function TownContractsModal({
   inventory,
   contract: current,
   community,
+  revival,
   influence,
   busy,
   onSettle,
@@ -140,6 +146,12 @@ export function TownContractsModal({
 
   const closeAll = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(closeAll, !settling);
+  const sheet = useRef<HTMLElement>(null);
+
+  // The posted row disappears after delivery. A scrolled sheet can otherwise skip the entire receipt.
+  useLayoutEffect(() => {
+    if (note?.tone === "paid" && sheet.current) sheet.current.scrollTop = 0;
+  }, [note]);
 
   const heldOf = useCallback(
     (item: MachineItemId): number => {
@@ -216,25 +228,24 @@ export function TownContractsModal({
           return;
         }
         const reward = result.reward;
-        setNote({
-          tone: "paid",
-          text: reward
-            ? `Delivered. ${reward.gold.toLocaleString()} Gold and ${reward.influence.toLocaleString()} Influence.`
-            : "Delivered.",
+        if (!reward) {
+          // A retry can return a fresh farm while the first request is still in flight.
+          setNote(null);
+          return;
+        }
+        const [line] = target.requirements;
+        setNote({ tone: "paid", delivery: { item: line.item, quantity: line.required }, reward });
+        setPayout({
+          contractId: target.id,
+          gold: reward.gold,
+          influence: reward.influence,
+          nonce: Date.now(),
         });
-        if (reward) {
-          setPayout({
-            contractId: target.id,
-            gold: reward.gold,
-            influence: reward.influence,
-            nonce: Date.now(),
-          });
-          // `influence` is still the total from before this settlement, so add the reward to it.
-          const reached = crossedInfluenceTier(influence, influence + reward.influence);
-          if (reached) {
-            townFavorSound();
-            setRungUp({ tier: reached, nonce: Date.now() });
-          }
+        // `influence` is still the total from before this settlement, so add the reward to it.
+        const reached = crossedInfluenceTier(influence, influence + reward.influence);
+        if (reached) {
+          townFavorSound();
+          setRungUp({ tier: reached, nonce: Date.now() });
         }
       } catch {
         rollback(applied);
@@ -298,6 +309,7 @@ export function TownContractsModal({
       onWheel={contain()}
     >
       <section
+        ref={sheet}
         className="sa-sheet sa-contracts"
         role="dialog"
         aria-modal="true"
@@ -335,14 +347,18 @@ export function TownContractsModal({
           </p>
         )}
 
-        {note && (
+        {note?.tone === "paid" ? (
+          <SupplyReceipt delivery={note.delivery} reward={note.reward} community={community} revival={revival} />
+        ) : note ? (
           <p
             className={clsx("sa-contracts-note", `is-${note.tone}`)}
             role={note.tone === "refused" ? "alert" : "status"}
           >
             {note.text}
           </p>
-        )}
+        ) : !contract && !settling && community.lastDelivery ? (
+          <SupplyReceipt delivery={community.lastDelivery} community={community} revival={revival} />
+        ) : null}
 
         <ul className="sa-contracts-board">
           {board.map((entry) => (

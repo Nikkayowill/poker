@@ -1508,7 +1508,11 @@ function StackAcresFarmScreen({
     }
     const nextCommunity = data.community;
     if (nextCommunity) {
-      setCommunity((now) => (now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery ? now : nextCommunity));
+      setCommunity((now) => (
+        now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery &&
+        now.lastDelivery?.item === nextCommunity.lastDelivery?.item &&
+        now.lastDelivery?.quantity === nextCommunity.lastDelivery?.quantity ? now : nextCommunity
+      ));
     }
     const nextRainyDays = data.rainyDays;
     if (Array.isArray(nextRainyDays)) setRainyDays((days) => (days.join(",") === nextRainyDays.join(",") ? days : nextRainyDays));
@@ -2091,13 +2095,8 @@ function StackAcresFarmScreen({
             nonce: Date.now(),
           });
         }
-        if (body.action === "fulfill-contract" && data.contractReward) {
-          goldSound();
-          setLastCollect({
-            text: `Order filled · +${data.contractReward.gold.toLocaleString()} Gold`,
-            nonce: Date.now(),
-          });
-        }
+        // The board shows the item, destination and reward together. A second toast covers it on phones.
+        if (body.action === "fulfill-contract" && data.contractReward) goldSound();
         if (body.action === "collect-vat" && data.vatCollected) {
           goldSound();
           setLastCollect({
@@ -5336,6 +5335,7 @@ function StackAcresFarmScreen({
       {showContracts && (
         <TownContractsModal
           inventory={processing.inventory}
+          revival={revival}
           contract={processing.contract}
           community={community}
           influence={influence}

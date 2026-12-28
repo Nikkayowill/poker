@@ -18,6 +18,7 @@ import { StackAcresFishLog } from "./stackacres-fish-log";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { FarmItems } from "./resource-guide-sheet";
 import { FirstDaysCard } from "./stackacres-first-days";
+import { deliveryLabel } from "./supply-receipt";
 
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   hungry: "sad",
@@ -69,6 +70,7 @@ function CommunityCard({ community }: { community: CommunitySupply }) {
   return (
     <section className="sa-journal-card sa-journal-market" aria-label="Community supply">
       <h3>Community supply</h3>
+      {community.lastDelivery && <p className="sa-journal-market-count">Last delivery · {deliveryLabel(community.lastDelivery)}</p>}
       <p className="sa-journal-market-count">
         {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter} · {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}
       </p>

@@ -1,0 +1,23 @@
+.receipt {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border: 2px solid #638053;
+  border-left-width: 6px;
+  background: #f4f6de;
+  color: #284628;
+  font-size: 14px;
+  line-height: 1.35;
+}
+.heading, .progress, .receipt p { display: flex; align-items: center; gap: 8px; }
+.heading > :first-child { flex: none; }
+.heading strong { font-size: 16px; }
+.receipt p { margin: 0; }
+.progress { margin-top: 5px; flex-wrap: wrap; }
+.progress progress { flex: 1 1 48px; width: 0; height: 12px; accent-color: #35753a; }
+.receipt .reward {
+  border-top: 1px dashed #90a775;
+  padding-top: 4px;
+  margin-top: 6px;
+  font-weight: 700;
+  color: #724113;
+}

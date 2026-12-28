@@ -1324,7 +1324,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
     })),
     inventory,
     contract: contract ? toContractView(contract) : null,
-    community: communitySupplyFrom(filledSupply),
+    community: { ...communitySupplyFrom(filledSupply), lastDelivery: filledSupply.at(-1) },
     revival,
     ...housing,
     influence,

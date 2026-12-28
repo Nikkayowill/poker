@@ -2633,6 +2633,7 @@ describe("Town Contracts", () => {
       expect(first.contract).toMatchObject({ item: "bluegill", quantity: 4 });
       const next = await passStackAcresContract(token, T0);
       expect(next.contract).toMatchObject({ item: "trout", quantity: 2 });
+      expect(next.community.lastDelivery).toBeUndefined();
     }
   });
 
@@ -2660,7 +2661,32 @@ describe("Town Contracts", () => {
     const paid = await fulfillStackAcresTownContract(token, T0, current!.id);
     expect(paid.contractReward).toEqual({ gold: 60, influence: 2 });
     await expect(fulfillStackAcresTownContract(token, T0, current!.id)).rejects.toThrow("town order changed");
+    expect((await readStackAcres(token, T0)).community).toEqual({
+      grocery: 2, shelter: 0, lastDelivery: { item: "flour", quantity: 2 },
+    });
     expect(await balance(token)).toBe(before + 60);
+  });
+
+  it("recalls only fulfilled goods and keeps the latest delivery through a retry of an older order", async () => {
+    const { token, id } = await funded();
+    const post = async (item: "wool_blanket" | "bluegill", quantity: number) => {
+      await adjustStackAcresInventory(id, item, quantity);
+      return (await createStackAcresContract(id, { item, quantity, goldReward: 15, influenceReward: 2 }))!;
+    };
+    const blanket = await post("wool_blanket", 1);
+    const key = randomUUID();
+    const deliver = () => runStackAcresAction(token, key, "fulfill-contract",
+      () => fulfillStackAcresTownContract(token, T0, blanket.id), T0);
+    const first = await deliver();
+    expect(first.community).toEqual({ shelter: 1, grocery: 0, lastDelivery: { item: "wool_blanket", quantity: 1 } });
+    const fish = await post("bluegill", 4);
+    expect((await readStackAcres(token, T0)).community).toEqual(first.community);
+    await fulfillStackAcresTownContract(token, T0, fish.id);
+    const before = await balance(token);
+    const replay = await deliver();
+    expect(replay.community).toEqual({ shelter: 1, grocery: 4, lastDelivery: { item: "bluegill", quantity: 4 } });
+    expect((await readStackAcres(token, T0)).community).toEqual(replay.community);
+    expect(await balance(token)).toBe(before);
   });
 
   it("keeps the post open when another action has already spent the flour", async () => {
@@ -2673,6 +2699,7 @@ describe("Town Contracts", () => {
     await expect(fulfillStackAcresTownContract(token, T0, post!.id)).rejects.toThrow("needs 2 Flour");
     const after = await readStackAcres(token, T0);
     expect(after.inventory).toMatchObject({ flour: 1, bread: 2 });
+    expect(after.community.lastDelivery).toBeUndefined();
     expect(after.contract?.id).toBe(post!.id);
     expect(await balance(token)).toBe(before);
   });

@@ -1,6 +1,6 @@
-"""Footsteps and loot pickups for StackStrike, made in code. Needs only numpy.
+"""Footsteps and loot pickups for StackDead, made in code. Needs only numpy.
 
-Run: python3 scripts/stackstrike_foley.py   (rewrites step-*, pickup-* in public/stackstrike/audio)
+Run: python3 scripts/stackdead_foley.py   (rewrites step-*, pickup-* in public/stackdead/audio)
 
 Why these exist: the first footsteps were short bright clicks (most of the energy near 3 kHz, two takes
 were byte-identical) and the gold case was a shrill sine arpeggio with white-noise clinks (a third of its
@@ -13,7 +13,7 @@ import wave
 import numpy as np
 
 SR = 44100
-OUT = "public/stackstrike/audio"
+OUT = "public/stackdead/audio"
 STEP_TAKES = 4
 
 

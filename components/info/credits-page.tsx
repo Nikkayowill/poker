@@ -51,7 +51,7 @@ export function CreditsPage() {
               Paulina Riva, William Thompson, Casper Nilsson, ansimuz, qubodup, Bart K., Blarumyrran, Lanea
               Zimmerman, Leonard Pabin, Chris Phillips, Barbara Rivera and Talosaurus, under CC-BY-SA 3.0 (some also
               GPL 3.0). The full list is in{" "}
-              <a href="/stackstrike/art/lpc/CREDITS-trees.txt">CREDITS-trees.txt</a>.
+              <a href="/stackdead/art/lpc/CREDITS-trees.txt">CREDITS-trees.txt</a>.
             </li>
             <li>
               <strong>Lettering</strong> — Pixelify Sans by Stefie Justprince
@@ -74,7 +74,7 @@ export function CreditsPage() {
               Mandi Paugh, Pierre Vigier (pvigier), Matthew Krohn (makrohn), Marcel van de Steeg (MadMarcel), Nyom,
               Napsio (Vitruvian Studio) and Michael Whitlock (bigbeargames), under OGA-BY 3.0, CC-BY 3.0, CC-BY-SA 3.0
               and GPL. Piece by piece in{" "}
-              <a href="/stackstrike/art/people/CREDITS.md">CREDITS.md</a>. The blood is added by a script.
+              <a href="/stackdead/art/people/CREDITS.md">CREDITS.md</a>. The blood is added by a script.
             </li>
             <li>
               <strong>The map</strong> — the ground, water, trees, farmhouse, barn, workshop, bus, church, cottage, graves,
@@ -82,11 +82,11 @@ export function CreditsPage() {
               rocks are the Liberated Pixel Cup terrain set on OpenGameArt, drawn by Lanea Zimmerman (Sharm), Daniel
               Eddeland, Casper Nilsson, Johann Charlot, Skyler Robert Colladay, Stephen Challener (Redshrike), Charles
               Sanchez (CharlesGabriel), Manuel Riecke (MrBeast) and Daniel Armstrong (HughSpectrum), under CC-BY-SA 3.0
-              (some also GPL 3.0), listed in <a href="/stackstrike/art/lpc/Attribution.txt">Attribution.txt</a>. The
+              (some also GPL 3.0), listed in <a href="/stackdead/art/lpc/Attribution.txt">Attribution.txt</a>. The
               trees are [LPC] Trees, credited above. The buildings, barrels and street pieces are{" "}
               <a href="https://github.com/ElizaWy/LPC">LPC Revised</a>, drawn by Eliza Wyatt (ElizaWy), Lanea
               Zimmerman (Sharm), bluecarrot16, Hyptosis, Richard Kettering (Jetrel) and YuriNikolai, under OGA-BY 3.0,
-              listed in <a href="/stackstrike/art/lpc/rooms-CREDITS.md">rooms-CREDITS.md</a>. The silo, windmill, guard tower, smokestack,
+              listed in <a href="/stackdead/art/lpc/rooms-CREDITS.md">rooms-CREDITS.md</a>. The silo, windmill, guard tower, smokestack,
               plant, mine, bridge, corn, cellar hatch and gates were drawn pixel by pixel for this game, and so were
               the guns and muzzle flashes. Those are original, so no credit is owed.
             </li>
@@ -96,7 +96,7 @@ export function CreditsPage() {
               from artisticdude&rsquo;s Zombies Sound Pack and saturn91&rsquo;s Zomby sfx pack. Hits, footsteps and
               menu clicks are Kenney sound packs. Reloads come from Joaken and other OpenGameArt authors, the
               heartbeat from estevinho and the alarm from qubodup. Every sound, with its source page, is in{" "}
-              <a href="/stackstrike/audio/CREDITS.md">CREDITS.md</a>.
+              <a href="/stackdead/audio/CREDITS.md">CREDITS.md</a>.
             </li>
             <li>
               <strong>Lettering</strong> — Baloo 2 by Ek Type, under the SIL Open Font License.

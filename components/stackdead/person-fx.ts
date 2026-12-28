@@ -1,5 +1,5 @@
 import type * as Phaser from "phaser";
-import { BITE, MELEE } from "@/lib/stackstrike/content";
+import { BITE, MELEE } from "@/lib/stackdead/content";
 import {
   arcPoints,
   blend,
@@ -18,9 +18,9 @@ import {
   swellLook,
   wedgePoints,
   type Look,
-} from "@/lib/stackstrike/personfx";
-import { biteWindup } from "@/lib/stackstrike/sim";
-import type { EnemyDefinition, EnemyState, PlayerState, Vec } from "@/lib/stackstrike/types";
+} from "@/lib/stackdead/personfx";
+import { biteWindup } from "@/lib/stackdead/sim";
+import type { EnemyDefinition, EnemyState, PlayerState, Vec } from "@/lib/stackdead/types";
 
 const STRIKE_SHARE = 0.7;
 const DUST = 0xd6c595;

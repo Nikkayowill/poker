@@ -5,12 +5,13 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { StackDeadLogo } from "@/components/brand/stackdead-logo";
 import { HUD_FONT, loadHudFont } from "./hud-style";
 import { LoadingScreen } from "./loading-screen";
-import { frameLimitFor, measureRefreshInterval } from "@/lib/stackstrike/frame-cap";
-import { MEDALS } from "@/lib/stackstrike/medals";
-import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackstrike/progress";
+import { frameLimitFor, measureRefreshInterval } from "@/lib/stackdead/frame-cap";
+import { MEDALS } from "@/lib/stackdead/medals";
+import { loadProgress, NEW_PROGRESS, type Progress } from "@/lib/stackdead/progress";
+import { moveOldSaves, MUTE_KEY } from "@/lib/stackdead/old-name";
 import { closeMessage, PartyScreen } from "./party-screen";
-import { roomCodeFromSearch } from "@/lib/stackstrike/net/room";
-import type { Insets, NetPlay, StackStrikeScene } from "./stackstrike-scene";
+import { roomCodeFromSearch } from "@/lib/stackdead/net/room";
+import type { Insets, NetPlay, StackDeadScene } from "./stackdead-scene";
 
 /**
  * Mounts StackDead full screen. The title screen's Play tap is the user gesture browsers require before
@@ -21,10 +22,9 @@ import type { Insets, NetPlay, StackStrikeScene } from "./stackstrike-scene";
 const MAX_PIXEL_RATIO = 2;
 const PHONE_PIXEL_RATIO = 1.5;
 
-const MUTE_KEY = "stackstrike:muted";
-
 function rememberedMuted(): boolean {
   try {
+    moveOldSaves(window.localStorage);
     return window.localStorage.getItem(MUTE_KEY) === "1";
   } catch {
     return false;
@@ -100,11 +100,11 @@ function leaveRoom(play: NetPlay | null): void {
   else play?.role.guest.leave();
 }
 
-export function StackStrikeGame() {
+export function StackDeadGame() {
   const pageRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const probeRef = useRef<HTMLDivElement>(null);
-  const sceneRef = useRef<StackStrikeScene | null>(null);
+  const sceneRef = useRef<StackDeadScene | null>(null);
   const heldUpright = useRef(false);
 
   // null until we are on the client and can ask the screen.
@@ -206,9 +206,9 @@ export function StackStrikeGame() {
     };
 
     void (async () => {
-      const [Phaser, { StackStrikeScene: SceneClass }, refresh] = await Promise.all([
+      const [Phaser, { StackDeadScene: SceneClass }, refresh] = await Promise.all([
         import("phaser"),
-        import("./stackstrike-scene"),
+        import("./stackdead-scene"),
         measureRefreshInterval(),
         loadHudFont(),
       ] as const);
@@ -307,7 +307,7 @@ export function StackStrikeGame() {
 
   return (
     <div ref={pageRef} style={PAGE}>
-      <div ref={hostRef} data-testid="stackstrike-host" style={{ position: "absolute", inset: 0 }} />
+      <div ref={hostRef} data-testid="stackdead-host" style={{ position: "absolute", inset: 0 }} />
 
       {/* Zero-size probe: its padding is the device's safe-area insets, which the scene reads. */}
       <div
@@ -344,7 +344,7 @@ export function StackStrikeGame() {
       {begun && (
         <button
           type="button"
-          data-testid="stackstrike-sound"
+          data-testid="stackdead-sound"
           aria-pressed={!muted}
           onClick={() => setMuted((value) => !value)}
           style={{
@@ -378,9 +378,9 @@ export function StackStrikeGame() {
       )}
 
       {begun && ended && net && !lost && (
-        <div data-testid="stackstrike-rematch" style={{ position: "absolute", left: 0, right: 0, bottom: "calc(14px + env(safe-area-inset-bottom))", zIndex: 4, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
+        <div data-testid="stackdead-rematch" style={{ position: "absolute", left: 0, right: 0, bottom: "calc(14px + env(safe-area-inset-bottom))", zIndex: 4, display: "flex", justifyContent: "center", pointerEvents: "none" }}>
           {net.role.kind === "host" ? (
-            <button type="button" data-testid="stackstrike-again" onClick={playAgain} style={{ ...PILL, pointerEvents: "auto", fontSize: 15, padding: "8px 28px", cursor: "pointer", background: "#7be820", color: "#06210f" }}>
+            <button type="button" data-testid="stackdead-again" onClick={playAgain} style={{ ...PILL, pointerEvents: "auto", fontSize: 15, padding: "8px 28px", cursor: "pointer", background: "#7be820", color: "#06210f" }}>
               PLAY AGAIN
             </button>
           ) : (
@@ -390,7 +390,7 @@ export function StackStrikeGame() {
       )}
 
       {lost && (
-        <div data-testid="stackstrike-lost" style={{ ...COVER, zIndex: 12, background: "rgba(5,5,6,.92)" }}>
+        <div data-testid="stackdead-lost" style={{ ...COVER, zIndex: 12, background: "rgba(5,5,6,.92)" }}>
           <div style={{ fontSize: 20, fontWeight: 800 }}>{lost}</div>
           <button type="button" onClick={backToMenu} style={{ ...PILL, fontSize: 15, padding: "8px 24px", cursor: "pointer" }}>
             Back to the menu
@@ -399,7 +399,7 @@ export function StackStrikeGame() {
       )}
 
       {uprightPhone && (
-        <div data-testid="stackstrike-rotate" style={{ ...COVER, zIndex: 10 }}>
+        <div data-testid="stackdead-rotate" style={{ ...COVER, zIndex: 10 }}>
           <div style={{ fontSize: 46, transform: "rotate(90deg)" }}>📱</div>
           <div style={{ fontSize: 20, fontWeight: 800 }}>Turn your phone sideways</div>
           <div style={{ fontSize: 13, color: "#9aa3af" }}>StackDead plays in landscape.</div>
@@ -437,12 +437,12 @@ const TITLE_CSS = `
 function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touch: boolean; progress: Progress; onPlay: () => void; onTogether: () => void; inviteCode: string | null }) {
   const [help, setHelp] = useState(false);
   return (
-    <div data-testid="stackstrike-gate" style={{ ...COVER, justifyContent: "flex-end", gap: 0, padding: 0, overflow: "hidden", background: "#0a0820" }}>
+    <div data-testid="stackdead-gate" style={{ ...COVER, justifyContent: "flex-end", gap: 0, padding: 0, overflow: "hidden", background: "#0a0820" }}>
       <style>{TITLE_CSS}</style>
       <div
         className="ss-title-bg"
         aria-hidden
-        style={{ position: "absolute", inset: 0, backgroundImage: "url(/stackstrike/keyart.webp)", backgroundSize: "cover", backgroundPosition: "50% 60%" }}
+        style={{ position: "absolute", inset: 0, backgroundImage: "url(/stackdead/keyart.webp)", backgroundSize: "cover", backgroundPosition: "50% 60%" }}
       />
       {/* Dark at the top and bottom where the logo and the button sit, clear in the middle where the fight is. */}
       <div
@@ -504,14 +504,14 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
 
         <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "clamp(4px, 1.4vh, 10px)" }}>
           {progress.runs > 0 && (
-            <div data-testid="stackstrike-best" style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "#d6dce6", textShadow: "0 1px 4px rgba(0,0,0,.9)" }}>
+            <div data-testid="stackdead-best" style={{ fontSize: 12, fontWeight: 700, letterSpacing: "0.04em", color: "#d6dce6", textShadow: "0 1px 4px rgba(0,0,0,.9)" }}>
               Best: round {progress.bestWave} · {progress.bestScore.toLocaleString("en-US")} pts{progress.escapes > 0 ? ` · got out ${progress.escapes}×` : ""}{progress.medals.length > 0 ? ` · ${progress.medals.length}/${MEDALS.length} medals` : ""}
             </div>
           )}
           <button
             type="button"
             className="ss-play"
-            data-testid="stackstrike-play"
+            data-testid="stackdead-play"
             onClick={onPlay}
             style={{
               padding: "clamp(8px, 2.2vh, 14px) 64px",
@@ -528,7 +528,7 @@ function TitleScreen({ touch, progress, onPlay, onTogether, inviteCode }: { touc
           </button>
           <button
             type="button"
-            data-testid="stackstrike-together"
+            data-testid="stackdead-together"
             onClick={onTogether}
             style={{ background: "rgba(10,6,24,.55)", border: "2px solid #7be820", borderRadius: 999, color: "#e9f3d8", fontSize: 14, fontWeight: 800, padding: "6px 22px", letterSpacing: "0.04em" }}
           >

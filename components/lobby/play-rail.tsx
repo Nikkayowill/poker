@@ -67,7 +67,7 @@ export function PlayRail({
 
         <Link
           className="mshell-card mshell-play-card mshell-play-mid mshell-play-dead"
-          href="/stackstrike"
+          href="/stackdead"
           onClick={tapSound}
           prefetch={false}
         >

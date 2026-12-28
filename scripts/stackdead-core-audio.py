@@ -1,8 +1,8 @@
-"""Builds StackStrike's sound from CC0 sources into public/stackstrike/audio/.
+"""Builds StackDead's sound from CC0 sources into public/stackdead/audio/.
 
-Run: python3 scripts/stackstrike-audio.py --src <folder with the downloads> [--out public/stackstrike/audio]
+Run: python3 scripts/stackdead-core-audio.py --src <folder with the downloads> [--out public/stackdead/audio]
 
-The folder given to --src holds the unpacked CC0 downloads (see public/stackstrike/audio/CREDITS.md
+The folder given to --src holds the unpacked CC0 downloads (see public/stackdead/audio/CREDITS.md
 for where each came from):
   firearms/Prepared SFX Library/...   The Free Firearm Sound Library (Ylmir)
   kenney/...                          Kenney's impact, interface and sci-fi sounds (via Godot mirrors)
@@ -18,7 +18,7 @@ from scipy.io import wavfile
 from scipy.signal import butter, sosfilt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import stackstrike_foley
+import stackdead_foley
 
 SR = 44100
 rng = np.random.default_rng(7)
@@ -257,8 +257,8 @@ def build_sfx(src, out):
         save(f"kill-{i + 1}", peak_to(fade(impact("impact_soft_heavy", i), 0.0005, 0.06), -3))
     for i in range(3):
         save(f"ricochet-{i + 1}", peak_to(fade(highpass(impact("impact_metal_light", i), 400), 0.0005, 0.05), -6))
-    # Footsteps and loot sounds are made in code (scripts/stackstrike_foley.py); the Kenney footsteps were bright clicks.
-    made += stackstrike_foley.build(out)
+    # Footsteps and loot sounds are made in code (scripts/stackdead_foley.py); the Kenney footsteps were bright clicks.
+    made += stackdead_foley.build(out)
 
     # Alerts, loot and the ends of a run.
     static = decode(os.path.join(oga, "static1.wav"))
@@ -304,7 +304,7 @@ def build_music(src, out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
-    ap.add_argument("--out", default="public/stackstrike/audio")
+    ap.add_argument("--out", default="public/stackdead/audio")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     sfx = build_sfx(args.src, args.out)

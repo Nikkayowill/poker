@@ -1,6 +1,6 @@
 """Gun shots, the knife and gore for StackDead.
 
-Run: python3 scripts/stackdead-sound-revamp.py --src <folder with the downloads> [--out public/stackstrike/audio]
+Run: python3 scripts/stackdead-sound-revamp.py --src <folder with the downloads> [--out public/stackdead/audio]
 then: python3 scripts/stackdead-gun-foley.py   (the echo tails are built from the shots)
 
 The folder given to --src holds firearms/Prepared SFX Library/... (The Free Firearm Sound Library, Ylmir, CC0).
@@ -182,7 +182,7 @@ def build_gore(out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
-    ap.add_argument("--out", default="public/stackstrike/audio")
+    ap.add_argument("--out", default="public/stackdead/audio")
     args = ap.parse_args()
     names = build_guns(args.src, args.out) + build_knife(args.out) + build_gore(args.out)
     path = os.path.join(args.out, "manifest.json")

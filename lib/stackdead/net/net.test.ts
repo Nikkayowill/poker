@@ -81,7 +81,7 @@ describe("room codes", () => {
 
   it("round-trips an invite link", () => {
     const url = inviteUrl("https://stackchips.app", "K7P2X");
-    expect(url).toBe("https://stackchips.app/stackstrike?room=K7P2X");
+    expect(url).toBe("https://stackchips.app/stackdead?room=K7P2X");
     expect(roomCodeFromSearch(new URL(url).search)).toBe("K7P2X");
     expect(roomCodeFromSearch("?room=nope")).toBeNull();
     expect(roomCodeFromSearch("")).toBeNull();

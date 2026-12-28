@@ -12,15 +12,15 @@ function filesUnder(dir: string): string[] {
 }
 
 describe("deploy ignore list", () => {
-  it("does not drop any StackStrike file from the Vercel upload", () => {
+  it("does not drop any StackDead file from the Vercel upload", () => {
     // A pattern with no slash matches that name at any depth, so a bare `art`
-    // once kept public/stackstrike/art off production and the characters 404ed.
+    // once kept public/stackdead/art off production and the characters 404ed.
     const bare = readFileSync(path.join(ROOT, ".vercelignore"), "utf8")
       .split("\n")
       .map((line) => line.trim())
       .filter((line) => line && !line.startsWith("#") && !line.includes("/"));
     const hits: string[] = [];
-    for (const file of filesUnder(path.join(ROOT, "public/stackstrike"))) {
+    for (const file of filesUnder(path.join(ROOT, "public/stackdead"))) {
       const segments = path.relative(ROOT, file).split(path.sep);
       for (const pattern of bare) if (segments.includes(pattern)) hits.push(`${pattern} -> ${segments.join("/")}`);
     }

@@ -2,8 +2,8 @@ import type { ImgHTMLAttributes } from "react";
 import clsx from "clsx";
 
 const ART = {
-  title: { src: "/stackstrike/logo.webp", width: 771, height: 295 },
-  wordmark: { src: "/stackstrike/wordmark.webp", width: 356, height: 138 },
+  title: { src: "/stackdead/logo.webp", width: 771, height: 295 },
+  wordmark: { src: "/stackdead/wordmark.webp", width: 356, height: 138 },
 } as const;
 
 type StackDeadLogoVariant = keyof typeof ART;

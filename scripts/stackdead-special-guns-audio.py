@@ -2,7 +2,7 @@
 
     python3 scripts/stackdead-special-guns-audio.py
 
-It writes into public/stackstrike/audio and adds the names to manifest.json:
+It writes into public/stackdead/audio and adds the names to manifest.json:
   beam-fire-1..3    a short zap with a hum under it. One plays every tenth of a second while the trigger is held.
   beam-overheat     the laser runs out of charge and vents
   ice-fire-1..3     a glassy chirp
@@ -17,7 +17,7 @@ import numpy as np
 from scipy.signal import butter, sosfilt
 
 SR = 44100
-OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "stackstrike", "audio")
+OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "stackdead", "audio")
 
 
 def t_axis(seconds):

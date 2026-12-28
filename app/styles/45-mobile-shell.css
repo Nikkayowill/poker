@@ -315,7 +315,7 @@
   .mshell-play-row .mshell-play-dead {
     background:
       linear-gradient(transparent 68%, #100a20),
-      url("/stackstrike/keyart.webp") 32% center / cover #180f27;
+      url("/stackdead/keyart.webp") 32% center / cover #180f27;
   }
   .mshell-play-mid .mshell-premium-badge {
     align-self: flex-start;

@@ -1,6 +1,6 @@
 import type * as Phaser from "phaser";
-import { PEOPLE_SCALE, type ArmPose, type HeldArms } from "@/lib/stackstrike/people";
-import type { Vec } from "@/lib/stackstrike/types";
+import { PEOPLE_SCALE, type ArmPose, type HeldArms } from "@/lib/stackdead/people";
+import type { Vec } from "@/lib/stackdead/types";
 
 const PIVOT = { upper: { x: 0.5, y: 1 / 10 }, fore: { x: 0.5, y: 1 / 6 }, fist: { x: 0.5, y: 0.5 } };
 

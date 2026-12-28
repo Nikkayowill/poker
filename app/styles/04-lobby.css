@@ -1452,7 +1452,7 @@ button:disabled { cursor: wait; opacity: .62; }
 }
 /* Sized so the art clears the label above it rather than being scrimmed out from under it. */
 .hub-tile-private { --tile-art: url("/chips/cluster-three.webp"); background-size: auto, auto, 82px, auto; background-position: center, center, right 14px bottom 12px, center; }
-.hub-tile-strike { --tile-art: url("/stackstrike/card.png"); background-size: auto, auto, 72px, auto; background-position: center, center, right 14px bottom 12px, center; }
+.hub-tile-strike { --tile-art: url("/stackdead/card.png"); background-size: auto, auto, 72px, auto; background-position: center, center, right 14px bottom 12px, center; }
 .hub-tile-gold { --tile-art: url("/chips/stack-three.webp"); background-size: auto, auto, 92px, auto; background-position: center, center, right 12px bottom 10px, center; }
 .hub-tile-collection { --tile-art: url("/table2d5/seats/character16/0.webp"); background-size: auto, auto, 78px, auto; background-position: center, center, right 12px bottom -4px, center; }
 .hub-tile-leaderboard { --tile-art: url("/chips/chip-royal-spade.webp"); background-size: auto, auto, 78px, auto; background-position: center, center, right 16px bottom 12px, center; }

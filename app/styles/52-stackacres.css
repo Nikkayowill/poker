@@ -4061,8 +4061,6 @@
 .sa-journal-reach > li.is-done { opacity: 1; }
 .sa-journal-tick { display: grid; place-items: center; height: 16px; color: var(--sa-ink); }
 .sa-journal-foot { margin: 6px 0 0; font-size: 11px; color: var(--sa-ink-soft); }
-.sa-journal-callers { display: grid; gap: 3px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; }
-.sa-journal-callers > li.is-ready { color: var(--sa-ink); font-weight: 700; }
 /* The board. */
 .sa-journal-board { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .sa-journal-board > li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; opacity: 0.78; }

@@ -25,7 +25,7 @@ import {
   grantSkillXp,
   irrigatedUnitIdsFor,
   parseUnitId,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   type StackAcresView,
   view,
@@ -119,7 +119,7 @@ export async function waterStackAcres(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  await Promise.all([recordStoryEvents(profile.id, [{ kind: "watered", count: 1 }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water)]);
+  await Promise.all([recordFarmEvents(profile.id, [{ kind: "watered", count: 1 }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water)]);
   return view(profile, now);
 }
 
@@ -172,7 +172,7 @@ export async function waterStackAcresGroup(
   }
   if (wateredCount === 0) throw await refusal(profile.id, now, "That moved on.");
 
-  await Promise.all([recordStoryEvents(profile.id, [{ kind: "watered", count: wateredCount }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water * wateredCount)]);
+  await Promise.all([recordFarmEvents(profile.id, [{ kind: "watered", count: wateredCount }], now), grantSkillXp(profile.id, "farming", SKILL_XP.water * wateredCount)]);
   return view(profile, now);
 }
 

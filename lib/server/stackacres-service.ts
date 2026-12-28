@@ -131,8 +131,6 @@ export {
   reachStackAcresQuestPlace,
   giveStackAcresGift,
   workOutAtGym,
-  meetStackAcresTraveler,
-  turnInStackAcresTravelerQuest,
   settleStackAcresRent,
   buyStackAcresHome,
   repairStackAcresInstitution,

@@ -1,36 +1,23 @@
 import "server-only";
 
 /**
- * Townspeople and the city: gifts, the gym, the travelers' story, rent, buying a home and town repairs.
+ * Townspeople and the city: gifts, the gym, rent, buying a home and town repairs.
  */
 
-import { isQuestPlaceId } from "@/lib/stackacres/story/places";
+import { isQuestPlaceId } from "@/lib/stackacres/farm-events";
 import { ensureProfile } from "../profile-store";
-import { FRIENDSHIP_LADDER, FRIENDSHIP_NPCS, giftPoints, isNpcId, type NpcId, rungThresholdsFor } from "@/lib/stackacres/friendship";
+import { FRIENDSHIP_LADDER, giftPoints, isNpcId, type NpcId, rungThresholdsFor } from "@/lib/stackacres/friendship";
 import { isMachineItem, type MachineItemId, machineItemLabel } from "@/lib/stackacres/machine-items";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   giveStackAcresGift as giveStackAcresGift_store,
   listStackAcresFilledSupply,
-  readStackAcresFriendship,
   readStackAcresInventory,
-  readStackAcresSectors,
-  readStackAcresStory,
-  readStackAcresToolTier,
-  turnInStackAcresStory,
-  writeStackAcresStory,
 } from "../stackacres-store";
 import { GYM_STATIONS, isGymStationId, TOO_TIRED_TO_WORK_OUT, workOutBlock, workOutBlockMessage } from "@/lib/stackacres/fitness";
 import { advanceStackAcresRevival, readStackAcresRevival } from "../stackacres-revival-store";
 import { addStackAcresSkillXp, readStackAcresSkillXp } from "../stackacres-skill-store";
 import { levelForXp } from "@/lib/stackacres/skills";
-import { isTravelerId, TRAVELER_CATALOGUE, type TravelerId } from "@/lib/stackacres/story/travelers";
-import { activeQuest, applyTurnIn, meetTraveler } from "@/lib/stackacres/story/state";
-import { isStoryItemId } from "@/lib/stackacres/story/items";
-import { listStackAcresSoilTiles } from "../stackacres-soil-store";
-import { questFlatObjectives } from "@/lib/stackacres/story/quests";
-import type { StackAcresCrop } from "@/lib/stackacres/catalogue";
-import { adjustStackAcresSeedStock } from "../stackacres-seed-store";
 import { purchaseCityHome, settleCityRent } from "../stackacres-housing-store";
 import { HOME_BLOCKS, isCityHome } from "@/lib/stackacres/housing";
 import { communitySupplyFrom, INSTITUTION_LABELS, type InstitutionId, isInstitutionId } from "@/lib/stackacres/institutions";
@@ -38,12 +25,10 @@ import { nextStage, repairBlock, repairBlockMessage } from "@/lib/stackacres/rev
 import { inventoryQuantity } from "@/lib/stackacres/inventory";
 import {
   moveStackAcresEnergy,
-  readShopProgress,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   StackAcresRequestError,
   type StackAcresView,
-  STORY_WRITE_ATTEMPTS,
   view,
   viewAfresh,
 } from "./core";
@@ -60,7 +45,7 @@ export async function reachStackAcresQuestPlace(
   }
   const placeId = placeIdInput;
   const profile = await ensureProfile(token);
-  await recordStoryEvents(profile.id, [{ kind: "place-reached", placeId }], now);
+  await recordFarmEvents(profile.id, [{ kind: "place-reached", placeId }], now);
   return view(profile, now);
 }
 
@@ -114,119 +99,6 @@ export async function workOutAtGym(token: string, stationInput: string, now = ne
     ...(await view(profile, now)),
     workedOut: { station, xp: def.xp, level: after, leveledUp: after > before },
   };
-}
-
-export async function meetStackAcresTraveler(
-  token: string,
-  travelerInput: string,
-  now = new Date(),
-): Promise<StackAcresActionResult> {
-  if (!isTravelerId(travelerInput)) throw new StackAcresRequestError("There is nobody there to talk to.", 400);
-  const traveler: TravelerId = travelerInput;
-  const name = TRAVELER_CATALOGUE[traveler].name;
-  const profile = await ensureProfile(token);
-
-  for (let attempt = 0; attempt < STORY_WRITE_ATTEMPTS; attempt += 1) {
-    const [current, progress] = await Promise.all([readStackAcresStory(profile.id), readShopProgress(profile.id)]);
-    const result = meetTraveler(current.story, traveler, progress);
-    if (result.outcome === "locked") {
-      throw await refusal(profile.id, now, `${name} is not ready to talk yet.`);
-    }
-    if (result.outcome === "already-met") {
-      return { ...(await view(profile, now)), storyResult: { traveler, outcome: "already-met", granted: [] } };
-    }
-    if ((await writeStackAcresStory(profile.id, result.story, current.version)) !== null) {
-      return { ...(await view(profile, now)), storyResult: { traveler, outcome: "met", granted: [] } };
-    }
-  }
-  throw await refusal(profile.id, now, `${name} was mid-sentence. Try again.`);
-}
-
-/** Debits the deliver items and advances the quest in one transaction (`turn_in_homestead_story_quest`). */
-export async function turnInStackAcresTravelerQuest(
-  token: string,
-  travelerInput: string,
-  rewardInput: string | undefined,
-  now = new Date(),
-): Promise<StackAcresActionResult> {
-  if (!isTravelerId(travelerInput)) throw new StackAcresRequestError("There is nobody there to talk to.", 400);
-  const traveler: TravelerId = travelerInput;
-  const name = TRAVELER_CATALOGUE[traveler].name;
-  const chosenReward = rewardInput !== undefined && isStoryItemId(rewardInput) ? rewardInput : null;
-  const profile = await ensureProfile(token);
-
-  for (let attempt = 0; attempt < STORY_WRITE_ATTEMPTS; attempt += 1) {
-    const [current, inventory, tool, cleared, soilTiles, friendshipRows] = await Promise.all([
-      readStackAcresStory(profile.id),
-      readStackAcresInventory(profile.id),
-      readStackAcresToolTier(profile.id),
-      readStackAcresSectors(profile.id),
-      listStackAcresSoilTiles(profile.id),
-      Promise.all(FRIENDSHIP_NPCS.map((npc) => readStackAcresFriendship(profile.id, npc))),
-    ]);
-    const friendshipPoints = {} as Record<NpcId, number>;
-    FRIENDSHIP_NPCS.forEach((npc, index) => {
-      friendshipPoints[npc] = friendshipRows[index].points;
-    });
-    const result = applyTurnIn(
-      current.story,
-      traveler,
-      inventory,
-      {
-        tool,
-        sectorsCleared: cleared.length,
-        soilBeds: soilTiles.length,
-      },
-      chosenReward,
-      friendshipPoints,
-    );
-    if (result.outcome === "not-met") {
-      throw await refusal(profile.id, now, `Say hello to ${name} first.`);
-    }
-    if (result.outcome === "already-done") {
-      throw await refusal(profile.id, now, `${name} has already gone home.`);
-    }
-    if (result.outcome === "quest-locked") {
-      const quest = activeQuest(current.story.travelers[traveler], traveler);
-      if (quest === null) throw new Error(`${traveler}: quest-locked with no active quest`);
-      throw await refusal(profile.id, now, `${quest.title} isn't open to hand in yet.`);
-    }
-    if (result.outcome === "not-ready") {
-      const quest = activeQuest(current.story.travelers[traveler], traveler);
-      if (quest === null) throw new Error(`${traveler}: not-ready with no active quest`);
-      throw await refusal(profile.id, now, `${quest.title} is not finished yet.`);
-    }
-    if (result.outcome === "reward-required") {
-      throw await refusal(profile.id, now, "Choose one to take.");
-    }
-    const quest = result.quest;
-    if (quest === null) throw new Error(`${traveler}: turn-in ${result.outcome} without a quest`);
-
-    const debits = questFlatObjectives(quest).flatMap((objective) =>
-      objective.kind === "deliver" ? [{ item: objective.item, quantity: objective.target }] : [],
-    );
-    const written = await turnInStackAcresStory(profile.id, result.story, current.version, debits);
-    if (written === "insufficient") {
-      throw await refusal(profile.id, now, `You do not have everything ${name} asked for.`);
-    }
-    if (written === "ok") {
-      // After the version-guarded write, so it lands once per turn-in. Seed is not
-      // money: a failed grant is logged rather than unwinding a quest already handed in.
-      let seeds: { crop: StackAcresCrop; quantity: number } | undefined;
-      if (quest.seeds) {
-        const given = await adjustStackAcresSeedStock(profile.id, quest.seeds.crop, quest.seeds.quantity).catch((error: unknown) => {
-          console.error("stackacres.quest_seeds_failed", { profileId: profile.id, quest: quest.id, error });
-          return null;
-        });
-        if (given !== null) seeds = { ...quest.seeds };
-      }
-      return {
-        ...(await view(profile, now)),
-        storyResult: { traveler, outcome: result.outcome, granted: result.granted, ...(seeds ? { seeds } : {}) },
-      };
-    }
-  }
-  throw await refusal(profile.id, now, `${name} was mid-sentence. Try again.`);
 }
 
 export async function settleStackAcresRent(token: string, now = new Date()): Promise<StackAcresView & { rentPaid: number }> {

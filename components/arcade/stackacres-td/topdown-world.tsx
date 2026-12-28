@@ -305,7 +305,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onHouseTap: (at) => p().onHouseTap(at),
           onBedTap: (at) => p().onBedTap(at),
           onMirrorTap: () => p().onMirrorTap(),
-          onTravelerTap: (traveler, at) => p().onTravelerTap(traveler, at),
           onViewMoved: () => { setRetry(null); p().onViewMoved(); },
           onPlaceEntered: (name) => {
             p().onPlaceEntered(name);
@@ -432,7 +431,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       handChores: (jobs) => sceneRef.current?.handChores(jobs),
       startTalk: (name) => sceneRef.current?.startTalk(name) ?? false,
       floatAt: (at, text, tone) => sceneRef.current?.floatAt(at, text, tone),
-      setTravelerUnlocks: (unlocked) => sceneRef.current?.setTravelerUnlocks(unlocked),
       mapPin: () => sceneRef.current?.mapPin() ?? null,
       enterKitchen: (state) => sceneRef.current?.enterKitchen(state),
       farmerTile: () => sceneRef.current?.farmerTile() ?? null,

@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FARM_BOARD_POOL, farmBoardEntry, type FarmBoardFacts } from "@/lib/stackacres/farm-board";
-import type { StoryEvent } from "@/lib/stackacres/story/events";
+import type { FarmEvent } from "@/lib/stackacres/farm-events";
 import { creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 import { __resetStackAcresFarmBoardMemory, readStackAcresFarmBoard } from "./stackacres-farm-board-store";
 import {
@@ -27,7 +27,7 @@ async function gold(token: string): Promise<number> {
   return (await ensureProfile(token)).goldBalance;
 }
 
-const chopped = (count: number): StoryEvent => ({ kind: "wood-chopped", count });
+const chopped = (count: number): FarmEvent => ({ kind: "wood-chopped", count });
 
 async function board(profileId: string, now: Date, facts: FarmBoardFacts = EMPTY) {
   const view = await farmBoardView(profileId, facts, now);
@@ -310,7 +310,7 @@ describe("claiming a reward", () => {
   });
 });
 
-function eventFor(code: string, count: number): StoryEvent {
+function eventFor(code: string, count: number): FarmEvent {
   const entry = farmBoardEntry(code);
   if (!entry) throw new Error(`no such board code: ${code}`);
   switch (entry.objective.kind) {
@@ -336,7 +336,5 @@ function eventFor(code: string, count: number): StoryEvent {
       return { kind: "processed", recipe: entry.objective.recipe, count };
     case "contracts":
       return { kind: "contract-fulfilled" };
-    default:
-      throw new Error(`no event mapped for ${entry.objective.kind}`);
   }
 }

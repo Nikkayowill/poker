@@ -31,7 +31,6 @@ import type { MapPin } from "@/lib/stackacres/map-layout";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import type { ZoneId } from "@/lib/stackacres/zones";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
-import type { TravelerId } from "@/lib/stackacres/story/travelers";
 import type { FishSpecies, FishingDepth, FishingWater } from "@/lib/stackacres/fishing";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import type { WorldPoint } from "@/lib/stackacres/world";
@@ -173,11 +172,10 @@ export interface RevealedFish {
   readonly onDone?: () => void;
 }
 
-export type TravelerUnlocks = Readonly<Record<TravelerId, boolean>>;
 
 export type FarmerAction = "water" | "harvest" | "hoe" | "plant" | "fence";
 
-export type EmoteTarget = "farmer" | "ray" | TravelerId | NpcId;
+export type EmoteTarget = "farmer" | "ray" | NpcId;
 export type EmoteKind = "heart" | "exclaim" | "question" | "note" | "sleep" | "sweat" | "sparkle";
 
 export interface StackAcresWorldApi {
@@ -230,7 +228,6 @@ export interface StackAcresWorldApi {
   /** A landed fish jumping into his hands. Null brings the line in empty and gives him his controls back. */
   revealCatch: (fish: RevealedFish | null) => void;
   floatAt: (at: TapPoint, text: string, tone: "gain" | "deny" | "hint") => void;
-  setTravelerUnlocks: (unlocked: TravelerUnlocks) => void;
   sleep: (whileDark: () => Promise<void> | void) => Promise<void>;
 }
 
@@ -335,7 +332,6 @@ export interface StackAcresWorldCallbacks {
   onHouseTap: (at: TapPoint) => void;
   onBedTap: (at: TapPoint) => void;
   onMirrorTap: () => void;
-  onTravelerTap: (traveler: TravelerId, at: TapPoint) => void;
   onViewMoved: () => void;
   onPlaceEntered: (name: string) => void;
 }

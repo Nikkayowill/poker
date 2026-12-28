@@ -55,7 +55,7 @@ import {
   landFee,
   markSoilEnriched,
   parseUnitId,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   rowsWithLives,
   soilMapFor,
@@ -252,7 +252,7 @@ export async function harvestStackAcres(
   const animalsCollected = settled.filter((row) => isHerdStock(row.stock)).length;
   await Promise.all([
     recordStackAcresHarvests(harvestEntries(profile.id, settled, actual.lines, now)),
-    recordStoryEvents(
+    recordFarmEvents(
       profile.id,
       [...settledByStock].map(([stock, count]) => ({ kind: "harvested", stock, count })),
       now,

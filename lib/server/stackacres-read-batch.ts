@@ -38,7 +38,6 @@ interface StackAcresReadBatch {
   friendship: RowOf<typeof store.stackAcresFriendshipFromBatchRows>;
   aging_manifests: store.VatManifestDbRow[];
   cutters: RowOf<typeof store.stackAcresCuttersFromBatchRows>;
-  story: RowOf<typeof store.stackAcresStoryFromBatchRow>;
   farm_board_daily: RowOf<typeof farmBoardFromBatchRow>;
   farm_board_weekly: RowOf<typeof farmBoardFromBatchRow>;
   energy?: RowOf<typeof store.stackAcresEnergyFromBatchRow>;

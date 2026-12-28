@@ -11,7 +11,7 @@ import {
   freshFarmBoard,
   type FarmBoardFacts,
 } from "./farm-board";
-import type { StoryEvent } from "./story/events";
+import type { FarmEvent } from "./farm-events";
 
 const EMPTY: FarmBoardFacts = { machines: [], hasCrops: false, hasLivestock: false };
 const WORKING: FarmBoardFacts = { machines: ["mill", "oven"], hasCrops: true, hasLivestock: true };
@@ -62,7 +62,7 @@ describe("drawing a board", () => {
 
 describe("advancing a board", () => {
   const board = () => freshFarmBoard(["easy_chop_3", "steady_fish_3"]);
-  const chopped = (count: number): StoryEvent => ({ kind: "wood-chopped", count });
+  const chopped = (count: number): FarmEvent => ({ kind: "wood-chopped", count });
 
   it("counts an event the instant it lands", () => {
     expect(advanceFarmBoard(board(), [chopped(2)]).counts).toEqual([2, 0]);

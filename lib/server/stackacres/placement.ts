@@ -74,7 +74,6 @@ import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { acreById, acreGate, acreGateMessage, acrePrice, isAcreId } from "@/lib/stackacres/acres";
 import { handOverCareGift } from "./animals";
 import {
-  recordStoryEvents,
   refusal,
   snapshots,
   StackAcresRequestError,
@@ -349,7 +348,6 @@ export async function settleStackAcresHerd(
   let gift: { servings: number; line: string } | null = null;
   if (tended > 0) {
     gift = await handOverCareGift(profile.id, Math.max(...cares));
-    await recordStoryEvents(profile.id, [{ kind: "cared", count: tended }], now);
   }
   return { ...(await view(profile, now)), herdSettled: { unitIds: settled.map((unit) => unit.id), tended, gift } };
 }

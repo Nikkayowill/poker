@@ -28,7 +28,7 @@ import {
   fitnessDrain,
   grantSkillXp,
   moveStackAcresEnergy,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   StackAcresRequestError,
   type StackAcresView,
@@ -86,7 +86,7 @@ export async function catchStackAcresFish(
     throw error;
   }
   await Promise.all([
-    recordStoryEvents(profile.id, [{ kind: "fish-caught", species }], now),
+    recordFarmEvents(profile.id, [{ kind: "fish-caught", species }], now),
     grantSkillXp(profile.id, "fishing", SKILL_XP.fish),
     // The fish is in the bag either way. A hiccup here only costs a line in the log.
     recordStackAcresCatch(profile.id, species, bite.length).catch((error) => console.error("stackacres.fish_log_failed", { profileId: profile.id, species, error })),

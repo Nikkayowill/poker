@@ -13,8 +13,6 @@ import { STACKACRES_CATALOGUE, type StackAcresStock } from "./catalogue";
 import type { StackAcresUnitState } from "./units";
 import type { VatContainer } from "./aging";
 import type { StackAcresContractRow } from "./contracts";
-import type { StackAcresStoryView } from "./story/state";
-import { TRAVELER_IDS } from "./story/travelers";
 
 const FRESH: JournalInput = {
   gold: 0,
@@ -25,7 +23,6 @@ const FRESH: JournalInput = {
   contract: null,
   vat: null,
   cellar: null,
-  story: null,
   farmBoard: null,
   progress: { sectors: [], influence: 0, greenhouseBuilt: false, cropFieldsUnlocked: false },
   machines: [],
@@ -234,31 +231,6 @@ describe("the one line", () => {
     const cue = journalView(farm({ units: [unit("dry")], water: 0 })).now;
     expect(cue.kind).toBe("water");
     expect(cue.line).toContain("well");
-  });
-
-  it("puts a waiting traveler ahead of the player's own next building", () => {
-    const story = {
-      level: 1,
-      items: [],
-      finale: { travelersHome: 0, travelersNeeded: 10, leoUnlocked: false },
-      travelers: Object.fromEntries(
-        TRAVELER_IDS.map((id) => [
-          id,
-          { unlocked: id === "ivy", hint: null, met: false, done: false, quest: null, ready: false },
-        ]),
-      ),
-    } as unknown as StackAcresStoryView;
-    expect(cueFor({ story })).toBe("caller");
-    expect(cueFor({ story, gold: 200, inventory: holding("wood", 15) })).toBe("caller");
-    expect(cueFor({ story, built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) })).toBe("caller");
-    const met = {
-      ...story,
-      travelers: { ...story.travelers, ivy: { ...story.travelers.ivy, met: true, quest: { index: 0, total: 2, title: "Real Roots", objectives: [] } } },
-    } as unknown as StackAcresStoryView;
-    expect(cueFor({ story: met })).toBe("gather");
-    expect(journalView(farm({ story })).callers).toEqual([
-      { traveler: "ivy", name: "Beara", state: "waiting", detail: null },
-    ]);
   });
 
   it("has nothing to say on a finished farm", () => {

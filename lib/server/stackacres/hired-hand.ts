@@ -35,7 +35,7 @@ import {
   farmGameDay,
   farmGrowDay,
   irrigatedUnitIdsFor,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   soilMapFor,
   StackAcresRequestError,
@@ -190,7 +190,7 @@ export async function runStackAcresHiredHand(
     (unit, error) => console.error("stackacres.hand_water_failed", { profileId: profile.id, unitId: unit.id, error }),
   );
   const watered = waterings.filter(({ result }) => result !== null).map(({ entry }) => entry.id);
-  if (watered.length > 0) await recordStoryEvents(profile.id, [{ kind: "watered", count: watered.length }], now);
+  if (watered.length > 0) await recordFarmEvents(profile.id, [{ kind: "watered", count: watered.length }], now);
 
   if (picked.harvest.length > 0) {
     let done: Awaited<ReturnType<typeof harvestStackAcres>> | null = null;

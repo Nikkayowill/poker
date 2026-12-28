@@ -87,10 +87,10 @@ All in `lib/server/stackacres/`. `core` imports no sibling; the rest import `cor
 | `placement.ts` | Fences, placing and rounding up animals, dogs and the cat, buildings, acres |
 | `workshop.ts` | Machines and recipes |
 | `town-orders.ts` | Supply Board orders, the supply bus, the Farm Board, sales |
-| `town-life.ts` | Gifts, the gym, the travelers' story, rent, homes, town repairs |
+| `town-life.ts` | Gifts, the gym, rent, homes, town repairs |
 | `grocery.ts`, `restaurant.ts`, `lounge.ts` | The three businesses a player can own |
 | `fishing-and-food.ts`, `hunting.ts` | The catch and eating; the hunt |
-| `hired-hand.ts`, `day.ts`, `secrets.ts` | Earl; sleep and rain; hidden spots |
+| `hired-hand.ts`, `day.ts` | Earl; sleep and rain |
 
 ## Adding or changing an action
 
@@ -136,7 +136,7 @@ is only credited as a refund"; they read every module in `lib/server/stackacres/
 | institutions, revival | The town's shelter, grocery, gym and safety office, and their three repair stages |
 | supply bus | The town truck that leaves every third day with what the player loaded |
 | contracts | Supply Board orders (`contracts.ts`) |
-| chapters, journal, first-days, farm-board | Four different guides: building milestones; a "what now" list that stores nothing; the new-farm checklist; three daily jobs that pay Gold |
+| chapters, journal, first-days, farm-board | Four different guides: building milestones; a "what now" list that stores nothing; the new-farm checklist; three daily jobs that pay Gold. The Farm Board counts `FarmEvent`s (`farm-events.ts`, `farm-objectives.ts`) that the server records as actions land |
 | exchange | Only a helper for the UTC day key now. The Gold exchange it was named for is gone |
 | mill | The machine's stored kind. On screen it is the Feed Grinder. "The Mill" in the city is a building |
 | river | `__riverRoom…` globals and `river_*` cookies are from the app's first name. Leave them |
@@ -146,9 +146,10 @@ is only credited as a refund"; they read every module in `lib/server/stackacres/
 These are still in the code and were left alone on purpose. Each needs a decision or a check against the live
 database before it can go.
 
-- **Hidden spots.** Three spots in the yard can be tapped (`secrets.ts`). They exist only for the travelers'
-  "Find hidden spots" steps. The Lucky Poker Dice they used to turn up were removed on 28 December 2026; dice
-  rows may remain in `homestead_secret_ledger`, and `homestead_museum_donations` is no longer read.
+- **Tables nothing reads any more.** The Lucky Poker Dice, the hidden spots and the travelers' quest storyline
+  were removed on 28 December 2026. Their data stays in the database: dice and tap marks in
+  `homestead_secret_ledger` (which is still used for other once-only flags), `homestead_museum_donations`, and
+  `homestead_story`. Beara (stored as `ivy`) is now an ordinary neighbour who is always on the Homestead.
 - **Wheat plots.** `wheat-plot.ts` and `homestead_wheat_plots` are from before wheat was a bed crop. Nothing
   creates a plot now; the code only finishes old ones.
 - **Vats and the cellar.** Retired machine kinds that are still in the enum, with a sheet and collect actions

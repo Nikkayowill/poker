@@ -1968,8 +1968,6 @@ describe("the currency wall", () => {
       "sleep",
       "start-hunt",
       "stock",
-      "story-meet",
-      "story-turn-in",
       "take-shot",
       "upgrade-axe",
       "upgrade-tool",

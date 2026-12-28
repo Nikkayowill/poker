@@ -53,7 +53,6 @@ import {
   capacityFor,
   farmGrowDay,
   parseUnitId,
-  recordStoryEvents,
   refusal,
   snapshots,
   StackAcresRequestError,
@@ -120,7 +119,6 @@ export async function careForStackAcresAnimal(
 
   const gift = await handOverCareGift(profile.id, next.careStreak);
 
-  await recordStoryEvents(profile.id, [{ kind: "cared", count: 1 }], now);
   return {
     ...(await view(profile, now)),
     cared: {

@@ -30,9 +30,7 @@ import { STACKACRES_BUYABLE_CUTTERS } from "@/lib/stackacres/cutters";
 import { SPRINKLER_KINDS } from "@/lib/stackacres/sprinklers";
 import { STACKACRES_BUYABLE_EQUIPMENT, HOE_ROW_MAX, HOE_ROW_MIN } from "@/lib/stackacres/hoes";
 import { FRIENDSHIP_NPCS, GIFTABLE_ITEMS } from "@/lib/stackacres/friendship";
-import { STORY_ITEM_IDS } from "@/lib/stackacres/story/items";
-import { QUEST_PLACE_IDS } from "@/lib/stackacres/story/places";
-import { TRAVELER_IDS } from "@/lib/stackacres/story/travelers";
+import { QUEST_PLACE_IDS } from "@/lib/stackacres/farm-events";
 import {
   buildStackAcresGreenhouse,
   buyStackAcresFeed,
@@ -149,9 +147,7 @@ import {
   buyStackAcresSeed,
   giveStackAcresGift,
   collectStackAcresVat,
-  meetStackAcresTraveler,
   reachStackAcresQuestPlace,
-  turnInStackAcresTravelerQuest,
 } from "@/lib/server/stackacres-service";
 import { stackAcresActionGate } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -382,12 +378,6 @@ const bodySchema = z.discriminatedUnion("action", [
     quantity: z.number().int().min(1).max(STACKACRES_SEED_BAGS_PER_PURCHASE),
   }),
   z.object({ action: z.literal("give-gift"), npc: z.enum(FRIENDSHIP_NPCS), item: z.enum(GIFTABLE_ITEMS) }),
-  z.object({ action: z.literal("story-meet"), traveler: z.enum(TRAVELER_IDS) }),
-  z.object({
-    action: z.literal("story-turn-in"),
-    traveler: z.enum(TRAVELER_IDS),
-    reward: z.enum(STORY_ITEM_IDS).optional(),
-  }),
   z.object({ action: z.literal("reach-quest-place"), placeId: z.enum(QUEST_PLACE_IDS) }),
 ]);
 
@@ -632,10 +622,6 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return buyStackAcresSeed(token, { crop: action.crop, quantity: action.quantity }, now);
     case "give-gift":
       return giveStackAcresGift(token, action.npc, action.item, now);
-    case "story-meet":
-      return meetStackAcresTraveler(token, action.traveler, now);
-    case "story-turn-in":
-      return turnInStackAcresTravelerQuest(token, action.traveler, action.reward, now);
     case "reach-quest-place":
       return reachStackAcresQuestPlace(token, action.placeId, now);
   }

@@ -55,7 +55,7 @@ import {
   moveStackAcresEnergy,
   parseUnitId,
   readLand,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   StackAcresRequestError,
   type StackAcresView,
@@ -99,8 +99,8 @@ async function landSwing(
     swing.item && swing.quantity > 0 && (await creditGoods(profileId, [{ item: swing.item, quantity: swing.quantity }])) !== null;
   if (given) {
     // Clearing land counts as chopping and mining for the farm board and the travellers.
-    if (swing.item === "wood") await recordStoryEvents(profileId, [{ kind: "wood-chopped", count: swing.quantity }], now);
-    if (swing.item === "stone") await recordStoryEvents(profileId, [{ kind: "stone-mined", count: swing.quantity }], now);
+    if (swing.item === "wood") await recordFarmEvents(profileId, [{ kind: "wood-chopped", count: swing.quantity }], now);
+    if (swing.item === "stone") await recordFarmEvents(profileId, [{ kind: "stone-mined", count: swing.quantity }], now);
   }
   await grantSkillXp(profileId, "forestry", swingXp(swing.cleared));
   return given ? swing.quantity : 0;
@@ -161,7 +161,6 @@ async function openIfCleared(profileId: string, ground: ClearingGround, now: Dat
   );
   if (!progress.done) return false;
   const recorded = await recordStackAcresSectorCleared(profileId, sector, now);
-  if (recorded) await recordStoryEvents(profileId, [{ kind: "sector-cleared", sector }], now);
   return recorded;
 }
 
@@ -201,7 +200,7 @@ export async function chopStackAcresWoodTree(
     if (committed.kind === "node-stale") return { ...(await view(profile, now)), woodChopped: null };
     adoptCommittedRevision(committed.revision);
 
-    await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now);
+    await recordFarmEvents(profile.id, [{ kind: "wood-chopped", count: swing.woodGained }], now);
     return {
       ...(await view(profile, now)),
       woodChopped: { nodeId, quantity: swing.woodGained, felled: swing.felled },
@@ -269,7 +268,7 @@ export async function gatherStackAcresForage(
     return { ...(await view(profile, now)), foraged: null };
   }
 
-  await recordStoryEvents(profile.id, [{ kind: "forage-picked", count: picked.berries }], now);
+  await recordFarmEvents(profile.id, [{ kind: "forage-picked", count: picked.berries }], now);
   return {
     ...(await view(profile, now)),
     foraged: { nodeId, berries: picked.berries, energy: gain },

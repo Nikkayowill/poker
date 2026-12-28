@@ -57,7 +57,6 @@ import {
   farmGrowDay,
   irrigatedUnitIdsFor,
   irrigatedUnitIdsOf,
-  recordStoryEvents,
   refusal,
   soilMapFor,
   StackAcresRequestError,
@@ -195,7 +194,6 @@ export async function placeStackAcresSoilTile(
   const inMeadow = await breakGround(profile.id, Math.trunc(input.tx), Math.trunc(input.ty), now);
   // The first bed in the wild land records the Crop Fields milestone. Idempotent upsert, so no read first.
   if (inMeadow) await recordStackAcresCropFieldsUnlocked(profile.id, now);
-  await recordStoryEvents(profile.id, [{ kind: "soil-placed", count: 1 }], now);
   return view(profile, now);
 }
 
@@ -233,7 +231,6 @@ export async function placeStackAcresSoilRow(
   if (dug === 0) throw firstRefusal ?? new StackAcresRequestError("There is already a bed there.", 409);
 
   if (inMeadow) await recordStackAcresCropFieldsUnlocked(profile.id, now);
-  await recordStoryEvents(profile.id, [{ kind: "soil-placed", count: dug }], now);
   return view(profile, now);
 }
 

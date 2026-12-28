@@ -19,7 +19,6 @@ import {
   Fragment,
   useCallback,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -71,7 +70,6 @@ import {
   mapSound,
   muckSound,
   panelSound,
-  questStepSound,
   refusedSound,
   sellSound,
   sowSound,
@@ -215,16 +213,9 @@ import { actionToSend, canResend, type SentAction } from "@/lib/stackacres/sent-
 import { firstDaysChecklist, firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
-import { StackAcresStoryDialogue } from "./stackacres-story-dialogue";
-import { useStackAcresStory, type StackAcresStoryController } from "@/lib/stackacres/story/use-stackacres-story";
-import { storyEventsForAction } from "@/lib/stackacres/story/predict";
-import type { StackAcresStoryView } from "@/lib/stackacres/story/state";
 import type { FarmBoardView } from "@/lib/stackacres/farm-board";
-import type { StoryIntent } from "@/lib/stackacres/story/dialogue";
-import { TRAVELER_CATALOGUE, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { StackAcresMapSheet } from "./stackacres-map-sheet";
-import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/items";
-import type { CastOut, StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
+import type { CastOut, StackAcresWorldApi, TapPoint } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
 import { NO_PLAN, cropWaitReason, liveTools, nextSeed, resolveSmartAction, walksWithoutDigging } from "@/lib/stackacres/smart-action";
@@ -537,15 +528,8 @@ interface StackAcresResponse {
     outcome: GiftOutcome | "insufficient-item";
     grantedKeepsake: KeepsakeId | null;
   };
-  story?: StackAcresStoryView;
   farmBoard?: FarmBoardView;
   supplyBus?: StackAcresSupplyBusView | null;
-  storyResult?: {
-    traveler: TravelerId;
-    outcome: "met" | "already-met" | "advanced" | "completed" | "reward-required";
-    granted: readonly string[];
-    seeds?: { crop: StackAcresCrop; quantity: number };
-  };
 }
 
 function StoreShelf({ icon, children }: { icon: PainterName; children: ReactNode }) {
@@ -920,7 +904,6 @@ function StackAcresFarmScreen({
         grantedKeepsake: KeepsakeId | null;
       };
   const [giftDialogue, setGiftDialogue] = useState<GiftDialogueState | null>(null);
-  const [storyView, setStoryView] = useState<StackAcresStoryView | null>(null);
   const [farmBoard, setFarmBoard] = useState<FarmBoardView | null>(null);
   const [supplyBus, setSupplyBus] = useState<StackAcresSupplyBusView | null>(null);
   const [busOpen, setBusOpen] = useState<"homestead" | "city" | false>(false);
@@ -1500,7 +1483,6 @@ function StackAcresFarmScreen({
         vatCollected: data.vatCollected,
       };
     }
-    if (data.story) setStoryView(data.story);
     if (data.farmBoard) setFarmBoard(data.farmBoard);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
     return true;
@@ -1791,9 +1773,6 @@ function StackAcresFarmScreen({
     return () => window.clearInterval(timer);
   }, [anyWorking]);
 
-  /** Through a ref: the story hook's `submit` calls `act`, and `act` calls the hook's `noteEvent`. */
-  const storyRef = useRef<StackAcresStoryController | null>(null);
-
   /** Answers what became of the action, for callers with something of their own to undo. */
   const performAction = useCallback(
     async (requested: Action, options?: { after?: Promise<unknown>; replay?: Replay }): Promise<ContractActionResult> => {
@@ -1909,9 +1888,6 @@ function StackAcresFarmScreen({
         sent = options?.replay?.sent ?? actionToSend(pendingKeys.current.get(intent), body, newIntentKey, Date.now());
         const { key } = sent;
         pendingKeys.current.set(intent, sent);
-        for (const event of storyEventsForAction(body, { units: unitsRef.current })) {
-          storyRef.current?.noteEvent(event);
-        }
         const { response, data } = await sendActionWithRetry<Partial<StackAcresResponse>>(
           (attempt, signal) =>
             farmFetch("/api/stackacres/actions", {
@@ -2144,25 +2120,6 @@ function StackAcresFarmScreen({
             });
           }
         }
-        if (body.action === "story-turn-in" && data.storyResult) {
-          if (data.storyResult.outcome === "advanced") {
-            questStepSound();
-            world.current?.emote(data.storyResult.traveler, "note");
-          }
-          if (data.storyResult.outcome === "completed") {
-            goldSound();
-            world.current?.emote(data.storyResult.traveler, "sparkle");
-          }
-          const granted = data.storyResult.granted.filter(isStoryItemId).map((id) => STORY_ITEM_CATALOGUE[id]);
-          const seeds = data.storyResult.seeds;
-          const gifts = [
-            ...granted.map((item) => `${item.icon} ${item.label}`),
-            ...(seeds ? [`${seeds.quantity} ${STACKACRES_CATALOGUE[seeds.crop].label} seed`] : []),
-          ];
-          if (gifts.length > 0) {
-            setLastCollect({ text: `${TRAVELER_CATALOGUE[data.storyResult.traveler].name} gives you ${gifts.join(", ")}`, nonce: Date.now() });
-          }
-        }
         if (levelUps.length > 0) setLastCollect({ text: levelUpLine(levelUps[0]), nonce: Date.now() });
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
       } catch {
@@ -2356,29 +2313,6 @@ function StackAcresFarmScreen({
     }
   }, [drainFarm, onBackToTitle]);
 
-  const storySubmit = useCallback(
-    async (intent: StoryIntent) => {
-      const result = await act(
-        intent.action === "story-meet"
-          ? { action: "story-meet", traveler: intent.traveler }
-          : { action: "story-turn-in", traveler: intent.traveler },
-      );
-      if (!result.ok) throw new Error(result.message);
-    },
-    [act],
-  );
-  const story = useStackAcresStory({ view: storyView, submit: storySubmit });
-  useEffect(() => {
-    storyRef.current = story;
-  });
-
-  useLayoutEffect(() => {
-    if (!story.view) return;
-    const unlocked: Record<string, boolean> = {};
-    for (const [id, traveler] of Object.entries(story.view.travelers)) unlocked[id] = traveler.unlocked;
-    world.current?.setTravelerUnlocks(unlocked as TravelerUnlocks);
-  }, [story.view]);
-
   const clearingProgress = useMemo(
     () =>
       clearing && isClearableSector(clearing)
@@ -2407,18 +2341,6 @@ function StackAcresFarmScreen({
     if ((state.hidden || !firstDaysNext(state)) && world.current?.startTalk("ray")) return;
     setRayLine({ ...rayGreeting(state, gameHourNow(), rainy), nonce: Date.now() });
   }, [firstDays.state, gameHourNow, rainy, rayJob, act]);
-
-  const onWorldTravelerTap = useCallback(
-    (traveler: TravelerId, at: TapPoint) => {
-      if (traveler === "ivy" || traveler === "pierre") {
-        const view = story.view?.travelers[traveler];
-        const hasSomethingToSay = view && view.unlocked && !view.done && (!view.met || view.ready);
-        if (!hasSomethingToSay && view?.unlocked && world.current?.startTalk(traveler)) return;
-      }
-      story.open(traveler, at);
-    },
-    [story],
-  );
 
   const onWorldMirrorTap = useCallback(() => {
     panelSound();
@@ -2763,8 +2685,7 @@ function StackAcresFarmScreen({
   const onViewMoved = useCallback(() => {
     setGiftDialogue(null);
     setSleepDialog(null);
-    story.close();
-  }, [story]);
+  }, []);
 
   const triggerCascade = useCallback(
     async (originUnitId: string, originStock: StackAcresStock) => {
@@ -3792,7 +3713,6 @@ function StackAcresFarmScreen({
       contract: processing.contract,
       vat,
       cellar,
-      story: storyView,
       farmBoard,
       progress: shopProgress,
       machines: processing.machines,
@@ -3822,7 +3742,6 @@ function StackAcresFarmScreen({
       liveUnits,
       vat,
       cellar,
-      storyView,
       farmBoard,
       shopProgress,
       woodNodes,
@@ -4342,7 +4261,6 @@ function StackAcresFarmScreen({
               clockHour={gameHourNow}
               clockDay={gameDayNow}
               onMirrorTap={onWorldMirrorTap}
-              onTravelerTap={onWorldTravelerTap}
               onViewMoved={onViewMoved}
               onPlaceEntered={onPlaceEntered}
               soilTiles={soilTiles}
@@ -4518,15 +4436,6 @@ function StackAcresFarmScreen({
                 }
                 onGift={(item) => onGiveGift(giftDialogue.npc, item)}
                 onClose={() => setGiftDialogue(null)}
-              />
-            )}
-            {story.dialogue && (
-              <StackAcresStoryDialogue
-                traveler={story.dialogue.traveler}
-                node={story.dialogue.node}
-                busy={story.busy}
-                onChoose={(choice) => void story.choose(choice)}
-                onClose={story.close}
               />
             )}
           </StackAcresDialogDock>

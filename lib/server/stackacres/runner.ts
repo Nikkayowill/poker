@@ -14,9 +14,6 @@ import type { HuntingWeapon } from "@/lib/stackacres/hunting";
 import type { WoodNodeId } from "@/lib/stackacres/tree-nodes";
 import type { GymStationId } from "@/lib/stackacres/fitness";
 import type { ForageNodeId } from "@/lib/stackacres/forage";
-import type { TravelerId } from "@/lib/stackacres/story/travelers";
-import type { StoryItemId } from "@/lib/stackacres/story/items";
-import type { StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { ensureProfile } from "../profile-store";
 import { claimStackAcresIntent, completeStackAcresIntent, releaseStackAcresIntent } from "../stackacres-intent-store";
 import { readStackAcresRevision } from "../stackacres-revision-store";
@@ -94,12 +91,6 @@ export type StackAcresActionResult = StackAcresView & {
   stoneMined?: { landed: boolean; broke: boolean; amount: number };
   workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
   foraged?: { nodeId: ForageNodeId; berries: number; energy: number } | null;
-  storyResult?: {
-    traveler: TravelerId;
-    outcome: "met" | "already-met" | "advanced" | "completed" | "reward-required" | "quest-locked";
-    granted: readonly StoryItemId[];
-    seeds?: { crop: StackAcresCrop; quantity: number };
-  };
 };
 
 /**
@@ -142,7 +133,6 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     cellar: true,
     farmBoard: true,
     supplyBus: true,
-    story: true,
     woodNodes: true,
     stoneNodes: true,
     forageNodes: true,

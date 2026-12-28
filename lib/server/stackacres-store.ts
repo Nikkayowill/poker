@@ -51,7 +51,6 @@ import {
 import { isRecipeId, type RecipeId } from "@/lib/stackacres/recipes";
 import type { AgingManifest } from "@/lib/stackacres/aging";
 import type { NpcId } from "@/lib/stackacres/friendship";
-import { freshStory, type StoredStory } from "@/lib/stackacres/story/state";
 import { WATER_CAPACITY } from "@/lib/stackacres/water-can";
 import type { FoodItem, StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import { adminClient } from "./supabase-admin";
@@ -96,7 +95,6 @@ declare global {
   var __riverRoomStackAcresFriendship: Map<string, StoredFriendshipRow> | undefined;
   var __riverRoomStackAcresWater: Map<string, number> | undefined;
   var __riverRoomStackAcresEnergy: Map<string, StoredStackAcresEnergy> | undefined;
-  var __riverRoomStackAcresStory: Map<string, { story: StoredStory; version: number }> | undefined;
   var __riverRoomStackAcresWoodNodes: Map<string, StoredWoodNode> | undefined;
   var __riverRoomStackAcresLandObstacles: Map<string, StoredLandObstacle> | undefined;
   var __riverRoomStackAcresForageNodes: Map<string, StoredForageNode> | undefined;
@@ -210,7 +208,6 @@ export function __resetStackAcresForTest(): void {
   memoryAxe.clear();
   memoryVatManifests.clear();
   memoryCropFields.clear();
-  memoryStory.clear();
 }
 
 export function __stackacresHarvestsForTest(): readonly StackAcresHarvestEntry[] {
@@ -2432,99 +2429,6 @@ export async function giveStackAcresGift(
     outcome: row.outcome as GiftAttemptResult["outcome"],
     grantedRung: row.granted_rung === null ? null : Number(row.granted_rung),
   };
-}
-
-// --- The travelers' story ---
-
-/** One jsonb document per profile. Version 0 means no row yet, as `write_homestead_story` expects. */
-const memoryStory =
-  globalThis.__riverRoomStackAcresStory ?? new Map<string, { story: StoredStory; version: number }>();
-globalThis.__riverRoomStackAcresStory = memoryStory;
-
-export interface StoredStoryRow {
-  story: StoredStory;
-  version: number;
-}
-
-const FRESH_STORY_ROW: StoredStoryRow = { story: freshStory(), version: 0 };
-
-export function stackAcresStoryFromBatchRow(
-  row: { story: StoredStory; version: number | string } | null,
-): StoredStoryRow {
-  if (!row) return FRESH_STORY_ROW;
-  return { story: row.story, version: Number(row.version) };
-}
-
-export async function readStackAcresStory(profileId: string): Promise<StoredStoryRow> {
-  const supabase = adminClient();
-  if (!supabase) return memoryStory.get(profileId) ?? FRESH_STORY_ROW;
-
-  const { data, error } = await supabase
-    .from("homestead_story")
-    .select("story, version")
-    .eq("profile_id", profileId)
-    .maybeSingle();
-  if (error) throw new Error(`Could not read your story: ${error.message}`);
-  return stackAcresStoryFromBatchRow(data as { story: StoredStory; version: number | string } | null);
-}
-
-export async function writeStackAcresStory(
-  profileId: string,
-  story: StoredStory,
-  expectedVersion: number,
-): Promise<number | null> {
-  const supabase = adminClient();
-  if (!supabase) {
-    const current = memoryStory.get(profileId) ?? FRESH_STORY_ROW;
-    if (current.version !== expectedVersion) return null;
-    const next = { story, version: current.version + 1 };
-    memoryStory.set(profileId, next);
-    return next.version;
-  }
-
-  const { data, error } = await supabase.rpc("write_homestead_story", {
-    p_profile_id: profileId,
-    p_story: story,
-    p_expected_version: expectedVersion,
-  });
-  if (error) throw new Error(`Could not save your story: ${error.message}`);
-  return data === null ? null : Number(data);
-}
-
-type StoryTurnInOutcome = "ok" | "conflict" | "insufficient";
-
-/** The document write and every deliver debit are one transaction, so a refused turn-in never costs an item. */
-export async function turnInStackAcresStory(
-  profileId: string,
-  story: StoredStory,
-  expectedVersion: number,
-  debits: readonly { item: MachineItemId; quantity: number }[],
-): Promise<StoryTurnInOutcome> {
-  const supabase = adminClient();
-  if (!supabase) {
-    const current = memoryStory.get(profileId) ?? FRESH_STORY_ROW;
-    if (current.version !== expectedVersion) return "conflict";
-    // Checked before any debit lands.
-    for (const debit of debits) {
-      const key = `${profileId}:${debit.item}`;
-      if ((memoryInventory.get(key) ?? 0) < debit.quantity) return "insufficient";
-    }
-    for (const debit of debits) {
-      const key = `${profileId}:${debit.item}`;
-      memoryInventory.set(key, (memoryInventory.get(key) ?? 0) - debit.quantity);
-    }
-    memoryStory.set(profileId, { story, version: current.version + 1 });
-    return "ok";
-  }
-
-  const { data, error } = await supabase.rpc("turn_in_homestead_story_quest", {
-    p_profile_id: profileId,
-    p_story: story,
-    p_expected_version: expectedVersion,
-    p_debits: debits.map((d) => ({ item: d.item, quantity: d.quantity })),
-  });
-  if (error) throw new Error(`Could not turn that in: ${error.message}`);
-  return data as StoryTurnInOutcome;
 }
 
 // --- Energy ---

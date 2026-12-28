@@ -35,7 +35,7 @@ import {
   busFarmFor,
   farmGrowDay,
   landFee,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   StackAcresRequestError,
   type StackAcresView,
@@ -158,7 +158,7 @@ export async function fulfillStackAcresTownContract(
   // `contractReward.gold` below is the full reward; the receipt carries what's left after the land fee.
   await payReceipt(receipt, profile.id);
 
-  await recordStoryEvents(profile.id, [{ kind: "contract-fulfilled" }], now);
+  await recordFarmEvents(profile.id, [{ kind: "contract-fulfilled" }], now);
   return {
     ...(await viewAfresh(token, now)),
     contractReward: { gold: contract.goldReward, influence: contract.influenceReward },

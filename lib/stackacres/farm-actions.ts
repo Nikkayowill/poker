@@ -27,8 +27,7 @@ import type { FoodItem } from "./energy";
 import type { FishingDepth, FishingWater } from "./fishing";
 import type { LoungeSnack } from "./lounge";
 import type { ZoneId } from "./zones";
-import type { QuestPlaceId } from "./story/places";
-import type { TravelerId } from "./story/travelers";
+import type { QuestPlaceId } from "./farm-events";
 import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./empire-buildings";
 import type { GroceryItemKind } from "./grocery-layout";
 import type { RestaurantItemKind } from "./restaurant-layout";
@@ -165,8 +164,6 @@ export type Action =
   | { action: "begin-day" }
   | { action: "settle-rain" }
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }
-  | { action: "story-meet"; traveler: TravelerId }
-  | { action: "story-turn-in"; traveler: TravelerId }
   | { action: "reach-quest-place"; placeId: QuestPlaceId };
 
 const COLLECT_INTENT_PREFIX = "collect:";

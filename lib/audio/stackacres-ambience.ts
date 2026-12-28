@@ -61,7 +61,6 @@ const SAMPLE_FILES = {
   "map-rustle": "/audio/stackacres/sfx/map-rustle.mp3",
   "leaf-rustle": "/audio/stackacres/sfx/leaf-rustle.mp3",
   "berry-pop": "/audio/stackacres/sfx/berry-pop.mp3",
-  "quest-chime": "/audio/stackacres/sfx/quest-chime.mp3",
   "reel-slow": "/audio/stackacres/sfx/reel-slow.wav",
   "reel-fast": "/audio/stackacres/sfx/reel-fast.wav",
   "line-out": "/audio/stackacres/sfx/line-out.wav",

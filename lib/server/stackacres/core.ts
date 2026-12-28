@@ -2,7 +2,7 @@ import "server-only";
 
 /**
  * What every farm action shares: the farm view the browser gets, refusals, the revision a save is counted by, and
- * the small readers (land, energy, days, skill XP, story events) the other modules build on. It imports no sibling.
+ * the small readers (land, energy, days, skill XP, Farm Board events) the other modules build on. It imports no sibling.
  */
 
 import { ArcadeRequestError, toArcadeErrorResponse } from "../arcade-request";
@@ -46,7 +46,6 @@ import { FRIENDSHIP_NPCS, friendshipView, type NpcId, type StackAcresFriendshipV
 import { AGING_TIERS, type AgingTier, CELLAR_AGING_TIERS, toVatContainer, type VatContainer } from "@/lib/stackacres/aging";
 import type { FarmBoardView } from "@/lib/stackacres/farm-board";
 import type { StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
-import { applyStoryEvent, type StackAcresStoryView, storyView } from "@/lib/stackacres/story/state";
 import { freshWoodNodeState, woodNodeSnapshot, type WoodNodeSnapshot, type WoodNodeState } from "@/lib/stackacres/wood";
 import { freshStoneNodeState, STONE_NODE_IDS, stoneNodeSnapshot, type StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import {
@@ -101,7 +100,6 @@ import {
   readStackAcresOpenContract,
   readStackAcresSecretLedgerQty,
   readStackAcresSectors,
-  readStackAcresStory,
   readStackAcresToolTier,
   readStackAcresUpkeep,
   readStackAcresWater,
@@ -120,7 +118,6 @@ import {
   stackAcresOpenContractFromBatchRow,
   stackAcresSecretLedgerQtyFromBatchRows,
   stackAcresSectorsFromBatchRows,
-  stackAcresStoryFromBatchRow,
   stackAcresToolTierFromBatchRow,
   stackAcresUnitFromBatchRow,
   stackAcresUpkeepFromBatchRow,
@@ -131,14 +128,12 @@ import {
   type StoredMachine,
   type StoredStackAcresEnergy,
   type StoredStackAcresUnit,
-  type StoredStoryRow,
   type StoredVatManifest,
   type StoredWheatPlot,
   vatManifestFromRow,
   waterStackAcresUnit,
   wheatPlotFromRow,
   writeStackAcresEnergy,
-  writeStackAcresStory,
 } from "../stackacres-store";
 import { listStackAcresSprinklers } from "../stackacres-sprinkler-store";
 import {
@@ -196,7 +191,7 @@ import { baseYieldQuantity } from "@/lib/stackacres/items";
 import { readStackAcresFishLog } from "../stackacres-fish-log-store";
 import { daysLeftInWeek, gameWeekOf, HUNTING_TAG_PRICE, HUNTING_TAGS_PER_WEEK, tagsLeftIn } from "@/lib/stackacres/hunting-tags";
 import { drainedEnergy } from "@/lib/stackacres/fitness";
-import type { StoryEvent } from "@/lib/stackacres/story/events";
+import type { FarmEvent } from "@/lib/stackacres/farm-events";
 import type { NextResponse } from "next/server";
 
 /**
@@ -249,7 +244,6 @@ export interface StackAcresView {
   cellar: VatContainer | null;
   farmBoard: FarmBoardView;
   supplyBus: StackAcresSupplyBusView | null;
-  story: StackAcresStoryView;
   woodNodes: WoodNodeSnapshot[];
   stoneNodes: StoneNodeSnapshot[];
   forageNodes: ForageNodeSnapshot[];
@@ -539,7 +533,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
           Promise.all(FRIENDSHIP_NPCS.map((npc) => readStackAcresFriendship(profile.id, npc))),
           listStackAcresAgingManifests(profile.id),
           readStackAcresCutters(profile.id),
-          readStackAcresStory(profile.id),
           readStackAcresEnergy(profile.id),
           readStackAcresClockOffset(profile.id),
           listStackAcresWoodNodeStates(profile.id),
@@ -593,7 +586,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   let storedFriendships: StoredFriendshipRow[];
   let agingManifests: StoredVatManifest[];
   let cutters: StackAcresCutter[];
-  let storedStory: StoredStoryRow;
   let storedEnergy: StoredStackAcresEnergy | null;
   let clockOffset: number;
   let woodNodeStates: Record<WoodNodeId, WoodNodeState>;
@@ -629,7 +621,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     storedFriendships = FRIENDSHIP_NPCS.map((npc) => stackAcresFriendshipFromBatchRows(batch.friendship, npc));
     agingManifests = batch.aging_manifests.map(vatManifestFromRow);
     cutters = stackAcresCuttersFromBatchRows(batch.cutters);
-    storedStory = stackAcresStoryFromBatchRow(batch.story);
     storedEnergy = stackAcresEnergyFromBatchRow(batch.energy ?? null);
     clockOffset = stackAcresClockFromBatchRow(batch.clock ?? null);
     woodNodeStates = stackAcresWoodNodeStatesFromBatchRows(batch.wood_nodes ?? []);
@@ -664,7 +655,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       storedFriendships,
       agingManifests,
       cutters,
-      storedStory,
       storedEnergy,
       clockOffset,
       woodNodeStates,
@@ -761,17 +751,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     cellar,
     farmBoard,
     supplyBus,
-    story: storyView(
-      storedStory.story,
-      { sectors, influence, greenhouseBuilt: greenhouse !== null, cropFieldsUnlocked },
-      inventory,
-      {
-        tool,
-        sectorsCleared: cleared.length,
-        soilBeds: soilTiles.length,
-      },
-      friendshipPointsByNpc(friendship),
-    ),
     woodNodes: WOOD_NODE_IDS.map((id) => woodNodeSnapshot(id, woodNodeStates[id] ?? freshWoodNodeState(), now)),
     stoneNodes: STONE_NODE_IDS.map((id) => stoneNodeSnapshot(id, landObstacleStates[id] ?? freshStoneNodeState(), now)),
     forageNodes: FORAGE_NODE_IDS.map((id) =>
@@ -902,7 +881,7 @@ export async function landFee(profileId: string): Promise<number> {
   return stackacresUpkeepFee(unlockedPlotCount(sectors, capacity, cropFieldsUnlocked), boughtAcreCount(acres));
 }
 
-export async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {
+async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {
   const [{ sectors }, influence, greenhouse, cropFieldsUnlocked] = await Promise.all([
     readLand(profileId),
     readStackAcresInfluence(profileId),
@@ -1060,7 +1039,6 @@ export async function busFarmFor(profileId: string): Promise<BusFarm> {
   return busFarmOf(rows.map((row) => row.stock), machines.map((machine) => machine.kind), skills.hunting > 0);
 }
 
-export const STORY_WRITE_ATTEMPTS = 3;
 
 export function swingXp(finishing: boolean): number {
   return SKILL_XP.swing + (finishing ? SKILL_XP.finishingSwing : 0);
@@ -1083,35 +1061,14 @@ export async function grantSkillXp(profileId: string, skill: SkillId, amount: nu
   }
 }
 
-export async function recordStoryEvents(
+/** Counts what just happened toward the Farm Board's jobs. Best-effort: the action has already settled. */
+export async function recordFarmEvents(
   profileId: string,
-  events: readonly StoryEvent[],
+  events: readonly FarmEvent[],
   now: Date,
 ): Promise<void> {
   if (events.length === 0) return;
-  // Before the story write, which returns early when no quest listened. Both are best-effort: the action has
-  // already settled.
   await recordFarmBoardEvents(profileId, events, now);
-  try {
-    for (let attempt = 0; attempt < STORY_WRITE_ATTEMPTS; attempt += 1) {
-      const current = await readStackAcresStory(profileId);
-      const next = events.reduce(applyStoryEvent, current.story);
-      // Same object means no open quest listened to any of these.
-      if (next === current.story) return;
-      if ((await writeStackAcresStory(profileId, next, current.version)) !== null) return;
-    }
-    console.error("stackacres.story_event_lost_race", { profileId, events });
-  } catch (error) {
-    console.error("stackacres.story_event_failed", { profileId, events, error });
-  }
-}
-
-function friendshipPointsByNpc(friendship: Record<NpcId, StackAcresFriendshipView>): Readonly<Partial<Record<NpcId, number>>> {
-  const points = {} as Record<NpcId, number>;
-  FRIENDSHIP_NPCS.forEach((npc) => {
-    points[npc] = friendship[npc].points;
-  });
-  return points;
 }
 
 export function toStackAcresErrorResponse(error: unknown): NextResponse {

@@ -32,7 +32,7 @@ import {
   farmComfort,
   grantSkillXp,
   parseUnitId,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   requireUnlockedShopEntry,
   rowsWithLives,
@@ -77,7 +77,6 @@ export async function buyStackAcresFeed(
     landed: async () => (await readStackAcresFeed(profile.id)) > held,
   });
 
-  await recordStoryEvents(profile.id, [{ kind: "feed-bought", servings: item.servings * quantity }], now);
   return viewAfresh(token, now);
 }
 
@@ -305,7 +304,7 @@ export async function feedStackAcres(
   if (served === "no-feed") throw await refusal(profile.id, now, OUT_OF_FEED, 400);
   if (served === "moved-on") throw await refusal(profile.id, now, "That moved on.");
 
-  await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: 1 }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed)]);
+  await Promise.all([recordFarmEvents(profile.id, [{ kind: "fed", count: 1 }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed)]);
   return { ...(await view(profile, now)), ...fedResult([served]) };
 }
 
@@ -357,6 +356,6 @@ export async function feedStackAcresPen(
   if (fedCount === 0) {
     throw await refusal(profile.id, now, outOfBedding ? STRAW_SHORT : OUT_OF_FEED, 400);
   }
-  await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: fedCount }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed * fedCount)]);
+  await Promise.all([recordFarmEvents(profile.id, [{ kind: "fed", count: fedCount }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed * fedCount)]);
   return { ...(await view(profile, now)), ...fedResult(sources) };
 }

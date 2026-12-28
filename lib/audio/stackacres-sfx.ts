@@ -179,10 +179,6 @@ export function forageSound() {
   window.setTimeout(() => playFarmSample("berry-pop", 0.5), 220);
 }
 
-export function questStepSound() {
-  playFarmSample("quest-chime", 0.7, 0);
-}
-
 let reel: { slow: FarmLoop | null; fast: FarmLoop | null } | null = null;
 
 export function reelStart(speed: number) {

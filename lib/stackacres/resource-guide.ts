@@ -21,8 +21,6 @@ import {
 import { TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
 import { SOIL_ENRICH_USE_LABEL, isSoilEnrichingItem } from "./soil-enrich";
-import { TRAVELER_QUESTS, questFlatObjectives } from "./story/quests";
-import { TRAVELER_IDS } from "./story/travelers";
 import { isHerdStock } from "./herd";
 import { HOME_SECTORS } from "./sectors";
 import { stockZone } from "./world";
@@ -40,7 +38,6 @@ type ResourceUseKind =
   | "vat"
   | "cellar"
   | "eat"
-  | "quest"
   | "gift"
   | "feed"
   | "bait"
@@ -254,14 +251,6 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   if (isFoodItem(item)) {
     uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy` });
-  }
-
-  for (const id of TRAVELER_IDS) {
-    for (const quest of TRAVELER_QUESTS[id]) {
-      if (questFlatObjectives(quest).some((objective) => objective.kind === "deliver" && objective.item === item)) {
-        uses.push({ kind: "quest", label: `Quest: ${quest.title}` });
-      }
-    }
   }
 
   if ((GIFTABLE_ITEMS as readonly string[]).includes(item)) {

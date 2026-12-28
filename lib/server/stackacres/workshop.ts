@@ -43,10 +43,10 @@ import {
   scaledInputs,
 } from "@/lib/stackacres/recipes";
 import { isWheatPlotReady, WHEAT_YIELD_QUANTITY } from "@/lib/stackacres/wheat-plot";
-import type { StoryEvent } from "@/lib/stackacres/story/events";
+import type { FarmEvent } from "@/lib/stackacres/farm-events";
 import {
   landFee,
-  recordStoryEvents,
+  recordFarmEvents,
   refusal,
   StackAcresRequestError,
   type StackAcresView,
@@ -281,7 +281,7 @@ export async function workStackAcres(
   let machinesStarted = 0;
   let machinesCollected = 0;
   let goal: ChapterGoal | undefined;
-  const processedEvents: StoryEvent[] = [];
+  const processedEvents: FarmEvent[] = [];
   const machines = await listStackAcresMachines(profile.id);
   for (const machine of machines) {
     if (machine.status === "idle") {
@@ -312,7 +312,7 @@ export async function workStackAcres(
     }
   }
 
-  await recordStoryEvents(profile.id, processedEvents, now);
+  await recordFarmEvents(profile.id, processedEvents, now);
   return {
     ...(await view(profile, now)),
     work: {
@@ -401,7 +401,7 @@ export async function processStackAcresRecipeAction(
   // `workStackAcres` collects it, so it is never counted twice.
   if (processed.produced !== null) {
     processed.goal = await recordChapterGoal(profile.id, processed.produced.item);
-    await recordStoryEvents(
+    await recordFarmEvents(
       profile.id,
       [{ kind: "processed", recipe: processed.recipe, count: processed.produced.quantity }],
       now,

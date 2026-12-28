@@ -168,7 +168,6 @@ import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
 import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
-import { isTravelerId, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackacres/world";
 import { isLivestock } from "@/lib/stackacres/catalogue";
 import { herdKey, isHerdMapTile, isHerdStock } from "@/lib/stackacres/herd";
@@ -177,7 +176,7 @@ import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import { MAP_AREA_NAMES, type MapAreaId, type MapPin } from "@/lib/stackacres/map-layout";
 import type { ZoneId } from "@/lib/stackacres/zones";
-import type { StackAcresSceneUnit, StackAcresWorldCallbacks, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
+import type { StackAcresSceneUnit, StackAcresWorldCallbacks, TapPoint, UseSquare } from "../stackacres/world-contract";
 import { interactWordForTag, type SmartWorldTarget } from "@/lib/stackacres/smart-action";
 import type { CastOut, EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
 import { AmbientLife, type AmbientSpec } from "./ambient-life";
@@ -363,7 +362,6 @@ const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {
 };
 const MARKET_OWNER_SPOTS: Record<string, Point> = { marlowe: { x: 232, y: 216 }, rocco: { x: 204, y: 224 }, dutch: { x: 260, y: 224 } };
 const MARKET_OWNER_NAMES: readonly string[] = [MARKET_OWNER.id, ...MARKET_OWNER.guards];
-const TRAVELERS_ON_MAP: readonly TravelerId[] = ["ivy"];
 
 const PINNED_CLOCK_MS_PER_HOUR = 3_600_000;
 
@@ -723,7 +721,6 @@ export class TopdownScene extends Phaser.Scene {
   private units: StackAcresSceneUnit[] = [];
   private soil: SoilTile[] = [];
   private soilMap = createSoilMap([]);
-  private travelerUnlocks: Partial<Record<TravelerId, boolean>> = {};
   private spent = new Map<string, number>();
   private growing = new Map<string, Phaser.Tweens.Tween>();
   private landDown = new Set<string>();
@@ -979,7 +976,6 @@ export class TopdownScene extends Phaser.Scene {
       this.areaName,
       { x: this.pos.x, y: this.pos.y, walking: this.isWalking() },
       this.npcSprites,
-      (name) => this.npcVisible(name),
       this.reducedMotion,
       this.pending?.kind === "npc" ? this.pending.name : null,
       (name) => {
@@ -1560,7 +1556,6 @@ export class TopdownScene extends Phaser.Scene {
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
 
     if (name !== "city") this.applyGates();
-    this.applyNpcs();
     this.drawSoil();
     this.drawFences();
     this.drawSprinklers();
@@ -1828,20 +1823,6 @@ export class TopdownScene extends Phaser.Scene {
       paint.fillRect(tx * tile, ty * tile, tile, tile);
     }
     this.wallsImage = paint;
-  }
-
-  private npcVisible(name: string): boolean {
-    if ((TRAVELERS_ON_MAP as readonly string[]).includes(name)) return this.travelerUnlocks[name as TravelerId] === true;
-    return true;
-  }
-
-  private applyNpcs(): void {
-    for (const [name, node] of this.npcSprites) {
-      if (keepsRoutine(name)) continue;
-      const visible = this.npcVisible(name);
-      node.sprite.setVisible(visible);
-      node.shadow.setVisible(visible);
-    }
   }
 
   private bedArea(): "homestead" | "empire" | null {
@@ -3541,7 +3522,6 @@ export class TopdownScene extends Phaser.Scene {
       if (target.name === POSTMAN) return;
       if (target.name === "ray") cb.onRayTap(at);
       else if (MARKET_OWNER_NAMES.includes(target.name)) cb.onMarketOwnerTap();
-      else if (isTravelerId(target.name)) cb.onTravelerTap(target.name, at);
       else this.openTownChoices(target.name);
       return;
     }
@@ -5347,13 +5327,6 @@ export class TopdownScene extends Phaser.Scene {
     this.applyGates();
     if (this.reducedMotion) return;
     for (const id of fell) this.cameDown(`land:${id}`);
-  }
-
-  setTravelerUnlocks(unlocked: TravelerUnlocks): void {
-    this.travelerUnlocks = unlocked;
-    if (!this.booted) return;
-    this.applyNpcs();
-    this.applyGates();
   }
 
   /** Called before the request goes out. The sprite leaves `unitNodes`, so the optimistic removal finds nothing and a

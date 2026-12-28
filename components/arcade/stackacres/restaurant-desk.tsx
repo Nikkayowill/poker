@@ -35,6 +35,8 @@ import {
 import { ROLE_LABELS, SERVICE, guestsFor, hoursFor, paceOf, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { BakeryBook } from "./bakery-book";
+import { BakerySales, BakeryStock } from "./bakery-till";
+import bakeryStyles from "./bakery-game.module.css";
 import { RestaurantPicture, StaffPortrait } from "./grocery-art";
 import { PersonFacts, firstName } from "./grocery-desk";
 import type { PainterName } from "./stackacres-art";
@@ -65,7 +67,7 @@ export interface RestaurantDeskProps {
   state: RestaurantState;
   now: number;
   tab: RestaurantTab;
-  onTab: (tab: RestaurantTab) => void;
+  onTab: (tab: RestaurantTab, focus?: string | null) => void;
   focus: string | null;
   gold: number;
   unlimitedGold: boolean;
@@ -147,7 +149,9 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
   const status = restaurantStatus(state, now);
   const SHIFTS = hoursFor(state.shift.venue);
   const busiest = Math.max(...SHIFT_IDS.map((shift) => guestsFor(shift, plan.seats.length, state.shift.venue) / (SHIFTS[shift].closes - SHIFTS[shift].opens)));
-  const slow = status.fix === null && pace.heldBy !== "closed" && pace.perHour < busiest;
+  const bakery = state.shift.venue === "bakery";
+  const caseReady = bakery && !status.fix && !state.staff.some(hire => hire.role === "cook");
+  const slow = !caseReady && status.fix === null && pace.heldBy !== "closed" && pace.perHour < busiest;
   const advice = status.fix ?? (slow && pace.heldBy !== "closed" ? HELD_BY[pace.heldBy] : null);
 
   const empty = async () => {
@@ -156,49 +160,61 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
     if (result.ok) setPaid(result.restaurantPaid ?? pay);
   };
 
-  return (
-    <div className="sa-grocery-till">
-      <section className={clsx("sa-grocery-card sa-grocery-advice", advice && "is-hold")} aria-label="What to do next">
-        <div className="sa-grocery-advice-text">
-          <p className="sa-grocery-kicker">{status.title}</p>
-          <p>{advice ?? "The crew can feed everyone who comes in."}</p>
-        </div>
-        <div className="sa-grocery-advice-keys">
-          <button type="button" className="sa-cta" onClick={onArrange}>
-            Arrange the room
-          </button>
-          <button type="button" className="sa-cta" onClick={() => onTab("fridge")}>
-            Fill the fridge
-          </button>
-        </div>
-      </section>
+  const collectButton = (
+    <button type="button" className="sa-cta sa-grocery-empty" disabled={(pay <= 0 && !full) || busy !== null} onClick={() => void empty()}>
+      {busy ? "Emptying…" : "Empty the till"}
+    </button>
+  );
+  const refillButton = (
+    <button type="button" className="sa-cta" onClick={() => onTab("fridge")}>Fill the fridge</button>
+  );
+  const feedback = said("till") ?? (paid !== null && (
+    <p className={clsx("sa-grocery-said", paid > 0 ? "is-good" : "is-bad")} role="status">
+      {paid > 0 ? `${count(paid)} Gold went into your wallet.` : "The wages took it all this time."}
+    </p>
+  ));
 
-      <section className="sa-grocery-card sa-grocery-till-card" aria-label="The till">
-        <p className="sa-grocery-kicker">In the till</p>
-        <p className="sa-grocery-till-amount">
+  const guidance = (
+    <section className={clsx("sa-grocery-card sa-grocery-advice", advice && "is-hold")} aria-label="What to do next">
+      <div className="sa-grocery-advice-text">
+        <p className="sa-grocery-kicker">{status.title}</p>
+        <p>{advice ?? (caseReady ? "Pickup guests can buy from the case while you’re away, even without a cook." : "The crew can feed everyone who comes in.")}</p>
+      </div>
+      <div className="sa-grocery-advice-keys">
+        <button type="button" className="sa-cta" onClick={onArrange}>
+          Arrange the room
+        </button>
+        {!bakery && refillButton}
+      </div>
+    </section>
+  );
+
+  return (
+    <div className={clsx("sa-grocery-till", bakery && bakeryStyles.desk)}>
+      {!bakery && guidance}
+      <section className={clsx("sa-grocery-card sa-grocery-till-card", bakery && bakeryStyles.till)} aria-label="The till">
+        <p className="sa-grocery-kicker">{bakery ? "After wages · since last collection" : "In the till"}</p>
+        <p className={clsx("sa-grocery-till-amount", bakery && bakeryStyles.amount)}>
           <StackAcresPixelIcon name="coin" />
           <strong>{count(pay)}</strong>
+          {bakery && collectButton}
         </p>
-        <p className="sa-grocery-till-split">
-          Takings {count(state.till.takings)} <span aria-hidden="true">·</span> Wages {count(state.till.wages)}
-        </p>
+        {bakery ? <>{feedback}<BakerySales state={state} /></> : (
+          <p className="sa-grocery-till-split">
+            Takings {count(state.till.takings)} <span aria-hidden="true">·</span> Wages {count(state.till.wages)}
+          </p>
+        )}
         <div className="sa-grocery-bar" role="progressbar" aria-label="How full the till is" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(filled * 100)}>
           <span style={{ width: `${filled * 100}%` }} />
         </div>
         <p className={clsx("sa-grocery-note", full && "is-warn")}>
           {full ? "The till is full, so the doors are shut. Empty it to open again." : "It holds a day of takings, then the doors shut until you empty it."}
         </p>
-        <button type="button" className="sa-cta sa-grocery-empty" disabled={(pay <= 0 && !full) || busy !== null} onClick={() => void empty()}>
-          {busy ? "Emptying…" : "Empty the till"}
-        </button>
-        {said("till")}
-        {paid !== null && (
-          <p className={clsx("sa-grocery-said", paid > 0 ? "is-good" : "is-bad")} role="status">
-            {paid > 0 ? `${count(paid)} Gold went into your wallet.` : "The wages took it all this time."}
-          </p>
-        )}
+        {!bakery && <>{collectButton}{feedback}</>}
       </section>
 
+      {bakery && <BakeryStock state={state} onBook={() => onTab("menu", "book")} refill={refillButton} />}
+      {bakery && guidance}
       <section className="sa-grocery-card" aria-label="How service is going">
         <p className="sa-grocery-kicker">Since you last emptied it</p>
         <dl className="sa-grocery-hourly">
@@ -235,7 +251,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
 
 const SERVING = "Guests are being served. This can change when the shift is over.";
 
-function MenuTab({ state, now, act }: Pick<RestaurantDeskProps, "state" | "now" | "act">) {
+function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" | "now" | "act" | "focus">) {
   const { busy, press, said } = usePress(act);
   const [shift, setShift] = useState<ShiftId>("lunch");
   const locked = inService(state, now);
@@ -248,7 +264,7 @@ function MenuTab({ state, now, act }: Pick<RestaurantDeskProps, "state" | "now" 
   return (
     <div>
       {state.shift.venue === "bakery" && <>
-        <BakeryBook state={state} busy={busy !== null} stock={recipe => void press("display", { action: "restaurant-display", ...recipe })}/>
+        <BakeryBook state={state} open={focus === "book"} busy={busy !== null} stock={recipe => void press("display", { action: "restaurant-display", ...recipe })}/>
         {said("display")}
       </>}
       <div className="sa-restaurant-picks" role="group" aria-label="Which menu">

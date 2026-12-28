@@ -265,7 +265,7 @@ import {
   withPiece,
   type RestaurantPlacement,
 } from "@/lib/stackacres/restaurant-layout";
-import { BAKED_DISHES, takeIngredients, type Venue, MENU_RULES, dishInputs, deliveryPrice, fridgeTotal, isDish, isIngredient, type ShiftId } from "@/lib/stackacres/restaurant-menu";
+import { BAKED_DISHES, takeIngredients, type Venue, MENU_RULES, dishInputs, deliveryPrice, fridgeTotal, isDish, isIngredient, onMenu, type ShiftId } from "@/lib/stackacres/restaurant-menu";
 import { BAKERY_LOCK_MS, bakeryOrder, bakeryResult, caseSize, recordBakeryVisit, type Recipe } from "@/lib/stackacres/bakery";
 import { COOK_MIN_MS, MAX_PRESSES, cookScore } from "@/lib/stackacres/restaurant-cooking";
 import { EMPLOYEE_PATIENCE, orderWage, SERVICE, YOU, advanceTicket, guestSpot, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
@@ -5269,6 +5269,7 @@ export async function stockStackAcresDisplay(token: string, { dish, mix }: Recip
     const { recipes = [], display = [] } = current.shift;
     const recipe = recipes.find(r => r.dish === dish && r.mix === mix);
     if (!recipe) throw new StackAcresRequestError("Finish that recipe first.", 409);
+    if (!onMenu(current.menu, dish)) throw new StackAcresRequestError("Add that dish to a menu before stocking it.", 409);
     if (display.length >= caseSize(recipes.length)) throw new StackAcresRequestError("The display case is full.", 409);
     const fridge = takeIngredients(current.fridge, recipe.dish);
     if (!fridge) throw new StackAcresRequestError("Stock the fridge for this recipe first.", 409);
@@ -5379,7 +5380,9 @@ export async function collectStackAcresRestaurantTill(token: string, now = new D
     pay = restaurantTillPay(current.till);
     const full = farmNow >= current.till.openedAt + SERVICE.tillDays * STACKACRES_DAY_MS;
     if (pay <= 0 && !full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
-    return { till: { takings: 0, wages: 0, openedAt: farmNow }, collected: current.collected + pay, shift: { ...current.shift, served: 0, lost: 0 } };
+    const shift = { ...current.shift, served: 0, lost: 0 };
+    if (venue === "bakery" && !shift.employee) shift.caseSales = { count: 0, takings: 0 };
+    return { till: { takings: 0, wages: 0, openedAt: farmNow }, collected: current.collected + pay, shift };
   }, venue, true, till.write);
   await payReceipt(till.receipt(), profile.id);
   return { ...(await viewAfresh(token, now)), restaurantPaid: pay };

@@ -82,7 +82,9 @@ export function RestaurantSaleSheet({
               Own it for <StackAcresPixelIcon name="coin" /> {price.toLocaleString()}
             </h3>
             <p className="sa-grocery-intro">
-              Set the menu, supply the kitchen and hire staff. {bakery ? "Most orders are for pickup. Opens 6–10 AM and noon–4 PM." : "Opens 11 AM–2 PM and 5–10 PM."}
+              {bakery
+                ? "Keep your recipes, upgrades and regulars. Set the menu and supply your own fridge. Case pickups sell without a cook. You keep sales after staff wages. Open 6–10 AM and noon–4 PM."
+                : "Set the menu, supply the kitchen and hire staff. Opens 11 AM–2 PM and 5–10 PM."}
             </p>
             {refused && (
               <p className="sa-grocery-said is-bad" role="alert">

@@ -26,6 +26,7 @@ import {
   placeStackAcresRestaurantItem,
   pickUpStackAcresRestaurantPlate,
   readStackAcres,
+  runStackAcresAction,
   setStackAcresRestaurantMenu,
   serveStackAcresRestaurantPlate,
   startStackAcresCooking,
@@ -282,6 +283,63 @@ describe("working a shift", () => {
     const { version, ...state } = (await readRestaurant(id))!;
     expect(await writeRestaurant(id, version, state)).toBe(true);
     expect(await writeRestaurant(id, version, state)).toBe(false);
+  });
+});
+
+describe("bakery case receipts", () => {
+  const bread = { dish: "bread", mix: 0 } as const;
+
+  async function bakery() {
+    const token = randomUUID();
+    const { id } = await ensureProfile(token);
+    const state = newRestaurant(id, at(5).getTime(), "bakery");
+    state.fridge.flour = 4;
+    state.shift.recipes = [bread];
+    await createRestaurant(id, state);
+    return { token, id };
+  }
+
+  it("uses one flour, survives repeat reads and pays the same pickup only once across retries", async () => {
+    const { token, id } = await bakery();
+    const key = randomUUID();
+    const stock = () => runStackAcresAction(token, key, "restaurant-display", () => stockStackAcresDisplay(token, bread, at(5)), at(5));
+    await stock();
+    await stock();
+    expect(await readRestaurant(id, "bakery")).toMatchObject({ fridge: { flour: 3 }, shift: { display: [bread] } });
+    const reload = async () => (await readStackAcres(token, at(11))).bakery.state!;
+    const after = await reload();
+    expect(after).toMatchObject({
+      fridge: { flour: 3 }, till: { takings: 33, wages: 0 },
+      shift: { display: [], served: 1, caseSales: { count: 1, takings: 33 } },
+    });
+    expect(await reload()).toEqual(after);
+    await attendStackAcresRestaurant(token, at(11), "bakery");
+    expect((await readRestaurant(id, "bakery"))?.shift.caseSales).toEqual(after.shift.caseSales);
+    const before = await balance(token);
+    const collectKey = randomUUID();
+    const collect = () => runStackAcresAction(token, collectKey, "restaurant-collect", () => collectStackAcresRestaurantTill(token, at(11), "bakery"), at(11));
+    expect((await collect()).restaurantPaid).toBe(33);
+    await collect();
+    expect(await balance(token)).toBe(before + 33);
+    expect(await reload()).toMatchObject({
+      fridge: { flour: 3 }, till: { takings: 0, wages: 0 },
+      shift: { served: 0, caseSales: { count: 0, takings: 0 } },
+    });
+  });
+
+  it("holds prepared bread off both menus and refuses a stale stock request until it is relisted", async () => {
+    const { token } = await bakery();
+    await stockStackAcresDisplay(token, bread, at(5));
+    for (const shift of ["lunch", "dinner"] as const) {
+      await setStackAcresRestaurantMenu(token, { shift, dishes: ["cake"] }, at(5), "bakery");
+    }
+    await expect(stockStackAcresDisplay(token, bread, at(5))).rejects.toThrow(/menu/);
+    const held = (await readStackAcres(token, at(11))).bakery.state!;
+    expect(held).toMatchObject({ fridge: { flour: 3 }, shift: { display: [bread] }, till: { takings: 0 } });
+    await setStackAcresRestaurantMenu(token, { shift: "dinner", dishes: ["bread"] }, at(11), "bakery");
+    const sold = (await readStackAcres(token, at(17))).bakery.state!;
+    expect(sold.shift.caseSales).toEqual({ count: 1, takings: 33 });
+    expect(sold.fridge.flour).toBe(3);
   });
 });
 

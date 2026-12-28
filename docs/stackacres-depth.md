@@ -145,6 +145,20 @@ Use an owned bakery with a learned recipe, the menu active and measured flour. T
 
 **Review.** An owner can reconcile ingredients, case stock, wages and takings through a reload. A paid worker can explain what changes on purchase. Test staffed, unstaffed, off-menu and duplicate requests. Keep payouts unchanged.
 
+**What changed.** On `738fa485`, the [till](screenshots/stackacres-ownership/old-till.png) showed 33 Gold and advised hiring a cook after the case made a sale without one. When the fridge ran dry, the greeting hid the desk. Bakery owners can now check the till from either greeting, see what sold alongside the remaining stock, and open the recipe book or fridge directly. The [shift board](screenshots/stackacres-ownership/worker.png) explains what carries over when buying and who supplies ingredients and pays wages.
+
+**Developer check, 28 December.** Two prepared saves in Chromium with the in-memory server. Used paid orders to learn Honey Bread and advanced the farm clock while away. Each check reopened the same save.
+
+| Test | Before leaving | After reopening |
+|---|---|---|
+| No cook · 812 × 375 touch emulation | [Previewed one batch](screenshots/stackacres-ownership/touch-book.png). Four flour became [three flour and one pickup](screenshots/stackacres-ownership/touch-case.png). | [One case sale](screenshots/stackacres-ownership/touch-receipt.png), zero kitchen orders, three flour. Collected 33 Gold once. |
+| One cook · 1280 × 720 desktop | Started with four flour and stocked one batch. | [One pickup for 33 Gold and three kitchen orders for 111](screenshots/stackacres-ownership/final-staff.png). Zero flour left. Wages of 2.25 made the whole-Gold deduction 3. The wallet rose from 11,565 to 11,706. |
+| Menu change · 667 × 375 touch emulation | Took bread off both menus after stocking it. The server refused a stale stock request. | [One item stayed in the case](screenshots/stackacres-ownership/off.png) through breakfast. Added bread to Tea and [sold it for 33 Gold](screenshots/stackacres-ownership/relisted.png). Two flour remained throughout. |
+
+**Receipt contract.** The optional `shift.caseSales` holds a count and Gold takings since collection. Only a pickup that removes a prepared item adds to it. Kitchen sales include personal and staff orders. The versioned till write clears both counters. Older tills with unattributed sales show totals until emptied. The existing payout calculation is unchanged. Tests cover live and away sales, older saves, a repeated stock request and a repeated collection.
+
+**Player review still open.** Before buying, ask a paid worker what they would keep and what they would need to supply. On a physical phone, ask an owner to predict how much flour will remain, then explain the till after returning without hints.
+
 ### 7. Community — show who the farm supports
 
 Test a real supply order. Where the existing order identifies a recipient, give them a short acknowledgment based on the item actually accepted. If it only identifies the board, show a board receipt. Keep the character voice consistent with [town conversations](../lib/stackacres/talk/people). No invented beneficiary or unsaved town transformation.

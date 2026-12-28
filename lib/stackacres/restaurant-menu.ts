@@ -83,4 +83,8 @@ export type ShiftId = (typeof SHIFT_IDS)[number];
 
 export type RestaurantMenu = Record<ShiftId, DishId[]>;
 
+export function onMenu(menu: RestaurantMenu, dish: DishId): boolean {
+  return SHIFT_IDS.some((shift) => menu[shift].includes(dish));
+}
+
 export const STARTING_MENU: Readonly<RestaurantMenu> = { lunch: ["salad", "coleslaw", "bread"], dinner: ["stew", "pot_pie", "bread"] };

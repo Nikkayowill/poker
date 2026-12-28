@@ -1100,8 +1100,12 @@
 
 .sa-story-dialogue-close {
   position: absolute;
-  right: 8px;
-  top: 6px;
+  /* The speech fills the card and comes after this, so without it a tap on the X lands on the speech. */
+  z-index: 1;
+  right: -4px;
+  top: -8px;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: none;
   font-size: 16px;

@@ -52,7 +52,7 @@ test("the sheet says what filled up while the player was away", async ({ context
   await expect(sheet).toBeVisible();
 
   const waiting = sheet.locator(".sa-journal-waiting > li");
-  await expect(waiting.filter({ hasText: "The bushes" })).toContainText(/(\d+) of \1 ready/);
+  await expect(waiting.filter({ hasText: "The bushes" })).toContainText(/(\d+) of \1 ripe/);
   await expect(waiting.filter({ hasText: "The Mine" })).toHaveCount(0);
 });
 

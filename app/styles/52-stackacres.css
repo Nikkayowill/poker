@@ -4711,6 +4711,7 @@
 }
 .sa-bag-row.is-spent { opacity: .55; }
 .sa-bag-row:disabled { cursor: default; }
+.sa-bag-empty { margin: 0; padding: 10px 12px; color: #4a3a2a; font-size: 14px; line-height: 1.35; }
 .sa-bag-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .sa-bag-text strong { font-size: 14px; line-height: 1.2; }
 .sa-bag-text span { font-size: 11px; line-height: 1.25; opacity: .8; }

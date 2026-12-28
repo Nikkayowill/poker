@@ -245,6 +245,7 @@ import {
   BELT_TOOLS,
   WATER_TOOLS,
   isFishingGear,
+  isHomesteadTool,
 } from "@/lib/stackacres/toolbelt";
 import type { FrontProbe, UseSquare } from "./world-contract";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
@@ -2603,6 +2604,7 @@ function StackAcresFarmScreen({
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
   const settleIn = useCallback((name: string) => {
     setOnHomesteadMap(name === "The Homestead");
+    if (name !== "The Homestead") setBelt((held) => (isHomesteadTool(held) ? "hand" : held));
     setOnEmpireMap(name === "The Far Field");
     setHuntGuide(false);
     setOnGroceryMap(name === "The Market");
@@ -4418,6 +4420,7 @@ function StackAcresFarmScreen({
                 baitOn={useBait}
                 baitHeld={radishesHeld}
                 canBuild={onEmpireMap || onHomesteadMap}
+                onHomestead={onHomesteadMap}
                 onOpenBuild={() => {
                   panelSound();
                   setBagOpen(false);

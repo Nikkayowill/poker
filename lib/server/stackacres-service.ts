@@ -227,6 +227,7 @@ import {
   PLACEMENT_MESSAGES,
   placementProblemForArea,
   isEmpireBuildingKind,
+  isSoldIn,
   isPlaced,
   layoutFingerprint,
   type EmpireBuilding,
@@ -4550,6 +4551,7 @@ export async function buyEmpireBuilding(
   const area = input.area ?? "empire";
   const def = EMPIRE_BUILDINGS[kind];
   const profile = await ensureProfile(token);
+  if (!isSoldIn(kind, area)) throw await refusal(profile.id, now, `The ${def.label} isn't for sale here.`);
   const tx = Math.trunc(input.tx);
   const ty = Math.trunc(input.ty);
   const before = await listEmpireBuildings(profile.id);

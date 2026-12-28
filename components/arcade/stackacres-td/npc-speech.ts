@@ -1,4 +1,5 @@
 import type { Point } from "@/lib/stackacres-td/movement";
+import { hasRoomToSpeak, type SpeechBox } from "@/lib/stackacres/speech-room";
 
 const FADE_MS = 220;
 const ABOVE_HEAD = 34;
@@ -14,6 +15,10 @@ interface Bubble {
   width: number;
   height: number;
   tail: HTMLElement;
+  /** Where it shows on the screen, or null while it is hidden. */
+  box: SpeechBox | null;
+  /** Somebody was already talking there. It stays hidden for good, so words never flash up for their last moment. */
+  talkedOver: boolean;
 }
 
 export class SpeechBubbles {
@@ -64,7 +69,7 @@ export class SpeechBubbles {
     } satisfies Partial<CSSStyleDeclaration>);
     el.appendChild(tail);
     this.host.appendChild(el);
-    const bubble = { el, anchor, born: now, ms, width: el.offsetWidth, height: el.offsetHeight, tail };
+    const bubble = { el, anchor, born: now, ms, width: el.offsetWidth, height: el.offsetHeight, tail, box: null, talkedOver: false };
     this.bubbles.set(name, bubble);
     this.place(bubble);
     requestAnimationFrame(() => {
@@ -96,7 +101,22 @@ export class SpeechBubbles {
     bubble.tail.style.left = `calc(50% + ${Math.round(Math.max(-reach, Math.min(reach, css.x - x)))}px)`;
     bubble.el.style.left = `${Math.round(x)}px`;
     bubble.el.style.top = `${Math.round(css.y)}px`;
-    bubble.el.style.visibility = css.x < 0 || css.x > wide || css.y - bubble.height < HUD_STRIP ? "hidden" : "visible";
+    const top = css.y - bubble.height;
+    const box = { left: x - half, top, width: bubble.width, height: bubble.height };
+    const inView = css.x >= 0 && css.x <= wide && top >= HUD_STRIP;
+    if (inView && !hasRoomToSpeak(box, this.boxesBefore(bubble))) bubble.talkedOver = true;
+    bubble.box = inView && !bubble.talkedOver ? box : null;
+    bubble.el.style.visibility = bubble.box ? "visible" : "hidden";
+  }
+
+  /** Whoever spoke first keeps their place. A Map runs in the order it was filled. */
+  private boxesBefore(bubble: Bubble): SpeechBox[] {
+    const boxes: SpeechBox[] = [];
+    for (const other of this.bubbles.values()) {
+      if (other === bubble) break;
+      if (other.box) boxes.push(other.box);
+    }
+    return boxes;
   }
 
   private drop(name: string): void {

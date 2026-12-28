@@ -41,8 +41,8 @@ export const FENCE_NOT_HERE = "Fences go on open grass.";
 export function henHomeMissing(buildings: readonly EmpireBuilding[], beltFences: readonly { tx: number; ty: number }[]): string | null {
   const placed = buildings.filter(isPlaced);
   if (!placed.some((building) => building.kind === "coop")) {
-    return "Hens need a Chicken Coop. On the farm, hold the button in the corner to open your kit, then tap Build & arrange.";
+    return "Hens need a Chicken Coop. On the farm, hold the button in the corner, tap Bag, then Build & arrange.";
   }
   if (hasFencedCoop(placed, beltFences)) return null;
-  return `Your Chicken Coop needs ${COOP_FENCE_COUNT} pieces of fence right against its sides. Fence is in your kit and takes ${FENCE_WOOD_COST} Wood a piece.`;
+  return `Your Chicken Coop needs ${COOP_FENCE_COUNT} pieces of fence right against its sides. Fence is in your Bag, ${FENCE_WOOD_COST} Wood a piece.`;
 }

@@ -243,7 +243,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   for (const kind of EMPIRE_BUILDING_KINDS) {
     const cost = EMPIRE_BUILDINGS[kind].materials.find((entry) => entry.item === item);
-    if (!cost) continue;
+    if (!cost || EMPIRE_BUILDINGS[kind].soldIn.length === 0) continue;
     uses.push({ kind: "empire", label: `Build a ${EMPIRE_BUILDINGS[kind].label}`, detail: `Takes ${cost.quantity}` });
   }
 

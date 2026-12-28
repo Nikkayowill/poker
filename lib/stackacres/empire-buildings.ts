@@ -21,6 +21,8 @@ interface EmpireBuildingDef {
   h: number;
   doorDx: number | null;
   areas: readonly BuildingArea[];
+  /** Where it can be bought. Kinds sold nowhere can still be placed and moved by a farm that has one. */
+  soldIn: readonly BuildingArea[];
   livestock?: boolean;
 }
 
@@ -53,61 +55,72 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     h: 3,
     doorDx: 1,
     areas: ["homestead", "empire"],
+    soldIn: ["homestead", "empire"],
     livestock: true,
   },
   barn: {
     label: "Barn",
-    blurb: "Stores the harvest until it's hauled to market.",
+    blurb: "For looks.",
     gold: 6000,
     materials: [{ item: "wood", quantity: 60 }],
     w: 7,
     h: 6,
     doorDx: 3,
     areas: ["homestead", "empire"],
+    soldIn: [],
     livestock: true,
   },
   pen: {
     label: "Livestock Pen",
-    blurb: "A larger fenced shelter for sheep and cattle.",
+    blurb: "A big shelter, for looks. Animals still need a fence round them at night.",
     gold: 5000,
     materials: [{ item: "wood", quantity: 45 }],
     w: 8,
     h: 5,
     doorDx: 3,
     areas: ["homestead", "empire"],
+    soldIn: ["homestead", "empire"],
     livestock: true,
   },
   greenhouse: {
     label: "Greenhouse",
-    blurb: "A glasshouse for protected crops.",
+    blurb: "For looks. The one you can plant in is built at the Workshop.",
     gold: 8000,
     materials: [{ item: "wood", quantity: 30 }],
     w: 5,
     h: 4,
     doorDx: 2,
     areas: ["homestead", "empire"],
+    soldIn: [],
   },
   fence: {
     label: "Fence",
-    blurb: "A short fence section for closing a pasture yard.",
+    blurb: "One piece. Four of them right against a coop let hens move in.",
     gold: 250,
     materials: [{ item: "wood", quantity: 4 }],
     w: 1,
     h: 1,
     doorDx: null,
     areas: ["homestead", "empire"],
+    soldIn: ["empire"],
   },
   doghouse: {
     label: "Doghouse",
-    blurb: "A little house for a farm dog.",
+    blurb: "A little house, for looks.",
     gold: 1200,
     materials: [{ item: "wood", quantity: 12 }],
     w: 2,
     h: 2,
     doorDx: 0,
     areas: ["homestead", "empire"],
+    soldIn: ["homestead", "empire"],
   },
 };
+
+/** The Homestead has its own fence, bought with Wood from the bag, so the Gold one is sold only on the Far Field. */
+export function isSoldIn(kind: EmpireBuildingKind, area: BuildingArea): boolean {
+  return EMPIRE_BUILDINGS[kind].soldIn.includes(area);
+}
 
 export function isEmpireBuildingKind(value: string): value is EmpireBuildingKind {
   return (EMPIRE_BUILDING_KINDS as readonly string[]).includes(value);

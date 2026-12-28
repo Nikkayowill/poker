@@ -7,6 +7,7 @@ import { takenGround, type FarmGround } from "@/lib/stackacres/building-ground";
 import {
   EMPIRE_BUILDINGS,
   EMPIRE_BUILDING_KINDS,
+  isSoldIn,
   mapForArea,
   PLACEMENT_MESSAGES,
   buildingTiles,
@@ -266,7 +267,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
                 </button>
               </header>
               <ul className="sa-build-list">
-                {EMPIRE_BUILDING_KINDS.map((kind) => {
+                {EMPIRE_BUILDING_KINDS.filter((kind) => isSoldIn(kind, area) || stored.some((b) => b.kind === kind)).map((kind) => {
                   const def = EMPIRE_BUILDINGS[kind];
                   const inStorage = stored.filter((b) => b.kind === kind).length;
                   const short = inStorage > 0 ? null : shortOf(kind, wallet);

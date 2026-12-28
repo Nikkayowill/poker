@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACRE_TREELINE, acreById } from "./acres";
-import { resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
+import { BELT_TOOLS, isHomesteadTool, resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
 const NOW = Date.parse("2026-09-17T12:00:00.000Z");
@@ -206,5 +206,11 @@ describe("looking in on an animal", () => {
   it("never offers to tend a crop", () => {
     const crop: BeltTarget = { ...bareBed, unit: unit() };
     expect(resolveBeltAction("hand", crop, ctx({ careDay: TODAY })).kind).toBe("nothing");
+  });
+});
+
+describe("isHomesteadTool", () => {
+  it("is the three things that only go down on the Homestead", () => {
+    expect(BELT_TOOLS.filter(isHomesteadTool)).toEqual(["fence", "sprinkler", "path"]);
   });
 });

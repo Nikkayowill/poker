@@ -5,6 +5,7 @@ import {
   doorTile,
   hasFencedCoop,
   layoutFingerprint,
+  isSoldIn,
   placementProblem,
   placementProblemForArea,
   type EmpireBuilding,
@@ -108,6 +109,21 @@ describe("a home for hens", () => {
     expect(henHomeMissing([{ ...coop, tx: null, ty: null }], fence)).toContain("need a Chicken Coop");
     expect(henHomeMissing([coop], [])).toContain("4 pieces of fence");
     expect(henHomeMissing([coop], fence)).toBeNull();
+  });
+});
+
+describe("what's for sale", () => {
+  it("sells no building that shares its name with one the Workshop makes", () => {
+    for (const area of ["homestead", "empire"] as const) {
+      expect(isSoldIn("barn", area)).toBe(false);
+      expect(isSoldIn("greenhouse", area)).toBe(false);
+      expect(isSoldIn("coop", area)).toBe(true);
+    }
+  });
+
+  it("sells the Gold fence only where the Wood one can't go", () => {
+    expect(isSoldIn("fence", "homestead")).toBe(false);
+    expect(isSoldIn("fence", "empire")).toBe(true);
   });
 });
 

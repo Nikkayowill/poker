@@ -12,7 +12,7 @@ import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
-import type { FirstDaysState } from "@/lib/stackacres/first-days";
+import { firstDaysTip, type FirstDaysState } from "@/lib/stackacres/first-days";
 import type { Angler } from "@/lib/stackacres/fishing-trips";
 import { StackAcresFishLog } from "./stackacres-fish-log";
 import { FirstDaysCard } from "./stackacres-first-days";
@@ -281,6 +281,8 @@ export function StackAcresJournalSheet({
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [tab, setTab] = useState<JournalTab>("today");
+  // Only in place of "the empty bed is waiting": a farm with something growing has better advice.
+  const starterTip = view.now.kind === "sow" ? firstDaysTip(firstDays.state) : null;
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
     board: view.board.some((line) => line.claimable),
@@ -336,7 +338,7 @@ export function StackAcresJournalSheet({
 
           {tab === "today" && (
             <div role="tabpanel" id="sa-journal-panel-today" aria-labelledby="sa-journal-tab-today" className="sa-journal-panel">
-              <NowBlock cue={view.now} />
+              <NowBlock cue={starterTip ? { ...view.now, kind: "sow", line: starterTip, where: null } : view.now} />
               {view.waiting.length === 0 && <p className="sa-journal-foot">Nothing waiting on your farm.</p>}
               {view.waiting.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">

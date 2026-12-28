@@ -5,7 +5,7 @@ import type { RayMood } from "./ray-portrait";
 
 export const HOMESTEAD_PORCH: Point = { x: 300, y: 380 };
 
-export const RAY_LETTER_AT: Point = { x: 328, y: 346 };
+export const RAY_LETTER_AT: Point = { x: 310, y: 358 };
 
 export const RAY_LETTER: readonly string[] = [
   "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",
@@ -65,6 +65,13 @@ export function firstDaysComplete(state: FirstDaysState): boolean {
 
 export function firstDaysNext(state: FirstDaysState): FirstDaysItem | null {
   return FIRST_DAYS_ITEMS.find((item) => !state.done.includes(item.id)) ?? null;
+}
+
+/** Ray's words for the next step while a new player is still finding the yard. After that his usual tips know more. */
+export function firstDaysTip(state: FirstDaysState): string | null {
+  if (state.hidden) return null;
+  const next = firstDaysNext(state);
+  return next && ["letter", "clear", "dig", "plant"].includes(next.id) ? `${next.label}. ${next.hint}` : null;
 }
 
 export function firstDaysTaskFor(action: string): FirstDaysTask | null {

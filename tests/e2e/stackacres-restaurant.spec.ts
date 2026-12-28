@@ -64,13 +64,14 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await tap(page, { x: 786, y: 540 });
   const sale = page.getByRole("dialog", { name: "The restaurant is for sale" });
   await expect(sale).toContainText("60,000");
-  await sale.getByRole("button", { name: "Buy it" }).click();
+  await sale.getByRole("button", { name: /^Swipe to buy for/ }).press("Enter");
   await expect(sale).toHaveCount(0);
   expect((await read(context)).restaurant.owned).toBe(true);
   await tap(page, { x: 786, y: 560 });
   await expect.poll(() => areaName(page), { timeout: 15_000 }).toBe("restaurant");
 
   await place(page, "restaurant", KITCHEN);
+  await page.getByRole("dialog", { name: "Restaurant manager" }).getByRole("button", { name: "I'll look around" }).click();
   await page.getByRole("button", { name: "Arrange", exact: true }).click();
   await page.getByRole("button", { name: "Add", exact: true }).click();
   await page.getByRole("tab", { name: "Decor" }).click();
@@ -200,7 +201,7 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   await tap(page, destination);
   await page.getByRole("button", { name: /Collect .*Gold/ }).click();
   await board.getByRole("button", { name: /Collect .*Gold/ }).click();
-  await board.getByRole("button", { name: "Buy it" }).click();
+  await board.getByRole("button", { name: /^Swipe to buy for/ }).press("Enter");
   await expect(board).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Arrange", exact: true })).toBeVisible();
   expect((await read(context)).bakery.owned).toBe(true);

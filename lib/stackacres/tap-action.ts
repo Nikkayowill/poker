@@ -14,9 +14,10 @@ type StackAcresTapAction =
   | { kind: "clear"; unitId: string }
   | { kind: "refused"; reason: string; why: "blocked" | "waiting" };
 
-function cropWaitLabel(unit: Pick<StackAcresUnitSnapshot, "growDays" | "daysGrown">): string {
+function cropWaitLabel(unit: Pick<StackAcresUnitSnapshot, "state" | "growDays" | "daysGrown">): string {
   const left = Math.max(1, (unit.growDays ?? 1) - (unit.daysGrown ?? 0));
-  return `Ready in ${left} ${left === 1 ? "day" : "days"} if you water it`;
+  const days = `${left} ${left === 1 ? "day" : "days"}`;
+  return unit.state === "dry" ? `Ready in ${days} if you water it` : `No water needed today. Ready in ${days}`;
 }
 
 export function timeLeftLabel(readyAtIso: string, nowMs: number): string {

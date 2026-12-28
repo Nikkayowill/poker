@@ -19,6 +19,7 @@ import {
   type LoungeView,
 } from "@/lib/stackacres/lounge";
 import type { ContractActionResult } from "./TownContractsModal";
+import { SwipeToPay } from "./swipe-to-pay";
 
 type LoungeProps = {
   gold: number | null;
@@ -93,10 +94,14 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               </p>
             </div>
             <div className="sa-lounge-actions">
-              <button type="button" disabled={busy || !canAfford(lounge.price)} onClick={() => void buyLounge()}>
-                Buy the Lounge
-                <small>{fmt(lounge.price)} Gold</small>
-              </button>
+              {canAfford(lounge.price) ? (
+                <SwipeToPay label={`Swipe to buy for ${fmt(lounge.price)}`} busy={busy} onConfirm={() => void buyLounge()} />
+              ) : (
+                <button type="button" disabled>
+                  Buy the Lounge
+                  <small>{fmt(lounge.price)} Gold</small>
+                </button>
+              )}
             </div>
           </section>
         )}

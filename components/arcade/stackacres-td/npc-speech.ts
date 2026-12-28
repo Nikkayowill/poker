@@ -2,12 +2,18 @@ import type { Point } from "@/lib/stackacres-td/movement";
 
 const FADE_MS = 220;
 const ABOVE_HEAD = 34;
+/** The clock, energy and Gold keys sit in this strip. A bubble that would cover them waits until it is clear. */
+export const HUD_STRIP = 50;
+const EDGE = 6;
 
 interface Bubble {
   el: HTMLDivElement;
   anchor: () => Point | null;
   born: number;
   ms: number;
+  width: number;
+  height: number;
+  tail: HTMLElement;
 }
 
 export class SpeechBubbles {
@@ -57,7 +63,7 @@ export class SpeechBubbles {
     } satisfies Partial<CSSStyleDeclaration>);
     el.appendChild(tail);
     this.host.appendChild(el);
-    const bubble = { el, anchor, born: now, ms };
+    const bubble = { el, anchor, born: now, ms, width: el.offsetWidth, height: el.offsetHeight, tail };
     this.bubbles.set(name, bubble);
     this.place(bubble);
     requestAnimationFrame(() => {
@@ -81,8 +87,15 @@ export class SpeechBubbles {
     const at = bubble.anchor();
     if (!at) return;
     const css = this.toCss({ x: at.x, y: at.y - ABOVE_HEAD });
-    bubble.el.style.left = `${Math.round(css.x)}px`;
+    // Kept whole on the screen, with its tail still on whoever is talking. Somebody out of view says nothing.
+    const wide = this.host.clientWidth;
+    const half = bubble.width / 2;
+    const x = Math.max(half + EDGE, Math.min(wide - half - EDGE, css.x));
+    const reach = half - 12;
+    bubble.tail.style.left = `calc(50% + ${Math.round(Math.max(-reach, Math.min(reach, css.x - x)))}px)`;
+    bubble.el.style.left = `${Math.round(x)}px`;
     bubble.el.style.top = `${Math.round(css.y)}px`;
+    bubble.el.style.visibility = css.x < 0 || css.x > wide || css.y - bubble.height < HUD_STRIP ? "hidden" : "visible";
   }
 
   private drop(name: string): void {

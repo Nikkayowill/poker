@@ -8,6 +8,7 @@ import { MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP } from "@/lib/stackacres/resta
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
+import { SwipeToPay } from "./swipe-to-pay";
 import type { ContractActionResult } from "./TownContractsModal";
 
 export function RestaurantSaleSheet({
@@ -57,35 +58,43 @@ export function RestaurantSaleSheet({
             <X size={16} aria-hidden="true" />
           </button>
         </header>
-        <div className="sa-store-panel">
-          <p className="sa-grocery-intro">
-            Cook and serve up to {MAX_PAID_ORDERS} orders a day with ingredients supplied.
-            Earn {ORDER_WAGE} Gold per delivery and up to {QUALITY_TIP} more for quality.
-          </p>
-          <div className="sa-restaurant-picks">
-            <button type="button" className="sa-cta" disabled={busy || order?.step === "eat"} onClick={() => void choose("restaurant-work")}>
-              {order?.step === "eat" ? "Finishing order…" : order ? "Resume order" : "Work a shift"}
-            </button>
-            {wages > 0 && (
-              <button type="button" className="sa-cta" disabled={busy} onClick={() => void choose("restaurant-collect")}>
-                Collect {wages} Gold
+        <div className="sa-store-panel sa-sale-ways">
+          <div>
+            <p className="sa-grocery-intro">
+              Cook and serve up to {MAX_PAID_ORDERS} orders a day with ingredients supplied.
+              Earn {ORDER_WAGE} Gold per delivery and up to {QUALITY_TIP} more for quality.
+            </p>
+            <div className="sa-restaurant-picks">
+              <button type="button" className="sa-cta" disabled={busy || order?.step === "eat"} onClick={() => void choose("restaurant-work")}>
+                {order?.step === "eat" ? "Finishing order…" : order ? "Resume order" : "Work a shift"}
               </button>
+              {wages > 0 && (
+                <button type="button" className="sa-cta" disabled={busy} onClick={() => void choose("restaurant-collect")}>
+                  Collect {wages} Gold
+                </button>
+              )}
+          </div>
+          </div>
+          <div>
+            <h3 className="sa-sale-own">
+              Own it for <StackAcresPixelIcon name="coin" /> {price.toLocaleString()}
+            </h3>
+            <p className="sa-grocery-intro">
+              Set the menu, supply the kitchen and hire staff. {bakery ? "Most orders are for pickup. Opens 6–10 AM and noon–4 PM." : "Opens 11 AM–2 PM and 5–10 PM."}
+            </p>
+            {refused && (
+              <p className="sa-grocery-said is-bad" role="alert">
+                {refused}
+              </p>
+            )}
+            {wages > 0 || short > 0 ? (
+              <button type="button" className="sa-cta sa-grocery-empty" disabled>
+                {wages > 0 ? "Collect wages first" : `Need ${short.toLocaleString()} more Gold`}
+              </button>
+            ) : (
+              <SwipeToPay label={`Swipe to buy for ${price.toLocaleString()}`} busy={busy} onConfirm={() => void choose("restaurant-buy")} />
             )}
           </div>
-          <h3 className="sa-sale-own">
-            Own it for <StackAcresPixelIcon name="coin" /> {price.toLocaleString()}
-          </h3>
-          <p className="sa-grocery-intro">
-            Set the menu, supply the kitchen and hire staff. {bakery ? "Most orders are for pickup. Opens 6–10 AM and noon–4 PM." : "Opens 11 AM–2 PM and 5–10 PM."}
-          </p>
-          {refused && (
-            <p className="sa-grocery-said is-bad" role="alert">
-              {refused}
-            </p>
-          )}
-          <button type="button" className="sa-cta sa-grocery-empty" disabled={busy || short > 0 || wages > 0} onClick={() => void choose("restaurant-buy")}>
-            {wages > 0 ? "Collect wages first" : short > 0 ? `Need ${short.toLocaleString()} more Gold` : "Buy it"}
-          </button>
         </div>
       </section>
     </div>

@@ -3,7 +3,7 @@
 import { hashString } from "@/lib/seeded-random";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, clockLabel } from "./clock";
 import { applicantsFor } from "./grocery-crew";
-import { STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantPlan, type RestaurantPlacement } from "./restaurant-layout";
+import { STARTING_BAKERY_LAYOUT, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantPlan, type RestaurantPlacement } from "./restaurant-layout";
 import { STARTING_MENU, platesLeft, type Fridge, type RestaurantMenu, type Venue } from "./restaurant-menu";
 import { hoursFor, freshShift, settleShift, shiftAt, type RestaurantHire, type Shift, type ShiftInput, type ShiftTill } from "./restaurant-shift";
 
@@ -33,11 +33,7 @@ export interface RestaurantView {
 
 export function newRestaurant(profileId: string, farmNow: number, venue: Venue = "restaurant"): Omit<RestaurantState, "version"> {
   const bakery = venue === "bakery";
-  const layout: RestaurantPlacement[] = STARTING_RESTAURANT_LAYOUT.map((item) => {
-    if (bakery && item.kind === "table-wood") return { ...item, kind: "table-check" };
-    if (bakery && item.kind === "rug-red") return { ...item, kind: "rug-gold" };
-    return { ...item };
-  });
+  const layout = (bakery ? STARTING_BAKERY_LAYOUT : STARTING_RESTAURANT_LAYOUT).map((item) => ({ ...item }));
   return {
     seed: hashString(`${venue}-seed:${profileId}`),
     layout,
@@ -50,8 +46,8 @@ export function newRestaurant(profileId: string, farmNow: number, venue: Venue =
   };
 }
 
-export function shiftInput(state: Pick<RestaurantState, "seed" | "layout" | "staff" | "menu">): ShiftInput {
-  return { seed: state.seed, plan: restaurantPlan(state.layout), staff: state.staff, menu: state.menu };
+export function shiftInput(state: Pick<RestaurantState, "seed" | "layout" | "staff" | "menu" | "shift">): ShiftInput {
+  return { seed: state.seed, plan: restaurantPlan(state.layout, state.shift.venue), staff: state.staff, menu: state.menu };
 }
 
 export function settleRestaurant<T extends Omit<RestaurantState, "version">>(state: T, farmNow: number): T {
@@ -69,7 +65,7 @@ export function restaurantTillPay(till: ShiftTill): number {
 export function inService(state: Pick<RestaurantState, "layout" | "menu" | "fridge" | "shift">, farmNow: number): boolean {
   if (state.shift.tickets.length + state.shift.waiting.length > 0) return true;
   const shift = shiftAt(farmNow, state.shift.venue);
-  if (!shift || missingToOpen(restaurantPlan(state.layout)).length > 0) return false;
+  if (!shift || missingToOpen(restaurantPlan(state.layout, state.shift.venue)).length > 0) return false;
   return state.menu[shift].some((dish) => platesLeft(state.fridge, dish) > 0);
 }
 
@@ -85,7 +81,7 @@ export function restaurantStatus(state: Pick<RestaurantState, "layout" | "menu" 
   const next = now ?? (hour >= SHIFTS.lunch.opens && hour < SHIFTS.dinner.opens ? "dinner" : "lunch");
   const { label, opens, closes } = SHIFTS[next];
   const title = now ? `${label}, until ${clockLabel(closes)}` : `${label} opens at ${clockLabel(opens)}`;
-  const missing = missingToOpen(restaurantPlan(state.layout));
+  const missing = missingToOpen(restaurantPlan(state.layout, state.shift.venue));
   if (missing.length > 0) return { title: "Closed", fix: `Put out ${missing.join(", ")} to open.` };
   if (state.menu[next].length === 0) return { title, fix: `There's nothing on the ${label.toLowerCase()} menu.` };
   if (!state.menu[next].some((dish) => platesLeft(state.fridge, dish) > 0)) return { title, fix: `The fridge can't make anything on the ${label.toLowerCase()} menu.` };

@@ -267,7 +267,7 @@ import {
 } from "@/lib/stackacres/restaurant-layout";
 import { BAKED_DISHES, type Venue, MENU_RULES, dishInputs, deliveryPrice, fridgeTotal, isDish, isIngredient, type ShiftId } from "@/lib/stackacres/restaurant-menu";
 import { COOK_MIN_MS, MAX_PRESSES, cookScore } from "@/lib/stackacres/restaurant-cooking";
-import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, orderWage, SERVICE, YOU, advanceTicket, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
+import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, orderWage, SERVICE, YOU, advanceTicket, guestSpot, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
 import {
   LOUNGE_FULL_OF_ENERGY,
   LOUNGE_PRICE,
@@ -4983,8 +4983,8 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
   const orders = prior?.day === day ? prior.orders : 0;
   if (orders >= MAX_PAID_ORDERS) throw await refusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
   const dishes = venue === "bakery" ? BAKED_DISHES : [...state.menu.lunch, ...state.menu.dinner];
-  const seats = shiftInput(state).plan.seats;
-  const seat = seats[orders % seats.length];
+  const plan = shiftInput(state).plan;
+  const seat = venue === "bakery" ? guestSpot(plan, orders, new Set())! : plan.seats[orders % plan.seats.length];
   state.shift.employee = { day, orders: orders + 1 };
   state.shift.tickets = [{
     id: `work-${day}-${orders}`, seat: seat.id, guest: STORE_SHOPPERS[(state.seed + orders) % STORE_SHOPPERS.length],
@@ -5146,8 +5146,8 @@ export async function stockStackAcresRestaurant(
   return view(profile, now);
 }
 
-function checkRestaurantFloor(layout: readonly RestaurantPlacement[]): void {
-  const problem = restaurantLayoutProblem(layout);
+function checkRestaurantFloor(layout: readonly RestaurantPlacement[], venue: Venue): void {
+  const problem = restaurantLayoutProblem(layout, [], venue);
   if (problem) throw new StackAcresRequestError(RESTAURANT_ARRANGE_MESSAGES[problem], 409);
 }
 
@@ -5165,7 +5165,7 @@ export async function buyStackAcresRestaurantItem(token: string, input: { kind: 
     change: () => changeRestaurant(profile.id, now, (current, farmNow) => {
       if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
       const layout = withPiece(current.layout, piece);
-      checkRestaurantFloor(layout);
+      checkRestaurantFloor(layout, venue);
       return { layout };
     }, venue),
     landed: async () => (await readRestaurant(profile.id, venue))?.layout.some(({ id }) => id === piece.id) ?? false,
@@ -5181,7 +5181,7 @@ export async function placeStackAcresRestaurantItem(token: string, input: { id: 
     const piece = current.layout.find((item) => item.id === input.id);
     if (!piece) throw new StackAcresRequestError("That isn't in your restaurant.", 404);
     const layout = withPiece(current.layout, { ...piece, tx: input.to ? Math.trunc(input.to.tx) : null, ty: input.to ? Math.trunc(input.to.ty) : null });
-    checkRestaurantFloor(layout);
+    checkRestaurantFloor(layout, venue);
     return { layout };
   }, venue);
   return view(profile, now);
@@ -5252,7 +5252,7 @@ export async function serveStackAcresRestaurantPlate(token: string, input: { tic
     if (ticket?.id !== input.ticket) throw new StackAcresRequestError("You aren't carrying that plate.", 409);
     if (ticket.seat !== input.seat) throw new StackAcresRequestError("Take this plate to the marked guest.", 409);
     const served = { ...ticket };
-    advanceTicket(served, farmNow);
+    advanceTicket(served, farmNow, shiftInput(current).plan);
     const shift = { ...presentUntil(current, farmNow), tickets: tickets.map((other) => (other === ticket ? served : other)) };
     if (!shift.employee) return { shift };
     return { shift: { ...shift, served: shift.served + 1 }, till: { ...current.till, takings: current.till.takings + orderWage(served) } };

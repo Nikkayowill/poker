@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampCentre, ease, nearestWholeZoom } from "./camera";
+import { clampCentre, ease, nearestWholeZoom, roomZoom } from "./camera";
 
 const OLD_FIELDS = { w: 44 * 16, h: 40 * 16 };
 
@@ -35,3 +35,10 @@ describe("ease", () => {
   });
 });
 
+
+
+it("fits the whole bakery on a landscape phone without dropping straight to 1x", () => {
+  expect(roomZoom(812, 375, 320, 224, 3, 0.5)).toBe(1.5);
+  expect(roomZoom(1120, 700, 320, 224, 3, 0.5)).toBe(3);
+  expect(roomZoom(812, 375, 320, 224, 3)).toBe(1);
+});

@@ -1,6 +1,6 @@
 /** The people in the restaurant, walked round the room to match the shift being worked. */
 
-import { RESTAURANT_DOOR, cellKey, seatApproach, type RestaurantPlan, type Seat, type Station } from "@/lib/stackacres/restaurant-layout";
+import { cellKey, seatApproach, type RestaurantPlan, type Seat, type Station } from "@/lib/stackacres/restaurant-layout";
 import { YOU, carriedPlate, stationsFor, type RestaurantHire, type Shift, type Ticket } from "@/lib/stackacres/restaurant-shift";
 import { platePicture } from "@/lib/stackacres/restaurant-menu";
 import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
@@ -66,7 +66,16 @@ export class RestaurantFloor {
       this.home.set(hire.name, home);
       return this.actor(hire.name, hire.name, home);
     });
-    this.queue = plan.host ? this.near({ tx: plan.host.at.tx + 1, ty: plan.host.at.ty }, 8, new Set([...taken, cellKey(plan.host.use), cellKey(RESTAURANT_DOOR)])) : [];
+    const pickup = plan.seats.filter((seat) => seat.pickup);
+    const host = plan.host;
+    if (host && pickup.length) {
+      const at = { tx: host.at.tx, ty: host.at.ty + 1 };
+      const reserved = new Set([...taken, cellKey(plan.door), ...pickup.map((seat) => cellKey(seat.at))]);
+      this.queue = this.near(at, 24, reserved).filter((tile) => tile.ty >= at.ty)
+        .sort((a, b) => Math.abs(a.tx - at.tx) - Math.abs(b.tx - at.tx)).slice(0, 8);
+    } else {
+      this.queue = host ? this.near({ tx: host.at.tx + 1, ty: host.at.ty }, 8, new Set([...taken, cellKey(host.use), cellKey(plan.door)])) : [];
+    }
   }
 
   private near(at: Tile, count: number, taken: ReadonlySet<string>): Tile[] {
@@ -82,8 +91,9 @@ export class RestaurantFloor {
 
   private homeOf({ role }: RestaurantHire, taken: ReadonlySet<string>): Stop {
     const { host, stoves, prep, pass } = this.plan;
-    const want = role === "host" ? host?.use : role === "cook" ? (stoves[0] ?? prep[0])?.use : pass[0]?.pickUp;
-    const at = this.near(want ?? RESTAURANT_DOOR, 1, taken)[0] ?? RESTAURANT_DOOR;
+    const server = this.plan.seats.some((s) => s.pickup) ? pass[0]?.use : pass[0]?.pickUp;
+    const want = role === "host" ? host?.use : role === "cook" ? (stoves[0] ?? prep[0])?.use : server;
+    const at = this.near(want ?? this.plan.door, 1, taken)[0] ?? this.plan.door;
     return { at, face: "down", act: "idle", ms: 0, home: true };
   }
 
@@ -135,17 +145,18 @@ export class RestaurantFloor {
         pieces.push({ key: `up:${ticket.id}`, piece: platePicture(ticket.dish), at: { tx: pass.at.tx + (up % 2), ty: pass.at.ty }, lift: PASS_TOP });
         up += 1;
       }
-      if (ticket.step === "eat") pieces.push({ key: `on:${ticket.id}`, piece: platePicture(ticket.dish), at: seat.plate, lift: TABLE_TOP });
-      if (ticket.step === "clear") pieces.push({ key: `on:${ticket.id}`, piece: "plate-empty", at: seat.plate, lift: TABLE_TOP });
+      if (ticket.step === "eat" && !seat.pickup) pieces.push({ key: `on:${ticket.id}`, piece: platePicture(ticket.dish), at: seat.plate, lift: TABLE_TOP });
+      if (ticket.step === "clear" && !seat.pickup) pieces.push({ key: `on:${ticket.id}`, piece: "plate-empty", at: seat.plate, lift: TABLE_TOP });
       if (ticket.by !== null && (ticket.step === "serve" || ticket.step === "clear")) {
-        const table: Stop = { at: seat.serveFrom, face: "up", act: "give", ms: 500 };
-        const pickUp: Stop[] = ticket.step === "serve" && pass?.pickUp ? [{ at: pass.pickUp, face: "up", act: "reach", ms: 200 }] : [];
+        const table: Stop = { at: seat.serveFrom, face: seat.pickup ? "down" : "up", act: "give", ms: 500 };
+        const pickUp: Stop[] = ticket.step === "serve" && pass?.pickUp
+          ? [{ at: seat.pickup ? pass.use : pass.pickUp, face: seat.pickup ? "down" : "up", act: "reach", ms: 200 }] : [];
         jobs.set(ticket.by, { key: `${ticket.id}:${ticket.step}`, stops: [...pickUp, table] });
       }
     }
     for (const guest of shift.waiting) {
       const seat = guest.seat === null ? undefined : seats.get(guest.seat);
-      if (guest.by !== null && seat) jobs.set(guest.by, { key: `${guest.id}:seat`, stops: [{ at: seat.serveFrom, face: "up", act: "give", ms: 400 }] });
+      if (guest.by !== null && seat) jobs.set(guest.by, { key: `${guest.id}:seat`, stops: [{ at: seat.serveFrom, face: seat.pickup ? "down" : "up", act: "give", ms: 400 }] });
     }
     this.pieces = pieces;
 
@@ -175,11 +186,11 @@ export class RestaurantFloor {
       const seat = guest.seat === null ? undefined : seats.get(guest.seat);
       if (seat) this.seat(actor, seat);
       else {
-        const at = this.queue[place % Math.max(1, this.queue.length)] ?? RESTAURANT_DOOR;
+        const at = this.queue[place % Math.max(1, this.queue.length)] ?? this.plan.door;
         const key = `wait:${cellKey(at)}`;
         if (actor.key !== key) {
           actor.key = key;
-          this.send(actor, [{ at, face: "left", act: "idle", ms: 0 }]);
+          this.send(actor, [{ at, face: this.plan.seats.some((s) => s.pickup) ? "up" : "left", act: "idle", ms: 0 }]);
         }
         place += 1;
       }
@@ -187,6 +198,11 @@ export class RestaurantFloor {
     for (const ticket of shift.tickets) {
       const seat = seats.get(ticket.seat);
       if (!seat || ticket.step === "clear") continue;
+      if (seat.pickup && ticket.step === "eat") {
+        const leaving = this.guests.get(ticket.id);
+        if (leaving) leaving.fed = true;
+        continue;
+      }
       here.add(ticket.id);
       const actor = this.guest(ticket.id, ticket.guest);
       if (ticket.step === "eat") actor.fed = true;
@@ -196,10 +212,10 @@ export class RestaurantFloor {
       if (here.has(id) || actor.leaving) continue;
       actor.leaving = true;
       const stops: Stop[] = [];
-      const approach = actor.seat && sameTile(actor.walker.tile, actor.seat.at) ? this.approach(actor.seat) : null;
+      const approach = actor.seat && !actor.seat.pickup && sameTile(actor.walker.tile, actor.seat.at) ? this.approach(actor.seat) : null;
       if (approach) stops.push({ at: approach, face: "down", act: "idle", ms: 0, hop: true });
       if (!actor.fed) stops.push({ at: approach ?? actor.walker.tile, face: "down", act: "despair", ms: 900 });
-      stops.push({ at: RESTAURANT_DOOR, face: "down", act: "idle", ms: 0 });
+      stops.push({ at: this.plan.door, face: "down", act: "idle", ms: 0 });
       this.send(actor, stops);
     }
   }
@@ -211,7 +227,7 @@ export class RestaurantFloor {
   private guest(id: string, sprite: string): Actor {
     let actor = this.guests.get(id);
     if (!actor) {
-      actor = this.actor(id, sprite, { at: RESTAURANT_DOOR, face: "up", act: "idle", ms: 0 });
+      actor = this.actor(id, sprite, { at: this.plan.door, face: "up", act: "idle", ms: 0 });
       this.guests.set(id, actor);
     }
     return actor;
@@ -221,14 +237,14 @@ export class RestaurantFloor {
     if (actor.key === `seat:${seat.id}`) return;
     actor.key = `seat:${seat.id}`;
     actor.seat = seat;
-    const sit: Stop = { at: seat.at, face: seat.facing, act: "sit", ms: 0, hop: true };
+    const sit: Stop = { at: seat.at, face: seat.facing, act: seat.pickup ? "idle" : "sit", ms: 0, hop: !seat.pickup };
     if (!this.started) {
       actor.walker = standingAt(seat.at, seat.facing);
       actor.stops = [sit];
       actor.routed = true;
       return;
     }
-    const approach = this.approach(seat);
+    const approach = seat.pickup ? null : this.approach(seat);
     this.send(actor, approach ? [{ at: approach, face: seat.facing, act: "idle", ms: 0 }, sit] : [sit]);
   }
 
@@ -236,7 +252,7 @@ export class RestaurantFloor {
     for (const actor of this.staff) this.walk(actor, ms);
     for (const [id, actor] of this.guests) {
       this.walk(actor, ms);
-      if (actor.leaving && actor.stops.length === 1 && sameTile(actor.walker.tile, RESTAURANT_DOOR) && actor.walker.stepLeft <= 0) this.guests.delete(id);
+      if (actor.leaving && actor.stops.length === 1 && sameTile(actor.walker.tile, this.plan.door) && actor.walker.stepLeft <= 0) this.guests.delete(id);
     }
     return [];
   }

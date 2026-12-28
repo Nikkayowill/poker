@@ -158,6 +158,12 @@ export class RestaurantFloor {
       const seat = guest.seat === null ? undefined : seats.get(guest.seat);
       if (guest.by !== null && seat) jobs.set(guest.by, { key: `${guest.id}:seat`, stops: [{ at: seat.serveFrom, face: seat.pickup ? "down" : "up", act: "give", ms: 400 }] });
     }
+    if (shift.display?.length) {
+      const counter = this.plan.seats.filter(seat => seat.pickup);
+      shift.display.slice(0, counter.length).forEach(({ dish }, i) => {
+        pieces.push({ key: `display:${i}:${dish}`, piece: platePicture(dish), at: counter[i].plate, lift: PASS_TOP });
+      });
+    }
     this.pieces = pieces;
 
     for (const actor of this.staff) {

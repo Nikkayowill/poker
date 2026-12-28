@@ -69,6 +69,7 @@ import {
   workStackAcresKitchen,
   pickUpStackAcresRestaurantPlate,
   serveStackAcresRestaurantPlate,
+  stockStackAcresDisplay,
   stockStackAcresRestaurant,
   stockStackAcresLounge,
   settleStackAcresRain,
@@ -296,6 +297,7 @@ const bodySchema = z.discriminatedUnion("action", [
     id: z.string().min(1).max(48),
     to: z.object(roomTile).nullable(),
   }),
+  z.object({ action: z.literal("restaurant-display"), venue: z.enum(["bakery"]), dish: z.enum(DISH_IDS), mix: z.number().int().min(0).max(2) }),
   z.object({ action: z.literal("restaurant-attend"), venue }),
   z.object({ action: z.literal("restaurant-cook"), venue, ticket: z.string().min(1).max(24) }),
   // What was pressed, never a score: the server works that out.
@@ -502,6 +504,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return buyStackAcresRestaurantItem(token, { kind: action.kind, tx: action.tx, ty: action.ty }, now, action.venue);
     case "restaurant-place":
       return placeStackAcresRestaurantItem(token, { id: action.id, to: action.to }, now, action.venue);
+    case "restaurant-display":
+      return stockStackAcresDisplay(token, action, now);
     case "restaurant-attend":
       return attendStackAcresRestaurant(token, now, action.venue);
     case "restaurant-cook":

@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
   if (limited) return limited;
   try {
     const ownerToken = readSessionToken(request);
-    if (!ownerToken) return NextResponse.json({ error: "Your table session expired." }, { status: 401 });
+    if (!ownerToken) return NextResponse.json({ error: "Your session expired. Reload the page and try again." }, { status: 401 });
     const sessionId = sessionSchema.safeParse(request.nextUrl.searchParams.get("session_id"));
     if (!sessionId.success) return NextResponse.json({ error: "Invalid Stripe session." }, { status: 400 });
 

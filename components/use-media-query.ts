@@ -17,3 +17,6 @@ export const useDesktopViewport = () => useMediaQuery(`(min-width: ${DESKTOP_BRE
 export const useLandscape = () => useMediaQuery("(orientation: landscape)", true);
 export const usePhoneViewport = () => useMediaQuery("(max-width: 600px)", false);
 export const useTightLandscape = () => useMediaQuery("(max-height: 500px) and (orientation: landscape)", false);
+/** A mouse or trackpad, so a computer rather than a phone or tablet. */
+export const useFinePointer = () => useMediaQuery("(pointer: fine)", false);
+export const useTabletWidth = () => useMediaQuery("(min-width: 600px)", false);

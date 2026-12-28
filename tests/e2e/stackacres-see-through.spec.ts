@@ -82,9 +82,11 @@ test("a phone tilted upright and back finds the farmer where he was", async ({ c
     });
   const before = await whereabouts();
 
+  // The test browser has a mouse, so it is asked for a wider window. A phone is asked to turn.
+  const upright = page.getByRole("heading", { name: /Turn your phone sideways|Make this window wider/ });
   await page.setViewportSize({ width: 430, height: 932 });
-  await expect(page.getByRole("heading", { name: "Turn your phone sideways" })).toBeVisible();
+  await expect(upright).toBeVisible();
   await page.setViewportSize({ width: 932, height: 430 });
-  await expect(page.getByRole("heading", { name: "Turn your phone sideways" })).toHaveCount(0);
+  await expect(upright).toHaveCount(0);
   expect(await whereabouts()).toEqual(before);
 });

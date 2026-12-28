@@ -41,7 +41,8 @@ import {
 import { StackAcresLoading } from "./stackacres-loading";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
-import { useLandscape } from "@/components/use-media-query";
+import { useFinePointer, useLandscape, useTabletWidth } from "@/components/use-media-query";
+import { rotatePrompt } from "@/lib/stackacres/rotate-prompt";
 import { useLandscapeLock } from "./use-landscape-lock";
 import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
@@ -748,6 +749,7 @@ export function StackAcresFarm() {
 /** Over the farm and not instead of it: a phone tilted for a moment must not walk the farmer out of the room he is in. */
 function RotateScreen() {
   const farmSite = useFarmSite();
+  const prompt = rotatePrompt({ mouse: useFinePointer(), wide: useTabletWidth() });
   if (useLandscape()) return null;
   return (
     <div className="sa-rotate">
@@ -760,8 +762,8 @@ function RotateScreen() {
           </span>
           <span className="sa-rotate-farmer" />
         </div>
-        <h1>Turn your phone sideways</h1>
-        <p>The farm opens in landscape. Nothing happening? Turn off your phone&apos;s rotation lock.</p>
+        <h1>{prompt.title}</h1>
+        <p>{prompt.line}</p>
         <HomeScreenButton className="sa-a2hs-button is-primary" />
       </div>
     </div>
@@ -941,6 +943,8 @@ function StackAcresFarmScreen({
   const [clearing, setClearing] = useState<SectorId | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
+  /** Counts presses refused while offline, so the banner can flash for each one. */
+  const [offlineNudge, setOfflineNudge] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const hasLoadedOnce = useRef(false);
   const [worldReady, setWorldReady] = useState(false);
@@ -1816,7 +1820,11 @@ function StackAcresFarmScreen({
     async (requested: Action, options?: { after?: Promise<unknown>; replay?: Replay }): Promise<ContractActionResult> => {
       if (offline || (typeof navigator !== "undefined" && !navigator.onLine)) {
         const message = "You are offline. Reconnect to save farm actions.";
-        if (mounted.current) setError(message);
+        // The banner already says so. A red message on top of it covered the banner; a nudge shows the press was felt.
+        if (mounted.current) {
+          if (offline) setOfflineNudge((count) => count + 1);
+          else setError(message);
+        }
         return { ok: false, message };
       }
       // Everything the press changes on screen happens before the first await; only the request waits for a sowing or
@@ -4187,9 +4195,8 @@ function StackAcresFarmScreen({
       </header>
 
       {offline && (
-        <div className="sa-offline-banner" role="status">
-          Offline: your farm is available to look around, but planting, watering,
-          harvesting, fishing, and purchases wait until you reconnect.
+        <div key={offlineNudge} className={clsx("sa-offline-banner", offlineNudge > 0 && "is-nudged")} role="status">
+          You&apos;re offline. You can look around, but farm work and purchases wait until you reconnect.
         </div>
       )}
 

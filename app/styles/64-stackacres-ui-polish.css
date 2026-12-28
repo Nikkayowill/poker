@@ -633,3 +633,12 @@
 .sa-dock-card { overflow: visible; }
 /* How many of a gift the player holds, said quietly after its name. */
 .sa-gift-dialogue-item-name em { color: var(--sa-ink-soft); font-style: normal; font-weight: 600; }
+/* A press refused while offline flashes the banner that says why. */
+.sa-offline-banner.is-nudged { animation: sa-offline-nudge 420ms ease-out; }
+@keyframes sa-offline-nudge {
+  0% { background: rgb(120 44 30 / 94%); transform: translateX(-50%) scale(1.04); }
+  100% { background: rgb(41 30 20 / 88%); transform: translateX(-50%) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-offline-banner.is-nudged { animation: none; }
+}

@@ -943,6 +943,8 @@ function StackAcresFarmScreen({
   const [clearing, setClearing] = useState<SectorId | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
+  /** Counts presses refused while offline, so the banner can flash for each one. */
+  const [offlineNudge, setOfflineNudge] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const hasLoadedOnce = useRef(false);
   const [worldReady, setWorldReady] = useState(false);
@@ -1818,7 +1820,11 @@ function StackAcresFarmScreen({
     async (requested: Action, options?: { after?: Promise<unknown>; replay?: Replay }): Promise<ContractActionResult> => {
       if (offline || (typeof navigator !== "undefined" && !navigator.onLine)) {
         const message = "You are offline. Reconnect to save farm actions.";
-        if (mounted.current) setError(message);
+        // The banner already says so. A red message on top of it covered the banner; a nudge shows the press was felt.
+        if (mounted.current) {
+          if (offline) setOfflineNudge((count) => count + 1);
+          else setError(message);
+        }
         return { ok: false, message };
       }
       // Everything the press changes on screen happens before the first await; only the request waits for a sowing or
@@ -4189,9 +4195,8 @@ function StackAcresFarmScreen({
       </header>
 
       {offline && (
-        <div className="sa-offline-banner" role="status">
-          Offline: your farm is available to look around, but planting, watering,
-          harvesting, fishing, and purchases wait until you reconnect.
+        <div key={offlineNudge} className={clsx("sa-offline-banner", offlineNudge > 0 && "is-nudged")} role="status">
+          You&apos;re offline. You can look around, but farm work and purchases wait until you reconnect.
         </div>
       )}
 

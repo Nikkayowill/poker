@@ -2,6 +2,7 @@
 
 Loads when working under this directory. Before any StackAcres design, economy, progression or UX
 decision, read `docs/stackacres-direction.md`. It is the product direction for the whole farm game.
+For where the code lives and how one tap travels through it, read `docs/stackacres-architecture.md`.
 
 The short version:
 

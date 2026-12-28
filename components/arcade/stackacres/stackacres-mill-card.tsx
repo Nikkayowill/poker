@@ -11,13 +11,9 @@ import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { RECIPE_CATALOGUE, batchesAvailable, type RecipeId } from "@/lib/stackacres/recipes";
 import type { FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourDestinations } from "./flour-choices";
+import { formatCountdown } from "./sheet-scrim";
 
 const FLOUR: RecipeId = "flour";
-
-function countdown(ms: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(totalSeconds / 60)}:${(totalSeconds % 60).toString().padStart(2, "0")}`;
-}
 
 export function StackAcresMillCard({
   mill,
@@ -74,7 +70,7 @@ export function StackAcresMillCard({
             </button>
           ) : running && mill.readyAt ? (
             <>
-              <p className="sa-stock-yield">Grinding · {countdown(Date.parse(mill.readyAt) - now)}</p>
+              <p className="sa-stock-yield">Grinding · {formatCountdown(Date.parse(mill.readyAt) - now)}</p>
               <span className="sa-contract-bar" aria-hidden="true">
                 <span style={{ transform: `scaleX(${progress ?? 0})` }} />
               </span>

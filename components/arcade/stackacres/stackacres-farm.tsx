@@ -5447,7 +5447,7 @@ function StackAcresFarmScreen({
 function RainNotice({ inside }: { inside: boolean }) {
   const [expired, setExpired] = useState(false);
   useEffect(() => {
-    const timer = window.setTimeout(() => setExpired(true), 3200);
+    const timer = window.setTimeout(() => setExpired(true), NOTICE_MS);
     return () => window.clearTimeout(timer);
   }, []);
   if (expired || inside) return null;

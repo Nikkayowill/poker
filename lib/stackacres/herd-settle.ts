@@ -4,7 +4,7 @@
  *
  * The browser works the squares out so the herd settles the instant the player
  * says so; the server checks every one of them again (`settleStackAcresHerd` in
- * lib/server/stackacres-service.ts), by the rules a single placement has always
+ * lib/server/stackacres/placement.ts), by the rules a single placement has always
  * had (./herd.ts). Pure, so both sides and the tests read one answer.
  *
  * GOLD: none. Settling moves animals and counts as looking in on each one, which

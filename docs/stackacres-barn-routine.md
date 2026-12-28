@@ -10,7 +10,8 @@ Section 24 of the direction doc asks this before any code. The answer:
 - **Gold leaves** in exactly one place: placing the Barn (18,000 Gold and 40 Wood, through the
   existing machine placement path). A sink, never sold back.
 - **Gold enters** nowhere. The daily tend spends nothing and pays nothing. What it pays is extra
-  **produce**, which reaches Gold only through a sale that is already under the daily Gold ceiling.
+  **produce**, which reaches Gold only through a sale. (The daily Gold ceiling this used to mention was
+  removed with the Gold exchange in September 2026.)
 
 This is section 10's table taken literally. "Upgrade the barn for 10,000 Gold" is the good column;
 "Pay Gold every time you feed an animal" is the bad one. Feeding is untouched, and tending is free.
@@ -18,8 +19,9 @@ This is section 10's table taken literally. "Upgrade the barn for 10,000 Gold" i
 ## The pieces
 
 **Names.** `animalNameFor(unitId, stock)` derives a stable name from the unit id by FNV-1a into a
-per-kind pool. No column, no rename action, no user text to moderate. The client and the server
-compute the same name, so an optimistic tend never flashes a second one.
+per-kind pool. The client and the server compute the same name, so an optimistic tend never flashes a
+second one. Since [bloodlines](stackacres-bloodlines-design.md) a player can also give an animal its own
+name, which is saved in the herd book and shown instead.
 
 **Status.** Four states, ordered by what to deal with first: `producing` (ready to collect),
 `hungry` (frozen, the only one costing the player anything right now), `needs-attention` (the daily
@@ -50,7 +52,7 @@ feed servings at streaks 3, 7 and 14 — feed, the animal loop's own currency, n
 | Care bonus per cycle | `CARE_BONUS_CAP` = 2 | Clamped in `applyCare`, again at the store write, and a `homestead_units_care_bonus_check` CHECK constraint besides. Stored in its own `care_bonus` column rather than shared with `feed_bonus`, so the cap can be asserted without also capping the Spinach bonus. |
 | Care streak | `CARE_STREAK_CAP` = 30 | Clamped in `careStreakAfter` and by a CHECK constraint. |
 | Tends per animal per day | 1 | The UPDATE's own `cared_on` guard in `careStackAcresUnit`, not the service's check. The service check exists to give the second tap a sentence; the where clause is what makes it true under a race. |
-| Ray's feed gifts | `CARE_GIFT_TOTAL_SERVINGS` = 30, ever | Each rung is claimed by an atomic `+1` on `homestead_secret_ledger` whose returned quantity is 1 exactly once. The ladder is closed, so that total is the whole exposure. |
+| Ray's feed gifts | 5 + 10 + 15 = 30 servings, ever (`CARE_GIFT_LADDER` in `barn.ts`) | Each rung is claimed by an atomic `+1` on `homestead_secret_ledger` whose returned quantity is 1 exactly once. The ladder is closed, so that total is the whole exposure. |
 | Livestock slots | base 3 + 3 purchased + 2 Barn | `homestead_units_enforce_stock_shape`, advisory-locked. The service's `capacityFor` mirrors it for the friendly refusal. |
 
 ## Offline
@@ -74,7 +76,7 @@ a Barn farm never sees one screen call an animal hungry and another call it fed.
 - Rules: `lib/stackacres/barn.ts` (+ `barn.test.ts`)
 - Clock threading: `lib/stackacres/units.ts`, `lib/stackacres/feed-silo.ts`
 - Machine: `lib/stackacres/machines.ts`, `lib/stackacres/build-cost.ts`
-- Server: `lib/server/stackacres-service.ts` (`careForStackAcresAnimal`),
+- Server: `lib/server/stackacres/animals.ts` (`careForStackAcresAnimal`),
   `lib/server/stackacres-store.ts` (`careStackAcresUnit`) (+ `stackacres-barn-service.test.ts`)
 - Route: `app/api/stackacres/actions/route.ts` (`care`)
 - Client: `components/arcade/stackacres/stackacres-barn-panel.tsx`, the HUD badge in

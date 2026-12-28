@@ -1,0 +1,179 @@
+# StackAcres for a new engineer
+
+Start here. This page says where the farm's code lives, how one tap travels through it, which names mean
+something other than they look, and which of the other documents to trust. It was checked against the code on
+28 December 2026.
+
+For what the game should be, read [the direction](stackacres-direction.md). For what is being worked on, read
+[the sprint tracker](stackacres-sprints.md).
+
+## Run it
+
+```bash
+pnpm install
+pnpm practice          # a stocked practice farm, no database, nothing real reachable
+pnpm dev               # the whole app; with no Supabase settings it keeps everything in memory
+```
+
+The farm opens at `/games/stackacres`. Everything works without a database: each store has an in-memory copy
+that is used when Supabase is not configured, and the tests run on it.
+
+## How one tap travels
+
+```
+farm screen (React) ──intent──▶ /api/stackacres/actions ──▶ service module ──▶ store ──▶ memory | Supabase
+     ▲   │ guess shown at once                                   │
+     │   ▼                                                       ▼
+ map (Phaser)                                   the whole farm view comes back and replaces the guess
+```
+
+1. The player taps the map. The Phaser scene works out what was tapped and calls one of the callbacks in
+   `components/arcade/stackacres/world-contract.ts` (`StackAcresWorldCallbacks`).
+2. The farm screen, `components/arcade/stackacres/stackacres-farm.tsx`, turns that into an action: one member
+   of the `Action` union in `lib/stackacres/farm-actions.ts`.
+3. It shows the result straight away. `predictStackAcresAction` in `lib/stackacres/optimistic-actions.ts` runs
+   the same rules the server will and returns the changed farm, or null when it cannot tell.
+4. The action is posted to `/api/stackacres/actions` with an intent key (`newIntentKey`). The key is what makes
+   a retry safe: the same key never runs twice.
+5. `app/api/stackacres/actions/route.ts` checks the body with zod, checks access, and hands the action to
+   `runStackAcresAction` (`lib/server/stackacres/runner.ts`), which claims the key and runs the feature's
+   function inside the player's chosen save slot.
+6. That function applies the rules from `lib/stackacres/` and writes through a store in `lib/server/`. Every
+   answer is the whole farm view (`StackAcresView`, built by `view` in `lib/server/stackacres/core.ts`).
+7. The screen replaces its guess with the answer. If the request is lost it is retried with the same key
+   (`action-retry.ts`, `sent-actions.ts`). Queued actions finish before the player can sleep or leave.
+
+Another device learns of a change through a Supabase broadcast that carries only a revision number
+(`lib/stackacres/farm-channel.ts`); it then refetches. The broadcast never carries farm data.
+
+The browser is never trusted with Gold, goods, clocks or outcomes. Time comes from the server
+(`lib/stackacres/server-clock.ts`). One farm day is 15 real minutes (`lib/stackacres/clock.ts`).
+
+## Where things live
+
+| Folder | What is in it |
+|---|---|
+| `lib/stackacres/` | The rules, as pure functions with tests beside them: prices, growth, recipes, animals, fishing, hunting, the journal. No database, no React. Shared by the server and the browser |
+| `lib/stackacres-td/` | Pure logic for the map: movement, the camera, townspeople's days, casting. "td" means top-down |
+| `lib/server/stackacres/` | The service: what each action does. One module per feature, listed below |
+| `lib/server/stackacres-service.ts` | Re-exports the service's public functions. Routes and tests import from here |
+| `lib/server/stackacres-*-store.ts`, `stackacres-store.ts` | Reading and writing saved state. Each has a memory copy and a Supabase path |
+| `lib/server/stackacres-access.ts`, `stackacres-save-slot-*.ts`, `stripe-stackacres.ts` | Who may play, the three save slots, and the purchase |
+| `app/api/stackacres/` | The HTTP routes: read the farm, run an action, save slots, wardrobe, fishing book, playtime, the bite |
+| `app/(lobby)/games/stackacres/` | The page, and the screen shown when the farm page breaks |
+| `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), and one file per sheet, panel and mini game |
+| `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `topdown-world.tsx` mounts it for React |
+| `lib/audio/stackacres-*.ts` | Music, ambience and sound effects |
+| `app/styles/52-stackacres.css`, `63` to `72` | The farm's styles. The numbers are the cascade order |
+| `public/stackacres-td/`, `public/audio/stackacres/` | Shipped art and sound. `art/stackacres-td/` holds the scripts that make the art |
+| `supabase/migrations/` | Schema history. Add a new file; never edit an applied one |
+| `tests/e2e/stackacres-*.spec.ts` | Browser tests, run only when asked (see below) |
+
+### The service, module by module
+
+All in `lib/server/stackacres/`. `core` imports no sibling; the rest import `core` and usually `payments`.
+
+| Module | What it does |
+|---|---|
+| `core.ts` | The farm view, refusals, the save's revision, and small shared readers (land, energy, days, skill XP, story events) |
+| `payments.ts` | Retries, giving things back when a write fails, payout receipts, and `payForChange`, the one path for every purchase that costs Gold |
+| `runner.ts` | Runs an action once per intent key; reads a farm |
+| `land-and-tools.ts` | Land upkeep, the Greenhouse, room for more stock, tools from Ray |
+| `sowing.ts` | Buying stock, sowing beds, retiring stock, starter seeds |
+| `watering.ts`, `feeding.ts`, `animals.ts` | Daily care: the can, feed and the Feed Silo, tending and the herd book |
+| `harvest.ts` | Harvest, replant, shipping livestock |
+| `gathering.ts` | Clearing land, trees, stone, forage |
+| `soil-and-paths.ts` | Beds, sprinklers, paths, buying seed |
+| `placement.ts` | Fences, placing and rounding up animals, dogs and the cat, buildings, acres |
+| `workshop.ts` | Machines and recipes |
+| `town-orders.ts` | Supply Board orders, the supply bus, the Farm Board, sales |
+| `town-life.ts` | Gifts, the gym, the travelers' story, rent, homes, town repairs |
+| `grocery.ts`, `restaurant.ts`, `lounge.ts` | The three businesses a player can own |
+| `fishing-and-food.ts`, `hunting.ts` | The catch and eating; the hunt |
+| `hired-hand.ts`, `day.ts`, `secrets.ts` | Earl; sleep and rain; hidden spots |
+
+## Adding or changing an action
+
+1. Put the rule in `lib/stackacres/` as a pure function, with a test.
+2. Add the action's shape to `Action` in `lib/stackacres/farm-actions.ts`.
+3. Add its zod schema and its `case` in `app/api/stackacres/actions/route.ts`.
+4. Write the service function in the right module of `lib/server/stackacres/` and export it from
+   `lib/server/stackacres-service.ts`. If it costs Gold, spend through `payForChange`.
+5. Teach `predictStackAcresAction` to guess it, or return null to wait for the server.
+6. If it needs new saved state, add a migration and give the store a memory copy too.
+
+Before any change to prices, progression or what Gold buys, read [the direction](stackacres-direction.md): say
+where Gold enters and where it leaves.
+
+## Checks
+
+| Command | When |
+|---|---|
+| `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test` | Always. CI runs these and a build |
+| `pnpm test:acres` | Changes to saves, retries, access or payments |
+| `pnpm test:acres:integrity` | Serious risk to saves or money. Browser tests on the in-memory server, five minutes at most |
+| `STACKACRES_BROWSER=1 pnpm exec playwright test <one spec>` | One browser spec, when a change needs it |
+
+The full browser suite is not a requirement. Kayo plays gameplay and layout by hand.
+
+In a cloud sandbox with no graphics card, browser tests that wait on game time at three times screen density
+time out; run those at plain density. A few unit tests read the service's source text to pin rules such as "Gold
+is only credited as a refund"; they read every module in `lib/server/stackacres/`.
+
+## Names that mean something else
+
+| Name | What it really is |
+|---|---|
+| homestead | The game's old name. Nearly every table is `homestead_*`; do not rename them. Also the home map area |
+| td | Top-down, the map. Not tower defense |
+| empire | The stored id of the Far Field area and its buildings (`empire-buildings.ts`, `empire_buildings`) |
+| zones, sectors, districts | One thing under three names: the four rectangles of the Homestead (`zones.ts`). A sector is a zone seen as land to open; district is the word in the UI |
+| acres | Eight 6 by 6 blocks of wild land around the Homestead that can be bought (`acres.ts`) |
+| unit | One row for one bed's crop or one animal (`units.ts`, `homestead_units`) |
+| stock | The kind of a unit, such as `carrot` or `hen` (`catalogue.ts`). Not inventory. To "buy stock outright" is to own that kind for good (`market.ts`) |
+| `pig` | The stored id for sheep. Real pigs are `hog` |
+| grocery | The shop in the city a player can own. On screen it is "the Market" (`grocery.ts`, `market-deal.ts`). `market.ts` is unrelated |
+| institutions, revival | The town's shelter, grocery, gym and safety office, and their three repair stages |
+| supply bus | The town truck that leaves every third day with what the player loaded |
+| contracts | Supply Board orders (`contracts.ts`) |
+| chapters, journal, first-days, farm-board | Four different guides: building milestones; a "what now" list that stores nothing; the new-farm checklist; three daily jobs that pay Gold |
+| exchange | Only a helper for the UTC day key now. The Gold exchange it was named for is gone |
+| mill | The machine's stored kind. On screen it is the Feed Grinder. "The Mill" in the city is a building |
+| river | `__riverRoom…` globals and `river_*` cookies are from the app's first name. Leave them |
+
+## Leftovers to know about
+
+These are still in the code and were left alone on purpose. Each needs a decision or a check against the live
+database before it can go.
+
+- **Lucky Poker Dice.** A tap on three hidden spots can find them (`secrets.ts`), but the screens for donating,
+  using and trading them went with the old renderer. The three server actions have no control in the game.
+- **Wheat plots.** `wheat-plot.ts` and `homestead_wheat_plots` are from before wheat was a bed crop. Nothing
+  creates a plot now; the code only finishes old ones.
+- **Vats and the cellar.** Retired machine kinds that are still in the enum, with a sheet and collect actions
+  for farms that own one.
+- **`homestead_harvests`** is written on every harvest and never read by the game. It is kept as a record.
+- **`move_homestead_soil_tile_group`** is a database function nothing calls since bed moving was removed.
+- Three files are still far too long. They were left whole because a split of screen or map code needs to be
+  played by hand afterwards.
+  - `stackacres-farm.tsx`, about 5,400 lines. Pieces that would come out cleanly, easiest first: the response
+    types and `farmFieldsOf`; the offline cache (into `save-visit.ts`); Ray's Shop; Cora's seed sheet; the HUD;
+    then hooks for the farm clock, fishing, the Workshop, and last the farm state and action sender together.
+    The block that turns an answer into toasts and sounds inside `performAction` is the hardest part to read.
+  - `scene.ts`, about 6,300 lines, one Phaser scene. The fishing cast (about 850 lines around one `cast`
+    object) is the cleanest piece to lift out, then area loading and travel, the camera, tool swings, and the
+    `setX` and `drawX` pairs for things the server places.
+  - `stackacres-store.ts`, about 3,100 lines. It already has a `// ---` section per table, and each could be a
+    file like the newer `stackacres-*-store.ts` ones.
+- The stores share no helper: each repeats the memory map, the "is Supabase set up" branch and a test reset.
+  The fence, path and sprinkler stores are the same code with a different table.
+
+## Which document to trust
+
+| Kind | Documents |
+|---|---|
+| How it works now | This page · [direction](stackacres-direction.md) (principles; some examples are old) · [fishing](stackacres-fishing.md) · [kitchens](stackacres-kitchen-expansion.md) · [own site](stackacres-own-site.md) · [launch checklist](launch-checklist.md#stackacres) · [regional agriculture](regional-agriculture.md) |
+| What is being done | [sprints](stackacres-sprints.md) · [depth plan](stackacres-depth.md) · [choice test](stackacres-choice-test.md) · [living world roadmap](stackacres-living-world-roadmap.md) |
+| Why a shipped feature is the way it is | [livestock](stackacres-livestock-design.md) · [bloodlines](stackacres-bloodlines-design.md) · [hunting](stackacres-hunting-design.md) · [fishing design](stackacres-fishing-design.md) · [barn routine](stackacres-barn-routine.md) · [interiors and sleep](stackacres-interiors-and-sleep.md) · [sprinklers](stackacres-sprinklers.md) · [premium life](stackacres-premium-life.md) |
+| Plans that shipped differently; read the note at the top of each | [herd plan](stackacres-herd-plan.md) · [second map](stackacres-second-map-direction.md) · [early crop economy](stackacres-early-crop-economy.md) |
+| Records from one date; not kept up | [balance, 26 Dec](stackacres-balance-2026-12-26.md) · [playtest, 27 Dec](stackacres-playtest-2026-12-27.md) · [sprint review, 26 Dec](stackacres-sprint-review-2026-12-26.md) · [launch audit, 24 Dec](stackacres-launch-audit-2026-12-24.md) · [phase 1 research](stackacres-phase-1-research.md) |

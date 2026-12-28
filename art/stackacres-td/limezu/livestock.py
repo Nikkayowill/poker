@@ -6,7 +6,8 @@ Writes public/stackacres-td/common/livestock.png and livestock.json. Run:
 
 Each LimeZu animal sheet is 24 cells across: six frames each for right, up, left and down. Row 0 holds
 the stills, then idle, walk and eat rows. Frames are named <breed>_<anim>_<dir>_<i>. The JSON's extra
-"breeds" key gives each breed's cell size, frame counts and foot line (pixels from the cell top)."""
+"breeds" key gives each breed's cell size, frame counts and foot line (pixels from the cell top).
+Run livestock_rest.py after it: that draws the frames of them lying down, which the pack has none of."""
 import json, os, sys
 import numpy as np
 from PIL import Image

@@ -99,7 +99,7 @@ export function repairBlockMessage(block: RepairBlock, institution: InstitutionI
       return `The ${label} is fully restored.`;
     case "gate":
       return block.gate.kind === "deliveries"
-        ? `The ${label} needs ${block.gate.units.toLocaleString()} deliveries from your Supply Board orders first. So far: ${block.have.toLocaleString()}.`
+        ? `The ${label} needs ${block.gate.units.toLocaleString()} goods delivered through your Supply Board orders first. So far: ${block.have.toLocaleString()}.`
         : `Restore the ${INSTITUTION_LABELS[block.gate.of]} to stage ${block.gate.atLeast} first.`;
     case "material":
       return `This repair needs ${machineItemLabel(block.material.item, block.material.quantity)}. You have ${block.have.toLocaleString()}.`;

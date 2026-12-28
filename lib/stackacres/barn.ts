@@ -184,7 +184,7 @@ export const CARE_GIFT_LADDER: readonly CareGiftRung[] = [
   {
     streak: 14,
     servings: 15,
-    line: "Fortnight straight. They know your step now -- you can hear it when you come up the track.",
+    line: "Fortnight straight. They know your step now. You can hear it when you come up the track.",
   },
 ];
 

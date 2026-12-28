@@ -1,4 +1,4 @@
-import { rainy, type Persona } from "../types";
+import { below, rainy, type Persona } from "../types";
 
 export const HUGO: Persona = {
   asks: { general: "What have you seen?", story: "How old is this town?" },
@@ -18,7 +18,7 @@ export const HUGO: Persona = {
   ],
   needs: [
     "I need nothing. The town needs hot food and warm beds. Think of them.",
-    "If you want to help, fix what's broken. Roofs, walls, the old gym. Wood and stone.",
+    { say: "If you want to help, fix what's broken. Roofs, walls, the old gym. Wood and stone.", when: below("gym", 1) },
     "Folks forget the old ones. Check on them. It costs nothing.",
     "A quiet bench and a warm coat is enough for me. But the shelter needs more.",
   ],

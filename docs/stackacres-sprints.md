@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 28 December
 
-- Rows 8 to 32 are merged, through #989. Row 33 is waiting for Kayo.
+- Rows 8 to 34 are merged, through #992. Row 35 is waiting for Kayo.
 - Every migration on main is applied to production, through `20261228013432`. Both sides hold 274. Do not reapply them.
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
@@ -67,6 +67,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 32 | [Depth plan and bakery feedback](stackacres-depth.md) | #987 | Merged. Verified both receipt choices in Chromium. [Player comparison and workbook](stackacres-choice-test.md) await independent sessions. |
 | 33 | Stone could run out for good. A farm's wild boulders hold 456 Stone and never come back, while the town repairs alone take 420. Five boulders in the yard now grow back in 18 minutes, saved per farm in the table the wild ones use, and cost energy like them. The Farm Board's "Go to Ray's Porch" job could not be finished, so it is now "Talk to Ray". Bread and stew jobs name the House, the Supply Board has one name, and each town repair says what it gives | `claude/practical-heisenberg-gonjyg` | Mined, talked and read in a browser at phone size, with unit tests. No migration. Not on a real phone |
 | 34 | [Depth sprint 2](stackacres-depth.md#2-farm--find-the-first-independent-goal) · From a fresh farm to a goal of your own | `codex/acres-first-choice` | Ready for review. Verified the first harvest, sale, seed purchase and reload in Chromium with mouse and emulated touch. Baked bread on a separate prepared farm. Independent play and a physical phone remain open. |
+| 35 | [Depth sprint 3](stackacres-depth.md#3-farm-to-town--let-one-harvest-lead-to-a-decision) · Flour for the House, town order or bakery fridge | `codex/acres-flour-choice` | Ready for review. Verified baking, delivery, fridge stock, a changed order and reload in local Chromium. Independent choices and real phones still to check. |
+| 36 | What the game tells the player. Ray's Shop has one name everywhere and is marked on the Map and the Barn; it was "Supply Store" on signs and "StackAcres Supply Co." at the counter, and nothing said it was in the Barn. Townspeople stop asking for a repair once it is done, and no longer say more goods are needed when enough have come in. Quinn asks for what the Supply Board takes. Repairs count goods, not "deliveries". The berry job says the bushes only help a tired farmer | `claude/practical-heisenberg-gonjyg` | Map, Barn and shop looked at in a browser at phone size. Unit tests talk to all 30 people before and after the repairs. No migration |
+| 37 | When the farm page breaks. A fault anywhere on it, or a page left open across a release, showed the app's bare white error page with no way back. It now shows the farm's own screen, says the farm is saved, and offers to open it again or reload (`app/(lobby)/games/stackacres/error.tsx`). Also: the kitchen lists what you can cook first, a talking neighbour's name shows on short cards, gifts say you give one, and the town's current order is listed first | #992, #993, this PR | Built, unit tested and tried in a phone-size browser by forcing both kinds of fault |
 
 Keep invitations and public release separate from the playtest.
 
@@ -113,7 +116,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| Row 33 | Stone that grows back, and jobs and signs that match the game | Waiting for Kayo |
+| Row 35 | Ray's Shop named and marked, and townspeople who keep up with the repairs | Waiting for Kayo |
 
 ## Proposed art edits, not scheduled
 

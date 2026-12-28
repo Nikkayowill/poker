@@ -156,5 +156,11 @@ export function contractProgress(held: number, required: number): number {
 }
 
 export function isPostedRung(contract: StackAcresContractRow | null, def: ContractDef): boolean {
-  return contract !== null && contract.item === def.item && contract.quantity === def.quantity;
+  return contract?.status === "open" && contract.item === def.item && contract.quantity === def.quantity;
+}
+
+/** The stored post keeps its own size and rewards, even if the catalogue changes. */
+export function contractBoardRows(contract: StackAcresContractRow | null): readonly ContractDef[] {
+  if (contract?.status !== "open") return [];
+  return [contract, ...rungsForItem(contract.item).filter((def) => !isPostedRung(contract, def))];
 }

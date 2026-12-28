@@ -118,8 +118,8 @@ export type Action =
   | { action: "collect-cellar" }
   | { action: "work" }
   | { action: "request-contract" }
-  | { action: "pass-contract" }
-  | { action: "fulfill-contract" }
+  | { action: "pass-contract"; contractId?: string }
+  | { action: "fulfill-contract"; contractId?: string }
   | { action: "claim-farm-board"; code: string }
   | { action: "load-supply-bus"; item: MachineItemId; quantity: number }
   | { action: "settle-supply-bus" }

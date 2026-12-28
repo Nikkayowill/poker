@@ -17,7 +17,7 @@ interface Farm {
   profile: { goldBalance: number };
   inventory: Record<string, number>;
   machines: { kind: string }[];
-  contract: { id: string; item: string; quantity: number; status: string } | null;
+  contract: { id: string; item: string; quantity: number; goldReward: number; status: string } | null;
   units: { id: string; stock: string }[];
 }
 
@@ -157,11 +157,21 @@ test("crops ripen and the Mill finishes while the player is away, and a contract
 
   const flourBefore = milled.inventory.flour ?? 0;
   const goldBefore = milled.profile.goldBalance;
-  const handed = await Promise.all([act(context, { action: "fulfill-contract" }), act(context, { action: "fulfill-contract" })]);
+  const replaced = await act(context, { action: "fulfill-contract", contractId: crypto.randomUUID() });
+  expect(replaced.status(), "an old board cannot settle the new order").toBe(409);
+  const unchanged = await read(context);
+  expect(unchanged.inventory.flour).toBe(flourBefore);
+  expect(unchanged.profile.goldBalance).toBe(goldBefore);
+  expect(unchanged.contract?.id).toBe(order!.id);
+
+  const handed = await Promise.all([
+    act(context, { action: "fulfill-contract", contractId: order!.id }),
+    act(context, { action: "fulfill-contract" }),
+  ]);
   expect(handed.filter((hand) => hand.ok()), "the order is filled once").toHaveLength(1);
   const paid = await read(context);
   expect(paid.inventory.flour ?? 0, "the goods left once").toBe(flourBefore - order!.quantity);
-  expect(paid.profile.goldBalance - goldBefore, "the reward arrived once").toBeGreaterThan(0);
+  expect(paid.profile.goldBalance - goldBefore, "the posted reward arrived once").toBe(order!.goldReward);
 });
 
 test("a full pen refuses the next animal with a reason and keeps the Gold", async ({ context }) => {

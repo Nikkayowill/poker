@@ -9,6 +9,9 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { LoungeView } from "@/lib/stackacres/lounge";
 import { hiringFee, hourlyWage } from "@/lib/stackacres/grocery-crew";
+import type { FlourChoices } from "@/lib/stackacres/flour-choice";
+import { FlourImpact } from "./flour-choices";
+import styles from "./flour-choices.module.css";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemIcon, machineItemLabel, machineItemPlural, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { RESTAURANT_MAX_STAFF, inService, restaurantStatus, restaurantTillPay, type RestaurantState, type RestaurantView } from "@/lib/stackacres/restaurant";
@@ -67,6 +70,7 @@ export interface RestaurantDeskProps {
   gold: number;
   unlimitedGold: boolean;
   inventory: StackAcresInventory;
+  flour: FlourChoices;
   act: Act;
   onArrange: () => void;
   onClose: () => void;
@@ -296,7 +300,7 @@ function MenuTab({ state, now, act }: Pick<RestaurantDeskProps, "state" | "now" 
 
 const BATCH = 10;
 
-function FridgeTab({ state, inventory, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "state" | "inventory" | "gold" | "unlimitedGold" | "act">) {
+function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "state" | "flour" | "inventory" | "gold" | "unlimitedGold" | "act">) {
   const { busy, press, said } = usePress(act);
   const total = fridgeTotal(state.fridge);
   const room = MENU_RULES.fridgeHolds - total;
@@ -329,17 +333,24 @@ function FridgeTab({ state, inventory, gold, unlimitedGold, act }: Pick<Restaura
         {items.map((item) => {
           const have = inventoryQuantity(inventory, item);
           const bring = Math.min(quantity, have, room);
+          const compare = item === "flour" && flour.order;
           const each = deliveryPrice(item);
           const order = Math.min(quantity, room);
           const cost = (each ?? 0) * order;
           return (
-            <li key={item} className={clsx("sa-restaurant-dish", wanted.has(item) && "is-on")}>
+            <li key={item} className={clsx("sa-restaurant-dish", wanted.has(item) && "is-on", compare && styles.fridge)}>
               <StackAcresIcon name={machineItemIcon(item) as PainterName} size={32} />
               <div>
                 <h3>{machineItemPlural(item)}</h3>
                 <p className="sa-restaurant-dish-facts">
                   <span>{state.fridge[item] ?? 0} here</span> <span>{have} on the farm</span>
                 </p>
+                {compare && (
+                  <p className="sa-grocery-note" id="sa-fridge-flour">
+                    Town needs {compare.quantity} Flour from the barn.
+                    {bring > 0 && <FlourImpact choices={flour} amount={bring} action={`Bring ${bring}`} />}
+                  </p>
+                )}
                 {wanted.has(item) && <p className="sa-grocery-note">{wanted.get(item)} for one of each menu order</p>}
                 {each === null && <p className="sa-grocery-note">The Market doesn&apos;t carry this.</p>}
                 {said(item)}
@@ -348,10 +359,11 @@ function FridgeTab({ state, inventory, gold, unlimitedGold, act }: Pick<Restaura
                 <button
                   type="button"
                   className="sa-cta"
+                  aria-describedby={compare ? "sa-fridge-flour" : undefined}
                   disabled={busy !== null || bring <= 0}
                   onClick={() => void press(item, { action: "restaurant-stock", item, quantity: bring, from: "pack" })}
                 >
-                  {have > 0 ? `Bring ${bring}` : "None to bring"}
+                  {room <= 0 ? "Fridge full" : have > 0 ? `Bring ${bring}` : "None to bring"}
                 </button>
                 {each !== null && (
                   <button

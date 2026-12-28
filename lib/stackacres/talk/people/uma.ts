@@ -1,4 +1,4 @@
-import { below, has, rainy, stage, type Persona } from "../types";
+import { below, collecting, has, rainy, stage, type Persona } from "../types";
 
 /** Umar (stored as `uma`): church caretaker. */
 export const UMA: Persona = {
@@ -21,7 +21,7 @@ export const UMA: Persona = {
     { say: "Spinach, lettuce, radish? Those would feed a whole church supper.", when: has("spinach", "lettuce", "radish") },
     { say: "Bread? Warm tea, warm bread. A fine pair.", when: has("bread") },
     { say: "The shelter lives in the chapel now. Meals and blankets keep it going.", when: below("shelter", 1) },
-    { say: "Eight deliveries and the shelter can start its repairs. Not so far off.", when: below("shelter", 1) },
+    { say: "A few more meals off the Supply Board and the shelter can start its repairs. Not so far off.", when: collecting("shelter") },
     { say: "The roof is mended. The shelter is warm. I am grateful.", when: stage("shelter", 1) },
     "Wood and stone mend old walls. I have seen it done.",
   ],

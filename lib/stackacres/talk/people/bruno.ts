@@ -1,4 +1,4 @@
-import { below, delivered, has, morning, stage, type Persona } from "../types";
+import { collecting, has, morning, repairable, stage, type Persona } from "../types";
 
 export const BRUNO: Persona = {
   asks: { general: "How's the slow life?" },
@@ -20,10 +20,10 @@ export const BRUNO: Persona = {
   ],
   needs: [
     { say: "Is that fish fry? Okay, now I'm hungry.", when: has("fish_fry", "fish_chowder") },
-    { say: "The Market runs on the Supply Board. Fresh stuff from farms like yours keeps it open.", when: below("grocery", 1) },
-    { say: "Quinn's got the deliveries she needs. The Market just needs fixing up now.", when: delivered("grocery", 20) },
+    { say: "The Market runs on the Supply Board. Fresh stuff from farms like yours keeps it open.", when: collecting("grocery") },
+    { say: "Quinn's got the deliveries she needs. The Market just needs fixing up now.", when: repairable("grocery") },
     { say: "The Market looks great since the fix-up. I go every day now. Twice, sometimes.", when: stage("grocery", 1) },
-    "Me? I'm good. But the board always wants fresh food. Tomatoes, corn, the works.",
+    "Me? I'm good. But the board always wants fresh food. Tomatoes, broccoli, the works.",
   ],
   story: [
     "I grew up with a big house and a pool. Never felt this relaxed there.",

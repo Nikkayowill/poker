@@ -7,7 +7,7 @@ import { Check, Coins, Lock, ScrollText, Sparkles } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { INSTITUTION_LABELS, supplyInstitutionOf, type CommunitySupply } from "@/lib/stackacres/institutions";
 import {
-  rungsForItem,
+  contractBoardRows,
   contractProgress,
   isPostedRung,
   type ContractDef,
@@ -74,9 +74,9 @@ interface TownContractsModalProps {
   community: CommunitySupply;
   influence: number;
   busy: boolean;
-  onSettle: () => Promise<ContractActionResult>;
+  onSettle: (contractId: string) => Promise<ContractActionResult>;
   onRequest: () => Promise<ContractActionResult>;
-  onPass: () => Promise<ContractActionResult>;
+  onPass: (contractId: string) => Promise<ContractActionResult>;
   onClose: () => void;
 }
 
@@ -120,7 +120,7 @@ function rewardsOf(def: ContractDef): readonly ContractReward[] {
 
 export function TownContractsModal({
   inventory,
-  contract,
+  contract: current,
   community,
   influence,
   busy,
@@ -129,6 +129,7 @@ export function TownContractsModal({
   onPass,
   onClose,
 }: TownContractsModalProps) {
+  const contract = current?.status === "open" ? current : null;
   /** The optimistic debit, kept as the lines applied, so a rollback removes exactly those and never touches stock that
    *  arrived meanwhile. */
   const [pending, setPending] = useState<readonly ContractRequirement[]>([]);
@@ -153,7 +154,7 @@ export function TownContractsModal({
 
   const board = useMemo<readonly Contract[]>(
     () =>
-      (contract ? rungsForItem(contract.item) : []).map((def) => {
+      contractBoardRows(contract).map((def) => {
         const posted = isPostedRung(contract, def);
         const requirements: readonly ContractRequirement[] = [
           { item: def.item, required: def.quantity, held: heldOf(def.item) },
@@ -166,10 +167,7 @@ export function TownContractsModal({
           rewards: rewardsOf(def),
           ready: posted && requirements.every((line) => line.held >= line.required),
         } satisfies Contract;
-      })
-        // The order the town asked for goes first. It was listed by size, so a two-fish order sat under a
-        // locked one-fish row and off the bottom of a phone, right after the player had asked for it.
-        .sort((a, b) => Number(b.status === "posted") - Number(a.status === "posted")),
+      }),
     [contract, heldOf],
   );
 
@@ -211,7 +209,7 @@ export function TownContractsModal({
           setPending((current) => [...current, requirement]);
         }
 
-        const result = await onSettle();
+        const result = await onSettle(target.id);
         rollback(applied);
         if (!result.ok) {
           setNote({ tone: "refused", text: result.message });
@@ -270,11 +268,11 @@ export function TownContractsModal({
   }, [busy, settling, onRequest]);
 
   const handlePassContract = useCallback(async (): Promise<void> => {
-    if (busy || settling) return;
+    if (busy || settling || !contract) return;
     setNote({ tone: "pending", text: "Sending it back…" });
     setSettling(true);
     try {
-      const result = await onPass();
+      const result = await onPass(contract.id);
       if (!result.ok) setNote({ tone: "refused", text: result.message });
       else setNote(null);
     } catch {
@@ -282,7 +280,7 @@ export function TownContractsModal({
     } finally {
       setSettling(false);
     }
-  }, [busy, settling, onPass]);
+  }, [busy, settling, contract, onPass]);
 
   const working = busy || settling;
 
@@ -324,39 +322,6 @@ export function TownContractsModal({
             Done
           </button>
         </header>
-
-        <p className="sa-sheet-note">
-          The town posts one order at a time. Fill it for Gold and Influence, which earns you a discount at Ray&apos;s.
-          {contract !== null && " The other rows are sizes it might ask for next."}
-        </p>
-
-        <p className="sa-sheet-note">
-          Delivered so far: {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter},{" "}
-          {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}.
-        </p>
-
-        <p className="sa-contracts-standing">
-          <Sparkles size={15} aria-hidden="true" />
-          <strong>{influence.toLocaleString()}</strong>
-          <span>Town Influence earned</span>
-        </p>
-
-        {(() => {
-          const tier = influenceTier(influence);
-          const next = nextInfluenceTier(influence);
-          return (
-            <p className="sa-contracts-standing sa-town-favor">
-              <strong>{tier.label}</strong>
-              <span>
-                {tier.discountBps > 0
-                  ? `${tier.discountBps / 100}% off tools, cutters and feed at Ray's.`
-                  : "No discount at Ray's yet."}
-                {next &&
-                  ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
-              </span>
-            </p>
-          );
-        })()}
 
         {rungUp && (
           <p key={rungUp.nonce} className="sa-rung-up" role="status">
@@ -447,6 +412,13 @@ export function TownContractsModal({
                 ))}
               </ul>
 
+              {entry.status === "posted" && contract?.item === "flour" && (
+                <p className="sa-sheet-note">
+                  {entry.ready
+                    ? `After delivery · ${heldOf("flour") - contract.quantity} Flour left in the barn`
+                    : `Need ${contract.quantity - heldOf("flour")} more Flour. Grind wheat in the Workshop.`}
+                </p>
+              )}
               {entry.status === "posted" && (
                 <button
                   type="button"
@@ -488,6 +460,34 @@ export function TownContractsModal({
             Pass on this one
           </button>
         )}
+
+        <p className="sa-sheet-note">
+          Delivered so far: {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter},{" "}
+          {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}.
+        </p>
+
+        <p className="sa-contracts-standing">
+          <Sparkles size={15} aria-hidden="true" />
+          <strong>{influence.toLocaleString()}</strong>
+          <span>Town Influence earned</span>
+        </p>
+
+        {(() => {
+          const tier = influenceTier(influence);
+          const next = nextInfluenceTier(influence);
+          return (
+            <p className="sa-contracts-standing sa-town-favor">
+              <strong>{tier.label}</strong>
+              <span>
+                {tier.discountBps > 0
+                  ? `${tier.discountBps / 100}% off tools, cutters and feed at Ray's.`
+                  : "No discount at Ray's yet."}
+                {next &&
+                  ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
+              </span>
+            </p>
+          );
+        })()}
 
         <p className="sa-sheet-note">
           A delivery pays in Gold and earns Town Influence, which lowers Ray&apos;s prices on tools,

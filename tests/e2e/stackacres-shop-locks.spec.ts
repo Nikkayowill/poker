@@ -88,7 +88,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     await page.waitForTimeout(WALK_MS);
     await tapWorld(page, BARN_COUNTER);
     await page.waitForTimeout(WALK_MS);
-    const sheet = page.getByRole("dialog", { name: "Supply store" });
+    const sheet = page.getByRole("dialog", { name: "Ray's Shop" });
     await expect(sheet).toBeVisible();
 
     await sheet.getByRole("tab", { name: "Feed" }).click();

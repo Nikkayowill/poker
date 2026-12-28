@@ -2065,7 +2065,7 @@ export async function buildStackAcresGreenhouse(
     change: async () => {
       // Another tab built it or spent the materials first. The RPC spent nothing for this call.
       if (!(await buildStackAcresGreenhouseRow(profile.id, site))) {
-        throw new StackAcresRequestError("That didn't go through -- check your materials and try again.", 409);
+        throw new StackAcresRequestError("That didn't go through. Check your materials and try again.", 409);
       }
     },
     landed: async () => (await readStackAcresGreenhouse(profile.id)) !== null,
@@ -2081,7 +2081,7 @@ export async function expandStackAcresCapacity(
 ): Promise<StackAcresView> {
   if (!isStackAcresStock(stockInput)) throw new StackAcresRequestError("Not a real stock.", 400);
   if (!isLivestock(stockInput)) {
-    throw new StackAcresRequestError("Crops have no capacity to expand -- there is no ceiling to raise.", 400);
+    throw new StackAcresRequestError("Crops need no extra room. Plant as many as you have beds for.", 400);
   }
   const stock: StackAcresLivestock = stockInput;
   const profile = await ensureProfile(token);
@@ -6535,10 +6535,14 @@ export async function requestStackAcresContract(
 export async function passStackAcresContract(
   token: string,
   now = new Date(),
+  expectedContractId?: string,
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
 
   const existing = await readStackAcresOpenContract(profile.id);
+  if (expectedContractId !== undefined && existing?.id !== expectedContractId) {
+    throw await refusal(profile.id, now, "The town order changed. Check the board again.");
+  }
   if (!existing) {
     throw await refusal(profile.id, now, "There is no contract to pass on.");
   }
@@ -6567,11 +6571,15 @@ export async function passStackAcresContract(
 export async function fulfillStackAcresTownContract(
   token: string,
   now = new Date(),
+  expectedContractId?: string,
 ): Promise<StackAcresView & { contractReward: { gold: number; influence: number } }> {
   const profile = await ensureProfile(token);
   await finishPendingPayments(profile.id);
 
   const contract = await readStackAcresOpenContract(profile.id);
+  if (expectedContractId !== undefined && contract?.id !== expectedContractId) {
+    throw await refusal(profile.id, now, "The town order changed. Check the board again.");
+  }
   if (!contract) {
     throw await refusal(profile.id, now, "There is no contract open right now.", 404);
   }
@@ -7100,7 +7108,7 @@ export async function moveStackAcresSoilTileGroup(
     : null;
   const outcome = await moveSoilTileGroupRow(profile.id, plan.moves);
   if (outcome.kind === "stale") {
-    throw await refusal(profile.id, now, "That layout just changed -- try again.");
+    throw await refusal(profile.id, now, "That layout just changed. Try again.");
   }
   if (outcome.kind === "blocked") {
     throw await refusal(profile.id, now, "There is already a bed there.");

@@ -1,4 +1,4 @@
-import { below, delivered, has, stage, type Persona } from "../types";
+import { all, collecting, has, repairable, stage, type Persona } from "../types";
 
 /** Beara (stored as `ivy`): civil engineering student, farmhand and friend. */
 export const IVY: Persona = {
@@ -20,10 +20,11 @@ export const IVY: Persona = {
   needs: [
     { say: "Biscuits? Cake? Okay, you know me too well.", when: has("biscuits", "cake") },
     { say: "Is that salad? I could eat that all day. Hand it over!", when: has("salad", "lettuce", "spinach") },
-    { say: "The shelter's repairs are my favourite project. I've drawn the roof three times.", when: below("shelter", 1) },
-    { say: "Deliveries are in. The shelter just needs Gold, wood and stone, and I can start on the roof.", when: delivered("shelter", 8) },
+    { say: "The shelter's repairs are my favourite project. I've drawn the roof three times.", when: collecting("shelter") },
+    { say: "Deliveries are in. The shelter just needs Gold, wood and stone, and I can start on the roof.", when: repairable("shelter") },
     { say: "The shelter roof is done and it's perfect. The load calculations are chef's kiss.", when: stage("shelter", 1) },
-    "The Market's next. The shelving layout is a fun puzzle. Keep those deliveries coming.",
+    { say: "The Market's next. The shelving layout is a fun puzzle. Keep those deliveries coming.", when: all(stage("shelter", 1), collecting("grocery")) },
+    "Good buildings start with wood and stone. And a drawing. Mostly a drawing.",
   ],
   story: [
     "I'm a civil engineering student. I like structures, water, and weird drawings.",

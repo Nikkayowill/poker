@@ -8,10 +8,11 @@ StackChips does not support real-money wagering.
 
 1. Push the reviewed working tree to the repository's `main` branch.
 2. Import the repository into a Node.js-compatible Next.js host such as Vercel.
-3. Configure all three production environment variables:
+3. Configure these production environment variables (see `.env.example`):
    - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+   - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
+   - `SESSION_SECRET`
 4. Never expose `SUPABASE_SERVICE_ROLE_KEY` through a `NEXT_PUBLIC_` variable.
 5. Verify every migration in `supabase/migrations` is in the production Supabase migration ledger.
    Deploy only after this verification passes.
@@ -63,14 +64,12 @@ Configure this support payment with care.
 - Verify both support-payment migrations are in the production migration ledger.
   Use `supabase migration list --linked` to check the ledger.
   Do this before you enable the support panel.
-  See "Deploy / migration checklist" in CLAUDE.md.
 
 ## Gold purchases
 
 Gold purchases use real money through the same Stripe integration.
 The team reinstated Gold purchases after an accepted risk.
 See the `gold_disclosure` entry in `lib/legal/documents.ts`.
-See also the "Gold purchase reinstated" entry in CLAUDE.md.
 The risk mitigation blocks Washington State billing addresses at checkout.
 The function `enforceGoldBillingRestriction` in `lib/server/stripe.ts` performs this block.
 This block is not a full geoblock.
@@ -105,7 +104,6 @@ Follow this section only if you plan to enable push notifications for this deplo
 
 This section covers Sit & Go, Cribbage, PvP duels, and Ante Up wagers.
 Every staked surface other than poker cash tables follows the same money-ordering rules.
-CLAUDE.md restates these rules at the top of the file.
 The rules are:
 
 - Debit the stake before creation.

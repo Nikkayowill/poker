@@ -108,8 +108,8 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
 
 - [x] **CSP keeps `'unsafe-inline'` in script-src (accepted 2026-09-18).**
   Nonces would force every page to render per request instead of being served
-  from the CDN. Mitigations: React escapes all output, there is no
-  `dangerouslySetInnerHTML`, and `script-src-attr 'none'` blocks inline event
+  from the CDN. Mitigations: React escapes all output, the only
+  `dangerouslySetInnerHTML` is static structured data, and `script-src-attr 'none'` blocks inline event
   handlers like `onerror=`. Scanners will keep flagging this.
 
 - [x] **Rewarded-ad supply-chain risk (closed 2026-12-11).** The ad integration

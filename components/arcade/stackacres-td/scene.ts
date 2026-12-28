@@ -5798,7 +5798,7 @@ export class TopdownScene extends Phaser.Scene {
       if (this.areaName !== "grocery") return;
       timed?.confirm();
       const x = (this.area.width * this.area.tile) / 2;
-      const y = this.area.tile * 3;
+      const y = this.area.tile * 5;
       this.speech.say("store-speaker", "store-speaker", line, 1500 + line.length * 55, this.time.now, () => ({ x, y }));
     });
   }

@@ -5162,7 +5162,7 @@
   gap: 4px;
   margin: 0 24px 0 0;
 }
-.sa-dock-card .sa-dock-choice { min-height: 28px; font-size: 13px; white-space: nowrap; }
+.sa-dock-card .sa-dock-choice { min-height: 36px; font-size: 13px; white-space: nowrap; }
 
 /* Someone starts talking: their card pops up with a warm glow, and a band of light sweeps across
    it. */
@@ -5209,9 +5209,11 @@
 
 .sa-dock-close {
   position: absolute;
-  right: 4px;
-  top: 2px;
+  right: -8px;
+  top: -10px;
   z-index: 1;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: none;
   color: #3a3a50;

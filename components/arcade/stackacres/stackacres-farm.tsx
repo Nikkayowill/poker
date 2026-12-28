@@ -2880,23 +2880,28 @@ function StackAcresFarmScreen({
         },
       });
     }
-    const card = (name: string, line: string): DockCard => ({
-      key: `town-${name}`,
-      who: isSpeaker(name) ? name : undefined,
-      name: nameOfPerson(name).split(",")[0],
-      line,
-      choices: townChoices?.name === name ? townChoices.choices : undefined,
-      onClose: () => {
+    const card = (name: string, line: string): DockCard => {
+      const close = () => {
         setTownTalk((prev) => prev.filter((t) => t.name !== name));
         if (townChoices?.name === name) setTownChoices(null);
-      },
-    });
+      };
+      const talk = townChoices?.name === name ? townChoices.choices : [];
+      return {
+        key: `town-${name}`,
+        who: isSpeaker(name) ? name : undefined,
+        name: nameOfPerson(name).split(",")[0],
+        line,
+        // The farm sends people to Cora for seed, so talking to Cora has to lead to the seed as well as the stall does.
+        choices: name === SEED_SELLER ? [{ label: "Buy seed", pick: () => { close(); onWorldSeedSellerTap(); } }, ...talk] : talk,
+        onClose: close,
+      };
+    };
     for (const t of townTalk) cards.push({ at: t.at, card: card(t.name, t.text) });
     if (townChoices && !townTalk.some((t) => t.name === townChoices.name)) {
       cards.push({ at: Number.MAX_SAFE_INTEGER, card: card(townChoices.name, "") });
     }
     return cards.sort((a, b) => a.at - b.at).map((c) => c.card);
-  }, [rayLine, townTalk, townChoices, onWorldGiftTo]);
+  }, [rayLine, townTalk, townChoices, onWorldGiftTo, onWorldSeedSellerTap]);
 
   const loadsBus = supplyBus !== null;
   const onWorldSupplyBusTap = useCallback((area: "homestead" | "city", at: TapPoint) => {

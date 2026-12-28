@@ -1,3 +1,5 @@
+import { siblingOrigin } from "@/lib/stackacres/site";
+
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
 
 interface OriginCheckRequest {
@@ -14,7 +16,7 @@ function lastForwarded(request: OriginCheckRequest, header: string): string | nu
   return parts.length > 0 ? parts[parts.length - 1] : null;
 }
 
-function addressedOrigin(request: OriginCheckRequest): string {
+export function addressedOrigin(request: OriginCheckRequest): string {
   const host = lastForwarded(request, "x-forwarded-host") ?? request.headers.get("host");
   if (!host) return request.nextUrl.origin;
 
@@ -42,4 +44,15 @@ export function isCrossOriginMutation(request: OriginCheckRequest): boolean {
   } catch {
     return true;
   }
+}
+
+const SIBLING_SIGN_OUT_PATH = "/api/site-link/signout";
+
+/**
+ * The one write the farm's address and www.stackchips.app accept from each other: signing out. The route checks the
+ * caller again.
+ */
+export function isSiblingSignOut(request: OriginCheckRequest & { nextUrl: { pathname: string } }): boolean {
+  return request.nextUrl.pathname === SIBLING_SIGN_OUT_PATH
+    && siblingOrigin(request.headers.get("origin")) === addressedOrigin(request);
 }

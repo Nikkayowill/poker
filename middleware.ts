@@ -1,6 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { isCrossOriginMutation } from "@/lib/server/request-origin";
+import { isCrossOriginMutation, isSiblingSignOut } from "@/lib/server/request-origin";
 import { readSupabasePublicKey, readSupabaseUrl } from "@/lib/supabase/public-env";
 
 /**
@@ -58,7 +58,11 @@ export async function middleware(request: NextRequest) {
     );
   }
 
-  if (request.nextUrl.pathname.startsWith("/api/") && isCrossOriginMutation(request)) {
+  if (
+    request.nextUrl.pathname.startsWith("/api/")
+    && isCrossOriginMutation(request)
+    && !isSiblingSignOut(request)
+  ) {
     return NextResponse.json(
       { error: "Cross-origin requests are not allowed." },
       { status: 403, headers: { "Cache-Control": "private, no-store" } },

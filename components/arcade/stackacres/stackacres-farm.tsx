@@ -45,6 +45,7 @@ import { useLandscape } from "@/components/use-media-query";
 import { useLandscapeLock } from "./use-landscape-lock";
 import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
+import { useFarmSite } from "@/components/shell/use-farm-site";
 import {
   setAmbienceAwake,
   setAmbienceHerd,
@@ -1149,6 +1150,7 @@ function StackAcresFarmScreen({
   }, [hasStarted, openingOn]);
 
   const { setImmersive, soundEnabled, toggleSound: toggleAppSound } = useAppShell();
+  const farmSite = useFarmSite();
   useEffect(() => {
     setImmersive(hasStarted);
   }, [hasStarted, setImmersive]);
@@ -3782,7 +3784,7 @@ function StackAcresFarmScreen({
     const handle = world.current;
     if (!worldReady || !arriveInLounge.current || !handle) return;
     arriveInLounge.current = false;
-    window.history.replaceState(null, "", "/games/stackacres");
+    window.history.replaceState(null, "", window.location.pathname);
     handle.enterLounge().catch((error: unknown) => {
       setError(error instanceof Error ? error.message : "The Lounge didn't open.");
     });
@@ -3841,7 +3843,7 @@ function StackAcresFarmScreen({
       <main className="game-shell sa-rotate">
         <div className="sa-rotate-ground" aria-hidden="true" />
         <div className="sa-rotate-card" role="status" aria-live="polite">
-          <StackAcresLogo variant="stacked" className="sa-rotate-logo" alt="" aria-hidden="true" />
+          <StackAcresLogo variant={farmSite ? "site" : "stacked"} className="sa-rotate-logo" alt="" aria-hidden="true" />
           <div className="sa-rotate-stage" aria-hidden="true">
             <span className="sa-rotate-phone">
               <span className="sa-rotate-screen" />

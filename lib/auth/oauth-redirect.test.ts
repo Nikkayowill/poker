@@ -26,6 +26,12 @@ describe("oauthCallbackUrl", () => {
     );
   });
 
+  it("returns to the farm's own address when sign-in starts there", () => {
+    expect(oauthCallbackUrl(oauthSiteOrigin("https://farm.stackchips.app"))).toBe(
+      "https://farm.stackchips.app/auth/callback",
+    );
+  });
+
   it("uses localhost only when sign-in actually starts on localhost", () => {
     expect(oauthSiteOrigin("http://localhost:3000")).toBe("http://localhost:3000");
     expect(oauthCallbackUrl(oauthSiteOrigin("http://localhost:3000"))).toBe(

@@ -84,6 +84,12 @@ The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `li
 - The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
 - Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
 
+## Own site at `farm.stackchips.app` · claude/stackacres-own-site
+
+StackAcres opens as its own site on the same server, database and domain, with its own title, icon, link preview,
+search listing and sign-in. An existing player keeps their farm there. Built and tested on a local server. Off until
+the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md).
+
 ## Before an app store release
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).

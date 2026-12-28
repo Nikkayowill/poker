@@ -16,6 +16,7 @@ import { applyOptimisticAction } from "@/lib/game/optimistic-action";
 import { canResubmitStaleAction } from "@/lib/game/stale-action";
 import type { StakesTier } from "@/lib/game/tiers";
 import { accountsEnabled, authClient } from "@/lib/auth/client";
+import { signOutSibling } from "@/lib/auth/site-session";
 import { oauthCallbackUrl, passwordResetCallbackUrl } from "@/lib/auth/oauth-redirect";
 import { reportOAuthStart, reportStrayAuthCode } from "@/lib/auth/oauth-diagnostics";
 import {
@@ -87,7 +88,7 @@ import { useLandscape, useTightLandscape, usePhoneViewport } from "@/components/
 import type { ConnectionState } from "@/components/table/poker-table";
 import { TableLoadingSplash } from "@/components/table/table-loading-splash";
 import { useTableReactions } from "@/lib/game/use-table-reactions";
-import { hasStackAcresReturn, keepStackAcresReturn } from "@/lib/stackacres-return";
+import { hasStackAcresReturn, keepStackAcresReturn, stackAcresReturnHref } from "@/lib/stackacres-return";
 
 const PokerTable = dynamic(
   () => import("@/components/table/poker-table").then((module) => module.PokerTable),
@@ -1188,6 +1189,7 @@ export function PokerApp() {
     // The cookie is the credential the server trusts, so clear it along with the provider session.
     await authClient()?.auth.signOut().catch(() => {});
     await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
+    void signOutSibling();
     leftGameIdRef.current = game?.id ?? null;
     setGame(null);
     linkedAccountIdRef.current = null;
@@ -1313,7 +1315,7 @@ export function PokerApp() {
       </div>
       {!game && entryComplete && !openingDeepLink && (
         <header className={`lobby-header${navShowing ? " is-scrolling-up" : ""}`}>
-          {fromStackAcres && <a className="sa-return-lounge" href="/games/stackacres?lounge=1">← Return to Lounge</a>}
+          {fromStackAcres && <a className="sa-return-lounge" href={stackAcresReturnHref(window.location.search)}>← Return to Lounge</a>}
           <div className="wordmark wordmark-mark-only">
             <StackChipsLogo className="header-logo" />
           </div>

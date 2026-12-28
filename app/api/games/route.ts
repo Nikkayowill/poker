@@ -47,11 +47,7 @@ export async function POST(request: NextRequest) {
     if (tierEntry instanceof NextResponse) return tierEntry;
     const { buyIn } = tierEntry;
 
-    const opened = await openTable(
-      hostToken,
-      { isPrivate: parsed.data.isPrivate, tier, buyIn },
-      "games.create_refund_failed",
-    );
+    const opened = await openTable(hostToken, profile, { isPrivate: parsed.data.isPrivate, tier, buyIn });
 
     const response = NextResponse.json({
       game: toSnapshot(opened.state, hostToken),

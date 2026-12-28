@@ -54,7 +54,7 @@ export async function POST(request: NextRequest) {
     );
     if (tierEntry instanceof NextResponse) return tierEntry;
     const { buyIn } = tierEntry;
-    const seated = await takeSeat(loaded, token, profile, buyIn, "games.join_refund_failed");
+    const seated = await takeSeat(loaded, token, profile, buyIn);
 
     const response = NextResponse.json({
       game: toSnapshot(seated.state, token),

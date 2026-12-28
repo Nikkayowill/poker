@@ -187,7 +187,7 @@ export function createSoloWagerService<
           error: confirmError,
         });
       });
-      await awardWager(profile.id, token, wager, now);
+      await awardWager(profile.id, wager);
     }
 
     return { attempt: snapshot(stored, now), profile: debited };

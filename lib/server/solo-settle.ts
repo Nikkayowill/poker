@@ -13,7 +13,7 @@ export function soloAdvance<TState extends { status: string; wager: number }>(pa
   ): Promise<StoredAnteUpAttempt<TState> | null> {
     const stored = await advanceAnteUpAttempt(current, next);
     if (stored && next.status !== "active" && next.wager > 0) {
-      await recordSoloResult(current.profileId, null, {
+      await recordSoloResult(current.profileId, {
         game: current.game,
         correlationId: `solo:${current.id}`,
         wager: next.wager,

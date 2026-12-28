@@ -140,7 +140,7 @@ describe("checkAchievements against the live-sourced rank metric", () => {
     const { profileId } = await newPlayer("Climber");
 
     for (let win = 0; win < 5; win += 1) {
-      await recordSoloResult(profileId, null, {
+      await recordSoloResult(profileId, {
         game: "sudoku",
         correlationId: `test:${profileId}:win-${win}`,
         wager: 1_000_000,
@@ -155,7 +155,7 @@ describe("checkAchievements against the live-sourced rank metric", () => {
 
   it("leaves a tier achievement locked below its threshold", async () => {
     const { profileId } = await newPlayer("Newcomer");
-    await recordSoloResult(profileId, null, {
+    await recordSoloResult(profileId, {
       game: "sudoku",
       correlationId: `test:${profileId}:small-win`,
       wager: 1_000,

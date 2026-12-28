@@ -203,13 +203,13 @@ export function dailyWagerPuzzle<
       await confirmGoldDebitLedgered(wagerCorrelationId).catch((error) => {
         console.error(`${ledger}.open_confirm_failed`, { profileId: profile.id, wagerCorrelationId, error });
       });
-      await awardWager(profile.id, token, wager, new Date());
+      await awardWager(profile.id, wager);
     }
 
     return { ...view(stored, profile, clock, targetDay), resumed: false };
   }
 
-  async function settle(token: string, profileId: string, stored: Stored, isToday: boolean): Promise<void> {
+  async function settle(profileId: string, stored: Stored, isToday: boolean): Promise<void> {
     // Awaited: a serverless instance can freeze right after responding and drop an unawaited call.
     if (isToday) {
       await applyMissionEvent(profileId, { kind: "puzzle_completed" });
@@ -235,7 +235,7 @@ export function dailyWagerPuzzle<
     }
     // The daily board settles once, so the profile and day are the idempotency key. Recorded after the credit, win
     // or lose, for the rank and the tracker.
-    await recordSoloResult(profileId, token, {
+    await recordSoloResult(profileId, {
       game,
       correlationId: `${game}:${profileId}:${stored.day}`,
       wager,
@@ -288,7 +288,7 @@ export function dailyWagerPuzzle<
       throw new RequestError(moved, 409, { reason: "stale", round: live ? snapshot(live) : undefined });
     }
 
-    if (complete) await settle(token, profile.id, stored, current.day === clock.day);
+    if (complete) await settle(profile.id, stored, current.day === clock.day);
 
     return view(stored, profile, clock, current.day);
   }

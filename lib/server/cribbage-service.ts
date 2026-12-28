@@ -232,7 +232,7 @@ async function dealTableIfReady(
   if (!dealt) return null;
 
   await confirmStakesInPlay(tableId, seats);
-  await Promise.all(seats.map((seat) => awardWager(seat.playerId, null, dealt.stake)));
+  await Promise.all(seats.map((seat) => awardWager(seat.playerId, dealt.stake)));
 
   return dealt;
 }

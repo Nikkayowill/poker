@@ -628,8 +628,8 @@ export async function acceptDuelChallenge(
   });
 
   await Promise.all([
-    awardWager(claimed.challengerId, null, claimed.stake),
-    awardWager(profile.id, token, claimed.stake),
+    awardWager(claimed.challengerId, claimed.stake),
+    awardWager(profile.id, claimed.stake),
   ]);
 
   return {

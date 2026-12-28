@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import { describe, expect, it } from "vitest";
-import { adjustGold, banProfile, claimBackstopGold, claimDailyGold, creditGold, creditGoldByProfileLedgered, deleteProfiles, ensureProfile, findSessionByUserId, isBanned, linkProfileToUser, listProfiles, recordSeenIp, setUnlimitedGold, spendGold, spendGoldByProfileLedgered } from "./profile-store";
+import { adjustGold, banProfile, claimBackstopGold, claimDailyGold, creditGoldByProfileLedgered, deleteProfiles, ensureProfile, findSessionByUserId, isBanned, linkProfileToUser, listProfiles, recordSeenIp, setUnlimitedGold, spendGoldByProfileLedgered } from "./profile-store";
 
 describe("Gold economy (memory mode)", () => {
   it("gives a brand new profile the starting balance", async () => {
@@ -8,41 +8,6 @@ describe("Gold economy (memory mode)", () => {
     expect(profile.goldBalance).toBe(2000);
     expect(profile.unlimitedGold).toBe(false);
     expect(profile.lastDailyClaimAt).toBeNull();
-  });
-
-  it("deducts Gold on a successful spend", async () => {
-    const token = randomUUID();
-    await ensureProfile(token);
-    const after = await spendGold(token, 500);
-    expect(after.goldBalance).toBe(1500);
-  });
-
-  it("rejects a spend larger than the balance", async () => {
-    const token = randomUUID();
-    await ensureProfile(token);
-    await expect(spendGold(token, 5000)).rejects.toThrow("Not enough Gold.");
-  });
-
-  it("never deducts for an unlimited-Gold profile", async () => {
-    const token = randomUUID();
-    const profile = await ensureProfile(token);
-    await setUnlimitedGold(profile.id, true);
-    const after = await spendGold(token, 1_000_000);
-    expect(after.goldBalance).toBe(2000);
-  });
-
-  it("never credits an unlimited-Gold profile, so buy-in/cash-out cannot mint", async () => {
-    const token = randomUUID();
-    const profile = await ensureProfile(token);
-    await setUnlimitedGold(profile.id, true);
-
-    for (let round = 0; round < 3; round += 1) {
-      await spendGold(token, 40_000);
-      await creditGold(token, 40_000);
-    }
-
-    const after = await ensureProfile(token);
-    expect(after.goldBalance).toBe(2000);
   });
 
   it("rejects setUnlimitedGold for an unknown profile id", async () => {
@@ -57,13 +22,6 @@ describe("Gold economy (memory mode)", () => {
     expect(claimed.goldBalance).toBe(11000);
     expect(claimed.lastDailyClaimAt).not.toBeNull();
     await expect(claimDailyGold(token)).rejects.toThrow("already claimed");
-  });
-
-  it("rejects an invalid (zero or negative) spend amount", async () => {
-    const token = randomUUID();
-    await ensureProfile(token);
-    await expect(spendGold(token, 0)).rejects.toThrow("Invalid Gold amount.");
-    await expect(spendGold(token, -50)).rejects.toThrow("Invalid Gold amount.");
   });
 
   it("adjusts Gold by an admin-supplied delta, clamped at 0", async () => {
@@ -178,7 +136,7 @@ describe("Gold economy (memory mode)", () => {
   it("tops a guest up to the signup target on first link", async () => {
     const token = randomUUID();
     const guest = await ensureProfile(token);
-    await spendGold(token, 500);
+    await adjustGold(guest.id, -500);
     expect(guest.isRegistered).toBe(false);
 
     const linked = await linkProfileToUser(token, randomUUID());

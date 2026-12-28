@@ -265,7 +265,7 @@ async function dealSitAndGoTableIfReady(tableId: string): Promise<StoredSitAndGo
           : undefined,
       ),
     );
-    await Promise.all(seats.map((seat) => awardWager(seat.playerId, null, dealt.entryFee)));
+    await Promise.all(seats.map((seat) => awardWager(seat.playerId, dealt.entryFee)));
   } catch (error) {
     console.error("sit_and_go.after_deal_failed", { tableId: dealt.id, error });
   }

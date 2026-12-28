@@ -13,7 +13,6 @@ vi.mock("@/lib/server/profile-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/profile-store")>();
   return {
     ...actual,
-    creditGold: vi.fn(actual.creditGold),
     creditGoldByProfileLedgered: vi.fn(actual.creditGoldByProfileLedgered),
   };
 });
@@ -111,14 +110,14 @@ describe("POST /api/games/[id]/actions", () => {
     expect(response.status).toBe(200);
     expect((await response.json()).cashedOut).toBe(stack);
     expect(logged).toHaveBeenCalledWith(
-      "games.cash_out_credit_failed",
+      "table_gold.credit_failed",
       expect.objectContaining({ amount: stack, attempt: 0, error: failure }),
     );
     expect(await balance(token)).toBe(before + stack);
   });
 
   it("logs enough to pay a cash-out by hand when every attempt fails", async () => {
-    const token = randomUUID();
+    const { token } = await funded();
     const game = createGame(token, "Host", undefined, { isPrivate: true });
     await createStoredGame(game);
     const stack = game.seats.find((seat) => seat.ownerToken === token)?.stack ?? 0;
@@ -134,8 +133,8 @@ describe("POST /api/games/[id]/actions", () => {
 
     expect(response.status).toBe(200);
     expect(logged).toHaveBeenCalledWith(
-      "games.cash_out_lost",
-      expect.objectContaining({ amount: stack, correlationId: expect.stringContaining(`cashout:${game.id}:`) }),
+      "table_gold.credit_lost",
+      expect.objectContaining({ amount: stack, gameId: game.id, version: expect.any(Number) }),
     );
   });
 

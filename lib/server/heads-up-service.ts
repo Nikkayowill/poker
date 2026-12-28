@@ -23,7 +23,6 @@ import {
   settleHeadsUpTable,
   HeadsUpTableNotJoinable,
   type HeadsUpSeatRow,
-  type HeadsUpTableStatus,
   type StoredHeadsUpTable,
 } from "./heads-up-store";
 import { publicIdentity } from "./leaderboard-identity";
@@ -61,7 +60,7 @@ interface HeadsUpPlayerView {
 
 export interface HeadsUpTableView {
   id: string;
-  status: HeadsUpTableStatus;
+  status: StoredHeadsUpTable["status"];
   version: number;
   tier: StakesTier;
   stake: number;
@@ -192,7 +191,7 @@ async function afterHeadsUpDeal(dealt: StoredHeadsUpTable): Promise<void> {
           : undefined,
       ),
     );
-    await Promise.all(seats.map((seat) => awardWager(seat.playerId, null, dealt.stake)));
+    await Promise.all(seats.map((seat) => awardWager(seat.playerId, dealt.stake)));
   } catch (error) {
     console.error("heads_up.after_deal_failed", { tableId: dealt.id, error });
   }

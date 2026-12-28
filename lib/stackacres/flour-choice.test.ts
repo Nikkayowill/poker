@@ -56,7 +56,7 @@ describe("one harvest, separate destinations", () => {
 
   it("shows the choice with the live reward and adds fridge space only for owners", () => {
     const compare = (choices: ReturnType<typeof flourChoices>) =>
-      renderToStaticMarkup(createElement(FlourDestinations, { choices })).replace(/<[^>]*>/g, "");
+      renderToStaticMarkup(createElement(FlourDestinations, { choices }));
     const barn = { flour: 2 };
     const farm = compare(flourChoices(barn, posted, oven, null));
     expect(farm).toContain("1 Flour → 2 Bread");

@@ -1,7 +1,8 @@
 import * as Phaser from "phaser";
-import { GRENADES, PERKS } from "@/lib/stackdead/content";
+import { GRENADES } from "@/lib/stackdead/content";
+import { awakeBoss, promptLabel, runSummary, statusParts } from "@/lib/stackdead/hud-text";
 import { GUN_ART } from "@/lib/stackdead/people";
-import { accuracy, collectedLogs, currentWeapon, enemyDef } from "@/lib/stackdead/sim";
+import { collectedLogs, currentWeapon, enemyDef } from "@/lib/stackdead/sim";
 import type { Rect } from "@/lib/stackdead/types";
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "../hud-style";
 import { PauseMenu } from "./pause-menu";
@@ -116,12 +117,34 @@ export class Hud {
 
   draw(): void {
     const g = this.hud;
-    const { status, wave } = this.scene.sim;
-    const player = this.scene.me;
-    const weapon = currentWeapon(this.scene.me);
-    const { u, width, height, insets } = this.scene.layoutNow;
-    const box = this.hudBoxes();
+    const playing = this.scene.sim.status === "playing";
+    const fighting = playing && !this.scene.manualPause;
     g.clear();
+
+    // Everything shares one Graphics, so the order of these calls is the order of the layers.
+    this.drawVitals(g);
+    this.drawStatusLine();
+    this.drawRound(g);
+    this.drawBossBar(g);
+    this.drawNote(g);
+    this.drawPrompt();
+    this.drawCard(g);
+    for (const label of this.compassLabels) label.setVisible(false);
+    if (fighting) this.drawCompass(g);
+    if (fighting && !this.scene.net) this.drawPauseButton(g);
+    this.drawVignette(g);
+    this.drawPointers(g);
+
+    const gunId = currentWeapon(this.scene.me).id;
+    this.controlsArt.draw(g, gunId, GUN_ART[gunId], playing);
+  }
+
+  /** Health, the gun in hand with its ammunition, grenades and the reload or cooling bar. */
+  private drawVitals(g: Phaser.GameObjects.Graphics): void {
+    const player = this.scene.me;
+    const weapon = currentWeapon(player);
+    const { u } = this.scene.layoutNow;
+    const box = this.hudBoxes();
 
     const ratio = Math.max(0, player.health / player.maxHealth);
     drawGlossBar(g, box.bar.x, box.bar.y, box.bar.w, box.bar.h, ratio, healthTone(ratio), u);
@@ -150,28 +173,22 @@ export class Hud {
     } else if (charged && ammo < weapon.magazineSize) {
       drawGlossBar(g, box.bar.x, box.gun.y + 25 * u, box.bar.w, 4 * u, Math.max(0, ammo) / weapon.magazineSize, { light: 0xfff0d0, mid: 0xff9a2a, deep: 0xd05a10 }, u);
     }
+  }
 
-    const boss = status === "playing" ? this.scene.sim.enemies.find((enemy) => enemyDef(enemy.defId).boss && enemy.act?.mode !== "dormant") : undefined;
-    const sleeping = this.scene.sim.enemies.some((enemy) => enemy.guard === undefined && enemy.act?.mode === "dormant");
-    const parts: string[] = [];
-    if (this.scene.sim.instaLeft > 0) parts.push(`INSTA-KILL ${Math.ceil(this.scene.sim.instaLeft)}s`);
-    if (this.scene.sim.doubleLeft > 0) parts.push(`DOUBLE POINTS ${Math.ceil(this.scene.sim.doubleLeft)}s`);
-    if (this.scene.sim.egg.stage === "lockdown") parts.push(`LOCKDOWN ${Math.ceil(this.scene.sim.egg.left)}s`);
-    else if (this.scene.sim.egg.stage === "boss" && sleeping) parts.push("THE FOREMAN WAITS IN THE EAST YARD");
-    else if (this.scene.sim.egg.stage === "boss" && !boss) parts.push("SOMETHING IS COMING");
-    else if (this.scene.sim.egg.stage === "done" && this.scene.sim.arena.egg?.exit) parts.push("THE BUS IS RUNNING");
-    else if (this.scene.sim.egg.fuses.length > 0 && this.scene.sim.egg.stage === "hunting") {
-      const total = this.scene.sim.arena.egg?.fuses.length ?? 0;
-      parts.push(this.scene.sim.egg.fuses.length >= total ? "ALL FUSES FOUND: START THE GENERATOR" : `FUSES ${this.scene.sim.egg.fuses.length}/${total}`);
-    }
-    if (this.scene.sim.logs.length > 0) parts.push(`NOTES ${this.scene.sim.logs.length}/${this.scene.sim.arena.logs?.length ?? 0}`);
-    if (player.perks.length > 0) parts.push(player.perks.map((id) => PERKS[id].name.toUpperCase()).join(" · "));
-    if (this.scene.hint.left > 0) parts.push(this.scene.hint.text);
+  private drawStatusLine(): void {
+    const { sim, hint } = this.scene;
+    const parts = statusParts(sim, this.scene.me);
+    if (hint.left > 0) parts.push(hint.text);
     if (this.scene.showFps) parts.push(`${Math.round(this.scene.game.loop.actualFps)} fps${this.scene.lowQuality ? " low" : ""}`);
-    this.statusText.setText(parts.join("  ·  "));
-    const alarm = (this.scene.hint.left > 0 && this.scene.hint.text === "NOT ENOUGH POINTS") || this.scene.sim.egg.stage === "lockdown" || this.scene.sim.instaLeft > 0;
-    this.statusText.setColor(alarm ? INK.hot : this.scene.sim.doubleLeft > 0 ? "#ffe066" : INK.slime);
+    const alarm = (hint.left > 0 && hint.text === "NOT ENOUGH POINTS") || sim.egg.stage === "lockdown" || sim.instaLeft > 0;
+    this.statusText.setText(parts.join("  ·  ")).setColor(alarm ? INK.hot : sim.doubleLeft > 0 ? "#ffe066" : INK.slime);
+  }
 
+  /** The round badge, the points and how many zombies are left. */
+  private drawRound(g: Phaser.GameObjects.Graphics): void {
+    const { wave } = this.scene.sim;
+    const { u } = this.scene.layoutNow;
+    const box = this.hudBoxes();
     drawBadge(g, box.badge.x, box.badge.y, box.badge.r, u);
     const number = Math.max(1, wave.number);
     this.roundText.setText(String(number)).setFontSize(Math.round((number > 99 ? 11 : number > 9 ? 15 : 18) * u));
@@ -182,17 +199,27 @@ export class Hud {
     this.pointsText.setText(String(this.scene.me.points));
     const left = wave.queue.length + this.scene.sim.enemies.filter((enemy) => enemy.act?.mode !== "dormant").length;
     this.leftText.setText(left === 0 && wave.breakLeft > 0 ? `Next in ${Math.ceil(wave.breakLeft)}s` : `${left} left`);
+  }
 
-    if (boss) {
-      const barWidth = Math.min(width * 0.3, 260 * u);
-      const x = width / 2 - barWidth / 2;
-      const y = insets.top + 50 * u;
-      const tone = boss.act?.mode === "windup" ? { light: 0xff8a7a, mid: 0xff3b30, deep: 0xa81616 } : HOT;
-      drawGlossBar(g, x, y, barWidth, 10 * u, Math.max(0, boss.health / boss.maxHealth), tone, u);
-      this.bossText.setText(enemyDef(boss.defId).boss?.title ?? "").setColor(INK.hot).setVisible(true);
-    } else this.bossText.setVisible(false);
+  private drawBossBar(g: Phaser.GameObjects.Graphics): void {
+    const boss = awakeBoss(this.scene.sim);
+    if (!boss) {
+      this.bossText.setVisible(false);
+      return;
+    }
+    const { u, width, insets } = this.scene.layoutNow;
+    const barWidth = Math.min(width * 0.3, 260 * u);
+    const x = width / 2 - barWidth / 2;
+    const y = insets.top + 50 * u;
+    const tone = boss.act?.mode === "windup" ? { light: 0xff8a7a, mid: 0xff3b30, deep: 0xa81616 } : HOT;
+    drawGlossBar(g, x, y, barWidth, 10 * u, Math.max(0, boss.health / boss.maxHealth), tone, u);
+    this.bossText.setText(enemyDef(boss.defId).boss?.title ?? "").setColor(INK.hot).setVisible(true);
+  }
 
-    if (this.scene.reading.left > 0 && status === "playing") {
+  /** A lore note just picked up, with the cross that closes it. */
+  private drawNote(g: Phaser.GameObjects.Graphics): void {
+    const { u } = this.scene.layoutNow;
+    if (this.scene.reading.left > 0 && this.scene.sim.status === "playing") {
       const fade = Math.min(1, this.scene.reading.left);
       this.logText.setText(`${this.scene.reading.title.toUpperCase()}\n\n${this.scene.reading.text}`).setVisible(true).setAlpha(fade);
       const b = this.logText.getBounds();
@@ -213,10 +240,12 @@ export class Hud {
       this.logText.setVisible(false);
       this.noteBox = null;
     }
+  }
 
-    this.drawPrompt();
-
-    const ended = status !== "playing";
+  /** The big words: a passing banner, or the pause, notes and game-over card. */
+  private drawCard(g: Phaser.GameObjects.Graphics): void {
+    const { u, width, height } = this.scene.layoutNow;
+    const ended = this.scene.sim.status !== "playing";
     const card = ended || this.scene.manualPause;
     let title = "";
     let body = "";
@@ -232,12 +261,16 @@ export class Hud {
         body = `${this.scene.touch ? "Tap" : "Press P or click"} to resume`;
       }
     } else if (ended) {
-      const record = this.scene.result?.newBest ? "NEW BEST ROUND!\n" : this.scene.result?.newBestScore ? "NEW BEST SCORE!\n" : "";
-      const again = this.scene.net ? "Exit to leave the party" : `${this.scene.touch ? "Tap" : "Press R or click"} to try again`;
-      const shown = this.scene.runMedals.slice(0, 3).join(", ");
-      const medals = this.scene.runMedals.length > 0 ? `Medals: ${shown}${this.scene.runMedals.length > 3 ? ` +${this.scene.runMedals.length - 3} more` : ""}\n` : "";
-      title = `YOU SURVIVED ${Math.max(0, wave.number - 1)} ROUND${wave.number === 2 ? "" : "S"}`;
-      body = `${record}Round ${wave.number}  ·  ${this.scene.sim.score} pts  ·  ${this.scene.sim.kills} down\n${Math.round(accuracy(this.scene.sim) * 100)}% accuracy\n${medals}Best: round ${this.scene.progress.bestWave}  ·  ${this.scene.progress.bestScore} pts\n${again}`;
+      const { result, progress } = this.scene;
+      ({ title, body } = runSummary(this.scene.sim, {
+        newBest: result?.newBest ?? false,
+        newBestScore: result?.newBestScore ?? false,
+        medals: this.scene.runMedals,
+        bestWave: progress.bestWave,
+        bestScore: progress.bestScore,
+        party: Boolean(this.scene.net),
+        touch: this.scene.touch,
+      }));
     } else if (this.scene.banner.left > 0) {
       title = this.scene.banner.text;
     }
@@ -271,19 +304,13 @@ export class Hud {
       this.bannerBody.setVisible(false);
       this.bannerText.setOrigin(0.5).setPosition(width / 2, height * 0.3);
     }
-    for (const label of this.compassLabels) label.setVisible(false);
-    if (status === "playing" && !this.scene.manualPause) this.drawCompass(g);
-    if (status === "playing" && !this.scene.manualPause && !this.scene.net) {
-      const p = this.scene.layoutNow.pauseHome;
-      g.fillStyle(0xffffff, 0.7);
-      g.fillRoundedRect(p.x - 6 * u, p.y - 7 * u, 4 * u, 14 * u, 1.5 * u);
-      g.fillRoundedRect(p.x + 2 * u, p.y - 7 * u, 4 * u, 14 * u, 1.5 * u);
-    }
+  }
 
-    this.drawVignette(g);
-    this.drawPointers(g);
-
-    this.controlsArt.draw(g, gunId, art, status === "playing");
+  private drawPauseButton(g: Phaser.GameObjects.Graphics): void {
+    const { u, pauseHome: p } = this.scene.layoutNow;
+    g.fillStyle(0xffffff, 0.7);
+    g.fillRoundedRect(p.x - 6 * u, p.y - 7 * u, 4 * u, 14 * u, 1.5 * u);
+    g.fillRoundedRect(p.x + 2 * u, p.y - 7 * u, 4 * u, 14 * u, 1.5 * u);
   }
 
   private hudBoxes(): { bar: Rect; gun: Point; round: Rect; badge: Point & { r: number } } {
@@ -342,11 +369,7 @@ export class Hud {
       return;
     }
     const { u } = this.scene.layoutNow;
-    const what =
-      near.kind === "repair" || near.kind === "revive"
-        ? `HOLD ${this.scene.touch ? "USE" : "E"} TO ${near.kind === "repair" ? "REBUILD" : "REVIVE"}`
-        : `${this.scene.touch ? "TAP USE" : "PRESS E"} · ${near.label.toUpperCase()}${near.cost > 0 ? `  ${near.cost}` : ""}`;
-    this.promptText.setText(what).setVisible(true).setColor(near.affordable ? INK.gold : INK.hot).setStroke(INK.stroke, Math.round(3 * u));
+    this.promptText.setText(promptLabel(near, this.scene.touch)).setVisible(true).setColor(near.affordable ? INK.gold : INK.hot).setStroke(INK.stroke, Math.round(3 * u));
     const b = this.promptText.getBounds();
     drawPanel(this.hud, b.x - 16 * u, b.y - 2 * u, b.width + 32 * u, b.height + 4 * u, (b.height + 4 * u) / 2, u, near.affordable ? GOLD : HOT.mid, 0.86);
   }

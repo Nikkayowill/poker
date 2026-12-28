@@ -1,18 +1,13 @@
 import { shotFired } from "@/lib/stackdead/aim";
-import { resolveCircleAgainstWalls, capLength } from "@/lib/stackdead/geometry";
+import { capLength } from "@/lib/stackdead/geometry";
 import type { HostSession } from "@/lib/stackdead/net/host";
 import { blendStates } from "@/lib/stackdead/net/interpolate";
+import { predictPosition, ShotGuesser } from "@/lib/stackdead/net/predict";
 import { muzzleAt } from "@/lib/stackdead/people";
 import { currentWeapon, isDown, NO_INPUT, STEP_SECONDS } from "@/lib/stackdead/sim";
 import type { PlayerInput, SimEvent, SimState } from "@/lib/stackdead/types";
 import { react } from "./reactions";
 import type { NetPlay, Point, SceneShared } from "./shared";
-
-/** A guest's own player is drawn ahead of the host's word; it is eased back at this rate a second, and snapped when this far (pixels) apart. */
-const PREDICTION_PULL = 3;
-const PREDICTION_SNAP = 140;
-/** A guessed shot the host never confirmed (a dry gun, a blocked trigger) is forgotten after this long. */
-const GUESS_LIFE_MS = 700;
 
 /**
  * A run shared between phones. The host's tab runs the sim; a guest draws the host's pictures, moving its own
@@ -23,12 +18,7 @@ export class PartyLink {
   /** Pictures from the host that have not had their events played yet. */
   private incoming: SimState[] = [];
   private predicted: Point | null = null;
-  /**
-   * A guest shows its own shots at once and then skips the host's report of each: when each guess was made
-   * (scene ms), and when the gun can next fire.
-   */
-  private guessedShots: number[] = [];
-  private nextGuessAt = 0;
+  private readonly shots = new ShotGuesser();
 
   constructor(private readonly scene: SceneShared, private readonly net: NetPlay, first: SimState) {
     this.picture = { older: null, newer: first, at: performance.now(), gap: 1000 / 15 };
@@ -82,14 +72,11 @@ export class PartyLink {
 
   /** True if the host is only confirming a shot this guest has already shown. */
   confirmsGuess(): boolean {
-    if (this.net.role.kind !== "guest" || this.guessedShots.length === 0) return false;
-    this.guessedShots.shift();
-    return true;
+    return this.net.role.kind === "guest" && this.shots.confirm();
   }
 
   expireGuesses(): void {
-    const now = this.scene.time.now;
-    this.guessedShots = this.guessedShots.filter((at) => now - at < GUESS_LIFE_MS);
+    this.shots.expire(this.scene.time.now);
   }
 
   /**
@@ -142,13 +129,9 @@ export class PartyLink {
 
   private guessShot(input: PlayerInput): void {
     const me = this.scene.me;
-    const now = this.scene.time.now;
-    if (!input.fire || this.scene.sim.status !== "playing" || isDown(me) || me.reloadLeft > 0 || me.ammo[me.weaponIndex] <= 0 || now < this.nextGuessAt) return;
-    const weapon = currentWeapon(me);
-    this.nextGuessAt = now + 1000 / weapon.fireRate;
-    this.guessedShots.push(now);
+    if (this.scene.sim.status !== "playing" || !this.shots.guess(me, input.fire, this.scene.time.now)) return;
     shotFired(this.scene.controls.trigger);
-    const event: SimEvent = { type: "shot", player: this.scene.localPlayer, pos: muzzleAt(me.pos, me.aim, weapon.id) };
+    const event: SimEvent = { type: "shot", player: this.scene.localPlayer, pos: muzzleAt(me.pos, me.aim, currentWeapon(me).id) };
     react(this.scene, event);
     this.scene.soundFeed.hearFrom(me, event);
   }
@@ -160,17 +143,10 @@ export class PartyLink {
       this.predicted = null;
       return;
     }
-    // After a portal, a respawn or a long stall the host's word wins outright.
-    if (!this.predicted || Math.hypot(said.pos.x - this.predicted.x, said.pos.y - this.predicted.y) > PREDICTION_SNAP) this.predicted = { ...said.pos };
-    const { x: mx, y: my } = capLength(input.move);
-    this.predicted.x += mx * me.moveSpeed * frame;
-    this.predicted.y += my * me.moveSpeed * frame;
-    resolveCircleAgainstWalls(this.predicted, me.radius, this.scene.sim.walls);
-    const pull = Math.min(1, PREDICTION_PULL * frame);
-    this.predicted.x += (said.pos.x - this.predicted.x) * pull;
-    this.predicted.y += (said.pos.y - this.predicted.y) * pull;
+    this.predicted = predictPosition(this.predicted, said.pos, input.move, me.moveSpeed, me.radius, this.scene.sim.walls, frame);
     me.pos = { ...this.predicted };
     me.aim = input.aim;
-    me.moving = Math.hypot(mx, my) > 0.1;
+    const { x, y } = capLength(input.move);
+    me.moving = Math.hypot(x, y) > 0.1;
   }
 }

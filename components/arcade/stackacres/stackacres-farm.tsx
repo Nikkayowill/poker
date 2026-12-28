@@ -55,16 +55,13 @@ import { stopStackAcresMusic, timeOfDay } from "@/lib/audio/stackacres-music";
 import {
   buySound,
   collectSound,
-  comboSound,
   expandSound,
   feedSound,
   tendSound,
   forageSound,
   goldSound,
-  hoeSound,
   journalSound,
   mapSound,
-  muckSound,
   panelSound,
   refusedSound,
   sellSound,
@@ -73,7 +70,6 @@ import {
   townFavorSound,
   waterSound,
 } from "@/lib/audio/stackacres-sfx";
-import { HOE_STRIKE_MS } from "@/lib/stackacres-td/hoe";
 import {
   STACKACRES_CATALOGUE,
   STACKACRES_CROPS,
@@ -96,8 +92,6 @@ import {
 } from "@/lib/stackacres/world";
 import {
   createSoilMap,
-  hasSoilTile,
-  soilSlotForTile,
   type SoilTile,
 } from "@/lib/stackacres/soil";
 
@@ -200,14 +194,10 @@ import { StackAcresMapSheet } from "./stackacres-map-sheet";
 import type { CastOut, StackAcresWorldApi, TapPoint } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
-import { NO_PLAN, cropWaitReason, liveTools, nextSeed, resolveSmartAction, walksWithoutDigging } from "@/lib/stackacres/smart-action";
+import { nextSeed } from "@/lib/stackacres/smart-action";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
 import { StackAcresBag } from "./stackacres-bag";
 import {
-  beltAnimation,
-  resolveBeltAction,
-  type BeltContext,
-  type BeltTarget,
   type BeltTool,
   BELT_TOOL_DEFS,
   BELT_TOOLS,
@@ -215,7 +205,7 @@ import {
   isFishingGear,
   isHomesteadTool,
 } from "@/lib/stackacres/toolbelt";
-import type { FrontProbe, UseSquare } from "./world-contract";
+import type { FrontProbe } from "./world-contract";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
 import {
   ENERGY_MAX,
@@ -275,9 +265,6 @@ import {
   STACKACRES_EQUIPMENT_DEFS,
   canRowLength,
   hoeRowLength,
-  tilesAhead,
-  workableRun,
-  type Facing,
   type StackAcresEquipment,
 } from "@/lib/stackacres/hoes";
 import {
@@ -311,9 +298,9 @@ import { useGreenhousePlace } from "./greenhouse-place";
 import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { useHerdPlace } from "./herd-place";
 import { useHerdRoundUp } from "./herd-round-up";
-import { comboLabel, nextCombo, type ComboState } from "@/lib/stackacres/combo";
+import { type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
-import { acreGate, acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
+import { acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { rentalsReturnedLine, stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
@@ -346,38 +333,14 @@ import { RayShop } from "./ray-shop";
 import { SeedSellerSheet } from "./seed-seller-sheet";
 import { type FarmProcessing, type StackAcresResponse, cacheStackAcresView, farmFieldsOf, readCachedStackAcresView } from "./farm-response";
 import { useStoredPreference } from "@/components/use-stored-preference";
-
-function settleable(): { promise: Promise<void>; settle: () => void } {
-  let settle = () => {};
-  const promise = new Promise<void>((resolve) => {
-    settle = resolve;
-  });
-  return { promise, settle };
-}
-
-function soilSquareFenceKey(tile: { tx: number; ty: number }): string {
-  const { mx, my } = soilToMapTile(tile.tx, tile.ty);
-  return fenceKey(mx, my);
-}
-
-function acreGateAtSoilTile(tile: { tx: number; ty: number }, owned: ReadonlySet<string>) {
-  const { mx, my } = soilToMapTile(tile.tx, tile.ty);
-  return acreGate(mx, my, owned);
-}
+import { BATCH_FLUSH_ATTEMPTS, BITE_PATIENCE_MS, DEFAULT_RETRY_AFTER_SECONDS, REFUSAL_REPEAT_MS, type Replay, settleable } from "./farm-screen-shared";
+import { useFieldWork } from "./use-field-work";
 
 /** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 const PROVISIONAL_WAIT_PASSES = 3;
 
-const DEFAULT_RETRY_AFTER_SECONDS = 5;
-
 const NOTICE_MS = 3200;
-
-/** How many extra windows a batch waits for its intent to clear before sending anyway, so a stuck request never holds
- *  taps forever. */
-const BATCH_FLUSH_ATTEMPTS = 3;
 const RAIN_RETRY_MS = 20_000;
-/** How long past the bite a slow answer about the fish is still waited for. */
-const BITE_PATIENCE_MS = 1_500;
 
 function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
   return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
@@ -386,25 +349,13 @@ function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: num
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
 
 const OFFLINE_RETRY_MS = 5000;
-/** The same refusal is not said again this soon: a drag can earn one from every square. */
-const REFUSAL_REPEAT_MS = 2_500;
 const ACRE_BOUGHT_READ_MS = 5_000;
 const UPKEEP_RETRY_MS = 30_000;
-
-/** Sends an action whose answer never came again, as the same intent under the same key. */
-interface Replay {
-  intent: string;
-  sent: SentAction<Action>;
-}
 
 const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
 /** Whether the page address carries `?name=1`. Read when asked, since the address changes without a reload. */
 const urlAsks = (name: string) => typeof window !== "undefined" && new URLSearchParams(window.location.search).get(name) === "1";
 const firstRunAsked = urlAsks("firstrun");
-
-function locksClicks(tool: BeltTool): boolean {
-  return tool !== "hand" && tool !== "seeds";
-}
 
 /** Keyed on the visit: going back to the title starts from scratch, so the next save never opens on what the last one
  *  left in state. */
@@ -2920,336 +2871,7 @@ function StackAcresFarmScreen({
     sellSound();
     return act({ action: "ship-livestock" });
   }, [act]);
-
-  const onPlaceSoilTile = useCallback(
-    (tx: number, ty: number) => {
-      const key = `${tx},${ty}`;
-      const request = act({ action: "place-soil-tile", tx, ty });
-      // Held only until this request settles, so sowing can wait for the bed.
-      pendingSoilPlacements.current.set(key, request);
-      void request.finally(() => {
-        if (pendingSoilPlacements.current.get(key) === request) {
-          pendingSoilPlacements.current.delete(key);
-        }
-      });
-    },
-    [act],
-  );
-
-  const onRemoveSoilTile = useCallback(
-    (tx: number, ty: number) => {
-      buySound();
-      ask({ action: "remove-soil-tile", tx, ty });
-    },
-    [ask],
-  );
-
-  const sowRun = useRef<{ stock: StackAcresCrop; tiles: { tx: number; ty: number }[] } | null>(null);
-  const sowTimer = useRef<number | null>(null);
-
-  const flushSowRun = useCallback(() => {
-    const run = sowRun.current;
-    sowRun.current = null;
-    if (sowTimer.current !== null) {
-      window.clearTimeout(sowTimer.current);
-      sowTimer.current = null;
-    }
-    if (!run || run.tiles.length === 0) return;
-    const waiting = run.tiles
-      .map((tile) => pendingSoilPlacements.current.get(`${tile.tx},${tile.ty}`))
-      .filter((pending) => pending !== undefined);
-    void act(
-      run.tiles.length === 1
-        ? { action: "stock", stock: run.stock, tx: run.tiles[0].tx, ty: run.tiles[0].ty }
-        : { action: "stock", stock: run.stock, tiles: run.tiles },
-      { after: waiting.length > 0 ? Promise.allSettled(waiting) : undefined },
-    );
-  }, [act]);
-
-  useEffect(() => { flushSowRef.current = flushSowRun; }, [flushSowRun]);
-
-  const queueSow = useCallback(
-    (stock: StackAcresCrop, tx: number, ty: number) => {
-      if (sowRun.current && sowRun.current.stock !== stock) flushSowRun();
-      const tiles = sowRun.current?.tiles ?? [];
-      const already = tiles.some((tile) => tile.tx === tx && tile.ty === ty);
-      sowRun.current = { stock, tiles: already ? tiles : [...tiles, { tx, ty }] };
-      if (sowTimer.current === null) {
-        sowTimer.current = window.setTimeout(() => {
-          sowTimer.current = null;
-          flushSowRun();
-        }, ACTION_BATCH_WINDOW_MS);
-      }
-    },
-    [flushSowRun],
-  );
-
-  const onPlaceSoilRow = useCallback(
-    (tiles: { tx: number; ty: number }[]) => {
-      const request = act({ action: "place-soil-tile", tx: tiles[0].tx, ty: tiles[0].ty, tiles });
-      for (const tile of tiles) {
-        const key = `${tile.tx},${tile.ty}`;
-        pendingSoilPlacements.current.set(key, request);
-        void request.finally(() => {
-          if (pendingSoilPlacements.current.get(key) === request) pendingSoilPlacements.current.delete(key);
-        });
-      }
-    },
-    [act],
-  );
-
-  const onSowRow = useCallback(
-    (stock: StackAcresCrop, tiles: { tx: number; ty: number }[]) => {
-      flushSowRun();
-      const waiting = tiles
-        .map((tile) => pendingSoilPlacements.current.get(`${tile.tx},${tile.ty}`))
-        .filter((pending) => pending !== undefined);
-      ask({ action: "stock", stock, tiles }, { after: waiting.length > 0 ? Promise.allSettled(waiting) : undefined });
-    },
-    [ask, flushSowRun],
-  );
-
-  const beltView = useCallback(() => {
-    const targetFor = (tile: { tx: number; ty: number } | null, on: StackAcresUnitSnapshot | null): BeltTarget => ({
-      unit: on,
-      tile,
-      bedded: tile ? hasSoilTile(soilMapForTiles, tile.tx, tile.ty) : false,
-      armed: Boolean(tile && armedLift && armedLift.tx === tile.tx && armedLift.ty === tile.ty),
-      fenced: tile ? fencedSquares.has(soilSquareFenceKey(tile)) : false,
-      sprinkler: tile ? sprinklerAt.get(sprinklerKey(tile.tx, tile.ty)) ?? null : null,
-      pathed: tile ? pathAt.has(soilSquareFenceKey(tile)) : false,
-      gate: tile ? acreGateAtSoilTile(tile, ownedAcres) : undefined,
-    });
-    const beltContext: BeltContext = {
-      water,
-      feed,
-      shelfFeed: processing.inventory,
-      gold,
-      nowMs,
-      seed,
-      seedsHeld: seed ? seedStock[seed] ?? 0 : 0,
-      wood: processing.inventory.wood ?? 0,
-      stone: processing.inventory.stone ?? 0,
-      sprinklerKind,
-      hoeLifts,
-      careDay: barnToday,
-    };
-    return { targetFor, beltContext };
-  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday]);
-
-  const { smart, live } = useMemo(() => {
-    if (!front) return { smart: NO_PLAN, live: new Set<BeltTool>() as ReadonlySet<BeltTool> };
-    const { targetFor, beltContext } = beltView();
-    const on = front.square.unitId ? liveUnits.find((candidate) => candidate.id === front.square.unitId) ?? null : null;
-    const soil = targetFor(front.square.tile, on);
-    return {
-      smart: resolveSmartAction({ world: front.world, soil, ctx: beltContext, pinned, nearWater }),
-      live: liveTools(soil, beltContext, nearWater),
-    };
-  }, [front, beltView, liveUnits, pinned, nearWater]);
-  const belt: BeltTool = smart.tool ?? pinned;
-
-  const rowRunFor = useCallback(
-    (tile: { tx: number; ty: number } | null, facing: Facing | undefined, tool: BeltTool = belt) => {
-      if ((tool !== "hoe" && tool !== "seeds" && tool !== "can") || !tile || !facing) return null;
-      const reach = tool === "can" ? canRowLength(equipment) : hoeRowLength(equipment);
-      if (reach < 2) return null;
-      const { targetFor, beltContext } = beltView();
-      const want = tool === "hoe" ? "till" : tool === "can" ? "water" : "plant";
-      let left = tool === "can" ? beltContext.water : beltContext.seedsHeld;
-      const works = (next: { tx: number; ty: number }): boolean => {
-        if (want !== "till" && left < 1) return false;
-        const slot = soilSlotForTile(soilMapForTiles, next.tx, next.ty);
-        const on = slot === null ? null : liveUnits.find((candidate) => candidate.soilSlot === slot) ?? null;
-        if (resolveBeltAction(tool, targetFor(next, on), beltContext).kind !== want) return false;
-        left -= 1;
-        return true;
-      };
-      const ahead = tilesAhead(tile, facing, reach);
-      const run = want === "water" ? ahead.filter(works) : workableRun(ahead, works);
-      return { want, run } as const;
-    },
-    [equipment, belt, beltView, soilMapForTiles, liveUnits],
-  );
-
-  const [workPreview, setWorkPreview] = useState<readonly { tx: number; ty: number }[]>([]);
-  const onUseCharge = useCallback(
-    (square: UseSquare | null) => {
-      const found = square ? rowRunFor(square.tile, square.facing) : null;
-      setWorkPreview(found && found.run.length > 0 ? found.run : []);
-    },
-    [rowRunFor],
-  );
-
-  const onUseSquare = useCallback(
-    (square: UseSquare) => {
-      const unit = square.unitId ? liveUnits.find((candidate) => candidate.id === square.unitId) ?? null : null;
-      const { targetFor, beltContext } = beltView();
-      const soil = targetFor(square.tile, unit);
-      const plan = resolveSmartAction({ world: square.world ?? null, soil, ctx: beltContext, pinned, nearWater });
-      if (plan.world) {
-        if (!square.stroke) world.current?.useFront();
-        return;
-      }
-      const animal = unit !== null && isLivestock(unit.stock);
-      const tool = !animal && square.picked && locksClicks(pinned) ? pinned : plan.tool ?? pinned;
-      const action = resolveBeltAction(tool, soil, beltContext);
-      if (walksWithoutDigging(action, square, pinned)) return;
-      const found = square.row ? rowRunFor(square.tile, square.facing, tool) : null;
-      if (found && found.run.length > (found.want === "water" ? 0 : 1)) {
-        const { want, run } = found;
-        if (armedLift) setArmedLift(null);
-        tapAnchor.current = square.at;
-        if (want === "water") {
-          const ids = run.flatMap((next) => {
-            const slot = soilSlotForTile(soilMapForTiles, next.tx, next.ty);
-            const on = slot === null ? null : liveUnits.find((candidate) => candidate.soilSlot === slot) ?? null;
-            return on ? [on.id] : [];
-          });
-          const body = actionForUnits("water", ids);
-          if (body) {
-            world.current?.rowImpact(run, "water");
-            void act(body);
-          }
-          return;
-        }
-        world.current?.farmerAction(want === "till" ? "hoe" : "plant", square.at);
-        world.current?.rowImpact(run, want === "till" ? "hoe" : "plant");
-        if (want === "till") {
-          window.setTimeout(hoeSound, HOE_STRIKE_MS);
-          onPlaceSoilRow(run);
-        } else if (seed) {
-          sowSound();
-          onSowRow(seed, run);
-        }
-        return;
-      }
-      if (action.kind !== "arm-lift" && action.kind !== "lift" && action.kind !== "arm-unfence" && action.kind !== "unfence" && action.kind !== "arm-unsprinkler" && action.kind !== "unsprinkler" && action.kind !== "arm-unpath" && action.kind !== "unpath" && armedLift) {
-        setArmedLift(null);
-      }
-      if (action.kind === "idle" || action.kind === "nothing") {
-        const reason = square.stroke ? null : animal && action.kind === "nothing" ? action.reason : cropWaitReason(soil, beltContext);
-        if (reason) world.current?.floatAt(square.at, reason, "deny");
-        return;
-      }
-      if (action.kind === "arm-lift" || action.kind === "arm-unfence" || action.kind === "arm-unsprinkler" || action.kind === "arm-unpath") {
-        if (square.stroke) return;
-        setArmedLift({ tx: action.tx, ty: action.ty });
-        world.current?.floatAt(square.at, action.reason, "deny");
-        return;
-      }
-      if (action.kind === "deed") {
-        if (square.stroke) return;
-        acreDeed.open(action.acreId);
-        return;
-      }
-      const animation = beltAnimation(action);
-      if (animation) world.current?.farmerAction(animation, square.at);
-      tapAnchor.current = square.at;
-      const voice = !square.stroke || sowRun.current === null;
-      switch (action.kind) {
-        case "water":
-          tapBatched("water", action.unitId);
-          return;
-        case "collect": {
-          if (unitsBeingCollected(inFlight.current).has(action.unitId)) return;
-          const picked = liveUnits.find((candidate) => candidate.id === action.unitId);
-          if (picked) collectSound(picked.stock);
-          const combo = nextCombo(pickCombo.current, Date.now());
-          pickCombo.current = combo;
-          const comboText = comboLabel(combo.count);
-          if (comboText) {
-            comboSound(combo.count);
-            world.current?.floatAt(square.at, comboText, "gain");
-          }
-          world.current?.pullCrop(action.unitId);
-          // Not batched: the cascade chains off this request's own result.
-          void act({ action: "collect", unitIds: [action.unitId] }).then((result) => {
-            if (result.ok && picked) void triggerCascade(action.unitId, picked.stock);
-            else lastHarvests.current.delete(action.unitId);
-          });
-          return;
-        }
-        case "replant": {
-          const picked = liveUnits.find((candidate) => candidate.id === action.unitId);
-          if (picked) collectSound(picked.stock);
-          world.current?.pullCrop(action.unitId);
-          void act({ action: "replant", unitId: action.unitId }).then((result) => {
-            if (!result.ok) setError(result.message ?? "That crop could not be replanted.");
-          });
-          return;
-        }
-        case "feed": {
-          const zone = unit ? stockZone(unit.stock) : null;
-          if (zone && PEN_ZONE_IDS.includes(zone)) {
-            feedPen(zone);
-            return;
-          }
-          if (unit) feedSound(unit.stock);
-          world.current?.animalReact(action.unitId, null);
-          ask({ action: "feed", unitId: action.unitId });
-          return;
-        }
-        case "tend":
-          if (unit) tendSound(unit.stock);
-          onTendAnimal(action.unitId);
-          return;
-        case "clear":
-          muckSound();
-          ask({ action: "clear", unitId: action.unitId });
-          return;
-        case "till":
-          if (voice) window.setTimeout(hoeSound, HOE_STRIKE_MS);
-          onPlaceSoilTile(action.tx, action.ty);
-          return;
-        case "lift":
-          setArmedLift(null);
-          onRemoveSoilTile(action.tx, action.ty);
-          return;
-        case "plant":
-          if (voice) sowSound();
-          if (square.stroke) {
-            queueSow(action.stock, action.tx, action.ty);
-            return;
-          }
-          onSowTile(action.tx, action.ty, action.stock);
-          return;
-        case "fence": {
-          if (voice) buySound();
-          const { mx, my } = soilToMapTile(action.tx, action.ty);
-          ask({ action: "place-fence", tx: mx, ty: my });
-          return;
-        }
-        case "unfence": {
-          setArmedLift(null);
-          const { mx, my } = soilToMapTile(action.tx, action.ty);
-          ask({ action: "remove-fence", tx: mx, ty: my });
-          return;
-        }
-        case "sprinkler":
-          if (voice) buySound();
-          ask({ action: "place-sprinkler", tx: action.tx, ty: action.ty, kind: action.sprinklerKind });
-          return;
-        case "unsprinkler":
-          setArmedLift(null);
-          ask({ action: "remove-sprinkler", tx: action.tx, ty: action.ty });
-          return;
-        case "path": {
-          if (voice) buySound();
-          const { mx, my } = soilToMapTile(action.tx, action.ty);
-          ask({ action: "place-path", tx: mx, ty: my });
-          return;
-        }
-        case "unpath": {
-          setArmedLift(null);
-          const { mx, my } = soilToMapTile(action.tx, action.ty);
-          ask({ action: "remove-path", tx: mx, ty: my });
-          return;
-        }
-      }
-    },
-    [act, ask, acreDeed, armedLift, beltView, feedPen, liveUnits, nearWater, onTendAnimal, onPlaceSoilRow, onPlaceSoilTile, onRemoveSoilTile, onSowRow, onSowTile, pinned, queueSow, rowRunFor, seed, soilMapForTiles, tapBatched, triggerCascade],
-  );
+  const { onUseCharge, smart, belt, workPreview, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, pickComboRef: pickCombo, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
 
   const districtUnits = useMemo(
     () => liveUnits.filter((unit) => stockZone(unit.stock) === place),

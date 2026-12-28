@@ -18,7 +18,7 @@ interface AcreDeedProps {
   onBought: () => void;
 }
 
-interface AcreDeed {
+export interface AcreDeed {
   /** The acre on offer, for the farm to outline. */
   offered: Acre | null;
   open: (acreId: string) => void;

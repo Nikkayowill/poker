@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { guestsMayShareTables, toSnapshot } from "@/lib/game/engine";
+import { guestsMayShareTables } from "@/lib/game/engine";
+import { toSnapshot } from "@/lib/game/snapshot";
 import { CHEAPEST_TIER, STAKES_TIERS, type StakesTier } from "@/lib/game/tiers";
 import { persistenceMode } from "@/lib/server/game-store";
 import { openTable } from "@/lib/server/paid-seat";

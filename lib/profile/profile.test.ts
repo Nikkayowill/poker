@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { createGame, toSnapshot } from "../game/engine";
+import { createGame } from "../game/engine";
+import { toSnapshot } from "../game/snapshot";
 import { detectImage } from "./image";
 import type { PlayerProfile } from "./types";
 import { defaultEquipped } from "@/lib/cosmetics/catalog";

@@ -106,15 +106,15 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   for (const flag of [
     "Break ground in the Crop Fields",
     "Fill an order for the town",
-    "Buy a Sheep",
+    "Rent or buy a Sheep",
     "Raise the Greenhouse",
-    "Buy a Cow",
+    "Rent or buy a Cow",
   ]) {
     await expect(sheet.locator(".sa-journal-reach")).toContainText(flag);
   }
   await expect(sheet.locator(".sa-journal-reach")).not.toContainText("Brings");
   await expect(sheet.locator(".sa-journal-reach")).toContainText("300 Gold + 15 Wood + 5 Stone");
-  await expect(sheet.locator(".sa-journal-reach")).toContainText("8,500 Gold");
+  await expect(sheet.locator(".sa-journal-reach")).toContainText("170 Gold");
   await expect(sheet.locator(".sa-journal-reach")).not.toContainText("Not open yet");
 });
 

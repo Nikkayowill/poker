@@ -2650,8 +2650,11 @@ function StackAcresFarmScreen({
   const farmerTile = useCallback(() => world.current?.farmerTile() ?? null, []);
   const stepOutside = useCallback(() => world.current?.stepOutside() ?? null, []);
   const buildingGround = useMemo<FarmGround>(
-    () => ({ beds: soilTiles, sprinklers, fences, paths, dogs: guardDogs, units: liveUnits, greenhouse }),
-    [soilTiles, sprinklers, fences, paths, guardDogs, liveUnits, greenhouse],
+    () => ({
+      beds: soilTiles, sprinklers, fences, paths, dogs: guardDogs, units: liveUnits, greenhouse,
+      cleared: new Set(landObstacles.filter((obstacle) => obstacle.cleared).map((obstacle) => obstacle.id)),
+    }),
+    [soilTiles, sprinklers, fences, paths, guardDogs, liveUnits, greenhouse, landObstacles],
   );
   const build = useEmpireBuild({
     active: onEmpireMap || onHomesteadMap,
@@ -2662,7 +2665,6 @@ function StackAcresFarmScreen({
     act,
     farmerTile,
     ground: buildingGround,
-    landObstacles,
     ownedAcres: acres.owned,
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap || onEmpireMap, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs, gold, act });
@@ -4101,9 +4103,9 @@ function StackAcresFarmScreen({
   const showFeedPill = feed > 0 || hasAnimals;
   const menuTools = (
     <>
-      {showFeedPill && <span title="Feed servings"><StackAcresPixelIcon name="sack" />{feed} feed</span>}
+      {showFeedPill && <span title="Feed servings"><StackAcresIcon name="ico-feed" size={24} />{feed} feed</span>}
       <span className="sa-water" title="Fill your watering can at the well">
-        <StackAcresPixelIcon name="water" />{water}/{canCapacity}<span className="sa-sr"> water</span>
+        <StackAcresIcon name="ico-watering-can" size={24} />{water}/{canCapacity}<span className="sa-sr"> water</span>
       </span>
       {(barnCards.length > 0 || onHomesteadMap) && (
         <button type="button" data-label={barnCards.length ? "Animals" : "Pets"}

@@ -131,8 +131,6 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     cityHomes: true,
     rentDueMs: true,
     influence: true,
-    secrets: true,
-    secretDonations: true,
     greenhouse: true,
     cropFieldsUnlocked: true,
     sprinklers: true,

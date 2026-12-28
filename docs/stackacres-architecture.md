@@ -146,8 +146,9 @@ is only credited as a refund"; they read every module in `lib/server/stackacres/
 These are still in the code and were left alone on purpose. Each needs a decision or a check against the live
 database before it can go.
 
-- **Lucky Poker Dice.** A tap on three hidden spots can find them (`secrets.ts`), but the screens for donating,
-  using and trading them went with the old renderer. The three server actions have no control in the game.
+- **Hidden spots.** Three spots in the yard can be tapped (`secrets.ts`). They exist only for the travelers'
+  "Find hidden spots" steps. The Lucky Poker Dice they used to turn up were removed on 28 December 2026; dice
+  rows may remain in `homestead_secret_ledger`, and `homestead_museum_donations` is no longer read.
 - **Wheat plots.** `wheat-plot.ts` and `homestead_wheat_plots` are from before wheat was a bed crop. Nothing
   creates a plot now; the code only finishes old ones.
 - **Vats and the cellar.** Retired machine kinds that are still in the enum, with a sheet and collect actions

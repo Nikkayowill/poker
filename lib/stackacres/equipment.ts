@@ -81,10 +81,8 @@ export function toolUpgradePrice(tier: StackAcresToolTier): number | null {
 export function rollHarvestCrit(
   tier: StackAcresToolTier,
   random: () => number,
-  chanceOverride?: number,
 ): boolean {
-  const chance = chanceOverride ?? STACKACRES_TOOL_TIER_DEFS[tier].critChance;
-  return random() < chance;
+  return random() < STACKACRES_TOOL_TIER_DEFS[tier].critChance;
 }
 
 export function __setTrowelCritChanceForTest(chance: number): void {

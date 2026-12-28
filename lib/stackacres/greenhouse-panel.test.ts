@@ -34,8 +34,6 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     upkeep: { plots: 0, fee: 0, paidToday: 0, due: 0 },
     influence: 0,
     contract: null,
-    secrets: { held: {}, boostArmed: false },
-    secretDonations: {} as FarmPredictContext["secretDonations"],
     greenhouse: { tx: 40, ty: 20 },
     cropFieldsUnlocked: false,
     soilTiles: [],

@@ -16,11 +16,9 @@ import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import type { StackAcresItem } from "@/lib/stackacres/items";
 import { ensureProfile } from "../profile-store";
 import {
-  adjustStackAcresSecretLedger,
   collectStackAcresUnit,
   getStackAcresUnit,
   listStackAcresUnits,
-  readStackAcresSecretLedgerQty,
   readStackAcresToolTier,
   recordStackAcresHarvests,
   type StackAcresHarvestEntry,
@@ -41,8 +39,7 @@ import { type HarvestCandidate, type HarvestSettlement, harvestTally, settleHarv
 import { cropDaysOf, effectiveGrowDays, growsByDays, sownCrop } from "@/lib/stackacres/crop-days";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { enrichesSoil } from "@/lib/stackacres/soil-enrich";
-import { effectiveCritChance, STACKACRES_DICE_BOOST_ARMED_KEY } from "@/lib/stackacres/secrets";
-import { critBonusQuantity, rollHarvestCrit, stackacresToolTierDef } from "@/lib/stackacres/equipment";
+import { critBonusQuantity, rollHarvestCrit } from "@/lib/stackacres/equipment";
 import { isHerdStock } from "@/lib/stackacres/herd";
 import { SKILL_XP } from "@/lib/stackacres/skills";
 import { listStackAcresSoilTiles } from "../stackacres-soil-store";
@@ -220,17 +217,7 @@ export async function harvestStackAcres(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  // Disarmed atomically before the roll, so two harvests cannot both use one boost. A failed disarm rolls without
-  // it.
-  const diceBoostArmed =
-    (await readStackAcresSecretLedgerQty(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY).catch(() => 0)) >= 1;
-  const diceBoost =
-    diceBoostArmed &&
-    (await adjustStackAcresSecretLedger(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY, -1).catch(() => null)) !==
-      null;
-  const critChance = effectiveCritChance(stackacresToolTierDef(tool).critChance, diceBoost);
-
-  const critical = rollHarvestCrit(tool, secureRandom, critChance);
+  const critical = rollHarvestCrit(tool, secureRandom);
 
   const actual: HarvestSettlement =
     settled.length === ready.length ? planned : settleHarvest(settled.map(candidateOf));

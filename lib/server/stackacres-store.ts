@@ -82,7 +82,6 @@ declare global {
   var __riverRoomStackAcresCutters: Map<string, Set<StackAcresBuyableCutter>> | undefined;
   var __riverRoomStackAcresUpkeep: Map<string, number> | undefined;
   var __riverRoomStackAcresHarvests: StackAcresHarvestEntry[] | undefined;
-  var __riverRoomStackAcresMuseum: Map<string, Set<string>> | undefined;
   var __riverRoomStackAcresSectors: Map<string, string> | undefined;
   var __riverRoomStackAcresUpkeep: Map<string, number> | undefined;
   var __riverRoomStackAcresWheatPlots: Map<string, StoredWheatPlot> | undefined;
@@ -132,9 +131,6 @@ globalThis.__riverRoomStackAcresCutters = memoryCutters;
 const memoryHarvests = globalThis.__riverRoomStackAcresHarvests ?? [];
 globalThis.__riverRoomStackAcresHarvests = memoryHarvests;
 
-/** Item ids each player has donated to Ray (lib/stackacres/secrets.ts). */
-const memoryMuseum = globalThis.__riverRoomStackAcresMuseum ?? new Map<string, Set<string>>();
-globalThis.__riverRoomStackAcresMuseum = memoryMuseum;
 
 const memorySectors = globalThis.__riverRoomStackAcresSectors ?? new Map<string, string>();
 globalThis.__riverRoomStackAcresSectors = memorySectors;
@@ -199,7 +195,6 @@ export function __resetStackAcresForTest(): void {
   memoryCutters.clear();
   memoryUpkeep.clear();
   memoryHarvests.length = 0;
-  memoryMuseum.clear();
   memorySectors.clear();
   memoryWheatPlots.clear();
   memoryInventory.clear();
@@ -1392,43 +1387,6 @@ export interface StackAcresHarvestEntry {
   permanent: boolean;
 }
 
-// --- Item donations ---
-
-export function stackAcresMuseumFromBatchRows(rows: { item_id: string }[]): string[] {
-  return rows.map((row) => row.item_id);
-}
-
-export async function readStackAcresMuseum(profileId: string): Promise<string[]> {
-  const supabase = adminClient();
-  if (!supabase) return [...(memoryMuseum.get(profileId) ?? new Set())];
-
-  const { data, error } = await supabase
-    .from("homestead_museum_donations")
-    .select("item_id")
-    .eq("profile_id", profileId);
-  if (error) throw new Error(`Could not read the donation register: ${error.message}`);
-  return stackAcresMuseumFromBatchRows(data as { item_id: string }[]);
-}
-
-/** True only for the first donation of an item; the primary key is the guard. */
-export async function markStackAcresDonated(profileId: string, itemId: string): Promise<boolean> {
-  const supabase = adminClient();
-  if (!supabase) {
-    const donated = memoryMuseum.get(profileId) ?? new Set<string>();
-    if (donated.has(itemId)) return false;
-    donated.add(itemId);
-    memoryMuseum.set(profileId, donated);
-    return true;
-  }
-
-  const { data, error } = await supabase.rpc("mark_homestead_museum_donation", {
-    p_profile_id: profileId,
-    p_item_id: itemId,
-  });
-  if (error) throw new Error(`Could not record the donation: ${error.message}`);
-  return data === true;
-}
-
 /** Best-effort: a ledger failure must never fail a settled collection. */
 export async function recordStackAcresHarvests(entries: readonly StackAcresHarvestEntry[]): Promise<void> {
   if (entries.length === 0) return;
@@ -1483,13 +1441,6 @@ export async function recordStackAcresFlag(profileId: string, itemId: string): P
 /** Grants the cat once, including when a previously paid request is retried. */
 export async function recordStackAcresCat(profileId: string): Promise<void> {
   await recordStackAcresFlag(profileId, HOMESTEAD_CAT_FLAG);
-}
-
-export function readStackAcresMemorySecretFlags(profileId: string, boostKey: string): readonly [number, number] {
-  return [
-    memoryStackAcresSecretLedger.get(`${profileId}:${boostKey}`) ?? 0,
-    memoryStackAcresSecretLedger.get(`${profileId}:${HOMESTEAD_CAT_FLAG}`) ?? 0,
-  ];
 }
 
 export async function readStackAcresSecretLedgerQty(profileId: string, itemId: string): Promise<number> {

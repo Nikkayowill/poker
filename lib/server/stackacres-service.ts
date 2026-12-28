@@ -129,9 +129,6 @@ export {
 } from "./stackacres/gathering";
 export {
   tapStackAcresSecretZone,
-  donateStackAcresSecretItem,
-  consumeStackAcresSecretItem,
-  tradeStackAcresSecretItemToRay,
 } from "./stackacres/secrets";
 export {
   reachStackAcresQuestPlace,

@@ -97,12 +97,7 @@ import {
 } from "@/lib/stackacres/catalogue";
 import { buyOptionsForZone, lockedLivestock, type BuyOption } from "@/lib/stackacres/district-panel";
 import { STACKACRES_YIELDS } from "@/lib/stackacres/items";
-import {
-  SECRET_ITEM_CATALOGUE,
-  SECRET_ITEM_IDS,
-  type HiddenZoneId,
-  type SecretItemId,
-} from "@/lib/stackacres/secrets";
+import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import { HOME_SECTOR, isSectorUnlocked, sectorLabel, type SectorId } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepDay, upkeepState, type StackAcresUpkeepState } from "@/lib/stackacres/upkeep";
 import { withLocalClockUnit, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -529,9 +524,6 @@ interface StackAcresResponse {
   guardDogs?: GuardDog[];
   ownsCat?: boolean;
   made?: ChapterGoal[];
-  discovery?: SecretItemId | null;
-  secrets?: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
-  secretDonations?: Record<SecretItemId, boolean>;
   greenhouse?: GreenhouseSite | null;
   cropFieldsUnlocked?: boolean;
   openingSeen?: boolean;
@@ -719,8 +711,6 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.guardDogs) fields.guardDogs = data.guardDogs;
   if (typeof data.ownsCat === "boolean") fields.ownsCat = data.ownsCat;
   if (data.made) fields.made = data.made;
-  if (data.secrets) fields.secrets = data.secrets;
-  if (data.secretDonations) fields.secretDonations = data.secretDonations;
   // All four move together or not at all, so a contract never shows beside inventory from another moment.
   if (data.inventory && data.wheatPlots && data.machines) {
     fields.contract = data.contract ?? null;
@@ -987,13 +977,6 @@ function StackAcresFarmScreen({
   const hoeLifts = pinned === "hoe" && hoeLifting;
   /** The server's time, never the phone's: every timer it is held against came from the server. */
   const [nowMs, setNowMs] = useState(serverNow);
-  const [secrets, setSecrets] = useState<{
-    held: Partial<Record<SecretItemId, number>>;
-    boostArmed: boolean;
-  }>({ held: {}, boostArmed: false });
-  const [secretDonations, setSecretDonations] = useState<Record<SecretItemId, boolean>>(
-    () => Object.fromEntries(SECRET_ITEM_IDS.map((id) => [id, false])) as Record<SecretItemId, boolean>,
-  );
   const [showMap, setShowMap] = useState(false);
   const [showFarmMenu, setShowFarmMenu] = useState(false);
   // A changing dismiss handler would refocus Close on every farm update.
@@ -1420,8 +1403,6 @@ function StackAcresFarmScreen({
     lay("guardDogs", setGuardDogs);
     lay("ownsCat", setOwnsCat);
     lay("made", setMadeGoals);
-    lay("secrets", setSecrets);
-    lay("secretDonations", setSecretDonations);
     const { contract, inventory, machines, wheatPlots } = fields;
     if (contract !== undefined || inventory || machines || wheatPlots) {
       setProcessing((prev) => {
@@ -1567,8 +1548,6 @@ function StackAcresFarmScreen({
       upkeep,
       influence,
       contract: processing.contract,
-      secrets,
-      secretDonations,
       greenhouse,
       built,
       cropFieldsUnlocked,
@@ -1610,8 +1589,6 @@ function StackAcresFarmScreen({
       upkeep,
       influence,
       processing,
-      secrets,
-      secretDonations,
       greenhouse,
       built,
       cropFieldsUnlocked,
@@ -2145,12 +2122,6 @@ function StackAcresFarmScreen({
         if (data.landCleared) {
           const { sectorOpened, ground } = data.landCleared;
           if (sectorOpened && isClearableSector(ground)) setLastCollect({ text: `${sectorLabel(ground)} is yours!`, nonce: Date.now() });
-        }
-        if (body.action === "tap-secret-zone" && data.discovery) {
-          const found = SECRET_ITEM_CATALOGUE[data.discovery];
-          goldSound();
-          setLastCollect({ text: `${found.icon} Found the ${found.label}!`, nonce: Date.now() });
-          if (anchor) world.current?.floatAt(anchor, `${found.icon} ${found.label}!`, "gain");
         }
         if (body.action === "work-out" && data.workedOut && anchor) {
           const def = GYM_STATIONS[data.workedOut.station];

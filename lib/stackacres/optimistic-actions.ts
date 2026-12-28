@@ -27,7 +27,6 @@ import {
 import { stackacresStockOwnableOutright, stackacresStockPrice } from "./market";
 import type { StackAcresContractRow } from "./contracts";
 import type { SectorId } from "./sectors";
-import { decrementHeldSecret, nextUpkeepPaidAfterDiceTrade, type SecretItemId } from "./secrets";
 import { nextToolTier, toolUpgradePrice, type StackAcresToolTier } from "./equipment";
 import { ownedStackAcresCutters, stackacresCutterDef, type StackAcresCutter } from "./cutters";
 import { applyInfluenceDiscount } from "./influence-tiers";
@@ -123,8 +122,6 @@ export interface FarmPredictContext {
   upkeep: StackAcresUpkeepState;
   influence: number;
   contract: StackAcresContractRow | null;
-  secrets: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
-  secretDonations: Record<SecretItemId, boolean>;
   greenhouse: GreenhouseSite | null;
   built?: ReadonlySet<string>;
   cropFieldsUnlocked: boolean;
@@ -173,8 +170,6 @@ export interface FarmStatePatch {
   inventory?: StackAcresInventory;
   wheatPlots?: StackAcresWheatPlotSnapshot[];
   machines?: MachineView[];
-  secrets?: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
-  secretDonations?: Record<SecretItemId, boolean>;
 }
 
 function comfortOf(ctx: FarmPredictContext): number {
@@ -602,28 +597,6 @@ export function predictStackAcresAction(
       const profile = debited(ctx, applyInfluenceDiscount(price, ctx.influence));
       if (!profile) return null;
       return { cutters: ownedStackAcresCutters([...ctx.cutters, body.cutter]), profile };
-    }
-    case "donate-secret-item": {
-      if ((ctx.secrets.held[body.itemId] ?? 0) < 1) return null;
-      return {
-        secrets: { held: decrementHeldSecret(ctx.secrets.held, body.itemId), boostArmed: ctx.secrets.boostArmed },
-        secretDonations: { ...ctx.secretDonations, [body.itemId]: true },
-      };
-    }
-    case "consume-secret-item": {
-      if (ctx.secrets.boostArmed || (ctx.secrets.held[body.itemId] ?? 0) < 1) return null;
-      return {
-        secrets: { held: decrementHeldSecret(ctx.secrets.held, body.itemId), boostArmed: true },
-      };
-    }
-    case "trade-secret-item": {
-      if ((ctx.secrets.held[body.itemId] ?? 0) < 1) return null;
-      const target = nextUpkeepPaidAfterDiceTrade(ctx.upkeep.paidToday, ctx.upkeep.fee);
-      if (target <= ctx.upkeep.paidToday) return null;
-      return {
-        secrets: { held: decrementHeldSecret(ctx.secrets.held, body.itemId), boostArmed: ctx.secrets.boostArmed },
-        upkeep: { ...ctx.upkeep, paidToday: target, due: ctx.upkeep.fee - target },
-      };
     }
     case "build-greenhouse": {
       if (ctx.greenhouse) return null;

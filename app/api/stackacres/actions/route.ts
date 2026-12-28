@@ -20,7 +20,7 @@ import { MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
 import { RESTAURANT_ITEM_KINDS } from "@/lib/stackacres/restaurant-layout";
 import { DISH_IDS, MENU_RULES, SHIFT_IDS } from "@/lib/stackacres/restaurant-menu";
 import { STAFF_ROLES } from "@/lib/stackacres/restaurant-shift";
-import { HIDDEN_ZONE_IDS, SECRET_ITEM_IDS } from "@/lib/stackacres/secrets";
+import { HIDDEN_ZONE_IDS } from "@/lib/stackacres/secrets";
 import { GYM_STATION_IDS } from "@/lib/stackacres/fitness";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
 import { STONE_NODE_IDS } from "@/lib/stackacres/stone-nodes";
@@ -40,8 +40,6 @@ import {
   buyStackAcresStock,
   workStackAcresLand,
   clearStackAcresUnit,
-  consumeStackAcresSecretItem,
-  donateStackAcresSecretItem,
   expandStackAcresCapacity,
   feedStackAcres,
   feedStackAcresPen,
@@ -83,7 +81,6 @@ import {
   stockStackAcresGroup,
   tapStackAcresSecretZone,
   toStackAcresErrorResponse,
-  tradeStackAcresSecretItemToRay,
   upgradeStackAcresTool,
   upgradeStackAcresAxe,
   buyStackAcresCutter,
@@ -332,9 +329,6 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("collect-vat") }),
   z.object({ action: z.literal("collect-cellar") }),
   z.object({ action: z.literal("tap-secret-zone"), zoneId: z.enum(HIDDEN_ZONE_IDS) }),
-  z.object({ action: z.literal("donate-secret-item"), itemId: z.enum(SECRET_ITEM_IDS) }),
-  z.object({ action: z.literal("consume-secret-item"), itemId: z.enum(SECRET_ITEM_IDS) }),
-  z.object({ action: z.literal("trade-secret-item"), itemId: z.enum(SECRET_ITEM_IDS) }),
   z.object({
     action: z.literal("place-soil-tile"),
     ...soilTile,
@@ -571,12 +565,6 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return collectStackAcresCellar(token, now);
     case "tap-secret-zone":
       return tapStackAcresSecretZone(token, action.zoneId, now);
-    case "donate-secret-item":
-      return donateStackAcresSecretItem(token, action.itemId, now);
-    case "consume-secret-item":
-      return consumeStackAcresSecretItem(token, action.itemId, now);
-    case "trade-secret-item":
-      return tradeStackAcresSecretItemToRay(token, action.itemId, now);
     case "place-soil-tile":
       return action.tiles
         ? placeStackAcresSoilRow(token, { tiles: action.tiles }, now)

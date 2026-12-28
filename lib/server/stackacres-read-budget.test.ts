@@ -16,7 +16,7 @@ describe("the StackAcres read budget", () => {
   const fanOut = () => {
     const start = SERVICE.indexOf("async function view(");
     expect(start).toBeGreaterThan(-1);
-    const end = SERVICE.indexOf("const secretDonations = secretItemDonations", start);
+    const end = SERVICE.indexOf("const irrigatedUnitIds = irrigatedUnitIdsOf(", start);
     expect(end).toBeGreaterThan(start);
     return SERVICE.slice(start, end);
   };
@@ -30,8 +30,8 @@ describe("the StackAcres read budget", () => {
     return body.slice(start, end);
   };
 
-  it("the memory-mode fallback still reads a player's farm in 34 per-profile round trips", () => {
-    expect(fallbackArray().split("(profile.id").length - 1).toBe(34);
+  it("the memory-mode fallback still reads a player's farm in 32 per-profile round trips", () => {
+    expect(fallbackArray().split("(profile.id").length - 1).toBe(32);
   });
 
   it("the live-Supabase branch reads the same farm in one batch call ", () => {

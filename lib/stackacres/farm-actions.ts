@@ -18,7 +18,7 @@ import {
 import type { StackAcresBuyableCutter } from "./cutters";
 import type { StackAcresBuyableEquipment } from "./hoes";
 import type { SprinklerKind } from "./sprinklers";
-import type { HiddenZoneId, SecretItemId } from "./secrets";
+import type { HiddenZoneId } from "./secrets";
 import type { NpcId } from "./friendship";
 import type { MachineItemId } from "./machine-items";
 import type { TownBuyerId } from "./town-buyers";
@@ -124,9 +124,6 @@ export type Action =
   | { action: "load-supply-bus"; item: MachineItemId; quantity: number }
   | { action: "settle-supply-bus" }
   | { action: "tap-secret-zone"; zoneId: HiddenZoneId }
-  | { action: "donate-secret-item"; itemId: SecretItemId }
-  | { action: "consume-secret-item"; itemId: SecretItemId }
-  | { action: "trade-secret-item"; itemId: SecretItemId }
   | { action: "place-soil-tile"; tx: number; ty: number; tiles?: { tx: number; ty: number }[] }
   | { action: "remove-soil-tile"; tx: number; ty: number }
   | { action: "place-fence"; tx: number; ty: number }
@@ -172,9 +169,7 @@ export type Action =
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }
   | { action: "story-meet"; traveler: TravelerId }
   | { action: "story-turn-in"; traveler: TravelerId }
-  | { action: "reach-quest-place"; placeId: QuestPlaceId }
-  | { action: "deploy-drone" }
-  | { action: "collect-drone-forage"; droneId: string };
+  | { action: "reach-quest-place"; placeId: QuestPlaceId };
 
 const COLLECT_INTENT_PREFIX = "collect:";
 
@@ -234,7 +229,6 @@ export function intentOf(body: Action): string {
   if (body.action === "eat" || body.action === "buy-lounge-refreshment") return `${body.action}:${body.item}`;
   if ("item" in body) return `${body.action}:${body.item}:${body.quantity}`;
   if ("itemId" in body) return `${body.action}:${body.itemId}`;
-  if ("droneId" in body) return `${body.action}:${body.droneId}`;
   if ("zone" in body) return `${body.action}:${body.zone}`;
   if ("tx" in body) return `${body.action}:${body.tx},${body.ty}`;
   if ("recipe" in body) return `${body.action}:${body.recipe}`;
@@ -268,8 +262,6 @@ export function purchaseCueText(body: Action): string | null {
       return "New tool in hand!";
     case "build-greenhouse":
       return "Greenhouse raised!";
-    case "deploy-drone":
-      return "Drone deployed!";
     case "buy-building":
       return `${EMPIRE_BUILDINGS[body.kind].label} built!`;
     case "buy-cat":

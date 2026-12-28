@@ -1,7 +1,5 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { STACKACRES_DICE_BOOST_ARMED_KEY } from "@/lib/stackacres/secrets";
-import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { energyAt } from "@/lib/stackacres/energy";
@@ -24,7 +22,6 @@ import {
   __resetStackAcresForTest,
   adjustStackAcresFeed,
   adjustStackAcresInventory,
-  adjustStackAcresSecretLedger,
   collectStackAcresUnit,
   createStackAcresUnit,
   listStackAcresMachines,
@@ -33,11 +30,7 @@ import {
   readStackAcresEnergy,
   readStackAcresFeed,
   readStackAcresInventory,
-  readStackAcresMuseum,
-  readStackAcresSecretLedgerQty,
-  readStackAcresUpkeep,
   readStackAcresWater,
-  recordStackAcresCropFieldsUnlocked,
   recordStackAcresSectorCleared,
   writeStackAcresEnergy,
 } from "./stackacres-store";
@@ -253,8 +246,8 @@ describe.each(Object.entries(PURCHASES))("buying %s", (_name, purchase) => {
     const [purse, held] = [await gold(token), await purchase.held(id)];
     const key = randomUUID();
     const send = () => farm.runStackAcresAction(token, key, "buy", () => purchase.buy(token, id) as ReturnType<typeof farm.buyStackAcresFeed>, NOON);
-    // Only the full read at the end of an action asks for the museum.
-    Object.assign(broken, { write: "readStackAcresMuseum", lands: false });
+    // Only the full read at the end of an action asks for the open order.
+    Object.assign(broken, { write: "readStackAcresOpenContract", lands: false });
     await expect(send()).rejects.toMatchObject({ status: 503 });
     await send();
     await send();
@@ -272,10 +265,7 @@ describe.each(Object.entries(PURCHASES))("buying %s", (_name, purchase) => {
   });
 });
 
-const DICE = "lucky_poker_dice";
 const pack = async (id: string, item: "bread" | "flour") => (await readStackAcresInventory(id))[item] ?? 0;
-const dice = (id: string) => readStackAcresSecretLedgerQty(id, DICE);
-const TODAY = stackacresExchangeDay(NOON);
 
 /** Things handed over: what left the player's hands, and whether what it was for was saved. */
 const HANDED_OVER: Record<string, Omit<Purchase, "held"> & { after?: number; left: (id: string) => Promise<number>; done: (id: string) => Promise<boolean> }> = {
@@ -300,27 +290,12 @@ const HANDED_OVER: Record<string, Omit<Purchase, "held"> & { after?: number; lef
     left: (id) => pack(id, "flour"),
     done: async (id) => (await readRestaurant(id))!.fridge.flour === 4,
   },
-  "dice for a lucky harvest": {
-    write: "adjustStackAcresSecretLedger",
-    after: 1,
-    buy: (token) => farm.consumeStackAcresSecretItem(token, DICE, NOON),
-    left: dice,
-    done: async (id) => (await readStackAcresSecretLedgerQty(id, STACKACRES_DICE_BOOST_ARMED_KEY)) === 1,
-  },
-  "dice to Ray": {
-    write: "raiseStackAcresUpkeep",
-    setUp: (_token, id) => recordStackAcresCropFieldsUnlocked(id, NOON),
-    buy: (token) => farm.tradeStackAcresSecretItemToRay(token, DICE, NOON),
-    left: dice,
-    done: async (id) => (await readStackAcresUpkeep(id, TODAY)) > 0,
-  },
 };
 
 describe.each(Object.entries(HANDED_OVER))("handing over %s", (_name, { write, after = 0, setUp, buy, left, done }) => {
   const handing = async () => {
     const { token, id } = await ready({ write, setUp, buy, held: left });
     for (const item of ["bread", "flour"] as const) await adjustStackAcresInventory(id, item, 10);
-    await adjustStackAcresSecretLedger(id, DICE, 1);
     return { token, id, had: await left(id) };
   };
 
@@ -340,15 +315,6 @@ describe.each(Object.entries(HANDED_OVER))("handing over %s", (_name, { write, a
     expect(await done(id)).toBe(false);
     expect(await left(id)).toBe(had);
   });
-});
-
-it("keeps donated dice at the museum when the answer is lost", async () => {
-  const { token, id } = await ready({ write: "", buy: async () => undefined, held: dice });
-  await adjustStackAcresSecretLedger(id, DICE, 1);
-  Object.assign(broken, { write: "markStackAcresDonated", lands: true });
-  await farm.donateStackAcresSecretItem(token, DICE, NOON);
-  expect(await dice(id)).toBe(0);
-  expect(await readStackAcresMuseum(id)).toContain(DICE);
 });
 
 describe("goods whose bed or machine is already used up", () => {
@@ -389,14 +355,6 @@ describe("goods whose bed or machine is already used up", () => {
     Object.assign(broken, { write: "collectStackAcresUnit", lands: false });
     await expect(farm.harvestStackAcres(token, {}, NOON)).rejects.toThrow("no answer");
     expect(await wool(id)).toBe(0);
-  });
-
-  it("still shelves a harvest when the lucky dice can't be checked", async () => {
-    const { token, id } = await flock();
-    Object.assign(broken, { write: "readStackAcresSecretLedgerQty", lands: false });
-    await farm.harvestStackAcres(token, {}, NOON);
-    expect(broken.write).toBeNull();
-    expect(await wool(id)).toBeGreaterThan(0);
   });
 
   it("tries again to shelve what a machine made", async () => {

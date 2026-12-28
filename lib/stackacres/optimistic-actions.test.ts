@@ -87,8 +87,6 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     upkeep: { plots: 0, fee: 0, paidToday: 0, due: 0 },
     influence: 0,
     contract: null,
-    secrets: { held: {}, boostArmed: false },
-    secretDonations: {} as FarmPredictContext["secretDonations"],
     greenhouse: null,
     cropFieldsUnlocked: false,
     soilTiles: [],
@@ -789,14 +787,6 @@ describe("predictStackAcresAction: the rest of the shop", () => {
       ctx({ profile: profile({ goldBalance: 1_000_000 }), cutters: ["scythe", "mower"] }),
     );
     expect(again).toBeNull();
-  });
-
-  it("refuses to consume a second boost while one is already armed", () => {
-    const patch = predictStackAcresAction(
-      { action: "consume-secret-item", itemId: "lucky_poker_dice" },
-      ctx({ secrets: { held: { lucky_poker_dice: 1 }, boostArmed: true } }),
-    );
-    expect(patch).toBeNull();
   });
 
   it("builds the Greenhouse once", () => {

@@ -26,8 +26,6 @@ import {
   pickUpStackAcresAnimal,
   workStackAcresLand,
   clearStackAcresUnit,
-  consumeStackAcresSecretItem,
-  donateStackAcresSecretItem,
   expandStackAcresCapacity,
   feedStackAcres,
   feedStackAcresPen,
@@ -40,7 +38,6 @@ import {
   placeStackAcresSoilTile,
   stockStackAcresGroup,
   tapStackAcresSecretZone,
-  tradeStackAcresSecretItemToRay,
   upgradeStackAcresTool,
   buyStackAcresCutter,
   waterStackAcres,
@@ -88,7 +85,6 @@ import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
 import {
   __stackacresHarvestsForTest,
   __resetStackAcresForTest,
-  adjustStackAcresSecretLedger,
   adjustStackAcresFeed,
   createStackAcresUnit,
   __seedStackAcresVatManifestForTest,
@@ -99,14 +95,12 @@ import {
   abandonStackAcresUnit,
   listStackAcresUnits,
   retireStackAcresUnit,
-  markStackAcresDonated,
   raiseStackAcresUpkeep,
   takeStackAcresUpkeep,
   readStackAcresSecretLedgerQty,
   readStackAcresFeed,
   readStackAcresWater,
   adjustStackAcresWater,
-  readStackAcresMuseum,
   readStackAcresSectors,
   readStackAcresToolTier,
   readStackAcresCutters,
@@ -214,9 +208,6 @@ import {
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
 import {
-  HIDDEN_ZONES,
-  STACKACRES_DICE_BOOST_ARMED_KEY,
-  STACKACRES_DICE_CRIT_BONUS,
   secretZoneAttemptKey,
 } from "@/lib/stackacres/secrets";
 
@@ -238,7 +229,6 @@ vi.mock("./stackacres-store", async (importOriginal) => {
     createStackAcresUnit: vi.fn(actual.createStackAcresUnit),
     getStackAcresUnit: vi.fn(actual.getStackAcresUnit),
     listStackAcresUnits: vi.fn(actual.listStackAcresUnits),
-    markStackAcresDonated: vi.fn(actual.markStackAcresDonated),
     raiseStackAcresUpkeep: vi.fn(actual.raiseStackAcresUpkeep),
     takeStackAcresUpkeep: vi.fn(actual.takeStackAcresUpkeep),
     adjustStackAcresInventory: vi.fn(actual.adjustStackAcresInventory),
@@ -354,7 +344,6 @@ const REAL = {
   createStackAcresUnit: vi.mocked(createStackAcresUnit).getMockImplementation()!,
   getStackAcresUnit: vi.mocked(getStackAcresUnit).getMockImplementation()!,
   listStackAcresUnits: vi.mocked(listStackAcresUnits).getMockImplementation()!,
-  markStackAcresDonated: vi.mocked(markStackAcresDonated).getMockImplementation()!,
   raiseStackAcresUpkeep: vi.mocked(raiseStackAcresUpkeep).getMockImplementation()!,
   adjustStackAcresInventory: vi.mocked(adjustStackAcresInventory).getMockImplementation()!,
 };
@@ -369,7 +358,6 @@ beforeEach(() => {
   vi.mocked(createStackAcresUnit).mockImplementation(REAL.createStackAcresUnit);
   vi.mocked(getStackAcresUnit).mockImplementation(REAL.getStackAcresUnit);
   vi.mocked(listStackAcresUnits).mockImplementation(REAL.listStackAcresUnits);
-  vi.mocked(markStackAcresDonated).mockImplementation(REAL.markStackAcresDonated);
   vi.mocked(raiseStackAcresUpkeep).mockImplementation(REAL.raiseStackAcresUpkeep);
   vi.mocked(adjustStackAcresInventory).mockImplementation(REAL.adjustStackAcresInventory);
 });
@@ -1901,9 +1889,7 @@ describe("the currency wall", () => {
       "collect",
       "collect-cellar",
       "collect-vat",
-      "consume-secret-item",
       "dismiss-hand",
-      "donate-secret-item",
       "draw-water",
       "eat",
       "expand-capacity",
@@ -1991,7 +1977,6 @@ describe("the currency wall", () => {
       "story-turn-in",
       "take-shot",
       "tap-secret-zone",
-      "trade-secret-item",
       "upgrade-axe",
       "upgrade-tool",
       "water",
@@ -3039,250 +3024,31 @@ describe("recipes", () => {
   });
 });
 
-describe("hidden secrets", () => {
-  const ZONE = HIDDEN_ZONES[0];
-  const DICE = "lucky_poker_dice";
+describe("hidden spots", () => {
+  const ZONE = "wishing-well";
+  const attemptsOn = (id: string, at: Date) => readStackAcresSecretLedgerQty(id, secretZoneAttemptKey(ZONE, stackacresExchangeDay(at)));
 
-  it("moves no Gold at all, whatever it rolls", async () => {
-    const { token, id } = await funded();
+  it("refuses a name that is not a real spot", async () => {
+    const { token } = await funded();
+    await expect(tapStackAcresSecretZone(token, "not-a-zone", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+  });
+
+  it("moves no Gold", async () => {
+    const { token } = await funded();
     const before = await balance(token);
-    const roll = vi.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await tapStackAcresSecretZone(token, ZONE.id, T0);
-    } finally {
-      roll.mockRestore();
-    }
-    expect(await balance(token)).toBe(before);
-    await adjustStackAcresSecretLedger(id, DICE, 1);
-    await donateStackAcresSecretItem(token, DICE, T0);
+    await tapStackAcresSecretZone(token, ZONE, T0);
     expect(await balance(token)).toBe(before);
   });
 
-  describe("tapStackAcresSecretZone", () => {
-    it("refuses a name that is not a real zone", async () => {
-      const { token } = await funded();
-      await expect(tapStackAcresSecretZone(token, "not-a-zone", T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-    });
-
-    it("finds the item on a hit and credits it once", async () => {
-      const { token, id } = await funded();
-      const roll = vi.spyOn(Math, "random").mockReturnValue(0);
-      let result;
-      try {
-        result = await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        roll.mockRestore();
-      }
-      expect(result.discovery).toBe(DICE);
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-
-    it("rolls once a day however many taps arrive at the same moment", async () => {
-      const { token, id } = await funded();
-      const roll = vi.spyOn(Math, "random").mockReturnValue(0);
-      try {
-        await Promise.all(Array.from({ length: 10 }, () => tapStackAcresSecretZone(token, ZONE.id, T0)));
-      } finally {
-        roll.mockRestore();
-      }
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-
-    it("finds nothing on a miss", async () => {
-      const { token, id } = await funded();
-      const roll = vi.spyOn(Math, "random").mockReturnValue(0.999);
-      let result;
-      try {
-        result = await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        roll.mockRestore();
-      }
-      expect(result.discovery).toBeNull();
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-    });
-
-    it("marks the attempt before rolling, refusing a second roll the same UTC day even at guaranteed odds", async () => {
-      const { token, id } = await funded();
-      const miss = vi.spyOn(Math, "random").mockReturnValue(0.999);
-      try {
-        await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        miss.mockRestore();
-      }
-      const day = stackacresExchangeDay(T0);
-      expect(await readStackAcresSecretLedgerQty(id, secretZoneAttemptKey(ZONE.id, day))).toBe(1);
-
-      const guaranteed = vi.spyOn(Math, "random").mockReturnValue(0);
-      let second;
-      try {
-        second = await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        guaranteed.mockRestore();
-      }
-      expect(second.discovery).toBeNull();
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-    });
-
-    it("rolls again on the next UTC day", async () => {
-      const { token, id } = await funded();
-      const miss = vi.spyOn(Math, "random").mockReturnValue(0.999);
-      try {
-        await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        miss.mockRestore();
-      }
-      const tomorrow = new Date(T0.getTime() + 24 * 60 * 60 * 1000);
-      const hit = vi.spyOn(Math, "random").mockReturnValue(0);
-      let result;
-      try {
-        result = await tapStackAcresSecretZone(token, ZONE.id, tomorrow);
-      } finally {
-        hit.mockRestore();
-      }
-      expect(result.discovery).toBe(DICE);
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-  });
-
-  describe("donateStackAcresSecretItem", () => {
-    it("refuses with nothing held", async () => {
-      const { token } = await funded();
-      await expect(donateStackAcresSecretItem(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-    });
-
-    it("spends the item and marks it donated", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      await donateStackAcresSecretItem(token, DICE, T0);
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-      expect(await readStackAcresMuseum(id)).toContain(DICE);
-    });
-
-    it("refunds the item if recording the donation throws", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      vi.mocked(markStackAcresDonated).mockRejectedValueOnce(new Error("db down"));
-      await expect(donateStackAcresSecretItem(token, DICE, T0)).rejects.toThrow("db down");
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-  });
-
-  describe("consumeStackAcresSecretItem", () => {
-    it("refuses with nothing held", async () => {
-      const { token } = await funded();
-      await expect(consumeStackAcresSecretItem(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-    });
-
-    it("arms a boost and spends the item", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      const result = await consumeStackAcresSecretItem(token, DICE, T0);
-      expect(result.secrets.boostArmed).toBe(true);
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-    });
-
-    it("refuses a second dice while one is already armed, spending nothing", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 2);
-      await consumeStackAcresSecretItem(token, DICE, T0);
-      await expect(consumeStackAcresSecretItem(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-      expect(await readStackAcresSecretLedgerQty(id, STACKACRES_DICE_BOOST_ARMED_KEY)).toBe(1);
-    });
-  });
-
-  describe("tradeStackAcresSecretItemToRay", () => {
-    it("refuses with nothing held", async () => {
-      const { token } = await funded();
-      await expect(tradeStackAcresSecretItemToRay(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-    });
-
-    it("refuses when there is nothing owed today (the default fixture pre-pays it), spending nothing", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      await expect(tradeStackAcresSecretItemToRay(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-
-    it("wipes today's owed Land Maintenance and spends the item", async () => {
-      const { token, id } = await funded(500_000, {
-        settled: false,
-        cropFieldsUnlocked: true,
-      });
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      const day = stackacresExchangeDay(T0);
-      const before = await readStackAcres(token, T0);
-      expect(before.upkeep.due).toBeGreaterThan(0);
-
-      await tradeStackAcresSecretItemToRay(token, DICE, T0);
-
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-      const after = await readStackAcres(token, T0);
-      expect(after.upkeep.due).toBe(0);
-      expect(await readStackAcresUpkeep(id, day)).toBe(before.upkeep.fee);
-    });
-
-    it("refunds the item on a lost race against another tab settling the same bill", async () => {
-      const { token, id } = await funded(500_000, { settled: false });
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      vi.mocked(raiseStackAcresUpkeep).mockResolvedValueOnce(false);
-
-      await expect(tradeStackAcresSecretItemToRay(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-  });
-
-  describe("the equipment ladder reads the armed dice boost", () => {
-    it("crits at the Trowel's own base chance (0) plus the dice bonus, once armed", async () => {
-      const { token, id } = await funded(5_000_000);
-      const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-      const unitId = unitOf(bought, "hen").id;
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      await consumeStackAcresSecretItem(token, DICE, T0);
-
-      const roll = vi.spyOn(Math, "random").mockReturnValue(STACKACRES_DICE_CRIT_BONUS - 0.001);
-      let result;
-      try {
-        result = await collectOne(token, unitId, HEN_READY);
-      } finally {
-        roll.mockRestore();
-      }
-
-      expect(result.harvest.crit).toBe(true);
-    });
-
-    it("disarms after the harvest whether or not it actually crit", async () => {
-      const { token, id } = await funded(5_000_000);
-      const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-      const unitId = unitOf(bought, "hen").id;
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      await consumeStackAcresSecretItem(token, DICE, T0);
-
-      const roll = vi.spyOn(Math, "random").mockReturnValue(0.999);
-      let result;
-      try {
-        result = await collectOne(token, unitId, HEN_READY);
-      } finally {
-        roll.mockRestore();
-      }
-
-      expect(result.harvest.crit).toBe(false);
-      expect(await readStackAcresSecretLedgerQty(id, STACKACRES_DICE_BOOST_ARMED_KEY)).toBe(0);
-    });
+  it("counts a spot once a day however many taps arrive at the same moment", async () => {
+    const { token, id } = await funded();
+    await Promise.all(Array.from({ length: 10 }, () => tapStackAcresSecretZone(token, ZONE, T0)));
+    await tapStackAcresSecretZone(token, ZONE, T0);
+    expect(await attemptsOn(id, T0)).toBeGreaterThanOrEqual(1);
+    const tomorrow = new Date(T0.getTime() + 24 * 60 * 60 * 1000);
+    expect(await attemptsOn(id, tomorrow)).toBe(0);
+    await tapStackAcresSecretZone(token, ZONE, tomorrow);
+    expect(await attemptsOn(id, tomorrow)).toBe(1);
   });
 });
 

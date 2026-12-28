@@ -30,7 +30,6 @@ import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
 import { type CommunitySupply, communitySupplyFrom } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
 import type { CityHome } from "@/lib/stackacres/housing";
-import { SECRET_ITEM_IDS, type SecretItemId, STACKACRES_DICE_BOOST_ARMED_KEY } from "@/lib/stackacres/secrets";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { sprinkledUnitIds, type Sprinkler } from "@/lib/stackacres/sprinklers";
 import type { PathPiece } from "@/lib/stackacres/cobblestone";
@@ -99,8 +98,6 @@ import {
   readStackAcresGreenhouse,
   readStackAcresInfluence,
   readStackAcresInventory,
-  readStackAcresMemorySecretFlags,
-  readStackAcresMuseum,
   readStackAcresOpenContract,
   readStackAcresSecretLedgerQty,
   readStackAcresSectors,
@@ -120,7 +117,6 @@ import {
   stackAcresInfluenceFromBatchRow,
   stackAcresInventoryFromBatchRows,
   stackAcresLandObstacleStatesFromBatchRows,
-  stackAcresMuseumFromBatchRows,
   stackAcresOpenContractFromBatchRow,
   stackAcresSecretLedgerQtyFromBatchRows,
   stackAcresSectorsFromBatchRows,
@@ -240,8 +236,6 @@ export interface StackAcresView {
   cityHomes: CityHome[];
   rentDueMs: number | null;
   influence: number;
-  secrets: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
-  secretDonations: Record<SecretItemId, boolean>;
   greenhouse: GreenhouseSite | null;
   /** Set only by `readStackAcres`: an action's answer skips the read. */
   openingSeen?: boolean;
@@ -444,12 +438,6 @@ export async function withRound(profileId: string, now: Date, error: unknown): P
     : error;
 }
 
-function secretItemDonations(donated: readonly string[]): Record<SecretItemId, boolean> {
-  return Object.fromEntries(
-    SECRET_ITEM_IDS.map((itemId) => [itemId, donated.includes(itemId)]),
-  ) as Record<SecretItemId, boolean>;
-}
-
 function toContractView(contract: StoredContract): StackAcresContractRow {
   return {
     id: contract.id,
@@ -537,16 +525,13 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
           readStackAcresCapacity(profile.id),
           readStackAcresSectors(profile.id),
           readStackAcresUpkeep(profile.id, day),
-          readStackAcresMuseum(profile.id),
           readStackAcresToolTier(profile.id),
           listStackAcresWheatPlots(profile.id),
           listStackAcresMachines(profile.id),
           readStackAcresInventory(profile.id),
           readStackAcresOpenContract(profile.id),
           readStackAcresInfluence(profile.id),
-          readStackAcresMemorySecretFlags(profile.id, STACKACRES_DICE_BOOST_ARMED_KEY),
-          // Nested so this stays a fixed-length tuple and keeps each position's type.
-          Promise.all(SECRET_ITEM_IDS.map((itemId) => readStackAcresSecretLedgerQty(profile.id, itemId))),
+          readStackAcresSecretLedgerQty(profile.id, HOMESTEAD_CAT_FLAG),
           readStackAcresGreenhouse(profile.id),
           readStackAcresCropFieldsUnlocked(profile.id),
           listStackAcresSoilTiles(profile.id),
@@ -593,17 +578,14 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   let capacity: Partial<Record<StackAcresStock, number>>;
   let cleared: SectorId[];
   let upkeepPaid: number;
-  let donated: string[];
   let tool: StackAcresToolTier;
   let wheatRows: StoredWheatPlot[];
   let machineRows: StoredMachine[];
   let inventory: StackAcresInventory;
   let contract: StoredContract | null;
   let influence: number;
-  let boostArmedQty: number;
   let catQty: number;
   let made: ChapterGoal[];
-  let heldQtys: number[];
   let greenhouse: GreenhouseSite | null;
   let cropFieldsUnlocked: boolean;
   let soilTiles: StoredSoilTile[];
@@ -631,7 +613,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     capacity = stackAcresCapacityFromBatchRows(batch.capacity);
     cleared = stackAcresSectorsFromBatchRows(batch.sectors);
     upkeepPaid = stackAcresUpkeepFromBatchRow(batch.upkeep);
-    donated = stackAcresMuseumFromBatchRows(batch.museum);
     tool = stackAcresToolTierFromBatchRow(batch.tool);
     wheatRows = batch.wheat_plots.map(wheatPlotFromRow);
     machineRows = batch.machines.map(machineFromRow);
@@ -639,10 +620,8 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     contract = stackAcresOpenContractFromBatchRow(batch.contract);
     influence = stackAcresInfluenceFromBatchRow(batch.influence);
     const ledgerQty = (key: string) => stackAcresSecretLedgerQtyFromBatchRows(batch.secret_ledger, key);
-    boostArmedQty = ledgerQty(STACKACRES_DICE_BOOST_ARMED_KEY);
     catQty = ledgerQty(HOMESTEAD_CAT_FLAG);
     made = CHAPTER_GOALS.filter((goal) => ledgerQty(chapterMadeKey(goal)) > 0);
-    heldQtys = SECRET_ITEM_IDS.map(ledgerQty);
     greenhouse = stackAcresGreenhouseFromBatchRow(batch.greenhouse);
     cropFieldsUnlocked = stackAcresCropFieldsUnlockedFromBatchRow(batch.crop_fields);
     soilTiles = batch.soil_tiles.map(stackAcresSoilTileFromBatchRow);
@@ -671,15 +650,13 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       capacity,
       cleared,
       upkeepPaid,
-      donated,
       tool,
       wheatRows,
       machineRows,
       inventory,
       contract,
       influence,
-      [boostArmedQty, catQty],
-      heldQtys,
+      catQty,
       greenhouse,
       cropFieldsUnlocked,
       soilTiles,
@@ -705,12 +682,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     // Memory mode read the can before the shed was known, and a farm with no row yet starts full whatever it holds.
     water = await readStackAcresWater(profile.id, waterCapacity(equipment));
   }
-
-  const secretDonations = secretItemDonations(donated);
-  const held: Partial<Record<SecretItemId, number>> = {};
-  SECRET_ITEM_IDS.forEach((itemId, index) => {
-    if (heldQtys[index] > 0) held[itemId] = heldQtys[index];
-  });
 
   const irrigatedUnitIds = irrigatedUnitIdsOf(rows, sprinklers, soilMapFor(soilTiles));
   const friendship = {} as Record<NpcId, StackAcresFriendshipView>;
@@ -779,8 +750,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     revival,
     ...housing,
     influence,
-    secrets: { held, boostArmed: boostArmedQty >= 1 },
-    secretDonations,
     greenhouse,
     cropFieldsUnlocked,
     sprinklers,

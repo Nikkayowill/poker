@@ -15,6 +15,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Rows 8 to 37 are merged, through #997. Row 38 is waiting for Kayo.
 - Every migration on main is applied to production, through `20261228013432`. Both sides hold 274. Do not reapply them.
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
+- Sunlight on the trees is drawn on the trees (#1010). Every swaying tree used to leave a pale copy of its top on the grass beside it. Unit tested, and looked at from morning to night at phone and desktop size.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
 ## Verification for StackAcres
@@ -83,7 +84,6 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 46 | The fishing book follows the account. A player's best fish of each kind, tags, derby best and lobster pots were kept only in the browser, so a new phone began with an empty book and trophy room. A copy is now kept with the farm (`homestead_fishing_book`, `/api/stackacres/fishing-book`). Two devices' books are joined, never replaced, so nothing either one earned is lost. A derby under way stays on the device fishing it | this PR, migration `20261228124658` applied | Built and unit tested. Caught a fish in a phone-size browser, wiped the browser's copy, reloaded, and the catch came back from the account |
 | 47 | Prices were misread. The pixel font draws 2 and 5 almost like 8, so a 20,000 Gold dog looked like 80,000. Numbers and signs now use the game's rounded font, letters keep the pixel look. On the Far Field a coop could be built through the wooden shelter, and the game's own first suggested spot did that or landed on the farmer. Buildings now stay off standing structures, and the first spot offered always works. The Far Field tag, hunting card, calendar and restaurant order strip use the wooden frame. In the restaurant, a tap made the instant a round opened counted as a miss; it is ignored now. | `claude/practical-heisenberg-gonjyg` | Played at 667 by 375 |
 | 48 | A softer first town order. A farm that had never delivered could be asked for sixteen Bluegill or a rare Catfish, because the Supply Board takes no starter crops and drew any size at random. A farm's first order is now the smallest size of something within easy reach: a crop in the barn the town takes, else one it can grow, else the commonest fish, which for a new farm is 4 Bluegill. A pass brings something else small. Sizes and pay are unchanged (`drawFirstContract`) | this PR | Built and unit tested, including through the service on fresh farms |
-| 49 | Sunlight on the trees was drawn beside them. On the farm, the Far Field and the woods, every swaying tree left a pale copy of its top on the grass, with a hard edge. The light was placed by the corner of the treetop, but a swaying treetop is held by its foot. It now lies on the treetop, and fades out down it | this PR | Unit tested. Looked at before and after from morning to night, at phone and desktop size |
 
 Keep invitations and public release separate from the playtest.
 

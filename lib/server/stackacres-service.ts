@@ -6521,10 +6521,10 @@ async function busFarmFor(profileId: string): Promise<BusFarm> {
 }
 
 const BUS_REFUSALS = {
-  "not-here": "The bus isn't at the market square right now.",
-  "not-wanted": "The bus has all it needs of that.",
+  "not-here": "The town truck isn't here right now.",
+  "not-wanted": "The truck has all it needs of that.",
   "none-to-load": "You have none of that in the barn.",
-  busy: "The bus was busy. Try that again.",
+  busy: "The truck was busy. Try that again.",
 } as const;
 
 /** Puts goods from the barn on the supply bus. Pays nothing: the Gold comes when the bus leaves. */
@@ -6535,11 +6535,11 @@ export async function loadStackAcresSupplyBus(
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
-    throw await refusal(profile.id, now, "Load a real amount of something the bus wants.", 400);
+    throw await refusal(profile.id, now, "Load a real amount of something the truck wants.", 400);
   }
   // The bus is the Market's mass supply run. Until the Market is theirs, the town's orders are the local ones.
   if ((await readGrocery(profile.id)) === null) {
-    throw await refusal(profile.id, now, "The supply bus is for the Market. Take it over from Mr. Marlowe first.", 400);
+    throw await refusal(profile.id, now, "The town truck is the Market owner's to load. Take the Market over from Mr. Marlowe first.", 400);
   }
   const result = await loadSupplyBus(profile.id, await busFarmFor(profile.id), input.item, input.quantity, await readStackAcresClockOffset(profile.id), now);
   if (!result.ok) {

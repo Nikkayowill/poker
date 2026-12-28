@@ -89,6 +89,14 @@ describe("the one line", () => {
     expect(cue.line).toContain("Dig a bed");
   });
 
+  it("sends the Market's owner to the truck on the farm, not to town where it is only unloaded", () => {
+    const view = { cycle: 1, lines: [{ item: "wood" as const, need: 18, loaded: 4, held: 14 }], full: false, unsettled: false, last: null, bareShelves: false };
+    const cue = journalView(farm({ bus: { view, phase: { kind: "here", cycle: 1 }, hour: 9 } })).now;
+    expect(cue.kind).toBe("bus");
+    expect(cue.where).toContain("The Homestead");
+    expect(cue.line).toContain("14 Wood");
+  });
+
   it("sends a farm with nothing planted and no seed to Cora in the city", () => {
     const cue = journalView(farm({ units: [], seedStock: {} })).now;
     expect(cue.kind).toBe("seeds");

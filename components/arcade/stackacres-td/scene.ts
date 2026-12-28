@@ -15,6 +15,7 @@ import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, 
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
+  ARRANGE_BAR_CSS,
   HUD_TOP_CSS,
   clampCentre,
   clampZoom,
@@ -2527,8 +2528,9 @@ export class TopdownScene extends Phaser.Scene {
 
   private roomCentre(y: number): number {
     const viewH = this.cameras.main.height / this.zoom;
-    const hud = (HUD_TOP_CSS * viewH) / Math.max(1, this.hostSize?.height ?? this.host.clientHeight);
-    return this.snap(roomCentreY(this.snap(y), viewH, this.area.height * this.area.tile, this.snap(hud)));
+    const perCss = viewH / Math.max(1, this.hostSize?.height ?? this.host.clientHeight);
+    const foot = this.buildMode ? ARRANGE_BAR_CSS * perCss : 0;
+    return this.snap(roomCentreY(this.snap(y), viewH, this.area.height * this.area.tile, this.snap(HUD_TOP_CSS * perCss), this.snap(foot)));
   }
 
   private applyZoom(zoom: number): void {
@@ -2913,12 +2915,17 @@ export class TopdownScene extends Phaser.Scene {
       const { anchor, face, reach } = this.propApproach(spec);
       return { kind: "tag", tag: spec.tag!, anchor, face, reach };
     }
-    for (const { spec, image } of this.propImages) {
-      if (!spec.tag || !image.visible) continue;
-      if (!image.getBounds().contains(map.x, map.y)) continue;
-      if (this.areaName === "city" && !hitsCityFacade(spec, map, this.area.tile)) continue;
+    // A picture is a rectangle, and a house's has a lot of empty air in it: a bush standing in that air is what was
+    // tapped. Only when nothing is drawn under the finger does a near miss count, for the smallest thing there.
+    const under = this.propImages.filter(({ spec, image }) =>
+      spec.tag !== undefined && image.visible && image.getBounds().contains(map.x, map.y) &&
+      (this.areaName !== "city" || hitsCityFacade(spec, map, this.area.tile)) &&
       // Faded because he's behind it, so the tap is for what's behind.
-      if (this.seeThrough.passesTap(image, map)) continue;
+      !this.seeThrough.passesTap(image, map));
+    const drawn = under.filter(({ image, canopy }) => this.seeThrough.solidAt(image, map.x, map.y) || (canopy !== undefined && this.seeThrough.solidAt(canopy, map.x, map.y)));
+    const missed = under.length > 0 && !best ? [under.reduce((a, b) => (b.spec.w * b.spec.h < a.spec.w * a.spec.h ? b : a))] : [];
+    for (const { spec } of drawn.length > 0 ? drawn : missed) {
+      if (!spec.tag) continue;
       if (this.areaName === "city" && spec.tag === "inn") {
         const door = { x: spec.x, y: spec.y + 22 };
         return { kind: "tag", tag: "inn", anchor: door, face: door };

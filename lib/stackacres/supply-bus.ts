@@ -14,14 +14,10 @@ import { RECIPE_CATALOGUE } from "./recipes";
 const BUS_EVERY_DAYS = 3;
 export const BUS_ARRIVES_HOUR = 7;
 export const BUS_LEAVES_HOUR = 18;
+/** Where it is loaded. In town it is only unloaded. */
+export const TRUCK_WHERE = "The Homestead, by the road to the Far Field";
 export const BUS_BONUS_SHARE = 0.25;
 const BUS_INFLUENCE_PER_LINE = 15;
-
-export const SUPPLY_TRUCK_ECONOMY = {
-  loadGoldCost: 0,
-  loadCurrency: "farm-resources",
-  payoutCurrency: "gold",
-} as const;
 
 type SupplyResourceKind = "crop" | "animal-good" | "material" | "processed-good";
 

@@ -6,7 +6,7 @@ import { STACKACRES_HOUR_MS, clockLabel } from "@/lib/stackacres/clock";
 import { machineItemIcon, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { groceryStockBin } from "@/lib/stackacres/grocery-economy";
-import { BUS_BONUS_SHARE, BUS_LEAVES_HOUR, SUPPLY_TRUCK_ECONOMY, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
+import { BUS_LEAVES_HOUR, departure, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 
@@ -36,6 +36,9 @@ export function SupplyBusSheet({
   const minutesLeft = Math.max(1, Math.round((hoursLeft * STACKACRES_HOUR_MS) / 60_000));
   const canLoad = (line: StackAcresSupplyBusView["lines"][number]) => Math.min(line.held, line.need - line.loaded);
   const everything = bus.lines.filter((line) => canLoad(line) > 0);
+  const forMarket = (Object.keys(inventory) as MachineItemId[]).filter((item) => groceryStockBin(item) && inventoryQuantity(inventory, item) > 0);
+  const manifest = bus.lines.map((line) => ({ item: line.item, quantity: line.need }));
+  const full = departure({ manifest, loaded: Object.fromEntries(bus.lines.map((line) => [line.item, line.need])) });
   return (
     <div className="sa-store-scrim" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="sa-store-card" role="dialog" aria-modal="true" aria-label="The supply bus">
@@ -51,7 +54,7 @@ export function SupplyBusSheet({
               ? "The truck has reached Town Square. Its farm goods are being unloaded for the town."
               : bus.full
               ? "Loaded and ready. It goes at the end of the day, and the town's shelves stay full."
-              : `Leaves at ${clockLabel(BUS_LEAVES_HOUR)}, in about ${minutesLeft} min. Fill it and the town pays a quarter extra. Send it short and the shelves run bare.`}
+              : `Leaves at ${clockLabel(BUS_LEAVES_HOUR)}, in about ${minutesLeft} min. You're paid when it goes, for whatever is on it. A full load pays ${full.gold.toLocaleString()} Gold and ${full.influence} Influence, and keeps the town's shelves full.`}
           </p>
           <div className="sa-stock-cards">
             {bus.lines.map((line) => {
@@ -96,26 +99,16 @@ export function SupplyBusSheet({
           )}
           {location === "homestead" && groceryOwned && (
             <section className="sa-panel-section" aria-label="Ship to your Market">
-              <p className="sa-sheet-note">Ship eligible farm goods straight to your Market.</p>
+              <p className="sa-sheet-note">{forMarket.length > 0 ? "Or put your own goods on your Market's shelves." : "Nothing in the barn your Market could sell."}</p>
               <div className="sa-stock-cards">
-                {(Object.keys(inventory) as MachineItemId[]).filter((item) => groceryStockBin(item) && inventoryQuantity(inventory, item) > 0).map((item) => {
+                {forMarket.map((item) => {
                   const quantity = inventoryQuantity(inventory, item);
                   return <div className="sa-stock-card" key={item}><h3>{machineItemNoun(item, quantity)}</h3><button type="button" className="sa-cta" onClick={() => onShipToGrocery(item, quantity)}>Ship {quantity} to the Market</button></div>;
                 })}
               </div>
             </section>
           )}
-          <p className="sa-stock-terms">
-            {location === "homestead"
-              ? <>Load Farm Resources from the barn at no Gold cost. The truck pays shared StackChips Gold when it unloads: ordinary value for a short load, plus {Math.round(BUS_BONUS_SHARE * 100)}% and Influence for a full load.</>
-              : "The town receives the goods here. Return to the Homestead loading road for the next truck."}
-          </p>
-          {location === "homestead" && (
-            <p className="sa-sheet-note">
-              Gold buys farm investments such as land, seeds, animals and machines. This delivery only consumes Farm Resources: crops, animal goods, wood, stone and processed goods.
-              <span className="sr-only"> Loading costs {SUPPLY_TRUCK_ECONOMY.loadGoldCost} Gold.</span>
-            </p>
-          )}
+          {location === "city" && <p className="sa-stock-terms">The next one is loaded on your farm, by the road to the Far Field.</p>}
         </div>
       </section>
     </div>

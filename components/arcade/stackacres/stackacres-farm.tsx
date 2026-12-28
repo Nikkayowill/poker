@@ -3673,7 +3673,7 @@ function StackAcresFarmScreen({
     if (busWasUnsettled.current && !supplyBus.unsettled && supplyBus.last) {
       const { status, paid } = supplyBus.last;
       setLastCollect({
-        text: status === "full" ? `The bus left full. ${paid.toLocaleString()} Gold.` : `The bus left short: ${paid.toLocaleString()} Gold. The town's shelves will run bare.`,
+        text: status === "full" ? `The town truck left full: +${paid.toLocaleString()} Gold.` : `The town truck left short: +${paid.toLocaleString()} Gold. The town's shelves will run bare.`,
         nonce: Date.now(),
       });
     }
@@ -3828,12 +3828,15 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, "Picked over", "deny");
         return;
       }
-      if (forageEnergyGain(energyAt(energy, new Date(serverNow()))) <= 0) {
-        world.current?.floatAt(at, "Not hungry", "deny");
+      const gain = Math.round(forageEnergyGain(energyAt(energy, new Date(serverNow()))));
+      if (gain <= 0) {
+        world.current?.floatAt(at, `Berries only help below ${ENERGY_REGEN_CAP}% energy`, "deny");
         return;
       }
       forageSound();
-      void act({ action: "gather-forage", nodeId });
+      void act({ action: "gather-forage", nodeId }).then((result) => {
+        if (result.ok) world.current?.floatAt(at, `+${gain} energy`, "gain");
+      });
     },
     [act, forageNodes, energy],
   );

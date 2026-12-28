@@ -19,7 +19,7 @@ import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
 import { clockLabel } from "./clock";
-import { BUS_LEAVES_HOUR, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
+import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
 import { buildingCues, finishedRunCount, roomHasMachines } from "./building-cues";
 import { FEED_SILO_DAILY_FEEDS } from "./feed-silo";
@@ -496,13 +496,13 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
   const bus = input.bus;
   if (bus && bus.phase.kind === "here" && !bus.view.full) {
     const wants = bus.view.lines.filter((line) => line.loaded < line.need).map((line) => machineItemLabel(line.item, line.need - line.loaded));
-    cues.push(cue("bus", `The supply bus is at the market square until ${clockLabel(BUS_LEAVES_HOUR)}. It still wants ${listOf(wants)}.`, "Town Square"));
+    cues.push(cue("bus", `The town truck is on your farm until ${clockLabel(BUS_LEAVES_HOUR)}. It still wants ${listOf(wants)}.`, TRUCK_WHERE));
   }
   if (bus && bus.phase.kind !== "here" && !(bus.phase.kind === "coming" && bus.phase.daysAway > 1)) {
     const short = bus.view.lines.filter((line) => line.held < line.need);
     if (short.length > 0) {
       const when = bus.phase.kind === "due" ? "this morning" : "tomorrow morning";
-      cues.push(cue("bus-soon", `The supply bus comes ${when} for ${listOf(bus.view.lines.map((line) => machineItemLabel(line.item, line.need)))}. The barn is short.`));
+      cues.push(cue("bus-soon", `The town truck comes ${when} for ${listOf(bus.view.lines.map((line) => machineItemLabel(line.item, line.need)))}. The barn is short.`));
     }
   }
 

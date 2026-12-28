@@ -40,6 +40,12 @@ describe("roomCentreY", () => {
     expect(topOnScreen(340, 300, 352)).toBe(-52);
   });
 
+  it("brings the front wall clear of the bar while arranging, and the back wall clear of the buttons", () => {
+    const bottomOnScreen = (y: number) => 288 - roomCentreY(y, 390, 288, 52, 84) + 195;
+    expect(bottomOnScreen(264)).toBe(390 - 84);
+    expect(195 - roomCentreY(40, 390, 288, 52, 84)).toBe(52);
+  });
+
   it("centres a room with space to spare", () => {
     expect(topOnScreen(20, 600, 352)).toBe(124);
   });

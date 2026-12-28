@@ -37,12 +37,16 @@ export function clampCentre(centre: Point, viewW: number, viewH: number, mapW: n
 /** How much of the top of the screen the clock, energy and Gold buttons cover, in CSS pixels. */
 export const HUD_TOP_CSS = 52;
 
+/** The same for the bar along the bottom while a room is being arranged. */
+export const ARRANGE_BAR_CSS = 84;
+
 /** The view's middle in a room, kept low enough that the back wall's stations stay clear of the buttons (`hud`, in map
- *  pixels). A room is short enough to fill a phone, so its top row would otherwise sit right under them. */
-export function roomCentreY(y: number, viewH: number, mapH: number, hud: number): number {
-  if (viewH >= mapH + 2 * hud) return mapH / 2;
+ *  pixels). A room is short enough to fill a phone, so its top row would otherwise sit right under them. `foot` is what
+ *  covers the bottom, and the front wall comes clear of it as the farmer walks down. */
+export function roomCentreY(y: number, viewH: number, mapH: number, hud: number, foot = 0): number {
+  if (viewH >= mapH + 2 * Math.max(hud, foot)) return mapH / 2;
   const top = viewH / 2 - hud;
-  return Math.min(Math.max(y, top), Math.max(top, mapH - viewH / 2));
+  return Math.min(Math.max(y, top), Math.max(top, mapH + foot - viewH / 2));
 }
 
 export function ease(from: number, to: number, rate: number, deltaMs: number): number {

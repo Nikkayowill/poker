@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AIM_WINDOW_MS, BOLT_MS, SETTLE_MS, STARTLE_MS, arrowsProblem, breathAt, breathMsFor, dropAt, driftFor, flightMsFor, heartFor, markFor, quarryAt, quarryBeats, rangeFor,
+  AIM_REACH, AIM_WINDOW_MS, BOLT_MS, SETTLE_MS, STARTLE_MS, arrowsProblem, breathAt, breathMsFor, dropAt, driftFor, flightMsFor, heartFor, markFor, quarryAt, quarryBeats, rangeFor,
   resolveArrow, resolveArrows, shakeAt, swayAt, windFor, type Arrow, type ShotParams,
 } from "./hunt-shot";
 import { huntScore } from "./hunt-words";
@@ -148,6 +148,11 @@ describe("what the server will take", () => {
     expect(arrowsProblem(p, [good])).toBeNull();
     expect(arrowsProblem(p, [{ ...good, pressMs: good.releaseMs }])).toBeNull();
     expect(arrowsProblem(p, [good, { ...good, pressMs: good.releaseMs + BOLT_MS, releaseMs: good.releaseMs + BOLT_MS }])).toBeNull();
+  });
+
+  it("takes a miss from as far off as the crosshair goes", () => {
+    expect(arrowsProblem(p, [{ ...good, x: -AIM_REACH, y: AIM_REACH }])).toBeNull();
+    expect(arrowsProblem(p, [{ ...good, x: AIM_REACH + 1 }])).not.toBeNull();
   });
 
   it("refuses none, too many, overlapping, instant, late and impossible ones", () => {

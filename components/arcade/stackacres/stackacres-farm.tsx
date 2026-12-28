@@ -3930,7 +3930,7 @@ function StackAcresFarmScreen({
           {huntGuide && (
             <section className="sa-field-guide" aria-label="Hunting guide">
               <strong>On the trail</strong>
-              <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then take aim.</span>
+              <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then raise the rifle when you like.</span>
               <span>Big game needs a tag. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) > 0 ? "you could find anything" : "you'll be after small game"}.</span>
               <label>
                 <input type="checkbox" checked={huntAssist} onChange={(event) => chooseHuntAssist(event.target.checked)} />

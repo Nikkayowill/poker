@@ -14,6 +14,7 @@ import type { Point } from "@/lib/stackacres-td/movement";
 // bundle: both are loaded at runtime by the effect below.
 import type * as PhaserNS from "phaser";
 import type { HuntAimScene } from "./hunt-aim-scene";
+import { HUNT_MIN_STALK_MS } from "@/lib/stackacres/hunt-shot";
 import type { CastOut, HuntRequest, StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
@@ -122,6 +123,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   /** The hunt going on, and the close-up of its shot once he has settled to aim. */
   const huntRef = useRef<HuntRequest | null>(null);
   const aimRef = useRef<HuntAimScene | null>(null);
+  /** When the trail was found, by this page's clock. */
+  const huntFrom = useRef(0);
   const [aiming, setAiming] = useState(false);
   /** The world has the farmer (a cast), so the stick and the Use key stand down. A stalk does not set this: it is
    *  walked with the stick, and the Use key settles him to aim. `aiming` puts them away for the shot itself. */
@@ -185,6 +188,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         dpr: canvasDpr(),
         reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         practice: request.practice ?? false,
+        holdMs: request.practice ? 0 : Math.max(0, HUNT_MIN_STALK_MS - (performance.now() - huntFrom.current)),
       },
       {
         onCue: (cue, miss) => request.onCue?.(cue, miss),
@@ -401,6 +405,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       cancelled = true;
       observer?.disconnect();
       sceneRef.current = null;
+      // Turning a phone upright takes the farm down. The hunt has to end with it, or the shell waits on it for good.
+      huntRef.current?.onLost?.("left");
+      huntRef.current?.onClosed?.();
       huntRef.current = null;
       aimRef.current = null;
       gameRef.current = null;
@@ -518,6 +525,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         }
         endHunt("left");
         huntRef.current = request;
+        huntFrom.current = performance.now();
         setHunting(true);
         if (request.practice) {
           void openShot({ antlers: true, young: false, stalk: 60 });

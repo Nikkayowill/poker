@@ -613,7 +613,7 @@ import {
   rollTrail,
   type ShotQuality,
 } from "@/lib/stackacres/hunting";
-import { arrowsProblem, resolveArrows, type Arrow, type ShotParams } from "@/lib/stackacres/hunt-shot";
+import { HUNT_MIN_STALK_MS, arrowsProblem, resolveArrows, type Arrow, type ShotParams } from "@/lib/stackacres/hunt-shot";
 import { FOUL_WORDS, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
 import {
   HUNTING_TAG_PRICE,
@@ -3847,7 +3847,6 @@ const HUNT_SPOOKED_QUIET_MS = 60_000;
 /** After a young one or a wounding hit. */
 const HUNT_FOUL_QUIET_MS = 5 * 60_000;
 const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
-const HUNT_MIN_STALK_MS = 2_000;
 
 const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
 

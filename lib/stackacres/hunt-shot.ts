@@ -384,8 +384,10 @@ export interface ShotResult {
 }
 
 const SECOND_ARROW_COST = 20;
-/** The clearing is this wide and tall, so an aim outside it is not one a finger made. */
-const AIM_REACH = 340;
+/** The clearing is this wide and tall, so the crosshair stops here and an aim past it is refused. */
+export const AIM_REACH = 340;
+/** A shot on a hunt begun less than this long ago is refused, so the trigger waits it out. */
+export const HUNT_MIN_STALK_MS = 2_000;
 
 /** Why these shots are not ones a pair of hands fired, or null. */
 export function arrowsProblem(p: ShotParams, arrows: readonly Arrow[]): string | null {

@@ -32,6 +32,22 @@ describe("the drawings a bullet is tested against", () => {
     expect(partAt(kind, heartOf(kind).x, heartOf(kind).y)).toBe("heart");
   });
 
+  it.each(KINDS)("keeps the %s's whole chest on the drawing, not only its middle", (kind) => {
+    for (const frame of FRAMES) {
+      for (const organ of [heartOf(kind), lungsOf(kind)]) {
+        let inside = 0;
+        let drawn = 0;
+        for (let x = organ.x - organ.rx; x <= organ.x + organ.rx; x += 0.5)
+          for (let y = organ.y - organ.ry; y <= organ.y + organ.ry; y += 0.5) {
+            if (Math.hypot((x - organ.x) / organ.rx, (y - organ.y) / organ.ry) > 1) continue;
+            inside += 1;
+            if (solid(kind, frame, x, y)) drawn += 1;
+          }
+        expect(drawn / inside, frame).toBeGreaterThan(0.9);
+      }
+    }
+  });
+
   it.each(KINDS)("can be hit in the %s's gut, leg and head as well", (kind) => {
     const parts = partsOf(kind, "graze0");
     for (const part of ["heart", "lungs", "gut", "leg", "head"] as const) expect(parts, part).toContain(part);

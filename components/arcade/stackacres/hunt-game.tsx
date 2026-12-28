@@ -86,6 +86,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
   const play = (hunt: { species: QuarrySpecies; weapon: HuntingWeapon; level: number; seed: number; assist: boolean; attemptId: string | null }) => {
     const { attemptId, ...rest } = hunt;
     const free = attemptId === null;
+    let fired = false;
     setVerdict(null);
     setPractising(free);
     setStage("stalk");
@@ -104,6 +105,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
         else stalkSound(sound);
       },
       onShot: ({ stalk, young, antlers, arrows, result }) => {
+        fired = true;
         // Told only once it has been seen.
         window.setTimeout(() => {
           count.current += 1;
@@ -114,7 +116,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
         if (attemptId !== null) void act({ action: "take-shot", attemptId, stalk, young, antlers, arrows });
       },
       onLost: (why) => {
-        if (free) return;
+        if (free || fired) return;
         void act({ action: "abandon-hunt" });
         toast(LOST[why]);
       },

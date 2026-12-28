@@ -1,5 +1,6 @@
 import * as Phaser from "phaser";
 import {
+  AIM_REACH,
   AIM_WINDOW_MS,
   BOLT_MS,
   MAX_ARROWS,
@@ -52,6 +53,8 @@ export interface HuntAimOptions extends ShotParams {
   reducedMotion: boolean;
   /** A practice round marks the heart. */
   practice: boolean;
+  /** The first shot can't go before this, on a hunt only just begun. */
+  holdMs?: number;
 }
 
 export interface HuntAimCallbacks {
@@ -594,13 +597,13 @@ export class HuntAimScene extends Phaser.Scene {
   }
 
   private setAim(x: number, y: number): void {
-    const reach = (this.scale.width * 0.46) / this.unit;
+    const reach = Math.min(AIM_REACH, (this.scale.width * 0.46) / this.unit);
     this.aim.x = Math.max(-reach, Math.min(reach, x));
-    this.aim.y = Math.max(-14, Math.min((this.groundY * 0.75) / this.unit, y));
+    this.aim.y = Math.max(-14, Math.min(AIM_REACH, (this.groundY * 0.75) / this.unit, y));
   }
 
   private canFire(): boolean {
-    return this.phase === "live" && this.scoped && this.eye > 0.9 && this.clock >= this.readyAt && this.arrows.length < MAX_ARROWS;
+    return this.phase === "live" && this.scoped && this.eye > 0.9 && this.clock >= Math.max(this.readyAt, this.options.holdMs ?? 0) && this.arrows.length < MAX_ARROWS;
   }
 
   private fire(): void {

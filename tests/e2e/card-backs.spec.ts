@@ -17,7 +17,7 @@ test("every seat deals from its own deck", async ({ browser }) => {
     await expect(page.locator(".own-cards .dealt-card-shell")).toHaveCount(2, { timeout: 90_000 });
     await expect(page.locator(".seat-cards").first()).toBeVisible();
 
-    const seats = await page.evaluate(() =>
+    const readSeats = () => page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>(".player-seat")].map((seat) => ({
         isMine: seat.classList.contains("seat-mine"),
         backs: [...seat.querySelectorAll<HTMLElement>(".card-back")].map((back) => {
@@ -30,13 +30,26 @@ test("every seat deals from its own deck", async ({ browser }) => {
       })),
     );
 
+    // A bot that has folded, or is waiting for the next hand, shows no card backs. Read a moment when at least
+    // three hold theirs; if fewer do, fold, because the hand only ends once our turn is over.
+    const fold = page.getByRole("button", { name: "Fold" });
+    let seats = await readSeats();
+    await expect
+      .poll(async () => {
+        seats = await readSeats();
+        const holding = seats.filter((seat) => !seat.isMine && seat.backs.length === 2).length;
+        if (holding < 3 && await fold.isEnabled({ timeout: 0 }).catch(() => false)) await fold.click();
+        return holding;
+      }, { timeout: 90_000, intervals: [250] })
+      .toBeGreaterThanOrEqual(3);
+
     expect(seats).toHaveLength(6);
 
     const mine = seats.filter((seat) => seat.isMine);
     expect(mine).toHaveLength(1);
     expect(mine[0].backs).toHaveLength(0);
 
-    const opponents = seats.filter((seat) => !seat.isMine);
+    const opponents = seats.filter((seat) => !seat.isMine && seat.backs.length > 0);
     for (const seat of opponents) {
       expect(seat.backs).toHaveLength(2);
       for (const back of seat.backs) {

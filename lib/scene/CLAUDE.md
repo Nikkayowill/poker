@@ -19,7 +19,7 @@ See also `lib/scene/chips/CLAUDE.md` for the chip system specifically.
   tag if it's ever wanted back, not from this tree. `lib/scene/table-shape.ts` moved here from
   `lib/game3d/` in that pass -- it's genuine shared stadium-outline math the racetrack's own
   `table-anchors.ts` depends on, not a 3D leftover, despite reading like one from its own comments.
-- The pot sits 0.55 of the felt's depth away from the viewer, never at centre (a centred pot stacks
+- The pot sits 0.74 of the felt's depth away from the viewer, never at centre (a centred pot stacks
   under the community cards).
 - Standing street bets rest at the bettor's own seat and sweep to centre only when the street turns;
   the centre pile always renders `pot − Σ streetBet` so felt chips match the HUD number

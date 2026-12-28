@@ -1,5 +1,6 @@
 import "server-only";
 import { checkAchievements } from "./achievement-store";
+import { afterResponse } from "./after-response";
 import { checkAvatarUnlocks } from "./avatar-unlocks";
 import { archiveCompletedHand } from "./hand-archive-store";
 import { applyMissionEvent } from "./mission-store";
@@ -7,6 +8,12 @@ import { ensureProfile } from "./profile-store";
 import { awardWager } from "./progression-store";
 import { recordHandStats } from "./stats-store";
 import type { GameState } from "@/lib/game/types";
+
+/** Stats, history, achievements and missions for a finished hand. Copied first: dealing the next hand changes `state`. */
+export function recordHandAfterResponse(state: GameState): void {
+  const finished = structuredClone(state);
+  afterResponse("hand_completed", () => onHandCompleted(finished));
+}
 
 export async function onHandCompleted(state: GameState): Promise<void> {
   const failures: unknown[] = [];
@@ -45,7 +52,7 @@ export async function onHandCompleted(state: GameState): Promise<void> {
       if (seat.committed <= 0) return;
       const profile = await ensureProfile(seat.ownerToken);
       await awardWager(profile.id, seat.committed);
-      void applyMissionEvent(profile.id, { kind: "poker_hand_played", multiplayer });
+      await applyMissionEvent(profile.id, { kind: "poker_hand_played", multiplayer });
     }));
   } catch (error) {
     failures.push(error);

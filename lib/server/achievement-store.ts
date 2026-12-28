@@ -254,13 +254,15 @@ async function grantOne(profileId: string, definition: AchievementDefinition, no
     if (definition.rewardGold > 0) await creditGoldByProfile(profileId, definition.rewardGold);
     memoryGrants.set(key, now.toISOString());
   } else {
-    const { error } = await supabase.rpc("grant_achievement_reward", {
+    const { data, error } = await supabase.rpc("grant_achievement_reward", {
       p_profile_id: profileId,
       p_achievement_code: definition.code,
       p_gold_amount: definition.rewardGold,
       p_cosmetic_id: definition.rewardCosmeticId,
-    });
+    }).single<{ granted: boolean }>();
     if (error) throw new Error(`Could not grant achievement reward: ${error.message}`);
+    // Two events at once can both get here. Only the one that paid announces it.
+    if (!data.granted) return;
   }
 
   await createNotification(profileId, "achievement_unlocked", {

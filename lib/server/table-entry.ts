@@ -1,5 +1,6 @@
 import "server-only";
 import { NextRequest, NextResponse } from "next/server";
+import { afterResponse } from "./after-response";
 import { ensureProfile, isBanned, recordSeenIp, updateProfile } from "./profile-store";
 import { getClientIp } from "./rate-limit";
 import { readOrCreateSessionToken, withRequestSessionCookie } from "./session";
@@ -25,6 +26,7 @@ export async function resolvePlayerForTableEntry(
       token,
     );
   }
-  void recordSeenIp(token, getClientIp(request)).catch(() => {});
+  const ip = getClientIp(request);
+  afterResponse("seen_ip", () => recordSeenIp(token, ip));
   return { token, profile };
 }

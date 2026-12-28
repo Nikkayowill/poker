@@ -452,6 +452,24 @@ export async function removeFriend(profileId: string, otherId: string): Promise<
   return (data ?? []).length > 0;
 }
 
+/** Closes any open request between two players, whichever of them sent it. */
+async function settlePendingRequests(x: string, y: string, status: "accepted" | "cancelled"): Promise<void> {
+  const respondedAt = new Date().toISOString();
+  const supabase = adminClient();
+  if (!supabase) {
+    const request = memoryPendingBetween(x, y);
+    if (request) Object.assign(request, { status, respondedAt });
+    return;
+  }
+
+  const { error } = await supabase
+    .from("friend_requests")
+    .update({ status, responded_at: respondedAt })
+    .eq("status", "pending")
+    .or(`and(requester_id.eq.${x},addressee_id.eq.${y}),and(requester_id.eq.${y},addressee_id.eq.${x})`);
+  if (error) throw new Error(`Could not clear pending requests: ${error.message}`);
+}
+
 export async function blockProfile(blockerId: string, blockedId: string): Promise<boolean> {
   const blocker = blockerId.toLowerCase();
   const blocked = blockedId.toLowerCase();
@@ -462,13 +480,7 @@ export async function blockProfile(blockerId: string, blockedId: string): Promis
     memoryDb.blocks.add(`${blocker}:${blocked}`);
     const [a, b] = canonicalPair(blocker, blocked);
     memoryDb.friendships.delete(`${a}:${b}`);
-    for (const request of memoryDb.requests.values()) {
-      if (request.status !== "pending") continue;
-      const pair = new Set([request.requesterId, request.addresseeId]);
-      if (!pair.has(blocker) || !pair.has(blocked)) continue;
-      request.status = "cancelled";
-      request.respondedAt = new Date().toISOString();
-    }
+    await settlePendingRequests(blocker, blocked, "cancelled");
     return true;
   }
 
@@ -479,17 +491,7 @@ export async function blockProfile(blockerId: string, blockedId: string): Promis
 
   await removeFriend(blocker, blocked);
 
-  const { error: requestError } = await supabase
-    .from("friend_requests")
-    .update({ status: "cancelled", responded_at: new Date().toISOString() })
-    .eq("status", "pending")
-    .or(
-      `and(requester_id.eq.${blocker},addressee_id.eq.${blocked}),`
-      + `and(requester_id.eq.${blocked},addressee_id.eq.${blocker})`,
-    );
-  if (requestError) {
-    throw new Error(`Could not clear pending requests: ${requestError.message}`);
-  }
+  await settlePendingRequests(blocker, blocked, "cancelled");
   return true;
 }
 
@@ -605,6 +607,7 @@ export async function redeemFriendInviteCode(
     const [a, b] = canonicalPair(me, owner);
     if (memoryDb.friendships.has(`${a}:${b}`)) return { status: "already_friends", profileId: owner };
     memoryDb.friendships.set(`${a}:${b}`, { profileA: a, profileB: b, createdAt: new Date().toISOString() });
+    await settlePendingRequests(me, owner, "accepted");
     const myName = (await getPublicProfilesByIds([me])).get(me)?.displayName ?? "Someone";
     await createNotification(owner, "friend_request_accepted", { fromProfileId: me, fromDisplayName: myName });
     return { status: "friended", profileId: owner };
@@ -629,6 +632,7 @@ export async function redeemFriendInviteCode(
   if (insertError && insertError.code !== UNIQUE_VIOLATION) {
     throw new Error(`Could not add that friend: ${insertError.message}`);
   }
+  await settlePendingRequests(me, owner, "accepted");
   const myName = (await getPublicProfilesByIds([me])).get(me)?.displayName ?? "Someone";
   await createNotification(owner, "friend_request_accepted", { fromProfileId: me, fromDisplayName: myName });
   return { status: "friended", profileId: owner };

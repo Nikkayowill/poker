@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type Stripe from "stripe";
 import { buildCheckoutSession } from "./stripe";
 
@@ -48,5 +48,35 @@ describe("buildCheckoutSession", () => {
         metadata: {},
       }),
     ).rejects.toThrow("Stripe did not return a checkout URL.");
+  });
+});
+
+describe("enforceGoldBillingRestriction", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.doUnmock("stripe");
+    vi.resetModules();
+  });
+
+  it("refunds a Washington buyer under one key, however many times it runs", async () => {
+    const create = vi.fn(async () => ({}));
+    vi.resetModules();
+    vi.doMock("stripe", () => ({ default: class { refunds = { create }; } }));
+    vi.stubEnv("STRIPE_SECRET_KEY", "sk_live_fake");
+    const { enforceGoldBillingRestriction } = await import("./stripe");
+    const session = {
+      id: "cs_live_1",
+      payment_intent: "pi_1",
+      customer_details: { address: { country: "US", state: "WA" } },
+    } as Stripe.Checkout.Session;
+
+    expect(await enforceGoldBillingRestriction(session, "live")).toBe(true);
+    expect(await enforceGoldBillingRestriction(session, "live")).toBe(true);
+
+    const refund = [
+      { payment_intent: "pi_1", reason: "requested_by_customer" },
+      { idempotencyKey: "restricted-gold-refund:cs_live_1" },
+    ];
+    expect(create.mock.calls).toEqual([refund, refund]);
   });
 });

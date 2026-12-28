@@ -6,7 +6,7 @@ import { clampBuyIn } from "@/lib/game/tiers";
 import { loadGameWithTimeouts, logTurn, persistenceMode, updateStoredGame } from "@/lib/server/game-store";
 import { ensureProfile, isBanned } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { onHandCompleted } from "@/lib/server/hand-completion";
+import { recordHandAfterResponse } from "@/lib/server/hand-completion";
 import { chargeBuyIn, creditCashOut, refundBuyIn } from "@/lib/server/table-gold";
 import { settleTournamentIfDecided } from "@/lib/server/tournament-settlement";
 import { readSessionToken } from "@/lib/server/session";
@@ -128,9 +128,7 @@ export async function POST(
         if (settledProfile) profile = settledProfile;
       }
       if (!wasComplete && updated.status === "complete") {
-        void onHandCompleted(updated).catch((error) => {
-          console.error("Could not record hand stats", error);
-        });
+        recordHandAfterResponse(updated);
       }
       return NextResponse.json({
         game: toSnapshot(updated, ownerToken),

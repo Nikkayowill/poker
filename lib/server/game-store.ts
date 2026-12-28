@@ -10,7 +10,7 @@ import {
 import type { GameState, PlayerAction } from "@/lib/game/types";
 import { TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
 import { adminClient } from "./supabase-admin";
-import { onHandCompleted } from "./hand-completion";
+import { recordHandAfterResponse } from "./hand-completion";
 import { creditGoldByProfileLedgered } from "./profile-store";
 import { creditCashOut } from "./table-gold";
 import {
@@ -585,9 +585,7 @@ async function resolveTimedAdvance(state: GameState): Promise<GameState> {
     }
 
     if (wasPlaying && advanced.state.status === "complete") {
-      void onHandCompleted(advanced.state).catch((error) => {
-        console.error("Could not record hand stats", error);
-      });
+      recordHandAfterResponse(advanced.state);
     }
 
     current = advanced.state;

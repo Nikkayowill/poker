@@ -26,10 +26,6 @@ export interface CribbageSeatRow {
   joinedAt: string;
 }
 
-export class CribbageTableNotJoinable extends Error {
-  readonly name = "CribbageTableNotJoinable";
-}
-
 declare global {
   var __riverRoomCribbageTables: Map<string, StoredCribbageTable> | undefined;
   var __riverRoomCribbageSeats: Map<string, CribbageSeatRow[]> | undefined;
@@ -47,7 +43,6 @@ const store = seatedTableStore<StoredCribbageTable, CribbageSeatRow>({
   numbers: ["stake", "version", "seat"],
   capacity: CRIBBAGE_MAX_SEATS,
   alreadySeated: "You are already seated at that table.",
-  NotJoinable: CribbageTableNotJoinable,
   memory: {
     tables: (globalThis.__riverRoomCribbageTables ??= new Map()),
     players: (globalThis.__riverRoomCribbageSeats ??= new Map()),

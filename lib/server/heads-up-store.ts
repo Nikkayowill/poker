@@ -31,10 +31,6 @@ export interface HeadsUpSeatRow {
   stakeCorrelationId: string | null;
 }
 
-export class HeadsUpTableNotJoinable extends Error {
-  readonly name = "HeadsUpTableNotJoinable";
-}
-
 declare global {
   var __riverRoomHeadsUpTables: Map<string, StoredHeadsUpTable> | undefined;
   var __riverRoomHeadsUpSeats: Map<string, HeadsUpSeatRow[]> | undefined;
@@ -56,7 +52,6 @@ const store = seatedTableStore<StoredHeadsUpTable, HeadsUpSeatRow>({
   numbers: ["stake", "version", "seat"],
   capacity: 2,
   alreadySeated: "You are already seated at that table.",
-  NotJoinable: HeadsUpTableNotJoinable,
   refuseSeat: (table, playerId) =>
     table.inviteeId !== null && table.inviteeId !== playerId && table.hostId !== playerId
       ? "This table is reserved for someone else."

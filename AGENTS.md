@@ -27,7 +27,8 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
 - Rules/contracts: `lib/game/engine.ts`, `lib/game/types.ts`, `lib/game/evaluator.ts`
 - Gold flows: `lib/server/table-gold.ts` and `paid-seat.ts` (cash tables), `lib/server/daily-wager-puzzle.ts` (Word Stack and
   Connections), `lib/server/staked-entry.ts` (who may stake against players)
-- Lobby tables: `lib/server/seated-tables.ts`, shared by the heads-up, Sit & Go and cribbage stores
+- Lobby tables: `lib/server/seated-tables.ts`, shared by the heads-up, Sit & Go and cribbage stores;
+  `lib/server/seat-stake.ts` pays for the seats
 - Persistence: `lib/server/game-store.ts`, `lib/server/profile-store.ts`, `lib/server/supabase-admin.ts`
 - Auth/session: `middleware.ts`, `lib/server/session.ts`, `lib/auth/client.ts`
 - Realtime: `lib/game/table-channel.ts`, `components/poker-app.tsx`

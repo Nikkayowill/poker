@@ -32,10 +32,6 @@ export interface SitAndGoSeatRow {
   stakeCorrelationId: string | null;
 }
 
-export class SitAndGoTableNotJoinable extends Error {
-  readonly name = "SitAndGoTableNotJoinable";
-}
-
 export const SIT_AND_GO_SEATS = SEAT_COUNT;
 
 declare global {
@@ -59,7 +55,6 @@ const store = seatedTableStore<StoredSitAndGoTable, SitAndGoSeatRow>({
   numbers: ["entry_fee", "version", "prize_pool", "seat"],
   capacity: SIT_AND_GO_SEATS,
   alreadySeated: "You are already registered at that table.",
-  NotJoinable: SitAndGoTableNotJoinable,
   memory: { tables: memoryTables, players: memorySeats },
 });
 

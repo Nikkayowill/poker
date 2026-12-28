@@ -6,12 +6,18 @@ import * as cribbage from "./cribbage-table-store";
 import { createStoredGame } from "./game-store";
 import * as headsUp from "./heads-up-store";
 import { ensureProfile } from "./profile-store";
+import { TableNotJoinable } from "./seated-tables";
 import * as sitAndGo from "./sit-and-go-store";
 
 /**
  * Every function of the three seated-table stores. The in-memory and Postgres branches must agree, so run this both
  * ways after changing either: as it is, and against a local database with `npm run test:db`.
  */
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+if (url && !/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(url)) {
+  throw new Error("These tests write to the database, so they only run against one on this machine.");
+}
 
 const FAR_FUTURE = "2999-01-01T00:00:00.000Z";
 const LONG_AGO = "2000-01-01T00:00:00.000Z";
@@ -45,7 +51,6 @@ const STORES = [
     cancelEmpty: headsUp.cancelEmptyHeadsUpTable,
     activeFor: async (id: string) => [await headsUp.getActiveHeadsUpTableFor(id)].flatMap((table) => table ?? []),
     open: headsUp.getOpenHeadsUpTables,
-    NotJoinable: headsUp.HeadsUpTableNotJoinable,
   },
   {
     name: "sit and go",
@@ -58,7 +63,6 @@ const STORES = [
     cancelEmpty: sitAndGo.cancelEmptySitAndGoTable,
     activeFor: sitAndGo.getActiveSitAndGoTablesFor,
     open: sitAndGo.getOpenSitAndGoTables,
-    NotJoinable: sitAndGo.SitAndGoTableNotJoinable,
   },
   {
     name: "cribbage",
@@ -71,7 +75,6 @@ const STORES = [
     cancelEmpty: cribbage.cancelEmptyCribbageTable,
     activeFor: async (id: string) => [await cribbage.getActiveCribbageTableFor(id)].flatMap((table) => table ?? []),
     open: cribbage.getOpenCribbageTables,
-    NotJoinable: cribbage.CribbageTableNotJoinable,
   },
 ];
 
@@ -98,8 +101,8 @@ describe.each(STORES)("$name tables", (store) => {
     for (const [index, who] of seated.entries()) {
       expect(await store.claim(table.id, who)).toEqual({ seat: index, seatedCount: index + 1, hostId: everyone[0].id });
     }
-    await expect(store.claim(table.id, everyone[store.capacity])).rejects.toThrow(store.NotJoinable);
-    await expect(store.claim(randomUUID(), everyone[0])).rejects.toThrow(store.NotJoinable);
+    await expect(store.claim(table.id, everyone[store.capacity])).rejects.toThrow(TableNotJoinable);
+    await expect(store.claim(randomUUID(), everyone[0])).rejects.toThrow(TableNotJoinable);
 
     await store.leave(table.id, everyone[1].id);
     await expect(store.claim(table.id, everyone[0])).rejects.toThrow("already");
@@ -126,7 +129,7 @@ describe.each(STORES)("$name tables", (store) => {
     expect((await store.get(table.id))?.status).toBe("cancelled");
     expect(await store.activeFor(guest.id)).toEqual([]);
     expect(ids(await store.open())).not.toContain(table.id);
-    await expect(store.claim(table.id, guest)).rejects.toThrow(store.NotJoinable);
+    await expect(store.claim(table.id, guest)).rejects.toThrow(TableNotJoinable);
   });
 
   it("lets only the host cancel, and only an empty table", async () => {

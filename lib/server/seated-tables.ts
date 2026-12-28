@@ -1,5 +1,6 @@
 import "server-only";
 import { randomUUID } from "crypto";
+import { ArcadeRequestError } from "./arcade-request";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -9,6 +10,15 @@ import { adminClient } from "./supabase-admin";
  *
  * Money is never moved here. A null result means the guard failed: nothing was written, and nothing may be paid.
  */
+
+/** The table refused this player: full, started, reserved, or they are already at it. */
+export class TableNotJoinable extends ArcadeRequestError<never> {
+  readonly name = "TableNotJoinable";
+
+  constructor(message: string) {
+    super(message, 409);
+  }
+}
 
 type TableStatus = "waiting" | "active" | "completed" | "cancelled";
 
@@ -56,7 +66,6 @@ interface Config<TTable, TPlayer> {
   numbers: string[];
   capacity: number;
   alreadySeated: string;
-  NotJoinable: new (message: string) => Error;
   /** Why this player may not sit at this waiting table, beyond it being full. Must match the claim RPC. */
   refuseSeat?: (table: TTable, playerId: string) => string | null;
   memory: { tables: Map<string, TTable>; players: Map<string, TPlayer[]> };
@@ -84,7 +93,7 @@ function matches(table: object, filter: Filter): boolean {
 export function seatedTableStore<TTable extends SeatedTable, TPlayer extends SeatedPlayer>(
   config: Config<TTable, TPlayer>,
 ) {
-  const { memory, noun, NotJoinable } = config;
+  const { memory, noun } = config;
   const columns = config.columns.join(", ");
 
   function read<T>(row: Row, names: string[]): T {
@@ -222,13 +231,13 @@ export function seatedTableStore<TTable extends SeatedTable, TPlayer extends Sea
     const supabase = adminClient();
     if (!supabase) {
       const table = memory.tables.get(tableId);
-      if (!table) throw new NotJoinable("No such table.");
-      if (table.status !== "waiting") throw new NotJoinable("That table is no longer taking players.");
+      if (!table) throw new TableNotJoinable("No such table.");
+      if (table.status !== "waiting") throw new TableNotJoinable("That table is no longer taking players.");
       const refusal = config.refuseSeat?.(table, playerId);
-      if (refusal) throw new NotJoinable(refusal);
+      if (refusal) throw new TableNotJoinable(refusal);
       const players = playersInMemory(tableId);
-      if (players.some((player) => player.playerId === playerId)) throw new NotJoinable(config.alreadySeated);
-      if (players.length >= config.capacity) throw new NotJoinable("That table is full.");
+      if (players.some((player) => player.playerId === playerId)) throw new TableNotJoinable(config.alreadySeated);
+      if (players.length >= config.capacity) throw new TableNotJoinable("That table is full.");
       let seat = 0;
       while (players.some((player) => player.seat === seat)) seat += 1;
       memory.players.set(tableId, [
@@ -243,9 +252,9 @@ export function seatedTableStore<TTable extends SeatedTable, TPlayer extends Sea
       .rpc(config.rpc.claim, { p_table_id: tableId, p_player_id: playerId, ...args })
       .single();
     if (error) {
-      if (error.code === "23505") throw new NotJoinable(config.alreadySeated);
+      if (error.code === "23505") throw new TableNotJoinable(config.alreadySeated);
       // P0001 is the RPC's own refusal and P0002 its "no such table".
-      if (error.code === "P0001" || error.code === "P0002") throw new NotJoinable(error.message);
+      if (error.code === "P0001" || error.code === "P0002") throw new TableNotJoinable(error.message);
       throw new Error(`Could not join that ${noun}: ${error.message}`);
     }
     const result = data as { seat: number; seated_count: number; host_id: string };

@@ -1,6 +1,5 @@
 "use client";
 
-import type { RealtimeChannel, Session } from "@supabase/supabase-js";
 import {
   useCallback,
   useEffect,
@@ -15,43 +14,19 @@ import type { GameSnapshot, PlayerAction, PreActionType } from "@/lib/game/types
 import { applyOptimisticAction } from "@/lib/game/optimistic-action";
 import { canResubmitStaleAction } from "@/lib/game/stale-action";
 import type { StakesTier } from "@/lib/game/tiers";
-import { accountsEnabled, authClient } from "@/lib/auth/client";
-import { signOutSibling } from "@/lib/auth/site-session";
-import { oauthCallbackUrl, passwordResetCallbackUrl } from "@/lib/auth/oauth-redirect";
-import { reportOAuthStart, reportStrayAuthCode } from "@/lib/auth/oauth-diagnostics";
-import {
-  browserSupabase,
-  readRememberAuthSession,
-  setRememberAuthSession,
-} from "@/lib/supabase/browser-client";
-import {
-  classifyAdvance,
-  planAdvanceRetry,
-  planTurnClock,
-  type AdvanceOutcome,
-  type TurnClockInput,
-} from "@/lib/game/turn-clock";
-import {
-  TABLE_STATE_CHANGED,
-  parseTableStateChanged,
-  tableChannelName,
-} from "@/lib/game/table-channel";
-import type { PlayerProfile } from "@/lib/profile/types";
+
 import { dailyGoldState } from "@/lib/profile/daily-gold";
 import {
   browserSessionStorage,
   clearPendingFriendInvite,
-  clearSessionContinuity,
-  markAccountLinkAnnounced,
-  markEntryOpened,
-  SESSION_ENTRY_OPENED_KEY,
   readPendingFriendInvite,
-  shouldAnnounceAccountLink,
   writePendingFriendInvite,
 } from "@/lib/profile/session-continuity";
+import { useAccountSession } from "@/components/app/use-account-session";
+import { useTableSync } from "@/components/app/use-table-sync";
 import { useStoredPreference } from "@/components/use-stored-preference";
 import { useAppShell } from "@/components/shell/app-shell";
-import { browserPlatform, useHidePurchases } from "@/components/shell/browser-only";
+import { useHidePurchases } from "@/components/shell/browser-only";
 import { playSound, primeTableSounds } from "@/lib/audio/sound-effects";
 import { gameOnSound } from "@/lib/audio/ui-sounds";
 import {
@@ -85,7 +60,7 @@ import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { RestoreConflictModal } from "@/components/auth/restore-conflict-modal";
 import { RoomCreatedModal } from "@/components/table/room-created-modal";
 import { useLandscape, useTightLandscape, usePhoneViewport } from "@/components/use-media-query";
-import type { ConnectionState } from "@/components/table/poker-table";
+
 import { TableLoadingSplash } from "@/components/table/table-loading-splash";
 import { useTableReactions } from "@/lib/game/use-table-reactions";
 import { hasStackAcresReturn, keepStackAcresReturn, stackAcresReturnHref } from "@/lib/stackacres-return";
@@ -97,11 +72,6 @@ const PokerTable = dynamic(
 
 const NOTICE_VISIBLE_MS = 6_000;
 
-const MAX_REFRESH_RETRIES = 4;
-const REFRESH_RETRY_BASE_MS = 250;
-const REFRESH_RETRY_MAX_MS = 2_000;
-const RECONNECTING_AFTER_FAILURES = 2;
-const MAX_CATCH_UP_REFRESHES = 3;
 const TABLE_ERROR_VISIBLE_MS = 4_000;
 
 function subscribeToHistory(onChange: () => void) {
@@ -114,23 +84,20 @@ const readNoStackAcresReturn = () => false;
 const readNoTableParam = () => null;
 
 export function PokerApp() {
-  const [game, setGame] = useState<GameSnapshot | null>(null);
+  const { profile, setProfile, profileLoading, loadProfile, profileError, entryComplete } = useAppShell();
+  const { game, ingest, refresh, clearTable, wasLeft, connectionState } = useTableSync(setProfile);
+  const gameId = game?.id;
   const [optimisticGame, addOptimisticAction] = useOptimistic(game, applyOptimisticAction);
   const [, startActionTransition] = useTransition();
   const [armedPreAction, setArmedPreAction] = useState<PreActionType | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [connectionState, setConnectionState] = useState<ConnectionState>("connected");
   const [cashOutNotice, setCashOutNotice] = useState<number | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
-  const [authReady, setAuthReady] = useState(!accountsEnabled());
-  const [restoreConflict, setRestoreConflict] = useState(false);
   const tableParam = useSyncExternalStore(subscribeToHistory, readTableParam, readNoTableParam);
   const fromStackAcres = useSyncExternalStore(subscribeToHistory, readStackAcresReturn, readNoStackAcresReturn);
   const [deepLinkSettled, setDeepLinkSettled] = useState<string | null>(null);
-
-  const { profile, setProfile, profileLoading, loadProfile, profileError, entryComplete } = useAppShell();
 
   useEffect(() => {
     if (cashOutNotice === null) return;
@@ -144,10 +111,9 @@ export function PokerApp() {
     return () => window.clearTimeout(timer);
   }, [authNotice]);
 
-  const [rememberSession, setRememberSession] = useState(true);
-  const [signInPending, setSignInPending] = useState(false);
   const [navShowing, setNavShowing] = useState(false);
   const [savePromptDismissed, setSavePromptDismissed] = useState(false);
+  const showSavePromptAgain = useCallback(() => setSavePromptDismissed(false), []);
   const { soundEnabled, toggleSound, musicEnabled, toggleMenuMusic, setImmersive } = useAppShell();
   const [betStyle, setBetStyleState] = useStoredPreference<BetAnimationStyle>({
     key: BET_STYLE_STORAGE_KEY,
@@ -206,7 +172,6 @@ export function PokerApp() {
     const action = pushSubscribed ? disablePushOnThisDevice() : requestPushPermissionAndSubscribe();
     void action.then(refreshPushState);
   };
-  const gameId = game?.id;
   useEffect(() => {
     if (!error || !gameId) return;
     const timer = window.setTimeout(() => setError(null), TABLE_ERROR_VISIBLE_MS);
@@ -215,20 +180,8 @@ export function PokerApp() {
   const mySeatId = game?.seats.find((seat) => seat.isMine)?.id ?? null;
   const { reactions, sendReaction, onCooldown: reactionCooldown } =
     useTableReactions(gameId ?? null, mySeatId);
-  const gameVersionRef = useRef(game?.version ?? 0);
   const previousGameRef = useRef<GameSnapshot | null>(null);
   const wasSeatedRef = useRef(false);
-  const linkedAccountIdRef = useRef<string | null>(null);
-  const accountLinkPromiseRef = useRef<Promise<boolean> | null>(null);
-  // The table `leave()` last cleared. Requests already in flight for it still resolve afterwards, and their
-  // snapshots would put the player back at a table they left.
-  const leftGameIdRef = useRef<string | null>(null);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setRememberSession(readRememberAuthSession()), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
   const cycleBetStyle = useCallback(() => {
     setBetStyleState(nextBetStyle);
   }, [setBetStyleState]);
@@ -289,52 +242,8 @@ export function PokerApp() {
     primeTableSounds();
   }, [game]);
   useEffect(() => {
-    gameVersionRef.current = game?.version ?? 0;
-  }, [game?.version]);
-
-  useEffect(() => {
     if (game) retireFirstRunStrip();
   }, [game]);
-
-  const ingest = useCallback((data: { game: GameSnapshot; persistence: string; profile?: PlayerProfile }) => {
-    leftGameIdRef.current = null;
-    setGame((current) => (
-      current && current.id === data.game.id && current.version > data.game.version
-        ? current
-        : data.game
-    ));
-    setConnectionState("connected");
-    if (data.profile) setProfile(data.profile);
-  }, [setProfile]);
-
-  const refresh = useCallback(async (id: string, opts?: { force?: boolean }) => {
-    const response = await fetch(`/api/games/${id}`, { cache: "no-store" });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.error ?? "Could not refresh the table.");
-    if (opts?.force || data.game.id !== leftGameIdRef.current) ingest(data);
-    return data as { game: GameSnapshot; persistence: string };
-  }, [ingest]);
-
-  // Never throws. The turn clock needs the status to decide whether a retry
-  // can help, so failures come back as a value instead.
-  const advanceTable = useCallback(async (id: string): Promise<
-    | { ok: true; game: GameSnapshot; retryAfterMs: number | null }
-    | { ok: false; status: number | null }
-  > => {
-    let response: Response;
-    try {
-      response = await fetch(`/api/games/${id}/advance`, { method: "POST" });
-    } catch {
-      return { ok: false, status: null };
-    }
-    const data = (await response.json().catch(() => null)) as
-      | { game?: GameSnapshot; persistence?: string; retryAfterMs?: number | null }
-      | null;
-    if (!response.ok || !data?.game) return { ok: false, status: response.status };
-    const game = data.game;
-    if (game.id !== leftGameIdRef.current) ingest({ game, persistence: data.persistence ?? "" });
-    return { ok: true, game, retryAfterMs: typeof data.retryAfterMs === "number" ? data.retryAfterMs : null };
-  }, [ingest]);
 
   const joinByCode = useCallback(async (code: string, name?: string) => {
     const response = await fetch("/api/games/join", {
@@ -347,68 +256,6 @@ export function PokerApp() {
     ingest(data);
     window.history.replaceState({}, "", keepStackAcresReturn(`/?table=${data.game.id}`, window.location.search));
   }, [ingest]);
-
-  useEffect(() => {
-    let disposed = false;
-    let running = false;
-    let consecutiveRetries = 0;
-    let retryTimer: number | null = null;
-
-    const clearRetry = () => {
-      if (retryTimer === null) return;
-      window.clearTimeout(retryTimer);
-      retryTimer = null;
-    };
-
-    // A finished match gets no more broadcasts or deadlines, so a resume-time refresh that loses to the network
-    // coming back must retry.
-    const attempt = () => {
-      if (disposed || !gameId || running) return;
-      clearRetry();
-      running = true;
-      void refresh(gameId)
-        .then(() => { consecutiveRetries = 0; })
-        .catch(() => {
-          if (disposed) return;
-          if (!window.navigator.onLine) setConnectionState("offline");
-          else if (consecutiveRetries + 1 >= RECONNECTING_AFTER_FAILURES) setConnectionState("reconnecting");
-          if (consecutiveRetries >= MAX_REFRESH_RETRIES) {
-            consecutiveRetries = 0;
-            return;
-          }
-          const delay = Math.min(
-            REFRESH_RETRY_BASE_MS * 2 ** consecutiveRetries,
-            REFRESH_RETRY_MAX_MS,
-          );
-          consecutiveRetries += 1;
-          retryTimer = window.setTimeout(attempt, delay);
-        })
-        .finally(() => { running = false; });
-    };
-
-    const markOffline = () => setConnectionState("offline");
-    const reconnect = () => {
-      setConnectionState("reconnecting");
-      attempt();
-    };
-    const resyncOnReturn = () => {
-      if (document.hidden) return;
-      attempt();
-    };
-    window.addEventListener("offline", markOffline);
-    window.addEventListener("online", reconnect);
-    document.addEventListener("visibilitychange", resyncOnReturn);
-    window.addEventListener("focus", resyncOnReturn);
-    if (!window.navigator.onLine) markOffline();
-    return () => {
-      disposed = true;
-      clearRetry();
-      window.removeEventListener("offline", markOffline);
-      window.removeEventListener("online", reconnect);
-      document.removeEventListener("visibilitychange", resyncOnReturn);
-      window.removeEventListener("focus", resyncOnReturn);
-    };
-  }, [gameId, refresh]);
 
   useEffect(() => {
     if (!entryComplete) return;
@@ -536,198 +383,6 @@ export function PokerApp() {
     };
   }, [entryComplete, profile, profileLoading, setProfile]);
 
-  useEffect(() => {
-    // The shared client, never a fresh one: a second createClient here means
-    // a second GoTrueClient racing the first to refresh the same session.
-    const supabase = browserSupabase();
-    if (!gameId || !supabase) return;
-    let disposed = false;
-    let refreshRunning = false;
-    let refreshQueued = false;
-    let pendingVersion = gameVersionRef.current;
-    let consecutiveFailures = 0;
-    let catchUps = 0;
-    let retryTimer: number | null = null;
-    let channelDropped = false;
-
-    const clearRefreshRetry = () => {
-      if (retryTimer === null) return;
-      window.clearTimeout(retryTimer);
-      retryTimer = null;
-    };
-
-    const scheduleRefreshRetry = () => {
-      if (disposed || retryTimer !== null) return;
-      if (consecutiveFailures > MAX_REFRESH_RETRIES) {
-        consecutiveFailures = 0;
-        setConnectionState(window.navigator.onLine ? "reconnecting" : "offline");
-        return;
-      }
-      const delay = Math.min(
-        REFRESH_RETRY_BASE_MS * 2 ** Math.max(0, consecutiveFailures - 1),
-        REFRESH_RETRY_MAX_MS,
-      );
-      retryTimer = window.setTimeout(() => {
-        retryTimer = null;
-        refreshLatest();
-      }, delay);
-    };
-
-    const refreshLatest = () => {
-      if (disposed) return;
-      if (refreshRunning) {
-        refreshQueued = true;
-        return;
-      }
-      clearRefreshRetry();
-      refreshRunning = true;
-      refreshQueued = false;
-      let fetchedVersion: number | null = null;
-      void refresh(gameId)
-        .then((data) => {
-          fetchedVersion = data.game.version;
-          consecutiveFailures = 0;
-        })
-        .catch(() => {
-          consecutiveFailures += 1;
-          if (disposed) return;
-          if (!window.navigator.onLine) setConnectionState("offline");
-          else if (consecutiveFailures >= RECONNECTING_AFTER_FAILURES) setConnectionState("reconnecting");
-        })
-        .finally(() => {
-          refreshRunning = false;
-          if (disposed) return;
-          if (fetchedVersion === null) {
-            scheduleRefreshRetry();
-            return;
-          }
-          if (refreshQueued || fetchedVersion < pendingVersion) {
-            catchUps += 1;
-            if (catchUps <= MAX_CATCH_UP_REFRESHES) {
-              refreshLatest();
-              return;
-            }
-          }
-          catchUps = 0;
-          refreshQueued = false;
-          pendingVersion = Math.min(pendingVersion, fetchedVersion);
-        });
-    };
-
-    let channel: RealtimeChannel | null = supabase
-      .channel(tableChannelName(gameId))
-      .on(
-        "broadcast",
-        { event: TABLE_STATE_CHANGED },
-        (payload) => {
-          const event = parseTableStateChanged(payload.payload);
-          if (
-            !event
-            || event.version <= Math.max(pendingVersion, gameVersionRef.current)
-          ) return;
-          pendingVersion = event.version;
-          refreshLatest();
-        },
-      )
-      .subscribe((status) => {
-        // removeChannel in the cleanup below reports CLOSED after this table
-        // is already gone, and that must not flag a reconnect on the next one.
-        if (disposed) return;
-        if (status === "SUBSCRIBED") {
-          if (!channelDropped) {
-            setConnectionState("connected");
-            return;
-          }
-          channelDropped = false;
-          refreshLatest();
-          return;
-        }
-        if (
-          status === "CHANNEL_ERROR"
-          || status === "TIMED_OUT"
-          || status === "CLOSED"
-        ) {
-          channelDropped = true;
-          setConnectionState(window.navigator.onLine ? "reconnecting" : "offline");
-        }
-      });
-    return () => {
-      disposed = true;
-      clearRefreshRetry();
-      if (channel) void supabase.removeChannel(channel);
-      channel = null;
-    };
-  }, [gameId, refresh]);
-
-  const currentSeat = game?.seats.find((seat) => seat.isCurrent) ?? null;
-  const humanSeats = (game?.seats ?? [])
-    .filter((seat) => seat.isHuman)
-    .sort((a, b) => a.position - b.position);
-  const clockInput: TurnClockInput = {
-    isSeated: Boolean(game?.isSeated),
-    turnDeadlineAt: game?.turnDeadlineAt ?? null,
-    nextHandAt: game?.nextHandAt ?? null,
-    currentIsHuman: Boolean(currentSeat?.isHuman),
-    currentIsMine: Boolean(currentSeat?.isMine),
-    myHumanRank: humanSeats.findIndex((seat) => seat.isMine),
-  };
-  const {
-    isSeated, turnDeadlineAt, nextHandAt, currentIsHuman, currentIsMine, myHumanRank,
-  } = clockInput;
-
-  useEffect(() => {
-    if (!gameId) return;
-    const plan = planTurnClock(
-      { isSeated, turnDeadlineAt, nextHandAt, currentIsHuman, currentIsMine, myHumanRank },
-      Date.now(),
-    );
-    if (plan.kind === "idle") return;
-
-    const planned = { turnDeadlineAt, nextHandAt };
-    let disposed = false;
-    let timer: number | null = null;
-    let attempt = 0;
-    let networkFailures = 0;
-
-    const retry = (outcome: AdvanceOutcome) => {
-      const next = planAdvanceRetry(outcome, attempt);
-      attempt += 1;
-      if (next.kind === "retry") timer = window.setTimeout(fire, next.delayMs);
-    };
-
-    function fire() {
-      timer = null;
-      if (disposed || !gameId) return;
-      if (!window.navigator.onLine) {
-        setConnectionState("offline");
-        retry({ kind: "failed", status: null });
-        return;
-      }
-      void advanceTable(gameId).then((result) => {
-        if (disposed) return;
-        if (result.ok) {
-          networkFailures = 0;
-          retry(classifyAdvance(planned, result.game, result.retryAfterMs));
-          return;
-        }
-        if (result.status === null) {
-          networkFailures += 1;
-          if (networkFailures >= RECONNECTING_AFTER_FAILURES) {
-            setConnectionState(window.navigator.onLine ? "reconnecting" : "offline");
-          }
-        }
-        retry({ kind: "failed", status: result.status });
-      });
-    }
-
-    timer = window.setTimeout(fire, plan.delayMs);
-
-    return () => {
-      disposed = true;
-      if (timer !== null) window.clearTimeout(timer);
-    };
-  }, [advanceTable, gameId, isSeated, turnDeadlineAt, nextHandAt, currentIsHuman, currentIsMine, myHumanRank]);
-
   const quickPlay = async (name: string, tier: StakesTier, buyIn: number) => {
     setLoading(true);
     setError(null);
@@ -816,7 +471,7 @@ export function PokerApp() {
         });
         const data = await response.json();
         if (response.status === 409 && data?.stale && data?.game) {
-          if (data.game.id === leftGameIdRef.current) return;
+          if (wasLeft(data.game.id)) return;
           if (attempt === 0 && canResubmitStaleAction(base, data.game, action)) {
             expectedVersion = data.game.version;
             continue;
@@ -828,7 +483,7 @@ export function PokerApp() {
           return;
         }
         if (!response.ok) throw new Error(data.error ?? "That action was not accepted.");
-        if (data.game.id !== leftGameIdRef.current) ingest(data);
+        if (!wasLeft(data.game.id)) ingest(data);
         return;
       }
     } catch (caught) {
@@ -877,8 +532,7 @@ export function PokerApp() {
   }, [gameId, handNumber]);
 
   const leave = () => {
-    leftGameIdRef.current = game?.id ?? null;
-    setGame(null);
+    clearTable();
     setError(null);
     window.history.replaceState({}, "", keepStackAcresReturn("/", window.location.search));
   };
@@ -926,317 +580,30 @@ export function PokerApp() {
     }
   };
 
-  // The server reads Supabase's session cookie itself. For Google this repeats what the callback did;
-  // linkAuthenticatedUser is idempotent.
-  const linkAccount = useCallback(async (accountId: string) => {
-    try {
-      const response = await fetch("/api/auth/link", { method: "POST" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not save your progress.");
-      setProfile(data.profile);
-      setSavePromptDismissed(false);
-      const storage = browserSessionStorage();
-      if (shouldAnnounceAccountLink(storage, accountId)) {
-        markAccountLinkAnnounced(storage, accountId);
-        setAuthNotice(
-          data.restored
-            ? "Welcome back — your Gold, profile, and collection are ready."
-            : "Progress secured — this profile now travels with your account.",
-        );
-      }
-      return true;
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not save your progress.");
-      return false;
-    } finally {
-      setSignInPending(false);
-    }
-  }, [setProfile]);
-
-  useEffect(() => {
-    if (profileLoading) return;
-    const client = authClient();
-    if (!client) return;
-
-    let active = true;
-    const restore = async (session: Session | null) => {
-      if (!active || !session?.access_token) {
-        if (active) setAuthReady(true);
-        return;
-      }
-      const accountId = session.user.id;
-      if (linkedAccountIdRef.current === accountId) {
-        if (accountLinkPromiseRef.current) await accountLinkPromiseRef.current;
-        if (active) setAuthReady(true);
-        return;
-      }
-      linkedAccountIdRef.current = accountId;
-      const linkPromise = linkAccount(accountId);
-      accountLinkPromiseRef.current = linkPromise;
-      const linked = await linkPromise;
-      if (accountLinkPromiseRef.current === linkPromise) accountLinkPromiseRef.current = null;
-      if (!linked) linkedAccountIdRef.current = null;
-      if (active) setAuthReady(true);
-    };
-
-    // getSession resolves the already-cached cookie/browser state without
-    // changing layouts. Auth events use the same path for the OAuth return.
-    void client.auth.getSession()
-      .then(({ data }) => restore(data.session))
-      .catch(() => {
-        if (active) setAuthReady(true);
-      });
-    const { data } = client.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") {
-        linkedAccountIdRef.current = null;
-        if (active) setAuthReady(true);
-        return;
-      }
-      void restore(session);
-    });
-    return () => {
-      active = false;
-      data.subscription.unsubscribe();
-    };
-  }, [linkAccount, profileLoading]);
-
-  /**
-   * An authorization code landing here instead of /auth/callback came from a stale bundle or deployment. Report
-   * it, and say so if it cannot be redeemed.
-   */
-  useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has("code")) return;
-    if (window.location.pathname !== "/") return;
-    const client = authClient();
-    if (!client) return;
-
-    let active = true;
-    const timer = window.setTimeout(() => {
-      void client.auth.getSession().then(({ data }) => {
-        if (!active) return;
-        reportStrayAuthCode(Boolean(data.session));
-        window.history.replaceState(null, "", window.location.pathname);
-        if (!data.session) {
-          setError("That sign-in link was for a different address. Please sign in again.");
-        }
-      });
-    }, 2_000);
-
-    return () => {
-      active = false;
-      window.clearTimeout(timer);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has("authError")) return;
-    window.history.replaceState(null, "", window.location.pathname);
-    const timer = window.setTimeout(
-      () => setError("Google sign-in could not be completed. Please try again."),
-      0,
-    );
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has("resetError")) return;
-    window.history.replaceState(null, "", window.location.pathname);
-    const timer = window.setTimeout(
-      () => setError("That password reset link is invalid or has expired. Please request a new one."),
-      0,
-    );
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has("entered")) return;
-    window.history.replaceState(null, "", window.location.pathname);
-    markEntryOpened(browserSessionStorage());
-  }, []);
-
-  useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has("restoreConfirm")) return;
-    window.history.replaceState(null, "", window.location.pathname);
-    const timer = window.setTimeout(() => setRestoreConflict(true), 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  const signIn = async (): Promise<void> => {
-    // Reopen email entry without clearing guest progress. Google OAuth
-    // cannot run in an embedded WebView.
-    if (browserPlatform() !== "web") {
-      try {
-        browserSessionStorage()?.removeItem(SESSION_ENTRY_OPENED_KEY);
-        window.location.assign("/");
-      } catch {
-        setError("Could not open sign-in. Please reopen the app.");
-      }
-      return;
-    }
-    const client = authClient();
-    if (!client) return;
-    setError(null);
-    setSignInPending(true);
-    setRememberAuthSession(rememberSession);
-    try {
-      await applySessionPreference();
-      const callbackUrl = oauthCallbackUrl();
-      reportOAuthStart(callbackUrl);
-      const { error: signInError } = await client.auth.signInWithOAuth({
-        provider: "google",
-        options: {
-          redirectTo: callbackUrl,
-        },
-      });
-      if (signInError) throw signInError;
-    } catch (caught) {
-      console.error(
-        "Google OAuth sign-in failed:",
-        caught instanceof Error ? caught.message : caught,
-      );
-      setSignInPending(false);
-      setError("Could not open Google sign-in. Try again.");
-    }
-  };
-
-  const signInWithEmail = async (email: string, password: string, captchaToken?: string) => {
-    const client = authClient();
-    if (!client) return;
-    setError(null);
-    setSignInPending(true);
-    try {
-      await applySessionPreference();
-      const { error: signInError } = await client.auth.signInWithPassword({
-        email,
-        password,
-        options: { captchaToken },
-      });
-      if (signInError) throw signInError;
-    } catch (caught) {
-      setSignInPending(false);
-      setError(caught instanceof Error ? caught.message : "Could not sign in.");
-    }
-  };
-
-  const signUpWithEmail = async (email: string, password: string, captchaToken?: string) => {
-    const client = authClient();
-    if (!client) return;
-    setError(null);
-    setSignInPending(true);
-    try {
-      await applySessionPreference();
-      const { data, error: signUpError } = await client.auth.signUp({
-        email,
-        password,
-        options: { captchaToken },
-      });
-      if (signUpError) throw signUpError;
-      if (!data.session) {
-        setSignInPending(false);
-        setAuthNotice("Check your email to confirm your account, then sign in.");
-      }
-    } catch (caught) {
-      setSignInPending(false);
-      setError(caught instanceof Error ? caught.message : "Could not create your account.");
-    }
-  };
-
-  /** Never reveals whether an account exists for that email. */
-  const requestPasswordReset = async (email: string, captchaToken?: string) => {
-    const client = authClient();
-    if (!client) return;
-    try {
-      const { error: resetRequestError } = await client.auth.resetPasswordForEmail(email, {
-        redirectTo: passwordResetCallbackUrl(),
-        captchaToken,
-      });
-      if (resetRequestError) throw resetRequestError;
-    } catch (caught) {
-      console.error(
-        "Password reset request failed:",
-        caught instanceof Error ? caught.message : caught,
-      );
-      setError("Could not send a reset email right now. Please try again in a moment.");
-    }
-  };
-
-  const applySessionPreference = async () => {
-    setRememberAuthSession(rememberSession);
-    const response = await fetch("/api/auth/session-preference", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ remember: rememberSession }),
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(data?.error ?? "Could not save your sign-in preference.");
-  };
-
-  const continueWithAccount = async () => {
-    setError(null);
-    setSignInPending(true);
-    try {
-      await applySessionPreference();
-      markEntryOpened(browserSessionStorage());
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not open the lobby.");
-    } finally {
-      setSignInPending(false);
-    }
-  };
-
-  const signOut = async () => {
-    setError(null);
-    // The cookie is the credential the server trusts, so clear it along with the provider session.
-    await authClient()?.auth.signOut().catch(() => {});
-    await fetch("/api/auth/signout", { method: "POST" }).catch(() => {});
-    void signOutSibling();
-    leftGameIdRef.current = game?.id ?? null;
-    setGame(null);
-    linkedAccountIdRef.current = null;
-    setProfile(null);
-    clearSessionContinuity(browserSessionStorage());
-    setAuthNotice("Signed out — you can keep playing as a guest on this browser.");
-    await loadProfile().catch(() => {});
-  };
-
-  const continueAsGuest = async () => {
-    setError(null);
-    setSignInPending(true);
-    try {
-      await applySessionPreference();
-      markEntryOpened(browserSessionStorage());
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not open the lobby.");
-    } finally {
-      setSignInPending(false);
-    }
-  };
-
-  const confirmRestoreConflict = async () => {
-    setRestoreConflict(false);
-    setSignInPending(true);
-    try {
-      const response = await fetch("/api/auth/link", { method: "POST" });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error ?? "Could not sign in.");
-      setProfile(data.profile);
-      markEntryOpened(browserSessionStorage());
-      const storage = browserSessionStorage();
-      if (shouldAnnounceAccountLink(storage, data.profile.id)) {
-        markAccountLinkAnnounced(storage, data.profile.id);
-        setAuthNotice("Welcome back — your Gold, profile, and collection are ready.");
-      }
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not sign in.");
-    } finally {
-      setSignInPending(false);
-    }
-  };
-
-  const cancelRestoreConflict = async () => {
-    setRestoreConflict(false);
-    await authClient()?.auth.signOut().catch(() => {});
-  };
+  const {
+    authReady,
+    signInPending,
+    rememberSession,
+    setRememberSession,
+    restoreConflict,
+    signIn,
+    signInWithEmail,
+    signUpWithEmail,
+    requestPasswordReset,
+    continueWithAccount,
+    continueAsGuest,
+    signOut,
+    confirmRestoreConflict,
+    cancelRestoreConflict,
+  } = useAccountSession({
+    setError,
+    setAuthNotice,
+    setProfile,
+    loadProfile,
+    profileLoading,
+    onAccountLinked: showSavePromptAgain,
+    onSigningOut: clearTable,
+  });
 
   const dailyGold = dailyGoldState(profile, new Date());
   const hidePurchases = useHidePurchases();

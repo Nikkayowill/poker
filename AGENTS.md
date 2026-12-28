@@ -21,13 +21,14 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
 
 ## Core entry points
 
-- UI shell: `app/layout.tsx`, `app/page.tsx`, `components/poker-app.tsx`
+- UI shell: `app/layout.tsx`, `app/page.tsx`, `components/poker-app.tsx` (with `components/app/`: keeping the
+  table in sync, and account sign-in)
 - Main views: `components/lobby/lobby.tsx`, `components/table/poker-table.tsx`
 - Game HTTP: `app/api/games/route.ts`, `app/api/games/join/route.ts`, `app/api/games/[id]/{route,actions/route,advance/route}.ts`
 - Rules/contracts: `lib/game/engine.ts`, `lib/game/types.ts`, `lib/game/evaluator.ts`
 - Persistence: `lib/server/game-store.ts`, `lib/server/profile-store.ts`, `lib/server/supabase-admin.ts`
 - Auth/session: `middleware.ts`, `lib/server/session.ts`, `lib/auth/client.ts`
-- Realtime: `lib/game/table-channel.ts`, `components/poker-app.tsx`
+- Realtime: `lib/game/table-channel.ts`, `components/app/use-table-sync.ts`
 - Schema/config: `supabase/migrations/`, `supabase/config.toml`, `.env.example`
 - Styling: `app/globals.css`; numbered imports are cascade order.
 - Ops/docs: `next.config.ts`, `instrumentation*.ts`, `vercel.json`, `docs/`

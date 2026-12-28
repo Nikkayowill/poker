@@ -264,7 +264,7 @@ A public or promoted launch needs a shared edge or Redis rate limiter.
 A public or promoted launch also needs load testing before it opens registration broadly.
 
 Session identity uses real Supabase Auth.
-Supabase Auth supports email and password sign-in through `signInWithEmail` and `signUpWithEmail` in `components/poker-app.tsx`.
+Supabase Auth supports email and password sign-in through `signInWithEmail` and `signUpWithEmail` in `components/app/use-account-session.ts`.
 Supabase Auth also supports Google OAuth through `app/auth/callback/route.ts`.
 Both sign-in methods link to the same profile across devices, using `lib/server/link-account.ts`.
 A guest player still gets an HttpOnly random-cookie session.

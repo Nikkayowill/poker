@@ -1,6 +1,8 @@
 "use client";
 
 import { FISH, FISH_RARITIES, RARITY_LABEL, fishLengthLabel, fishSizeShare, rarityStars, type Bite, type FishRarity } from "@/lib/stackacres/fishing";
+import type { FishingMiss } from "@/lib/stackacres/fishing-feedback";
+import { StackAcresMuiIcon } from "./stackacres-mui-icon";
 import { derbyLine, type Derby } from "@/lib/stackacres/fishing-trips";
 import { isTrophy } from "@/lib/stackacres/fish-log";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
@@ -23,12 +25,43 @@ export function RarityStars({ rarity }: { rarity: FishRarity }) {
   );
 }
 
-export function StackAcresCatchCard({ fish, run, derby, onRecast, onDone }: {
-  fish: LandedFish;
-  run: FishingRun;
-  derby: Derby | null;
+interface CastActions {
   onRecast: () => void;
   onDone: () => void;
+}
+
+function CastButtons({ onRecast, onDone, retry }: CastActions & { retry?: boolean }) {
+  return (
+    <footer>
+      <button type="button" onClick={onDone}>Done</button>
+      <button className={retry ? "sa-fish-recast sa-fish-retry" : "sa-fish-recast"} type="button" onClick={onRecast}>
+        <RotateCw size={16} aria-hidden /> {retry ? "Try again" : "Cast again"}
+      </button>
+    </footer>
+  );
+}
+
+export function FishingMissCard({ miss, ...actions }: CastActions & { miss: FishingMiss }) {
+  return (
+    <section className="sa-catch-card sa-catch-miss" aria-label="Fishing result">
+      <div role="status">
+        <header>
+          <StackAcresMuiIcon name={miss.gear} />
+          <strong>{miss.title}</strong>
+          {miss.pulls && <small>{miss.pulls}</small>}
+        </header>
+        {miss.hint && <p>{miss.hint}</p>}
+      </div>
+      <CastButtons retry {...actions} />
+    </section>
+  );
+}
+
+export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastActions & {
+  fish: LandedFish;
+  tip: string | null;
+  run: FishingRun;
+  derby: Derby | null;
 }) {
   const def = FISH[fish.species];
   const trophy = isTrophy(fish.species, fish.length);
@@ -56,10 +89,8 @@ export function StackAcresCatchCard({ fish, run, derby, onRecast, onDone }: {
         <span>{run.catches} in a row · {run.score} total</span>
       </div>
       {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
-      <footer>
-        <button type="button" onClick={onDone}>Done</button>
-        <button className="sa-fish-recast" type="button" onClick={onRecast}><RotateCw size={16} aria-hidden /> Cast again</button>
-      </footer>
+      {tip && <p className="sa-catch-tip" role="status">{tip}</p>}
+      <CastButtons {...actions} />
     </section>
   );
 }

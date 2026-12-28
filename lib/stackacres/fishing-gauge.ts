@@ -40,6 +40,7 @@ export const START_PROGRESS = 0.34;
 
 export const GRACE_MS = 450;
 
+const NET_MIN_HOLD_MS = 120;
 const BAR_MAX_SPEED = 1.15;
 const BAR_LIFT = 4.6;
 const BAR_GRAVITY = 2.1;
@@ -123,7 +124,7 @@ interface NetFight {
   readonly remainingMs: number;
   readonly heldMs: number;
   readonly resetMs: number;
-  readonly missed: boolean;
+  readonly lastMiss: "short" | "low" | "high" | null;
 }
 
 export interface FishingGaugeState {
@@ -196,7 +197,7 @@ export function createFishingGaugeState(
     signatureRun: modifiers.legend ? "waiting" : undefined,
     barSpan,
     phase: "playing",
-    net: gear === "net" ? { needed, pulls: 0, tries: 0, remainingMs: 6000 + needed * 900, heldMs: 0, resetMs: 0, missed: false } : undefined,
+    net: gear === "net" ? { needed, pulls: 0, tries: 0, remainingMs: 6000 + needed * 900, heldMs: 0, resetMs: 0, lastMiss: null } : undefined,
     barPos: gear === "net" ? 0 : clamp(centred, 0, maxPos(barSpan)),
     barVel: 0,
     fishPos,
@@ -221,19 +222,22 @@ export function gaugeOverlap(state: FishingGaugeState): number {
 /** Hold to lift. Releasing with the fish's centre inside the rim makes one pull.
  * The net has to reopen between pulls, so repeated taps cannot scoop a fish. */
 export function netReady(state: FishingGaugeState): boolean {
-  return !!state.net && state.phase === "playing" && state.net.heldMs >= 120 && gaugeOverlap(state) >= 0.5;
+  return !!state.net && state.phase === "playing" && state.net.heldMs >= NET_MIN_HOLD_MS && gaugeOverlap(state) >= 0.5;
 }
 
 export function pullNet(state: FishingGaugeState): FishingGaugeState {
   const { net } = state;
   if (!net || state.phase !== "playing" || !net.heldMs) return state;
   const hit = netReady(state);
+  const lastMiss = hit ? null
+    : net.heldMs < NET_MIN_HOLD_MS ? "short"
+    : state.barPos > state.fishPos + FISH_MARKER_SPAN / 2 ? "high" : "low";
   const pulls = net.pulls + Number(hit);
   const landed = pulls === net.needed;
   const remainingMs = hit ? net.remainingMs : Math.max(0, net.remainingMs - 1000);
   return {
     ...state,
-    net: { ...net, pulls, tries: net.tries + 1, remainingMs, missed: !hit, resetMs: 380, heldMs: 0 },
+    net: { ...net, pulls, tries: net.tries + 1, remainingMs, lastMiss, resetMs: 380, heldMs: 0 },
     progress: pulls / net.needed,
     phase: landed ? "landed" : remainingMs ? "playing" : "escaped",
     barVel: landed ? 0 : -BAR_MAX_SPEED,

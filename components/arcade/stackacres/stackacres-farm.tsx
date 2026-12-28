@@ -147,6 +147,7 @@ import { GYM_STATIONS, drainedEnergy, workOutBlock, workOutBlockMessage, type Gy
 import { RevivalSheet } from "./RevivalSheet";
 import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, castTier, isFishingNight, rollBite, type Bite } from "@/lib/stackacres/fishing";
+import { depthTip } from "@/lib/stackacres/fishing-feedback";
 import { scoreCatch, startFishingRun } from "@/lib/stackacres/fishing-score";
 import { useFishingBook } from "./use-fishing-book";
 import { HEIRLOOM_UNLOCK, LEGENDS, LEGEND_UNLOCK, onFeedingSpot, recordOuting, recordTag, waterCount } from "@/lib/stackacres/fishing-trips";
@@ -1261,7 +1262,7 @@ function StackAcresFarmScreen({
   const angler = { book, log: fishLog, update: updateBook };
   const anglerSave = useRef("");
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());
-  const [catchCard, setCatchCard] = useState<LandedFish | null>(null);
+  const [catchCard, setCatchCard] = useState<{ fish: LandedFish; tip: string | null } | null>(null);
   /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
   const lastHarvests = useRef(new Map<string, { crit: boolean; units: StackAcresUnitSnapshot[] }>());
   /** The idempotency key of each action whose fate is unknown (a dropped connection). Pressing again reuses it, so it
@@ -3139,7 +3140,7 @@ function StackAcresFarmScreen({
                       },
                     }));
                     setFishingRun(run);
-                    setCatchCard(caught);
+                    setCatchCard({ fish: caught, tip: depthTip(cast.spot, cast.depth, cast.power) });
                     if (run.best > fishingRun.best) {
                       try {
                         localStorage.setItem(`sa-fishing-best:${anglerSave.current}`, String(run.best));
@@ -4069,7 +4070,7 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {catchCard && <StackAcresCatchCard fish={catchCard} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
+      {catchCard && <StackAcresCatchCard fish={catchCard.fish} tip={catchCard.tip} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">

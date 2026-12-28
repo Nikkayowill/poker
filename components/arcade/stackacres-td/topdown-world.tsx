@@ -4,6 +4,8 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, 
 import { serverNow } from "@/lib/stackacres/server-clock";
 import type { FishingDepth } from "@/lib/stackacres/fishing";
 import { BELT_TOOLS, WATER_TOOLS } from "@/lib/stackacres/toolbelt";
+import type { FishingMiss } from "@/lib/stackacres/fishing-feedback";
+import { FishingMissCard } from "../stackacres/stackacres-catch-card";
 import { FishingSetup } from "./fishing-setup";
 import { liveCareStreak } from "@/lib/stackacres/barn";
 import { isLivestock } from "@/lib/stackacres/catalogue";
@@ -131,12 +133,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
    *  walked with the stick, and the Use key settles him to aim. `aiming` puts them away for the shot itself. */
   const [choosingGear, setChoosingGear] = useState<CastOut | null>(null);
   const [depth, setDepth] = useState<FishingDepth>("midwater");
-  const [retry, setRetry] = useState(false);
-  useEffect(() => {
-    if (!retry) return;
-    const timer = window.setTimeout(() => setRetry(false), 5000);
-    return () => window.clearTimeout(timer);
-  }, [retry]);
+  const [retry, setRetry] = useState<FishingMiss | null>(null);
   const [castLocked, setCastLocked] = useState(false);
   const [hunting, setHunting] = useState<HuntingWeapon | null>(null);
   /** Something on the stalk is close enough for what he carries. */
@@ -307,12 +304,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onMirrorTap: () => p().onMirrorTap(),
           onTravelerTap: (traveler, at) => p().onTravelerTap(traveler, at),
           onSecretZoneTap: (zoneId, at) => p().onSecretZoneTap(zoneId, at),
-          onViewMoved: () => { setRetry(false); p().onViewMoved(); },
+          onViewMoved: () => { setRetry(null); p().onViewMoved(); },
           onPlaceEntered: (name) => {
             p().onPlaceEntered(name);
           },
           onInputLocked: setCastLocked,
-          onChoosingGear: (cast) => { setRetry(false); setChoosingGear(cast); },
+          onChoosingGear: (cast) => { setRetry(null); setChoosingGear(cast); },
           onHuntLeft: () => endHunt("left"),
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
@@ -477,7 +474,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             request.onClosed?.();
             return;
           }
-          let escaped = false;
+          let escaped: FishingMiss | null = null;
           launchFishingGauge(
             game,
             {
@@ -499,13 +496,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             },
             {
               onLanded: (_, accuracy) => request.onLanded?.(accuracy),
-              onEscaped: () => { escaped = true; request.onEscaped?.(); },
+              onEscaped: (_, miss) => { escaped = miss; request.onEscaped?.(); },
               // The water hides the whole farm, so the farm needn't be drawn under it.
               onCovered: (covered) => {
                 if (gameRef.current === game) sceneRef.current?.sys.setVisible(!covered);
               },
               onClosed: () => {
-                if (escaped) setRetry(true);
+                if (escaped && gameRef.current === game) setRetry(escaped);
                 request.onClosed?.();
               },
             },
@@ -552,10 +549,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
 
   useInputMode();
   const cancel = useCallback(() => {
+    if (retry) {
+      setRetry(null);
+      return;
+    }
     endHunt("left");
     sceneRef.current?.cancel();
     propsRef.current.onCancel();
-  }, [endHunt]);
+  }, [endHunt, retry]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
   const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
   const aimCast = useCallback((push: Point | null) => {
@@ -691,9 +692,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
       {retry && !castLocked && (
-        <button className="sa-fish-recast sa-fish-retry" type="button" onClick={() => sceneRef.current?.castAgain()}>
-          Try again
-        </button>
+        <FishingMissCard miss={retry} onDone={() => setRetry(null)} onRecast={() => sceneRef.current?.castAgain()} />
       )}
       {choosingGear && (
         <FishingSetup

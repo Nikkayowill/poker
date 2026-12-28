@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { missingLine, otherUsesOf, recipeIngredients, recipesUsing, wantedForLine } from "./recipe-uses";
+import { otherUsesOf, recipeIngredients, recipesUsing, wantedForLine, whereToGet } from "./recipe-uses";
 
 describe("wantedForLine", () => {
   it("lists every recipe when more than one wants the item", () => {
@@ -31,8 +31,12 @@ describe("recipeIngredients", () => {
       { item: "carrot", need: 2, have: 1, missing: 1 },
       { item: "onion", need: 1, have: 0, missing: 1 },
     ]);
-    expect(rows.map(missingLine)).toEqual([null, "Need 1 more Carrot", "Need 1 more Onion"]);
-    expect(missingLine(recipeIngredients("bread", {})[0])).toBe("Need 1 more Flour. Grind Wheat in the Workshop");
+  });
+
+  it("says where to get what is short, unless it is a crop", () => {
+    expect(recipeIngredients("stew", {}).map(whereToGet)).toEqual([null, null, null]);
+    expect(recipeIngredients("cake", { milk: 1 }).map(whereToGet)).toEqual(["From your hens", null, "Grind Wheat in the Workshop"]);
+    expect(whereToGet(recipeIngredients("fish_chowder", {})[0])).toBe("Fish for it");
   });
 });
 

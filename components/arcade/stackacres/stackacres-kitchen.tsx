@@ -17,7 +17,7 @@ import {
   type RecipeId,
 } from "@/lib/stackacres/recipes";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { cookableFirst, missingLine, recipeIngredients } from "@/lib/stackacres/recipe-uses";
+import { cookableFirst, recipeIngredients, whereToGet } from "@/lib/stackacres/recipe-uses";
 import { flourFor, type FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourSummary, FlourImpact } from "./flour-choices";
 import { BuildCostLines } from "./build-cost-lines";
@@ -304,14 +304,14 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
       </p>
       <ul className="sa-kitchen-ingredients">
         {ingredients.map((ingredient) => {
-          const short = missingLine(ingredient);
+          const where = whereToGet(ingredient);
           return (
-            <li key={ingredient.item} className={short ? "is-missing" : "is-ready"}>
+            <li key={ingredient.item} className={ingredient.missing > 0 ? "is-missing" : "is-ready"}>
               <StackAcresIcon name={icon(ingredient.item)} size={18} />
               <span>
                 {Math.min(ingredient.have, ingredient.need)} / {machineItemLabel(ingredient.item, ingredient.need)}
               </span>
-              {short && <span className="sa-kitchen-missing">{short}</span>}
+              {where && <span className="sa-kitchen-missing">{where}</span>}
             </li>
           );
         })}

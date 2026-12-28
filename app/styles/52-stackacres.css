@@ -395,8 +395,8 @@
    a vector painter drawn into a small DOM canvas rather than a pixel-art PNG. */
 .sa-ico {
   display: inline-block;
-  width: 24px;
-  height: 24px;
+  width: var(--sa-ico-size, 24px);
+  height: var(--sa-ico-size, 24px);
   flex: none;
 }
 
@@ -3648,9 +3648,14 @@
   color: var(--sa-leaf-rim);
 }
 
-.sa-kitchen-missing {
+.sa-kitchen-ingredients li.is-missing {
   color: var(--sa-ember-ink);
   font-weight: 700;
+}
+
+.sa-kitchen-missing {
+  color: var(--sa-ink-soft);
+  font-weight: 600;
 }
 
 .sa-kitchen-where {

@@ -587,9 +587,8 @@
 @media (max-height: 420px) and (min-width: 600px) {
   .sa-sheet.sa-workshop { width: calc(100vw - 16px); max-width: 760px; }
   .sa-workshop .sa-clear-kicker { display: none; }
-  /* The one-line welcome and "Built in the Workshop" go, so a machine's Build button shows without scrolling. */
+  /* The one-line welcome goes, so a machine's Build button shows without scrolling. */
   .sa-workshop > .sa-sheet-note { display: none; }
-  .sa-workshop-machine .sa-build-where { display: none; }
   .sa-workshop-machine .sa-build-cost { margin-top: 0; }
   .sa-workshop-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: start; }
   .sa-workshop-col > .sa-group-label { margin-top: 6px; }

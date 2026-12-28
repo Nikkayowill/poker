@@ -5013,7 +5013,7 @@ function StackAcresFarmScreen({
                       const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
                       return (
                         <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
-                          <StackAcresPixelIcon name={tool === "hoe" ? "hoe" : "water"} />
+                          <StackAcresIcon name={tool === "hoe" ? "ico-hoe" : "ico-watering-can"} size={32} />
                           <h3>{def.label}</h3>
                           <p className="sa-stock-terms">{def.blurb}</p>
                           {owned ? (

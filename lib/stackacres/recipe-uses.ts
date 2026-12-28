@@ -1,7 +1,7 @@
 /** Which recipes and other farm uses want an item, and what a recipe is still missing. */
 
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
-import { machineItemNoun, type MachineItemId } from "./machine-items";
+import type { MachineItemId } from "./machine-items";
 import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
 import {
   SHELF_FEED_ORDERS,
@@ -10,7 +10,7 @@ import {
   servingBonusWeight,
   type ServingSource,
 } from "./feeding";
-import { FISHING_BAIT_ITEM } from "./fishing";
+import { FISHING_BAIT_ITEM, isFishSpecies } from "./fishing";
 import { MACHINE_CATALOGUE } from "./machines";
 import { SOIL_ENRICH_USE_LABEL, isSoilEnrichingItem } from "./soil-enrich";
 
@@ -64,11 +64,19 @@ export function recipeIngredients(recipe: RecipeId, inventory: StackAcresInvento
   });
 }
 
-export function missingLine(ingredient: RecipeIngredient): string | null {
+const WHERE: Partial<Record<MachineItemId, string>> = {
+  flour: "Grind Wheat in the Workshop",
+  eggs: "From your hens",
+  milk: "From your cows",
+  meat: "Hunt for it",
+  prime_venison: "Prime cut of big game",
+  pelt: "Hunt for it",
+};
+
+/** Where to get what a recipe is short of, for things that are not a crop. The count beside it says how many. */
+export function whereToGet(ingredient: RecipeIngredient): string | null {
   if (ingredient.missing === 0) return null;
-  const need = `Need ${ingredient.missing} more ${machineItemNoun(ingredient.item, ingredient.missing)}`;
-  // Flour is the one ingredient that is neither grown, caught nor cooked, so say where it comes from.
-  return ingredient.item === "flour" ? `${need}. Grind Wheat in the Workshop` : need;
+  return WHERE[ingredient.item] ?? (isFishSpecies(ingredient.item) ? "Fish for it" : null);
 }
 
 /** The same dishes, with the ones every ingredient is on hand for moved to the front. */

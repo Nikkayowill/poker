@@ -145,7 +145,7 @@ export function FurnitureTray<G extends string, K extends string>({
                   )}
                 </div>
                 <button type="button" className="sa-cta" disabled={full || short > 0} onClick={() => onChoose(kind)}>
-                  {inStorage > 0 ? "Place" : full ? "No room" : short > 0 ? `Need ${short.toLocaleString()}` : "Buy"}
+                  {inStorage > 0 ? "Place" : full ? (def.max === 1 ? "You have it" : "No room") : short > 0 ? `Need ${short.toLocaleString()}` : "Buy"}
                 </button>
               </li>
             );

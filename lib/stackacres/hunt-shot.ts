@@ -365,12 +365,15 @@ export function resolveArrow(p: ShotParams, beats: readonly Beat[], arrow: Arrow
   const x = arrow.x + sway.x + driftFor(p);
   const y = arrow.y + sway.y - dropAt(p.weapon, rangeFor(p));
   const at = quarryAt(p, beats, arriveMs, startledMs);
+  // Once it leaves, even a perfectly placed shot misses. A direction would
+  // tell the player to change their aim when only an earlier shot could land.
+  if (at.act === "gone") return { x, y, arriveMs, zone: "miss", accuracy: 0, miss: "late", part: null, spot: null };
   const kind = spriteOf(p);
   const frame = frameFor(at, arriveMs);
   // Forward of the animal's middle, whichever way it faces.
   const along = (x - at.x) * at.facing;
   const landed = { x, y, arriveMs, miss: null };
-  if (at.act !== "gone" && at.act !== "startle" && solid(kind, frame, along, y)) {
+  if (at.act !== "startle" && solid(kind, frame, along, y)) {
     const part = partAt(kind, along, y, growOf(p));
     const spot = { kind, frame, x: along, y };
     if (part === "heart") return { ...landed, zone: p.assist ? "clean" : "prime", accuracy: Math.round(100 - 10 * within(heartFor(p), along, y)), part, spot };

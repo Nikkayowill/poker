@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  AIM_REACH, AIM_WINDOW_MS, BOLT_MS, DRAW_MS, SETTLE_MS, STARTLE_MS, arrowsProblem, breathAt, breathMsFor, dropAt, driftFor, flightMsFor, heartFor, markFor, quarryAt, quarryBeats, rangeFor,
+  AIM_REACH, AIM_WINDOW_MS, BOLT_MS, DRAW_MS, SECOND_CHANCE_MS, SETTLE_MS, STARTLE_MS, arrowsProblem, breathAt, breathMsFor, dropAt, driftFor, flightMsFor, heartFor, markFor, quarryAt, quarryBeats, rangeFor,
   resolveArrow, resolveArrows, shakeAt, swayAt, windFor, type Arrow, type ShotParams,
 } from "./hunt-shot";
 import { huntScore } from "./hunt-words";
@@ -40,6 +40,29 @@ describe("the animal in the shot", () => {
     expect(quarryAt(p, beats, 4_100, 4_000).act).toBe("startle");
     expect(quarryAt(p, beats, 4_000 + STARTLE_MS + 500, 4_000).act).toBe("listen");
     expect(quarryAt(p, beats, 4_000 + 14_000, 4_000).act).toBe("gone");
+  });
+
+  it.each(["bow", "rifle"] as const)("judges a late %s shot by arrival, even if released in time", (weapon) => {
+    const p = params({ weapon });
+    const last = AIM_WINDOW_MS - flightMsFor(p);
+    expect(resolveArrows(p, [perfect(p, last)]).zone).toBe("prime");
+    const late = perfect(p, last + 1);
+    expect(late.releaseMs).toBeLessThan(AIM_WINDOW_MS);
+    expect(arrowsProblem(p, [late])).toBeNull();
+    expect(resolveArrows(p, [late])).toMatchObject({ zone: "miss", miss: "late", score: 0, part: null, spot: null });
+  });
+
+  it.each(["bow", "rifle"] as const)("distinguishes a %s miss while listening from one after the animal bolts", (weapon) => {
+    const p = params({ weapon });
+    const first = { ...perfect(p, 3_000), y: 200 };
+    const startled = first.releaseMs + flightMsFor(p);
+    const leaves = startled + STARTLE_MS + SECOND_CHANCE_MS;
+    const second = perfect(p, leaves - flightMsFor(p), startled);
+    const earlier = perfect(p, second.releaseMs - 1, startled);
+    expect(arrowsProblem(p, [first, second])).toBeNull();
+    expect(resolveArrows(p, [first, second])).toMatchObject({ zone: "miss", miss: "late", score: 0, foul: null });
+    expect(resolveArrows(p, [first, { ...earlier, y: 200 }]).miss).toBe("high");
+    expect(resolveArrows(p, [first, earlier]).zone).toBe("prime");
   });
 });
 

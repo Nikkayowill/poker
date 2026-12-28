@@ -3,12 +3,13 @@
 import type { Part } from "./hunt-anatomy";
 import type { Sense } from "./hunt-band";
 
-export type Miss = "high" | "low" | "ahead" | "behind";
+export type Miss = "high" | "low" | "ahead" | "behind" | "late";
 
 /** Why a hit was the wrong thing to have done. */
 export type ShotFoul = "young" | "wounded";
 
 export const MISS_WORDS: Readonly<Record<Miss, string>> = {
+  late: "It moved off before your shot arrived.",
   high: "Over its back.",
   low: "Under it. Hold higher at range.",
   ahead: "In front of it.",

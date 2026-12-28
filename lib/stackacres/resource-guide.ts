@@ -142,7 +142,7 @@ export const GATHER_SOURCES: Readonly<Record<"fishing" | "harbour" | "hunting" |
   harbour: { label: "Fish off the pier at the City harbour", open: true },
   hunting: { label: "Hunt in the Deep Woods or choose Hunt in the Far Field", open: true },
   wood: { label: "Chop the trees on the Homestead or in the Far Field", open: true },
-  stone: { label: "Break the boulders in the wild land round the yard", open: true },
+  stone: { label: "Break the boulders in the yard, which come back, or in the wild land round it", open: true },
 };
 
 function isMachineBuildable(kind: MachineKind): boolean {

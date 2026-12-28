@@ -75,7 +75,6 @@ import {
   type StackAcresActionResult,
   type StackAcresView,
 } from "./stackacres-service";
-import { resetStoneNodeStoreForTests } from "./stone-node-store";
 import { HITS_TO_BREAK, REGROW_MS } from "@/lib/stackacres/stone-nodes";
 import { BERRY_ENERGY, FORAGE_BERRIES_PER_PICK, FORAGE_REGROW_MS } from "@/lib/stackacres/forage";
 import { planServings } from "@/lib/stackacres/feeding";
@@ -362,7 +361,6 @@ beforeEach(() => {
   __resetStackAcresRevisionsForTest();
   __resetStackAcresHuntForTest();
   __resetStackAcresLoungeForTest();
-  resetStoneNodeStoreForTests();
   vi.mocked(createStackAcresUnit).mockImplementation(REAL.createStackAcresUnit);
   vi.mocked(getStackAcresUnit).mockImplementation(REAL.getStackAcresUnit);
   vi.mocked(listStackAcresUnits).mockImplementation(REAL.listStackAcresUnits);
@@ -4096,6 +4094,18 @@ describe("mineStackAcresStoneNode", () => {
     const regrown = await mineStackAcresStoneNode(token, "stone:mine-1", later);
     expect(regrown.stoneMined).toEqual({ landed: true, broke: false, amount: 2 });
   });
+
+  it("costs energy like any other rock, and leaves everyone else's boulders standing", async () => {
+    const mine = await funded();
+    const theirs = await funded();
+    const before = (await readStackAcres(mine.token, T0)).energy.level;
+    for (let i = 0; i < HITS_TO_BREAK; i += 1) await mineStackAcresStoneNode(mine.token, "stone:mine-1", T0);
+
+    const after = await readStackAcres(mine.token, T0);
+    expect(after.energy.level).toBe(before - HITS_TO_BREAK * LAND_SWING_ENERGY);
+    expect(after.stoneNodes.find((node) => node.nodeId === "stone:mine-1")?.ready).toBe(false);
+    expect((await readStackAcres(theirs.token, T0)).stoneNodes.every((node) => node.ready)).toBe(true);
+  });
 });
 
 describe("gatherStackAcresForage", () => {
@@ -4445,11 +4455,12 @@ describe("the herd stands where the player puts it", () => {
     }
 
     function awayNight(unitId: string, square: { tx: number; ty: number }): Date {
-      for (let n = 0; n < 60; n += 1) {
+      // From the second day: an animal never goes missing on the day it was set down.
+      for (let n = 1; n < 120; n += 1) {
         const at = new Date(T0.getTime() + n * DAY);
         if (herdAway([{ id: unitId, stock: "pig", mapTx: square.tx, mapTy: square.ty }], new Set(), at.getTime()).size) return at;
       }
-      throw new Error("never away in 60 nights");
+      throw new Error("never away in 120 nights");
     }
 
     it("never shows an animal that is away as ready, and refuses to collect from it", async () => {

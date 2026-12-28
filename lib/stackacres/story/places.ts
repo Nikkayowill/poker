@@ -1,10 +1,4 @@
-/**
- * Named spots a quest can send the player to. The server trusts the client-reported id, so nothing here may pay
- * Gold.
- */
-
-import type { WorldRect } from "../world";
-import { yardRect } from "../yard";
+/** Named stops a job can ask for. The client says when one is reached, so the Farm Board's small reward is the most it may pay. */
 
 export const QUEST_PLACE_IDS = ["ray_porch"] as const;
 
@@ -14,17 +8,5 @@ export function isQuestPlaceId(value: string): value is QuestPlaceId {
   return (QUEST_PLACE_IDS as readonly string[]).includes(value);
 }
 
-interface QuestPlaceDef {
-  readonly id: QuestPlaceId;
-  readonly label: string;
-  readonly bounds: WorldRect;
-}
-
-export const QUEST_PLACES: readonly QuestPlaceDef[] = [
-  {
-    id: "ray_porch",
-    label: "Ray's Porch",
-    bounds: yardRect(80, -60, 22, 22),
-  },
-];
-
+/** Said to the player. Talking to Ray is what counts, wherever he is that hour. */
+export const QUEST_PLACE_JOBS: Readonly<Record<QuestPlaceId, string>> = { ray_porch: "Talk to Ray" };

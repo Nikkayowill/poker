@@ -167,7 +167,6 @@ import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import type { HiddenZoneId } from "@/lib/stackacres/secrets";
-import type { QuestPlaceId } from "@/lib/stackacres/story/places";
 import { isTravelerId, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackacres/world";
 import { isLivestock } from "@/lib/stackacres/catalogue";
@@ -521,7 +520,6 @@ interface TopdownCallbacks {
   onMirrorTap: () => void;
   onTravelerTap: (traveler: TravelerId, at: TapPoint) => void;
   onSecretZoneTap: (zoneId: HiddenZoneId, at: TapPoint) => void;
-  onQuestPlaceTap: (placeId: QuestPlaceId, at: TapPoint) => void;
   onViewMoved: () => void;
   onPlaceEntered: (name: string) => void;
   onInputLocked: (locked: boolean) => void;
@@ -3262,7 +3260,7 @@ export class TopdownScene extends Phaser.Scene {
       if (part) this.floatAt(this.mapToCss({ x: part.spec.x, y: part.spec.y - 16 }), kind === "stone" ? "Still re-forming" : "Still growing back", "deny");
       return false;
     }
-    if (kind !== "stone" && !this.callbacks.maySwing(at)) {
+    if (!this.callbacks.maySwing(at)) {
       this.emote("farmer", "sweat");
       return false;
     }
@@ -3606,8 +3604,6 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onMirrorTap();
       case "secret":
         return cb.onSecretZoneTap(detail as HiddenZoneId, at);
-      case "place":
-        return cb.onQuestPlaceTap(detail as QuestPlaceId, at);
       case "pen":
         return cb.onGroundTap(detail as ZoneId, at, penFeedSpot(detail as ZoneId));
     }

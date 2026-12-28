@@ -677,12 +677,13 @@ import {
   type ForageNodeState,
 } from "@/lib/stackacres/forage";
 import {
+  STONE_NODE_IDS,
+  freshStoneNodeState,
   isStoneNodeId,
   stoneNodeSnapshot,
-  type StoneNodeId,
+  swingAtStoneNode,
   type StoneNodeSnapshot,
 } from "@/lib/stackacres/stone-nodes";
-import { mineStoneNodeForProfile, readAllStoneNodes } from "./stone-node-store";
 import { sowStackAcresCrop } from "./stackacres-sow-store";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
@@ -1068,9 +1069,8 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
   // called a second time here, or every live-Supabase view() pays for a
   // real, wasted extra round trip whose result nothing reads.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, stoneNodeRows, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, recentBuses] = await Promise.all([
+  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, recentBuses] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
-    readAllStoneNodes(now),
     supabase
       ? Promise.resolve(null)
       : Promise.all([
@@ -1347,7 +1347,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
       friendshipPointsByNpc(friendship),
     ),
     woodNodes: WOOD_NODE_IDS.map((id) => woodNodeSnapshot(id, woodNodeStates[id] ?? freshWoodNodeState(), now)),
-    stoneNodes: stoneNodeRows.map((row) => stoneNodeSnapshot(row, now)),
+    stoneNodes: STONE_NODE_IDS.map((id) => stoneNodeSnapshot(id, landObstacleStates[id] ?? freshStoneNodeState(), now)),
     forageNodes: FORAGE_NODE_IDS.map((id) =>
       forageNodeSnapshot(id, forageNodeStates[id] ?? freshForageNodeState(), now),
     ),
@@ -5335,6 +5335,41 @@ function clearedObstacleIds(states: Readonly<Record<string, LandObstacleState>>)
   return new Set(Object.entries(states).filter(([, state]) => state.clearedAt !== null).map(([id]) => id));
 }
 
+/** Saves one swing at a rock, tree or scrub and answers with the goods it paid. Null when another tap got there first. */
+async function landSwing(
+  profileId: string,
+  current: Awaited<ReturnType<typeof getOrCreateStackAcresLandObstacle>>,
+  swing: NonNullable<ReturnType<typeof swingAtLandObstacle>>,
+  energy: number,
+  now: Date,
+): Promise<number | null> {
+  if (!(await moveStackAcresEnergy(profileId, -energy, now))) throw await refusal(profileId, now, TOO_TIRED_TO_CLEAR, 400);
+
+  const rest = () => moveStackAcresEnergy(profileId, energy, now).catch(() => null);
+  try {
+    if (!(await writeStackAcresLandObstacle(current, swing.nextState))) {
+      await rest();
+      return null;
+    }
+  } catch (error) {
+    const swung = async () => {
+      const after = await getOrCreateStackAcresLandObstacle(profileId, current.obstacleId);
+      return after.version === current.version + 1 && after.hitsRemaining === swing.nextState.hitsRemaining;
+    };
+    await undoUnlessSaved(error, swung, rest);
+  }
+
+  const given =
+    swing.item && swing.quantity > 0 && (await creditGoods(profileId, [{ item: swing.item, quantity: swing.quantity }])) !== null;
+  if (given) {
+    // Clearing land counts as chopping and mining for the farm board and the travellers.
+    if (swing.item === "wood") await recordStoryEvents(profileId, [{ kind: "wood-chopped", count: swing.quantity }], now);
+    if (swing.item === "stone") await recordStoryEvents(profileId, [{ kind: "stone-mined", count: swing.quantity }], now);
+  }
+  await grantSkillXp(profileId, "forestry", swingXp(swing.cleared));
+  return given ? swing.quantity : 0;
+}
+
 /** One swing. The sector opens by itself when its last obstacle comes down. */
 export async function workStackAcresLand(
   token: string,
@@ -5352,42 +5387,16 @@ export async function workStackAcresLand(
     readStackAcresAxeLevel(profile.id),
   ]);
   const swing = swingAtLandObstacle(obstacle.kind, current, now, landSwingDamage(obstacle.kind, axe), landTreeThickness(obstacle));
-  if (!swing) return { ...(await view(profile, now)), landCleared: null };
-  if (!(await moveStackAcresEnergy(profile.id, -landEnergy, now))) throw await refusal(profile.id, now, TOO_TIRED_TO_CLEAR, 400);
-
-  const rest = () => moveStackAcresEnergy(profile.id, landEnergy, now).catch(() => null);
-  try {
-    if (!(await writeStackAcresLandObstacle(current, swing.nextState))) {
-      // Another tap got there first, so the energy goes back.
-      await rest();
-      return { ...(await view(profile, now)), landCleared: null };
-    }
-  } catch (error) {
-    const swung = async () => {
-      const after = await getOrCreateStackAcresLandObstacle(profile.id, obstacle.id);
-      return after.version === current.version + 1 && after.hitsRemaining === swing.nextState.hitsRemaining;
-    };
-    await undoUnlessSaved(error, swung, rest);
-  }
-
-  const given =
-    swing.item && swing.quantity > 0 && (await creditGoods(profile.id, [{ item: swing.item, quantity: swing.quantity }])) !== null;
-  if (given) {
-    // Clearing land counts as chopping and mining for the farm board and the travellers.
-    if (swing.item === "wood") await recordStoryEvents(profile.id, [{ kind: "wood-chopped", count: swing.quantity }], now);
-    if (swing.item === "stone") await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: swing.quantity }], now);
-  }
-  const [, opened] = await Promise.all([
-    grantSkillXp(profile.id, "forestry", swingXp(swing.cleared)),
-    swing.cleared ? openIfCleared(profile.id, obstacle.ground, now) : Promise.resolve(false),
-  ]);
+  const paid = swing && (await landSwing(profile.id, current, swing, landEnergy, now));
+  if (!swing || paid === null) return { ...(await view(profile, now)), landCleared: null };
+  const opened = swing.cleared && (await openIfCleared(profile.id, obstacle.ground, now));
   return {
     ...(await view(profile, now)),
     landCleared: {
       obstacleId: obstacle.id,
       ground: obstacle.ground,
-      item: given ? swing.item : null,
-      quantity: given ? swing.quantity : 0,
+      item: paid > 0 ? swing.item : null,
+      quantity: paid,
       cleared: swing.cleared,
       sectorOpened: opened,
     },
@@ -5465,30 +5474,23 @@ export async function chopStackAcresWoodTree(
   throw await refusal(profile.id, now, ENERGY_BUSY);
 }
 
-/** Stone nodes are global, shared by every player. A lost race reads back as a swing that did not land. */
+/** One swing at a yard boulder, which grows back. */
 export async function mineStackAcresStoneNode(
   token: string,
   nodeIdInput: string,
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   if (!isStoneNodeId(nodeIdInput)) throw new StackAcresRequestError("There is nothing to mine there.", 400);
-  const nodeId: StoneNodeId = nodeIdInput;
   const profile = await ensureProfile(token);
-
-  // The Forestry XP commits with the swing, so a landed swing cannot lose it.
-  const outcome = await mineStoneNodeForProfile(profile.id, nodeId, now, { swing: SKILL_XP.swing, finishing: SKILL_XP.finishingSwing });
-  if (!outcome.landed) {
-    return {
-      ...(await view(profile, now)),
-      stoneMined: { landed: false, broke: false, amount: 0 },
-    };
-  }
-  adoptCommittedRevision(outcome.revision);
-
-  await recordStoryEvents(profile.id, [{ kind: "stone-mined", count: outcome.yield }], now);
+  const [energy, current] = await Promise.all([
+    fitnessDrain(profile.id, LAND_SWING_ENERGY),
+    getOrCreateStackAcresLandObstacle(profile.id, nodeIdInput),
+  ]);
+  const swing = swingAtStoneNode(current, now);
+  const paid = swing && (await landSwing(profile.id, current, swing, energy, now));
   return {
     ...(await view(profile, now)),
-    stoneMined: { landed: true, broke: outcome.broke, amount: outcome.yield },
+    stoneMined: { landed: paid !== null, broke: paid !== null && swing!.cleared, amount: paid ?? 0 },
   };
 }
 

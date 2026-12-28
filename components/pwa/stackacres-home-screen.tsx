@@ -19,7 +19,7 @@ import { keptInstallPrompt, onInstallPrompt, spendInstallPrompt } from "./instal
 const NUDGE_DONE_KEY = "stackacres.homeScreenNudge";
 const STAYED_KEY = "stackacres.stayedInApp";
 const NUDGE_AFTER_MS = 3 * 60 * 1000;
-const BUSY = ".driver-overlay, .profile-overlay, [aria-modal='true']";
+const BUSY = ".driver-overlay, .profile-overlay, [aria-modal='true'], .is-fishing, .is-hunting, .sa-hunt-verdict, .sa-build-bar";
 const ICONS = { more: Ellipsis, dots: EllipsisVertical, menu: Menu, share: Share, add: PlusSquare, check: Check, open: ExternalLink };
 
 function farmUrl(): string {
@@ -251,7 +251,7 @@ export function HomeScreenNudge() {
     const timer = window.setInterval(() => {
       if (document.visibilityState !== "visible") return;
       playedMs += 1000;
-      // It waits its turn: never over the farm's own tutorial spotlight or an open pop-up.
+      // It waits its turn: never over the farm's own tutorial spotlight, an open pop-up, a fish on the line or a hunt.
       if (playedMs < NUDGE_AFTER_MS || document.querySelector(BUSY)) return;
       window.clearInterval(timer);
       setShow(true);
@@ -269,7 +269,7 @@ export function HomeScreenNudge() {
       <p>Keep your farm one tap away.</p>
       <button
         type="button"
-        className="sa-a2hs-button is-primary"
+        className="sa-cta"
         onClick={() => {
           done();
           setGuideAsked(true);
@@ -277,7 +277,7 @@ export function HomeScreenNudge() {
       >
         Show me how
       </button>
-      <button type="button" className="sa-a2hs-later" onClick={done}>
+      <button type="button" className="sa-sheet-close" onClick={done}>
         Not now
       </button>
     </aside>

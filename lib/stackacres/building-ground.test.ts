@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { builtSquares, takenGround, type FarmGround, offLimitsGround } from "./building-ground";
 import { placementProblemForArea } from "./empire-buildings";
+import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "./crop-field-obstacles";
 import { farFieldObstaclePlacements } from "./far-field-obstacles";
 import type { EmpireBuilding } from "./empire-buildings";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
@@ -24,6 +25,9 @@ describe("the ground a building covers", () => {
 });
 
 describe("the ground already taken", () => {
+  const everything = new Set([...kitchenGardenWeedPlacements, ...cropFieldObstaclePlacements(), ...farFieldObstaclePlacements()].map(({ id }) => id));
+  const bare: FarmGround = { beds: [], sprinklers: [], fences: [], paths: [], dogs: [], units: [], greenhouse: null, cleared: everything };
+
   it("counts everything set down on that map, by its own tiles", () => {
     const at = (tx: number) => mapToSoilTile(tx, 5);
     const ground: FarmGround = {
@@ -34,26 +38,38 @@ describe("the ground already taken", () => {
       dogs: [{ tx: 14, ty: 5 }],
       units: [{ id: "sheep", stock: "pig", mapTx: 15, mapTy: 5 }, { id: "waiting", stock: "cattle", mapTx: null, mapTy: null }],
       greenhouse: null,
+      cleared: bare.cleared,
     };
     expect([...takenGround("homestead", ground)].sort()).toEqual(["10,5", "11,5", "12,5", "13,5", "14,5", "15,5"]);
     expect([...takenGround("empire", ground)].sort()).toEqual(["10,5", "13,5"]);
   });
+
+  it.each([
+    ["homestead", cropFieldObstaclePlacements],
+    ["empire", farFieldObstaclePlacements],
+  ] as const)("counts a tree still standing on the %s until it's cleared", (area, placements) => {
+    const tree = placements()[0];
+    const at = `${tree.tx},${tree.ty}`;
+    expect(takenGround(area, { ...bare, cleared: new Set([...everything].filter((id) => id !== tree.id)) })).toEqual(new Set([at]));
+    expect(takenGround(area, bare).size).toBe(0);
+  });
+
+  it("won't seal a tree inside a building", () => {
+    const beds = takenGround("homestead", { ...bare, cleared: new Set() });
+    const acres = offLimitsGround("homestead", new Set(["S01", "S02"]));
+    expect(placementProblemForArea("homestead", "coop", 30, 38, [], null, [], beds, acres)).toBe("bed");
+    expect(placementProblemForArea("homestead", "coop", 30, 38, [], null, [], new Set(), acres)).toBeNull();
+  });
 });
 
 describe("offLimitsGround", () => {
-  const brush = farFieldObstaclePlacements()[0];
-
-  it("keeps buildings off standing brush, and lets them on once it's cleared", () => {
-    const at = `${brush.tx},${brush.ty}`;
-    expect(offLimitsGround("empire", new Set(), new Set()).has(at)).toBe(true);
-    expect(offLimitsGround("empire", new Set([brush.id]), new Set()).has(at)).toBe(false);
-  });
-
   it("keeps buildings off wild land until its acre is bought", () => {
     const at = "26,37";
-    expect(offLimitsGround("homestead", new Set(), new Set()).has(at)).toBe(true);
-    expect(offLimitsGround("homestead", new Set(), new Set(["S01"])).has(at)).toBe(false);
-    expect(placementProblemForArea("homestead", "doghouse", 26, 37, [], null, [], new Set(), offLimitsGround("homestead", new Set(), new Set()))).toBe("unowned");
-    expect(placementProblemForArea("homestead", "doghouse", 26, 37, [], null, [], new Set(), offLimitsGround("homestead", new Set(), new Set(["S01"])))).toBeNull();
+    const none = offLimitsGround("homestead", new Set());
+    const bought = offLimitsGround("homestead", new Set(["S01"]));
+    expect(none.has(at)).toBe(true);
+    expect(bought.has(at)).toBe(false);
+    expect(placementProblemForArea("homestead", "doghouse", 26, 37, [], null, [], new Set(), none)).toBe("unowned");
+    expect(placementProblemForArea("homestead", "doghouse", 26, 37, [], null, [], new Set(), bought)).toBeNull();
   });
 });

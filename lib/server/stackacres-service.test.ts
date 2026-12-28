@@ -96,7 +96,9 @@ import {
   collectStackAcresUnit,
   feedStackAcresUnit,
   getStackAcresUnit,
+  abandonStackAcresUnit,
   listStackAcresUnits,
+  retireStackAcresUnit,
   markStackAcresDonated,
   raiseStackAcresUpkeep,
   takeStackAcresUpkeep,
@@ -1512,6 +1514,21 @@ describe("feed shipments", () => {
 
     expect(await balance(token)).toBe(1_000_000);
     expect(await readStackAcresFeed(id)).toBe(0);
+  });
+
+  it.each([
+    ["rented", stockStackAcres],
+    ["bought", buyStackAcresStock],
+  ] as const)("keeps the Bulk Shipment open once a %s sheep has gone", async (_how, get) => {
+    const { token, id } = await funded(1_000_000, { land: [] });
+    await get(token, { stock: "pig" }, T0);
+    const [sheep] = await listStackAcresUnits(id);
+    await (sheep!.permanent ? retireStackAcresUnit : abandonStackAcresUnit)(sheep!);
+    expect(await listStackAcresUnits(id)).toEqual([]);
+
+    await buyStackAcresFeed(token, { itemId: "bulk_shipment", quantity: 1 }, T0);
+
+    expect(await readStackAcresFeed(id)).toBe(STACKACRES_FEED.bulk_shipment.servings);
   });
 
   it("charges the Town Favor discount on a feed shipment too", async () => {

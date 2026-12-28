@@ -2474,6 +2474,15 @@ export async function runStackAcresHiredHand(
   };
 }
 
+/**
+ * What a first sheep or cow opens stays open once the animal is gone. The Gold has already been spent, so a failed
+ * write here is dropped: the animal itself holds the unlock until the next one is bought.
+ */
+async function keepStockUnlocks(profileId: string, stock: StackAcresStock, now: Date): Promise<void> {
+  if (!isHerdStock(stock)) return;
+  await recordStackAcresSectorCleared(profileId, stockZone(stock), now).catch(() => false);
+}
+
 /** Buys permanent stock that restarts itself after every harvest, unlike a sowing's single cycle. */
 export async function buyStackAcresStock(
   token: string,
@@ -2560,6 +2569,7 @@ export async function buyStackAcresStock(
     change: plant,
     landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
   });
+  await keepStockUnlocks(profile.id, stock, now);
 
   await spendSoilEnrichment(profile.id, soilAssignment.slot, soilAssignment.enriched);
   await waterIrrigatedCrops(profile.id, now);
@@ -2701,6 +2711,7 @@ export async function stockStackAcres(
       change: plant,
       landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
     });
+    await keepStockUnlocks(profile.id, stock, now);
   } else {
     await plant();
   }
@@ -4492,7 +4503,7 @@ export async function moveStackAcresGuardDog(
 }
 
 async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Promise<Set<string>> {
-  const [beds, sprinklers, fences, paths, dogs, units, greenhouse] = await Promise.all([
+  const [beds, sprinklers, fences, paths, dogs, units, greenhouse, obstacles] = await Promise.all([
     listStackAcresSoilTiles(profileId),
     listStackAcresSprinklers(profileId),
     listStackAcresFences(profileId),
@@ -4500,16 +4511,14 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
     listStackAcresGuardDogs(profileId),
     listStackAcresUnits(profileId),
     readStackAcresGreenhouse(profileId),
+    listStackAcresLandObstacleStates(profileId),
   ]);
-  return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse });
+  return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse, cleared: clearedObstacleIds(obstacles) });
 }
 
 async function offLimitsForFarm(profileId: string, area: BuildingArea): Promise<Set<string>> {
-  const [obstacles, acres] = await Promise.all([
-    area === "empire" ? listStackAcresLandObstacleStates(profileId) : {},
-    area === "homestead" ? listStackAcresAcres(profileId) : [],
-  ]);
-  return offLimitsGround(area, clearedObstacleIds(obstacles), new Set(acres.map((entry) => entry.id)));
+  const acres = area === "homestead" ? await listStackAcresAcres(profileId) : [];
+  return offLimitsGround(area, new Set(acres.map((entry) => entry.id)));
 }
 
 async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {

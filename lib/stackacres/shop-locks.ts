@@ -18,9 +18,9 @@ export type StackAcresQuestFlag = (typeof STACKACRES_QUEST_FLAGS)[number];
 export const STACKACRES_QUEST_LABELS: Readonly<Record<StackAcresQuestFlag, string>> = {
   crop_fields_unlocked: "Break ground in the Crop Fields",
   town_trusted: "Fill an order for the town",
-  cleared_wallow: "Buy a Sheep",
+  cleared_wallow: "Rent or buy a Sheep",
   greenhouse_raised: "Raise the Greenhouse",
-  cleared_oxfields: "Buy a Cow",
+  cleared_oxfields: "Rent or buy a Cow",
 };
 
 export interface StackAcresShopProgress {

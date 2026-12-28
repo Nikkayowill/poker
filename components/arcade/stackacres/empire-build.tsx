@@ -24,7 +24,6 @@ import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { BuildGhost } from "./world-contract";
-import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 
 type Placing =
   | { from: "buy"; area: BuildingArea; kind: EmpireBuildingKind; tx: number; ty: number }
@@ -89,7 +88,6 @@ interface EmpireBuildProps {
   act: (action: Action) => Promise<ContractActionResult>;
   farmerTile: () => Tile | null;
   ground: FarmGround;
-  landObstacles: readonly LandObstacleSnapshot[];
   ownedAcres: readonly string[];
 }
 
@@ -103,7 +101,7 @@ interface EmpireBuild {
   controls: React.ReactNode;
 }
 
-export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act, farmerTile, ground, landObstacles, ownedAcres }: EmpireBuildProps): EmpireBuild {
+export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act, farmerTile, ground, ownedAcres }: EmpireBuildProps): EmpireBuild {
   const beds = useMemo(() => takenGround(area, ground), [area, ground]);
   const [mode, setMode] = useState<Mode>({ at: "off" });
   const [pending, setPending] = useState<Pending | null>(null);
@@ -116,10 +114,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
   }
 
   const wallet: Wallet = { gold, unlimitedGold, wood: empire.wood, straw: empire.straw };
-  const offLimits = useMemo(
-    () => offLimitsGround(area, new Set(landObstacles.filter((obstacle) => obstacle.cleared).map((obstacle) => obstacle.id)), new Set(ownedAcres)),
-    [area, landObstacles, ownedAcres],
-  );
+  const offLimits = useMemo(() => offLimitsGround(area, new Set(ownedAcres)), [area, ownedAcres]);
 
   const withPending = useMemo(() => {
     let buildings = empire.buildings;

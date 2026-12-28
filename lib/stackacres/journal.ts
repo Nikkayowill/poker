@@ -8,7 +8,7 @@ import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
-import { isLivestock, isMarketLivestock, STACKACRES_CROPS, type SeedStock, stackacresStockNoun } from "./catalogue";
+import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_CROPS, type SeedStock, stackacresStockNoun } from "./catalogue";
 import { unitName } from "./barn";
 import { STRAW_SHORT, requiresBedding } from "./feeding";
 import { herdAwayLine } from "./herd-risk";
@@ -27,7 +27,6 @@ import { buildingCues, finishedRunCount, roomHasMachines } from "./building-cues
 import { FEED_SILO_DAILY_FEEDS } from "./feed-silo";
 import { seedsOpenedLine } from "./seed-unlocks";
 import type { AcrePrice } from "./acres";
-import { stackacresStockPrice } from "./market";
 import {
   STACKACRES_QUEST_FLAGS,
   STACKACRES_QUEST_LABELS,
@@ -303,9 +302,9 @@ function reachLines(flag: StackAcresQuestFlag, input: JournalInput): BuildLine[]
       return costLines(price.gold, materials, input.gold, input.inventory);
     }
     case "cleared_wallow":
-      return costLines(stackacresStockPrice("pig"), [], input.gold, input.inventory);
+      return costLines(STACKACRES_CATALOGUE.pig.seedCost, [], input.gold, input.inventory);
     case "cleared_oxfields":
-      return costLines(stackacresStockPrice("cattle"), [], input.gold, input.inventory);
+      return costLines(STACKACRES_CATALOGUE.cattle.seedCost, [], input.gold, input.inventory);
     default:
       return [];
   }

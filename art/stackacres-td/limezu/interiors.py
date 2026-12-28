@@ -1034,8 +1034,8 @@ def postoffice():
     # ---- the counter, tiles 3 to 16, with the lamp at one end and the phone at the other; the piece in front of the postman is the one to tap
     long_, short = obj("counter_long_b"), obj("counter_long_a")
     x = 3 * T
-    for piece, tag in ((long_, None), (long_, None), (short, "postoffice-counter"), (long_, None), (long_, None)):
-        rec = b.put(piece, x / T, 6, tag=tag); x += rec["im"].width
+    for piece in (long_, long_, short, long_, long_):
+        rec = b.put(piece, x / T, 6, tag="postoffice-counter"); x += rec["im"].width
     b.put(obj("desk_lamp"), 3.2, 6, block=False); b.put(obj("phone"), 15.4, 6, block=False)
     # the counter's ends are shut by tall cabinets so nobody walks round to the postman
     for tx in (1, 2, 17, 18):
@@ -1074,8 +1074,8 @@ def elevator():
     b.put(farm("Bucket_Load"), 17.5, 3)
     # ---- the counter, tiles 4 to 15, with the scale and the till on it; the piece in front of the scale is the one to tap
     x = 4 * T
-    for piece, tag in ((obj("counter_long_b"), None), (obj("counter_long_a"), "elevator-counter"), (obj("counter_long_b"), None), (obj("counter_long_a"), None)):
-        rec = b.put(piece, x / T, 6, tag=tag); x += rec["im"].width
+    for piece in (obj("counter_long_b"), obj("counter_long_a"), obj("counter_long_b"), obj("counter_long_a")):
+        rec = b.put(piece, x / T, 6, tag="elevator-counter"); x += rec["im"].width
     b.put(farm("Scale_Market_Stand"), 8.6, 6, **on); b.put(farm("Register_Market_Stand"), 11.4, 6, **on); b.put(obj("desk_lamp"), 5, 6, **on)
     for tx in (2, 3, 16, 17): b.put(farm("Crate_Brown_Empty"), tx, 6)                          # crates shut the ends
     # ---- the farmers' side: loads waiting to be weighed, a bench, a mat at the door
@@ -1109,8 +1109,8 @@ def generalstore():
     for i, x in enumerate((13, 15, 17)): b.put(g(421 + i % 4), x, 3)                       # pantry bins
     # ---- the counter with the scale and till; the middle piece is the one to tap
     x = 5 * T
-    for piece, tag in ((obj("counter_long_b"), None), (obj("counter_long_a"), "generalstore-counter"), (obj("counter_long_b"), None)):
-        rec = b.put(piece, x / T, 6, tag=tag); x += rec["im"].width
+    for piece in (obj("counter_long_b"), obj("counter_long_a"), obj("counter_long_b")):
+        rec = b.put(piece, x / T, 6, tag="generalstore-counter"); x += rec["im"].width
     b.put(farm("Scale_Market_Stand"), 8.8, 6, **on); b.put(farm("Register_Market_Stand"), 11.2, 6, **on); b.put(obj("desk_lamp"), 6, 6, **on)
     for tx in (3, 4, 15, 16): b.put(farm("Crate_Brown_Empty"), tx, 6)
     # ---- the shop floor: eggs, milk and garden goods on stands, a cart, a sign by the door
@@ -1146,7 +1146,7 @@ def salebarn():
     b.put(farm("Sack_Jute_Load_1"), 7, 11); b.put(farm("Sack_Jute_Load_2"), 8, 11); b.put(farm("Hay_Dry_Pile_Rake_Red"), 4, 10)
     b.put(farm("Bucket_1_Single"), 10, 9, block=False)
     for i, n in enumerate(("tool_a", "tool_b", "tool_c", "tool_d")): b.put(obj(n), 13 + i * 0.7, 1, **wall)
-    run(b, [obj("counter_long_a"), obj("counter_long_b")], 17, 6, tag=lambda i: "salebarn-counter" if i == 0 else None)
+    run(b, [obj("counter_long_a"), obj("counter_long_b")], 17, 6, tag="salebarn-counter")
     b.put(farm("Scale_Market_Stand"), 17.6, 6, **on); b.put(farm("Register_Market_Stand"), 20.4, 6, **on); b.put(obj("board"), 21.8, 6, **on)
     b.put(obj("chalkboard"), 19, 1, **wall)
     for x in (16.4, 23.2): b.put(farm("Crate_Brown_Empty"), x, 6)

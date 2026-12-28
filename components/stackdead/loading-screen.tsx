@@ -30,7 +30,7 @@ export function LoadingScreen() {
   const [lore] = useState(() => pick(LORE));
   return (
     <div
-      data-testid="stackstrike-loading"
+      data-testid="stackdead-loading"
       role="status"
       aria-live="polite"
       style={{

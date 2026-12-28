@@ -68,10 +68,10 @@ const SAMPLE_FILES = {
   // Synthesized by art/stackacres-td/audio/underwater.py.
   underwater: "/audio/stackacres/sfx/underwater.wav",
   "rod-swish": "/audio/stackacres/sfx/rod-swish.mp3",
-  // The hunting rifle, from StackDead's recordings (public/stackstrike/audio/CREDITS.md).
-  "rifle-shot": "/stackstrike/audio/shot-shotgun-1.wav",
-  "rifle-echo": "/stackstrike/audio/tail-shotgun.wav",
-  "rifle-bolt": "/stackstrike/audio/shotgun-rack.wav",
+  // The hunting rifle, from StackDead's recordings (public/stackdead/audio/CREDITS.md).
+  "rifle-shot": "/stackdead/audio/shot-shotgun-1.wav",
+  "rifle-echo": "/stackdead/audio/tail-shotgun.wav",
+  "rifle-bolt": "/stackdead/audio/shotgun-rack.wav",
 } as const;
 
 /** Loaded when a hunt starts, not with the farm. */

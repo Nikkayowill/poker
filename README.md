@@ -23,7 +23,7 @@ Three games share one codebase, one login and one Gold balance.
   anything about its economy or progression, read
   `docs/stackacres-direction.md`.
 - **StackDead** is a zombie survival shooter you can play solo or with friends.
-  It opens from the lobby and runs at `/stackstrike`.
+  It opens from the lobby and runs at `/stackdead`.
 
 ### Where each one lives
 
@@ -31,12 +31,10 @@ Three games share one codebase, one login and one Gold balance.
 | --- | --- | --- |
 | StackChips | `lib/game/`, `lib/pvp/`, `lib/cribbage/`, `lib/arcade/` | `components/lobby/`, `components/table/` |
 | StackAcres | `lib/stackacres/`, `app/api/stackacres/` | `components/arcade/stackacres/`, `lib/stackacres-td/` |
-| StackDead | `lib/stackstrike/` | `components/stackstrike/` |
+| StackDead | `lib/stackdead/` | `components/stackdead/` |
 
 ### Names that look wrong but aren't
 
-- **StackStrike** is StackDead's old name. The folders, the route and some
-  files still say `stackstrike`.
 - **`stackacres-td`**: "td" means top-down. That folder draws the farm map
   (camera, daylight, crops). It has nothing to do with tower defense.
 - **Homestead** is StackAcres' old name. A few database tables are still called

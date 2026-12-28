@@ -3,7 +3,7 @@ Gun foley for StackDead, made in code so there is nothing to credit. Run from th
 
     python3 scripts/stackdead-gun-foley.py
 
-It writes into public/stackstrike/audio and adds the names to manifest.json:
+It writes into public/stackdead/audio and adds the names to manifest.json:
   casing-1..3     a spent case hitting hard ground
   tail-<gun>      the shot's echo off the farm buildings and the tree line, built by running the real
                   recorded shot (take 1) through a sparse echo pattern and a soft diffuse tail, with the
@@ -18,7 +18,7 @@ import numpy as np
 from scipy.signal import butter, fftconvolve, sosfilt
 
 SR = 44100
-OUT = "public/stackstrike/audio"
+OUT = "public/stackdead/audio"
 rng = np.random.default_rng(7)
 
 

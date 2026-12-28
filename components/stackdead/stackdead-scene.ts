@@ -1,22 +1,22 @@
 import * as Phaser from "phaser";
-import { TOWN_ARENA } from "@/lib/stackstrike/town";
-import { TOWN_PROPS } from "@/lib/stackstrike/town-map";
-import { BARRELS, BARRICADE, GRENADES, PACK, PERKS, PICKUPS, REVIVE } from "@/lib/stackstrike/content";
-import { WORLD_ART } from "@/lib/stackstrike/world-art";
+import { TOWN_ARENA } from "@/lib/stackdead/town";
+import { TOWN_PROPS } from "@/lib/stackdead/town-map";
+import { BARRELS, BARRICADE, GRENADES, PACK, PERKS, PICKUPS, REVIVE } from "@/lib/stackdead/content";
+import { WORLD_ART } from "@/lib/stackdead/world-art";
 import { BossFx } from "./boss-fx";
 import { GunFx } from "./gun-fx";
 import { PlayerArms } from "./player-arms";
 import { PersonFx, type FxOptions } from "./person-fx";
-import { StackStrikeAudio } from "./stackstrike-audio";
-import type { GuestSession } from "@/lib/stackstrike/net/client";
-import type { HostSession } from "@/lib/stackstrike/net/host";
-import { blendStates } from "@/lib/stackstrike/net/interpolate";
-import { muzzleAt } from "@/lib/stackstrike/people";
-import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackstrike/aim";
-import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, StreamGate, cuesFor, drawCues, landingCues, type Cue, type CueContext } from "@/lib/stackstrike/audio";
-import { lineOfSight, resolveCircleAgainstWalls } from "@/lib/stackstrike/geometry";
-import { earnedMedals, medalById, mergeMedals } from "@/lib/stackstrike/medals";
-import { applyRun, loadProgress, recordEscape, saveProgress, type Progress, type RunResult } from "@/lib/stackstrike/progress";
+import { StackDeadAudio } from "./stackdead-audio";
+import type { GuestSession } from "@/lib/stackdead/net/client";
+import type { HostSession } from "@/lib/stackdead/net/host";
+import { blendStates } from "@/lib/stackdead/net/interpolate";
+import { muzzleAt } from "@/lib/stackdead/people";
+import { aimToward, leadPoint, newTrigger, readTrigger, shotFired, targetUnder, updateLock, type Lock, type Target } from "@/lib/stackdead/aim";
+import { Groaner, PLAYER_STRIDE, playerStep, readStrain, StepCounter, StreamGate, cuesFor, drawCues, landingCues, type Cue, type CueContext } from "@/lib/stackdead/audio";
+import { lineOfSight, resolveCircleAgainstWalls } from "@/lib/stackdead/geometry";
+import { earnedMedals, medalById, mergeMedals } from "@/lib/stackdead/medals";
+import { applyRun, loadProgress, recordEscape, saveProgress, type Progress, type RunResult } from "@/lib/stackdead/progress";
 import {
   accuracy,
   boardsAt,
@@ -38,20 +38,20 @@ import {
   STEP_SECONDS,
   step,
   type Interaction,
-} from "@/lib/stackstrike/sim";
-import type { Arena, EnemyState, LoreLog, PickupKind, PlayerInput, PlayerState, ProjectileState, PropArt, Rect, SecretRoom, SimEvent, SimState, Vec } from "@/lib/stackstrike/types";
+} from "@/lib/stackdead/sim";
+import type { Arena, EnemyState, LoreLog, PickupKind, PlayerInput, PlayerState, ProjectileState, PropArt, Rect, SecretRoom, SimEvent, SimState, Vec } from "@/lib/stackdead/types";
 import { GOLD, HOT, HUD_FONT, HUD_WEIGHT, INK, PLUM, SLIME, drawBadge, drawGlossBar, drawPanel, healthTone } from "./hud-style";
-import { holdPose } from "@/lib/stackstrike/hold";
-import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackstrike/hitfx";
-import { beamReach } from "@/lib/stackstrike/gunfx";
-import { blend, stridesCrossed } from "@/lib/stackstrike/personfx";
-import { BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunHidden, gunProjection, HEAD_ROWS, holdAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackstrike/people";
-import { stickMove } from "@/lib/stackstrike/stick";
-import { sensedEnemies } from "@/lib/stackstrike/vision";
-import { isHoundRound } from "@/lib/stackstrike/waves";
+import { holdPose } from "@/lib/stackdead/hold";
+import { bloodSpots, CORPSE_CAP, corpsePose, fallSide, hitSquash, spray } from "@/lib/stackdead/hitfx";
+import { beamReach } from "@/lib/stackdead/gunfx";
+import { blend, stridesCrossed } from "@/lib/stackdead/personfx";
+import { BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunHidden, gunProjection, HEAD_ROWS, holdAt, LOOKS, PEOPLE_SCALE, SHEETS, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackdead/people";
+import { stickMove } from "@/lib/stackdead/stick";
+import { sensedEnemies } from "@/lib/stackdead/vision";
+import { isHoundRound } from "@/lib/stackdead/waves";
 
 /**
- * The Phaser side of StackDead: reads input, runs lib/stackstrike/sim.ts at a fixed 60 Hz and draws the result.
+ * The Phaser side of StackDead: reads input, runs lib/stackdead/sim.ts at a fixed 60 Hz and draws the result.
  * No game rules in here.
  */
 
@@ -98,7 +98,7 @@ const COLORS = {
   hud: "#f4f1e8",
 };
 
-const ART = "/stackstrike/art";
+const ART = "/stackdead/art";
 const BLOOD = 0x8f1d22;
 const KILL_COLOR: Record<string, number> = { bloater: 0x9fb23a, spitter: 0x6fa83a };
 /** By rage phase. */
@@ -246,7 +246,7 @@ function drawDangerRing(fx: Phaser.GameObjects.Graphics, x: number, y: number, r
   fx.lineStyle(3, 0xff6a5a, edge + 0.4 * ready).strokeCircle(x, y, radius);
 }
 
-export class StackStrikeScene extends Phaser.Scene {
+export class StackDeadScene extends Phaser.Scene {
   private sim: SimState;
   private readonly net: NetPlay | null;
   private localPlayer = 0;
@@ -302,7 +302,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private buyBoards = new Map<string, Phaser.GameObjects.Graphics>();
   private buyGuns = new Map<string, Phaser.GameObjects.Image>();
 
-  private audio!: StackStrikeAudio;
+  private audio!: StackDeadAudio;
   private muted = false;
   private playerSteps = new StepCounter(PLAYER_STRIDE);
   private groaner = new Groaner();
@@ -386,7 +386,7 @@ export class StackStrikeScene extends Phaser.Scene {
   private medalClock = 0;
 
   constructor(private readonly options: SceneOptions) {
-    super("stackstrike");
+    super("stackdead");
     this.touch = options.touch;
     this.progress = loadProgress();
     this.net = options.net ?? null;
@@ -491,13 +491,13 @@ export class StackStrikeScene extends Phaser.Scene {
     for (const name of SHEETS) this.load.spritesheet(`sheet-${name}`, `${ART}/people/${name}.png`, { frameWidth: FRAME, frameHeight: FRAME });
     for (const id of Object.keys(GUN_ART)) this.load.image(`gun-${id}`, `${ART}/gun-${id}.png`);
     for (const piece of ["upper", "fore", "fist"]) this.load.image(`arm-${piece}`, `${ART}/arm-${piece}.png`);
-    this.load.image("face", "/stackstrike/card.png");
+    this.load.image("face", "/stackdead/card.png");
     for (const size of ["small", "mid", "big"]) for (const frame of [0, 1]) this.load.image(`flash-${size}-${frame}`, `${ART}/flash-${size}-${frame}.png`);
     for (let frame = 0; frame < 4; frame += 1) this.load.image(`flame-${frame}`, `${ART}/flame-${frame}.png`);
     for (const art of WORLD_ART) this.load.image(`world-${art}`, `${ART}/world/${art}.png`);
     for (const name of ["fence-rail", "water", "water-glint"]) this.load.image(`world-${name}`, `${ART}/world/${name}.png`);
     this.load.image("world-ground", `${ART}/world/ground.webp`);
-    StackStrikeAudio.preload(this);
+    StackDeadAudio.preload(this);
   }
 
   create(): void {
@@ -614,14 +614,14 @@ export class StackStrikeScene extends Phaser.Scene {
     this.events.once("shutdown", () => this.scale.off("resize", this.onResize, this));
     this.onResize();
 
-    this.audio = new StackStrikeAudio(this);
+    this.audio = new StackDeadAudio(this);
     this.audio.setMuted(this.muted);
     this.audio.startMusic();
     this.lastWeapon = this.me.weaponIndex;
     this.joinParty();
 
     if (process.env.NODE_ENV !== "production") {
-      (window as unknown as { __stackstrike?: unknown }).__stackstrike = {
+      (window as unknown as { __stackdead?: unknown }).__stackdead = {
         scene: this,
         state: () => this.sim,
         heard: () => [...this.heard],

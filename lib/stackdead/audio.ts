@@ -4,7 +4,7 @@ import type { SimEvent, Vec } from "./types";
 
 /**
  * Which sound an event makes, how loud and from which side, and what the music does. Pure: the scene's audio
- * object only plays what this says. The files in public/stackstrike/audio are made by scripts/stackstrike-audio.py.
+ * object only plays what this says. The files in public/stackdead/audio are made by scripts/stackdead-core-audio.py.
  */
 
 const SOUND_GROUPS = {

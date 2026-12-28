@@ -15,11 +15,11 @@ import {
   type DebrisKind,
   type Puff,
   type TracerSegment,
-} from "@/lib/stackstrike/gunfx";
-import { GUN_ART, GUN_SCALE, gunPointAt, gunProjection, portAt } from "@/lib/stackstrike/people";
-import { PUMP } from "@/lib/stackstrike/hold";
-import { reloadTimeline } from "@/lib/stackstrike/reload";
-import type { Vec } from "@/lib/stackstrike/types";
+} from "@/lib/stackdead/gunfx";
+import { GUN_ART, GUN_SCALE, gunPointAt, gunProjection, portAt } from "@/lib/stackdead/people";
+import { PUMP } from "@/lib/stackdead/hold";
+import { reloadTimeline } from "@/lib/stackdead/reload";
+import type { Vec } from "@/lib/stackdead/types";
 
 const FLASH: Record<string, string> = { pistol: "small", smg: "mid", shotgun: "big" };
 const FLASH_SECONDS = 0.06;

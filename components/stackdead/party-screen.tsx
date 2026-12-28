@@ -2,13 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { browserSupabase } from "@/lib/supabase/browser-client";
-import { createGuest, type CloseReason, type GuestSession } from "@/lib/stackstrike/net/client";
-import { createHost, type HostSession } from "@/lib/stackstrike/net/host";
-import type { RosterEntry } from "@/lib/stackstrike/net/protocol";
-import { realtimeTransport } from "@/lib/stackstrike/net/realtime-transport";
-import { inviteUrl, makeRoomCode, parseRoomCode } from "@/lib/stackstrike/net/room";
+import { createGuest, type CloseReason, type GuestSession } from "@/lib/stackdead/net/client";
+import { createHost, type HostSession } from "@/lib/stackdead/net/host";
+import type { RosterEntry } from "@/lib/stackdead/net/protocol";
+import { realtimeTransport } from "@/lib/stackdead/net/realtime-transport";
+import { inviteUrl, makeRoomCode, parseRoomCode } from "@/lib/stackdead/net/room";
 import { HUD_FONT } from "./hud-style";
-import type { NetPlay } from "./stackstrike-scene";
+import type { NetPlay } from "./stackdead-scene";
 
 export function closeMessage(reason: CloseReason): string {
   switch (reason) {
@@ -213,7 +213,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
   };
 
   return (
-    <div data-testid="stackstrike-party" style={PANEL}>
+    <div data-testid="stackdead-party" style={PANEL}>
       <div style={{ fontSize: 22, fontWeight: 900, letterSpacing: "0.06em" }}>PLAY TOGETHER</div>
 
       {stage === "choose" && (
@@ -226,14 +226,14 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
             onChange={(event) => setName(event.target.value)}
             style={{ width: 220, padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.08)", color: "#fff", font: `700 14px ${HUD_FONT}`, textAlign: "center" }}
           />
-          <button type="button" data-testid="stackstrike-host-game" disabled={busy} onClick={host} style={BIG}>
+          <button type="button" data-testid="stackdead-host-game" disabled={busy} onClick={host} style={BIG}>
             HOST A GAME
           </button>
           <div style={{ fontSize: 12, color: "#aab2bf" }}>or join a friend</div>
           <div style={{ display: "flex", gap: 8 }}>
             <input
               aria-label="Room code"
-              data-testid="stackstrike-code"
+              data-testid="stackdead-code"
               placeholder="CODE"
               maxLength={8}
               value={code}
@@ -243,7 +243,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
               onChange={(event) => setCode(event.target.value.toUpperCase())}
               style={{ width: 130, padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.08)", color: "#fff", font: `900 20px ${HUD_FONT}`, letterSpacing: "0.2em", textAlign: "center" }}
             />
-            <button type="button" data-testid="stackstrike-join" disabled={busy} onClick={join} style={{ ...BIG, padding: "8px 22px", fontSize: 16 }}>
+            <button type="button" data-testid="stackdead-join" disabled={busy} onClick={join} style={{ ...BIG, padding: "8px 22px", fontSize: 16 }}>
               JOIN
             </button>
           </div>
@@ -253,7 +253,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
       {stage !== "choose" && (
         <>
           <div style={{ fontSize: 12, color: "#aab2bf" }}>{stage === "hosting" ? "Tell your friends this code" : "You are in room"}</div>
-          <div data-testid="stackstrike-room" style={{ fontSize: 44, fontWeight: 900, letterSpacing: "0.22em", color: "#d7ff5a", textShadow: "0 3px 0 #1b6a12" }}>
+          <div data-testid="stackdead-room" style={{ fontSize: 44, fontWeight: 900, letterSpacing: "0.22em", color: "#d7ff5a", textShadow: "0 3px 0 #1b6a12" }}>
             {room}
           </div>
           {stage === "hosting" && (
@@ -261,7 +261,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
               {copied ? "Link copied" : "Copy invite link"}
             </button>
           )}
-          <ul data-testid="stackstrike-roster" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4, minWidth: 220 }}>
+          <ul data-testid="stackdead-roster" style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 4, minWidth: 220 }}>
             {roster.map((entry) => (
               <li key={entry.pid} style={{ padding: "6px 14px", borderRadius: 10, background: "rgba(255,255,255,.08)", fontWeight: 800, fontSize: 15 }}>
                 {entry.name}
@@ -270,7 +270,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
             ))}
           </ul>
           {stage === "hosting" ? (
-            <button type="button" data-testid="stackstrike-start" disabled={roster.length < 2} onClick={start} style={{ ...BIG, opacity: roster.length < 2 ? 0.5 : 1 }}>
+            <button type="button" data-testid="stackdead-start" disabled={roster.length < 2} onClick={start} style={{ ...BIG, opacity: roster.length < 2 ? 0.5 : 1 }}>
               {roster.length < 2 ? "WAITING FOR PLAYERS" : "START"}
             </button>
           ) : (

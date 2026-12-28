@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
+import { OLD_ADDRESS_REDIRECT } from "./lib/stackdead/old-name";
 import {
   STACKACRES_SITE_ORIGIN,
   STACKCHIPS_ORIGIN,
@@ -107,7 +108,7 @@ const nextConfig: NextConfig = {
     return { beforeFiles: stackAcresSiteRewrites(), afterFiles: [], fallback: [] };
   },
   async redirects() {
-    return stackAcresSiteRedirects();
+    return [OLD_ADDRESS_REDIRECT, ...stackAcresSiteRedirects()];
   },
   async headers() {
     return [

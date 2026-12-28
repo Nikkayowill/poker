@@ -25,7 +25,7 @@ export function loadHudFont(): Promise<void> {
   if (loading) return loading;
   loading = (async () => {
     try {
-      const face = new FontFace("StackDead Baloo", "url(/stackstrike/baloo2.woff2) format('woff2')", { weight: "400 800", style: "normal" });
+      const face = new FontFace("StackDead Baloo", "url(/stackdead/baloo2.woff2) format('woff2')", { weight: "400 800", style: "normal" });
       document.fonts.add(await face.load());
     } catch {
     }

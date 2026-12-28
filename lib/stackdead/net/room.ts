@@ -18,7 +18,7 @@ export function parseRoomCode(text: string | null | undefined): string | null {
 }
 
 export function inviteUrl(origin: string, code: string): string {
-  return `${origin}/stackstrike?room=${code}`;
+  return `${origin}/stackdead?room=${code}`;
 }
 
 export function roomCodeFromSearch(search: string): string | null {

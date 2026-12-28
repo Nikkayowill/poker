@@ -1,4 +1,5 @@
 import { earnedMedals, mergeMedals } from "./medals";
+import { moveOldSaves, PROGRESS_KEY } from "./old-name";
 import type { SimState } from "./types";
 
 /** Kept in the browser only. Older saves also had XP and a rank; those are ignored. */
@@ -40,7 +41,6 @@ export function applyRun(progress: Progress, state: SimState): RunResult {
   };
 }
 
-const STORAGE_KEY = "stackstrike:progress";
 
 function count(value: unknown): number {
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.floor(value) : 0;
@@ -49,7 +49,7 @@ function count(value: unknown): number {
 /** Never throws: storage can be blocked. */
 export function loadProgress(storage: Pick<Storage, "getItem"> | null = safeStorage()): Progress {
   try {
-    const raw = storage?.getItem(STORAGE_KEY);
+    const raw = storage?.getItem(PROGRESS_KEY);
     if (!raw) return NEW_PROGRESS;
     const data: unknown = JSON.parse(raw);
     if (typeof data !== "object" || data === null) return NEW_PROGRESS;
@@ -63,14 +63,16 @@ export function loadProgress(storage: Pick<Storage, "getItem"> | null = safeStor
 
 export function saveProgress(progress: Progress, storage: Pick<Storage, "setItem"> | null = safeStorage()): void {
   try {
-    storage?.setItem(STORAGE_KEY, JSON.stringify(progress));
+    storage?.setItem(PROGRESS_KEY, JSON.stringify(progress));
   } catch {
   }
 }
 
 function safeStorage(): Storage | null {
   try {
-    return typeof window === "undefined" ? null : window.localStorage;
+    if (typeof window === "undefined") return null;
+    moveOldSaves(window.localStorage);
+    return window.localStorage;
   } catch {
     return null;
   }

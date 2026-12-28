@@ -1,14 +1,14 @@
 import * as Phaser from "phaser";
-import { ALL_SOUNDS, CueLimiter, MUSIC_TRACKS, MusicDirector, type Cue, type MusicInput, type MusicMix } from "@/lib/stackstrike/audio";
+import { ALL_SOUNDS, CueLimiter, MUSIC_TRACKS, MusicDirector, type Cue, type MusicInput, type MusicMix } from "@/lib/stackdead/audio";
 
-const DIR = "/stackstrike/audio";
+const DIR = "/stackdead/audio";
 const MUSIC_VOLUME = 0.5;
 const HEART_VOLUME = 0.55;
 const AMBIENT_VOLUME = 0.4;
 /** More than this at once chokes a phone. */
 const MAX_VOICES = 24;
 
-export class StackStrikeAudio {
+export class StackDeadAudio {
   private readonly director = new MusicDirector();
   private calm: Phaser.Sound.BaseSound | null = null;
   private fight: Phaser.Sound.BaseSound | null = null;

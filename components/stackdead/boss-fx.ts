@@ -19,9 +19,9 @@ import {
   type Pose,
   type Ring,
   type Speck,
-} from "@/lib/stackstrike/bossfx";
-import { FEET, LOOKS, PEOPLE_SCALE } from "@/lib/stackstrike/people";
-import type { EnemyDefinition, EnemyState, Vec } from "@/lib/stackstrike/types";
+} from "@/lib/stackdead/bossfx";
+import { FEET, LOOKS, PEOPLE_SCALE } from "@/lib/stackdead/people";
+import type { EnemyDefinition, EnemyState, Vec } from "@/lib/stackdead/types";
 import type { FxOptions } from "./person-fx";
 
 const CRACK_LIFE = 7;

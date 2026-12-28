@@ -14,11 +14,11 @@ const ctx = (over: Partial<CueContext> = {}): CueContext => ({
 
 describe("the sound files", () => {
   it("has a file for every sound the code can ask for, and no unlisted ones", () => {
-    const manifest = JSON.parse(readFileSync("public/stackstrike/audio/manifest.json", "utf8")) as { sfx: string[]; music: string[] };
+    const manifest = JSON.parse(readFileSync("public/stackdead/audio/manifest.json", "utf8")) as { sfx: string[]; music: string[] };
     expect([...manifest.sfx].sort()).toEqual([...ALL_SOUNDS].sort());
     expect([...manifest.music].sort()).toEqual([...MUSIC_TRACKS].sort());
-    for (const name of ALL_SOUNDS) expect(existsSync(`public/stackstrike/audio/${name}.wav`), name).toBe(true);
-    for (const name of MUSIC_TRACKS) expect(existsSync(`public/stackstrike/audio/${name}.mp3`), name).toBe(true);
+    for (const name of ALL_SOUNDS) expect(existsSync(`public/stackdead/audio/${name}.wav`), name).toBe(true);
+    for (const name of MUSIC_TRACKS) expect(existsSync(`public/stackdead/audio/${name}.mp3`), name).toBe(true);
   });
 });
 

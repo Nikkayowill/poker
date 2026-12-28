@@ -1,9 +1,9 @@
 // Builds StackDead's key art, share thumbnail, app icon and lobby tile from one drawing.
-// Run: node scripts/stackstrike-brand.mjs  (writes public/stackstrike/)
+// Run: node scripts/stackdead-brand.mjs  (writes public/stackdead/)
 import { mkdir, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 
-const OUT = "public/stackstrike";
+const OUT = "public/stackdead";
 const GOLD = "#ffd98a";
 const RED = "#ff3b3b";
 const GREEN = "#7dff6a";

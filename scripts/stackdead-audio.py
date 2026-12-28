@@ -1,8 +1,8 @@
-"""Adds StackDead's zombies, music and farm sounds to public/stackstrike/audio/.
+"""Adds StackDead's zombies, music and farm sounds to public/stackdead/audio/.
 
-Run: python3 scripts/stackdead-audio.py --src <folder with the downloads> [--out public/stackstrike/audio]
+Run: python3 scripts/stackdead-audio.py --src <folder with the downloads> [--out public/stackdead/audio]
 
-The folder given to --src holds (see public/stackstrike/audio/CREDITS.md for where each came from):
+The folder given to --src holds (see public/stackdead/audio/CREDITS.md for where each came from):
   zombies/zombies/zombie-1.wav ...   Zombies Sound Pack (artisticdude), CC0
   zomby/01_zombey.mp3 ...            Zomby sfx pack (saturn91), CC0
   music/post-apocalyptic_morning_bpm80.mp3, post-apocalyptic_night_bpm80.mp3   (MintoDog), CC0
@@ -185,7 +185,7 @@ def build_music(src, out):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--src", required=True)
-    ap.add_argument("--out", default="public/stackstrike/audio")
+    ap.add_argument("--out", default="public/stackdead/audio")
     ap.add_argument("--only", choices=["voices", "foley", "music"], help="build just one part (the music needs its own download)")
     args = ap.parse_args()
     sfx = (build_voices(args.src, args.out) if args.only in (None, "voices") else []) + (build_foley(args.out) if args.only in (None, "foley") else [])

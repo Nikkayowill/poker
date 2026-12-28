@@ -326,7 +326,7 @@ export function Lobby({
 
           <Link
             className="hub-tile hub-tile-strike"
-            href="/stackstrike"
+            href="/stackdead"
             style={tileIndexStyle(2)}
             onClick={tapSound}
             prefetch={false}

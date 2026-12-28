@@ -1,8 +1,8 @@
-# StackStrike audio sources
+# StackDead audio sources
 
 Everything here is CC0 (public domain). Credit is not required; it is listed so anyone can check where a
 sound came from. Licenses were read from each page's license field on 2026-11-18.
-`scripts/stackstrike-audio.py` turns these downloads into the files in this folder.
+`scripts/stackdead-core-audio.py` turns these downloads into the files in this folder.
 
 ## Guns
 
@@ -55,8 +55,8 @@ Made in code, so nothing to credit: the shell casings, the echo of each shot off
 
 ## Made in code
 
-`step-soft-*`, `step-boot-*`, `pickup-small`, `pickup-main` (`scripts/stackstrike_foley.py`), `dead`, `empty-click` and `swap`
-are synthesized by `scripts/stackstrike-audio.py`, so they have no source file.
+`step-soft-*`, `step-boot-*`, `pickup-small`, `pickup-main` (`scripts/stackdead_foley.py`), `dead`, `empty-click` and `swap`
+are synthesized by `scripts/stackdead-core-audio.py`, so they have no source file.
 
 ## Looked at and not used
 

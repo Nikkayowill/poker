@@ -1,0 +1,178 @@
+/* The StackAcres store page (components/arcade/stackacres/stackacres-store-page.tsx): what a visitor sees before
+   buying. One scrolling page. A phone held sideways gets the picture and the buy
+   card side by side with the price in view; an upright phone gets them stacked. */
+
+/* The shell is the scroller here, so the back button scrolls away with the page instead of riding over it. */
+.sa-shop-shell {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+}
+.sa-theme .sa-shop-shell .floor-bar { position: static; }
+.sa-shop {
+  padding:
+    6px
+    max(14px, env(safe-area-inset-right, 0px))
+    max(28px, env(safe-area-inset-bottom, 0px))
+    max(14px, env(safe-area-inset-left, 0px));
+  color: var(--sa-ink);
+  font-family: var(--sa-font);
+}
+.sa-shop > * {
+  width: min(100%, 1040px);
+  margin-inline: auto;
+}
+
+/* ---- the picture and the price ---------------------------------------- */
+
+.sa-shop-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(270px, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+
+.sa-shop-frame {
+  margin: 0;
+  overflow: hidden;
+  border: 3px solid var(--sa-ink);
+  border-radius: var(--sa-r-block);
+  background: #1d1422;
+  box-shadow: var(--sa-drop-lg);
+}
+.sa-shop-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.sa-shop-frame figcaption {
+  padding: 7px 12px 8px;
+  border-top: 3px solid var(--sa-ink);
+  background: var(--sa-paint-fill-open);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.sa-shop .sa-shop-buy {
+  width: 100%;
+  padding: 14px 16px 16px;
+  text-align: center;
+}
+.sa-shop-buy .sa-gate-title-logo { width: min(100%, 250px); }
+.sa-shop .sa-shop-pitch {
+  margin: 8px 0 0;
+  color: var(--sa-ink);
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.sa-shop-buy .sa-gate-price { margin-top: 10px; }
+.sa-shop-buy .sa-gate-buy { margin-top: 10px; }
+
+/* ---- what is in it ---------------------------------------------------- */
+
+.sa-shop-section {
+  margin-top: 22px;
+  padding: 4px 8px 10px;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
+  box-shadow: 0 6px 0 -2px rgba(58, 21, 17, .35);
+  image-rendering: pixelated;
+}
+.sa-shop-section > * { image-rendering: auto; }
+.sa-shop-section h2 {
+  margin: 4px 0 12px;
+  color: var(--sa-ink);
+  font-size: clamp(19px, 2.6vw, 24px);
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+.sa-shop-tour {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sa-shop-tour h3 {
+  margin: 9px 0 2px;
+  color: var(--sa-ink);
+  font-size: 16.5px;
+  font-weight: 800;
+  line-height: 1.2;
+}
+.sa-shop-tour p {
+  margin: 0;
+  color: var(--sa-ink-soft);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.sa-shop-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sa-shop-facts li {
+  display: grid;
+  gap: 2px;
+  padding: 9px 12px 10px;
+  border: 2px solid var(--sa-paint-line-soft);
+  border-radius: var(--sa-r-chip);
+  background: var(--sa-paint-fill-open);
+}
+.sa-shop-facts strong { font-size: 15px; font-weight: 800; }
+.sa-shop-facts span {
+  color: var(--sa-ink-soft);
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.sa-shop .sa-shop-again {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: min(100%, 420px);
+  min-height: 52px;
+  margin: 16px auto 2px;
+  text-decoration: none;
+}
+
+/* ---- a phone held sideways: the price and the buy control in view ------ */
+
+@media (max-height: 460px) and (orientation: landscape) {
+  .sa-shop { padding-top: 2px; }
+  .sa-shop-hero { gap: 12px; align-items: start; }
+  .sa-shop .sa-shop-buy { padding: 6px 10px 8px; }
+  .sa-shop-buy .sa-gate-title-logo { width: min(100%, 190px); }
+  .sa-shop .sa-shop-pitch { margin-top: 4px; font-size: 13px; line-height: 1.25; }
+  .sa-shop-buy .sa-gate-price { flex-flow: row wrap; justify-content: center; align-items: baseline; gap: 0 8px; margin-top: 6px; }
+  .sa-shop-buy .sa-gate-price strong { font-size: 30px; }
+  .sa-shop-buy .sa-gate-price span { margin-top: 0; font-size: 11px; letter-spacing: .08em; white-space: nowrap; }
+  .sa-shop-buy .sa-gate-buy { gap: 6px; margin-top: 6px; }
+  .sa-shop-buy .sa-gate-fine { font-size: 11.5px; line-height: 1.3; }
+  .sa-shop-frame figcaption { padding: 5px 10px 6px; font-size: 13px; }
+}
+
+/* ---- an upright phone -------------------------------------------------- */
+
+@media (max-width: 640px) {
+  .sa-shop-hero { grid-template-columns: minmax(0, 1fr); }
+  .sa-shop-tour { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-shop-shell { scroll-behavior: auto; }
+}

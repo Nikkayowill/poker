@@ -450,7 +450,9 @@ export async function buyStackAcresCat(token: string, now = new Date()): Promise
   }
   try {
     await recordStackAcresCat(profile.id);
-  } catch {
+  } catch (error) {
+    // The Gold is taken and the purchase is keyed, so the next try records the cat without charging again.
+    console.error("stackacres.cat_not_recorded", { profileId: profile.id, error });
     throw new StackAcresRequestError("Your cat is paid for. Try again to bring it home.", 503);
   }
   return viewAfresh(token, now);

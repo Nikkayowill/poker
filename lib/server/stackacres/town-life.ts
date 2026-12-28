@@ -31,6 +31,7 @@ import {
   type StackAcresView,
   view,
   viewAfresh,
+  lost,
 } from "./core";
 import { payForChange, spendStackAcresMaterials } from "./payments";
 import type { StackAcresActionResult } from "./runner";
@@ -90,7 +91,7 @@ export async function workOutAtGym(token: string, stationInput: string, now = ne
   try {
     total = await addStackAcresSkillXp(profile.id, "fitness", def.xp);
   } catch (error) {
-    await moveStackAcresEnergy(profile.id, def.energy, now).catch(() => null);
+    await moveStackAcresEnergy(profile.id, def.energy, now).catch(lost("workout energy"));
     console.error("stackacres.fitness_xp_failed", { profileId: profile.id, error });
     throw await refusal(profile.id, now, "The workout didn't count. Try again.", 503);
   }

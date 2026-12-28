@@ -62,6 +62,7 @@ import {
   swingXp,
   view,
   viewAfresh,
+  lost,
 } from "./core";
 import { creditGoods, payForChange, undoUnlessSaved } from "./payments";
 import type { StackAcresActionResult } from "./runner";
@@ -81,7 +82,7 @@ async function landSwing(
 ): Promise<number | null> {
   if (!(await moveStackAcresEnergy(profileId, -energy, now))) throw await refusal(profileId, now, TOO_TIRED_TO_CLEAR, 400);
 
-  const rest = () => moveStackAcresEnergy(profileId, energy, now).catch(() => null);
+  const rest = () => moveStackAcresEnergy(profileId, energy, now).catch(lost("swing energy"));
   try {
     if (!(await writeStackAcresLandObstacle(current, swing.nextState))) {
       await rest();
@@ -259,12 +260,12 @@ export async function gatherStackAcresForage(
   try {
     moved = await moveStackAcresEnergy(profile.id, gain, now);
   } catch (error) {
-    await writeStackAcresForagePick(written, current).catch(() => null);
+    await writeStackAcresForagePick(written, current).catch(lost("forage pick"));
     throw error;
   }
   if (!moved) {
     // Guarded on the row this call just wrote, so a pick that landed in between is left alone.
-    await writeStackAcresForagePick(written, current).catch(() => null);
+    await writeStackAcresForagePick(written, current).catch(lost("forage pick"));
     return { ...(await view(profile, now)), foraged: null };
   }
 

@@ -1019,6 +1019,17 @@ export async function fitnessDrain(profileId: string, base: number): Promise<num
 }
 
 /**
+ * For giving something back after a write failed. The player has already been told the action failed, so a
+ * failure here must not throw over that; it is logged, because what was not given back is now lost.
+ */
+export function lost(what: string): (error: unknown) => null {
+  return (error) => {
+    console.error("stackacres.give_back_failed", { what, error });
+    return null;
+  };
+}
+
+/**
  * Adds XP for work that has already landed. Never moves Gold, and never fails
  * the action: the work is done, so a hiccup here only costs a little XP.
  */

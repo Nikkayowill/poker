@@ -30,6 +30,7 @@ import {
   type StackAcresView,
   view,
   waterClockFor,
+  lost,
 } from "./core";
 import { sideBySide } from "./payments";
 
@@ -111,11 +112,11 @@ export async function waterStackAcres(
   try {
     watered = await waterByHand(profile.id, unit, now, day, irrigated);
   } catch (error) {
-    await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
+    await adjustStackAcresWater(profile.id, 1, capacity).catch(lost("water"));
     throw error;
   }
   if (!watered) {
-    await adjustStackAcresWater(profile.id, 1, capacity).catch(() => null);
+    await adjustStackAcresWater(profile.id, 1, capacity).catch(lost("water"));
     throw await refusal(profile.id, now, "That moved on.");
   }
 
@@ -168,7 +169,7 @@ export async function waterStackAcresGroup(
     );
   } finally {
     // Whatever wasn't used goes back in the can.
-    if (wateredCount < poured) await adjustStackAcresWater(profile.id, poured - wateredCount, capacity).catch(() => null);
+    if (wateredCount < poured) await adjustStackAcresWater(profile.id, poured - wateredCount, capacity).catch(lost("water"));
   }
   if (wateredCount === 0) throw await refusal(profile.id, now, "That moved on.");
 

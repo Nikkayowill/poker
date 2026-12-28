@@ -62,6 +62,7 @@ import {
   view,
   viewAfresh,
   waterIrrigatedCrops,
+  lost,
 } from "./core";
 import { payForChange } from "./payments";
 import { requireLivestockBuilding } from "./placement";
@@ -434,8 +435,8 @@ export async function claimStackAcresStarterSeeds(token: string, now = new Date(
       if (sack === null) throw new Error("Could not shelve the starter carrots.");
     } catch (error) {
       // Whatever landed comes back out with the claim, so the next try is not a second helping.
-      if (seedLanded) await adjustStackAcresSeedStock(profile.id, STARTER_SEED_CROP, -STARTER_SEED_COUNT).catch(() => null);
-      await adjustStackAcresSecretLedger(profile.id, STARTER_SEEDS_LEDGER_KEY, -1).catch(() => null);
+      if (seedLanded) await adjustStackAcresSeedStock(profile.id, STARTER_SEED_CROP, -STARTER_SEED_COUNT).catch(lost("starter seeds"));
+      await adjustStackAcresSecretLedger(profile.id, STARTER_SEEDS_LEDGER_KEY, -1).catch(lost("starter seed claim"));
       throw error;
     }
   }

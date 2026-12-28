@@ -39,6 +39,7 @@ import {
   type StackAcresView,
   view,
   viewAfresh,
+  lost,
 } from "./core";
 import { payForChange, undoUnlessSaved } from "./payments";
 import type { StackAcresActionResult } from "./runner";
@@ -165,7 +166,7 @@ export async function startStackAcresHunt(
   try {
     landed = await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt }, now);
   } finally {
-    if (!landed) await moveStackAcresEnergy(profile.id, stalkEnergy, now).catch(() => null);
+    if (!landed) await moveStackAcresEnergy(profile.id, stalkEnergy, now).catch(lost("stalk energy"));
   }
   if (!landed) {
     throw await refusal(profile.id, now, "The woods were busy. Try that again.");

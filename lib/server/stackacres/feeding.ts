@@ -41,6 +41,7 @@ import {
   type StackAcresView,
   view,
   viewAfresh,
+  lost,
 } from "./core";
 import { payForChange, returnItems, threeTries } from "./payments";
 import type { StackAcresActionResult } from "./runner";
@@ -206,7 +207,7 @@ export async function runFeedSilo(profileId: string, now: Date): Promise<number>
 
   if (served < plan.servings) {
     // A lost race here leaves the allowance claimed, never over the cap.
-    await writeStackAcresSiloFeeds(claimed, day, used + served).catch(() => null);
+    await writeStackAcresSiloFeeds(claimed, day, used + served).catch(lost("silo feed count"));
   }
   return served;
 }

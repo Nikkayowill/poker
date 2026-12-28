@@ -33,6 +33,7 @@ import {
   StackAcresRequestError,
   type StackAcresView,
   view,
+  lost,
 } from "./core";
 import type { StackAcresActionResult } from "./runner";
 
@@ -52,7 +53,7 @@ export async function catchStackAcresFish(
   if (!spent) {
     throw await refusal(profile.id, now, TOO_TIRED_TO_FISH);
   }
-  const refundEnergy = () => moveStackAcresEnergy(profile.id, castEnergy, now).catch(() => null);
+  const refundEnergy = () => moveStackAcresEnergy(profile.id, castEnergy, now).catch(lost("cast energy"));
   if (bait) {
     let baitLeft: number | null;
     try {
@@ -73,7 +74,7 @@ export async function catchStackAcresFish(
     bite = biteFor(profile.id, skills.fishing, report, settledHookedAt(report.hookedAt, now.getTime()));
     news = catchNews(log, bite.species, bite.length);
   } catch (error) {
-    if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(() => null);
+    if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(lost("bait"));
     await refundEnergy();
     throw error;
   }
@@ -81,7 +82,7 @@ export async function catchStackAcresFish(
   try {
     await adjustStackAcresInventory(profile.id, species, 1);
   } catch (error) {
-    if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(() => null);
+    if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(lost("bait"));
     await refundEnergy();
     throw error;
   }

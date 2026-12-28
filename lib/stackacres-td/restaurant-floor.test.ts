@@ -69,6 +69,14 @@ describe("bakery pickup", () => {
     }
   });
 
+  it("shows stocked bakes on the pickup counter until sold", () => {
+    const floor = new RestaurantFloor(plan, [], t => !blocked.has(cellKey(t)), gridRouter({ ...room, blocked }));
+    floor.sync({ ...state.shift, display: [{ dish: "bread", mix: 0 }, { dish: "cake", mix: 2 }] });
+    expect(floor.laid().map(p => p.at)).toEqual(plan.seats.filter(s => s.pickup).map(s => s.plate));
+    floor.sync(state.shift);
+    expect(floor.laid()).toEqual([]);
+  });
+
   it("walks most breakfast guests to pickup and lets them leave without a chair or dishes to clear", () => {
     const staff = [{ name: "june", role: "host" as const }, { name: "omar", role: "cook" as const }, { name: "rosa", role: "server" as const }];
     const start = { ...state, staff, fridge: Object.fromEntries(INGREDIENTS.map((item) => [item, 500])), shift: { ...state.shift, presentUntil: at(12) } };

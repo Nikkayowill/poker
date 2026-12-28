@@ -10,10 +10,11 @@ import { inService, restaurantStatus, settleRestaurant, type RestaurantState, ty
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
 import { managerCanWork, managerFixLabel, managerGreeting, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
-import { dishLabel, platePicture, type Venue, type DishId } from "@/lib/stackacres/restaurant-menu";
-import { EMPLOYEE_PATIENCE, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
+import { dishLabel, platePicture, type Venue } from "@/lib/stackacres/restaurant-menu";
+import { EMPLOYEE_PATIENCE, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp, shiftAt, ticketFor, ticketStatus, type Ticket, type TicketStatus } from "@/lib/stackacres/restaurant-shift";
 import { RestaurantPicture } from "./grocery-art";
 import { useRestaurantArrange } from "./restaurant-arrange";
+import { BakeryGame, BakeryReceipt } from "./bakery-game";
 import { RestaurantCookGame } from "./restaurant-cook-game";
 import { RestaurantDesk, type RestaurantDeskProps, type RestaurantTab } from "./restaurant-desk";
 import { RestaurantManagerDialogue } from "./restaurant-manager-dialogue";
@@ -42,10 +43,27 @@ const NOTHING_TO: Readonly<Record<CookStep, string>> = {
   plate: "Nothing to plate right now.",
 };
 
+const BAKERY_EMPTY: Record<CookStep, string> = {
+  prep: "Nothing to mix yet.",
+  cook: "No trays for the oven.",
+  plate: "No bakes to finish.",
+};
+const BAKERY_LABELS: Record<Ticket["step"], string> = {
+  prep: "Mix", cook: "Bake", plate: "Decorate", serve: "Boxed", eat: "Served", clear: "Clear",
+};
+
+function ticketLabel(ticket: Ticket, bakery: boolean) {
+  if (bakery) return BAKERY_LABELS[ticket.step];
+  if (ticket.by === null && ticket.step === "cook") return "To cook";
+  if (ticket.by === null && ticket.step === "plate") return "To plate";
+  return STATUS_WORDS[ticketStatus(ticket)];
+}
+
 interface Cooking {
   ticket: string;
   step: CookStep;
-  dish: DishId;
+  order: Ticket;
+  recipes: NonNullable<RestaurantState["shift"]["recipes"]>;
   /** Set once the round is handed in or walked away from, so neither happens twice. */
   over: boolean;
   taken: Promise<ContractActionResult>;
@@ -101,6 +119,7 @@ export function useRestaurant({
   const [selling, setSelling] = useState(false);
   const [desk, setDesk] = useState<{ tab: RestaurantTab; focus: string | null } | null>(null);
   const [cooking, setCooking] = useState<Cooking | null>(null);
+  const [receipt, setReceipt] = useState<Ticket | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [managerTalk, setManagerTalk] = useState<keyof typeof MANAGER_LINES | null>(null);
   const [checkedIn, setCheckedIn] = useState(false);
@@ -109,6 +128,7 @@ export function useRestaurant({
   const managerApproved = checkedIn || employee;
   const active = here && state !== null;
   if (!here && desk) setDesk(null);
+  if (!here && receipt) setReceipt(null);
 
   const stateRef = useRef(state);
   const cookingRef = useRef(cooking);
@@ -204,9 +224,9 @@ export function useRestaurant({
 
   const handingIn = useRef<Promise<unknown>>(Promise.resolve());
   const startCooking = useCallback(
-    (step: CookStep) => {
+    (step: CookStep, continuing?: string) => {
       const saved = stateRef.current;
-      if (!saved || cookingRef.current) return;
+      if (!saved || (cookingRef.current && !(continuing && cookingRef.current.over))) return;
       if (!managerApproved) {
         setManagerTalk("greeting");
         setNotice("Check in with Marlowe before taking a station.");
@@ -217,12 +237,15 @@ export function useRestaurant({
       const at = farmNow();
       const { shift } = settleRestaurant(saved, at);
       const ticket = ticketFor(shift.tickets, step, restaurantPlan(saved.layout, saved.shift.venue));
-      if (!ticket) {
-        setNotice(NOTHING_TO[step]);
+      if (!ticket || (continuing && continuing !== ticket.id)) {
+        if (continuing) setCooking(null);
+        setNotice(saved.shift.venue === "bakery" ? BAKERY_EMPTY[step] : NOTHING_TO[step]);
         return;
       }
-      const round: Cooking = { ticket: ticket.id, step, dish: ticket.dish, over: false, takenAt: 0, taken: Promise.resolve({ ok: false, message: "" }) };
-      round.taken = handingIn.current.then(() => act({ action: "restaurant-cook", ticket: ticket.id }));
+      const round: Cooking = {
+        ticket: ticket.id, step, order: ticket, recipes: shift.recipes ?? [], over: false, takenAt: 0,
+        taken: handingIn.current.then(() => act({ action: "restaurant-cook", ticket: ticket.id })),
+      };
       setCooking(round);
       void round.taken.then((taken) => {
         round.takenAt = performance.now();
@@ -237,12 +260,17 @@ export function useRestaurant({
   const handIn = (round: Cooking, presses: number[]) => {
     round.over = true;
     const wait = Math.max(0, COOK_MIN_MS[round.step] + HAND_IN_MARGIN_MS - (performance.now() - round.takenAt));
-    handingIn.current = new Promise((resolve) => window.setTimeout(resolve, wait))
+    const saving = new Promise((resolve) => window.setTimeout(resolve, wait))
       .then(() => act({ action: "restaurant-dish-up", ticket: round.ticket, presses }))
       .then((result) => {
-        if (!result.ok) setNotice(result.message);
-        else if (!presses.length && state?.shift.employee) setNotice("Play the round to earn wages. Try the station again.");
+        if (!result.ok) {
+          setNotice(result.message);
+          setCooking(was => was === round ? null : was);
+        } else if (!presses.length && state?.shift.employee) setNotice("Play the round to earn wages. Try the station again.");
+        return result.ok;
       });
+    handingIn.current = saving;
+    return saving;
   };
 
   const forSale = view !== null && !view.owned;
@@ -265,13 +293,18 @@ export function useRestaurant({
           if (typeof what === "object") {
             if (!carried) return;
             const result = await act({ action: "restaurant-serve", ticket: carried.id, seat: what.seat });
-            setNotice(result.ok ? "Order served." : result.message);
+            if (result.ok && current.shift.venue === "bakery") {
+              setReceipt(carried);
+              setNotice(null);
+            } else setNotice(result.ok ? "Order served." : result.message);
           } else if (carried) {
             setNotice("Take this plate to the marked guest.");
           } else {
             const ready = plateToPickUp(tickets);
             if (!ready) {
-              startCooking("plate");
+              const plan = restaurantPlan(current.layout, current.shift.venue);
+              const prepAtCounter = current.shift.venue === "bakery" && !plan.prep.length && !ticketFor(tickets, "plate", plan);
+              startCooking(prepAtCounter ? "prep" : "plate");
               return;
             }
             const result = await act({ action: "restaurant-pick-up", ticket: ready.id });
@@ -360,11 +393,34 @@ export function useRestaurant({
           onClose={closeDesk}
         />
       )}
-      {cooking && state && (
+      {receipt && active && (
+        <BakeryReceipt seed={state.seed} ticket={receipt} employee={!!state.shift.employee} onClose={() => setReceipt(null)} />
+      )}
+      {cooking && state && venue === "bakery" && (
+        <BakeryGame
+          key={`${cooking.ticket}:${cooking.step}`}
+          ticket={cooking.order}
+          recipes={cooking.recipes}
+          seed={state.seed}
+          step={cooking.step}
+          seconds={mine?.until ? Math.max(0, Math.ceil((mine.until - now) / 1000)) : null}
+          onDone={(inputs) => handIn(cooking, inputs)}
+          onClose={closeCooking}
+          onNext={state.shift.employee ? () => {
+            if (cooking.step !== "plate") {
+              startCooking(cooking.step === "prep" ? "cook" : "plate", cooking.ticket);
+              return;
+            }
+            closeCooking();
+            void act({ action: "restaurant-pick-up", ticket: cooking.ticket }).then((result) => setNotice(result.ok ? null : result.message));
+          } : undefined}
+        />
+      )}
+      {cooking && state && venue !== "bakery" && (
         <RestaurantCookGame
           key={`${cooking.ticket}:${cooking.step}`}
           step={cooking.step}
-          dish={cooking.dish}
+          dish={cooking.order.dish}
           seed={mine ? cookSeed(state.seed, mine) : null}
           onDone={(presses) => handIn(cooking, presses)}
           onClose={closeCooking}
@@ -377,7 +433,8 @@ export function useRestaurant({
 }
 
 function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number; notice: string | null }) {
-  const { employee } = state.shift;
+  const { employee, venue } = state.shift;
+  const bakery = venue === "bakery";
   const { title, fix } = employee
     ? { title: "Paid shift", fix: "Open the shift board for wages or another order." }
     : restaurantStatus(state, now);
@@ -387,10 +444,10 @@ function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number
   const ready = plateToPickUp(tickets);
   let hint = open.length === 0 ? fix : null;
   if (employee && open[0]) {
-    const station = open[0].step === "prep" ? "prep board" : open[0].step === "cook" ? "stove" : "pass-through counter";
+    const station = open[0].step === "prep" ? "prep board" : open[0].step === "cook" ? (bakery ? "oven" : "stove") : (bakery ? "bakery counter" : "pass-through counter");
     hint = `${dishLabel(open[0].dish)} · Use the ${station}.`;
   }
-  if (ready) hint = "Pick up the order at the pass-through counter.";
+  if (ready) hint = bakery ? "Pick up the box at the counter." : "Pick up the order at the pass-through counter.";
   if (carried) {
     const pickup = restaurantPlan(state.layout, state.shift.venue).seats.find((seat) => seat.id === carried.seat)?.pickup;
     hint = `Carrying ${dishLabel(carried.dish)}. Serve the guest at the marked ${pickup ? "pickup spot" : "seat"}.`;
@@ -407,7 +464,7 @@ function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number
           {open.slice(0, SHOWN_TICKETS).map((ticket) => (
             <li key={ticket.id} className={clsx(ticket.by === null && "is-waiting")} title={dishLabel(ticket.dish)}>
               <RestaurantPicture name={platePicture(ticket.dish)} width={32} height={28} />
-              <span>{ticket === carried ? "Carrying" : ticket.by === null && ticket.step === "cook" ? "To cook" : ticket.by === null && ticket.step === "plate" ? "To plate" : STATUS_WORDS[ticketStatus(ticket)]}</span>
+              <span>{ticket === carried ? "Carrying" : ticketLabel(ticket, bakery)}</span>
               <span>{Math.max(0, Math.ceil(((ticket === carried && ticket.until !== null ? ticket.until : ticket.orderedAt + (employee ? EMPLOYEE_PATIENCE : SERVICE.foodPatience)) - now) / 1000))}s</span>
             </li>
           ))}

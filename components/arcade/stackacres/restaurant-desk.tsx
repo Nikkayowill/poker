@@ -31,6 +31,7 @@ import {
 } from "@/lib/stackacres/restaurant-menu";
 import { ROLE_LABELS, SERVICE, guestsFor, hoursFor, paceOf, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
+import { BakeryBook } from "./bakery-book";
 import { RestaurantPicture, StaffPortrait } from "./grocery-art";
 import { PersonFacts, firstName } from "./grocery-desk";
 import type { PainterName } from "./stackacres-art";
@@ -242,6 +243,10 @@ function MenuTab({ state, now, act }: Pick<RestaurantDeskProps, "state" | "now" 
   };
   return (
     <div>
+      {state.shift.venue === "bakery" && <>
+        <BakeryBook state={state} busy={busy !== null} stock={recipe => void press("display", { action: "restaurant-display", ...recipe })}/>
+        {said("display")}
+      </>}
       <div className="sa-restaurant-picks" role="group" aria-label="Which menu">
         {SHIFT_IDS.map((id) => (
           <button key={id} type="button" className={clsx("sa-restaurant-pick", id === shift && "is-on")} aria-pressed={id === shift} onClick={() => setShift(id)}>

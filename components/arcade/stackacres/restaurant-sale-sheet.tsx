@@ -8,6 +8,7 @@ import { MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP } from "@/lib/stackacres/resta
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
+import { BakeryBook } from "./bakery-book";
 import { SwipeToPay } from "./swipe-to-pay";
 import type { ContractActionResult } from "./TownContractsModal";
 
@@ -73,7 +74,7 @@ export function RestaurantSaleSheet({
                   Collect {wages} Gold
                 </button>
               )}
-          </div>
+            </div>
           </div>
           <div>
             <h3 className="sa-sale-own">
@@ -95,6 +96,7 @@ export function RestaurantSaleSheet({
               <SwipeToPay label={`Swipe to buy for ${price.toLocaleString()}`} busy={busy} onConfirm={() => void choose("restaurant-buy")} />
             )}
           </div>
+          {bakery && state && <BakeryBook state={state} busy={busy}/>}
         </div>
       </section>
     </div>

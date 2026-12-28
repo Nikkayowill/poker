@@ -78,6 +78,7 @@ export type Action =
     | { action: "restaurant-hire" | "restaurant-assign"; name: string; role: StaffRole }
     | { action: "restaurant-fire"; name: string }
     | { action: "restaurant-menu"; shift: ShiftId; dishes: DishId[] }
+    | { action: "restaurant-display"; dish: DishId; mix: number }
     | { action: "restaurant-stock"; item: MachineItemId; quantity: number; from: "pack" | "market" }
     | { action: "restaurant-furnish"; kind: RestaurantItemKind; tx: number; ty: number }
     | { action: "restaurant-place"; id: string; to: { tx: number; ty: number } | null }

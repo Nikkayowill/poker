@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { bakeryOrder, pourTime } from "@/lib/stackacres/bakery";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { hiringFee } from "@/lib/stackacres/grocery-crew";
 import { RESTAURANT_PRICE, newRestaurant } from "@/lib/stackacres/restaurant";
@@ -28,6 +29,7 @@ import {
   setStackAcresRestaurantMenu,
   serveStackAcresRestaurantPlate,
   startStackAcresCooking,
+  stockStackAcresDisplay,
   stockStackAcresRestaurant,
   workStackAcresKitchen,
 } from "./stackacres-service";
@@ -292,21 +294,43 @@ describe("working before purchase", () => {
     await startStackAcresCooking(token, { ticket }, later(200), venue);
     const idle = await finishStackAcresCooking(token, { ticket, presses: [] }, later(4200), venue);
     expect(idle[venue].state!.shift.tickets[0]).toMatchObject({ by: null, step: "prep" });
-    for (const [start, end] of [[5000, 9000], [9000, 16000], [16000, 19000]]) {
+    const order = bakeryOrder(idle[venue].state!.seed, shift.tickets[0]);
+    const { mix, turn, pull, finish, marks } = order;
+    const stages = [[mix, pourTime(order)], [turn, pull], [finish, ...marks.flatMap(m => [m.x, m.y])]];
+    for (const [index, [start, end]] of [[5000, 9000], [9000, 17000], [17000, 19500]].entries()) {
       await startStackAcresCooking(token, { ticket }, later(start), venue);
-      await finishStackAcresCooking(token, { ticket, presses: [0, 1, 2, 3] }, later(end), venue);
+      if (venue === "bakery" && !index) {
+        await expect(finishStackAcresCooking(token, { ticket, presses: [0, 1, 2, 3] }, later(end), venue)).rejects.toMatchObject({ status: 400 });
+      }
+      const presses = venue === "bakery" ? stages[index] : [0, 1, 2, 3];
+      await finishStackAcresCooking(token, { ticket, presses }, later(end), venue);
     }
     await pickUpStackAcresRestaurantPlate(token, { ticket }, later(20000), venue);
     const paid = await serveStackAcresRestaurantPlate(token, { ticket, seat }, later(21000), venue);
     const wage = paid[venue].state!.till.takings;
     expect(wage).toBeGreaterThanOrEqual(35);
     expect(wage).toBeLessThanOrEqual(60);
+    if (venue === "bakery") {
+      expect(wage).toBe(60);
+      expect(paid.bakery.state!.shift.tickets[0].bake).toEqual({ mix, pour: pourTime(order), turn, pull, finish, marks });
+      await expect(stockStackAcresDisplay(token, { dish: "bread", mix }, later(21000))).rejects.toMatchObject({ status: 404 });
+    }
     await expect(serveStackAcresRestaurantPlate(token, { ticket, seat }, later(21000), venue)).rejects.toMatchObject({ status: 409 });
     await expect(buyStackAcresRestaurant(token, later(22000), venue)).rejects.toMatchObject({ status: 409 });
     await collectStackAcresRestaurantTill(token, later(23000), venue);
     await expect(collectStackAcresRestaurantTill(token, later(24000), venue)).rejects.toMatchObject({ status: 409 });
     expect(await balance(token)).toBe(before + wage);
-    expect((await buyStackAcresRestaurant(token, later(25000), venue))[venue].owned).toBe(true);
+    const bought = (await buyStackAcresRestaurant(token, later(25000), venue))[venue];
+    expect(bought.owned).toBe(true);
+    if (venue === "bakery") {
+      expect(bought.state?.shift.recipes).toEqual([{ dish: "bread", mix }]);
+      await expect(stockStackAcresDisplay(token, { dish: "bread", mix }, later(25000))).rejects.toThrow(/fridge/);
+      await stockStackAcresRestaurant(token, { item: "flour", quantity: 5, from: "market" }, later(25000), venue);
+      await expect(stockStackAcresDisplay(token, { dish: "bread", mix: (mix + 1) % 3 }, later(25000))).rejects.toThrow(/recipe/);
+      for (let i = 0; i < 3; i++) await stockStackAcresDisplay(token, { dish: "bread", mix }, later(25000));
+      await expect(stockStackAcresDisplay(token, { dish: "bread", mix }, later(25000))).rejects.toThrow(/full/);
+      expect((await readRestaurant(id, venue))?.fridge.flour).toBe(2);
+    }
     await expect(workStackAcresKitchen(token, later(26000), venue)).rejects.toMatchObject({ status: 409 });
   });
 

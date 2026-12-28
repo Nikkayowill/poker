@@ -1,13 +1,10 @@
 "use client";
 
-import type { RealtimeChannel } from "@supabase/supabase-js";
-import { browserSupabase } from "@/lib/supabase/browser-client";
 import { serverNow, syncServerClock } from "@/lib/stackacres/server-clock";
 import {
   dropCachedStackAcresView,
   SAVE_GONE_REASON,
 } from "@/lib/stackacres/save-visit";
-import { FARM_CHANGED, farmChannelName, farmSignalIsAhead, parseFarmChanged } from "@/lib/stackacres/farm-channel";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import { fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
 import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
@@ -305,6 +302,7 @@ import { type GiftDialogueState } from "./farm-screen-shared";
 import { useFieldWork } from "./use-field-work";
 import { useFishingCatch } from "./use-fishing-catch";
 import { useFarmActions } from "./use-farm-actions";
+import { useFarmRefresh } from "./use-farm-refresh";
 
 /** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 const PROVISIONAL_WAIT_PASSES = 3;
@@ -318,7 +316,6 @@ function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: num
 
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
 
-const OFFLINE_RETRY_MS = 5000;
 const ACRE_BOUGHT_READ_MS = 5_000;
 const UPKEEP_RETRY_MS = 30_000;
 
@@ -1252,71 +1249,7 @@ function StackAcresFarmScreen({
       live = false;
     };
   }, []);
-
-  useEffect(() => {
-    const onOffline = () => setOffline(true);
-    const onOnline = () => {
-      setOffline(false);
-      void refresh();
-    };
-    window.addEventListener("offline", onOffline);
-    window.addEventListener("online", onOnline);
-    return () => {
-      window.removeEventListener("offline", onOffline);
-      window.removeEventListener("online", onOnline);
-    };
-  }, [refresh]);
-
-  // The browser only says "online" after a real drop. One failed read of the farm needs asking again.
-  useEffect(() => {
-    if (!offline) return;
-    const timer = window.setInterval(() => {
-      if (navigator.onLine) void refresh();
-    }, OFFLINE_RETRY_MS);
-    return () => window.clearInterval(timer);
-  }, [offline, refresh]);
-
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void refresh();
-    };
-    document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [refresh]);
-
-  const farmProfileId = profile?.id ?? null;
-  useEffect(() => {
-    const supabase = browserSupabase();
-    if (!supabase || !farmProfileId || !hasStarted) return;
-    let disposed = false;
-    let dropped = false;
-    let timer: number | null = null;
-    const channel: RealtimeChannel = supabase
-      .channel(farmChannelName(farmProfileId))
-      .on("broadcast", { event: FARM_CHANGED }, (message) => {
-        const event = parseFarmChanged(message.payload);
-        if (!event || !farmSignalIsAhead(event, revisionRef.current)) return;
-        if (timer !== null) window.clearTimeout(timer);
-        timer = window.setTimeout(() => {
-          timer = null;
-          if (!disposed && farmSignalIsAhead(event, revisionRef.current)) void refresh();
-        }, 500);
-      })
-      .subscribe((status) => {
-        if (disposed) return;
-        if (status === "SUBSCRIBED") {
-          if (dropped) void refresh();
-          dropped = false;
-        } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          dropped = true;
-        }
-      });
-    return () => {
-      disposed = true;
-      if (timer !== null) window.clearTimeout(timer);
-      void supabase.removeChannel(channel);
-    };
-  }, [farmProfileId, hasStarted, refresh]);
+  useFarmRefresh({ setOffline, refresh, offline, profile, hasStarted, revisionRef });
 
   const liveUnits = useMemo(
     () => withLocalClock(units, nowMs, growDay),

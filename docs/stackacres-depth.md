@@ -89,10 +89,11 @@ The Feed Grinder now compares one batch of bread with the current flour order an
 | Choice | Result after reopening |
 |---|---|
 | Bake once and collect | One flour and two bread. The board still needed one more flour. |
+| Bake all and collect | Four bread and zero flour in the barn. The bakery kept its one bag. The board still needed both bags. |
 | Deliver both | Zero flour. Gold rose from 1,294 to 1,354, Influence rose by two and the order closed. |
 | Bring one to the bakery with one already stored | One flour in the barn and two in the fridge. Buying from the Market and bringing farm stock have separate controls. |
 
-Open orders last until passed or filled. To check an obsolete post, we passed the order from another session before tapping Deliver. The original two flour stayed in the barn. A second attempt to transfer the last bag after it was already moved also refreshed the count without moving it twice.
+Open orders last until passed or filled. To check an obsolete post, we passed the order through the API before tapping Deliver. The original two flour stayed in the barn. A second attempt to transfer the last bag after it was already moved also refreshed the count without moving it twice.
 
 **Balance check.** For two flour, the [standard order](../lib/stackacres/contracts.ts) pays 52 Gold plus 10 Influence. The Grain Elevator pays 48 Gold. Two [bread batches](../lib/stackacres/recipes.ts) take 60 seconds and give four loaves worth 52 Gold together or 20 energy apiece. Delivery has an advantage for immediate income and Influence. A bakery owner could gross 66 Gold if both [bread orders](../lib/stackacres/restaurant-menu.ts) sell from the case, before costs. Sales depend on demand. Prices and yields are unchanged.
 

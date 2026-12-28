@@ -80,6 +80,7 @@ describe("isPostedRung", () => {
     const post = row({ quantity: 2, goldReward: 60, influenceReward: 2 });
     expect(contractBoardRows(post)[0]).toEqual(post);
     expect(contractBoardRows(post).map((offer) => offer.quantity)).toEqual([2, 4, 8]);
+    expect(contractBoardRows(row({ quantity: 8 })).map((offer) => offer.quantity)).toEqual([8, 2, 4]);
     expect(contractBoardRows(row({ quantity: 5 })).map((offer) => offer.quantity)).toEqual([5, 2, 4, 8]);
   });
 

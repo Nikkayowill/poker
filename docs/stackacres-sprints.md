@@ -67,14 +67,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 32 | [Depth plan and bakery feedback](stackacres-depth.md) | #987 | Merged. Verified both receipt choices in Chromium. [Player comparison and workbook](stackacres-choice-test.md) await independent sessions. |
 | 33 | Stone could run out for good. A farm's wild boulders hold 456 Stone and never come back, while the town repairs alone take 420. Five boulders in the yard now grow back in 18 minutes, saved per farm in the table the wild ones use, and cost energy like them. The Farm Board's "Go to Ray's Porch" job could not be finished, so it is now "Talk to Ray". Bread and stew jobs name the House, the Supply Board has one name, and each town repair says what it gives | `claude/practical-heisenberg-gonjyg` | Mined, talked and read in a browser at phone size, with unit tests. No migration. Not on a real phone |
 | 34 | [Depth sprint 2](stackacres-depth.md#2-farm--find-the-first-independent-goal) · From a fresh farm to a goal of your own | `codex/acres-first-choice` | Ready for review. Verified the first harvest, sale, seed purchase and reload in Chromium with mouse and emulated touch. Baked bread on a separate prepared farm. Independent play and a physical phone remain open. |
+| 35 | [Depth sprint 3](stackacres-depth.md#3-farm-to-town--let-one-harvest-lead-to-a-decision) · Flour for the House, town order or bakery fridge | `codex/acres-flour-choice` | Ready for review. Verified baking, delivery, fridge stock, a changed order and reload in local Chromium. Independent choices and real phones still to check. |
 
 Keep invitations and public release separate from the playtest.
-
-### Depth work following the first farm
-
-| # | Work | Branch | State |
-|---|---|---|---|
-| 34 | [Depth sprint 3](stackacres-depth.md#3-farm-to-town--let-one-harvest-lead-to-a-decision) · Flour for the House, town order or bakery fridge | `codex/acres-flour-choice` | Ready for review. Verified baking, delivery, fridge stock, a changed order and reload in local Chromium. Independent choices and real phones still to check. |
 
 ## Livestock and hunting, asked for on 27 December
 

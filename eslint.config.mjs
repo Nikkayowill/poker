@@ -30,9 +30,10 @@ export default defineConfig([
       ],
     },
   },
-  // The same rule for the service's own modules, one folder down. Their siblings (`./core`) are always allowed.
+  // The same rule for the service's and the store's own modules, one folder down. Their siblings (`./core`) are
+  // always allowed.
   {
-    files: ["lib/server/stackacres/**/*.ts"],
+    files: ["lib/server/stackacres/**/*.ts", "lib/server/stackacres-tables/**/*.ts"],
     ignores: ["**/*.test.ts"],
     rules: {
       "no-restricted-imports": [

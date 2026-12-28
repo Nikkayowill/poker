@@ -57,11 +57,13 @@ The browser is never trusted with Gold, goods, clocks or outcomes. Time comes fr
 | `lib/stackacres-td/` | Pure logic for the map: movement, the camera, townspeople's days, casting. "td" means top-down |
 | `lib/server/stackacres/` | The service: what each action does. One module per feature, listed below |
 | `lib/server/stackacres-service.ts` | Re-exports the service's public functions. Routes and tests import from here |
-| `lib/server/stackacres-*-store.ts`, `stackacres-store.ts` | Reading and writing saved state. Each has a memory copy and a Supabase path |
+| `lib/server/stackacres-tables/` | The main saved tables, one module per group: units, land, equipment, feed and water, ledgers, inventory, machines, town orders, friendship, energy, gathering. `lib/server/stackacres-store.ts` re-exports them |
+| `lib/server/stackacres-*-store.ts` | The newer tables, one file each (fences, sprinklers, herd book, save slots and so on). Every store has a memory copy and a Supabase path |
+| `lib/server/stackacres-memory.ts` | The in-memory tables used when there is no database, and the one call that empties them in tests |
 | `lib/server/stackacres-access.ts`, `stackacres-save-slot-*.ts`, `stripe-stackacres.ts` | Who may play, the three save slots, and the purchase |
 | `app/api/stackacres/` | The HTTP routes: read the farm, run an action, save slots, wardrobe, fishing book, playtime, the bite |
 | `app/(lobby)/games/stackacres/` | The page, and the screen shown when the farm page breaks |
-| `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), and one file per sheet, panel and mini game |
+| `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), `farm-response.ts` (what the API answers), and one file per sheet, panel and mini game, such as `ray-shop.tsx` and `seed-seller-sheet.tsx` |
 | `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `topdown-world.tsx` mounts it for React |
 | `lib/audio/stackacres-*.ts` | Music, ambience and sound effects |
 | `app/styles/52-stackacres.css`, `63` to `72` | The farm's styles. The numbers are the cascade order |
@@ -156,18 +158,18 @@ These were left alone on purpose.
 - Beara (stored as `ivy`) is now an ordinary neighbour who is always on the Homestead.
 - **`homestead_harvests`** is written on every harvest and never read by the game. It is kept as a record.
 - **`move_homestead_soil_tile_group`** is a database function nothing calls since bed moving was removed.
-- Three files are still far too long. They were left whole because a split of screen or map code needs to be
+- Two files are still far too long. They were left whole because a split of screen or map code needs to be
   played by hand afterwards.
-  - `stackacres-farm.tsx`, about 5,400 lines. Pieces that would come out cleanly, easiest first: the response
-    types and `farmFieldsOf`; the offline cache (into `save-visit.ts`); Ray's Shop; Cora's seed sheet; the HUD;
-    then hooks for the farm clock, fishing, the Workshop, and last the farm state and action sender together.
-    The block that turns an answer into toasts and sounds inside `performAction` is the hardest part to read.
+  - `stackacres-farm.tsx`, about 4,450 lines. Ray's Shop, Cora's seed stall, the response types and the offline
+    cache have been lifted out. What is left is one component: its state, the action sender and the map's
+    callbacks. Next would be hooks for the farm clock, fishing and the Workshop, then the farm state and action
+    sender together. The block that turns an answer into toasts and sounds inside `performAction` is the hardest
+    part to read.
   - `scene.ts`, about 6,300 lines, one Phaser scene. The fishing cast (about 850 lines around one `cast`
     object) is the cleanest piece to lift out, then area loading and travel, the camera, tool swings, and the
     `setX` and `drawX` pairs for things the server places.
-  - `stackacres-store.ts`, about 3,100 lines. It already has a `// ---` section per table, and each could be a
-    file like the newer `stackacres-*-store.ts` ones.
-- The stores share no helper: each repeats the memory map, the "is Supabase set up" branch and a test reset.
+- Only the main tables use `farmMemory`. The newer `stackacres-*-store.ts` files each still keep their own map on
+  `globalThis` and their own test reset.
   The fence, path and sprinkler stores are the same code with a different table.
 
 ## Which document to trust

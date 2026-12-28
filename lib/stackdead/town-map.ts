@@ -1,5 +1,5 @@
-// Made by art/stackdead/town_export.py from the StackAcres Town Square. Do not edit by hand.
-// The generator scripts under art/stackdead/ were never committed to this repository.
+// The town's layout, taken from the StackAcres Town Square. A script first wrote these numbers, but it is gone: edit
+// them here. They have to match the painted ground, public/stackdead/art/world/town-ground.webp.
 export const TOWN_WIDTH = 1920;
 export const TOWN_HEIGHT = 1824;
 

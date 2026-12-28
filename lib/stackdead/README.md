@@ -29,11 +29,10 @@ The sim never draws and the scene never decides an outcome.
 - **Numbers** (guns, zombies, perks, prices): `content.ts`. Round make-up: `waves.ts`.
 - **Sim tests** sit beside the code in `sim/`, one file per topic, with shared arenas in `sim/test-kit.ts`.
 - **Maps:** each is an `Arena`: the farm is `ARENA` in `farm.ts` (its ground polygons are `arena-map.ts`), the town is
-  `TOWN_ARENA` in `town.ts` (generated blocks and props are `town-map.ts`).
+  `TOWN_ARENA` in `town.ts` (its blocks and props are `town-map.ts`).
 - **A new event:** add it to `SimEvent` in `types.ts`, emit it in `sim/`, show it in `scene/reactions.ts`, and give
   it a sound in `audio.ts`.
-- **Maps and drawn art** name generator scripts under `art/stackdead/` that were never committed, so for now those
-  files can only be edited by hand or the scripts recovered.
+- **Art:** `public/stackdead/art/README.md` lists what each picture has to look like and which code goes with it.
 - **Determinism:** a seed plus the same inputs must always give the same run. Do not reorder random rolls, the
   calls inside `step`, or the order ids are handed out.
 

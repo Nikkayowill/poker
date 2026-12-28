@@ -7,12 +7,17 @@ import { Check, Coins, Lock, ScrollText, Sparkles } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { INSTITUTION_LABELS, supplyInstitutionOf, type CommunitySupply } from "@/lib/stackacres/institutions";
 import {
+  CONTRACT_PASS_MARK_KEY,
   contractBoardRows,
   contractProgress,
   isPostedRung,
+  parseContractPassMark,
+  passSpentOnOrder,
   type ContractDef,
+  type ContractPassMark,
   type StackAcresContractRow,
 } from "@/lib/stackacres/contracts";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   inventoryQuantity,
   removeFromInventory,
@@ -118,6 +123,14 @@ function rewardsOf(def: ContractDef): readonly ContractReward[] {
   return rewards;
 }
 
+function readPassMark(): ContractPassMark | null {
+  try {
+    return parseContractPassMark(window.localStorage.getItem(CONTRACT_PASS_MARK_KEY));
+  } catch {
+    return null;
+  }
+}
+
 export function TownContractsModal({
   inventory,
   contract: current,
@@ -137,6 +150,22 @@ export function TownContractsModal({
   const [note, setNote] = useState<Note | null>(null);
   const [payout, setPayout] = useState<Payout | null>(null);
   const [rungUp, setRungUp] = useState<RungUp | null>(null);
+  /** The order a pass was just spent on. Whatever order shows after it came from today's pass. */
+  const [passedFrom, setPassedFrom] = useState<string | null>(null);
+  const [today] = useState(() => stackacresExchangeDay(new Date()));
+  const [passMark] = useState(readPassMark);
+  const passSpent = contract !== null && (
+    (passedFrom !== null && contract.id !== passedFrom) || passSpentOnOrder(passMark, contract.id, today)
+  );
+
+  // Kept past a reload, so the board still says the pass is spent instead of taking a tap to refuse it.
+  useEffect(() => {
+    if (passedFrom === null || contract === null || contract.id === passedFrom) return;
+    try {
+      window.localStorage.setItem(CONTRACT_PASS_MARK_KEY, JSON.stringify({ day: today, order: contract.id }));
+    } catch {
+    }
+  }, [passedFrom, contract, today]);
 
   const closeAll = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(closeAll, !settling);
@@ -272,9 +301,13 @@ export function TownContractsModal({
     setNote({ tone: "pending", text: "Sending it back…" });
     setSettling(true);
     try {
-      const result = await onPass(contract.id);
+      const passed = contract.id;
+      const result = await onPass(passed);
       if (!result.ok) setNote({ tone: "refused", text: result.message });
-      else setNote(null);
+      else {
+        setNote(null);
+        setPassedFrom(passed);
+      }
     } catch {
       setNote({ tone: "refused", text: "The town did not answer. Try again in a moment." });
     } finally {
@@ -454,10 +487,10 @@ export function TownContractsModal({
           <button
             type="button"
             className="sa-cta is-ghost sa-contracts-pass"
-            disabled={working}
+            disabled={working || passSpent}
             onClick={contain(() => void handlePassContract())}
           >
-            Pass on this one
+            {passSpent ? "Passed once today. Pass again tomorrow." : "Pass on this one"}
           </button>
         )}
 

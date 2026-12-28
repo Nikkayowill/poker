@@ -8,6 +8,8 @@ import {
   drawContract,
   drawFirstContract,
   isPostedRung,
+  parseContractPassMark,
+  passSpentOnOrder,
   type StackAcresContractRow,
 } from "./contracts";
 import { ALL_MACHINE_ITEM_IDS } from "./machine-items";
@@ -171,5 +173,22 @@ describe("drawFirstContract", () => {
 
   it("pays what the same order pays anyone else", () => {
     expect(CONTRACT_RUNGS).toContainEqual(drawFirstContract(newFarm, {}, () => 0)!);
+  });
+});
+
+describe("the pass mark", () => {
+  it("reads back what was kept, and nothing from a broken or foreign value", () => {
+    expect(parseContractPassMark('{"day":"2026-12-28","order":"abc"}')).toEqual({ day: "2026-12-28", order: "abc" });
+    for (const raw of [null, "", "nope", "null", "[]", '{"day":"2026-12-28"}', '{"day":5,"order":"abc"}', '{"day":"","order":"abc"}']) {
+      expect(parseContractPassMark(raw)).toBeNull();
+    }
+  });
+
+  it("counts the pass as spent only for the order it brought in, and only that day", () => {
+    const mark = { day: "2026-12-28", order: "abc" };
+    expect(passSpentOnOrder(mark, "abc", "2026-12-28")).toBe(true);
+    expect(passSpentOnOrder(mark, "abc", "2026-12-29")).toBe(false);
+    expect(passSpentOnOrder(mark, "another-farms-order", "2026-12-28")).toBe(false);
+    expect(passSpentOnOrder(null, "abc", "2026-12-28")).toBe(false);
   });
 });

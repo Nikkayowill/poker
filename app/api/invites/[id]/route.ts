@@ -4,9 +4,10 @@ import { claimSeat, toSnapshot } from "@/lib/game/engine";
 import { clampBuyIn, TIER_CONFIG } from "@/lib/game/tiers";
 import { requireRegisteredProfile } from "@/lib/server/api-auth";
 import { getStoredGame, persistenceMode, persistSeatClaim } from "@/lib/server/game-store";
-import { creditGold, spendGold } from "@/lib/server/profile-store";
+import { creditGold, isBanned, spendGold } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
+import { SUSPENDED } from "@/lib/server/session-route";
 import { findPendingTableInvite, respondToTableInvite } from "@/lib/server/table-invite-store";
 import { publicErrorMessage } from "@/lib/server/public-error";
 
@@ -47,6 +48,8 @@ export async function POST(
       }
       return NextResponse.json(declined);
     }
+
+    if (await isBanned(token)) return NextResponse.json({ error: SUSPENDED }, { status: 403 });
 
     const pending = await findPendingTableInvite(auth.profile.id, parsedParams.data.id);
     if (!pending) {

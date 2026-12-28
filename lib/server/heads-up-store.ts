@@ -503,7 +503,8 @@ export async function settleHeadsUpTable(
     if (error.code === "PGRST116") return null;
     throw new Error(`Could not settle that heads-up table: ${error.message}`);
   }
-  return data ? fromRow(data as TableRow) : null;
+  // A null composite can come back as a row of nulls rather than null.
+  return (data as TableRow | null)?.id ? fromRow(data as TableRow) : null;
 }
 
 /** Refunds nobody by itself: the caller refunds each seat's original fee, and only when this returns a row. */
@@ -525,5 +526,5 @@ export async function cancelStaleHeadsUpTable(current: StoredHeadsUpTable): Prom
     if (error.code === "PGRST116") return null;
     throw new Error(`Could not cancel that heads-up table: ${error.message}`);
   }
-  return data ? fromRow(data as TableRow) : null;
+  return (data as TableRow | null)?.id ? fromRow(data as TableRow) : null;
 }

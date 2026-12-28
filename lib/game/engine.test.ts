@@ -1820,3 +1820,16 @@ describe("tournament mode", () => {
     expect(lastLog).toMatch(/forfeits their seat/);
   });
 });
+
+describe("toSnapshot", () => {
+  it("never tells a client how a bot plays or that it is bluffing", () => {
+    const state = createGame("host", "Host");
+    state.seats.forEach((seat) => {
+      seat.bluffStreak = 1;
+    });
+    for (const seat of toSnapshot(state, "host").seats) {
+      expect(seat).not.toHaveProperty("bluffStreak");
+      expect(seat).not.toHaveProperty("personality");
+    }
+  });
+});

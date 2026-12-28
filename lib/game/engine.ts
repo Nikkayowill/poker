@@ -1768,8 +1768,9 @@ export function toSnapshot(state: GameState, callerToken: string): GameSnapshot 
     seats: state.seats.map((seat, index) => {
       const isMine = index === mySeatIndex;
       const revealed = isMine || seatCardsWereShown(state, seat);
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropping ownerToken, never sent to clients
-      const { ownerToken, ...publicSeat } = seat;
+      // bluffStreak is above zero exactly when a bot is bluffing, and personality says how often it will.
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars -- dropping private fields
+      const { ownerToken, personality, bluffStreak, ...publicSeat } = seat;
       return {
         ...publicSeat,
         holeCards: seat.holeCards.map((card) => (revealed ? card : null)),

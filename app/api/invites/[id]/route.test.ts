@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { claimSeat, createGame } from "@/lib/game/engine";
 import { TIER_CONFIG } from "@/lib/game/tiers";
 import { createStoredGame, getStoredGame } from "@/lib/server/game-store";
-import { adjustGold, ensureProfile, linkProfileToUser } from "@/lib/server/profile-store";
+import { adjustGold, ensureProfile, linkProfileToUser, banProfile } from "@/lib/server/profile-store";
 import { findPendingTableInvite, respondToTableInvite } from "@/lib/server/table-invite-store";
 import { POST } from "./route";
 
@@ -38,7 +38,7 @@ async function invited() {
       { params: Promise.resolve({ id }) },
     );
   };
-  return { seated, open, accept, gold: async () => (await ensureProfile(guest)).goldBalance };
+  return { seated, open, accept, profileId: profile.id, gold: async () => (await ensureProfile(guest)).goldBalance };
 }
 
 it("charges a player who left the table between the two reads", async () => {
@@ -52,5 +52,12 @@ it("charges nothing when the player sat down between the two reads", async () =>
   const { open, seated, accept, gold } = await invited();
   vi.mocked(getStoredGame).mockResolvedValueOnce(open).mockResolvedValueOnce(seated);
   expect((await accept()).status).toBe(200);
+  expect(await gold()).toBe(50_000);
+});
+
+it("refuses a suspended player, and takes no Gold", async () => {
+  const { accept, gold, profileId } = await invited();
+  await banProfile(profileId, true);
+  expect((await accept()).status).toBe(403);
   expect(await gold()).toBe(50_000);
 });

@@ -63,7 +63,7 @@ The browser is never trusted with Gold, goods, clocks or outcomes. Time comes fr
 | `lib/server/stackacres-access.ts`, `stackacres-save-slot-*.ts`, `stripe-stackacres.ts` | Who may play, the three save slots, and the purchase |
 | `app/api/stackacres/` | The HTTP routes: read the farm, run an action, save slots, wardrobe, fishing book, playtime, the bite |
 | `app/(lobby)/games/stackacres/` | The page, and the screen shown when the farm page breaks |
-| `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), `farm-response.ts` (what the API answers), `use-farm-actions.ts` (sending an action and reacting to the answer), `use-field-work.ts`, `use-fishing-catch.ts`, and one file per sheet, panel and mini game, such as `ray-shop.tsx` and `seed-seller-sheet.tsx` |
+| `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), `farm-response.ts` (what the API answers), `use-farm-actions.ts` (sending an action and reacting to the answer), `use-field-work.ts`, `use-fishing-catch.ts`, `farm-action-result.ts` (what an action answers to the sheet that sent it), small shared parts (`sheet-scrim.tsx`, `action-note.tsx`, `use-server-now.ts`), and one file per sheet, panel and mini game, such as `ray-shop.tsx` and `seed-seller-sheet.tsx` |
 | `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `scene-settings.ts` its reaches, timings and art keys, `topdown-world.tsx` mounts it for React |
 | `lib/audio/stackacres-*.ts` | Music, ambience and sound effects |
 | `app/styles/52-stackacres.css`, `63` to `72` | The farm's styles. The numbers are the cascade order |

@@ -723,6 +723,7 @@ import {
   contractPassSpent,
   contractableItems,
   drawContract,
+  drawFirstContract,
   type StackAcresContractRow,
 } from "@/lib/stackacres/contracts";
 import {
@@ -6505,17 +6506,25 @@ export async function processStackAcresRecipeAction(
   return { ...(await view(profile, now)), processed };
 }
 
-async function contractableFor(profileId: string) {
-  const [machines, units, inventory] = await Promise.all([
+/**
+ * The next order for this farm, from the goods it can make: with one contract at a time, an unfulfillable one
+ * blocks every future one. A farm that has never delivered is asked for something small from its beds, on a first
+ * ask and after passing on one alike.
+ */
+async function drawContractFor(profileId: string, now: Date, passed: MachineItemId | null = null) {
+  const [machines, units, inventory, filled] = await Promise.all([
     listStackAcresMachines(profileId),
     listStackAcresUnits(profileId),
     readStackAcresInventory(profileId),
+    listStackAcresFilledSupply(profileId),
   ]);
-  return contractableItems({
+  const producible = contractableItems({
     machineKinds: machines.map((machine) => machine.kind),
     ownedStocks: units.map((unit) => unit.stock),
     inventory,
   });
+  if (filled.length === 0) return drawFirstContract(producible, inventory, secureRandom, passed);
+  return drawContract(producible, secureRandom, { profile: profileId, day: await farmGrowDay(profileId, now) });
 }
 
 export async function requestStackAcresContract(
@@ -6529,9 +6538,7 @@ export async function requestStackAcresContract(
     throw await refusal(profile.id, now, "The town already has a contract open for you.");
   }
 
-  // Only goods this farm can make: with one contract at a time, an unfulfillable one blocks every future one.
-  const producible = await contractableFor(profile.id);
-  const def = drawContract(producible, secureRandom, { profile: profile.id, day: await farmGrowDay(profile.id, now) });
+  const def = await drawContractFor(profile.id, now);
   if (!def) {
     throw await refusal(profile.id, now, "The town has nothing to ask for yet. Place a machine first.");
   }
@@ -6574,8 +6581,7 @@ export async function passStackAcresContract(
     throw await refusal(profile.id, now, "That contract is already settled.");
   }
 
-  const producible = await contractableFor(profile.id);
-  const def = drawContract(producible, secureRandom, { profile: profile.id, day: await farmGrowDay(profile.id, now) });
+  const def = await drawContractFor(profile.id, now, existing.item);
   if (def) await createStackAcresContract(profile.id, def);
 
   return view(profile, now);

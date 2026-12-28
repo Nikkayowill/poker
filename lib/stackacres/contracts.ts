@@ -3,7 +3,7 @@
 import { STACKACRES_STOCK, isStackAcresCrop, isLivestock, type StackAcresStock } from "./catalogue";
 import { yieldItemOf } from "./items";
 import type { StackAcresInventory } from "./inventory";
-import { FISH_SPECIES } from "./fishing";
+import { FISH, FISH_RARITIES, FISH_SPECIES, type FishSpecies } from "./fishing";
 import { marketQuote } from "./regional-supply";
 import { FRESH_SUPPLY_CROPS, isMachineItem, machineItemSellPrice, type MachineItemId } from "./machine-items";
 import type { MachineKind } from "./machines";
@@ -141,6 +141,39 @@ export function drawContract(
   });
   const pool = weighted.length ? weighted : eligible;
   return pool[Math.floor(random() * pool.length)];
+}
+
+/**
+ * What the town asks a farm that has never delivered to it. Any order at random could be sixteen Bluegill or a
+ * rare Catfish, asked of someone who had just planted their first carrots. The first one is always the smallest
+ * size of something within easy reach: a crop already in the barn if the town takes it, so it can be handed
+ * straight over, else a crop the farm can grow, else the commonest fish in the lake. Same sizes and pay as any
+ * other order; only which one is asked for changes.
+ */
+export function drawFirstContract(
+  producible: readonly MachineItemId[],
+  held: StackAcresInventory,
+  random: Random = Math.random,
+  /** The good just passed on, so a pass brings something else when there is anything else. */
+  passed: MachineItemId | null = null,
+): ContractDef | null {
+  const every = SUPPLY_LADDERS.filter(([item]) => producible.includes(item)).map(([item]) => rungsForItem(item)[0]);
+  const others = every.filter((rung) => rung.item !== passed);
+  const smallest = others.length > 0 ? others : every;
+  if (smallest.length === 0) return null;
+  const pick = (pool: readonly ContractDef[]) => pool[Math.floor(random() * pool.length)];
+  const crops = smallest.filter((rung) => isStackAcresCrop(rung.item));
+  const inTheBarn = crops.filter((rung) => (held[rung.item] ?? 0) > 0);
+  if (inTheBarn.length > 0) return pick(inTheBarn);
+  if (crops.length > 0) return pick(crops);
+  const fish = smallest.filter((rung) => (FISH_SPECIES as readonly string[]).includes(rung.item));
+  // Commonest first: the kind most likely to be the one on the line.
+  for (const rarity of FISH_RARITIES) {
+    const easy = fish.filter((rung) => FISH[rung.item as FishSpecies].rarity === rarity);
+    if (easy.length > 0) return pick(easy);
+  }
+  const least = Math.min(...smallest.map((rung) => rung.quantity));
+  return pick(smallest.filter((rung) => rung.quantity === least));
 }
 
 export function canFulfillContract(

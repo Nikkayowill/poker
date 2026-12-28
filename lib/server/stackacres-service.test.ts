@@ -2626,6 +2626,16 @@ describe("Town Contracts", () => {
     expect(["bluegill", "trout", "catfish"]).toContain(view.contract?.item);
   });
 
+  it("asks a farm that has never delivered for a few of the commonest fish, and for something else small after a pass", async () => {
+    for (let farm = 0; farm < 6; farm += 1) {
+      const { token } = await funded();
+      const first = await requestStackAcresContract(token, T0);
+      expect(first.contract).toMatchObject({ item: "bluegill", quantity: 4 });
+      const next = await passStackAcresContract(token, T0);
+      expect(next.contract).toMatchObject({ item: "trout", quantity: 2 });
+    }
+  });
+
   it("posts one open contract and refuses a second while one is open", async () => {
     const { token } = await funded();
     await placeStackAcresMachine(token, "mill", T0);

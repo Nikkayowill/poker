@@ -97,12 +97,16 @@ export async function placeStackAcresSprinklerPiece(
   if (!isSprinklerSoilTile(tx, ty)) throw new StackAcresRequestError(SPRINKLER_NOT_HERE, 400);
   const { mx, my } = soilToMapTile(tx, ty);
   await requireOwnedGround(profile.id, [{ mx, my }], now);
-  const [beds, fences, paths, buildings] = await Promise.all([
+  const [greenhouse, beds, fences, paths, buildings] = await Promise.all([
+    readStackAcresGreenhouse(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresFences(profile.id),
     listStackAcresPaths(profile.id),
     listEmpireBuildings(profile.id),
   ]);
+  if (greenhouseCovers(greenhouse, mx, my)) {
+    throw await refusal(profile.id, now, GREENHOUSE_IN_THE_WAY);
+  }
   if (builtSquares(buildings).has(`${mx},${my}`)) {
     throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
   }

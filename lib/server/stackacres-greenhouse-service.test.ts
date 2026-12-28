@@ -16,6 +16,7 @@ import {
   buildStackAcresGreenhouse,
   placeStackAcresFencePiece,
   placeStackAcresSoilTile,
+  placeStackAcresSprinklerPiece,
   readStackAcres,
 } from "./stackacres-service";
 import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacres-store";
@@ -119,12 +120,15 @@ describe("building the Greenhouse where the player chose", () => {
     expect(await goldOf(token)).toBe(50_000);
   });
 
-  it("keeps beds and fences off the square once it stands", async () => {
+  it("keeps beds, fences and sprinklers off the square once it stands", async () => {
     const { token, id } = await farm();
     await adjustStackAcresInventory(id, "wood", 10);
     await buildStackAcresGreenhouse(token, SITE, T0);
     const inside = { tx: SITE.tx + 2, ty: SITE.ty + 2 };
     await expect(placeStackAcresSoilTile(token, mapToSoilTile(inside.tx, inside.ty), T0)).rejects.toThrow("Greenhouse");
     await expect(placeStackAcresFencePiece(token, inside, T0)).rejects.toThrow("Greenhouse");
+    await expect(
+      placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(inside.tx, inside.ty), kind: "wooden" }, T0),
+    ).rejects.toThrow("Greenhouse");
   });
 });

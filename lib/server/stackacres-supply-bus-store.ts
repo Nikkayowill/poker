@@ -107,7 +107,10 @@ export async function loadBus(
     p_expected_version: expectedVersion,
   });
   if (error || !data) throw new Error(`Could not load your supply bus: ${error?.message ?? "no answer"}`);
-  return data as BusLoad;
+  // Checked, so an answer this code does not know is an error here and not a silent "nothing happened" upstream.
+  const outcome = String(data);
+  if (outcome === "loaded" || outcome === "moved" || outcome === "short" || outcome === "stale") return outcome;
+  throw new Error(`load_stackacres_supply_bus answered ${outcome}`);
 }
 
 /** Memory mode only; with Supabase, `record_stackacres_payout` does this along with the receipt. */

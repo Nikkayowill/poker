@@ -12,7 +12,6 @@ import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacr
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
-  Fragment,
   useCallback,
   useEffect,
   useMemo,

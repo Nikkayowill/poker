@@ -51,7 +51,7 @@ import { sensedEnemies } from "@/lib/stackdead/vision";
 import { isHoundRound } from "@/lib/stackdead/waves";
 
 /**
- * The Phaser side of StackDead: reads input, runs lib/stackdead/sim.ts at a fixed 60 Hz and draws the result.
+ * The Phaser side of StackDead: reads input, runs lib/stackdead/sim at a fixed 60 Hz and draws the result.
  * No game rules in here.
  */
 

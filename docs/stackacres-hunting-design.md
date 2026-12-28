@@ -75,6 +75,9 @@ the legs is one. What it goes into is decided by where it is on the body.
 | Any hit on a fawn, calf, cub, piglet or kit | A bad shot |
 | Past it | A miss. One more round at an animal that is now listening |
 
+If the animal has already moved off when the shot arrives, the score card says **Too late** and shows it leaving.
+The bow and rifle use the same arrival check. A shot that passes a reachable animal still gets a direction.
+
 A bad shot brings home nothing and earns no XP. For big game the Hunting Tag is spent, and the woods go quiet for five
 minutes instead of one. The score card shows the animal as it stood, a mark where the bullet went in and what it struck.
 No blood is drawn.

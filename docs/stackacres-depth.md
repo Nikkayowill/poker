@@ -126,6 +126,19 @@ Use two separate tests. In the pen, have a player recover a named stray and care
 
 **Review.** A second attempt shows a better approach without coaching. Stop, leave and reopen without losing an animal, duplicating a cost or changing a result. Future fairs and wildlife systems wait for this evidence.
 
+**Developer check, 28 December.** Two prepared saves in Chromium on an in-memory server. Used the development clock for the open pen and placed the farmer near each activity. A script read the animals' positions and timed the shots. Independent navigation and learning are still open.
+
+| Test | Observed result | After reopening |
+|---|---|---|
+| Pen · 812 × 375 touch emulation | After four nights [Pip had wandered off](screenshots/stackacres-field-signs/stray.png). Closing the last gap brought the sheep straight home. Wood went from 24 to 22. Tapped Tend once. | [Pip was tended](screenshots/stackacres-field-signs/back.png) with a one-day streak. Same animal ID and tile, four fences, 22 wood and 33,500 Gold. Feeding is separate and Pip was still hungry. |
+| Far Field · 1280 × 720 mouse and keyboard | Three starts used 10 energy each. One timed out, the rabbits escaped on the next, and stopping when heads came up brought the bow into reach on the third. The [last arrow arrived late](screenshots/stackacres-field-signs/actual.png). Stalk 48%, shot 0%, no XP or harvest. | Retrying the same request returned the same miss. The quiet period counted down. The bow, 70 energy, 30 wood and 41,750 Gold remained. Free practice, leaving and reopening kept those balances. |
+
+**One change.** At 29 and 31 yards, a follow-up arrow arrived after the practice deer bolted. Both times the game said [“Behind it. Lead it a little.”](screenshots/stackacres-field-signs/before.png) Even perfect aim would have missed. The shared shot rules now report [“Too late”](screenshots/stackacres-field-signs/small.png) when the animal has moved off by arrival. The card shows the animal leaving without a hit marker. Aimed misses while the animal is still there keep their direction. No changes to shot windows, stalking, costs or rewards.
+
+**Retry.** An earlier, re-aimed practice shot scored 61% while the deer was listening. Bow and rifle tests isolate timing on both sides of departure. On touch, the card and both buttons fit at 812 × 375 and 568 × 320. Again started a fresh round and Done left it.
+
+**Player review still open.** On a physical phone, let someone find and tend Pip. Separately, ask what happened after a miss and observe the next attempt without a hint. If people still adjust only their aim after a late shot, revisit the cue before expanding the hunt.
+
 ### 6. Ownership — see what the business did while away
 
 Use an owned bakery with a learned recipe, the menu active and measured flour. Test stocking one item, leaving, returning and reading the till. If people cannot explain the result, start with a visible stock comparison. Only claim a case sale when the server can distinguish it from staff production. If a new breakdown needs saved counters, propose the data contract and tests first.

@@ -125,7 +125,8 @@ import {
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
-import { SETTLE_MS, driftFor, dropAt, flightMsFor, heartFor, resolveArrow, quarryAt, quarryBeats, rangeFor, swayAt } from "@/lib/stackacres/hunt-shot";
+import { AIM_WINDOW_MS, SETTLE_MS, driftFor, dropAt, flightMsFor, heartFor, resolveArrow, quarryAt, quarryBeats, rangeFor, swayAt } from "@/lib/stackacres/hunt-shot";
+import { MISS_WORDS } from "@/lib/stackacres/hunt-words";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
 import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
@@ -4860,6 +4861,23 @@ describe("hunting", () => {
     const shelf = await readStackAcresInventory(id);
     await expect(takeStackAcresShot(token, shot, later)).rejects.toMatchObject({ status: 409 });
     expect(await readStackAcresInventory(id)).toEqual(shelf);
+  });
+
+  it("reports a late arrow once and keeps the tag, energy cost and quiet woods on reopening", async () => {
+    const { token, id } = await hunter();
+    await buyStackAcresHuntingTag(token, T0);
+    const before = await readStackAcresInventory(id);
+    const { shot, arrow } = await deerInSight(token);
+    const late = { ...shot, arrows: [{ ...arrow, pressMs: AIM_WINDOW_MS - 900, releaseMs: AIM_WINDOW_MS }] };
+    const now = new Date(T0.getTime() + AIM_WINDOW_MS + 5_000);
+    const result = await takeStackAcresShot(token, late, now);
+    expect(result.shot).toMatchObject({ zone: "miss", spooked: MISS_WORDS.late, shot: 0, xp: 0 });
+    expect(result.shot?.harvest).toBeUndefined();
+    await expect(takeStackAcresShot(token, late, now)).rejects.toMatchObject({ status: 409 });
+    const reopened = await readStackAcres(token, now);
+    expect(reopened.inventory).toEqual(before);
+    expect(reopened.energy.level).toBe(ENERGY_MAX - HUNTING_STALK_ENERGY);
+    expect(reopened.hunt.quietMs).toBeGreaterThan(0);
   });
 
   it("goes wide without hurting it: nothing credited, the tag kept, the woods quiet", async () => {

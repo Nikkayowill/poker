@@ -454,7 +454,7 @@
 .sa-journal-modal .sa-journal-board-head { font-size: clamp(15px, 2vw, 18px); }
 .sa-journal-modal .sa-journal-board-when { font-size: 12px; }
 .sa-journal-modal .sa-journal-board-pay { margin: 2px 0 5px; font-size: 14px; }
-.sa-journal-modal .sa-journal-board-claim { min-height: 44px; padding: 0 18px; font-size: 15px; }
+.sa-journal-modal .sa-journal-board-claim { justify-self: start; width: auto; min-height: 44px; margin: 4px 0; padding: 0 18px; font-size: 15px; }
 .sa-journal-modal .sa-journal-order-kicker { font-size: 12px; }
 .sa-journal-modal .sa-journal-order-lines { font-size: 14px; }
 .sa-journal-modal .sa-journal-waiting > li { opacity: 1; }

@@ -4102,9 +4102,9 @@ function StackAcresFarmScreen({
   const showFeedPill = feed > 0 || hasAnimals;
   const menuTools = (
     <>
-      {showFeedPill && <span title="Feed servings"><StackAcresPixelIcon name="sack" />{feed} feed</span>}
+      {showFeedPill && <span title="Feed servings"><StackAcresIcon name="ico-feed" size={24} />{feed} feed</span>}
       <span className="sa-water" title="Fill your watering can at the well">
-        <StackAcresPixelIcon name="water" />{water}/{canCapacity}<span className="sa-sr"> water</span>
+        <StackAcresIcon name="ico-watering-can" size={24} />{water}/{canCapacity}<span className="sa-sr"> water</span>
       </span>
       {(barnCards.length > 0 || onHomesteadMap) && (
         <button type="button" data-label={barnCards.length ? "Animals" : "Pets"}

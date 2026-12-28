@@ -2,18 +2,13 @@ import type { CSSProperties } from "react";
 import clsx from "clsx";
 
 type PixelIconName =
-  | "back" | "close" | "more" | "gear" | "plus" | "minus"
-  | "coin" | "energy" | "water" | "map" | "journal" | "sound" | "mute"
-  | "hand" | "hoe" | "can" | "pouch" | "bag" | "sack" | "build"
-  | "wood" | "workers";
+  | "back" | "close" | "more" | "plus"
+  | "coin" | "energy" | "map" | "journal" | "sound" | "mute"
+  | "build" | "wood" | "workers";
 
-const LARGE: ReadonlySet<PixelIconName> = new Set(["hand", "hoe", "can", "pouch", "bag", "sack", "build", "wood"]);
+const LARGE: ReadonlySet<PixelIconName> = new Set(["build", "wood"]);
 
 export function StackAcresPixelIcon({ name, className }: { name: PixelIconName; className?: string }) {
-  const limezu = name === "can" ? "tool-can" : name === "bag" ? "tool-bag" : name === "pouch" ? "seed-empty" : null;
-  if (limezu) {
-    return <span className={clsx("sa-asset-icon", className)} style={{ "--sa-asset": `url("/stackacres-td/icons/${limezu}-32.png")` } as CSSProperties} aria-hidden="true" />;
-  }
   return (
     <span
       aria-hidden="true"

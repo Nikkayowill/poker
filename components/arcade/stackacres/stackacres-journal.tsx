@@ -200,7 +200,7 @@ function BoardLines({
               {line.claimed ? `Took ${line.goldReward.toLocaleString()} Gold` : `${line.progress} of ${line.target} \u00b7 ${rewardText(line)}`}
             </span>
             {line.claimable ? (
-              <button type="button" className="sa-journal-board-claim" onClick={() => onClaim(line.code)}>
+              <button type="button" className="sa-cta sa-journal-board-claim" onClick={() => onClaim(line.code)}>
                 Take {line.goldReward.toLocaleString()} Gold
               </button>
             ) : (

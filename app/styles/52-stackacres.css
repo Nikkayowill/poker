@@ -4099,20 +4099,6 @@
 .sa-goals-list details > summary { cursor: pointer; list-style: none; }
 .sa-goals-list details > summary::-webkit-details-marker { display: none; }
 .sa-goals-list details:not([open]) > summary h4 { font-weight: 600; }
-.sa-journal-board-claim {
-  margin-top: 4px;
-  padding: 3px 10px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--sa-ink);
-  color: var(--sa-cream);
-  font: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.03em;
-  cursor: pointer;
-}
-.sa-journal-board-claim:hover { filter: brightness(1.1); }
 .sa-journal-waiting { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .sa-journal-waiting > li {
   display: grid;

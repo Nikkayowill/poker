@@ -297,7 +297,7 @@ import {
   withItem,
   type GroceryPlacement,
 } from "@/lib/stackacres/grocery-layout";
-import { groceryFreeTakeOverEnabled, groceryOwnershipEnabled, groceryView, newGroceryState, noPostFor, type GroceryState, type GroceryView } from "@/lib/stackacres/grocery";
+import { groceryFreeTakeOverEnabled, groceryView, newGroceryState, noPostFor, type GroceryState, type GroceryView } from "@/lib/stackacres/grocery";
 import { MARKET_PRICE, isLoanDown, loanTerms, payoff, splitTill } from "@/lib/stackacres/market-deal";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { SOIL_DEFAULT_TIER } from "@/lib/stackacres/soil-tiers";
@@ -1068,12 +1068,8 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
   // anything else. Everything else that used to ride alongside them (wood/forage/land-
   // obstacle/fences/axe/empire buildings/grocery) was folded into the batch
   // RPC by the Far Field migration (20260928232207); see that migration for
-  // why. Drones ARE in the batch (its own `drones` key) -- the fallback slot
-  // below only exists for the memory-mode fallback's own per-table reads
-  // (which include their own `listDrones` call, last in that array); when a
-  // batch is available this slot does nothing; `listDrones` must never be
-  // called a second time here, or every live-Supabase view() pays for a
-  // real, wasted extra round trip whose result nothing reads.
+  // why. The `fallback` slot below is the per-table reads used when there is
+  // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
   const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, recentBuses] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
@@ -1113,7 +1109,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
           listStackAcresGuardDogs(profile.id),
           readStackAcresAxeLevel(profile.id),
           listEmpireBuildings(profile.id),
-          groceryOwnershipEnabled() ? readGrocery(profile.id) : Promise.resolve(null),
+          readGrocery(profile.id),
           listStackAcresAcres(profile.id),
         ] as const),
     readStackAcresEquipment(profile.id),
@@ -1209,7 +1205,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
     guardDogs = (batch.guard_dogs ?? []).map(stackAcresGuardDogFromBatchRow);
     axe = stackAcresAxeLevelFromBatchRow(batch.axe ?? null);
     empireBuildings = (batch.empire_buildings ?? []).flatMap((row) => stackAcresEmpireBuildingFromBatchRow(row) ?? []);
-    groceryState = groceryOwnershipEnabled() ? stackAcresGroceryFromBatchRow(batch.grocery ?? null) : null;
+    groceryState = stackAcresGroceryFromBatchRow(batch.grocery ?? null);
     ownedAcres = stackAcresAcresFromBatchRows(batch.acres ?? []);
   } else {
     if (!fallback) throw new Error("Could not read the farm.");
@@ -1381,7 +1377,7 @@ async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> 
       workers: groceryState?.staff.length ?? 0,
       buildings: empireBuildings,
     },
-    grocery: groceryOwnershipEnabled() ? groceryView(groceryState, profile.id, now, [...workersAt(storedRestaurant), ...workersAt(storedBakery)], growDayAt(now.getTime(), clockOffset), clockOffset) : null,
+    grocery: groceryView(groceryState, profile.id, now, [...workersAt(storedRestaurant), ...workersAt(storedBakery)], growDayAt(now.getTime(), clockOffset), clockOffset),
     lounge: loungeView(storedLounge, now),
     restaurant: restaurantView(storedRestaurant, [...(groceryState?.staff ?? []), ...workersAt(storedBakery)], profile.id, now, clockOffset),
     bakery: restaurantView(storedBakery, [...(groceryState?.staff ?? []), ...workersAt(storedRestaurant)], profile.id, now, clockOffset, "bakery"),
@@ -1601,7 +1597,7 @@ async function payForChange(profileId: string, now: Date, purchase: FarmPurchase
   try {
     await change();
   } catch (error) {
-    const made = error instanceof StackAcresRequestError ? false : await landed().catch(() => false);
+    const made = error instanceof StackAcresRequestError ? false : await landed().catch(() => null);
     if (made === false) {
       await refundGoldLedgered(profileId, gold, spent);
       await giveBack?.();
@@ -1823,7 +1819,8 @@ function replayDelta(result: StackAcresActionResult): Record<string, unknown> | 
 /**
  * Runs one action at most once per intent key. A duplicate is never refused: it gets a fresh view plus the first
  * run's recorded answer, or just the view while the first is still running. A throw releases the claim so the next
- * press is a real attempt, unless the work was already done. Requests without a key (older clients) run unguarded.
+ * press is a real attempt, unless the work was already done. Only a sale comes without a key: it is replayed from its
+ * receipt instead (see the actions route).
  */
 export async function runStackAcresAction(
   token: string,
@@ -2693,7 +2690,8 @@ export async function stockStackAcres(
           throw await refusal(profile.id, now, `${def.label}'s bed was just taken by another sow. Try again.`);
         }
         soilAssignment = await assignSoilSlot(profile.id, stock, inGreenhouse, tile, exactTile);
-        // The race took the last free bed: refuse (the catch below refunds the seed) rather than plant in the grass.
+        // The race took the last free bed: refuse rather than plant in the grass. The seed is only spent when the sow
+        // commits, so there is nothing to give back.
         if (!inGreenhouse && isStackAcresCrop(stock) && soilAssignment.slot === null) {
           throw await refusal(profile.id, now, `${def.label}'s bed was just taken by another sow. Try again.`);
         }
@@ -3386,21 +3384,6 @@ async function handOverCareGift(profileId: string, streak: number): Promise<{ se
   }
 }
 
-/**
- * Waters a dry crop, spending one unit from the watering can.
- *
- * The mirror of `feedStackAcres` on the crop track, and the same guarantee:
- * ready_at moves forward by however long the soil stood dry, so neglected
- * time is never credited as work, and the yield is untouched.
- *
- * The water is tipped out before the write it pays for and poured back if
- * that write fails, the same order feed keeps. Pipes water for free and
- * never come through here.
- *
- * Watering a crop that is not dry is a no-op: the soil is wet until the next
- * morning, and a second drink the same day would add nothing. Water counts
- * once per growing day per crop.
- */
 /** The crop clock a hand-watering writes: settled up to `day`, then marked watered today. Shared by
  *  `waterStackAcres`, `waterStackAcresGroup` and the hired hand, including each one's own
  *  version-guard retry, which needs the identical math against a freshly re-read row. */
@@ -3437,6 +3420,21 @@ async function waterByHand(
     : null;
 }
 
+/**
+ * Waters a dry crop, spending one unit from the watering can.
+ *
+ * The mirror of `feedStackAcres` on the crop track, and the same guarantee:
+ * ready_at moves forward by however long the soil stood dry, so neglected
+ * time is never credited as work, and the yield is untouched.
+ *
+ * The water is tipped out before the write it pays for and poured back if
+ * that write fails, the same order feed keeps. Sprinklers water for free and
+ * never come through here.
+ *
+ * Watering a crop that is not dry is a no-op: the soil is wet until the next
+ * morning, and a second drink the same day would add nothing. Water counts
+ * once per growing day per crop.
+ */
 export async function waterStackAcres(
   token: string,
   unitIdInput: string,
@@ -4678,10 +4676,6 @@ export async function pickUpOwnedEmpireBuilding(token: string, input: { id: stri
 
 // --- The city grocery ---
 
-function requireGroceryOpen(): void {
-  if (!groceryOwnershipEnabled()) throw new StackAcresRequestError("The city isn't open yet.", 404);
-}
-
 async function requireGrocery(profileId: string, now: Date): Promise<GroceryState> {
   const state = await readGrocery(profileId);
   if (!state) throw await refusal(profileId, now, "The store isn't yours yet.", 404);
@@ -4736,7 +4730,6 @@ const firstName = (person: StorePerson) => person.label.split(",")[0];
 
 /** Development only, and free. */
 export async function takeOverStackAcresGrocery(token: string, now = new Date()): Promise<StackAcresView> {
-  requireGroceryOpen();
   if (!groceryFreeTakeOverEnabled()) throw new StackAcresRequestError("The Market has to be bought from its owner.", 404);
   const profile = await ensureProfile(token);
   await createGrocery(profile.id, await groceryWithAvailableCrew(profile.id, now));
@@ -4749,7 +4742,6 @@ export async function buyStackAcresMarket(
   input: { payment: "cash" } | { payment: "loan"; down: number },
   now = new Date(),
 ): Promise<StackAcresView> {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   if ((await readGrocery(profile.id)) !== null) throw await refusal(profile.id, now, "The Market is already yours.");
 
@@ -4781,7 +4773,6 @@ export async function buyStackAcresMarket(
 }
 
 export async function payStackAcresMarketLoan(token: string, input: { amount: number }, now = new Date()): Promise<StackAcresView> {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   const state = await requireGrocery(profile.id, now);
   const asked = payoff(state.loanOwed, input.amount);
@@ -4810,7 +4801,6 @@ export async function payStackAcresMarketLoan(token: string, input: { amount: nu
 }
 
 export async function hireStackAcresGroceryWorker(token: string, input: { name: string }, now = new Date()): Promise<StackAcresView> {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   const person = storePerson(input.name);
   if (!person) throw new StackAcresRequestError("Nobody by that name is looking for work.", 404);
@@ -4843,7 +4833,6 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
 }
 
 export async function fireStackAcresGroceryWorker(token: string, input: { name: string }, now = new Date()): Promise<StackAcresView> {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   await changeGroceryChecked(profile.id, now, (current) => {
     if (!current.staff.includes(input.name)) throw new StackAcresRequestError("They don't work here.", 404);
@@ -4857,7 +4846,6 @@ export async function fireStackAcresGroceryWorker(token: string, input: { name: 
  * whose wages ate everything still empties, so the shop opens again.
  */
 export async function collectStackAcresGroceryTill(token: string, now = new Date()): Promise<StackAcresActionResult> {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   await finishPendingPayments(profile.id);
   let pay = 0;
@@ -4883,7 +4871,6 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
 }
 
 export async function orderStackAcresGrocery(token: string, input: OrderIntent, now = new Date()) {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   const day = await farmGrowDay(profile.id, now);
   await changeGroceryChecked(profile.id, now, state => {
@@ -4909,7 +4896,6 @@ export async function depositStackAcresGroceryStock(
   input: { item: string; quantity: number },
   now = new Date(),
 ): Promise<StackAcresView> {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
     throw await refusal(profile.id, now, "Choose a real farm good and a positive quantity.", 400);
@@ -4944,7 +4930,6 @@ export async function buyStackAcresGroceryItem(
   input: { kind: string; tx: number; ty: number },
   now = new Date(),
 ): Promise<StackAcresView> {
-  requireGroceryOpen();
   if (!isGroceryItemKind(input.kind)) throw new StackAcresRequestError("That isn't sold here.", 400);
   const kind = input.kind;
   const def = GROCERY_ITEMS[kind];
@@ -4974,7 +4959,6 @@ export async function placeStackAcresGroceryItem(
   input: { id: string; tx: number; ty: number },
   now = new Date(),
 ): Promise<StackAcresView> {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   await changeGroceryChecked(profile.id, now, (current) => {
     const item = current.layout.find((i) => i.id === input.id);
@@ -4988,7 +4972,6 @@ export async function placeStackAcresGroceryItem(
 }
 
 export async function storeStackAcresGroceryItem(token: string, input: { id: string }, now = new Date()): Promise<StackAcresView> {
-  requireGroceryOpen();
   const profile = await ensureProfile(token);
   await changeGroceryChecked(profile.id, now, (current) => {
     const item = current.layout.find((i) => i.id === input.id);
@@ -5850,7 +5833,7 @@ export async function harvestStackAcres(
     farmGrowDay(profile.id, now),
     readStackAcresToolTier(profile.id),
   ]);
-  // A piped crop is never dry, so it ripens on its own clock; without this it
+  // A sprinkled crop is never dry, so it ripens on its own clock; without this it
   // read as dry and could not be brought in.
   const [irrigated, away] = await Promise.all([
     irrigatedUnitIdsFor(profile.id, rows),
@@ -6297,10 +6280,6 @@ async function collectStackAcresAging(
   };
 }
 
-/**
- * Settles everything that became possible since the last call: ripe wheat plots, finished machines, idle queued
- * machines with enough input, the Feed Silo. Polled by the client, idempotent, and moves no Gold.
- */
 interface StackAcresWorkResult {
   wheatCollected: number;
   machinesStarted: number;
@@ -6359,6 +6338,10 @@ async function startRecipeRun(
   return "lost";
 }
 
+/**
+ * Settles everything that became possible since the last call: ripe wheat plots, finished machines, idle queued
+ * machines with enough input, the Feed Silo. Polled by the client, idempotent, and moves no Gold.
+ */
 export async function workStackAcres(
   token: string,
   now = new Date(),
@@ -6426,11 +6409,6 @@ export async function workStackAcres(
   };
 }
 
-/**
- * An instant recipe debits and credits in one transaction. A queued one debits, then starts the machine under its
- * version guard. A null from the store is a refusal with nothing written, answered 409 so the client can tell it
- * from an ambiguous failure.
- */
 interface ProcessRecipeResult {
   recipe: RecipeId;
   produced: { item: MachineProcessedItem; quantity: number } | null;
@@ -6438,6 +6416,11 @@ interface ProcessRecipeResult {
   goal?: ChapterGoal;
 }
 
+/**
+ * An instant recipe debits and credits in one transaction. A queued one debits, then starts the machine under its
+ * version guard. A null from the store is a refusal with nothing written, answered 409 so the client can tell it
+ * from an ambiguous failure.
+ */
 export async function processRecipe(
   profileId: string,
   recipeId: RecipeId,

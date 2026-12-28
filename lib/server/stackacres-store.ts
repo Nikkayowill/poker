@@ -212,6 +212,10 @@ export function __resetStackAcresForTest(): void {
   memoryWoodNodes.clear();
   memoryForageNodes.clear();
   memoryLandObstacles.clear();
+  memoryAxe.clear();
+  memoryVatManifests.clear();
+  memoryCropFields.clear();
+  memoryStory.clear();
 }
 
 export function __stackacresHarvestsForTest(): readonly StackAcresHarvestEntry[] {

@@ -60,14 +60,23 @@ async function sweepExpired(now: number): Promise<void> {
     .select("profile_id, key")
     .lt("created_at", cutoff)
     .limit(SWEEP_LIMIT);
-  if (error || !data || data.length === 0) return;
+  // Tidying only: a key left behind is swept on a later pass, so a failure is logged and never thrown.
+  if (error) {
+    console.error("stackacres.intent_sweep_failed", { error: error.message });
+    return;
+  }
+  if (!data || data.length === 0) return;
   for (const row of data as { profile_id: string; key: string }[]) {
-    await supabase
+    const { error: deleteError } = await supabase
       .from("homestead_action_keys")
       .delete()
       .eq("profile_id", row.profile_id)
       .eq("key", row.key)
       .lt("created_at", cutoff);
+    if (deleteError) {
+      console.error("stackacres.intent_sweep_failed", { error: deleteError.message });
+      return;
+    }
   }
 }
 

@@ -897,6 +897,8 @@ export class TopdownScene extends Phaser.Scene {
       this.choices.close();
       this.gates.clear();
       this.landmarks.hide();
+      // The cast meter is a DOM node on the React-owned host, which outlives the canvas.
+      this.cast?.meter?.root.remove();
     });
     this.drops = new ChunkDrops(
       this,
@@ -1354,6 +1356,8 @@ export class TopdownScene extends Phaser.Scene {
       this.cast.timer?.remove();
       this.cast.drips?.remove();
       this.cast.meter?.root.remove();
+      // The float bobs on a tween that repeats for ever; the layer's destroy does not stop it.
+      this.tweens.killTweensOf(this.cast.bobber);
       this.callbacks.onChoosingGear(null);
       this.cast = null;
       this.host.classList.remove("is-casting");

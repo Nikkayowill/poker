@@ -866,7 +866,7 @@ export class HuntAimScene extends Phaser.Scene {
     if (!this.bow) for (const mark of this.marks) mark.setAlpha(eye);
     this.shade.setAlpha(1 - eye);
     const breathe = still ? 0 : Math.sin(this.seconds * 1.7) * 3 * this.options.dpr;
-    if (this.bow) this.drawBow(cross, wind, breathe, dt);
+    if (this.bow) this.drawBow(cross, breathe, dt);
     else this.held.setAlpha(1 - eye).setPosition(w - 44 * this.options.dpr - eye * w * 0.16, h * 1.09 + breathe - eye * h * 0.19);
 
     this.drawReadout(wind, eye);
@@ -878,7 +878,7 @@ export class HuntAimScene extends Phaser.Scene {
   }
 
   /** The bow coming up, its pins where the crosshair would be, how the arm is holding, and the arrow on its way. */
-  private drawBow(cross: { x: number; y: number }, wind: number, breathe: number, dt: number): void {
+  private drawBow(cross: { x: number; y: number }, breathe: number, dt: number): void {
     const { width: w, height: h } = this.scale;
     const { dpr, level, reducedMotion } = this.options;
     const drawn = this.drawId !== null;

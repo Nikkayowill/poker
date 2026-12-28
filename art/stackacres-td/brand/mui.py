@@ -76,16 +76,11 @@ def bracket(size):
     return frame
 
 
-save(bracket(16), "bracket-tile", 1)
 save(bracket(24), "bracket-slot")
 
 # --- the water bar: the blue trough, and the strip that fills it
 save(sheet.crop((336, 277, 352, 285)), "bar-trough")
 save(sheet.crop((336, 293, 353, 301)), "bar-water-fill")
-# The pack's plain fill strips, stretched to the bar they fill (energy, and the can when it runs low).
-save(sheet.crop((319, 410, 337, 416)), "bar-gold", 1)
-save(sheet.crop((319, 389, 337, 395)), "bar-red", 1)
-save(sheet.crop((271, 410, 289, 416)), "bar-green", 1)
 
 # --- glyphs: cell (col, row) of the dark button sheet; the tan glyph alone sits 80 rows down. Recoloured to the pack's ink so they
 # read on a cream plate.
@@ -138,8 +133,6 @@ FRAMES = {  # name: (seed on the sheet, slice)
     "panel": ((72, 264), 5),
     "chip": ((24, 312), 5),
     "chip-down": ((72, 313), 5),
-    "card": ((24, 312), 5),
-    "card-sel": ((72, 313), 5),
     "tab": ((72, 264), 5),
     "tab-on": ((24, 264), 5),
     "plaque": ((72, 376), 5),
@@ -150,7 +143,6 @@ FRAMES = {  # name: (seed on the sheet, slice)
 }
 for name, (seed, _slice) in FRAMES.items():
     save(sheet.crop(blob(*seed)), f"../{name}", 1)
-save(sheet.crop((336, 277, 352, 285)), "../meter", 1)  # slice 3
 
 
 # --- the HUD icons: 14 px for the small ones, 16 px for the large ones (the CSS draws them at 2x)

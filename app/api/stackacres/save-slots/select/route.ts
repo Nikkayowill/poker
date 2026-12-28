@@ -34,7 +34,8 @@ export async function POST(request: NextRequest) {
       console.error("stackacres.pending_payments_failed", { slot, error });
     }
     return NextResponse.json({ slot, generation });
-  } catch {
+  } catch (error) {
+    console.error("stackacres.save_slot_select_failed", { slot: parsed.data.slot, error });
     return NextResponse.json({ error: "Could not open that farm save." }, { status: 500 });
   }
 }

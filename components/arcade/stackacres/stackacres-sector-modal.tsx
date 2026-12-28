@@ -17,7 +17,6 @@ interface StackAcresSectorModalProps {
   unlocked: readonly SectorId[];
   unitCount: number;
   upkeepOutstanding: number;
-  opener: { name: string; hint: string | null } | null;
   progress: { cleared: number; total: number };
   onClose: () => void;
 }
@@ -27,7 +26,6 @@ export function StackAcresSectorModal({
   unlocked,
   unitCount,
   upkeepOutstanding,
-  opener,
   progress,
   onClose,
 }: StackAcresSectorModalProps) {
@@ -69,12 +67,6 @@ export function StackAcresSectorModal({
 
           <p className="sa-clear-blurb">{STACKACRES_ZONES[sector].blurb}</p>
           <p className="sa-clear-promise">{def.promise}</p>
-          {opener && (
-            <p className="sa-sheet-note">
-              This gate opens when {opener.name} arrives.
-              {opener.hint && <> Next step: {opener.hint}.</>}
-            </p>
-          )}
         </div>
       </div>
     );

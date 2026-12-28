@@ -15,7 +15,7 @@ Baloo 2 ExtraBold is the static TTF from Google Fonts; the app only vendors the 
 | `lockups.py` | wordmark + mark, stacked and in a row, and the app badge |
 | `mui.py` | the HUD: 9-slice frames, icons, kit drawer art, cut from the Modern UI and Modern Farm packs (not in the repo) |
 | `ui.py` | the joystick |
-| `title.py` | the title screen backdrop, composited from the live Homestead export |
+| `title.py` | a title backdrop composited from the live Homestead export. Not shown in the game and not exported |
 
 Everything is drawn at one art pixel per image pixel and shown at 2x, the same grid as the map.
 `app/styles/52-stackacres.css` holds the slice sizes.

@@ -405,7 +405,6 @@ function settleable(): { promise: Promise<void>; settle: () => void } {
   return { promise, settle };
 }
 
-/** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 function soilSquareFenceKey(tile: { tx: number; ty: number }): string {
   const { mx, my } = soilToMapTile(tile.tx, tile.ty);
   return fenceKey(mx, my);
@@ -416,6 +415,7 @@ function acreGateAtSoilTile(tile: { tx: number; ty: number }, owned: ReadonlySet
   return acreGate(mx, my, owned);
 }
 
+/** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 const PROVISIONAL_WAIT_PASSES = 3;
 
 const DEFAULT_RETRY_AFTER_SECONDS = 5;
@@ -455,7 +455,6 @@ interface StackAcresResponse {
   restaurant?: RestaurantView;
   bakery?: RestaurantView;
   restaurantPaid?: number;
-  busSettled?: { gold: number };
   shipped?: StackAcresShipment;
   capacity: Partial<Record<StackAcresStock, number>>;
   sectors: SectorId[];
@@ -1208,7 +1207,6 @@ function StackAcresFarmScreen({
     off: FIRST_RUN_OFF,
     moviePending,
   });
-  const openingOn = moviePending;
   const farmFree = step === "farm" && !mirrorOpen;
   const noteFirstDaysAction = useRef(firstDays.noteAction);
   useEffect(() => {
@@ -1221,7 +1219,7 @@ function StackAcresFarmScreen({
   );
   useOnboardingTour(tourProfile, STACKACRES_TOUR_STEPS, farmFree, STACKACRES_TOUR_LOOK);
 
-  useStackAcresMusic(hasStarted && !openingOn, gameHourNow);
+  useStackAcresMusic(hasStarted && !moviePending, gameHourNow);
   useFarmPlaytime(hasStarted, farmFetch);
 
   /** An AudioContext built before a user gesture stays suspended, and every queued cue would then fire at once. */
@@ -1233,11 +1231,11 @@ function StackAcresFarmScreen({
 
   useEffect(() => {
     if (!hasStarted) return;
-    const onVisible = () => setAmbienceAwake(!openingOn && document.visibilityState === "visible");
+    const onVisible = () => setAmbienceAwake(!moviePending && document.visibilityState === "visible");
     onVisible();
     document.addEventListener("visibilitychange", onVisible);
     return () => document.removeEventListener("visibilitychange", onVisible);
-  }, [hasStarted, openingOn]);
+  }, [hasStarted, moviePending]);
 
   const { setImmersive, soundEnabled, toggleSound: toggleAppSound } = useAppShell();
   useEffect(() => {
@@ -1655,17 +1653,15 @@ function StackAcresFarmScreen({
       if (!response.ok) return;
       const data = (await response.json()) as Partial<StackAcresResponse>;
       if (!mounted.current) return;
-      if (response.ok) {
-        if (applyResponse(data, NO_CLAIMS, quiet && actionsSent.current === sentBefore && batchWindows.current.size === 0)) cacheStackAcresView(data, slot);
-        const seen = data.openingSeen;
-        if (typeof seen === "boolean") {
-          if (starterClaimedRef.current === null && !seen) setNewFarmVisit(true);
-          starterClaimedRef.current ??= seen;
-          setStarterClaimed((prev) => prev ?? seen);
-        }
-        setOffline(false);
-        ok = true;
+      if (applyResponse(data, NO_CLAIMS, quiet && actionsSent.current === sentBefore && batchWindows.current.size === 0)) cacheStackAcresView(data, slot);
+      const seen = data.openingSeen;
+      if (typeof seen === "boolean") {
+        if (starterClaimedRef.current === null && !seen) setNewFarmVisit(true);
+        starterClaimedRef.current ??= seen;
+        setStarterClaimed((prev) => prev ?? seen);
       }
+      setOffline(false);
+      ok = true;
     } catch {
       const cached = !hasLoadedOnce.current ? readCachedStackAcresView(slot) : null;
       if (cached && mounted.current) {
@@ -1800,9 +1796,8 @@ function StackAcresFarmScreen({
   const barnWaiting = barnCards.filter((card) => card.canTend || card.status === "hungry").length;
   const hasBarn = processing.machines.some((machine) => machine.kind === "barn");
 
-  const mergedSoilTiles = soilTiles;
 
-  const soilMapForTiles = useMemo(() => createSoilMap(mergedSoilTiles), [mergedSoilTiles]);
+  const soilMapForTiles = useMemo(() => createSoilMap(soilTiles), [soilTiles]);
 
   const anyWorking = units.some(
     (unit) =>
@@ -4059,14 +4054,10 @@ function StackAcresFarmScreen({
   // timer reads it through a ref. Depending on it directly restarted the timer
   // and asked again on every answer, about twice a second.
   const handWorking = hand !== null && hasStarted && bootPhase === "hidden";
-  const actForHand = useRef(act);
-  useEffect(() => {
-    actForHand.current = act;
-  }, [act]);
   useEffect(() => {
     if (!handWorking) return;
     const ask = () => {
-      if (document.visibilityState === "visible") void actForHand.current({ action: "hand-chores" });
+      if (document.visibilityState === "visible") void actRef.current?.({ action: "hand-chores" });
     };
     ask();
     const timer = window.setInterval(ask, HIRED_HAND_CHORES_EVERY_MS);
@@ -4394,7 +4385,7 @@ function StackAcresFarmScreen({
               onSecretZoneTap={onWorldSecretZoneTap}
               onViewMoved={onViewMoved}
               onPlaceEntered={onPlaceEntered}
-              soilTiles={mergedSoilTiles}
+              soilTiles={soilTiles}
               api={world}
             />
           )}
@@ -5284,7 +5275,6 @@ function StackAcresFarmScreen({
           unlocked={sectors}
           unitCount={units.length}
           upkeepOutstanding={upkeep.due}
-          opener={null}
           progress={clearingProgress}
           onClose={() => { panelSound(); setClearing(null); }}
         />

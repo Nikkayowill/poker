@@ -178,8 +178,8 @@ const mapTile = { tx: z.number().int().min(0).max(255), ty: z.number().int().min
 const roomTile = { tx: z.number().int().min(0).max(63), ty: z.number().int().min(0).max(63) };
 
 /**
- * The client's name for one intent, which is what tells a duplicate from a second deliberate request. Optional, so
- * older clients keep working. Never trusted as identity.
+ * The client's name for one intent, which is what tells a duplicate from a second deliberate request. Optional: a
+ * request without one is given a fresh key, so it is never mistaken for a repeat. Never trusted as identity.
  */
 const intentKeySchema = z.string().min(8).max(100).optional();
 
@@ -711,7 +711,9 @@ export async function POST(request: NextRequest) {
     const now = await resolveChronoNow(token);
     // A sale is replayed from its receipt, which outlives the short duplicate guard below.
     const sale = action.action === "sell";
-    if (sale && !action.key) return NextResponse.json({ error: "Try that sale again." }, { status: 400 });
+    if (sale && !action.key) {
+      return withRequestSessionCookie(request, NextResponse.json({ error: "Try that sale again." }, { status: 400 }), token);
+    }
     const slot = farmTarget(request);
     const result = await withStackAcresSaveSlot(slot, () => runStackAcresAction(
       token,

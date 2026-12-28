@@ -39,6 +39,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof ArcadeRequestError) {
       return NextResponse.json({ error: "That save changed. Nothing was deleted.", code: "REVISION_CONFLICT" }, { status: 409 });
     }
+    console.error("stackacres.save_slot_delete_failed", { slot: parsed.data.slot, error });
     return NextResponse.json({ error: "Could not delete that farm." }, { status: 500 });
   }
 }

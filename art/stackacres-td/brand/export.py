@@ -1,4 +1,5 @@
-"""Writes the joystick, the title screen and the StackAcres logo into public/. The HUD frames and icons come from mui.py.
+"""Writes the joystick and the StackAcres logo into public/. The game shows no title backdrop, so `title.py` is not
+exported; run it by hand if one is wanted again. The HUD frames and icons come from mui.py.
 
     BALOO_TTF=/path/to/Baloo2-ExtraBold.ttf python3 export.py
 
@@ -8,7 +9,6 @@ Everything is drawn at 1 art pixel per image pixel; the CSS shows it at 2x
 import os
 from ui import PARTS
 import lockups
-from title import title
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../../public")
 UI = f"{ROOT}/stackacres-td/ui"
@@ -17,7 +17,6 @@ os.makedirs(BRAND, exist_ok=True)
 
 for name, (canvas, _slice) in PARTS.items():
     canvas.img().save(f"{UI}/{name}.png", optimize=True)
-title().save(f"{UI}/title.png", optimize=True)
 
 lockups.wordmark().save(f"{BRAND}/wordmark.png", optimize=True)
 lockups.mark().save(f"{BRAND}/mark.png", optimize=True)

@@ -841,9 +841,6 @@
   cursor: not-allowed;
 }
 
-.sa-gel-token.is-lifted {
-  visibility: hidden;
-}
 @keyframes sa-gel-in {
   0% { opacity: 0; transform: translateY(var(--sa-gel-rise)) scale(.82, .68); filter: blur(6px); }
   65% { opacity: 1; transform: translateY(0) scale(1.04, 1.05); filter: blur(0); }
@@ -2068,8 +2065,6 @@
 /* The door when StackAcres is for sale: the pitch, the price, then the buy button. */
 .sa-gate-card-offer { width: min(100%, 440px); }
 .sa-gate-title-logo { display: block; width: min(100%, 300px); height: auto; margin: 0 auto; }
-
-.sa-gate-card .sa-gate-lede { margin-top: 6px; }
 
 .sa-gate-price {
   display: flex;

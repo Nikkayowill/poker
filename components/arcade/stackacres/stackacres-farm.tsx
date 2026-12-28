@@ -4865,14 +4865,16 @@ function StackAcresFarmScreen({
                           className={lock.isUnlocked ? "sa-stock-card" : "sa-stock-card is-locked"}
                         >
                           <h3>{item.label}</h3>
-                          <p className="sa-stock-terms">{item.servings} servings</p>
-                          <p className="sa-stock-yield">
-                            {price < item.cost && (
-                              <span className="sa-stock-was">{item.cost.toLocaleString()}</span>
-                            )}{" "}
-                            <StoreCost amount={price} />{" "}
-                            <span>({Math.round(price / item.servings)} each)</span>
-                          </p>
+                          <p className="sa-stock-terms">{item.servings} servings, {Math.round(price / item.servings)} Gold each</p>
+                          {/* The buy key carries the price, so it is only said here when there is no key, or a discount to see. */}
+                          {(!lock.isUnlocked || price < item.cost) && (
+                            <p className="sa-stock-yield">
+                              {price < item.cost && (
+                                <span className="sa-stock-was">{item.cost.toLocaleString()}</span>
+                              )}{" "}
+                              <StoreCost amount={price} />
+                            </p>
+                          )}
                           {lock.lockHint && (
                             <p className="sa-lock-hint" id={`sa-lock-hint-${id}`}>
                               <Lock size={13} aria-hidden="true" />

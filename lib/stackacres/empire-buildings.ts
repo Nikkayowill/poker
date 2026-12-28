@@ -27,12 +27,14 @@ interface EmpireBuildingDef {
   soldIn: readonly BuildingArea[];
 }
 
-export const COOP_FENCE_COUNT = 4;
+const COOP_FENCE_COUNT = 4;
 const COOP_FENCE_HINT = `A home for hens. Put ${COOP_FENCE_COUNT} pieces of fence right against its sides.`;
 
-export function hasFencedCoop(placed: readonly PlacedEmpireBuilding[], beltFences: readonly Tile[]): boolean {
-  return placed.some((coop) => {
-    if (coop.kind !== "coop") return false;
+/** Fence pieces the best-fenced coop still needs before hens move in. Null with no coop standing. */
+export function coopFencesLeft(placed: readonly PlacedEmpireBuilding[], beltFences: readonly Tile[]): number | null {
+  const coops = placed.filter((building) => building.kind === "coop");
+  if (coops.length === 0) return null;
+  return Math.min(...coops.map((coop) => {
     const area = coop.area ?? "empire";
     const fences = new Set(area === "homestead" ? beltFences.map((piece) => key(piece.tx, piece.ty)) : []);
     for (const other of placed) if (other.kind === "fence" && (other.area ?? "empire") === area) fences.add(key(other.tx, other.ty));
@@ -42,8 +44,8 @@ export function hasFencedCoop(placed: readonly PlacedEmpireBuilding[], beltFence
         if (fences.has(beside)) touching.add(beside);
       }
     }
-    return touching.size >= COOP_FENCE_COUNT;
-  });
+    return Math.max(0, COOP_FENCE_COUNT - touching.size);
+  }));
 }
 
 export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildingDef>> = {

@@ -63,13 +63,23 @@ async function admitFarmer(context: BrowserContext, admin: APIRequestContext) {
   await grantAccess(admin, profile.id);
 }
 
-async function openFarm(browser: Browser): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
+/** A phone's own screen density, for the tests that check where things are drawn. */
+const PHONE_DENSITY = 3;
+/**
+ * For the tests that wait on a bite or play a fight through. Those are about timing, not pixels, and the game's
+ * clock only keeps real time above five frames a second. A machine with no graphics card draws a 3x phone screen
+ * slower than that once the float is out, the bite never comes inside the wait, and the test fails for a reason
+ * that has nothing to do with fishing.
+ */
+const PLAIN_DENSITY = 1;
+
+async function openFarm(browser: Browser, density = PHONE_DENSITY): Promise<{ page: Page; errors: string[]; close: () => Promise<void> }> {
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext({
     viewport: LANDSCAPE_PHONE,
     hasTouch: true,
     isMobile: true,
-    deviceScaleFactor: 3,
+    deviceScaleFactor: density,
   });
   const close = async () => {
     await farmerContext.close();
@@ -181,7 +191,7 @@ test("a fuller power bar throws the float farther, on a line from the rod", asyn
 });
 
 test("a tap on the dock casts north, waits for a bite, and opens the gauge", async ({ browser }) => {
-  const { page, errors, close } = await openFarm(browser);
+  const { page, errors, close } = await openFarm(browser, PLAIN_DENSITY);
   try {
     await castFromDock(page);
 
@@ -220,7 +230,7 @@ test("a tap on the dock casts north, waits for a bite, and opens the gauge", asy
 });
 
 test("a landed fish jumps into his hands and is held up, losing one snaps the rod back, and both give him his controls", async ({ browser }) => {
-  const { page, errors, close } = await openFarm(browser);
+  const { page, errors, close } = await openFarm(browser, PLAIN_DENSITY);
   try {
     await castFromDock(page);
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "tension", null, {
@@ -320,7 +330,7 @@ test("the stick and the belt are refused mid-cast, and a tap backs out of one", 
 });
 
 test("switching at the dock throws an open net and keeps it selected for a retry", async ({ browser }) => {
-  const { page, errors, close } = await openFarm(browser);
+  const { page, errors, close } = await openFarm(browser, PLAIN_DENSITY);
   try {
     await castFromDock(page, 600, true);
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "nibble");

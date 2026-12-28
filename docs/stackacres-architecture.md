@@ -64,7 +64,7 @@ The browser is never trusted with Gold, goods, clocks or outcomes. Time comes fr
 | `app/api/stackacres/` | The HTTP routes: read the farm, run an action, save slots, wardrobe, fishing book, playtime, the bite |
 | `app/(lobby)/games/stackacres/` | The page, and the screen shown when the farm page breaks |
 | `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), `farm-response.ts` (what the API answers), `use-farm-actions.ts` (sending an action and reacting to the answer), `use-field-work.ts`, `use-fishing-catch.ts`, and one file per sheet, panel and mini game, such as `ray-shop.tsx` and `seed-seller-sheet.tsx` |
-| `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `topdown-world.tsx` mounts it for React |
+| `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `scene-settings.ts` its reaches, timings and art keys, `topdown-world.tsx` mounts it for React |
 | `lib/audio/stackacres-*.ts` | Music, ambience and sound effects |
 | `app/styles/52-stackacres.css`, `63` to `72` | The farm's styles. The numbers are the cascade order |
 | `public/stackacres-td/`, `public/audio/stackacres/` | Shipped art and sound. `art/stackacres-td/` holds the scripts that make the art |
@@ -167,7 +167,7 @@ These were left alone on purpose.
     (`use-farm-refresh.ts`). The hooks take a long list of inputs, because they were cut out of
     one component by a script; narrowing those lists is the next step, and needs the game played by hand. What
     is left in the screen is its state, the map's callbacks and the layout.
-  - `scene.ts`, about 6,300 lines, one Phaser scene. The fishing cast (about 850 lines around one `cast`
+  - `scene.ts`, about 5,950 lines, one Phaser scene. Its settings and small types are in `scene-settings.ts`. The fishing cast (about 850 lines around one `cast`
     object) is the cleanest piece to lift out, then area loading and travel, the camera, tool swings, and the
     `setX` and `drawX` pairs for things the server places.
 - The fence, path and sprinkler stores have the same shape. They stay three small files because each names its

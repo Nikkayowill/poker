@@ -6,9 +6,9 @@ import {
   readHeadsUpTableById,
   toHeadsUpErrorResponse,
 } from "@/lib/server/heads-up-service";
-import { isBanned } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { refuseStakedEntry } from "@/lib/server/staked-entry";
 
 export const runtime = "nodejs";
 
@@ -51,13 +51,8 @@ export async function POST(
       return withRequestSessionCookie(request, NextResponse.json({ error: "Send an action." }, { status: 400 }), token);
     }
 
-    if (parsed.data.action === "join" && (await isBanned(token))) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
-    }
+    const refused = parsed.data.action === "join" ? await refuseStakedEntry(token) : null;
+    if (refused) return withRequestSessionCookie(request, refused, token);
 
     const result = parsed.data.action === "join"
       ? await joinHeadsUpTable(token, id)

@@ -15,6 +15,7 @@ import {
   startConnectionsRound,
   submitConnectionsGuess,
   toConnectionsSnapshot,
+  type ConnectionsPuzzle,
   type ConnectionsRound,
   type ConnectionsSnapshot,
 } from "@/lib/arcade/puzzles/connections";
@@ -42,7 +43,6 @@ import { creditDailyBonus } from "./daily-puzzle-bonus";
 import { applyMissionEvent } from "./mission-store";
 import {
   confirmGoldDebitLedgered,
-  creditGoldByProfile,
   creditGoldByProfileLedgered,
   ensureProfile,
   spendStakeLedgered,
@@ -79,6 +79,14 @@ export class ConnectionsRequestError extends ArcadeRequestError<
 }
 
 type StoredConnections = StoredPuzzleRound<StoredConnectionsRound>;
+
+const boardKey = (puzzle: ConnectionsPuzzle) => puzzle.groups.map((group) => group.label).join("|");
+
+/** A board drawn for one wagered round only. */
+function privateBoard(dailyBoard: ConnectionsPuzzle): ConnectionsPuzzle {
+  const pool = CONNECTIONS_PUZZLES.filter((puzzle) => boardKey(puzzle) !== boardKey(dailyBoard));
+  return pool[randomInt(pool.length)];
+}
 
 function today(now = new Date()) {
   const day = puzzleDay(now);
@@ -161,12 +169,14 @@ export async function startConnectionsPuzzle(
 
   // The canonical puzzle for the day, cached on first ask: recomputing pickDaily for an old day is wrong once the
   // pool has grown.
-  const puzzle = await getOrCreateCanonicalAnswer(
+  const dailyBoard = await getOrCreateCanonicalAnswer(
     CONNECTIONS_GAME,
     targetDay,
     () => pickDaily(CONNECTIONS_PUZZLES, targetDay, CONNECTIONS_GAME),
     (round) => ({ groups: (round as StoredConnectionsRound).groups }),
   );
+  // Gold is never staked on the shared daily board: a second account could play it free first and pass it on.
+  const puzzle = wagerInput > 0 ? privateBoard(dailyBoard) : dailyBoard;
 
   // Rule 1: the wager leaves first. Null is "cannot afford", not an error;
   // the ledgered spend is the authority.
@@ -303,7 +313,12 @@ export async function playConnectionsGuess(
       ladder: current.round.wagerLadder,
     });
     if (payout > 0) {
-      await creditGoldByProfile(profile.id, payout).catch((error) => {
+      await creditGoldByProfileLedgered(
+        profile.id,
+        payout,
+        `connections_payout:${profile.id}:${current.day}`,
+        "connections_payout",
+      ).catch((error) => {
         console.error("connections.wager_payout_credit_failed", { profileId: profile.id, payout, error });
       });
     }

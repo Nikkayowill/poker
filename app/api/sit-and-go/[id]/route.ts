@@ -6,9 +6,9 @@ import {
   readSitAndGoTableById,
   toSitAndGoErrorResponse,
 } from "@/lib/server/sit-and-go-service";
-import { isBanned } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { refuseStakedEntry } from "@/lib/server/staked-entry";
 
 export const runtime = "nodejs";
 
@@ -56,13 +56,8 @@ export async function POST(
       );
     }
 
-    if (parsed.data.action === "join" && (await isBanned(token))) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
-    }
+    const refused = parsed.data.action === "join" ? await refuseStakedEntry(token) : null;
+    if (refused) return withRequestSessionCookie(request, refused, token);
 
     const result = await (async () => {
       switch (parsed.data.action) {

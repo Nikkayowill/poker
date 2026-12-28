@@ -8,9 +8,10 @@ import {
   readPendingHeadsUpInviteFor,
   toHeadsUpErrorResponse,
 } from "@/lib/server/heads-up-service";
-import { ensureProfile, isBanned } from "@/lib/server/profile-store";
+import { ensureProfile } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { refuseStakedEntry } from "@/lib/server/staked-entry";
 
 export const runtime = "nodejs";
 
@@ -50,13 +51,8 @@ export async function POST(request: NextRequest) {
 
   const token = readOrCreateSessionToken(request);
   try {
-    if (await isBanned(token)) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
-    }
+    const refused = await refuseStakedEntry(token);
+    if (refused) return withRequestSessionCookie(request, refused, token);
     const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
       return withRequestSessionCookie(

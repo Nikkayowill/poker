@@ -5,9 +5,9 @@ import {
   cancelDuelChallenge,
   toDuelErrorResponse,
 } from "@/lib/server/pvp-match-service";
-import { isBanned } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { refuseStakedEntry } from "@/lib/server/staked-entry";
 
 export const runtime = "nodejs";
 
@@ -39,15 +39,10 @@ export async function POST(
       return withRequestSessionCookie(request, NextResponse.json(result), token);
     }
 
-    // Only the accept path is ban-gated: withdrawing your own escrow is
-    // getting your Gold back, and a suspended account must still be able to.
-    if (await isBanned(token)) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
-    }
+    // Only the accept path is gated: withdrawing your own escrow is getting your Gold back, and a suspended
+    // account must still be able to.
+    const refused = await refuseStakedEntry(token);
+    if (refused) return withRequestSessionCookie(request, refused, token);
     const result = await acceptDuelChallenge(token, id);
     return withRequestSessionCookie(request, NextResponse.json(result), token);
   } catch (error) {

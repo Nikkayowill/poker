@@ -410,9 +410,20 @@ describe("a big stake allows fewer mistakes", () => {
     return { token, id: profile.id };
   }
 
-  function twoWrong(): string[][] {
-    return [scattered(), ([0, 1, 2, 3] as ConnectionsLevel[]).map((level) => group(level)[1])];
+  /** Two different wrong guesses for this player's own wagered board. */
+  async function twoWrong(profileId: string): Promise<string[][]> {
+    const stored = await getPuzzleRound<StoredConnectionsRound>(profileId, CONNECTIONS_GAME, today());
+    if (!stored) throw new Error("no round");
+    return [0, 1].map((column) => stored.round.groups.map((entry) => entry.members[column]));
   }
+
+  it("never stakes Gold on the shared daily board", async () => {
+    const { token, id } = await fundedPlayer(50_000);
+    await startConnectionsPuzzle(token, 1000);
+    const stored = await getPuzzleRound<StoredConnectionsRound>(id, CONNECTIONS_GAME, today());
+    const daily = pickDaily(CONNECTIONS_PUZZLES, today(), CONNECTIONS_GAME);
+    expect(stored?.round.groups.map((entry) => entry.label)).not.toEqual(daily.groups.map((entry) => entry.label));
+  });
 
   it("keeps four mistakes under 10k", async () => {
     const { token } = await fundedPlayer(50_000);
@@ -429,18 +440,18 @@ describe("a big stake allows fewer mistakes", () => {
   });
 
   it("ends a 100k board on the second mistake", async () => {
-    const { token } = await fundedPlayer(500_000);
+    const { token, id } = await fundedPlayer(500_000);
     await startConnectionsPuzzle(token, 100_000);
-    const view = await playAll(token, twoWrong());
+    const view = await playAll(token, await twoWrong(id));
     expect(view.round?.status).toBe("lost");
     expect(view.round?.mistakesAllowed).toBe(2);
     expect(view.round?.payout).toBe(0);
   });
 
   it("survives one mistake on a 1M board and ends on the second", async () => {
-    const { token } = await fundedPlayer(3_000_000);
+    const { token, id } = await fundedPlayer(3_000_000);
     await startConnectionsPuzzle(token, 1_000_000);
-    const [first, second] = twoWrong();
+    const [first, second] = await twoWrong(id);
     const afterOne = await playAll(token, [first]);
     expect(afterOne.round?.status).toBe("active");
     expect(afterOne.round?.mistakesAllowed).toBe(2);
@@ -459,7 +470,7 @@ describe("a big stake allows fewer mistakes", () => {
     delete legacy.maxMistakes;
     await advancePuzzleRound<StoredConnectionsRound>(opened, legacy, false);
 
-    const view = await playAll(token, twoWrong(), 2);
+    const view = await playAll(token, await twoWrong(id), 2);
     expect(view.round?.status).toBe("active");
     expect(view.round?.mistakesAllowed).toBe(4);
   });

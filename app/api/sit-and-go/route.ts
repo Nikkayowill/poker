@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { STAKES_TIERS } from "@/lib/game/tiers";
-import { isBanned } from "@/lib/server/profile-store";
 import {
   openSitAndGoTable,
   readSitAndGoLobby,
@@ -9,6 +8,7 @@ import {
 } from "@/lib/server/sit-and-go-service";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { refuseStakedEntry } from "@/lib/server/staked-entry";
 
 export const runtime = "nodejs";
 
@@ -44,13 +44,8 @@ export async function POST(request: NextRequest) {
         token,
       );
     }
-    if (await isBanned(token)) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
-    }
+    const refused = await refuseStakedEntry(token);
+    if (refused) return withRequestSessionCookie(request, refused, token);
 
     const result = await openSitAndGoTable(token, parsed.data.tier);
     return withRequestSessionCookie(request, NextResponse.json(result), token);

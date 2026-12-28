@@ -52,8 +52,8 @@ Three games share one codebase, one login and one Gold balance.
 - **PvP duels** — Chess, Checkers, Othello, Mancala, Liar's Dice, Trivia
   Showdown and Word Race. Winner takes the pot, no rake; either player can
   wager any amount at or above the duel floor. `lib/pvp/registry.ts` is the list.
-- **Ante Up** — Word Stack and Connections (a shared daily puzzle, one gated
-  attempt a day), plus solo puzzles such as Sudoku, Memory Match, Minesweeper
+- **Ante Up** — Word Stack and Connections (one board a day: the shared puzzle
+  free, or a private one for a wager), plus solo puzzles such as Sudoku, Memory Match, Minesweeper
   and Nonogram (unlimited wager-or-free replay).
 - **Brain games** — Sequence Recall, Quick Math, Pattern Predictor, Trivia
   Blitz, Lights Out and Word Guess. `lib/arcade/games.ts` lists every game.

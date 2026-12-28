@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { MIN_DUEL_STAKE } from "@/lib/pvp/match-contract";
 import { isDuelGameId } from "@/lib/pvp/registry";
-import { isBanned } from "@/lib/server/profile-store";
 import {
   listDuelChallenges,
   openDuelChallenge,
@@ -11,6 +10,7 @@ import {
 } from "@/lib/server/pvp-match-service";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { refuseStakedEntry } from "@/lib/server/staked-entry";
 
 export const runtime = "nodejs";
 
@@ -91,13 +91,8 @@ export async function POST(
         token,
       );
     }
-    if (await isBanned(token)) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
-    }
+    const refused = await refuseStakedEntry(token);
+    if (refused) return withRequestSessionCookie(request, refused, token);
 
     const result = await openDuelChallenge(
       token,

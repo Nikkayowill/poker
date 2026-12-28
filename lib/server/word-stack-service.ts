@@ -1,5 +1,5 @@
 import "server-only";
-import { randomUUID } from "crypto";
+import { randomInt, randomUUID } from "crypto";
 import { NextResponse } from "next/server";
 import {
   PUZZLE_EPOCH_DAY,
@@ -45,7 +45,6 @@ import { creditDailyBonus } from "./daily-puzzle-bonus";
 import { applyMissionEvent } from "./mission-store";
 import {
   confirmGoldDebitLedgered,
-  creditGoldByProfile,
   creditGoldByProfileLedgered,
   ensureProfile,
   spendStakeLedgered,
@@ -59,10 +58,6 @@ import { recordSoloResult } from "./solo-earnings-store";
  */
 
 export const WORD_STACK_GAME = "word-stack";
-
-function hardWordGame(tier: WordStackWordTier): string {
-  return `${WORD_STACK_GAME}:hard-${tier}`;
-}
 
 export interface StoredWordStackRound extends WordStackRound {
   wager: number;
@@ -86,6 +81,12 @@ export class WordStackRequestError extends ArcadeRequestError<
 }
 
 type StoredWordStack = StoredPuzzleRound<StoredWordStackRound>;
+
+/** A word drawn for one wagered board only. */
+function privateAnswer(tier: WordStackWordTier | null, dailyAnswer: string): string {
+  const pool = (tier ? wordStackHardAnswers(tier) : WORD_STACK_ANSWERS).filter((word) => word !== dailyAnswer);
+  return pool[randomInt(pool.length)];
+}
 
 function today(now = new Date()) {
   const day = puzzleDay(now);
@@ -175,16 +176,10 @@ export async function startWordStackPuzzle(
     (round) => (round as StoredWordStackRound).answer,
   );
 
+  // Gold is never staked on the shared daily word: a second account could play it free first and pass it on.
   const stakeRules = wordStackStakeRules(wagerInput);
   const tier = stakeRules.wordTier;
-  const answer = tier
-    ? await getOrCreateCanonicalAnswer(
-        hardWordGame(tier),
-        targetDay,
-        () => pickDaily(wordStackHardAnswers(tier), targetDay, hardWordGame(tier)),
-        (round) => (round as StoredWordStackRound).answer,
-      )
-    : dailyAnswer;
+  const answer = wagerInput > 0 ? privateAnswer(tier, dailyAnswer) : dailyAnswer;
 
   // Rule 1: the wager leaves first. Null is "cannot afford", not an error;
   // the ledgered spend is the authority.
@@ -322,7 +317,12 @@ export async function playWordStackGuess(
       ladder: current.round.wagerLadder,
     });
     if (payout > 0) {
-      await creditGoldByProfile(profile.id, payout).catch((error) => {
+      await creditGoldByProfileLedgered(
+        profile.id,
+        payout,
+        `word_stack_payout:${profile.id}:${current.day}`,
+        "word_stack_payout",
+      ).catch((error) => {
         console.error("word-stack.wager_payout_credit_failed", { profileId: profile.id, payout, error });
       });
     }

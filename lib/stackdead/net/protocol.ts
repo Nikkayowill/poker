@@ -92,6 +92,22 @@ export function cleanName(raw: unknown, fallback: string): string {
   return name.length > 0 ? name : fallback;
 }
 
+/** The same input with the one-press buttons let go, so a repeat does not press them again. */
+export function releasePresses(input: PlayerInput): PlayerInput {
+  return { ...input, reload: false, melee: false, grenade: false, selectWeapon: null };
+}
+
+/** `next`, still carrying any one-press button from `unseen` that nothing has acted on yet. */
+export function keepPresses(next: PlayerInput, unseen: PlayerInput): PlayerInput {
+  return {
+    ...next,
+    reload: next.reload || unseen.reload,
+    melee: next.melee || unseen.melee,
+    grenade: next.grenade || unseen.grenade,
+    selectWeapon: next.selectWeapon ?? unseen.selectWeapon,
+  };
+}
+
 /** Untrusted network input, made safe for the sim. Null when it is not an input at all. */
 export function sanitizeInput(raw: unknown): PlayerInput | null {
   if (!isRecord(raw)) return null;

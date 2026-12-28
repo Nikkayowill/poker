@@ -1,6 +1,11 @@
 import { mulberry32 } from "../seeded-random";
 import { clamp01 } from "./geometry";
-import type { Vec } from "./types";
+import type { BossAct, BossTraits, Vec } from "./types";
+
+/** How far the charge or pounce being wound up will carry, for drawing its lane. */
+export function chargeLength(traits: BossTraits, act: BossAct): number {
+  return traits.chargeSpeed * ((act.pounce ? act.landIn : undefined) ?? traits.chargeSeconds);
+}
 
 export interface Ring {
   x: number;

@@ -1,7 +1,7 @@
 import { ARENA } from "../content";
 import { NO_INPUT } from "../sim";
 import type { Arena, PlayerInput, SimState } from "../types";
-import { cleanName, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, isNewer, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
+import { cleanName, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, isNewer, keepPresses, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, releasePresses, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
 import { snapshotDecoder } from "./snapshot";
 import type { NetTransport } from "./transport";
 
@@ -179,7 +179,7 @@ export function createGuest(options: GuestOptions): GuestSession {
     // The one-press buttons went out with this message; they must not go out again.
     firedSince = false;
     usedSince = false;
-    wanted = { ...wanted, reload: false, melee: false, grenade: false, selectWeapon: null };
+    wanted = releasePresses(wanted);
     lastSent = wanted;
   }
 
@@ -228,7 +228,7 @@ export function createGuest(options: GuestOptions): GuestSession {
       // Keep a press made since the last send, so a frame that skips the send does not lose it.
       firedSince ||= input.fire;
       usedSince ||= input.interact;
-      wanted = { ...input, fire: input.fire || firedSince, interact: input.interact || usedSince, reload: input.reload || wanted.reload, melee: input.melee || wanted.melee, grenade: input.grenade || !!wanted.grenade, selectWeapon: input.selectWeapon ?? wanted.selectWeapon };
+      wanted = keepPresses({ ...input, fire: input.fire || firedSince, interact: input.interact || usedSince }, wanted);
       sendInput(false);
     },
     tick() {

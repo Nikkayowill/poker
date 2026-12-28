@@ -1,5 +1,5 @@
 import { GRENADES, REGEN } from "../content";
-import { resolveCircleAgainstWalls } from "../geometry";
+import { resolveCircleAgainstWalls, capLength } from "../geometry";
 import type { PlayerInput, PlayerState, SimState, Wall } from "../types";
 import { WEAPON_SWAP_DELAY, heldWeapon, currentWeapon, isDown, livePlayers } from "./core";
 import { canReload, startReload, refillGuns } from "./guns";
@@ -85,15 +85,7 @@ export function updatePlayer(state: SimState, player: PlayerState, input: Player
     }
   }
 
-  // Diagonals are normalised so they are no faster than straight lines; a
-  // half-tilted stick keeps its partial speed.
-  let mx = input.move.x;
-  let my = input.move.y;
-  const length = Math.hypot(mx, my);
-  if (length > 1) {
-    mx /= length;
-    my /= length;
-  }
+  const { x: mx, y: my } = capLength(input.move);
   player.moving = Math.hypot(mx, my) > MOVING_THRESHOLD;
   player.pos.x += mx * player.moveSpeed * dt;
   player.pos.y += my * player.moveSpeed * dt;

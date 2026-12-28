@@ -84,6 +84,15 @@ export const GUN_ART: Record<string, GunArt> = {
 
 export const GUN_SCALE = PEOPLE_SCALE;
 
+export function scaleOf(defId: string): number {
+  return LOOKS[defId]?.scale ?? PEOPLE_SCALE;
+}
+
+/** How far below its position a zombie of this kind has its feet. */
+export function feetOf(defId: string): number {
+  return FEET * (scaleOf(defId) / PEOPLE_SCALE);
+}
+
 /** The survivor sheet has no arms, so two are drawn from the shoulders (frame pixels) to the gun. */
 const RIG: Record<Facing, { shoulders: Vec[]; hand: Vec; foreshorten: number }> = {
   right: { shoulders: [{ x: 33, y: 36 }], hand: { x: 43, y: 41 }, foreshorten: 1 },

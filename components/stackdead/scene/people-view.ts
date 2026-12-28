@@ -2,7 +2,7 @@ import * as Phaser from "phaser";
 import { REVIVE } from "@/lib/stackdead/content";
 import { CORPSE_CAP, corpsePose, fallSide, hitSquash } from "@/lib/stackdead/hitfx";
 import { holdPose } from "@/lib/stackdead/hold";
-import { BODY_ORIGIN, FEET, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunHidden, gunProjection, HEAD_ROWS, holdAt, LOOKS, PEOPLE_SCALE, sheetFor, STRIDE_PER_FRAME, SURVIVOR } from "@/lib/stackdead/people";
+import { BODY_ORIGIN, FEET, feetOf, FRAME, frameFor, facingFor, GUN_ART, GUN_SCALE, gunHidden, gunProjection, HEAD_ROWS, holdAt, PEOPLE_SCALE, sheetFor, STRIDE_PER_FRAME, SURVIVOR, scaleOf } from "@/lib/stackdead/people";
 import { blend, stridesCrossed } from "@/lib/stackdead/personfx";
 import { currentWeapon, ENEMY_HURT_FLASH, enemyDef, isDown, nearestPlayer } from "@/lib/stackdead/sim";
 import type { EnemyState, PlayerState } from "@/lib/stackdead/types";
@@ -78,7 +78,7 @@ export class PeopleView {
       const moved = Math.hypot(enemy.pos.x - sprite.last.x, enemy.pos.y - sprite.last.y);
       sprite.last = { ...enemy.pos };
       sprite.walked += moved;
-      const scale = LOOKS[enemy.defId]?.scale ?? PEOPLE_SCALE;
+      const scale = scaleOf(enemy.defId);
       const def = enemyDef(enemy.defId);
       const moving = moved > 0.05 && !enemy.breaching;
       const squash = def.boss ? { x: 1, y: 1 } : hitSquash(enemy.hurt, ENEMY_HURT_FLASH);
@@ -90,13 +90,13 @@ export class PeopleView {
         .setScale(scale * squash.x * look.x, scale * squash.y * look.y)
         .setRotation(look.tilt)
         .setAlpha(look.alpha)
-        .setDepth(enemy.pos.y + FEET * (scale / PEOPLE_SCALE));
+        .setDepth(enemy.pos.y + feetOf(enemy.defId));
       const strikeTint = this.scene.personFx.strikeTint(enemy, def);
       const tint = this.enemyTint(enemy, strikeTint);
       if (enemy.hurt > 0) sprite.body.setTintFill(0xffffff);
       else if (tint === undefined) sprite.body.clearTint();
       else sprite.body.setTint(tint);
-      shadows.fillEllipse(enemy.pos.x, enemy.pos.y + FEET * (scale / PEOPLE_SCALE) - 2, 30 * (scale / PEOPLE_SCALE), 11 * (scale / PEOPLE_SCALE));
+      shadows.fillEllipse(enemy.pos.x, enemy.pos.y + feetOf(enemy.defId) - 2, 30 * (scale / PEOPLE_SCALE), 11 * (scale / PEOPLE_SCALE));
     }
 
     const alive = new Set(enemies.map((enemy) => enemy.id));
@@ -257,8 +257,8 @@ export class PeopleView {
     if (!sprite) return;
     const body = sprite.body;
     const frameName = Number(body.frame.name);
-    const scale = LOOKS[defId]?.scale ?? PEOPLE_SCALE;
-    const feet = FEET * (scale / PEOPLE_SCALE);
+    const scale = scaleOf(defId);
+    const feet = feetOf(defId);
     const image = this.scene.add
       .image(pos.x, pos.y + feet, body.texture.key, frameName)
       .setOrigin(BODY_ORIGIN.x, BODY_ORIGIN.y + FEET / PEOPLE_SCALE / FRAME)

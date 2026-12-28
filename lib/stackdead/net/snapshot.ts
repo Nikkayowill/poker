@@ -12,9 +12,10 @@ type EnemyRow = [number, string, number, number, number, number, number, number,
 
 type BulletRow = Pick<ProjectileState, "id" | "owner" | "pos" | "vel" | "tint" | "travelled" | "maxRange"> & Partial<Pick<ProjectileState, "from" | "shape" | "precise">>;
 
-type Dropped = "arena" | "walls" | "enemies" | "projectiles" | "grenades" | "spits" | "wave" | "events" | "rng" | "nextId";
+/** Left out of `rest`: rebuilt by the guest, sent in a smaller form, or only needed to step the sim. */
+const NOT_SENT = ["arena", "walls", "enemies", "projectiles", "grenades", "spits", "wave", "events", "rng", "nextId"] as const;
 
-const NOT_SENT: readonly Dropped[] = ["arena", "walls", "enemies", "projectiles", "grenades", "spits", "wave", "events", "rng", "nextId"];
+type Dropped = (typeof NOT_SENT)[number];
 
 interface SnapshotBody {
   /** 2 is the Town Square. A host from before the town leaves it out. */

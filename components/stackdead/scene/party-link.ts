@@ -1,5 +1,5 @@
 import { shotFired } from "@/lib/stackdead/aim";
-import { resolveCircleAgainstWalls } from "@/lib/stackdead/geometry";
+import { resolveCircleAgainstWalls, capLength } from "@/lib/stackdead/geometry";
 import type { HostSession } from "@/lib/stackdead/net/host";
 import { blendStates } from "@/lib/stackdead/net/interpolate";
 import { muzzleAt } from "@/lib/stackdead/people";
@@ -153,13 +153,7 @@ export class PartyLink {
     }
     // After a portal, a respawn or a long stall the host's word wins outright.
     if (!this.predicted || Math.hypot(said.pos.x - this.predicted.x, said.pos.y - this.predicted.y) > PREDICTION_SNAP) this.predicted = { ...said.pos };
-    let mx = input.move.x;
-    let my = input.move.y;
-    const length = Math.hypot(mx, my);
-    if (length > 1) {
-      mx /= length;
-      my /= length;
-    }
+    const { x: mx, y: my } = capLength(input.move);
     this.predicted.x += mx * me.moveSpeed * frame;
     this.predicted.y += my * me.moveSpeed * frame;
     resolveCircleAgainstWalls(this.predicted, me.radius, this.scene.sim.walls);
@@ -168,6 +162,6 @@ export class PartyLink {
     this.predicted.y += (said.pos.y - this.predicted.y) * pull;
     me.pos = { ...this.predicted };
     me.aim = input.aim;
-    me.moving = length > 0.1;
+    me.moving = Math.hypot(mx, my) > 0.1;
   }
 }

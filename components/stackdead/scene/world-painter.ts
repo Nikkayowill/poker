@@ -4,6 +4,7 @@ import { beamReach } from "@/lib/stackdead/gunfx";
 import { currentWeapon, enemyDef, fuseGuarded } from "@/lib/stackdead/sim";
 import type { ProjectileState } from "@/lib/stackdead/types";
 import { type Point, type SceneShared, DEPTH, PICKUP_COLORS, reducedMotion } from "./shared";
+import { chargeLength } from "@/lib/stackdead/bossfx";
 
 const FLAME_SCALE = { from: 0.6, to: 2.5 };
 const FLAME_FLICKER = 14;
@@ -308,7 +309,7 @@ export class WorldPainter {
       }
       if (def.boss && enemy.act?.mode === "windup") {
         const { heading, phase, pounce } = enemy.act;
-        const length = def.boss.chargeSpeed * ((pounce ? enemy.act.landIn : undefined) ?? def.boss.chargeSeconds);
+        const length = chargeLength(def.boss, enemy.act);
         const ready = 1 - enemy.act.left / def.boss.windup;
         drawDangerLane(fx, enemy.pos, heading, length, def.radius + 4, ready, 0.28, 0.55);
         if (def.boss.pounce && pounce) drawDangerRing(fx, x + Math.cos(heading) * length, y + Math.sin(heading) * length, def.boss.pounce.radius * (1 + 0.2 * phase), ready, 0.12, 0.2, 0.5);

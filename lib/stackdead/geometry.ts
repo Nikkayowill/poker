@@ -302,6 +302,12 @@ export function distance(a: Vec, b: Vec): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+/** A movement direction no longer than 1, so diagonals are no faster; a half-tilted stick keeps its partial speed. */
+export function capLength(move: Vec): Vec {
+  const length = Math.hypot(move.x, move.y);
+  return length > 1 ? { x: move.x / length, y: move.y / length } : move;
+}
+
 export function clamp01(value: number): number {
   return Math.max(0, Math.min(1, value));
 }

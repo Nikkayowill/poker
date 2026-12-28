@@ -1,7 +1,7 @@
 import { ARENA } from "../content";
 import { createState, NO_INPUT, step, STEP_SECONDS } from "../sim";
 import type { Arena, PlayerInput, SimEvent, SimState } from "../types";
-import { cleanName, GUEST_SEATS, GUEST_SILENCE_MS, inputTopic, isNewer, MAIN_TOPIC, parseGuestMessage, parseInputMessage, PROTOCOL_VERSION, SNAPSHOT_HZ, type HostMessage, type Phase, type RosterEntry } from "./protocol";
+import { cleanName, GUEST_SEATS, GUEST_SILENCE_MS, inputTopic, isNewer, keepPresses, MAIN_TOPIC, parseGuestMessage, parseInputMessage, PROTOCOL_VERSION, releasePresses, SNAPSHOT_HZ, type HostMessage, type Phase, type RosterEntry } from "./protocol";
 import { encodeEvents, encodeSnapshot } from "./snapshot";
 import type { NetTransport } from "./transport";
 
@@ -47,10 +47,6 @@ export interface HostSession {
   onStep(handler: (state: SimState) => void): () => void;
   onRoster(handler: (roster: RosterEntry[], phase: Phase) => void): () => void;
   close(): void;
-}
-
-function pulses(held: PlayerInput): PlayerInput {
-  return { ...held, reload: false, melee: false, grenade: false, selectWeapon: null };
 }
 
 export function createHost(options: HostOptions): HostSession {
@@ -138,20 +134,13 @@ export function createHost(options: HostOptions): HostSession {
     if (!guest || guest.seat !== seat || !isNewer(message.seq, guest.lastSeq)) return;
     guest.lastSeq = message.seq;
     guest.lastHeard = now();
-    const next = message.input;
-    if (guest.fresh) {
-      // A press the host has not stepped yet is kept, so two messages between steps do not swallow it.
-      next.reload ||= guest.held.reload;
-      next.melee ||= guest.held.melee;
-      next.grenade ||= guest.held.grenade;
-      next.selectWeapon ??= guest.held.selectWeapon;
-    }
-    guest.held = next;
+    // A press the host has not stepped yet is kept, so two messages between steps do not swallow it.
+    guest.held = guest.fresh ? keepPresses(message.input, guest.held) : message.input;
     guest.fresh = true;
   }
 
   function inputsForStep(): PlayerInput[] {
-    const inputs: PlayerInput[] = [localFresh ? local : pulses(local)];
+    const inputs: PlayerInput[] = [localFresh ? local : releasePresses(local)];
     localFresh = false;
     const time = now();
     const byPlayer = [...guests.values()].sort((a, b) => a.playerId - b.playerId);
@@ -160,7 +149,7 @@ export function createHost(options: HostOptions): HostSession {
         inputs.push(NO_INPUT);
         continue;
       }
-      inputs.push(guest.fresh ? guest.held : pulses(guest.held));
+      inputs.push(guest.fresh ? guest.held : releasePresses(guest.held));
       guest.fresh = false;
     }
     return inputs;
@@ -245,8 +234,7 @@ export function createHost(options: HostOptions): HostSession {
       return created;
     },
     setLocalInput(input) {
-      if (localFresh) input = { ...input, reload: input.reload || local.reload, melee: input.melee || local.melee, grenade: input.grenade || local.grenade, selectWeapon: input.selectWeapon ?? local.selectWeapon };
-      local = input;
+      local = localFresh ? keepPresses(input, local) : input;
       localFresh = true;
     },
     advance,

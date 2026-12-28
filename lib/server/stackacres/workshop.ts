@@ -1,15 +1,13 @@
 import "server-only";
 
 /**
- * Machines and what they make: placing one, recipes, the polled `workStackAcres` settle, and the retired vat
- * and cellar.
+ * Machines and what they make: placing one, recipes, and the polled `workStackAcres` settle.
  */
 
 import {
   AUTO_START_MACHINES,
   isMachineDone,
   isMachineKind,
-  isRetiredMachine,
   MACHINE_CAP,
   MACHINE_CATALOGUE,
   type MachineKind,
@@ -22,14 +20,12 @@ import {
   listStackAcresMachines,
   processStackAcresRecipe,
   processStackAcresRecipeMulti,
-  readStackAcresAgingManifest,
   recordStackAcresFlag,
   startStackAcresMachine,
   type StoredMachine,
 } from "../stackacres-store";
 import { type MachineItemId, machineItemLabel, machineItemNoun, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
 import { randomUUID } from "node:crypto";
-import { agedGoldValue, AGING_TIERS, type AgingTier, CELLAR_AGING_TIERS, vatTierForElapsed } from "@/lib/stackacres/aging";
 import { type ChapterGoal, chapterMadeKey, isChapterGoal } from "@/lib/stackacres/chapters";
 import {
   isInstantRecipe,
@@ -42,7 +38,6 @@ import {
 } from "@/lib/stackacres/recipes";
 import type { FarmEvent } from "@/lib/stackacres/farm-events";
 import {
-  landFee,
   recordFarmEvents,
   refusal,
   StackAcresRequestError,
@@ -53,15 +48,11 @@ import {
 import { runFeedSilo } from "./feeding";
 import {
   creditGoods,
-  finishPendingPayments,
   payForChange,
-  payReceipt,
-  recordPayout,
   returnItems,
   spendStackAcresMaterials,
   undoUnlessSaved,
 } from "./payments";
-import type { StackAcresActionResult } from "./runner";
 
 export async function placeStackAcresMachine(
   token: string,
@@ -72,12 +63,6 @@ export async function placeStackAcresMachine(
   const kind: MachineKind = kindInput;
   const def = MACHINE_CATALOGUE[kind];
   const profile = await ensureProfile(token);
-
-  // The Vat, the Cellar and the Farm Kitchen are no longer built (see
-  // RETIRED_MACHINE_KINDS). Refused before anything is spent.
-  if (isRetiredMachine(kind)) {
-    throw await refusal(profile.id, now, `The ${def.label} isn't built any more.`);
-  }
 
   const machines = await listStackAcresMachines(profile.id);
   // The `homestead_machines_one_per_kind` index is the real guard.
@@ -115,82 +100,6 @@ export async function placeStackAcresMachine(
   });
 
   return viewAfresh(token, now);
-}
-
-/** Neither the Vat nor the Cellar takes a new batch any more; one sealed before that can still be collected. */
-async function requireAgingMachine(profileId: string, kind: "vat" | "cellar", now: Date) {
-  const machines = await listStackAcresMachines(profileId);
-  const machine = machines.find((candidate) => candidate.kind === kind);
-  if (!machine) {
-    throw await refusal(
-      profileId,
-      now,
-      kind === "vat" ? "Place a Fermenting Vat first." : "Build the Preserves Cellar first.",
-      404,
-    );
-  }
-  return machine;
-}
-
-export async function collectStackAcresVat(
-  token: string,
-  now = new Date(),
-): Promise<StackAcresActionResult> {
-  return collectStackAcresAging(token, "vat", AGING_TIERS, now);
-}
-
-export async function collectStackAcresCellar(
-  token: string,
-  now = new Date(),
-): Promise<StackAcresActionResult> {
-  return collectStackAcresAging(token, "cellar", CELLAR_AGING_TIERS, now);
-}
-
-async function collectStackAcresAging(
-  token: string,
-  kind: "vat" | "cellar",
-  tiers: readonly AgingTier[],
-  now: Date,
-): Promise<StackAcresActionResult> {
-  const profile = await ensureProfile(token);
-  await finishPendingPayments(profile.id);
-  const machine = await requireAgingMachine(profile.id, kind, now);
-  const place = kind === "vat" ? "the vat" : "the cellar";
-
-  const manifest = await readStackAcresAgingManifest(profile.id, machine.id);
-  if (!manifest) {
-    throw await refusal(profile.id, now, `Nothing is sealed in ${place}.`, 404);
-  }
-
-  const elapsedMs = now.getTime() - Date.parse(manifest.sealedAt);
-  const tier = vatTierForElapsed(elapsedMs, tiers);
-  if (!tier) {
-    throw await refusal(profile.id, now, `Still aging. Come back once it reaches ${tiers[0].label} quality.`);
-  }
-  const gold = agedGoldValue(manifest.baseGoldValue, tier);
-
-  const receipt = await recordPayout(profile.id, now, {
-    kind: `stackacres_${kind}_collect`,
-    source: { type: "aging", manifest },
-    gross: gold,
-    fee: await landFee(profile.id),
-  });
-  if (!receipt) {
-    throw await refusal(profile.id, now, "That batch was already collected.");
-  }
-  // `vatCollected.gold` below is the batch's full worth; the receipt carries what's left after the land fee.
-  await payReceipt(receipt, profile.id);
-
-  return {
-    ...(await viewAfresh(token, now)),
-    vatCollected: {
-      quantity: manifest.quantity,
-      tier: tier.tier,
-      stars: tier.stars,
-      multiplier: tier.multiplier,
-      gold,
-    },
-  };
 }
 
 interface StackAcresWorkResult {

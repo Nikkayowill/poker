@@ -114,7 +114,6 @@ import { flourChoices } from "@/lib/stackacres/flour-choice";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
 import { emptyInventory, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { MachineKind, StackAcresMachineSnapshot } from "@/lib/stackacres/machines";
-import type { VatContainer } from "@/lib/stackacres/aging";
 import type { RecipeId } from "@/lib/stackacres/recipes";
 import {
   FRIENDSHIP_NPCS,
@@ -189,7 +188,6 @@ import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
 import { TownContractsModal, type ContractActionResult } from "./TownContractsModal";
 import { WorkshopModal, type ProcessedBatch, type WorkshopActionResult, type WorkSummary } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
-import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { COAT_WORDS, KIND_WORDS, coatOf, isKeptAnimal, type HerdBook } from "@/lib/stackacres/bloodlines";
@@ -476,13 +474,9 @@ interface StackAcresResponse {
   rentPaid?: number;
   influence?: number;
   contractReward?: { gold: number; influence: number };
-  /** Null until one is placed; `undefined` means an old response or an optimistic patch, never "no vat". */
-  vat?: VatContainer | null;
-  cellar?: VatContainer | null;
   work?: WorkSummary & { goal?: ChapterGoal };
   processed?: ProcessedBatch & { goal?: ChapterGoal };
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
-  vatCollected?: { tier: 1 | 2 | 3; gold: number };
   fishCaught?: LandedFish;
   fed?: { toast: string };
   cared?: { gift: { line: string } | null };
@@ -912,8 +906,6 @@ function StackAcresFarmScreen({
     inventory: emptyInventory(),
     machines: [],
   }));
-  const [vat, setVat] = useState<VatContainer | null>(null);
-  const [cellar, setCellar] = useState<VatContainer | null>(null);
   const [clearing, setClearing] = useState<SectorId | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
@@ -1006,7 +998,6 @@ function StackAcresFarmScreen({
   );
   const [showContracts, setShowContracts] = useState(false);
   const [showWorkshop, setShowWorkshop] = useState(false);
-  const [showVat, setShowVat] = useState(false);
   const [showGreenhouse, setShowGreenhouse] = useState(false);
   const [showHouse, setShowHouse] = useState(false);
   const [greenhouse, setGreenhouse] = useState<GreenhouseSite | null>(null);
@@ -1030,7 +1021,7 @@ function StackAcresFarmScreen({
   const [ownsCat, setOwnsCat] = useState(false);
   const [madeGoals, setMadeGoals] = useState<ChapterGoal[]>([]);
   const fencedSquares = useMemo(() => new Set(fences.map((piece) => fenceKey(piece.tx, piece.ty))), [fences]);
-  const lastProcessing = useRef<Pick<StackAcresResponse, "work" | "processed" | "sold" | "vatCollected"> | null>(null);
+  const lastProcessing = useRef<Pick<StackAcresResponse, "work" | "processed" | "sold"> | null>(null);
   const takeProcessingDelta = useCallback(() => {
     const delta = lastProcessing.current;
     lastProcessing.current = null;
@@ -1466,14 +1457,11 @@ function StackAcresFarmScreen({
     }
     const nextRainyDays = data.rainyDays;
     if (Array.isArray(nextRainyDays)) setRainyDays((days) => (days.join(",") === nextRainyDays.join(",") ? days : nextRainyDays));
-    if (data.vat !== undefined) setVat(data.vat);
-    if (data.cellar !== undefined) setCellar(data.cellar);
-    if (data.work || data.processed || data.sold || data.vatCollected) {
+    if (data.work || data.processed || data.sold) {
       lastProcessing.current = {
         work: data.work,
         processed: data.processed,
         sold: data.sold,
-        vatCollected: data.vatCollected,
       };
     }
     if (data.farmBoard) setFarmBoard(data.farmBoard);
@@ -1756,9 +1744,7 @@ function StackAcresFarmScreen({
       unit.state === "dry" ||
       unit.state === "ready",
   ) ||
-    energy.level < ENERGY_REGEN_CAP ||
-    (cellar !== null && cellar.status !== "empty") ||
-    processing.machines.some((machine) => machine.standingRecipe !== null);
+    energy.level < ENERGY_REGEN_CAP;
   useEffect(() => {
     if (!anyWorking) return;
     const timer = window.setInterval(() => setNowMs(serverNow()), 1000);
@@ -2034,13 +2020,6 @@ function StackAcresFarmScreen({
           goldSound();
           setLastCollect({
             text: `Order filled · +${data.contractReward.gold.toLocaleString()} Gold`,
-            nonce: Date.now(),
-          });
-        }
-        if (body.action === "collect-vat" && data.vatCollected) {
-          goldSound();
-          setLastCollect({
-            text: `Vat opened · +${data.vatCollected.gold.toLocaleString()} Gold`,
             nonce: Date.now(),
           });
         }
@@ -2448,12 +2427,6 @@ function StackAcresFarmScreen({
     };
   }, [builtKinds]);
   const millMachine = processing.machines.find((machine) => machine.kind === "mill") ?? null;
-  const onOpenCellar = useCallback(async () => {
-    takeProcessingDelta();
-    const result = await act({ action: "collect-cellar" });
-    if (!result.ok) return { ok: false, message: result.message };
-    return { ok: true, gold: takeProcessingDelta()?.vatCollected?.gold };
-  }, [act, takeProcessingDelta]);
   const radishesHeld = processing.inventory[FISHING_BAIT_ITEM] ?? 0;
   useEffect(() => {
     baitOnHook.current = useBait && radishesHeld > 0;
@@ -3271,17 +3244,6 @@ function StackAcresFarmScreen({
     return act({ action: "ship-livestock" });
   }, [act]);
 
-  const vatAct = useCallback(
-    async (body: Action): Promise<VatActionResult> => {
-      takeProcessingDelta();
-      const result = await act(body);
-      if (!result.ok) return { ok: false, message: result.message };
-      return { ok: true, collected: takeProcessingDelta()?.vatCollected };
-    },
-    [act, takeProcessingDelta],
-  );
-  const onCollectVat = useCallback(() => vatAct({ action: "collect-vat" }), [vatAct]);
-
   const onPlaceSoilTile = useCallback(
     (tx: number, ty: number) => {
       const key = `${tx},${ty}`;
@@ -3703,8 +3665,6 @@ function StackAcresFarmScreen({
       made,
       units: liveUnits,
       contract: processing.contract,
-      vat,
-      cellar,
       farmBoard,
       progress: shopProgress,
       machines: processing.machines,
@@ -3732,8 +3692,6 @@ function StackAcresFarmScreen({
       processing.machines,
       builtKinds, made,
       liveUnits,
-      vat,
-      cellar,
       farmBoard,
       shopProgress,
       woodNodes,
@@ -5079,15 +5037,12 @@ function StackAcresFarmScreen({
           onClose={() => { panelSound(); setShowHouse(false); }}
           energy={energyAt(energy, new Date(nowMs))}
           inventory={processing.inventory}
-          nowMs={nowMs}
           machines={processing.machines}
           goldBalance={profile ? (profile.unlimitedGold ? Infinity : profile.goldBalance) : null}
           busy={isPending}
           onBuild={onPlaceMachine}
           onMake={onProcessRecipe}
           onCollect={onWork}
-          cellar={cellar}
-          onOpenCellar={onOpenCellar}
           onEat={onEat}
         />
       )}
@@ -5216,18 +5171,16 @@ function StackAcresFarmScreen({
           }}
         />
       )}
-      {showWorkshop && !showVat && (
+      {showWorkshop && (
         <WorkshopModal
           inventory={processing.inventory}
           machines={processing.machines}
-          vat={vat}
           goldBalance={profile?.goldBalance ?? 0}
           unlimitedGold={profile?.unlimitedGold ?? false}
           isPending={isPending}
           onPlaceMachine={onPlaceMachine}
           onProcess={onProcessRecipe}
           onWork={onWork}
-          onOpenVat={() => { panelSound(); setShowVat(true); }}
           axe={axe}
           onUpgradeAxe={onUpgradeAxe}
           greenhouse={greenhouse}
@@ -5241,14 +5194,6 @@ function StackAcresFarmScreen({
               : null
           }
           onClose={() => { panelSound(); setShowWorkshop(false); }}
-        />
-      )}
-      {showWorkshop && showVat && (
-        <FermentingVatModal
-          vat={vat}
-          busy={isPending("collect-vat")}
-          onCollect={onCollectVat}
-          onClose={() => { panelSound(); setShowVat(false); }}
         />
       )}
 

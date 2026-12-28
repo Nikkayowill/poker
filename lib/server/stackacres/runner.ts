@@ -49,13 +49,6 @@ export type StackAcresActionResult = StackAcresView & {
     outcome: "gifted" | "already-gifted-today" | "insufficient-item";
     grantedKeepsake: KeepsakeId | null;
   };
-  vatCollected?: {
-    quantity: number;
-    tier: 1 | 2 | 3;
-    stars: 1 | 2 | 3;
-    multiplier: number;
-    gold: number;
-  };
   landCleared?: {
     obstacleId: string;
     ground: ClearingGround;
@@ -128,8 +121,6 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     soilTiles: true,
     seedStock: true,
     friendship: true,
-    vat: true,
-    cellar: true,
     farmBoard: true,
     supplyBus: true,
     woodNodes: true,

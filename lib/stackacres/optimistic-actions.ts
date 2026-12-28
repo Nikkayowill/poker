@@ -637,8 +637,6 @@ export function predictStackAcresAction(
         done: false,
         progress: null,
         autoFeedsLeft: body.kind === "feed_silo" ? FEED_SILO_DAILY_FEEDS : null,
-        standingRecipe: null,
-        kitchenSince: null,
         canStart: false,
       };
       return { profile, ...processingPatch(ctx, { machines: [...ctx.machines, machine] }) };

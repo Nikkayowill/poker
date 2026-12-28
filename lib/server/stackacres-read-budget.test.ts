@@ -30,8 +30,8 @@ describe("the StackAcres read budget", () => {
     return body.slice(start, end);
   };
 
-  it("the memory-mode fallback still reads a player's farm in 30 per-profile round trips", () => {
-    expect(fallbackArray().split("(profile.id").length - 1).toBe(30);
+  it("the memory-mode fallback still reads a player's farm in 29 per-profile round trips", () => {
+    expect(fallbackArray().split("(profile.id").length - 1).toBe(29);
   });
 
   it("the live-Supabase branch reads the same farm in one batch call ", () => {

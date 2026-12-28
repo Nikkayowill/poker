@@ -42,7 +42,6 @@ import {
   type SoilTileCoord,
 } from "@/lib/stackacres/soil";
 import { FRIENDSHIP_NPCS, friendshipView, type NpcId, type StackAcresFriendshipView } from "@/lib/stackacres/friendship";
-import { AGING_TIERS, type AgingTier, CELLAR_AGING_TIERS, toVatContainer, type VatContainer } from "@/lib/stackacres/aging";
 import type { FarmBoardView } from "@/lib/stackacres/farm-board";
 import type { StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import { freshWoodNodeState, woodNodeSnapshot, type WoodNodeSnapshot, type WoodNodeState } from "@/lib/stackacres/wood";
@@ -77,7 +76,6 @@ import { type GroceryState, groceryView, type GroceryView } from "@/lib/stackacr
 import { loungeView, type LoungeView } from "@/lib/stackacres/lounge";
 import { type RestaurantState, restaurantView, type RestaurantView } from "@/lib/stackacres/restaurant";
 import {
-  listStackAcresAgingManifests,
   listStackAcresFilledSupply,
   listStackAcresForageNodeStates,
   listStackAcresLandObstacleStates,
@@ -126,8 +124,6 @@ import {
   type StoredMachine,
   type StoredStackAcresEnergy,
   type StoredStackAcresUnit,
-  type StoredVatManifest,
-  vatManifestFromRow,
   waterStackAcresUnit,
   writeStackAcresEnergy,
 } from "../stackacres-store";
@@ -235,8 +231,6 @@ export interface StackAcresView {
   soilTiles: SoilTile[];
   seedStock: SeedStock;
   friendship: Record<NpcId, StackAcresFriendshipView>;
-  vat: VatContainer | null;
-  cellar: VatContainer | null;
   farmBoard: FarmBoardView;
   supplyBus: StackAcresSupplyBusView | null;
   woodNodes: WoodNodeSnapshot[];
@@ -525,7 +519,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
           listStackAcresSoilTiles(profile.id),
           readStackAcresSeedStock(profile.id),
           Promise.all(FRIENDSHIP_NPCS.map((npc) => readStackAcresFriendship(profile.id, npc))),
-          listStackAcresAgingManifests(profile.id),
           readStackAcresCutters(profile.id),
           readStackAcresEnergy(profile.id),
           readStackAcresClockOffset(profile.id),
@@ -577,7 +570,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   let soilTiles: StoredSoilTile[];
   let seedStock: SeedStock;
   let storedFriendships: StoredFriendshipRow[];
-  let agingManifests: StoredVatManifest[];
   let cutters: StackAcresCutter[];
   let storedEnergy: StoredStackAcresEnergy | null;
   let clockOffset: number;
@@ -611,7 +603,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     soilTiles = batch.soil_tiles.map(stackAcresSoilTileFromBatchRow);
     seedStock = stackAcresSeedStockFromBatchRows(batch.seed_stock);
     storedFriendships = FRIENDSHIP_NPCS.map((npc) => stackAcresFriendshipFromBatchRows(batch.friendship, npc));
-    agingManifests = batch.aging_manifests.map(vatManifestFromRow);
     cutters = stackAcresCuttersFromBatchRows(batch.cutters);
     storedEnergy = stackAcresEnergyFromBatchRow(batch.energy ?? null);
     clockOffset = stackAcresClockFromBatchRow(batch.clock ?? null);
@@ -644,7 +635,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       soilTiles,
       seedStock,
       storedFriendships,
-      agingManifests,
       cutters,
       storedEnergy,
       clockOffset,
@@ -682,14 +672,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     await herdAwayFor(profile.id, rows, now, fences, guardDogs),
   );
   const sectors = unlockedSectors(cleared, units);
-  const agingContainer = (kind: "vat" | "cellar", tiers: readonly AgingTier[]): VatContainer | null => {
-    const machine = machineRows.find((candidate) => candidate.kind === kind);
-    if (!machine) return null;
-    const manifest = agingManifests.find((candidate) => candidate.machineId === machine.id) ?? null;
-    return toVatContainer(machine, manifest, now, tiers);
-  };
-  const vat = agingContainer("vat", AGING_TIERS);
-  const cellar = agingContainer("cellar", CELLAR_AGING_TIERS);
   const settledEnergy = settleEnergy(storedEnergy, now);
   // Shown only: a read never stores a board.
   const farmBoard = await farmBoardView(
@@ -737,8 +719,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     soilTiles,
     seedStock,
     friendship,
-    vat,
-    cellar,
     farmBoard,
     supplyBus,
     woodNodes: WOOD_NODE_IDS.map((id) => woodNodeSnapshot(id, woodNodeStates[id] ?? freshWoodNodeState(), now)),

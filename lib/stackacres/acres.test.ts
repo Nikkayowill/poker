@@ -81,7 +81,7 @@ describe("price and upkeep", () => {
     for (let owned = 0; owned < ACRES.length; owned += 1) total += acrePrice(owned).stone;
     const boulder = LAND_OBSTACLE_DEFS.boulder;
     const held = LAND_OBSTACLES.cropfields.filter((o) => o.kind === "boulder").length * (boulder.perHit * boulder.hits + boulder.clearBonus);
-    const machineStone = (["feed_silo", "cellar", "smelter"] as const).reduce(
+    const machineStone = (["feed_silo"] as const).reduce(
       (sum, kind) => sum + (MACHINE_CATALOGUE[kind].materials ?? []).filter((m) => m.item === "stone").reduce((n, m) => n + m.quantity, 0),
       0,
     );

@@ -36,7 +36,6 @@ import {
   type StackAcresQuestFlag,
   type StackAcresShopProgress,
 } from "./shop-locks";
-import { CELLAR_CAPACITY, type VatContainer } from "./aging";
 import type { StackAcresUnitSnapshot } from "./units";
 import { SKILL_IDS, skillProgress, type SkillProgress, type SkillXp } from "./skills";
 import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
@@ -216,8 +215,6 @@ export interface JournalInput {
   readonly made: ReadonlySet<ChapterGoal>;
   readonly units: readonly StackAcresUnitSnapshot[];
   readonly contract: StackAcresContractRow | null;
-  readonly vat: VatContainer | null;
-  readonly cellar: VatContainer | null;
   readonly progress: StackAcresShopProgress;
   readonly machines: readonly StackAcresMachineSnapshot[];
   readonly nowMs: number;
@@ -303,37 +300,6 @@ const readyCount = (nodes: readonly { readonly ready: boolean }[]) =>
 
 function journalWaiting(input: JournalInput): JournalWaiting[] {
   const rows: JournalWaiting[] = [];
-
-  if (input.cellar?.manifest) {
-    const jars = input.cellar.manifest.quantity;
-    rows.push({
-      key: "cellar",
-      label: "The cellar",
-      detail:
-        input.cellar.status === "collectible"
-          ? `${jars} jars, ready to open`
-          : jars > 0
-            ? `${jars} of ${CELLAR_CAPACITY} jars aging`
-            : "Empty",
-      fill: jars / CELLAR_CAPACITY,
-      ready: input.cellar.status === "collectible",
-    });
-  }
-
-  if (input.vat?.manifest) {
-    rows.push({
-      key: "vat",
-      label: "The vat",
-      detail:
-        input.vat.status === "collectible"
-          ? `Ready at ${input.vat.currentTier?.label ?? "full strength"}`
-          : input.vat.status === "aging"
-            ? `Aging${input.vat.nextTier ? ` toward ${input.vat.nextTier.label}` : ""}`
-            : "Empty",
-      fill: null,
-      ready: input.vat.status === "collectible",
-    });
-  }
 
   for (const [place, label] of [["Workshop", "The Workshop"], ["House", "The kitchen"]] as const) {
     if (!roomHasMachines(input.machines, place)) continue;

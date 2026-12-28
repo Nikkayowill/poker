@@ -35,7 +35,6 @@ interface StackAcresReadBatch {
   soil_tiles: SoilTileDbRow[];
   seed_stock: RowOf<typeof stackAcresSeedStockFromBatchRows>;
   friendship: RowOf<typeof store.stackAcresFriendshipFromBatchRows>;
-  aging_manifests: store.VatManifestDbRow[];
   cutters: RowOf<typeof store.stackAcresCuttersFromBatchRows>;
   farm_board_daily: RowOf<typeof farmBoardFromBatchRow>;
   farm_board_weekly: RowOf<typeof farmBoardFromBatchRow>;

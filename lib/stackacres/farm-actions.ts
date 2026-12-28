@@ -112,8 +112,6 @@ export type Action =
   | { action: "hand-chores" }
   | { action: "place-machine"; kind: MachineKind }
   | { action: "process"; recipe: RecipeId; batches?: number }
-  | { action: "collect-vat" }
-  | { action: "collect-cellar" }
   | { action: "work" }
   | { action: "request-contract" }
   | { action: "pass-contract"; contractId?: string }

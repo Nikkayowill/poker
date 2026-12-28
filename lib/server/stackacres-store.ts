@@ -22,7 +22,6 @@ import {
 } from "@/lib/stackacres/cutters";
 import {
   isMachineItem,
-  isMachineProcessedItem,
   type MachineItemId,
   type MachineProcessedItem,
 } from "@/lib/stackacres/machine-items";
@@ -48,7 +47,6 @@ import {
   type ForageNodeState,
 } from "@/lib/stackacres/forage";
 import { isRecipeId, type RecipeId } from "@/lib/stackacres/recipes";
-import type { AgingManifest } from "@/lib/stackacres/aging";
 import type { NpcId } from "@/lib/stackacres/friendship";
 import { WATER_CAPACITY } from "@/lib/stackacres/water-can";
 import type { FoodItem, StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
@@ -84,7 +82,6 @@ declare global {
   var __riverRoomStackAcresUpkeep: Map<string, number> | undefined;
   var __riverRoomStackAcresInventory: Map<string, number> | undefined;
   var __riverRoomStackAcresMachines: Map<string, StoredMachine> | undefined;
-  var __riverRoomStackAcresVatManifests: Map<string, StoredVatManifest> | undefined;
   var __riverRoomStackAcresContracts: Map<string, StoredContract> | undefined;
   var __riverRoomStackAcresInfluence: Map<string, number> | undefined;
   var __riverRoomStackAcresSecretLedger: Map<string, number> | undefined;
@@ -143,9 +140,6 @@ const memoryMachines = globalThis.__riverRoomStackAcresMachines ?? new Map<strin
 globalThis.__riverRoomStackAcresMachines = memoryMachines;
 
 /** Keyed by machine id: at most one per machine, as `homestead_vat_manifests_one_per_machine` enforces. */
-const memoryVatManifests =
-  globalThis.__riverRoomStackAcresVatManifests ?? new Map<string, StoredVatManifest>();
-globalThis.__riverRoomStackAcresVatManifests = memoryVatManifests;
 
 const memoryContracts = globalThis.__riverRoomStackAcresContracts ?? new Map<string, StoredContract>();
 globalThis.__riverRoomStackAcresContracts = memoryContracts;
@@ -200,7 +194,6 @@ export function __resetStackAcresForTest(): void {
   memoryForageNodes.clear();
   memoryLandObstacles.clear();
   memoryAxe.clear();
-  memoryVatManifests.clear();
   memoryCropFields.clear();
 }
 
@@ -1656,8 +1649,6 @@ export function machineFromRow(row: MachineDbRow): StoredMachine {
     unitsProcessing: Number(row.units_processing ?? 0),
     autoFeedDay: row.auto_feed_day ? String(row.auto_feed_day) : null,
     autoFeeds: Number(row.auto_feeds),
-    standingRecipe: row.standing_recipe && isRecipeId(row.standing_recipe) ? row.standing_recipe : null,
-    kitchenSince: row.kitchen_since ? String(row.kitchen_since) : null,
     version: Number(row.version),
     createdAt: String(row.created_at),
   };
@@ -1710,8 +1701,6 @@ export async function createStackAcresMachine(
       unitsProcessing: 0,
       autoFeedDay: null,
       autoFeeds: 0,
-      standingRecipe: null,
-      kitchenSince: null,
       version: 1,
       createdAt: now,
     };
@@ -1853,125 +1842,6 @@ export async function writeStackAcresSiloFeeds(
     .maybeSingle();
   if (error) throw new Error(`Could not record the Feed Silo's feeds: ${error.message}`);
   return data ? machineFromRow(data as MachineDbRow) : null;
-}
-
-// --- Fermenting Vat and Preserves Cellar ---
-
-export interface StoredVatManifest extends AgingManifest {
-  id: string;
-  profileId: string;
-  machineId: string;
-  version: number;
-  createdAt: string;
-}
-
-const VAT_MANIFEST_COLUMNS =
-  "id, profile_id, machine_id, item, quantity, base_gold_value, sealed_at, ready_at, version, created_at";
-
-export interface VatManifestDbRow {
-  id: string;
-  profile_id: string;
-  machine_id: string;
-  item: string;
-  quantity: number | string;
-  base_gold_value: number | string;
-  sealed_at: string;
-  ready_at: string;
-  version: number | string;
-  created_at: string;
-}
-
-export function vatManifestFromRow(row: VatManifestDbRow): StoredVatManifest {
-  return {
-    id: String(row.id),
-    profileId: String(row.profile_id),
-    machineId: String(row.machine_id),
-    // Narrows the type; a row can hold nothing else.
-    item: isMachineProcessedItem(row.item) ? row.item : "cheese",
-    quantity: Number(row.quantity),
-    baseGoldValue: Number(row.base_gold_value),
-    sealedAt: String(row.sealed_at),
-    readyAt: String(row.ready_at),
-    version: Number(row.version),
-    createdAt: String(row.created_at),
-  };
-}
-
-export async function listStackAcresAgingManifests(profileId: string): Promise<StoredVatManifest[]> {
-  const supabase = adminClient();
-  if (!supabase) {
-    return [...memoryVatManifests.values()]
-      .filter((manifest) => manifest.profileId === profileId)
-      .map((manifest) => ({ ...manifest }));
-  }
-
-  const { data, error } = await supabase
-    .from("homestead_vat_manifests")
-    .select(VAT_MANIFEST_COLUMNS)
-    .eq("profile_id", profileId);
-  if (error) throw new Error(`Could not read the vat: ${error.message}`);
-  return ((data ?? []) as VatManifestDbRow[]).map(vatManifestFromRow);
-}
-
-export async function readStackAcresAgingManifest(
-  profileId: string,
-  machineId: string,
-): Promise<StoredVatManifest | null> {
-  const manifests = await listStackAcresAgingManifests(profileId);
-  return manifests.find((manifest) => manifest.machineId === machineId) ?? null;
-}
-
-/** Test seam only: nothing seals a new batch any more. */
-export function __seedStackAcresVatManifestForTest(
-  profileId: string,
-  machineId: string,
-  batch: Pick<StoredVatManifest, "item" | "quantity" | "baseGoldValue">,
-  sealedAt: Date,
-  readyAt: Date,
-): void {
-  memoryVatManifests.set(machineId, {
-    ...batch,
-    id: randomUUID(),
-    profileId,
-    machineId,
-    sealedAt: sealedAt.toISOString(),
-    readyAt: readyAt.toISOString(),
-    version: 1,
-    createdAt: sealedAt.toISOString(),
-  });
-}
-
-/** Guarded on version and `ready_at`. Null must never credit Gold. */
-export async function collectStackAcresVatManifest(
-  current: StoredVatManifest,
-  now: Date,
-): Promise<StoredVatManifest | null> {
-  const supabase = adminClient();
-
-  if (!supabase) {
-    const stored = memoryVatManifests.get(current.machineId);
-    if (
-      !stored ||
-      stored.id !== current.id ||
-      stored.version !== current.version ||
-      Date.parse(stored.readyAt) > now.getTime()
-    ) {
-      return null;
-    }
-    memoryVatManifests.delete(current.machineId);
-    return { ...stored };
-  }
-
-  const { data, error } = await supabase
-    .from("homestead_vat_manifests")
-    .delete()
-    .eq("id", current.id)
-    .eq("version", current.version)
-    .lte("ready_at", now.toISOString())
-    .select(VAT_MANIFEST_COLUMNS)
-    .maybeSingle();
-  if (error) throw new Error(`Could not collect the vat: ${error.message}`);
-  return data ? vatManifestFromRow(data as VatManifestDbRow) : null;
 }
 
 // --- Town Contracts ---

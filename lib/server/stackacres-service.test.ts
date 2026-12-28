@@ -65,7 +65,6 @@ import {
   collectStackAcresLoungeTill,
   stockStackAcresLounge,
   processStackAcresRecipeAction,
-  collectStackAcresCellar,
   mineStackAcresStoneNode,
   chopStackAcresWoodTree,
   upgradeStackAcresAxe,
@@ -86,7 +85,6 @@ import {
   __resetStackAcresForTest,
   adjustStackAcresFeed,
   createStackAcresUnit,
-  __seedStackAcresVatManifestForTest,
   collectStackAcresUnit,
   feedStackAcresUnit,
   getStackAcresUnit,
@@ -198,7 +196,7 @@ import {
 } from "@/lib/stackacres/items";
 import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
-import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine } from "@/lib/stackacres/machines";
+import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
 
 // These tests assert exact payouts, so the Trowel's luck is off here; it has its own tests below.
@@ -1877,8 +1875,6 @@ describe("the currency wall", () => {
       "claim-starter-seeds",
       "clear",
       "collect",
-      "collect-cellar",
-      "collect-vat",
       "dismiss-hand",
       "draw-water",
       "eat",
@@ -1974,12 +1970,10 @@ describe("the currency wall", () => {
       "work-out",
     ]);
 
-    const paysGold = ["sell", "fulfill-contract", "collect-vat", "collect-cellar"];
+    const paysGold = ["sell", "fulfill-contract"];
     expect(actions).toEqual(expect.arrayContaining(paysGold));
     expect(ROUTE).toContain("sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer, key: action.key! }, now)");
     expect(ROUTE).toContain("fulfillStackAcresTownContract(token, now, action.contractId)");
-    expect(ROUTE).toContain("collectStackAcresVat(token, now)");
-    expect(ROUTE).toContain("collectStackAcresCellar(token, now)");
   });
 
   it("hands back no Gold at all for spending Gold", async () => {
@@ -2531,7 +2525,7 @@ describe("wheat and machines", () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "stone", -((await readStackAcresInventory(id)).stone ?? 0));
     const goldBefore = await balance(token);
-    await expect(placeStackAcresMachine(token, "smelter", T0)).rejects.toBeInstanceOf(
+    await expect(placeStackAcresMachine(token, "feed_silo", T0)).rejects.toBeInstanceOf(
       StackAcresRequestError,
     );
     expect(await balance(token)).toBe(goldBefore);
@@ -2539,10 +2533,9 @@ describe("wheat and machines", () => {
   });
 
   it("refuses and refunds once the machine cap is reached", async () => {
-    const { token, id } = await funded();
+    const { token } = await funded();
     for (const kind of MACHINE_KINDS) {
-      if (isRetiredMachine(kind)) await createStackAcresMachine(id, kind, T0);
-      else await placeStackAcresMachine(token, kind, T0);
+      await placeStackAcresMachine(token, kind, T0);
     }
     expect(MACHINE_KINDS).toHaveLength(MACHINE_CAP);
     const before = await balance(token);
@@ -3723,64 +3716,6 @@ describe("beans feed the soil", () => {
     expect((await bedAt(id, tile.order))?.enriched).toBe(false);
     const view = await stockStackAcres(token, { stock: "carrot" }, T0);
     expect(unitOf(view, "carrot").growDays).toBe(STACKACRES_CATALOGUE.carrot.growDays);
-  });
-});
-
-describe("Chapter 5: the town kitchen", () => {
-  const hours = (n: number) => new Date(T0.getTime() + n * 60 * 60 * 1000);
-
-  it("no longer builds a Vat, a Preserves Cellar or a Farm Kitchen, and spends nothing trying", async () => {
-    const { token, id } = await funded();
-    await adjustStackAcresInventory(id, "stone", 60);
-    const before = await balance(token);
-    const stone = (await readStackAcresInventory(id)).stone;
-    for (const kind of ["vat", "cellar", "farm_kitchen"] as const) {
-      await expect(placeStackAcresMachine(token, kind, T0)).rejects.toMatchObject({ status: 409 });
-    }
-    expect(await balance(token)).toBe(before);
-    expect((await readStackAcresInventory(id)).stone).toBe(stone);
-    expect((await readStackAcres(token, T0)).machines).toEqual([]);
-  });
-
-  it("still opens jars sealed in the cellar before it was retired, and pays once", async () => {
-    const { token, id } = await funded();
-    const cellar = (await createStackAcresMachine(id, "cellar", T0))!;
-    __seedStackAcresVatManifestForTest(id, cellar.id, { item: "cheese", quantity: 12, baseGoldValue: 12 * 60 }, T0, hours(1));
-
-    await expect(collectStackAcresCellar(token, hours(0.5))).rejects.toBeInstanceOf(StackAcresRequestError);
-
-    const before = await balance(token);
-    const opened = await collectStackAcresCellar(token, hours(4));
-    expect(opened.vatCollected).toMatchObject({ quantity: 12, tier: 2, gold: 12 * 60 * 2 });
-    expect(await balance(token)).toBe(before + 12 * 60 * 2);
-    expect(opened.cellar).toMatchObject({ status: "empty", manifest: null });
-    await expect(collectStackAcresCellar(token, hours(4))).rejects.toBeInstanceOf(StackAcresRequestError);
-    expect(await balance(token)).toBe(before + 12 * 60 * 2);
-  });
-
-  it("keeps an old Vat batch and old Cellar jars apart", async () => {
-    const { token, id } = await funded();
-    const vat = (await createStackAcresMachine(id, "vat", T0))!;
-    const cellar = (await createStackAcresMachine(id, "cellar", T0))!;
-    __seedStackAcresVatManifestForTest(id, vat.id, { item: "cheese", quantity: 2, baseGoldValue: 2 * 360 }, T0, hours(1));
-    __seedStackAcresVatManifestForTest(id, cellar.id, { item: "flour", quantity: 3, baseGoldValue: 3 * 15 }, T0, hours(1));
-
-    const opened = await collectStackAcresCellar(token, hours(12));
-    expect(opened.vatCollected?.gold).toBe(3 * 15 * 3);
-    expect(opened.cellar?.status).toBe("empty");
-    expect(opened.vat?.manifest?.item).toBe("cheese");
-  });
-});
-
-describe("Chapter 6: feasts", () => {
-  const halfHours = (n: number) => new Date(T0.getTime() + n * 30 * 60 * 1000);
-
-  it("cooks nothing in the work pass, even for a Farm Kitchen built before it was retired", async () => {
-    const { token, id } = await funded();
-    await createStackAcresMachine(id, "farm_kitchen", T0);
-    await adjustStackAcresInventory(id, "celery", 20);
-    const worked = await workStackAcres(token, halfHours(6));
-    expect(worked.inventory.celery).toBe(20);
   });
 });
 

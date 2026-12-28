@@ -3,7 +3,6 @@
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { Fragment, useEffect, useState } from "react";
-import { CELLAR_AGING_TIERS, toVatContainer, type VatContainer } from "@/lib/stackacres/aging";
 import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, type FoodItem } from "@/lib/stackacres/energy";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress, type MachineKind } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
@@ -33,7 +32,7 @@ interface KitchenResult {
   gold?: number;
 }
 
-export type KitchenTab = "cook" | "eat" | "cellar";
+export type KitchenTab = "cook" | "eat";
 
 const KITCHEN_MACHINES = ["oven", "stew_pot", "counter"] as const satisfies readonly MachineKind[];
 
@@ -59,7 +58,6 @@ export interface StackAcresKitchenProps {
   onHandCook?: (dish: DishId, practice: boolean) => void;
   energy: number;
   inventory: StackAcresInventory;
-  nowMs: number;
   machines: readonly MachineView[];
   goldBalance: number | null;
   busy: (intent: string) => boolean;
@@ -67,21 +65,10 @@ export interface StackAcresKitchenProps {
   onMake: (recipe: RecipeId, batches?: number) => Promise<KitchenResult>;
   onCollect: () => Promise<KitchenResult>;
   onEat: (item: FoodItem) => Promise<KitchenResult>;
-  cellar: VatContainer | null;
-  onOpenCellar: () => Promise<KitchenResult>;
 }
 
 function icon(item: MachineItemId): PainterName {
   return machineItemIcon(item) as PainterName;
-}
-
-function waitLabel(ms: number): string {
-  const minutes = Math.ceil(ms / 60_000);
-  if (minutes < 1) return "under a minute";
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `${rest}m`;
-  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
 export function makeNote(recipe: RecipeId, batches: number): string {
@@ -103,7 +90,6 @@ export function StackAcresKitchen({
   onHandCook,
   energy,
   inventory,
-  nowMs,
   machines,
   goldBalance,
   busy,
@@ -111,8 +97,6 @@ export function StackAcresKitchen({
   onMake,
   onCollect,
   onEat,
-  cellar,
-  onOpenCellar,
 }: StackAcresKitchenProps) {
   const [clock, setClock] = useState(serverNow);
   // What can be cooked with what is in the house goes first. Decided once, as the kitchen opens, so a card does
@@ -267,23 +251,6 @@ export function StackAcresKitchen({
           </ul>
         </>
       )}
-
-      {tab === "cellar" && (
-        <CellarPanel
-          cellar={
-            cellar?.manifest
-              ? toVatContainer({ id: cellar.machineId }, cellar.manifest, new Date(nowMs), CELLAR_AGING_TIERS)
-              : cellar
-          }
-          nowMs={nowMs}
-          busy={busy}
-          onOpen={() =>
-            void run(onOpenCellar, (result) =>
-              result.gold !== undefined ? `Sold the aged jars for ${result.gold.toLocaleString()} Gold!` : "Sold!",
-            )
-          }
-        />
-      )}
     </div>
   );
 }
@@ -384,55 +351,6 @@ function KitchenRun({ machine, now, busy, onCollect }: KitchenRunProps) {
           <span className="sa-contract-bar" aria-hidden="true">
             <span style={{ transform: `scaleX(${progress ?? 0})` }} />
           </span>
-        </>
-      )}
-    </div>
-  );
-}
-
-interface CellarPanelProps {
-  cellar: VatContainer | null;
-  nowMs: number;
-  busy: (intent: string) => boolean;
-  onOpen: () => void;
-}
-
-function CellarPanel({ cellar, nowMs, busy, onOpen }: CellarPanelProps) {
-  const title = <h3>{MACHINE_CATALOGUE.cellar.label}</h3>;
-  const manifest = cellar?.manifest ?? null;
-
-  if (!cellar || !manifest) {
-    return (
-      <div className="sa-stock-card sa-kitchen-card sa-kitchen-wide">
-        {title}
-        <p className="sa-kitchen-cellar-line">The cellar is empty, and it takes no new jars.</p>
-      </div>
-    );
-  }
-
-  const jars = machineItemLabel(manifest.item, manifest.quantity);
-  const nextAt = cellar.nextTier ? Date.parse(manifest.sealedAt) + cellar.nextTier.durationMs : null;
-  const nextLine =
-    cellar.nextTier && nextAt !== null
-      ? `${cellar.nextTier.label} in ${waitLabel(Math.max(0, nextAt - nowMs))}.`
-      : "As good as it gets.";
-
-  return (
-    <div className="sa-stock-card sa-kitchen-card sa-kitchen-wide">
-      {title}
-      {cellar.status === "aging" ? (
-        <p className="sa-kitchen-cellar-line">
-          {jars} aging. {nextLine}
-        </p>
-      ) : (
-        <>
-          <p className="sa-kitchen-cellar-line">
-            {jars}, {cellar.currentTier?.label}. {nextLine} Fully aged, they sell for{" "}
-            {cellar.maxGoldValue.toLocaleString()} Gold.
-          </p>
-          <button type="button" className="sa-cta" disabled={busy("collect-cellar")} onClick={onOpen}>
-            Sell the jars · {cellar.collectibleGoldValue.toLocaleString()} Gold
-          </button>
         </>
       )}
     </div>

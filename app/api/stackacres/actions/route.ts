@@ -111,7 +111,6 @@ import {
   sellStackAcresItem,
   shipStackAcresLivestock,
   processStackAcresRecipeAction,
-  collectStackAcresCellar,
   placeStackAcresSoilTile,
   placeStackAcresSoilRow,
   placeStackAcresAnimal,
@@ -146,7 +145,6 @@ import {
   removeStackAcresSoilTile,
   buyStackAcresSeed,
   giveStackAcresGift,
-  collectStackAcresVat,
   reachStackAcresQuestPlace,
 } from "@/lib/server/stackacres-service";
 import { stackAcresActionGate } from "@/lib/server/profile-store";
@@ -318,10 +316,6 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("settle-rent") }),
   z.object({ action: z.literal("settle-supply-bus") }),
   z.object({ action: z.literal("pass-contract"), contractId: z.string().min(1).max(128).optional() }),
-  // The Vat and the Cellar take no new batches (RETIRED_MACHINE_KINDS), but one sealed earlier still collects and
-  // pays.
-  z.object({ action: z.literal("collect-vat") }),
-  z.object({ action: z.literal("collect-cellar") }),
   z.object({
     action: z.literal("place-soil-tile"),
     ...soilTile,
@@ -546,10 +540,6 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return settleStackAcresSupplyBuses(token, now);
     case "pass-contract":
       return passStackAcresContract(token, now, action.contractId);
-    case "collect-vat":
-      return collectStackAcresVat(token, now);
-    case "collect-cellar":
-      return collectStackAcresCellar(token, now);
     case "place-soil-tile":
       return action.tiles
         ? placeStackAcresSoilRow(token, { tiles: action.tiles }, now)

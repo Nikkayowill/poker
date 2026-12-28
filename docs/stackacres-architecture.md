@@ -143,17 +143,17 @@ is only credited as a refund"; they read every module in `lib/server/stackacres/
 
 ## Leftovers to know about
 
-These are still in the code and were left alone on purpose. Each needs a decision or a check against the live
-database before it can go.
+These were left alone on purpose.
 
-- **Tables nothing reads any more.** The Lucky Poker Dice, the hidden spots and the travelers' quest storyline
-  were removed on 28 December 2026. Their data stays in the database: dice and tap marks in
-  `homestead_secret_ledger` (which is still used for other once-only flags), `homestead_museum_donations`, and
-  `homestead_story`. Beara (stored as `ivy`) is now an ordinary neighbour who is always on the Homestead.
-- **Wheat plots.** `wheat-plot.ts` and `homestead_wheat_plots` are from before wheat was a bed crop. Nothing
-  creates a plot now; the code only finishes old ones.
-- **Vats and the cellar.** Retired machine kinds that are still in the enum, with a sheet and collect actions
-  for farms that own one.
+- **Tables and functions nothing uses any more.** On 28 December 2026 these were removed from the code: the Lucky
+  Poker Dice, the hidden spots, the travelers' quest storyline, wheat plots, and the four retired machines
+  (Fermenting Vat, Preserves Cellar, Farm Kitchen, Smelter). The live database was checked first and no farm
+  held any of them. Their tables and columns are still there, unread: `homestead_museum_donations`,
+  `homestead_story`, `homestead_wheat_plots`, `homestead_vat_manifests`, the `standing_recipe` and
+  `kitchen_since` columns of `homestead_machines`, and dice rows in `homestead_secret_ledger` (which is still
+  used for other once-only flags). The farm's batch read still returns keys for some of them; the code ignores
+  them. Dropping all this is one migration, to ship only after the code that stopped reading it is live.
+- Beara (stored as `ivy`) is now an ordinary neighbour who is always on the Homestead.
 - **`homestead_harvests`** is written on every harvest and never read by the game. It is kept as a record.
 - **`move_homestead_soil_tile_group`** is a database function nothing calls since bed moving was removed.
 - Three files are still far too long. They were left whole because a split of screen or map code needs to be

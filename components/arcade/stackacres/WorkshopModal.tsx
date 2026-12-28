@@ -12,14 +12,13 @@ import {
 import { WOOD_HITS_TO_FELL } from "@/lib/stackacres/wood";
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Cog, Coins, Lock } from "lucide-react";
+import { Cog, Lock } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { BuildCostLines } from "./build-cost-lines";
 import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-cost";
 import { GREENHOUSE_SLOT_CAP, greenhouseBuildCheck } from "@/lib/stackacres/greenhouse";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { GREENHOUSE_FASTER_PERCENT } from "./stackacres-greenhouse-panel";
-import type { VatContainer } from "@/lib/stackacres/aging";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   machineItemIcon,
@@ -33,7 +32,6 @@ import {
   MACHINE_CATALOGUE,
   MACHINE_KINDS,
   isMachineDone,
-  isRetiredMachine,
   machineProgress,
   type MachineKind,
 } from "@/lib/stackacres/machines";
@@ -71,14 +69,12 @@ export type WorkshopActionResult =
 interface WorkshopModalProps {
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
-  vat: VatContainer | null;
   goldBalance: number;
   unlimitedGold: boolean;
   isPending: (intent: string) => boolean;
   onPlaceMachine: (kind: MachineKind) => Promise<WorkshopActionResult>;
   onProcess: (recipe: RecipeId, batches?: number) => Promise<WorkshopActionResult>;
   onWork: () => Promise<WorkshopActionResult>;
-  onOpenVat: () => void;
   axe: AxeLevel;
   onUpgradeAxe: (pay: AxePayment) => Promise<WorkshopActionResult>;
   greenhouse: GreenhouseSite | null;
@@ -209,8 +205,6 @@ const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
   dairy: "Skims your Milk to make Cheese.",
   loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
-  smelter: "It takes no new batches.",
-  vat: "It takes no new batches. Open it to collect what is inside.",
   feed_silo: SILO_LINE,
   barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals.`,
 };
@@ -272,14 +266,12 @@ function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>[
 export function WorkshopModal({
   inventory,
   machines,
-  vat,
   goldBalance,
   unlimitedGold,
   isPending,
   onPlaceMachine,
   onProcess,
   onWork,
-  onOpenVat,
   axe,
   onUpgradeAxe,
   greenhouse,
@@ -293,8 +285,7 @@ export function WorkshopModal({
     (kind) =>
       kind !== "oven" &&
       kind !== "stew_pot" &&
-      kind !== "counter" &&
-      (!isRetiredMachine(kind) || (kind === "vat" && Boolean(vat?.manifest))),
+      kind !== "counter",
   );
   const visibleMachineKinds = workshopKinds.filter(
     (kind) => showMoreMachines || isActiveMachine(kind) || machineOfKind(machines, kind) !== null,
@@ -304,7 +295,7 @@ export function WorkshopModal({
   const closeAll = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(closeAll);
 
-  const anythingTimed = machines.some((machine) => machine.status === "working") || vat?.status === "aging";
+  const anythingTimed = machines.some((machine) => machine.status === "working");
   useEffect(() => {
     if (!anythingTimed) return;
     const id = window.setInterval(() => setNow(serverNow()), 1000);
@@ -458,7 +449,7 @@ export function WorkshopModal({
                     <article key={kind} className="sa-stock-card sa-workshop-machine is-unbuilt">
                       <h3>{def.label}</h3>
                       {job && <p className="sa-workshop-job">{job}</p>}
-                      {kind !== "vat" && kind !== "feed_silo" &&
+                      {kind !== "feed_silo" &&
                         recipes.map((recipe) => <RecipeLine key={recipe} recipe={recipe} inventory={inventory} />)}
                       {seedsOpenedLine(kind) && <p className="sa-stock-wanted">{seedsOpenedLine(kind)}</p>}
                       <BuildCostLines cost={cost} />
@@ -490,39 +481,6 @@ export function WorkshopModal({
                       <p className="sa-stock-yield">
                         {left} of {FEED_SILO_DAILY_FEEDS} auto-feeds left today
                       </p>
-                    </article>
-                  );
-                }
-
-                if (kind === "vat") {
-                  const status =
-                    !vat || vat.status === "empty"
-                      ? "Empty"
-                      : vat.status === "aging"
-                        ? vat.nextTier && vat.msUntilNextTier !== null
-                          ? `Aging · ${formatCountdown(Math.max(0, Date.parse(vat.manifest!.sealedAt) + vat.nextTier.durationMs - now))} until ${vat.nextTier.label}`
-                          : "Aging"
-                        : `${vat.currentTier?.label ?? "Aged"} · ${vat.collectibleGoldValue.toLocaleString()} Gold`;
-                  return (
-                    <article
-                      key={kind}
-                      className={clsx("sa-stock-card sa-workshop-machine", {
-                        "is-working": vat?.status === "aging",
-                        "is-done": vat?.status === "collectible",
-                      })}
-                    >
-                      <h3>{def.label}</h3>
-                      {job && <p className="sa-workshop-job">{job}</p>}
-                      <p className="sa-stock-yield">{status}</p>
-                      <button type="button" className="sa-cta" onClick={contain(onOpenVat)}>
-                        {vat?.status === "collectible" ? (
-                          <>
-                            <Coins size={16} aria-hidden="true" /> Open the vat
-                          </>
-                        ) : (
-                          "Open the vat"
-                        )}
-                      </button>
                     </article>
                   );
                 }

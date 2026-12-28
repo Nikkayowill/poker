@@ -142,8 +142,6 @@ export {
 } from "./stackacres/harvest";
 export {
   placeStackAcresMachine,
-  collectStackAcresVat,
-  collectStackAcresCellar,
   workStackAcres,
   processRecipe,
   processStackAcresRecipeAction,

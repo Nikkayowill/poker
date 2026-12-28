@@ -196,7 +196,6 @@ import { TownContractsModal, type ContractActionResult } from "./TownContractsMo
 import { WorkshopModal, type ProcessedBatch, type WorkshopActionResult, type WorkSummary } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { FermentingVatModal, type VatActionResult } from "./FermentingVatModal";
-import { FarmItems } from "./resource-guide-sheet";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { COAT_WORDS, KIND_WORDS, coatOf, isKeptAnimal, type HerdBook } from "@/lib/stackacres/bloodlines";
@@ -216,7 +215,7 @@ import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
 import { actionToSend, canResend, type SentAction } from "@/lib/stackacres/sent-actions";
-import { firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
+import { firstDaysChecklist, firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import { StackAcresStoryDialogue } from "./stackacres-story-dialogue";
@@ -1073,10 +1072,10 @@ function StackAcresFarmScreen({
     mounted.current = true;
     return () => { mounted.current = false; };
   }, []);
-  const [lastCollect, setLastCollect] = useState<{ text: string; nonce: number } | null>(null);
+  const [lastCollect, setLastCollect] = useState<{ text: string; nonce: number; hint?: boolean } | null>(null);
   useEffect(() => {
     if (!lastCollect) return;
-    const timer = window.setTimeout(() => setLastCollect(null), 2100);
+    const timer = window.setTimeout(() => setLastCollect(null), lastCollect.hint ? 4400 : 2100);
     return () => window.clearTimeout(timer);
   }, [lastCollect]);
   const [rayLine, setRayLine] = useState<{ text: string; mood: RayMood; nonce: number } | null>(null);
@@ -2392,10 +2391,15 @@ function StackAcresFarmScreen({
   const loafStep = useRef<string | null>(null);
   const rayPointed = useRef(false);
   const rayJob = farmBoard?.lines.some((line) => line.code === "easy_visit_ray" && !line.complete) ?? false;
+  const cropTip = useRef<string | null>(null);
   const onWorldRayTap = useCallback(() => {
     if (rayJob && !inFlight.current.has("reach-quest-place")) void act({ action: "reach-quest-place", placeId: "ray_porch" });
     const state = firstDays.state ?? { done: ["letter"], hidden: true };
-    if (loafStep.current && firstDaysComplete(state) && !rayPointed.current) {
+    if (!state.hidden && cropTip.current) {
+      setRayLine({ text: cropTip.current, mood: "happy", nonce: Date.now() });
+      return;
+    }
+    if (!state.hidden && loafStep.current && firstDaysComplete(state) && !rayPointed.current) {
       rayPointed.current = true;
       setRayLine({ text: rayAfterList(loafStep.current), mood: "happy", nonce: Date.now() });
       return;
@@ -3765,6 +3769,7 @@ function StackAcresFarmScreen({
       nowMs,
       acrePrice: acres.price,
       newFarm: newFarmVisit,
+      firstDays: firstDays.state ? { state: firstDays.state, hour: clockHour } : undefined,
       skills,
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
@@ -3798,21 +3803,36 @@ function StackAcresFarmScreen({
       clockDay,
       clockHour,
       newFarmVisit,
+      firstDays.state,
     ],
   );
 
   const journal = useMemo(() => journalView(journalInput), [journalInput]);
-  const listDone = firstDays.state ? firstDaysComplete(firstDays.state) : null;
-  const listWasDone = useRef<boolean | null>(null);
+  const previousList = useRef(firstDays.state);
   useEffect(() => {
+    const state = firstDays.state;
+    const previous = previousList.current;
+    const complete = state && firstDaysComplete(state);
     loafStep.current = journal.chapters[0]?.current ? journal.milestoneStep : null;
-    const justDone = listWasDone.current === false && listDone === true;
-    if (listDone !== null) listWasDone.current = listDone;
-    if (!justDone || !loafStep.current) return;
-    const text = rayAfterList(loafStep.current);
-    // Not cancelled on re-render: the clock renews the journal, and this only gets one chance.
-    window.setTimeout(() => setRayLine({ text, mood: "happy", nonce: Date.now() }), 0);
-  }, [journal, listDone]);
+    cropTip.current = state && !complete && state.done.includes("plant") && ["grow", "sell", "harvest", "water"].includes(journal.now.kind)
+      ? journal.now.line : null;
+
+    // A first sale can finish the list. Start Ray's reading time only after the receipt closes.
+    if (townBuyer && complete && previous && !firstDaysComplete(previous)) return;
+    previousList.current = state;
+    if (!state || !previous || state.hidden || previous.hidden || previous === state) return;
+    if (complete && !firstDaysComplete(previous) && loafStep.current) {
+      const text = rayAfterList(loafStep.current);
+      window.setTimeout(() => setRayLine({ text, mood: "happy", nonce: Date.now() }), 0);
+    } else if (journal.now.kind === "grow" && (
+      (!previous.done.includes("plant") && state.done.includes("plant")) ||
+      (!previous.done.includes("water") && state.done.includes("water"))
+    )) {
+      // The list changes on a confirmed action, never just from seeing a watered bed on load.
+      const text = journal.now.line;
+      window.setTimeout(() => setLastCollect({ text, hint: true, nonce: Date.now() }), 0);
+    }
+  }, [journal, firstDays.state, townBuyer]);
 
   const livestockBuyOptions: BuyOption[] = useMemo(
     () =>
@@ -4322,7 +4342,7 @@ function StackAcresFarmScreen({
           <h1 className="sr-only">StackAcres</h1>
 
           {lastCollect && (
-            <p key={lastCollect.nonce} className="sa-toast" role="status">
+            <p key={lastCollect.nonce} className={lastCollect.hint ? "sa-toast sa-crop-hint" : "sa-toast"} role="status">
               {lastCollect.text}
             </p>
           )}
@@ -5143,14 +5163,14 @@ function StackAcresFarmScreen({
       {showFarmMenu && (
         <StackAcresJournalSheet
           tools={menuTools}
-          items={<FarmItems inventory={processing.inventory} />}
+          inventory={processing.inventory}
           settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}
             musicOn={!farmSound.muted} onToggleMusic={farmSound.toggle} />}
           view={journal}
           angler={angler}
           onClaimBoard={onClaimBoard}
           firstDays={{
-            state: firstDays.state ?? { done: [], hidden: true },
+            state: firstDays.state ? firstDaysChecklist(firstDays.state, liveUnits) : { done: [], hidden: true },
             onReadLetter: () => { setShowFarmMenu(false); firstDays.openLetter(); },
             onHide: firstDays.hide,
             onShow: firstDays.show,

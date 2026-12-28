@@ -6,6 +6,7 @@ import {
   type JournalInput,
 } from "./journal";
 import { CHAPTERS } from "./chapters";
+import { firstDaysMark, type FirstDaysState } from "./first-days";
 import { emptyInventory, type StackAcresInventory } from "./inventory";
 import type { MachineKind } from "./machines";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -81,6 +82,56 @@ const order = (item: StackAcresContractRow["item"], quantity: number): StackAcre
 const holding = (item: string, quantity: number): StackAcresInventory => ({ [item]: quantity });
 
 const cueFor = (patch: Partial<JournalInput>): JournalCueKind => journalView(farm(patch)).now.kind;
+
+describe("Ray's first days on the farm", () => {
+  const planted: FirstDaysState = { done: ["letter", "clear", "dig", "plant"], hidden: false };
+  const watered = firstDaysMark(planted, "water");
+  const picked = firstDaysMark(watered, "pick");
+  const complete = firstDaysMark(picked, "sell");
+  const growing = { ...unit("working", "radish"), growDays: 1 };
+  const now = (state: FirstDaysState, patch: Partial<JournalInput> = {}, hour = 9) =>
+    journalView(farm({ units: [growing], seedStock: { radish: 2 }, firstDays: { state, hour }, ...patch })).now;
+
+  it("connects a watered bed to dawn, including when the rain did the watering", () => {
+    expect(now(planted).line).toContain("6 AM");
+    expect(now(watered).line).toContain("house from 6 PM");
+    for (const hour of [18, 23, 1]) expect(now(watered, {}, hour).line).toContain("house now");
+    expect(now(watered, {}, 6).line).toContain("from 6 PM");
+  });
+
+  it("uses the current bed, even when ticks say yesterday's watering is done", () => {
+    expect(now(watered, { units: [unit("ready", "radish")] }).line).toContain("radish is ripe");
+    expect(now(watered, { units: [growing, unit("dry")], water: 0 }).where).toBe("The well");
+    expect(now(watered, { units: [unit("working", "hen")] }).kind).toBe("sow");
+    expect(now(watered, { units: [] }).kind).toBe("sow");
+    expect(now({ ...watered, hidden: true }).kind).toBe("gather");
+  });
+
+  it("names a real buyer for what remains without repeating a sale made out of order", () => {
+    const harvest = { units: [], inventory: { radish: 2, carrot: 3 } };
+    expect(now(picked, harvest).line).toMatch(/2 Radishes.*west road.*General Store/);
+    expect(now(picked, { units: [], inventory: { wheat: 3 } }).line).toContain("Grain Elevator");
+    expect(now(picked, { units: [], inventory: { radish: 0, stone: 4 } }).kind).toBe("sow");
+    expect(now(firstDaysMark(watered, "sell")).kind).toBe("grow");
+    expect(now(complete, harvest).kind).toBe("loaf");
+  });
+
+  it("keeps the bread route available across empty beds until hidden or baked", () => {
+    const supplied = { units: [], gold: 700, inventory: { wood: 15, wheat: 3 } };
+    expect(now(complete, supplied)).toMatchObject({ kind: "loaf", where: "Workshop" });
+    const equipped = { ...supplied, built: new Set<MachineKind>(["mill", "oven"]) };
+    expect(now(complete, equipped).line).toContain("Grind your wheat");
+    expect(now(complete, { ...equipped, inventory: { flour: 1 } })).toMatchObject({ where: "House", line: "Bake bread at the Oven." });
+    expect(now({ ...complete, hidden: true }, equipped).kind).toBe("sow");
+    expect(now(complete, { ...equipped, made: new Set(["bread"]) }).kind).toBe("sow");
+  });
+
+  it("leaves urgent work ahead of starter advice", () => {
+    expect(now(watered, { units: [growing, unit("hungry", "hen")] }).kind).toBe("hungry");
+    expect(now(picked, { inventory: { radish: 2 }, contract: order("radish", 2) }).kind).toBe("contract");
+    expect(now(complete, { units: [unit("ready")] }).kind).toBe("harvest");
+  });
+});
 
 describe("the one line", () => {
   it("tells a farm with seed and nothing planted to sow first, before any building", () => {
@@ -237,7 +288,7 @@ describe("the one line", () => {
   it("keeps the milestone's own step to hand when something more urgent leads", () => {
     const view = journalView(farm({ units: [unit("ready")], gold: 200, inventory: holding("wood", 15) }));
     expect(view.now.kind).toBe("harvest");
-    expect(view.milestoneStep).toContain("Feed Grinder");
+    expect(view.milestoneStep).toMatch(/Workshop.*Feed Grinder/);
     const finished = { built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) };
     expect(journalView(farm(finished)).milestoneStep).toBeNull();
   });

@@ -182,10 +182,26 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
     await popover.getByRole("button", { name: /done/i }).click();
     await expect(popover).toBeHidden();
 
-    const profile = await (await page.request.get("/api/profile")).json();
-    expect(profile.profile.onboardingTourCompletedAt).not.toBeNull();
+    await expect.poll(async () => (await (await page.request.get("/api/profile")).json()).profile.onboardingTourCompletedAt).toBeTruthy();
   } finally {
     await farmerContext.close();
     await adminContext.close();
   }
+});
+
+test("dismissing the tour during the opening highlight records the visit", async ({ context, page }) => {
+  await unlockAdmin(context.request);
+  await admitWithGold(context, context.request, 10_000);
+  await page.addInitScript(() => {
+    const observer = new MutationObserver(() => {
+      const close = document.querySelector<HTMLButtonElement>(".driver-popover-close-btn");
+      if (!close) return;
+      observer.disconnect();
+      close.click();
+    });
+    observer.observe(document, { childList: true, subtree: true });
+  });
+  await enterFarm(page);
+  await expect.poll(async () => (await (await page.request.get("/api/profile")).json()).profile.onboardingTourCompletedAt).toBeTruthy();
+  await expect(page.locator(".driver-popover")).toHaveCount(0);
 });

@@ -2,8 +2,8 @@
 
 import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
-import { Check, MapPin, X } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { BookOpen, Check, MapPin, X } from "lucide-react";
+import { useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
@@ -12,9 +12,11 @@ import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE } from "@/lib/stackacres/supply-bus";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
-import { firstDaysNext, firstDaysTip, type FirstDaysState } from "@/lib/stackacres/first-days";
+import { firstDaysNext, type FirstDaysState } from "@/lib/stackacres/first-days";
 import type { Angler } from "@/lib/stackacres/fishing-trips";
 import { StackAcresFishLog } from "./stackacres-fish-log";
+import type { StackAcresInventory } from "@/lib/stackacres/inventory";
+import { FarmItems } from "./resource-guide-sheet";
 import { FirstDaysCard } from "./stackacres-first-days";
 
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
@@ -27,6 +29,9 @@ const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   ship: "happy",
   harvest: "happy",
   water: "tired",
+  grow: "happy",
+  sell: "happy",
+  loaf: "happy",
   sow: "happy",
   seeds: "neutral",
   caller: "surprised",
@@ -37,17 +42,23 @@ const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   idle: "neutral",
 };
 
-function NowBlock({ cue }: { cue: JournalCue }) {
+function NowBlock({ cue, onFlour }: { cue: JournalCue; onFlour: () => void }) {
   return (
     <div className="sa-journal-now" data-cue={cue.kind}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- a native pixel portrait, like the first-days card */}
       <img src={rayPortrait(CUE_PORTRAIT[cue.kind])} alt="" />
       <div>
-        <p className="sa-journal-kicker">Ray’s tip</p>
+        <p className="sa-journal-kicker">Ray’s tip{cue.kind === "loaf" && " · First loaf"}</p>
         <p className="sa-journal-now-line">&ldquo;{cue.line}&rdquo;</p>
         {cue.where && (
           <p className="sa-journal-where">
             <MapPin size={12} aria-hidden="true" /> {cue.where}
           </p>
+        )}
+        {cue.kind === "loaf" && (
+          <button className="sa-flour-link" type="button" onClick={onFlour}>
+            <BookOpen size={16} aria-hidden="true" /> Flour guide
+          </button>
         )}
       </div>
     </div>
@@ -265,7 +276,7 @@ export function StackAcresJournalSheet({
   view,
   angler,
   tools,
-  items,
+  inventory,
   settings,
   onClaimBoard,
   firstDays,
@@ -274,16 +285,16 @@ export function StackAcresJournalSheet({
   view: JournalView;
   angler: Angler;
   tools: ReactNode;
-  items: ReactNode;
+  inventory: StackAcresInventory;
   settings: ReactNode;
   onClaimBoard: (code: string) => void;
   firstDays: { state: FirstDaysState; onReadLetter: () => void; onHide: () => void; onShow: () => void };
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [tab, setTab] = useState<JournalTab>("today");
-  // Only in place of "the empty bed is waiting": a farm with something growing has better advice.
-  const starterTip = view.now.kind === "sow" ? firstDaysTip(firstDays.state) : null;
+  const [section, setSection] = useState<JournalTab | "flour">("today");
+  const tab = section === "flour" ? "items" : section;
+  const itemsTab = useRef<HTMLButtonElement>(null);
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
     board: view.board.some((line) => line.claimable),
@@ -309,7 +320,7 @@ export function StackAcresJournalSheet({
               if (next === null) return;
               event.preventDefault();
               event.stopPropagation();
-              setTab(TABS[next].id);
+              setSection(TABS[next].id);
               event.currentTarget.querySelectorAll("button")[next]?.focus();
             }}>
             {TABS.map(({ id, label, icon }) => (
@@ -322,7 +333,8 @@ export function StackAcresJournalSheet({
                 tabIndex={tab === id ? 0 : -1}
                 aria-controls={`sa-journal-panel-${id}`}
                 className={clsx("sa-journal-tab", tab === id && "is-on")}
-                onClick={() => setTab(id)}
+                ref={id === "items" ? itemsTab : undefined}
+                onClick={() => setSection(id)}
               >
                 {icon ? (
                   <span className="sa-section-art" aria-hidden="true" style={{ backgroundImage: `url(/stackacres-td/ui/${icon}.png)` }} />
@@ -339,7 +351,10 @@ export function StackAcresJournalSheet({
 
           {tab === "today" && (
             <div role="tabpanel" id="sa-journal-panel-today" aria-labelledby="sa-journal-tab-today" className="sa-journal-panel">
-              <NowBlock cue={starterTip ? { ...view.now, kind: "sow", line: starterTip, where: null } : view.now} />
+              <NowBlock cue={view.now} onFlour={() => {
+                setSection("flour");
+                itemsTab.current?.focus();
+              }} />
               {view.waiting.length === 0 && <p className="sa-journal-foot">Nothing waiting on your farm.</p>}
               {view.waiting.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-waiting">
@@ -395,7 +410,7 @@ export function StackAcresJournalSheet({
 
           {tab === "items" && (
             <div role="tabpanel" id="sa-journal-panel-items" aria-labelledby="sa-journal-tab-items" className="sa-journal-panel">
-              {items}
+              <FarmItems inventory={inventory} initialItem={section === "flour" ? "flour" : null} />
             </div>
           )}
 

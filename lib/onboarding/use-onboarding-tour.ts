@@ -34,7 +34,12 @@ export function useOnboardingTour(
         overlayColor: look?.overlayColor ?? "#0a0512",
         popoverClass: look?.popoverClass,
         doneBtnText: "Done",
-        onDestroyed: complete,
+        // A quick dismissal can beat the first highlight. Driver skips onDestroyed
+        // in that case because it has no active element yet.
+        onDestroyStarted: (_element, _step, { driver: tour }) => {
+          complete();
+          tour.destroy();
+        },
         steps,
       }).drive();
     });

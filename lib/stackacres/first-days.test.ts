@@ -5,6 +5,7 @@ import { areaMapOf, type AreaSpecForRoutines } from "@/lib/stackacres-td/npc-rou
 import { cropFieldObstaclePlacements } from "./crop-field-obstacles";
 import {
   FIRST_DAYS_ITEMS,
+  firstDaysChecklist,
   firstDaysComplete,
   firstDaysMark,
   firstDaysNext,
@@ -35,6 +36,16 @@ describe("the first-days list", () => {
     for (const item of FIRST_DAYS_ITEMS) state = firstDaysMark(state, item.id);
     expect(firstDaysComplete(state)).toBe(true);
     expect(firstDaysNext(state)).toBeNull();
+  });
+
+  it("shows automatic watering without saving a tick until harvest", () => {
+    const planted = firstDaysMark(firstDaysStart(true), "plant");
+    const wet = { stock: "radish", state: "working", isWatered: true } as const;
+    expect(firstDaysChecklist(planted, [wet]).done).toContain("water");
+    expect(firstDaysChecklist(planted, [{ ...wet, stock: "hen" }])).toBe(planted);
+    expect(firstDaysChecklist(planted, [{ ...wet, state: "dry", isWatered: false }])).toBe(planted);
+    expect(planted.done).toEqual(["plant"]);
+    expect(firstDaysMark(planted, "pick").done).toEqual(["plant", "water", "pick"]);
   });
 
   it("reads back what was saved and drops what it doesn't know", () => {

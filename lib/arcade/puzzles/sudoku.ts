@@ -462,7 +462,7 @@ export function generateSudoku(day: string, difficulty: SudokuDifficulty): Sudok
   return tooHard ?? last!;
 }
 
-export type SudokuStatus = "playing" | "solved";
+type SudokuStatus = "playing" | "solved";
 
 export interface SudokuRound {
   difficulty: SudokuDifficulty;

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { ensureProfile, isBanned } from "./profile-store";
 import { SUSPENDED, refuse } from "./session-route";
 
-export const GUEST_STAKE_REFUSAL = "Create an account to play other players for Gold.";
+const GUEST_STAKE_REFUSAL = "Create an account to play other players for Gold.";
 
 /**
  * Why this session may not put Gold up against other players, or null if it may. Guests are refused because every

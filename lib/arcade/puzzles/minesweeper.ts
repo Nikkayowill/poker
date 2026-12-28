@@ -2,7 +2,7 @@ import { mulberry32 } from "@/lib/seeded-random";
 
 export type MinesweeperDifficulty = "beginner" | "intermediate" | "expert" | "master";
 
-export type MinesweeperRoundStatus = "active" | "cleared" | "lost";
+type MinesweeperRoundStatus = "active" | "cleared" | "lost";
 
 export type MinesweeperMoveProblem =
   | "finished"

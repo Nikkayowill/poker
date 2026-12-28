@@ -7,9 +7,9 @@ export type BrainStreakGame =
   | "pattern-predictor"
   | "trivia-blitz";
 
-export type BrainStreakMode = "survival" | "sprint";
+type BrainStreakMode = "survival" | "sprint";
 
-export interface BrainStreakRound {
+interface BrainStreakRound {
   prompt: Record<string, unknown>;
   answer: string;
 }
@@ -30,7 +30,7 @@ export interface BrainStreakConfig {
 }
 
 /** Must stay within the ante_up_attempts.status CHECK. A "finished" status here once left every run stuck open. */
-export type BrainStreakStatus = "active" | "won" | "lost";
+type BrainStreakStatus = "active" | "won" | "lost";
 
 export interface BrainStreakAttempt {
   game: BrainStreakGame;

@@ -437,6 +437,38 @@ function randomBotStack(buyIn: number, bigBlind: number): number {
   return Math.round(raw / bigBlind) * bigBlind;
 }
 
+/** A table before its first deal. `setupHand` does the rest. */
+function freshTable(
+  table: Pick<GameState, "hostToken" | "isPrivate" | "roomCode" | "tier" | "seats" | "createdAt" | "tournament">,
+): GameState {
+  const config = TIER_CONFIG[table.tier];
+  return {
+    id: randomUUID(),
+    version: 1,
+    status: "playing",
+    street: "preflop",
+    handNumber: 1,
+    buttonPosition: 0,
+    smallBlind: config.smallBlind,
+    bigBlind: config.bigBlind,
+    currentPlayer: null,
+    turnStartedAt: null,
+    turnDeadlineAt: null,
+    nextHandAt: null,
+    currentBet: 0,
+    minRaise: config.bigBlind,
+    pot: 0,
+    rake: 0,
+    deck: [],
+    community: [],
+    winners: [],
+    log: [],
+    message: "",
+    updatedAt: table.createdAt,
+    ...table,
+  };
+}
+
 export function createGame(
   hostToken: string,
   playerName = "You",
@@ -507,37 +539,15 @@ export function createGame(
   ];
 
   const isPrivate = options?.isPrivate ?? false;
-  const state: GameState = {
-    id: randomUUID(),
+  const state = freshTable({
     hostToken,
     isPrivate,
     roomCode: isPrivate ? generateRoomCode() : null,
     tier,
-    version: 1,
-    status: "playing",
-    street: "preflop",
-    handNumber: 1,
-    buttonPosition: 0,
-    smallBlind: config.smallBlind,
-    bigBlind: config.bigBlind,
-    currentPlayer: null,
-    turnStartedAt: null,
-    turnDeadlineAt: null,
-    nextHandAt: null,
-    currentBet: 0,
-    minRaise: config.bigBlind,
-    pot: 0,
-    rake: 0,
-    deck: [],
-    community: [],
     seats,
-    winners: [],
-    log: [],
-    message: "",
     createdAt: now,
-    updatedAt: now,
     tournament: null,
-  };
+  });
   for (const seat of state.seats) {
     if (!seat.isHuman) restoreBotControl(seat, pickBotIdentity(state, seat.position));
   }
@@ -593,36 +603,14 @@ function createMatch(format: "heads_up" | "sit_and_go", entrants: Entrant[], tie
     reseatEligibleAt: null,
   }));
 
-  const state: GameState = {
-    id: randomUUID(),
+  const state = freshTable({
     hostToken: entrants[0].token,
     // Keeps the table out of cash-table quick play.
     isPrivate: true,
     roomCode: null,
     tier,
-    version: 1,
-    status: "playing",
-    street: "preflop",
-    handNumber: 1,
-    buttonPosition: 0,
-    smallBlind: config.smallBlind,
-    bigBlind: config.bigBlind,
-    currentPlayer: null,
-    turnStartedAt: null,
-    turnDeadlineAt: null,
-    nextHandAt: null,
-    currentBet: 0,
-    minRaise: config.bigBlind,
-    pot: 0,
-    rake: 0,
-    deck: [],
-    community: [],
     seats,
-    winners: [],
-    log: [],
-    message: "",
     createdAt: now,
-    updatedAt: now,
     tournament: {
       format,
       entryFee: startingStack,
@@ -631,7 +619,7 @@ function createMatch(format: "heads_up" | "sit_and_go", entrants: Entrant[], tie
       finishedAtHand: null,
       winnerProfileId: null,
     },
-  };
+  });
   setupHand(state, true);
   return state;
 }

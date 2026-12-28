@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 28 December
 
-- Rows 8 to 48 are merged, through #1007, except those marked with an open branch. Row 49 is this cleanup.
+- Rows 8 to 48 are merged, through #1007, except those marked with an open branch.
 - Every migration on main is applied to production, through `20261228013432`. Both sides hold 274. Do not reapply them.
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
@@ -83,7 +83,6 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 46 | The fishing book follows the account. A player's best fish of each kind, tags, derby best and lobster pots were kept only in the browser, so a new phone began with an empty book and trophy room. A copy is now kept with the farm (`homestead_fishing_book`, `/api/stackacres/fishing-book`). Two devices' books are joined, never replaced, so nothing either one earned is lost. A derby under way stays on the device fishing it | this PR, migration `20261228124658` applied | Built and unit tested. Caught a fish in a phone-size browser, wiped the browser's copy, reloaded, and the catch came back from the account |
 | 47 | Prices were misread. The pixel font draws 2 and 5 almost like 8, so a 20,000 Gold dog looked like 80,000. Numbers and signs now use the game's rounded font, letters keep the pixel look. On the Far Field a coop could be built through the wooden shelter, and the game's own first suggested spot did that or landed on the farmer. Buildings now stay off standing structures, and the first spot offered always works. The Far Field tag, hunting card, calendar and restaurant order strip use the wooden frame. In the restaurant, a tap made the instant a round opened counted as a miss; it is ignored now. | `claude/practical-heisenberg-gonjyg` | Played at 667 by 375 |
 | 48 | A softer first town order. A farm that had never delivered could be asked for sixteen Bluegill or a rare Catfish, because the Supply Board takes no starter crops and drew any size at random. A farm's first order is now the smallest size of something within easy reach: a crop in the barn the town takes, else one it can grow, else the commonest fish, which for a new farm is 4 Bluegill. A pass brings something else small. Sizes and pay are unchanged (`drawFirstContract`) | this PR | Built and unit tested, including through the service on fresh farms |
-| 49 | Cleanup for the next engineer. The 7,500-line server file is now 23 modules by feature in `lib/server/stackacres/`, moved by a script with no logic changed. A purchase whose change failed and could not be read back was refunded; the Gold now stays spent, as the rule says. Failures in the save-slot routes, the key sweep and the herd book are logged. Leaving an area mid-cast no longer leaves the float's animation running. Removed: bed moving, which lost its control with the old renderer; 38 images nothing loads; an always-on Market flag; duplicate sheet, Escape and map-callback code. New [architecture guide](stackacres-architecture.md); two documents about the deleted isometric farm are gone and five stale plans say what shipped. Branch pushes no longer use a Vercel build (`vercel.json`) | `claude/peaceful-archimedes-v4xxuw` | Types, lint, 5,000 unit tests, a build and `pnpm test:acres:integrity` pass. Not played by hand. No migration |
 
 Keep invitations and public release separate from the playtest.
 
@@ -118,6 +117,12 @@ The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `li
 - The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
 - Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
 
+## Cleanup for the next engineer · claude/peaceful-archimedes-v4xxuw
+
+The 7,500-line server file is now 23 modules by feature in `lib/server/stackacres/`, moved by a script with no logic changed. A purchase whose change failed and could not be read back was refunded; the Gold now stays spent, as the rule says. Failures in the save-slot routes, the key sweep and the herd book are logged. Leaving an area mid-cast no longer leaves the float's animation running. Removed: bed moving, which lost its control with the old renderer; 38 images nothing loads; an always-on Market flag; duplicate sheet, Escape and map-callback code. New [architecture guide](stackacres-architecture.md); two documents about the deleted isometric farm are gone and five stale plans say what shipped. Branch pushes no longer use a Vercel build (`vercel.json`).
+
+Types, lint, 5,000 unit tests, a build and `pnpm test:acres:integrity` pass. Not played by hand. No migration.
+
 ## Own site at `farm.stackchips.app` · claude/stackacres-own-site
 
 StackAcres opens as its own site on the same server, database and domain, with its own title, icon, link preview,
@@ -132,7 +137,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| Row 49 | Repository cleanup and the engineer's guide | Open, not merged. Waiting for Kayo |
+| Cleanup | [Repository cleanup and the engineer's guide](#cleanup-for-the-next-engineer--claudepeaceful-archimedes-v4xxuw) | Open, not merged. Waiting for Kayo |
 
 ## Proposed art edits, not scheduled
 

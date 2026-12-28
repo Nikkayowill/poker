@@ -25,6 +25,7 @@ import {
   type StackAcresCrop,
   type StackAcresLivestock,
   type StackAcresStock,
+  stackacresStockNoun,
 } from "@/lib/stackacres/catalogue";
 import {
   effectiveStackAcresCycle,
@@ -142,13 +143,13 @@ import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys, farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
-  COOP_BELT_FENCE_HINT,
   FENCE_FULL,
   FENCE_NEEDS_WOOD,
   FENCE_NOT_HERE,
   fenceKey,
   isFenceableMapTile,
   type FencePiece,
+  henHomeMissing,
 } from "@/lib/stackacres/fences";
 import { HERD_AWAY_MESSAGES, herdAway, type HerdAway } from "@/lib/stackacres/herd-risk";
 import {
@@ -222,12 +223,10 @@ import {
   stackAcresFenceFromBatchRow,
 } from "./stackacres-fence-store";
 import {
-  COOP_FENCE_HINT,
   EMPIRE_BUILDINGS,
   PLACEMENT_MESSAGES,
   placementProblemForArea,
   isEmpireBuildingKind,
-  hasFencedCoop,
   isPlaced,
   layoutFingerprint,
   type EmpireBuilding,
@@ -2076,16 +2075,15 @@ export async function expandStackAcresCapacity(
     throw new StackAcresRequestError("Crops have no capacity to expand -- there is no ceiling to raise.", 400);
   }
   const stock: StackAcresLivestock = stockInput;
-  const def = STACKACRES_CATALOGUE[stock];
   const profile = await ensureProfile(token);
 
   const land = await readLand(profile.id);
-  requireOpenStockSector(land.sectors, stock, `${def.label}s`);
+  requireOpenStockSector(land.sectors, stock, stackacresStockNoun(stock, 2));
 
   const capacity = await readStackAcresCapacity(profile.id);
   const extraSlots = capacity[stock] ?? 0;
   if (extraSlots >= STACKACRES_MAX_EXTRA_CAP) {
-    throw await refusal(profile.id, now, `Every ${def.label} slot is already expanded.`);
+    throw await refusal(profile.id, now, `You already have all the ${stackacresStockNoun(stock, 1)} room there is.`);
   }
 
   const price = stackacresCapacityPrice(stock);
@@ -2094,17 +2092,17 @@ export async function expandStackAcresCapacity(
     stackacresCapacityMaterials(stock),
     now,
     (material) =>
-      `Another ${def.label} slot needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
+      `Room for another ${stackacresStockNoun(stock, 1)} needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
 
   await payForChange(profile.id, now, {
     gold: price,
     reason: "stackacres_capacity",
-    short: `Expanding ${def.label} capacity costs ${price.toLocaleString()} Gold.`,
+    short: `Room for another ${stackacresStockNoun(stock, 1)} costs ${price.toLocaleString()} Gold.`,
     change: async () => {
       // Another tab reached the cap first.
       if ((await adjustStackAcresCapacity(profile.id, stock, 1)) === null) {
-        throw new StackAcresRequestError(`Every ${def.label} slot is already expanded.`, 409);
+        throw new StackAcresRequestError(`You already have all the ${stackacresStockNoun(stock, 1)} room there is.`, 409);
       }
     },
     landed: async () => ((await readStackAcresCapacity(profile.id))[stock] ?? 0) > extraSlots,
@@ -2492,7 +2490,7 @@ export async function buyStackAcresStock(
   }
 
   const land = await readLand(profile.id);
-  requireOpenStockSector(land.sectors, stock, `${def.label}s`);
+  requireOpenStockSector(land.sectors, stock, stackacresStockNoun(stock, 2));
 
   const [occupied, cap] = await Promise.all([
     countOccupiedStackAcresUnits(profile.id, stock),
@@ -2502,7 +2500,7 @@ export async function buyStackAcresStock(
     throw await refusal(
       profile.id,
       now,
-      `You already have ${cap} ${def.label}${cap === 1 ? "" : "s"} going. Retire or clear one first, or expand capacity.`,
+      `You already have ${cap} ${stackacresStockNoun(stock, cap)}. Let one go first, or make more room.`,
     );
   }
 
@@ -2550,7 +2548,7 @@ export async function buyStackAcresStock(
   await payForChange(profile.id, now, {
     gold: price,
     reason: "stackacres_stock",
-    short: `A ${def.label} costs ${price.toLocaleString()} Gold.`,
+    short: `A ${stackacresStockNoun(stock, 1)} costs ${price.toLocaleString()} Gold.`,
     change: plant,
     landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
   });
@@ -2583,7 +2581,7 @@ export async function stockStackAcres(
   const exactTile = input.exactTile === true && tile !== null;
 
   const land = await readLand(profile.id);
-  requireOpenStockSector(land.sectors, stock, `${def.label}s`);
+  requireOpenStockSector(land.sectors, stock, stackacresStockNoun(stock, 2));
 
   if (inGreenhouse && !isGreenhouseStock(stock)) {
     throw await refusal(profile.id, now, "The Greenhouse only houses crops.", 400);
@@ -2601,8 +2599,8 @@ export async function stockStackAcres(
       profile.id,
       now,
       isMarketLivestock(stock)
-        ? `You already have ${cap} ${def.label.toLowerCase()}s. Sell one at the sale barn first.`
-        : `You already have ${cap} ${def.label}${cap === 1 ? "" : "s"} going. Collect from or clear one first, or expand capacity.`,
+        ? `You already have ${cap} ${stackacresStockNoun(stock, cap)}. Sell one at the sale barn first.`
+        : `You already have ${cap} ${stackacresStockNoun(stock, cap)}. Collect from one or let one go first, or make more room.`,
     );
   }
   if (inGreenhouse && greenhouseStands === null) {
@@ -2691,7 +2689,7 @@ export async function stockStackAcres(
       reason: "stackacres_livestock",
       short: isMarketLivestock(stock)
         ? `A ${STACKACRES_MARKET_ANIMALS[stock].feederLabel.toLowerCase()} costs ${def.seedCost.toLocaleString()} Gold.`
-        : `${def.label} seed costs ${def.seedCost.toLocaleString()} Gold.`,
+        : `Renting a ${stackacresStockNoun(stock, 1)} costs ${def.seedCost.toLocaleString()} Gold.`,
       change: plant,
       landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
     });
@@ -2723,7 +2721,7 @@ export async function stockStackAcresGroup(
 
   const land = await readLand(profile.id);
   const zone = stockZone(stock);
-  requireOpenSector(land.sectors, zone, `${def.label}s`);
+  requireOpenSector(land.sectors, zone, stackacresStockNoun(stock, 2));
 
   const [purchased, units] = await Promise.all([
     listStackAcresSoilTiles(profile.id),
@@ -4447,15 +4445,10 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
   return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse });
 }
 
-const HEN_COOP_REQUIRED = `Build and place a Chicken Coop first. ${COOP_FENCE_HINT}`;
-
 async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {
   if (stock !== "hen") return;
-  const buildings = (await listEmpireBuildings(profileId)).filter(isPlaced);
-  if (!buildings.some((building) => building.kind === "coop")) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
-  if (!hasFencedCoop(buildings, await listStackAcresFences(profileId))) {
-    throw new StackAcresRequestError(`${COOP_FENCE_HINT} ${COOP_BELT_FENCE_HINT}`, 409);
-  }
+  const missing = henHomeMissing(await listEmpireBuildings(profileId), await listStackAcresFences(profileId));
+  if (missing) throw new StackAcresRequestError(missing, 409);
 }
 
 type EmpireRefusal = { status: 404 | 409; message: string };

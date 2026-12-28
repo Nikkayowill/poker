@@ -10,7 +10,7 @@ import {
 } from "@/lib/stackacres/save-visit";
 import { FARM_CHANGED, farmChannelName, farmSignalIsAhead, parseFarmChanged } from "@/lib/stackacres/farm-channel";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
-import { fenceKey, type FencePiece } from "@/lib/stackacres/fences";
+import { fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
 import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
@@ -1243,7 +1243,10 @@ function StackAcresFarmScreen({
   const heldGuesses = useRef(new GuessClaims());
   /** The farm as the last accepted answer had it: what a guess that lets go is put back to. */
   const confirmedFarm = useRef<Partial<FarmFields>>({});
-  useEffect(() => () => { mounted.current = false; }, []);
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
   const gold = profile?.unlimitedGold
     ? Number.MAX_SAFE_INTEGER
@@ -2924,6 +2927,10 @@ function StackAcresFarmScreen({
     else setShowWorkshop(true);
   }, [millMachine]);
 
+  const onWorldOldCoopTap = useCallback(() => {
+    setRayLine({ text: `That old coop's had its day. ${henHomeMissing(empire.buildings, fences) ?? "Your hens are better off in the new one."}`, mood: "happy", nonce: Date.now() });
+  }, [empire.buildings, fences]);
+
   const onWorldWellTap = useCallback(
     (at: TapPoint) => {
       if (water >= canCapacity) {
@@ -3744,9 +3751,9 @@ function StackAcresFarmScreen({
       Array.from(new Set(STACKACRES_LIVESTOCK.map(stockZone)))
         .filter((zone) => isSectorUnlocked(zone, sectors) || stocksInZone(zone).some(isHerdStock))
         .flatMap((zone) =>
-          buyOptionsForZone(zone, { units: liveUnits, gold, capacity, inventory: processing.inventory }),
+          buyOptionsForZone(zone, { units: liveUnits, gold, capacity, inventory: processing.inventory, henHome: henHomeMissing(empire.buildings, fences) }),
         ),
-    [sectors, liveUnits, gold, capacity, processing.inventory],
+    [sectors, liveUnits, gold, capacity, processing.inventory, empire.buildings, fences],
   );
   const lockedPens = useMemo(() => lockedLivestock(sectors), [sectors]);
 
@@ -4194,6 +4201,7 @@ function StackAcresFarmScreen({
               onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
+              onOldCoopTap={onWorldOldCoopTap}
               onDockTap={onWorldFishHooked}
               onCastOut={onWorldCastOut}
               onThicketTap={onWorldThicketTap}
@@ -4637,7 +4645,7 @@ function StackAcresFarmScreen({
               {storeTab === "livestock" && (
                 <>
                   <p className="sa-sheet-note">
-                    Buy an animal outright, or Cycle Lease one for a single production run.
+                    Rent an animal for one batch, or buy one and it stays.
                   </p>
                   <div className="sa-panel-section">
                     <StackAcresBuySection

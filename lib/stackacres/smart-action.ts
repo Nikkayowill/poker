@@ -244,6 +244,7 @@ export function interactWordForTag(tag: string): string | null {
     case "bed":
       return "Sleep";
     case "mirror":
+    case "old-coop":
       return "Look";
     case "thicket":
       return "Search";

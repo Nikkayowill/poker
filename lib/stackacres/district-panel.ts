@@ -16,6 +16,7 @@ import {
 } from "./catalogue";
 import { stackacresStockOwnableOutright, stackacresStockPrice } from "./market";
 import { isActiveStock } from "./scope";
+import { baseYieldQuantity, itemLabel, yieldItemOf } from "./items";
 import { requiresBedding, shelfFeedFor } from "./feeding";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -77,7 +78,12 @@ export interface BuyOption {
   seedCost: number;
   seedAfford: boolean;
   seedReason: string | null;
+  /** "Lays 3 Eggs, ready in 15 minutes." Null for a crop. */
+  gives: string | null;
+  /** What has to be built before one can move in, or null. */
+  home: string | null;
   outrightCost: number | null;
+  outrightReason: string | null;
   expand: { cost: number; timber: { need: number; have: number } } | null;
 }
 
@@ -88,6 +94,8 @@ export function buyOptionsForZone(
     gold: number;
     capacity: Readonly<Record<string, number>>;
     inventory?: StackAcresInventory;
+    /** `henHomeMissing` for this farm. */
+    henHome?: string | null;
   },
 ): BuyOption[] {
   return stocksInZone(zone).filter(isActiveStock).map((stock) => {
@@ -98,6 +106,10 @@ export function buyOptionsForZone(
       : null;
     const owned = occupiedCountFor(context.units, stock);
     const atCap = cap !== null && owned >= cap;
+    const outrightCost = stackacresStockOwnableOutright(stock) ? stackacresStockPrice(stock) : null;
+    const why = (cost: number) =>
+      atCap ? "No room for another" : context.gold < cost ? `Need ${(cost - context.gold).toLocaleString()} more Gold` : null;
+    const good = isLivestock(stock) ? yieldItemOf(stock) : null;
     return {
       stock,
       label: def.label,
@@ -105,13 +117,12 @@ export function buyOptionsForZone(
       cap,
       atCap,
       seedCost: def.seedCost,
-      seedAfford: !atCap && context.gold >= def.seedCost,
-      seedReason: atCap
-        ? "This pen is already full."
-        : context.gold < def.seedCost
-          ? `${def.label} seed costs ${def.seedCost.toLocaleString()} Gold.`
-          : null,
-      outrightCost: stackacresStockOwnableOutright(stock) ? stackacresStockPrice(stock) : null,
+      seedAfford: why(def.seedCost) === null,
+      seedReason: why(def.seedCost),
+      gives: good && `Gives ${itemLabel(good, baseYieldQuantity(stock))}, ready ${readyIn(def.durationMs)} after it moves in.`,
+      home: stock === "hen" ? (context.henHome ?? null) : null,
+      outrightCost,
+      outrightReason: outrightCost === null ? null : why(outrightCost),
       expand:
         isLivestock(stock) && atCap && extraSlots < STACKACRES_MAX_EXTRA_CAP
           ? {
@@ -124,6 +135,11 @@ export function buyOptionsForZone(
           : null,
     };
   });
+}
+
+function readyIn(ms: number): string {
+  const minutes = Math.round(ms / 60_000);
+  return minutes < 60 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`;
 }
 
 interface LockedLivestock {

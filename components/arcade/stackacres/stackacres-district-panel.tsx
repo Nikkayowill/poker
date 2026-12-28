@@ -1,8 +1,6 @@
 "use client";
 
 import { isLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
-import { COOP_FENCE_HINT } from "@/lib/stackacres/empire-buildings";
-import { COOP_BELT_FENCE_HINT } from "@/lib/stackacres/fences";
 import type { BuyOption } from "@/lib/stackacres/district-panel";
 import { StackAcresIcon } from "./stackacres-icon";
 import { STOCK_ICON } from "./stock-icon";
@@ -29,33 +27,37 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
               {option.cap === null ? `${option.owned} planted` : `${option.owned} / ${option.cap}`}
             </span>
           </div>
-          {option.stock === "hen" && (
-            <p className="sa-stock-terms">{COOP_FENCE_HINT} {COOP_BELT_FENCE_HINT} Harvest Wheat for the coop’s bedding Straw.</p>
+          {option.gives && (
+            <p className="sa-stock-terms">
+              {option.gives}
+              {option.stock === "hen" && " A hen's bed takes Straw, which comes with your Wheat."}
+            </p>
           )}
+          {option.home && <p className="sa-build-short">{option.home}</p>}
           <div className="sa-buy-actions">
             <button
               type="button"
               className="sa-buy-btn is-seed"
-              disabled={isPending(`stock:${option.stock}`) || !option.seedAfford}
-              title={option.seedReason ?? undefined}
+              disabled={isPending(`stock:${option.stock}`) || !option.seedAfford || option.home !== null}
               onClick={() => onSeed(option.stock)}
             >
               <span className="sa-buy-label">
-                {isLivestock(option.stock) ? "Cycle Lease" : "Seed one cycle"}
+                {isLivestock(option.stock) ? "Rent for one batch" : "Seed one cycle"}
               </span>
-              <span className="sa-buy-price">{option.seedCost.toLocaleString()} Gold</span>
+              <span className="sa-buy-price">
+                {option.seedCost.toLocaleString()} Gold{option.seedReason && ` · ${option.seedReason}`}
+              </span>
             </button>
             {option.outrightCost !== null && (
               <button
                 type="button"
                 className="sa-buy-btn is-gold"
-                disabled={isPending(`buy-stock:${option.stock}`) || option.atCap}
-                title={option.atCap ? option.seedReason ?? undefined : undefined}
+                disabled={isPending(`buy-stock:${option.stock}`) || option.outrightReason !== null || option.home !== null}
                 onClick={() => onBuyOutright(option.stock)}
               >
-                <span className="sa-buy-label">Buy outright</span>
+                <span className="sa-buy-label">Buy to keep</span>
                 <span className="sa-buy-price">
-                  {option.outrightCost.toLocaleString()} Gold
+                  {option.outrightCost.toLocaleString()} Gold{option.outrightReason && ` · ${option.outrightReason}`}
                 </span>
               </button>
             )}
@@ -69,7 +71,7 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
                 }
                 onClick={() => onExpand(option.stock)}
               >
-                <span className="sa-buy-label">Expand capacity</span>
+                <span className="sa-buy-label">Make room for one more</span>
                 <span className="sa-buy-price">
                   {option.expand.cost.toLocaleString()} Gold
                   {option.expand.timber.need > 0 && (

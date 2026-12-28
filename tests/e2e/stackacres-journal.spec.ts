@@ -77,9 +77,9 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   for (const flag of [
     "Break ground in the Crop Fields",
     "Fill an order for the town",
-    "Buy a Sheep Pen",
+    "Buy a Sheep",
     "Raise the Greenhouse",
-    "Buy a Cattle Pen",
+    "Buy a Cow",
   ]) {
     await expect(sheet.locator(".sa-journal-reach")).toContainText(flag);
   }

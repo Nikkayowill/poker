@@ -64,7 +64,7 @@ test("the barn lists every animal by name, with a status and a mood", async ({ c
 
   const first = cards.first();
   await expect(first.locator(".sa-barn-name")).not.toHaveText("");
-  await expect(first.locator(".sa-barn-kind").first()).toHaveText("Cattle Pen");
+  await expect(first.locator(".sa-barn-kind").first()).toHaveText("Cow");
   await expect(first.locator(".sa-barn-status")).toHaveText("Needs attention");
   await expect(first.locator(".sa-barn-mood").first()).toHaveText("Restless");
 });

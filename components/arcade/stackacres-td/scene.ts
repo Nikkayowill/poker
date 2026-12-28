@@ -495,6 +495,7 @@ interface TopdownCallbacks {
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
+  onOldCoopTap: (at: TapPoint) => void;
   /** Something bit, on this cast. */
   onDockTap: (at: TapPoint, cast: CastOut) => void;
   /** The float is in the water and nothing has bitten yet. */
@@ -3543,6 +3544,8 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onWorkshopTap();
       case "well":
         return cb.onWellTap(at);
+      case "old-coop":
+        return cb.onOldCoopTap(at);
       case "dock":
         // The world plays the whole cast out before the shell hears anything:
         // `onDockTap` fires on the bite, not on the tap (see `beginCast`).
@@ -5738,6 +5741,9 @@ export class TopdownScene extends Phaser.Scene {
     const phase = busPhaseAt(this.routineDay(), this.routineHour());
     const area = this.areaName === "homestead" || this.areaName === "city" ? this.areaName : "other";
     if (this.busRig.update(area, phase.kind === "here", this.routineHour(), this.time.now)) this.applyGates();
+    if (area === "other") return;
+    const animals = this.units.flatMap((unit) => (isHerdStock(unit.stock) ? (this.unitNodes.get(unit.id)?.sprite ?? []) : []));
+    this.busRig.veil([this.pos, ...animals], this.game.loop.delta, this.reducedMotion);
   }
 
   setShelvesBare(bare: boolean): void {

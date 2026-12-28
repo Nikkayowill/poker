@@ -6,6 +6,7 @@ const TAG_NAMES: Readonly<Record<string, string>> = {
   workshop: "Workshop",
   farmhouse: "Farmhouse",
   well: "Well",
+  "old-coop": "Old Coop",
   dock: "Dock",
   signpost: "Town Board",
   trail: "Deep Woods Trail. Hunting Tags are sold at the Supply Store.",

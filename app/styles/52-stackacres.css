@@ -652,10 +652,11 @@
 
 /* What you just collected, over the middle of the map, on the corn wash. */
 .sa-toast {
-  position: absolute;
+  position: fixed;
   top: calc(var(--sa-header-h) + 14px);
   left: 50%;
-  z-index: 4;
+  /* Over the shop sheets: what you just bought is news there most of all. */
+  z-index: 65;
   transform: translateX(-50%);
   margin: 0;
   padding: 8px 20px;
@@ -1173,6 +1174,8 @@
 
 .sa-buy-kind-name .sa-ico { width: 22px; height: 22px; }
 
+.sa-buy-kind .sa-build-short { color: var(--sa-ember-ink); }
+
 /* How many of this kind are standing, out of how many can be. A tally on the
    board, not a sentence. */
 .sa-buy-cap {
@@ -1190,6 +1193,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  margin-top: 6px;
 }
 
 .sa-buy-btn {

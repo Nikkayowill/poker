@@ -26,7 +26,7 @@ export const STACKACRES_ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
   henhaven: {
     id: "henhaven",
     label: "Hen Haven",
-    blurb: "Straw, low fences, and every Hen Coop you keep.",
+    blurb: "Straw, low fences, and every hen you keep.",
     bounds: { x: -208, y: -432, width: 160, height: 160 },
     approach: { x: -128, y: -292 },
   },
@@ -42,7 +42,7 @@ export const STACKACRES_ZONES: Readonly<Record<ZoneId, ZoneDef>> = {
   wallow: {
     id: "wallow",
     label: "The Fold",
-    blurb: "A shaded mud hollow, and the Sheep Pens that live in it.",
+    blurb: "A shaded mud hollow, and the sheep that live in it.",
     bounds: { x: 272, y: -272, width: 160, height: 160 },
     approach: { x: 292, y: -192 },
   },

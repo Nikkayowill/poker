@@ -499,7 +499,7 @@ def barn():
     for i, n in enumerate(("tool_a", "tool_b", "tool_c", "tool_d")): b.put(obj(n), 13 + i * 0.7, 1, **wall)
     b.put(farm("Wooden_Shovel_1_Stone_Oven"), 15.4, 2, block=False); b.put(farm("Bucket_2_Single"), 14.2, 2.6, block=False)
     # Ray's counter: a long wooden counter with the scale and till on it, seed and stock behind and beside
-    run(b, [obj("counter_long_a"), obj("counter_long_b")], 17, 6, tag=lambda i: "barn" if i == 0 else None)
+    run(b, [obj("counter_long_a"), obj("counter_long_b")], 17, 6, tag=lambda i: "barn")
     b.put(g(305), 17.4, 6, **on); b.put(g(174), 20.2, 6, **on); b.put(obj("board"), 21.6, 6, **on)
     b.put(obj("chalkboard"), 19, 1, **wall)                                              # the price board
     b.put(g(398), 23.4, 6)                                                               # seed packet display

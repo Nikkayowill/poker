@@ -73,7 +73,7 @@ interface Candidate {
 const CANDIDATES: readonly Candidate[] = [
   ...STACKACRES_CROPS.map((item) => ({ item, kind: "crop" as const, base: item === "wheat" ? 24 : 12, can: (f: BusFacts) => f.stocks.includes(item) })),
   { item: "eggs", kind: "animal-good", base: 8, can: (f) => f.stocks.includes("hen") },
-  // `pig` is the legacy stored id for the Sheep Pen.
+  // `pig` is the legacy stored id for sheep.
   { item: "wool", kind: "animal-good", base: 6, can: (f) => f.stocks.includes("pig") },
   { item: "milk", kind: "animal-good", base: 6, can: (f) => f.stocks.includes("cattle") },
   { item: "meat", kind: "animal-good", base: 3, can: (f) => f.hunts === true },

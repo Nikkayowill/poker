@@ -352,6 +352,7 @@ export interface StackAcresWorldProps {
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
+  onOldCoopTap: (at: TapPoint) => void;
   /** Called on the bite, not on the tap on the dock. */
   onDockTap: (at: TapPoint, cast: CastOut) => void;
   /** The float has landed and nothing has bitten yet: the cue to ask the server what is down there. */

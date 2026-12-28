@@ -8,7 +8,8 @@ interface TruckRoute {
 }
 
 export const TRUCK_ROUTES: Readonly<Record<"homestead" | "city", TruckRoute>> = {
-  homestead: { path: [{ x: 1140, y: 528 }, { x: 880, y: 528 }], stand: { x: 880, y: 550 } },
+  // Parked where the road is widest, so it covers road and not grass a player might plant or keep animals on.
+  homestead: { path: [{ x: 1140, y: 546 }, { x: 938, y: 546 }], stand: { x: 938, y: 568 } },
   city: {
     path: [{ x: 1800, y: 396 }, { x: 872, y: 396 }, { x: 872, y: 648 }, { x: 744, y: 648 }],
     stand: { x: 744, y: 672 },

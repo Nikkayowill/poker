@@ -77,9 +77,9 @@ test("the barn's Livestock tab sells sheep and cattle pens with no land to clear
   await expect(store).toBeVisible();
   await store.getByRole("tab", { name: "Livestock" }).click();
 
-  await expect(store.getByText("Hen Coop")).toBeVisible();
-  await expect(store.getByText("Sheep Pen")).toBeVisible();
-  await expect(store.getByText("Cattle Pen")).toBeVisible();
+  await expect(store.getByText("Hen", { exact: true })).toBeVisible();
+  await expect(store.getByText("Sheep", { exact: true })).toBeVisible();
+  await expect(store.getByText("Cow", { exact: true })).toBeVisible();
   await expect(store.locator(".sa-locked-pen")).toHaveCount(0);
 });
 

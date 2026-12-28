@@ -8,7 +8,7 @@ import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
-import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, type SeedStock } from "./catalogue";
+import { isLivestock, isMarketLivestock, type SeedStock, stackacresStockNoun } from "./catalogue";
 import { SEED_SELLER_WHERE } from "./seed-seller";
 import { canFulfillContract, type StackAcresContractRow } from "./contracts";
 import { STACKACRES_TOOL_TIERS, STACKACRES_TOOL_TIER_DEFS } from "./equipment";
@@ -471,8 +471,8 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
 
   const hungry = input.units.filter((unit) => unit.state === "hungry" && isLivestock(unit.stock));
   if (hungry.length > 0) {
-    const kinds = [...new Set(hungry.map((unit) => STACKACRES_CATALOGUE[unit.stock].label))];
-    cues.push(cue("hungry", `${kinds.join(" and ")} need feeding before they go off their cycle.`, "The pens"));
+    const kinds = [...new Set(hungry.map((unit) => unit.stock))].map((stock) => stackacresStockNoun(stock, hungry.filter((unit) => unit.stock === stock).length));
+    cues.push(cue("hungry", `Your ${listOf(kinds)} ${hungry.length === 1 ? "is" : "are"} hungry. Nothing more comes until you feed ${hungry.length === 1 ? "it" : "them"}.`, "The pens"));
   }
 
   for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
@@ -499,8 +499,8 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
 
   const toSell = input.units.filter((unit) => unit.state === "ready" && isMarketLivestock(unit.stock));
   if (toSell.length > 0) {
-    const kinds = [...new Set(toSell.map((unit) => STACKACRES_CATALOGUE[unit.stock].label.toLowerCase()))];
-    const what = toSell.length === 1 ? `Your ${kinds[0]} is` : `Your ${kinds.join("s and ")}s are`;
+    const kinds = [...new Set(toSell.map((unit) => unit.stock))].map((stock) => stackacresStockNoun(stock, toSell.filter((unit) => unit.stock === stock).length));
+    const what = `Your ${listOf(kinds)} ${toSell.length === 1 ? "is" : "are"}`;
     cues.push(cue("ship", `${what} ready to sell. Take ${toSell.length === 1 ? "it" : "them"} to the sale barn in town.`, "Town Square"));
   }
 

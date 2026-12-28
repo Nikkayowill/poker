@@ -18,9 +18,9 @@ export type StackAcresQuestFlag = (typeof STACKACRES_QUEST_FLAGS)[number];
 export const STACKACRES_QUEST_LABELS: Readonly<Record<StackAcresQuestFlag, string>> = {
   crop_fields_unlocked: "Break ground in the Crop Fields",
   town_trusted: "Fill an order for the town",
-  cleared_wallow: "Buy a Sheep Pen",
+  cleared_wallow: "Buy a Sheep",
   greenhouse_raised: "Raise the Greenhouse",
-  cleared_oxfields: "Buy a Cattle Pen",
+  cleared_oxfields: "Buy a Cow",
 };
 
 export interface StackAcresShopProgress {
@@ -87,7 +87,7 @@ export function evaluateStackAcresShopLock(
 
   if (milestone < required) {
     const next = nextStackAcresMilestone(progress);
-    const suffix = next ? ` — next: ${STACKACRES_QUEST_LABELS[next]}` : "";
+    const suffix = next ? `. Next: ${STACKACRES_QUEST_LABELS[next]}` : "";
     const noun = required === 1 ? "milestone" : "milestones";
     return {
       isUnlocked: false,

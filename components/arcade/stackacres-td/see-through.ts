@@ -109,7 +109,8 @@ export class SeeThrough {
     return prop !== undefined && tapPassesThrough(prop.hiding, prop.baseY, map.y);
   }
 
-  private solidAt(image: Phaser.GameObjects.Image, x: number, y: number): boolean {
+  /** Whether the picture has anything drawn at this point of the map, and not just its empty corner. */
+  solidAt(image: Phaser.GameObjects.Image, x: number, y: number): boolean {
     const u = (x - image.x) / image.scaleX + image.displayOriginX;
     const v = (y - image.y) / image.scaleY + image.displayOriginY;
     if (u < 0 || v < 0 || u >= image.width || v >= image.height) return false;

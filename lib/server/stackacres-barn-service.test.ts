@@ -351,7 +351,7 @@ describe("the Barn", () => {
 
     const full = await expectRefusal(() => stockStackAcres(token, { stock: "cattle" }, T0));
     expect(full.status).toBe(409);
-    expect(full.message).toContain("expand capacity");
+    expect(full.message).toContain("make more room");
 
     await raiseBarn(id);
     for (let extra = 0; extra < BARN_CAPACITY_BONUS; extra += 1) {

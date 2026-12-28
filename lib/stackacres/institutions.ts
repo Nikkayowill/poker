@@ -14,7 +14,7 @@ export function isInstitutionId(value: string): value is InstitutionId {
 
 export const INSTITUTION_LABELS: Readonly<Record<InstitutionId, string>> = {
   shelter: "Town Shelter",
-  grocery: "City Grocery",
+  grocery: "Market",
   gym: "Community Gym",
   safety: "Fire & Police",
 };

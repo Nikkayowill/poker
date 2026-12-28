@@ -122,7 +122,7 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
   wheat: { label: "Wheat", ...WHEAT },
 
   hen: {
-    label: "Hen Coop",
+    label: "Hen",
     seedCost: 35,
     durationMs: 15 * 60 * 1000,
     hungerMs: 8 * 60 * 1000,
@@ -134,7 +134,7 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
   },
   pig: {
     // The `pig` id is the stored value on every plot row, so it stays.
-    label: "Sheep Pen",
+    label: "Sheep",
     seedCost: 170,
     durationMs: 4 * 60 * 60 * 1000,
     hungerMs: 2 * 60 * 60 * 1000,
@@ -145,7 +145,7 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
     ownableOutright: true,
   },
   cattle: {
-    label: "Cattle Pen",
+    label: "Cow",
     seedCost: 670,
     durationMs: 24 * 60 * 60 * 1000,
     hungerMs: 8 * 60 * 60 * 1000,
@@ -178,6 +178,12 @@ export const STACKACRES_CATALOGUE: Readonly<Record<StackAcresStock, StackAcresSt
     ownableOutright: false,
   },
 };
+
+/** "1 hen", "3 hens", "3 sheep": the plain word for a number of them. */
+export function stackacresStockNoun(stock: StackAcresStock, count: number): string {
+  const one = STACKACRES_CATALOGUE[stock].label.toLowerCase();
+  return count === 1 || stock === "pig" || !isLivestock(stock) ? one : `${one}s`;
+}
 
 interface StackAcresMarketAnimalDef {
   feederLabel: string;

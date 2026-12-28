@@ -25,6 +25,8 @@ import {
   writeStackAcresFarmBoard,
   type FarmBoardRow,
 } from "./stackacres-farm-board-store";
+import { goldMovesSince } from "./profile-store";
+import { STACKACRES_SAVE_SLOT_COUNT } from "./stackacres-save-slot-context";
 import { payoutSaveGone, payStackAcresPayout, recordStackAcresPayout } from "./stackacres-payout-store";
 
 /**
@@ -34,6 +36,7 @@ import { payoutSaveGone, payStackAcresPayout, recordStackAcresPayout } from "./s
  */
 
 const BOARD_WRITE_ATTEMPTS = 3;
+const BOARD_PAYOUT = "stackacres_farm_board";
 
 interface FarmBoardPeriod {
   readonly kind: FarmBoardPeriodKind;
@@ -199,7 +202,7 @@ async function advanceOnePeriod(
 type FarmBoardClaimOutcome =
   /** `unpaid` means the claim stands and its Gold is still owed. */
   | { readonly ok: true; readonly entry: FarmBoardEntry; readonly unpaid: boolean }
-  | { readonly ok: false; readonly reason: "unknown" | "unfinished" | "already-claimed" | "conflict" };
+  | { readonly ok: false; readonly reason: "unknown" | "unfinished" | "already-claimed" | "conflict" | "paid-out" };
 
 /**
  * The claim, its Town Influence and the Gold receipt are one write, then the receipt is paid. A failed payment
@@ -221,9 +224,16 @@ export async function claimFarmBoardReward(
     const claim = claimFarmBoard(current.board, code);
     if (!claim.ok) return { ok: false, reason: claim.refusal };
 
+    // Deleting a farm wipes its board but not the Gold it paid, so a new farm in its place would be paid again. Each
+    // kind of job pays its own amount, which is how the ledger tells them apart.
+    const paid = await goldMovesSince(profileId, BOARD_PAYOUT, `${period.start}T00:00:00.000Z`);
+    if (paid.filter((gold) => gold === claim.entry.goldReward).length >= STACKACRES_SAVE_SLOT_COUNT) {
+      return { ok: false, reason: "paid-out" };
+    }
+
     const record = await recordStackAcresPayout({
       farmProfileId: profileId,
-      kind: "stackacres_farm_board",
+      kind: BOARD_PAYOUT,
       source: {
         type: "board",
         periodKind: period.kind,

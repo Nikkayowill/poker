@@ -13,7 +13,7 @@ import {
 } from "@/lib/stackacres/machine-items";
 import { TOWN_BUYERS, itemsBoughtBy, type TownBuyerId } from "@/lib/stackacres/town-buyers";
 import { marketQuote } from "@/lib/stackacres/regional-supply";
-import { isStackAcresCrop, STACKACRES_CATALOGUE, type StackAcresMarketLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
+import { isStackAcresCrop, type StackAcresMarketLivestock, type StackAcresStock, stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import {
   feederOffers,
   saleBarnPens,
@@ -231,7 +231,7 @@ function SaleBarnPanel({
               <p className="sa-stock-terms">{offer.blurb}</p>
               {pen && (
                 <p className="sa-stock-terms">
-                  You have {pen.owned} of {pen.cap} {STACKACRES_CATALOGUE[offer.stock].label.toLowerCase()}s.
+                  You have {pen.owned} of {pen.cap} {stackacresStockNoun(offer.stock, pen.cap)}.
                 </p>
               )}
               <button

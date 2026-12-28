@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { HOMESTEAD_WALKABLE_ROWS } from "../stackacres/homestead-ground";
-import { findPath, tileKey } from "./movement";
+import { advance, findPath, inDoorway, tileKey } from "./movement";
 
 type Tile = [number, number];
 const yard = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/area.json", "utf8")) as {
@@ -28,4 +28,20 @@ it("keeps the farm's static movement grid in sync with the game, including both 
 it.each(yard.exits)("keeps the route to $to open from spawn", exit => {
   const target = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
   expect(findPath(grid, yard.spawn, target).at(-1)).toEqual(target);
+});
+
+it("a walk from the porch to the kitchen garden brushes the front door, which isn't where it ends", () => {
+  const width = yard.width * yard.tile;
+  const door = yard.exits.find(exit => exit.to === "farmhouse")!;
+  let at = { x: 328, y: 352 };
+  let path = findPath(grid, at, { x: 135, y: 285 });
+  const goal = path.at(-1)!;
+  let brushed = false;
+  while (path.length > 0) {
+    ({ at, path } = advance(at, path, 2));
+    brushed ||= inDoorway(door, at, width);
+  }
+  expect(brushed).toBe(true);
+  expect(inDoorway(door, goal, width)).toBe(false);
+  expect(inDoorway(door, { x: door.x + door.w / 2, y: door.y + door.h / 2 }, width)).toBe(true);
 });

@@ -123,21 +123,21 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   flour: { label: "Flour", plural: "Flour", icon: "ico-flour", sellPrice: 24 },
   cheese: { label: "Cheese", plural: "Cheese", icon: "ico-cheese", sellPrice: 400 },
   cloth: { label: "Cloth", plural: "Cloth", icon: "ico-cloth", sellPrice: 170 },
-  cake: { label: "Cake", plural: "Cakes", icon: "ico-cake", sellPrice: 190 },
-  bread: { label: "Bread", plural: "Bread", icon: "ico-wheat", sellPrice: 13 },
-  stew: { label: "Hearty Stew", plural: "Hearty Stew", icon: "ico-potato", sellPrice: 14 },
-  salad: { label: "Garden Salad", plural: "Garden Salads", icon: "ico-lettuce", sellPrice: 9 },
+  cake: { label: "Cake", plural: "Cakes", icon: "ico-dish-cake", sellPrice: 190 },
+  bread: { label: "Bread", plural: "Bread", icon: "ico-dish-bread", sellPrice: 13 },
+  stew: { label: "Hearty Stew", plural: "Hearty Stew", icon: "ico-dish-stew", sellPrice: 14 },
+  salad: { label: "Garden Salad", plural: "Garden Salads", icon: "ico-dish-salad", sellPrice: 9 },
   cattle_feed: { label: "Cattle Feed", plural: "Cattle Feed", icon: "ico-corn", sellPrice: 8 },
-  biscuits: { label: "Biscuit", plural: "Biscuits", icon: "ico-wheat", sellPrice: 16 },
-  pot_pie: { label: "Pot Pie", plural: "Pot Pies", icon: "ico-potato", sellPrice: 36 },
-  coleslaw: { label: "Coleslaw", plural: "Coleslaw", icon: "ico-cabbage", sellPrice: 10 },
+  biscuits: { label: "Biscuit", plural: "Biscuits", icon: "ico-dish-biscuits", sellPrice: 16 },
+  pot_pie: { label: "Pot Pie", plural: "Pot Pies", icon: "ico-dish-pot_pie", sellPrice: 36 },
+  coleslaw: { label: "Coleslaw", plural: "Coleslaw", icon: "ico-dish-coleslaw", sellPrice: 10 },
   wool_blanket: { label: "Wool Blanket", plural: "Wool Blankets", icon: "ico-cloth", sellPrice: 380 },
-  meat_pie: { label: "Hearty Meat Pie", plural: "Hearty Meat Pies", icon: "ico-potato", sellPrice: 52 },
-  venison_stew: { label: "Venison Stew", plural: "Venison Stew", icon: "ico-potato", sellPrice: 47 },
+  meat_pie: { label: "Hearty Meat Pie", plural: "Hearty Meat Pies", icon: "ico-dish-meat_pie", sellPrice: 52 },
+  venison_stew: { label: "Venison Stew", plural: "Venison Stew", icon: "ico-dish-venison_stew", sellPrice: 47 },
   cured_pelt: { label: "Cured Pelt", plural: "Cured Pelts", icon: "ico-curedpelt", sellPrice: 16 },
-  fish_fry: { label: "Fish Fry", plural: "Fish Fry", icon: "ico-fish-bluegill", sellPrice: 37 },
-  fish_chowder: { label: "Fish Chowder", plural: "Fish Chowder", icon: "ico-fish-trout", sellPrice: 25 },
-  catfish_stew: { label: "Catfish Stew", plural: "Catfish Stew", icon: "ico-fish-catfish", sellPrice: 40 },
+  fish_fry: { label: "Fish Fry", plural: "Fish Fry", icon: "ico-dish-fish_fry", sellPrice: 37 },
+  fish_chowder: { label: "Fish Chowder", plural: "Fish Chowder", icon: "ico-dish-fish_chowder", sellPrice: 25 },
+  catfish_stew: { label: "Catfish Stew", plural: "Catfish Stew", icon: "ico-dish-catfish_stew", sellPrice: 40 },
 };
 
 export const FRESH_SUPPLY_CROPS = [
@@ -182,10 +182,10 @@ export function machineItemPurpose(item: MachineItemId): string {
   if (item === "trout") return "Cook it into chowder, fill a supply order, or give it as a gift.";
   if (item === "catfish") return "Stew it at the stew pot, fill a supply order, or give it as a gift.";
   if (isFishSpecies(item)) return "Sell it at the general store, or give it as a gift.";
-  if ((FRESH_SUPPLY_CROPS as readonly string[]).includes(item)) return "Fresh produce for grocery and shelter supply orders, or a gift.";
+  if ((FRESH_SUPPLY_CROPS as readonly string[]).includes(item)) return "Fresh produce for Market and shelter supply orders, or a gift.";
   if (item === "meat" || item === "prime_venison") return "From a clean harvest in the Deep Woods. Cook it, ship it or sell it.";
   if (item === "pelt") return "A clean pelt. Cure it at the kitchen counter, or sell it.";
-  if (item === "hunting_tag") return "Lets you take one deer or boar. Spent on a clean harvest.";
+  if (item === "hunting_tag") return "Lets you take one head of big game: deer, boar, elk or bear.";
   if (isMachineProcessedItem(item)) return "Use in recipes or town orders, or sell it in town.";
   return "Use in recipes, animal care, gifts, or town orders.";
 }

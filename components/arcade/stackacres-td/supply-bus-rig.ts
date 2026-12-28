@@ -1,5 +1,6 @@
 import Phaser from "phaser";
 import type { Point } from "@/lib/stackacres-td/movement";
+import { SEE_THROUGH_ALPHA, fadeStep } from "@/lib/stackacres-td/see-through";
 import { BUS_ARRIVES_HOUR, BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
 import { TRUCK_ROUTES, truckFootprint, truckPoseAt, type TruckFacing, type TruckPose } from "@/lib/stackacres-td/supply-truck";
 
@@ -64,6 +65,17 @@ export class SupplyBusRig {
       .setDisplaySize(foot.halfW * 2, 8)
       .setVisible(true);
     return parked !== wasParked;
+  }
+
+  /** Fades the truck while the farmer or an animal stands behind it, the way a building does. */
+  veil(standing: readonly Point[], deltaMs: number, reducedMotion: boolean): void {
+    if (!this.image?.visible || !this.pose) return;
+    const box = this.image.getBounds();
+    const baseY = this.pose.at.y;
+    const body = truckFootprint(this.pose.facing);
+    const hides = standing.some((feet) => feet.y < baseY && feet.y > box.top + 12 && Math.abs(feet.x - this.pose!.at.x) < body.halfW);
+    const target = hides ? SEE_THROUGH_ALPHA : 1;
+    if (this.image.alpha !== target) this.image.setAlpha(reducedMotion ? target : fadeStep(this.image.alpha, target, deltaMs));
   }
 
   hit(point: Point): boolean {

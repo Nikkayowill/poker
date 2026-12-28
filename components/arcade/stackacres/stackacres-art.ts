@@ -125,25 +125,24 @@ const ICONS = {
     ell(c, 12, 8.5, 7.5, 2.4);
     F(c, "#f2c94c");
   }),
-  "ico-bow": painter(24, 24, (c) => {
+  "ico-rifle": painter(24, 24, (c) => {
+    // Stock, then barrel, then the scope on its two rings.
+    poly(c, [[2, 17], [3, 14], [9, 12.5], [13, 11.5], [13, 14.5], [10, 15], [8, 17.5], [6, 17], [3, 19]]);
+    F(c, "#8a5a34");
     c.beginPath();
-    c.moveTo(16, 3);
-    c.quadraticCurveTo(4, 12, 16, 21);
-    stroke(c, "#7a5230", 2.4);
+    c.moveTo(12, 12.5);
+    c.lineTo(22, 9);
+    stroke(c, "#565c66", 2);
     c.beginPath();
-    c.moveTo(16, 3);
-    c.lineTo(16, 21);
-    stroke(c, "#efe5cf", 0.9);
+    c.moveTo(10, 10.5);
+    c.lineTo(17, 8);
+    stroke(c, "#2f3138", 3);
     c.beginPath();
-    c.moveTo(7.5, 12);
-    c.lineTo(21, 12);
-    stroke(c, "#a8917c", 1.3);
-    poly(c, [[21, 12], [18.4, 10.3], [18.4, 13.7]]);
-    F(c, "#8d9298");
-    poly(c, [[8.5, 12], [6.6, 10.4], [8.4, 10.9]]);
-    F(c, "#d04648");
-    poly(c, [[8.5, 12], [6.6, 13.6], [8.4, 13.1]]);
-    F(c, "#d04648");
+    c.moveTo(11.5, 10.5);
+    c.lineTo(12, 12.5);
+    c.moveTo(15.5, 9);
+    c.lineTo(16, 11);
+    stroke(c, "#2f3138", 1.1);
   }),
   "ico-venison": painter(24, 24, (c) => {
     ell(c, 12, 12, 8.2, 6, -0.2);
@@ -237,26 +236,6 @@ const ICONS = {
     }
     rr(c, 5, 8, 14, 11, 3);
     stroke(c, "#a8913f", 1);
-  }),
-  "ico-cake": painter(24, 24, (c) => {
-    ell(c, 12, 19.5, 9, 1.8);
-    F(c, "#e9e2d6");
-    stroke(c, "#b9ad99", 1);
-    rr(c, 5, 11, 14, 8, 1.6);
-    F(c, lin(c, 5, 11, 19, 19, [[0, "#f3d9a4"], [1, "#d9ae6a"]]));
-    stroke(c, "#a9762a", 1.3);
-    rr(c, 5, 14.2, 14, 1.6, 0.6);
-    F(c, "#e8a0a8");
-    rr(c, 4.5, 9, 15, 3.6, 1.8);
-    F(c, "#fbf4ea");
-    stroke(c, "#c9b899", 1.1);
-    ell(c, 8, 12.6, 1, 1.4);
-    F(c, "#fbf4ea");
-    ell(c, 14.5, 12.9, 1, 1.7);
-    F(c, "#fbf4ea");
-    ell(c, 12, 7.6, 1.9, 1.9);
-    F(c, "#c9364a");
-    stroke(c, "#8e1f30", 0.9);
   }),
   "ico-scythe": painter(24, 24, (c) => {
     c.beginPath();

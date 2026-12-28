@@ -8,7 +8,10 @@ import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
-import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, type SeedStock } from "./catalogue";
+import { isLivestock, isMarketLivestock, type SeedStock, stackacresStockNoun } from "./catalogue";
+import { unitName } from "./barn";
+import { STRAW_SHORT, requiresBedding } from "./feeding";
+import { herdAwayLine } from "./herd-risk";
 import { SEED_SELLER_WHERE } from "./seed-seller";
 import { canFulfillContract, type StackAcresContractRow } from "./contracts";
 import { STACKACRES_TOOL_TIERS, STACKACRES_TOOL_TIER_DEFS } from "./equipment";
@@ -16,7 +19,7 @@ import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
 import { clockLabel } from "./clock";
-import { BUS_LEAVES_HOUR, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
+import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
 import { buildingCues, finishedRunCount, roomHasMachines } from "./building-cues";
 import { FEED_SILO_DAILY_FEEDS } from "./feed-silo";
@@ -42,6 +45,7 @@ import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-de
 
 export type JournalCueKind =
   | "hungry"
+  | "away"
   | "collect"
   | "contract"
   | "bus"
@@ -60,6 +64,7 @@ export type JournalCueKind =
 
 const CUE_ORDER: readonly JournalCueKind[] = [
   "hungry",
+  "away",
   "bus",
   "collect",
   "contract",
@@ -426,6 +431,7 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
 
   const animals = input.units.filter((unit) => isLivestock(unit.stock));
   if (animals.length > 0) {
+    const away = animals.filter((unit) => unit.away).length;
     const hungry = animals.filter((unit) => unit.state === "hungry").length;
     const ready = animals.filter((unit) => unit.state === "ready" && !isMarketLivestock(unit.stock)).length;
     const toSell = animals.filter((unit) => unit.state === "ready" && isMarketLivestock(unit.stock)).length;
@@ -433,15 +439,17 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
       key: "animals",
       label: "The pens",
       detail:
-        hungry > 0
-          ? `${hungry} hungry`
-          : ready > 0
-            ? `${ready} ready to collect`
-            : toSell > 0
-              ? `${toSell} ready to sell`
-              : `${animals.length} coming along`,
+        away > 0
+          ? `${away} wandered off`
+          : hungry > 0
+            ? `${hungry} hungry`
+            : ready > 0
+              ? `${ready} ready to collect`
+              : toSell > 0
+                ? `${toSell} ready to sell`
+                : `${animals.length} coming along`,
       fill: null,
-      ready: hungry > 0 || ready > 0 || toSell > 0,
+      ready: away > 0 || hungry > 0 || ready > 0 || toSell > 0,
     });
   }
 
@@ -469,24 +477,32 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
 function candidateCues(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue[] {
   const cues: JournalCue[] = [];
 
-  const hungry = input.units.filter((unit) => unit.state === "hungry" && isLivestock(unit.stock));
+  const hungry = input.units.filter((unit) => unit.state === "hungry" && !unit.away && isLivestock(unit.stock));
   if (hungry.length > 0) {
-    const kinds = [...new Set(hungry.map((unit) => STACKACRES_CATALOGUE[unit.stock].label))];
-    cues.push(cue("hungry", `${kinds.join(" and ")} need feeding before they go off their cycle.`, "The pens"));
+    const kinds = [...new Set(hungry.map((unit) => unit.stock))].map((stock) => stackacresStockNoun(stock, hungry.filter((unit) => unit.stock === stock).length));
+    const noStraw = hungry.every((unit) => requiresBedding(unit.stock)) && inventoryQuantity(input.inventory, "straw") < 1;
+    const [be, them] = hungry.length === 1 ? ["is", "it"] : ["are", "them"];
+    // Done before it got hungry, so one meal is all that stands between the player and the goods.
+    const holding = hungry.some((unit) => unit.hungryAt !== null && Date.parse(unit.hungryAt) >= Date.parse(unit.readyAt));
+    const why = holding ? `There's something ready to collect once you feed ${them}.` : `Nothing more comes until you feed ${them}.`;
+    cues.push(cue("hungry", `Your ${listOf(kinds)} ${be} hungry. ${why}${noStraw ? ` ${STRAW_SHORT}` : ""}`, "The pens"));
   }
+
+  const gone = input.units.find((unit) => unit.away);
+  if (gone?.away) cues.push(cue("away", herdAwayLine(unitName(gone), gone.away, input.nowMs), "The pens"));
 
   for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
 
   const bus = input.bus;
   if (bus && bus.phase.kind === "here" && !bus.view.full) {
     const wants = bus.view.lines.filter((line) => line.loaded < line.need).map((line) => machineItemLabel(line.item, line.need - line.loaded));
-    cues.push(cue("bus", `The supply bus is at the market square until ${clockLabel(BUS_LEAVES_HOUR)}. It still wants ${listOf(wants)}.`, "Town Square"));
+    cues.push(cue("bus", `The town truck is on your farm until ${clockLabel(BUS_LEAVES_HOUR)}. It still wants ${listOf(wants)}.`, TRUCK_WHERE));
   }
   if (bus && bus.phase.kind !== "here" && !(bus.phase.kind === "coming" && bus.phase.daysAway > 1)) {
     const short = bus.view.lines.filter((line) => line.held < line.need);
     if (short.length > 0) {
       const when = bus.phase.kind === "due" ? "this morning" : "tomorrow morning";
-      cues.push(cue("bus-soon", `The supply bus comes ${when} for ${listOf(bus.view.lines.map((line) => machineItemLabel(line.item, line.need)))}. The barn is short.`));
+      cues.push(cue("bus-soon", `The town truck comes ${when} for ${listOf(bus.view.lines.map((line) => machineItemLabel(line.item, line.need)))}. The barn is short.`));
     }
   }
 
@@ -499,8 +515,8 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
 
   const toSell = input.units.filter((unit) => unit.state === "ready" && isMarketLivestock(unit.stock));
   if (toSell.length > 0) {
-    const kinds = [...new Set(toSell.map((unit) => STACKACRES_CATALOGUE[unit.stock].label.toLowerCase()))];
-    const what = toSell.length === 1 ? `Your ${kinds[0]} is` : `Your ${kinds.join("s and ")}s are`;
+    const kinds = [...new Set(toSell.map((unit) => unit.stock))].map((stock) => stackacresStockNoun(stock, toSell.filter((unit) => unit.stock === stock).length));
+    const what = `Your ${listOf(kinds)} ${toSell.length === 1 ? "is" : "are"}`;
     cues.push(cue("ship", `${what} ready to sell. Take ${toSell.length === 1 ? "it" : "them"} to the sale barn in town.`, "Town Square"));
   }
 
@@ -525,7 +541,7 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     const seedCount = Object.values(input.seedStock).reduce((sum, held) => sum + (held ?? 0), 0);
     const wheatToMill = inventoryQuantity(input.inventory, "wheat") >= RECIPE_CATALOGUE.flour.inputs[0].quantity;
     if (seedCount > 0) {
-      cues.push(cue("sow", "The empty bed is waiting. Your seed pouch, the hoe and the well should make a good first experiment."));
+      cues.push(cue("sow", "Nothing's growing yet. Dig a bed, sow what's in your seed pouch, then water it."));
     } else if (!wheatToMill) {
       cues.push(cue("seeds", `You're out of seed. Cora sells it at ${SEED_SELLER_WHERE}.`, "Town Square"));
     }

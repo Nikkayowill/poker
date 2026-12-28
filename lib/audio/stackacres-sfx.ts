@@ -1,6 +1,6 @@
 import type { cookingStyle } from "@/lib/stackacres/restaurant-cooking";
 import type { StepSurface } from "@/lib/stackacres-td/step-surface";
-import { playFarmAnimal, playFarmSample, playFarmVoice, startFarmLoop, startFarmTone, type FarmLoop, type FarmTone } from "./stackacres-ambience";
+import { loadRifleSamples, playFarmAnimal, playFarmSample, playFarmVoice, startFarmLoop, startFarmTone, type FarmLoop, type FarmTone } from "./stackacres-ambience";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import { comboHz } from "@/lib/stackacres/combo";
 
@@ -127,14 +127,28 @@ export function storeChimeSound() {
   playFarmVoice("store-chime", 1);
 }
 
-/** The bow coming back. */
-export function bowDrawSound() {
-  playFarmVoice("bow-draw", 0.8);
+/** A breath drawn in and held, behind the scope. */
+export function breathSound() {
+  playFarmVoice("breath-in", 0.8);
 }
 
-/** An arrow let go. */
-export function bowLooseSound() {
-  playFarmVoice("bow-loose", 1);
+/** The rifle, its echo off the trees, and the bolt being worked. */
+export function rifleShotSound() {
+  playFarmSample("rifle-shot", 1, 0.04);
+  window.setTimeout(() => playFarmSample("rifle-echo", 0.6, 0.04), 160);
+  window.setTimeout(() => playFarmSample("rifle-bolt", 0.55), 520);
+}
+
+/** What he hears on the stalk: one blowing as its head comes up, the brush as they run. */
+export function stalkSound(sound: "looked" | "fled" | "charge") {
+  if (sound === "fled") playFarmSample("leaf-rustle", 1);
+  else playFarmVoice("snort", sound === "charge" ? 1.4 : 0.8);
+}
+
+/** Where the bullet ends up: a dull thud, or brush thrashing as it bolts. */
+export function bulletSound(hit: boolean) {
+  if (hit) playFarmSample("crate-drop", 0.45);
+  else playFarmSample("leaf-rustle", 0.9);
 }
 
 /** The hand bell that calls the herd in. */
@@ -268,3 +282,5 @@ export function kitchenPlateSound(part: number, preview: boolean) {
   if (part === 2) playFarmVoice("kitchen-bubble", gain);
   if (part === 3) playFarmVoice("leaf-snip", gain);
 }
+
+export { loadRifleSamples };

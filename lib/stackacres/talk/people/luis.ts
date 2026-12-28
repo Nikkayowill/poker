@@ -18,8 +18,8 @@ export const LUIS: Persona = {
   ],
   needs: [
     { say: "Tomatoes! Bring those to the Supply Board. Families need them.", when: has("tomato", "broccoli", "celery", "green_bean", "eggplant") },
-    "Fresh vegetables on the Supply Board go straight to the grocery.",
-    "Every order you fill brings the grocery closer to a fix-up.",
+    "Fresh vegetables on the Supply Board go straight to the Market.",
+    "Every order you fill brings the Market closer to a fix-up.",
     "Grow a little of everything. The board always wants something.",
     "Celery is fussy. Water it like you mean it.",
     "Ten minutes is all it takes to teach someone to grow. Want me to show you?",

@@ -1,5 +1,6 @@
 /** The player intents sent to `/api/stackacres/actions`, and the identity helpers keyed off them. */
 
+import { isHerdStock } from "./herd";
 import type { HerdMove } from "./herd-settle";
 import type { GymStationId } from "./fitness";
 import type { Arrow } from "./hunt-shot";
@@ -8,10 +9,10 @@ import type { AxePayment } from "./axe";
 import {
   isLivestock,
   isMarketLivestock,
-  STACKACRES_CATALOGUE,
   STACKACRES_MARKET_ANIMALS,
   type StackAcresCrop,
   type StackAcresStock,
+  stackacresStockNoun,
 } from "./catalogue";
 import type { StackAcresBuyableCutter } from "./cutters";
 import type { StackAcresBuyableEquipment } from "./hoes";
@@ -91,7 +92,7 @@ export type Action =
   ))
   | { action: "buy-hunting-tag" }
   | { action: "start-hunt"; assist: boolean }
-  | { action: "take-shot"; attemptId: string; stalk: number; arrows: Arrow[] }
+  | { action: "take-shot"; attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: Arrow[] }
   | { action: "abandon-hunt" }
   | { action: "bag-quarry" }
   | { action: "chop-tree"; nodeId: string }
@@ -241,13 +242,16 @@ export function intentOf(body: Action): string {
   return body.action;
 }
 
+/** Sheep, cows, hogs and steers stand where you put them, once you are back on the farm. */
+const SET_DOWN = "Pick its spot out on the farm.";
+
 export function purchaseCueText(body: Action): string | null {
   switch (body.action) {
     case "stock":
-      if (isMarketLivestock(body.stock)) return `Bought a ${STACKACRES_MARKET_ANIMALS[body.stock].feederLabel.toLowerCase()}!`;
-      return isLivestock(body.stock) ? `Started a ${STACKACRES_CATALOGUE[body.stock].label} cycle!` : null;
+      if (isMarketLivestock(body.stock)) return `Bought a ${STACKACRES_MARKET_ANIMALS[body.stock].feederLabel.toLowerCase()}! ${SET_DOWN}`;
+      return isLivestock(body.stock) ? `Rented a ${stackacresStockNoun(body.stock, 1)}!${isHerdStock(body.stock) ? ` ${SET_DOWN}` : ""}` : null;
     case "buy-stock":
-      return `Bought a ${STACKACRES_CATALOGUE[body.stock].label}!`;
+      return `Bought a ${stackacresStockNoun(body.stock, 1)}!${isHerdStock(body.stock) ? ` ${SET_DOWN}` : ""}`;
     case "expand-capacity":
       return "Capacity expanded!";
     case "buy-feed":

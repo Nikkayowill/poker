@@ -1,0 +1,91 @@
+{
+ "frames": {
+  "pine": {
+   "frame": {
+    "x": 0,
+    "y": 0,
+    "w": 92,
+    "h": 203
+   },
+   "rotated": false,
+   "trimmed": false,
+   "sourceSize": {
+    "w": 92,
+    "h": 203
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 92,
+    "h": 203
+   }
+  },
+  "fir": {
+   "frame": {
+    "x": 93,
+    "y": 0,
+    "w": 65,
+    "h": 195
+   },
+   "rotated": false,
+   "trimmed": false,
+   "sourceSize": {
+    "w": 65,
+    "h": 195
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 65,
+    "h": 195
+   }
+  },
+  "oak": {
+   "frame": {
+    "x": 159,
+    "y": 0,
+    "w": 123,
+    "h": 154
+   },
+   "rotated": false,
+   "trimmed": false,
+   "sourceSize": {
+    "w": 123,
+    "h": 154
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 123,
+    "h": 154
+   }
+  },
+  "birch": {
+   "frame": {
+    "x": 283,
+    "y": 0,
+    "w": 59,
+    "h": 162
+   },
+   "rotated": false,
+   "trimmed": false,
+   "sourceSize": {
+    "w": 59,
+    "h": 162
+   },
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 59,
+    "h": 162
+   }
+  }
+ },
+ "meta": {
+  "image": "trees.png",
+  "size": {
+   "w": 342,
+   "h": 203
+  }
+ }
+}

@@ -15,7 +15,7 @@ import type { ContractActionResult } from "./TownContractsModal";
 export function RestaurantSaleSheet({
   venue,
   state,
-  onWork,
+  onEnter,
   price,
   gold,
   unlimitedGold,
@@ -24,7 +24,8 @@ export function RestaurantSaleSheet({
 }: {
   venue: Venue;
   state: RestaurantState | null;
-  onWork: () => void;
+  /** Steps inside, to work or as the new owner. */
+  onEnter: () => void;
   price: number;
   gold: number;
   unlimitedGold: boolean;
@@ -46,8 +47,7 @@ export function RestaurantSaleSheet({
     const result = await act({ action });
     setBusy(false);
     if (!result.ok) setRefused(result.message);
-    else if (action === "restaurant-work") onWork();
-    else if (action === "restaurant-buy") onClose();
+    else if (action !== "restaurant-collect") onEnter();
   };
 
   return (

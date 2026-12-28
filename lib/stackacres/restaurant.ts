@@ -72,6 +72,8 @@ export function inService(state: Pick<RestaurantState, "layout" | "menu" | "frid
 export interface RestaurantStatus {
   title: string;
   fix: string | null;
+  /** Which owner's screen sorts it out. */
+  where?: "arrange" | "menu" | "fridge" | "hiring";
 }
 
 export function restaurantStatus(state: Pick<RestaurantState, "layout" | "menu" | "fridge" | "staff" | "shift">, farmNow: number): RestaurantStatus {
@@ -82,12 +84,12 @@ export function restaurantStatus(state: Pick<RestaurantState, "layout" | "menu" 
   const { label, opens, closes } = SHIFTS[next];
   const title = now ? `${label}, until ${clockLabel(closes)}` : `${label} opens at ${clockLabel(opens)}`;
   const missing = missingToOpen(restaurantPlan(state.layout, state.shift.venue));
-  if (missing.length > 0) return { title: "Closed", fix: `Put out ${missing.join(", ")} to open.` };
-  if (state.menu[next].length === 0) return { title, fix: `There's nothing on the ${label.toLowerCase()} menu.` };
+  if (missing.length > 0) return { title: "Closed", fix: `Put out ${missing.join(", ")} to open.`, where: "arrange" };
+  if (state.menu[next].length === 0) return { title, fix: `There's nothing on the ${label.toLowerCase()} menu.`, where: "menu" };
   const ready = state.shift.display?.filter(({dish}) => state.menu[next].includes(dish)).length;
   if (ready) return { title: `${title} · ${ready} in case`, fix: null };
-  if (!state.menu[next].some((dish) => platesLeft(state.fridge, dish) > 0)) return { title, fix: `The fridge can't make anything on the ${label.toLowerCase()} menu.` };
-  if (!state.staff.some((hire) => hire.role === "cook")) return { title, fix: "There's no cook. Work the kitchen yourself or hire one." };
+  if (!state.menu[next].some((dish) => platesLeft(state.fridge, dish) > 0)) return { title, fix: `The fridge can't make anything on the ${label.toLowerCase()} menu.`, where: "fridge" };
+  if (!state.staff.some((hire) => hire.role === "cook")) return { title, fix: "There's no cook. Work the kitchen yourself or hire one.", where: "hiring" };
   return { title, fix: null };
 }
 

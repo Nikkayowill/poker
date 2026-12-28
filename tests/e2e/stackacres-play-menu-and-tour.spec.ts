@@ -113,7 +113,7 @@ test("landscape title keeps the controls on the right and the lake visible throu
     expect(await frame()).toBe(still);
 
     await play.tap();
-    const save = page.getByRole("button", { name: "Open farm save 1" });
+    const save = page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ });
     await save.tap();
     await expect(save).toContainText("Opening farm");
     resume();
@@ -174,10 +174,10 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
     await expect(popover).toContainText("Getting around");
 
     await popover.getByRole("button", { name: /next/i }).click();
-    await expect(popover).toContainText("Tap to work the land");
+    await expect(popover).toContainText("Your kit");
 
     await popover.getByRole("button", { name: /next/i }).click();
-    await expect(popover).toContainText("shared balance");
+    await expect(popover).toContainText("one purse");
 
     await popover.getByRole("button", { name: /done/i }).click();
     await expect(popover).toBeHidden();

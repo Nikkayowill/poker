@@ -91,6 +91,8 @@ export function herdAway(
   if (placed.length === 0) return away;
   const night = herdNight(nowMs);
   for (const unit of placed) {
+    // Nothing wanders off on the day it arrives: the player has not had a night to fence it in.
+    if (unit.startedAt !== undefined && herdNight(Date.parse(unit.startedAt)) === night) continue;
     const risk = herdRisk(herdShelter(unit, fences, placed, dogs));
     if (risk === 0) continue;
     const roll = herdNightRoll(unit.id, night);
@@ -99,7 +101,13 @@ export function herdAway(
   return away;
 }
 
-export const HERD_AWAY_MESSAGES: Record<HerdAway, string> = {
-  wandered: "That one wandered off in the night. It will be back tomorrow.",
-  predator: "Something spooked that one in the night. It will be back tomorrow.",
+const AWAY_WHY: Record<HerdAway, string> = {
+  wandered: "wandered off in the night",
+  predator: "got spooked in the night and ran",
 };
+
+/** The roll lasts a real day, not a farm one, so the wait is told in real hours. */
+export function herdAwayLine(name: string, kind: HerdAway, nowMs: number): string {
+  const hours = Math.ceil(((herdNight(nowMs) + 1) * DAY_MS - nowMs) / 3_600_000);
+  return `${name} ${AWAY_WHY[kind]}. Fence off the spot you gave it and it comes straight home. Otherwise it's back within ${hours === 1 ? "the hour" : `${hours} hours`}.`;
+}

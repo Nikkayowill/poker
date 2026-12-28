@@ -44,7 +44,8 @@ export class SpeechBubbles {
       borderRadius: "8px",
       padding: "4px 8px",
       boxShadow: "0 2px 0 rgba(20, 12, 28, 0.35)",
-      zIndex: "5",
+      // Under the top bar, so words never hide the clock or the Gold.
+      zIndex: "1",
       opacity: "0",
       transition: `opacity ${FADE_MS}ms linear`,
     } satisfies Partial<CSSStyleDeclaration>);

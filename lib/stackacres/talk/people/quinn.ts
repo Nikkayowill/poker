@@ -3,7 +3,7 @@ import { below, delivered, has, stage, type Persona } from "../types";
 export const QUINN: Persona = {
   asks: { general: "How's the store?", needs: "What's low?" },
   hello: {
-    first: ["You're the farmer. Quinn. I run the grocery. Got two minutes? I've got one.", "Good, a new supplier. Walk with me, I'm counting."],
+    first: ["You're the farmer. Quinn. I run the Market. Got two minutes? I've got one.", "Good, a new supplier. Walk with me, I'm counting."],
     regular: ["Farmer. Got two minutes? I've got one.", "Hey. Walk with me, I'm counting.", "Good, it's you. Saves me a trip.", "Clipboard says it's you. Hello."],
     again: ["Back? Good. Shelves just emptied again.", "Twice in a day. Is something wrong with the order?"],
     away: ["Haven't seen you in days. Shelves have. Greens are gone.", "There you are. I've been checking the board for you."],

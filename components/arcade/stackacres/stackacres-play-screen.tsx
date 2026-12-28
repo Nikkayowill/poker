@@ -316,6 +316,7 @@ function StackAcresSaveSlotsPanel({
           {loading && <p className="sa-save-status" role="status">Loading farm saves…</p>}
           {!loading && slots.map((slot) => {
             const busy = selectingSlot === slot.slot;
+            const fresh = neverPlayed(slot);
             const lastPlayed = slot.lastPlayedAt ? new Date(slot.lastPlayedAt).toLocaleDateString() : null;
             if (naming === slot.slot) {
               const name = farmName.trim();
@@ -377,16 +378,16 @@ function StackAcresSaveSlotsPanel({
                     if (slot.exists) onSelect(slot.slot);
                     else { tapSound(); setFarmName(""); setNaming(slot.slot); }
                   }}
-                  aria-label={slot.exists ? `Open farm save ${slot.slot}` : `Start a new farm in save slot ${slot.slot}`}
+                  aria-label={!fresh ? `Open farm save ${slot.slot}` : `Start a new farm in save slot ${slot.slot}`}
                 >
-                  <span className="sa-save-card-icon"><StackAcresPixelIcon name={neverPlayed(slot) ? "plus" : "journal"} /></span>
+                  <span className="sa-save-card-icon"><StackAcresPixelIcon name={fresh ? "plus" : "journal"} /></span>
                   <span className="sa-save-card-copy">
                     <strong>{slot.exists ? (slot.name ?? `Farm ${slot.slot}`) : `Empty slot ${slot.slot}`}</strong>
-                    <span>{busy ? "Opening farm…" : neverPlayed(slot) ? "Start a new farm" : lastPlayed ? `Last played ${lastPlayed}` : "Ready to play"}</span>
+                    <span>{busy ? "Opening farm…" : fresh ? "Start a new farm" : lastPlayed ? `Last played ${lastPlayed}` : "Ready to play"}</span>
                   </span>
                   <span className="sa-save-card-action" aria-hidden="true">{busy ? "…" : "›"}</span>
                 </button>
-                {!neverPlayed(slot) && (
+                {!fresh && (
                   <button
                     type="button"
                     className="sa-save-delete-open"

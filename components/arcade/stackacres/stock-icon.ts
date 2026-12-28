@@ -1,5 +1,6 @@
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import { FISH_SPECIES, type FishSpecies } from "@/lib/stackacres/fishing";
+import { DISH_IDS, type DishId } from "@/lib/stackacres/restaurant-menu";
 import type { PainterName } from "./stackacres-art";
 
 export const STOCK_ICON: Readonly<Record<StackAcresStock, PainterName>> = {
@@ -29,6 +30,9 @@ export const STOCK_ICON: Readonly<Record<StackAcresStock, PainterName>> = {
 /** Every fish's own picture (art/stackacres-td/fishing/fish_art.py). */
 const FISH_ASSET = Object.fromEntries(FISH_SPECIES.map((species) => [`ico-fish-${species}`, `fish-${species}`])) as Record<`ico-fish-${FishSpecies}`, `fish-${FishSpecies}`>;
 
+/** The cooking game's own pictures, shrunk (art/stackacres-td/dish_icons.py). */
+const DISH_ASSET = Object.fromEntries(DISH_IDS.map((dish) => [`ico-dish-${dish}`, `dish-${dish}`])) as Record<`ico-dish-${DishId}`, `dish-${DishId}`>;
+
 /** LimeZu Farm assets. Crops missing here keep their icon in stackacres-art.ts. */
 export const LIMEZU_PRODUCE_ASSET = {
   "ico-carrot": "crop-carrot",
@@ -47,6 +51,7 @@ export const LIMEZU_PRODUCE_ASSET = {
   "ico-fleece": "product-wool",
   "ico-milk": "tool-milk",
   ...FISH_ASSET,
+  ...DISH_ASSET,
 } as const;
 
 export type LimezuIconName = keyof typeof LIMEZU_PRODUCE_ASSET;

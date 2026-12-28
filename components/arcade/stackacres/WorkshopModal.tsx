@@ -132,7 +132,7 @@ function AxeCard({
           </button>
           {short.length > 0 && (
             <p className="sa-build-short">
-              Need {short.map((material) => machineItemLabel(material.item, material.short)).join(" and ")} more
+              Need {short.map((material) => `${material.short.toLocaleString()} more ${machineItemNoun(material.item, material.short)}`).join(" and ")}
             </p>
           )}
           <button
@@ -141,7 +141,7 @@ function AxeCard({
             disabled={pending || !canBuy}
             onClick={contain(() => onUpgrade("gold"))}
           >
-            {canBuy ? "Buy" : <Lock size={14} aria-hidden="true" />} · {def.gold?.toLocaleString()} Gold
+            {!canBuy && <Lock size={14} aria-hidden="true" />} Buy · {def.gold?.toLocaleString()} Gold
           </button>
         </>
       ) : (

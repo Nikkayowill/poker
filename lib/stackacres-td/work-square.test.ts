@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { besideSquare, facedTile, strokeWorks, tileCentre, workSpot, type Facing } from "./work-square";
+import { besideSquare, facedTile, isFarTap, strokeWorks, tileCentre, workSpot, type Facing } from "./work-square";
 
 const T = 16;
 const everywhereOpen = () => true;
@@ -58,5 +58,14 @@ describe("strokeWorks", () => {
       worked.add(key);
     }
     expect(strokeWorks(true, "3,4", worked)).toBe(false);
+  });
+});
+
+describe("isFarTap", () => {
+  it("counts the squares of a patch he is working as near, and the rest of the yard as far", () => {
+    const at = { mx: 10, my: 10 };
+    expect(isFarTap(at, { mx: 12, my: 9 })).toBe(false);
+    expect(isFarTap(at, { mx: 10, my: 12 })).toBe(false);
+    expect(isFarTap(at, { mx: 13, my: 10 })).toBe(true);
   });
 });

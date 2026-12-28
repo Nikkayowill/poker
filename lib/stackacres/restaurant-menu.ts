@@ -27,7 +27,8 @@ export function isDish(value: string): value is DishId {
 
 export const MENU_RULES = {
   markup: 1.25,
-  deliveryMarkup: 1.5,
+  /** High enough that a plate of bought ingredients never pays for itself, tips and all, unless someone cooks it well. */
+  deliveryMarkup: 1.9,
   dishesPerMenu: 4,
   fridgeHolds: 300,
 } as const;

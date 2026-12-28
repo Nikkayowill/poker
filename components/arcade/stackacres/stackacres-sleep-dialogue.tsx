@@ -15,7 +15,7 @@ export function StackAcresSleepDialogue({ at, onSleep, onClose }: StackAcresSlee
   const cardRef = useKeepOnScreen<HTMLDivElement>();
 
   useEffect(() => {
-    const timer = window.setTimeout(() => firstRef.current?.focus(), 0);
+    const timer = window.setTimeout(() => firstRef.current?.focus({ preventScroll: true }), 0);
     return () => window.clearTimeout(timer);
   }, []);
 

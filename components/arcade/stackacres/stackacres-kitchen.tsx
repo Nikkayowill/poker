@@ -49,6 +49,9 @@ const DONE_NOTE: Partial<Record<RecipeId, string>> = {
 
 export interface StackAcresKitchenProps {
   tab: KitchenTab;
+  /** The house keeps the message, so it lives through a round of cooking by hand and there is only ever one. */
+  note: string | null;
+  onNote: (note: string | null) => void;
   onHandCook?: (dish: DishId, practice: boolean) => void;
   energy: number;
   inventory: StackAcresInventory;
@@ -77,7 +80,7 @@ function waitLabel(ms: number): string {
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
-function makeNote(recipe: RecipeId, batches: number): string {
+export function makeNote(recipe: RecipeId, batches: number): string {
   const def = RECIPE_CATALOGUE[recipe];
   if (!isInstantRecipe(recipe)) {
     return batches > 1
@@ -90,6 +93,8 @@ function makeNote(recipe: RecipeId, batches: number): string {
 
 export function StackAcresKitchen({
   tab,
+  note,
+  onNote: setNote,
   onHandCook,
   energy,
   inventory,
@@ -104,7 +109,6 @@ export function StackAcresKitchen({
   cellar,
   onOpenCellar,
 }: StackAcresKitchenProps) {
-  const [note, setNote] = useState<string | null>(null);
   const [clock, setClock] = useState(serverNow);
   const full = energy >= ENERGY_MAX;
   useEffect(() => {

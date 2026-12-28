@@ -7,9 +7,11 @@ import {
   layoutFingerprint,
   placementProblem,
   placementProblemForArea,
+  type EmpireBuilding,
   type PlacedEmpireBuilding,
   type EmpireBuildingKind,
 } from "./empire-buildings";
+import { henHomeMissing } from "./fences";
 
 const barnAt = (id: string, tx: number, ty: number): PlacedEmpireBuilding => ({ id, kind: "barn", area: "empire", tx, ty });
 
@@ -94,6 +96,18 @@ describe("empire buildings", () => {
     const farmer = doorTile("barn", spot.tx, spot.ty)!;
     expect(placementProblem("barn", spot.tx, spot.ty, [], null, [farmer])).toBeNull();
     expect(placementProblem("barn", spot.tx, spot.ty, [], null, [{ tx: spot.tx + 1, ty: spot.ty + 1 }])).toBe("path");
+  });
+});
+
+describe("a home for hens", () => {
+  const coop: EmpireBuilding = { id: "coop", kind: "coop", area: "homestead", tx: 39, ty: 32 };
+  const fence = [[43, 32], [43, 33], [43, 34], [40, 31]].map(([tx, ty]) => ({ tx, ty }));
+
+  it("asks for the coop, then its fence, then nothing", () => {
+    expect(henHomeMissing([], fence)).toContain("need a Chicken Coop");
+    expect(henHomeMissing([{ ...coop, tx: null, ty: null }], fence)).toContain("need a Chicken Coop");
+    expect(henHomeMissing([coop], [])).toContain("4 pieces of fence");
+    expect(henHomeMissing([coop], fence)).toBeNull();
   });
 });
 

@@ -10,15 +10,16 @@ import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
 import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } from "@/lib/stackacres/journal";
 import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
-import { BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
+import { BUS_LEAVES_HOUR, TRUCK_WHERE } from "@/lib/stackacres/supply-bus";
 import { rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
-import { firstDaysTip, type FirstDaysState } from "@/lib/stackacres/first-days";
+import { firstDaysNext, firstDaysTip, type FirstDaysState } from "@/lib/stackacres/first-days";
 import type { Angler } from "@/lib/stackacres/fishing-trips";
 import { StackAcresFishLog } from "./stackacres-fish-log";
 import { FirstDaysCard } from "./stackacres-first-days";
 
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   hungry: "sad",
+  away: "sad",
   collect: "happy",
   contract: "happy",
   bus: "surprised",
@@ -125,16 +126,16 @@ function SupplyBusCard({ bus }: { bus: JournalBus }) {
   const here = phase.kind === "here";
   const title = here
     ? view.full
-      ? "The bus is full"
-      : `The bus is here until ${clockLabel(BUS_LEAVES_HOUR)}`
+      ? "The truck is full"
+      : `The truck is here until ${clockLabel(BUS_LEAVES_HOUR)}`
     : phase.kind === "due"
-      ? "The bus comes this morning"
+      ? "The truck comes this morning"
       : phase.daysAway === 1
-        ? "The bus comes tomorrow morning"
-        : `The bus comes in ${phase.daysAway} days`;
+        ? "The truck comes tomorrow morning"
+        : `The truck comes in ${phase.daysAway} days`;
   return (
     <div className={clsx("sa-journal-order", view.full && "is-done")} data-bus={phase.kind}>
-      <span className="sa-journal-order-kicker">Supply bus &middot; the town&rsquo;s order</span>
+      <span className="sa-journal-order-kicker">Town truck &middot; the town&rsquo;s order</span>
       <strong className="sa-journal-order-label">{title}</strong>
       <ul className="sa-journal-order-lines">
         {view.lines.map((line) => {
@@ -149,16 +150,16 @@ function SupplyBusCard({ bus }: { bus: JournalBus }) {
       </ul>
       {here && !view.full && (
         <span className="sa-journal-where">
-          <MapPin size={12} aria-hidden="true" /> Load the truck at the Homestead road; it unloads in Town Square
+          <MapPin size={12} aria-hidden="true" /> {TRUCK_WHERE}
         </span>
       )}
       {view.last && (
         <span className="sa-journal-board-pay">
           {view.last.status === "full"
-            ? `Last bus left full: ${view.last.paid.toLocaleString()} Gold`
+            ? `The last one left full: ${view.last.paid.toLocaleString()} Gold`
             : view.bareShelves
-              ? `Last bus left short, so the shelves are bare. Fill this one.`
-              : "Last bus left short."}
+              ? "The last one left short, so the town's shelves are bare. Fill this one."
+              : "The last one left short."}
         </span>
       )}
     </div>
@@ -360,7 +361,7 @@ export function StackAcresJournalSheet({
               )}
               <div className="sa-objective-links">
                 {!firstDays.state.hidden && (
-                  <details className="sa-starter-checklist">
+                  <details className="sa-starter-checklist" open={firstDaysNext(firstDays.state) !== null}>
                     <summary>First days checklist</summary>
                     <FirstDaysCard state={firstDays.state} nextStep={view.milestoneStep} onReadLetter={firstDays.onReadLetter} onHide={firstDays.onHide} />
                   </details>

@@ -118,7 +118,7 @@ export function useHerdPlace({ active, area, units, dogs, gold, act }: HerdPlace
   let say: string;
   if (inHand?.kind === "new-dog") say = `Tap open grass to set your dog down. It keeps animals within ${GUARD_DOG_RANGE} squares home at night.`;
   else if (inHand?.kind === "dog") say = "Tap open grass to set your dog down.";
-  else if (inHandUnit) say = `Tap open grass to set down your ${noun(inHandUnit)}.${waiting.length > 1 ? ` ${waiting.length} waiting.` : ""}`;
+  else if (inHandUnit) say = `Tap open grass to set down your ${noun(inHandUnit)}. Fence it in, or it may wander off at night.${waiting.length > 1 ? ` ${waiting.length} waiting.` : ""}`;
   else say = dogs.length > 0 ? "Tap an animal or your dog to pick it up and move it." : "Tap an animal to pick it up and move it.";
 
   const cancel = () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cropWaitReason, liveTools, nextSeed, resolveSmartAction, type SmartInput } from "./smart-action";
+import { cropWaitReason, interactWordForTag, liveTools, nextSeed, resolveSmartAction, walksWithoutDigging, type SmartInput } from "./smart-action";
 import type { BeltContext, BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
@@ -51,6 +51,13 @@ describe("resolveSmartAction priority", () => {
   it("a ripe crop is harvested with the hand, ahead of any matching tool", () => {
     const result = plan({ soil: onBed(unit({ state: "ready" })), pinned: "can" });
     expect(result).toMatchObject({ kind: "harvest", tier: 2, tool: "hand", word: "Harvest" });
+  });
+
+  it("a hungry animal with no feed never has its ground dug up instead", () => {
+    const sheep: BeltTarget = { unit: unit({ stock: "pig", state: "hungry" }), tile, bedded: false, fenced: false };
+    for (const pinned of ["hand", "hoe", "fence"] as const) {
+      expect(plan({ soil: sheep, ctx: ctx({ feed: 0 }), pinned })).toMatchObject({ kind: "none", tool: "hand" });
+    }
   });
 
   it("forage beats a tool that fits", () => {
@@ -160,6 +167,29 @@ describe("nextSeed", () => {
   });
 });
 
+
+describe("interactWordForTag", () => {
+  it("fits on the action key, which has room for about seven letters", () => {
+    for (const tag of ["restaurant-plate", "restaurant-seat", "restaurant-prep", "barn", "thicket", "signpost", "inn"]) {
+      expect(interactWordForTag(tag)?.length, tag).toBeLessThanOrEqual(7);
+    }
+  });
+});
+
+describe("walksWithoutDigging", () => {
+  const till = { kind: "till", tx: 1, ty: 1 } as Parameters<typeof walksWithoutDigging>[0];
+
+  it("only walks when bare ground was too far to reach", () => {
+    expect(walksWithoutDigging(till, { walked: true }, "hand")).toBe(true);
+    expect(walksWithoutDigging(till, { walked: false }, "hand")).toBe(false);
+    expect(walksWithoutDigging(till, {}, "hand")).toBe(false);
+  });
+
+  it("still digs there with the hoe chosen, and still waters a bed he walked to", () => {
+    expect(walksWithoutDigging(till, { walked: true }, "hoe")).toBe(false);
+    expect(walksWithoutDigging({ kind: "water", unitId: "u1" } as typeof till, { walked: true }, "hand")).toBe(false);
+  });
+});
 
 describe("cropWaitReason", () => {
   it("says how long a watered crop has left", () => {

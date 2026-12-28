@@ -50,6 +50,7 @@ export interface HerdUnit {
   readonly stock: StackAcresStock;
   readonly mapTx?: number | null;
   readonly mapTy?: number | null;
+  readonly startedAt?: string;
 }
 
 export function isPlaced(unit: HerdUnit): boolean {

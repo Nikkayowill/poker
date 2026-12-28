@@ -19,7 +19,7 @@ export const VINCE: Persona = {
   needs: [
     { say: "Is that wood? Good. A cord of dry wood can save a winter.", when: has("wood") },
     { say: "Meat pie? Venison stew? You know the way to my heart.", when: has("meat_pie", "venison_stew", "pot_pie") },
-    { say: "Station's a mess. Get the grocery fixed and we can start on it.", when: below("safety", 1) },
+    { say: "Station's a mess. Get the Market fixed and we can start on it.", when: below("safety", 1) },
     { say: "The station's running. Smoke alarms are in every shelter bed.", when: stage("safety", 1) },
     "Repairs need wood and stone. Lots of it. Start chopping.",
     "Fix up the shelter right and the whole town follows. Trust me.",

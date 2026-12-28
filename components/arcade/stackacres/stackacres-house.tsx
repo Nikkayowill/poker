@@ -10,7 +10,7 @@ import { ENERGY_MAX } from "@/lib/stackacres/energy";
 import { COOK_STEPS, cookScore } from "@/lib/stackacres/restaurant-cooking";
 import type { DishId } from "@/lib/stackacres/restaurant-menu";
 import { RestaurantCookGame } from "./restaurant-cook-game";
-import { StackAcresKitchen, type KitchenTab, type StackAcresKitchenProps } from "./stackacres-kitchen";
+import { makeNote, StackAcresKitchen, type KitchenTab, type StackAcresKitchenProps } from "./stackacres-kitchen";
 
 type Room = KitchenTab | "trophies";
 const HOUSE_TABS: { id: Room; label: string; icon: LucideIcon }[] = [
@@ -20,7 +20,7 @@ const HOUSE_TABS: { id: Room; label: string; icon: LucideIcon }[] = [
   { id: "trophies", label: "Trophies", icon: Trophy },
 ];
 
-interface StackAcresHouseProps extends Omit<StackAcresKitchenProps, "tab"> {
+interface StackAcresHouseProps extends Omit<StackAcresKitchenProps, "tab" | "note" | "onNote"> {
   angler: Angler;
   onClose: () => void;
 }
@@ -29,7 +29,7 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
   const [tab, setTab] = useState<Room>("cook");
 
   const [lesson, setLesson] = useState<{ dish: DishId; seed: number; stage: number; practice: boolean } | null>(null);
-  const [result, setResult] = useState("");
+  const [note, setNote] = useState<string | null>(null);
   const [scores, setScores] = useState<number[]>([]);
 
   useEffect(() => {
@@ -62,11 +62,11 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
           }
           const quality = Math.round(100 * scores.reduce((sum, value) => sum + value, 0) / scores.length);
           setLesson(null);
-          if (practice) setResult(`Practice complete · ${quality}% quality`);
+          if (practice) setNote(`Practice over. You scored ${quality}%.`);
           else {
-            setResult("Finishing your recipe…");
+            setNote("Finishing your recipe…");
             void kitchen.onMake(dish, 1).then((answer) => {
-              setResult(answer.ok ? `Recipe prepared · ${quality}% quality` : answer.message ?? "Check your ingredients.");
+              setNote(answer.ok ? `${makeNote(dish, 1)}${quality > 0 ? ` You scored ${quality}%.` : ""}` : answer.message ?? "Check your ingredients.");
             });
           }
         }}
@@ -104,7 +104,10 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
               role="tab"
               aria-selected={tab === id}
               className={clsx("sa-store-tab", tab === id && "sa-store-tab-active")}
-              onClick={() => setTab(id)}
+              onClick={() => {
+                setNote(null);
+                setTab(id);
+              }}
             >
               <Icon size={16} aria-hidden="true" />
               <span>{label}</span>
@@ -113,12 +116,11 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
         </div>
 
         <div key={tab} className="sa-store-panel" role="tabpanel">
-          {result && tab === "cook" && <p role="status" className="sa-kitchen-note">{result}</p>}
           {tab === "trophies"
             ? <TrophyRoom angler={angler} inventory={kitchen.inventory} onCook={() => setTab("cook")} />
-            : <StackAcresKitchen tab={tab} {...kitchen} onHandCook={(dish, practice) => {
+            : <StackAcresKitchen tab={tab} note={note} onNote={setNote} {...kitchen} onHandCook={(dish, practice) => {
             setScores([]);
-            setResult("");
+            setNote(null);
             setLesson({ dish, stage: 0, seed: Date.now(), practice });
           }} />}
         </div>

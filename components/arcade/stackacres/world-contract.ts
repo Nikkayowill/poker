@@ -2,9 +2,10 @@ import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
-import type { Arrow, Miss, ShotResult } from "@/lib/stackacres/hunt-shot";
-import type { StalkCue } from "../stackacres-td/hunt-ground";
+import type { Arrow, ShotResult } from "@/lib/stackacres/hunt-shot";
+import type { Miss } from "@/lib/stackacres/hunt-words";
 import type { AimCue } from "../stackacres-td/hunt-aim-scene";
+import type { StalkSound } from "../stackacres-td/hunt-ground";
 import type { HerdMove } from "@/lib/stackacres/herd-settle";
 import type { Coat } from "@/lib/stackacres/bloodlines";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
@@ -74,6 +75,8 @@ export interface UseSquare {
   at: TapPoint;
   stroke: boolean;
   picked?: boolean;
+  /** Set when the tap was well out of reach and he walked to it. */
+  walked?: boolean;
   facing?: Facing;
   row?: boolean;
   world?: SmartWorldTarget | null;
@@ -118,6 +121,7 @@ export interface FishingGaugeRequest {
   readonly hour: number;
   /** Whether the farmer has landed one of these before. If not, the fight doesn't name it. */
   readonly known: boolean;
+  readonly firstFish?: boolean;
   readonly raining: boolean;
   /** The farmer's Fishing level, which lengthens the net a little. */
   readonly fishingLevel?: number;
@@ -126,8 +130,8 @@ export interface FishingGaugeRequest {
   readonly onClosed?: () => void;
 }
 
-/** What a hunt is asking of the player now: the stalk's cues, then the shot's. The shell owns the words. */
-export type HuntCue = StalkCue | AimCue;
+/** What has happened up close: a shot went by, or it is over. */
+export type HuntCue = AimCue;
 
 /**
  * One hunt, played on the open map and then up close, as the shell asks for it.
@@ -148,9 +152,11 @@ export interface HuntRequest {
   readonly onCue?: (cue: HuntCue, miss: Miss | null) => void;
   /** He settled to aim: the map has given way to the shot. */
   readonly onAim?: () => void;
-  readonly onSound?: (sound: "draw" | "loose" | "hit" | "miss") => void;
+  readonly onSound?: (sound: "draw" | "loose" | "hit" | "miss" | StalkSound) => void;
+  /** He lowered the rifle without firing and is back on the stalk. */
+  readonly onBack?: () => void;
   /** The arrows are spent, or one landed. */
-  readonly onShot?: (shot: { stalk: number; arrows: Arrow[]; result: ShotResult }) => void;
+  readonly onShot?: (shot: { stalk: number; young: boolean; antlers: boolean; arrows: Arrow[]; result: ShotResult }) => void;
   /** They got away before an arrow was loosed, or he gave up. */
   readonly onLost?: (why: "gone" | "charged" | "left" | "nowhere") => void;
   /** It is all off the screen. */
@@ -308,6 +314,8 @@ export interface StackAcresWorldProps {
   greenhouseGhost: GreenhouseGhost | null;
   celebrate: { unitId: string } | null;
   onReady: () => void;
+  /** The map or its code never arrived, so there is nothing to show. */
+  onLoadFailed: () => void;
   useKeyLabel: string;
   useKeyWord: string;
   useKeyIcon: SmartIcon | null;
@@ -342,11 +350,12 @@ export interface StackAcresWorldProps {
   onGymTap: (station: GymStationId, at: TapPoint) => void;
   onGiftTo: (npc: NpcId) => void;
   talkSituation: (npc: string) => TalkSituation;
-  onSupplyBusTap: (area: "homestead" | "city") => void;
+  onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;
   onRayLetterTap: () => void;
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
+  onOldCoopTap: (at: TapPoint) => void;
   /** Called on the bite, not on the tap on the dock. */
   onDockTap: (at: TapPoint, cast: CastOut) => void;
   /** The float has landed and nothing has bitten yet: the cue to ask the server what is down there. */

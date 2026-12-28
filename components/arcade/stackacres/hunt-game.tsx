@@ -3,54 +3,39 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
-import { MISS_WORDS, huntScore, type Miss, type ShotResult } from "@/lib/stackacres/hunt-shot";
+import type { ShotResult, Spot } from "@/lib/stackacres/hunt-shot";
+import { SPRITES, SPRITE_SHEET } from "@/lib/stackacres/hunt-sprites";
+import { FOUL_WORDS, MISS_WORDS, PART_WORDS, huntScore, type Miss } from "@/lib/stackacres/hunt-words";
 import type { HuntStarted, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import { QUARRY_CATALOGUE, isBigGame, type HuntingWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
 import { verdictWord } from "@/lib/stackacres/restaurant-cooking";
-import { bowDrawSound, bowLooseSound, goldSound, refusedSound } from "@/lib/audio/stackacres-sfx";
+import { breathSound, bulletSound, goldSound, loadRifleSamples, rifleShotSound, stalkSound } from "@/lib/audio/stackacres-sfx";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { HuntCue, StackAcresWorldApi } from "./world-contract";
 
 /**
- * A hunt, from the first track to the verdict: the words and the score over what
- * the map plays (lib/stackacres/hunt-band.ts, lib/stackacres/hunt-shot.ts).
+ * A hunt, from the first track to the verdict (lib/stackacres/hunt-band.ts,
+ * lib/stackacres/hunt-shot.ts).
  *
- * It teaches the way the kitchen does, one line at a time by what is happening,
- * and it scores in the kitchen's own words. The stalk and the arrow each get a
- * percentage, so a miss says which half to work on. The verdict shows at once
- * from the same rules the server replays; what goes in the pack waits for the
- * server's answer.
+ * Nothing talks over it. The animals say what they are doing by how they stand,
+ * and the scope says where the bullet went. The stalk and the shot each get a
+ * percentage at the end, so a miss says which half to work on. The verdict is
+ * worked out from the same rules the server replays; what goes in the pack
+ * waits for the server's answer.
  */
-
-const CUES: Readonly<Record<HuntCue, string>> = {
-  trail: "Follow the tracks.",
-  closer: "Heads are down. Creep closer.",
-  still: "One's looking. Stand still.",
-  wind: "They've caught your scent. Circle round, out of the wind.",
-  draw: "Close enough. Tap it to take aim.",
-  off: "They're off! See where they go.",
-  charge: "Look out!",
-  again: "They've settled again. Take it slower.",
-  ready: "Steady now.",
-  hold: "Hold to draw. Drag to aim behind its shoulder.",
-  steady: "Drawing.",
-  loose: "Let go. Mind the wind, and lead it if it walks.",
-  tired: "Your arms are going. Let go or ease off.",
-  second: "It's listening. One more arrow.",
-  over: "",
-};
 
 const LOST = {
   gone: "They got away. Nothing was hurt.",
-  charged: "It ran you off! Give a boar more room.",
+  charged: "It ran you off! Give it more room.",
   left: "You let them be.",
   nowhere: "No fresh tracks here. Try another part of the woods.",
 } as const;
 
 const VERDICT_MS = 3_400;
-/** The arrow going home, before the score covers it. */
-const LAND_MS = 700;
+/** How long the clearing is left to be looked at before the score covers it. */
+const HIT_VERDICT_MS = 3_000;
+const MISS_VERDICT_MS = 1_900;
 
 interface Verdict {
   readonly key: number;
@@ -75,7 +60,7 @@ interface HuntGame {
   readonly active: boolean;
   /** The server found a trail: play it. */
   readonly begin: (started: HuntStarted) => void;
-  /** The server settled the arrows. */
+  /** The server settled the shots. */
   readonly settle: (shot: ShotOutcome) => void;
   /** The shot on its own, for nothing. */
   readonly practice: () => void;
@@ -84,7 +69,8 @@ interface HuntGame {
 
 export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGameProps): HuntGame {
   const [stage, setStage] = useState<"none" | "stalk" | "shot">("none");
-  const [line, setLine] = useState("");
+  /** Read out, not shown: the scope draws it. */
+  const [heard, setHeard] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [practising, setPractising] = useState(false);
   const count = useRef(0);
@@ -100,41 +86,42 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
   const play = (hunt: { species: QuarrySpecies; weapon: HuntingWeapon; level: number; seed: number; assist: boolean; attemptId: string | null }) => {
     const { attemptId, ...rest } = hunt;
     const free = attemptId === null;
+    let fired = false;
     setVerdict(null);
     setPractising(free);
     setStage("stalk");
-    setLine(CUES.trail);
+    setHeard("");
+    loadRifleSamples();
     world.current?.startHunt({
       ...rest,
       practice: free,
-      onCue: (cue: HuntCue, miss: Miss | null) => {
-        if (cue === "over") setLine("");
-        else setLine(miss ? `${MISS_WORDS[miss]} ${CUES.second}` : CUES[cue]);
-      },
+      onCue: (_cue: HuntCue, miss: Miss | null) => setHeard(miss ? MISS_WORDS[miss] : ""),
       onAim: () => setStage("shot"),
+      onBack: () => setStage("stalk"),
       onSound: (sound) => {
-        if (sound === "draw") bowDrawSound();
-        else if (sound === "loose") bowLooseSound();
-        else if (sound === "miss") refusedSound();
+        if (sound === "draw") breathSound();
+        else if (sound === "loose") rifleShotSound();
+        else if (sound === "hit" || sound === "miss") bulletSound(sound === "hit");
+        else stalkSound(sound);
       },
-      onShot: ({ stalk, arrows, result }) => {
-        // Told only once the arrow has been seen to land.
+      onShot: ({ stalk, young, antlers, arrows, result }) => {
+        fired = true;
+        // Told only once it has been seen.
         window.setTimeout(() => {
           count.current += 1;
           setVerdict({ key: count.current, practice: free, species: hunt.species, stalk, result, haul: haul.current });
-          if (result.zone !== "miss") goldSound();
-        }, LAND_MS);
+          if (result.zone !== "miss" && !result.foul) goldSound();
+        }, result.zone === "miss" || result.zone === "bad" ? MISS_VERDICT_MS : HIT_VERDICT_MS);
         haul.current = null;
-        if (attemptId !== null) void act({ action: "take-shot", attemptId, stalk, arrows });
+        if (attemptId !== null) void act({ action: "take-shot", attemptId, stalk, young, antlers, arrows });
       },
       onLost: (why) => {
-        if (free) return;
+        if (free || fired) return;
         void act({ action: "abandon-hunt" });
         toast(LOST[why]);
       },
       onClosed: () => {
         setStage("none");
-        setLine("");
       },
     });
   };
@@ -142,7 +129,8 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
   const practice = () =>
     play({ species: "deer", weapon, level, assist, seed: Math.floor(Math.random() * 2 ** 31), attemptId: null });
 
-  const landed = verdict !== null && verdict.result.zone !== "miss";
+  const foul = verdict?.result.foul ?? null;
+  const landed = verdict !== null && verdict.result.zone !== "miss" && foul === null;
   const score = verdict ? (verdict.practice ? verdict.result.score : huntScore(verdict.stalk, verdict.result.score)) : 0;
 
   return {
@@ -151,7 +139,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
     settle: (shot) => {
       let text = shot.spooked ?? null;
       if (shot.harvest) {
-        const parts = [machineItemLabel(shot.harvest.item, shot.harvest.quantity)];
+        const parts = shot.harvest.quantity > 0 ? [machineItemLabel(shot.harvest.item, shot.harvest.quantity)] : [];
         if (shot.harvest.pelts > 0) parts.push(machineItemLabel("pelt", shot.harvest.pelts));
         text = `${parts.join(" and ")}. +${shot.xp} Hunting`;
       }
@@ -163,7 +151,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
       <>
         {stage !== "none" && (
           <div className={clsx("sa-hunt-bar", stage === "shot" && "is-shot")}>
-            {line && <p key={line} role="status">{line}</p>}
+            <p className="sr-only" role="status">{heard}</p>
             {!verdict && (
               <button type="button" className="sa-hunt-leave" onClick={() => world.current?.endHunt()}>
                 {practising ? "Done" : "Leave"}
@@ -173,16 +161,24 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
         )}
         {verdict && (
           <section key={verdict.key} className={clsx("sa-hunt-verdict", landed ? "is-landed" : "is-missed")} role="status" aria-label="How the hunt went">
-            <h2>{landed ? `${verdictWord(score / 100)}: ${score}%` : "It got away"}</h2>
-            {!verdict.practice && <Bar name="Stalk" value={verdict.stalk} />}
-            <Bar name="Shot" value={verdict.result.score} />
+            <h2>{landed ? `${verdictWord(score / 100)}: ${score}%` : foul ? "A bad shot" : "It got away"}</h2>
+            {verdict.result.spot && verdict.result.part && (
+              // A wounded one's line below already names the part.
+              <Report spot={verdict.result.spot} words={foul === "wounded" && !verdict.practice ? null : PART_WORDS[verdict.result.part]} />
+            )}
+            {!verdict.practice && !foul && <Bar name="Stalk" value={verdict.stalk} />}
+            {!foul && <Bar name="Shot" value={verdict.result.score} />}
             <p>
               {verdict.practice
-                ? landed
+                ? foul
+                  ? FOUL_WORDS[foul]
+                  : landed
                   ? verdict.result.zone === "prime" ? "Right in the heart." : "A clean shot."
                   : verdict.result.miss ? MISS_WORDS[verdict.result.miss] : ""
                 : verdict.haul ??
-                  (landed
+                  (foul
+                    ? FOUL_WORDS[foul]
+                    : landed
                     ? `${QUARRY_CATALOGUE[verdict.species].label}${verdict.result.zone === "prime" && isBigGame(verdict.species) ? ", prime cut" : ""}.`
                     : verdict.result.miss ? MISS_WORDS[verdict.result.miss] : "")}
             </p>
@@ -197,6 +193,32 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
       </>
     ),
   };
+}
+
+/** The animal as it stood, and where the bullet went in. */
+function Report({ spot, words }: { spot: Spot; words: string | null }) {
+  const sprite = SPRITES[spot.kind];
+  const frame = sprite.frames[spot.frame];
+  if (!frame) return null;
+  // Big animals at their own size, small ones brought up to be seen.
+  const scale = Math.max(1, Math.min(3, Math.floor(130 / sprite.w)));
+  return (
+    <figure className="sa-hunt-report">
+      <div
+        aria-hidden="true"
+        style={{
+          width: sprite.w * scale,
+          height: sprite.h * scale,
+          backgroundImage: `url(${SPRITE_SHEET.url})`,
+          backgroundSize: `${SPRITE_SHEET.width * scale}px ${SPRITE_SHEET.height * scale}px`,
+          backgroundPosition: `${-frame.x * scale}px ${-frame.y * scale}px`,
+        }}
+      >
+        <i style={{ left: (spot.x + sprite.w / 2) * scale, top: (sprite.h - 1 - spot.y) * scale }} />
+      </div>
+      {words && <figcaption>{words}</figcaption>}
+    </figure>
+  );
 }
 
 function Bar({ name, value }: { name: string; value: number }) {

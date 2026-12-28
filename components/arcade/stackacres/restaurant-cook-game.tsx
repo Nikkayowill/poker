@@ -44,7 +44,7 @@ function instructions(dish: DishId, step: CookStep) {
     : "Chop when each ingredient reaches the blade.";
   if (step === "plate") return "Watch each part light up, then repeat the order.";
   const move = MOVES[style];
-  return `Hold ${move.power} in the green. ${move.name} when lit (F).`;
+  return <>Hold {move.power} in the green. {move.name} when lit<span className="sa-cook-key-hint"> (F)</span>.</>;
 }
 
 function DishArt({ dish }: { dish: DishId }) {

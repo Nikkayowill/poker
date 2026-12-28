@@ -58,7 +58,7 @@ export function StackAcresFriendshipDialogue({
   const firstRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    const timer = window.setTimeout(() => firstRef.current?.focus(), 0);
+    const timer = window.setTimeout(() => firstRef.current?.focus({ preventScroll: true }), 0);
     return () => window.clearTimeout(timer);
   }, []);
 

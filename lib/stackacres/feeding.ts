@@ -1,6 +1,6 @@
 /** Where one animal's serving comes from. */
 
-import { STACKACRES_MARKET_ANIMALS, isMarketLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_CATALOGUE, STACKACRES_MARKET_ANIMALS, isMarketLivestock, type StackAcresStock } from "./catalogue";
 import type { StackAcresInventory } from "./inventory";
 
 export const HEN_FEED_ORDER = ["spinach", "wheat", "lettuce", "cabbage"] as const;
@@ -13,6 +13,17 @@ const STEER_FEED_ORDER = ["cattle_feed"] as const;
 
 export function requiresBedding(stock: StackAcresStock): boolean {
   return stock === "pig" || stock === "cattle";
+}
+
+export const STRAW_SHORT = "Straw goes with the feed, and you have none. Harvest Wheat to get some.";
+
+/** How often it eats and what, for the shop to say before anyone pays. */
+export function mealsLine(stock: StackAcresStock, straw: number): string | null {
+  const { hungerMs } = STACKACRES_CATALOGUE[stock];
+  if (hungerMs === null) return null;
+  const minutes = hungerMs / 60_000;
+  const often = `Eats 1 feed${requiresBedding(stock) ? " and 1 Straw" : ""} every ${minutes < 60 ? `${minutes} minutes` : `${minutes / 60} hours`}, and stops while it's hungry.`;
+  return requiresBedding(stock) && straw < 1 ? `${often} Harvest Wheat to get Straw.` : often;
 }
 
 type HenFeedItem = (typeof HEN_FEED_ORDER)[number];

@@ -3,8 +3,7 @@
 import { hashString, mulberry32 } from "@/lib/seeded-random";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
-import { findPath, type Grid, type Point } from "./movement";
-
+import { findPath, tileKey, type Grid, type Point } from "./movement";
 
 export type Dir = "down" | "up" | "left" | "right";
 
@@ -369,4 +368,97 @@ export function areaMapOf(spec: AreaSpecForRoutines): AreaMap {
   const blocked = new Set<string>(spec.blocked.map(([tx, ty]) => `${tx},${ty}`));
   for (const prop of spec.props) for (const [tx, ty] of prop.blocks ?? []) blocked.add(`${tx},${ty}`);
   return { grid: { width: spec.width, height: spec.height, tile: spec.tile, blocked }, exits: spec.exits };
+}
+
+const ELBOW_ROOM = 14;
+const SIDESTEP = 16;
+const SIDESTEPS = 5;
+
+/** Steps to the side of someone facing `facing` first, nearest first, then the rows in front of and behind them. */
+function sidesteps(facing: Dir, chore: Chore): Point[] {
+  const across = facing === "up" || facing === "down";
+  const steps: { side: number; row: number }[] = [];
+  for (let row = -SIDESTEPS; row <= SIDESTEPS; row++) {
+    for (let side = -SIDESTEPS; side <= SIDESTEPS; side++) if (chore !== "fish" || row === 0) steps.push({ side, row });
+  }
+  steps.sort((a, b) => Math.abs(a.side) + 1.5 * Math.abs(a.row) - Math.abs(b.side) - 1.5 * Math.abs(b.row));
+  return steps.map(({ side, row }) => (across ? { x: side * SIDESTEP, y: row * SIDESTEP } : { x: row * SIDESTEP, y: side * SIDESTEP }));
+}
+
+interface Hours {
+  from: number;
+  to: number;
+}
+
+/** When someone may be at each of their stations, on any kind of day. A step starts up to 20 minutes either side. */
+function stationHours(routine: Routine): Map<string, Hours[]> {
+  const hours = new Map<string, Hours[]>();
+  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps)];
+  for (const day of days) {
+    const steps = [...(day ?? [])].sort((a, b) => a.hour - b.hour);
+    steps.forEach((step, i) => {
+      const from = step.hour - 1 / 3;
+      const to = (steps[i + 1]?.hour ?? 24) + 1 / 3;
+      for (const name of [step.station, ...(step.or ?? [])]) hours.set(name, [...(hours.get(name) ?? []), { from, to }]);
+      if (i === steps.length - 1) hours.get(step.station)!.push({ from: 0, to: steps[0].hour + 1 / 3 });
+    });
+  }
+  return hours;
+}
+
+/** The tiles a few steps' walk from `from`, so nobody is moved to the far side of a wall. */
+function strolls(grid: Grid, from: Point): Set<string> {
+  const start: [number, number] = [Math.floor(from.x / grid.tile), Math.floor(from.y / grid.tile)];
+  const seen = new Set([tileKey(...start)]);
+  let edge = [start];
+  for (let step = 0; step < SIDESTEPS * 2; step++) {
+    const next: [number, number][] = [];
+    for (const [x, y] of edge) {
+      for (const [tx, ty] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]] as [number, number][]) {
+        const key = tileKey(tx, ty);
+        if (tx < 0 || ty < 0 || tx >= grid.width || ty >= grid.height || seen.has(key) || grid.blocked.has(key)) continue;
+        seen.add(key);
+        next.push([tx, ty]);
+      }
+    }
+    edge = next;
+  }
+  return seen;
+}
+
+/**
+ * Everyone's own copy of the stations. Several people use the same bench or shop front, and without this they stand
+ * inside one another. Whoever comes first in `routines` keeps the spot, and the rest stand beside it.
+ */
+export function ownStations(routines: Record<string, Routine>, stations: Record<string, Station>, areas: Record<string, AreaMap>): Map<string, Record<string, Station>> {
+  const taken: { who: string; area: string; x: number; y: number; hours: Hours[] }[] = [];
+  const own = new Map<string, Record<string, Station>>();
+  for (const [who, routine] of Object.entries(routines)) {
+    const mine: Record<string, Station> = {};
+    for (const [name, hours] of stationHours(routine)) {
+      const station = stations[name];
+      const grid = areas[station?.area]?.grid;
+      if (!station || !grid) continue;
+      const others = taken.filter((t) => t.who !== who && t.area === station.area && t.hours.some((a) => hours.some((b) => a.from < b.to && b.from < a.to)));
+      const free = (p: Point) => others.every((t) => Math.hypot(t.x - p.x, t.y - p.y) >= ELBOW_ROOM);
+      const spots = station.spots.map((spot) => {
+        if (spot.indoors) return spot;
+        let at = spot;
+        if (!free(spot)) {
+          const near = strolls(grid, spot);
+          for (const step of sidesteps(spot.facing, spot.chore)) {
+            const beside = { x: spot.x + step.x, y: spot.y + step.y };
+            if (!free(beside) || !near.has(tileKey(Math.floor(beside.x / grid.tile), Math.floor(beside.y / grid.tile)))) continue;
+            at = { ...spot, ...beside, ...(spot.chore === "sit" ? { chore: "idle", seat: undefined } : {}) };
+            break;
+          }
+        }
+        taken.push({ who, area: station.area, x: at.x, y: at.y, hours });
+        return at;
+      });
+      mine[name] = { area: station.area, spots };
+    }
+    own.set(who, mine);
+  }
+  return own;
 }

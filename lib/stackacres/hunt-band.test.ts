@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/seeded-random";
 import {
-  BOW_REACH, LOOK_AT, drawable, huntingPace, newBand, noticing, showing, stalkScore, stepBand, tracksAlong,
+  LOOK_AT, RIFLE_REACH, SIGHT_REACH, huntingPace, inSight, newBand, noticing, showing, stalkScore, stepBand, tracksAlong,
   type Band, type BandEvent, type BandPoint, type BandSurroundings,
 } from "./hunt-band";
-import type { QuarrySpecies } from "./hunting";
+import { QUARRY_SPECIES, type QuarrySpecies } from "./hunting";
 
 const straight = (from: BandPoint, to: BandPoint) => [{ ...to }];
 
@@ -16,7 +16,7 @@ function scene(over: Partial<BandSurroundings> = {}): { -readonly [K in keyof Ba
   return { now: 0, farmer: { x: 900, y: 900 }, speed: 0, night: false, raining: false, open: () => true, hidden: () => false, route: straight, ...over };
 }
 
-/** Walks a hunter at them until he can draw or they run. `careful` freezes when a head is up. */
+/** Walks a hunter at them until he is in close or they run. `careful` freezes when a head is up. */
 function stalk(species: QuarrySpecies, seed: number, careful: boolean): "drew" | "fled" {
   const random = mulberry32(seed * 7919);
   const b = band(species, seed);
@@ -32,8 +32,7 @@ function stalk(species: QuarrySpecies, seed: number, careful: boolean): "drew" |
     around.speed = pace;
     around.farmer = { x: around.farmer.x - (around.farmer.x / d) * pace * 0.033, y: around.farmer.y - (around.farmer.y / d) * pace * 0.033 };
     if (stepBand(b, around, 33, random).some((e) => e === "fled" || e === "charge")) return "fled";
-    const a = drawable(b, around.farmer, "bow", () => false);
-    if (a) return "drew";
+    if (b.animals.some((a) => !a.young && Math.hypot(a.x - around.farmer.x, a.y - around.farmer.y) <= RIFLE_REACH.bow)) return "drew";
   }
   return "fled";
 }
@@ -79,7 +78,7 @@ describe("what they notice", () => {
 });
 
 describe("the stalk", () => {
-  it.each(["deer", "rabbit", "boar"] as const)("rewards reading a %s band over walking at it", (species) => {
+  it.each(QUARRY_SPECIES)("rewards reading a %s band over walking at it", (species) => {
     const runs = Array.from({ length: 40 }, (_, i) => i + 1);
     const careful = runs.filter((seed) => stalk(species, seed, true) === "drew").length;
     const careless = runs.filter((seed) => stalk(species, seed, false) === "drew").length;
@@ -132,16 +131,16 @@ describe("the stalk", () => {
 });
 
 describe("settling to shoot", () => {
-  it("never offers a young one, or one behind a tree, or one out of reach", () => {
+  it("puts the rifle on the nearest he can see, young or grown", () => {
     const b = band("deer");
     const young = b.animals.find((a) => a.young)!;
-    for (const a of b.animals) if (a !== young) Object.assign(a, { x: 900, y: 900 });
-    expect(drawable(b, { x: young.x + 20, y: young.y }, "bow", () => false)).toBeNull();
-    Object.assign(b.animals[0], { x: 0, y: 0 });
-    expect(drawable(b, { x: BOW_REACH.bow - 4, y: 0 }, "bow", () => false)).toBe(b.animals[0]);
-    expect(drawable(b, { x: BOW_REACH.bow - 4, y: 0 }, "bow", () => true)).toBeNull();
-    expect(drawable(b, { x: BOW_REACH.bow + 4, y: 0 }, "bow", () => false)).toBeNull();
-    expect(drawable(b, { x: BOW_REACH.bow + 4, y: 0 }, "longbow", () => false)).toBe(b.animals[0]);
+    for (const a of b.animals) Object.assign(a, { x: 900, y: 900 });
+    Object.assign(young, { x: 0, y: 0 });
+    Object.assign(b.animals[0], { x: -60, y: 0 });
+    expect(inSight(b, { x: 40, y: 0 }, () => false)).toBe(young);
+    expect(inSight(b, { x: -90, y: 0 }, () => false)).toBe(b.animals[0]);
+    expect(inSight(b, { x: 40, y: 0 }, () => true)).toBeNull();
+    expect(inSight(b, { x: SIGHT_REACH + 4, y: 0 }, () => false)).toBeNull();
   });
 
   it("scores a near, unnoticed approach over a far, noisy one", () => {

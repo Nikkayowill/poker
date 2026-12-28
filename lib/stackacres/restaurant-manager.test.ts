@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { managerGreeting, managerNeedsLine, managerShiftOffer } from "./restaurant-manager";
+import { managerFixLabel, managerGreeting, managerShiftOffer } from "./restaurant-manager";
 
 const ready = {
-  hour: 12,
   status: { title: "Lunch", fix: null },
   staffCount: 1,
   hasOpenOrders: false,
@@ -17,13 +16,20 @@ describe("restaurant manager dialogue", () => {
 
   it("explains a blocked room instead of approving work", () => {
     const context = { ...ready, status: { title: "Closed", fix: "Put out a prep board to open." } };
-    expect(managerGreeting(context)).toContain("put out a prep board");
+    expect(managerGreeting(context)).toContain("We can't open yet. Put out a prep board to open.");
     expect(managerShiftOffer(context)).toBe("Not yet. Put out a prep board to open.");
-    expect(managerNeedsLine(context)).toBe("Put out a prep board to open.");
   });
 
-  it("gives a new kitchen a human-sized first job", () => {
-    expect(managerNeedsLine({ ...ready, staffCount: 0 })).toContain("cover the kitchen");
+  it("offers the owner the screen that fixes a blocked room, and work once it can open", () => {
+    const empty = { ...ready, status: { title: "Lunch", fix: "The fridge can't make anything on the lunch menu.", where: "fridge" as const } };
+    expect(managerFixLabel(empty)).toBe("Stock the fridge");
+    expect(managerFixLabel(ready)).toBeNull();
+    const noCook = { ...ready, status: { title: "Lunch", fix: "There's no cook. Work the kitchen yourself or hire one.", where: "hiring" as const } };
+    expect(managerFixLabel(noCook)).toBeNull();
+    expect(managerFixLabel({ ...empty, employeeShift: true })).toBeNull();
+  });
+
+  it("points a new shift at the prep board", () => {
     expect(managerShiftOffer(ready)).toContain("prep board");
   });
 

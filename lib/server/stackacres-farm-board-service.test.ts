@@ -2,7 +2,7 @@ import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { FARM_BOARD_POOL, farmBoardEntry, type FarmBoardFacts } from "@/lib/stackacres/farm-board";
 import type { StoryEvent } from "@/lib/stackacres/story/events";
-import { ensureProfile } from "./profile-store";
+import { creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 import { __resetStackAcresFarmBoardMemory, readStackAcresFarmBoard } from "./stackacres-farm-board-store";
 import {
   claimFarmBoardReward,
@@ -66,6 +66,12 @@ describe("the Daily Farm Board's periods", () => {
   it("puts a Sunday in the week that started the Monday before it", () => {
     expect(farmBoardPeriods(new Date("2026-10-04T12:00:00.000Z"))[1].start).toBe("2026-09-28");
   });
+});
+
+it("pays each kind of job its own amount, which the ledger counts them by", () => {
+  const amounts = new Map(FARM_BOARD_POOL.map((entry) => [entry.slot, entry.goldReward]));
+  expect(new Set(amounts.values()).size).toBe(amounts.size);
+  for (const entry of FARM_BOARD_POOL) expect(entry.goldReward).toBe(amounts.get(entry.slot));
 });
 
 describe("drawing a board for a farm", () => {
@@ -258,6 +264,16 @@ describe("claiming a reward", () => {
     ]);
     expect(both.filter((claim) => claim.ok)).toHaveLength(1);
     expect(await gold(token)).toBe(before + easy.goldReward);
+  });
+
+  it("stops paying a line once every farm a player can keep has been paid for it, however many they start", async () => {
+    const { profileId, token, easy } = await finishedEasyLine();
+    for (const farm of ["first", "second", "deleted and started again"]) {
+      await creditGoldByProfileLedgered(profileId, easy.goldReward, farm, "stackacres_farm_board");
+    }
+    const before = await gold(token);
+    expect(await claimFarmBoardReward(profileId, easy.code, MONDAY)).toEqual({ ok: false, reason: "paid-out" });
+    expect(await gold(token)).toBe(before);
   });
 
   it("refuses an unfinished line without paying", async () => {

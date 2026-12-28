@@ -110,7 +110,7 @@ describe("evaluating a shelf row", () => {
     );
     expect(state.isUnlocked).toBe(false);
     expect(state.lockHint).toBe(
-      "Requires 3 farm milestones (1 done) — next: Fill an order for the town",
+      "Requires 3 farm milestones (1 done). Next: Fill an order for the town",
     );
   });
 
@@ -133,7 +133,7 @@ describe("evaluating a shelf row", () => {
   it("words the server's refusal off the same hint the shelf shows", () => {
     const state = evaluateStackAcresShopLock({ requiredQuestFlag: "cleared_wallow" }, NEW_FARM);
     expect(stackacresShopLockRefusal("Bulk Shipment", state)).toBe(
-      "Ray won't sell you a Bulk Shipment yet. Requires: Buy a Sheep Pen.",
+      "Ray won't sell you a Bulk Shipment yet. Requires: Buy a Sheep.",
     );
   });
 });

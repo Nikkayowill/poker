@@ -38,7 +38,7 @@ test("Ray refuses a locked row over HTTP, not just in the browser", async ({ bro
     });
     expect(bulk.status()).toBe(409);
     expect((await bulk.json()) as { error?: string }).toMatchObject({
-      error: "Ray won't sell you a Bulk Shipment yet. Requires: Buy a Sheep Pen.",
+      error: "Ray won't sell you a Bulk Shipment yet. Requires: Buy a Sheep.",
     });
 
     const rung = await api.post("/api/stackacres/actions", { data: { action: "upgrade-tool" } });
@@ -99,7 +99,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     const bulk = sheet.locator(".sa-stock-card", { hasText: "Bulk Shipment" });
     await expect(bulk).toBeVisible();
     await expect(bulk).toHaveClass(/is-locked/);
-    await expect(bulk.getByText("Requires: Buy a Sheep Pen")).toBeVisible();
+    await expect(bulk.getByText("Requires: Buy a Sheep")).toBeVisible();
     await expect(bulk.locator(".sa-store-cost").first()).toHaveText("280");
     await expect(bulk.getByRole("button", { name: "Locked" })).toBeDisabled();
 
@@ -111,7 +111,7 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     const rung = sheet.locator(".sa-stock-card", { hasText: "Iron Shovel" });
     await expect(rung).toHaveClass(/is-locked/);
     await expect(rung.getByText(/Requires 1 farm milestone \(0 done\)/)).toBeVisible();
-    await expect(rung.getByText(/next: Break ground in the Crop Fields/)).toBeVisible();
+    await expect(rung.getByText(/Next: Break ground in the Crop Fields/)).toBeVisible();
     await expect(rung.getByRole("button", { name: "Locked" })).toBeDisabled();
   } finally {
     await farmerContext.close();

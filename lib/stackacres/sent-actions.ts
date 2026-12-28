@@ -1,0 +1,23 @@
+/** The server forgets a key after ten minutes. Past this, sending it again could count as a new action. */
+export const RESEND_WITHIN_MS = 8 * 60_000;
+
+export interface SentAction<T> {
+  readonly body: T;
+  readonly key: string;
+  /** When it first went out, by this device's clock. */
+  readonly at: number;
+}
+
+export function canResend(sent: SentAction<unknown>, now: number): boolean {
+  const age = now - sent.at;
+  return age >= 0 && age < RESEND_WITHIN_MS;
+}
+
+/**
+ * What this press goes out as. The same ask whose answer never came goes again under its first key, so it lands
+ * once. A different amount or place, or one too old to send again, is a new action.
+ */
+export function actionToSend<T>(held: SentAction<T> | undefined, body: T, newKey: () => string, now: number): SentAction<T> {
+  if (held && canResend(held, now) && JSON.stringify(held.body) === JSON.stringify(body)) return held;
+  return { body, key: newKey(), at: now };
+}

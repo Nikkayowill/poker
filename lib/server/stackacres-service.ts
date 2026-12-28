@@ -25,6 +25,7 @@ import {
   type StackAcresCrop,
   type StackAcresLivestock,
   type StackAcresStock,
+  stackacresStockNoun,
 } from "@/lib/stackacres/catalogue";
 import {
   effectiveStackAcresCycle,
@@ -142,15 +143,15 @@ import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys, farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
-  COOP_BELT_FENCE_HINT,
   FENCE_FULL,
   FENCE_NEEDS_WOOD,
   FENCE_NOT_HERE,
   fenceKey,
   isFenceableMapTile,
   type FencePiece,
+  henHomeMissing,
 } from "@/lib/stackacres/fences";
-import { HERD_AWAY_MESSAGES, herdAway, type HerdAway } from "@/lib/stackacres/herd-risk";
+import { herdAway, herdAwayLine, type HerdAway } from "@/lib/stackacres/herd-risk";
 import {
   DOG_PLACEMENT_MESSAGES,
   GUARD_DOG_CAP,
@@ -222,12 +223,10 @@ import {
   stackAcresFenceFromBatchRow,
 } from "./stackacres-fence-store";
 import {
-  COOP_FENCE_HINT,
   EMPIRE_BUILDINGS,
   PLACEMENT_MESSAGES,
   placementProblemForArea,
   isEmpireBuildingKind,
-  hasFencedCoop,
   isPlaced,
   layoutFingerprint,
   type EmpireBuilding,
@@ -271,6 +270,8 @@ import { COOK_MIN_MS, MAX_PRESSES, cookScore } from "@/lib/stackacres/restaurant
 import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, orderWage, SERVICE, YOU, advanceTicket, guestSpot, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
 import {
   LOUNGE_FULL_OF_ENERGY,
+  LOUNGE_LAST_ORDERS,
+  LOUNGE_SNACKS_A_DAY,
   LOUNGE_PRICE,
   LOUNGE_SNACKS,
   freshLoungeTill,
@@ -510,6 +511,7 @@ import {
   creditGoldByProfileLedgered,
   ensureProfile,
   spendConfirmedGoldByProfile,
+  goldMovesSince,
   spendGoldByProfileLedgered,
   FARM_SAVE_GONE,
 } from "./profile-store";
@@ -600,7 +602,7 @@ import {
 } from "@/lib/stackacres/hired-hand";
 import { isActiveStock } from "@/lib/stackacres/scope";
 import { isUnbuiltCutter } from "@/lib/stackacres/unbuilt";
-import { feedingToast, requiresBedding, servingBonus, servingOrder, type ServingSource } from "@/lib/stackacres/feeding";
+import { STRAW_SHORT, feedingToast, requiresBedding, servingBonus, servingOrder, type ServingSource } from "@/lib/stackacres/feeding";
 import { planSiloFeeding, siloFeedsLeft, siloFeedsUsed } from "@/lib/stackacres/feed-silo";
 import { isSeedUnlocked, seedLockedMessage } from "@/lib/stackacres/seed-unlocks";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
@@ -612,8 +614,10 @@ import {
   huntingXp,
   isBigGame,
   rollTrail,
+  type ShotQuality,
 } from "@/lib/stackacres/hunting";
-import { MISS_WORDS, arrowsProblem, resolveArrows, type Arrow, type ShotParams } from "@/lib/stackacres/hunt-shot";
+import { HUNT_MIN_STALK_MS, arrowsProblem, resolveArrows, type Arrow, type ShotParams } from "@/lib/stackacres/hunt-shot";
+import { FOUL_WORDS, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
 import {
   HUNTING_TAG_PRICE,
   HUNTING_TAGS_PER_WEEK,
@@ -2074,16 +2078,15 @@ export async function expandStackAcresCapacity(
     throw new StackAcresRequestError("Crops have no capacity to expand -- there is no ceiling to raise.", 400);
   }
   const stock: StackAcresLivestock = stockInput;
-  const def = STACKACRES_CATALOGUE[stock];
   const profile = await ensureProfile(token);
 
   const land = await readLand(profile.id);
-  requireOpenStockSector(land.sectors, stock, `${def.label}s`);
+  requireOpenStockSector(land.sectors, stock, stackacresStockNoun(stock, 2));
 
   const capacity = await readStackAcresCapacity(profile.id);
   const extraSlots = capacity[stock] ?? 0;
   if (extraSlots >= STACKACRES_MAX_EXTRA_CAP) {
-    throw await refusal(profile.id, now, `Every ${def.label} slot is already expanded.`);
+    throw await refusal(profile.id, now, `You already have all the ${stackacresStockNoun(stock, 1)} room there is.`);
   }
 
   const price = stackacresCapacityPrice(stock);
@@ -2092,17 +2095,17 @@ export async function expandStackAcresCapacity(
     stackacresCapacityMaterials(stock),
     now,
     (material) =>
-      `Another ${def.label} slot needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
+      `Room for another ${stackacresStockNoun(stock, 1)} needs ${material.quantity.toLocaleString()} ${machineItemNoun(material.item, material.quantity)}.`,
   );
 
   await payForChange(profile.id, now, {
     gold: price,
     reason: "stackacres_capacity",
-    short: `Expanding ${def.label} capacity costs ${price.toLocaleString()} Gold.`,
+    short: `Room for another ${stackacresStockNoun(stock, 1)} costs ${price.toLocaleString()} Gold.`,
     change: async () => {
       // Another tab reached the cap first.
       if ((await adjustStackAcresCapacity(profile.id, stock, 1)) === null) {
-        throw new StackAcresRequestError(`Every ${def.label} slot is already expanded.`, 409);
+        throw new StackAcresRequestError(`You already have all the ${stackacresStockNoun(stock, 1)} room there is.`, 409);
       }
     },
     landed: async () => ((await readStackAcresCapacity(profile.id))[stock] ?? 0) > extraSlots,
@@ -2490,7 +2493,7 @@ export async function buyStackAcresStock(
   }
 
   const land = await readLand(profile.id);
-  requireOpenStockSector(land.sectors, stock, `${def.label}s`);
+  requireOpenStockSector(land.sectors, stock, stackacresStockNoun(stock, 2));
 
   const [occupied, cap] = await Promise.all([
     countOccupiedStackAcresUnits(profile.id, stock),
@@ -2500,7 +2503,7 @@ export async function buyStackAcresStock(
     throw await refusal(
       profile.id,
       now,
-      `You already have ${cap} ${def.label}${cap === 1 ? "" : "s"} going. Retire or clear one first, or expand capacity.`,
+      `You already have ${cap} ${stackacresStockNoun(stock, cap)}. Let one go first, or make more room.`,
     );
   }
 
@@ -2548,7 +2551,7 @@ export async function buyStackAcresStock(
   await payForChange(profile.id, now, {
     gold: price,
     reason: "stackacres_stock",
-    short: `A ${def.label} costs ${price.toLocaleString()} Gold.`,
+    short: `A ${stackacresStockNoun(stock, 1)} costs ${price.toLocaleString()} Gold.`,
     change: plant,
     landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
   });
@@ -2581,7 +2584,7 @@ export async function stockStackAcres(
   const exactTile = input.exactTile === true && tile !== null;
 
   const land = await readLand(profile.id);
-  requireOpenStockSector(land.sectors, stock, `${def.label}s`);
+  requireOpenStockSector(land.sectors, stock, stackacresStockNoun(stock, 2));
 
   if (inGreenhouse && !isGreenhouseStock(stock)) {
     throw await refusal(profile.id, now, "The Greenhouse only houses crops.", 400);
@@ -2599,8 +2602,8 @@ export async function stockStackAcres(
       profile.id,
       now,
       isMarketLivestock(stock)
-        ? `You already have ${cap} ${def.label.toLowerCase()}s. Sell one at the sale barn first.`
-        : `You already have ${cap} ${def.label}${cap === 1 ? "" : "s"} going. Collect from or clear one first, or expand capacity.`,
+        ? `You already have ${cap} ${stackacresStockNoun(stock, cap)}. Sell one at the sale barn first.`
+        : `You already have ${cap} ${stackacresStockNoun(stock, cap)}. Collect from one or let one go first, or make more room.`,
     );
   }
   if (inGreenhouse && greenhouseStands === null) {
@@ -2689,7 +2692,7 @@ export async function stockStackAcres(
       reason: "stackacres_livestock",
       short: isMarketLivestock(stock)
         ? `A ${STACKACRES_MARKET_ANIMALS[stock].feederLabel.toLowerCase()} costs ${def.seedCost.toLocaleString()} Gold.`
-        : `${def.label} seed costs ${def.seedCost.toLocaleString()} Gold.`,
+        : `Renting a ${stackacresStockNoun(stock, 1)} costs ${def.seedCost.toLocaleString()} Gold.`,
       change: plant,
       landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
     });
@@ -2721,7 +2724,7 @@ export async function stockStackAcresGroup(
 
   const land = await readLand(profile.id);
   const zone = stockZone(stock);
-  requireOpenSector(land.sectors, zone, `${def.label}s`);
+  requireOpenSector(land.sectors, zone, stackacresStockNoun(stock, 2));
 
   const [purchased, units] = await Promise.all([
     listStackAcresSoilTiles(profile.id),
@@ -2975,7 +2978,6 @@ async function runFeedSilo(profileId: string, now: Date): Promise<number> {
   return served;
 }
 
-const NEEDS_BEDDING = "You need Straw bedding before this animal can eat.";
 const OUT_OF_FEED = "You are out of feed. Buy a shipment first.";
 
 function fedResult(sources: readonly ServingSource[]): Pick<StackAcresActionResult, "fed"> {
@@ -3065,7 +3067,7 @@ export async function feedStackAcres(
   }
 
   const served = await serveMeal(profile.id, unit, now, comfort);
-  if (served === "no-bedding") throw await refusal(profile.id, now, NEEDS_BEDDING, 400);
+  if (served === "no-bedding") throw await refusal(profile.id, now, STRAW_SHORT, 400);
   if (served === "no-feed") throw await refusal(profile.id, now, OUT_OF_FEED, 400);
   if (served === "moved-on") throw await refusal(profile.id, now, "That moved on.");
 
@@ -3119,7 +3121,7 @@ export async function feedStackAcresPen(
 
   const fedCount = sources.length;
   if (fedCount === 0) {
-    throw await refusal(profile.id, now, outOfBedding ? NEEDS_BEDDING : OUT_OF_FEED, 400);
+    throw await refusal(profile.id, now, outOfBedding ? STRAW_SHORT : OUT_OF_FEED, 400);
   }
   await Promise.all([recordStoryEvents(profile.id, [{ kind: "fed", count: fedCount }], now), grantSkillXp(profile.id, "husbandry", SKILL_XP.feed * fedCount)]);
   return { ...(await view(profile, now)), ...fedResult(sources) };
@@ -3665,6 +3667,8 @@ export async function eatStackAcresFoodAction(
   throw await refusal(profile.id, now, "That moved on.");
 }
 
+const LOUNGE_SNACK_SPEND = "stackacres_lounge_refreshment";
+
 /** The energy lands on the spot and nothing goes in the pack, so a snack can never be sold back. */
 export async function buyStackAcresLoungeRefreshment(
   token: string,
@@ -3679,9 +3683,11 @@ export async function buyStackAcresLoungeRefreshment(
   if (before >= ENERGY_MAX) {
     throw await refusal(profile.id, now, LOUNGE_FULL_OF_ENERGY);
   }
+  const bought = await goldMovesSince(profile.id, LOUNGE_SNACK_SPEND, `${now.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  if (bought.length >= LOUNGE_SNACKS_A_DAY) throw await refusal(profile.id, now, LOUNGE_LAST_ORDERS);
   await payForChange(profile.id, now, {
     gold: price,
-    reason: "stackacres_lounge_refreshment",
+    reason: LOUNGE_SNACK_SPEND,
     short: `You need ${price.toLocaleString()} Gold.`,
     change: () => moveStackAcresEnergy(profile.id, loungeSnackEnergy(item), now),
     landed: async () => energyAt(await readStackAcresEnergy(profile.id), now) > before,
@@ -3843,8 +3849,9 @@ function huntView(hunt: StoredHunt, gameDay: number, now: Date): HuntView {
 
 /** How long the woods stay quiet after the arrows go wide. */
 const HUNT_SPOOKED_QUIET_MS = 60_000;
+/** After a young one or a wounding hit. */
+const HUNT_FOUL_QUIET_MS = 5 * 60_000;
 const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
-const HUNT_MIN_STALK_MS = 2_000;
 
 const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
 
@@ -3943,7 +3950,7 @@ export async function startStackAcresHunt(
  */
 export async function takeStackAcresShot(
   token: string,
-  input: { attemptId: string; stalk: number; arrows: readonly Arrow[] },
+  input: { attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: readonly Arrow[] },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
@@ -3966,6 +3973,9 @@ export async function takeStackAcresShot(
     assist: attempt.assist,
     seed: attempt.seed,
     stalk: input.stalk,
+    // Only the browser knows which of the band he raised on. Claiming a grown one gains nothing a grown one would not.
+    young: input.young ?? false,
+    antlers: input.antlers ?? false,
   };
   const problem = arrowsProblem(params, input.arrows);
   if (problem) throw await refusal(profile.id, now, problem, 400);
@@ -3993,6 +4003,17 @@ export async function takeStackAcresShot(
     };
   }
 
+  if (landed.foul) {
+    if (!(await settle(HUNT_FOUL_QUIET_MS))) throw await lost();
+    // It was taken all the same, so the tag goes with it.
+    const spent = isBigGame(species) && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) !== null;
+    const where = landed.foul === "wounded" && landed.part ? `${PART_WORDS[landed.part]} ` : "";
+    const words = `${where}${FOUL_WORDS[landed.foul]}${spent ? " Your tag is spent." : ""}`;
+    return { ...(await view(profile, now)), shot: { ...scored, foul: landed.foul, spooked: words, xp: 0 } };
+  }
+
+  // Every hit that is not a heart or lung shot was a foul, above.
+  const quality = landed.zone as ShotQuality;
   if (!(await settle(0))) throw await lost();
 
   if (isBigGame(species)) {
@@ -4005,16 +4026,18 @@ export async function takeStackAcresShot(
     }
   }
 
-  let harvest = harvestYield(species, landed.zone);
+  let harvest = harvestYield(species, quality);
   const bagged = async (item: MachineItemId) => ((await readStackAcresInventory(profile.id))[item] ?? 0) > (held[item] ?? 0);
+  // A fox or a coyote is taken for its pelt alone, so there the pelt is the write that has to land.
+  const [first, count] = harvest.quantity > 0 ? [harvest.item, harvest.quantity] : (["pelt", harvest.pelts] as const);
   try {
-    await adjustStackAcresInventory(profile.id, harvest.item, harvest.quantity);
+    await adjustStackAcresInventory(profile.id, first, count);
   } catch (error) {
-    await undoUnlessSaved(error, () => bagged(harvest.item), async () => {
+    await undoUnlessSaved(error, () => bagged(first), async () => {
       if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
     });
   }
-  if (harvest.pelts > 0) {
+  if (harvest.quantity > 0 && harvest.pelts > 0) {
     try {
       await adjustStackAcresInventory(profile.id, "pelt", harvest.pelts);
     } catch (error) {
@@ -4023,7 +4046,7 @@ export async function takeStackAcresShot(
       if (!(await bagged("pelt").catch(() => false))) harvest = { ...harvest, pelts: 0 };
     }
   }
-  const xp = huntingXp(species, landed.zone);
+  const xp = huntingXp(species, quality);
   await grantSkillXp(profile.id, "hunting", xp);
   return { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
 }
@@ -4441,15 +4464,10 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
   return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse });
 }
 
-const HEN_COOP_REQUIRED = `Build and place a Chicken Coop first. ${COOP_FENCE_HINT}`;
-
 async function requireLivestockBuilding(profileId: string, stock: StackAcresStock): Promise<void> {
   if (stock !== "hen") return;
-  const buildings = (await listEmpireBuildings(profileId)).filter(isPlaced);
-  if (!buildings.some((building) => building.kind === "coop")) throw new StackAcresRequestError(HEN_COOP_REQUIRED, 409);
-  if (!hasFencedCoop(buildings, await listStackAcresFences(profileId))) {
-    throw new StackAcresRequestError(`${COOP_FENCE_HINT} ${COOP_BELT_FENCE_HINT}`, 409);
-  }
+  const missing = henHomeMissing(await listEmpireBuildings(profileId), await listStackAcresFences(profileId));
+  if (missing) throw new StackAcresRequestError(missing, 409);
 }
 
 type EmpireRefusal = { status: 404 | 409; message: string };
@@ -5120,8 +5138,8 @@ export async function stockStackAcresRestaurant(
     const mine = await readRestaurant(profile.id, venue);
     return mine && { version: mine.version, shelf: mine.fridge };
   });
-  const putIn = (current: RestaurantState, farmNow: number) => {
-    if (inService(current, farmNow)) throw new StackAcresRequestError(SHIFT_IS_ON, 409);
+  // Open during service too: the first dish an empty kitchen can make would otherwise shut its owner out mid-shop.
+  const putIn = (current: RestaurantState) => {
     if (fridgeTotal(current.fridge) + quantity > MENU_RULES.fridgeHolds) throw new StackAcresRequestError("The fridge can't hold that much.", 409);
     return { fridge: fill(current.version, current.fridge) };
   };
@@ -5796,7 +5814,7 @@ export async function harvestStackAcres(
         throw new StackAcresRequestError(IDLE_MESSAGES[row.life.idle](unitName(row)), 409, { round: await roundNow() });
       }
       const wandered = away.get(row.id);
-      if (wandered) throw new StackAcresRequestError(HERD_AWAY_MESSAGES[wandered], 409, { round: await roundNow() });
+      if (wandered) throw new StackAcresRequestError(herdAwayLine(unitName(row), wandered, now.getTime()), 409, { round: await roundNow() });
       if (isStackAcresUnitHungry(row, now, comfort)) {
         throw new StackAcresRequestError("Feed them first.", 409, { round: await roundNow() });
       }
@@ -6552,10 +6570,10 @@ async function busFarmFor(profileId: string): Promise<BusFarm> {
 }
 
 const BUS_REFUSALS = {
-  "not-here": "The bus isn't at the market square right now.",
-  "not-wanted": "The bus has all it needs of that.",
+  "not-here": "The town truck isn't here right now.",
+  "not-wanted": "The truck has all it needs of that.",
   "none-to-load": "You have none of that in the barn.",
-  busy: "The bus was busy. Try that again.",
+  busy: "The truck was busy. Try that again.",
 } as const;
 
 /** Puts goods from the barn on the supply bus. Pays nothing: the Gold comes when the bus leaves. */
@@ -6566,11 +6584,11 @@ export async function loadStackAcresSupplyBus(
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   if (!isMachineItem(input.item) || !Number.isInteger(input.quantity) || input.quantity <= 0) {
-    throw await refusal(profile.id, now, "Load a real amount of something the bus wants.", 400);
+    throw await refusal(profile.id, now, "Load a real amount of something the truck wants.", 400);
   }
   // The bus is the Market's mass supply run. Until the Market is theirs, the town's orders are the local ones.
   if ((await readGrocery(profile.id)) === null) {
-    throw await refusal(profile.id, now, "The supply bus is for the Market. Take it over from Mr. Marlowe first.", 400);
+    throw await refusal(profile.id, now, "The town truck is the Market owner's to load. Take the Market over from Mr. Marlowe first.", 400);
   }
   const result = await loadSupplyBus(profile.id, await busFarmFor(profile.id), input.item, input.quantity, await readStackAcresClockOffset(profile.id), now);
   if (!result.ok) {
@@ -6629,11 +6647,12 @@ export async function prepareStackAcresAction(profileId: string, now = new Date(
   ]);
 }
 
-const FARM_BOARD_REFUSALS: Record<"unknown" | "unfinished" | "already-claimed" | "conflict", string> = {
+const FARM_BOARD_REFUSALS: Record<"unknown" | "unfinished" | "already-claimed" | "conflict" | "paid-out", string> = {
   unknown: "That job is not on your board.",
   unfinished: "That job is not finished yet.",
   "already-claimed": "You have already taken that reward.",
   conflict: "Your board was busy. Try that again.",
+  "paid-out": "This job has paid all it can for now. It comes back when the board changes.",
 };
 
 /**

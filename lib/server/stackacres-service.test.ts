@@ -1,3 +1,4 @@
+import { isBigGame } from "@/lib/stackacres/hunting";
 import { biteFor } from "./stackacres-fishing";
 import { randomUUID } from "crypto";
 import { WOOD_NODE_IDS, treeThickness } from "@/lib/stackacres/tree-nodes";
@@ -81,7 +82,7 @@ import { planServings } from "@/lib/stackacres/feeding";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
 import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
 import { __resetStackAcresLoungeForTest } from "./stackacres-lounge-store";
-import { LOUNGE_PRICE } from "@/lib/stackacres/lounge";
+import { LOUNGE_PRICE, LOUNGE_SNACKS_A_DAY } from "@/lib/stackacres/lounge";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
 import {
@@ -123,7 +124,7 @@ import {
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
-import { DRAW_MS, driftFor, flightMsFor, markFor, quarryAt, quarryBeats, swayAt } from "@/lib/stackacres/hunt-shot";
+import { SETTLE_MS, driftFor, dropAt, flightMsFor, heartFor, resolveArrow, quarryAt, quarryBeats, rangeFor, swayAt } from "@/lib/stackacres/hunt-shot";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
 import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
@@ -144,7 +145,7 @@ import {
 import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
 import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { herdKey, isHerdMapTile } from "@/lib/stackacres/herd";
-import { HERD_AWAY_MESSAGES, herdAway } from "@/lib/stackacres/herd-risk";
+import { herdAway } from "@/lib/stackacres/herd-risk";
 import { GUARD_DOG_CAP, GUARD_DOG_GOLD, GUARD_DOG_RANGE } from "@/lib/stackacres/guard-dog";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
@@ -497,7 +498,7 @@ describe("stocking", () => {
 
     const refused = stockStackAcres(token, { stock: "carrot" }, T0);
     await expect(refused).rejects.toBeInstanceOf(StackAcresRequestError);
-    await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at the market or the grocery in town");
+    await expect(refused).rejects.toThrow("You have no Carrot seeds. Cora sells them at her stall or the Market in town");
     expect(await balance(token)).toBe(before);
     expect((await readStackAcres(token, T0)).units).toEqual([]);
   });
@@ -639,7 +640,7 @@ describe("hunger", () => {
 
     await expect(feedStackAcres(token, unitId, hungryAt)).rejects.toMatchObject({
       status: 400,
-      message: expect.stringContaining("Straw bedding"),
+      message: expect.stringContaining("Straw goes with the feed"),
     });
     expect(await readStackAcresFeed(id)).toBe(1);
     expect((await readStackAcres(token, hungryAt)).inventory.straw ?? 0).toBe(0);
@@ -3490,6 +3491,17 @@ describe("Chapter 1: the bread basket", () => {
     await expect(buyStackAcresLoungeRefreshment(token, "salad", T0)).rejects.toMatchObject({ status: 400 });
   });
 
+  it("the barkeep stops serving after a few snacks a day, and takes no Gold for the next", async () => {
+    const { token, id } = await funded();
+    for (let served = 0; served < LOUNGE_SNACKS_A_DAY; served += 1) {
+      await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: 0, updatedAt: T0.toISOString() });
+      await buyStackAcresLoungeRefreshment(token, "stew", T0);
+    }
+    const before = await balance(token);
+    await expect(buyStackAcresLoungeRefreshment(token, "stew", T0)).rejects.toMatchObject({ status: 409 });
+    expect(await balance(token)).toBe(before);
+  });
+
   it("sells the Lounge once, for its price, and refuses a second sale", async () => {
     const { token } = await funded();
     const before = await balance(token);
@@ -4452,7 +4464,7 @@ describe("the herd stands where the player puts it", () => {
       const refusal = await harvestStackAcres(token, { unitIds: [unit.id] }, night).catch((error: unknown) => error);
       expect(refusal).toBeInstanceOf(StackAcresRequestError);
       expect((refusal as StackAcresRequestError).status).toBe(409);
-      expect(Object.values(HERD_AWAY_MESSAGES)).toContain((refusal as StackAcresRequestError).message);
+      expect((refusal as StackAcresRequestError).message).toContain("comes straight home");
     });
 
     it("takes nothing from the player: the animal and Gold are as they were", async () => {
@@ -4489,7 +4501,7 @@ describe("the herd stands where the player puts it", () => {
       expect(view.fences.map((piece) => herdKey(piece.tx, piece.ty)).sort()).toHaveLength(4);
       expect(view.units.find((u) => u.id === unit.id)?.away ?? null).toBeNull();
       const refusal = await harvestStackAcres(token, { unitIds: [unit.id] }, night).catch((error: unknown) => error);
-      expect(Object.values(HERD_AWAY_MESSAGES)).not.toContain((refusal as StackAcresRequestError).message);
+      expect((refusal as StackAcresRequestError).message).not.toContain("comes straight home");
     });
 
     it("never puts an animal that is not set down away", async () => {
@@ -4600,7 +4612,7 @@ describe("the guard dog", () => {
     await placeStackAcresAnimal(token, { unitId: sheep.id, tx: square.tx, ty: square.ty }, T0);
 
     let night = T0;
-    for (let i = 0; i < 400; i += 1) {
+    for (let i = 1; i < 400; i += 1) {
       const at = new Date(T0.getTime() + i * DAY);
       if (herdAway([{ id: sheep.id, stock: "pig", mapTx: square.tx, mapTy: square.ty }], new Set(), at.getTime()).size) {
         night = at;
@@ -4616,29 +4628,34 @@ describe("the guard dog", () => {
 });
 
 describe("hunting", () => {
-  /** Forces whose trail he picks up. */
+  /** Forces whose trail he picks up: rabbit heads the pool, and with the first rifle deer is last in it. */
   function woodsRoll(species: "rabbit" | "deer") {
-    randomSpy = vi.spyOn(Math, "random").mockReturnValueOnce(species === "rabbit" ? 0.1 : 0.9);
+    randomSpy = vi.spyOn(Math, "random").mockReturnValueOnce(species === "rabbit" ? 0.001 : 0.999);
     return randomSpy;
   }
   let randomSpy: ReturnType<typeof vi.spyOn> | null = null;
   const hasTags = async (id: string) => (await readStackAcresInventory(id)).hunting_tag ?? 0;
 
   /** A started hunt on a deer, the arrow a steady hand would loose, and when it would be reported. */
-  async function deerInSight(token: string) {
+  /** A deer's trail, and a shot that would go into `part` of it: its heart unless told otherwise. */
+  async function deerInSight(token: string, young = false, part = "heart") {
     woodsRoll("deer");
     const started = await startStackAcresHunt(token, { assist: false }, T0);
     randomSpy?.mockRestore();
     const info = started.huntStarted!;
     const stalk = 80;
-    const params = { ...info, stalk };
+    const params = { ...info, stalk, young };
     const releaseMs = 3_000;
-    const pressMs = releaseMs - DRAW_MS - 200;
+    const pressMs = releaseMs - SETTLE_MS - 200;
     const at = quarryAt(params, quarryBeats(params), releaseMs + flightMsFor(params), null);
-    const mark = markFor(params);
+    const mark = heartFor(params);
     const sway = swayAt(params, releaseMs, releaseMs - pressMs);
-    const arrow = { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params) - sway.x, y: mark.y - sway.y };
-    return { shot: { attemptId: info.attemptId, stalk, arrows: [arrow] }, arrow, later: new Date(T0.getTime() + releaseMs + 5_000) };
+    const heart = { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params) - sway.x, y: mark.y + dropAt(params.weapon, rangeFor(params)) - sway.y };
+    // Swept back from the heart until it goes where it was asked to.
+    const arrow = [...Array(41).keys()]
+      .flatMap((up) => [...Array(61).keys()].map((back) => ({ ...heart, x: heart.x - at.facing * back, y: heart.y + up - 20 })))
+      .find((shot) => part === "heart" || resolveArrow(params, quarryBeats(params), shot, null).part === part)!;
+    return { shot: { attemptId: info.attemptId, stalk, young, arrows: [part === "heart" ? heart : arrow] }, arrow: part === "heart" ? heart : arrow, later: new Date(T0.getTime() + releaseMs + 5_000) };
   }
 
   afterEach(() => {
@@ -4695,11 +4712,11 @@ describe("hunting", () => {
     await expect(startStackAcresHunt(token, { assist: false }, T0)).rejects.toThrow(TOO_TIRED_TO_HUNT);
   });
 
-  it("trails only rabbits with no tag in the pack", async () => {
+  it("trails only small game with no tag in the pack", async () => {
     const { token } = await funded();
     woodsRoll("deer");
     const started = await startStackAcresHunt(token, { assist: false }, T0);
-    expect(started.huntStarted?.species).toBe("rabbit");
+    expect(isBigGame(started.huntStarted!.species)).toBe(false);
   });
 
   it("lands a clean deer shot: game meat, a pelt, Hunting XP, and the tag used once", async () => {
@@ -4774,12 +4791,30 @@ describe("hunting", () => {
     await expect(startStackAcresHunt(token, { assist: false }, later)).rejects.toMatchObject({ status: 409 });
   });
 
+  it.each([
+    ["a young one", "young"],
+    ["a wounding hit", "wounded"],
+  ] as const)("pays nothing for %s: the tag is spent and the woods go quiet", async (_, foul) => {
+    const { token, id } = await funded();
+    await buyStackAcresHuntingTag(token, T0);
+    const { shot: bad, later } = await deerInSight(token, foul === "young", foul === "young" ? "heart" : "gut");
+    const result = await takeStackAcresShot(token, bad, later);
+    expect(result.shot).toMatchObject({ foul, xp: 0 });
+    expect(result.shot?.harvest).toBeUndefined();
+    const shelf = await readStackAcresInventory(id);
+    expect(shelf.meat ?? 0).toBe(0);
+    expect(shelf.prime_venison ?? 0).toBe(0);
+    expect(shelf.hunting_tag ?? 0).toBe(0);
+    expect((await readStackAcresSkillXp(id)).hunting).toBe(0);
+    await expect(startStackAcresHunt(token, { assist: false }, new Date(later.getTime() + 4 * 60_000))).rejects.toMatchObject({ status: 409 });
+  });
+
   it("will not take a shot faster than hands, or than the stalk could have gone", async () => {
     const { token, id } = await funded();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, arrow, later } = await deerInSight(token);
     await expect(takeStackAcresShot(token, shot, T0)).rejects.toMatchObject({ status: 400 });
-    await expect(takeStackAcresShot(token, { ...shot, arrows: [{ ...arrow, pressMs: arrow.releaseMs - 10 }] }, later)).rejects.toMatchObject({ status: 400 });
+    await expect(takeStackAcresShot(token, { ...shot, arrows: [{ ...arrow, pressMs: arrow.releaseMs + 10 }] }, later)).rejects.toMatchObject({ status: 400 });
     expect(await hasTags(id)).toBe(1);
   });
 

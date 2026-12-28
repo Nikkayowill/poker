@@ -10,6 +10,7 @@ import { TownTalk, type Ask, type Moment, type Nearby } from "@/lib/stackacres-t
 import {
   areaMapOf,
   daySeed,
+  ownStations,
   planDay,
   poseOn,
   stationNameOn,
@@ -84,6 +85,7 @@ export class NpcWalkers {
   private lifts = new WeakMap<WalkerNode, Point>();
   private live: { area: string; grid: Grid } | null = null;
   private schedule: FarmSchedule = scheduleFor(null);
+  private ownStations: ReturnType<typeof ownStations> | null = null;
   private msPerHour = 3_600_000;
   private varied = true;
   private clockMsPerHour: number | null = null;
@@ -170,6 +172,7 @@ export class NpcWalkers {
     const next = scheduleFor(site);
     if (next === this.schedule) return;
     this.schedule = next;
+    this.ownStations = null;
     this.stale = true;
   }
 
@@ -244,9 +247,10 @@ export class NpcWalkers {
       }
       areas[area] = base;
     }
+    this.ownStations ??= ownStations(this.schedule.routines, this.schedule.stations, areas);
     for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
     if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
-    const plan = planDay(this.schedule.routines[name], this.schedule.stations, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined);
+    const plan = planDay(this.schedule.routines[name], this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined);
     this.plans.delete(key);
     this.plans.set(key, { plan, ground: this.ground });
     this.planned += performance.now() - began;

@@ -61,7 +61,7 @@ test("he is in the store on his days, gone on the others, and sells it on a loan
   await sheet.getByRole("button", { name: /A loan/ }).click();
   await expect(sheet).toContainText("You owe 125,000 Gold");
   await sheet.getByRole("button", { name: /Nothing down/ }).click();
-  await expect(sheet).toContainText("You won't be seeing me again");
+  await expect(sheet).toContainText("You'll find me running the restaurant");
   await sheet.getByRole("button", { name: "Go see your Market" }).click();
 
   await expect.poll(() => owner(page), { timeout: 10_000 }).toBeNull();

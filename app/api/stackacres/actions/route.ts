@@ -241,6 +241,8 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("take-shot"),
     attemptId: z.string().uuid(),
     stalk: z.number().int().min(0).max(100),
+    young: z.boolean().optional(),
+    antlers: z.boolean().optional(),
     arrows: z
       .array(
         z.object({
@@ -527,7 +529,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "start-hunt":
       return startStackAcresHunt(token, { assist: action.assist }, now);
     case "take-shot":
-      return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, arrows: action.arrows }, now);
+      return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, young: action.young, antlers: action.antlers, arrows: action.arrows }, now);
     case "abandon-hunt":
       return abandonStackAcresHunt(token, now);
     case "chop-tree":

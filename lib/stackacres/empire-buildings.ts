@@ -24,8 +24,8 @@ interface EmpireBuildingDef {
   livestock?: boolean;
 }
 
-const COOP_FENCE_COUNT = 4;
-export const COOP_FENCE_HINT = `Place at least ${COOP_FENCE_COUNT} fence sections directly against the sides of the Chicken Coop.`;
+export const COOP_FENCE_COUNT = 4;
+const COOP_FENCE_HINT = `A home for hens. Put ${COOP_FENCE_COUNT} pieces of fence right against its sides.`;
 
 export function hasFencedCoop(placed: readonly PlacedEmpireBuilding[], beltFences: readonly Tile[]): boolean {
   return placed.some((coop) => {

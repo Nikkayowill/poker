@@ -66,5 +66,7 @@ export function recipeIngredients(recipe: RecipeId, inventory: StackAcresInvento
 
 export function missingLine(ingredient: RecipeIngredient): string | null {
   if (ingredient.missing === 0) return null;
-  return `Need ${ingredient.missing} more ${machineItemNoun(ingredient.item, ingredient.missing)}`;
+  const need = `Need ${ingredient.missing} more ${machineItemNoun(ingredient.item, ingredient.missing)}`;
+  // Flour is the one ingredient that is neither grown, caught nor cooked, so say where it comes from.
+  return ingredient.item === "flour" ? `${need}. Grind Wheat in the Workshop` : need;
 }

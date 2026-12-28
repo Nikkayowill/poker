@@ -28,6 +28,13 @@ export function besideSquare(a: MapTile, b: MapTile): boolean {
   return Math.abs(a.mx - b.mx) + Math.abs(a.my - b.my) === 1;
 }
 
+/** Further than this and a tap on grass reads as "go there", not "work there". Two squares lets a patch be dug tap by tap. */
+const WORKING_REACH = 2;
+
+export function isFarTap(from: MapTile, square: MapTile): boolean {
+  return Math.max(Math.abs(from.mx - square.mx), Math.abs(from.my - square.my)) > WORKING_REACH;
+}
+
 export function workSpot(
   square: MapTile,
   from: { x: number; y: number },

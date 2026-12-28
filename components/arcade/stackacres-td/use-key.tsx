@@ -5,12 +5,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { SmartIcon } from "@/lib/stackacres/smart-action";
 import { StackAcresMuiIcon } from "../stackacres/stackacres-mui-icon";
 
+/** How long the key still catches taps once it has gone, so a run of quick presses doesn't reach the ground behind it. */
+const GUARD_MS = 1500;
+
 export function StackAcresUseKey({
   onHeld,
   onAbort,
   label,
   word,
   icon,
+  glyph,
   idle,
   hidden,
 }: {
@@ -19,11 +23,14 @@ export function StackAcresUseKey({
   label: string;
   word: string;
   icon: SmartIcon | null;
+  /** A picture of its own, where no smart action's fits. */
+  glyph?: React.ReactNode;
   idle: boolean;
   hidden?: boolean;
 }) {
   const held = useRef(false);
   const [down, setDown] = useState(false);
+  const [guardUntil, setGuardUntil] = useState(0);
   const onHeldRef = useRef(onHeld);
   const abortRef = useRef(onAbort);
   useEffect(() => {
@@ -59,7 +66,34 @@ export function StackAcresUseKey({
     if (hidden) abort();
   }, [hidden, abort]);
 
+  // Felling a tree can leave "Dig" on the key, and the next quick press was meant for the tree.
+  const swungUntil = useRef(0);
+  useEffect(() => {
+    if (word === "Chop" || word === "Mine") return () => { swungUntil.current = performance.now() + GUARD_MS / 2; };
+  }, [word]);
+
+  useEffect(() => {
+    if (idle) return () => setGuardUntil(0);
+    return () => setGuardUntil(performance.now() + GUARD_MS);
+  }, [idle]);
+
+  useEffect(() => {
+    if (guardUntil === 0) return;
+    const timer = window.setTimeout(() => setGuardUntil(0), guardUntil - performance.now());
+    return () => window.clearTimeout(timer);
+  }, [guardUntil]);
+
   const press = (event: React.PointerEvent<HTMLButtonElement>) => {
+    if (idle && !held.current) {
+      event.preventDefault();
+      setGuardUntil(performance.now() + GUARD_MS);
+      return;
+    }
+    if (word === "Dig" && performance.now() < swungUntil.current) {
+      event.preventDefault();
+      swungUntil.current = performance.now() + GUARD_MS / 2;
+      return;
+    }
     if (held.current || (onAbort && (!event.isPrimary || event.button !== 0))) return;
     event.preventDefault();
     held.current = true;
@@ -73,7 +107,7 @@ export function StackAcresUseKey({
   return (
     <button
       type="button"
-      className={clsx("sa-use-key", { "is-away": hidden || (idle && !down), "is-held": down })}
+      className={clsx("sa-use-key", { "is-away": hidden || (idle && !down), "is-guard": guardUntil > 0 && !hidden, "is-held": down })}
       data-smart={word || undefined}
       aria-label={label}
       title={label}
@@ -96,6 +130,7 @@ export function StackAcresUseKey({
       onBlur={abort}
     >
       {icon && <StackAcresMuiIcon name={icon} />}
+      {glyph}
       {word && <span className="sa-use-word">{word}</span>}
     </button>
   );

@@ -32,6 +32,7 @@ describe("recipeIngredients", () => {
       { item: "onion", need: 1, have: 0, missing: 1 },
     ]);
     expect(rows.map(missingLine)).toEqual([null, "Need 1 more Carrot", "Need 1 more Onion"]);
+    expect(missingLine(recipeIngredients("bread", {})[0])).toBe("Need 1 more Flour. Grind Wheat in the Workshop");
   });
 });
 

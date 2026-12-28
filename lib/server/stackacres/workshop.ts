@@ -18,10 +18,8 @@ import { ensureProfile } from "../profile-store";
 import {
   adjustStackAcresInventory,
   collectStackAcresMachine,
-  collectStackAcresWheatPlot,
   createStackAcresMachine,
   listStackAcresMachines,
-  listStackAcresWheatPlots,
   processStackAcresRecipe,
   processStackAcresRecipeMulti,
   readStackAcresAgingManifest,
@@ -42,7 +40,6 @@ import {
   recipesForMachine,
   scaledInputs,
 } from "@/lib/stackacres/recipes";
-import { isWheatPlotReady, WHEAT_YIELD_QUANTITY } from "@/lib/stackacres/wheat-plot";
 import type { FarmEvent } from "@/lib/stackacres/farm-events";
 import {
   landFee,
@@ -197,7 +194,6 @@ async function collectStackAcresAging(
 }
 
 interface StackAcresWorkResult {
-  wheatCollected: number;
   machinesStarted: number;
   machinesCollected: number;
   siloServings: number;
@@ -265,19 +261,6 @@ export async function workStackAcres(
   const profile = await ensureProfile(token);
   const siloServings = await runFeedSilo(profile.id, now);
 
-  let wheatCollected = 0;
-  const wheatPlots = await listStackAcresWheatPlots(profile.id);
-  for (const plot of wheatPlots) {
-    if (!isWheatPlotReady(plot, now)) continue;
-    const settled = await collectStackAcresWheatPlot(plot, now);
-    if (!settled) continue;
-    const shelved = await creditGoods(profile.id, [
-      { item: "wheat", quantity: WHEAT_YIELD_QUANTITY },
-      { item: "straw", quantity: 3 },
-    ]);
-    if (shelved !== null) wheatCollected += 1;
-  }
-
   let machinesStarted = 0;
   let machinesCollected = 0;
   let goal: ChapterGoal | undefined;
@@ -316,7 +299,6 @@ export async function workStackAcres(
   return {
     ...(await view(profile, now)),
     work: {
-      wheatCollected,
       machinesStarted,
       machinesCollected,
       siloServings,

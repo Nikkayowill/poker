@@ -25,7 +25,6 @@ interface StackAcresReadBatch {
   sectors: RowOf<typeof store.stackAcresSectorsFromBatchRows>;
   upkeep: RowOf<typeof store.stackAcresUpkeepFromBatchRow>;
   tool: RowOf<typeof store.stackAcresToolTierFromBatchRow>;
-  wheat_plots: store.WheatPlotDbRow[];
   machines: store.MachineDbRow[];
   inventory: RowOf<typeof store.stackAcresInventoryFromBatchRows>;
   contract: RowOf<typeof store.stackAcresOpenContractFromBatchRow>;

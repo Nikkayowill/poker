@@ -87,7 +87,6 @@ import {
   adjustStackAcresFeed,
   createStackAcresUnit,
   __seedStackAcresVatManifestForTest,
-  __seedStackAcresWheatPlotForTest,
   collectStackAcresUnit,
   feedStackAcresUnit,
   getStackAcresUnit,
@@ -199,10 +198,6 @@ import {
 } from "@/lib/stackacres/items";
 import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
-import {
-  WHEAT_DURATION_MS,
-  WHEAT_YIELD_QUANTITY,
-} from "@/lib/stackacres/wheat-plot";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
 
@@ -2557,33 +2552,27 @@ describe("wheat and machines", () => {
     expect(await balance(token)).toBe(before);
   });
 
-  it("runs the whole loop: ripe wheat into inventory, an idle mill starting, then finishing into flour", async () => {
+  it("runs the whole loop: wheat in the barn, an idle mill starting, then finishing into flour", async () => {
     const { token, id } = await funded();
-    __seedStackAcresWheatPlotForTest(id, T0, new Date(T0.getTime() + WHEAT_DURATION_MS));
     await placeStackAcresMachine(token, "mill", T0);
 
-    const early = await workStackAcres(token, new Date(T0.getTime() + 1));
-    expect(early.work).toEqual({ wheatCollected: 0, machinesStarted: 0, machinesCollected: 0, siloServings: 0 });
-    expect(early.inventory.wheat ?? 0).toBe(0);
+    const empty = await workStackAcres(token, new Date(T0.getTime() + 1));
+    expect(empty.work).toEqual({ machinesStarted: 0, machinesCollected: 0, siloServings: 0 });
 
-    const ripenedAt = new Date(T0.getTime() + WHEAT_DURATION_MS);
-    const ripe = await workStackAcres(token, ripenedAt);
-    expect(ripe.work).toEqual({ wheatCollected: 1, machinesStarted: 1, machinesCollected: 0, siloServings: 0 });
-    expect(ripe.inventory.wheat).toBe(WHEAT_YIELD_QUANTITY - RECIPE_CATALOGUE.flour.inputs[0].quantity);
-    expect(ripe.inventory.straw).toBe(1003);
-    expect(ripe.machines[0].status).toBe("working");
-    expect(ripe.wheatPlots).toHaveLength(0);
+    const wheat = RECIPE_CATALOGUE.flour.inputs[0].quantity;
+    await adjustStackAcresInventory(id, "wheat", wheat);
+    const startedAt = new Date(T0.getTime() + 2);
+    const started = await workStackAcres(token, startedAt);
+    expect(started.work).toEqual({ machinesStarted: 1, machinesCollected: 0, siloServings: 0 });
+    expect(started.inventory.wheat ?? 0).toBe(0);
+    expect(started.machines[0].status).toBe("working");
 
-    const midRun = await workStackAcres(
-      token,
-      new Date(ripenedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs - 1),
-    );
+    const midRun = await workStackAcres(token, new Date(startedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs - 1));
     expect(midRun.work.machinesCollected).toBe(0);
     expect(midRun.inventory.flour ?? 0).toBe(0);
 
-    const finishedAt = new Date(ripenedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs);
-    const done = await workStackAcres(token, finishedAt);
-    expect(done.work).toEqual({ wheatCollected: 0, machinesStarted: 0, machinesCollected: 1, siloServings: 0 });
+    const done = await workStackAcres(token, new Date(startedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs));
+    expect(done.work).toEqual({ machinesStarted: 0, machinesCollected: 1, siloServings: 0 });
     expect(done.inventory.flour).toBe(RECIPE_CATALOGUE.flour.output.quantity);
     expect(done.machines[0].status).toBe("idle");
   });

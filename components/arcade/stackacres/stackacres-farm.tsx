@@ -114,7 +114,6 @@ import { flourChoices } from "@/lib/stackacres/flour-choice";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
 import { emptyInventory, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { MachineKind, StackAcresMachineSnapshot } from "@/lib/stackacres/machines";
-import type { StackAcresWheatPlotSnapshot } from "@/lib/stackacres/wheat-plot";
 import type { VatContainer } from "@/lib/stackacres/aging";
 import type { RecipeId } from "@/lib/stackacres/recipes";
 import {
@@ -418,7 +417,6 @@ interface FarmProcessing {
   contract: StackAcresContractRow | null;
   inventory: StackAcresInventory;
   machines: MachineView[];
-  wheatPlots: StackAcresWheatPlotSnapshot[];
 }
 
 interface StackAcresResponse {
@@ -468,7 +466,6 @@ interface StackAcresResponse {
   upkeepCharged?: number;
   // Not folded into `units`: the harvest sweep that pays Gold must never reach it. Optional so an older bundle still
   // reads the response.
-  wheatPlots?: StackAcresWheatPlotSnapshot[];
   machines?: (StackAcresMachineSnapshot & { canStart: boolean })[];
   inventory?: StackAcresInventory;
   contract?: StackAcresContractRow | null;
@@ -694,12 +691,11 @@ function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
   if (data.guardDogs) fields.guardDogs = data.guardDogs;
   if (typeof data.ownsCat === "boolean") fields.ownsCat = data.ownsCat;
   if (data.made) fields.made = data.made;
-  // All four move together or not at all, so a contract never shows beside inventory from another moment.
-  if (data.inventory && data.wheatPlots && data.machines) {
+  // All three move together or not at all, so a contract never shows beside inventory from another moment.
+  if (data.inventory && data.machines) {
     fields.contract = data.contract ?? null;
     fields.inventory = data.inventory;
     fields.machines = data.machines;
-    fields.wheatPlots = data.wheatPlots;
   }
   return fields;
 }
@@ -915,7 +911,6 @@ function StackAcresFarmScreen({
     contract: null,
     inventory: emptyInventory(),
     machines: [],
-    wheatPlots: [],
   }));
   const [vat, setVat] = useState<VatContainer | null>(null);
   const [cellar, setCellar] = useState<VatContainer | null>(null);
@@ -1385,20 +1380,18 @@ function StackAcresFarmScreen({
     lay("guardDogs", setGuardDogs);
     lay("ownsCat", setOwnsCat);
     lay("made", setMadeGoals);
-    const { contract, inventory, machines, wheatPlots } = fields;
-    if (contract !== undefined || inventory || machines || wheatPlots) {
+    const { contract, inventory, machines } = fields;
+    if (contract !== undefined || inventory || machines) {
       setProcessing((prev) => {
         const next: FarmProcessing = {
           contract: contract === undefined ? prev.contract : layFarmField("contract", prev.contract, contract, mode),
           inventory: inventory ? layFarmField("inventory", prev.inventory, inventory, mode) : prev.inventory,
           machines: machines ? layFarmField("machines", prev.machines, machines, mode) : prev.machines,
-          wheatPlots: wheatPlots ? layFarmField("wheatPlots", prev.wheatPlots, wheatPlots, mode) : prev.wheatPlots,
         };
         const same =
           next.contract === prev.contract &&
           next.inventory === prev.inventory &&
-          next.machines === prev.machines &&
-          next.wheatPlots === prev.wheatPlots;
+          next.machines === prev.machines;
         return same ? prev : next;
       });
     }
@@ -1540,7 +1533,6 @@ function StackAcresFarmScreen({
       fences,
       ownedAcres: acres.owned,
       inventory: processing.inventory,
-      wheatPlots: processing.wheatPlots,
       machines: processing.machines,
       nowMs: serverNow(),
       skills,

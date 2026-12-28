@@ -113,7 +113,6 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     tool: true,
     axe: true,
     cutters: true,
-    wheatPlots: true,
     machines: true,
     inventory: true,
     contract: true,

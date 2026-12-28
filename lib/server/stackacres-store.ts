@@ -32,7 +32,6 @@ import {
 } from "@/lib/stackacres/contracts";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
-import type { StackAcresWheatPlotRow } from "@/lib/stackacres/wheat-plot";
 import { isMachineKind, type MachineKind, type StackAcresMachineRow } from "@/lib/stackacres/machines";
 import { isWoodNodeId, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
 import { freshWoodNodeState, type WoodNodeState } from "@/lib/stackacres/wood";
@@ -83,7 +82,6 @@ declare global {
   var __riverRoomStackAcresHarvests: StackAcresHarvestEntry[] | undefined;
   var __riverRoomStackAcresSectors: Map<string, string> | undefined;
   var __riverRoomStackAcresUpkeep: Map<string, number> | undefined;
-  var __riverRoomStackAcresWheatPlots: Map<string, StoredWheatPlot> | undefined;
   var __riverRoomStackAcresInventory: Map<string, number> | undefined;
   var __riverRoomStackAcresMachines: Map<string, StoredMachine> | undefined;
   var __riverRoomStackAcresVatManifests: Map<string, StoredVatManifest> | undefined;
@@ -137,9 +135,6 @@ globalThis.__riverRoomStackAcresSectors = memorySectors;
 const memoryUpkeep = globalThis.__riverRoomStackAcresUpkeep ?? new Map<string, number>();
 globalThis.__riverRoomStackAcresUpkeep = memoryUpkeep;
 
-const memoryWheatPlots =
-  globalThis.__riverRoomStackAcresWheatPlots ?? new Map<string, StoredWheatPlot>();
-globalThis.__riverRoomStackAcresWheatPlots = memoryWheatPlots;
 
 const memoryInventory = globalThis.__riverRoomStackAcresInventory ?? new Map<string, number>();
 globalThis.__riverRoomStackAcresInventory = memoryInventory;
@@ -194,7 +189,6 @@ export function __resetStackAcresForTest(): void {
   memoryUpkeep.clear();
   memoryHarvests.length = 0;
   memorySectors.clear();
-  memoryWheatPlots.clear();
   memoryInventory.clear();
   memoryMachines.clear();
   memoryContracts.clear();
@@ -1483,97 +1477,6 @@ export async function adjustStackAcresSecretLedger(
     throw new Error(`Could not update your secrets: ${error.message}`);
   }
   return data === null ? null : Number(data);
-}
-
-// --- Wheat plots (no new ones; old farms may still hold some) ---
-
-export interface StoredWheatPlot extends StackAcresWheatPlotRow {
-  profileId: string;
-  createdAt: string;
-}
-
-const WHEAT_PLOT_COLUMNS = "id, profile_id, started_at, ready_at, version, created_at";
-
-export interface WheatPlotDbRow {
-  id: string;
-  profile_id: string;
-  started_at: string;
-  ready_at: string;
-  version: number | string;
-  created_at: string;
-}
-
-export function wheatPlotFromRow(row: WheatPlotDbRow): StoredWheatPlot {
-  return {
-    id: String(row.id),
-    profileId: String(row.profile_id),
-    startedAt: String(row.started_at),
-    readyAt: String(row.ready_at),
-    version: Number(row.version),
-    createdAt: String(row.created_at),
-  };
-}
-
-export async function listStackAcresWheatPlots(profileId: string): Promise<StoredWheatPlot[]> {
-  const supabase = adminClient();
-  if (!supabase) {
-    return [...memoryWheatPlots.values()]
-      .filter((plot) => plot.profileId === profileId)
-      .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))
-      .map((plot) => ({ ...plot }));
-  }
-
-  const { data, error } = await supabase
-    .from("homestead_wheat_plots")
-    .select(WHEAT_PLOT_COLUMNS)
-    .eq("profile_id", profileId)
-    .order("created_at", { ascending: true });
-  if (error) throw new Error(`Could not load your wheat: ${error.message}`);
-  return (data as WheatPlotDbRow[]).map(wheatPlotFromRow);
-}
-
-/** Test seam only: nothing sows a wheat plot any more. */
-export function __seedStackAcresWheatPlotForTest(profileId: string, startedAt: Date, readyAt: Date): void {
-  const plot: StoredWheatPlot = {
-    id: randomUUID(),
-    profileId,
-    startedAt: startedAt.toISOString(),
-    readyAt: readyAt.toISOString(),
-    version: 1,
-    createdAt: startedAt.toISOString(),
-  };
-  memoryWheatPlots.set(plot.id, plot);
-}
-
-export async function collectStackAcresWheatPlot(
-  current: StoredWheatPlot,
-  now: Date,
-): Promise<StoredWheatPlot | null> {
-  const supabase = adminClient();
-
-  if (!supabase) {
-    const stored = memoryWheatPlots.get(current.id);
-    if (
-      !stored ||
-      stored.version !== current.version ||
-      Date.parse(stored.readyAt) > now.getTime()
-    ) {
-      return null;
-    }
-    memoryWheatPlots.delete(current.id);
-    return { ...stored };
-  }
-
-  const { data, error } = await supabase
-    .from("homestead_wheat_plots")
-    .delete()
-    .eq("id", current.id)
-    .eq("version", current.version)
-    .lte("ready_at", now.toISOString())
-    .select(WHEAT_PLOT_COLUMNS)
-    .maybeSingle();
-  if (error) throw new Error(`Could not collect that wheat: ${error.message}`);
-  return data ? wheatPlotFromRow(data as WheatPlotDbRow) : null;
 }
 
 // --- Processing inventory ---

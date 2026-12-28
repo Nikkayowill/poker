@@ -43,7 +43,6 @@ import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recip
 import { FEED_SILO_DAILY_FEEDS } from "@/lib/stackacres/feed-silo";
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_WORKSHOP_SHELF_ITEMS, isActiveMachine } from "@/lib/stackacres/scope";
-import { WHEAT_YIELD_QUANTITY } from "@/lib/stackacres/wheat-plot";
 import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
 import { whoBuysLine } from "@/lib/stackacres/town-buyers";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -51,7 +50,6 @@ import type { PainterName } from "./stackacres-art";
 import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
 
 export interface WorkSummary {
-  readonly wheatCollected: number;
   readonly machinesStarted: number;
   readonly machinesCollected: number;
   readonly siloServings: number;
@@ -263,9 +261,6 @@ function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory: StackA
 
 function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>["work"]>): string | null {
   const parts: string[] = [];
-  if (work.wheatCollected > 0) {
-    parts.push(`brought in ${machineItemLabel("wheat", work.wheatCollected * WHEAT_YIELD_QUANTITY)}`);
-  }
   if (work.machinesCollected > 0) parts.push("took what the machines made");
   if (work.machinesStarted > 0) parts.push(`started the ${MACHINE_CATALOGUE.mill.label}`);
   if (work.siloServings > 0) parts.push(`the Feed Silo fed ${work.siloServings} time${work.siloServings === 1 ? "" : "s"}`);

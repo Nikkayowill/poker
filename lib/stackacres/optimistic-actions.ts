@@ -100,7 +100,6 @@ import {
   type StackAcresMachineSnapshot,
 } from "./machines";
 import { RECIPE_CATALOGUE, isInstantRecipe } from "./recipes";
-import type { StackAcresWheatPlotSnapshot } from "./wheat-plot";
 
 export type MachineView = StackAcresMachineSnapshot & { canStart: boolean };
 
@@ -133,7 +132,6 @@ export interface FarmPredictContext {
   fences: readonly FencePiece[];
   ownedAcres?: readonly string[];
   inventory: StackAcresInventory;
-  wheatPlots: readonly StackAcresWheatPlotSnapshot[];
   machines: readonly MachineView[];
   nowMs: number;
   skills?: SkillXp;
@@ -168,7 +166,6 @@ export interface FarmStatePatch {
   made?: ChapterGoal[];
   contract?: StackAcresContractRow | null;
   inventory?: StackAcresInventory;
-  wheatPlots?: StackAcresWheatPlotSnapshot[];
   machines?: MachineView[];
 }
 
@@ -275,14 +272,13 @@ export function withResolvedUnitIds(
 
 function processingPatch(
   ctx: FarmPredictContext,
-  next: { inventory?: StackAcresInventory; wheatPlots?: StackAcresWheatPlotSnapshot[]; machines?: MachineView[] },
-): Pick<FarmStatePatch, "contract" | "inventory" | "wheatPlots" | "machines"> {
+  next: { inventory?: StackAcresInventory; machines?: MachineView[] },
+): Pick<FarmStatePatch, "contract" | "inventory" | "machines"> {
   const inventory = next.inventory ?? ctx.inventory;
   const machines = next.machines ?? [...ctx.machines];
   return {
     contract: ctx.contract,
     inventory,
-    wheatPlots: next.wheatPlots ?? [...ctx.wheatPlots],
     machines: machines.map((machine) => ({ ...machine, canStart: canStartMachine(inventory, machine.kind) })),
   };
 }

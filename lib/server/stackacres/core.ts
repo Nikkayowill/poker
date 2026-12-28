@@ -23,7 +23,6 @@ import { stackacresUpkeepFee, type StackAcresUpkeepState, upkeepState } from "@/
 import type { StackAcresToolTier } from "@/lib/stackacres/equipment";
 import type { AxeLevel } from "@/lib/stackacres/axe";
 import type { StackAcresCutter } from "@/lib/stackacres/cutters";
-import { type StackAcresWheatPlotSnapshot, toWheatPlotSnapshot } from "@/lib/stackacres/wheat-plot";
 import { canStartMachine, type MachineKind, type StackAcresMachineSnapshot, toMachineSnapshot } from "@/lib/stackacres/machines";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
@@ -84,7 +83,6 @@ import {
   listStackAcresLandObstacleStates,
   listStackAcresMachines,
   listStackAcresUnits,
-  listStackAcresWheatPlots,
   listStackAcresWoodNodeStates,
   machineFromRow,
   readStackAcresAxeLevel,
@@ -129,10 +127,8 @@ import {
   type StoredStackAcresEnergy,
   type StoredStackAcresUnit,
   type StoredVatManifest,
-  type StoredWheatPlot,
   vatManifestFromRow,
   waterStackAcresUnit,
-  wheatPlotFromRow,
   writeStackAcresEnergy,
 } from "../stackacres-store";
 import { listStackAcresSprinklers } from "../stackacres-sprinkler-store";
@@ -222,7 +218,6 @@ export interface StackAcresView {
   tool: StackAcresToolTier;
   axe: AxeLevel;
   cutters: StackAcresCutter[];
-  wheatPlots: StackAcresWheatPlotSnapshot[];
   machines: (StackAcresMachineSnapshot & { canStart: boolean })[];
   inventory: StackAcresInventory;
   contract: StackAcresContractRow | null;
@@ -520,7 +515,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
           readStackAcresSectors(profile.id),
           readStackAcresUpkeep(profile.id, day),
           readStackAcresToolTier(profile.id),
-          listStackAcresWheatPlots(profile.id),
           listStackAcresMachines(profile.id),
           readStackAcresInventory(profile.id),
           readStackAcresOpenContract(profile.id),
@@ -572,7 +566,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   let cleared: SectorId[];
   let upkeepPaid: number;
   let tool: StackAcresToolTier;
-  let wheatRows: StoredWheatPlot[];
   let machineRows: StoredMachine[];
   let inventory: StackAcresInventory;
   let contract: StoredContract | null;
@@ -606,7 +599,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     cleared = stackAcresSectorsFromBatchRows(batch.sectors);
     upkeepPaid = stackAcresUpkeepFromBatchRow(batch.upkeep);
     tool = stackAcresToolTierFromBatchRow(batch.tool);
-    wheatRows = batch.wheat_plots.map(wheatPlotFromRow);
     machineRows = batch.machines.map(machineFromRow);
     inventory = stackAcresInventoryFromBatchRows(batch.inventory);
     contract = stackAcresOpenContractFromBatchRow(batch.contract);
@@ -642,7 +634,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       cleared,
       upkeepPaid,
       tool,
-      wheatRows,
       machineRows,
       inventory,
       contract,
@@ -729,7 +720,6 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     tool,
     axe,
     cutters,
-    wheatPlots: wheatRows.map((row) => toWheatPlotSnapshot(row, now)),
     machines: machineRows.map((row) => ({
       ...toMachineSnapshot(row, now),
       canStart: row.status === "idle" && canStartMachine(inventory, row.kind),

@@ -43,7 +43,6 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     stoneNodes: [],
     fences: [],
     inventory: {},
-    wheatPlots: [],
     machines: [],
     nowMs: NOW,
     day: DAY,

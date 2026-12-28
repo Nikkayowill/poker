@@ -1,4 +1,4 @@
-import { isBigGame } from "@/lib/stackacres/hunting";
+import { RIFLE_HUNTING_LEVEL, WEAPON_PRICES, isBigGame } from "@/lib/stackacres/hunting";
 import { biteFor } from "./stackacres-fishing";
 import { randomUUID } from "crypto";
 import { WOOD_NODE_IDS, treeThickness } from "@/lib/stackacres/tree-nodes";
@@ -59,6 +59,7 @@ import {
   gatherStackAcresForage,
   abandonStackAcresHunt,
   buyStackAcresHuntingTag,
+  buyStackAcresHuntingWeapon,
   startStackAcresHunt,
   takeStackAcresShot,
   catchStackAcresFish,
@@ -1866,6 +1867,7 @@ describe("the currency wall", () => {
       "buy-feed",
       "buy-home",
       "buy-hunting-tag",
+      "buy-hunting-weapon",
       "buy-lounge-refreshment",
       "buy-seed",
       "buy-stock",
@@ -4455,10 +4457,12 @@ describe("the herd stands where the player puts it", () => {
     }
 
     function awayNight(unitId: string, square: { tx: number; ty: number }): Date {
-      // From the second day: an animal never goes missing on the day it was set down.
-      for (let n = 1; n < 120; n += 1) {
+      // The animal arrived at T0, and nothing wanders off on the day it arrives. Without `startedAt` this answered
+      // T0 itself whenever the random id rolled a loss that first night, and the game then showed it at home.
+      const arrived = { id: unitId, stock: "pig" as const, mapTx: square.tx, mapTy: square.ty, startedAt: T0.toISOString() };
+      for (let n = 0; n < 60; n += 1) {
         const at = new Date(T0.getTime() + n * DAY);
-        if (herdAway([{ id: unitId, stock: "pig", mapTx: square.tx, mapTy: square.ty }], new Set(), at.getTime()).size) return at;
+        if (herdAway([arrived], new Set(), at.getTime()).size) return at;
       }
       throw new Error("never away in 120 nights");
     }
@@ -4651,7 +4655,7 @@ describe("hunting", () => {
   /** A deer's trail, and a shot that would go into `part` of it: its heart unless told otherwise. */
   async function deerInSight(token: string, young = false, part = "heart") {
     woodsRoll("deer");
-    const started = await startStackAcresHunt(token, { assist: false }, T0);
+    const started = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, T0);
     randomSpy?.mockRestore();
     const info = started.huntStarted!;
     const stalk = 80;
@@ -4667,6 +4671,13 @@ describe("hunting", () => {
       .flatMap((up) => [...Array(61).keys()].map((back) => ({ ...heart, x: heart.x - at.facing * back, y: heart.y + up - 20 })))
       .find((shot) => part === "heart" || resolveArrow(params, quarryBeats(params), shot, null).part === part)!;
     return { shot: { attemptId: info.attemptId, stalk, young, arrows: [part === "heart" ? heart : arrow] }, arrow: part === "heart" ? heart : arrow, later: new Date(T0.getTime() + releaseMs + 5_000) };
+  }
+
+  /** A funded player who already owns the bow. */
+  async function hunter(gold?: number) {
+    const player = await funded(gold);
+    await buyStackAcresHuntingWeapon(player.token, { weapon: "bow" }, T0);
+    return player;
   }
 
   afterEach(() => {
@@ -4707,10 +4718,43 @@ describe("hunting", () => {
     expect(await hasTags(id)).toBe(0);
   });
 
-  it("spends energy on a real stalk and refuses a tired hunter with nothing charged", async () => {
+  it("sells each weapon once, and the rifle only from Hunting level 4", async () => {
     const { token, id } = await funded();
+    const before = await balance(token);
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, T0)).rejects.toThrow("You need a bow");
+    expect((await readStackAcres(token, T0)).energy.level).toBe(ENERGY_MAX);
+
+    const bought = await buyStackAcresHuntingWeapon(token, { weapon: "bow" }, T0);
+    expect(bought).toMatchObject({ boughtWeapon: "bow", hunt: { owned: { bow: true, rifle: false } } });
+    expect(await balance(token)).toBe(before - WEAPON_PRICES.bow);
+    await expect(buyStackAcresHuntingWeapon(token, { weapon: "bow" }, T0)).rejects.toThrow("already own");
+    await expect(buyStackAcresHuntingWeapon(token, { weapon: "rifle" }, T0)).rejects.toThrow("Hunting level 4");
+    expect(await balance(token)).toBe(before - WEAPON_PRICES.bow);
+
+    await addStackAcresSkillXp(id, "hunting", xpForLevel(RIFLE_HUNTING_LEVEL));
+    const rifle = await buyStackAcresHuntingWeapon(token, { weapon: "rifle" }, T0);
+    expect(rifle.hunt.owned).toEqual({ bow: true, rifle: true });
+    expect(await balance(token)).toBe(before - WEAPON_PRICES.bow - WEAPON_PRICES.rifle);
     woodsRoll("rabbit");
-    const started = await startStackAcresHunt(token, { assist: false }, T0);
+    expect((await startStackAcresHunt(token, { assist: false, weapon: "rifle" }, T0)).huntStarted?.weapon).toBe("rifle");
+  });
+
+  it("charges once when the same weapon is bought twice at once, and nothing when it can't be afforded", async () => {
+    const { token } = await funded();
+    const before = await balance(token);
+    const both = await Promise.allSettled([1, 2].map(() => buyStackAcresHuntingWeapon(token, { weapon: "bow" }, T0)));
+    expect(both.filter((each) => each.status === "fulfilled")).toHaveLength(1);
+    expect(await balance(token)).toBe(before - WEAPON_PRICES.bow);
+
+    const poor = await funded(WEAPON_PRICES.bow - 1);
+    await expect(buyStackAcresHuntingWeapon(poor.token, { weapon: "bow" }, T0)).rejects.toMatchObject({ status: 400 });
+    expect((await readStackAcres(poor.token, T0)).hunt.owned.bow).toBe(false);
+  });
+
+  it("spends energy on a real stalk and refuses a tired hunter with nothing charged", async () => {
+    const { token, id } = await hunter();
+    woodsRoll("rabbit");
+    const started = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, T0);
     expect(started.energy.level).toBe(ENERGY_MAX - HUNTING_STALK_ENERGY);
     expect(started.huntStarted).toMatchObject({ species: "rabbit", weapon: "bow", assist: false });
     expect(started.huntStarted?.attemptId).toBeDefined();
@@ -4720,18 +4764,18 @@ describe("hunting", () => {
       updatedAt: T0.toISOString(),
     });
     woodsRoll("rabbit");
-    await expect(startStackAcresHunt(token, { assist: false }, T0)).rejects.toThrow(TOO_TIRED_TO_HUNT);
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, T0)).rejects.toThrow(TOO_TIRED_TO_HUNT);
   });
 
   it("trails only small game with no tag in the pack", async () => {
-    const { token } = await funded();
+    const { token } = await hunter();
     woodsRoll("deer");
-    const started = await startStackAcresHunt(token, { assist: false }, T0);
+    const started = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, T0);
     expect(isBigGame(started.huntStarted!.species)).toBe(false);
   });
 
   it("lands a clean deer shot: game meat, a pelt, Hunting XP, and the tag used once", async () => {
-    const { token, id } = await funded();
+    const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const gold = await balance(token);
     const { shot, later } = await deerInSight(token);
@@ -4764,7 +4808,7 @@ describe("hunting", () => {
       ["pelt", false, 3, 0, 0],
       ["pelt", true, 3, 1, 0],
     ] as const) {
-      const { token, id } = await funded();
+      const { token, id } = await hunter();
       await buyStackAcresHuntingTag(token, T0);
       const { shot, later } = await deerInSight(token);
       failOn(item, lands);
@@ -4777,7 +4821,7 @@ describe("hunting", () => {
   });
 
   it("settles a shot once: a replay of the same attempt finds the hunt over", async () => {
-    const { token, id } = await funded();
+    const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, later } = await deerInSight(token);
     await takeStackAcresShot(token, shot, later);
@@ -4787,7 +4831,7 @@ describe("hunting", () => {
   });
 
   it("goes wide without hurting it: nothing credited, the tag kept, the woods quiet", async () => {
-    const { token, id } = await funded();
+    const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, arrow, later } = await deerInSight(token);
     const result = await takeStackAcresShot(token, { ...shot, arrows: [{ ...arrow, y: arrow.y + 60 }] }, later);
@@ -4799,14 +4843,14 @@ describe("hunting", () => {
     expect(shelf.pelt ?? 0).toBe(0);
     expect(shelf.hunting_tag ?? 0).toBe(1);
     expect((await readStackAcresSkillXp(id)).hunting).toBe(0);
-    await expect(startStackAcresHunt(token, { assist: false }, later)).rejects.toMatchObject({ status: 409 });
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, later)).rejects.toMatchObject({ status: 409 });
   });
 
   it.each([
     ["a young one", "young"],
     ["a wounding hit", "wounded"],
   ] as const)("pays nothing for %s: the tag is spent and the woods go quiet", async (_, foul) => {
-    const { token, id } = await funded();
+    const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot: bad, later } = await deerInSight(token, foul === "young", foul === "young" ? "heart" : "gut");
     const result = await takeStackAcresShot(token, bad, later);
@@ -4817,11 +4861,11 @@ describe("hunting", () => {
     expect(shelf.prime_venison ?? 0).toBe(0);
     expect(shelf.hunting_tag ?? 0).toBe(0);
     expect((await readStackAcresSkillXp(id)).hunting).toBe(0);
-    await expect(startStackAcresHunt(token, { assist: false }, new Date(later.getTime() + 4 * 60_000))).rejects.toMatchObject({ status: 409 });
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 4 * 60_000))).rejects.toMatchObject({ status: 409 });
   });
 
   it("will not take a shot faster than hands, or than the stalk could have gone", async () => {
-    const { token, id } = await funded();
+    const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, arrow, later } = await deerInSight(token);
     await expect(takeStackAcresShot(token, shot, T0)).rejects.toMatchObject({ status: 400 });
@@ -4830,7 +4874,7 @@ describe("hunting", () => {
   });
 
   it("will not take a shot for an attempt it never issued, or one that has gone stale", async () => {
-    const { token, id } = await funded();
+    const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot } = await deerInSight(token);
     await expect(
@@ -4841,7 +4885,7 @@ describe("hunting", () => {
   });
 
   it("lets a stalk be given up for free", async () => {
-    const { token, id } = await funded();
+    const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, later } = await deerInSight(token);
     await abandonStackAcresHunt(token, later);

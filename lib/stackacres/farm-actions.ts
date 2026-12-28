@@ -4,6 +4,7 @@ import { isHerdStock } from "./herd";
 import type { HerdMove } from "./herd-settle";
 import type { GymStationId } from "./fitness";
 import type { Arrow } from "./hunt-shot";
+import type { HuntingWeapon } from "./hunting";
 import type { InstitutionId } from "./institutions";
 import type { AxePayment } from "./axe";
 import {
@@ -91,7 +92,8 @@ export type Action =
     | { action: "restaurant-collect" }
   ))
   | { action: "buy-hunting-tag" }
-  | { action: "start-hunt"; assist: boolean }
+  | { action: "buy-hunting-weapon"; weapon: HuntingWeapon }
+  | { action: "start-hunt"; assist: boolean; weapon: HuntingWeapon }
   | { action: "take-shot"; attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: Arrow[] }
   | { action: "abandon-hunt" }
   | { action: "bag-quarry" }

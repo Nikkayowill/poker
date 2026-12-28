@@ -152,8 +152,8 @@ export type BandEvent = "looked" | "fled" | "settled" | "gone" | "charge";
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const dist = (a: BandPoint, b: BandPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
-/** Within this, in map px, a nearer animal is an easier shot with each rifle. Past it, it is as far as it gets. */
-export const RIFLE_REACH: Readonly<Record<HuntingWeapon, number>> = { bow: 100, longbow: 125 };
+/** Within this, in map px, a nearer animal is an easier shot. Past it, it is as far as it gets. */
+export const CLOSE_REACH = 125;
 /**
  * How much of a walk he goes at, by how far off the nearest one is. He follows a
  * trail at a fair pace and drops to a creep by himself as he nears them, so a
@@ -457,17 +457,17 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
 /* Settling to shoot                                                   */
 /* ------------------------------------------------------------------ */
 
-/** How far off he can still make one out well enough to shoot at it. */
-export const SIGHT_REACH = PICKED_OUT + 70;
+/** How far off he can shoot at one. An arrow wants him much nearer than a bullet. */
+export const SHOT_REACH: Readonly<Record<HuntingWeapon, number>> = { bow: 100, rifle: PICKED_OUT + 70 };
 
 /**
- * The one he would raise the rifle on: the nearest he can see, young or grown.
+ * The one he would take aim at: the nearest in reach that he can see, young or grown.
  * Nothing tells him to. Which one to take, and whether to, is his business.
  */
-export function inSight(band: Band, farmer: BandPoint, hidden: BandSurroundings["hidden"]): BandAnimal | null {
+export function inSight(band: Band, farmer: BandPoint, hidden: BandSurroundings["hidden"], weapon: HuntingWeapon): BandAnimal | null {
   if (band.phase !== "feeding") return null;
   let best: BandAnimal | null = null;
-  let closest = SIGHT_REACH;
+  let closest = SHOT_REACH[weapon];
   for (const a of band.animals) {
     const d = dist(a, farmer);
     if (d <= closest && !hidden(a, farmer)) {
@@ -483,8 +483,7 @@ export function inSight(band: Band, farmer: BandPoint, hidden: BandSurroundings[
  * whether they had to be found twice. It sets how close and calm the animal is
  * in the shot (./hunt-shot.ts) and is part of the verdict.
  */
-export function stalkScore(band: Band, animal: BandAnimal, farmer: BandPoint, weapon: HuntingWeapon): number {
-  const reach = RIFLE_REACH[weapon];
-  const close = clamp(1 - (dist(animal, farmer) - 40) / (reach - 40), 0, 1);
+export function stalkScore(band: Band, animal: BandAnimal, farmer: BandPoint): number {
+  const close = clamp(1 - (dist(animal, farmer) - 40) / (CLOSE_REACH - 40), 0, 1);
   return Math.round(clamp(48 + 52 * close - 26 * animal.alarm - 24 * band.peak - 14 * band.moved, 0, 100));
 }

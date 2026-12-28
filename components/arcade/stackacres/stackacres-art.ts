@@ -144,6 +144,25 @@ const ICONS = {
     c.lineTo(16, 11);
     stroke(c, "#2f3138", 1.1);
   }),
+  "ico-bow": painter(24, 24, (c) => {
+    // The limbs, the string, and an arrow across them.
+    c.beginPath();
+    c.moveTo(7, 3);
+    c.quadraticCurveTo(20, 12, 7, 21);
+    stroke(c, "#8a5a34", 2.4);
+    c.beginPath();
+    c.moveTo(7, 3);
+    c.lineTo(7, 21);
+    stroke(c, "#6b5f52", 0.9);
+    c.beginPath();
+    c.moveTo(3, 12);
+    c.lineTo(20, 12);
+    stroke(c, "#565c66", 1.4);
+    poly(c, [[22.5, 12], [18.5, 9.5], [18.5, 14.5]]);
+    F(c, "#565c66");
+    poly(c, [[3, 12], [1, 9.5], [5, 9.5], [7, 12], [5, 14.5], [1, 14.5]]);
+    F(c, "#c9584a");
+  }),
   "ico-venison": painter(24, 24, (c) => {
     ell(c, 12, 12, 8.2, 6, -0.2);
     F(c, lin(c, 4, 6, 20, 18, [[0, "#c9584a"], [1, "#7e2a2a"]]));

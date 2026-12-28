@@ -160,7 +160,14 @@ import {
 } from "@/lib/stackacres/skills";
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
-import { bestWeapon } from "@/lib/stackacres/hunting";
+import {
+  HUNTING_WEAPONS,
+  NO_WEAPONS,
+  RIFLE_HUNTING_LEVEL,
+  WEAPON_LABELS,
+  WEAPON_PRICES,
+  type HuntingWeapon,
+} from "@/lib/stackacres/hunting";
 import { useHuntGame } from "./hunt-game";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
@@ -503,6 +510,7 @@ interface StackAcresResponse {
   huntStarted?: HuntStarted;
   shot?: ShotOutcome;
   boughtTag?: true;
+  boughtWeapon?: HuntingWeapon;
   woodNodes?: WoodNodeSnapshot[];
   workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
   landCleared?: { ground: ClearingGround; sectorOpened: boolean } | null;
@@ -832,6 +840,14 @@ function StackAcresFarmScreen({
   const [hunt, setHunt] = useState<HuntView | null>(null);
   const [huntAssist, setHuntAssist] = useState(false);
   const [huntGuide, setHuntGuide] = useState(false);
+  /** What he means to carry. What he actually takes is one he owns. */
+  const [weaponPick, setWeaponPick] = useState<HuntingWeapon>("rifle");
+  const ownedWeapons = hunt?.owned ?? NO_WEAPONS;
+  const weapon: HuntingWeapon = ownedWeapons[weaponPick] ? weaponPick : ownedWeapons.rifle ? "rifle" : "bow";
+  const weaponRef = useRef(weapon);
+  useEffect(() => {
+    weaponRef.current = weapon;
+  }, [weapon]);
   /** Hands an answer to the hunt (hunt-game.tsx), which is set up after `act` is. */
   const beginHunt = useRef<((started: HuntStarted) => void) | null>(null);
   const settleHunt = useRef<((shot: ShotOutcome) => void) | null>(null);
@@ -842,6 +858,7 @@ function StackAcresFarmScreen({
         const on = window.localStorage.getItem("sa-hunt-assist") === "1";
         huntAssistRef.current = on;
         setHuntAssist(on);
+        if (window.localStorage.getItem("sa-hunt-weapon") === "bow") setWeaponPick("bow");
       } catch {
         // Blocked storage: the standard aim stays.
       }
@@ -853,6 +870,14 @@ function StackAcresFarmScreen({
     setHuntAssist(on);
     try {
       window.localStorage.setItem("sa-hunt-assist", on ? "1" : "0");
+    } catch {
+      // Blocked storage: it holds for this visit only.
+    }
+  }, []);
+  const chooseWeapon = useCallback((pick: HuntingWeapon) => {
+    setWeaponPick(pick);
+    try {
+      window.localStorage.setItem("sa-hunt-weapon", pick);
     } catch {
       // Blocked storage: it holds for this visit only.
     }
@@ -2095,6 +2120,10 @@ function StackAcresFarmScreen({
         // that; `take-shot` says how the arrows were settled.
         if (body.action === "start-hunt" && data.huntStarted) beginHunt.current?.(data.huntStarted);
         if (body.action === "take-shot" && data.shot) settleHunt.current?.(data.shot);
+        if (body.action === "buy-hunting-weapon" && data.boughtWeapon) {
+          goldSound();
+          setLastCollect({ text: `${WEAPON_LABELS[data.boughtWeapon]} bought.`, nonce: Date.now() });
+        }
         if (body.action === "buy-hunting-tag" && data.boughtTag) {
           goldSound();
           setLastCollect({ text: "Hunting Tag bought.", nonce: Date.now() });
@@ -3812,7 +3841,7 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
         return;
       }
-      void act({ action: "start-hunt", assist: huntAssistRef.current });
+      void act({ action: "start-hunt", assist: huntAssistRef.current, weapon: weaponRef.current });
     },
     [act, energy, skills.fitness],
   );
@@ -3904,7 +3933,7 @@ function StackAcresFarmScreen({
   }, [act]);
 
   const huntGame = useHuntGame({
-    world, act, assist: huntAssist, weapon: bestWeapon(skills), level: levelForXp(skills.hunting),
+    world, act, assist: huntAssist, weapon, level: levelForXp(skills.hunting),
     toast: (text) => setLastCollect({ text, nonce: Date.now() }),
   });
   useEffect(() => {
@@ -4010,18 +4039,33 @@ function StackAcresFarmScreen({
             <strong>{(processing.inventory.wood ?? 0).toLocaleString()} wood</strong>
           </span>
           <button type="button" className="sa-field-hunt" aria-expanded={huntGuide} onClick={() => setHuntGuide(!huntGuide)}>
-            <StackAcresIcon name="ico-rifle" size={20} /> Hunt
+            <StackAcresIcon name={`ico-${weapon}`} size={20} /> Hunt
           </button>
           {huntGuide && (
             <section className="sa-field-guide" aria-label="Hunting guide">
               <strong>On the trail</strong>
-              <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then raise the rifle when you like.</span>
-              <span>Big game needs a tag. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) > 0 ? "you could find anything" : "you'll be after small game"}.</span>
+              <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then {weapon === "rifle" && ownedWeapons.rifle ? "raise the rifle" : "take aim"} when you like.</span>
+              <span>Big game needs a tag. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
+              {!ownedWeapons.bow && !ownedWeapons.rifle ? (
+                <span>You need a bow or a rifle. The Store sells both, under Hunting.</span>
+              ) : weapon === "bow" ? (
+                <span>Bow: hold to draw, drag to aim, let go to loose. It needs you much closer than a rifle does.</span>
+              ) : null}
+              {ownedWeapons.bow && ownedWeapons.rifle && (
+                <div className="sa-hunt-weapons" role="radiogroup" aria-label="What to carry">
+                  {HUNTING_WEAPONS.map((each) => (
+                    <label key={each}>
+                      <input type="radio" name="sa-hunt-weapon" checked={weapon === each} onChange={() => chooseWeapon(each)} />
+                      {WEAPON_LABELS[each]}
+                    </label>
+                  ))}
+                </div>
+              )}
               <label>
                 <input type="checkbox" checked={huntAssist} onChange={(event) => chooseHuntAssist(event.target.checked)} />
                 Easy aim · bigger mark, no prime cut
               </label>
-              <button type="button" className="sa-cta" disabled={isPending("start-hunt")}
+              <button type="button" className="sa-cta" disabled={isPending("start-hunt") || !(ownedWeapons.bow || ownedWeapons.rifle)}
                 onClick={() => {
                   setHuntGuide(false);
                   const field = fieldRef.current?.getBoundingClientRect();
@@ -4768,13 +4812,51 @@ function StackAcresFarmScreen({
 
               {storeTab === "hunting" && (
                 <>
+                  <StoreShelf icon="ico-bow">Weapons</StoreShelf>
+                  <div className="sa-stock-cards">
+                    {HUNTING_WEAPONS.map((each) => {
+                      const owned = ownedWeapons[each];
+                      const locked = each === "rifle" && levelForXp(skills.hunting) < RIFLE_HUNTING_LEVEL;
+                      return (
+                        <div key={each} className="sa-stock-card" data-testid={`sa-buy-${each}`}>
+                          <StackAcresIcon name={`ico-${each}`} size={40} />
+                          <h3>{each === "bow" ? "Bow and arrows" : "Rifle"}</h3>
+                          <p className="sa-stock-terms">
+                            {each === "bow"
+                              ? "For small game and deer. You draw it, and you have to get close."
+                              : "Takes everything, boar, elk and bear too. Has a scope and reaches much further."}
+                          </p>
+                          <p className="sa-stock-yield">
+                            <StoreCost amount={WEAPON_PRICES[each]} />
+                          </p>
+                          {locked && !owned && <p className="sa-sheet-note">Needs Hunting level {RIFLE_HUNTING_LEVEL}.</p>}
+                          <button
+                            type="button"
+                            className="sa-cta"
+                            disabled={
+                              owned ||
+                              locked ||
+                              isPending("buy-hunting-weapon") ||
+                              !((profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= WEAPON_PRICES[each])
+                            }
+                            onClick={() => {
+                              buySound();
+                              void act({ action: "buy-hunting-weapon", weapon: each });
+                            }}
+                          >
+                            {owned ? "Owned" : locked ? "Locked" : "Buy"}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
                   <StoreShelf icon="ico-huntingtag">Hunting Tags</StoreShelf>
                   <div className="sa-stock-cards">
                     <div className="sa-stock-card" data-testid="sa-buy-hunting-tag">
                       <StackAcresIcon name="ico-huntingtag" size={40} />
                       <h3>Hunting Tag</h3>
                       <p className="sa-stock-terms">
-                        Lets you trail big game (deer, boar, elk, bear) in the Deep Woods or Far Field. Small game needs no tag. A miss keeps the tag.
+                        Lets you trail big game (deer, boar, elk, bear) in the Deep Woods or Far Field. Boar, elk and bear need the rifle. Small game needs no tag. A miss keeps the tag.
                         A clean shot uses it, and so does a bad one.
                       </p>
                       <p className="sa-stock-yield">

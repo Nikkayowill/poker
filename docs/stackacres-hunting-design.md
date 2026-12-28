@@ -27,9 +27,16 @@ A hunt starts where it did: the brush in the Deep Woods, or **Track game** in th
 **Trail and stalk.** Prints lead off through the trees. Move while heads are down and freeze when one looks up. Nothing
 floats over the animals and nothing is written on the screen.
 
-**The rifle** is up to you, at any moment of the stalk: the Rifle key on a phone, the Use key on desktop, or a tap or
-click on the animal you want. The key takes the nearest one you can see, young or grown. Nearer and calmer is an easier
-shot; from far off the range is long and the bullet drops.
+**Two weapons, both bought.** Nobody starts with one. The Store sells them under Hunting.
+
+| Weapon | Price | Needs | Takes | How it shoots |
+|---|---|---|---|---|
+| Bow and arrows | 250 Gold | Nothing | Small game and deer | No scope. Hold to draw, drag the pins, let go. Much closer |
+| Rifle | 1,500 Gold | Hunting level 4 | Everything | Scope. Far off, flatter, less wind |
+
+**Raising it** is up to you, at any moment of the stalk: the weapon's key on a phone, the Use key on desktop, or a tap or
+click on the animal you want. The key takes the nearest one in reach, young or grown, and sits dimmed while nothing is.
+Nearer and calmer is an easier shot.
 
 **The wide view.** The clearing as he sees it, rifle low. Range and wind sit at the top. **Lower** steps back out: off
 the scope first, then back to the stalk. Until a shot is fired, backing out costs nothing.
@@ -46,6 +53,10 @@ the scope first, then back to the stalk. Until a shot is fired, backing out cost
 right click to lower, Shift to hold breath. The Use key raises and fires, and the arrow keys aim.
 
 A clean shot drops the animal, he lowers the rifle to look, and then the score comes up.
+
+**The bow** has no scope. He stays on his own eyes. The red dot is good to 20 yards and the two pins under it are 30 and
+40. A draw shorter than 0.6 seconds looses nothing, and one held too long starts to shake. Letting go over **Lower**
+lets the string down and puts the pins back where they were.
 
 **Practice the shot** is free, from the Far Field's hunting guide and the Supply Store. It is the only place a mark is
 drawn on the animal, along with **Easy aim**.
@@ -73,7 +84,7 @@ packer writes it from the art, so a redrawn animal brings its own hit shape.
 
 ## The animals
 
-| Animal | Tag | Rifle | Meat | Pelt | About most |
+| Animal | Tag | Weapon | Meat | Pelt | About most |
 |---|---|---|---|---|---|
 | Rabbit | No | Either | 1 | 0 | Day |
 | Squirrel | No | Either | 1 | 0 | Day |
@@ -83,38 +94,36 @@ packer writes it from the art, so a redrawn animal brings its own hit shape.
 | Fox | No | Either | 0 | 1 | First and last light |
 | Coyote | No | Either | 0 | 1 | Night |
 | Deer | Yes | Either | 3 | 1 | First and last light |
-| Boar | Yes | Longbow | 5 | 1 | Night |
-| Elk | Yes | Longbow | 5 | 1 | First and last light |
-| Bear | Yes | Longbow | 4 | 2 | Day |
+| Boar | Yes | Rifle | 5 | 1 | Night |
+| Elk | Yes | Rifle | 5 | 1 | First and last light |
+| Bear | Yes | Rifle | 4 | 2 | Day |
 
 Deer, boar, elk, bear and rabbits travel with young. A boar or a bear put up from too close comes at him.
 
 ## How it ties into the farm
 
-Energy per hunt, Hunting Tags and their price, prime cuts and the level that opens the second rifle are all as they were,
-and there are no new items. No Gold enters or leaves in a hunt. Game meat and pelts go where they went before.
+**Gold leaves** when a weapon is bought, once each, and when a Hunting Tag is bought. **No Gold enters** in a hunt. Game
+meat and pelts go where they went before. Energy per hunt, tags and prime cuts are all as they were.
 
-Two things change what comes home. A tag can be lost to a bad shot. A fox or coyote brings a pelt, which sells for a
-little more than the one meat a rabbit does, so an average hunt with no tag is worth about a tenth more than before. No
-tagged animal is worth more than a boar.
-
-The better rifle is the old longbow unlock under the hood (`longbow`): flatter, steadier in wind, longer reach, and the
-only one that hunts boar.
+A tag can be lost to a bad shot. A fox or coyote brings a pelt, which sells for a little more than the one meat a rabbit
+does, so an average hunt with no tag is worth about a tenth more than before. No tagged animal is worth more than a boar.
 
 ## Who decides
 
-- `start-hunt`: the server picks the animal and a seed, and spends the energy.
+- `buy-hunting-weapon`: the server charges once and records it on `homestead_hunt`.
+- `start-hunt`: names the weapon, which has to be owned. The server picks the animal and a seed, and spends the energy.
+  The weapon is kept with the attempt, so the shot is replayed with it.
 - `lib/stackacres/hunt-band.ts` moves the band in the browser. It only decides how near and how calm the animal is.
 - `lib/stackacres/hunt-shot.ts` is the whole shot as arithmetic on the seed. The browser plays it. `take-shot` sends when
   breath was held, when the trigger went, where the rifle pointed and whether it was a young one, and **the server plays
   the same shot again**.
 - The stalk score comes from the browser, so it is held between 0 and 100 and only changes the range.
 
-The action keeps its old shape, so there is no migration.
+`20261228013432_stackacres_hunting_weapons.sql` adds `has_bow` and `has_rifle`.
 
 ## Art and sound
 
-Eighteen kinds of animal drawing, the trees, undergrowth and rifle were generated with Higgsfield and cut into pixel sprites by
+Eighteen kinds of animal drawing, the trees, undergrowth, rifle and bow were generated with Higgsfield and cut into pixel sprites by
 `art/stackacres-td/hunting/pack.py`. The map and the scope use the same animals. The shots and the bolt are StackDead's
 CC0 samples.
 
@@ -135,7 +144,8 @@ The first three are in the [roadmap](stackacres-living-world-roadmap.md).
 
 ## Watch in playtests
 
-- Does a first-time player find the rifle without being told?
+- Is 250 then 1,500 the right climb? Is the bow too hard to get close with?
+- Does a first-time player find the bow without being told?
 - Is a bad shot understood, and does five quiet minutes feel fair?
 - Do they work out holding high for range and into the wind from the marks and the miss words?
 - Is the scope's wander fair on a small phone?

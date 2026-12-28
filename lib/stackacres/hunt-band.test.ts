@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/seeded-random";
 import {
-  LOOK_AT, RIFLE_REACH, SIGHT_REACH, huntingPace, inSight, newBand, noticing, showing, stalkScore, stepBand, tracksAlong,
+  LOOK_AT, SHOT_REACH, huntingPace, inSight, newBand, noticing, showing, stalkScore, stepBand, tracksAlong,
   type Band, type BandEvent, type BandPoint, type BandSurroundings,
 } from "./hunt-band";
 import { QUARRY_SPECIES, type QuarrySpecies } from "./hunting";
@@ -32,7 +32,7 @@ function stalk(species: QuarrySpecies, seed: number, careful: boolean): "drew" |
     around.speed = pace;
     around.farmer = { x: around.farmer.x - (around.farmer.x / d) * pace * 0.033, y: around.farmer.y - (around.farmer.y / d) * pace * 0.033 };
     if (stepBand(b, around, 33, random).some((e) => e === "fled" || e === "charge")) return "fled";
-    if (b.animals.some((a) => !a.young && Math.hypot(a.x - around.farmer.x, a.y - around.farmer.y) <= RIFLE_REACH.bow)) return "drew";
+    if (b.animals.some((a) => !a.young && Math.hypot(a.x - around.farmer.x, a.y - around.farmer.y) <= SHOT_REACH.bow)) return "drew";
   }
   return "fled";
 }
@@ -137,21 +137,24 @@ describe("settling to shoot", () => {
     for (const a of b.animals) Object.assign(a, { x: 900, y: 900 });
     Object.assign(young, { x: 0, y: 0 });
     Object.assign(b.animals[0], { x: -60, y: 0 });
-    expect(inSight(b, { x: 40, y: 0 }, () => false)).toBe(young);
-    expect(inSight(b, { x: -90, y: 0 }, () => false)).toBe(b.animals[0]);
-    expect(inSight(b, { x: 40, y: 0 }, () => true)).toBeNull();
-    expect(inSight(b, { x: SIGHT_REACH + 4, y: 0 }, () => false)).toBeNull();
+    expect(inSight(b, { x: 40, y: 0 }, () => false, "bow")).toBe(young);
+    expect(inSight(b, { x: -90, y: 0 }, () => false, "bow")).toBe(b.animals[0]);
+    expect(inSight(b, { x: 40, y: 0 }, () => true, "rifle")).toBeNull();
+    // Too far for an arrow is still in reach of a bullet.
+    expect(inSight(b, { x: SHOT_REACH.bow + 4, y: 0 }, () => false, "bow")).toBeNull();
+    expect(inSight(b, { x: SHOT_REACH.bow + 4, y: 0 }, () => false, "rifle")).not.toBeNull();
+    expect(inSight(b, { x: SHOT_REACH.rifle + 4, y: 0 }, () => false, "rifle")).toBeNull();
   });
 
   it("scores a near, unnoticed approach over a far, noisy one", () => {
     const b = band("deer");
     const [a] = b.animals;
-    const good = stalkScore(b, a, { x: a.x + 38, y: a.y }, "bow");
+    const good = stalkScore(b, a, { x: a.x + 38, y: a.y });
     expect(good).toBeGreaterThan(92);
     a.alarm = LOOK_AT;
     b.peak = 0.8;
     b.moved = 1;
-    expect(stalkScore(b, a, { x: a.x + 62, y: a.y }, "bow")).toBeLessThan(good - 40);
+    expect(stalkScore(b, a, { x: a.x + 62, y: a.y })).toBeLessThan(good - 40);
   });
 });
 

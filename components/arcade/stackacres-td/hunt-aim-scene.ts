@@ -3,6 +3,8 @@ import {
   AIM_REACH,
   AIM_WINDOW_MS,
   BOLT_MS,
+  DRAW_MS,
+  HOLD_MARKS,
   MAX_ARROWS,
   RAISE_MS,
   SECOND_CHANCE_MS,
@@ -39,6 +41,9 @@ import { SPRITES } from "@/lib/stackacres/hunt-sprites";
  * middle and y up from its feet, so a yard further off makes all of it smaller
  * together. The reticle's marks are at fixed places on the screen for the same
  * reason a real one's are: an angle is an angle at any range.
+ *
+ * A bow has no scope. He stays on his own eyes, nearer the animal: hold to draw,
+ * drag the pins, let go to loose.
  */
 
 export const HUNT_AIM_KEY = "stackacres-hunt-aim";
@@ -77,6 +82,11 @@ const QUARRY = "hunt-quarry";
 const PROPS = "hunt-props";
 const TREES = "hunt-trees";
 const RIFLE = "hunt-rifle";
+const BOW = "hunt-bow";
+/** Screen px per art px with a bow, at one yard. */
+const BOW_SCALE = 0.12;
+/** The Use key's draw, which has no finger of its own. */
+const KEY_DRAW = -1;
 
 /** How much closer the scope brings it. */
 const ZOOM = 3.2;
@@ -175,6 +185,13 @@ export class HuntAimScene extends Phaser.Scene {
   private unit = 1;
   private scale2 = 3;
   private groundY = 0;
+  private readonly bow: boolean;
+  /** The finger or key on the bowstring, and 0 slack to 1 drawn. */
+  private drawId: number | null = null;
+  /** Where the pins were before this draw dragged them. */
+  private drawnFrom = { x: 0, y: 0 };
+  private pull = 0;
+  private pins!: Phaser.GameObjects.Graphics;
 
   private world!: Phaser.GameObjects.Layer;
   private view!: Phaser.GameObjects.Layer;
@@ -197,7 +214,7 @@ export class HuntAimScene extends Phaser.Scene {
   private yards!: Phaser.GameObjects.Text;
   private marks: Phaser.GameObjects.Text[] = [];
   private said!: Phaser.GameObjects.Text;
-  private rifle!: Phaser.GameObjects.Image;
+  private held!: Phaser.GameObjects.Image;
   private hands!: Phaser.GameObjects.Graphics;
   private scopeButton!: Button;
   private fireButton!: Button;
@@ -212,6 +229,8 @@ export class HuntAimScene extends Phaser.Scene {
     super({ key: HUNT_AIM_KEY });
     this.beats = quarryBeats(options);
     this.range = rangeFor(options);
+    this.bow = options.weapon === "bow";
+    if (this.bow) this.aim.y = 25;
     this.light = lightAt(options.hour);
   }
 
@@ -219,14 +238,16 @@ export class HuntAimScene extends Phaser.Scene {
     if (!this.textures.exists(QUARRY)) this.load.atlas(QUARRY, `${ART}/quarry.png`, `${ART}/quarry.json`);
     if (!this.textures.exists(PROPS)) this.load.atlas(PROPS, `${ART}/props.png`, `${ART}/props.json`);
     if (!this.textures.exists(TREES)) this.load.atlas(TREES, `${ART}/trees.png`, `${ART}/trees.json`);
-    if (!this.textures.exists(RIFLE)) this.load.image(RIFLE, `${ART}/rifle.png`);
+    const [held, file] = this.bow ? [BOW, "bow"] : [RIFLE, "rifle"];
+    if (!this.textures.exists(held)) this.load.image(held, `${ART}/${file}.png`);
   }
 
   create(): void {
     const { width: w, height: h } = this.scale;
-    for (const key of [QUARRY, PROPS, TREES, RIFLE]) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
-    this.scale2 = (Math.min(h, w * 0.62) * SCOPE_SCALE) / this.range;
-    this.unit = this.scale2 / ZOOM;
+    for (const key of [QUARRY, PROPS, TREES, this.bow ? BOW : RIFLE]) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+    // A scope zooms from `unit` to `scale2`. A bow stays on his own eyes, so the two are one.
+    this.scale2 = (Math.min(h, w * 0.62) * (this.bow ? BOW_SCALE : SCOPE_SCALE)) / this.range;
+    this.unit = this.bow ? this.scale2 : this.scale2 / ZOOM;
     this.groundY = Math.round(h * 0.68);
     this.world = this.add.layer();
     this.view = this.add.layer();
@@ -437,18 +458,20 @@ export class HuntAimScene extends Phaser.Scene {
     this.lens = this.add.image(w / 2, h / 2, lens).setDepth(20).setAlpha(0);
 
     this.reticle = this.add.graphics().setDepth(30).setAlpha(0);
-    this.marks = this.drawReticle(radius);
+    this.marks = this.bow ? HOLD_MARKS.bow.map((yards) => this.label(9, `${yards}`).setDepth(33)) : this.drawReticle(radius);
+    this.pins = this.add.graphics().setDepth(32);
     this.readout = this.add.graphics().setDepth(40);
     this.yards = this.label(13, `${this.range} yd`).setDepth(41);
     this.said = this.label(15).setDepth(75).setAlpha(0).setWordWrapWidth(w * 0.6);
 
     // Held low and off to the right, so it never stands between the player and the animal.
-    const source = this.textures.get(RIFLE).getSourceImage();
-    const rifle = Math.max(1, Math.floor(Math.min((h * 0.52) / source.height, (w * 0.36) / source.width) * 4) / 4);
-    this.rifle = this.add.image(w - 44 * dpr, h, RIFLE).setOrigin(1, 1).setScale(rifle).setDepth(50).setTint(this.light.tint);
+    const key = this.bow ? BOW : RIFLE;
+    const source = this.textures.get(key).getSourceImage();
+    const size = Math.max(1, Math.floor(Math.min((h * 0.52) / source.height, (w * 0.36) / source.width) * 4) / 4);
+    this.held = this.add.image(w - 44 * dpr, h, key).setOrigin(1, 1).setScale(size).setDepth(50).setTint(this.light.tint);
     this.hands = this.add.graphics().setDepth(70);
     this.rain = this.add.graphics().setDepth(5);
-    this.view.add([this.shade, this.lens, this.reticle, this.readout, this.yards, this.said, this.rifle, this.hands, this.rain]);
+    this.view.add([this.shade, this.lens, this.reticle, this.readout, this.yards, this.said, this.held, this.pins, this.hands, this.rain]);
     this.view.add(this.marks);
 
     const margin = 44 * dpr;
@@ -481,7 +504,7 @@ export class HuntAimScene extends Phaser.Scene {
     g.fillStyle(0xe5553f, 1).fillCircle(cx, cy, 1.6 * dpr);
 
     const labels: Phaser.GameObjects.Text[] = [];
-    for (const yards of [150, 200]) {
+    for (const yards of HOLD_MARKS.rifle) {
       const y = cy + (dropAt(weapon, yards) * k) / yards;
       line(cx - 7 * dpr, y, cx + 7 * dpr, y, 1.2 * dpr);
       labels.push(this.label(9, `${yards}`).setPosition(cx + 18 * dpr, y).setDepth(31));
@@ -508,6 +531,15 @@ export class HuntAimScene extends Phaser.Scene {
     const { dpr } = this.options;
     const [x, y] = [cssX * dpr, cssY * dpr];
     if (mouse) this.mouseAt = { x: cssX, y: cssY };
+    if (this.bow) {
+      if (this.drawId === null && this.canGoBack() && (this.on(this.lowerButton, x, y) || (mouse && button === 2))) this.goBack();
+      else if (mouse && button === 2) this.slacken();
+      else if (this.drawId === null) {
+        this.pointers.set(id, { role: "aim", x: cssX, y: cssY });
+        this.startDraw(id);
+      }
+      return;
+    }
     if (!this.scoped) {
       if (this.canGoBack() && (this.on(this.lowerButton, x, y) || (mouse && button === 2))) {
         this.goBack();
@@ -530,9 +562,10 @@ export class HuntAimScene extends Phaser.Scene {
     else this.pointers.set(id, { role: "aim", x: cssX, y: cssY });
   }
 
-  /** The Use key: up to the eye, then the trigger. */
+  /** The Use key: up to the eye, then the trigger. With a bow, down draws and up looses. */
   hold(): void {
-    if (this.scoped) this.fire();
+    if (this.bow) this.startDraw(KEY_DRAW);
+    else if (this.scoped) this.fire();
     else this.raise(null);
   }
 
@@ -541,7 +574,7 @@ export class HuntAimScene extends Phaser.Scene {
     const from = held?.role === "aim" ? held : mouse && !held ? this.mouseAt : null;
     if (mouse) this.mouseAt = { x: cssX, y: cssY };
     if (held) this.pointers.set(id, { role: held.role, x: cssX, y: cssY });
-    if (!from || !this.scoped || this.phase === "done") return;
+    if (!from || (!this.scoped && !this.bow) || this.phase === "done") return;
     const gain = (DRAG * this.options.dpr) / this.scale2;
     this.setAim(this.aim.x + (cssX - from.x) * gain, this.aim.y - (cssY - from.y) * gain);
   }
@@ -551,15 +584,28 @@ export class HuntAimScene extends Phaser.Scene {
     this.push = push ?? { x: 0, y: 0 };
   }
 
-  /** A finger or button came up. The Use key has no id and lets nothing go. */
+  /** A finger or button came up. The Use key has no id, and lets go of nothing but a bowstring. */
   release(id?: number): void {
-    if (id === undefined) return;
+    if (id === undefined) {
+      if (this.drawId === KEY_DRAW) this.loose();
+      return;
+    }
+    if (id === this.drawId) {
+      const at = this.pointers.get(id);
+      // Let go over the button and the string comes down without loosing.
+      if (at && this.on(this.lowerButton, at.x * this.options.dpr, at.y * this.options.dpr)) {
+        // The drag to the button was not aiming.
+        this.aim = { ...this.drawnFrom };
+        this.slacken();
+      } else this.loose();
+    }
     if (this.pointers.get(id)?.role === "breath") this.endBreath();
     this.pointers.delete(id);
   }
 
   /** The finger was taken away by the phone. */
   letDown(id?: number): void {
+    if (id !== undefined && id === this.drawId) this.slacken();
     this.release(id);
   }
 
@@ -607,9 +653,33 @@ export class HuntAimScene extends Phaser.Scene {
   }
 
   private fire(): void {
-    if (!this.canFire()) return;
+    if (this.canFire()) this.shoot(this.breathSince ?? Math.round(this.clock));
+  }
+
+  private startDraw(id: number): void {
+    if (this.phase !== "live" || this.drawId !== null || this.clock < this.readyAt || this.arrows.length >= MAX_ARROWS) return;
+    this.drawId = id;
+    this.drawnFrom = { ...this.aim };
+    this.breathSince = Math.round(this.clock);
+    this.callbacks.onDraw?.();
+  }
+
+  private slacken(): void {
+    this.drawId = null;
+    this.breathSince = null;
+  }
+
+  /** Short of a full draw there is no arrow to speak of, and it comes down. */
+  private loose(): void {
+    const since = this.breathSince;
+    this.slacken();
+    if (since === null || this.phase !== "live" || this.clock - since < DRAW_MS || this.clock < (this.options.holdMs ?? 0)) return;
+    this.shoot(since);
+  }
+
+  private shoot(pressMs: number): void {
     const releaseMs = Math.round(this.clock);
-    const arrow: Arrow = { pressMs: this.breathSince ?? releaseMs, releaseMs, x: round2(this.aim.x), y: round2(this.aim.y) };
+    const arrow: Arrow = { pressMs, releaseMs, x: round2(this.aim.x), y: round2(this.aim.y) };
     this.arrows.push(arrow);
     this.flying = resolveArrow(this.options, this.beats, arrow, this.startledMs);
     this.phase = "flight";
@@ -617,7 +687,8 @@ export class HuntAimScene extends Phaser.Scene {
     this.words = null;
     this.endBreath();
     this.callbacks.onLoose?.();
-    this.recoil();
+    // A bow has no flash, smoke or kick.
+    if (!this.bow) this.recoil();
   }
 
   private recoil(): void {
@@ -704,7 +775,7 @@ export class HuntAimScene extends Phaser.Scene {
   private finish(result: ShotResult): void {
     this.phase = "done";
     this.doneAt = this.clock;
-    this.breathSince = null;
+    this.slacken();
     this.callbacks.onCue?.("over", null);
     this.callbacks.onResult?.(this.arrows, result);
   }
@@ -758,7 +829,7 @@ export class HuntAimScene extends Phaser.Scene {
 
     // Where the heart is: marked in practice and with easy aim, and nowhere else.
     this.markRing.clear();
-    if ((this.options.practice || this.options.assist) && this.scoped && this.phase === "live") {
+    if ((this.options.practice || this.options.assist) && (this.scoped || this.bow) && this.phase === "live") {
       const mark = markFor(this.options);
       this.markRing.lineStyle(1.4 * this.options.dpr / ZOOM, 0xfff4d6, 0.6);
       this.markRing.strokeEllipse(this.toX(at.x + mark.x * at.facing), this.toY(mark.y), mark.rx * 2 * this.unit, mark.ry * 2 * this.unit, 32);
@@ -785,10 +856,11 @@ export class HuntAimScene extends Phaser.Scene {
     const drop = this.kick.y * this.scale2 * 0.35;
     this.lens.setAlpha(eye).setPosition(w / 2 + this.kick.x * this.scale2 * 0.3, h / 2 + drop);
     this.reticle.setAlpha(eye).setPosition(0, drop * 0.6);
-    for (const mark of this.marks) mark.setAlpha(eye);
+    if (!this.bow) for (const mark of this.marks) mark.setAlpha(eye);
     this.shade.setAlpha(1 - eye);
     const breathe = still ? 0 : Math.sin(this.seconds * 1.7) * 3 * this.options.dpr;
-    this.rifle.setAlpha(1 - eye).setPosition(w - 44 * this.options.dpr - eye * w * 0.16, h * 1.09 + breathe - eye * h * 0.19);
+    if (this.bow) this.drawBow(cross, wind, breathe, dt);
+    else this.held.setAlpha(1 - eye).setPosition(w - 44 * this.options.dpr - eye * w * 0.16, h * 1.09 + breathe - eye * h * 0.19);
 
     this.drawReadout(wind, eye);
     this.drawButtons();
@@ -796,6 +868,64 @@ export class HuntAimScene extends Phaser.Scene {
     const words = this.words && this.clock < this.words.until ? this.words : null;
     this.said.setAlpha(words ? Math.min(1, (words.until - this.clock) / 400) : 0);
     if (words) this.said.setText(MISS_WORDS[words.miss]).setPosition(w / 2, h * 0.87);
+  }
+
+  /** The bow coming up, its pins where the crosshair would be, how the arm is holding, and the arrow on its way. */
+  private drawBow(cross: { x: number; y: number }, wind: number, breathe: number, dt: number): void {
+    const { width: w, height: h } = this.scale;
+    const { dpr, level, reducedMotion } = this.options;
+    const drawn = this.drawId !== null;
+    this.pull = reducedMotion ? (drawn ? 1 : 0) : Math.max(0, Math.min(1, this.pull + (drawn ? dt / DRAW_MS : -dt / 140)));
+    const up = this.pull * this.pull * (3 - 2 * this.pull);
+    this.held.setPosition(w - 8 * dpr - up * w * 0.09, h * 1.16 + breathe - up * h * 0.13);
+
+    const g = this.pins;
+    g.clear();
+    const playing = this.phase !== "done";
+    for (const mark of this.marks) mark.setVisible(playing);
+
+    if (this.flying) {
+      const arrow = this.arrows[this.arrows.length - 1];
+      const t = Math.max(0, Math.min(1, (this.clock - arrow.releaseMs) / Math.max(1, this.flying.arriveMs - arrow.releaseMs)));
+      const from = { x: w * 0.66, y: h * 0.82 };
+      const to = { x: this.toX(this.flying.x), y: this.toY(this.flying.y) };
+      const at = (s: number) => ({ x: from.x + (to.x - from.x) * s, y: from.y + (to.y - from.y) * s - Math.sin(s * Math.PI) * h * 0.04 });
+      const [tail, head] = [at(Math.max(0, t - 0.12)), at(t)];
+      g.lineStyle(5 * dpr, 0x2b1d33, 0.9).lineBetween(tail.x, tail.y, head.x, head.y);
+      g.lineStyle(2.4 * dpr, 0xe9c79a, 1).lineBetween(tail.x, tail.y, head.x, head.y);
+      g.fillStyle(0xc9584a, 1).fillCircle(tail.x, tail.y, 3 * dpr);
+    }
+    if (!playing) return;
+
+    const [x, y] = [this.toX(cross.x), this.toY(cross.y)];
+    const faint = drawn ? 1 : 0.55;
+    const line = (x0: number, y0: number, x1: number, y1: number) => {
+      g.lineStyle(3.6 * dpr, 0x14091a, 0.8 * faint).lineBetween(x0, y0, x1, y1);
+      g.lineStyle(1.6 * dpr, 0xfff4d6, faint).lineBetween(x0, y0, x1, y1);
+    };
+    g.fillStyle(0x14091a, 0.8 * faint).fillCircle(x, y, 4 * dpr);
+    g.fillStyle(0xe5553f, faint).fillCircle(x, y, 2.4 * dpr);
+    for (const [i, yards] of HOLD_MARKS.bow.entries()) {
+      const pin = y + dropAt("bow", yards) * this.unit;
+      line(x - 7 * dpr, pin, x + 7 * dpr, pin);
+      this.marks[i].setPosition(x + 18 * dpr, pin).setAlpha(faint);
+    }
+    // The wind's marks, for an arrow at the first pin's range.
+    const near = y + dropAt("bow", HOLD_MARKS.bow[0]) * this.unit;
+    for (const share of [-1, -0.5, 0.5, 1]) {
+      const side = x + driftAt("bow", share, HOLD_MARKS.bow[0]) * this.unit;
+      if (Math.abs(side - x) > 10 * dpr) line(side, near - 3 * dpr, side, near + 3 * dpr);
+    }
+
+    if (this.breathSince === null) return;
+    // Filling while he draws, then running down as the arm tires.
+    const held = this.clock - this.breathSince;
+    const left = held < DRAW_MS ? held / DRAW_MS : breathAt(held, level);
+    const colour = held < DRAW_MS ? 0xfff4d6 : left > 0.3 ? 0x9fd86a : left > 0 ? 0xf0a044 : 0xe5553f;
+    g.lineStyle(3 * dpr, colour, 0.95);
+    g.beginPath();
+    g.arc(x, y, 16 * dpr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, left), false, 0.02);
+    g.strokePath();
   }
 
   private drawLeaves(wind: number, dt: number): void {
@@ -904,6 +1034,20 @@ export class HuntAimScene extends Phaser.Scene {
       g.fillStyle(fill, ready ? 0.82 : 0.45).fillCircle(button.x, button.y, button.r);
       g.lineStyle(2.5 * dpr, 0xfff4d6, ready ? 0.9 : 0.35).strokeCircle(button.x, button.y, button.r);
     };
+    if (this.bow) {
+      for (const button of [this.scopeButton, this.fireButton, this.breathButton]) show(button, false, false, 0);
+      show(this.lowerButton, playing && (this.drawId !== null || this.canGoBack()), true, 0x2b1d33);
+      // Arrows left, bottom left.
+      for (let i = 0; i < MAX_ARROWS && playing; i++) {
+        const [x, foot] = [this.breathButton.x - 16 * dpr + i * 18 * dpr, this.scale.height - 24 * dpr];
+        const alpha = i < MAX_ARROWS - this.arrows.length ? 1 : 0.2;
+        g.lineStyle(5 * dpr, 0x2b1d33, 0.9 * alpha).lineBetween(x, foot, x, foot - 42 * dpr);
+        g.lineStyle(2.4 * dpr, 0xe9c79a, alpha).lineBetween(x, foot, x, foot - 42 * dpr);
+        g.fillStyle(0xbfc6cc, alpha).fillTriangle(x - 5 * dpr, foot - 40 * dpr, x + 5 * dpr, foot - 40 * dpr, x, foot - 50 * dpr);
+        g.fillStyle(0xc9584a, alpha).fillTriangle(x - 6 * dpr, foot, x + 6 * dpr, foot, x, foot - 14 * dpr);
+      }
+      return;
+    }
     show(this.scopeButton, playing && !this.scoped, true, 0x2b1d33);
     show(this.fireButton, playing && this.scoped, this.canFire(), 0x9e2f36);
     show(this.breathButton, playing && this.scoped, this.breathSince !== null || this.clock >= this.breathAfter, 0x2b1d33);

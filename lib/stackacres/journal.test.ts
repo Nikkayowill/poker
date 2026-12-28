@@ -87,6 +87,9 @@ describe("the one line", () => {
     const cue = journalView(farm({ units: [], seedStock: { wheat: 12 } })).now;
     expect(cue.kind).toBe("sow");
     expect(cue.line).toContain("Dig a bed");
+    // The same line is read after every harvest, with beds already dug.
+    expect(cue.line).not.toContain("yet");
+    expect(cue.line).toContain("if you need one");
   });
 
   it("sends the Market's owner to the truck on the farm, not to town where it is only unloaded", () => {

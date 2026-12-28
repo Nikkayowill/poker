@@ -249,6 +249,7 @@ import {
   priceFor,
   inService,
   newRestaurant,
+  nextPaidOrder,
   restaurantTillPay,
   restaurantView,
   settleRestaurant,
@@ -265,9 +266,9 @@ import {
   type RestaurantPlacement,
 } from "@/lib/stackacres/restaurant-layout";
 import { BAKED_DISHES, takeIngredients, type Venue, MENU_RULES, dishInputs, deliveryPrice, fridgeTotal, isDish, isIngredient, type ShiftId } from "@/lib/stackacres/restaurant-menu";
-import { BAKERY_LOCK_MS, bakeryOrder, bakeryResult, caseSize, type Recipe } from "@/lib/stackacres/bakery";
+import { BAKERY_LOCK_MS, bakeryOrder, bakeryResult, caseSize, recordBakeryVisit, type Recipe } from "@/lib/stackacres/bakery";
 import { COOK_MIN_MS, MAX_PRESSES, cookScore } from "@/lib/stackacres/restaurant-cooking";
-import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, orderWage, SERVICE, YOU, advanceTicket, guestSpot, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
+import { EMPLOYEE_PATIENCE, orderWage, SERVICE, YOU, advanceTicket, guestSpot, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
 import {
   LOUNGE_FULL_OF_ENERGY,
   LOUNGE_LAST_ORDERS,
@@ -298,7 +299,7 @@ import {
 } from "@/lib/stackacres/grocery-layout";
 import { groceryFreeTakeOverEnabled, groceryOwnershipEnabled, groceryView, newGroceryState, noPostFor, type GroceryState, type GroceryView } from "@/lib/stackacres/grocery";
 import { MARKET_PRICE, isLoanDown, loanTerms, payoff, splitTill } from "@/lib/stackacres/market-deal";
-import { STORE_SHOPPERS, storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
+import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { SOIL_DEFAULT_TIER } from "@/lib/stackacres/soil-tiers";
 import { enrichedGrowthMultiplier, enrichesSoil, isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
 import {
@@ -609,8 +610,12 @@ import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-selle
 import { TOWN_BUYERS, buyerTakes, isTownBuyer, townBuyerFor } from "@/lib/stackacres/town-buyers";
 import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
 import {
-  bestWeapon,
   harvestYield,
+  RIFLE_HUNTING_LEVEL,
+  WEAPON_LABELS,
+  WEAPON_PRICES,
+  rifleUnlocked,
+  type HuntingWeapon,
   huntingXp,
   isBigGame,
   rollTrail,
@@ -1725,6 +1730,7 @@ export type StackAcresActionResult = StackAcresView & {
   huntStarted?: HuntStarted;
   shot?: ShotOutcome;
   boughtTag?: true;
+  boughtWeapon?: HuntingWeapon;
   woodChopped?: { nodeId: WoodNodeId; quantity: number; felled: boolean } | null;
   stoneMined?: { landed: boolean; broke: boolean; amount: number };
   workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
@@ -3844,6 +3850,7 @@ function huntView(hunt: StoredHunt, gameDay: number, now: Date): HuntView {
     tagPrice: HUNTING_TAG_PRICE,
     perWeek: HUNTING_TAGS_PER_WEEK,
     quietMs: Math.max(0, hunt.quietUntilMs - now.getTime()),
+    owned: hunt.owned,
   };
 }
 
@@ -3896,14 +3903,48 @@ export async function buyStackAcresHuntingTag(
   return { ...(await viewAfresh(token, now)), boughtTag: true };
 }
 
+/** Bought once and kept. The rifle also wants the Hunting level. */
+export async function buyStackAcresHuntingWeapon(
+  token: string,
+  input: { weapon: HuntingWeapon },
+  now = new Date(),
+): Promise<StackAcresView & { boughtWeapon: HuntingWeapon }> {
+  const profile = await ensureProfile(token);
+  const { weapon } = input;
+  const label = WEAPON_LABELS[weapon].toLowerCase();
+  const hunt = await readStackAcresHunt(profile.id);
+  if (hunt.owned[weapon]) throw await refusal(profile.id, now, `You already own the ${label}.`);
+  if (weapon === "rifle" && !rifleUnlocked(await readStackAcresSkillXp(profile.id))) {
+    throw await refusal(profile.id, now, `The rifle needs Hunting level ${RIFLE_HUNTING_LEVEL}.`);
+  }
+
+  await payForChange(profile.id, now, {
+    gold: WEAPON_PRICES[weapon],
+    reason: "stackacres_hunting_weapon",
+    short: `The ${label} costs ${WEAPON_PRICES[weapon].toLocaleString("en-US")} Gold.`,
+    change: async () => {
+      const owned = { ...hunt.owned, [weapon]: true };
+      if (!(await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, owned }, now))) {
+        throw new StackAcresRequestError("The store was busy. Try that again.", 409);
+      }
+    },
+    landed: async () => (await readStackAcresHunt(profile.id)).owned[weapon],
+  });
+  return { ...(await viewAfresh(token, now)), boughtWeapon: weapon };
+}
+
 /** The animal is rolled here. A refused sighting quiets the woods for a moment so it cannot be rerolled for free. */
 export async function startStackAcresHunt(
   token: string,
-  input: { assist: boolean },
+  input: { assist: boolean; weapon: HuntingWeapon },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
   const hunt = await readStackAcresHunt(profile.id);
+  const { weapon } = input;
+  if (!hunt.owned[weapon]) {
+    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. The Store sells it under Hunting.`);
+  }
   if (hunt.quietUntilMs > now.getTime()) {
     throw await refusal(profile.id, now, WOODS_ARE_STILL);
   }
@@ -3914,7 +3955,6 @@ export async function startStackAcresHunt(
     readStackAcresClockOffset(profile.id),
   ]);
   const level = levelForXp(skills.hunting);
-  const weapon = bestWeapon(skills);
   const species = rollTrail({ weapon, tag: (inventory.hunting_tag ?? 0) >= 1, hour: gameHourAt(now.getTime(), clockOffset) });
 
   const stalkEnergy = drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness));
@@ -3925,6 +3965,7 @@ export async function startStackAcresHunt(
   const attempt = {
     id: randomUUID(),
     species,
+    weapon,
     seed: randomInt(1, 2 ** 31 - 1),
     assist: input.assist,
     startedAtMs: now.getTime(),
@@ -3968,7 +4009,7 @@ export async function takeStackAcresShot(
   const [skills, held] = await Promise.all([readStackAcresSkillXp(profile.id), readStackAcresInventory(profile.id)]);
   const params: ShotParams = {
     species: attempt.species,
-    weapon: bestWeapon(skills),
+    weapon: attempt.weapon,
     level: levelForXp(skills.hunting),
     assist: attempt.assist,
     seed: attempt.seed,
@@ -4997,17 +5038,14 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
   if (state.shift.tickets.length) return view(profile, now);
   // A paid shift is worked in the house's own room, which a worker never arranges.
   state.layout = newRestaurant(profile.id, at, venue).layout;
-  const day = Math.floor(at / STACKACRES_DAY_MS);
-  const prior = state.shift.employee;
-  const orders = prior?.day === day ? prior.orders : 0;
-  if (orders >= MAX_PAID_ORDERS) throw await refusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
-  const dishes = venue === "bakery" ? BAKED_DISHES : [...state.menu.lunch, ...state.menu.dinner];
+  const next = nextPaidOrder(state, at);
+  if (!next) throw await refusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
+  const { day, index: orders, id, guest, dish } = next;
   const plan = shiftInput(state).plan;
   const seat = venue === "bakery" ? guestSpot(plan, orders, new Set())! : plan.seats[orders % plan.seats.length];
   state.shift.employee = { day, orders: orders + 1 };
   state.shift.tickets = [{
-    id: `work-${day}-${orders}`, seat: seat.id, guest: STORE_SHOPPERS[(state.seed + orders) % STORE_SHOPPERS.length],
-    dish: dishes[orders % dishes.length], step: "prep", by: null, from: at, orderedAt: at, until: null, scores: {},
+    id, seat: seat.id, guest, dish, step: "prep", by: null, from: at, orderedAt: at, until: null, scores: {},
   }];
   const saved = old ? await writeRestaurant(profile.id, old.version, state) : await createRestaurant(profile.id, state);
   if (!saved) throw await refusal(profile.id, now, "Another shift just started. Try again.");
@@ -5027,7 +5065,10 @@ export async function buyStackAcresRestaurant(token: string, now = new Date(), v
     short: `The ${venue} costs ${price.toLocaleString()} Gold.`,
     change: async () => {
       const next = newRestaurant(profile.id, now.getTime() + offset, venue);
-      if (venue === "bakery" && old?.shift.recipes) next.shift.recipes = old.shift.recipes;
+      if (venue === "bakery" && old) {
+        if (old.shift.recipes) next.shift.recipes = old.shift.recipes;
+        if (old.shift.regulars) next.shift.regulars = old.shift.regulars;
+      }
       const created = old ? await writeRestaurant(profile.id, old.version, next) : await createRestaurant(profile.id, next);
       if (!created) throw new StackAcresRequestError("The business changed. Try again.", 409);
     },
@@ -5302,6 +5343,7 @@ export async function serveStackAcresRestaurantPlate(token: string, input: { tic
     const served = { ...ticket };
     advanceTicket(served, farmNow, shiftInput(current).plan);
     const shift = { ...presentUntil(current, farmNow), tickets: tickets.map((other) => (other === ticket ? served : other)) };
+    if (venue === "bakery") shift.regulars = recordBakeryVisit(shift.regulars, served);
     if (!shift.employee) return { shift };
     return { shift: { ...shift, served: shift.served + 1 }, till: { ...current.till, takings: current.till.takings + orderWage(served) } };
   }, venue, true);

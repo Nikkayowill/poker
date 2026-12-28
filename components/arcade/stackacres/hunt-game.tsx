@@ -10,7 +10,7 @@ import type { HuntStarted, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import { QUARRY_CATALOGUE, isBigGame, type HuntingWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
 import { verdictWord } from "@/lib/stackacres/restaurant-cooking";
-import { breathSound, bulletSound, goldSound, loadRifleSamples, rifleShotSound, stalkSound } from "@/lib/audio/stackacres-sfx";
+import { breathSound, bowShotSound, bulletSound, goldSound, loadRifleSamples, rifleShotSound, stalkSound } from "@/lib/audio/stackacres-sfx";
 import type { ContractActionResult } from "./TownContractsModal";
 import type { HuntCue, StackAcresWorldApi } from "./world-contract";
 
@@ -100,7 +100,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
       onBack: () => setStage("stalk"),
       onSound: (sound) => {
         if (sound === "draw") breathSound();
-        else if (sound === "loose") rifleShotSound();
+        else if (sound === "loose") (hunt.weapon === "bow" ? bowShotSound : rifleShotSound)();
         else if (sound === "hit" || sound === "miss") bulletSound(sound === "hit");
         else stalkSound(sound);
       },

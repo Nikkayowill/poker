@@ -133,7 +133,7 @@ describe("evaluating a shelf row", () => {
   it("words the server's refusal off the same hint the shelf shows", () => {
     const state = evaluateStackAcresShopLock({ requiredQuestFlag: "cleared_wallow" }, NEW_FARM);
     expect(stackacresShopLockRefusal("Bulk Shipment", state)).toBe(
-      "Ray won't sell you a Bulk Shipment yet. Requires: Buy a Sheep.",
+      "Ray won't sell you a Bulk Shipment yet. Requires: Rent or buy a Sheep.",
     );
   });
 });

@@ -2474,6 +2474,15 @@ export async function runStackAcresHiredHand(
   };
 }
 
+/**
+ * What a first sheep or cow opens stays open once the animal is gone. The Gold has already been spent, so a failed
+ * write here is dropped: the animal itself holds the unlock until the next one is bought.
+ */
+async function keepStockUnlocks(profileId: string, stock: StackAcresStock, now: Date): Promise<void> {
+  if (!isHerdStock(stock)) return;
+  await recordStackAcresSectorCleared(profileId, stockZone(stock), now).catch(() => false);
+}
+
 /** Buys permanent stock that restarts itself after every harvest, unlike a sowing's single cycle. */
 export async function buyStackAcresStock(
   token: string,
@@ -2560,6 +2569,7 @@ export async function buyStackAcresStock(
     change: plant,
     landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
   });
+  await keepStockUnlocks(profile.id, stock, now);
 
   await spendSoilEnrichment(profile.id, soilAssignment.slot, soilAssignment.enriched);
   await waterIrrigatedCrops(profile.id, now);
@@ -2701,6 +2711,7 @@ export async function stockStackAcres(
       change: plant,
       landed: async () => (await getStackAcresUnit(profile.id, id)) !== null,
     });
+    await keepStockUnlocks(profile.id, stock, now);
   } else {
     await plant();
   }

@@ -1,5 +1,4 @@
 import { describe, expect, it } from "vitest";
-import { stackacresStockPrice } from "./market";
 import {
   journalView,
   type JournalCueKind,
@@ -10,7 +9,7 @@ import { firstDaysMark, type FirstDaysState } from "./first-days";
 import { emptyInventory, type StackAcresInventory } from "./inventory";
 import type { MachineKind } from "./machines";
 import type { StackAcresUnitSnapshot } from "./units";
-import type { StackAcresStock } from "./catalogue";
+import { STACKACRES_CATALOGUE, type StackAcresStock } from "./catalogue";
 import type { StackAcresUnitState } from "./units";
 import type { VatContainer } from "./aging";
 import type { StackAcresContractRow } from "./contracts";
@@ -356,8 +355,8 @@ describe("the expansion track", () => {
     const view = journalView({ ...FRESH, acrePrice: { gold: 300, wood: 15, stone: 5 } });
     const cost = (flag: string) => view.reach.find((step) => step.flag === flag)?.cost;
     expect(cost("crop_fields_unlocked")).toBe("300 Gold + 15 Wood + 5 Stone");
-    expect(cost("cleared_wallow")).toBe(`${stackacresStockPrice("pig").toLocaleString()} Gold`);
-    expect(cost("cleared_oxfields")).toBe(`${stackacresStockPrice("cattle").toLocaleString()} Gold`);
+    expect(cost("cleared_wallow")).toBe(`${STACKACRES_CATALOGUE.pig.seedCost.toLocaleString()} Gold`);
+    expect(cost("cleared_oxfields")).toBe(`${STACKACRES_CATALOGUE.cattle.seedCost.toLocaleString()} Gold`);
     expect(cost("town_trusted")).toBeNull();
     expect(cost("greenhouse_raised")).toBeNull();
   });

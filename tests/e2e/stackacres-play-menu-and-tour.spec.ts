@@ -174,10 +174,10 @@ test("a first-time profile gets the spotlight tour over the tool belt, the world
     await expect(popover).toContainText("Getting around");
 
     await popover.getByRole("button", { name: /next/i }).click();
-    await expect(popover).toContainText("Tap to work the land");
+    await expect(popover).toContainText("Your kit");
 
     await popover.getByRole("button", { name: /next/i }).click();
-    await expect(popover).toContainText("shared balance");
+    await expect(popover).toContainText("one purse");
 
     await popover.getByRole("button", { name: /done/i }).click();
     await expect(popover).toBeHidden();

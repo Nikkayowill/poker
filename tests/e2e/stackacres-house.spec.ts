@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, doorOf, openSave, propCentre, standAt } from "./farm";
+import { admitGuest, doorOf, openSave, propCentre, standAt, tapSettledWorld } from "./farm";
 
 interface TopdownHandle {
   scene: {
@@ -86,11 +86,13 @@ test("the barn's Livestock tab sells sheep and cattle pens with no land to clear
 test("the bed in the house is slept in by night and turns you away by day", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page);
-  await tapWorld(page, HOUSE.door);
+  await standAt(page, "homestead", { x: HOUSE.door.x, y: HOUSE.door.y + 56 });
+  await page.waitForTimeout(800);
+  await tapSettledWorld(page, HOUSE.door);
   await page.waitForTimeout(WALK_MS);
-  await tapWorld(page, BED);
-  await page.waitForTimeout(WALK_MS);
+  await tapSettledWorld(page, BED);
 
+  // Looked for straight away: the refusal is a passing note, gone in a couple of seconds.
   const refusal = page.getByText("Not sleepy yet. You can sleep from 6 PM.");
   const ask = page.getByRole("dialog", { name: "Go to sleep?" });
   await expect(refusal.or(ask)).toBeVisible();

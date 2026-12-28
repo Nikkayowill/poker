@@ -1019,6 +1019,12 @@ function StackAcresFarmScreen({
   }, []);
   const [influence, setInfluence] = useState(0);
   const [celebrate, setCelebrate] = useState<{ unitId: string } | null>(null);
+  const mounted = useRef(true);
+  useEffect(() => {
+    // On again when the effect reruns, as React does in development. Left off, no answer is ever painted.
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
   const [lastCollect, setLastCollect] = useState<{ text: string; nonce: number } | null>(null);
   useEffect(() => {
     if (!lastCollect) return;
@@ -1185,11 +1191,6 @@ function StackAcresFarmScreen({
   }, [soundEnabled]);
 
   const landscape = useLandscape();
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => { mounted.current = false; };
-  }, []);
   const [place, setPlace] = useState<ZoneId>("farmstead");
   /** Where the finger that started the request landed. A ref: it must not be a frame behind the response that reads
    *  it. */

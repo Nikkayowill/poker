@@ -42,7 +42,8 @@ import { PersonFacts, firstName } from "./grocery-desk";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
+import { wholeNumber } from "@/lib/stackacres/maths";
 
 export type RestaurantTab = "till" | "menu" | "fridge" | "staff" | "hiring";
 
@@ -54,7 +55,7 @@ const TABS: readonly { id: RestaurantTab; label: string; icon: LucideIcon }[] = 
   { id: "hiring", label: "Hiring", icon: UserPlus },
 ];
 
-type Act = (action: Action) => Promise<ContractActionResult>;
+type Act = (action: Action) => Promise<FarmActionResult>;
 
 export interface RestaurantDeskProps {
   businesses: {
@@ -84,12 +85,12 @@ const wagesPerHour = (staff: RestaurantState["staff"]) =>
     return sum + (person ? hourlyWage(person) : 0);
   }, 0);
 
-const count = (n: number) => Math.round(n).toLocaleString();
+const count = wholeNumber;
 
 function usePress(act: Act) {
   const [busy, setBusy] = useState<string | null>(null);
   const [refused, setRefused] = useState<{ key: string; text: string } | null>(null);
-  const press = async (key: string, action: Action): Promise<ContractActionResult> => {
+  const press = async (key: string, action: Action): Promise<FarmActionResult> => {
     setBusy(key);
     setRefused(null);
     const result = await act(action);

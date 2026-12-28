@@ -15,7 +15,7 @@ import {
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { Gesture } from "@/lib/stackacres/speech";
 import { StackAcresSpeech } from "./stackacres-speech";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 
 type Step = "hello" | "price" | "loan" | "sold";
 
@@ -27,7 +27,7 @@ export function MarketOwnerSheet({
 }: {
   gold: number;
   unlimitedGold: boolean;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);

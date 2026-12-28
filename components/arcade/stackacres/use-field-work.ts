@@ -20,15 +20,15 @@ import { comboLabel, type ComboState, nextCombo } from "@/lib/stackacres/combo";
 import { stockZone } from "@/lib/stackacres/world";
 import { PEN_ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
-import { type ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import { type FarmProcessing } from "./farm-response";
 import type { AcreDeed } from "@/components/arcade/stackacres/acre-deed";
 import type { RefObject } from "react";
 import type { SoilMap } from "@/lib/stackacres/soil";
 
 interface UseFieldWorkInput {
-  act: (body: Action, options?: { after?: Promise<unknown>; replay?: Replay; }) => Promise<ContractActionResult>;
-  pendingSoilPlacementsRef: RefObject<Map<string, Promise<ContractActionResult>>>;
+  act: (body: Action, options?: { after?: Promise<unknown>; replay?: Replay; }) => Promise<FarmActionResult>;
+  pendingSoilPlacementsRef: RefObject<Map<string, Promise<FarmActionResult>>>;
   ask: (body: Action, options?: { after?: Promise<unknown>; }) => void;
   flushSowRef: RefObject<() => void>;
   soilMapForTiles: SoilMap;

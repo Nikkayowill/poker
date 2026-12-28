@@ -8,15 +8,15 @@ import { type Bite, castTier, isFishingNight, rollBite } from "@/lib/stackacres/
 import { HEIRLOOM_UNLOCK, LEGEND_UNLOCK, LEGENDS, onFeedingSpot, recordOuting, recordTag, waterCount } from "@/lib/stackacres/fishing-trips";
 import { kindsCaught } from "@/lib/stackacres/fish-log";
 import { levelForXp } from "@/lib/stackacres/skills";
-import { energyAt, FISHING_CAST_ENERGY, type StackAcresEnergyAnchor, TOO_TIRED_TO_FISH } from "@/lib/stackacres/energy";
+import { FISHING_CAST_ENERGY, type StackAcresEnergyAnchor, TOO_TIRED_TO_FISH } from "@/lib/stackacres/energy";
 import { serverNow } from "@/lib/stackacres/server-clock";
-import { drainedEnergy } from "@/lib/stackacres/fitness";
+import { hasEnergyFor } from "@/lib/stackacres/fitness";
 import { panelSound, refusedSound } from "@/lib/audio/stackacres-sfx";
 import { scoreCatch, startFishingRun } from "@/lib/stackacres/fishing-score";
 import { depthTip } from "@/lib/stackacres/fishing-feedback";
 import { BITE_PATIENCE_MS, type Replay } from "./farm-screen-shared";
 import { type LandedFish } from "./stackacres-catch-card";
-import { type ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import { type Action } from "@/lib/stackacres/farm-actions";
 import type { FishLogEntry } from "@/lib/stackacres/fish-log";
 import type { FishingBook } from "@/lib/stackacres/fishing-trips";
@@ -36,7 +36,7 @@ interface UseFishingCatchInput {
   mountedRef: RefObject<boolean>;
   rainy: boolean;
   landedFishRef: RefObject<LandedFish | null>;
-  act: (body: Action, options?: { after?: Promise<unknown>; replay?: Replay; }) => Promise<ContractActionResult>;
+  act: (body: Action, options?: { after?: Promise<unknown>; replay?: Replay; }) => Promise<FarmActionResult>;
   setFishingRun: Dispatch<SetStateAction<FishingRun>>;
   fishingRun: FishingRun;
   setCatchCard: Dispatch<SetStateAction<{ fish: LandedFish; tip: string | null; } | null>>;
@@ -104,7 +104,7 @@ export function useFishingCatch({
         return;
       }
       // Checked before the fight, so a tired player never lands a fish the server would refuse.
-      if (energyAt(energy, new Date(serverNow())) < drainedEnergy(FISHING_CAST_ENERGY, levelForXp(skills.fitness))) {
+      if (!hasEnergyFor(energy, FISHING_CAST_ENERGY, skills.fitness, serverNow())) {
         worldRef.current?.endFishingCast("escaped");
         refusedSound();
         worldRef.current?.floatAt(at, TOO_TIRED_TO_FISH, "deny");

@@ -28,7 +28,8 @@ import { STOCK_ICON } from "./stock-icon";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
-import type { WorkshopActionResult } from "./WorkshopModal";
+import type { WorkshopActionResult } from "./workshop-action-result";
+import { ActionNote, type ActionNoteText } from "./action-note";
 
 interface SaleBarnProps {
   units: readonly (MarketAnimalRow & { state: string; away?: unknown })[];
@@ -59,7 +60,7 @@ export function TownBuyerSheet({
   saleBarn?: SaleBarnProps;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [note, setNote] = useState<{ tone: "paid" | "refused"; text: string } | null>(null);
+  const [note, setNote] = useState<ActionNoteText | null>(null);
   const def = TOWN_BUYERS[buyer];
   const takes = itemsBoughtBy(buyer);
   const held = takes.filter((item) => inventoryQuantity(inventory, item) > 0);
@@ -91,11 +92,7 @@ export function TownBuyerSheet({
           <p className="sa-sheet-note">
             {def.greeting}
           </p>
-          {note && (
-            <p className={`sa-contracts-note is-${note.tone}`} role={note.tone === "refused" ? "alert" : "status"}>
-              {note.text}
-            </p>
-          )}
+          <ActionNote note={note} />
           {saleBarn && <SaleBarnPanel {...saleBarn} isPending={isPending} onNote={setNote} />}
           {takes.length > 0 && held.length === 0 && (
             <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>

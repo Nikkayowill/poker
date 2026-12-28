@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { CITY_HOMES, HOURLY_RENT, HOME_BLOCKS, HOME_PRICE, RENT_HOLDS_HOURS, type CityHome } from "@/lib/stackacres/housing";
 import { nameOfTag } from "@/lib/stackacres-td/landmark-names";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import { SwipeToPay } from "./swipe-to-pay";
 
 interface HousingProps {
@@ -13,7 +13,7 @@ interface HousingProps {
   unlocked: boolean;
   gold: number | null;
   busy: boolean;
-  onBuy: () => Promise<ContractActionResult>;
+  onBuy: () => Promise<FarmActionResult>;
   onClose: () => void;
 }
 

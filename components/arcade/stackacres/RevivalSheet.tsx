@@ -14,8 +14,9 @@ import {
   type StageGate,
 } from "@/lib/stackacres/revival";
 import { repairGives } from "@/lib/stackacres/revival-gives";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import { contain } from "./sheet-scrim";
+import { ActionNote, type ActionNoteText } from "./action-note";
 
 function gateLine(gate: StageGate, have: number): string {
   if (gate.kind === "deliveries") {
@@ -43,12 +44,12 @@ interface RevivalSheetProps {
   held: (item: MachineItemId) => number;
   gold: number | null;
   busy: boolean;
-  onRepair: () => Promise<ContractActionResult>;
+  onRepair: () => Promise<FarmActionResult>;
   onClose: () => void;
 }
 
 export function RevivalSheet({ institution, stages, community, held, gold, busy, onRepair, onClose }: RevivalSheetProps) {
-  const [note, setNote] = useState<{ tone: "paid" | "refused"; text: string } | null>(null);
+  const [note, setNote] = useState<ActionNoteText | null>(null);
   const [working, setWorking] = useState(false);
   const closeAll = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(closeAll, !working);
@@ -102,11 +103,7 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
         {institution === "shelter" && done > 0 && (
           <p className="sa-sheet-note">Tap a city home to buy it as affordable housing.</p>
         )}
-        {note && (
-          <p className={`sa-contracts-note is-${note.tone}`} role={note.tone === "refused" ? "alert" : "status"}>
-            {note.text}
-          </p>
-        )}
+        <ActionNote note={note} />
 
         {next && gate ? (
           <>

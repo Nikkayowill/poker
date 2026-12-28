@@ -1,6 +1,5 @@
 "use client";
 
-import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Check, Coins, Lock, ScrollText, Sparkles } from "lucide-react";
@@ -34,6 +33,8 @@ import { ContractPayout } from "./contract-payout";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import { SheetScrim, contain } from "./sheet-scrim";
+import type { FarmActionResult } from "./farm-action-result";
+import { ActionNote, type ActionNoteText } from "./action-note";
 
 interface ContractRequirement {
   readonly item: MachineItemId;
@@ -58,30 +59,17 @@ interface Contract {
   readonly ready: boolean;
 }
 
-export type ContractActionResult =
-  | {
-      readonly ok: true;
-      readonly reward?: { readonly gold: number; readonly influence: number };
-      readonly groceryPaid?: number;
-      readonly groceryToLoan?: number;
-      readonly restaurantPaid?: number;
-      readonly shipped?: StackAcresShipment;
-    }
-  | { readonly ok: false; readonly message: string; /** The farm refused it and nothing on screen says why yet. */ readonly unsaid?: boolean };
-
 interface TownContractsModalProps {
   inventory: StackAcresInventory;
   contract: StackAcresContractRow | null;
   community: CommunitySupply;
   influence: number;
   busy: boolean;
-  onSettle: (contractId: string) => Promise<ContractActionResult>;
-  onRequest: () => Promise<ContractActionResult>;
-  onPass: (contractId: string) => Promise<ContractActionResult>;
+  onSettle: (contractId: string) => Promise<FarmActionResult>;
+  onRequest: () => Promise<FarmActionResult>;
+  onPass: (contractId: string) => Promise<FarmActionResult>;
   onClose: () => void;
 }
-
-type Note = { readonly tone: "paid" | "refused" | "pending"; readonly text: string };
 
 type Payout = {
   readonly contractId: string;
@@ -128,7 +116,7 @@ export function TownContractsModal({
    *  arrived meanwhile. */
   const [pending, setPending] = useState<readonly ContractRequirement[]>([]);
   const [settling, setSettling] = useState(false);
-  const [note, setNote] = useState<Note | null>(null);
+  const [note, setNote] = useState<ActionNoteText | null>(null);
   const [payout, setPayout] = useState<Payout | null>(null);
   const [rungUp, setRungUp] = useState<RungUp | null>(null);
 
@@ -318,14 +306,7 @@ export function TownContractsModal({
           </p>
         )}
 
-        {note && (
-          <p
-            className={clsx("sa-contracts-note", `is-${note.tone}`)}
-            role={note.tone === "refused" ? "alert" : "status"}
-          >
-            {note.text}
-          </p>
-        )}
+        <ActionNote note={note} />
 
         <ul className="sa-contracts-board">
           {board.map((entry) => (

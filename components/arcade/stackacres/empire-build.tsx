@@ -22,7 +22,7 @@ import {
 import { BuildBar, InStorage, PlacingBar } from "./build-bar";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import type { BuildGhost } from "./world-contract";
 
 type Placing =
@@ -76,7 +76,7 @@ interface EmpireBuildProps {
   empire: EmpireSnapshot;
   gold: number;
   unlimitedGold: boolean;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   farmerTile: () => Tile | null;
   ground: FarmGround;
   ownedAcres: readonly string[];

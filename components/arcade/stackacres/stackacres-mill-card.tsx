@@ -1,9 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { serverNow } from "@/lib/stackacres/server-clock";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemLabel, machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress } from "@/lib/stackacres/machines";
@@ -12,6 +10,7 @@ import { RECIPE_CATALOGUE, batchesAvailable, type RecipeId } from "@/lib/stackac
 import type { FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourDestinations } from "./flour-choices";
 import { formatCountdown } from "./sheet-scrim";
+import { useServerNow } from "./use-server-now";
 
 const FLOUR: RecipeId = "flour";
 
@@ -35,11 +34,7 @@ export function StackAcresMillCard({
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [now, setNow] = useState(serverNow);
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(serverNow()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
+  const now = useServerNow();
 
   const def = RECIPE_CATALOGUE[FLOUR];
   const perBatch = def.inputs[0].quantity;

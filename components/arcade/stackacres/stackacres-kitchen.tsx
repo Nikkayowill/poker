@@ -1,8 +1,7 @@
 "use client";
 
-import { serverNow } from "@/lib/stackacres/server-clock";
 import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
-import { Fragment, useEffect, useState } from "react";
+import { Fragment, useState } from "react";
 import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, type FoodItem } from "@/lib/stackacres/energy";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress, type MachineKind } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
@@ -25,6 +24,7 @@ import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-c
 import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
+import { useServerNow } from "./use-server-now";
 
 interface KitchenResult {
   ok: boolean;
@@ -98,7 +98,7 @@ export function StackAcresKitchen({
   onCollect,
   onEat,
 }: StackAcresKitchenProps) {
-  const [clock, setClock] = useState(serverNow);
+  const clock = useServerNow();
   // What can be cooked with what is in the house goes first. Decided once, as the kitchen opens, so a card does
   // not jump away the moment its last egg is used.
   const [menu] = useState(() =>
@@ -121,11 +121,6 @@ export function StackAcresKitchen({
     if (tab === "eat") setFoods([...FOOD_ITEMS].sort((a, b) => Number((inventory[b] ?? 0) > 0) - Number((inventory[a] ?? 0) > 0)));
   }
   const full = energy >= ENERGY_MAX;
-  useEffect(() => {
-    const id = window.setInterval(() => setClock(serverNow()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-
   const run = async (call: () => Promise<KitchenResult>, done: string | ((result: KitchenResult) => string)) => {
     setNote(null);
     const result = await call();

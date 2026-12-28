@@ -22,7 +22,7 @@ import {
 } from "@/lib/stackacres/grocery-layout";
 import { ArrangeKey, BuildBar, FurnitureTray, PlacingBar } from "./build-bar";
 import { GroceryItemPicture } from "./grocery-art";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import type { GroceryGhost } from "./world-contract";
 
 type Placing =
@@ -52,7 +52,7 @@ interface GroceryArrangeProps {
   grocery: GroceryView | null;
   gold: number;
   unlimitedGold: boolean;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   farmerTile: () => Cell | null;
 }
 

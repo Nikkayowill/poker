@@ -14,3 +14,8 @@ export function clamp01(value: number): number {
 export function smoothstep(t: number): number {
   return t * t * (3 - 2 * t);
 }
+
+/** A count or a Gold amount as text: rounded, with thousands separated. */
+export function wholeNumber(value: number): string {
+  return Math.round(value).toLocaleString();
+}

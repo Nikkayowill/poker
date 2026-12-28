@@ -107,7 +107,7 @@ import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib
 import { HousingSheet } from "./HousingSheet";
 import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
-import { drainedEnergy, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
+import { hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
 import { type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM, type Bite } from "@/lib/stackacres/fishing";
@@ -143,8 +143,10 @@ import { STACKACRES_TOUR_LOOK, STACKACRES_TOUR_STEPS } from "@/lib/onboarding/to
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
-import { TownContractsModal, type ContractActionResult } from "./TownContractsModal";
-import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
+import { TownContractsModal } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
+import { WorkshopModal } from "./WorkshopModal";
+import type { WorkshopActionResult } from "./workshop-action-result";
 import { CityLounge } from "./city-lounge";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
@@ -667,7 +669,7 @@ function StackAcresFarmScreen({
     return response;
   }, [onBackToTitle]);
   const [playerProfile, setPlayerProfile] = useState<PlayerProfile | null>(null);
-  const actRef = useRef<((request: Action) => Promise<ContractActionResult>) | null>(null);
+  const actRef = useRef<((request: Action) => Promise<FarmActionResult>) | null>(null);
   const claimStarterSeeds = useCallback(async () => {
     const result = await actRef.current?.({ action: "claim-starter-seeds" });
     return result?.ok === true;
@@ -820,7 +822,7 @@ function StackAcresFarmScreen({
   const pendingKeys = useRef(new Map<string, SentAction<Action>>());
   /** Intents already out. A ref, not state: two presses in one frame would both read the old state. */
   const inFlight = useRef(new Set<string>());
-  const unanswered = useRef(new Set<Promise<ContractActionResult>>());
+  const unanswered = useRef(new Set<Promise<FarmActionResult>>());
   const actionsSent = useRef(0);
   const batchWindows = useRef(new Map<BatchableAction, { window: ActionBatchWindow; timer: number | null }>());
   const uncertainActions = useRef(new Map<string, SentAction<Action>>());
@@ -848,7 +850,7 @@ function StackAcresFarmScreen({
     });
   }, []);
   /** Outstanding `place-soil-tile` requests by `tx,ty`. Sowing awaits its bed, or the server may not find it yet. */
-  const pendingSoilPlacements = useRef(new Map<string, Promise<ContractActionResult>>());
+  const pendingSoilPlacements = useRef(new Map<string, Promise<FarmActionResult>>());
   const swingTails = useRef(new Map<string, Promise<void>>());
   /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
   const swingSeq = useRef(0);
@@ -2290,7 +2292,7 @@ function StackAcresFarmScreen({
         world.current?.floatAt(at, "Still saving the last shot.", "deny");
         return;
       }
-      if (energyAt(energy, new Date(serverNow())) < drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness))) {
+      if (!hasEnergyFor(energy, HUNTING_STALK_ENERGY, skills.fitness, serverNow())) {
         refusedSound();
         world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
         return;
@@ -2302,7 +2304,7 @@ function StackAcresFarmScreen({
 
   const onWorldMaySwing = useCallback(
     (at: TapPoint) => {
-      if (energyAt(energy, new Date(serverNow())) >= drainedEnergy(AXE_SWING_ENERGY, levelForXp(skills.fitness))) return true;
+      if (hasEnergyFor(energy, AXE_SWING_ENERGY, skills.fitness, serverNow())) return true;
       refusedSound();
       world.current?.floatAt(at, TOO_TIRED_TO_CHOP, "deny");
       return false;

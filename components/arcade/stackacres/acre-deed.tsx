@@ -6,7 +6,7 @@ import { affordable, buildShortfall, costLines, costSummary } from "@/lib/stacka
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { BuildBar } from "./build-bar";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 
 interface AcreDeedProps {
   active: boolean;
@@ -14,7 +14,7 @@ interface AcreDeedProps {
   gold: number;
   unlimitedGold: boolean;
   inventory: StackAcresInventory;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   onBought: () => void;
 }
 

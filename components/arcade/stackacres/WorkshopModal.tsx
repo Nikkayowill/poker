@@ -1,6 +1,5 @@
 "use client";
 
-import { serverNow } from "@/lib/stackacres/server-clock";
 import {
   AXE_LEVEL_DEFS,
   AXE_SWING_ENERGY,
@@ -46,6 +45,9 @@ import { whoBuysLine } from "@/lib/stackacres/town-buyers";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
+import { type WorkshopActionResult } from "./workshop-action-result";
+import { useServerNow } from "./use-server-now";
+import { ActionNote, type ActionNoteText } from "./action-note";
 
 export interface WorkSummary {
   readonly machinesStarted: number;
@@ -56,15 +58,6 @@ export interface WorkSummary {
 export interface ProcessedBatch {
   readonly produced: { readonly item: MachineProcessedItem; readonly quantity: number } | null;
 }
-
-export type WorkshopActionResult =
-  | {
-      readonly ok: true;
-      readonly work?: WorkSummary;
-      readonly processed?: ProcessedBatch;
-      readonly sold?: { readonly item: MachineItemId; readonly quantity: number; readonly gold: number; readonly net: number };
-    }
-  | { readonly ok: false; readonly message: string };
 
 interface WorkshopModalProps {
   inventory: StackAcresInventory;
@@ -191,8 +184,6 @@ function GreenhouseCard({
   );
 }
 
-type Note = { readonly tone: "paid" | "refused" | "pending"; readonly text: string };
-
 const AUTO_WORK_BACKOFF_MS = 20 * 1000;
 
 function icon(item: MachineItemId): PainterName {
@@ -278,8 +269,8 @@ export function WorkshopModal({
   onRaiseGreenhouse,
   onClose,
 }: WorkshopModalProps) {
-  const [now, setNow] = useState(serverNow);
-  const [note, setNote] = useState<Note | null>(null);
+  const now = useServerNow(machines.some((machine) => machine.status === "working"));
+  const [note, setNote] = useState<ActionNoteText | null>(null);
   const [showMoreMachines, setShowMoreMachines] = useState(false);
   const workshopKinds = MACHINE_KINDS.filter(
     (kind) =>
@@ -294,13 +285,6 @@ export function WorkshopModal({
 
   const closeAll = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(closeAll);
-
-  const anythingTimed = machines.some((machine) => machine.status === "working");
-  useEffect(() => {
-    if (!anythingTimed) return;
-    const id = window.setInterval(() => setNow(serverNow()), 1000);
-    return () => window.clearInterval(id);
-  }, [anythingTimed]);
 
   const nowDate = new Date(now);
   const due = workDue(machines, now);
@@ -391,11 +375,7 @@ export function WorkshopModal({
           buys it.
         </p>
 
-        {note && (
-          <p className={clsx("sa-contracts-note", `is-${note.tone}`)} role={note.tone === "refused" ? "alert" : "status"}>
-            {note.text}
-          </p>
-        )}
+        <ActionNote note={note} />
 
         <div className="sa-workshop-body">
           <div className="sa-workshop-col">

@@ -5,7 +5,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from "react";
 import { type Action, intentOf, newIntentKey, purchaseCueText, unitsBeingCollected } from "@/lib/stackacres/farm-actions";
 import { BATCH_FLUSH_ATTEMPTS, DEFAULT_RETRY_AFTER_SECONDS, REFUSAL_REPEAT_MS, type Replay, settleable } from "./farm-screen-shared";
-import { type ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, predictedStoneSwing, predictedTreeSwing, predictLandSwing, predictStackAcresAction, unitIdsIn } from "@/lib/stackacres/optimistic-actions";
 import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-queue";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
@@ -81,7 +81,7 @@ interface UseFarmActionsInput {
   uncertainActionsRef: RefObject<Map<string, SentAction<Action>>>;
   settleGuess: (keys: Iterable<ClaimKey>) => void;
   actionsSentRef: RefObject<number>;
-  unansweredRef: RefObject<Set<Promise<ContractActionResult>>>;
+  unansweredRef: RefObject<Set<Promise<FarmActionResult>>>;
   batchWindowsRef: RefObject<Map<BatchableAction, { window: ActionBatchWindow; timer: number | null; }>>;
   flushSowRef: RefObject<() => void>;
   drainInProgressRef: RefObject<Promise<boolean> | null>;
@@ -143,7 +143,7 @@ export function useFarmActions({
 
   /** Answers what became of the action, for callers with something of their own to undo. */
   const performAction = useCallback(
-    async (requested: Action, options?: { after?: Promise<unknown>; replay?: Replay }): Promise<ContractActionResult> => {
+    async (requested: Action, options?: { after?: Promise<unknown>; replay?: Replay }): Promise<FarmActionResult> => {
       if (offline || (typeof navigator !== "undefined" && !navigator.onLine)) {
         const message = "You are offline. Reconnect to save farm actions.";
         // The banner already says so. A red message on top of it covered the banner; a nudge shows the press was felt.

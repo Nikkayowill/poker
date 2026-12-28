@@ -30,7 +30,7 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
 - Lobby tables: `lib/server/seated-tables.ts`, shared by the heads-up, Sit & Go and cribbage stores;
   `lib/server/stake.ts` pays for the seats, and for every other wager
 - Persistence: `lib/server/game-store.ts`, `lib/server/profile-store.ts`, `lib/server/supabase-admin.ts`
-- Auth/session: `middleware.ts`, `lib/server/session.ts`, `lib/auth/client.ts`
+- Auth/session: `proxy.ts` (runs before every request), `lib/server/session.ts`, `lib/auth/client.ts`
 - Realtime: `lib/game/table-channel.ts`, `components/poker-app.tsx`
 - Schema/config: `supabase/migrations/`, `supabase/config.toml`, `.env.example`
 - Styling: `app/globals.css`; numbered imports are cascade order.

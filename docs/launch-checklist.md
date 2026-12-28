@@ -39,7 +39,6 @@ StackChips does not support real-money wagering.
 
 ## Support payments
 
-StackChips sells no in-app purchases.
 A support payment moves real money through Stripe.
 This payment grants nothing in the game.
 The `support_disclosure` entry in `lib/legal/documents.ts` states this rule.
@@ -56,6 +55,11 @@ Configure this support payment with care.
   - `customer.subscription.deleted`
   - `invoice.paid`
   - `invoice.payment_failed`
+  - `charge.refunded`
+  - `charge.dispute.created`
+  - `charge.dispute.closed`
+
+  The last three take Gold or StackAcres access back when a payment is returned.
 - Enable the Stripe Customer Portal (Dashboard → Settings → Billing → Customer portal).
   Allow immediate cancellation in this portal.
   No support tier unlocks anything in the game.
@@ -70,13 +74,14 @@ Configure this support payment with care.
 Gold purchases use real money through the same Stripe integration.
 The team reinstated Gold purchases after an accepted risk.
 See the `gold_disclosure` entry in `lib/legal/documents.ts`.
-The risk mitigation blocks Washington State billing addresses at checkout.
-The function `enforceGoldBillingRestriction` in `lib/server/stripe.ts` performs this block.
-This block is not a full geoblock.
-Verify this block works before you enable the storefront:
+Buyers with a Washington State billing address are not served.
+Stripe collects the address with the payment, so the card is charged first.
+The function `enforceGoldBillingRestriction` in `lib/server/stripe.ts` then refunds the payment and credits no Gold.
+Verify this before you enable the storefront:
 
-- Attempt checkout with a Washington billing address in Stripe test mode.
-- Verify Stripe refuses this checkout.
+- Complete a Gold checkout with a Washington billing address in Stripe test mode.
+- Verify Stripe shows the refund.
+- Verify the Gold balance did not change.
 
 Other steps for this section:
 
@@ -123,7 +128,6 @@ Check the items below before you invite players to any of these surfaces.
   Merging a pull request (PR) that adds a table ships code only.
   Merging never ships the schema.
   Query the live project directly for this verification.
-  See `[[reference_stackchips_migrations_not_auto_applied]]` for this verification style.
   Do not trust a changelog entry for this check.
 - A `NOT VALID` CHECK constraint does not protect in-flight rows.
   This type of constraint has shipped broken twice against a real Postgres database.
@@ -256,13 +260,12 @@ Then verify these steps in separate browser profiles:
 
 ## Operating envelope
 
-The application rate limiter works locally on each process.
-This setup is acceptable for a small, trusted beta.
-A public or promoted launch needs a shared edge or Redis rate limiter.
-A public or promoted launch also needs load testing before it opens registration broadly.
+The rate limiter shares its counts across servers when `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` are set.
+Without them, each server counts alone.
+Load-test before you open registration broadly.
 
 Session identity uses real Supabase Auth.
-Supabase Auth supports email and password sign-in through `signInWithEmail` and `signUpWithEmail` in `components/poker-app.tsx`.
+Supabase Auth supports email and password sign-in.
 Supabase Auth also supports Google OAuth through `app/auth/callback/route.ts`.
 Both sign-in methods link to the same profile across devices, using `lib/server/link-account.ts`.
 A guest player still gets an HttpOnly random-cookie session.
@@ -300,7 +303,4 @@ Keep the release invite-only until this session meets all the conditions below:
 - Gameplay Application Programming Interface (API) 5xx responses stay below 1%.
 - The 95th-percentile (p95) snapshot and action latency stays below 500 ms.
 
-The current filtered Postgres Changes channel sends only one small signal row per table, by design.
-Before the count of concurrent Realtime subscribers nears 3,000, migrate this invalidation fan-out to Realtime Broadcast.
-Load-test Realtime Broadcast after this migration.
-Supabase recommends Realtime Broadcast at that scale.
+A database trigger sends each table change as one small Realtime Broadcast message, which carries only a version number.

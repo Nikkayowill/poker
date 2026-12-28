@@ -1,5 +1,6 @@
 import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
+import { networkInterfaces } from "node:os";
 import { OLD_ADDRESS_REDIRECT } from "./lib/stackdead/old-name";
 import {
   STACKACRES_SITE_ORIGIN,
@@ -8,27 +9,24 @@ import {
   stackAcresSiteRewrites,
 } from "./lib/stackacres/site";
 
-// The CSP names this project's own Supabase host rather than all of
-// *.supabase.co, so injected script cannot send data to someone else's
-// Supabase project. With no URL set (the in-memory dev mode) the app never
-// talks to Supabase and nothing is allowed.
-// Next.js dev mode (Fast Refresh, React's dev-mode error overlay) relies on
-// eval(); that never ships in a production bundle, so it's only relaxed here.
+// Next's dev mode needs eval() and a page opened over the local network.
 const isDev = process.env.NODE_ENV !== "production";
 
+// This machine's own network addresses, so a phone on the same Wi-Fi can open the dev server.
+const lanHosts = isDev
+  ? Object.values(networkInterfaces()).flat().flatMap((at) => (at?.family === "IPv4" && !at.internal ? [at.address] : []))
+  : [];
+
+// Only this project's Supabase host, not all of *.supabase.co, so injected script cannot send data to someone else's.
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
 const supabaseHost = supabaseUrl ? new URL(supabaseUrl).host : null;
 const supabaseImgSrc = supabaseHost ? ` https://${supabaseHost}` : "";
 const supabaseConnectSrc = supabaseHost ? ` https://${supabaseHost} wss://${supabaseHost}` : "";
 
-// The Turnstile bot-check widget on the sign-in/sign-up form
-// (components/auth/turnstile-widget.tsx). Fixed host.
+// The bot check on the sign-in form (components/auth/turnstile-widget.tsx).
 const turnstileOrigin = "https://challenges.cloudflare.com";
 
-// Browser Sentry events used to be tunnelled through this app's own
-// /monitoring route, which made every beacon a billed function invocation on
-// an app with no users yet. They go straight to Sentry now, so the ingest
-// host has to be reachable from the page.
+// Events go straight to Sentry: a tunnel through this app would bill a function call for each one.
 const sentryIngestOrigin = "https://*.ingest.us.sentry.io";
 
 // The canonical origin. Players land on www; the apex redirects there.
@@ -37,10 +35,8 @@ const siteOrigin = STACKCHIPS_ORIGIN;
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline' ${turnstileOrigin}${isDev ? " 'unsafe-eval'" : ""}`,
-  // 'unsafe-inline' above stays so pages can keep being served statically
-  // (nonces would force a server render per visit). This still blocks inline
-  // event-handler attributes like <img onerror=...>, the usual shape of an
-  // injected-HTML attack. React never renders those.
+  // 'unsafe-inline' stays so pages can be served statically: a nonce would force a server render per visit. This still
+  // blocks inline handlers such as <img onerror=...>, the usual shape of injected HTML.
   "script-src-attr 'none'",
   "style-src 'self' 'unsafe-inline'",
   `img-src 'self' data: blob:${supabaseImgSrc}`,
@@ -58,18 +54,10 @@ const csp = [
   ...(isDev ? [] : ["upgrade-insecure-requests"]),
 ].join("; ");
 
-// sharp is only reached by /api/profile/avatar (lib/profile/image.ts) and
-// @vercel/og only by app/opengraph-image.tsx (an edge route, so it is bundled
-// rather than traced), but Next traces both into every
-// page function: 18.6MB of libvips plus ~3MB of og assets copied into 45 page
-// bundles, about two thirds of this project's Vercel function storage. Vercel
-// optimizes images on its own infrastructure and never calls the sharp inside a
-// Lambda, so the page functions cannot use the copy they were carrying.
+// Only the avatar route uses sharp and only the share image uses @vercel/og, but Next copies both into every page
+// function, about 21 MB each time.
 //
-// The globs below list files, never directories. pnpm puts symlinked
-// directories inside the @img trees and Turbopack panics if a trace entry
-// resolves to one. The sharp include is pinned to the version package.json
-// pins, so it picks up one libvips rather than every copy the store holds.
+// These globs must match files, never directories: pnpm symlinks directories inside @img, and Turbopack panics on one.
 const sharpFiles = [
   "node_modules/.pnpm/**/@img/**",
   "node_modules/.pnpm/**/sharp/**",
@@ -77,9 +65,7 @@ const sharpFiles = [
   "node_modules/.pnpm/sharp@*/**",
 ];
 
-// sharp's entry point is dist/index.cjs, so a .js-only glob silently ships a
-// route that cannot require it. Extensions are listed rather than a bare ** on
-// the tree because pnpm symlinks @img directories in here too.
+// The version must match package.json (lib/profile/image.test.ts checks). Extensions are listed because of the symlinks.
 const sharpRuntimeFiles = [
   "node_modules/.pnpm/sharp@0.35.5*/node_modules/**/*.js",
   "node_modules/.pnpm/sharp@0.35.5*/node_modules/**/*.cjs",
@@ -96,8 +82,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // The dev "N" badge sits bottom-left, right on the farm's Use key, and Playwright's clicks land on it.
   devIndicators: process.env.E2E_NO_DEV_INDICATORS === "1" ? false : undefined,
-  // CRITICAL FIX: Unified allowedDevOrigins configuration into the primary NextConfig object structure.
-  allowedDevOrigins: ["192.168.2.144:3000", "192.168.2.144", ...(process.env.STACKACRES_PRACTICE_HOSTS?.split(",") ?? [])],
+  allowedDevOrigins: [...lanHosts, ...(process.env.STACKACRES_PRACTICE_HOSTS?.split(",") ?? [])],
   outputFileTracingExcludes: {
     "**": [...sharpFiles, ...ogFiles],
   },
@@ -145,16 +130,12 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        // Vercel's CDN adds `Access-Control-Allow-Origin: *` to static files and
-        // prerendered pages. Naming our own origin replaces it, so no other
-        // site can read those responses. API routes never had the header and
-        // don't get one.
+        // Vercel sends `Access-Control-Allow-Origin: *` with static files. This replaces it, so no other site can read them.
         source: "/((?!api/).*)",
         headers: [{ key: "Access-Control-Allow-Origin", value: siteOrigin }],
       },
       {
-        // API responses are only ever read by this app's own pages. Pages and
-        // images are left embeddable so share cards and email logos still load.
+        // Pages and images stay embeddable, so share cards and email logos still load.
         source: "/api/:path*",
         headers: [{ key: "Cross-Origin-Resource-Policy", value: "same-origin" }],
       },
@@ -162,16 +143,13 @@ const nextConfig: NextConfig = {
   },
 };
 
-// CRITICAL FIX: Removed the conflicting module.exports syntax block completely.
 export default withSentryConfig(nextConfig, {
   org: "river-room",
   project: "riverroom-nextjs",
   silent: !process.env.CI,
   widenClientFileUpload: true,
   webpack: {
-    // Wrapping cron routes for Sentry check-ins needs the Node SDK, which no
-    // longer ships (see the note on instrumentation-client.ts being the only
-    // Sentry entry point left).
+    // Cron check-ins need Sentry's Node SDK, which this app does not ship.
     automaticVercelMonitors: false,
     treeshake: {
       removeDebugLogging: true,

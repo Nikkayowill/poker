@@ -338,7 +338,7 @@ a.arcade-link:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 /* How to Play trigger + modal body. */
 
 .floor-bar-left,
-.bj-back-row {
+.arcade-page-back-row {
   display: flex;
   align-items: center;
   gap: 14px;

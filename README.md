@@ -69,8 +69,8 @@ or unlocked by rank) that double as their avatar everywhere — profile photo,
 store, and how they're drawn at a seated opponent's own seat. Missions and
 achievements credit Gold automatically as you play; most PvP games (and
 poker separately) keep a leaderboard and a per-friend head-to-head record.
-Gold can be topped up for free (a daily grant with a streak multiplier and a
-one-time backstop claim) or purchased with real money;
+Gold can be topped up for free (a daily grant with a streak multiplier, and a
+small top-up every 12 hours when a balance runs low) or purchased with real money;
 voluntary one-time/monthly support payments are also available and grant no
 gameplay advantage.
 

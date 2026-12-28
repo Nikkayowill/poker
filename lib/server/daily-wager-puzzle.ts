@@ -23,13 +23,12 @@ import {
 } from "./daily-puzzle-store";
 import { applyMissionEvent } from "./mission-store";
 import {
-  confirmGoldDebitLedgered,
   creditGoldByProfileLedgered,
   ensureProfile,
-  spendStakeLedgered,
 } from "./profile-store";
 import { awardWager } from "./progression-store";
 import { recordSoloResult } from "./solo-earnings-store";
+import { buyWithStake } from "./stake";
 
 /**
  * The life of a once-a-day puzzle that can be wagered on: Word Stack and Connections. A game supplies its rules;
@@ -166,30 +165,23 @@ export function dailyWagerPuzzle<
     );
     const round = rules.deal(daily, wager);
 
-    // The wager leaves first. Null is "cannot afford", not an error; the ledgered spend is the authority.
-    const wagerCorrelationId = `${ledger}_wager:${randomUUID()}`;
-    const debited =
-      wager > 0 ? await spendStakeLedgered(profile, wager, wagerCorrelationId, `${ledger}_wager`) : profile;
-    if (!debited) throw new RequestError(`You need ${wager.toLocaleString()} Gold to wager this.`, 400);
-
-    let stored: Stored;
+    const id = randomUUID();
+    const stake = {
+      profile,
+      amount: wager,
+      stakeId: `${ledger}_wager:${randomUUID()}`,
+      reason: `${ledger}_wager`,
+      purpose: "wager this",
+    };
+    const deal = () => createPuzzleRound<TRound>({ id, profileId: profile.id, game, day: targetDay, round, complete: false });
+    const findDealt = async () => {
+      const saved = await getRound(profile.id, targetDay);
+      return saved?.id === id ? saved : null;
+    };
+    let dealt: { bought: Stored; profile: PlayerProfile };
     try {
-      stored = await createPuzzleRound<TRound>({
-        profileId: profile.id,
-        game,
-        day: targetDay,
-        round,
-        complete: false,
-      });
+      dealt = await buyWithStake(stake, deal, findDealt);
     } catch (error) {
-      // The row never came into existence, so the player must not have paid for it.
-      if (wager > 0) {
-        await creditGoldByProfileLedgered(profile.id, wager, wagerCorrelationId, `${ledger}_wager_refund`).catch(
-          (refundError) => {
-            console.error(`${ledger}.open_refund_failed`, { profileId: profile.id, wager, error: refundError });
-          },
-        );
-      }
       if (error instanceof DailyPuzzleAlreadyStarted) {
         // Lost a race with another tab. The board that won is the real one.
         const live = await getRound(profile.id, targetDay);
@@ -197,16 +189,9 @@ export function dailyWagerPuzzle<
       }
       throw error;
     }
+    if (wager > 0) await awardWager(profile.id, wager);
 
-    if (wager > 0) {
-      // The attempt exists now, so the reconcile sweep must leave this debit alone.
-      await confirmGoldDebitLedgered(wagerCorrelationId).catch((error) => {
-        console.error(`${ledger}.open_confirm_failed`, { profileId: profile.id, wagerCorrelationId, error });
-      });
-      await awardWager(profile.id, wager);
-    }
-
-    return { ...view(stored, profile, clock, targetDay), resumed: false };
+    return { ...view(dealt.bought, dealt.profile, clock, targetDay), resumed: false };
   }
 
   async function settle(profileId: string, stored: Stored, isToday: boolean): Promise<void> {

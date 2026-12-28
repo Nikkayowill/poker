@@ -17,7 +17,7 @@ import {
   getPublicProfilesByIds,
 } from "./profile-store";
 import { awardWager } from "./progression-store";
-import { confirmStake, takeStakedSeat } from "./seat-stake";
+import { confirmStake, takeStakedSeat } from "./stake";
 import {
   cancelEmptySitAndGoTable,
   cancelStaleSitAndGoTable,

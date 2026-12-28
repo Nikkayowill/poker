@@ -19,6 +19,7 @@ import {
   touchStackAcresSaveSlot,
 } from "./stackacres-save-slot-store";
 import { markHeartbeatWritten, touchSession } from "./session-heartbeat";
+import { withRetry } from "./with-retry";
 
 // isRegistered is derived from userId, so the two cannot drift.
 interface StoredProfile extends Omit<PlayerProfile, "isRegistered"> {
@@ -974,7 +975,8 @@ export async function spendStakeLedgered(
 
 /**
  * Every settlement and refund of one stake must use the debit's own `correlationId`: the first credit lands and
- * every later one is a no-op.
+ * every later one is a no-op. That also makes it safe to retry, which it does itself: by the time Gold is owed, the
+ * seat, match or attempt behind it is usually already closed, so nothing would ask again.
  */
 export async function creditGoldByProfileLedgered(
   profileId: string,
@@ -1001,15 +1003,18 @@ export async function creditGoldByProfileLedgered(
     return { success: true, goldBalance: nextBalance, alreadyApplied: false };
   }
 
-  const { data, error } = await supabase
-    .rpc("credit_gold_by_profile_ledgered", {
-      p_profile_id: profileId,
-      p_amount: amount,
-      p_correlation_id: correlationId,
-      p_reason: reason,
-    })
-    .single();
-  if (error) throw new Error(`Could not credit Gold: ${error.message}`);
+  const data = await withRetry(async () => {
+    const credited = await supabase
+      .rpc("credit_gold_by_profile_ledgered", {
+        p_profile_id: profileId,
+        p_amount: amount,
+        p_correlation_id: correlationId,
+        p_reason: reason,
+      })
+      .single();
+    if (credited.error) throw new Error(`Could not credit Gold: ${credited.error.message}`);
+    return credited.data;
+  });
   const result = data as { success: boolean; gold_balance: number; already_applied: boolean } | null;
   if (!result?.success) return { success: false };
   return { success: true, goldBalance: result.gold_balance, alreadyApplied: result.already_applied };

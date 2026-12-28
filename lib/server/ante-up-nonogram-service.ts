@@ -36,7 +36,6 @@ export const nonogramService = createSoloWagerService<
   game: "nonogram",
   ledgerReason: "ante_up_nonogram_wager",
   payoutLog: "ante-up-nonogram",
-  openLog: "ante_up_nonogram",
   limitName: "Ante Up",
   notStarted: "Start an attempt first.",
   movedOn: "That board moved on.",

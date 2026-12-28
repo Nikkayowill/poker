@@ -55,12 +55,12 @@ describe("table Gold", () => {
     expect(await balance()).toBe(2_600);
   });
 
-  it("retries a failed payout, and creates no profile for a token it does not know", async () => {
+  it("answers null when a payout is lost, and creates no profile for a token it does not know", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { token, balance } = await player();
     vi.mocked(creditGoldByProfileLedgered).mockRejectedValueOnce(new Error("wallet down"));
-    expect((await creditCashOut(token, 300, { id: randomUUID(), version: 2 }))?.goldBalance).toBe(2_300);
-    expect(await balance()).toBe(2_300);
+    expect(await creditCashOut(token, 300, { id: randomUUID(), version: 2 })).toBeNull();
+    expect(await balance()).toBe(2_000);
     expect(await creditCashOut(randomUUID(), 300, { id: randomUUID(), version: 2 })).toBeNull();
   });
 });

@@ -179,6 +179,17 @@ export async function createChallenge(input: {
   return fromRow(data as ChallengeRow);
 }
 
+export async function getChallengeById(id: string): Promise<StoredPvpChallenge | null> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const found = memoryChallenges.get(id);
+    return found ? { ...found } : null;
+  }
+  const { data, error } = await supabase.from("pvp_challenges").select(CHALLENGE_COLUMNS).eq("id", id).maybeSingle();
+  if (error) throw new Error(`Could not load that challenge: ${error.message}`);
+  return data ? fromRow(data as ChallengeRow) : null;
+}
+
 export async function listOpenChallenges(
   profileId: string,
   game: string,

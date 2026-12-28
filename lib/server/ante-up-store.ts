@@ -111,6 +111,8 @@ export async function getAnteUpAttemptById<TState>(id: string): Promise<StoredAn
 }
 
 export async function createAnteUpAttempt<TState extends HasStatus>(input: {
+  /** Chosen by the caller, so an insert whose reply was lost can be looked up. */
+  id?: string;
   profileId: string;
   game: string;
   tier: string | null;
@@ -124,7 +126,7 @@ export async function createAnteUpAttempt<TState extends HasStatus>(input: {
   if (!supabase) {
     if (memoryActiveFor<TState>(input.profileId, input.game)) throw new ActiveAnteUpAttemptExists();
     const attempt: StoredAnteUpAttempt<TState> = {
-      id: randomUUID(),
+      id: input.id ?? randomUUID(),
       profileId: input.profileId,
       game: input.game,
       version: 1,
@@ -139,6 +141,7 @@ export async function createAnteUpAttempt<TState extends HasStatus>(input: {
   const { data, error } = await supabase
     .from("ante_up_attempts")
     .insert({
+      id: input.id ?? randomUUID(),
       profile_id: input.profileId,
       game: input.game,
       tier: input.tier,

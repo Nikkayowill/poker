@@ -8,7 +8,6 @@ import { joinSitAndGoTable, leaveSitAndGoTable, openSitAndGoTable } from "./sit-
 import { claimHeadsUpSeat, createHeadsUpTableRow, __resetHeadsUpTablesForTest } from "./heads-up-store";
 import { claimCribbageSeat, createCribbageTableRow, __resetCribbageTablesForTest } from "./cribbage-table-store";
 import { claimSitAndGoSeat, createSitAndGoTableRow, __resetSitAndGoTablesForTest } from "./sit-and-go-store";
-import * as profileStore from "./profile-store";
 import {
   adjustGold,
   creditGoldByProfileLedgered,
@@ -181,15 +180,6 @@ describe.each(KINDS)("a cancelled $kind table gives each stake back exactly once
     await Promise.all([sweep(host.id), sweep(joiner.id)]);
     expect(await balance(host.token)).toBe(10_000);
     expect(await balance(joiner.token)).toBe(10_000);
-  });
-
-  it("when the first try at the refund fails", async () => {
-    const host = await funded();
-    const tableId = await open(host.token);
-    vi.spyOn(profileStore, "creditGoldByProfileLedgered").mockRejectedValueOnce(new Error("db hiccup"));
-
-    expect(await cancelWaitingPvpTable(kind, tableId)).toEqual({ cancelledSeats: 1, refunded: STAKE, refundFailures: 0 });
-    expect(await balance(host.token)).toBe(10_000);
   });
 
   it("when no seat was ever taken and the host already has the stake back", async () => {

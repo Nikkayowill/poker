@@ -23,7 +23,6 @@ export function createBrainStreakService(game: BrainStreakGame) {
     game,
     ledgerReason: `brain_${game}_wager`,
     payoutLog: `brain-streak.${game}`,
-    openLog: `brain-streak.${game}`,
     limitName: game.replace(/-/g, " "),
     notStarted: "Start a run first.",
     movedOn: "That run moved on.",

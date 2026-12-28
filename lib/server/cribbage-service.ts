@@ -34,7 +34,7 @@ import {
   getPublicProfilesByIds,
 } from "./profile-store";
 import { awardWager } from "./progression-store";
-import { confirmStake, takeStakedSeat } from "./seat-stake";
+import { confirmStake, takeStakedSeat } from "./stake";
 
 /**
  * Money rules, all of which conserve Gold. 1: a stake leaves the wallet before the seat it pays for exists, and

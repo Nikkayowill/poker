@@ -26,6 +26,7 @@ import { cribbageSeatRefundId } from "./cribbage-service";
 import { headsUpSeatRefundId } from "./heads-up-service";
 import { creditGoldByProfileLedgered, getPublicProfilesByIds } from "./profile-store";
 import { sitAndGoSeatRefundId } from "./sit-and-go-service";
+import { withRetry } from "./with-retry";
 
 /**
  * Lists waiting heads-up, cribbage and Sit & Go tables and lets an admin cancel one; nothing sweeps a waiting
@@ -157,7 +158,10 @@ async function refundSeats<Seat extends { playerId: string }>(
     if (!left) continue;
     cancelledSeats += 1;
     try {
-      refunded += await refundWithRetries(left.playerId, stake, () => refundId(left));
+      const id = await withRetry(async () => refundId(left));
+      const paid = await creditGoldByProfileLedgered(left.playerId, stake, id, "admin_cancel_refund");
+      if (!paid.success) throw new Error("Profile not found.");
+      if (!paid.alreadyApplied) refunded += stake;
     } catch (error) {
       refundFailures += 1;
       console.error("admin.pvp_table_cancel_refund_failed", { playerId: seat.playerId, stake, error });
@@ -165,20 +169,4 @@ async function refundSeats<Seat extends { playerId: string }>(
   }
   if (cancelledSeats === 0) throw new Error(CHANGED);
   return { cancelledSeats, refunded, refundFailures };
-}
-
-const REFUND_ATTEMPTS = 3;
-
-/** The Gold handed back: 0 when the stake had already been refunded. */
-async function refundWithRetries(playerId: string, stake: number, refundId: () => string | Promise<string>): Promise<number> {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      const paid = await creditGoldByProfileLedgered(playerId, stake, await refundId(), "admin_cancel_refund");
-      if (!paid.success) throw new Error("Profile not found.");
-      return paid.alreadyApplied ? 0 : stake;
-    } catch (error) {
-      if (attempt === REFUND_ATTEMPTS) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
-    }
-  }
 }

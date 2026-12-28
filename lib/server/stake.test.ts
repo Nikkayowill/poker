@@ -1,7 +1,7 @@
 import { randomUUID } from "crypto";
 import { describe, expect, it, vi } from "vitest";
 import { ensureProfile } from "./profile-store";
-import { takeStakedSeat } from "./seat-stake";
+import { buyWithStake, takeStakedSeat } from "./stake";
 import { TableNotJoinable } from "./seated-tables";
 
 const STAKE = 500;
@@ -27,6 +27,27 @@ async function attempt(options: { claim: () => Promise<unknown>; seats?: () => P
 }
 
 const fails = (error: Error) => async () => { throw error; };
+
+describe("buying with a stake", () => {
+  const stakeFor = (profile: Awaited<ReturnType<typeof ensureProfile>>, amount: number) =>
+    ({ profile, amount, stakeId: `stake:${randomUUID()}`, reason: "test", purpose: "play" });
+
+  it("moves no Gold for free play, and never looks for what a free create lost", async () => {
+    const profile = await ensureProfile(randomUUID());
+    const find = vi.fn();
+    await expect(buyWithStake(stakeFor(profile, 0), fails(new Error("down")), find)).rejects.toThrow("down");
+    expect(find).not.toHaveBeenCalled();
+    expect(await buyWithStake(stakeFor(profile, 0), async () => "board", find)).toEqual({ bought: "board", profile });
+  });
+
+  it("creates nothing the player cannot pay for", async () => {
+    const profile = await ensureProfile(randomUUID());
+    const create = vi.fn();
+    const stake = stakeFor(profile, profile.goldBalance + 1);
+    await expect(buyWithStake(stake, create, async () => null)).rejects.toMatchObject({ status: 400 });
+    expect(create).not.toHaveBeenCalled();
+  });
+});
 
 describe("taking a staked seat", () => {
   it("charges the stake for a seat", async () => {

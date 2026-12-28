@@ -84,9 +84,7 @@ describe("challenge escrow", () => {
 
   it("refuses a stake the challenger cannot cover, without debiting", async () => {
     const poor = await funded(500);
-    await expect(openDuelChallenge(poor.token, "chess", STAKE, null)).rejects.toBeInstanceOf(
-      DuelRequestError,
-    );
+    await expect(openDuelChallenge(poor.token, "chess", STAKE, null)).rejects.toMatchObject({ status: 400 });
     expect(await balance(poor.token)).toBe(500);
   });
 

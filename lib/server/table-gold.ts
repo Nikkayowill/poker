@@ -6,14 +6,12 @@ import {
   findProfileBySessionToken,
   spendConfirmedGoldByProfile,
 } from "./profile-store";
+import { withRetry } from "./with-retry";
 
 /**
  * Gold crossing between a player's balance and their chips at a cash table. Every move has a ledger row, and every
  * payout is retried under one id, so a late retry cannot pay twice.
  */
-
-const CREDIT_ATTEMPTS = 3;
-const CREDIT_RETRY_MS = 150;
 
 interface BuyIn {
   id: string;
@@ -22,20 +20,14 @@ interface BuyIn {
   amount: number;
 }
 
-async function withRetry<T>(details: Record<string, unknown>, credit: () => Promise<T>): Promise<T | null> {
-  for (let attempt = 0; attempt < CREDIT_ATTEMPTS; attempt += 1) {
-    try {
-      return await credit();
-    } catch (error) {
-      console.error("table_gold.credit_failed", { ...details, attempt, error });
-      if (attempt < CREDIT_ATTEMPTS - 1) {
-        await new Promise((resolve) => setTimeout(resolve, CREDIT_RETRY_MS * 2 ** attempt));
-      }
-    }
+/** The seat is already gone, so a payout that keeps failing is logged with enough to pay it by hand. */
+async function payOut(details: Record<string, unknown>, pay: () => Promise<PlayerProfile>): Promise<PlayerProfile | null> {
+  try {
+    return await pay();
+  } catch (error) {
+    console.error("table_gold.credit_lost", { ...details, error });
+    return null;
   }
-  // Enough to pay it by hand.
-  console.error("table_gold.credit_lost", details);
-  return null;
 }
 
 async function credit(profile: PlayerProfile, amount: number, id: string, reason: string): Promise<PlayerProfile> {
@@ -55,7 +47,7 @@ export async function chargeBuyIn(profile: PlayerProfile, amount: number): Promi
 
 /** For a buy-in whose seat was never saved. Null when the Gold could not be returned. */
 export async function refundBuyIn({ id, amount, profile }: BuyIn): Promise<PlayerProfile | null> {
-  return withRetry({ profileId: profile.id, correlationId: id, amount }, () =>
+  return payOut({ profileId: profile.id, correlationId: id, amount }, () =>
     credit(profile, amount, id, "table_buy_in_refund"));
 }
 
@@ -69,8 +61,8 @@ export async function creditCashOut(
   game: { id: string; version: number },
 ): Promise<PlayerProfile | null> {
   if (amount <= 0) return null;
-  return withRetry({ gameId: game.id, version: game.version, amount }, async () => {
-    const owner = await findProfileBySessionToken(ownerToken);
+  return payOut({ gameId: game.id, version: game.version, amount }, async () => {
+    const owner = await withRetry(() => findProfileBySessionToken(ownerToken));
     if (!owner) throw new Error("Profile not found.");
     return credit(owner, amount, `cashout:${game.id}:${game.version}:${owner.id}`, "cash_out");
   });

@@ -254,8 +254,6 @@ import {
 import { type Action } from "@/lib/stackacres/farm-actions";
 import {
   isOptimisticUnitId,
-  unitIdsIn,
-  withResolvedUnitIds,
   type FarmPredictContext,
 } from "@/lib/stackacres/optimistic-actions";
 import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
@@ -302,9 +300,6 @@ import { useFieldWork } from "./use-field-work";
 import { useFishingCatch } from "./use-fishing-catch";
 import { useFarmActions } from "./use-farm-actions";
 import { useFarmRefresh } from "./use-farm-refresh";
-
-/** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
-const PROVISIONAL_WAIT_PASSES = 3;
 
 const NOTICE_MS = 3200;
 const RAIN_RETRY_MS = 20_000;
@@ -822,8 +817,6 @@ function StackAcresFarmScreen({
 
   /** Outstanding `place-soil-tile` requests by `tx,ty`. Sowing awaits its bed, or the server may not find it yet. */
   const pendingSoilPlacements = useRef(new Map<string, Promise<FarmActionResult>>());
-  /** Unit-creating requests still out. Until one lands, its crop has a made-up id the server would reject. */
-  const pendingUnitCreates = useRef(new Set<Promise<unknown>>());
   /** What every guess in the air is holding: an answer paints everything except these
    *  (lib/stackacres/pending-guesses.ts). */
   const heldGuesses = useRef(new GuessClaims());
@@ -854,46 +847,6 @@ function StackAcresFarmScreen({
   useEffect(() => {
     unitsRef.current = units;
   }, [units]);
-
-  const unitsFromLastCreate = useRef<StackAcresUnitSnapshot[] | null>(null);
-
-  /** `body` with made-up unit ids replaced by the real ones, or null when one cannot be matched. What they were is
-   *  read before the wait, because the response replaces the list. */
-  const settleProvisionalTargets = useCallback(async (body: Action): Promise<Action | null> => {
-    const provisional = unitIdsIn(body).filter(isOptimisticUnitId);
-    if (provisional.length === 0) return body;
-    const guesses = new Map(
-      provisional.map((id) => [id, unitsRef.current.find((unit) => unit.id === id)] as const),
-    );
-    const knownBefore = new Set(
-      unitsRef.current.filter((unit) => !isOptimisticUnitId(unit.id)).map((unit) => unit.id),
-    );
-    for (let pass = 0; pass < PROVISIONAL_WAIT_PASSES && pendingUnitCreates.current.size > 0; pass += 1) {
-      await Promise.allSettled([...pendingUnitCreates.current]);
-    }
-    if (!mounted.current) return null;
-    const landed = unitsFromLastCreate.current;
-    if (!landed) return null;
-    const arrived = landed.filter((unit) => !knownBefore.has(unit.id));
-    const claimed = new Set<string>();
-    const real = new Map<string, string>();
-    for (const [id, guess] of guesses) {
-      if (!guess) continue;
-      const onSameBed =
-        guess.soilSlot === null
-          ? undefined
-          : arrived.find(
-              (unit) =>
-                !claimed.has(unit.id) && unit.stock === guess.stock && unit.soilSlot === guess.soilSlot,
-            );
-      const match =
-        onSameBed ?? arrived.find((unit) => !claimed.has(unit.id) && unit.stock === guess.stock);
-      if (!match) continue;
-      claimed.add(match.id);
-      real.set(id, match.id);
-    }
-    return withResolvedUnitIds(body, (id) => (isOptimisticUnitId(id) ? real.get(id) ?? null : id));
-  }, []);
 
   /** How fresh the farm on screen is. Two actions can answer out of order, and an older answer must not undo a newer
    *  one. */
@@ -1241,7 +1194,7 @@ function StackAcresFarmScreen({
     const timer = window.setInterval(() => setNowMs(serverNow()), 1000);
     return () => window.clearInterval(timer);
   }, [anyWorking]);
-  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, pendingUnitCreatesRef: pendingUnitCreates, settleProvisionalTargets, refresh, unitsFromLastCreateRef: unitsFromLastCreate, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, daySummaryRef, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, transitionInProgressRef: transitionInProgress, hasStarted, setPendingIntents });
+  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, refresh, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, daySummaryRef, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, transitionInProgressRef: transitionInProgress, hasStarted, setPendingIntents });
 
   const leaveFarm = useCallback(async () => {
     if (transitionInProgress.current) return;

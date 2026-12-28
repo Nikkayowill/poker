@@ -6,7 +6,7 @@ import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } fr
 import { type Action, intentOf, newIntentKey, purchaseCueText, unitsBeingCollected } from "@/lib/stackacres/farm-actions";
 import { BATCH_FLUSH_ATTEMPTS, DEFAULT_RETRY_AFTER_SECONDS, REFUSAL_REPEAT_MS, type Replay, settleable } from "./farm-screen-shared";
 import type { FarmActionResult } from "./farm-action-result";
-import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, predictedStoneSwing, predictedTreeSwing, predictLandSwing, predictStackAcresAction, unitIdsIn } from "@/lib/stackacres/optimistic-actions";
+import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, predictedStoneSwing, predictedTreeSwing, predictLandSwing, predictStackAcresAction, unitIdsIn, withResolvedUnitIds } from "@/lib/stackacres/optimistic-actions";
 import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-queue";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
 import { type ClaimKey, type FarmFields, guessClaims, GuessClaims, isClaimOnUnit, type LayMode } from "@/lib/stackacres/pending-guesses";
@@ -39,6 +39,9 @@ import type { FarmStatePatch } from "@/lib/stackacres/optimistic-actions";
 import type { RefObject } from "react";
 import type { GiftDialogueState } from "./farm-screen-shared";
 
+/** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
+const PROVISIONAL_WAIT_PASSES = 3;
+
 interface UseFarmActionsInput {
   offline: boolean;
   mountedRef: RefObject<boolean>;
@@ -51,10 +54,7 @@ interface UseFarmActionsInput {
   heldGuessesRef: RefObject<GuessClaims>;
   layFarm: (fields: Partial<FarmFields>, mode: LayMode) => void;
   setLastCollect: Dispatch<SetStateAction<{ text: string; nonce: number; hint?: boolean; } | null>>;
-  pendingUnitCreatesRef: RefObject<Set<Promise<unknown>>>;
-  settleProvisionalTargets: (body: Action) => Promise<Action | null>;
   refresh: () => Promise<void>;
-  unitsFromLastCreateRef: RefObject<StackAcresUnitSnapshot[] | null>;
   farmFetch: (path: string, init?: RequestInit) => Promise<Response>;
   applyResponse: (data: Partial<StackAcresResponse>, own?: ReadonlySet<ClaimKey>, sameToo?: boolean) => boolean;
   skillXpSeenRef: RefObject<Readonly<Record<"farming" | "forestry" | "fishing" | "husbandry" | "hunting" | "fitness", number>> | null>;
@@ -94,10 +94,7 @@ export function useFarmActions({
   heldGuessesRef,
   layFarm,
   setLastCollect,
-  pendingUnitCreatesRef,
-  settleProvisionalTargets,
   refresh,
-  unitsFromLastCreateRef,
   farmFetch,
   applyResponse,
   skillXpSeenRef,
@@ -124,6 +121,47 @@ export function useFarmActions({
   hasStarted,
   setPendingIntents,
 }: UseFarmActionsInput) {
+  /** Unit-creating requests still out. Until one lands, its crop has a made-up id the server would reject. */
+  const pendingUnitCreatesRef = useRef(new Set<Promise<unknown>>());
+  const unitsFromLastCreateRef = useRef<StackAcresUnitSnapshot[] | null>(null);
+
+  /** `body` with made-up unit ids replaced by the real ones, or null when one cannot be matched. What they were is
+   *  read before the wait, because the response replaces the list. */
+  const settleProvisionalTargets = useCallback(async (body: Action): Promise<Action | null> => {
+    const provisional = unitIdsIn(body).filter(isOptimisticUnitId);
+    if (provisional.length === 0) return body;
+    const guesses = new Map(
+      provisional.map((id) => [id, unitsRef.current.find((unit) => unit.id === id)] as const),
+    );
+    const knownBefore = new Set(
+      unitsRef.current.filter((unit) => !isOptimisticUnitId(unit.id)).map((unit) => unit.id),
+    );
+    for (let pass = 0; pass < PROVISIONAL_WAIT_PASSES && pendingUnitCreatesRef.current.size > 0; pass += 1) {
+      await Promise.allSettled([...pendingUnitCreatesRef.current]);
+    }
+    if (!mountedRef.current) return null;
+    const landed = unitsFromLastCreateRef.current;
+    if (!landed) return null;
+    const arrived = landed.filter((unit) => !knownBefore.has(unit.id));
+    const claimed = new Set<string>();
+    const real = new Map<string, string>();
+    for (const [id, guess] of guesses) {
+      if (!guess) continue;
+      const onSameBed =
+        guess.soilSlot === null
+          ? undefined
+          : arrived.find(
+              (unit) =>
+                !claimed.has(unit.id) && unit.stock === guess.stock && unit.soilSlot === guess.soilSlot,
+            );
+      const match =
+        onSameBed ?? arrived.find((unit) => !claimed.has(unit.id) && unit.stock === guess.stock);
+      if (!match) continue;
+      claimed.add(match.id);
+      real.set(id, match.id);
+    }
+    return withResolvedUnitIds(body, (id) => (isOptimisticUnitId(id) ? real.get(id) ?? null : id));
+  }, [mountedRef, unitsRef]);
   const swingTailsRef = useRef(new Map<string, Promise<void>>());
   /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
   const swingSeqRef = useRef(0);

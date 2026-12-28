@@ -160,12 +160,13 @@ These were left alone on purpose.
 - **`move_homestead_soil_tile_group`** is a database function nothing calls since bed moving was removed.
 - Two files are still far too long. They were left whole because a split of screen or map code needs to be
   played by hand afterwards.
-  - `stackacres-farm.tsx`, about 3,270 lines, down from 5,260. Lifted out so far, each as it was: Ray's Shop
+  - `stackacres-farm.tsx`, about 3,180 lines, down from 5,260. Lifted out so far, each as it was: Ray's Shop
     (`ray-shop.tsx`), Cora's seed stall (`seed-seller-sheet.tsx`), the response types and offline cache
     (`farm-response.ts`), sending actions (`use-farm-actions.ts`), field work (`use-field-work.ts`) and the
     fishing catch (`use-fishing-catch.ts`), and re-reading the farm when the tab or the connection comes back
     (`use-farm-refresh.ts`). The hooks take a long list of inputs, because they were cut out of
-    one component by a script; narrowing those lists is the next step, and needs the game played by hand. What
+    one component by a script. Refs and callbacks only one hook used now live inside it (the action sender takes
+    37 inputs, was 47); what is left is shared with the screen, and narrowing it further needs the game played by hand. What
     is left in the screen is its state, the map's callbacks and the layout.
   - `scene.ts`, about 5,950 lines, one Phaser scene. Its settings and small types are in `scene-settings.ts`. The fishing cast (about 850 lines around one `cast`
     object) is the cleanest piece to lift out, then area loading and travel, the camera, tool swings, and the

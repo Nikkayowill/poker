@@ -293,6 +293,7 @@ export async function sweepStrandedDuelClaims(
       if (match) {
         // Confirmed before linking so reconcile-stale-stakes never refunds an
         // ante that is sitting in a live pot.
+        await confirmGoldDebitLedgered(challengeStakeKey(claim.id));
         await confirmGoldDebitLedgered(acceptStakeKey(match.id));
         await attachMatchToChallenge(claim.id, match.id);
         linked += 1;
@@ -616,9 +617,12 @@ export async function acceptDuelChallenge(
     match = await recoverFailedAccept(error, stage, claimed, profile.id, matchId);
   }
 
-  await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError: unknown) => {
-    console.error("pvp.accept_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
-  });
+  // Both stakes are in the pot now. The challenger's is confirmed again in case its confirm failed at open:
+  // the reconcile cron refunds any stake still unconfirmed.
+  await Promise.all([challengeStakeKey(claimed.id), stakeCorrelationId].map((correlationId) =>
+    confirmGoldDebitLedgered(correlationId).catch((confirmError: unknown) => {
+      console.error("pvp.accept_confirm_failed", { matchId: match.id, correlationId, error: confirmError });
+    })));
   await attachMatchToChallenge(claimed.id, match.id).catch((attachError: unknown) => {
     console.error("pvp.accept_attach_failed", { challengeId: claimed.id, matchId: match.id, error: attachError });
   });

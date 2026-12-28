@@ -205,7 +205,7 @@ function requireTier(tier: string): StakesTier {
 
 /**
  * Joins the oldest open table at this tier or opens one. Debits first (rule 1); a join that loses its seat refunds
- * and searches once more.
+ * and asks the player to try again.
  */
 export async function openHeadsUpQuickPlay(
   token: string,

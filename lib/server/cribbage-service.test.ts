@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CRIBBAGE_TURN_MS } from "@/lib/cribbage/engine";
+import * as profileStore from "./profile-store";
 import {
   CribbageRequestError,
   joinCribbageTable,
@@ -140,6 +141,38 @@ describe("the host-start-at-3 escape hatch", () => {
     const { table } = await openCribbageTable(players[0].token, STAKE);
     await joinCribbageTable(players[1].token, table.id);
     await expect(startCribbageTableAsHost(players[0].token, table.id)).rejects.toBeInstanceOf(CribbageRequestError);
+  });
+});
+
+describe("money safety at the deal", () => {
+  // A stake left unconfirmed is refunded by the reconcile cron, even while it sits in a live pot.
+  it("confirms every seat's stake again when the table deals", async () => {
+    const { players } = await group(3);
+    const [host, ...joiners] = players;
+    const { table } = await openCribbageTable(host.token, STAKE);
+    for (const joiner of joiners) await joinCribbageTable(joiner.token, table.id);
+
+    const confirm = vi.spyOn(profileStore, "confirmGoldDebitLedgered");
+    await startCribbageTableAsHost(host.token, table.id);
+
+    const confirmed = confirm.mock.calls.map(([id]) => id);
+    expect(new Set(confirmed).size).toBe(3);
+    for (const id of confirmed) expect(id.startsWith(`cribbage_stake:${table.id}:`)).toBe(true);
+    confirm.mockRestore();
+  });
+
+  it("pays a settled table under one ledger id per seat", async () => {
+    const { players } = await group(3);
+    const [host, ...joiners] = players;
+    const { table } = await openCribbageTable(host.token, STAKE);
+    for (const joiner of joiners) await joinCribbageTable(joiner.token, table.id);
+    await startCribbageTableAsHost(host.token, table.id);
+
+    await resignCribbageTable(host.token, table.id);
+
+    const credits = [...(globalThis.__riverGoldLedger?.keys() ?? [])]
+      .filter((key) => key.startsWith(`cribbage_payout:${table.id}:`));
+    expect(credits.sort()).toEqual([1, 2].map((seat) => `cribbage_payout:${table.id}:${seat}:credit`));
   });
 });
 

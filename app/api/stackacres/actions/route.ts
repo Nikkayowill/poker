@@ -257,7 +257,8 @@ const bodySchema = z.discriminatedUnion("action", [
       .min(1)
       .max(MAX_ARROWS),
   }),
-  z.object({ action: z.literal("abandon-hunt") }),
+  // Older pages sent Leave without an ID. Acknowledge it without clearing a newer trail.
+  z.object({ action: z.literal("abandon-hunt"), attemptId: z.string().uuid().optional() }),
   z.object({ action: z.literal("chop-tree"), nodeId: z.enum(WOOD_NODE_IDS) }),
   z.object({ action: z.literal("mine-stone"), nodeId: z.enum(STONE_NODE_IDS) }),
   z.object({ action: z.literal("gather-forage"), nodeId: z.enum(FORAGE_NODE_IDS) }),
@@ -535,7 +536,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "take-shot":
       return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, young: action.young, antlers: action.antlers, arrows: action.arrows }, now);
     case "abandon-hunt":
-      return abandonStackAcresHunt(token, now);
+      return abandonStackAcresHunt(token, action.attemptId, now);
     case "chop-tree":
       return chopStackAcresWoodTree(token, action.nodeId, now);
     case "gather-forage":

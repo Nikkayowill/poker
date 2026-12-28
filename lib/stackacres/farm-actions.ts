@@ -95,7 +95,7 @@ export type Action =
   | { action: "buy-hunting-weapon"; weapon: HuntingWeapon }
   | { action: "start-hunt"; assist: boolean; weapon: HuntingWeapon }
   | { action: "take-shot"; attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: Arrow[] }
-  | { action: "abandon-hunt" }
+  | { action: "abandon-hunt"; attemptId: string }
   | { action: "bag-quarry" }
   | { action: "chop-tree"; nodeId: string }
   | { action: "work-land"; obstacleId: string }
@@ -198,6 +198,7 @@ export function intentOf(body: Action): string {
   if (body.action === "name-animal") return `${body.action}:${body.unitId}:${body.name}`;
   if (body.action === "pair-animals") return `${body.action}:${body.unitId}:${body.withId}`;
   if ("unitId" in body) return `${body.action}:${body.unitId}`;
+  if ("attemptId" in body) return `${body.action}:${body.attemptId}`;
   if (body.action === "collect" && body.unitIds && body.unitIds.length > 0) {
     return `${COLLECT_INTENT_PREFIX}${[...body.unitIds].sort().join(",")}`;
   }

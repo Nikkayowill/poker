@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from "vitest";
+import { HuntAimScene, type HuntAimOptions } from "@/components/arcade/stackacres-td/hunt-aim-scene";
+import { resolveArrows, type Arrow } from "@/lib/stackacres/hunt-shot";
+
+// Exercise the real trigger, flight, second chance and result callbacks without a canvas.
+vi.mock("phaser", () => ({ Scene: class {} }));
+
+function clearing(practice = false, weapon: HuntAimOptions["weapon"] = "bow") {
+  const options: HuntAimOptions = {
+    species: "deer", weapon, stalk: 60, level: 0, assist: false, seed: 42,
+    hour: 9, raining: false, dpr: 1, reducedMotion: false, practice,
+  };
+  const onResult = vi.fn();
+  const scene = new HuntAimScene(options, { onResult });
+  Object.assign(scene, { drawAll: vi.fn(), throwUp: vi.fn(), aim: { x: 0, y: 180 } });
+  const tick = (frames: number) => {
+    for (let i = 0; i < frames; i++) scene.update(0, 100);
+  };
+  tick(5);
+  scene.hold();
+  tick(7);
+  return { scene, tick, onResult, options };
+}
+
+describe("leaving a hunt", () => {
+  it.each([0, 16])("settles a released arrow once when leaving %i frames after release", (frames) => {
+    const { scene, tick, onResult, options } = clearing();
+    scene.release();
+    tick(frames);
+    expect(onResult).not.toHaveBeenCalled();
+    expect(scene.finishOnExit()).toBe(true);
+    expect(scene.finishOnExit()).toBe(true);
+    expect(onResult).toHaveBeenCalledTimes(1);
+    const arrows: Arrow[] = [{ pressMs: 500, releaseMs: 1_200, x: 0, y: 180 }];
+    expect(onResult).toHaveBeenCalledWith(arrows, resolveArrows(options, arrows));
+  });
+
+  it("leaves a held draw and free practice without submitting anything", () => {
+    const held = clearing();
+    const practice = clearing(true);
+    practice.scene.release();
+    for (const { scene, onResult } of [held, practice]) {
+      expect(scene.finishOnExit()).toBe(false);
+      expect(onResult).not.toHaveBeenCalled();
+    }
+  });
+
+  it("keeps the rifle shot in flight, but raising the scope alone spends no shot", () => {
+    const { scene, onResult, options } = clearing(false, "rifle");
+    expect(scene.finishOnExit()).toBe(false);
+    // With drawing stubbed out, put the scope fully up and skip the camera kick.
+    Object.assign(scene, { eye: 1, recoil: vi.fn() });
+    scene.hold();
+    expect(scene.finishOnExit()).toBe(true);
+    const arrows = [{ pressMs: 1_200, releaseMs: 1_200, x: 0, y: 180 }];
+    expect(onResult).toHaveBeenCalledWith(arrows, resolveArrows(options, arrows));
+  });
+
+  it.each([0, 8])("submits both shots exactly once when leaving %i frames after the second", (frames) => {
+    const { scene, tick, onResult } = clearing();
+    scene.release();
+    tick(16);
+    scene.hold();
+    tick(7);
+    scene.release();
+    tick(frames);
+    expect(onResult).toHaveBeenCalledTimes(frames === 0 ? 0 : 1);
+    expect(scene.finishOnExit()).toBe(true);
+    expect(onResult).toHaveBeenCalledTimes(1);
+    expect(onResult.mock.calls[0][0]).toHaveLength(2);
+  });
+});

@@ -139,6 +139,14 @@ Use two separate tests. In the pen, have a player recover a named stray and care
 
 **Player review still open.** On a physical phone, let someone find and tend Pip. Separately, ask what happened after a miss and observe the next attempt without a hint. If people still adjust only their aim after a late shot, revisit the cue before expanding the hunt.
 
+#### Leaving a hunt after firing
+
+On `738fa485`, pressing Escape while an arrow flew or Leave during the second chance sent `abandon-hunt`. Both said “You let them be.” The server never received the shot and the woods stayed open. A delayed Leave from another tab could also erase a newer hunt.
+
+The exit now sends the shots already fired through the existing server replay once. Leaving with the bow still drawn cancels the matching attempt. The energy for starting the stalk still counts. Old pages that send no attempt ID cannot cancel another trail.
+
+**Developer checks, 28 December.** On the in-memory server in Chromium, a [touch exit after a miss](screenshots/stackacres-field-signs/exit.png) kept the 64% stalk and 0% shot. Reopening and replaying the same request kept 90 energy and 41,750 Gold, with the one-minute quiet period counting down. On desktop, Escape during flight recorded one shot. With a 3.6-second request delay, free practice opened immediately and the previous verdict stayed out of it. Starting a new paid stalk waited for the save. A delayed cancellation left the new attempt playable.
+
 ### 6. Ownership — see what the business did while away
 
 Use an owned bakery with a learned recipe, the menu active and measured flour. Test stocking one item, leaving, returning and reading the till. If people cannot explain the result, start with a visible stock comparison. Only claim a case sale when the server can distinguish it from staff production. If a new breakdown needs saved counters, propose the data contract and tests first.

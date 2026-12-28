@@ -4955,9 +4955,22 @@ describe("hunting", () => {
     const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, later } = await deerInSight(token);
-    await abandonStackAcresHunt(token, later);
+    await abandonStackAcresHunt(token, shot.attemptId, later);
     await expect(takeStackAcresShot(token, shot, later)).rejects.toMatchObject({ status: 409 });
     expect(await hasTags(id)).toBe(1);
+  });
+
+  it("a delayed Leave or an old page without an attempt ID cannot cancel a newer trail", async () => {
+    const { token, id } = await hunter();
+    await buyStackAcresHuntingTag(token, T0);
+    const first = await deerInSight(token);
+    const second = await deerInSight(token);
+    await abandonStackAcresHunt(token, first.shot.attemptId, first.later);
+    await abandonStackAcresHunt(token, undefined, first.later);
+    const result = await takeStackAcresShot(token, second.shot, second.later);
+    expect(result.shot?.zone).toBe("prime");
+    expect(await hasTags(id)).toBe(0);
+    expect(result.energy.level).toBe(ENERGY_MAX - 2 * HUNTING_STALK_ENERGY);
   });
 });
 

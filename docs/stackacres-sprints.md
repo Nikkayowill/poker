@@ -94,6 +94,7 @@ Kayo asked for big upgrades to both, so they are an exception to the no new game
 | The hunt again: a bow and a rifle that have to be bought, a scope, eleven animals, hits tested against the drawing, no prompts over the game. [Design](stackacres-hunting-design.md) | `feat/stackacres-hunt-organic` | Built. Played start to finish in a phone-size browser with touches and on desktop with mouse and keyboard. Not on a real phone. Migration applied |
 | Names, life spans, breeding seasons and bloodlines. [Design](stackacres-bloodlines-design.md) | #966 | Merged. Its migration, `20261227173828`, is applied. Kayo chose that old animals rest and pairing costs 40% of buying |
 | [Depth sprint 5](stackacres-depth.md#5-animals-and-hunting--test-whether-the-world-is-readable) · A named stray and a hunt | `codex/acres-field-signs` | Pip’s return and care streak survived reopening. The shot result explains late arrivals. Checked locally. Independent play and a real phone still needed. |
+| [Sprint 5 follow-up](stackacres-depth.md#leaving-a-hunt-after-firing) · Keep fired shots and limit Leave to the right hunt | `codex/acres-hunt-exit` | Leave and Escape now settle released shots. Verified retries, delayed exits and practice on the local server. |
 
 ## Homecoming · art/acres-homecoming-sound
 

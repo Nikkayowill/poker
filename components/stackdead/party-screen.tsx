@@ -47,6 +47,8 @@ const PANEL: React.CSSProperties = {
   fontFamily: HUD_FONT,
 };
 
+const FIELD: React.CSSProperties = { padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.08)", color: "#fff", textAlign: "center" };
+
 const BIG: React.CSSProperties = {
   padding: "10px 34px",
   fontSize: 18,
@@ -224,7 +226,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
             maxLength={16}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            style={{ width: 220, padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.08)", color: "#fff", font: `700 14px ${HUD_FONT}`, textAlign: "center" }}
+            style={{ ...FIELD, width: 220, font: `700 14px ${HUD_FONT}` }}
           />
           <button type="button" data-testid="stackdead-host-game" disabled={busy} onClick={host} style={BIG}>
             HOST A GAME
@@ -241,7 +243,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
               autoCorrect="off"
               spellCheck={false}
               onChange={(event) => setCode(event.target.value.toUpperCase())}
-              style={{ width: 130, padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.08)", color: "#fff", font: `900 20px ${HUD_FONT}`, letterSpacing: "0.2em", textAlign: "center" }}
+              style={{ ...FIELD, width: 130, font: `900 20px ${HUD_FONT}`, letterSpacing: "0.2em" }}
             />
             <button type="button" data-testid="stackdead-join" disabled={busy} onClick={join} style={{ ...BIG, padding: "8px 22px", fontSize: 16 }}>
               JOIN

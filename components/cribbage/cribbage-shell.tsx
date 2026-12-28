@@ -18,6 +18,7 @@ import {
 } from "@/components/pvp/table-kit";
 import { useAppShell } from "@/components/shell/app-shell";
 import { StakePicker } from "@/components/pvp/stake-picker";
+import { AccountGate } from "@/components/shared/account-gate";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import type { SoundEffect } from "@/lib/audio/sound-effects";
 import { CRIB_STATE_CHANGED, cribLobbyChannelName, cribTableChannelName } from "@/lib/cribbage/crib-channel";
@@ -172,10 +173,12 @@ function CribbageLobby({
             ? `Wager at least ${MIN_DUEL_STAKE.toLocaleString()} Gold to open a table.`
             : <>Everyone seated puts up {stake.toLocaleString()}. Whoever reaches 121 first takes the whole pot.</>}
         </p>
-        <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onOpen}>
-          {!loaded ? "…" : !canAfford ? "Not enough Gold" : `Open a ${stake.toLocaleString()} Gold table`}
-        </button>
-        {loaded && stake >= MIN_DUEL_STAKE && balance < stake && <GoldShortfallHint needed={stake} />}
+        <AccountGate>
+          <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onOpen}>
+            {!loaded ? "…" : !canAfford ? "Not enough Gold" : `Open a ${stake.toLocaleString()} Gold table`}
+          </button>
+          {loaded && stake >= MIN_DUEL_STAKE && balance < stake && <GoldShortfallHint needed={stake} />}
+        </AccountGate>
       </section>
 
       <OpenTableList

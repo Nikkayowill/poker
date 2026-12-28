@@ -6,6 +6,7 @@ import { navigateWithOrb } from "@/lib/loading/orb-transition";
 import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { spendableGold, TableShellFrame, TierPicker, useTableRequests, WaitingSeats } from "@/components/pvp/table-kit";
 import { useAppShell } from "@/components/shell/app-shell";
+import { AccountGate } from "@/components/shared/account-gate";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { CHEAPEST_TIER, isStakesTier, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
@@ -183,10 +184,12 @@ function HeadsUpLobby({
             <p className="duel-pot-note">
               Inviting <strong>{inviteTarget.name}</strong> — you each stake {config.minBuyIn.toLocaleString()} Gold.
             </p>
-            <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onInviteFriend}>
-              {!loaded ? "…" : !canAfford ? "Not enough Gold" : `Invite ${inviteTarget.name}`}
-            </button>
-            {loaded && !canAfford && <GoldShortfallHint needed={config.minBuyIn} />}
+            <AccountGate>
+              <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onInviteFriend}>
+                {!loaded ? "…" : !canAfford ? "Not enough Gold" : `Invite ${inviteTarget.name}`}
+              </button>
+              {loaded && !canAfford && <GoldShortfallHint needed={config.minBuyIn} />}
+            </AccountGate>
           </>
         ) : (
           <>
@@ -195,10 +198,12 @@ function HeadsUpLobby({
                 ? <>You each stake {config.minBuyIn.toLocaleString()} Gold. Winner takes the full {(config.minBuyIn * 2).toLocaleString()}.</>
                 : `You need ${config.minBuyIn.toLocaleString()} Gold to play this tier.`}
             </p>
-            <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onQuickPlay}>
-              {!loaded ? "…" : !canAfford ? "Not enough Gold" : "Quick Play"}
-            </button>
-            {loaded && !canAfford && <GoldShortfallHint needed={config.minBuyIn} />}
+            <AccountGate>
+              <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onQuickPlay}>
+                {!loaded ? "…" : !canAfford ? "Not enough Gold" : "Quick Play"}
+              </button>
+              {loaded && !canAfford && <GoldShortfallHint needed={config.minBuyIn} />}
+            </AccountGate>
           </>
         )}
       </section>

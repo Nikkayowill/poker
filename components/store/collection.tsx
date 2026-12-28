@@ -54,7 +54,7 @@ type AcquisitionGroup = "default" | "earned" | "bought" | "admin";
 
 const ACQUISITION_GROUPS: { key: AcquisitionGroup; title: string; blurb: string }[] = [
   { key: "default", title: "Default", blurb: "Every account starts with these." },
-  { key: "earned", title: "Earned", blurb: "Unlocked by playing -- no Gold spent." },
+  { key: "earned", title: "Earned", blurb: "Unlocked by playing — no Gold spent." },
   { key: "bought", title: "Bought", blurb: "Purchased with Gold." },
   { key: "admin", title: "Admin", blurb: "Yours alone." },
 ];
@@ -397,7 +397,7 @@ export function Collection() {
 
                     {isOwned
                       ? item.slot === "chipDesign"
-                        ? <span className="cosmetic-locked">Owned -- assign it below</span>
+                        ? <span className="cosmetic-locked">Owned — assign it below</span>
                         : (
                           <button
                             type="button"
@@ -450,7 +450,7 @@ export function Collection() {
           <h2>Assign chip designs</h2>
           <p className="collection-blurb">
             Pick which owned design shows on your own bet and stack chips at each denomination.
-            An unassigned denomination stays the house look -- everyone at the table sees your choices.
+            An unassigned denomination stays the house look — everyone at the table sees your choices.
           </p>
           <div className="chip-assign-grid">
             {CHIP_DESIGN_DENOMINATIONS.map((denomination) => {

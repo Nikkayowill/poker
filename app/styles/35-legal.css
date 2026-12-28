@@ -114,3 +114,14 @@
   .legal-page-header { flex-direction: column; }
   .legal-page-back { align-self: flex-start; }
 }
+
+/* components/shell/problem-page.tsx: a wrong address or a crash. */
+.problem-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+.problem-page-actions .floor-play { text-decoration: none; }
+.problem-page-actions .legal-page-back { border: 0; cursor: pointer; }

@@ -163,9 +163,9 @@ export function CheckersBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<
           : !yourTurn
             ? "Waiting for your opponent…"
             : state.mustJump
-              ? "A jump is available -- you have to take it."
+              ? "A jump is available — you have to take it."
               : chosen.length > 0
-                ? "Keep going -- that piece can take again."
+                ? "Keep going — that piece can take again."
                 : "Your move."}
       </p>
     </div>

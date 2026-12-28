@@ -18,7 +18,6 @@ import {
 import type { StackAcresBuyableCutter } from "./cutters";
 import type { StackAcresBuyableEquipment } from "./hoes";
 import type { SprinklerKind } from "./sprinklers";
-import type { HiddenZoneId } from "./secrets";
 import type { NpcId } from "./friendship";
 import type { MachineItemId } from "./machine-items";
 import type { TownBuyerId } from "./town-buyers";
@@ -123,7 +122,6 @@ export type Action =
   | { action: "claim-farm-board"; code: string }
   | { action: "load-supply-bus"; item: MachineItemId; quantity: number }
   | { action: "settle-supply-bus" }
-  | { action: "tap-secret-zone"; zoneId: HiddenZoneId }
   | { action: "place-soil-tile"; tx: number; ty: number; tiles?: { tx: number; ty: number }[] }
   | { action: "remove-soil-tile"; tx: number; ty: number }
   | { action: "place-fence"; tx: number; ty: number }

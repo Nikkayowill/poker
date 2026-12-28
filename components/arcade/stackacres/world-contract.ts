@@ -27,7 +27,6 @@ import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
 import type { RestaurantItemKind } from "@/lib/stackacres/restaurant-layout";
 import type { Ref } from "react";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
-import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import type { MapPin } from "@/lib/stackacres/map-layout";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
 import type { ZoneId } from "@/lib/stackacres/zones";
@@ -337,7 +336,6 @@ export interface StackAcresWorldCallbacks {
   onBedTap: (at: TapPoint) => void;
   onMirrorTap: () => void;
   onTravelerTap: (traveler: TravelerId, at: TapPoint) => void;
-  onSecretZoneTap: (zoneId: HiddenZoneId, at: TapPoint) => void;
   onViewMoved: () => void;
   onPlaceEntered: (name: string) => void;
 }

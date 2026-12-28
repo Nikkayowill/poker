@@ -97,7 +97,6 @@ import {
 } from "@/lib/stackacres/catalogue";
 import { buyOptionsForZone, lockedLivestock, type BuyOption } from "@/lib/stackacres/district-panel";
 import { STACKACRES_YIELDS } from "@/lib/stackacres/items";
-import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import { HOME_SECTOR, isSectorUnlocked, sectorLabel, type SectorId } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepDay, upkeepState, type StackAcresUpkeepState } from "@/lib/stackacres/upkeep";
 import { withLocalClockUnit, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -3253,15 +3252,6 @@ function StackAcresFarmScreen({
     [tapBatched],
   );
 
-  const onWorldSecretZoneTap = useCallback(
-    (zoneId: HiddenZoneId, at: TapPoint) => {
-      tapAnchor.current = at;
-      if (inFlight.current.has("tap-secret-zone")) return;
-      void act({ action: "tap-secret-zone", zoneId });
-    },
-    [act],
-  );
-
   const onSettleContract = useCallback(
     (contractId: string) => act({ action: "fulfill-contract", contractId }),
     [act],
@@ -4353,7 +4343,6 @@ function StackAcresFarmScreen({
               clockDay={gameDayNow}
               onMirrorTap={onWorldMirrorTap}
               onTravelerTap={onWorldTravelerTap}
-              onSecretZoneTap={onWorldSecretZoneTap}
               onViewMoved={onViewMoved}
               onPlaceEntered={onPlaceEntered}
               soilTiles={soilTiles}

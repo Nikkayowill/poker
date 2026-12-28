@@ -128,9 +128,6 @@ export {
   clearStackAcresUnit,
 } from "./stackacres/gathering";
 export {
-  tapStackAcresSecretZone,
-} from "./stackacres/secrets";
-export {
   reachStackAcresQuestPlace,
   giveStackAcresGift,
   workOutAtGym,

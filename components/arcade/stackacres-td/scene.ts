@@ -168,7 +168,6 @@ import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
 import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
-import type { HiddenZoneId } from "@/lib/stackacres/secrets";
 import { isTravelerId, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackacres/world";
 import { isLivestock } from "@/lib/stackacres/catalogue";
@@ -3634,8 +3633,6 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onStoreDeskTap();
       case "mirror":
         return cb.onMirrorTap();
-      case "secret":
-        return cb.onSecretZoneTap(detail as HiddenZoneId, at);
       case "pen":
         return cb.onGroundTap(detail as ZoneId, at, penFeedSpot(detail as ZoneId));
     }

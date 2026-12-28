@@ -93,7 +93,7 @@ def _yard(a):
     a.add(kit.well(), 430, 300, (10, 3), tag="well")
     a.add(kit.signpost(), 540, 358, (5, 2), tag="signpost")
     a.add(kit.mailbox(), 458, 302, (4, 2))
-    a.add(kit.loose_board(), 704, 284, tag="secret:loose-board")
+    a.add(kit.loose_board(), 704, 284)
     for x, y in ((700, 300), (712, 312)):
         a.add(kit.hay_bale(), x, y, (9, 2))
     for x, y in ((402, 284), (414, 292)):

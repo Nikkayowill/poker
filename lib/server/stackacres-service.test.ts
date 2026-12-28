@@ -37,7 +37,6 @@ import {
   stockStackAcres,
   placeStackAcresSoilTile,
   stockStackAcresGroup,
-  tapStackAcresSecretZone,
   upgradeStackAcresTool,
   buyStackAcresCutter,
   waterStackAcres,
@@ -97,7 +96,6 @@ import {
   retireStackAcresUnit,
   raiseStackAcresUpkeep,
   takeStackAcresUpkeep,
-  readStackAcresSecretLedgerQty,
   readStackAcresFeed,
   readStackAcresWater,
   adjustStackAcresWater,
@@ -207,9 +205,6 @@ import {
 } from "@/lib/stackacres/wheat-plot";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
-import {
-  secretZoneAttemptKey,
-} from "@/lib/stackacres/secrets";
 
 // These tests assert exact payouts, so the Trowel's luck is off here; it has its own tests below.
 __setTrowelCritChanceForTest(0);
@@ -1976,7 +1971,6 @@ describe("the currency wall", () => {
       "story-meet",
       "story-turn-in",
       "take-shot",
-      "tap-secret-zone",
       "upgrade-axe",
       "upgrade-tool",
       "water",
@@ -3021,34 +3015,6 @@ describe("recipes", () => {
       expect(await balance(token)).toBe(before + contract.goldReward);
       expect(result.contract).toBeNull();
     });
-  });
-});
-
-describe("hidden spots", () => {
-  const ZONE = "wishing-well";
-  const attemptsOn = (id: string, at: Date) => readStackAcresSecretLedgerQty(id, secretZoneAttemptKey(ZONE, stackacresExchangeDay(at)));
-
-  it("refuses a name that is not a real spot", async () => {
-    const { token } = await funded();
-    await expect(tapStackAcresSecretZone(token, "not-a-zone", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
-  });
-
-  it("moves no Gold", async () => {
-    const { token } = await funded();
-    const before = await balance(token);
-    await tapStackAcresSecretZone(token, ZONE, T0);
-    expect(await balance(token)).toBe(before);
-  });
-
-  it("counts a spot once a day however many taps arrive at the same moment", async () => {
-    const { token, id } = await funded();
-    await Promise.all(Array.from({ length: 10 }, () => tapStackAcresSecretZone(token, ZONE, T0)));
-    await tapStackAcresSecretZone(token, ZONE, T0);
-    expect(await attemptsOn(id, T0)).toBeGreaterThanOrEqual(1);
-    const tomorrow = new Date(T0.getTime() + 24 * 60 * 60 * 1000);
-    expect(await attemptsOn(id, tomorrow)).toBe(0);
-    await tapStackAcresSecretZone(token, ZONE, tomorrow);
-    expect(await attemptsOn(id, tomorrow)).toBe(1);
   });
 });
 

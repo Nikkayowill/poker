@@ -306,7 +306,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onBedTap: (at) => p().onBedTap(at),
           onMirrorTap: () => p().onMirrorTap(),
           onTravelerTap: (traveler, at) => p().onTravelerTap(traveler, at),
-          onSecretZoneTap: (zoneId, at) => p().onSecretZoneTap(zoneId, at),
           onViewMoved: () => { setRetry(null); p().onViewMoved(); },
           onPlaceEntered: (name) => {
             p().onPlaceEntered(name);

@@ -3,7 +3,6 @@
 import type { StackAcresStock } from "../catalogue";
 import type { FishSpecies } from "../fishing";
 import type { RecipeId } from "../recipes";
-import type { HiddenZoneId } from "../secrets";
 import type { SectorId } from "../sectors";
 import type { QuestPlaceId } from "./places";
 
@@ -15,7 +14,6 @@ export type StoryEvent =
   | { readonly kind: "feed-bought"; readonly servings: number }
   | { readonly kind: "processed"; readonly recipe: RecipeId; readonly count: number }
   | { readonly kind: "fish-caught"; readonly species: FishSpecies }
-  | { readonly kind: "secret-zone-tapped"; readonly zoneId: HiddenZoneId }
   | { readonly kind: "sector-cleared"; readonly sector: SectorId }
   | { readonly kind: "soil-placed"; readonly count: number }
   | { readonly kind: "contract-fulfilled" }

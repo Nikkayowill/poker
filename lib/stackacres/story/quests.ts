@@ -22,7 +22,6 @@ export type StoryObjective =
   | { readonly kind: "buy-feed"; readonly target: number }
   | { readonly kind: "process"; readonly recipe: RecipeId; readonly target: number }
   | { readonly kind: "fish"; readonly target: number }
-  | { readonly kind: "secret-zones"; readonly target: number }
   | { readonly kind: "clear-sector"; readonly target: number }
   | { readonly kind: "soil"; readonly target: number }
   | { readonly kind: "contracts"; readonly target: number }
@@ -66,8 +65,6 @@ export function objectiveAdvance(objective: StoryObjective, event: StoryEvent): 
       return event.kind === "processed" && event.recipe === objective.recipe ? event.count : 0;
     case "fish":
       return event.kind === "fish-caught" ? 1 : 0;
-    case "secret-zones":
-      return event.kind === "secret-zone-tapped" ? 1 : 0;
     case "clear-sector":
       return event.kind === "sector-cleared" ? 1 : 0;
     case "soil":
@@ -120,8 +117,6 @@ export function objectiveLabel(objective: StoryObjective): string {
       return `Make ${machineItemLabel(objective.recipe, objective.target)} in the ${buildPlace(RECIPE_CATALOGUE[objective.recipe].machine)}`;
     case "fish":
       return `Catch ${objective.target} fish`;
-    case "secret-zones":
-      return `Find ${objective.target} hidden spots on the farm`;
     case "clear-sector":
       return objective.target === 1 ? "Clear a district of wild growth" : `Clear ${objective.target} districts of wild growth`;
     case "soil":

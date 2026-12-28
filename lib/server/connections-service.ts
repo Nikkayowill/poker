@@ -10,12 +10,12 @@ import {
   puzzleNumber,
 } from "@/lib/arcade/puzzles/daily";
 import { CONNECTIONS_PUZZLES } from "@/lib/arcade/puzzles/connections-puzzles";
+import { dealWagerBoard } from "@/lib/arcade/puzzles/connections-wager-groups";
 import {
   connectionsGuessProblem,
   startConnectionsRound,
   submitConnectionsGuess,
   toConnectionsSnapshot,
-  type ConnectionsPuzzle,
   type ConnectionsRound,
   type ConnectionsSnapshot,
 } from "@/lib/arcade/puzzles/connections";
@@ -79,14 +79,6 @@ export class ConnectionsRequestError extends ArcadeRequestError<
 }
 
 type StoredConnections = StoredPuzzleRound<StoredConnectionsRound>;
-
-const boardKey = (puzzle: ConnectionsPuzzle) => puzzle.groups.map((group) => group.label).join("|");
-
-/** A board drawn for one wagered round only. */
-function privateBoard(dailyBoard: ConnectionsPuzzle): ConnectionsPuzzle {
-  const pool = CONNECTIONS_PUZZLES.filter((puzzle) => boardKey(puzzle) !== boardKey(dailyBoard));
-  return pool[randomInt(pool.length)];
-}
 
 function today(now = new Date()) {
   const day = puzzleDay(now);
@@ -176,7 +168,7 @@ export async function startConnectionsPuzzle(
     (round) => ({ groups: (round as StoredConnectionsRound).groups }),
   );
   // Gold is never staked on the shared daily board: a second account could play it free first and pass it on.
-  const puzzle = wagerInput > 0 ? privateBoard(dailyBoard) : dailyBoard;
+  const puzzle = wagerInput > 0 ? dealWagerBoard(randomInt) : dailyBoard;
 
   // Rule 1: the wager leaves first. Null is "cannot afford", not an error;
   // the ledgered spend is the authority.

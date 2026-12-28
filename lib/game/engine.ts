@@ -650,6 +650,23 @@ export function createTournamentGame(entrants: Entrant[], tier: StakesTier): Gam
   return createMatch("sit_and_go", entrants, tier);
 }
 
+/** Off in production whatever the environment says; the browser suite seats several guests together. */
+export function guestsMayShareTables(): boolean {
+  return process.env.NODE_ENV !== "production" && process.env.RIVER_GUESTS_SHARE_TABLES === "1";
+}
+
+/**
+ * Why this player may not sit at this table, or null. A guest only ever plays bots: every new guest starts with free
+ * Gold, which could otherwise be lost on purpose to another account.
+ */
+export function seatingRefusal(state: GameState, token: string, isRegistered: boolean): string | null {
+  const people = state.seats.filter((seat) => seat.ownerToken !== null);
+  if (guestsMayShareTables() || people.length === 0 || people.some((seat) => seat.ownerToken === token)) return null;
+  if (!isRegistered) return "Create an account to sit with other players.";
+  if (people.some((seat) => seat.profileId === null)) return "That table's player needs an account before others can join.";
+  return null;
+}
+
 export function claimSeat(
   state: GameState,
   token: string,
@@ -665,6 +682,8 @@ export function claimSeat(
 
   const seatIndex = state.seats.findIndex((seat) => seat.ownerToken === null);
   if (seatIndex === -1) throw new Error("This table is full.");
+  const refusal = seatingRefusal(state, token, profile.isRegistered);
+  if (refusal) throw new Error(refusal);
 
   const seat = state.seats[seatIndex];
   const paidBuyIn = buyIn === undefined ? 1000 : clampBuyIn(state.tier, buyIn);

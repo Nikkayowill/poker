@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { claimSeat, createGame, toSnapshot } from "@/lib/game/engine";
+import { claimSeat, createGame, seatingRefusal, toSnapshot } from "@/lib/game/engine";
 import { CHEAPEST_TIER, STAKES_TIERS, type StakesTier } from "@/lib/game/tiers";
 import {
   createStoredGame,
@@ -52,14 +52,19 @@ export async function POST(request: NextRequest) {
     const { buyIn } = tierEntry;
 
     let joined = null;
+    const skip = new Set<string>();
     for (let attempt = 0; attempt < MAX_CLAIM_ATTEMPTS && !joined; attempt += 1) {
-      const openGameId = await findOpenPublicGame(tier);
+      const openGameId = await findOpenPublicGame(tier, skip);
       if (!openGameId) break;
       const loaded = await getStoredGame(openGameId);
       if (!loaded) continue;
       if (loaded.seats.some((seat) => seat.ownerToken === token)) {
         joined = loaded;
         break;
+      }
+      if (seatingRefusal(loaded, token, profile.isRegistered)) {
+        skip.add(openGameId);
+        continue;
       }
       profile = await spendGold(token, buyIn);
       try {

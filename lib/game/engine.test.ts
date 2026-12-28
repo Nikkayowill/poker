@@ -6,6 +6,9 @@ import type { Card, GameState, PlayerAction } from "./types";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { cosmeticById, defaultEquipped } from "@/lib/cosmetics/catalog";
 
+// These fixtures seat several guests together; the rule that forbids it has its own tests.
+process.env.RIVER_GUESTS_SHARE_TABLES = "1";
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { claimSeat, toSnapshot } from "@/lib/game/engine";
+import { claimSeat, seatingRefusal, toSnapshot } from "@/lib/game/engine";
 import { findGameByRoomCode, getStoredGame, persistenceMode, persistSeatClaim } from "@/lib/server/game-store";
 import { creditGold, spendGold } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -41,6 +41,8 @@ export async function POST(request: NextRequest) {
     let profile = resolved.profile;
 
     const alreadySeated = loaded.seats.some((seat) => seat.ownerToken === token);
+    const refusal = seatingRefusal(loaded, token, profile.isRegistered);
+    if (refusal) return NextResponse.json({ error: refusal }, { status: 403 });
     const tierEntry = resolveTierEntry(
       request,
       token,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { createGame, toSnapshot } from "@/lib/game/engine";
+import { createGame, guestsMayShareTables, toSnapshot } from "@/lib/game/engine";
 import { CHEAPEST_TIER, STAKES_TIERS, type StakesTier } from "@/lib/game/tiers";
 import { createStoredGame, persistenceMode } from "@/lib/server/game-store";
 import { creditGold, spendGold } from "@/lib/server/profile-store";
@@ -33,6 +33,9 @@ export async function POST(request: NextRequest) {
     if (resolved instanceof NextResponse) return resolved;
     const { token: hostToken } = resolved;
     let profile = resolved.profile;
+    if (parsed.data.isPrivate && !profile.isRegistered && !guestsMayShareTables()) {
+      return NextResponse.json({ error: "Create an account to host a private table." }, { status: 403 });
+    }
     const tierEntry = resolveTierEntry(
       request,
       hostToken,

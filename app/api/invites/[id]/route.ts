@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { claimSeat, toSnapshot } from "@/lib/game/engine";
+import { claimSeat, seatingRefusal, toSnapshot } from "@/lib/game/engine";
 import { clampBuyIn, TIER_CONFIG } from "@/lib/game/tiers";
 import { requireRegisteredProfile } from "@/lib/server/api-auth";
 import { getStoredGame, persistenceMode, persistSeatClaim } from "@/lib/server/game-store";
@@ -91,6 +91,8 @@ export async function POST(
     // answer here hands out a free stack or charges for nothing.
     const alreadySeated = game.seats.some((seat) => seat.ownerToken === token);
     let profile = auth.profile;
+    const refusal = seatingRefusal(game, token, profile.isRegistered);
+    if (refusal) return NextResponse.json({ error: refusal }, { status: 403 });
     if (!alreadySeated) profile = await spendGold(token, buyIn);
 
     let state;

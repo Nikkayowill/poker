@@ -8,6 +8,9 @@ import { adjustGold, ensureProfile, linkProfileToUser, banProfile } from "@/lib/
 import { findPendingTableInvite, respondToTableInvite } from "@/lib/server/table-invite-store";
 import { POST } from "./route";
 
+// These fixtures seat several guests together; the rule that forbids it has its own tests.
+process.env.RIVER_GUESTS_SHARE_TABLES = "1";
+
 vi.mock("@/lib/server/game-store", async (importOriginal) => {
   const real = await importOriginal<typeof import("@/lib/server/game-store")>();
   return { ...real, getStoredGame: vi.fn(real.getStoredGame) };

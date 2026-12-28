@@ -376,14 +376,17 @@ export async function archiveStaleGames(limit = STALE_SWEEP_LIMIT): Promise<numb
 }
 
 /** Prefers a table that already has a live person, so two people pressing Play together meet. */
-export async function findOpenPublicGame(tier: StakesTier): Promise<string | null> {
+export async function findOpenPublicGame(
+  tier: StakesTier,
+  skip: ReadonlySet<string> = new Set(),
+): Promise<string | null> {
   const config = TIER_CONFIG[tier];
   const supabase = adminClient();
   if (!supabase) {
     let best: GameState | null = null;
     let bestHasHuman = false;
     for (const state of memoryGames.values()) {
-      if (state.isPrivate || state.status !== "playing") continue;
+      if (state.isPrivate || state.status !== "playing" || skip.has(state.id)) continue;
       if (state.tier !== tier) continue;
       if (!state.seats.some((seat) => seat.ownerToken === null)) continue;
       const staleCutoff = new Date(Date.now() - staleTableMs()).toISOString();
@@ -415,7 +418,7 @@ export async function findOpenPublicGame(tier: StakesTier): Promise<string | nul
     // Rows, not tables: each open seat is its own row, so the limit must allow several per candidate.
     .limit(MATCHMAKING_CANDIDATES * SEAT_COUNT);
   if (error) throw new Error(`Could not search for an open table: ${error.message}`);
-  const candidates = data ?? [];
+  const candidates = (data ?? []).filter((row) => !skip.has(row.game_id));
   if (candidates.length === 0) return null;
 
   const candidateIds: string[] = [];

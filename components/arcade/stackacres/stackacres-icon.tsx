@@ -43,5 +43,5 @@ export function StackAcresIcon({ name, size = 24, className, variant = "produce"
     );
   }
 
-  return <canvas ref={ref} className={clsx("sa-ico", className)} aria-hidden="true" />;
+  return <canvas ref={ref} className={clsx("sa-ico", className)} style={{ "--sa-ico-size": `${size}px` } as CSSProperties} aria-hidden="true" />;
 }

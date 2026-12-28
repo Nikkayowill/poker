@@ -534,7 +534,7 @@ function candidateCues(input: JournalInput, milestone: JournalCue | null): Journ
   }
 
   const gone = input.units.find((unit) => unit.away);
-  if (gone?.away) cues.push(cue("away", herdAwayLine(unitName(gone), gone.away, input.nowMs), "The pens"));
+  if (gone?.away) cues.push(cue("away", herdAwayLine(`Your ${stackacresStockNoun(gone.stock, 1)} ${unitName(gone)}`, gone.away, input.nowMs), "The pens"));
 
   for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
 

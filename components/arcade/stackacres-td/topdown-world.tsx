@@ -116,6 +116,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     handHired,
     greenhouse,
     greenhouseGhost,
+    offeredAcre,
     api,
   } = props;
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -287,6 +288,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onWorkshopTap: () => p().onWorkshopTap(),
           onWellTap: (at) => p().onWellTap(at),
           onOldCoopTap: (at) => p().onOldCoopTap(at),
+          onAwaySpotTap: (unitId) => p().onAwaySpotTap(unitId),
           onDockTap: (at, cast) => p().onDockTap(at, cast),
           onCastOut: (cast) => {
             p().onCastOut(cast);
@@ -387,6 +389,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setHandHired(now.handHired);
       scene.setGreenhouse(now.greenhouse);
       scene.setGreenhouseGhost(now.greenhouseGhost);
+      scene.setOfferedAcre(now.offeredAcre);
       scene.setClockSource(() => p().clockHour());
       scene.setDaySource(() => p().clockDay());
       scene.setFarmClock(() => p().farmNow());
@@ -436,6 +439,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       mapPin: () => sceneRef.current?.mapPin() ?? null,
       enterKitchen: (state) => sceneRef.current?.enterKitchen(state),
       farmerTile: () => sceneRef.current?.farmerTile() ?? null,
+      stepOutside: () => sceneRef.current?.stepOutside() ?? null,
       enterLounge: async () => {
         const scene = sceneRef.current;
         if (!scene) throw new Error("The world isn't ready.");
@@ -683,6 +687,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     sceneRef.current?.setGreenhouse(greenhouseTx === undefined || greenhouseTy === undefined ? null : { tx: greenhouseTx, ty: greenhouseTy });
   }, [greenhouseTx, greenhouseTy]);
   useScenePush(sceneRef, "setGreenhouseGhost", greenhouseGhost);
+  useScenePush(sceneRef, "setOfferedAcre", offeredAcre);
   useScenePush(sceneRef, "setBuildGhost", buildGhost);
   useScenePush(sceneRef, "setGrocery", grocery);
   useScenePush(sceneRef, "setGroceryGhost", groceryGhost);
@@ -732,7 +737,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         glyph={hunting ? <StackAcresIcon name={`ico-${hunting}`} size={30} /> : undefined}
         waiting={hunting !== null && !inReach}
         idle={props.useKeyIdle && !hunting}
-        hidden={castLocked || aiming}
+        hidden={castLocked || aiming || buildMode}
       />}
     </>
   );

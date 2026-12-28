@@ -4,7 +4,7 @@
  */
 
 import { hashString } from "@/lib/seeded-random";
-import { isLivestock, type StackAcresStock } from "./catalogue";
+import { capFor, isLivestock, type StackAcresStock } from "./catalogue";
 import { stackacresExchangeDay } from "./exchange";
 import type { StackAcresUnitRow } from "./units";
 
@@ -22,6 +22,11 @@ export function careYieldBonus(streak: number): number {
 export const BARN_COMFORT_MULTIPLIER = 1.5;
 
 export const BARN_CAPACITY_BONUS = 2;
+
+/** How many of one kind a farm has room for. The shop and the server must agree. */
+export function animalRoom(extraSlots: number, hasBarn: boolean): number {
+  return capFor(extraSlots) + (hasBarn ? BARN_CAPACITY_BONUS : 0);
+}
 
 export function barnComfort(hasBarn: boolean): number {
   return hasBarn ? BARN_COMFORT_MULTIPLIER : 1;

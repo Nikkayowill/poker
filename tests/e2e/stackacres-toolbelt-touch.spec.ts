@@ -77,9 +77,9 @@ async function installProbe(page: Page) {
       };
     };
     win.__probe = () => {
-      const scene = win.__stackacres.scene as TopdownHandle["scene"] & { soilTiles: () => unknown[] };
+      const scene = win.__stackacres.scene as TopdownHandle["scene"] & { soil: readonly unknown[] };
       const camera = scene.cameraState();
-      return { ...camera, walking: scene.isWalking(), beds: scene.soilTiles().length };
+      return { ...camera, walking: scene.isWalking(), beds: scene.soil.length };
     };
   });
 }

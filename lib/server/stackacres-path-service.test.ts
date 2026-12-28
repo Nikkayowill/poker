@@ -118,7 +118,7 @@ describe("cobblestone paths the player lays", () => {
     let at: { tx: number; ty: number } | null = null;
     for (let ty = 0; ty < EMPIRE_MAP.height && !at; ty++) {
       for (let tx = 0; tx < EMPIRE_MAP.width; tx++) if (
-        placementProblem("barn", tx, ty, [], null, [], new Set(), farFieldObstacleKeys(new Set())) === null &&
+        placementProblem("pen", tx, ty, [], null, [], new Set(), farFieldObstacleKeys(new Set())) === null &&
         buildingTiles("barn", tx, ty).every((tile) => isFarFieldHoeable(tile.tx, tile.ty))
       ) { at = { tx, ty }; break; }
     }
@@ -127,9 +127,9 @@ describe("cobblestone paths the player lays", () => {
     const piece = { tx: FAR_FIELD_MAP_X + under.tx, ty: under.ty };
     const up = await placeStackAcresPathPiece(token, piece, T0);
     expect(up.paths).toEqual([piece]);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
+    await expect(buyEmpireBuilding(token, { kind: "pen", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
     await removeStackAcresPathPiece(token, piece, T0);
-    await expect(buyEmpireBuilding(token, { kind: "barn", ...at }, T0)).resolves.toBeDefined();
+    await expect(buyEmpireBuilding(token, { kind: "pen", ...at }, T0)).resolves.toBeDefined();
     await expect(placeStackAcresPathPiece(token, piece, T0)).rejects.toThrow("A building is in the way.");
   });
 

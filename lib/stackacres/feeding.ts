@@ -18,10 +18,10 @@ export function requiresBedding(stock: StackAcresStock): boolean {
 export const STRAW_SHORT = "Straw goes with the feed, and you have none. Harvest Wheat to get some.";
 
 /** How often it eats and what, for the shop to say before anyone pays. */
-export function mealsLine(stock: StackAcresStock, straw: number): string | null {
+export function mealsLine(stock: StackAcresStock, straw: number, comfort = 1): string | null {
   const { hungerMs } = STACKACRES_CATALOGUE[stock];
   if (hungerMs === null) return null;
-  const minutes = hungerMs / 60_000;
+  const minutes = (hungerMs * comfort) / 60_000;
   const often = `Eats 1 feed${requiresBedding(stock) ? " and 1 Straw" : ""} every ${minutes < 60 ? `${minutes} minutes` : `${minutes / 60} hours`}, and stops while it's hungry.`;
   return requiresBedding(stock) && straw < 1 ? `${often} Harvest Wheat to get Straw.` : often;
 }

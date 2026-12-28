@@ -170,7 +170,7 @@ describe("nextSeed", () => {
 
 describe("interactWordForTag", () => {
   it("fits on the action key, which has room for about seven letters", () => {
-    for (const tag of ["restaurant-plate", "restaurant-seat", "restaurant-prep", "barn", "thicket", "signpost", "inn"]) {
+    for (const tag of ["restaurant-plate", "restaurant-seat", "restaurant-prep", "barn", "thicket", "signpost", "inn", "away:sheep-1"]) {
       expect(interactWordForTag(tag)?.length, tag).toBeLessThanOrEqual(7);
     }
   });

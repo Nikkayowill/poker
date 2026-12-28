@@ -351,20 +351,22 @@ function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<R
                     {bring > 0 && <FlourImpact choices={flour} amount={bring} action={`Bring ${bring}`} />}
                   </p>
                 )}
-                {wanted.has(item) && <p className="sa-grocery-note">{wanted.get(item)} for one of each menu order</p>}
+                {wanted.has(item) && <p className="sa-grocery-note">{wanted.get(item)} to cook one of each dish on the menu</p>}
                 {each === null && <p className="sa-grocery-note">The Market doesn&apos;t carry this.</p>}
                 {said(item)}
               </div>
               <div className="sa-restaurant-stock-keys">
-                <button
-                  type="button"
-                  className="sa-cta"
-                  aria-describedby={compare ? "sa-fridge-flour" : undefined}
-                  disabled={busy !== null || bring <= 0}
-                  onClick={() => void press(item, { action: "restaurant-stock", item, quantity: bring, from: "pack" })}
-                >
-                  {room <= 0 ? "Fridge full" : have > 0 ? `Bring ${bring}` : "None to bring"}
-                </button>
+                {(have > 0 || room <= 0 || each === null) && (
+                  <button
+                    type="button"
+                    className="sa-cta"
+                    aria-describedby={compare ? "sa-fridge-flour" : undefined}
+                    disabled={busy !== null || bring <= 0}
+                    onClick={() => void press(item, { action: "restaurant-stock", item, quantity: bring, from: "pack" })}
+                  >
+                    {room <= 0 ? "Fridge full" : have > 0 ? `Bring ${bring}` : "None to bring"}
+                  </button>
+                )}
                 {each !== null && (
                   <button
                     type="button"

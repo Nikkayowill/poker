@@ -1,3 +1,4 @@
+import { FLED_WORDS } from "@/lib/stackacres/hunt-words";
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
@@ -16,6 +17,7 @@ import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   ARRANGE_BAR_CSS,
+  nudgeIntoView,
   HUD_TOP_CSS,
   clampCentre,
   clampZoom,
@@ -202,8 +204,9 @@ import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
 import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-plan";
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
-import { greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
+import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
+import type { Acre } from "@/lib/stackacres/acres";
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, RestaurantGhost, RestaurantTap, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
@@ -347,6 +350,8 @@ const GREENHOUSE = {
 } as const;
 
 const TRAVEL_DEPTH = 20_000;
+/** Over a building held above ground it cannot stand on: the red squares under it are mostly hidden by the building. */
+const GHOST_BLOCKED_TINT = 0xff7a66;
 const SLEEP_BEAT_MS = 450;
 const SLEEP_FADE_MS = 900;
 const SLEEP_FADE_REDUCED_MS = 150;
@@ -387,6 +392,8 @@ const HOVER_LOOK_MS = 70;
 const TAP_LABEL_MS = 2200;
 const ZOOM_SETTLE_RATE = 0.3;
 const CAMERA_HOME_EPSILON = 0.5;
+/** How close to the side of the screen a building being placed may sit. */
+const SPOT_EDGE_CSS = 24;
 const ZOOM_SETTLE_EPSILON = 0.01;
 
 /** What an animal gives up, as it hops into his hands (./livestock.ts draws the animal itself). */
@@ -497,6 +504,8 @@ interface TopdownCallbacks {
   onWorkshopTap: () => void;
   onWellTap: (at: TapPoint) => void;
   onOldCoopTap: (at: TapPoint) => void;
+  /** The spot of an animal that ran off in the night. */
+  onAwaySpotTap: (unitId: string) => void;
   /** Something bit, on this cast. */
   onDockTap: (at: TapPoint, cast: CastOut) => void;
   /** The float is in the water and nothing has bitten yet. */
@@ -653,6 +662,7 @@ export class TopdownScene extends Phaser.Scene {
   private drawnBedsArea: string | null = null;
   private wetTiles = new Set<string>();
   private unitNodes = new Map<string, UnitNode>();
+  private awaySpots = new Map<string, { mark: Phaser.GameObjects.Image; at: Point }>();
   private unitTiles = new Map<string, string>();
   private tileOfUnit = new Map<string, { tx: number; ty: number }>();
   private occupiedTiles = new Set<string>();
@@ -706,6 +716,9 @@ export class TopdownScene extends Phaser.Scene {
   }
   private mirror: Phaser.GameObjects.Image | null = null;
   private returning = false;
+  /** Where the view is easing to so a building being placed stays in sight, or null. */
+  private panTarget: Point | null = null;
+  private pannedToGhost = false;
   private centre: Point = { x: 0, y: 0 };
   private fitZoom = 1;
   private zooms: ZoomRange = { min: 1, max: 1 };
@@ -813,6 +826,8 @@ export class TopdownScene extends Phaser.Scene {
   private greenhouse: GreenhouseSite | null = null;
   private greenhouseGhost: GreenhouseGhost | null = null;
   private greenhouseGhostObjects: Phaser.GameObjects.GameObject[] = [];
+  private offeredAcre: Acre | null = null;
+  private acreOutline: Phaser.GameObjects.Rectangle | null = null;
   private greenhouseLoading = false;
 
   private readonly saveKey: string;
@@ -1421,6 +1436,7 @@ export class TopdownScene extends Phaser.Scene {
     this.wind.clear();
     this.people.clear();
     this.livestock.clear();
+    this.awaySpots.clear();
     // Walking out of the woods is the end of the hunt. Its drawings went with the area's.
     if (this.hunt) {
       this.hunt = null;
@@ -1453,6 +1469,8 @@ export class TopdownScene extends Phaser.Scene {
     this.ghostObjects = [];
     for (const object of this.greenhouseGhostObjects) object.destroy();
     this.greenhouseGhostObjects = [];
+    this.acreOutline?.destroy();
+    this.acreOutline = null;
     for (const object of this.groceryObjects) object.destroy();
     this.groceryObjects = [];
     for (const object of this.restaurantObjects) object.destroy();
@@ -1554,6 +1572,7 @@ export class TopdownScene extends Phaser.Scene {
     this.buildLandObstacles();
     this.placeGreenhouse();
     this.drawGreenhouseGhost();
+    this.drawOfferedAcre();
     this.trackSeeThrough();
     if (name === "city") this.applyGates();
     this.groundUnderfoot.clear();
@@ -1977,17 +1996,18 @@ export class TopdownScene extends Phaser.Scene {
     }
   }
 
+  private herdSpot(unit: StackAcresSceneUnit): Point | null {
+    if (unit.mapTx == null || unit.mapTy == null) return null;
+    const { tile } = this.area;
+    if (this.areaName === "homestead" && unit.mapTx < FAR_FIELD_MAP_X) return { x: unit.mapTx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
+    if (this.areaName !== "empire" || unit.mapTx < FAR_FIELD_MAP_X) return null;
+    return { x: (unit.mapTx - FAR_FIELD_MAP_X) * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
+  }
+
   private unitPlacement(unit: StackAcresSceneUnit): { x: number; y: number } | null {
     if (unit.housedIn) return null;
     if (isHerdStock(unit.stock)) {
-      if (unit.mapTx == null || unit.mapTy == null || unit.away) return null;
-      const { tile } = this.area;
-      if (this.areaName === "homestead") return { x: unit.mapTx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
-      if (this.areaName === "empire" && unit.mapTx >= FAR_FIELD_MAP_X) {
-        const tx = unit.mapTx - FAR_FIELD_MAP_X;
-        return { x: tx * tile + tile / 2, y: (unit.mapTy + 1) * tile - 2 };
-      }
-      return null;
+      return unit.away ? null : this.herdSpot(unit);
     }
     const zone = stockZone(unit.stock);
     if (zone === "farmstead") {
@@ -2253,6 +2273,38 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.livestock.keepOwned(seen);
     this.applySoilMoisture();
+    this.drawAwaySpots();
+  }
+
+  /** A bubble over the square an animal ran off from, so the player knows where to put the fence. */
+  private drawAwaySpots(): void {
+    const gone = new Map<string, Point>();
+    for (const unit of this.units) {
+      const at = unit.away ? this.herdSpot(unit) : null;
+      if (at) gone.set(unit.id, at);
+    }
+    for (const [id, spot] of this.awaySpots) {
+      const at = gone.get(id);
+      if (at && at.x === spot.at.x && at.y === spot.at.y && spot.mark.active) {
+        gone.delete(id);
+        continue;
+      }
+      spot.mark.destroy();
+      this.awaySpots.delete(id);
+    }
+    for (const [id, at] of gone) {
+      const mark = this.keep(this.add.image(at.x, at.y - 2, "common", "emote_question").setOrigin(0.5, 1).setDepth(at.y));
+      this.awaySpots.set(id, { mark, at });
+    }
+    this.frontDirty = true;
+  }
+
+  private awaySpotAt(map: Point): Target | null {
+    for (const [id, { at }] of this.awaySpots) {
+      if (Math.abs(map.x - at.x) > SOIL_TILE / 2 || map.y > at.y + 2 || map.y < at.y - 24) continue;
+      return { kind: "tag", tag: `away:${id}`, anchor: at, face: at };
+    }
+    return null;
   }
 
   private onPointerDown = (event: PointerEvent): void => {
@@ -2434,6 +2486,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private takeCamera(): void {
+    this.panTarget = null;
     if (this.following) {
       this.centre = this.cameraCentre();
       this.following = false;
@@ -2444,12 +2497,16 @@ export class TopdownScene extends Phaser.Scene {
 
   /** Eased back to him: a cut after a pan reads as the map teleporting. */
   private homeCamera(): void {
+    this.panTarget = null;
+    this.pannedToGhost = false;
     if (!this.following) this.returning = true;
   }
 
   private resetCamera(): void {
     this.following = true;
     this.returning = false;
+    this.panTarget = null;
+    this.pannedToGhost = false;
     this.gesture = "none";
     this.pinch = null;
     this.touches.clear();
@@ -2562,7 +2619,32 @@ export class TopdownScene extends Phaser.Scene {
     this.headroom = settled(next, target, CAMERA_HOME_EPSILON) ? target : next;
   }
 
+  /** Moves the view only as far as it must for a building being placed to clear the buttons round the edge. */
+  private showSpot(tx: number, ty: number, w: number, h: number): void {
+    const { tile } = this.area;
+    const corner = this.mapToCss({ x: tx * tile, y: (ty - 1) * tile });
+    const to = this.mapToCss({ x: (tx + w) * tile, y: (ty + h + 1) * tile });
+    const wide = this.host.clientWidth;
+    const off = nudgeIntoView(
+      { left: corner.x, top: corner.y, right: to.x, bottom: to.y },
+      { left: SPOT_EDGE_CSS, top: HUD_TOP_CSS, right: wide - SPOT_EDGE_CSS, bottom: this.host.clientHeight - ARRANGE_BAR_CSS },
+    );
+    if (off.x === 0 && off.y === 0) return;
+    this.takeCamera();
+    this.pannedToGhost = true;
+    const from = this.centre;
+    this.panBy(off.x, off.y);
+    if (this.reducedMotion) return;
+    this.panTarget = this.centre;
+    this.centre = from;
+  }
+
   private easeCamera(delta: number): void {
+    const pan = this.panTarget;
+    if (pan) {
+      this.centre = { x: ease(this.centre.x, pan.x, CAMERA_RETURN_RATE, delta), y: ease(this.centre.y, pan.y, CAMERA_RETURN_RATE, delta) };
+      if (settled(this.centre.x, pan.x, CAMERA_HOME_EPSILON) && settled(this.centre.y, pan.y, CAMERA_HOME_EPSILON)) this.panTarget = null;
+    }
     if (this.returning) {
       this.centre = {
         x: ease(this.centre.x, this.pos.x, CAMERA_RETURN_RATE, delta),
@@ -2891,6 +2973,8 @@ export class TopdownScene extends Phaser.Scene {
       if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth);
     }
     if (this.rayLetter?.active && hitImage(this.rayLetter, 4)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
+    const awaySpot = this.awaySpotAt(map);
+    if (awaySpot) return awaySpot;
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
@@ -3550,6 +3634,8 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onWorkshopTap();
       case "well":
         return cb.onWellTap(at);
+      case "away":
+        return cb.onAwaySpotTap(detail ?? "");
       case "old-coop":
         return cb.onOldCoopTap(at);
       case "dock":
@@ -3610,6 +3696,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   setUseHeld(down: boolean): void {
+    if (down && this.buildMode) return;
     if (!this.booted) return;
     if (this.travelling) {
       // A press waits for the next place, but letting go always counts.
@@ -5078,6 +5165,7 @@ export class TopdownScene extends Phaser.Scene {
   setBuildMode(on: boolean): void {
     const was = this.buildMode;
     this.buildMode = on;
+    if (was && !on && this.pannedToGhost) this.homeCamera();
     if (this.booted && this.areaName === "homestead" && was !== on && this.guardDogs.length > 0) {
       this.applyGates();
       this.drawPets();
@@ -5093,13 +5181,27 @@ export class TopdownScene extends Phaser.Scene {
 
   setBuildGhost(ghost: BuildGhost | null): void {
     this.buildGhost = ghost;
-    if (this.booted) this.drawGhost();
+    if (!this.booted) return;
+    this.drawGhost();
+    if (ghost) this.showSpot(ghost.tx, ghost.ty, EMPIRE_BUILDINGS[ghost.kind].w, EMPIRE_BUILDINGS[ghost.kind].h);
   }
 
   farmerTile(): Tile | null {
     if (!this.booted) return null;
     const { tile } = this.area;
     return { tx: Math.floor(this.pos.x / tile), ty: Math.floor(this.pos.y / tile) };
+  }
+
+  /** Out of the building and into the yard, for a plan drawn up indoors. Where he will stand, or null if he cannot go. */
+  stepOutside(): Tile | null {
+    if (!this.booted || this.travelling) return null;
+    const door = this.area.exits.find((exit) => exit.to === "homestead");
+    if (!door) return null;
+    this.path = [];
+    this.pending = null;
+    this.travelTo(door.to, door.spawn);
+    const { tile } = this.specs.get("homestead")!;
+    return { tx: Math.floor(door.spawn.x / tile), ty: Math.floor(door.spawn.y / tile) };
   }
 
   private buildingBase(kind: PlacedEmpireBuilding["kind"], tx: number, ty: number): { x: number; y: number } {
@@ -5135,7 +5237,9 @@ export class TopdownScene extends Phaser.Scene {
 
   setGreenhouseGhost(ghost: GreenhouseGhost | null): void {
     this.greenhouseGhost = ghost;
-    if (this.booted) this.drawGreenhouseGhost();
+    if (!this.booted) return;
+    this.drawGreenhouseGhost();
+    if (ghost) this.showSpot(ghost.tx, ghost.ty, GREENHOUSE_TILES_WIDE, GREENHOUSE_TILES_DEEP);
   }
 
   private redrawGreenhouse(): void {
@@ -5200,6 +5304,28 @@ export class TopdownScene extends Phaser.Scene {
     this.textures.remove(GREENHOUSE.source);
   }
 
+  setOfferedAcre(acre: Acre | null): void {
+    if (this.offeredAcre === acre) return;
+    this.offeredAcre = acre;
+    if (!this.booted) return;
+    this.drawOfferedAcre();
+    if (acre && this.areaName === "homestead") this.showSpot(acre.tx, acre.ty, acre.width, acre.height);
+    else if (this.pannedToGhost) this.homeCamera();
+  }
+
+  private drawOfferedAcre(): void {
+    this.acreOutline?.destroy();
+    this.acreOutline = null;
+    const acre = this.offeredAcre;
+    if (!acre || this.areaName !== "homestead") return;
+    const { tile } = this.area;
+    this.acreOutline = this.add
+      .rectangle(acre.tx * tile, acre.ty * tile, acre.width * tile, acre.height * tile, 0xf2cd5a, 0.18)
+      .setOrigin(0)
+      .setStrokeStyle(2, 0xf2cd5a, 0.95)
+      .setDepth(1_000_000);
+  }
+
   private drawGreenhouseGhost(): void {
     for (const object of this.greenhouseGhostObjects) object.destroy();
     this.greenhouseGhostObjects = [];
@@ -5227,7 +5353,7 @@ export class TopdownScene extends Phaser.Scene {
     );
     if (!this.greenhouseArtReady()) return;
     const front = greenhouseFront(ghost, tile);
-    const image = this.add.image(0, 0, GREENHOUSE.texture).setOrigin(0, 0).setScale(GREENHOUSE.scale).setAlpha(0.72).setDepth(top + 1);
+    const image = this.add.image(0, 0, GREENHOUSE.texture).setOrigin(0, 0).setScale(GREENHOUSE.scale).setAlpha(0.72).setTint(ghost.ok ? 0xffffff : GHOST_BLOCKED_TINT).setDepth(top + 1);
     image.setPosition(front.x - image.displayWidth * GREENHOUSE.front.x, front.y - image.displayHeight * GREENHOUSE.front.y);
     this.greenhouseGhostObjects.push(image);
   }
@@ -5265,7 +5391,7 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     this.ghostObjects.push(
-      this.add.image(base.x, base.y, "buildings", ghost.kind).setOrigin(0.5, 1).setScale(0.5).setAlpha(0.72).setDepth(top + 1),
+      this.add.image(base.x, base.y, "buildings", ghost.kind).setOrigin(0.5, 1).setScale(0.5).setAlpha(0.72).setTint(ghost.ok ? 0xffffff : GHOST_BLOCKED_TINT).setDepth(top + 1),
     );
   }
 
@@ -5544,7 +5670,10 @@ export class TopdownScene extends Phaser.Scene {
     this.endHunt();
     if (!this.booted || this.travelling || this.area.indoor || this.livestock.roundingUp) return false;
     this.awaiting = null;
-    this.hunt = HuntGround.begin(this, this.grid, (object) => this.keep(object), this.pos, options);
+    this.hunt = HuntGround.begin(this, this.grid, (object) => this.keep(object), this.pos, {
+      ...options,
+      onFled: (by) => this.floatAt(this.mapToCss({ x: this.pos.x, y: this.pos.y - 40 }), FLED_WORDS[by], "deny"),
+    });
     if (!this.hunt) return false;
     this.path = [];
     this.pending = null;

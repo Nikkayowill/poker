@@ -185,6 +185,14 @@ export function stackacresStockNoun(stock: StackAcresStock, count: number): stri
   return count === 1 || stock === "pig" || !isLivestock(stock) ? one : `${one}s`;
 }
 
+/** What to say when rented animals leave with their batch, or null when none did. */
+export function rentalsReturnedLine(stocks: readonly StackAcresStock[]): string | null {
+  if (stocks.length === 0) return null;
+  const same = stocks.every((stock) => stock === stocks[0]);
+  const who = same ? stackacresStockNoun(stocks[0], stocks.length) : "animals";
+  return `Your rented ${who} went back to Ray`;
+}
+
 interface StackAcresMarketAnimalDef {
   feederLabel: string;
   baseWeight: number;

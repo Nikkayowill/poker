@@ -16,6 +16,8 @@ interface StackAcresBagProps {
   baitOn: boolean;
   baitHeld: number;
   canBuild: boolean;
+  /** Fences, sprinklers and paths only go down on the Homestead, so the Bag offers them only there. */
+  onHomestead: boolean;
   onOpenBuild: () => void;
   onPickFence: () => void;
   onPickSprinkler: (kind: SprinklerKind) => void;
@@ -36,6 +38,7 @@ export function StackAcresBag({
   baitOn,
   baitHeld,
   canBuild,
+  onHomestead,
   onOpenBuild,
   onPickFence,
   onPickSprinkler,
@@ -104,53 +107,59 @@ export function StackAcresBag({
           </span>
         </button>
       )}
-      <button
-        type="button"
-        ref={canBuild || nearWater ? undefined : firstRef}
-        className={clsx("sa-bag-row", { "is-held": held === "fence" })}
-        aria-pressed={held === "fence"}
-        title={`${FENCE_WOOD_COST} Wood a piece`}
-        onClick={onPickFence}
-      >
-        <StackAcresMuiIcon name="fence" />
-        <span className="sa-bag-text">
-          <strong>Fence</strong>
-          <span>{FENCE_WOOD_COST} Wood a piece</span>
-        </span>
-      </button>
-      {SPRINKLER_KINDS.map((kind) => {
-        const def = SPRINKLER_DEFS[kind];
-        const on = held === "sprinkler" && sprinklerKind === kind;
-        return (
+      {onHomestead && (
+        <>
           <button
-            key={kind}
             type="button"
-            className={clsx("sa-bag-row", { "is-held": on })}
-            aria-pressed={on}
-            title={`${def.blurb} ${cost(def.wood, def.stone)}.`}
-            onClick={() => onPickSprinkler(kind)}
+            className={clsx("sa-bag-row", { "is-held": held === "fence" })}
+            aria-pressed={held === "fence"}
+            title={`${FENCE_WOOD_COST} Wood a piece`}
+            onClick={onPickFence}
           >
-            <StackAcresMuiIcon name="sprinkler" />
+            <StackAcresMuiIcon name="fence" />
             <span className="sa-bag-text">
-              <strong>{def.label}</strong>
-              <span>{def.blurb} {cost(def.wood, def.stone)}.</span>
+              <strong>Fence</strong>
+              <span>{FENCE_WOOD_COST} Wood a piece</span>
             </span>
           </button>
-        );
-      })}
-      <button
-        type="button"
-        className={clsx("sa-bag-row", { "is-held": held === "path" })}
-        aria-pressed={held === "path"}
-        title={`Lay a path. ${PATH_STONE_COST} Stone a piece, back when you pick it up.`}
-        onClick={onPickPath}
-      >
-        <StackAcresMuiIcon name="cobble" />
-        <span className="sa-bag-text">
-          <strong>Cobblestone</strong>
-          <span>Lay a path. {PATH_STONE_COST} Stone a piece, back when you pick it up.</span>
-        </span>
-      </button>
+          {SPRINKLER_KINDS.map((kind) => {
+            const def = SPRINKLER_DEFS[kind];
+            const on = held === "sprinkler" && sprinklerKind === kind;
+            return (
+              <button
+                key={kind}
+                type="button"
+                className={clsx("sa-bag-row", { "is-held": on })}
+                aria-pressed={on}
+                title={`${def.blurb} ${cost(def.wood, def.stone)}.`}
+                onClick={() => onPickSprinkler(kind)}
+              >
+                <StackAcresMuiIcon name="sprinkler" />
+                <span className="sa-bag-text">
+                  <strong>{def.label}</strong>
+                  <span>{def.blurb} {cost(def.wood, def.stone)}.</span>
+                </span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className={clsx("sa-bag-row", { "is-held": held === "path" })}
+            aria-pressed={held === "path"}
+            title={`Lay a path. ${PATH_STONE_COST} Stone a piece, back when you pick it up.`}
+            onClick={onPickPath}
+          >
+            <StackAcresMuiIcon name="cobble" />
+            <span className="sa-bag-text">
+              <strong>Cobblestone</strong>
+              <span>Lay a path. {PATH_STONE_COST} Stone a piece, back when you pick it up.</span>
+            </span>
+          </button>
+        </>
+      )}
+      {!onHomestead && !canBuild && !nearWater && (
+        <p className="sa-bag-empty">Fences, sprinklers and paths go down on the Homestead.</p>
+      )}
     </div>
   );
 }

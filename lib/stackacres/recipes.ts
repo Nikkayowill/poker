@@ -238,7 +238,7 @@ export const RECIPE_VERB: Readonly<Record<RecipeId, string>> = {
   meat_pie: "Bake",
   venison_stew: "Cook",
   cured_pelt: "Cure",
-  fish_fry: "Fry",
+  fish_fry: "Cook",
   fish_chowder: "Cook",
   catfish_stew: "Cook",
 };

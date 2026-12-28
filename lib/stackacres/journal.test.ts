@@ -181,7 +181,7 @@ describe("the one line", () => {
     expect(line({ units: [{ ...unit("hungry", "hen"), hungryAt: "2026-09-21T00:06:00.000Z" }] }).line).toContain("ready to collect once you feed it");
     const gone = line({ units: [{ ...unit("hungry", "pig"), away: "wandered" }] });
     expect(gone.kind).toBe("away");
-    expect(gone.line).toContain("wandered off in the night");
+    expect(gone.line).toMatch(/^Your sheep \w+ wandered off in the night/);
   });
 
   it("puts hungry animals above everything", () => {

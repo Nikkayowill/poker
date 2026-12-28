@@ -41,7 +41,7 @@ export const MACHINE_CATALOGUE: Readonly<Record<MachineKind, MachineDef>> = {
   cellar: { label: "Preserves Cellar", placeCost: 25_000, materials: [{ item: "stone", quantity: 30 }] },
   farm_kitchen: { label: "Farm Kitchen", placeCost: 60_000 },
   smelter: { label: "Smelter", placeCost: 3_000, materials: [{ item: "stone", quantity: 25 }] },
-  barn: { label: "Barn", placeCost: 18_000, materials: [{ item: "wood", quantity: 40 }] },
+  barn: { label: "Bigger Barn", placeCost: 18_000, materials: [{ item: "wood", quantity: 40 }] },
 };
 
 /** Kept in step by hand with `homestead_machines_enforce_cap`. */

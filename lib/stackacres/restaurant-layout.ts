@@ -48,7 +48,7 @@ const decor = (label: string, blurb: string, w: number, h: number, on: Restauran
 
 export const RESTAURANT_ITEMS: Readonly<Record<RestaurantItemKind, RestaurantItemDef>> = {
   "host-stand": working("host", "Host Stand", "Guests are met here and shown to a table.", 1, 400, 1),
-  "table-wood": working("table", "Oak Table", "Seats two, with a chair at each end.", 2, 300, 8),
+  "table-wood": working("table", "Oak Table", "Seats two. Add a chair at each end.", 2, 300, 8),
   "table-check": working("table", "Checked Table", "A red checked cloth. Seats two.", 2, 450, 8, 1),
   "table-rose": working("table", "Rose Table", "A pink checked cloth. Seats two.", 2, 500, 8, 1),
   "table-linen": working("table", "Linen Table", "A white cloth for dinner. Seats two.", 2, 700, 8, 2),

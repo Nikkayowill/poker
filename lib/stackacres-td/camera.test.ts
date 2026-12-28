@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampCentre, ease, nearestWholeZoom, roomCentreY, roomZoom } from "./camera";
+import { clampCentre, ease, nearestWholeZoom, nudgeIntoView, roomCentreY, roomZoom } from "./camera";
 
 const OLD_FIELDS = { w: 44 * 16, h: 40 * 16 };
 
@@ -65,4 +65,21 @@ it("fits the whole bakery on a landscape phone without dropping straight to 1x",
   expect(roomZoom(812, 375, 320, 224, 3, 0.5)).toBe(1.5);
   expect(roomZoom(1120, 700, 320, 224, 3, 0.5)).toBe(3);
   expect(roomZoom(812, 375, 320, 224, 3)).toBe(1);
+});
+
+describe("nudgeIntoView", () => {
+  const clear = { left: 24, top: 52, right: 820, bottom: 306 };
+
+  it("leaves the view alone when the spot already shows", () => {
+    expect(nudgeIntoView({ left: 100, top: 100, right: 164, bottom: 180 }, clear)).toEqual({ x: 0, y: 0 });
+  });
+
+  it("moves only as far as it must, on each side", () => {
+    expect(nudgeIntoView({ left: 100, top: 280, right: 164, bottom: 360 }, clear)).toEqual({ x: 0, y: 54 });
+    expect(nudgeIntoView({ left: 0, top: 20, right: 64, bottom: 100 }, clear)).toEqual({ x: -24, y: -32 });
+  });
+
+  it("shows the top of something too tall to fit", () => {
+    expect(nudgeIntoView({ left: 100, top: 90, right: 164, bottom: 400 }, clear)).toEqual({ x: 0, y: 38 });
+  });
 });

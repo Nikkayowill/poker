@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, BOSS, ENEMIES, HORDE, LOCKDOWN, WEAPONS } from "../content";
+import { BOSS, ENEMIES, HORDE, LOCKDOWN, WEAPONS } from "../content";
+import { ARENA } from "../farm";
 import { collectedLogs, createState, heldWeapon, interactionFor, NO_INPUT, step, STEP_SECONDS } from ".";
 import type { Arena, EnemyState, SimState } from "../types";
 import { distance } from "../geometry";

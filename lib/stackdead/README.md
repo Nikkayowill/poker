@@ -27,7 +27,8 @@ The sim never draws and the scene never decides an outcome.
 ## Changing things
 
 - **Numbers** (guns, zombies, perks, prices): `content.ts`. Round make-up: `waves.ts`.
-- **Maps:** each is an `Arena`: the farm is `ARENA` in `content.ts` (its ground polygons are `arena-map.ts`), the town is
+- **Sim tests** sit beside the code in `sim/`, one file per topic, with shared arenas in `sim/test-kit.ts`.
+- **Maps:** each is an `Arena`: the farm is `ARENA` in `farm.ts` (its ground polygons are `arena-map.ts`), the town is
   `TOWN_ARENA` in `town.ts` (generated blocks and props are `town-map.ts`).
 - **A new event:** add it to `SimEvent` in `types.ts`, emit it in `sim/`, show it in `scene/reactions.ts`, and give
   it a sound in `audio.ts`.

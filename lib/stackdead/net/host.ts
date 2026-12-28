@@ -1,4 +1,4 @@
-import { ARENA } from "../content";
+import { ARENA } from "../farm";
 import { createState, NO_INPUT, step, STEP_SECONDS } from "../sim";
 import type { Arena, PlayerInput, SimEvent, SimState } from "../types";
 import { cleanName, GUEST_SEATS, GUEST_SILENCE_MS, inputTopic, isNewer, keepPresses, MAIN_TOPIC, parseGuestMessage, parseInputMessage, PROTOCOL_VERSION, releasePresses, SNAPSHOT_HZ, type HostMessage, type Phase, type RosterEntry } from "./protocol";

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ARENA } from "../../lib/stackdead/content";
+import { ARENA } from "../../lib/stackdead/farm";
 
 interface Point {
   x: number;

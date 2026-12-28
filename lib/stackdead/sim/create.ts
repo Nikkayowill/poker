@@ -1,4 +1,5 @@
-import { ARENA, BARRELS, BARRICADE, GRENADES, HORDE, PLAYER, POINTS } from "../content";
+import { BARRELS, BARRICADE, GRENADES, HORDE, PLAYER, POINTS } from "../content";
+import { ARENA } from "../farm";
 import { resolveCircleAgainstWalls } from "../geometry";
 import type { Arena, SimState } from "../types";
 import { weaponAt } from "../weapons";

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, ENEMIES, HORDE } from "../content";
+import { ENEMIES, HORDE } from "../content";
+import { ARENA } from "../farm";
 import { biteWindup, createState, interactionFor, NO_INPUT, roomOpen, step, STEP_SECONDS } from ".";
 import type { EnemyState, PlayerInput, SimEvent, SimState } from "../types";
 import { lineOfSight } from "../geometry";

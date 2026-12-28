@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARENA } from "../content";
+import { ARENA } from "../farm";
 import { createState, NO_INPUT, step, STEP_SECONDS, wallsWithDoors } from "../sim";
 import { TOWN_ARENA } from "../town";
 import type { PlayerInput, SimState } from "../types";

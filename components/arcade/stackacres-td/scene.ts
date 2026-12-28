@@ -268,7 +268,7 @@ const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
 };
 /** Atlases an area draws from beyond its own props sheet. */
 const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
-/** A second look's ground: the bakery is the restaurant's room in its own walls and floors (bakery.json). */
+/** The bakery has its own floor plan but shares the restaurant asset bundle. */
 const AREA_GROUNDS: Partial<Record<TopdownArea, readonly string[]>> = { restaurant: ["bakery"] };
 
 function areaArt(area: TopdownArea, spec: AreaSpec): { key: string; file: string; atlas: boolean }[] {
@@ -1155,8 +1155,7 @@ export class TopdownScene extends Phaser.Scene {
     if (!exit) return false;
     this.path = [];
     this.pending = null;
-    const leavingBakery = this.areaName === "restaurant" && this.restaurant?.shift.venue === "bakery";
-    this.travelTo(exit.to, leavingBakery ? { x: 682, y: 440 } : exit.spawn);
+    this.travelTo(exit.to, exit.spawn);
     return true;
   }
 
@@ -1579,7 +1578,7 @@ export class TopdownScene extends Phaser.Scene {
     this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
     this.smoke.build(this.area.emitters);
     this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
-    this.loops.build(name, this.propImages);
+    this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages);
     this.life.build(this.area.ambient);
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
 
@@ -2446,7 +2445,7 @@ export class TopdownScene extends Phaser.Scene {
   private followZoom(): number {
     if (!this.area.indoor) return this.fitZoom;
     const cam = this.cameras.main;
-    return roomZoom(cam.width, cam.height, this.area.width * this.area.tile, this.area.height * this.area.tile, this.fitZoom);
+    return roomZoom(cam.width, cam.height, this.area.width * this.area.tile, this.area.height * this.area.tile, this.fitZoom, this.area.ground === "bakery" ? 0.5 : 1);
   }
 
   private cameraCentre(): Point {
@@ -5923,7 +5922,7 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.restaurant || this.areaName !== "restaurant") return;
     const grid = this.grid;
     const open = (t: Tile) => t.tx >= 0 && t.ty >= 0 && t.tx < grid.width && t.ty < grid.height && !grid.blocked.has(tileKey(t.tx, t.ty));
-    this.restaurantFloor = new RestaurantFloor(restaurantPlan(this.restaurant.layout), this.restaurant.staff, open, gridRouter(grid));
+    this.restaurantFloor = new RestaurantFloor(restaurantPlan(this.restaurant.layout, this.restaurant.shift.venue), this.restaurant.staff, open, gridRouter(grid));
     this.restaurantCrew = new WorksiteCrew(this, this.restaurantFloor, this.area.tile, STANDING);
     this.restaurantSyncAt = 0;
   }

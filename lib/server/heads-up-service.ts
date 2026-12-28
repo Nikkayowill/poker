@@ -109,7 +109,7 @@ async function tableView(
  * The stake's own ledger id, so this app and the reconcile cron can never both refund it. Seats from before stake
  * ids get a fixed id.
  */
-function seatRefundCorrelationId(tableId: string, seat: HeadsUpSeatRow): string {
+export function headsUpSeatRefundId(tableId: string, seat: HeadsUpSeatRow): string {
   return seat.stakeCorrelationId ?? `heads_up_seat_refund:${tableId}:${seat.playerId}:${seat.joinedAt}`;
 }
 
@@ -386,7 +386,7 @@ export async function leaveHeadsUpTable(token: string, tableId: string): Promise
   if (!left) throw new HeadsUpRequestError("You are not in that match, or it has already started.", 409);
 
   // Credited against the stake's own ledger id, so this is a no-op if the reconcile cron already refunded it.
-  const correlationId = seatRefundCorrelationId(tableId, left);
+  const correlationId = headsUpSeatRefundId(tableId, left);
   const refunded = await creditGoldByProfileLedgered(profile.id, table.stake, correlationId, "heads_up_leave_refund")
     .catch((error: unknown) => {
       console.error("heads_up.leave_refund_failed", { tableId, profileId: profile.id, correlationId, error });

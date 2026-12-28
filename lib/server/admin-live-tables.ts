@@ -22,7 +22,10 @@ import {
   leaveSitAndGoTable,
   SIT_AND_GO_SEATS,
 } from "./sit-and-go-store";
-import { creditGoldByProfile, getPublicProfilesByIds } from "./profile-store";
+import { cribbageSeatRefundId } from "./cribbage-service";
+import { headsUpSeatRefundId } from "./heads-up-service";
+import { creditGoldByProfileLedgered, getPublicProfilesByIds } from "./profile-store";
+import { sitAndGoSeatRefundId } from "./sit-and-go-service";
 
 /**
  * Lists waiting heads-up, cribbage and Sit & Go tables and lets an admin cancel one; nothing sweeps a waiting
@@ -99,43 +102,52 @@ interface CancelWaitingTableResult {
   refundFailures: number;
 }
 
+const NOT_WAITING = "That table is no longer waiting.";
+// Every write lost its race: report it, or it would look like an empty success.
+const CHANGED = "That table changed before it could be cancelled -- refresh and try again.";
+
 /** Refunds through the same guarded leave a player's click uses. Throws when the table is gone or already dealt. */
 export async function cancelWaitingPvpTable(kind: PvpTableKind, tableId: string): Promise<CancelWaitingTableResult> {
   if (kind === "heads-up") {
     const table = await getHeadsUpTableById(tableId);
-    if (!table || table.status !== "waiting") throw new Error("That table is no longer waiting.");
+    if (table?.status !== "waiting") throw new Error(NOT_WAITING);
     const seats = await getHeadsUpSeats(tableId);
-    if (seats.length === 0) {
-      return refundSeats([{ playerId: table.hostId }], () => cancelEmptyHeadsUpTable(tableId, table.hostId), table.stake);
-    }
-    return refundSeats(seats, (playerId) => leaveHeadsUpTable(tableId, playerId), table.stake);
+    if (seats.length === 0) return closeUnseated(cancelEmptyHeadsUpTable(tableId, table.hostId));
+    return refundSeats(seats, table.stake, (id) => leaveHeadsUpTable(tableId, id), (seat) => headsUpSeatRefundId(tableId, seat));
   }
   if (kind === "cribbage") {
     const table = await getCribbageTableById(tableId);
-    if (!table || table.status !== "waiting") throw new Error("That table is no longer waiting.");
+    if (table?.status !== "waiting") throw new Error(NOT_WAITING);
     const seats = await getCribbageSeats(tableId);
-    if (seats.length === 0) {
-      return refundSeats([{ playerId: table.hostId }], () => cancelEmptyCribbageTable(tableId, table.hostId), table.stake);
-    }
-    return refundSeats(seats, (playerId) => leaveCribbageTable(tableId, playerId), table.stake);
+    if (seats.length === 0) return closeUnseated(cancelEmptyCribbageTable(tableId, table.hostId));
+    return refundSeats(seats, table.stake, (id) => leaveCribbageTable(tableId, id), (seat) => cribbageSeatRefundId(tableId, seat));
   }
   const table = await getSitAndGoTableById(tableId);
-  if (!table || table.status !== "waiting") throw new Error("That table is no longer waiting.");
+  if (table?.status !== "waiting") throw new Error(NOT_WAITING);
   const seats = await getSitAndGoSeats(tableId);
-  if (seats.length === 0) {
-    return refundSeats([{ playerId: table.hostId }], () => cancelEmptySitAndGoTable(tableId, table.hostId), table.entryFee);
-  }
-  return refundSeats(seats, (playerId) => leaveSitAndGoTable(tableId, playerId), table.entryFee);
+  if (seats.length === 0) return closeUnseated(cancelEmptySitAndGoTable(tableId, table.hostId));
+  return refundSeats(seats, table.entryFee, (id) => leaveSitAndGoTable(tableId, id), (seat) => sitAndGoSeatRefundId(tableId, seat));
 }
 
 /**
- * The seat is already gone by now, so a failed credit cannot be rolled back. refundFailures shows it to the admin,
- * and the log has enough to credit the player by hand.
+ * Pays nothing. A stake is only confirmed once its seat is taken, so a host with no seat was refunded when the seat
+ * failed, or the reconcile sweep does it.
  */
-async function refundSeats(
-  seats: { playerId: string }[],
-  leave: (playerId: string) => Promise<unknown>,
+async function closeUnseated(closing: Promise<boolean>): Promise<CancelWaitingTableResult> {
+  if (!(await closing)) throw new Error(CHANGED);
+  return { cancelledSeats: 0, refunded: 0, refundFailures: 0 };
+}
+
+/**
+ * Each refund goes against the stake's own ledger id, so neither a retry nor the reconcile sweep can pay it twice.
+ * The seat is already gone by then, so a refund that keeps failing cannot be rolled back: refundFailures shows it
+ * to the admin, and the log has enough to credit the player by hand.
+ */
+async function refundSeats<Seat extends { playerId: string }>(
+  seats: Seat[],
   stake: number,
+  leave: (playerId: string) => Promise<Seat | null>,
+  refundId: (seat: Seat) => string | Promise<string>,
 ): Promise<CancelWaitingTableResult> {
   let cancelledSeats = 0;
   let refunded = 0;
@@ -145,14 +157,28 @@ async function refundSeats(
     if (!left) continue;
     cancelledSeats += 1;
     try {
-      await creditGoldByProfile(seat.playerId, stake);
-      refunded += stake;
+      refunded += await refundWithRetries(left.playerId, stake, () => refundId(left));
     } catch (error) {
       refundFailures += 1;
       console.error("admin.pvp_table_cancel_refund_failed", { playerId: seat.playerId, stake, error });
     }
   }
-  // Every leave lost its race: report it, or it would look like an empty success.
-  if (cancelledSeats === 0) throw new Error("That table changed before it could be cancelled -- refresh and try again.");
+  if (cancelledSeats === 0) throw new Error(CHANGED);
   return { cancelledSeats, refunded, refundFailures };
+}
+
+const REFUND_ATTEMPTS = 3;
+
+/** The Gold handed back: 0 when the stake had already been refunded. */
+async function refundWithRetries(playerId: string, stake: number, refundId: () => string | Promise<string>): Promise<number> {
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      const paid = await creditGoldByProfileLedgered(playerId, stake, await refundId(), "admin_cancel_refund");
+      if (!paid.success) throw new Error("Profile not found.");
+      return paid.alreadyApplied ? 0 : stake;
+    } catch (error) {
+      if (attempt === REFUND_ATTEMPTS) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 100 * attempt));
+    }
+  }
 }

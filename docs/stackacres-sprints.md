@@ -52,7 +52,8 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 17 | A tap on the world could also press whatever opened under the finger, such as a Buy button or a link out of the farm. `world-tap-guard.ts` stops it. The Lounge can be closed from the top | #977 | Built and unit tested. Try on a real phone: tap shop counters and doors |
 | 18 | Admin sign-in can ask for a code texted to the admin's phone, through Twilio Verify. Off until all four settings are in Vercel. Steps are in `SECURITY-ACTIONS.md` | #977 | Built and unit tested. No real text sent yet |
 | 19 | The farm keeps the server's time (`lib/stackacres/server-clock.ts`), so a phone with the wrong clock no longer shows crops as ready early or tended animals as untended. Animals sheet, Sale Barn, General Store and map tidied for a sideways phone | #977 | Built and unit tested. Not on a real phone |
-| 20 | An account's first farm opens like a new one: farmer, film, then the tour, even after the poker tour. Ray's letter is on the step where it can be seen. Buying the restaurant, bakery, Lounge or a home takes a swipe instead of one tap. Tapping a growing crop says how long is left, or that the can is empty. The nightly recap, Workshop, Sale Barn, House and hunting guide fit a sideways phone | #980 | Built, unit tested and tried in a phone-size browser and with a mouse. Kayo to try on a phone |
+| 20 | A smaller bakery with pickup service and one café table | #978 | Built and unit tested. Served a paid bread order for 37 Gold in a local 812 × 375 browser. [Room and service](stackacres-kitchen-expansion.md#the-rooms) |
+| 21 | An account's first farm opens like a new one: farmer, film, then the tour, even after the poker tour. Ray's letter is on the step where it can be seen. Buying the restaurant, bakery, Lounge or a home takes a swipe instead of one tap. Tapping a growing crop says how long is left, or that the can is empty. The nightly recap, Workshop, Sale Barn, House and hunting guide fit a sideways phone | #980 | Built, unit tested and tried in a phone-size browser and with a mouse. Kayo to try on a phone |
 
 Keep invitations and public release separate from the playtest.
 
@@ -83,6 +84,12 @@ The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `li
 - At 11.50 and 12.125 seconds the boots land on metal. At 12.75 and 13.375 seconds they land on gravel.
 - The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
 - Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
+
+## Own site at `farm.stackchips.app` · claude/stackacres-own-site
+
+StackAcres opens as its own site on the same server, database and domain, with its own title, icon, link preview,
+search listing and sign-in. An existing player keeps their farm there. Built and tested on a local server. Off until
+the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md).
 
 ## Before an app store release
 

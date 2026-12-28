@@ -66,7 +66,7 @@ export function RestaurantSaleSheet({
             </p>
             <div className="sa-restaurant-picks">
               <button type="button" className="sa-cta" disabled={busy || order?.step === "eat"} onClick={() => void choose("restaurant-work")}>
-                {order?.step === "eat" ? "Guest eating…" : order ? "Resume order" : "Work a shift"}
+                {order?.step === "eat" ? "Finishing order…" : order ? "Resume order" : "Work a shift"}
               </button>
               {wages > 0 && (
                 <button type="button" className="sa-cta" disabled={busy} onClick={() => void choose("restaurant-collect")}>
@@ -80,7 +80,7 @@ export function RestaurantSaleSheet({
               Own it for <StackAcresPixelIcon name="coin" /> {price.toLocaleString()}
             </h3>
             <p className="sa-grocery-intro">
-              Set the menu, supply the kitchen and hire staff. {bakery ? "Opens 6–10 AM and noon–4 PM." : "Opens 11 AM–2 PM and 5–10 PM."}
+              Set the menu, supply the kitchen and hire staff. {bakery ? "Most orders are for pickup. Opens 6–10 AM and noon–4 PM." : "Opens 11 AM–2 PM and 5–10 PM."}
             </p>
             {refused && (
               <p className="sa-grocery-said is-bad" role="alert">

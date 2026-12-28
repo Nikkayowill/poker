@@ -47,6 +47,7 @@ export function guestsFor(shift: ShiftId, seats: number, venue?: Venue): number 
 
 export const SERVICE = {
   ms: { seat: 3_000, prep: 4_500, cook: 6_500, plate: 2_500, serve: 5_000, eat: 9_000, clear: 2_500 },
+  pickupMs: 1_000,
   selfServe: 2,
   doorPatience: 25_000,
   foodPatience: 80_000,
@@ -285,6 +286,13 @@ export function settleShift(state: ShiftState, input: ShiftInput, now: number): 
   return run.done(now);
 }
 
+/** Three out of four bakery customers prefer takeaway. They queue for the counter when it is full. */
+export function guestSpot(plan: RestaurantPlan, order: number, taken: ReadonlySet<string | null>) {
+  const available = plan.seats.filter((seat) => !taken.has(seat.id));
+  if (order % 4 !== 3 && plan.seats.some((seat) => seat.pickup)) return available.find((seat) => seat.pickup);
+  return available.find((seat) => !seat.pickup) ?? available[0];
+}
+
 class Run {
   private waiting: WaitingGuest[];
   private tickets: Ticket[];
@@ -420,8 +428,15 @@ class Run {
       this.tickets = this.tickets.filter((other) => other !== ticket);
       return;
     }
-    if (ticket.step === "eat") this.pay(ticket, ticket.from - ticket.orderedAt);
-    advanceTicket(ticket, t);
+    if (ticket.step === "eat") {
+      this.pay(ticket, ticket.from - ticket.orderedAt);
+      // Takeaway guests have already left with their order. No table to clear.
+      if (this.input.plan.seats.some((seat) => seat.id === ticket.seat && seat.pickup)) {
+        this.tickets = this.tickets.filter((other) => other !== ticket);
+        return;
+      }
+    }
+    advanceTicket(ticket, t, this.input.plan);
   }
 
   private handOut(t: number): void {
@@ -438,9 +453,10 @@ class Run {
     const hosted = crewFor(staff, "host").length > 0;
     for (const guest of this.waiting) {
       if (guest.by !== null) continue;
-      const seat = plan.seats.find((s) => !taken.has(s.id));
+      const seat = guestSpot(plan, Number(guest.id.split("-").at(-1)), taken);
       const who = hosted ? free("host")[0]?.name : SELF;
-      if (!seat || !who) break;
+      if (!who) break;
+      if (!seat) continue;
       guest.seat = seat.id;
       taken.add(seat.id);
       claim(guest, who, SERVICE.ms.seat);
@@ -468,12 +484,13 @@ class Run {
   }
 }
 
-export function advanceTicket(ticket: Ticket, t: number): void {
+export function advanceTicket(ticket: Ticket, t: number, plan?: RestaurantPlan): void {
   const order: readonly TicketStep[] = ["prep", "cook", "plate", "serve", "eat", "clear"];
   ticket.step = order[order.indexOf(ticket.step) + 1];
   ticket.by = null;
   ticket.from = t;
-  ticket.until = ticket.step === "eat" ? t + SERVICE.ms.eat : null;
+  const pickup = ticket.step === "eat" && plan?.seats.some((seat) => seat.id === ticket.seat && seat.pickup);
+  ticket.until = ticket.step === "eat" ? t + (pickup ? SERVICE.pickupMs : SERVICE.ms.eat) : null;
 }
 
 export function stationsFor(plan: RestaurantPlan, step: CookStep): RestaurantPlan["stoves"] {

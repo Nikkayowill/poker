@@ -1,0 +1,47 @@
+/* StackAcres at its own address (lib/stackacres/site.ts). */
+
+/* The farm has its own loading screen, so the StackChips one never shows over it. */
+body:has(.sa-own-site) .app-loading-screen { display: none; }
+
+.sa-site-legal {
+  position: absolute;
+  left: max(3.4vw, env(safe-area-inset-left, 0px) + 8px);
+  bottom: max(5dvh, env(safe-area-inset-bottom, 0px) + 6px);
+  display: flex;
+  gap: 4px;
+  margin: 0;
+}
+.sa-site-legal a {
+  padding: 10px 8px;
+  color: #fff5d6;
+  font: 700 15px/1.2 var(--sa-font);
+  text-shadow: 0 1px 0 #301b30, 0 0 6px #301b30;
+}
+
+/* The shared sign-in card is written for a dark ground, so it gets the farm's night sky inside the board frame. */
+/* Drawn beside the title screen (z-index 9999) rather than inside it. */
+.profile-overlay.sa-account-overlay { z-index: 10000; }
+.sa-theme .sa-account { position: relative; width: min(480px, 100%); }
+.sa-account > .modal-close {
+  position: absolute;
+  z-index: 2;
+  top: 8px;
+  right: 8px;
+}
+.sa-account :is(.account-entry-card, .sa-account-conflict) {
+  padding: 20px 20px 22px;
+  background: #2b1a45;
+}
+.sa-account .account-entry-card h1 {
+  font: 800 clamp(24px, 4vw, 30px)/1.15 var(--font-sa-display), system-ui, sans-serif;
+  letter-spacing: 0;
+}
+.sa-account-logo { width: min(240px, 60%); height: auto; margin: 0 auto 10px; image-rendering: pixelated; }
+.sa-account .account-entry-card a { color: #ffd76b; }
+.sa-account-conflict { display: grid; gap: 14px; color: #fff5d6; }
+.sa-account-conflict h2 { max-width: calc(100% - 52px); color: #fff; font-size: 22px; line-height: 1.25; }
+.sa-account-conflict h2,
+.sa-account-conflict p { margin: 0; }
+.sa-account-conflict p { font-size: 16px; line-height: 1.5; }
+.sa-account .entry-footer { margin: 0; padding: 0 20px 16px; background: #2b1a45; }
+.sa-account .entry-legal-links a { color: #cbbcd8; }

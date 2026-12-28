@@ -51,16 +51,22 @@ test("tapping a townsperson starts a conversation, and the farmer picks what to 
   await openSave(page, { hour: 11 });
   await inTown(page, 11);
 
+  // Whoever is standing most on their own. Two neighbours side by side share the tap, and it answered for the
+  // wrong one on the days Ada stood next to Mabel.
   const where = await page.evaluate(() => {
-    const node = (window as unknown as Handle).__stackacres.scene.npcSprites.get("mabel");
-    return node ? { x: node.sprite.x, y: node.sprite.y } : null;
+    const about = [...(window as unknown as Handle).__stackacres.scene.npcSprites.entries()]
+      .filter(([, node]) => node.sprite.visible)
+      .map(([name, node]) => ({ name, x: node.sprite.x, y: node.sprite.y }));
+    const alone = (one: (typeof about)[number]) =>
+      Math.min(...about.filter((other) => other !== one).map((other) => Math.hypot(other.x - one.x, other.y - one.y)));
+    return about.sort((a, b) => alone(b) - alone(a))[0] ?? null;
   });
   expect(where).not.toBeNull();
   await standAt(page, "city", { x: where!.x - 14, y: where!.y + 8 });
   const tap = await page.evaluate(({ x, y }) => (window as unknown as Handle).__stackacres.scene.clientPointFor(x, y - 12), where!);
   await page.mouse.click(tap.x, tap.y);
 
-  const card = page.locator('[data-dock-card="town-mabel"]');
+  const card = page.locator(`[data-dock-card="town-${where!.name}"]`);
   await expect(card).toBeVisible({ timeout: 10_000 });
   const choices = card.locator(".sa-dock-choice");
   const said = card.locator(".sa-speech-line .sr-only");

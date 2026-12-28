@@ -19,6 +19,7 @@ import { gustAt } from "@/lib/stackacres-td/wind";
 import { fishFrame as catchFrame } from "@/lib/stackacres-td/fish-catch";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
+import { newHeading, turned, type Heading } from "@/lib/stackacres/quarry-view";
 import { QUARRY_MAP, quarryFrame, quarryKind } from "./quarry-frames";
 import { SPRITES } from "@/lib/stackacres/hunt-sprites";
 import type { QuarrySpecies } from "@/lib/stackacres/hunting";
@@ -70,6 +71,7 @@ interface Wildlife {
   target: Point | null;
   restUntil: number;
   distance: number;
+  heading: Heading;
 }
 
 export class AmbientLife {
@@ -185,7 +187,7 @@ export class AmbientLife {
       for (const [species, x, y] of sites) {
         const image = this.keep(this.scene.add.image(x, y, QUARRY_MAP, `${quarryKind(species, "plain")}/graze0`).setOrigin(0.5, 1));
         const shadow = this.keep(this.scene.add.ellipse(x, y + 1, SPRITES[quarryKind(species, "plain")].w * 0.14, 4, 0x140c1c, 0.25).setSmoothness(SHADOW_SMOOTHNESS));
-        this.wildlife.push({ image, shadow, species, x, y, target: null, restUntil: time + Math.random() * 2000, distance: 0 });
+        this.wildlife.push({ image, shadow, species, x, y, target: null, restUntil: time + Math.random() * 2000, distance: 0, heading: newHeading() });
       }
     }
     for (const a of this.wildlife) {
@@ -203,6 +205,7 @@ export class AmbientLife {
         const y = a.y + dy * step / (remaining || 1);
         const safe = footClear(grid, { x, y });
         if (safe) {
+          turned(a.heading, x - a.x, y - a.y, delta);
           a.x = x;
           a.y = y;
           a.distance += step;
@@ -214,7 +217,9 @@ export class AmbientLife {
         }
       }
       const kind = quarryKind(a.species, "plain");
-      a.image.setFrame(quarryFrame(kind, still ? "look" : a.target ? "walk" : "graze", time + a.x, a.distance));
+      const anim = still ? "look" : a.target ? "walk" : "graze";
+      a.image.setFrame(quarryFrame(kind, anim, time + a.x, a.distance, a.heading.view));
+      a.shadow.setScale(anim === "walk" && a.heading.view !== "side" ? 0.55 : 1, 1);
       sortAt(a.image.setPosition(Math.round(a.x), Math.round(a.y)), a.y);
       sortAt(a.shadow.setPosition(a.x, a.y + 1), a.y - 1);
     }

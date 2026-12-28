@@ -16,6 +16,7 @@ import {
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import { SPRITES } from "@/lib/stackacres/hunt-sprites";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
+import { newHeading, turned, type Heading } from "@/lib/stackacres/quarry-view";
 import { QUARRY_MAP, quarryFrame, quarryKind, type QuarryLook } from "./quarry-frames";
 
 /**
@@ -51,6 +52,7 @@ interface Drawn {
   /** 0 while the woods hide it, 1 once he can make it out. */
   shown: number;
   covered: number;
+  readonly heading: Heading;
   wasX: number;
   wasY: number;
 }
@@ -79,7 +81,7 @@ export class HuntGround {
       const width = SPRITES[quarryKind(animal.species, look)].w * 0.18;
       const shadow = keep(scene.add.ellipse(animal.x, animal.y, width, width * 0.28, 0x140c1c, 0.3).setSmoothness(SHADOW_SMOOTHNESS));
       sprite.setAlpha(0);
-      return { animal, sprite, shadow, shown: 0, covered: 0, wasX: animal.x, wasY: animal.y };
+      return { animal, sprite, shadow, shown: 0, covered: 0, heading: newHeading(), wasX: animal.x, wasY: animal.y };
     });
     const view = scene.cameras.main.worldView;
     for (let i = 0; i < LEAVES; i++) {
@@ -223,6 +225,7 @@ export class HuntGround {
       const { animal: a, sprite } = d;
       const moved = Math.hypot(a.x - d.wasX, a.y - d.wasY);
       d.covered += Math.min(moved, 20);
+      const view = turned(d.heading, a.x - d.wasX, a.y - d.wasY, delta);
       d.wasX = a.x;
       d.wasY = a.y;
       const gone = a.act === "gone";
@@ -238,11 +241,13 @@ export class HuntGround {
       if (d.shown === 0) continue;
       const anim = a.act === "run" ? "run" : a.act === "walk" ? "walk" : a.act === "look" ? (a.alarm > LOOK_AT ? "alert" : "look") : "graze";
       const look: QuarryLook = a.young ? "young" : a.antlers ? "antlers" : "plain";
-      sprite.setFrame(quarryFrame(quarryKind(a.species, look), anim, time + a.id * 170, d.covered));
+      sprite.setFrame(quarryFrame(quarryKind(a.species, look), anim, time + a.id * 170, d.covered, view));
       sprite.setFlipX(a.facing < 0);
       const x = Math.round(a.x);
       const y = Math.round(a.y);
       sortAt(sprite.setPosition(x, y + 1), a.y);
+      // Head on it covers less ground.
+      d.shadow.setScale(view !== "side" && (anim === "walk" || anim === "run") ? 0.55 : 1, 1);
       sortAt(d.shadow.setPosition(x, y), a.y - 1);
     }
   }

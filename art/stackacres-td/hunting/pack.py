@@ -6,6 +6,10 @@ brought down to true pixel size by taking the commonest colour in each block,
 lined up on the standing frame so the animal doesn't jitter, and set with their
 feet on the bottom of the cell.
 
+The map also gets each animal coming toward the player and going away. Those
+come from one standing drawing of each, and the steps are made here by drawing
+up one side's legs and then the other's.
+
     python3 -I art/stackacres-td/hunting/pack.py
 """
 
@@ -75,32 +79,35 @@ def unruled(opaque):
     return opaque
 
 
-def cropped(rgb, opaque):
-    """Cut to the animal, leaving out specks cut off from it."""
-    opaque = unruled(opaque)
+def cropped(rgb, opaque, ruled: bool = True):
+    """Cut to the animal, leaving out specks cut off from it. `ruled` sheets may have dividing lines."""
+    if ruled:
+        opaque = unruled(opaque)
     rows = np.nonzero(opaque.sum(axis=1) > 6)[0]
     cols = np.nonzero(opaque.sum(axis=0) > 6)[0]
     box = (slice(rows[0], rows[-1] + 1), slice(cols[0], cols[-1] + 1))
     return rgb[box], opaque[box]
 
 
-def shrunk(rgb, opaque, palette, step: float):
+def shrunk(rgb, opaque, palette, step: float, trim: int = 5, cover: float = 0.5, dark: float = 1):
+    """`trim` is the share of a block's edge left out (a fifth, or none at 0), and `cover` how much must be animal."""
     h, w = opaque.shape
     small_h, small_w = max(1, round(h / step)), max(1, round(w / step))
     nearest = np.argmin(((rgb[..., None, :] - palette[None, None, :, :]) ** 2).sum(axis=3), axis=2)
     nearest[~opaque] = len(palette)
     out = np.full((small_h, small_w), len(palette))
+    darkest = int(np.argmin(palette.sum(axis=1)))
     ys = np.linspace(0, h, small_h + 1).astype(int)
     xs = np.linspace(0, w, small_w + 1).astype(int)
     for j in range(small_h):
         for i in range(small_w):
             # The middle of the block: its edges blur into the neighbours.
             y0, y1, x0, x1 = ys[j], ys[j + 1], xs[i], xs[i + 1]
-            my, mx = (y1 - y0) // 5, (x1 - x0) // 5
+            my, mx = ((y1 - y0) // trim, (x1 - x0) // trim) if trim else (0, 0)
             counts = np.bincount(nearest[y0 + my : y1 - my, x0 + mx : x1 - mx].ravel(), minlength=len(palette) + 1)
             solid = counts[:-1].sum()
-            if solid >= counts[-1]:
-                out[j, i] = int(np.argmax(counts[:-1]))
+            if solid >= cover * (solid + counts[-1]):
+                out[j, i] = darkest if counts[darkest] >= dark * solid else int(np.argmax(counts[:-1]))
     rgba = np.zeros((small_h, small_w, 4), dtype=np.uint8)
     seen = out < len(palette)
     rgba[seen, :3] = palette[out[seen]]
@@ -282,7 +289,40 @@ def toned(frames, like):
     return [(np.clip((rgb - ours.mean(axis=0)) * scale + theirs.mean(axis=0), 0, 255).astype(int), opaque) for rgb, opaque in frames]
 
 
-def pack_quarry(animals_wanted, name: str, colours: int) -> None:
+def stepped(still, side: int):
+    """The standing frame with the feet on one side drawn up, as a step looks head-on."""
+    h, w = still.shape[:2]
+    legs, lift = max(3, round(h * 0.28)), max(1, round(h * 0.07))
+    out = still.copy()
+    half = slice(0, w // 2) if side == 0 else slice((w + 1) // 2, w)
+    out[h - legs : h - lift, half] = still[h - legs + lift :, half]
+    out[h - lift :, half] = 0
+    return out
+
+
+def views(source: str, height: int, palette):
+    """Coming and going: standing, a step with each side, and off the ground."""
+    rgb, opaque = read(HERE / "source" / f"{source}-stand.png")
+    w = opaque.shape[1]
+    # Front on the left, back on the right, with clear green between them.
+    empty = np.nonzero(opaque.sum(axis=0) == 0)[0]
+    filled = np.nonzero(opaque.sum(axis=0))[0]
+    inside = empty[(empty > filled[0]) & (empty < filled[-1])]
+    split = int(inside[np.argmin(np.abs(inside - w / 2))])
+    out = []
+    for view, (x0, x1) in (("toward", (0, split)), ("away", (split, w))):
+        # Tall and narrow, a body here would be taken for a dividing line.
+        part = cropped(rgb[:, x0:x1], opaque[:, x0:x1], ruled=False)
+        # Narrow head-on, it loses its legs, ears and eyes if each block's edges and dark pixels don't count.
+        still = shrunk(*part, palette, part[1].shape[0] / height, trim=0, cover=0.4, dark=0.34)
+        hop = max(1, round(height * 0.1))
+        bound = np.pad(still, ((0, hop), (0, 0), (0, 0)))
+        for i, frame in enumerate((still, stepped(still, 0), stepped(still, 1), bound)):
+            out.append((f"{view}{i}", frame))
+    return out
+
+
+def pack_quarry(animals_wanted, name: str, colours: int, directions: bool = False) -> None:
     animals = {}
     for animal, (source, length) in animals_wanted.items():
         raw = {sheet: [cropped(*q) for q in keyed(HERE / "source" / f"{source}-{sheet}.png")] for sheet in SHEETS}
@@ -305,6 +345,8 @@ def pack_quarry(animals_wanted, name: str, colours: int) -> None:
         small = {sheet: [shrunk(rgb, opaque, palette, steps[sheet][i]) for i, (rgb, opaque) in enumerate(frames)] for sheet, frames in raw.items()}
         placed = [(f"{sheet}{i}", frame, shift_onto(frame, still)) for sheet, frames in small.items() for i, frame in enumerate(frames)]
         middle = still.shape[1] / 2
+        if directions:
+            placed += [(label, frame, middle - frame.shape[1] / 2) for label, frame in views(source, still.shape[0], palette)]
         half = int(max(max(middle - dx, dx + frame.shape[1] - middle) for _, frame, dx in placed)) + 1
         height = max(frame.shape[0] for _, frame, _ in placed) + 1
         cells = []
@@ -347,7 +389,7 @@ def pack_quarry(animals_wanted, name: str, colours: int) -> None:
 def main() -> None:
     pack_quarry(CLOSE_UP, "quarry", COLOURS)
     # Fewer colours hold together better that small.
-    pack_quarry(MAP, "quarry-map", 9)
+    pack_quarry(MAP, "quarry-map", 9, directions=True)
     for name, (names, step) in CUTOUTS.items():
         pack_cutouts(name, names, step)
     pack_rifle()

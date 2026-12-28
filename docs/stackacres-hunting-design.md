@@ -118,6 +118,10 @@ Eighteen kinds of animal drawing, the trees, undergrowth and rifle were generate
 `art/stackacres-td/hunting/pack.py`. The map and the scope use the same animals. The shots and the bolt are StackDead's
 CC0 samples.
 
+On the map an animal going up or down is drawn from the front or the back. Those come from one standing drawing of each,
+and `pack.py` makes the steps by drawing up one side's legs and then the other's. The scope stays side on, since the
+animals there only cross left and right.
+
 ## Next, to prototype
 
 None of these is built.

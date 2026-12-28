@@ -4445,9 +4445,12 @@ describe("the herd stands where the player puts it", () => {
     }
 
     function awayNight(unitId: string, square: { tx: number; ty: number }): Date {
+      // The animal arrived at T0, and nothing wanders off on the day it arrives. Without `startedAt` this answered
+      // T0 itself whenever the random id rolled a loss that first night, and the game then showed it at home.
+      const arrived = { id: unitId, stock: "pig" as const, mapTx: square.tx, mapTy: square.ty, startedAt: T0.toISOString() };
       for (let n = 0; n < 60; n += 1) {
         const at = new Date(T0.getTime() + n * DAY);
-        if (herdAway([{ id: unitId, stock: "pig", mapTx: square.tx, mapTy: square.ty }], new Set(), at.getTime()).size) return at;
+        if (herdAway([arrived], new Set(), at.getTime()).size) return at;
       }
       throw new Error("never away in 60 nights");
     }

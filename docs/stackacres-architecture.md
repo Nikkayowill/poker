@@ -59,7 +59,7 @@ The browser is never trusted with Gold, goods, clocks or outcomes. Time comes fr
 | `lib/server/stackacres-service.ts` | Re-exports the service's public functions. Routes and tests import from here |
 | `lib/server/stackacres-tables/` | The main saved tables, one module per group: units, land, equipment, feed and water, ledgers, inventory, machines, town orders, friendship, energy, gathering. `lib/server/stackacres-store.ts` re-exports them |
 | `lib/server/stackacres-*-store.ts` | The newer tables, one file each (fences, sprinklers, herd book, save slots and so on). Every store has a memory copy and a Supabase path |
-| `lib/server/stackacres-memory.ts` | The in-memory tables used when there is no database, and the one call that empties them in tests |
+| `lib/server/stackacres-memory.ts` | Where every store keeps its in-memory table when there is no database |
 | `lib/server/stackacres-access.ts`, `stackacres-save-slot-*.ts`, `stripe-stackacres.ts` | Who may play, the three save slots, and the purchase |
 | `app/api/stackacres/` | The HTTP routes: read the farm, run an action, save slots, wardrobe, fishing book, playtime, the bite |
 | `app/(lobby)/games/stackacres/` | The page, and the screen shown when the farm page breaks |
@@ -77,7 +77,7 @@ All in `lib/server/stackacres/`. `core` imports no sibling; the rest import `cor
 
 | Module | What it does |
 |---|---|
-| `core.ts` | The farm view, refusals, the save's revision, and small shared readers (land, energy, days, skill XP, story events) |
+| `core.ts` | The farm view, refusals, the save's revision, and small shared readers (land, energy, days, skill XP, Farm Board events) |
 | `payments.ts` | Retries, giving things back when a write fails, payout receipts, and `payForChange`, the one path for every purchase that costs Gold |
 | `runner.ts` | Runs an action once per intent key; reads a farm |
 | `land-and-tools.ts` | Land upkeep, the Greenhouse, room for more stock, tools from Ray |
@@ -141,7 +141,7 @@ is only credited as a refund"; they read every module in `lib/server/stackacres/
 | chapters, journal, first-days, farm-board | Four different guides: building milestones; a "what now" list that stores nothing; the new-farm checklist; three daily jobs that pay Gold. The Farm Board counts `FarmEvent`s (`farm-events.ts`, `farm-objectives.ts`) that the server records as actions land |
 | exchange | Only a helper for the UTC day key now. The Gold exchange it was named for is gone |
 | mill | The machine's stored kind. On screen it is the Feed Grinder. "The Mill" in the city is a building |
-| river | `__riverRoom…` globals and `river_*` cookies are from the app's first name. Leave them |
+| river | `river_*` cookies and the `__riverRoom…` global are from the app's first name. Leave them |
 
 ## Leftovers to know about
 
@@ -168,9 +168,10 @@ These were left alone on purpose.
   - `scene.ts`, about 6,300 lines, one Phaser scene. The fishing cast (about 850 lines around one `cast`
     object) is the cleanest piece to lift out, then area loading and travel, the camera, tool swings, and the
     `setX` and `drawX` pairs for things the server places.
-- Only the main tables use `farmMemory`. The newer `stackacres-*-store.ts` files each still keep their own map on
-  `globalThis` and their own test reset.
-  The fence, path and sprinkler stores are the same code with a different table.
+- The fence, path and sprinkler stores have the same shape. They stay three small files because each names its
+  own database function and its parameters.
+- Every store keeps its in-memory table through `stackacres-memory.ts`: `farmMemory` for the main tables, which
+  one test reset empties, and `heldMemory` for the rest, which each have their own reset.
 
 ## Which document to trust
 

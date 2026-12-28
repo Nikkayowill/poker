@@ -38,7 +38,7 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
   },
   {
     q: "I'm playing as a guest. Will I lose my progress?",
-    a: "A guest profile lives only in the browser you're using. Sign in from the lobby to carry your Gold, avatar, and collection to an account so a cleared browser can't take them with it.",
+    a: "A guest profile lives only in the browser you're using. Sign in from the lobby to carry your Gold, avatar, and collection to an account so a cleared browser can't take them with it. An account is also needed to play other players for Gold in Heads-Up, Sit & Go, Cribbage and duels.",
   },
 ];
 

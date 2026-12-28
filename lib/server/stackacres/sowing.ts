@@ -169,8 +169,8 @@ export async function buyStackAcresStock(
   return viewAfresh(token, now);
 }
 
-/** Sows one cycle of a crop or an animal. The yield and readiness are snapshots, never re-read for this unit. */
-export async function stockStackAcres(
+/** Sows one bed or places one animal, and answers nothing. For callers that sow several and read the farm once. */
+export async function sowStackAcresBed(
   token: string,
   input: {
     stock: string;
@@ -180,7 +180,7 @@ export async function stockStackAcres(
     exactTile?: boolean;
   },
   now = new Date(),
-): Promise<StackAcresView> {
+): Promise<void> {
   if (!isStackAcresStock(input.stock)) throw new StackAcresRequestError("Not a real stock.", 400);
   const stock: StackAcresStock = input.stock;
   const def = STACKACRES_CATALOGUE[stock];
@@ -311,6 +311,15 @@ export async function stockStackAcres(
   }
 
   await waterIrrigatedCrops(profile.id, now);
+}
+
+/** Sows one cycle of a crop or an animal. The yield and readiness are snapshots, never re-read for this unit. */
+export async function stockStackAcres(
+  token: string,
+  input: Parameters<typeof sowStackAcresBed>[1],
+  now = new Date(),
+): Promise<StackAcresView> {
+  await sowStackAcresBed(token, input, now);
   return viewAfresh(token, now);
 }
 

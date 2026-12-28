@@ -46,7 +46,7 @@ import {
 } from "./core";
 import { harvestStackAcres } from "./harvest";
 import { confirmGoldSpent, payForChange, refundGoldLedgered, sideBySide } from "./payments";
-import { stockStackAcres } from "./sowing";
+import { sowStackAcresBed } from "./sowing";
 
 export async function hireStackAcresHand(
   token: string,
@@ -96,7 +96,7 @@ async function resowHarvestedBeds(
     if (((await readStackAcresSeedStock(profileId))[row.stock] ?? 0) < 1) continue;
     try {
       // Exact: if the player sowed this bed first, Earl leaves it rather than spend a seed on another one.
-      await stockStackAcres(token, { stock: row.stock, tile: { tx: bed.tx, ty: bed.ty }, exactTile: true }, now);
+      await sowStackAcresBed(token, { stock: row.stock, tile: { tx: bed.tx, ty: bed.ty }, exactTile: true }, now);
       sownSlots.add(row.soilSlot);
       sown += 1;
     } catch (error) {

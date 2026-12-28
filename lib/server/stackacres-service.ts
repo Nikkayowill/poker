@@ -102,7 +102,6 @@ import {
   isSprinklerKind,
   isSprinklerSoilTile,
   sprinklerNeeds,
-  sprinklerWateredSquares,
   sprinkledUnitIds,
   type Sprinkler,
 } from "@/lib/stackacres/sprinklers";
@@ -129,7 +128,6 @@ import {
 import {
   createSoilMap,
   nextFreeSoilSlot,
-  planSoilGroupRelocation,
   soilSlotForTile,
   soilSlotOnTile,
   soilSlotTile,
@@ -145,7 +143,6 @@ import {
   FENCE_FULL,
   FENCE_NEEDS_WOOD,
   FENCE_NOT_HERE,
-  fenceKey,
   isFenceableMapTile,
   type FencePiece,
   henHomeMissing,
@@ -309,7 +306,6 @@ import {
   placeStackAcresSoilTile as placeSoilTileRow,
   removeStackAcresSoilTile as removeSoilTileRow,
   setStackAcresSoilTileEnriched,
-  moveStackAcresSoilTiles as moveSoilTileGroupRow,
 } from "./stackacres-soil-store";
 import {
   adjustStackAcresSeedStock,
@@ -7035,94 +7031,6 @@ async function breakGround(
   }
 
   throw await refusal(profileId, now, "There is already a bed there.");
-}
-
-/**
- * Moves a bed and every bed touching it. Never remove-then-place: a crop is tied to its bed's `tile_order`, and a
- * reinsert would hand out a new one and strand it.
- */
-export async function moveStackAcresSoilTileGroup(
-  token: string,
-  input: { tx: number; ty: number; toTx: number; toTy: number },
-  now = new Date(),
-): Promise<StackAcresView> {
-  const profile = await ensureProfile(token);
-  const tx = Math.trunc(input.tx);
-  const ty = Math.trunc(input.ty);
-  const toTx = Math.trunc(input.toTx);
-  const toTy = Math.trunc(input.toTy);
-
-  const [purchased, sprinklers, obstacleStates, fencePieces, greenhouse, buildings] = await Promise.all([
-    listStackAcresSoilTiles(profile.id),
-    listStackAcresSprinklers(profile.id),
-    listStackAcresLandObstacleStates(profile.id),
-    listStackAcresFences(profile.id),
-    readStackAcresGreenhouse(profile.id),
-    listEmpireBuildings(profile.id),
-  ]);
-  const soil = soilMapFor(purchased);
-  const sprinklerSquares = new Set(sprinklers.map((sprinkler) => `${sprinkler.tx},${sprinkler.ty}`));
-  const plan = planSoilGroupRelocation(
-    soil, tx, ty, toTx, toTy,
-    (x, y) => isHoeableSoilTile(x, y) && !sprinklerSquares.has(`${x},${y}`),
-  );
-
-  if (plan.kind === "empty") {
-    throw new StackAcresRequestError("There is no bed there to move.", 400);
-  }
-  if (plan.kind === "no-op") {
-    throw new StackAcresRequestError("Pick a different spot to move it to.", 400);
-  }
-  if (plan.kind === "out-of-bounds") {
-    throw new StackAcresRequestError("A bed can only be moved within the Crop Fields.", 400);
-  }
-  if (plan.kind === "blocked") {
-    throw await refusal(profile.id, now, "There is already a bed there.");
-  }
-  const cleared = clearedObstacleIds(obstacleStates);
-  const holding = new Set(plan.moves.map((move) => soilTileKey(move.from.tx, move.from.ty)));
-  if (plan.moves.some(({ to }) => !holding.has(soilTileKey(to.tx, to.ty)) && overgrownSoilTile(to.tx, to.ty, cleared))) {
-    throw await refusal(profile.id, now, OVERGROWN_SQUARE);
-  }
-
-  await requireOwnedGround(
-    profile.id,
-    plan.moves.filter(({ to }) => !holding.has(soilTileKey(to.tx, to.ty))).map(({ to }) => soilToMapTile(to.tx, to.ty)),
-    now,
-  );
-
-  const fenced = new Set(fencePieces.map((piece) => fenceKey(piece.tx, piece.ty)));
-  if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return fenced.has(fenceKey(mx, my)); })) {
-    throw await refusal(profile.id, now, FENCE_IN_THE_WAY);
-  }
-
-  if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return greenhouseCovers(greenhouse, mx, my); })) {
-    throw await refusal(profile.id, now, GREENHOUSE_IN_THE_WAY);
-  }
-
-  const built = builtSquares(buildings);
-  if (plan.moves.some(({ to }) => { const { mx, my } = soilToMapTile(to.tx, to.ty); return built.has(`${mx},${my}`); })) {
-    throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
-  }
-
-  // Settle crops against their old watering coverage before applying the new coverage to growth.
-  const wateredSquares = sprinklerWateredSquares(sprinklers);
-  const changesIrrigation = plan.moves.some(({ from, to }) =>
-    wateredSquares.has(soilTileKey(from.tx, from.ty)) !== wateredSquares.has(soilTileKey(to.tx, to.ty)),
-  );
-  const wasWatering = changesIrrigation
-    ? irrigatedUnitIdsOf(await listStackAcresUnits(profile.id), sprinklers, soil)
-    : null;
-  const outcome = await moveSoilTileGroupRow(profile.id, plan.moves);
-  if (outcome.kind === "stale") {
-    throw await refusal(profile.id, now, "That layout just changed. Try again.");
-  }
-  if (outcome.kind === "blocked") {
-    throw await refusal(profile.id, now, "There is already a bed there.");
-  }
-
-  if (wasWatering) await recomputeIrrigation(profile.id, now, wasWatering);
-  return view(profile, now);
 }
 
 export async function buyStackAcresSeed(

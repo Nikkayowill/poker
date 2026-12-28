@@ -69,7 +69,7 @@ const memory = z.object({
 });
 export type CatchMemory = z.infer<typeof memory>;
 
-export const DERBIES = [
+const DERBIES = [
   { name: "Mixed bag", tip: "+150 per different species" },
   { name: "Sharp eye", tip: "+200 for each feeding spot hit" },
   { name: "Clean sweep", tip: "+200 for each fight at 90% accuracy" },

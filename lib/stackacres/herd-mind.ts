@@ -26,12 +26,12 @@
 
 import type { StackAcresLivestock } from "./catalogue";
 
-export interface HerdPoint {
+interface HerdPoint {
   x: number;
   y: number;
 }
 
-export interface HerdBox {
+interface HerdBox {
   x: number;
   y: number;
   w: number;
@@ -94,7 +94,7 @@ export const HERD_KINDS: Readonly<Record<StackAcresLivestock, HerdKindProfile>> 
 /* The animal                                                          */
 /* ------------------------------------------------------------------ */
 
-export type HerdAct = "stand" | "graze" | "amble" | "rest" | "sleep" | "beg" | "greet" | "drive";
+type HerdAct = "stand" | "graze" | "amble" | "rest" | "sleep" | "beg" | "greet" | "drive";
 
 /** What an animal's bubble says. The scene owns the pictures. */
 export type HerdCue = "hungry" | "ready" | "love" | "asleep" | "startled" | "settled";

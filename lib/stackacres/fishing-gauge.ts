@@ -54,7 +54,7 @@ const BAR_SINK = 1;
  * - sink: keeps to the bottom. float: keeps to the top.
  * - runner: from one end of the water to the other and back.
  */
-export type FishStyle = "steady" | "dart" | "sink" | "float" | "runner";
+type FishStyle = "steady" | "dart" | "sink" | "float" | "runner";
 
 export interface FishGaugeProfile {
   /** Capture bar length as a fraction of the track. */

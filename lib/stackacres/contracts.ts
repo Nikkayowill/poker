@@ -51,7 +51,7 @@ export const CONTRACT_RUNGS: readonly ContractDef[] = SUPPLY_LADDERS.flatMap(([i
   })),
 );
 
-export function rungsForItem(item: MachineItemId): readonly ContractDef[] {
+function rungsForItem(item: MachineItemId): readonly ContractDef[] {
   return CONTRACT_RUNGS.filter((rung) => rung.item === item);
 }
 

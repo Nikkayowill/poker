@@ -151,7 +151,6 @@ import {
   placeStackAcresGroceryItem,
   storeStackAcresGroceryItem,
   removeStackAcresSoilTile,
-  moveStackAcresSoilTileGroup,
   buyStackAcresSeed,
   giveStackAcresGift,
   collectStackAcresVat,
@@ -386,12 +385,6 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("grocery-buy"), kind: z.string().max(32), ...roomTile }),
   z.object({ action: z.literal("grocery-place"), id: z.string().min(1).max(48), ...roomTile }),
   z.object({ action: z.literal("grocery-store"), id: z.string().min(1).max(48) }),
-  z.object({
-    action: z.literal("move-soil-tile-group"),
-    ...soilTile,
-    toTx: z.number().int().min(-512).max(512),
-    toTy: z.number().int().min(-512).max(512),
-  }),
   z.object({
     action: z.literal("buy-seed"),
     crop: z.enum(STACKACRES_CROPS),
@@ -652,12 +645,6 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeStackAcresGroceryItem(token, { id: action.id, tx: action.tx, ty: action.ty }, now);
     case "grocery-store":
       return storeStackAcresGroceryItem(token, { id: action.id }, now);
-    case "move-soil-tile-group":
-      return moveStackAcresSoilTileGroup(
-        token,
-        { tx: action.tx, ty: action.ty, toTx: action.toTx, toTy: action.toTy },
-        now,
-      );
     case "buy-seed":
       return buyStackAcresSeed(token, { crop: action.crop, quantity: action.quantity }, now);
     case "give-gift":

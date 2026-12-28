@@ -111,7 +111,7 @@ export interface CastOut {
  * `species` is the fish the server says is on the line (`/api/stackacres/bite`), so the one
  * the player fights is the one `catch-fish` hands over.
  */
-export interface FishingGaugeRequest {
+interface FishingGaugeRequest {
   readonly legend?: boolean;
   readonly precision?: boolean;
   readonly heirloom?: boolean;

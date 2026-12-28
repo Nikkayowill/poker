@@ -1929,7 +1929,6 @@ describe("the currency wall", () => {
       "market-pay-loan",
       "mine-stone",
       "move-dog",
-      "move-soil-tile-group",
       // Moves no Gold either way: a name is only words.
       "name-animal",
       // SPENDS Gold: two animals paired to have young, refunded if it can't be written.

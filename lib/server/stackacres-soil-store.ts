@@ -2,7 +2,6 @@ import "server-only";
 
 import {
   soilTileKey,
-  type SoilGroupMove,
   type SoilTile,
   type SoilTileOrigin,
 } from "@/lib/stackacres/soil";
@@ -184,59 +183,4 @@ export async function setStackAcresSoilTileEnriched(
     .select("tile_order");
   if (error) throw new Error(`Could not update that bed: ${error.message}`);
   return (data ?? []).length > 0;
-}
-
-type MoveSoilGroupOutcome =
-  | { kind: "moved"; tiles: StoredSoilTile[] }
-  /** The plan was built against a layout that has since changed. */
-  | { kind: "stale" }
-  /** A `to` tile is already held by a bed outside the moving group. */
-  | { kind: "blocked" };
-
-/**
- * Updates positions in place: deleting and reinserting would change `order`, and crops point at their bed by it.
- * The RPC checks the plan again against the current rows.
- */
-export async function moveStackAcresSoilTiles(
-  profileId: string,
-  moves: readonly SoilGroupMove[],
-): Promise<MoveSoilGroupOutcome> {
-  if (moves.length === 0) return { kind: "moved", tiles: [] };
-  const supabase = adminClient();
-  if (!supabase) {
-    const layout = memoryLayout(profileId);
-    for (const move of moves) {
-      if (!layout.has(soilTileKey(move.from.tx, move.from.ty))) return { kind: "stale" };
-    }
-    const movingFrom = new Set(moves.map((move) => soilTileKey(move.from.tx, move.from.ty)));
-    for (const move of moves) {
-      const toKey = soilTileKey(move.to.tx, move.to.ty);
-      if (!movingFrom.has(toKey) && layout.has(toKey)) return { kind: "blocked" };
-    }
-    const relocated = moves.map((move) => ({
-      ...layout.get(soilTileKey(move.from.tx, move.from.ty))!,
-      tx: move.to.tx,
-      ty: move.to.ty,
-    }));
-    for (const move of moves) layout.delete(soilTileKey(move.from.tx, move.from.ty));
-    for (const tile of relocated) layout.set(soilTileKey(tile.tx, tile.ty), tile);
-    return { kind: "moved", tiles: relocated.map((tile) => ({ ...tile })) };
-  }
-
-  const { data, error } = await supabase.rpc("move_homestead_soil_tile_group", {
-    p_profile_id: profileId,
-    p_moves: moves.map((move) => ({
-      from_tx: move.from.tx,
-      from_ty: move.from.ty,
-      to_tx: move.to.tx,
-      to_ty: move.to.ty,
-    })),
-  });
-  if (error) {
-    // ST004: blocked. ST005: stale.
-    if (error.code === "ST004") return { kind: "blocked" };
-    if (error.code === "ST005") return { kind: "stale" };
-    throw new Error(`Could not move that bed: ${error.message}`);
-  }
-  return { kind: "moved", tiles: ((data ?? []) as SoilTileDbRow[]).map(fromRow) };
 }

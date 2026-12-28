@@ -7,7 +7,7 @@ export const POUR_MS = 3_600;
 export const BAKE_MS = 9_000;
 export const BAKERY_LOCK_MS = 30_000;
 export const SHADES = ["Light", "Golden", "Toasty"] as const;
-export const POURS = [50, 65, 80] as const;
+const POURS = [50, 65, 80] as const;
 const SWEET = { mixes: ["Honey", "Berry", "Cocoa"], finishes: ["Cream", "Cherry", "Chips"] } as const;
 const SAVOURY = { mixes: ["Cheddar", "Herbs", "Pepper"], finishes: ["Butter", "Thyme", "Tomato"] } as const;
 export type Flavour = (typeof SWEET | typeof SAVOURY)["mixes" | "finishes"][number];
@@ -68,9 +68,9 @@ export function bakeryOrder(seed: number, ticket: { id: string; guest: string; d
 export type BakeryOrder = ReturnType<typeof bakeryOrder>;
 
 export const pourTime = (order: BakeryOrder) => order.pour / 100 * POUR_MS;
-export const POUR_WINDOW = 180;
-export const TURN_WINDOW = 460;
-export const PULL_WINDOW = 360;
+const POUR_WINDOW = 180;
+const TURN_WINDOW = 460;
+const PULL_WINDOW = 360;
 export const MARK_RADIUS = 13;
 
 function accuracy(error: number, tolerance: number) {

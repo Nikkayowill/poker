@@ -16,10 +16,6 @@ declare global {
 const memoryLogs = globalThis.__riverRoomStackAcresFishLog ?? new Map<string, FishLog>();
 globalThis.__riverRoomStackAcresFishLog = memoryLogs;
 
-export function __resetStackAcresFishLogForTest(): void {
-  memoryLogs.clear();
-}
-
 export async function readStackAcresFishLog(profileId: string): Promise<FishLog> {
   const supabase = adminClient();
   if (!supabase) return memoryLogs.get(profileId) ?? EMPTY_FISH_LOG;

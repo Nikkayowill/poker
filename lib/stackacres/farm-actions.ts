@@ -165,7 +165,6 @@ export type Action =
   | { action: "grocery-buy"; kind: GroceryItemKind; tx: number; ty: number }
   | { action: "grocery-place"; id: string; tx: number; ty: number }
   | { action: "grocery-store"; id: string }
-  | { action: "move-soil-tile-group"; tx: number; ty: number; toTx: number; toTy: number }
   | { action: "buy-seed"; crop: StackAcresCrop; quantity: number }
   | { action: "sleep" }
   | { action: "begin-day" }

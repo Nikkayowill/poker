@@ -35,14 +35,11 @@ import type { StackAcresUpkeepState } from "./upkeep";
 import { forageEnergyGain, type ForageNodeSnapshot } from "./forage";
 import {
   createSoilMap,
-  moveSoilTileGroup,
   nextFreeSoilSlot,
-  planSoilGroupRelocation,
   plantSoilTile,
   soilSlotForTile,
   soilSlotOnTile,
   soilSlotTile,
-  soilTileKey,
   type SoilTile,
 } from "./soil";
 import { enrichesSoil, isSoilTileEnriched } from "./soil-enrich";
@@ -654,27 +651,6 @@ export function predictStackAcresAction(
       );
       if (!occupant) return { soilTiles };
       return { soilTiles, units: withoutStackAcresUnit(ctx.units, occupant.id) };
-    }
-    case "move-soil-tile-group": {
-      // Same pure planner the server runs (stackacres-service.ts's `moveStackAcresSoilTileGroup`) against this
-      // same layout, so the guess and the real answer only disagree when this read is stale.
-      const soil = createSoilMap(ctx.soilTiles);
-      const plan = planSoilGroupRelocation(
-        soil,
-        body.tx,
-        body.ty,
-        body.toTx,
-        body.toTy,
-        isHoeableSoilTile,
-      );
-      if (plan.kind !== "ok") return null;
-      const cleared = clearedLandIds(ctx.landObstacles);
-      const holding = new Set(plan.moves.map((move) => soilTileKey(move.from.tx, move.from.ty)));
-      if (plan.moves.some(({ to }) => !holding.has(soilTileKey(to.tx, to.ty)) && overgrownSoilTile(to.tx, to.ty, cleared))) {
-        return null;
-      }
-      if (!moveSoilTileGroup(soil, plan.moves)) return null;
-      return { soilTiles: [...soil.values()] };
     }
     case "place-machine": {
       if (ctx.machines.some((machine) => machine.kind === body.kind)) return null;

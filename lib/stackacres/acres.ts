@@ -23,8 +23,6 @@ export const ACRES: readonly Acre[] = [
   acre("S08", 43, 41, 6, 6),
 ];
 
-export const LOOSE_WILD_TILES: readonly { readonly tx: number; readonly ty: number }[] = [];
-
 export type AcreId = string;
 
 const BY_ID = new Map<string, Acre>(ACRES.map((entry) => [entry.id, entry]));

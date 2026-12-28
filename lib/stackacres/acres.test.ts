@@ -3,7 +3,6 @@ import {
   ACRES,
   ACRE_NOT_YOURS,
   ACRE_UPKEEP_GOLD,
-  LOOSE_WILD_TILES,
   acreAtMapTile,
   acreGate,
   acreGateMessage,
@@ -41,14 +40,8 @@ describe("the acre list", () => {
     }
   });
 
-  it("covers every wild tile except the loose ones", () => {
-    const loose = new Set(LOOSE_WILD_TILES.map((tile) => `${tile.tx},${tile.ty}`));
-    const uncovered = wildTiles().filter((tile) => !acreAtMapTile(tile.tx, tile.ty) && !loose.has(`${tile.tx},${tile.ty}`));
-    expect(uncovered).toEqual([]);
-    for (const tile of LOOSE_WILD_TILES) {
-      expect(isWildMapTile(tile.tx, tile.ty)).toBe(true);
-      expect(acreAtMapTile(tile.tx, tile.ty)).toBeNull();
-    }
+  it("covers every wild tile, so none is left as treeline inside the ring", () => {
+    expect(wildTiles().filter((tile) => !acreAtMapTile(tile.tx, tile.ty))).toEqual([]);
   });
 });
 

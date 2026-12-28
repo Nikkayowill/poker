@@ -46,7 +46,7 @@ export const FISH_TURN_MS = 500;
 export const FISH_AT_CHEST: Point = { x: 0, y: -8 };
 
 /** Where he holds it once he has straightened, above his feet: out in front of his chest, under his chin. */
-export const FISH_HELD: Point = { x: 0, y: -10 };
+const FISH_HELD: Point = { x: 0, y: -10 };
 
 const HOLD_FRAME_MS = [140, 90, 90, 600] as const;
 

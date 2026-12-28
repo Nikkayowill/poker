@@ -46,7 +46,7 @@ import { SPRITES } from "@/lib/stackacres/hunt-sprites";
  * drag the pins, let go to loose.
  */
 
-export const HUNT_AIM_KEY = "stackacres-hunt-aim";
+const HUNT_AIM_KEY = "stackacres-hunt-aim";
 
 export type AimCue = "second" | "over";
 

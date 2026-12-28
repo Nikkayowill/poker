@@ -58,8 +58,8 @@ async function requireGrocery(profileId: string, now: Date): Promise<GroceryStat
 const groceryRatesOf = (state: Pick<GroceryState, "staff" | "layout">) => groceryRates(state.staff, layoutCapacity(state.layout));
 
 /**
- * Reads, changes and writes the store under a version guard, a few times. The till is settled first, so what it
- * earned at the old rate is banked.
+ * Reads, changes and writes the Market under a version guard, a few times. The till is settled first, so what it
+ * earned at the old rate is banked. A refusal carries a round snapshot.
  */
 async function changeGrocery(
   profileId: string,
@@ -67,33 +67,23 @@ async function changeGrocery(
   change: (state: GroceryState) => Partial<Omit<GroceryState, "version">>,
   write: typeof writeGrocery = writeGrocery,
 ): Promise<GroceryState> {
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const state = await requireGrocery(profileId, now);
-    const effective = settleGrocery(state, profileId, now, state.supply ? await readStackAcresClockOffset(profileId) : 0);
-    const changed = change(effective);
-    const next = {
-      staff: changed.staff ?? effective.staff,
-      layout: changed.layout ?? effective.layout,
-      stock: changed.stock ?? effective.stock,
-      supply: changed.supply ?? effective.supply,
-      till: changed.till ?? effective.till,
-      collected: changed.collected ?? state.collected,
-      loanOwed: changed.loanOwed ?? effective.loanOwed,
-    };
-    if (await write(profileId, state.version, next)) return { ...next, version: state.version + 1 };
-  }
-  throw await refusal(profileId, now, "Something else changed in the store. Try again.");
-}
-
-/** `changeGrocery`, with a round snapshot on any refusal `change` throws. */
-async function changeGroceryChecked(
-  profileId: string,
-  now: Date,
-  change: (state: GroceryState) => Partial<Omit<GroceryState, "version">>,
-  write: typeof writeGrocery = writeGrocery,
-): Promise<GroceryState> {
   try {
-    return await changeGrocery(profileId, now, change, write);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const state = await requireGrocery(profileId, now);
+      const effective = settleGrocery(state, profileId, now, state.supply ? await readStackAcresClockOffset(profileId) : 0);
+      const changed = change(effective);
+      const next = {
+        staff: changed.staff ?? effective.staff,
+        layout: changed.layout ?? effective.layout,
+        stock: changed.stock ?? effective.stock,
+        supply: changed.supply ?? effective.supply,
+        till: changed.till ?? effective.till,
+        collected: changed.collected ?? state.collected,
+        loanOwed: changed.loanOwed ?? effective.loanOwed,
+      };
+      if (await write(profileId, state.version, next)) return { ...next, version: state.version + 1 };
+    }
+    throw new StackAcresRequestError("Something else changed in the store. Try again.", 409);
   } catch (error) {
     throw await withRound(profileId, now, error);
   }
@@ -158,7 +148,7 @@ export async function payStackAcresMarketLoan(token: string, input: { amount: nu
     gold: asked,
     reason: "stackacres_market_loan",
     short: `That takes ${asked.toLocaleString()} Gold.`,
-    change: () => changeGroceryChecked(profile.id, now, (current) => {
+    change: () => changeGrocery(profile.id, now, (current) => {
       applied = payoff(current.loanOwed, asked);
       left = current.loanOwed - applied;
       return { loanOwed: left };
@@ -194,7 +184,7 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
     gold: fee,
     reason: "stackacres_grocery_hire",
     short: `Hiring ${name} costs ${fee.toLocaleString()} Gold.`,
-    change: () => changeGroceryChecked(profile.id, now, (current) => {
+    change: () => changeGrocery(profile.id, now, (current) => {
       if (current.staff.includes(person.name)) throw new StackAcresRequestError(`${name} already works here.`, 409);
       const full = noPostFor(person, current);
       if (full) throw new StackAcresRequestError(full, 409);
@@ -207,7 +197,7 @@ export async function hireStackAcresGroceryWorker(token: string, input: { name: 
 
 export async function fireStackAcresGroceryWorker(token: string, input: { name: string }, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  await changeGroceryChecked(profile.id, now, (current) => {
+  await changeGrocery(profile.id, now, (current) => {
     if (!current.staff.includes(input.name)) throw new StackAcresRequestError("They don't work here.", 404);
     return { staff: current.staff.filter((name) => name !== input.name) };
   });
@@ -224,7 +214,7 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
   let pay = 0;
   let toLoan = 0;
   const till = tillPayout<GroceryState>(now, "stackacres_grocery_till", "grocery", () => pay);
-  await changeGroceryChecked(profile.id, now, (current) => {
+  await changeGrocery(profile.id, now, (current) => {
     const settled = settleTill(current.till, current.stock, groceryRatesOf(current), now);
     const reading = readTill(settled.till, groceryRatesOf(current), now);
     if (reading.pay <= 0 && !reading.full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
@@ -246,7 +236,7 @@ export async function collectStackAcresGroceryTill(token: string, now = new Date
 export async function orderStackAcresGrocery(token: string, input: OrderIntent, now = new Date()) {
   const profile = await ensureProfile(token);
   const day = await farmGrowDay(profile.id, now);
-  await changeGroceryChecked(profile.id, now, state => {
+  await changeGrocery(profile.id, now, state => {
     if (input.version !== state.version || input.day !== day) {
       throw new StackAcresRequestError("The offer changed. Check today’s prices.", 409);
     }
@@ -286,7 +276,7 @@ export async function depositStackAcresGroceryStock(
     return market && { version: market.version, shelf: market.stock };
   });
   try {
-    await changeGroceryChecked(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
+    await changeGrocery(profile.id, now, (state) => ({ stock: fill(state.version, state.stock) }));
   } catch (error) {
     await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity: input.quantity }]));
   }
@@ -316,7 +306,7 @@ export async function buyStackAcresGroceryItem(
     gold: def.gold,
     reason: "stackacres_grocery_item",
     short: `A ${def.label.toLowerCase()} costs ${def.gold.toLocaleString()} Gold.`,
-    change: () => changeGroceryChecked(profile.id, now, (current) => {
+    change: () => changeGrocery(profile.id, now, (current) => {
       const layout = withItem(current.layout, item);
       const refused = arrangeRefusal(layout);
       if (refused) throw refused;
@@ -333,7 +323,7 @@ export async function placeStackAcresGroceryItem(
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  await changeGroceryChecked(profile.id, now, (current) => {
+  await changeGrocery(profile.id, now, (current) => {
     const item = current.layout.find((i) => i.id === input.id);
     if (!item) throw new StackAcresRequestError("That isn't in your store.", 404);
     const layout = withItem(current.layout, { ...item, tx: Math.trunc(input.tx), ty: Math.trunc(input.ty) });
@@ -346,7 +336,7 @@ export async function placeStackAcresGroceryItem(
 
 export async function storeStackAcresGroceryItem(token: string, input: { id: string }, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  await changeGroceryChecked(profile.id, now, (current) => {
+  await changeGrocery(profile.id, now, (current) => {
     const item = current.layout.find((i) => i.id === input.id);
     if (!item) throw new StackAcresRequestError("That isn't in your store.", 404);
     const layout = withItem(current.layout, { ...item, tx: null, ty: null });

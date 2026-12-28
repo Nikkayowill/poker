@@ -94,11 +94,10 @@
   z-index: 5;
   /* Leave the centered 416px dining room clear on landscape phones. */
   max-width: clamp(140px, 50vw - 226px, 420px);
-  padding: 6px 10px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  padding: 0 2px;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  image-rendering: pixelated;
   color: var(--sa-ink);
   font-family: var(--sa-font);
   font-size: 13px;

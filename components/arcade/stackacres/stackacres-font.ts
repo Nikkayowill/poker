@@ -22,5 +22,9 @@ export const stackAcresPixel = localFont({
   style: "normal",
   display: "swap",
   variable: "--font-sa-pixel",
-  fallback: ["ui-monospace", "monospace"],
+  // Letters only. This font's 2 and 5 pass for an 8, so numbers and signs come from the next font in
+  // --sa-font-pixel. No fallback here, or it would catch them first.
+  declarations: [{ prop: "unicode-range", value: "U+0041-005A, U+0061-007A, U+00C0-024F" }],
+  adjustFontFallback: false,
+  fallback: [],
 });

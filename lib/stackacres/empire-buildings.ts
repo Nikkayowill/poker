@@ -178,15 +178,40 @@ type PlacementMap = {
   height: number;
   tile: number;
   blocked: Set<string>;
+  /** Squares under the picture of a shed, windmill or cart, which stands taller than the squares it blocks. */
+  covered: Set<string>;
   keepClear: Set<string>;
   spawn: Tile;
 };
 
+interface MapProp {
+  readonly x: number;
+  readonly y: number;
+  readonly ax: number;
+  readonly ay: number;
+  readonly w: number;
+  readonly h: number;
+  readonly blocks: readonly number[][];
+  /** Trees and bushes sway. They may stand in front of a building. */
+  readonly sway?: unknown;
+}
+
 const PLACEMENT_MAPS = (() => {
-  const map = (area: { width: number; height: number; tile: number; blocked: readonly number[][]; props: readonly { blocks: readonly number[][] }[]; exits: readonly { x: number; y: number; w: number; h: number }[]; spawn: { x: number; y: number } }): PlacementMap => {
+  const map = (area: { width: number; height: number; tile: number; blocked: readonly number[][]; props: readonly MapProp[]; exits: readonly { x: number; y: number; w: number; h: number }[]; spawn: { x: number; y: number } }): PlacementMap => {
     const blocked = new Set<string>();
     for (const [tx, ty] of area.blocked) blocked.add(key(tx, ty));
     for (const prop of area.props) for (const [tx, ty] of prop.blocks) blocked.add(key(tx, ty));
+    const covered = new Set<string>();
+    for (const prop of area.props) {
+      if (prop.sway || prop.blocks.length === 0) continue;
+      const left = prop.x - prop.ax;
+      const top = prop.y - prop.ay;
+      // A square counts once the picture passes its middle.
+      const first = (at: number) => Math.ceil(at / area.tile - 0.5);
+      for (let ty = first(top); ty < first(top + prop.h); ty++) {
+        for (let tx = first(left); tx < first(left + prop.w); tx++) covered.add(key(tx, ty));
+      }
+    }
     const keepClear = new Set<string>();
     if (area === empireArea) {
       for (const tree of FAR_FIELD_TIMBER) blocked.add(key(tree.tx, tree.ty));
@@ -203,7 +228,7 @@ const PLACEMENT_MAPS = (() => {
     for (const exit of area.exits) around(exit.x, exit.y, exit.x + exit.w, exit.y + exit.h);
     around(area.spawn.x - tile / 2, area.spawn.y - tile / 2, area.spawn.x + tile / 2, area.spawn.y + tile / 2);
     const spawn: Tile = { tx: Math.floor(area.spawn.x / tile), ty: Math.floor(area.spawn.y / tile) };
-    return { width: area.width, height: area.height, tile, blocked, keepClear, spawn };
+    return { width: area.width, height: area.height, tile, blocked, covered, keepClear, spawn };
   };
   return { homestead: map(homesteadArea), empire: map(empireArea) };
 })();
@@ -256,7 +281,7 @@ export function placementProblemForArea(
   beds: ReadonlySet<string> = new Set(),
   offLimits: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
-  const { width, height, blocked, keepClear, spawn } = mapForArea(area);
+  const { width, height, blocked, covered, keepClear, spawn } = mapForArea(area);
   const def = EMPIRE_BUILDINGS[kind];
   if (!def.areas.includes(area)) return "blocked";
   const others = placed.filter((building) => (building.area ?? "empire") === area && building.id !== movingId);
@@ -270,10 +295,11 @@ export function placementProblemForArea(
   if (tiles.some((t) => keepClear.has(key(t.tx, t.ty)))) return "bridge";
   if (tiles.some((t) => blocked.has(key(t.tx, t.ty)))) return "blocked";
   if (area === "homestead" && tiles.some((t) => !isHomesteadGrass(t.tx, t.ty))) return "grass";
+  if (tiles.some((t) => covered.has(key(t.tx, t.ty)))) return "blocked";
   if (tiles.some((t) => offLimits.has(key(t.tx, t.ty)))) return "unowned";
   if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
-  if (door && (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty)))) return "door";
+  if (door && (blocked.has(key(door.tx, door.ty)) || covered.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty)))) return "door";
 
   for (const t of tiles) taken.add(key(t.tx, t.ty));
   const reached = new Set<string>([key(spawn.tx, spawn.ty)]);

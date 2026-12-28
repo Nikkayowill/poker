@@ -1,16 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { claimSeat, createGame, seatingRefusal, toSnapshot } from "@/lib/game/engine";
+import { seatingRefusal, toSnapshot } from "@/lib/game/engine";
 import { CHEAPEST_TIER, STAKES_TIERS, type StakesTier } from "@/lib/game/tiers";
-import {
-  createStoredGame,
-  findOpenPublicGame,
-  getStoredGame,
-  persistenceMode,
-  persistSeatClaim,
-} from "@/lib/server/game-store";
-import { creditGold, spendGold } from "@/lib/server/profile-store";
+import { findOpenPublicGame, getStoredGame, persistenceMode } from "@/lib/server/game-store";
+import { openTable, takeSeat } from "@/lib/server/paid-seat";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { withRequestSessionCookie } from "@/lib/server/session";
 import { resolvePlayerForTableEntry } from "@/lib/server/table-entry";
@@ -66,36 +60,21 @@ export async function POST(request: NextRequest) {
         skip.add(openGameId);
         continue;
       }
-      profile = await spendGold(token, buyIn);
       try {
-        const beforeVersion = loaded.version;
-        const { state, seatIndex } = claimSeat(loaded, token, profile, buyIn);
-        if (state.version !== beforeVersion) {
-          await persistSeatClaim(state, state.seats[seatIndex].id);
-        }
-        joined = state;
+        ({ state: joined, profile } = await takeSeat(loaded, token, profile, buyIn, "games.quick_play_claim_refund_failed"));
       } catch {
-        profile = await creditGold(token, buyIn).catch((error) => {
-          console.error("games.quick_play_claim_refund_failed", { profileId: profile.id, buyIn, error });
-          return profile;
-        });
+        // Someone else took the seat first; the Gold is back, so try another table.
       }
     }
 
-    const game = joined ?? await (async () => {
-      profile = await spendGold(token, buyIn);
-      try {
-        const created = createGame(token, profile.displayName, profile, { isPrivate: false, tier, buyIn });
-        await createStoredGame(created);
-        return created;
-      } catch (createError) {
-        profile = await creditGold(token, buyIn).catch((error) => {
-          console.error("games.quick_play_create_refund_failed", { profileId: profile.id, buyIn, error });
-          return profile;
-        });
-        throw createError;
-      }
-    })();
+    let game = joined;
+    if (!game) {
+      ({ state: game, profile } = await openTable(
+        token,
+        { isPrivate: false, tier, buyIn },
+        "games.quick_play_create_refund_failed",
+      ));
+    }
 
     const response = NextResponse.json({
       game: toSnapshot(game, token),

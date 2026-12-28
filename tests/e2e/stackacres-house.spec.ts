@@ -61,7 +61,7 @@ test("Ray never opens the kitchen, and the counter inside the house does", async
   await expect(page.getByRole("dialog", { name: /^(Chop|Fold): / })).toBeVisible();
   await expect(page.getByRole("dialog", { name: /^Cook: / })).toBeVisible();
   await expect(page.getByRole("dialog", { name: /^Plate: / })).toBeVisible({ timeout: 15_000 });
-  await expect(house).toContainText("Practice complete");
+  await expect(house).toContainText("Practice over");
   await house.getByRole("button", { name: "Close" }).click();
   await expect(house).toBeHidden();
 });

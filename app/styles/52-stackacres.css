@@ -2850,6 +2850,9 @@
 /* The sheet answers its own actions. The page's banner sits behind the
    scrim, so a refusal raised in here has nowhere else to land. */
 .sa-contracts-note {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   margin: 12px 0 0;
   padding: 9px 12px;
   border: 2px solid var(--sa-paint-line-soft);
@@ -3523,7 +3526,8 @@
 .sa-kitchen-note {
   /* Stays in sight when the button that was pressed is far down the list. */
   position: sticky;
-  top: 0;
+  /* Over the panel's own top padding, or the list shows through above it. */
+  top: -10px;
   z-index: 2;
   margin: 0;
   padding: 8px 12px;
@@ -3562,6 +3566,7 @@
 }
 
 .sa-kitchen-card .sa-stock-terms { font-size: 12.5px; }
+.sa-kitchen-card .sa-contract-bar { flex: none; }
 
 .sa-kitchen-card .sa-cta {
   width: 100%;

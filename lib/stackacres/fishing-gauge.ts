@@ -29,6 +29,7 @@ import { fishRarity, rarityStars, type FishSpecies } from "./fishing";
 import type { FishingGear } from "./toolbelt";
 import { fishingBarBonus } from "./skills";
 import { clampFrameMs } from "./world";
+import { clamp } from "./maths";
 
 /** Length of the fish marker as a fraction of the track. Shared by every
  *  species: the fish is what the eye tracks, so it keeps one size
@@ -149,10 +150,6 @@ export interface FishingGaugeState {
   readonly progress: number;
   readonly elapsedMs: number;
   readonly overlapMs: number;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
 }
 
 function maxPos(span: number): number {

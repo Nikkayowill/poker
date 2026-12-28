@@ -378,6 +378,7 @@ import {
   type GuessField,
   type LayMode,
 } from "@/lib/stackacres/pending-guesses";
+import { BuyQuantityControls, STORE_TABS, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
 
 function settleable(): { promise: Promise<void>; settle: () => void } {
   let settle = () => {};
@@ -521,90 +522,6 @@ interface StackAcresResponse {
   };
   farmBoard?: FarmBoardView;
   supplyBus?: StackAcresSupplyBusView | null;
-}
-
-function StoreShelf({ icon, children }: { icon: PainterName; children: ReactNode }) {
-  return (
-    <p className="sa-group-label sa-shelf">
-      <span className="sa-shelf-badge" aria-hidden="true">
-        <StackAcresIcon name={icon} size={22} />
-      </span>
-      {children}
-    </p>
-  );
-}
-
-type StoreTab = "livestock" | "feed" | "equipment" | "hunting";
-
-const STORE_TABS: { id: StoreTab; label: string; icon: PainterName }[] = [
-  { id: "livestock", label: "Livestock", icon: "ico-egg" },
-  { id: "feed", label: "Feed", icon: "ico-feed" },
-  { id: "equipment", label: "Tools", icon: "ico-scythe" },
-  { id: "hunting", label: "Hunting", icon: "ico-rifle" },
-];
-
-function StoreCost({ amount }: { amount: number }) {
-  return (
-    <span className="sa-store-cost">
-      <StackAcresPixelIcon name="coin" />
-      {amount.toLocaleString()}
-    </span>
-  );
-}
-
-function BuyQuantityControls({
-  unitPrice,
-  maxQuantity,
-  gold,
-  pending,
-  noun,
-  onBuy,
-}: {
-  noun: string;
-  unitPrice: number;
-  maxQuantity: number;
-  gold: number;
-  pending: boolean;
-  onBuy: (quantity: number) => void;
-}) {
-  const [quantity, setQuantity] = useState(1);
-  const clamped = Math.min(Math.max(1, quantity), maxQuantity);
-  const cost = unitPrice * clamped;
-  return (
-    <div className="sa-buy-qty-row">
-      <div className="sa-qty-stepper" role="group" aria-label="Quantity">
-        <button
-          type="button"
-          className="sa-qty-btn"
-          disabled={pending || clamped <= 1}
-          aria-label="Decrease quantity"
-          onClick={() => setQuantity((q) => Math.max(1, Math.min(maxQuantity, q) - 1))}
-        >
-          −
-        </button>
-        <span className="sa-qty-value" aria-live="polite">{clamped}</span>
-        <button
-          type="button"
-          className="sa-qty-btn"
-          disabled={pending || clamped >= maxQuantity}
-          aria-label="Increase quantity"
-          onClick={() => setQuantity((q) => Math.min(maxQuantity, Math.max(1, q) + 1))}
-        >
-          +
-        </button>
-      </div>
-      <button
-        type="button"
-        className="sa-cta"
-        disabled={pending || gold < cost}
-        aria-label={`Buy ${clamped}, ${cost.toLocaleString()} Gold`}
-        onClick={() => onBuy(clamped)}
-      >
-        <span>Buy {clamped} {noun}{clamped === 1 ? "" : "s"}</span>
-        <StoreCost amount={cost} />
-      </button>
-    </div>
-  );
 }
 
 function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {

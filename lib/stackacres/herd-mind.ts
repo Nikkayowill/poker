@@ -25,6 +25,7 @@
  */
 
 import type { StackAcresLivestock } from "./catalogue";
+import { clamp } from "./maths";
 
 interface HerdPoint {
   x: number;
@@ -220,10 +221,6 @@ const GREET_TRUST = 3;
 
 function isNight(hour: number): boolean {
   return hour >= 21 || hour < 5.5;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
 }
 
 function face(a: HerdAnimal, dx: number, dy: number): void {

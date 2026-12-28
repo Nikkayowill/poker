@@ -5,13 +5,13 @@
 
 import { BAKED_DISHES, type DishId } from "./restaurant-menu";
 import { mulberry32 } from "@/lib/seeded-random";
+import { clamp01 } from "./maths";
 
 export type CookStep = "prep" | "cook" | "plate";
 export const COOK_STEPS: readonly CookStep[] = ["prep", "cook", "plate"];
 
 export const MAX_PRESSES = 64;
 
-const clamp01 = (n: number) => Math.max(0, Math.min(1, n));
 
 export const CHOP = { lengthMs: 4_000, beats: 6, windowMs: 260, perfectMs: 60 } as const;
 

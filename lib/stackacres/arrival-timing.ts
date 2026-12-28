@@ -1,5 +1,7 @@
 /** Zero-based contact frames in the 24 fps cut. Each frame is 2,000 samples at 48 kHz.
  * Recut the matching impacts in arrival.mp3 whenever these cues change. */
+import { smoothstep } from "./maths";
+
 export const ARRIVAL_FPS = 24;
 /** The theme's 169-frame phrase plays twice more under Ray's talk. Everything after it is timed from here. */
 export const TALK_SECONDS = (2 * 169) / ARRIVAL_FPS;
@@ -54,7 +56,7 @@ export function arrivalCamera(t: number) {
   let last = { ...START };
   for (const [from, to, nextX, nextY, nextZoom] of MOVES) {
     const u = Math.max(0, Math.min(1, (t - from) / (to - from)));
-    const eased = u * u * (3 - 2 * u);
+    const eased = smoothstep(u);
     x += (nextX - last.x) * eased;
     y += (nextY - last.y) * eased;
     zoom += Math.log(nextZoom / last.zoom) * eased;

@@ -29,6 +29,7 @@ import {
 } from "@/lib/stackacres/hunt-shot";
 import { MISS_WORDS, type Miss } from "@/lib/stackacres/hunt-words";
 import { SPRITES } from "@/lib/stackacres/hunt-sprites";
+import { smoothstep } from "@/lib/stackacres/maths";
 
 /*
  * The shot, through a scope (lib/stackacres/hunt-shot.ts).
@@ -820,7 +821,7 @@ export class HuntAimScene extends Phaser.Scene {
     const still = this.options.reducedMotion;
     const wind = windFor(this.options.seed);
     this.eye = still ? (this.scoped ? 1 : 0) : Math.max(0, Math.min(1, this.eye + (this.scoped ? dt : -dt) / SCOPE_MS));
-    const eye = this.eye * this.eye * (3 - 2 * this.eye);
+    const eye = smoothstep(this.eye);
     const settle = Math.exp(-dt / 110);
     this.kick = { x: this.kick.x * settle, y: this.kick.y * settle };
 
@@ -883,7 +884,7 @@ export class HuntAimScene extends Phaser.Scene {
     const { dpr, level, reducedMotion } = this.options;
     const drawn = this.drawId !== null;
     this.pull = reducedMotion ? (drawn ? 1 : 0) : Math.max(0, Math.min(1, this.pull + (drawn ? dt / DRAW_MS : -dt / 140)));
-    const up = this.pull * this.pull * (3 - 2 * this.pull);
+    const up = smoothstep(this.pull);
     this.held.setPosition(w - 8 * dpr - up * w * 0.09, h * 1.16 + breathe - up * h * 0.13);
 
     const g = this.pins;

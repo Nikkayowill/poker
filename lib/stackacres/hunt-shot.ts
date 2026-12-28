@@ -50,6 +50,7 @@ import { heartOf, kindFor, lungsOf, partAt, solid, within, type Organ, type Part
 import type { SpriteKind } from "./hunt-sprites";
 import type { Miss, ShotFoul } from "./hunt-words";
 import type { HuntingWeapon, QuarrySpecies, ShotQuality } from "./hunting";
+import { clamp } from "./maths";
 
 /** Raising the rifle: no shot can go before this. */
 export const RAISE_MS = 350;
@@ -168,7 +169,6 @@ export interface ShotResult {
   readonly spot: Spot | null;
 }
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const clampLevel = (level: number) => clamp(Number.isFinite(level) ? Math.trunc(level) : 0, 0, 10);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const near = (p: ShotParams) => clamp(Number.isFinite(p.stalk) ? p.stalk : 0, 0, 100) / 100;

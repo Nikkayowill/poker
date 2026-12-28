@@ -26,6 +26,7 @@
  */
 
 import type { HuntingWeapon, QuarrySpecies } from "./hunting";
+import { clamp } from "./maths";
 
 export interface BandPoint {
   x: number;
@@ -153,7 +154,6 @@ export type Sense = "sight" | "sound" | "scent";
 
 export type BandEvent = "looked" | "fled" | "settled" | "gone" | "charge";
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const dist = (a: BandPoint, b: BandPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Within this, in map px, a nearer animal is an easier shot. Past it, it is as far as it gets. */

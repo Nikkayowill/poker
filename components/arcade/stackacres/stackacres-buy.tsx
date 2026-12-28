@@ -42,12 +42,20 @@ export function StackAcresBuy({ offer, registered }: { offer: StackAcresOffer; r
 
   const price = formatStackAcresPrice(offer);
 
+  // Most visitors arrive without an account, so this is the door most of them use: a button, not a line of text.
   if (!registered) {
+    const label = "Create a free account to buy";
     return (
-      <p>
-        Create a free account first so your purchase stays yours.{" "}
-        {farmSite ? <a href={STACKACRES_SITE_SIGN_IN}>Create an account</a> : <Link href="/">Back to the lobby</Link>}
-      </p>
+      <div className="sa-gate-buy">
+        {farmSite
+          ? <a className="sa-cta sa-gate-account" href={STACKACRES_SITE_SIGN_IN}>{label}</a>
+          : <Link className="sa-cta sa-gate-account" href="/">{label}</Link>}
+        <p className="sa-gate-fine">
+          Your purchase is kept on your account, so the game is yours on any phone or computer you sign in on.
+          Already have an account? Sign in the same way. You can ask for a full refund within 14 days if you have
+          played under 2 hours. See the <Link href="/legal/stackacres-refunds">refund policy</Link>.
+        </p>
+      </div>
     );
   }
 

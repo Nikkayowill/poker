@@ -78,7 +78,7 @@ const SIDE_FOOT: Readonly<Record<string, number>> = { cow: 37, sheep: 26, sheep_
 const FRONT_FOOT: Readonly<Record<string, number>> = { sheep: 29, sheep_yellow: 29, hog: 29, pig: 29 };
 /** Ground shadow, by breed: width and depth in map px. */
 const SHADOWS: Readonly<Record<string, readonly [number, number]>> = {
-  cow: [32, 8], cow_caramel: [32, 8], steer: [34, 8], sheep: [20, 6], sheep_yellow: [20, 6], pig: [20, 6], hog: [20, 6], hen: [10, 4], hen_white: [10, 4],
+  cow: [32, 8], cow_caramel: [32, 8], steer: [34, 8], sheep: [20, 6], sheep_yellow: [20, 6], pig: [20, 6], hog: [20, 6], hen: [10, 4], hen_white: [10, 4], dog: [16, 5], cat: [12, 4],
 };
 /** Bubbles are UI: above the daylight tint, like people's emotes. */
 const BUBBLE_DEPTH = 10_001;
@@ -139,6 +139,8 @@ interface Animal {
   breed: string;
   meta: BreedMeta;
   sprite: Phaser.GameObjects.Sprite;
+  /** None for one on the water. */
+  shadow: Phaser.GameObjects.Ellipse | null;
   roam: Roam;
   water: boolean;
   x: number;
@@ -208,6 +210,7 @@ export class Livestock {
     for (const [key, animal] of this.animals) {
       if (!key.startsWith("area:")) continue;
       animal.sprite.destroy();
+      animal.shadow?.destroy();
       this.animals.delete(key);
     }
     if (list.length === 0) return;
@@ -239,8 +242,7 @@ export class Livestock {
     const meta = this.ensureAnims()[breed];
     if (!meta) return;
     this.drop(id);
-    const [w, h] = SHADOWS[breed] ?? [16, 5];
-    const shadow = this.keep(this.scene.add.ellipse(sprite.x, sprite.y, w, h, 0x140c1c, 0.26).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
+    const shadow = this.groundShadow(breed, sprite);
     const mind = newHerdAnimal({ id, kind, at: { x: sprite.x, y: sprite.y }, roam });
     // Everyone starts part way through something, facing their own way, so a pen never moves in step.
     const turn = Math.random() * Math.PI * 2;
@@ -468,7 +470,7 @@ export class Livestock {
             this.setState(a, "idle", time + 800, a.dir);
           }
         }
-        sortAt(a.sprite.setPosition(Math.round(a.x), Math.round(a.y)), a.y);
+        this.place(a);
         continue;
       }
       if (time < a.until) continue;
@@ -611,19 +613,34 @@ export class Livestock {
     if (speed > 4) this.setState(a, "walk", time, fourWay(dog.vx, dog.vy, a.dir));
     else this.setState(a, "idle", time, a.dir);
     a.sprite.anims.timeScale = speed > 4 ? Math.max(1, Math.min(2.4, speed / 38)) : 1;
-    sortAt(a.sprite.setPosition(Math.round(a.x), Math.round(a.y)), a.y);
+    this.place(a);
   }
 
   private add(key: string, breed: string, meta: BreedMeta, sprite: Phaser.GameObjects.Sprite, roam: Roam, water: boolean): void {
     sprite.setOrigin(0.5, meta.foot / meta.h).setDepth(sprite.y);
     const dir = DIRS[Math.floor(Math.random() * 4)];
+    const shadow = water ? null : this.groundShadow(breed, sprite);
     const animal: Animal = {
-      breed, meta, sprite, roam, water, dir,
+      breed, meta, sprite, shadow, roam, water, dir,
       x: sprite.x, y: sprite.y, state: "idle", until: 0, target: null, speed: 0,
     };
     this.animals.set(key, animal);
+    this.place(animal);
     this.setState(animal, "idle", this.scene.time.now + Math.random() * 4000, dir);
     sprite.anims.setProgress(Math.random());
+  }
+
+  private groundShadow(breed: string, at: { x: number; y: number }): Phaser.GameObjects.Ellipse {
+    const [w, h] = SHADOWS[breed] ?? [16, 5];
+    return this.keep(this.scene.add.ellipse(at.x, at.y - 1, w, h, 0x140c1c, 0.26).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
+  }
+
+  /** Draws one of the pets, and its shadow, where it stands. */
+  private place(a: Animal): void {
+    const x = Math.round(a.x);
+    const y = Math.round(a.y);
+    sortAt(a.sprite.setPosition(x, y), a.y);
+    a.shadow?.setPosition(x, y - 1);
   }
 
   private setState(a: Animal, state: State, until: number, dir: Dir): void {

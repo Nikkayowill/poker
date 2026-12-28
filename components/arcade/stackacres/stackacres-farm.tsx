@@ -6,7 +6,6 @@ import { serverNow, syncServerClock } from "@/lib/stackacres/server-clock";
 import {
   dropCachedStackAcresView,
   SAVE_GONE_REASON,
-  STACKACRES_OFFLINE_CACHE_PREFIX,
 } from "@/lib/stackacres/save-visit";
 import { FARM_CHANGED, farmChannelName, farmSignalIsAhead, parseFarmChanged } from "@/lib/stackacres/farm-channel";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
@@ -25,15 +24,12 @@ import {
   type Dispatch,
   type PointerEvent as ReactPointerEvent,
   type SetStateAction,
-  type ReactNode,
 } from "react";
 import clsx from "clsx";
 import {
   Heart,
   Home,
-  Lock,
   Moon,
-  Sparkles,
   Sun,
   X,
 } from "lucide-react";
@@ -81,11 +77,7 @@ import { HOE_STRIKE_MS } from "@/lib/stackacres-td/hoe";
 import {
   STACKACRES_CATALOGUE,
   STACKACRES_CROPS,
-  STACKACRES_FEED,
-  STACKACRES_FEED_SHIPMENTS_PER_PURCHASE,
   STACKACRES_LIVESTOCK,
-  STACKACRES_SEED_BAGS_PER_PURCHASE,
-  cropPurpose,
   isStackAcresCrop,
   isLivestock,
   type SeedStock,
@@ -94,7 +86,6 @@ import {
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
 import { buyOptionsForZone, lockedLivestock, type BuyOption } from "@/lib/stackacres/district-panel";
-import { STACKACRES_YIELDS } from "@/lib/stackacres/items";
 import { HOME_SECTOR, isSectorUnlocked, sectorLabel, type SectorId } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepDay, upkeepState, type StackAcresUpkeepState } from "@/lib/stackacres/upkeep";
 import { withLocalClockUnit, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -111,9 +102,8 @@ import {
 } from "@/lib/stackacres/soil";
 
 import { flourChoices } from "@/lib/stackacres/flour-choice";
-import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
-import { emptyInventory, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import type { MachineKind, StackAcresMachineSnapshot } from "@/lib/stackacres/machines";
+import { emptyInventory } from "@/lib/stackacres/inventory";
+import type { MachineKind } from "@/lib/stackacres/machines";
 import type { RecipeId } from "@/lib/stackacres/recipes";
 import {
   FRIENDSHIP_NPCS,
@@ -151,14 +141,11 @@ import {
   mergeSkillXp,
   type SkillXp,
 } from "@/lib/stackacres/skills";
-import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import type { HuntStarted, HuntView, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import {
   HUNTING_WEAPONS,
   NO_WEAPONS,
-  RIFLE_HUNTING_LEVEL,
   WEAPON_LABELS,
-  WEAPON_PRICES,
   type HuntingWeapon,
 } from "@/lib/stackacres/hunting";
 import { useHuntGame } from "./hunt-game";
@@ -180,13 +167,11 @@ import { PEN_ZONE_IDS, type ZoneId } from "@/lib/stackacres/zones";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { useOnboardingTour } from "@/lib/onboarding/use-onboarding-tour";
 import { STACKACRES_TOUR_LOOK, STACKACRES_TOUR_STEPS } from "@/lib/onboarding/tour-steps";
-import type { PainterName } from "./stackacres-art";
-import { StackAcresBuySection } from "./stackacres-district-panel";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
 import { TownContractsModal, type ContractActionResult } from "./TownContractsModal";
-import { WorkshopModal, type ProcessedBatch, type WorkshopActionResult, type WorkSummary } from "./WorkshopModal";
+import { WorkshopModal, type WorkshopActionResult } from "./WorkshopModal";
 import { CityLounge } from "./city-lounge";
 import { StackAcresBarnPanel, barnCardsFor } from "./stackacres-barn-panel";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
@@ -208,7 +193,7 @@ import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
 import { actionToSend, canResend, type SentAction } from "@/lib/stackacres/sent-actions";
 import { firstDaysChecklist, firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
-import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
+import { rayMoodGesture, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import type { FarmBoardView } from "@/lib/stackacres/farm-board";
 import { StackAcresMapSheet } from "./stackacres-map-sheet";
@@ -245,7 +230,7 @@ import {
   type StackAcresEnergyAnchor,
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep, WAKE_HOUR } from "@/lib/stackacres/clock";
-import { cropsRainMissed, forecast, cropStress } from "@/lib/stackacres/weather";
+import { cropsRainMissed, forecast } from "@/lib/stackacres/weather";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
 import { StackAcresHouse } from "./stackacres-house";
@@ -256,9 +241,8 @@ import { lookKey, sameLook } from "@/lib/stackacres/wardrobe/look";
 import type { FarmerLook, FarmerWardrobeState } from "@/lib/stackacres/wardrobe/types";
 import { isActiveStock } from "@/lib/stackacres/scope";
 import { isSeedUnlocked, seedLockLine } from "@/lib/stackacres/seed-unlocks";
-import { SEED_SELLER, SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
+import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
-import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import { TownBuyerSheet } from "./town-buyer-sheet";
 import { SupplyBusSheet } from "./supply-bus-sheet";
 import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
@@ -268,41 +252,31 @@ import { StackAcresJournalSheet } from "./stackacres-journal";
 import {
   isClearableSector,
   landClearingProgress,
-  type ClearingGround,
   type LandObstacleSnapshot,
 } from "@/lib/stackacres/land-clearing";
 import { journalView, type JournalInput } from "@/lib/stackacres/journal";
-import { wantedForLine } from "@/lib/stackacres/recipe-uses";
 import { useStackAcresMusic } from "./use-stackacres-music";
 import { StackAcresTopdownWorld } from "../stackacres-td/topdown-world";
 import {
   STACKACRES_STARTING_TIER,
-  nextToolTier,
   stackacresToolTierDef,
-  toStackAcresToolTier,
-  toolUpgradePrice,
   type StackAcresToolTier,
 } from "@/lib/stackacres/equipment";
 import {
   STACKACRES_CUTTERS,
   STACKACRES_STARTING_CUTTER,
   heldStackAcresCutter,
-  isStackAcresBuyableCutter,
   isStackAcresCutter,
-  ownedStackAcresCutters,
   stackacresCutterDef,
-  type StackAcresBuyableCutter,
   type StackAcresCutter,
 } from "@/lib/stackacres/cutters";
 import { isUnbuiltCutter } from "@/lib/stackacres/unbuilt";
 import {
-  STACKACRES_EQUIPMENT,
   STACKACRES_EQUIPMENT_DEFS,
   canRowLength,
   hoeRowLength,
   tilesAhead,
   workableRun,
-  type StackAcresBuyableEquipment,
   type Facing,
   type StackAcresEquipment,
 } from "@/lib/stackacres/hoes";
@@ -312,18 +286,11 @@ import {
   HIRED_HAND_DAILY_WAGE,
   HIRED_HAND_NAME,
   HIRED_HAND_QUIT,
-  type HiredHandChores,
   type HiredHandView,
 } from "@/lib/stackacres/hired-hand";
 import {
-  evaluateStackAcresShopLock,
   type StackAcresShopProgress,
 } from "@/lib/stackacres/shop-locks";
-import {
-  applyInfluenceDiscount,
-  influenceTier,
-  nextInfluenceTier,
-} from "@/lib/stackacres/influence-tiers";
 import { type Action, intentOf, newIntentKey, purchaseCueText, unitsBeingCollected } from "@/lib/stackacres/farm-actions";
 import {
   createsStackAcresUnit,
@@ -335,7 +302,6 @@ import {
   unitIdsIn,
   withResolvedUnitIds,
   type FarmPredictContext,
-  type MachineView,
 } from "@/lib/stackacres/optimistic-actions";
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
@@ -352,9 +318,7 @@ import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { rentalsReturnedLine, stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { unitName } from "@/lib/stackacres/barn";
-import { marketQuote, npcLine } from "@/lib/stackacres/regional-supply";
-import { calendar, outdoorDays, plantingWindow, regions } from "@/lib/stackacres/regional";
-import { inSeason, seedSellerLine } from "@/lib/stackacres/seed-seller";
+import { calendar, regions } from "@/lib/stackacres/regional";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
@@ -365,7 +329,6 @@ import { MarketOwnerSheet } from "./market-owner-sheet";
 import { useRestaurant } from "./use-restaurant";
 import type { GroceryScene, TownTalk, TownTalkChoices } from "./world-contract";
 import { StackAcresDialogDock, DOCK_MAX, type DockCard } from "./stackacres-dialog-dock";
-import { StackAcresSpeech } from "./stackacres-speech";
 import { isSpeaker, readMs } from "@/lib/stackacres/speech";
 import { nameOfPerson } from "@/lib/stackacres-td/landmark-names";
 import {
@@ -378,7 +341,10 @@ import {
   type GuessField,
   type LayMode,
 } from "@/lib/stackacres/pending-guesses";
-import { BuyQuantityControls, STORE_TABS, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
+import { type StoreTab } from "./shop-parts";
+import { RayShop } from "./ray-shop";
+import { SeedSellerSheet } from "./seed-seller-sheet";
+import { type FarmProcessing, type StackAcresResponse, cacheStackAcresView, farmFieldsOf, readCachedStackAcresView } from "./farm-response";
 
 function settleable(): { promise: Promise<void>; settle: () => void } {
   let settle = () => {};
@@ -412,118 +378,6 @@ const RAIN_RETRY_MS = 20_000;
 /** How long past the bite a slow answer about the fish is still waited for. */
 const BITE_PATIENCE_MS = 1_500;
 
-interface FarmProcessing {
-  contract: StackAcresContractRow | null;
-  inventory: StackAcresInventory;
-  machines: MachineView[];
-}
-
-interface StackAcresResponse {
-  units: StackAcresUnitSnapshot[];
-  /** Strictly higher than any response for an action that finished earlier (lib/server/stackacres-revision-store.ts).
-   *  Absent on old responses, which are applied as they come. */
-  revision?: number;
-  profile: PlayerProfile | null;
-  feed: number;
-  water?: number;
-  energy?: StackAcresEnergyAnchor;
-  rainyDays?: number[];
-  clock?: { offsetMs: number; serverNowMs: number; fresh?: boolean };
-  empire?: EmpireSnapshot;
-  grocery?: GroceryView | null;
-  lounge?: LoungeView;
-  groceryPaid?: number;
-  groceryToLoan?: number;
-  restaurant?: RestaurantView;
-  bakery?: RestaurantView;
-  restaurantPaid?: number;
-  shipped?: StackAcresShipment;
-  capacity: Partial<Record<StackAcresStock, number>>;
-  sectors: SectorId[];
-  upkeep: StackAcresUpkeepState;
-  tool?: StackAcresToolTier;
-  axe?: AxeLevel;
-  cutters?: StackAcresCutter[];
-  boughtCutter?: StackAcresBuyableCutter;
-  equipment?: StackAcresEquipment[];
-  boughtEquipment?: StackAcresBuyableEquipment;
-  hand?: HiredHandView | null;
-  skills?: SkillXp;
-  fishLog?: FishLog;
-  hiredHand?: true;
-  handChores?: HiredHandChores;
-  harvest?: {
-    /** Produce credited to inventory. A harvest pays no Gold. */
-    tally: { item: MachineItemId; quantity: number }[];
-    crit: boolean;
-    critBonus: { quantity: number }[];
-    careBonus: number;
-  };
-  replanted?: boolean;
-  replantError?: string;
-  upgraded?: { to: StackAcresToolTier };
-  upkeepCharged?: number;
-  // Not folded into `units`: the harvest sweep that pays Gold must never reach it. Optional so an older bundle still
-  // reads the response.
-  machines?: (StackAcresMachineSnapshot & { canStart: boolean })[];
-  inventory?: StackAcresInventory;
-  contract?: StackAcresContractRow | null;
-  community?: CommunitySupply;
-  revival?: RevivalStages;
-  cityHomes?: CityHome[];
-  rentDueMs?: number | null;
-  rentPaid?: number;
-  influence?: number;
-  contractReward?: { gold: number; influence: number };
-  work?: WorkSummary & { goal?: ChapterGoal };
-  processed?: ProcessedBatch & { goal?: ChapterGoal };
-  sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
-  fishCaught?: LandedFish;
-  fed?: { toast: string };
-  cared?: { gift: { line: string } | null };
-  /** Names, ages and bloodlines (lib/stackacres/bloodlines.ts). Null with no book to read; absent on a predicted patch. */
-  herd?: HerdBook | null;
-  /** Only on `pair-animals` and `welcome-young`: who was paired, and who arrived. */
-  paired?: { names: [string, string]; days: number };
-  born?: { unitId: string; parentId: string };
-  /** Set by a `settle-herd` response: who was settled, and how many of them that was today's visit for. */
-  herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
-  hunt?: HuntView;
-  huntStarted?: HuntStarted;
-  shot?: ShotOutcome;
-  boughtTag?: true;
-  boughtWeapon?: HuntingWeapon;
-  woodNodes?: WoodNodeSnapshot[];
-  workedOut?: { station: GymStationId; xp: number; level: number; leveledUp: boolean };
-  landCleared?: { ground: ClearingGround; sectorOpened: boolean } | null;
-  stoneNodes?: StoneNodeSnapshot[];
-  forageNodes?: ForageNodeSnapshot[];
-  landObstacles?: LandObstacleSnapshot[];
-  fences?: FencePiece[];
-  sprinklers?: Sprinkler[];
-  paths?: PathPiece[];
-  acres?: StackAcresAcresView;
-  guardDogs?: GuardDog[];
-  ownsCat?: boolean;
-  made?: ChapterGoal[];
-  greenhouse?: GreenhouseSite | null;
-  cropFieldsUnlocked?: boolean;
-  openingSeen?: boolean;
-  soilTiles?: SoilTile[];
-  seedStock?: SeedStock;
-  error?: string;
-  /** A refusal's own view of the units, and how fresh it is. */
-  round?: { units: StackAcresUnitSnapshot[]; revision?: number };
-  friendship?: Record<NpcId, StackAcresFriendshipView>;
-  gift?: {
-    npc: NpcId;
-    outcome: GiftOutcome | "insufficient-item";
-    grantedKeepsake: KeepsakeId | null;
-  };
-  farmBoard?: FarmBoardView;
-  supplyBus?: StackAcresSupplyBusView | null;
-}
-
 function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
   return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
 }
@@ -544,72 +398,6 @@ interface Replay {
 
 const FIRST_RUN_OFF = process.env.NEXT_PUBLIC_STACKACRES_SKIP_FIRST_RUN === "1";
 const firstRunAsked = typeof window !== "undefined" && new URLSearchParams(window.location.search).get("firstrun") === "1";
-
-/** The offline copy is for show only: never authority for Gold, inventory, seeds, readiness or a write. Keyed by save
- *  generation. */
-function cacheStackAcresView(data: Partial<StackAcresResponse>, slot: string): void {
-  const profileId = data.profile?.id;
-  if (!profileId || !data.units) return;
-  try {
-    window.localStorage.setItem(
-      `${STACKACRES_OFFLINE_CACHE_PREFIX}${slot}`,
-      JSON.stringify({ savedAt: Date.now(), data }),
-    );
-  } catch {
-    // Private browsing and full storage are both valid browser states.
-  }
-}
-
-function readCachedStackAcresView(slot: string): Partial<StackAcresResponse> | null {
-  try {
-    const raw = window.localStorage.getItem(`${STACKACRES_OFFLINE_CACHE_PREFIX}${slot}`);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as { data?: Partial<StackAcresResponse> };
-    if (!parsed.data?.profile?.id || !Array.isArray(parsed.data.units)) return null;
-    // The copy says what time it was when it was saved. Read as the time now, the farm's clock would run that far behind.
-    const { clock } = parsed.data;
-    return clock ? { ...parsed.data, clock: { ...clock, serverNowMs: Date.now() } } : parsed.data;
-  } catch {
-    return null;
-  }
-}
-
-function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFields> {
-  const fields: Partial<FarmFields> = {};
-  if (data.units) fields.units = data.units;
-  if (data.profile) fields.profile = data.profile;
-  if (typeof data.feed === "number") fields.feed = data.feed;
-  if (typeof data.water === "number") fields.water = data.water;
-  if (data.energy) fields.energy = data.energy;
-  if (data.capacity) fields.capacity = data.capacity;
-  if (data.seedStock) fields.seedStock = data.seedStock;
-  if (data.sectors) fields.sectors = data.sectors;
-  if (data.upkeep) fields.upkeep = data.upkeep;
-  // An unknown rung must degrade to a playable one, so this is not a cast.
-  if (data.tool) fields.tool = toStackAcresToolTier(data.tool);
-  if (data.cutters) fields.cutters = ownedStackAcresCutters(data.cutters);
-  if (typeof data.influence === "number") fields.influence = data.influence;
-  if (data.greenhouse !== undefined) fields.greenhouse = data.greenhouse;
-  if (typeof data.cropFieldsUnlocked === "boolean") fields.cropFieldsUnlocked = data.cropFieldsUnlocked;
-  if (data.soilTiles) fields.soilTiles = data.soilTiles;
-  if (data.forageNodes) fields.forageNodes = data.forageNodes;
-  if (data.landObstacles) fields.landObstacles = data.landObstacles;
-  if (data.woodNodes) fields.woodNodes = data.woodNodes;
-  if (data.stoneNodes) fields.stoneNodes = data.stoneNodes;
-  if (data.fences) fields.fences = data.fences;
-  if (data.sprinklers) fields.sprinklers = data.sprinklers;
-  if (data.paths) fields.paths = data.paths;
-  if (data.guardDogs) fields.guardDogs = data.guardDogs;
-  if (typeof data.ownsCat === "boolean") fields.ownsCat = data.ownsCat;
-  if (data.made) fields.made = data.made;
-  // All three move together or not at all, so a contract never shows beside inventory from another moment.
-  if (data.inventory && data.machines) {
-    fields.contract = data.contract ?? null;
-    fields.inventory = data.inventory;
-    fields.machines = data.machines;
-  }
-  return fields;
-}
 
 function locksClicks(tool: BeltTool): boolean {
   return tool !== "hand" && tool !== "seeds";
@@ -4311,106 +4099,19 @@ function StackAcresFarmScreen({
       </div>
 
       {showSeedSeller && (
-        <div
-          className="sa-store-scrim"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Seed seller"
-          onMouseDown={(event) => {
-            if (event.currentTarget === event.target) { panelSound(); setShowSeedSeller(false); }
-          }}
-        >
-          <div className="sa-store-card">
-            <header className="sa-store-head">
-              <h2>{SEED_SELLER_NAME}&rsquo;s Seeds</h2>
-              <button
-                type="button"
-                className="sa-store-close"
-                aria-label="Close"
-                onClick={() => { panelSound(); setShowSeedSeller(false); }}
-              >
-                <X size={16} aria-hidden="true" />
-              </button>
-            </header>
-            <div className="sa-store-panel">
-          <StackAcresSpeech
-            who={SEED_SELLER}
-            name={SEED_SELLER_NAME}
-            line={seedSellerLine(openSeeds, growDay, !firstDays.state || firstDays.state.hidden || firstDaysComplete(firstDays.state), forecast(profile?.id ?? "", growDay + 1).rain)}
-          />
-          <div className="sa-seed-weather">
-          <p className="sa-stock-terms">River Valley · {calendar(growDay).name} {calendar(growDay).date} of 14 · Greenhouses grow year-round</p>
-          <p className="sa-stock-yield">{["Today", "Tomorrow", "Day 3"].map((label, i) => {
-            const weather = forecast(profile?.id ?? "", growDay + i);
-            return label + " " + weather.condition + " " + weather.temperature + "°C";
-          }).join(" · ")}</p>
-          </div>
-          <div className="sa-stock-cards">
-            {openSeeds.map((crop) => {
-              const def = STACKACRES_CATALOGUE[crop];
-              const held = seedStock[crop] ?? 0;
-              const days = outdoorDays(crop, growDay);
-              const quote = marketQuote(profile?.id ?? "", crop, growDay);
-              const future = marketQuote(profile?.id ?? "", crop, growDay + days);
-              const risk = STACKACRES_YIELDS[crop].quantity > 1 && cropStress(profile?.id ?? "", crop, growDay, days) >= 4;
-              const expected = STACKACRES_YIELDS[crop].quantity - Number(risk);
-              const { stock, next } = npcLine(profile?.id ?? "", crop, growDay);
-              const pending = isPending(`buy-seed:${crop}`);
-              const wantedFor = wantedForLine(STACKACRES_YIELDS[crop].item);
-              return (
-                <div key={crop} className="sa-stock-card sa-seed-plan">
-                  <div className="sa-seed-head">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={`/stackacres-td/ui/items/crop-${crop}.png`} alt="" width={22} height={30} />
-                    <h3>{def.label}</h3>
-                    {held > 0 && <span className="sa-seed-held">You have {held}</span>}
-                    <StoreCost amount={def.seedCost} />
-                  </div>
-                  <p className="sa-seed-facts">
-                    Ready in {days} {days === 1 ? "day" : "days"} · {inSeason(crop, growDay) ? "In season" : "Out of season"}
-                  </p>
-                  <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold{expected > 1 ? ` (${expected} at ${future.price.toLocaleString()} each)` : ""}</p>
-                  <BuyQuantityControls
-                    noun="seed"
-                    unitPrice={def.seedCost}
-                    maxQuantity={STACKACRES_SEED_BAGS_PER_PURCHASE}
-                    gold={gold}
-                    pending={pending}
-                    onBuy={(quantity) => {
-                      buySound();
-                      ask({ action: "buy-seed", crop, quantity });
-                    }}
-                  />
-                  {risk && <p className="sa-stock-wanted">Weather risk. Hand-water it or plant under glass, or lose one.</p>}
-                  {cropPurpose(crop) && <p className="sa-stock-wanted">{cropPurpose(crop)}</p>}
-                  {wantedFor && <p className="sa-stock-wanted">{wantedFor}</p>}
-                  <details>
-                    <summary>Market details</summary>
-                    <p>Best outdoors · {plantingWindow(crop)}</p>
-                    <p>Town buys at {quote.price} G · {quote.need} needed daily · {quote.shortage ? quote.shortage + " short" : "supplied"}</p>
-                    <p>At harvest · {expected} × {future.price} G ≈ {expected * future.price - def.seedCost} G after seed, before care and upkeep</p>
-                    {!grocery?.owned && (
-                      <p>
-                        Market · {stock ? stock + " in stock" : "Sold out"}. {regions[next.region].name} sends {next.quantity} in {next.arrival - growDay}d at 6 AM · {next.wholesale} G each + {next.freight} G freight
-                        {next.condition === "Storm" || next.condition === "Frost" ? " · " + next.condition + " delay" : ""}
-                      </p>
-                    )}
-                  </details>
-                </div>
-              );
-            })}
-          </div>
-          {lockedSeedGroups.map((group) => (
-            <p key={group.line} className="sa-lock-hint">
-              <Lock size={13} aria-hidden="true" />
-              <span>
-                {group.line}: {group.labels}
-              </span>
-            </p>
-          ))}
-            </div>
-          </div>
-        </div>
+        <SeedSellerSheet
+          setShowSeedSeller={setShowSeedSeller}
+          openSeeds={openSeeds}
+          growDay={growDay}
+          firstDaysState={firstDays.state}
+          profile={profile}
+          seedStock={seedStock}
+          isPending={isPending}
+          gold={gold}
+          ask={ask}
+          ownsMarket={grocery?.owned ?? false}
+          lockedSeedGroups={lockedSeedGroups}
+        />
       )}
 
       {ownerOpen && (
@@ -4463,466 +4164,40 @@ function StackAcresFarmScreen({
       )}
 
       {showStore && (
-        <div
-          className="sa-store-scrim"
-          role="dialog"
-          aria-modal="true"
-          aria-label="Ray's Shop"
-          onMouseDown={(event) => {
-            if (event.currentTarget === event.target) { panelSound(); setShowStore(false); }
-          }}
-        >
-          <div className="sa-store-card">
-            <header className="sa-store-head">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={rayPortrait("happy")} alt="" className="sa-store-mark" />
-              <h2>Ray&apos;s Shop</h2>
-              <button
-                type="button"
-                className="sa-store-close"
-                aria-label="Close"
-                onPointerDown={addStoreSplash("close")}
-                onClick={() => { panelSound(); setShowStore(false); }}
-              >
-                <X size={16} aria-hidden="true" />
-                {storeSplashes
-                  .filter((splash) => splash.key === "close")
-                  .map((splash) => (
-                    <span
-                      key={splash.id}
-                      className="sa-splash"
-                      style={{ left: splash.x, top: splash.y }}
-                      aria-hidden="true"
-                    />
-                  ))}
-              </button>
-            </header>
-
-            {(() => {
-              const tier = influenceTier(influence);
-              const next = nextInfluenceTier(influence);
-              return (
-                <p className="sa-store-favor">
-                  <Sparkles size={14} aria-hidden="true" />
-                  <strong>{tier.label}</strong>
-                  <span>
-                    {tier.discountBps > 0
-                      ? `${tier.discountBps / 100}% off tools, cutters and feed.`
-                      : "No discount yet."}
-                    {next &&
-                      ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
-                  </span>
-                </p>
-              );
-            })()}
-
-            <div className="sa-store-tabs" role="tablist" aria-label="Store shelf">
-              {STORE_TABS.map((tab) => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={storeTab === tab.id}
-                  className={clsx("sa-store-tab", storeTab === tab.id && "sa-store-tab-active")}
-                  onPointerDown={addStoreSplash(tab.id)}
-                  onClick={() => { panelSound(); setStoreTab(tab.id); }}
-                >
-                  <StackAcresIcon name={tab.icon} size={18} />
-                  <span>{tab.label}</span>
-                  {storeSplashes
-                    .filter((splash) => splash.key === tab.id)
-                    .map((splash) => (
-                      <span
-                        key={splash.id}
-                        className="sa-splash"
-                        style={{ left: splash.x, top: splash.y }}
-                        aria-hidden="true"
-                      />
-                    ))}
-                </button>
-              ))}
-            </div>
-
-            <div key={storeTab} className="sa-store-panel" role="tabpanel">
-              {storeTab === "livestock" && (
-                <>
-                  <p className="sa-sheet-note">
-                    Rent an animal for one batch, or buy one and it stays.
-                  </p>
-                  <div className="sa-panel-section">
-                    <StackAcresBuySection
-                      options={livestockBuyOptions}
-                      isPending={isPending}
-                      onSeed={onSeed}
-                      onBuyOutright={onBuyOutright}
-                      onExpand={onExpand}
-                    />
-                  </div>
-                  {lockedPens.length > 0 && (
-                    <div className="sa-stock-cards">
-                      {lockedPens.map((pen) => (
-                        <div key={pen.stock} className="sa-stock-card is-locked sa-locked-pen">
-                          <h3>
-                            <StackAcresIcon name={STOCK_ICON[pen.stock]} size={20} />
-                            {pen.label}
-                          </h3>
-                          <p className="sa-lock-hint">
-                            <Lock size={13} aria-hidden="true" />
-                            <span>Clear {pen.sectorLabel} to keep these</span>
-                          </p>
-                          <button
-                            type="button"
-                            className="sa-cta"
-                            onClick={() => { panelSound(); setClearing(pen.sector); }}
-                          >
-                            Unlock {pen.sectorLabel}
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </>
-              )}
-
-              {storeTab === "feed" && (
-                <>
-                  <p className="sa-sheet-note">
-                    You have <strong>{feed}</strong> {feed === 1 ? "serving" : "servings"}. A hungry animal makes nothing
-                    until you feed it. Sheep and cows eat Straw too.
-                  </p>
-                  <div className="sa-stock-cards">
-                    {Object.entries(STACKACRES_FEED).map(([id, item]) => {
-                      const lock = evaluateStackAcresShopLock(item, shopProgress);
-                      const price = applyInfluenceDiscount(item.cost, influence);
-                      const pending = isPending(`buy-feed:${id}`);
-                      return (
-                        <div
-                          key={id}
-                          className={lock.isUnlocked ? "sa-stock-card" : "sa-stock-card is-locked"}
-                        >
-                          <h3>{item.label}</h3>
-                          <p className="sa-stock-terms">{item.servings} servings, {Math.round(price / item.servings)} Gold each</p>
-                          {/* The buy key carries the price, so it is only said here when there is no key, or a discount to see. */}
-                          {(!lock.isUnlocked || price < item.cost) && (
-                            <p className="sa-stock-yield">
-                              {price < item.cost && (
-                                <span className="sa-stock-was">{item.cost.toLocaleString()}</span>
-                              )}{" "}
-                              <StoreCost amount={price} />
-                            </p>
-                          )}
-                          {lock.lockHint && (
-                            <p className="sa-lock-hint" id={`sa-lock-hint-${id}`}>
-                              <Lock size={13} aria-hidden="true" />
-                              <span>{lock.lockHint}</span>
-                            </p>
-                          )}
-                          {lock.isUnlocked ? (
-                            <BuyQuantityControls
-                              noun={id === "feed_sack" ? "sack" : "shipment"}
-                              unitPrice={price}
-                              maxQuantity={STACKACRES_FEED_SHIPMENTS_PER_PURCHASE}
-                              gold={gold}
-                              pending={pending}
-                              onBuy={(quantity) => {
-                                buySound();
-                                ask({ action: "buy-feed", itemId: id, quantity });
-                              }}
-                            />
-                          ) : (
-                            <button
-                              type="button"
-                              className="sa-cta"
-                              disabled
-                              aria-describedby={lock.lockHint ? `sa-lock-hint-${id}` : undefined}
-                            >
-                              Locked
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-
-              {storeTab === "hunting" && (
-                <>
-                  <StoreShelf icon="ico-bow">Weapons</StoreShelf>
-                  <div className="sa-stock-cards">
-                    {HUNTING_WEAPONS.map((each) => {
-                      const owned = ownedWeapons[each];
-                      const locked = each === "rifle" && levelForXp(skills.hunting) < RIFLE_HUNTING_LEVEL;
-                      return (
-                        <div key={each} className="sa-stock-card" data-testid={`sa-buy-${each}`}>
-                          <StackAcresIcon name={`ico-${each}`} size={40} />
-                          <h3>{each === "bow" ? "Bow and arrows" : "Rifle"}</h3>
-                          <p className="sa-stock-terms">
-                            {each === "bow"
-                              ? "For small game and deer. You draw it, and you have to get close."
-                              : "Takes everything, boar, elk and bear too. Has a scope and reaches much further."}
-                          </p>
-                          <p className="sa-stock-yield">
-                            <StoreCost amount={WEAPON_PRICES[each]} />
-                          </p>
-                          {locked && !owned && <p className="sa-sheet-note">Needs Hunting level {RIFLE_HUNTING_LEVEL}.</p>}
-                          <button
-                            type="button"
-                            className="sa-cta"
-                            disabled={
-                              owned ||
-                              locked ||
-                              isPending("buy-hunting-weapon") ||
-                              !((profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= WEAPON_PRICES[each])
-                            }
-                            onClick={() => {
-                              buySound();
-                              ask({ action: "buy-hunting-weapon", weapon: each });
-                            }}
-                          >
-                            {owned ? "Owned" : locked ? "Locked" : "Buy"}
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                  <StoreShelf icon="ico-huntingtag">Hunting Tags</StoreShelf>
-                  <div className="sa-stock-cards">
-                    <div className="sa-stock-card" data-testid="sa-buy-hunting-tag">
-                      <StackAcresIcon name="ico-huntingtag" size={40} />
-                      <h3>Hunting Tag</h3>
-                      <p className="sa-stock-terms">
-                        Lets you trail big game (deer, boar, elk, bear) in the Deep Woods or Far Field. Boar, elk and bear need the rifle. Small game needs no tag. A miss keeps the tag.
-                        A clean shot uses it, and so does a bad one.
-                      </p>
-                      <p className="sa-stock-yield">
-                        <StoreCost amount={hunt?.tagPrice ?? HUNTING_TAG_PRICE} />
-                      </p>
-                      <p className="sa-sheet-note">
-                        You hold {processing.inventory.hunting_tag ?? 0}.{" "}
-                        {hunt
-                          ? `${hunt.tagsLeft} of ${hunt.perWeek} on sale this game week${
-                              hunt.tagsLeft === 0
-                                ? `, back in ${hunt.daysLeft} game ${hunt.daysLeft === 1 ? "day" : "days"}`
-                                : ""
-                            }.`
-                          : ""}
-                      </p>
-                      <button
-                        type="button"
-                        className="sa-cta"
-                        disabled={
-                          isPending("buy-hunting-tag") ||
-                          (hunt !== null && hunt.tagsLeft === 0) ||
-                          !((profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= (hunt?.tagPrice ?? HUNTING_TAG_PRICE))
-                        }
-                        onClick={() => {
-                          buySound();
-                          ask({ action: "buy-hunting-tag" });
-                        }}
-                      >
-                        {hunt !== null && hunt.tagsLeft === 0 ? "Sold out this week" : "Buy"}
-                      </button>
-                    </div>
-                  </div>
-                  <StoreShelf icon="ico-rifle">Aim</StoreShelf>
-                  <label className="sa-sheet-note" data-testid="sa-hunt-assist">
-                    <input
-                      type="checkbox"
-                      checked={huntAssist}
-                      onChange={(event) => chooseHuntAssist(event.target.checked)}
-                    />{" "}
-                    Easy aim: a bigger mark, but no prime cut.
-                  </label>
-                  <button type="button" className="sa-cta" onClick={() => { panelSound(); setShowStore(false); huntGame.practice(); }}>
-                    Practice the shot, free
-                  </button>
-                </>
-              )}
-
-              {storeTab === "equipment" && (
-                <>
-                  {(["can", "hoe"] as const).map((tool) => (
-                  <Fragment key={tool}>
-                  <StoreShelf icon={tool === "hoe" ? "ico-hoe" : "ico-watering-can"}>{tool === "hoe" ? "Hoes" : "Watering cans"}</StoreShelf>
-                  <div className="sa-stock-cards">
-                    {STACKACRES_EQUIPMENT.filter((kind) => STACKACRES_EQUIPMENT_DEFS[kind].tool === tool).map((kind) => {
-                      const def = STACKACRES_EQUIPMENT_DEFS[kind];
-                      const owned = equipment.includes(kind);
-                      const locked = def.needs !== null && !equipment.includes(def.needs);
-                      const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
-                      return (
-                        <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
-                          <StackAcresIcon name={tool === "hoe" ? "ico-hoe" : "ico-watering-can"} size={32} />
-                          <h3>{def.label}</h3>
-                          <p className="sa-stock-terms">{def.blurb}</p>
-                          {owned ? (
-                            <p className="sa-sheet-note">Yours.</p>
-                          ) : locked && def.needs ? (
-                            <p className="sa-sheet-note">Get the {STACKACRES_EQUIPMENT_DEFS[def.needs].label} first.</p>
-                          ) : (
-                            <>
-                              <p className="sa-stock-yield">
-                                <StoreCost amount={def.gold} />
-                              </p>
-                              <button
-                                type="button"
-                                className="sa-cta"
-                                disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
-                                onClick={() => {
-                                  buySound();
-                                  ask({ action: "buy-equipment", kind });
-                                }}
-                              >
-                                {!enoughGold ? needGold(def.gold) : "Buy"}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  </Fragment>
-                  ))}
-
-                  <StoreShelf icon="toolGoldenSpade">Spade</StoreShelf>
-                  <div className="sa-tool-rack">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={stackacresToolTierDef(toolTier).sprite}
-                      alt=""
-                      className="sa-tool-art"
-                      width={96}
-                      height={96}
-                    />
-                    <div className="sa-tool-copy">
-                      <h3>{stackacresToolTierDef(toolTier).label}</h3>
-                      <p className="sa-stock-terms">{stackacresToolTierDef(toolTier).blurb}</p>
-                    </div>
-                  </div>
-                  {(() => {
-                    const next = nextToolTier(toolTier);
-                    const listPrice = toolUpgradePrice(toolTier);
-                    if (!next || listPrice === null) {
-                      return (
-                        <p className="sa-sheet-note">
-                          You hold the finest tool on the farm. Nothing left to buy here.
-                        </p>
-                      );
-                    }
-                    const price = applyInfluenceDiscount(listPrice, influence);
-                    const def = stackacresToolTierDef(next);
-                    // Unlimited Gold makes the spend a no-op on the server, so never disable on the balance.
-                    const affordable =
-                      (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= price;
-                    const lock = evaluateStackAcresShopLock(def, shopProgress);
-                    return (
-                      <div className="sa-stock-cards">
-                        <div className={lock.isUnlocked ? "sa-stock-card" : "sa-stock-card is-locked"}>
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img src={def.sprite} alt="" className="sa-tool-art" width={72} height={72} />
-                          <h3>{def.label}</h3>
-                          <p className="sa-stock-terms">{def.blurb}</p>
-                          <p className="sa-stock-yield">
-                            {price < listPrice && (
-                              <span className="sa-stock-was">{listPrice.toLocaleString()}</span>
-                            )}{" "}
-                            <StoreCost amount={price} />
-                          </p>
-                          {lock.lockHint && (
-                            <p className="sa-lock-hint" id="sa-lock-hint-tool">
-                              <Lock size={13} aria-hidden="true" />
-                              <span>{lock.lockHint}</span>
-                            </p>
-                          )}
-                          <button
-                            type="button"
-                            className="sa-cta"
-                            disabled={!lock.isUnlocked || isPending("upgrade-tool") || !affordable}
-                            aria-describedby={lock.lockHint ? "sa-lock-hint-tool" : undefined}
-                            onClick={() => { buySound(); ask({ action: "upgrade-tool" }); }}
-                          >
-                            {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })()}
-                  <p className="sa-sheet-note">
-                    A better spade makes a harvest more likely to come up rich, and a rich harvest
-                    brings in extra produce on top.
-                  </p>
-
-                  {visibleCutters.length > 0 && (
-                  <>
-                  <StoreShelf icon="ico-scythe">Cut the Grass</StoreShelf>
-                  <div className="sa-stock-cards">
-                    {visibleCutters.map((id) => {
-                      const def = stackacresCutterDef(id);
-                      const owned = cutters.includes(id);
-                      const lock = evaluateStackAcresShopLock(def, shopProgress);
-                      const listPrice = def.price ?? 0;
-                      const price = applyInfluenceDiscount(listPrice, influence);
-                      const affordable =
-                        (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= price;
-                      const hintId = `sa-lock-hint-${id}`;
-                      return (
-                        <div
-                          key={id}
-                          className={owned || lock.isUnlocked ? "sa-stock-card" : "sa-stock-card is-locked"}
-                        >
-                          <StackAcresIcon name={def.icon as PainterName} size={72} className="sa-tool-art" />
-                          <h3>{def.label}</h3>
-                          <p className="sa-stock-terms">{def.blurb}</p>
-                          {owned ? (
-                            <button
-                              type="button"
-                              className="sa-cta"
-                              disabled={cutter === id}
-                              onClick={() => pickCutter(id)}
-                            >
-                              {cutter === id ? "In hand" : "Use"}
-                            </button>
-                          ) : (
-                            <>
-                              <p className="sa-stock-yield">
-                                {price < listPrice && (
-                                  <span className="sa-stock-was">{listPrice.toLocaleString()}</span>
-                                )}{" "}
-                                <StoreCost amount={price} />
-                              </p>
-                              {lock.lockHint && (
-                                <p className="sa-lock-hint" id={hintId}>
-                                  <Lock size={13} aria-hidden="true" />
-                                  <span>{lock.lockHint}</span>
-                                </p>
-                              )}
-                              <button
-                                type="button"
-                                className="sa-cta"
-                                disabled={!lock.isUnlocked || isPending("buy-cutter") || !affordable}
-                                aria-describedby={lock.lockHint ? hintId : undefined}
-                                onClick={() => {
-                                  if (!isStackAcresBuyableCutter(id)) return;
-                                  buySound();
-                                  ask({ action: "buy-cutter", cutter: id });
-                                }}
-                              >
-                                {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
-                              </button>
-                            </>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                  </>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-        </div>
+        <RayShop
+          setShowStore={setShowStore}
+          addStoreSplash={addStoreSplash}
+          storeSplashes={storeSplashes}
+          influence={influence}
+          storeTab={storeTab}
+          setStoreTab={setStoreTab}
+          livestockBuyOptions={livestockBuyOptions}
+          isPending={isPending}
+          onSeed={onSeed}
+          onBuyOutright={onBuyOutright}
+          onExpand={onExpand}
+          lockedPens={lockedPens}
+          setClearing={setClearing}
+          feed={feed}
+          shopProgress={shopProgress}
+          gold={gold}
+          ask={ask}
+          ownedWeapons={ownedWeapons}
+          skills={skills}
+          profile={profile}
+          hunt={hunt}
+          huntingTags={processing.inventory.hunting_tag ?? 0}
+          huntAssist={huntAssist}
+          chooseHuntAssist={chooseHuntAssist}
+          onPractice={huntGame.practice}
+          equipment={equipment}
+          needGold={needGold}
+          toolTier={toolTier}
+          visibleCutters={visibleCutters}
+          cutters={cutters}
+          cutter={cutter}
+          pickCutter={pickCutter}
+        />
       )}
 
       {moviePending && loaded && step === "loading" && <div className="sa-opening-wait" />}

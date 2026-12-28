@@ -249,6 +249,7 @@ import {
   priceFor,
   inService,
   newRestaurant,
+  nextPaidOrder,
   restaurantTillPay,
   restaurantView,
   settleRestaurant,
@@ -265,9 +266,9 @@ import {
   type RestaurantPlacement,
 } from "@/lib/stackacres/restaurant-layout";
 import { BAKED_DISHES, takeIngredients, type Venue, MENU_RULES, dishInputs, deliveryPrice, fridgeTotal, isDish, isIngredient, type ShiftId } from "@/lib/stackacres/restaurant-menu";
-import { BAKERY_LOCK_MS, bakeryOrder, bakeryResult, caseSize, type Recipe } from "@/lib/stackacres/bakery";
+import { BAKERY_LOCK_MS, bakeryOrder, bakeryResult, caseSize, recordBakeryVisit, type Recipe } from "@/lib/stackacres/bakery";
 import { COOK_MIN_MS, MAX_PRESSES, cookScore } from "@/lib/stackacres/restaurant-cooking";
-import { EMPLOYEE_PATIENCE, MAX_PAID_ORDERS, orderWage, SERVICE, YOU, advanceTicket, guestSpot, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
+import { EMPLOYEE_PATIENCE, orderWage, SERVICE, YOU, advanceTicket, guestSpot, carriedPlate, cookSeed, isStaffRole, plateToPickUp, stationFree } from "@/lib/stackacres/restaurant-shift";
 import {
   LOUNGE_FULL_OF_ENERGY,
   LOUNGE_LAST_ORDERS,
@@ -298,7 +299,7 @@ import {
 } from "@/lib/stackacres/grocery-layout";
 import { groceryFreeTakeOverEnabled, groceryOwnershipEnabled, groceryView, newGroceryState, noPostFor, type GroceryState, type GroceryView } from "@/lib/stackacres/grocery";
 import { MARKET_PRICE, isLoanDown, loanTerms, payoff, splitTill } from "@/lib/stackacres/market-deal";
-import { STORE_SHOPPERS, storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
+import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { SOIL_DEFAULT_TIER } from "@/lib/stackacres/soil-tiers";
 import { enrichedGrowthMultiplier, enrichesSoil, isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
 import {
@@ -4997,17 +4998,14 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
   if (state.shift.tickets.length) return view(profile, now);
   // A paid shift is worked in the house's own room, which a worker never arranges.
   state.layout = newRestaurant(profile.id, at, venue).layout;
-  const day = Math.floor(at / STACKACRES_DAY_MS);
-  const prior = state.shift.employee;
-  const orders = prior?.day === day ? prior.orders : 0;
-  if (orders >= MAX_PAID_ORDERS) throw await refusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
-  const dishes = venue === "bakery" ? BAKED_DISHES : [...state.menu.lunch, ...state.menu.dinner];
+  const next = nextPaidOrder(state, at);
+  if (!next) throw await refusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
+  const { day, index: orders, id, guest, dish } = next;
   const plan = shiftInput(state).plan;
   const seat = venue === "bakery" ? guestSpot(plan, orders, new Set())! : plan.seats[orders % plan.seats.length];
   state.shift.employee = { day, orders: orders + 1 };
   state.shift.tickets = [{
-    id: `work-${day}-${orders}`, seat: seat.id, guest: STORE_SHOPPERS[(state.seed + orders) % STORE_SHOPPERS.length],
-    dish: dishes[orders % dishes.length], step: "prep", by: null, from: at, orderedAt: at, until: null, scores: {},
+    id, seat: seat.id, guest, dish, step: "prep", by: null, from: at, orderedAt: at, until: null, scores: {},
   }];
   const saved = old ? await writeRestaurant(profile.id, old.version, state) : await createRestaurant(profile.id, state);
   if (!saved) throw await refusal(profile.id, now, "Another shift just started. Try again.");
@@ -5027,7 +5025,10 @@ export async function buyStackAcresRestaurant(token: string, now = new Date(), v
     short: `The ${venue} costs ${price.toLocaleString()} Gold.`,
     change: async () => {
       const next = newRestaurant(profile.id, now.getTime() + offset, venue);
-      if (venue === "bakery" && old?.shift.recipes) next.shift.recipes = old.shift.recipes;
+      if (venue === "bakery" && old) {
+        if (old.shift.recipes) next.shift.recipes = old.shift.recipes;
+        if (old.shift.regulars) next.shift.regulars = old.shift.regulars;
+      }
       const created = old ? await writeRestaurant(profile.id, old.version, next) : await createRestaurant(profile.id, next);
       if (!created) throw new StackAcresRequestError("The business changed. Try again.", 409);
     },
@@ -5302,6 +5303,7 @@ export async function serveStackAcresRestaurantPlate(token: string, input: { tic
     const served = { ...ticket };
     advanceTicket(served, farmNow, shiftInput(current).plan);
     const shift = { ...presentUntil(current, farmNow), tickets: tickets.map((other) => (other === ticket ? served : other)) };
+    if (venue === "bakery") shift.regulars = recordBakeryVisit(shift.regulars, served);
     if (!shift.employee) return { shift };
     return { shift: { ...shift, served: shift.served + 1 }, till: { ...current.till, takings: current.till.takings + orderWage(served) } };
   }, venue, true);

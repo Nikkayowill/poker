@@ -7,7 +7,7 @@ import { hashString, mulberry32 } from "@/lib/seeded-random";
 import { STORE_SHOPPERS, storePerson } from "@/lib/stackacres-td/store-cast";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS } from "./clock";
 import { hourlyWage, workRate } from "./grocery-crew";
-import type { Bake, Recipe } from "./bakery";
+import type { Bake, BakeryVisit, Recipe } from "./bakery";
 import type { CookStep } from "./restaurant-cooking";
 import { MAX_SEATS, missingToOpen, type RestaurantPlan } from "./restaurant-layout";
 import { dishPrice, platesLeft, takeIngredients, type DishId, type Fridge, type RestaurantMenu, type ShiftId, type Venue } from "./restaurant-menu";
@@ -116,6 +116,7 @@ export interface Shift {
   venue?: Venue;
   recipes?: Recipe[];
   display?: Recipe[];
+  regulars?: BakeryVisit[];
   employee?: { day: number; orders: number };
   at: number;
   presentUntil: number;

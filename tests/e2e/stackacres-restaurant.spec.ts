@@ -203,7 +203,10 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   await tap(page, destination);
   const receipt = page.getByRole("dialog", { name: /^Order served:/ });
   await expect(receipt).toContainText("35 Gold");
-  await receipt.getByRole("button", { name: "Back to shop" }).tap();
+  await expect(receipt).toContainText("1/2 recipes");
+  await expect(receipt.getByRole("button", { name: "Take order 2/6" })).toBeInViewport({ ratio: .98 });
+  await expect(receipt.getByRole("button", { name: /Collect .*Gold/ })).toBeInViewport({ ratio: .98 });
+  await receipt.getByRole("button", { name: "Back to bakery" }).tap();
   await page.getByRole("button", { name: /Collect .*Gold/ }).click();
   await expect(board).toContainText("Recipe book · 1/15");
   await board.getByRole("button", { name: /Collect .*Gold/ }).click();

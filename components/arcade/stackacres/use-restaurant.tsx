@@ -393,14 +393,26 @@ export function useRestaurant({
           onClose={closeDesk}
         />
       )}
-      {receipt && active && (
-        <BakeryReceipt seed={state.seed} ticket={receipt} employee={!!state.shift.employee} onClose={() => setReceipt(null)} />
+      {receipt && active && live && (
+        <BakeryReceipt
+          state={live}
+          now={now}
+          ticket={receipt}
+          onClose={() => setReceipt(null)}
+          onAction={async action => {
+            const result = await act({ action });
+            setReceipt(null);
+            if (!result.ok) setNotice(result.message);
+            else if (result.restaurantPaid) setNotice(`Collected ${result.restaurantPaid} Gold.`);
+          }}
+        />
       )}
       {cooking && state && venue === "bakery" && (
         <BakeryGame
           key={`${cooking.ticket}:${cooking.step}`}
           ticket={cooking.order}
           recipes={cooking.recipes}
+          previous={state.shift.regulars?.find(r => r.guest === cooking.order.guest)}
           seed={state.seed}
           step={cooking.step}
           seconds={mine?.until ? Math.max(0, Math.ceil((mine.until - now) / 1000)) : null}

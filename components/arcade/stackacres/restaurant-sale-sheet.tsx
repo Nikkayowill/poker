@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { X } from "lucide-react";
-import type { RestaurantState } from "@/lib/stackacres/restaurant";
+import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import { MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP } from "@/lib/stackacres/restaurant-shift";
 import type { Action } from "@/lib/stackacres/farm-actions";
@@ -40,6 +40,7 @@ export function RestaurantSaleSheet({
   const bakery = venue === "bakery";
   const wages = state?.till.takings ?? 0;
   const order = state?.shift.tickets[0];
+  const done = bakery && state?.shift.employee && !order && !nextPaidOrder(state, state.shift.at);
   const choose = async (action: "restaurant-work" | "restaurant-buy" | "restaurant-collect") => {
     if (busy) return;
     setBusy(true);
@@ -66,8 +67,8 @@ export function RestaurantSaleSheet({
               Earn {ORDER_WAGE} Gold per delivery and up to {QUALITY_TIP} more for quality.
             </p>
             <div className="sa-restaurant-picks">
-              <button type="button" className="sa-cta" disabled={busy || order?.step === "eat"} onClick={() => void choose("restaurant-work")}>
-                {order?.step === "eat" ? "Finishing order…" : order ? "Resume order" : "Work a shift"}
+              <button type="button" className="sa-cta" disabled={busy || done || order?.step === "eat"} onClick={() => void choose("restaurant-work")}>
+                {done ? "More orders tomorrow" : order?.step === "eat" ? "Finishing order…" : order ? "Resume order" : "Work a shift"}
               </button>
               {wages > 0 && (
                 <button type="button" className="sa-cta" disabled={busy} onClick={() => void choose("restaurant-collect")}>

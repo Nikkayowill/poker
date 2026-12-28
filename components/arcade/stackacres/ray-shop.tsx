@@ -23,7 +23,6 @@ import { isStackAcresBuyableCutter, type StackAcresCutter, stackacresCutterDef }
 import { type PainterName } from "./stackacres-art";
 import type { BuyOption, LockedLivestock } from "@/lib/stackacres/district-panel";
 import { type HuntView } from "@/lib/stackacres/hunt-types";
-import { type PlayerProfile } from "@/lib/profile/types";
 import { type Action } from "@/lib/stackacres/farm-actions";
 
 export interface RayShopProps {
@@ -46,7 +45,6 @@ export interface RayShopProps {
   ask: (body: Action, options?: { after?: Promise<unknown>; }) => void;
   ownedWeapons: Readonly<Record<"bow" | "rifle", boolean>>;
   skills: Readonly<Record<"hunting" | "farming" | "forestry" | "fishing" | "husbandry" | "fitness", number>>;
-  profile: PlayerProfile | null;
   hunt: HuntView | null;
   huntingTags: number;
   huntAssist: boolean;
@@ -81,7 +79,6 @@ export function RayShop({
   ask,
   ownedWeapons,
   skills,
-  profile,
   hunt,
   huntingTags,
   huntAssist,
@@ -306,7 +303,7 @@ export function RayShop({
                           owned ||
                           locked ||
                           isPending("buy-hunting-weapon") ||
-                          !((profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= WEAPON_PRICES[each])
+                          !(gold >= WEAPON_PRICES[each])
                         }
                         onClick={() => {
                           buySound();
@@ -347,7 +344,7 @@ export function RayShop({
                     disabled={
                       isPending("buy-hunting-tag") ||
                       (hunt !== null && hunt.tagsLeft === 0) ||
-                      !((profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= (hunt?.tagPrice ?? HUNTING_TAG_PRICE))
+                      !(gold >= (hunt?.tagPrice ?? HUNTING_TAG_PRICE))
                     }
                     onClick={() => {
                       buySound();
@@ -383,7 +380,7 @@ export function RayShop({
                   const def = STACKACRES_EQUIPMENT_DEFS[kind];
                   const owned = equipment.includes(kind);
                   const locked = def.needs !== null && !equipment.includes(def.needs);
-                  const enoughGold = (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= def.gold;
+                  const enoughGold = gold >= def.gold;
                   return (
                     <div className="sa-stock-card" key={kind} data-testid={`sa-buy-${kind}`}>
                       <StackAcresIcon name={tool === "hoe" ? "ico-hoe" : "ico-watering-can"} size={32} />
@@ -447,7 +444,7 @@ export function RayShop({
                 const def = stackacresToolTierDef(next);
                 // Unlimited Gold makes the spend a no-op on the server, so never disable on the balance.
                 const affordable =
-                  (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= price;
+                  gold >= price;
                 const lock = evaluateStackAcresShopLock(def, shopProgress);
                 return (
                   <div className="sa-stock-cards">
@@ -497,7 +494,7 @@ export function RayShop({
                   const listPrice = def.price ?? 0;
                   const price = applyInfluenceDiscount(listPrice, influence);
                   const affordable =
-                    (profile?.unlimitedGold ?? false) || (profile?.goldBalance ?? 0) >= price;
+                    gold >= price;
                   const hintId = `sa-lock-hint-${id}`;
                   return (
                     <div

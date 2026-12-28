@@ -345,6 +345,7 @@ import { type StoreTab } from "./shop-parts";
 import { RayShop } from "./ray-shop";
 import { SeedSellerSheet } from "./seed-seller-sheet";
 import { type FarmProcessing, type StackAcresResponse, cacheStackAcresView, farmFieldsOf, readCachedStackAcresView } from "./farm-response";
+import { useStoredPreference } from "@/components/use-stored-preference";
 
 function settleable(): { promise: Promise<void>; settle: () => void } {
   let settle = () => {};
@@ -510,15 +511,33 @@ function StackAcresFarmScreen({
   const [toolTier, setToolTier] = useState<StackAcresToolTier>(STACKACRES_STARTING_TIER);
   const [axe, setAxe] = useState<AxeLevel>(1);
   const [cutters, setCutters] = useState<StackAcresCutter[]>([STACKACRES_STARTING_CUTTER]);
-  const [pickedCutter, setPickedCutter] = useState<StackAcresCutter | null>(null);
+  // Kept on the device between visits. Until one is picked, the best cutter owned is in hand.
+  const [pickedCutter, setPickedCutter] = useStoredPreference<StackAcresCutter | null>({
+    key: "sa-cutter",
+    fallback: null,
+    parse: (raw) => (isStackAcresCutter(raw) ? raw : null),
+  });
   const [equipment, setEquipment] = useState<StackAcresEquipment[]>([]);
   const canCapacity = useMemo(() => waterCapacity(equipment), [equipment]);
   const [hand, setHand] = useState<HiredHandView | null>(null);
   const [hunt, setHunt] = useState<HuntView | null>(null);
-  const [huntAssist, setHuntAssist] = useState(false);
+  const huntAssistRef = useRef(false);
+  // "1" is how an earlier version stored it.
+  const [huntAssist, chooseHuntAssist] = useStoredPreference<boolean>({
+    key: "sa-hunt-assist",
+    fallback: false,
+    parse: (raw) => raw === "true" || raw === "1",
+    apply: (on) => {
+      huntAssistRef.current = on;
+    },
+  });
   const [huntGuide, setHuntGuide] = useState(false);
   /** What he means to carry. What he actually takes is one he owns. */
-  const [weaponPick, setWeaponPick] = useState<HuntingWeapon>("rifle");
+  const [weaponPick, chooseWeapon] = useStoredPreference<HuntingWeapon>({
+    key: "sa-hunt-weapon",
+    fallback: "rifle",
+    parse: (raw) => (raw === "bow" ? "bow" : "rifle"),
+  });
   const ownedWeapons = hunt?.owned ?? NO_WEAPONS;
   const weapon: HuntingWeapon = ownedWeapons[weaponPick] ? weaponPick : ownedWeapons.rifle ? "rifle" : "bow";
   const weaponRef = useRef(weapon);
@@ -528,37 +547,6 @@ function StackAcresFarmScreen({
   /** Hands an answer to the hunt (hunt-game.tsx), which is set up after `act` is. */
   const beginHunt = useRef<((started: HuntStarted) => void) | null>(null);
   const settleHunt = useRef<((attemptId: string, shot: ShotOutcome) => void) | null>(null);
-  const huntAssistRef = useRef(false);
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const on = window.localStorage.getItem("sa-hunt-assist") === "1";
-        huntAssistRef.current = on;
-        setHuntAssist(on);
-        if (window.localStorage.getItem("sa-hunt-weapon") === "bow") setWeaponPick("bow");
-      } catch {
-        // Blocked storage: the standard aim stays.
-      }
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-  const chooseHuntAssist = useCallback((on: boolean) => {
-    huntAssistRef.current = on;
-    setHuntAssist(on);
-    try {
-      window.localStorage.setItem("sa-hunt-assist", on ? "1" : "0");
-    } catch {
-      // Blocked storage: it holds for this visit only.
-    }
-  }, []);
-  const chooseWeapon = useCallback((pick: HuntingWeapon) => {
-    setWeaponPick(pick);
-    try {
-      window.localStorage.setItem("sa-hunt-weapon", pick);
-    } catch {
-      // Blocked storage: it holds for this visit only.
-    }
-  }, []);
   const [skills, setSkills] = useState<SkillXp>(NO_SKILL_XP);
   const [fishLog, setFishLog] = useState<FishLog>(EMPTY_FISH_LOG);
   const skillXpSeen = useRef<SkillXp | null>(null);
@@ -571,17 +559,6 @@ function StackAcresFarmScreen({
       ),
     [cutters],
   );
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      try {
-        const stored = window.localStorage.getItem("sa-cutter");
-        if (isStackAcresCutter(stored)) setPickedCutter(stored);
-      } catch {
-        // Blocked storage: the best cutter owned stays in hand.
-      }
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
   const [showBarn, setShowBarn] = useState(false);
   const [friendship, setFriendship] = useState<Record<NpcId, StackAcresFriendshipView>>(() => {
     const initial = {} as Record<NpcId, StackAcresFriendshipView>;
@@ -1826,6 +1803,7 @@ function StackAcresFarmScreen({
     },
     [
       applyResponse,
+      setPickedCutter,
       farmFetch,
       offline,
       refresh,
@@ -2465,16 +2443,8 @@ function StackAcresFarmScreen({
   const pickCutter = useCallback((next: StackAcresCutter) => {
     toolSound();
     setPickedCutter(next);
-  }, []);
+  }, [setPickedCutter]);
 
-  useEffect(() => {
-    if (!pickedCutter) return;
-    try {
-      window.localStorage.setItem("sa-cutter", pickedCutter);
-    } catch {
-      // Storage blocked. The pick still holds for this visit.
-    }
-  }, [pickedCutter]);
 
   const onWorldGroundTap = useCallback(
     (zone: ZoneId, at: TapPoint) => {
@@ -4104,7 +4074,7 @@ function StackAcresFarmScreen({
           openSeeds={openSeeds}
           growDay={growDay}
           firstDaysState={firstDays.state}
-          profile={profile}
+          farmId={profile?.id ?? ""}
           seedStock={seedStock}
           isPending={isPending}
           gold={gold}
@@ -4184,7 +4154,6 @@ function StackAcresFarmScreen({
           ask={ask}
           ownedWeapons={ownedWeapons}
           skills={skills}
-          profile={profile}
           hunt={hunt}
           huntingTags={processing.inventory.hunting_tag ?? 0}
           huntAssist={huntAssist}

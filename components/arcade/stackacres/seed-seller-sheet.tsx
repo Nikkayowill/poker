@@ -15,7 +15,6 @@ import { STACKACRES_YIELDS } from "@/lib/stackacres/items";
 import { wantedForLine } from "@/lib/stackacres/recipe-uses";
 import { BuyQuantityControls, StoreCost } from "./shop-parts";
 import { type Dispatch, type SetStateAction } from "react";
-import { type PlayerProfile } from "@/lib/profile/types";
 import { type Action } from "@/lib/stackacres/farm-actions";
 
 export interface SeedSellerSheetProps {
@@ -24,7 +23,8 @@ export interface SeedSellerSheetProps {
   growDay: number;
   /** Ray's first-days list, or null before it loads. */
   firstDaysState: FirstDaysState | null;
-  profile: PlayerProfile | null;
+  /** Seeds the forecast and the market, so every farm sees its own. Empty before the farm loads. */
+  farmId: string;
   seedStock: SeedStock;
   isPending: (intent: string) => boolean;
   gold: number;
@@ -38,7 +38,7 @@ export function SeedSellerSheet({
   openSeeds,
   growDay,
   firstDaysState,
-  profile,
+  farmId,
   seedStock,
   isPending,
   gold,
@@ -72,12 +72,12 @@ export function SeedSellerSheet({
       <StackAcresSpeech
         who={SEED_SELLER}
         name={SEED_SELLER_NAME}
-        line={seedSellerLine(openSeeds, growDay, !firstDaysState || firstDaysState.hidden || firstDaysComplete(firstDaysState), forecast(profile?.id ?? "", growDay + 1).rain)}
+        line={seedSellerLine(openSeeds, growDay, !firstDaysState || firstDaysState.hidden || firstDaysComplete(firstDaysState), forecast(farmId, growDay + 1).rain)}
       />
       <div className="sa-seed-weather">
       <p className="sa-stock-terms">River Valley · {calendar(growDay).name} {calendar(growDay).date} of 14 · Greenhouses grow year-round</p>
       <p className="sa-stock-yield">{["Today", "Tomorrow", "Day 3"].map((label, i) => {
-        const weather = forecast(profile?.id ?? "", growDay + i);
+        const weather = forecast(farmId, growDay + i);
         return label + " " + weather.condition + " " + weather.temperature + "°C";
       }).join(" · ")}</p>
       </div>
@@ -86,11 +86,11 @@ export function SeedSellerSheet({
           const def = STACKACRES_CATALOGUE[crop];
           const held = seedStock[crop] ?? 0;
           const days = outdoorDays(crop, growDay);
-          const quote = marketQuote(profile?.id ?? "", crop, growDay);
-          const future = marketQuote(profile?.id ?? "", crop, growDay + days);
-          const risk = STACKACRES_YIELDS[crop].quantity > 1 && cropStress(profile?.id ?? "", crop, growDay, days) >= 4;
+          const quote = marketQuote(farmId, crop, growDay);
+          const future = marketQuote(farmId, crop, growDay + days);
+          const risk = STACKACRES_YIELDS[crop].quantity > 1 && cropStress(farmId, crop, growDay, days) >= 4;
           const expected = STACKACRES_YIELDS[crop].quantity - Number(risk);
-          const { stock, next } = npcLine(profile?.id ?? "", crop, growDay);
+          const { stock, next } = npcLine(farmId, crop, growDay);
           const pending = isPending(`buy-seed:${crop}`);
           const wantedFor = wantedForLine(STACKACRES_YIELDS[crop].item);
           return (

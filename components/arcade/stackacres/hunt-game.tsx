@@ -63,7 +63,7 @@ interface HuntGame {
   /** The server found a trail: play it. */
   readonly begin: (started: HuntStarted) => void;
   /** The server settled the shots. */
-  readonly settle: (shot: ShotOutcome) => void;
+  readonly settle: (attemptId: string, shot: ShotOutcome) => void;
   /** The shot on its own, for nothing. */
   readonly practice: () => void;
   readonly ui: React.ReactNode;
@@ -76,8 +76,12 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
   const [verdict, setVerdict] = useState<Verdict | null>(null);
   const [practising, setPractising] = useState(false);
   const count = useRef(0);
+  const reportTimer = useRef<number | undefined>(undefined);
+  const currentAttempt = useRef<string | null>(null);
   /** What came home, if the server answers before the verdict is up. */
   const haul = useRef<string | null>(null);
+
+  useEffect(() => () => window.clearTimeout(reportTimer.current), []);
 
   useEffect(() => {
     if (!verdict || verdict.practice) return;
@@ -89,6 +93,8 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
     const { attemptId, ...rest } = hunt;
     const free = attemptId === null;
     let fired = false;
+    window.clearTimeout(reportTimer.current);
+    currentAttempt.current = attemptId;
     setVerdict(null);
     setPractising(free);
     setStage("stalk");
@@ -113,7 +119,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
           ? { kind: kindFor(hunt.species, { young, antlers }), frame: arrows.length > 1 ? "flee1" : "walk1" }
           : null;
         // Told only once it has been seen.
-        window.setTimeout(() => {
+        reportTimer.current = window.setTimeout(() => {
           count.current += 1;
           setVerdict({ key: count.current, practice: free, species: hunt.species, stalk, result, departure, haul: haul.current });
           if (result.zone !== "miss" && !result.foul) goldSound();
@@ -122,8 +128,12 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
         if (attemptId !== null) void act({ action: "take-shot", attemptId, stalk, young, antlers, arrows });
       },
       onLost: (why) => {
-        if (free || fired) return;
-        void act({ action: "abandon-hunt" });
+        if (free) {
+          window.clearTimeout(reportTimer.current);
+          return;
+        }
+        if (fired) return;
+        void act({ action: "abandon-hunt", attemptId });
         toast(LOST[why]);
       },
       onClosed: () => {
@@ -143,7 +153,8 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
   return {
     active: stage !== "none",
     begin: (started) => play(started),
-    settle: (shot) => {
+    settle: (attemptId, shot) => {
+      if (currentAttempt.current !== attemptId) return;
       let text = shot.spooked ?? null;
       if (shot.harvest) {
         const parts = shot.harvest.quantity > 0 ? [machineItemLabel(shot.harvest.item, shot.harvest.quantity)] : [];

@@ -860,7 +860,7 @@ function StackAcresFarmScreen({
   }, [weapon]);
   /** Hands an answer to the hunt (hunt-game.tsx), which is set up after `act` is. */
   const beginHunt = useRef<((started: HuntStarted) => void) | null>(null);
-  const settleHunt = useRef<((shot: ShotOutcome) => void) | null>(null);
+  const settleHunt = useRef<((attemptId: string, shot: ShotOutcome) => void) | null>(null);
   const huntAssistRef = useRef(false);
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -2138,7 +2138,7 @@ function StackAcresFarmScreen({
         // A hunt moves no Gold either. `start-hunt` says whose trail it is and the map plays the hunt against exactly
         // that; `take-shot` says how the arrows were settled.
         if (body.action === "start-hunt" && data.huntStarted) beginHunt.current?.(data.huntStarted);
-        if (body.action === "take-shot" && data.shot) settleHunt.current?.(data.shot);
+        if (body.action === "take-shot" && data.shot) settleHunt.current?.(body.attemptId, data.shot);
         if (body.action === "buy-hunting-weapon" && data.boughtWeapon) {
           goldSound();
           setLastCollect({ text: `${WEAPON_LABELS[data.boughtWeapon]} bought.`, nonce: Date.now() });
@@ -3934,9 +3934,15 @@ function StackAcresFarmScreen({
     }));
   }, [seed, seedStock]);
 
+  const savingShot = pendingByPrefix("take-shot");
   const onWorldThicketTap = useCallback(
     (at: TapPoint) => {
       tapAnchor.current = at;
+      // Starting another trail replaces the attempt the server needs to settle this shot.
+      if (savingShot) {
+        world.current?.floatAt(at, "Still saving the last shot.", "deny");
+        return;
+      }
       if (energyAt(energy, new Date(serverNow())) < drainedEnergy(HUNTING_STALK_ENERGY, levelForXp(skills.fitness))) {
         refusedSound();
         world.current?.floatAt(at, TOO_TIRED_TO_HUNT, "deny");
@@ -3944,7 +3950,7 @@ function StackAcresFarmScreen({
       }
       ask({ action: "start-hunt", assist: huntAssistRef.current, weapon: weaponRef.current });
     },
-    [ask, energy, skills.fitness],
+    [ask, energy, savingShot, skills.fitness],
   );
 
   const onWorldMaySwing = useCallback(
@@ -4165,14 +4171,14 @@ function StackAcresFarmScreen({
                 <input type="checkbox" checked={huntAssist} onChange={(event) => chooseHuntAssist(event.target.checked)} />
                 Easy aim · bigger mark, no prime cut
               </label>
-              <button type="button" className="sa-cta" disabled={isPending("start-hunt") || !(ownedWeapons.bow || ownedWeapons.rifle)}
+              <button type="button" className="sa-cta" disabled={isPending("start-hunt") || savingShot || !(ownedWeapons.bow || ownedWeapons.rifle)}
                 onClick={() => {
                   setHuntGuide(false);
                   herdPlace.cancel();
                   const field = fieldRef.current?.getBoundingClientRect();
                   onWorldThicketTap({ x: (field?.width ?? window.innerWidth) / 2, y: (field?.height ?? window.innerHeight) / 2 });
                 }}>
-                Track game · {HUNTING_STALK_ENERGY} energy
+                {savingShot ? "Saving the last shot…" : `Track game · ${HUNTING_STALK_ENERGY} energy`}
               </button>
               <button type="button" className="sa-field-hunt" onClick={() => { setHuntGuide(false); huntGame.practice(); }}>Practice the shot, free</button>
               <button type="button" className="sa-field-hunt" onClick={() => setHuntGuide(false)}>Keep exploring</button>

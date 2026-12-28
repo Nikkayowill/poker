@@ -17,6 +17,15 @@ describe("intentOf: the processing track", () => {
 });
 
 describe("intentOf: farm taps that must not swallow each other", () => {
+  it("keeps different hunts' shots and exits separate", () => {
+    const shot = { action: "take-shot" as const, attemptId: "old", stalk: 30, arrows: [] };
+    const leave = { action: "abandon-hunt", attemptId: "old" } as const;
+    expect(new Set([
+      intentOf(shot), intentOf({ ...shot, attemptId: "new" }),
+      intentOf(leave), intentOf({ ...leave, attemptId: "new" }),
+    ]).size).toBe(4);
+  });
+
   it("keeps harvests of two different crops apart", () => {
     expect(intentOf({ action: "collect", unitIds: ["a"] })).not.toBe(intentOf({ action: "collect", unitIds: ["b"] }));
     expect(intentOf({ action: "collect", unitIds: ["b", "a"] })).toBe(intentOf({ action: "collect", unitIds: ["a", "b"] }));

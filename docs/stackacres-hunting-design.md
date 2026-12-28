@@ -121,6 +121,8 @@ does, so an average hunt with no tag is worth about a tenth more than before. No
   breath was held, when the trigger went, where the rifle pointed and whether it was a young one, and **the server plays
   the same shot again**.
 - The stalk score comes from the browser, so it is held between 0 and 100 and only changes the range.
+- Before firing, **Leave** cancels that trail by its attempt ID. After firing, **Leave** or Escape gives up any unused
+  shot and submits the shots already released, including one still in flight. Practice remains free.
 
 `20261228013432_stackacres_hunting_weapons.sql` adds `has_bow` and `has_rifle`.
 

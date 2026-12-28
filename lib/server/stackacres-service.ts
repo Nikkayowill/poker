@@ -4103,10 +4103,12 @@ export async function takeStackAcresShot(
   return { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
 }
 
-export async function abandonStackAcresHunt(token: string, now = new Date()): Promise<StackAcresActionResult> {
+export async function abandonStackAcresHunt(token: string, attemptId: string | undefined, now = new Date()): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
   const hunt = await readStackAcresHunt(profile.id);
-  if (hunt.attempt) await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt: null }, now).catch(() => false);
+  if (hunt.attempt && hunt.attempt.id === attemptId) {
+    await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt: null }, now).catch(() => false);
+  }
   return view(profile, now);
 }
 

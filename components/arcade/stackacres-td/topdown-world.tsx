@@ -145,6 +145,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     const request = huntRef.current;
     if (!request) return;
     huntRef.current = null;
+    if (why === "left" && aimRef.current?.finishOnExit()) why = null;
     aimRef.current = null;
     setAiming(false);
     setHunting(null);

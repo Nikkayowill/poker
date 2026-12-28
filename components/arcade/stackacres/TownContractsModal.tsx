@@ -18,6 +18,8 @@ import {
   type StackAcresContractRow,
 } from "@/lib/stackacres/contracts";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
+import { serverNow } from "@/lib/stackacres/server-clock";
+import { whereToGet } from "@/lib/stackacres/resource-guide";
 import {
   inventoryQuantity,
   removeFromInventory,
@@ -26,6 +28,7 @@ import {
 import {
   machineItemIcon,
   machineItemLabel,
+  machineItemNoun,
   type MachineItemId,
 } from "@/lib/stackacres/machine-items";
 import {
@@ -152,7 +155,7 @@ export function TownContractsModal({
   const [rungUp, setRungUp] = useState<RungUp | null>(null);
   /** The order a pass was just spent on. Whatever order shows after it came from today's pass. */
   const [passedFrom, setPassedFrom] = useState<string | null>(null);
-  const [today] = useState(() => stackacresExchangeDay(new Date()));
+  const [today] = useState(() => stackacresExchangeDay(new Date(serverNow())));
   const [passMark] = useState(readPassMark);
   const passSpent = contract !== null && (
     (passedFrom !== null && contract.id !== passedFrom) || passSpentOnOrder(passMark, contract.id, today)
@@ -445,11 +448,15 @@ export function TownContractsModal({
                 ))}
               </ul>
 
-              {entry.status === "posted" && contract?.item === "flour" && (
+              {entry.status === "posted" && contract?.item === "flour" && entry.ready && (
                 <p className="sa-sheet-note">
-                  {entry.ready
-                    ? `After delivery · ${heldOf("flour") - contract.quantity} Flour left in the barn`
-                    : `Need ${contract.quantity - heldOf("flour")} more Flour. Grind wheat in the Workshop.`}
+                  {`After delivery · ${heldOf("flour") - contract.quantity} Flour left in the barn`}
+                </p>
+              )}
+              {entry.status === "posted" && contract && !entry.ready && (
+                <p className="sa-sheet-note">
+                  {`Need ${(contract.quantity - heldOf(contract.item)).toLocaleString()} more ${machineItemNoun(contract.item, contract.quantity - heldOf(contract.item))}. `}
+                  {contract.item === "flour" ? "Grind wheat in the Workshop." : whereToGet(contract.item)}
                 </p>
               )}
               {entry.status === "posted" && (

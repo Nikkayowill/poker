@@ -27,6 +27,18 @@ describe("middleware security and API fast path", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
 
+  it("lets the farm's own address sign a player out here, and nothing else", async () => {
+    const post = (path: string, origin: string) => middleware(new NextRequest(`https://www.stackchips.app${path}`, {
+      method: "POST",
+      headers: { origin, "sec-fetch-site": "same-site" },
+    }));
+
+    expect((await post("/api/site-link/signout", "https://farm.stackchips.app")).status).toBe(200);
+    expect((await post("/api/site-link/signout", "https://evil.stackchips.app")).status).toBe(403);
+    expect((await post("/api/site-link", "https://farm.stackchips.app")).status).toBe(403);
+    expect((await post("/api/auth/signout", "https://farm.stackchips.app")).status).toBe(403);
+  });
+
   it("rejects cross-site API mutations before remote auth work", async () => {
     const response = await middleware(new NextRequest("https://www.stackchips.app/api/games", {
       method: "POST",

@@ -1,9 +1,12 @@
 import type { ImgHTMLAttributes } from "react";
 import clsx from "clsx";
+import { STACKACRES_SITE_ART } from "@/lib/stackacres/site";
 
 const ART = {
   wordmark: { src: "/brand/stackacres/wordmark.png", width: 186, height: 36 },
   stacked: { src: "/brand/stackacres/lockup-stacked.png", width: 186, height: 67 },
+  /** The stacked logo of the farm's own address. */
+  site: STACKACRES_SITE_ART.stacked,
   row: { src: "/brand/stackacres/lockup-row.png", width: 231, height: 37 },
   badge: { src: "/brand/stackacres/badge.png", width: 72, height: 72 },
   title: { src: "/brand/stackacres/title.webp", width: 431, height: 76 },

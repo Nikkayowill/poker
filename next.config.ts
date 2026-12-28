@@ -1,5 +1,11 @@
 import { withSentryConfig } from "@sentry/nextjs";
 import type { NextConfig } from "next";
+import {
+  STACKACRES_SITE_ORIGIN,
+  STACKCHIPS_ORIGIN,
+  stackAcresSiteRedirects,
+  stackAcresSiteRewrites,
+} from "./lib/stackacres/site";
 
 // The CSP names this project's own Supabase host rather than all of
 // *.supabase.co, so injected script cannot send data to someone else's
@@ -25,7 +31,7 @@ const turnstileOrigin = "https://challenges.cloudflare.com";
 const sentryIngestOrigin = "https://*.ingest.us.sentry.io";
 
 // The canonical origin. Players land on www; the apex redirects there.
-const siteOrigin = "https://www.stackchips.app";
+const siteOrigin = STACKCHIPS_ORIGIN;
 
 const csp = [
   "default-src 'self'",
@@ -40,7 +46,8 @@ const csp = [
   "font-src 'self' data:",
   // Sentry's session-replay integration compresses events in a Worker
   "worker-src 'self' blob:",
-  `connect-src 'self'${supabaseConnectSrc} ${sentryIngestOrigin} ${turnstileOrigin}${isDev ? " ws:" : ""}`,
+  // The farm's own address and www carry a player between them (app/api/site-link).
+  `connect-src 'self' ${STACKCHIPS_ORIGIN} ${STACKACRES_SITE_ORIGIN}${supabaseConnectSrc} ${sentryIngestOrigin} ${turnstileOrigin}${isDev ? " ws:" : ""}`,
   `frame-src 'self' ${turnstileOrigin}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
@@ -95,6 +102,12 @@ const nextConfig: NextConfig = {
   },
   outputFileTracingIncludes: {
     "/api/profile/avatar": sharpRuntimeFiles,
+  },
+  async rewrites() {
+    return { beforeFiles: stackAcresSiteRewrites(), afterFiles: [], fallback: [] };
+  },
+  async redirects() {
+    return stackAcresSiteRedirects();
   },
   async headers() {
     return [

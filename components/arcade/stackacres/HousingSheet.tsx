@@ -5,6 +5,7 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { CITY_HOMES, HOURLY_RENT, HOME_BLOCKS, HOME_PRICE, RENT_HOLDS_HOURS, type CityHome } from "@/lib/stackacres/housing";
 import { nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import type { ContractActionResult } from "./TownContractsModal";
+import { SwipeToPay } from "./swipe-to-pay";
 
 interface HousingProps {
   home: CityHome;
@@ -45,9 +46,13 @@ export function HousingSheet({ home, owned, unlocked, gold, busy, onBuy, onClose
             {gold !== null && <p className="sa-sheet-note">You have {gold.toLocaleString()} Gold.</p>}
             {block && <p className="sa-sheet-note">{block}</p>}
             {error && <p role="alert" className="sa-contracts-note is-refused">{error}</p>}
-            <button type="button" className="sa-cta sa-contracts-ask" disabled={busy || !!block} onClick={buy}>
-              {busy ? "Buying…" : `Buy for ${HOME_PRICE.toLocaleString()} Gold`}
-            </button>
+            {block ? (
+              <button type="button" className="sa-cta sa-contracts-ask" disabled>
+                Buy for {HOME_PRICE.toLocaleString()} Gold
+              </button>
+            ) : (
+              <SwipeToPay label={`Swipe to buy for ${HOME_PRICE.toLocaleString()}`} busy={busy} onConfirm={() => void buy()} />
+            )}
           </>
         )}
       </section>

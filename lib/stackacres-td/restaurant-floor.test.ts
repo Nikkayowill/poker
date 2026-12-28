@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { newRestaurant, settleRestaurant } from "@/lib/stackacres/restaurant";
-import { RESTAURANT_ROOM, cellKey, piecesNamed, restaurantBlocked, restaurantPlan } from "@/lib/stackacres/restaurant-layout";
+import { RESTAURANT_ROOM, cellKey, piecesNamed, restaurantBlocked, restaurantLayoutProblem, restaurantPlan, roomFor, withPiece } from "@/lib/stackacres/restaurant-layout";
 import { INGREDIENTS } from "@/lib/stackacres/restaurant-menu";
 import { RestaurantFloor } from "./restaurant-floor";
 import { gridRouter } from "./work-board";
@@ -44,4 +44,53 @@ describe("the restaurant floor", () => {
     expect([...plates]).toEqual(expect.arrayContaining(["stove-on", "plate-empty"]));
     for (const piece of plates) expect(piecesNamed(piece).length, piece).toBeGreaterThan(0);
   }, 30_000);
+});
+
+describe("bakery pickup", () => {
+  const state = newRestaurant("baker", at(5), "bakery");
+  const room = roomFor("bakery");
+  const plan = restaurantPlan(state.layout, "bakery");
+  const blocked = restaurantBlocked(state.layout, "bakery");
+
+  it("fits a small shop, with a clear doorway and both sides of the pickup counter protected", () => {
+    expect(room.width * room.height).toBeLessThan(RESTAURANT_ROOM.width * RESTAURANT_ROOM.height / 2);
+    expect(room.spawn.x).toBe(room.door.tx * room.tile);
+    expect(room.exits[0].y).toBe((room.door.ty + 1) * room.tile);
+    expect(restaurantLayoutProblem(state.layout, [], "bakery")).toBeNull();
+    expect(plan.seats.filter((s) => !s.pickup)).toHaveLength(2);
+    const pickup = plan.seats.filter((s) => s.pickup);
+    expect(pickup).toHaveLength(2);
+    const put = (tx: number, ty: number) => restaurantLayoutProblem(withPiece(state.layout, { id: "extra", kind: "lamp", tx, ty }), [], "bakery");
+    expect(put(24, 8)).toBe("edge");
+    expect(put(room.door.tx, room.door.ty)).toBe("door");
+    for (const spot of pickup) {
+      expect(blocked.has(cellKey(spot.plate))).toBe(true);
+      for (const cell of [spot.at, spot.serveFrom]) expect(put(cell.tx, cell.ty)).toBe("path");
+    }
+  });
+
+  it("walks most breakfast guests to pickup and lets them leave without a chair or dishes to clear", () => {
+    const staff = [{ name: "june", role: "host" as const }, { name: "omar", role: "cook" as const }, { name: "rosa", role: "server" as const }];
+    const start = { ...state, staff, fridge: Object.fromEntries(INGREDIENTS.map((item) => [item, 500])), shift: { ...state.shift, presentUntil: at(12) } };
+    const floor = new RestaurantFloor(plan, staff, (t) => !blocked.has(cellKey(t)) && t.tx >= 0 && t.ty >= 0 && t.tx < room.width && t.ty < room.height, gridRouter({ ...room, blocked }));
+    const pickedUp = new Set<string>();
+    const sat = new Set<string>();
+    let current = start;
+    for (let t = at(6); t < at(11); t += 100) {
+      current = settleRestaurant(current, t);
+      floor.sync(current.shift);
+      floor.step(100);
+      for (const guest of floor.view().customers) {
+        if (guest.doing === "sit") sat.add(guest.id);
+        if (guest.doing === "idle" && guest.facing === "up" && plan.seats.some((s) => s.pickup && cellKey(s.at) === cellKey(guest.tile))) pickedUp.add(guest.id);
+      }
+      for (const ticket of current.shift.tickets) {
+        if (ticket.step === "clear") expect(pickedUp.has(ticket.id)).toBe(false);
+      }
+    }
+    expect(pickedUp.size).toBeGreaterThan(sat.size);
+    expect(sat.size).toBeGreaterThan(0);
+    expect(current.shift.served).toBe(pickedUp.size + sat.size);
+    expect(floor.view().customers).toEqual([]);
+  });
 });

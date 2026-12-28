@@ -11,7 +11,9 @@ import { adjustGold, completeOnboardingTour, ensureProfile } from "./profile-sto
 import {
   StackAcresRequestError, buyStackAcresHuntingTag, buyStackAcresStock, placeStackAcresAnimal, readStackAcres,
 } from "./stackacres-service";
+import { advanceStackAcresRevival } from "./stackacres-revival-store";
 import { adjustStackAcresInventory, listStackAcresUnits, recordStackAcresSectorCleared } from "./stackacres-store";
+import { listStackAcresSaveSlots, touchStackAcresSaveSlot } from "./stackacres-save-slot-store";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -27,6 +29,8 @@ export function practiceFarmAllowed(): boolean {
 const GOLD = 500_000;
 const COOP = { tx: 36, ty: 27 } as const;
 const COOP_FENCE = [[35, 27], [40, 27], [36, 26], [36, 30]] as const;
+/** Repairs already done, so the gym can be used and a home bought. The rest are left to try. */
+const REPAIRED = { shelter: 1, gym: 3 } as const;
 const YARD = { tx: 44, ty: 32 } as const;
 /** Two of each kind that lives a life, so each can pair in its season. */
 const HERD = ["hen", "hen", "pig", "pig", "cattle", "cattle"] as const;
@@ -75,6 +79,12 @@ export async function makePracticeFarm(now: Date): Promise<string> {
   // Hens keep to the coop's run. The rest wait to be set down.
   for (const unit of await listStackAcresUnits(profile.id)) if (isHerdStock(unit.stock)) await standInYard(token, unit.id, now);
   await buyStackAcresHuntingTag(token, now);
+  for (const place of ["shelter", "gym"] as const) {
+    for (let stage = 0; stage < REPAIRED[place]; stage += 1) await advanceStackAcresRevival(profile.id, place, stage);
+  }
   await readStackAcres(token, now);
+  // A farm already in use: no farmer to make, no opening film.
+  const [first] = await listStackAcresSaveSlots(profile.id);
+  await touchStackAcresSaveSlot(profile.id, first.slot, first.generation);
   return token;
 }

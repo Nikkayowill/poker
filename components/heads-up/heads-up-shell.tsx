@@ -12,7 +12,7 @@ import { CHEAPEST_TIER, isStakesTier, TIER_CONFIG, type StakesTier } from "@/lib
 import { HEADS_UP_STATE_CHANGED, headsUpChannelName } from "@/lib/heads-up/heads-up-channel";
 import { watchInvalidations } from "@/lib/realtime/watch-invalidations";
 import type { HeadsUpTableView } from "@/lib/server/heads-up-service";
-import { hasStackAcresReturn, keepStackAcresReturn } from "@/lib/stackacres-return";
+import { hasStackAcresReturn, keepStackAcresReturn, stackAcresReturnHref } from "@/lib/stackacres-return";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 
 interface LobbyResponse {
@@ -77,7 +77,7 @@ export function HeadsUpShell() {
     <TableShellFrame
       back={<>
         <FloorBackLink />
-        {fromStackAcres && <a className="sa-return-lounge" href="/games/stackacres?lounge=1">← Return to Lounge</a>}
+        {fromStackAcres && <a className="sa-return-lounge" href={stackAcresReturnHref(window.location.search)}>← Return to Lounge</a>}
       </>}
       error={error}
       onDismissError={() => setError(null)}

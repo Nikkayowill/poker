@@ -45,6 +45,7 @@ import { useLandscape } from "@/components/use-media-query";
 import { useLandscapeLock } from "./use-landscape-lock";
 import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
+import { useFarmSite } from "@/components/shell/use-farm-site";
 import {
   setAmbienceAwake,
   setAmbienceHerd,
@@ -207,7 +208,7 @@ import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
+import { firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, rayPortrait, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import { StackAcresStoryDialogue } from "./stackacres-story-dialogue";
@@ -223,7 +224,7 @@ import { STORY_ITEM_CATALOGUE, isStoryItemId } from "@/lib/stackacres/story/item
 import type { CastOut, StackAcresWorldApi, TapPoint, TravelerUnlocks } from "./world-contract";
 import { StackAcresToolbelt } from "./stackacres-toolbelt";
 import { StackAcresKitButton } from "./stackacres-kit-button";
-import { NO_PLAN, liveTools, nextSeed, resolveSmartAction } from "@/lib/stackacres/smart-action";
+import { NO_PLAN, cropWaitReason, liveTools, nextSeed, resolveSmartAction } from "@/lib/stackacres/smart-action";
 import { StackAcresSeedWheel, type SeedWheelItem } from "./stackacres-seed-wheel";
 import { StackAcresBag } from "./stackacres-bag";
 import {
@@ -1058,6 +1059,7 @@ function StackAcresFarmScreen({
     claimOff: FIRST_RUN_OFF && !firstRunAsked,
   });
   const [newSlot, setNewSlot] = useState(false);
+  const [firstFarm, setFirstFarm] = useState(false);
   const [moviePending, setMoviePending] = useState(false);
   const willOpen = (newFarm: boolean) =>
     introOwed({ newFarm, replay: new URLSearchParams(window.location.search).get("intro") === "1", off: FIRST_RUN_OFF });
@@ -1128,7 +1130,12 @@ function StackAcresFarmScreen({
   useEffect(() => {
     noteFirstDaysAction.current = firstDays.noteAction;
   }, [firstDays.noteAction]);
-  useOnboardingTour(profile, STACKACRES_TOUR_STEPS, farmFree, STACKACRES_TOUR_LOOK);
+  // The poker lobby marks the same tour as done, and a poker player's first farm still wants this one.
+  const tourProfile = useMemo(
+    () => (profile && firstFarm && !FIRST_RUN_OFF ? { ...profile, onboardingTourCompletedAt: null } : profile),
+    [profile, firstFarm],
+  );
+  useOnboardingTour(tourProfile, STACKACRES_TOUR_STEPS, farmFree, STACKACRES_TOUR_LOOK);
 
   useStackAcresMusic(hasStarted && !openingOn, gameHourNow);
   useFarmPlaytime(hasStarted, farmFetch);
@@ -1149,6 +1156,7 @@ function StackAcresFarmScreen({
   }, [hasStarted, openingOn]);
 
   const { setImmersive, soundEnabled, toggleSound: toggleAppSound } = useAppShell();
+  const farmSite = useFarmSite();
   useEffect(() => {
     setImmersive(hasStarted);
   }, [hasStarted, setImmersive]);
@@ -2033,7 +2041,7 @@ function StackAcresFarmScreen({
         if (body.action === "work-out" && data.workedOut && anchor) {
           const def = GYM_STATIONS[data.workedOut.station];
           world.current?.gymSession(data.workedOut.station);
-          world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · ${def.energy} energy`, "gain");
+          world.current?.floatAt(anchor, `+${data.workedOut.xp} Fitness · -${def.energy} energy`, "gain");
           if (data.workedOut.leveledUp) setLastCollect({ text: `Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`, nonce: Date.now() });
         }
         if (body.action === "give-gift" && data.gift) {
@@ -2343,7 +2351,7 @@ function StackAcresFarmScreen({
     (at: TapPoint) => {
       if (!canSleepAt(gameHourNow())) {
         refusedSound();
-        setError(NOT_SLEEPY);
+        setLastCollect({ text: NOT_SLEEPY, nonce: Date.now() });
         return;
       }
       panelSound();
@@ -3409,7 +3417,11 @@ function StackAcresFarmScreen({
       if (action.kind !== "arm-lift" && action.kind !== "lift" && action.kind !== "arm-unfence" && action.kind !== "unfence" && action.kind !== "arm-unsprinkler" && action.kind !== "unsprinkler" && action.kind !== "arm-unpath" && action.kind !== "unpath" && armedLift) {
         setArmedLift(null);
       }
-      if (action.kind === "idle") return;
+      if (action.kind === "idle" || action.kind === "nothing") {
+        const reason = square.stroke ? null : cropWaitReason(soil, beltContext);
+        if (reason) world.current?.floatAt(square.at, reason, "deny");
+        return;
+      }
       if (action.kind === "arm-lift" || action.kind === "arm-unfence" || action.kind === "arm-unsprinkler" || action.kind === "arm-unpath") {
         if (square.stroke) return;
         setArmedLift({ tx: action.tx, ty: action.ty });
@@ -3421,7 +3433,6 @@ function StackAcresFarmScreen({
         acreDeed.open(action.acreId);
         return;
       }
-      if (action.kind === "nothing") return;
       const animation = beltAnimation(action);
       if (animation) world.current?.farmerAction(animation, square.at);
       tapAnchor.current = square.at;
@@ -3782,7 +3793,7 @@ function StackAcresFarmScreen({
     const handle = world.current;
     if (!worldReady || !arriveInLounge.current || !handle) return;
     arriveInLounge.current = false;
-    window.history.replaceState(null, "", "/games/stackacres");
+    window.history.replaceState(null, "", window.location.pathname);
     handle.enterLounge().catch((error: unknown) => {
       setError(error instanceof Error ? error.message : "The Lounge didn't open.");
     });
@@ -3841,7 +3852,7 @@ function StackAcresFarmScreen({
       <main className="game-shell sa-rotate">
         <div className="sa-rotate-ground" aria-hidden="true" />
         <div className="sa-rotate-card" role="status" aria-live="polite">
-          <StackAcresLogo variant="stacked" className="sa-rotate-logo" alt="" aria-hidden="true" />
+          <StackAcresLogo variant={farmSite ? "site" : "stacked"} className="sa-rotate-logo" alt="" aria-hidden="true" />
           <div className="sa-rotate-stage" aria-hidden="true">
             <span className="sa-rotate-phone">
               <span className="sa-rotate-screen" />
@@ -3860,7 +3871,8 @@ function StackAcresFarmScreen({
     return (
       <StackAcresPlayScreen
         notice={notice}
-        onStart={(fresh) => {
+        onStart={(fresh, first) => {
+          setFirstFarm(first);
           setNewSlot(fresh);
           setMoviePending(willOpen(fresh));
           setHasStarted(true);
@@ -3897,7 +3909,7 @@ function StackAcresFarmScreen({
   );
 
   return (
-    <main className={clsx("duel-shell ante-shell sa-shell", fighting && "is-fishing")}>
+    <main className={clsx("duel-shell ante-shell sa-shell", fighting && "is-fishing", huntGame.active && "is-hunting")}>
       <HomeScreenNudge />
       {placeTag && (
         <div key={placeTag.n} className="sa-place-tag" role="status">
@@ -4998,7 +5010,12 @@ function StackAcresFarmScreen({
       )}
 
       {step === "movie" && <StackAcresIntro look={wornLook} muted={farmSound.muted} onDone={() => setMoviePending(false)} />}
-      {firstDays.letterOpen && <StackAcresRayLetter onClose={() => { panelSound(); firstDays.closeLetter(); }} />}
+      {firstDays.letterOpen && <StackAcresRayLetter onClose={() => {
+        panelSound();
+        firstDays.closeLetter();
+        const tip = firstDays.state && firstDaysTip(firstDays.state);
+        if (tip) setLastCollect({ text: tip, nonce: Date.now() });
+      }} />}
       {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel
           units={liveUnits}

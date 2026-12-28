@@ -10,7 +10,7 @@ import {
   MAX_SEATS,
   chairsOwned,
   RESTAURANT_ITEM_KINDS,
-  RESTAURANT_ROOM,
+  roomFor,
   isPlacedPiece,
   pictureOf,
   pieceAt,
@@ -71,6 +71,7 @@ export function useRestaurantArrange({
   const allowed = active && !serving;
   if (!allowed && mode.at !== "off") setMode({ at: "off" });
 
+  const venue = state?.shift.venue;
   const saved = state?.layout ?? null;
   const layout = useMemo(() => (saved && pending ? withPiece(saved, pending) : saved), [saved, pending]);
   const placing = mode.at === "placing" ? mode.placing : null;
@@ -80,10 +81,10 @@ export function useRestaurantArrange({
       if (!layout) return null;
       const farmer = RESTAURANT_ITEMS[at.kind].solid ? farmerTile() : null;
       if (farmer && pieceFootprint(at.kind, at.tx, at.ty).some((c) => c.tx === farmer.tx && c.ty === farmer.ty)) return "Step out of the way first.";
-      const rule = restaurantLayoutProblem(withPiece(layout, { id: at.id ?? NEW, kind: at.kind, tx: at.tx, ty: at.ty }), farmer ? [farmer] : []);
+      const rule = restaurantLayoutProblem(withPiece(layout, { id: at.id ?? NEW, kind: at.kind, tx: at.tx, ty: at.ty }), farmer ? [farmer] : [], venue);
       return rule ? RESTAURANT_ARRANGE_MESSAGES[rule] : null;
     },
-    [farmerTile, layout],
+    [farmerTile, layout, venue],
   );
   const problem = useMemo(() => (placing ? problemAt(placing) : null), [placing, problemAt]);
   const ghost = useMemo<RestaurantGhost | null>(
@@ -92,10 +93,11 @@ export function useRestaurantArrange({
   );
 
   const startSpot = (kind: RestaurantItemKind, id: string | null): Cell => {
-    const from = farmerTile() ?? { tx: 17, ty: 11 };
+    const room = roomFor(venue);
+    const from = farmerTile() ?? room.door;
     let best: { at: Cell; d: number } | null = null;
-    for (let ty = 1; ty < RESTAURANT_ROOM.height; ty++) {
-      for (let tx = 1; tx < RESTAURANT_ROOM.width; tx++) {
+    for (let ty = 1; ty < room.height; ty++) {
+      for (let tx = 1; tx < room.width; tx++) {
         const d = Math.hypot(tx - from.tx, ty - from.ty);
         if ((best && d >= best.d) || problemAt({ id, kind, tx, ty, stored: false }) !== null) continue;
         best = { at: { tx, ty }, d };
@@ -159,14 +161,14 @@ export function useRestaurantArrange({
       const id = stored.find((item) => item.kind === kind)?.id ?? null;
       setMode({ at: "placing", placing: { id, kind, ...startSpot(kind, id), stored: id !== null } });
     };
-    const { ambiance, seats } = restaurantPlan(layout);
-    const venue = state?.shift.venue;
+    const { ambiance, seats } = restaurantPlan(layout, venue);
     const hours = hoursFor(venue);
+    const pickup = seats.filter((seat) => seat.pickup).length;
     controls = (
       <>
         {mode.at === "off" && !serving && <ArrangeKey onClick={() => setMode({ at: "arrange" })} />}
         {mode.at === "arrange" && (
-          <BuildBar label="Arranging the restaurant" problem={notice} say="Tap anything to move it.">
+          <BuildBar label={venue === "bakery" ? "Arranging the bakery" : "Arranging the restaurant"} problem={notice} say="Tap anything to move it.">
             <button type="button" className="sa-cta" onClick={open}>
               Add
             </button>
@@ -191,13 +193,16 @@ export function useRestaurantArrange({
                   Ambiance <strong>{ambiance}</strong>: tips up to {Math.round(tipRate(ambiance) * 100)}% of the bill.
                 </p>
                 <p className="sa-grocery-tray-appeal">
-                  Seats <strong>{seats.length}</strong>: {guestsFor("lunch", seats.length, venue)} guests at {hours.lunch.label.toLowerCase()},{" "}
+                  {pickup > 0 && <>{pickup} pickup spots · </>}<strong>{seats.length - pickup}</strong> seats.{" "}
+                  {guestsFor("lunch", seats.length, venue)} guests at {hours.lunch.label.toLowerCase()},{" "}
                   {guestsFor("dinner", seats.length, venue)} at {hours.dinner.label.toLowerCase()}. More guests use more ingredients.
                 </p>
               </>
             }
             items={RESTAURANT_ITEM_KINDS.filter((kind) => RESTAURANT_ITEMS[kind].group === mode.group).map((kind) => {
-              const def = RESTAURANT_ITEMS[kind];
+              const def = venue === "bakery" && kind === "host-stand"
+                ? { ...RESTAURANT_ITEMS[kind], label: "Order Stand", blurb: "Where customers line up to order." }
+                : RESTAURANT_ITEMS[kind];
               const have = layout.filter((item) => item.kind === kind).length;
               const inStorage = stored.filter((item) => item.kind === kind).length;
               return {

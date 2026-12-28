@@ -3,7 +3,7 @@ import { kitchenKey, staffConflict } from "./stackacres-staff";
 
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantState } from "@/lib/stackacres/restaurant";
-import { isRestaurantItemKind } from "@/lib/stackacres/restaurant-layout";
+import { STARTING_BAKERY_LAYOUT, isPlacedPiece, isRestaurantItemKind, restaurantLayoutProblem, restaurantPlan, roomFor, type RestaurantPlacement } from "@/lib/stackacres/restaurant-layout";
 import { adminClient } from "./supabase-admin";
 
 /** Every write lands only if the row is still at the version it was read at. Paying is the service's job. */
@@ -68,15 +68,46 @@ export function restaurantRow(state: Omit<RestaurantState, "version">, version: 
 
 const venueTable = (venue: Venue) => venue === "bakery" ? "homestead_bakery" : "homestead_restaurant";
 
+/** Old bakeries used the restaurant grid. Refit on read, saving through the next normal versioned write. */
+function fitBakery(state: RestaurantState): RestaurantState {
+  if (state.shift.venue !== "bakery" || !restaurantLayoutProblem(state.layout, [], "bakery")) return state;
+  const positions = new Map(STARTING_BAKERY_LAYOUT.map((item) => [item.id, item]));
+  const layout: RestaurantPlacement[] = state.layout.map((item) => {
+    const spot = positions.get(item.id);
+    return spot && isPlacedPiece(item) ? { ...item, tx: spot.tx, ty: spot.ty } : { ...item, tx: null, ty: null };
+  });
+  // Preserve custom placements where they still fit. Everything else stays owned in the furniture tray.
+  const { width, height } = roomFor("bakery");
+  for (const [i, item] of state.layout.entries()) {
+    if (!isPlacedPiece(item) || positions.has(item.id) || item.tx >= width - 1 || item.ty >= height - 1) continue;
+    const stored = layout[i];
+    layout[i] = item;
+    if (restaurantLayoutProblem(layout, [], "bakery")) layout[i] = stored;
+  }
+  const { seats } = restaurantPlan(layout, "bakery");
+  const taken = new Set<string>();
+  const move = (id: string) => {
+    const seat = seats.find((spot) => spot.id === id && !taken.has(id)) ?? seats.find((spot) => !taken.has(spot.id));
+    // A very large old shift can have more live orders than the smaller room has places.
+    // Keep those handoffs playable at the counter until the old tickets finish.
+    if (!seat) return seats[0].id;
+    taken.add(seat.id);
+    return seat.id;
+  };
+  const tickets = state.shift.tickets.map((ticket) => ({ ...ticket, seat: move(ticket.seat) }));
+  const waiting = state.shift.waiting.map((guest) => guest.seat ? { ...guest, seat: move(guest.seat) } : guest);
+  return { ...state, layout, shift: { ...state.shift, tickets, waiting } };
+}
+
 export async function readRestaurant(profileId: string, venue: Venue = "restaurant"): Promise<RestaurantState | null> {
   const supabase = adminClient();
   if (!supabase) {
     const state = memoryRestaurant.get(kitchenKey(profileId, venue));
-    return state ? structuredClone(state) : null;
+    return state ? fitBakery(structuredClone(state)) : null;
   }
   const { data, error } = await supabase.from(venueTable(venue)).select(COLUMNS).eq("profile_id", profileId).maybeSingle();
   if (error) throw new Error(`Could not read your restaurant: ${error.message}`);
-  return data ? stateOf(data as RestaurantRow) : null;
+  return data ? fitBakery(stateOf(data as RestaurantRow)) : null;
 }
 
 export async function createRestaurant(profileId: string, state: Omit<RestaurantState, "version">): Promise<boolean> {

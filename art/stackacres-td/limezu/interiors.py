@@ -11,7 +11,7 @@ along the top, side walls as a thin cap with a 3D slant beside the back wall, an
 Rooms join through doorways. Furniture comes from the pack's numbered singles."""
 import glob, hashlib, json, os, re, sys
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 BASE, OUTROOT = sys.argv[1], sys.argv[2]
 REPO = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", ".."))
@@ -719,9 +719,7 @@ def grocery_decor(out):
     json.dump(pieces, open(os.path.join(out, "decor-pieces.json"), "w"), separators=(",", ":"), sort_keys=True)
 
 
-# ---- the restaurant and the bakery. One floor plan, two sets of walls, floors and fixed furniture, so the placing rules
-# in lib/stackacres/restaurant-layout.ts serve both: the kitchen, door, fridge and desk squares below go into area.json
-# and the rules read them from there. Everything is stood on whole squares.
+# ---- Restaurant. Each kitchen exports its own geometry for restaurant-layout.ts.
 KITCHEN_W, KITCHEN_H = 34, 22
 KITCHEN_RECT = {"x": 23, "y": 2, "w": 10, "h": 7}                  # where stoves, prep boards and pass counters go
 KITCHEN_DOOR = (17, 20)                                            # the square guests come in on
@@ -786,7 +784,7 @@ def drawn_out(sprite, height, end=10):
     return out
 
 def kitchen_fixed(b, k):
-    """what both rooms have standing in them, on the same squares, in each room's own pictures"""
+    """the restaurant's fixed furniture"""
     for tx in KITCHEN_WINDOWS: hung(b, k["window"], tx)
     for i, tx in enumerate(KITCHEN_RACKS): hung(b, k["rack"][i], tx)
     # the divider: a run of counter down the kitchen's left side and along its front, with a way through at the side and
@@ -848,25 +846,62 @@ def restaurant():
     return b, exits, spawn, lights, (), ()
 
 def bakery():
-    """The bakery: the restaurant's floor plan in rose walls and bunting, honey herringbone and a rose tiled tearoom, a white
-    bakehouse behind a long pastry counter, and bread stands."""
+    """A street bakery. Staff work behind the display, guests collect across it, and the left end stays open."""
     k = lambda n: single("kitchen", n)
     g = lambda n: single("grocery", n)
-    b = kitchen_shell("restaurant", (256, 448), {"dining": (64, 160), "lounge": (0, 320), "corner": (128, 128), "kitchen": (0, 64)})
-    cases = [k(408), k(407), k(408), k(407), k(408), k(407)]
-    goods = [obj("cake"), obj("pie_a"), obj("bread_b"), obj("bread_b"), obj("pie_b"), obj("cake")]
-    def pastry(end, i):
-        """a glass case of donuts on the counter, with a bake standing on top of it"""
-        case = cases[i].crop(cases[i].getbbox()).crop((8, 0, 24, 17))
-        return topped(k(316), (topped(case, (goods[i], 0, 4)), 0, 9))
-    kitchen_fixed(b, {
-        "window": obj("curtain_brown"), "rack": (k(376), k(377)), "upright": k(307), "counter": pastry,
-        "worktop": k(316), "side_goods": (obj("cake"), obj("bread_b"), obj("pie_a")),
-        "fridge": g(256), "sink": k(141), "edge": (topped(g(421), (g(210), -6, 13), (g(211), 7, 13)), topped(g(421), (g(212), -6, 13), (g(213), 7, 13))),
-        "door_plant": g(478), "corner_plant": single("living", 18), "mat": "mat_red"})
-    for tx in KITCHEN_HANGINGS: hung(b, g(469), tx)
-    exits, spawn, lights = kitchen_exits()
-    return b, exits, spawn, lights, (), ()
+    b = Building("restaurant", 20, 14)
+    wood = floor_tile(64, 160)
+    b.room((0, 0, 19, 13), wood, wall_kit(256, 448))
+    b.door([(9, 13), (10, 13)])
+    b.build()
+    laid(b, wood, 1, 7, 18, 12)
+    laid(b, floor_tile(64, 32), 1, 2, 18, 6)
+    laid(b, floor_tile(128, 128), 1, 8, 6, 12)
+    for tx in (3, 15): hung(b, obj("curtain_brown"), tx)
+    # Striped scalloped valance over the bread shelves.
+    pen = ImageDraw.Draw(b.canvas)
+    for i in range(12):
+        x = T + i * 8
+        face, hem = ("#ffebb9", "#dfa379") if i % 2 else ("#cb5350", "#9c3d49")
+        pen.rectangle((x, 3, x + 7, 11), fill=face)
+        pen.rectangle((x, 10, x + 7, 12), fill=hem)
+        pen.rectangle((x + 1, 12, x + 6, 13), fill=hem)
+        pen.rectangle((x + 1, 11, x + 6, 12), fill=face)
+    hung(b, k(376), 11)
+    stood(b, topped(abreast(k(316)), (k(141), 0, 11)), 7, 2, w=2)
+    stood(b, g(256), 17, 2, w=2, tag="restaurant-fridge")
+    stood(b, g(250), 1, 2, w=2)
+    stood(b, g(250), 5, 2, w=2)
+    stood(b, topped(g(421), (g(210), -6, 13), (g(211), 7, 13)), 3, 2, w=2)
+
+    # Leave room for the movable register and pass. Cases flank the hand-off ledge.
+    for tx, bake in zip((4, 5, 6, 15, 16, 17, 18), ("bread_b", "bread_c", "bread_a", "pie_a", "cake", "pie_b", "cake")):
+        case = k(407 + tx % 2)
+        case = case.crop(case.getbbox()).crop((8, 0, 24, 17))
+        stood(b, topped(k(316), (topped(case, (obj(bake), 0, 4)), 0, 9)), tx, 6)
+    ledge = topped(abreast(k(316), 5), (g(478), -20, 8), (obj("bread_b"), 0, 8), (g(478), 20, 8))
+    # Cream lettering on a dark cherry enamel sign, in the native 16px tile grid.
+    pen = ImageDraw.Draw(ledge)
+    y = ledge.height - 12
+    pen.rectangle((21, y, 58, y + 10), fill="#59343c", outline="#ecac70")
+    for i, glyph in enumerate(((6,5,6,4,4), (7,2,2,2,7), (3,4,4,4,3), (5,5,6,5,5), (), (5,5,5,5,7), (6,5,6,4,4))):
+        for row, bits in enumerate(glyph):
+            for col in range(3):
+                if bits & (4 >> col): pen.point((26 + 4 * i + col, y + 3 + row), "#ffefc6")
+    stood(b, ledge, 8, 6, w=5)
+    pickup = (8, 12)
+    for tx in pickup: b.decal(obj("mat_red"), tx - 0.25, 7)
+    stood(b, single("living", 54), 15, 11, w=3, tag="restaurant-desk")
+    for tx in (1, 18): stood(b, single("living", 18), tx, 12)
+    for tx in (8, 11): stood(b, g(478), tx, 12)
+    b.decal(obj("mat_red"), 9.25, 12)
+    lights = [{"kind": "lamp", "x": x * T, "y": y * T} for x, y in [(4, 4), (13, 4), (4, 10), (10, 8), (16, 10)]]
+    exits = [{"to": "city", "x": 9 * T, "y": 13 * T, "w": 2 * T, "h": T, "spawn": {"x": 682, "y": 440}}]
+    rules = {"ground": "bakery", "kitchen": {"x": 8, "y": 2, "w": 11, "h": 5},
+             "door": {"tx": 10, "ty": 12}, "wallTaken": [1, 2, 3, 4, 5, 6, 7, 8, 11, 12, *range(14, 19)],
+             "use": [{"tx": 17, "ty": 3}, {"tx": 17, "ty": 12}],
+             "pickup": [{"tx": x, "ty": 6} for x in pickup]}
+    export(b, exits, {"x": 10 * T, "y": 12 * T + 6}, lights, variant="bakery", extra=rules)
 
 def restaurant_pieces(out):
     """Every piece of furniture the restaurant's or the bakery's owner can place, and the plates that land on the tables. A piece
@@ -890,6 +925,7 @@ def restaurant_pieces(out):
              "box-red": (g(423), 2), "box-violet": (g(424), 2), "box-herbs": (g(425), 2),
              "piano": (single("music", 3), 2), "fish-tank": (tank, 3), "pastry-case": (pastry, 2), "bread-rack": (g(250), 2),
              "bread-stand": (topped(g(421), (g(210), -6, 13), (g(213), 7, 13)), 2)}
+    stand["host-stand-bakery"] = (topped(k(316), (g(174).crop((0, 0, 16, 15)), 0, 8)), 1)
     wall = {"painting": (obj("painting_d"), 1), "botanical": (k(271), 1), "wall-lights": (single("living", 12), 2),
             "bunting": (g(469), 2), "lanterns": (g(394), 2), "chalk-menu": (obj("chalkboard"), 2), "seascape": (obj("fish_painting_a"), 2)}
     rugs = {"rug-red": (obj("rug_red"), 4, 3), "rug-gold": (obj("rug_bluegold"), 4, 3), "rug-green": (obj("rug_greenborder"), 3, 2),
@@ -1130,10 +1166,8 @@ for name, make in ROOMS.items():
     if ONLY and name not in ONLY: continue
     made = make()
     if name == "restaurant":
-        first = export(*made, extra=kitchen_rules())
-        second = export(*bakery(), variant="bakery", extra={**kitchen_rules(), "ground": "bakery"})
-        walls = lambda a: (a["blocked"], sorted(c for p in a["props"] for c in p["blocks"]))
-        assert walls(first) == walls(second), "the bakery and the restaurant must share one floor plan"
+        export(*made, extra=kitchen_rules())
+        bakery()
         restaurant_pieces(os.path.join(OUTROOT, "restaurant"))
         continue
     export(*made)

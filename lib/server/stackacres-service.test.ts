@@ -296,8 +296,8 @@ async function funded(
       );
     }
   }
-  await placeEmpireBuildingRow(profile.id, null, "coop", "homestead", 36, 27, "");
-  for (const [tx, ty] of [[35, 27], [40, 27], [36, 26], [36, 30]] as const) {
+  await placeEmpireBuildingRow(profile.id, null, "coop", "homestead", 39, 32, "");
+  for (const [tx, ty] of [[45, 33], [45, 34], [39, 31], [44, 35]] as const) {
     const buildings = await listEmpireBuildings(profile.id);
     await placeEmpireBuildingRow(profile.id, null, "fence", "homestead", tx, ty, layoutFingerprint(buildings));
   }

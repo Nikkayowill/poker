@@ -3,6 +3,7 @@
 import homesteadArea from "@/public/stackacres-td/areas/homestead/area.json";
 import empireArea from "@/public/stackacres-td/areas/empire/area.json";
 import { FAR_FIELD_TIMBER } from "./far-field-timber";
+import { isHomesteadGrass } from "./homestead-grass";
 import type { MaterialCost } from "./machine-items";
 
 // The grocery is not here on purpose: it stands in the city, already running, and is bought through its manager
@@ -17,13 +18,13 @@ interface EmpireBuildingDef {
   blurb: string;
   gold: number;
   materials: readonly MaterialCost[];
+  /** Squares across, for the whole picture: a bucket or woodpile at the side counts, or a fence beside it is hidden. */
   w: number;
   h: number;
   doorDx: number | null;
   areas: readonly BuildingArea[];
   /** Where it can be bought. Kinds sold nowhere can still be placed and moved by a farm that has one. */
   soldIn: readonly BuildingArea[];
-  livestock?: boolean;
 }
 
 export const COOP_FENCE_COUNT = 4;
@@ -51,12 +52,11 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     blurb: COOP_FENCE_HINT,
     gold: 2500,
     materials: [{ item: "wood", quantity: 25 }, { item: "straw", quantity: 12 }],
-    w: 4,
+    w: 6,
     h: 3,
-    doorDx: 1,
+    doorDx: 3,
     areas: ["homestead", "empire"],
     soldIn: ["homestead", "empire"],
-    livestock: true,
   },
   barn: {
     label: "Barn",
@@ -68,19 +68,17 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     doorDx: 3,
     areas: ["homestead", "empire"],
     soldIn: [],
-    livestock: true,
   },
   pen: {
     label: "Livestock Pen",
     blurb: "A big shelter, for looks. Animals still need a fence round them at night.",
     gold: 5000,
     materials: [{ item: "wood", quantity: 45 }],
-    w: 8,
+    w: 10,
     h: 5,
-    doorDx: 3,
+    doorDx: 4,
     areas: ["homestead", "empire"],
     soldIn: ["homestead", "empire"],
-    livestock: true,
   },
   greenhouse: {
     label: "Greenhouse",
@@ -209,7 +207,6 @@ const PLACEMENT_MAPS = (() => {
 })();
 
 export const EMPIRE_MAP = PLACEMENT_MAPS.empire;
-const HOMESTEAD_FARMHOUSE = { tx: 31, ty: 18 } as const;
 
 export function mapForArea(area: BuildingArea) {
   return PLACEMENT_MAPS[area];
@@ -228,17 +225,18 @@ export function layoutFingerprint(buildings: readonly EmpireBuilding[]): string 
     .join(",");
 }
 
-type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "farmhouse";
+type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "grass" | "unowned";
 
 export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   edge: "It doesn't fit there.",
   blocked: "Something's in the way.",
-  bridge: "Keep the way to the bridge clear.",
+  bridge: "Keep the way through here clear.",
   bed: "Something is standing there. Clear it first.",
   overlap: "Another building is there.",
   door: "Leave room in front of the door.",
   path: "That would block a door or you in.",
-  farmhouse: "Too close to the farmhouse — livestock need pasture space",
+  grass: "Homestead buildings go on open grass.",
+  unowned: "This ground isn't yours yet.",
 };
 
 /**
@@ -254,7 +252,7 @@ export function placementProblemForArea(
   movingId: string | null = null,
   alsoReach: readonly Tile[] = [],
   beds: ReadonlySet<string> = new Set(),
-  standing: ReadonlySet<string> = new Set(),
+  offLimits: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
   const { width, height, blocked, keepClear, spawn } = mapForArea(area);
   const def = EMPIRE_BUILDINGS[kind];
@@ -268,14 +266,12 @@ export function placementProblemForArea(
   if (tiles.some((t) => t.tx < 0 || t.ty < 0 || t.tx >= width || t.ty >= height)) return "edge";
   if (door && door.ty >= height) return "edge";
   if (tiles.some((t) => keepClear.has(key(t.tx, t.ty)))) return "bridge";
-  if (tiles.some((t) => blocked.has(key(t.tx, t.ty)) || (area === "empire" && standing.has(key(t.tx, t.ty))))) return "blocked";
+  if (tiles.some((t) => blocked.has(key(t.tx, t.ty)))) return "blocked";
+  if (area === "homestead" && tiles.some((t) => !isHomesteadGrass(t.tx, t.ty))) return "grass";
+  if (tiles.some((t) => offLimits.has(key(t.tx, t.ty)))) return area === "empire" ? "blocked" : "unowned";
   if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
   if (door && (blocked.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty)))) return "door";
-  if (def.livestock && area === "homestead") {
-    const tooClose = tiles.some((t) => Math.max(Math.abs(t.tx - HOMESTEAD_FARMHOUSE.tx), Math.abs(t.ty - HOMESTEAD_FARMHOUSE.ty)) <= 7);
-    if (tooClose) return "farmhouse";
-  }
 
   for (const t of tiles) taken.add(key(t.tx, t.ty));
   const reached = new Set<string>([key(spawn.tx, spawn.ty)]);
@@ -304,7 +300,7 @@ export function placementProblem(
   movingId: string | null = null,
   alsoReach: readonly Tile[] = [],
   beds: ReadonlySet<string> = new Set(),
-  standing: ReadonlySet<string> = new Set(),
+  offLimits: ReadonlySet<string> = new Set(),
 ): PlacementProblem | null {
-  return placementProblemForArea("empire", kind, tx, ty, placed, movingId, alsoReach, beds, standing);
+  return placementProblemForArea("empire", kind, tx, ty, placed, movingId, alsoReach, beds, offLimits);
 }

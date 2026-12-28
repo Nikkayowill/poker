@@ -1,7 +1,9 @@
 /** What a placed building covers, and what already stands where one is about to go. */
 
 import { buildingTiles, isPlaced, type BuildingArea, type EmpireBuilding } from "./empire-buildings";
+import { unownedAcreKeys } from "./acres";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
+import { farFieldObstacleKeys } from "./far-field-obstacles";
 import { greenhouseSquares, type GreenhouseSite } from "./greenhouse-site";
 import { herdSquares, type HerdUnit } from "./herd";
 import { soilToMapTile } from "./hoeable";
@@ -31,6 +33,11 @@ export interface FarmGround {
   readonly dogs: readonly Square[];
   readonly units: readonly HerdUnit[];
   readonly greenhouse: GreenhouseSite | null;
+}
+
+/** Squares no building may stand on yet: uncleared brush on the Far Field, unbought land on the Homestead. */
+export function offLimitsGround(area: BuildingArea, cleared: ReadonlySet<string>, acres: ReadonlySet<string>): Set<string> {
+  return area === "empire" ? farFieldObstacleKeys(cleared) : unownedAcreKeys(acres);
 }
 
 export function takenGround(area: BuildingArea, ground: FarmGround): Set<string> {

@@ -102,13 +102,22 @@ describe("empire buildings", () => {
 
 describe("a home for hens", () => {
   const coop: EmpireBuilding = { id: "coop", kind: "coop", area: "homestead", tx: 39, ty: 32 };
-  const fence = [[43, 32], [43, 33], [43, 34], [40, 31]].map(([tx, ty]) => ({ tx, ty }));
+  const fence = [[45, 33], [45, 34], [40, 31], [41, 31]].map(([tx, ty]) => ({ tx, ty }));
 
   it("asks for the coop, then its fence, then nothing", () => {
     expect(henHomeMissing([], fence)).toContain("need a Chicken Coop");
     expect(henHomeMissing([{ ...coop, tx: null, ty: null }], fence)).toContain("need a Chicken Coop");
     expect(henHomeMissing([coop], [])).toContain("4 pieces of fence");
     expect(henHomeMissing([coop], fence)).toBeNull();
+  });
+});
+
+describe("Homestead ground", () => {
+  it("takes buildings on open grass only, not the yard, the path or the dock", () => {
+    expect(placementProblemForArea("homestead", "coop", 41, 5, [])).toBeNull();
+    expect(placementProblemForArea("homestead", "coop", 30, 28, [])).toBe("grass");
+    expect(placementProblemForArea("homestead", "doghouse", 24, 9, [])).toBe("grass");
+    expect(placementProblemForArea("homestead", "doghouse", 16, 9, [])).toBe("grass");
   });
 });
 
@@ -130,7 +139,7 @@ describe("what's for sale", () => {
 describe("the coop's fence", () => {
   const coop: PlacedEmpireBuilding = { id: "coop", kind: "coop", area: "homestead", tx: 39, ty: 32 };
   const section = (tx: number, ty: number, area: "homestead" | "empire" = "homestead"): PlacedEmpireBuilding => ({ id: `${area}:${tx},${ty}`, kind: "fence", area, tx, ty });
-  const beside = [[43, 32], [43, 33], [43, 34], [40, 31]] as const;
+  const beside = [[45, 33], [45, 34], [40, 31], [41, 31]] as const;
 
   it("lets bought sections stand one below another and against the back of the coop", () => {
     const placed = [coop];
@@ -150,7 +159,7 @@ describe("the coop's fence", () => {
     const pieces = beside.map(([tx, ty]) => ({ tx, ty }));
     expect(hasFencedCoop([coop], pieces)).toBe(true);
     expect(hasFencedCoop([coop], pieces.slice(0, 3))).toBe(false);
-    expect(hasFencedCoop([coop], [...pieces.slice(0, 3), { tx: 43, ty: 35 }])).toBe(false);
+    expect(hasFencedCoop([coop], [...pieces.slice(0, 3), { tx: 45, ty: 35 }])).toBe(false);
   });
 
   it("never counts one map's fence for a coop on the other", () => {

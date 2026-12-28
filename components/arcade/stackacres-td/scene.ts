@@ -16,6 +16,7 @@ import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   ARRANGE_BAR_CSS,
+  nudgeIntoView,
   HUD_TOP_CSS,
   clampCentre,
   clampZoom,
@@ -202,7 +203,7 @@ import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
 import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-plan";
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
-import { greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
+import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, RestaurantGhost, RestaurantTap, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
@@ -387,6 +388,8 @@ const HOVER_LOOK_MS = 70;
 const TAP_LABEL_MS = 2200;
 const ZOOM_SETTLE_RATE = 0.3;
 const CAMERA_HOME_EPSILON = 0.5;
+/** How close to the side of the screen a building being placed may sit. */
+const SPOT_EDGE_CSS = 24;
 const ZOOM_SETTLE_EPSILON = 0.01;
 
 /** What an animal gives up, as it hops into his hands (./livestock.ts draws the animal itself). */
@@ -706,6 +709,9 @@ export class TopdownScene extends Phaser.Scene {
   }
   private mirror: Phaser.GameObjects.Image | null = null;
   private returning = false;
+  /** Where the view is easing to so a building being placed stays in sight, or null. */
+  private panTarget: Point | null = null;
+  private pannedToGhost = false;
   private centre: Point = { x: 0, y: 0 };
   private fitZoom = 1;
   private zooms: ZoomRange = { min: 1, max: 1 };
@@ -2434,6 +2440,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private takeCamera(): void {
+    this.panTarget = null;
     if (this.following) {
       this.centre = this.cameraCentre();
       this.following = false;
@@ -2444,12 +2451,16 @@ export class TopdownScene extends Phaser.Scene {
 
   /** Eased back to him: a cut after a pan reads as the map teleporting. */
   private homeCamera(): void {
+    this.panTarget = null;
+    this.pannedToGhost = false;
     if (!this.following) this.returning = true;
   }
 
   private resetCamera(): void {
     this.following = true;
     this.returning = false;
+    this.panTarget = null;
+    this.pannedToGhost = false;
     this.gesture = "none";
     this.pinch = null;
     this.touches.clear();
@@ -2562,7 +2573,32 @@ export class TopdownScene extends Phaser.Scene {
     this.headroom = settled(next, target, CAMERA_HOME_EPSILON) ? target : next;
   }
 
+  /** Moves the view only as far as it must for a building being placed to clear the buttons round the edge. */
+  private showSpot(tx: number, ty: number, w: number, h: number): void {
+    const { tile } = this.area;
+    const corner = this.mapToCss({ x: tx * tile, y: (ty - 1) * tile });
+    const to = this.mapToCss({ x: (tx + w) * tile, y: (ty + h + 1) * tile });
+    const wide = this.host.clientWidth;
+    const off = nudgeIntoView(
+      { left: corner.x, top: corner.y, right: to.x, bottom: to.y },
+      { left: SPOT_EDGE_CSS, top: HUD_TOP_CSS, right: wide - SPOT_EDGE_CSS, bottom: this.host.clientHeight - ARRANGE_BAR_CSS },
+    );
+    if (off.x === 0 && off.y === 0) return;
+    this.takeCamera();
+    this.pannedToGhost = true;
+    const from = this.centre;
+    this.panBy(off.x, off.y);
+    if (this.reducedMotion) return;
+    this.panTarget = this.centre;
+    this.centre = from;
+  }
+
   private easeCamera(delta: number): void {
+    const pan = this.panTarget;
+    if (pan) {
+      this.centre = { x: ease(this.centre.x, pan.x, CAMERA_RETURN_RATE, delta), y: ease(this.centre.y, pan.y, CAMERA_RETURN_RATE, delta) };
+      if (settled(this.centre.x, pan.x, CAMERA_HOME_EPSILON) && settled(this.centre.y, pan.y, CAMERA_HOME_EPSILON)) this.panTarget = null;
+    }
     if (this.returning) {
       this.centre = {
         x: ease(this.centre.x, this.pos.x, CAMERA_RETURN_RATE, delta),
@@ -3610,6 +3646,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   setUseHeld(down: boolean): void {
+    if (down && this.buildMode) return;
     if (!this.booted) return;
     if (this.travelling) {
       // A press waits for the next place, but letting go always counts.
@@ -5078,6 +5115,7 @@ export class TopdownScene extends Phaser.Scene {
   setBuildMode(on: boolean): void {
     const was = this.buildMode;
     this.buildMode = on;
+    if (was && !on && this.pannedToGhost) this.homeCamera();
     if (this.booted && this.areaName === "homestead" && was !== on && this.guardDogs.length > 0) {
       this.applyGates();
       this.drawPets();
@@ -5093,7 +5131,9 @@ export class TopdownScene extends Phaser.Scene {
 
   setBuildGhost(ghost: BuildGhost | null): void {
     this.buildGhost = ghost;
-    if (this.booted) this.drawGhost();
+    if (!this.booted) return;
+    this.drawGhost();
+    if (ghost) this.showSpot(ghost.tx, ghost.ty, EMPIRE_BUILDINGS[ghost.kind].w, EMPIRE_BUILDINGS[ghost.kind].h);
   }
 
   farmerTile(): Tile | null {
@@ -5135,7 +5175,9 @@ export class TopdownScene extends Phaser.Scene {
 
   setGreenhouseGhost(ghost: GreenhouseGhost | null): void {
     this.greenhouseGhost = ghost;
-    if (this.booted) this.drawGreenhouseGhost();
+    if (!this.booted) return;
+    this.drawGreenhouseGhost();
+    if (ghost) this.showSpot(ghost.tx, ghost.ty, GREENHOUSE_TILES_WIDE, GREENHOUSE_TILES_DEEP);
   }
 
   private redrawGreenhouse(): void {

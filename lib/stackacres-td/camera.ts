@@ -49,6 +49,20 @@ export function roomCentreY(y: number, viewH: number, mapH: number, hud: number,
   return Math.min(Math.max(y, top), Math.max(top, mapH + foot - viewH / 2));
 }
 
+interface Box {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/** How far the view has to move for `box` to sit inside `clear`. A box too big to fit shows its left and top. */
+export function nudgeIntoView(box: Box, clear: Box): Point {
+  const axis = (from: number, to: number, start: number, end: number) =>
+    from < start || to - from > end - start ? from - start : to > end ? to - end : 0;
+  return { x: axis(box.left, box.right, clear.left, clear.right), y: axis(box.top, box.bottom, clear.top, clear.bottom) };
+}
+
 export function ease(from: number, to: number, rate: number, deltaMs: number): number {
   const t = 1 - Math.pow(1 - rate, Math.max(0, deltaMs) / 16);
   return from + (to - from) * t;

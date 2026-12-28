@@ -2640,6 +2640,7 @@ function StackAcresFarmScreen({
     farmerTile,
     ground: buildingGround,
     landObstacles,
+    ownedAcres: acres.owned,
   });
   const herdPlace = useHerdPlace({ active: onHomesteadMap || onEmpireMap, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs, gold, act });
   const openHerd = herdPlace.open;
@@ -2725,6 +2726,7 @@ function StackAcresFarmScreen({
     farmerTile,
   });
 
+  const arranging = build.buildMode || arrange.buildMode || restaurant.buildMode || herdPlace.buildMode || greenhousePlace.buildMode;
   const roundUp = useHerdRoundUp({ active: onHomesteadMap || onEmpireMap, busy: herdPlace.buildMode || build.buildMode || greenhousePlace.buildMode, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs.length, world, act });
 
   /** Right click or Escape over the farm: put away whatever is half started. Sheets and dialogs close themselves. */
@@ -4230,7 +4232,7 @@ function StackAcresFarmScreen({
               guardDogs={guardDogs}
               ownsCat={ownsCat}
               empireBuildings={build.shown}
-              buildMode={build.buildMode || arrange.buildMode || restaurant.buildMode || herdPlace.buildMode || greenhousePlace.buildMode}
+              buildMode={arranging}
               buildGhost={build.ghost}
               onBuildTap={
                 onGroceryMap
@@ -4368,8 +4370,8 @@ function StackAcresFarmScreen({
           <StackAcresKitButton
             seedIcon={seed ? STOCK_ICON[seed] : null}
             canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
-            open={kitOpen && front !== null}
-            away={front === null}
+            open={kitOpen && front !== null && !arranging}
+            away={front === null || arranging}
             onCycle={() => {
               const next = nextSeed(STACKACRES_CROPS, seedStock, seed);
               if (!next) return;

@@ -27,8 +27,8 @@ export function practiceFarmAllowed(): boolean {
 }
 
 const GOLD = 500_000;
-const COOP = { tx: 36, ty: 27 } as const;
-const COOP_FENCE = [[35, 27], [40, 27], [36, 26], [36, 30]] as const;
+const COOP = { tx: 39, ty: 32 } as const;
+const COOP_FENCE = [[45, 33], [45, 34], [39, 31], [44, 35]] as const;
 /** Repairs already done, so the gym can be used and a home bought. The rest are left to try. */
 const REPAIRED = { shelter: 1, gym: 3 } as const;
 const YARD = { tx: 44, ty: 32 } as const;

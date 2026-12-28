@@ -732,7 +732,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         glyph={hunting ? <StackAcresIcon name={`ico-${hunting}`} size={30} /> : undefined}
         waiting={hunting !== null && !inReach}
         idle={props.useKeyIdle && !hunting}
-        hidden={castLocked || aiming}
+        hidden={castLocked || aiming || buildMode}
       />}
     </>
   );

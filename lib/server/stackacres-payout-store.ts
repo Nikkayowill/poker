@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 import { ArcadeRequestError } from "./arcade-request";
@@ -72,15 +73,8 @@ type PayoutRecord =
   | { kind: "recorded"; receipt: PayoutReceipt }
   | { kind: "moved" | "short" | "stale" };
 
-declare global {
-  var __riverStackAcresPayouts: Map<string, PayoutReceipt> | undefined;
-  var __riverStackAcresPayoutQueues: Map<string, Promise<unknown>> | undefined;
-}
-
-const receipts = globalThis.__riverStackAcresPayouts ?? new Map<string, PayoutReceipt>();
-globalThis.__riverStackAcresPayouts = receipts;
-const queues = globalThis.__riverStackAcresPayoutQueues ?? new Map<string, Promise<unknown>>();
-globalThis.__riverStackAcresPayoutQueues = queues;
+const receipts = heldMemory("Payouts", () => new Map<string, PayoutReceipt>());
+const queues = heldMemory("PayoutQueues", () => new Map<string, Promise<unknown>>());
 
 async function settleInMemory(
   { farmProfileId: farm, source, gross, now }: PayoutRequest,

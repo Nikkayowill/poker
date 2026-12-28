@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import {
   soilTileKey,
@@ -49,13 +50,7 @@ function readEnriched(value: unknown): boolean {
   return value;
 }
 
-declare global {
-  var __riverRoomStackAcresSoilTiles: Map<string, Map<string, StoredSoilTile>> | undefined;
-}
-
-const memorySoilTiles =
-  globalThis.__riverRoomStackAcresSoilTiles ?? new Map<string, Map<string, StoredSoilTile>>();
-globalThis.__riverRoomStackAcresSoilTiles = memorySoilTiles;
+const memorySoilTiles = heldMemory("SoilTiles", () => new Map<string, Map<string, StoredSoilTile>>());
 
 export function __resetStackAcresSoilTilesForTest(): void {
   memorySoilTiles.clear();

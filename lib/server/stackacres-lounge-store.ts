@@ -1,16 +1,12 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { isLoungeMeal, type LoungeState, type LoungeStock } from "@/lib/stackacres/lounge";
 import { adminClient } from "./supabase-admin";
 
 /** Every write lands only if the row is still at the version it was read at. Paying is the service's job. */
 
-declare global {
-  var __riverRoomStackAcresLounge: Map<string, LoungeState> | undefined;
-}
-
-const memoryLounge = globalThis.__riverRoomStackAcresLounge ?? new Map<string, LoungeState>();
-globalThis.__riverRoomStackAcresLounge = memoryLounge;
+const memoryLounge = heldMemory("Lounge", () => new Map<string, LoungeState>());
 
 export function __resetStackAcresLoungeForTest(): void {
   memoryLounge.clear();

@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import {
   SPRINKLER_CAP,
@@ -18,12 +19,7 @@ import { adminClient } from "./supabase-admin";
  * `remove_homestead_sprinkler`.
  */
 
-declare global {
-  var __riverRoomStackAcresSprinklers: Map<string, Map<string, Sprinkler>> | undefined;
-}
-
-const memorySprinklers = globalThis.__riverRoomStackAcresSprinklers ?? new Map<string, Map<string, Sprinkler>>();
-globalThis.__riverRoomStackAcresSprinklers = memorySprinklers;
+const memorySprinklers = heldMemory("Sprinklers", () => new Map<string, Map<string, Sprinkler>>());
 
 export function __resetStackAcresSprinklersForTest(): void {
   memorySprinklers.clear();

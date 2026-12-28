@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import type { BusLine, BusStatus, StoredBus } from "@/lib/stackacres/supply-bus";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
@@ -11,12 +12,7 @@ export interface BusRow {
   readonly version: number;
 }
 
-declare global {
-  var __riverRoomStackAcresSupplyBus: Map<string, BusRow> | undefined;
-}
-
-const memory = globalThis.__riverRoomStackAcresSupplyBus ?? new Map<string, BusRow>();
-globalThis.__riverRoomStackAcresSupplyBus = memory;
+const memory = heldMemory("SupplyBus", () => new Map<string, BusRow>());
 
 export function __resetStackAcresSupplyBusMemory(): void {
   memory.clear();

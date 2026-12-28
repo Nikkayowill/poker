@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import {
   ownedStackAcresEquipment,
@@ -7,13 +8,7 @@ import {
 } from "@/lib/stackacres/hoes";
 import { adminClient } from "./supabase-admin";
 
-declare global {
-  var __riverRoomStackAcresEquipment: Map<string, Set<StackAcresEquipment>> | undefined;
-}
-
-const memoryEquipment =
-  globalThis.__riverRoomStackAcresEquipment ?? new Map<string, Set<StackAcresEquipment>>();
-globalThis.__riverRoomStackAcresEquipment = memoryEquipment;
+const memoryEquipment = heldMemory("Equipment", () => new Map<string, Set<StackAcresEquipment>>());
 
 export function __resetStackAcresEquipmentForTest(): void {
   memoryEquipment.clear();

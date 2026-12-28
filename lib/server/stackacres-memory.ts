@@ -7,17 +7,23 @@ import "server-only";
 
 type Table = { clear(): void } | unknown[];
 
+const tables = new Map<string, Table>();
+
 declare global {
-  var __riverRoomStackAcresMemory: Map<string, Table> | undefined;
+  var __riverRoomStackAcresHeld: Map<string, unknown> | undefined;
 }
 
-const tables = (globalThis.__riverRoomStackAcresMemory ??= new Map<string, Table>());
+const kept = (globalThis.__riverRoomStackAcresHeld ??= new Map<string, unknown>());
 
-/** The in-memory table of this name, made on first use. */
+/** A value kept across hot reloads under this name, made on first use. Each store empties its own in tests. */
+export function heldMemory<T>(name: string, make: () => T): T {
+  if (!kept.has(name)) kept.set(name, make());
+  return kept.get(name) as T;
+}
+
+/** A main table: kept like `heldMemory`, and emptied by `clearFarmMemory`. */
 export function farmMemory<T extends Table>(name: string, make: () => T): T {
-  const held = tables.get(name) as T | undefined;
-  if (held) return held;
-  const made = make();
+  const made = heldMemory(name, make);
   tables.set(name, made);
   return made;
 }

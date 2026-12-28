@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { FENCE_CAP, FENCE_WOOD_COST, fenceKey, type FencePiece } from "@/lib/stackacres/fences";
 import { adjustStackAcresInventory } from "./stackacres-store";
@@ -6,12 +7,7 @@ import { adminClient } from "./supabase-admin";
 
 /** Wood moves in the same transaction as the piece, in `place_homestead_fence` and `remove_homestead_fence`. */
 
-declare global {
-  var __riverRoomStackAcresFences: Map<string, Set<string>> | undefined;
-}
-
-const memoryFences = globalThis.__riverRoomStackAcresFences ?? new Map<string, Set<string>>();
-globalThis.__riverRoomStackAcresFences = memoryFences;
+const memoryFences = heldMemory("Fences", () => new Map<string, Set<string>>());
 
 export function __resetStackAcresFencesForTest(): void {
   memoryFences.clear();

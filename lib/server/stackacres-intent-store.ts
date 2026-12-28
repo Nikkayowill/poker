@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { ArcadeRequestError } from "./arcade-request";
@@ -25,12 +26,7 @@ interface StoredIntent {
   createdAt: number;
 }
 
-declare global {
-  var __riverRoomStackAcresIntents: Map<string, StoredIntent> | undefined;
-}
-
-const memoryIntents = globalThis.__riverRoomStackAcresIntents ?? new Map<string, StoredIntent>();
-globalThis.__riverRoomStackAcresIntents = memoryIntents;
+const memoryIntents = heldMemory("Intents", () => new Map<string, StoredIntent>());
 
 export function __resetStackAcresIntentsForTest(): void {
   memoryIntents.clear();

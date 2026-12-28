@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { randomUUID } from "node:crypto";
 import type { CoatPair, Traits } from "@/lib/stackacres/bloodlines";
@@ -51,12 +52,7 @@ interface MemoryHerd {
   book: Map<string, StoredHerdAnimal>;
 }
 
-declare global {
-  var __riverRoomStackAcresHerds: Map<string, MemoryHerd> | undefined;
-}
-
-const memoryHerds = globalThis.__riverRoomStackAcresHerds ?? new Map<string, MemoryHerd>();
-globalThis.__riverRoomStackAcresHerds = memoryHerds;
+const memoryHerds = heldMemory("Herds", () => new Map<string, MemoryHerd>());
 
 /** Test seam only. */
 export function __resetStackAcresHerdsForTest(): void {

@@ -12,6 +12,7 @@ import { creditGoldByProfile, ensureProfile } from "./profile-store";
 import { withStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { __resetStackAcresForTest } from "./stackacres-store";
 import { adjustStackAcresInventory, readStackAcresInventory } from "./stackacres-store";
+import { heldMemory } from "./stackacres-memory";
 import { __resetStackAcresRestaurantForTest, createRestaurant, readRestaurant, writeRestaurant } from "./stackacres-restaurant-store";
 import {
   assignStackAcresRestaurantWorker,
@@ -257,7 +258,7 @@ describe("working a shift", () => {
       __resetStackAcresForTest();
       __resetStackAcresRestaurantForTest();
       const generation = randomUUID();
-      globalThis.__riverStackAcresSaveSlots!.set(`${id}:1`, { generation, farmProfileId: id, name: null, lastPlayedAt: null });
+      heldMemory("SaveSlots", () => new Map<string, unknown>()).set(`${id}:1`, { generation, farmProfileId: id, name: null, lastPlayedAt: null });
       return withStackAcresSaveSlot({ slot: 1, generation }, async () => {
         await buyStackAcresRestaurant(token, at(8));
         const [cook] = (await readStackAcres(token, at(8))).restaurant.applicants;

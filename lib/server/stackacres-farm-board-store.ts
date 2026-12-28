@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import type { FarmBoardPeriodKind, StoredFarmBoard } from "@/lib/stackacres/farm-board";
 import { adminClient } from "./supabase-admin";
 
@@ -8,12 +9,7 @@ export interface FarmBoardRow {
   readonly version: number;
 }
 
-declare global {
-  var __riverRoomStackAcresFarmBoard: Map<string, FarmBoardRow> | undefined;
-}
-
-const memoryBoards = globalThis.__riverRoomStackAcresFarmBoard ?? new Map<string, FarmBoardRow>();
-globalThis.__riverRoomStackAcresFarmBoard = memoryBoards;
+const memoryBoards = heldMemory("FarmBoard", () => new Map<string, FarmBoardRow>());
 
 export function __resetStackAcresFarmBoardMemory(): void {
   memoryBoards.clear();

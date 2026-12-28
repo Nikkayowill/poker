@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { parseBook, type FishingBook } from "@/lib/stackacres/fishing-trips";
 import { adminClient } from "./supabase-admin";
@@ -16,12 +17,7 @@ export interface StoredFishingBook {
 
 const NO_BOOK: StoredFishingBook = { book: null, version: 0 };
 
-declare global {
-  var __riverRoomStackAcresFishingBook: Map<string, { book: FishingBook; version: number }> | undefined;
-}
-
-const memoryBooks = globalThis.__riverRoomStackAcresFishingBook ?? new Map<string, { book: FishingBook; version: number }>();
-globalThis.__riverRoomStackAcresFishingBook = memoryBooks;
+const memoryBooks = heldMemory("FishingBook", () => new Map<string, { book: FishingBook; version: number }>());
 
 export function __resetStackAcresFishingBookForTest(): void {
   memoryBooks.clear();

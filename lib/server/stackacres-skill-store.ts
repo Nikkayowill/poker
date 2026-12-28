@@ -1,16 +1,12 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { NO_SKILL_XP, SKILL_IDS, parseSkillXp, type SkillId, type SkillXp } from "@/lib/stackacres/skills";
 import { adminClient } from "./supabase-admin";
 
 /** The add is one atomic statement, so two actions landing together never lose XP. */
 
-declare global {
-  var __riverRoomStackAcresSkills: Map<string, Record<SkillId, number>> | undefined;
-}
-
-const memorySkills = globalThis.__riverRoomStackAcresSkills ?? new Map<string, Record<SkillId, number>>();
-globalThis.__riverRoomStackAcresSkills = memorySkills;
+const memorySkills = heldMemory("Skills", () => new Map<string, Record<SkillId, number>>());
 
 export function __resetStackAcresSkillsForTest(): void {
   memorySkills.clear();

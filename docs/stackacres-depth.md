@@ -1,0 +1,116 @@
+# Would players choose StackAcres again?
+
+**Decision for Kayo.** Give players a reason to care about the second thing they do. Start with a bake, then test the route from a first harvest to a town that knows who supplied it. Keep the next expansion on hold until a player can explain a choice they enjoyed and make another one without a prompt.
+
+[Launch tracker](stackacres-sprints.md) · [Playtest kit](stackacres-choice-test.md) · [Work assignments](#work-assignments) · [Farm direction](stackacres-direction.md)
+
+## What would earn a place on someone's home screen?
+
+A player grows wheat. They can use their flour for their first loaf, save it for the bakery they own, or fill a posted flour order for the community. On the next visit the player can see what the decision changed. **The bet is that the same harvest having several meaningful uses is worth coming back for.** Ray's reason for restoring the farm gives those decisions a human consequence.
+
+This is a hypothesis. The earlier 7/10 was a design opinion. We have no independent preference result. The [December farm check](stackacres-playtest-2026-12-27.md) exercised the API. The new bakery checks exercise a browser. Neither tells us what a stranger would pick with ten free minutes.
+
+Test three things separately.
+
+| Question | What counts | What could fool us |
+|---|---|---|
+| Can someone play independently? | A fresh player makes a sale and reopens the right farm without help. Record the first point of confusion. | A developer who knows the path, an equipped save, or a scripted browser |
+| Is one activity worth repeating? | After serving an order, a player voluntarily takes **and finishes** another. Record who chose to collect, leave, or do something else. | A bigger button, a higher wage, an accidental tap, or assuming a second order is compulsory |
+| Is the whole game competitive? | After equal exposure, which game does a genre player actually open for free play? On a later day, which do they choose again? | Novelty, a better device, a familiar save, a host watching, or conflating minutes played with enjoyment |
+
+## Why these bets
+
+| Evidence | Design decision and a way it could fail |
+|---|---|
+| [Ryan, Rigby and Przybylski, four game studies](https://www.rochester.edu/warner/lida/wp-content/uploads/2022/11/02bfe513dd59366750000000.pdf) link perceived competence and autonomy with enjoyment and preference. [PENS](https://selfdeterminationtheory.org/player-experience-of-needs-satisfaction-pens/) also addresses social connection. | Make the effect of a skill visible. Give collecting wages and continuing equal room. Ask who a player remembers. A scripted customer might feel repetitive. NPC recall is a separate hypothesis from human social connection. |
+| [Kao et al., CHI 2024](https://hcirxiv.org/2024.chi.757/) varied feedback in an action RPG experiment with 1,699 participants. Feedback tied to performance helped, and amplifying effects had downsides. | Let a guest react to the mistake the player can fix. If players see “too pale” but cannot point to the oven control, change the timing cue before adding more dialogue. Test transfer to a cooking game. |
+| [Andersen et al., CHI 2012](https://grail.cs.washington.edu/projects/game-abtesting/chi2012/) tested tutorials across three games with over 45,000 players. The clearest gains came in the complex game. | Let a player try a simple pour. Offer help where choosing equipment or finding supplies actually stalls them. Remove the prompt if it slows independent players. |
+| [Kivetz, Urminsky and Zheng](https://journals.sagepub.com/doi/10.1509/jmkr.43.1.39) observed faster activity near rewards in a café and online task. | Show the actual recipe count and what the next tool changes. Check whether players still enjoy a bake after unlocking it. The paper cannot establish game enjoyment or retention. |
+| [Mekler et al.](https://glassmanlab.seas.harvard.edu/annotated_works/mekler17.pdf) found higher output without a corresponding intrinsic motivation gain in an image-tagging experiment. | Keep rewards fixed during comparisons. Track whether players wanted another turn and felt free to stop. A player can complete six tickets just for Gold. |
+
+No daily loss for taking time off, automated opt-in, inflated progress, manufactured scarcity or reward for picking StackAcres in a test. The end of a shift should feel complete.
+
+## What to study in other games
+
+These are comparisons of public design descriptions. They establish features, not evidence of market preference. Use the games people already play as the actual benchmarks.
+
+| Reference | Question for StackAcres |
+|---|---|
+| [Papa’s Bakeria](https://www.flipline.com/games/papasbakeria/info.html) gives the player several hands-on decisions about a single pastry. | Can a first-time baker tell which decision went wrong by looking at the result? |
+| [Build a Bakery](https://www.roblox.com/games/113450637321433/Build-a-Bakery) connects recipe discovery, machine improvements and selling from a case. | Can someone explain why a second recipe is useful, then see the wider target and use it? |
+| [Good Pizza, Great Pizza](https://play.google.com/store/apps/details?id=com.tapblaze.pizzabusiness) gives customers different personalities and orders. | Does Mabel feel like the person from the market even when her order changes? |
+| [Hay Day production](https://support.supercell.com/hay-day/en/articles/products.html) shows how ingredients move into machines and mastery. | Can a player standing at an empty oven find the next useful step and decide whether to spend the flour? |
+| [Stardew Valley](https://www.stardewvalley.net/about/) combines individual routines, relationships and community restoration. | Can someone name a town resident who benefited from their farm and tell us what happened? |
+
+## Sprint sequence
+
+Each row is a small, independently reviewable change or a playtest. Use the numbered [launch tracker](stackacres-sprints.md) for status. These are proposed priorities within the existing game. Device, save and currency failures take precedence. At each review, use the most frequent **observed** blocker to choose the next row. Skip a proposed change if the problem is absent.
+
+### 1. Bakery — make a second order a real choice
+
+**Implemented in this branch.** A guest remembers the actual mix from the player's last personal delivery. Each of the 30 existing shoppers has a line for a perfect bake. Otherwise the guest comments on the weakest scored step. A paid receipt previews the next guest and pastry alongside the total available to collect. The progress bar names the next tool's benefit. The visit count and latest dish and mix survive collection and purchase. A case sale or an abandoned ticket adds no personal visit.
+
+![Bakery receipt with a choice between wages and the next guest](screenshots/stackacres-kitchen/bakery-next-order.png)
+
+The server still issues the ticket and controls the cap of six per farm day. Previewing starts no timer. A paid order still earns 35–60 Gold. The house supplies the ingredients. An **owner** uses their own fridge, staff and till. A paid shift never consumes the player's harvest. See [the shop rules](stackacres-kitchen-expansion.md#bakery).
+
+**Review.** Compare a first paid delivery with the preceding build. Record the quote recalled, correction attempted and voluntary second completion. Check the player can leave and recover uncollected wages. If the button gets more taps but people abandon the bake, work on the station that lost them. Don't add a rush timer.
+
+### 2. Farm — find the first independent goal
+
+Use fresh saves. Watch the letter, first crop, sleep, sale and reopening. The [first-days list](../lib/stackacres/first-days.ts) already exists and Ray already points toward bread. Record the first missed action **before** changing it. If locating equipment stalls people, use the existing Journal step and resource guide to show one next action at the point of confusion. Keep dismiss and free exploration.
+
+**Review.** A new player can tell where to get flour and where to use it, or explain a different goal they chose. Check on touch and mouse. A save or inventory mismatch blocks further playtesting. Do not require a first loaf inside a short fresh-farm test. Use a separate prepared save for equipment.
+
+### 3. Farm to town — let one harvest lead to a decision
+
+Use a prepared farm with an available oven, two flour and a posted two-flour order. Check whether players can compare baking with keeping enough for the board. For owners, show the bakery fridge as another destination. Use [actual contract quantities](../lib/stackacres/contracts.ts), [recipe inputs](../lib/stackacres/recipes.ts) and inventory. Show a shortfall before spending, with no automatic reservation. Avoid suggesting bread is a valid flour delivery.
+
+**Review.** Ask the player what will remain, then watch them decide. Two players making different, correctly understood choices is useful evidence. Test an expired post, a partially stocked fridge, a stale inventory and a reload. If one path always dominates financially, document it for balance review before changing prices.
+
+### 4. Fishing — teach a recovery the player can use
+
+[The fishing game](stackacres-fishing.md) already has two tools, visible water signs, depth, trophy catches and another cast. Observe a missed cast or escape. If the cause is unclear, show a single cue based on the actual failure in the catch card. Distinguish a depth choice, a mistimed net pull and losing the fish. Never imply a guaranteed catch.
+
+**Review.** Can a player change a specific action on the next cast? Compare rod and net, touch and desktop. Record input delay and a dropped frame separately from a skill miss. Keep odds, energy, catch authority and rewards fixed.
+
+### 5. Animals and hunting — test whether the world is readable
+
+Use two separate tests. In the pen, have a player recover a named stray and care for it. In the woods, have them explain what revealed them or why the shot missed. Choose **one** repeated confusion to fix first. Use existing animal names, movement, tracks and shot results. Preserve the [living world sequence](stackacres-living-world-roadmap.md).
+
+**Review.** A second attempt shows a better approach without coaching. Stop, leave and reopen without losing an animal, duplicating a cost or changing a result. Future fairs and wildlife systems wait for this evidence.
+
+### 6. Ownership — see what the business did while away
+
+Use an owned bakery with a learned recipe, the menu active and measured flour. Test stocking one item, leaving, returning and reading the till. If people cannot explain the result, start with a visible stock comparison. Only claim a case sale when the server can distinguish it from staff production. If a new breakdown needs saved counters, propose the data contract and tests first.
+
+**Review.** An owner can reconcile ingredients, case stock, wages and takings through a reload. A paid worker can explain what changes on purchase. Test staffed, unstaffed, off-menu and duplicate requests. Keep payouts unchanged.
+
+### 7. Community — show who the farm supports
+
+Test a real supply order. Where the existing order identifies a recipient, give them a short acknowledgment based on the item actually accepted. If it only identifies the board, show a board receipt. Keep the character voice consistent with [town conversations](../lib/stackacres/talk/people). No invented beneficiary or unsaved town transformation.
+
+**Review.** On a later visit, can the player recall what they supplied and why it mattered? If players only remember the money, test a visible consequence before planning more dialogue or friend visits.
+
+### 8. Preference review — choose the next investment
+
+Run the [comparison session](stackacres-choice-test.md#whole-game-comparison). Separate farming players from cooking and shop players. If the bakery wins a short session but the farm loses the free-choice test, inspect the route between the two. If players choose another game, record what they went there to do. Use that reason to revise a specific sprint. Publish the counts, counterexamples and unfinished checks with the decision.
+
+## Work assignments
+
+Up to ten contributors can use these briefs. Start with 1, 2, 3 and 10. The remaining assignments begin as read-only investigations. Promote one observed issue at a time to implementation. One person owns integration, shared files and the final report. This avoids ten separate changes to the same farm screen.
+
+| # | Owner and starting point | First deliverable and handoff |
+|---|---|---|
+| 1 | Lead and integration · [tracker](stackacres-sprints.md) | Pin both builds, inspect open PRs, allocate files, keep one decision log. Own changes to the farm shell, shared action route and service. |
+| 2 | Player research · [kit](stackacres-choice-test.md) | Run neutral sessions with consenting players. Return anonymised rows, missing results and contrary examples to 1. No invitations sent by agents. |
+| 3 | Bakery · [game](../components/arcade/stackacres/bakery-game.tsx) | Check a first visit, a returning guest, a seated order and the daily cap. Give 10 the smallest repro and expected visible result. |
+| 4 | First days · [checklist](../lib/stackacres/first-days.ts), [journal](../lib/stackacres/journal.ts) | Map the first blocked action to the exact current hint. Propose one contextual change with a dismiss and reload test. |
+| 5 | Production and economy · [recipes](../lib/stackacres/recipes.ts), [contracts](../lib/stackacres/contracts.ts) | Trace one batch from field to each valid use. Give 4 and 8 a before/after inventory and Gold table, including an unavailable branch. |
+| 6 | Fishing · [catch card](../components/arcade/stackacres/stackacres-catch-card.tsx) | List which failure causes the game actually knows. Pair a reproducible miss with one usable cue. |
+| 7 | Living world · [animals](../components/arcade/stackacres/animal-page.tsx), [hunt](../components/arcade/stackacres/hunt-game.tsx) | Return two short traces of perceived and actual outcomes. Recommend the single highest-impact fix. |
+| 8 | Business · [desk](../components/arcade/stackacres/restaurant-desk.tsx), [shift](../lib/stackacres/restaurant-shift.ts) | Reconcile the prepared case sale with 5's table. Propose a read-only presentation or specify the missing data for 1. |
+| 9 | Town writing · [board](../components/arcade/stackacres/TownContractsModal.tsx), [cast](../lib/stackacres/display-names.ts) | Verify speaker, item and destination. Return three grounded acknowledgments and the neutral fallback. |
+| 10 | Independent QA · [launch checks](launch-checklist.md#stackacres) | Reproduce on fresh and existing saves. Record input method, viewport, real device or emulation, exact failure, and pass after fix. Escalate save or payment errors immediately. |
+
+**Brief to give any contributor.** Take assignment number __ on build __. Read AGENTS.md and the launch tracker first. Work in your own isolated branch from current origin/main. Report one player problem, evidence, proposed smallest fix, files touched, tests, remaining uncertainty and a condition for dropping the idea. Follow the repository's opt-in browser and review rules. Coordinate shared changes with 1. Do not contact players, publish, change live data or adjust payouts as part of this assignment.

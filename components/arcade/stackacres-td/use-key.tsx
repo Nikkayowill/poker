@@ -17,6 +17,7 @@ export function StackAcresUseKey({
   glyph,
   idle,
   hidden,
+  waiting,
 }: {
   onHeld: (down: boolean) => void;
   onAbort?: () => void;
@@ -27,6 +28,8 @@ export function StackAcresUseKey({
   glyph?: React.ReactNode;
   idle: boolean;
   hidden?: boolean;
+  /** There, but with nothing to do yet. */
+  waiting?: boolean;
 }) {
   const held = useRef(false);
   const [down, setDown] = useState(false);
@@ -107,7 +110,7 @@ export function StackAcresUseKey({
   return (
     <button
       type="button"
-      className={clsx("sa-use-key", { "is-away": hidden || (idle && !down), "is-guard": guardUntil > 0 && !hidden, "is-held": down })}
+      className={clsx("sa-use-key", { "is-away": hidden || (idle && !down), "is-guard": guardUntil > 0 && !hidden, "is-held": down, "is-waiting": waiting && !down })}
       data-smart={word || undefined}
       aria-label={label}
       title={label}

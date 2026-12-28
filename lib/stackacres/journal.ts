@@ -541,7 +541,8 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     const seedCount = Object.values(input.seedStock).reduce((sum, held) => sum + (held ?? 0), 0);
     const wheatToMill = inventoryQuantity(input.inventory, "wheat") >= RECIPE_CATALOGUE.flour.inputs[0].quantity;
     if (seedCount > 0) {
-      cues.push(cue("sow", "Nothing's growing yet. Dig a bed, sow what's in your seed pouch, then water it."));
+      // Said after every harvest too, when the beds are already dug: so not "yet", and digging only if it's needed.
+      cues.push(cue("sow", "Nothing's growing. Sow what's in your seed pouch and water it. Dig a bed first if you need one."));
     } else if (!wheatToMill) {
       cues.push(cue("seeds", `You're out of seed. Cora sells it at ${SEED_SELLER_WHERE}.`, "Town Square"));
     }

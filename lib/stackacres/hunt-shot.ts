@@ -15,6 +15,10 @@
  * - WIND. It carries the bullet the way the grass leans.
  * - THE ANIMAL. The bullet takes a moment to arrive, so a walking one is led.
  *
+ * THE BOW is the same hunt up close. No scope: he draws, holds and looses,
+ * the arrow is slower and falls much further, and a full draw held too long
+ * starts to shake. Its pins are the range marks.
+ *
  * THE CLEAN SHOT IS THE ONLY GOOD ONE. A bullet through the heart (prime), the
  * lungs or the spine (clean) pays. Anywhere else on the animal wounds, which is
  * a bad shot, and so is any hit on a young one: nothing comes home for either.
@@ -33,7 +37,8 @@
  *
  * `Arrow` and `arrows` are what the action has always called a shot on the
  * wire. For a rifle, `pressMs` is when he began holding his breath (the same
- * as `releaseMs` if he never did) and `releaseMs` is the trigger.
+ * as `releaseMs` if he never did) and `releaseMs` is the trigger. For a bow,
+ * `pressMs` is when the draw began and `releaseMs` the loose.
  *
  * Distances across the animal are sprite pixels: a grown buck is about 105
  * long. x runs along the ground from the middle of the clearing and y up from
@@ -58,6 +63,9 @@ export const MAX_ARROWS = 2;
 /** The bound it takes when a bullet goes past. */
 export const STARTLE_MS = 620;
 
+/** A bow has to be drawn this long before there is an arrow to loose. */
+export const DRAW_MS = 600;
+
 /** A held breath takes this long to steady the picture. */
 export const SETTLE_MS = 450;
 const BREATH_BASE_MS = 2_600;
@@ -65,13 +73,18 @@ const BREATH_PER_LEVEL_MS = 170;
 const WOBBLE_RAMP_MS = 1_400;
 const STEADY = 0.12;
 
-/** The rifle is sighted in here: nearer than this there is nothing to allow for. */
-export const ZERO_YARDS = 100;
-/** How far a bullet falls, and how far a full wind carries it, per 100 yards, for each rifle. */
-const BALLISTICS: Readonly<Record<HuntingWeapon, { drop: number; drift: number; speed: number }>> = {
-  bow: { drop: 20, drift: 8, speed: 1.35 },
-  longbow: { drop: 13, drift: 6, speed: 1.05 },
+/**
+ * Each is sighted in at `zero` yards: nearer than that there is nothing to allow for. Fall and full-wind drift are per
+ * 100 yards, and `speed` is ms a yard.
+ */
+const BALLISTICS: Readonly<Record<HuntingWeapon, { zero: number; drop: number; drift: number; speed: number }>> = {
+  bow: { zero: 20, drop: 100, drift: 24, speed: 14 },
+  rifle: { zero: 100, drop: 13, drift: 6, speed: 1.05 },
 };
+/** Where the marks to hold at are, past the sighting-in range. */
+export const HOLD_MARKS: Readonly<Record<HuntingWeapon, readonly number[]>> = { bow: [30, 40], rifle: [150, 200] };
+/** How far the hand wanders before breath and skill, in art px. A rifle's grows with range; a bow's arm is its arm. */
+const BOW_WANDER = 14;
 
 export interface ShotParams {
   readonly species: QuarrySpecies;
@@ -293,9 +306,9 @@ export function swayAt(p: ShotParams, ms: number, heldMs: number): { x: number; 
   const random = mulberry32((Math.trunc(p.seed) ^ 0x5a17) >>> 0);
   const [a, b, c, d] = [random(), random(), random(), random()].map((v) => v * Math.PI * 2);
   const t = ms / 1_000;
-  // Grows with range, so the scope wanders by the same amount on screen however far off the animal is.
-  const size =
-    9 * (rangeFor(p) / 150) * mix(1.15, 0.8, near(p)) * (1 - 0.035 * clampLevel(p.level)) * (p.assist ? 0.55 : 1) * shakeAt(heldMs, p.level);
+  // The scope's grows with range, so it wanders by the same amount on screen however far off the animal is.
+  const wander = p.weapon === "bow" ? BOW_WANDER : 9 * (rangeFor(p) / 150);
+  const size = wander * mix(1.15, 0.8, near(p)) * (1 - 0.035 * clampLevel(p.level)) * (p.assist ? 0.55 : 1) * shakeAt(heldMs, p.level);
   return {
     x: size * (0.6 * Math.sin(1.1 * t + a) + 0.18 * Math.sin(5.3 * t + b)),
     y: size * (0.8 * Math.sin(1.55 * t + c) + 0.14 * Math.sin(7.1 * t + d)),
@@ -312,13 +325,14 @@ export function windFor(seed: number): number {
 /** How far off the animal stands. A good stalk is a nearer one, and a rabbit is shot closer than a deer. */
 export function rangeFor(p: ShotParams): number {
   const random = mulberry32((Math.trunc(p.seed) ^ 0x4a4e) >>> 0);
+  if (p.weapon === "bow") return Math.round((mix(44, 22, near(p)) + (random() - 0.5) * 6) * STATURE[p.species].range);
   const yards = mix(215, 90, near(p)) + (random() - 0.5) * 30;
   return Math.round((yards * STATURE[p.species].range) / 5) * 5;
 }
 
 /** How far the bullet falls below the crosshair by `yards`. Also where the reticle's marks sit. */
 export function dropAt(weapon: HuntingWeapon, yards: number): number {
-  return (BALLISTICS[weapon].drop * Math.max(0, yards - ZERO_YARDS)) / 100;
+  return (BALLISTICS[weapon].drop * Math.max(0, yards - BALLISTICS[weapon].zero)) / 100;
 }
 
 /** From the trigger to the animal. */
@@ -396,6 +410,7 @@ export function arrowsProblem(p: ShotParams, arrows: readonly Arrow[]): string |
   for (const { pressMs, releaseMs, x, y } of arrows) {
     if (![pressMs, releaseMs, x, y].every(Number.isFinite)) return "That shot doesn't add up.";
     if (pressMs < 0 || pressMs > releaseMs || releaseMs < earliest) return "That shot came too fast.";
+    if (p.weapon === "bow" && releaseMs - pressMs < DRAW_MS) return "That shot came too fast.";
     if (releaseMs > AIM_WINDOW_MS + SECOND_CHANCE_MS + 2_000) return "That shot took too long.";
     if (Math.abs(x) > AIM_REACH || Math.abs(y) > AIM_REACH) return "That shot doesn't add up.";
     earliest = releaseMs + BOLT_MS;

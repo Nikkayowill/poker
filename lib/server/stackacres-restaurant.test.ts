@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { bakeryOrder, pourTime } from "@/lib/stackacres/bakery";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "@/lib/stackacres/clock";
 import { hiringFee } from "@/lib/stackacres/grocery-crew";
-import { RESTAURANT_PRICE, newRestaurant } from "@/lib/stackacres/restaurant";
+import { RESTAURANT_PRICE, newRestaurant, nextPaidOrder } from "@/lib/stackacres/restaurant";
 import { RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, restaurantLayoutProblem, restaurantPlan } from "@/lib/stackacres/restaurant-layout";
 import { deliveryPrice } from "@/lib/stackacres/restaurant-menu";
 import { SERVICE, YOU } from "@/lib/stackacres/restaurant-shift";
@@ -318,6 +318,7 @@ describe("working before purchase", () => {
     expect(wage).toBeLessThanOrEqual(60);
     if (venue === "bakery") {
       expect(wage).toBe(60);
+      expect(paid.bakery.state!.shift.regulars).toEqual([{ guest: order.guest, dish: "bread", mix, visits: 1 }]);
       expect(paid.bakery.state!.shift.tickets[0].bake).toEqual({ mix, pour: pourTime(order), turn, pull, finish, marks });
       await expect(stockStackAcresDisplay(token, { dish: "bread", mix }, later(21000))).rejects.toMatchObject({ status: 404 });
     }
@@ -328,7 +329,9 @@ describe("working before purchase", () => {
     expect(await balance(token)).toBe(before + wage);
     const bought = (await buyStackAcresRestaurant(token, later(25000), venue))[venue];
     expect(bought.owned).toBe(true);
+    if (venue === "restaurant") expect(bought.state?.shift.regulars).toBeUndefined();
     if (venue === "bakery") {
+      expect(bought.state?.shift.regulars).toEqual([{ guest: order.guest, dish: "bread", mix, visits: 1 }]);
       expect(bought.state?.shift.recipes).toEqual([{ dish: "bread", mix }]);
       await expect(stockStackAcresDisplay(token, { dish: "bread", mix }, later(25000))).rejects.toThrow(/fridge/);
       await stockStackAcresRestaurant(token, { item: "flour", quantity: 5, from: "market" }, later(25000), venue);
@@ -340,6 +343,56 @@ describe("working before purchase", () => {
     await expect(workStackAcresKitchen(token, later(26000), venue)).rejects.toMatchObject({ status: 409 });
   });
 
+  it("remembers a returning guest across farm days, including the mix the baker actually used", async () => {
+    const token = randomUUID();
+    const { id } = await ensureProfile(token);
+    let guest = "";
+    for (const day of [0, 1]) {
+      const start = at(8, day);
+      const later = (ms: number) => new Date(start.getTime() + ms);
+      const state = (await workStackAcresKitchen(token, start, "bakery")).bakery.state!;
+      const [first] = state.shift.tickets;
+      if (day === 0) guest = first.guest;
+      else {
+        expect(first.guest).toBe(guest);
+        expect(state.shift.regulars).toEqual([{ guest, dish: "bread", mix: 0, visits: 1 }]);
+      }
+      const { id: ticket, seat } = first;
+      const target = bakeryOrder(state.seed, first);
+      const stages = [
+        [day, pourTime(target)],
+        [target.turn, target.pull],
+        [target.finish, ...target.marks.flatMap(m => [m.x, m.y])],
+      ];
+      for (const [i, presses] of stages.entries()) {
+        await startStackAcresCooking(token, { ticket }, later(9000 * i), "bakery");
+        await finishStackAcresCooking(token, { ticket, presses }, later(9000 * (i + 1)), "bakery");
+      }
+      await pickUpStackAcresRestaurantPlate(token, { ticket }, later(28000), "bakery");
+      await expect(serveStackAcresRestaurantPlate(token, { ticket, seat: "wrong" }, later(28500), "bakery")).rejects.toMatchObject({ status: 409 });
+      await serveStackAcresRestaurantPlate(token, { ticket, seat }, later(29000), "bakery");
+      await collectStackAcresRestaurantTill(token, later(31000), "bakery");
+    }
+    expect((await readRestaurant(id, "bakery"))?.shift.regulars).toEqual([{ guest, dish: "bread", mix: 1, visits: 2 }]);
+  });
+
+  it("previews the next guest without reserving a ticket or starting a second timer", async () => {
+    const token = randomUUID();
+    const { id } = await ensureProfile(token);
+    const initial = (await workStackAcresKitchen(token, at(7), "bakery")).bakery.state!;
+    const offer = nextPaidOrder(initial, at(7).getTime())!;
+    expect(offer).toMatchObject({ index: 1, dish: "biscuits" });
+    expect(initial.shift.employee?.orders).toBe(1);
+    const same = (await workStackAcresKitchen(token, at(8), "bakery")).bakery.state!;
+    expect(same.shift.tickets).toEqual(initial.shift.tickets);
+    const second = (await workStackAcresKitchen(token, at(13), "bakery")).bakery.state!;
+    expect(second.shift.tickets[0]).toMatchObject({ id: offer.id, guest: offer.guest, dish: offer.dish });
+    expect(second.shift.regulars).toBeUndefined();
+    expect(second.shift.employee?.orders).toBe(2);
+    const saved = (await readRestaurant(id, "bakery"))!;
+    expect(saved.till.takings).toBe(0);
+  });
+
   it("returns a timed-out job unpaid, enforces the daily cap and starts fresh the next day", async () => {
     const token = randomUUID();
     const { id } = await ensureProfile(token);
@@ -349,6 +402,8 @@ describe("working before purchase", () => {
     const old = (await readRestaurant(id, "bakery"))!;
     const next = { ...old, shift: { ...old.shift, employee: { ...old.shift.employee!, orders: 6 } } };
     expect(await writeRestaurant(id, old.version, next)).toBe(true);
+    expect(nextPaidOrder(next, at(13).getTime())).toBeNull();
+    expect(nextPaidOrder(next, at(7, 1).getTime())).toMatchObject({ index: 0, dish: "bread" });
     await expect(workStackAcresKitchen(token, at(13), "bakery")).rejects.toThrow(/tomorrow/);
     const fresh = await workStackAcresKitchen(token, at(7, 1), "bakery");
     expect(fresh.bakery.state?.shift.employee?.orders).toBe(1);

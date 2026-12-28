@@ -15,6 +15,7 @@ import type { Point } from "@/lib/stackacres-td/movement";
 import type * as PhaserNS from "phaser";
 import type { HuntAimScene } from "./hunt-aim-scene";
 import { HUNT_MIN_STALK_MS } from "@/lib/stackacres/hunt-shot";
+import { WEAPON_LABELS, type HuntingWeapon } from "@/lib/stackacres/hunting";
 import type { CastOut, HuntRequest, StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
@@ -137,7 +138,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     return () => window.clearTimeout(timer);
   }, [retry]);
   const [castLocked, setCastLocked] = useState(false);
-  const [hunting, setHunting] = useState(false);
+  const [hunting, setHunting] = useState<HuntingWeapon | null>(null);
+  /** Something on the stalk is close enough for what he carries. */
+  const [inReach, setInReach] = useState(false);
 
   /** Puts the hunt away, wherever it had got to, and wakes the map. `why` is how he lost them, or null after a shot. */
   const endHunt = useCallback((why: "gone" | "charged" | "left" | "nowhere" | null) => {
@@ -146,7 +149,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     huntRef.current = null;
     aimRef.current = null;
     setAiming(false);
-    setHunting(false);
+    setHunting(null);
+    setInReach(false);
     const game = gameRef.current;
     const scene = sceneRef.current;
     scene?.endHunt();
@@ -528,7 +532,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         endHunt("left");
         huntRef.current = request;
         huntFrom.current = performance.now();
-        setHunting(true);
+        setHunting(request.weapon);
         if (request.practice) {
           void openShot({ antlers: true, young: false, stalk: 60 });
           return;
@@ -539,6 +543,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           raining: scene.isRaining,
           onSound: (sound) => request.onSound?.(sound),
           onLost: (charged) => endHunt(charged ? "charged" : "gone"),
+          onReach: setInReach,
         });
         if (!started) endHunt("nowhere");
       },
@@ -722,10 +727,11 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       />
       {!choosingGear && <StackAcresUseKey
         onHeld={onUseHeld}
-        label={hunting ? "Raise the rifle" : props.useKeyLabel}
-        word={hunting ? "Rifle" : props.useKeyWord}
+        label={hunting ? `Raise the ${hunting}` : props.useKeyLabel}
+        word={hunting ? WEAPON_LABELS[hunting] : props.useKeyWord}
         icon={hunting ? null : props.useKeyIcon}
-        glyph={hunting ? <StackAcresIcon name="ico-rifle" size={30} /> : undefined}
+        glyph={hunting ? <StackAcresIcon name={`ico-${hunting}`} size={30} /> : undefined}
+        waiting={hunting !== null && !inReach}
         idle={props.useKeyIdle && !hunting}
         hidden={castLocked || aiming}
       />}

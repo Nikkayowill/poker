@@ -213,6 +213,8 @@
 /* Nothing in front of him to do: the key is not there at all, not an empty plate. */
 .sa-shell .sa-use-key.is-away { opacity: 0; pointer-events: none; }
 .sa-shell .sa-use-key.is-away.is-guard { pointer-events: auto; }
+/* Nothing in reach of the bow or rifle yet. */
+.sa-shell .sa-use-key.is-waiting:not(.is-away) { opacity: .5; }
 .sa-shell .sa-use-word {
   max-width: 100%;
   color: var(--kit-ink);

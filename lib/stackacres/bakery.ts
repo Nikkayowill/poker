@@ -109,3 +109,12 @@ export function bakeryResult(order: BakeryOrder, step: CookStep, inputs: readonl
   const precision = placementScore(marks, order.marks) / marks.length;
   return { score: (first === order.finish ? 0.35 : 0) + 0.65 * precision, bake: { finish: first, marks } };
 }
+
+/** One memory per shop guest, updated only on a successful hand delivery. */
+export type BakeryVisit = { guest: string; visits: number; dish: DishId; mix?: number };
+
+export function recordBakeryVisit(regulars: BakeryVisit[] = [], ticket: { guest: string; dish: DishId; bake?: Bake }) {
+  const { guest, dish } = ticket;
+  const visits = 1 + (regulars.find(r => r.guest === guest)?.visits ?? 0);
+  return [...regulars.filter(r => r.guest !== guest), { guest, visits, dish, mix: ticket.bake?.mix }];
+}

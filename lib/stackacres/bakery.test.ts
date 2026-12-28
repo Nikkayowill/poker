@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { bakeryOrder, bakeryResult, caseSize, pourTime } from "./bakery";
+import { STORE_SHOPPERS } from "@/lib/stackacres-td/store-cast";
+import { bakeryOrder, bakeryResult, caseSize, pourTime, recordBakeryVisit } from "./bakery";
+import { bakeryReaction, mixPrompt } from "./bakery-dialogue";
 import { STACKACRES_HOUR_MS } from "./clock";
 import { newRestaurant, settleRestaurant } from "./restaurant";
 import { BAKED_DISHES, dishPrice } from "./restaurant-menu";
@@ -64,5 +66,48 @@ describe("bakery orders", () => {
     expect(evening.shift.display).toEqual([]);
     expect(evening.shift.served).toBe(2);
     expect(evening.till.takings).toBe(dishPrice("bread") + dishPrice("cake"));
+  });
+});
+
+describe("bakery regulars", () => {
+  const ticket = { dish: "bread", id: "work-28-0", guest: "maya" } as const;
+  const order = bakeryOrder(912, ticket);
+  const { mix, finish, pull, turn } = order;
+  const bake = { mix, finish, pull, turn, pour: pourTime(order) };
+
+  it("remembers the actual mix per guest without growing a log of every order", () => {
+    const flavour = order.mixes[mix].toLowerCase();
+    expect(mixPrompt(order)).toContain("slip");
+    const first = recordBakeryVisit(undefined, { ...ticket, bake });
+    const other = recordBakeryVisit(first, { ...ticket, guest: "nell" });
+    const different = (mix + 1) % 3;
+    const again = recordBakeryVisit(other, { ...ticket, bake: { mix: different } });
+    expect(again).toHaveLength(2);
+    expect(again[0]).toMatchObject({ guest: "nell", visits: 1 });
+    expect(again[1]).toMatchObject({ guest: "maya", mix: different, visits: 2 });
+    expect(mixPrompt(order, first[0])).toContain(`same ${flavour}`);
+    expect(mixPrompt(order, again[1])).toContain(`try ${flavour}`);
+    expect(mixPrompt(order, { ...first[0], dish: "pot_pie" })).toContain(`try ${flavour}`);
+    expect(mixPrompt(order, { ...first[0], mix: undefined })).toContain(flavour);
+  });
+
+  it("gives every guest a distinct line for a perfect bake", () => {
+    const lines = STORE_SHOPPERS.map(guest => bakeryReaction({ ...order, guest }, { bake, scores: { prep: 1, cook: 1, plate: 1 } }));
+    expect(new Set(lines).size).toBe(STORE_SHOPPERS.length);
+    expect(Math.max(...lines.map(line => line.length))).toBeLessThanOrEqual(55);
+  });
+
+  it("uses the weakest scored station instead of an overall tip threshold", () => {
+    const ask = (change: Partial<typeof bake>, scores = { prep: 1, cook: 1, plate: 1 }) =>
+      bakeryReaction(order, { bake: { ...bake, ...change }, scores });
+    expect(ask({})).toContain("baker");
+    expect(ask({ pour: 1 }, { prep: .4, cook: .6, plate: 1 })).toContain("more");
+    expect(ask({ pour: 3500 }, { prep: .4, cook: .6, plate: 1 })).toContain("less");
+    expect(ask({ pull: 9000 }, { prep: .7, cook: .35, plate: 1 })).toContain("dark");
+    expect(ask({ pull: 3000 }, { prep: 1, cook: .35, plate: 1 })).toContain("browner");
+    expect(ask({ turn: 0 }, { prep: 1, cook: .65, plate: 1 })).toContain("turn");
+    expect(ask({ finish: (finish + 1) % 3 }, { prep: 1, cook: 1, plate: .65 })).toContain("topping next time");
+    expect(ask({}, { prep: 1, cook: 1, plate: .6 })).toContain("toppings");
+    expect(bakeryReaction(order, { scores: {} })).toContain("Thanks");
   });
 });

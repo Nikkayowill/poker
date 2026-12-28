@@ -97,7 +97,7 @@ export function TownBuyerSheet({
             <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>
           )}
           {held.length > 0 && (
-            <div className="sa-stock-cards">
+            <div className="sa-stock-cards sa-sell-cards">
               {held.map((item) => {
                 const count = inventoryQuantity(inventory, item);
                 const price = isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
@@ -126,7 +126,7 @@ export function TownBuyerSheet({
                       {count > 1 && (
                         <button
                           type="button"
-                          className="sa-cta"
+                          className="sa-cta sa-sell-all"
                           disabled={isPending(`sell:${item}:${count}`)}
                           onClick={() => void sell(item, count)}
                         >

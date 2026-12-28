@@ -139,6 +139,11 @@ export function rifleShotSound() {
   window.setTimeout(() => playFarmSample("rifle-bolt", 0.55), 520);
 }
 
+/** The string let go: a short rush of air. */
+export function bowShotSound() {
+  playFarmSample("whoosh", 0.9, 0.04);
+}
+
 /** What he hears on the stalk: one blowing as its head comes up, the brush as they run. */
 export function stalkSound(sound: "looked" | "fled" | "charge") {
   if (sound === "fled") playFarmSample("leaf-rustle", 1);

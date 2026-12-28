@@ -4,12 +4,12 @@ import { NO_SKILL_XP, xpForLevel } from "./skills";
 import {
   QUARRY_CATALOGUE,
   QUARRY_SPECIES,
-  LONGBOW_HUNTING_LEVEL,
+  RIFLE_HUNTING_LEVEL,
+  WEAPON_PRICES,
   PRIME_SHOT_XP,
-  bestWeapon,
   harvestYield,
   huntingXp,
-  longbowUnlocked,
+  rifleUnlocked,
   rollTrail,
   type QuarrySpecies,
 } from "./hunting";
@@ -18,11 +18,11 @@ describe("rollTrail", () => {
   const count = (roll: Partial<Parameters<typeof rollTrail>[0]>, rolls = 4_000) => {
     const random = mulberry32(12);
     const seen = Object.fromEntries(QUARRY_SPECIES.map((species) => [species, 0])) as Record<QuarrySpecies, number>;
-    for (let i = 0; i < rolls; i += 1) seen[rollTrail({ weapon: "longbow", tag: true, hour: 12, ...roll }, random)] += 1;
+    for (let i = 0; i < rolls; i += 1) seen[rollTrail({ weapon: "rifle", tag: true, hour: 12, ...roll }, random)] += 1;
     return seen;
   };
 
-  it("keeps boar, elk and bear for the Longbow", () => {
+  it("keeps boar, elk and bear for the rifle", () => {
     for (const species of ["boar", "elk", "bear"] as const) {
       expect(count({ weapon: "bow" })[species]).toBe(0);
       expect(count({})[species]).toBeGreaterThan(0);
@@ -63,14 +63,15 @@ describe("harvestYield", () => {
   });
 });
 
-describe("the bows", () => {
-  it("gates the Longbow on Hunting level, not on story progress", () => {
-    expect(longbowUnlocked(NO_SKILL_XP)).toBe(false);
-    expect(bestWeapon(NO_SKILL_XP)).toBe("bow");
-    const short = { ...NO_SKILL_XP, hunting: xpForLevel(LONGBOW_HUNTING_LEVEL) - 1 };
-    expect(bestWeapon(short)).toBe("bow");
-    const earned = { ...NO_SKILL_XP, hunting: xpForLevel(LONGBOW_HUNTING_LEVEL) };
-    expect(bestWeapon(earned)).toBe("longbow");
+describe("the weapons", () => {
+  it("sells the bow for 250 and the rifle for 1,500", () => {
+    expect(WEAPON_PRICES).toEqual({ bow: 250, rifle: 1_500 });
+  });
+
+  it("holds the rifle back until Hunting level 4", () => {
+    expect(rifleUnlocked(NO_SKILL_XP)).toBe(false);
+    expect(rifleUnlocked({ ...NO_SKILL_XP, hunting: xpForLevel(RIFLE_HUNTING_LEVEL) - 1 })).toBe(false);
+    expect(rifleUnlocked({ ...NO_SKILL_XP, hunting: xpForLevel(RIFLE_HUNTING_LEVEL) })).toBe(true);
   });
 });
 

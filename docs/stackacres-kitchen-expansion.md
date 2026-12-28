@@ -19,7 +19,8 @@ Check in with Marlowe and tap the prep board. The order slip shows the guest, fi
 1. **Mix** by choosing the flavour and holding the pour button until the marker reaches the green stripe. Release to stop. Space and Enter also work.
 2. **Bake** at the oven. Start the oven, turn the tray on the first stripe and take it out on the second. Watch the crust darken.
 3. **Decorate** at the counter. Pick a topping, tap the rings and box the finished bake. Undo removes the last topping. Keyboard players can tab to a guide and press Enter.
-4. **Deliver** the order at the marked spot. Check the customer’s reaction, station scores and paid shift tip.
+4. **Deliver** the order at the marked spot. Guests remember the last mix you handed them. A missed step changes their reaction. A perfect bake gets a line in that guest's own voice.
+5. **Choose** whether to collect the whole till, take the next paid order or close the receipt. Previewing the next guest starts no timer. Uncollected wages stay on the shift board. A seated guest may take a few seconds to finish.
 
 The [station rules](../lib/stackacres/bakery.ts) use the same recipe after a retry. The server validates the amounts, timing and topping positions and scores each guide once. A completed handmade bake records the dish and flavour in the recipe book, even if the guest asked for something different. Flavours are part of the station game and use the base dish’s ingredients.
 
@@ -95,7 +96,7 @@ These captures use local test farms. The bakery cooking and delivery screens sho
 
 | Work a bakery shift | Serve a pickup order |
 |---|---|
-| ![Bakery wages and purchase price](screenshots/stackacres-kitchen/bakery-door.png) | ![A perfect order earns 60 Gold](screenshots/stackacres-kitchen/bakehouse-served.png) |
+| ![Bakery wages and purchase price](screenshots/stackacres-kitchen/bakery-door.png) | ![A perfect order earns 60 Gold and previews the next guest](screenshots/stackacres-kitchen/bakery-next-order.png) |
 | ![Pouring cocoa for a loaf](screenshots/stackacres-kitchen/bakehouse-pour.png) | ![Managing the oven and rotating the tray](screenshots/stackacres-kitchen/bakehouse-oven.png) |
 | ![Placing chocolate chips](screenshots/stackacres-kitchen/bakehouse-decorate.png) | ![Carrying bread to the marked pickup spot](screenshots/stackacres-kitchen/bakery-carry.png) |
 

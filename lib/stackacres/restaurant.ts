@@ -1,11 +1,12 @@
 /** The restaurant on the City plaza: what is saved for the player who owns it, and what the browser is sent. */
 
 import { hashString } from "@/lib/seeded-random";
+import { STORE_SHOPPERS } from "@/lib/stackacres-td/store-cast";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, clockLabel } from "./clock";
 import { applicantsFor } from "./grocery-crew";
 import { STARTING_BAKERY_LAYOUT, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantPlan, type RestaurantPlacement } from "./restaurant-layout";
-import { STARTING_MENU, platesLeft, type Fridge, type RestaurantMenu, type Venue } from "./restaurant-menu";
-import { hoursFor, freshShift, settleShift, shiftAt, type RestaurantHire, type Shift, type ShiftInput, type ShiftTill } from "./restaurant-shift";
+import { BAKED_DISHES, STARTING_MENU, platesLeft, type Fridge, type RestaurantMenu, type Venue } from "./restaurant-menu";
+import { MAX_PAID_ORDERS, hoursFor, freshShift, settleShift, shiftAt, type RestaurantHire, type Shift, type ShiftInput, type ShiftTill } from "./restaurant-shift";
 
 export const RESTAURANT_PRICE = 60_000;
 const BAKERY_PRICE = 40_000;
@@ -43,6 +44,20 @@ export function newRestaurant(profileId: string, farmNow: number, venue: Venue =
     shift: { ...freshShift(farmNow), venue },
     till: { takings: 0, wages: 0, openedAt: farmNow },
     collected: 0,
+  };
+}
+
+/** A preview consumes nothing. Only the server starts the ticket and chooses a seat. */
+export function nextPaidOrder({ seed, shift, menu }: Pick<RestaurantState, "seed" | "shift" | "menu">, farmNow: number) {
+  const day = Math.floor(farmNow / STACKACRES_DAY_MS);
+  const index = shift.employee?.day === day ? shift.employee.orders : 0;
+  if (index >= MAX_PAID_ORDERS) return null;
+  const dishes = shift.venue === "bakery" ? BAKED_DISHES : [...menu.lunch, ...menu.dinner];
+  return {
+    day, index,
+    id: `work-${day}-${index}`,
+    dish: dishes[index % dishes.length],
+    guest: STORE_SHOPPERS[(seed + index) % STORE_SHOPPERS.length],
   };
 }
 

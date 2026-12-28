@@ -1,27 +1,29 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
-import { AlarmClock, Check, Flame, Star, Undo2, Wheat, X } from "lucide-react";
+import { AlarmClock, BookOpen, Check, Flame, Heart, Star, Undo2, Wheat, X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { goldSound, kitchenHeatSound, kitchenPlateSound, kitchenPrepSound, kitchenTurnSound } from "@/lib/audio/stackacres-sfx";
 import {
   BAKE_MS, MARK_RADIUS, POUR_MS, SHADES, upgrades, type Recipe,
-  bakeryOrder, bakeryResult, pourTime, type Bake, type BakeryOrder, type Flavour, type Mark,
+  bakeryOrder, bakeryResult, pourTime, type BakeryVisit, type Bake, type BakeryOrder, type Flavour, type Mark,
 } from "@/lib/stackacres/bakery";
+import { bakeryReaction, mixPrompt } from "@/lib/stackacres/bakery-dialogue";
+import { displayName } from "@/lib/stackacres/display-names";
 import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
-import { dishLabel } from "@/lib/stackacres/restaurant-menu";
-import { ORDER_WAGE, orderWage, type Ticket } from "@/lib/stackacres/restaurant-shift";
+import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
+import { BAKED_DISHES, dishLabel } from "@/lib/stackacres/restaurant-menu";
+import { MAX_PAID_ORDERS, ORDER_WAGE, orderWage, type Ticket } from "@/lib/stackacres/restaurant-shift";
 import { StaffPortrait } from "./grocery-art";
 import { IngredientIcon, MixingBowl, Oven, Pastry } from "./bakery-art";
 import styles from "./bakery-game.module.css";
 
 const steps = ["prep", "cook", "plate"] as const;
 const stations = { prep: "Mix", cook: "Bake", plate: "Decorate" };
-const guestName = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 const percent = (ratio: number) => Math.round(ratio * 100) + "%";
 
-function Shop({ order, step, scores, seconds, children, onClose }: {
-  order: BakeryOrder; step?: CookStep; scores: Ticket["scores"]; seconds?: number | null;
+function Shop({ order, step, scores, seconds, visits, children, onClose }: {
+  order: BakeryOrder; step?: CookStep; scores: Ticket["scores"]; seconds?: number | null; visits?: number;
   children: ReactNode; onClose: () => void;
 }) {
   const { onBackdropMouseDown } = useModalDismiss(onClose);
@@ -41,7 +43,13 @@ function Shop({ order, step, scores, seconds, children, onClose }: {
       <aside className={styles.slip}>
         <div className={styles.guest}>
           <StaffPortrait name={order.guest} scale={2}/>
-          <div>{guestName(order.guest)}<strong>{dishLabel(order.dish)}</strong></div>
+          <div>
+            {displayName(order.guest)}
+            {visits && visits > 1 ? <span className={styles.visits} aria-label={`Visit ${visits}`}>
+              <Heart size={13} fill="currentColor"/>{visits}
+            </span> : null}
+            <strong>{dishLabel(order.dish)}</strong>
+          </div>
         </div>
         <svg className={styles.preview} viewBox="0 0 300 180" aria-hidden>
           <Pastry order={order} bake={{ marks: order.marks }}/>
@@ -106,9 +114,9 @@ function useTimer(limit: number, onLimit: () => void) {
   };
 }
 
-type StationProps = { order: BakeryOrder; bake: Bake; done: (inputs: number[], feedback: string) => void };
+type StationProps = { previous?: BakeryVisit; order: BakeryOrder; bake: Bake; done: (inputs: number[], feedback: string) => void };
 
-function Mix({ order, done }: StationProps) {
+function Mix({ order, previous, done }: StationProps) {
   const [mix, choose] = useState<number>();
   const timer = useTimer(POUR_MS, release);
   function release() {
@@ -121,7 +129,7 @@ function Mix({ order, done }: StationProps) {
       exact ? "Just the right amount!" : `${percent(ms / POUR_MS)} poured · ${delta < 0 ? "Hold longer" : "Release sooner"} next time.`);
   }
   return <>
-    <p>{mix === undefined ? "Pick the mix on the order slip." : "Release in the green zone."}</p>
+    <p>{mix === undefined ? mixPrompt(order, previous) : "Release in the green zone."}</p>
     <div className={styles.art}><MixingBowl flavour={mix === undefined ? undefined : order.mixes[mix]} ms={timer.ms} pouring={timer.running}/></div>
     <Gauge ms={timer.ms} total={POUR_MS} zones={[[pourTime(order), order.pourWindow, order.pour + "%"]]}/>
     <Choices options={order.mixes} selected={mix} choose={i => { if (!timer.running) choose(i); }}/>
@@ -213,8 +221,8 @@ function Decorate({ order, bake, done }: StationProps) {
   </>;
 }
 
-export function BakeryGame({ ticket, recipes, seed, step, seconds, onDone, onNext, onClose }: {
-  ticket: Ticket; recipes: Recipe[]; seed: number; step: CookStep; seconds: number | null;
+export function BakeryGame({ ticket, recipes, previous, seed, step, seconds, onDone, onNext, onClose }: {
+  ticket: Ticket; recipes: Recipe[]; previous?: BakeryVisit; seed: number; step: CookStep; seconds: number | null;
   onDone: (inputs: number[]) => Promise<boolean>; onNext?: () => void; onClose: () => void;
 }) {
   const order = bakeryOrder(seed, ticket, recipes.length);
@@ -231,7 +239,8 @@ export function BakeryGame({ ticket, recipes, seed, step, seconds, onDone, onNex
     if (step === "plate" && ticket.bake?.mix !== undefined && ticket.bake.pull !== undefined &&
         !recipes.some(r => r.dish === ticket.dish && r.mix === ticket.bake?.mix)) {
       const unlock = upgrades.find(u => u.at === recipes.length + 1);
-      grade.feedback = `Learned ${order.mixes[ticket.bake.mix]} ${dishLabel(ticket.dish)}!${unlock ? " " + unlock.name + " unlocked!" : ""}`;
+      const discovery = unlock ? `${unlock.name} unlocked!` : `Learned ${order.mixes[ticket.bake.mix]} ${dishLabel(ticket.dish)}!`;
+      grade.feedback = grade.score === 1 ? discovery : `${feedback} ${discovery}`;
     }
     setResult({ ...grade, saved: false });
     void onDone(inputs).then(ok => {
@@ -242,7 +251,7 @@ export function BakeryGame({ ticket, recipes, seed, step, seconds, onDone, onNex
     });
   }
   const Station = { prep: Mix, cook: BakeTray, plate: Decorate }[step];
-  return <Shop order={order} step={step} scores={result ? {...ticket.scores, [step]:result.score} : ticket.scores}
+  return <Shop order={order} visits={previous && previous.visits + 1} step={step} scores={result ? {...ticket.scores, [step]:result.score} : ticket.scores}
     seconds={result ? null : seconds} onClose={onClose}>
     {result ? <>
       <strong className={styles.grade}><Star fill="#ffbe46"/>{percent(result.score)}</strong>
@@ -253,23 +262,75 @@ export function BakeryGame({ ticket, recipes, seed, step, seconds, onDone, onNex
       <p role="status">{result.saved ? result.feedback : "Checking your work…"}</p>
       <button className={styles.action} disabled={!result.saved} onClick={onNext ?? onClose}>
         {!result.saved ? "Finishing…" : !onNext ? "Back to shop" :
-          step === "prep" ? "Go to oven" : step === "cook" ? "Decorate" : `Take to ${guestName(order.guest)}`}
+          step === "prep" ? "Go to oven" : step === "cook" ? "Decorate" : `Take to ${displayName(order.guest)}`}
       </button>
-    </> : seconds ? <Station order={order} bake={ticket.bake ?? {}} done={done}/> :
+    </> : seconds ? <Station order={order} previous={previous} bake={ticket.bake ?? {}} done={done}/> :
       claimed ? <><p>Time’s up. Try this station again.</p><button className={styles.action} onClick={onClose}>Back to shop</button></> :
       <p>Getting the order…</p>}
   </Shop>;
 }
 
-export function BakeryReceipt({ seed, ticket, employee, onClose }: {
-  seed: number; ticket: Ticket; employee: boolean; onClose: () => void;
+function RecipeProgress({ count }: { count: number }) {
+  const goal = upgrades.find(upgrade => upgrade.at > count);
+  const total = BAKED_DISHES.length * 3;
+  const target = goal?.at ?? total;
+  return <div className={styles.progress}>
+    <BookOpen size={17} aria-hidden/>
+    <span>{count}/{target} recipes</span>
+    <div aria-hidden><i style={{ width: percent(count / target) }}/></div>
+    <span>{goal?.effect ?? (count === total ? "Book complete!" : "Full recipe book")}</span>
+  </div>;
+}
+
+type ReceiptAction = "restaurant-collect" | "restaurant-work";
+
+export function BakeryReceipt({ state, now, ticket, onAction, onClose }: {
+  state: RestaurantState; now: number; ticket: Ticket;
+  onAction: (action: ReceiptAction) => Promise<void>; onClose: () => void;
 }) {
-  const order = bakeryOrder(seed, ticket);
+  const [busy, setBusy] = useState<ReceiptAction>();
+  const { shift, seed, till } = state;
+  const { employee, recipes = [], regulars = [] } = shift;
+  const order = bakeryOrder(seed, ticket, recipes.length);
+  const visits = regulars.find(r => r.guest === ticket.guest)?.visits;
   const tip = orderWage(ticket) - ORDER_WAGE;
-  return <Shop order={order} scores={ticket.scores} onClose={onClose}>
-    <p>{guestName(ticket.guest)} · {tip >= 23 ? "“Exactly how I like it!”" : tip >= 16 ? "“Smells delicious!”" : "“Thanks for the order.”"}</p>
-    <div className={styles.art}><svg viewBox="0 0 300 180" aria-hidden><Pastry order={order} bake={ticket.bake ?? {}}/></svg></div>
-    {employee && <strong className={styles.grade}>{ORDER_WAGE} Gold + {tip} tip</strong>}
-    <button className={styles.action} onClick={onClose}>Back to shop</button>
+  const offer = employee && nextPaidOrder(state, now);
+  const next = offer && bakeryOrder(seed, offer);
+  const seated = shift.tickets.find(t => t.step === "eat");
+  const waiting = seated?.until ? Math.max(0, Math.ceil((seated.until - now) / 1000)) : 0;
+  const choose = async (action: ReceiptAction) => {
+    if (busy) return;
+    setBusy(action);
+    await onAction(action);
+  };
+
+  return <Shop order={order} visits={visits} scores={ticket.scores} onClose={onClose}>
+    <p>{displayName(ticket.guest)} · “{bakeryReaction(order, ticket)}”</p>
+    <div className={styles.receipt}>
+      <div className={styles.delivered}>
+        <svg viewBox="0 0 300 180" aria-hidden><Pastry order={order} bake={ticket.bake ?? {}}/></svg>
+        {employee && <strong className={styles.grade}>{ORDER_WAGE} Gold + {tip} tip</strong>}
+      </div>
+      {employee && <div className={styles.offer}>
+        {next && offer ? <>
+          <strong>Next · {displayName(next.guest)}</strong>
+          <svg className={styles.sample} viewBox="0 0 300 180" aria-hidden><Pastry order={next} bake={{ marks: next.marks }}/></svg>
+          <span>{next.mixes[next.mix]} {dishLabel(next.dish)}</span>
+        </> : <>
+          <Check aria-hidden/>
+          <strong>Shift complete</strong>
+          <span>More orders tomorrow</span>
+        </>}
+      </div>}
+    </div>
+    <RecipeProgress count={recipes.length}/>
+    {employee ? <div className={styles.receiptActions}>
+      <button disabled={!!busy || !till.takings} onClick={() => void choose("restaurant-collect")}>
+        {busy === "restaurant-collect" ? "Collecting…" : `Collect ${till.takings} Gold`}
+      </button>
+      {offer ? <button className={styles.action} disabled={!!busy || !!waiting} onClick={() => void choose("restaurant-work")}>
+        {busy === "restaurant-work" ? "Taking order…" : waiting ? `Next in ${waiting}s` : `Take order ${offer.index + 1}/${MAX_PAID_ORDERS}`}
+      </button> : <button onClick={onClose}>Back to shop</button>}
+    </div> : <button className={styles.action} onClick={onClose}>Back to shop</button>}
   </Shop>;
 }

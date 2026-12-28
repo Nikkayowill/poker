@@ -233,3 +233,52 @@
 .page button[data-earned=false] svg { filter: grayscale(1); opacity: .45; }
 .page small { font-size: 12px; }
 @media (max-width: 540px) { .page strong { width: 100%; } }
+
+.visits { display: inline-flex; align-items: center; gap: 2px; margin-left: 5px; font-size: .9em; }
+.receipt, .receiptActions, .progress {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.receipt { flex: 1; min-height: 0; align-items: stretch; }
+.delivered, .offer {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+.delivered svg, .sample { flex: 1; min-height: 0; width: 100%; }
+.offer {
+  position: relative;
+  flex: 0 0 41%;
+  padding: 14px 4px;
+  border: 2px dashed #bf7447;
+  border-radius: 12px;
+  color: var(--ink);
+  background: #fff9e4;
+  font-size: 17px;
+}
+.offer strong { color: #923436; }
+.progress {
+  color: var(--green);
+  font-size: 16px;
+  background: #f4e6c9;
+  border-radius: 10px;
+  padding: 7px 12px;
+  gap: 7px;
+}
+.progress div { flex: 1; background: #fcf8e3; border: 1px solid #ad845d; border-radius: 8px; height: 10px; }
+.progress i { display: block; height: 100%; background: #20816b; border-radius: inherit; }
+.shop .receiptActions button { flex: 1; align-self: stretch; width: auto; font-size: 18px; }
+@media (max-height: 480px), (max-width: 700px) {
+  .receipt, .receiptActions { gap: 6px; }
+  .delivered, .offer { gap: 2px; }
+  .delivered .grade { font-size: 17px; }
+  .offer { padding: 4px 2px; font-size: 15px; }
+  .progress { font-size: 14px; padding: 4px 8px; }
+  .shop .receiptActions button { padding-inline: 3px; font-size: 16px; }
+}

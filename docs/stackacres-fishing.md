@@ -11,8 +11,15 @@ An exception to the no new gameplay rule, asked for by Kayo on 27 December 2026.
 - Watch the landing ring move outward. Release near the end of the first sweep for distance. The meter takes a second to fill, then comes back down.
 - The rod uses a hook and a moving depth band. Hold to lift it and release to let it fall. Follow the fish until the tube fills.
 - The net opens in flight. Hold to lift, then release when the mesh turns gold. Make two to five pulls depending on rarity. A miss costs a second.
-- The catch card stays open to show size, records and points. Choose Done, tap the map or select Cast again. An escape ends the streak and offers a retry. The personal best is local to the save on this device.
+- The catch card stays open to show size, records and points. Choose Done, tap the map or select Cast again. An escape ends the streak. Choose Try again to return to aim with the same gear and depth, or Done to leave. The personal best is local to the save on this device.
 - Jonah's notebook in the Fish Log groups catches into four sets. The log shows time, preferred depth and trophy sizes. Old catches count.
+
+## Reading the result
+
+- **Rod.** When the fish escapes, the card compares the fish and the gold box at that moment. Hold to lift the box if the fish is higher. Let go if the fish is lower.
+- **Net.** The card counts successful pulls and distinguishes a quick tap from a release above or below the fish. Each successful pull clears the previous miss. If time runs out without a missed release, the card explains how to keep lifting and releasing.
+- **Depth.** A catch in the blue window at a different depth gives a tip about the sign at that bank. The tip concerns the feeding bonus. A long cast for rarity is still a valid choice.
+- **Interruptions.** Leaving a fight gives no timing advice. A cancelled hold, a control event delayed by more than 250 ms or a frame gap over 250 ms gets a neutral message if the fish escapes. The first interruption stays in memory for that fight only. It never changes a pull, the clock or a catch.
 
 ## How the landing works
 

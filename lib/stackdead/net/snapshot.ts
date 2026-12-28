@@ -1,3 +1,4 @@
+import { ENEMIES } from "../content";
 import { wallsWithDoors } from "../sim";
 import { TOWN_ARENA } from "../town";
 import type { Arena, EnemyState, GrenadeState, ProjectileState, SimEvent, SimState, SpitState, Vec, Wall } from "../types";
@@ -81,6 +82,9 @@ export function encodeEvents(events: readonly SimEvent[]): unknown[] {
   return events.map((event) => tidy(event));
 }
 
+/** More zombies than any round queues, so a forged count cannot ask for a huge array. */
+const MAX_QUEUED = 5000;
+
 function fail(what: string): never {
   throw new Error(`Bad snapshot: ${what}`);
 }
@@ -92,7 +96,8 @@ function isVec(value: unknown): value is Vec {
 function enemyFromRow(row: EnemyRow): EnemyState {
   if (!Array.isArray(row) || row.length < 11) fail("enemy row");
   const [id, defId, x, y, facing, health, maxHealth, hurt, stagger, strike, extra] = row;
-  if (typeof id !== "number" || typeof defId !== "string" || !Number.isFinite(x) || !Number.isFinite(y)) fail("enemy");
+  // Drawing looks the kind up and throws on one it does not know.
+  if (typeof id !== "number" || !Object.hasOwn(ENEMIES, defId) || !Number.isFinite(x) || !Number.isFinite(y)) fail("enemy");
   const enemy: EnemyState = { id, defId, pos: { x, y }, facing, health, maxHealth, cooldown: 0, hurt, stagger, strike };
   if (extra) Object.assign(enemy, extra);
   return enemy;
@@ -123,12 +128,12 @@ export function snapshotDecoder(farm: Arena): (body: unknown, events: readonly u
       ...body.rest,
       arena,
       walls,
-      wave: { number: body.wave.number, queue: new Array<string>(Math.max(0, body.wave.left)).fill(""), spawnIn: body.wave.spawnIn, breakLeft: body.wave.breakLeft },
+      wave: { number: body.wave.number, queue: new Array<string>(Math.min(MAX_QUEUED, Math.max(0, Math.floor(body.wave.left) || 0))).fill(""), spawnIn: body.wave.spawnIn, breakLeft: body.wave.breakLeft },
       enemies: body.enemies.map(enemyFromRow),
       projectiles: body.projectiles.map(bulletFromRow),
       grenades: body.grenades,
       spits: body.spits,
-      events: events as SimEvent[],
+      events: events.filter((event): event is SimEvent => typeof (event as SimEvent | null)?.type === "string"),
       rng: 0,
       nextId: 0,
     };

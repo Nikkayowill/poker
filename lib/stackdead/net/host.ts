@@ -1,7 +1,7 @@
 import { ARENA } from "../content";
 import { createState, NO_INPUT, step, STEP_SECONDS } from "../sim";
 import type { Arena, PlayerInput, SimEvent, SimState } from "../types";
-import { cleanName, GUEST_SEATS, GUEST_SILENCE_MS, inputTopic, MAIN_TOPIC, parseGuestMessage, parseInputMessage, PROTOCOL_VERSION, SNAPSHOT_HZ, type HostMessage, type Phase, type RosterEntry } from "./protocol";
+import { cleanName, GUEST_SEATS, GUEST_SILENCE_MS, inputTopic, isNewer, MAIN_TOPIC, parseGuestMessage, parseInputMessage, PROTOCOL_VERSION, SNAPSHOT_HZ, type HostMessage, type Phase, type RosterEntry } from "./protocol";
 import { encodeEvents, encodeSnapshot } from "./snapshot";
 import type { NetTransport } from "./transport";
 
@@ -135,7 +135,7 @@ export function createHost(options: HostOptions): HostSession {
     if (!message || closed) return;
     const guest = guests.get(message.clientId);
     // The seat has to match: a message on seat 2's line cannot steer seat 1.
-    if (!guest || guest.seat !== seat || message.seq <= guest.lastSeq) return;
+    if (!guest || guest.seat !== seat || !isNewer(message.seq, guest.lastSeq)) return;
     guest.lastSeq = message.seq;
     guest.lastHeard = now();
     const next = message.input;

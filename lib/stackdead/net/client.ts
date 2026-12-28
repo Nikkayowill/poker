@@ -1,7 +1,7 @@
 import { ARENA } from "../content";
 import { NO_INPUT } from "../sim";
 import type { Arena, PlayerInput, SimState } from "../types";
-import { cleanName, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
+import { cleanName, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, isNewer, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
 import { snapshotDecoder } from "./snapshot";
 import type { NetTransport } from "./transport";
 
@@ -85,6 +85,8 @@ export function createGuest(options: GuestOptions): GuestSession {
     stopRetry();
     for (const stop of stops) stop();
     transport.close();
+    // Settles a join still waiting, whatever ended it. Does nothing once it has resolved.
+    settleJoin?.reject(new Error(reason));
     for (const handler of closeHandlers) handler(reason);
   }
 
@@ -110,7 +112,6 @@ export function createGuest(options: GuestOptions): GuestSession {
         return;
       case "reject":
         if (message.to !== clientId) return;
-        settleJoin?.reject(new Error(message.reason));
         close(message.reason);
         return;
       case "roster":
@@ -146,7 +147,7 @@ export function createGuest(options: GuestOptions): GuestSession {
         return;
       }
       case "snap": {
-        if (message.n <= lastTick) return;
+        if (!isNewer(message.n, lastTick)) return;
         let decoded: SimState;
         try {
           decoded = decode(message.body, message.events);
@@ -200,6 +201,8 @@ export function createGuest(options: GuestOptions): GuestSession {
     },
     async join() {
       await transport.join([MAIN_TOPIC]);
+      // Left while the channel was still connecting.
+      if (closeReason) throw new Error(closeReason);
       stops.push(transport.on(MAIN_TOPIC, onHost));
       const joined = new Promise<void>((resolve, reject) => {
         settleJoin = { resolve, reject };
@@ -214,7 +217,6 @@ export function createGuest(options: GuestOptions): GuestSession {
           return;
         }
         if (now() - started > JOIN_GIVE_UP_MS) {
-          settleJoin?.reject(new Error("no-room"));
           close("no-room");
           return;
         }

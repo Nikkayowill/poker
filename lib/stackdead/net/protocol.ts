@@ -22,6 +22,18 @@ export function inputTopic(seat: number): string {
 }
 export const GUEST_SEATS: readonly number[] = Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 1);
 
+/** A number this far behind the last one seen is not a late message. */
+const LATE_WINDOW = 150;
+
+/**
+ * Whether a numbered message (an input or a snapshot) is worth reading after `last`. A slightly old one is
+ * dropped. A very old one is read: it means `last` came from a forged message with a huge number, and
+ * believing it would ignore the real sender for the rest of the run.
+ */
+export function isNewer(number: number, last: number): boolean {
+  return number > last || last - number > LATE_WINDOW;
+}
+
 export type Phase = "lobby" | "playing" | "ended";
 export type RejectReason = "full" | "started" | "version";
 export type ByeReason = "host-left" | "closed";
@@ -63,6 +75,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function finite(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+/** A player number, or a seat in the room: 0 (the host) up to the last guest seat. */
+function place(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < MAX_PLAYERS ? value : null;
 }
 
 function text(value: unknown, max: number): string | null {
@@ -128,10 +145,9 @@ function parseRoster(raw: unknown): RosterEntry[] | null {
   for (const entry of raw) {
     if (!isRecord(entry)) return null;
     const pid = text(entry.pid, 32);
-    const seat = finite(entry.seat);
-    const name = text(entry.name, 32);
-    if (!pid || seat === null || !name) return null;
-    players.push({ pid, seat, name });
+    const seat = place(entry.seat);
+    if (!pid || seat === null) return null;
+    players.push({ pid, seat, name: cleanName(entry.name, "Player") });
   }
   return players;
 }
@@ -147,8 +163,9 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
     case "welcome": {
       const to = text(raw.to, 64);
       const pid = text(raw.pid, 32);
-      const seat = finite(raw.seat);
-      if (!to || !pid || seat === null) return null;
+      // The seat names the channel the guest then joins, so it must be one a guest can have.
+      const seat = place(raw.seat);
+      if (!to || !pid || seat === null || !GUEST_SEATS.includes(seat)) return null;
       return { t: "welcome", to, pid, seat };
     }
     case "reject": {
@@ -163,7 +180,7 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       for (const entry of raw.seating) {
         if (!isRecord(entry)) return null;
         const pid = text(entry.pid, 32);
-        const playerId = finite(entry.playerId);
+        const playerId = place(entry.playerId);
         if (!pid || playerId === null) return null;
         seating.push({ pid, playerId });
       }

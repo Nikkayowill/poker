@@ -117,6 +117,13 @@ describe("messages from the network", () => {
     expect(parseHostMessage("hi")).toBeNull();
   });
 
+  it("refuses a seat or player number nobody can have", () => {
+    expect(parseHostMessage({ t: "welcome", to: "c1", pid: "p1", seat: 1 })).not.toBeNull();
+    for (const seat of [0, 4, 1.5, -1, 1e9]) expect(parseHostMessage({ t: "welcome", to: "c1", pid: "p1", seat })).toBeNull();
+    expect(parseHostMessage({ t: "start", seed: 1, seating: [{ pid: "p1", playerId: 9 }] })).toBeNull();
+    expect(parseHostMessage({ t: "roster", phase: "lobby", players: [{ pid: "p1", seat: 1, name: "<i>Bo</i>" }] })).toMatchObject({ players: [{ name: "iBoi" }] });
+  });
+
   it("cleans a name", () => {
     expect(parseGuestMessage({ t: "hello", v: 1, clientId: "x", name: "  <b>Ann</b>  " })).toMatchObject({ name: "bAnnb" });
     expect(parseGuestMessage({ t: "hello", v: 1, clientId: "x", name: "" })).toMatchObject({ name: "Player" });
@@ -197,6 +204,15 @@ describe("snapshots", () => {
     expect(snapshotDecoder(ARENA)(body, []).arena).toBe(ARENA);
   });
 
+  it("does not trust a queue size or a zombie kind", () => {
+    const decode = snapshotDecoder(ARENA);
+    const state = createState(11, ARENA, undefined, 2);
+    const body = encodeSnapshot(state);
+    expect(decode({ ...body, wave: { ...body.wave, left: 1e12 } }, []).wave.queue.length).toBeLessThanOrEqual(5000);
+    expect(decode(body, [null, 7, { type: "nuke", pos: { x: 0, y: 0 } }]).events).toHaveLength(1);
+    expect(() => decode({ ...body, enemies: [[1, "dragon", 0, 0, 0, 1, 1, 0, 0, 0, 0]] }, [])).toThrow();
+  });
+
   it("refuses a body that is not a snapshot", () => {
     const decode = snapshotDecoder(ARENA);
     expect(() => decode({}, [])).toThrow();
@@ -239,6 +255,21 @@ describe("a room", () => {
     await new Promise((resolve) => setTimeout(resolve, 1100));
     await expect(joined).rejects.toThrow("no-room");
     expect(lone.closeReason).toBe("no-room");
+  });
+
+  it("settles a join that is abandoned", async () => {
+    const hub = createMemoryHub();
+    const early = createGuest({ transport: hub.connect(), random: counter(5) });
+    const beforeConnected = early.join();
+    early.leave();
+    await expect(beforeConnected).rejects.toThrow("left");
+
+    const late = createGuest({ transport: hub.connect(), random: counter(6) });
+    const waiting = late.join();
+    waiting.catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    late.leave();
+    await expect(waiting).rejects.toThrow("left");
   });
 
   it("drops a guest who leaves the lobby", async () => {
@@ -322,6 +353,32 @@ describe("a run", () => {
     wire.send(inputTopic(1), { t: "input", clientId, seq: 10, input: walkRight });
     r.host.advance(0.2);
     expect(state.players[1].pos.x).toBeCloseTo(before, 5);
+  });
+
+  it("still hears a guest after a forged input with a huge number", async () => {
+    const r = await room(1);
+    const state = r.host.start();
+    const hello = r.hub.log.find((entry) => (entry.message as { t?: string }).t === "hello");
+    const clientId = (hello?.message as { clientId: string }).clientId;
+    const wire = r.hub.connect();
+    await wire.join([inputTopic(1)]);
+    wire.send(inputTopic(1), { t: "input", clientId, seq: 1e15, input: NO_INPUT });
+    const before = state.players[1].pos.x;
+    play(r, 0.5, [null, walkRight]);
+    expect(state.players[1].pos.x).toBeGreaterThan(before);
+  });
+
+  it("still follows the host after a forged snapshot with a huge number", async () => {
+    const r = await room(1);
+    r.host.start();
+    play(r, 0.5);
+    const real = r.hub.log.findLast((entry) => (entry.message as { t?: string }).t === "snap");
+    const forger = r.hub.connect();
+    await forger.join([MAIN_TOPIC]);
+    forger.send(MAIN_TOPIC, { ...(real?.message as object), n: 1e15 });
+    const seen = r.guests[0].state?.time ?? 0;
+    play(r, 0.5);
+    expect(r.guests[0].state?.time ?? 0).toBeGreaterThan(seen);
   });
 
   it("stops reading a guest who has gone quiet", async () => {

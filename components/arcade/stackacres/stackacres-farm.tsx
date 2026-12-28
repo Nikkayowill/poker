@@ -41,7 +41,8 @@ import {
 import { StackAcresLoading } from "./stackacres-loading";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { useMinHoldFade } from "@/components/loading/use-min-hold-fade";
-import { useLandscape } from "@/components/use-media-query";
+import { useFinePointer, useLandscape, useTabletWidth } from "@/components/use-media-query";
+import { rotatePrompt } from "@/lib/stackacres/rotate-prompt";
 import { useLandscapeLock } from "./use-landscape-lock";
 import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { useAppShell } from "@/components/shell/app-shell";
@@ -748,6 +749,7 @@ export function StackAcresFarm() {
 /** Over the farm and not instead of it: a phone tilted for a moment must not walk the farmer out of the room he is in. */
 function RotateScreen() {
   const farmSite = useFarmSite();
+  const prompt = rotatePrompt({ mouse: useFinePointer(), wide: useTabletWidth() });
   if (useLandscape()) return null;
   return (
     <div className="sa-rotate">
@@ -760,8 +762,8 @@ function RotateScreen() {
           </span>
           <span className="sa-rotate-farmer" />
         </div>
-        <h1>Turn your phone sideways</h1>
-        <p>The farm opens in landscape. Nothing happening? Turn off your phone&apos;s rotation lock.</p>
+        <h1>{prompt.title}</h1>
+        <p>{prompt.line}</p>
         <HomeScreenButton className="sa-a2hs-button is-primary" />
       </div>
     </div>

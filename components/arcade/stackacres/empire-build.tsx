@@ -56,23 +56,14 @@ function shortOf(kind: EmpireBuildingKind, wallet: Wallet): string | null {
   return null;
 }
 
-function nearestFit(
-  area: BuildingArea,
-  kind: EmpireBuildingKind,
-  want: Tile,
-  placed: readonly PlacedEmpireBuilding[],
-  movingId: string | null,
-  beds: ReadonlySet<string>,
-  offLimits: ReadonlySet<string>,
-): Tile {
+function nearestFit(area: BuildingArea, want: Tile, fits: (at: Tile) => boolean): Tile {
   const map = mapForArea(area);
   for (let r = 0; r <= Math.max(map.width, map.height); r++) {
     for (let dy = -r; dy <= r; dy++) {
       for (let dx = -r; dx <= r; dx++) {
         if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-        const tx = want.tx + dx;
-        const ty = want.ty + dy;
-        if (placementProblemForArea(area, kind, tx, ty, placed, movingId, [], beds, offLimits) === null) return { tx, ty };
+        const at = { tx: want.tx + dx, ty: want.ty + dy };
+        if (fits(at)) return at;
       }
     }
   }
@@ -136,18 +127,18 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
   const shown = placed.filter((b) => (b.area ?? "empire") === area);
 
   const spotProblem = useCallback(
-    (at: Placing): string | null => {
+    (kind: EmpireBuildingKind, at: Tile, movingId: string | null): string | null => {
       const farmer = farmerTile();
-      if (farmer && buildingTiles(at.kind, at.tx, at.ty).some((t) => t.tx === farmer.tx && t.ty === farmer.ty)) {
+      if (farmer && buildingTiles(kind, at.tx, at.ty).some((t) => t.tx === farmer.tx && t.ty === farmer.ty)) {
         return "Step out of the way first.";
       }
-      const rule = placementProblemForArea(area, at.kind, at.tx, at.ty, placed, at.from === "owned" ? at.id : null, farmer ? [farmer] : [], beds, offLimits);
+      const rule = placementProblemForArea(area, kind, at.tx, at.ty, placed, movingId, farmer ? [farmer] : [], beds, offLimits);
       return rule ? PLACEMENT_MESSAGES[rule] : null;
     },
     [area, farmerTile, placed, beds, offLimits],
   );
 
-  const problem = useMemo(() => (placing ? spotProblem(placing) : null), [placing, spotProblem]);
+  const problem = useMemo(() => (placing ? spotProblem(placing.kind, placing, placing.from === "owned" ? placing.id : null) : null), [placing, spotProblem]);
 
   const ghostKind = placing?.kind;
   const ghostTx = placing?.tx;
@@ -164,9 +155,10 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     (kind: EmpireBuildingKind, movingIdNow: string | null): Tile => {
       const def = EMPIRE_BUILDINGS[kind];
       const farmer = farmerTile() ?? mapForArea(area).spawn;
-      return nearestFit(area, kind, { tx: farmer.tx - (def.doorDx ?? 0), ty: farmer.ty - def.h - 1 }, placed, movingIdNow, beds, offLimits);
+      const want = { tx: farmer.tx - (def.doorDx ?? 0), ty: farmer.ty - def.h - 1 };
+      return nearestFit(area, want, (at) => spotProblem(kind, at, movingIdNow) === null);
     },
-    [area, farmerTile, placed, beds, offLimits],
+    [area, farmerTile, spotProblem],
   );
 
   const onBuildTap = useCallback(
@@ -206,7 +198,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
 
   const confirm = () => {
     if (!placing) return;
-    const now = spotProblem(placing);
+    const now = spotProblem(placing.kind, placing, placing.from === "owned" ? placing.id : null);
     if (now) {
       setNotice(now);
       return;

@@ -3727,11 +3727,10 @@
   display: flex;
   flex-direction: row;
   gap: 12px;
-  padding: 4px 10px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-open);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
+  padding: 0 4px;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  image-rendering: pixelated;
   pointer-events: none;
 }
 .sa-empire-stat {
@@ -3753,28 +3752,29 @@
   border: 0;
   background: transparent;
   cursor: pointer;
-  min-height: 34px;
+  min-height: 44px;
   color: var(--sa-ink);
   font-family: var(--sa-font);
   font-size: 13px;
   font-weight: 800;
 }
+/* The touch area reaches over the frame, so the tag stays as slim as the ones above it. */
+.sa-empire-hud > .sa-field-hunt { margin: -10px; padding: 0 10px; }
 .sa-field-hunt:hover { text-decoration: underline; }
 .sa-field-guide {
   pointer-events: auto;
   position: absolute;
-  right: 0;
-  top: calc(100% + 6px);
+  right: -10px;
+  top: calc(100% + 14px);
   display: grid;
   gap: 10px;
   width: min(286px, 90vw);
   max-height: calc(100dvh - var(--hud-below-top, 64px) - 70px);
   overflow: auto;
-  background: var(--sa-paint-fill-open);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  box-shadow: var(--sa-paint-rim-sm), var(--sa-drop);
-  padding: 14px;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
+  image-rendering: pixelated;
+  padding: 6px;
   color: var(--sa-ink);
   font: 600 13px/1.4 var(--sa-font);
 }
@@ -5446,13 +5446,13 @@
   margin: auto;
   width: min(490px, 96vw);
   max-height: 90dvh;
-  padding: 14px;
+  padding: 6px;
   overflow: auto;
   pointer-events: auto;
-  background: var(--sa-paint-fill-open);
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  box-shadow: var(--sa-drop);
+  background: none;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-panel) 5 fill / 10px stretch;
+  image-rendering: pixelated;
   color: var(--sa-ink);
   font: 14px/1.4 var(--sa-font);
 }

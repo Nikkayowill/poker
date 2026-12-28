@@ -46,6 +46,12 @@ describe("empire buildings", () => {
     expect(placementProblem("barn", tx, ty, [])).toBe("blocked");
   });
 
+  it("won't stand inside the open shelter, whose posts touch only its last row", () => {
+    expect(placementProblem("coop", 21, 13, [])).toBe("blocked");
+    expect(placementProblem("doghouse", 26, 13, [])).toBe("blocked");
+    expect(placementProblem("coop", 18, 13, [])).toBeNull();
+  });
+
   it("won't cover a bed, but covers the squares around one fine", () => {
     const fit = firstFit("barn");
     const bed = new Set([`${fit.tx + 1},${fit.ty + 1}`]);

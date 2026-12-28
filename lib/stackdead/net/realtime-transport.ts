@@ -1,5 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
-import type { NetTransport } from "./transport";
+import type { Wire } from "./transport";
 
 const EVENT = "m";
 const JOIN_TIMEOUT_MS = 8000;
@@ -9,7 +9,7 @@ function roomChannelName(code: string, topic: string): string {
 }
 
 /** Public channels because a guest has no account: the room code is what keeps strangers out. */
-export function realtimeTransport(supabase: Pick<SupabaseClient, "channel" | "removeChannel">, code: string): NetTransport {
+export function realtimeTransport(supabase: Pick<SupabaseClient, "channel" | "removeChannel">, code: string): Wire {
   const channels = new Map<string, RealtimeChannel>();
   const handlers = new Map<string, Set<(message: unknown) => void>>();
   let closed = false;

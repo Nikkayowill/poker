@@ -40,8 +40,9 @@ The sim never draws and the scene never decides an outcome.
 ## Party play
 
 The host's tab runs the sim and sends snapshots. A guest only sends its input, and draws what comes back, moving its
-own player early so it does not feel the delay (`scene/party-link.ts`). `net/protocol.ts` explains the channels
-and what they do not protect against.
+own player early so it does not feel the delay (`scene/party-link.ts`). Every message is signed by the
+device that sent it (`net/signed-transport.ts`), so party play needs an https page or localhost. `net/protocol.ts`
+explains the channels and what signing does not protect against.
 
 ## Checking a change
 

@@ -6,6 +6,7 @@ import { createGuest, type CloseReason, type GuestSession } from "@/lib/stackdea
 import { createHost, type HostSession } from "@/lib/stackdead/net/host";
 import type { RosterEntry } from "@/lib/stackdead/net/protocol";
 import { realtimeTransport } from "@/lib/stackdead/net/realtime-transport";
+import { signedTransport } from "@/lib/stackdead/net/signed-transport";
 import { inviteUrl, makeRoomCode, parseRoomCode } from "@/lib/stackdead/net/room";
 import { HUD_FONT } from "./hud-style";
 import type { NetPlay } from "./stackdead-scene";
@@ -161,7 +162,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, onLeft, r
     const supabase = connect();
     if (!supabase) return;
     const roomCode = makeRoomCode();
-    const session = createHost({ transport: realtimeTransport(supabase, roomCode), hostName: name || "Host" });
+    const session = createHost({ transport: signedTransport(realtimeTransport(supabase, roomCode), roomCode), hostName: name || "Host" });
     hostRef.current = session;
     offs.current.push(session.onRoster((list) => setRoster(list)));
     try {
@@ -183,7 +184,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, onLeft, r
     }
     const supabase = connect();
     if (!supabase) return;
-    const session = createGuest({ transport: realtimeTransport(supabase, roomCode), name: name || "Player" });
+    const session = createGuest({ transport: signedTransport(realtimeTransport(supabase, roomCode), roomCode), name: name || "Player" });
     guestRef.current = session;
     followGuest(session, roomCode);
     try {

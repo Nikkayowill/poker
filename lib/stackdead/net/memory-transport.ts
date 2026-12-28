@@ -13,7 +13,7 @@ export function createMemoryHub(): MemoryHub {
   interface Peer {
     transport: NetTransport;
     joined: Set<string>;
-    handlers: Map<string, Set<(message: unknown) => void>>;
+    handlers: Map<string, Set<(message: unknown, from: string) => void>>;
     cut: boolean;
     closed: boolean;
   }
@@ -28,7 +28,9 @@ export function createMemoryHub(): MemoryHub {
     log: hub.log,
     connect() {
       const peer: Peer = { transport: null as unknown as NetTransport, joined: new Set(), handlers: new Map(), cut: false, closed: false };
+      const id = `peer-${peers.length + 1}`;
       peer.transport = {
+        id,
         async join(topics) {
           for (const topic of topics) peer.joined.add(topic);
         },
@@ -41,7 +43,7 @@ export function createMemoryHub(): MemoryHub {
           for (const other of peers) {
             if (other === peer || other.closed || other.cut || !other.joined.has(topic)) continue;
             hub.events += 1;
-            for (const handler of other.handlers.get(topic) ?? []) handler(JSON.parse(JSON.stringify(copy)));
+            for (const handler of other.handlers.get(topic) ?? []) handler(JSON.parse(JSON.stringify(copy)), id);
           }
         },
         on(topic, handler) {

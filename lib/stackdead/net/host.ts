@@ -1,7 +1,7 @@
 import { ARENA } from "../farm";
 import { createState, NO_INPUT, step, STEP_SECONDS } from "../sim";
 import type { Arena, PlayerInput, SimEvent, SimState } from "../types";
-import { cleanName, GUEST_SEATS, GUEST_SILENCE_MS, inputTopic, isNewer, keepPresses, MAIN_TOPIC, parseGuestMessage, parseInputMessage, PROTOCOL_VERSION, releasePresses, SNAPSHOT_HZ, type HostMessage, type Phase, type RosterEntry } from "./protocol";
+import { cleanName, GUEST_SEATS, GUEST_SILENCE_MS, inputTopic, keepPresses, MAIN_TOPIC, parseGuestMessage, parseInputMessage, PROTOCOL_VERSION, releasePresses, SNAPSHOT_HZ, type HostMessage, type Phase, type RosterEntry } from "./protocol";
 import { encodeEvents, encodeSnapshot } from "./snapshot";
 import type { NetTransport } from "./transport";
 
@@ -22,7 +22,8 @@ interface HostOptions {
 }
 
 interface Guest {
-  clientId: string;
+  /** The transport id this guest signs with. */
+  id: string;
   pid: string;
   seat: number;
   name: string;
@@ -90,48 +91,48 @@ export function createHost(options: HostOptions): HostSession {
     for (const handler of rosterHandlers) handler(list, phase);
   }
 
-  function onGuestMessage(raw: unknown) {
+  function onGuestMessage(raw: unknown, from: string) {
     const message = parseGuestMessage(raw);
     if (!message || closed) return;
-    const known = guests.get(message.clientId);
+    const known = guests.get(from);
     if (message.t === "leave") {
       if (!known) return;
       // In a run the player stays as a body: pulling them out would shift everyone's player number.
-      if (phase === "lobby") guests.delete(message.clientId);
+      if (phase === "lobby") guests.delete(from);
       else known.lastHeard = 0;
       announce();
       return;
     }
     if (message.v !== PROTOCOL_VERSION) {
-      send({ t: "reject", to: message.clientId, reason: "version" });
+      send({ t: "reject", to: from, reason: "version" });
       return;
     }
     if (known) {
       known.lastHeard = now();
-      send({ t: "welcome", to: known.clientId, pid: known.pid, seat: known.seat });
+      send({ t: "welcome", to: known.id, pid: known.pid, seat: known.seat });
       return;
     }
     if (phase !== "lobby") {
-      send({ t: "reject", to: message.clientId, reason: "started" });
+      send({ t: "reject", to: from, reason: "started" });
       return;
     }
     const seat = GUEST_SEATS.find((candidate) => ![...guests.values()].some((guest) => guest.seat === candidate));
     if (seat === undefined) {
-      send({ t: "reject", to: message.clientId, reason: "full" });
+      send({ t: "reject", to: from, reason: "full" });
       return;
     }
-    const guest: Guest = { clientId: message.clientId, pid: newPid(), seat, name: message.name, lastHeard: now(), lastSeq: -1, held: NO_INPUT, fresh: false, playerId: -1 };
-    guests.set(guest.clientId, guest);
-    send({ t: "welcome", to: guest.clientId, pid: guest.pid, seat });
+    const guest: Guest = { id: from, pid: newPid(), seat, name: message.name, lastHeard: now(), lastSeq: -1, held: NO_INPUT, fresh: false, playerId: -1 };
+    guests.set(guest.id, guest);
+    send({ t: "welcome", to: guest.id, pid: guest.pid, seat });
     announce();
   }
 
-  function onInput(seat: number, raw: unknown) {
+  function onInput(seat: number, raw: unknown, from: string) {
     const message = parseInputMessage(raw);
     if (!message || closed) return;
-    const guest = guests.get(message.clientId);
+    const guest = guests.get(from);
     // The seat has to match: a message on seat 2's line cannot steer seat 1.
-    if (!guest || guest.seat !== seat || !isNewer(message.seq, guest.lastSeq)) return;
+    if (!guest || guest.seat !== seat || message.seq <= guest.lastSeq) return;
     guest.lastSeq = message.seq;
     guest.lastHeard = now();
     // A press the host has not stepped yet is kept, so two messages between steps do not swallow it.
@@ -169,7 +170,7 @@ export function createHost(options: HostOptions): HostSession {
     let changed = false;
     for (const guest of [...guests.values()]) {
       if (time - guest.lastHeard > LOBBY_SILENCE_MS) {
-        guests.delete(guest.clientId);
+        guests.delete(guest.id);
         changed = true;
       }
     }
@@ -214,7 +215,7 @@ export function createHost(options: HostOptions): HostSession {
       opened = true;
       await transport.join([MAIN_TOPIC, ...GUEST_SEATS.map(inputTopic)]);
       stops.push(transport.on(MAIN_TOPIC, onGuestMessage));
-      for (const seat of GUEST_SEATS) stops.push(transport.on(inputTopic(seat), (raw) => onInput(seat, raw)));
+      for (const seat of GUEST_SEATS) stops.push(transport.on(inputTopic(seat), (raw, from) => onInput(seat, raw, from)));
       announce();
     },
     start() {
@@ -255,7 +256,7 @@ export function createHost(options: HostOptions): HostSession {
       for (const guest of [...guests.values()]) {
         // Someone who left or went quiet during the run does not come back as a body in the next one.
         if (time - guest.lastHeard > GUEST_SILENCE_MS) {
-          guests.delete(guest.clientId);
+          guests.delete(guest.id);
           continue;
         }
         guest.playerId = -1;

@@ -1,7 +1,7 @@
 import { ARENA } from "../farm";
 import { NO_INPUT } from "../sim";
 import type { Arena, PlayerInput, SimState } from "../types";
-import { cleanName, HOST_LOADING_MS, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, isNewer, keepPresses, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, releasePresses, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
+import { cleanName, HOST_LOADING_MS, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, keepPresses, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, releasePresses, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
 import { snapshotDecoder } from "./snapshot";
 import type { NetTransport } from "./transport";
 
@@ -16,7 +16,6 @@ interface GuestOptions {
   name?: string;
   arena?: Arena;
   now?: () => number;
-  random?: () => number;
 }
 
 export interface GuestSession {
@@ -44,9 +43,7 @@ function sameInput(a: PlayerInput, b: PlayerInput): boolean {
 export function createGuest(options: GuestOptions): GuestSession {
   const { transport, arena = ARENA } = options;
   const now = options.now ?? Date.now;
-  const random = options.random ?? Math.random;
   const name = cleanName(options.name, "Player");
-  const clientId = `c${Math.floor(random() * 36 ** 8).toString(36).padStart(8, "0")}${Math.floor(random() * 36 ** 8).toString(36).padStart(8, "0")}`;
   const decode = snapshotDecoder(arena);
   const stateHandlers = new Set<(state: SimState) => void>();
   const rosterHandlers = new Set<(roster: RosterEntry[], phase: Phase) => void>();
@@ -56,6 +53,8 @@ export function createGuest(options: GuestOptions): GuestSession {
   let status: GuestStatus = "joining";
   let closeReason: CloseReason | null = null;
   let roster: RosterEntry[] = [];
+  /** Whoever welcomed us. Nobody else is listened to after that. */
+  let hostId: string | null = null;
   let pid: string | null = null;
   let seat = 0;
   let playerId: number | null = null;
@@ -94,16 +93,21 @@ export function createGuest(options: GuestOptions): GuestSession {
 
   function hello() {
     lastHello = now();
-    transport.send(MAIN_TOPIC, { t: "hello", v: PROTOCOL_VERSION, clientId, name });
+    transport.send(MAIN_TOPIC, { t: "hello", v: PROTOCOL_VERSION, name });
   }
 
-  function onHost(raw: unknown) {
+  function onHost(raw: unknown, from: string) {
     const message = parseHostMessage(raw);
     if (!message || status === "closed") return;
+    if (hostId === null) {
+      const answersUs = (message.t === "welcome" || message.t === "reject") && message.to === transport.id;
+      if (!answersUs) return;
+      hostId = from;
+    } else if (from !== hostId) return;
     lastHeardHost = now();
     switch (message.t) {
       case "welcome":
-        if (message.to !== clientId) return;
+        if (message.to !== transport.id) return;
         pid = message.pid;
         seat = message.seat;
         if (status === "joining") {
@@ -113,7 +117,7 @@ export function createGuest(options: GuestOptions): GuestSession {
         }
         return;
       case "reject":
-        if (message.to !== clientId) return;
+        if (message.to !== transport.id) return;
         close(message.reason);
         return;
       case "roster":
@@ -151,7 +155,7 @@ export function createGuest(options: GuestOptions): GuestSession {
         return;
       }
       case "snap": {
-        if (!isNewer(message.n, lastTick)) return;
+        if (message.n <= lastTick) return;
         let decoded: SimState;
         try {
           decoded = decode(message.body, message.events);
@@ -178,7 +182,7 @@ export function createGuest(options: GuestOptions): GuestSession {
     if (!force && time - lastSentAt < 1000 / INPUT_HZ) return;
     if (!changed && time - lastSentAt < INPUT_KEEPALIVE_MS) return;
     seq += 1;
-    const message: InputMessage = { t: "input", clientId, seq, input: wanted };
+    const message: InputMessage = { t: "input", seq, input: wanted };
     transport.send(inputTopic(seat), message);
     lastSentAt = time;
     // The one-press buttons went out with this message; they must not go out again.
@@ -258,7 +262,7 @@ export function createGuest(options: GuestOptions): GuestSession {
     },
     leave() {
       if (status === "closed") return;
-      if (status !== "joining") transport.send(MAIN_TOPIC, { t: "leave", clientId });
+      if (status !== "joining") transport.send(MAIN_TOPIC, { t: "leave" });
       close("left");
     },
   };

@@ -13,58 +13,20 @@ The guns, knife and gore are built by stackdead-sound-revamp.py, and the zombies
 stackdead-audio.py. Sound effects come out as 16-bit mono WAV (no encoder delay, so a shot lands on the
 frame it is fired). Adds its names to manifest.json without dropping anyone else's.
 """
-import argparse, json, os, subprocess, sys
+import argparse, os, sys
 import numpy as np
-from scipy.io import wavfile
-from scipy.signal import butter, sosfilt
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import stackdead_foley
 
-SR = 44100
+from stackdead_dsp import SR, decode, low, high, band, peak_to, fade, write_sound, add_to_manifest
+
 rng = np.random.default_rng(7)
-
-
-def decode(path, sr=SR):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
-
-
-def lowpass(x, hz, order=2):
-    return sosfilt(butter(order, hz, "lowpass", fs=SR, output="sos"), x)
-
-
-def highpass(x, hz, order=2):
-    return sosfilt(butter(order, hz, "highpass", fs=SR, output="sos"), x)
-
-
-def bandpass(x, lo, hi, order=2):
-    return sosfilt(butter(order, [lo, hi], "bandpass", fs=SR, output="sos"), x)
-
-
-def peak_to(x, db):
-    p = np.abs(x).max()
-    return x * (10 ** (db / 20) / p) if p > 0 else x
-
-
-def fade(x, ins=0.0005, outs=0.02):
-    x = x.copy()
-    i, o = int(ins * SR), int(outs * SR)
-    if i:
-        x[:i] *= np.linspace(0, 1, i)
-    if o:
-        x[-o:] *= np.linspace(1, 0, o)
-    return x
 
 
 def trim_silence(x, thresh=0.01):
     idx = np.where(np.abs(x) > thresh * np.abs(x).max())[0]
     return x[idx[0] : idx[-1] + 1] if len(idx) else x
-
-
-def write(out, name, x):
-    x = np.clip(x, -1, 1)
-    wavfile.write(os.path.join(out, f"{name}.wav"), SR, (x * 32767).astype(np.int16))
 
 
 def noise(n):
@@ -76,14 +38,14 @@ def synth_dead():
     t = np.arange(n) / SR
     drop = np.sin(2 * np.pi * np.cumsum(220 * np.exp(-t / 0.5) + 40) / SR) * np.exp(-t / 0.7)
     thump = np.sin(2 * np.pi * 50 * t) * np.exp(-t / 0.25)
-    rumble = lowpass(noise(n), 300) * np.exp(-t / 0.6) * 0.6
+    rumble = low(noise(n), 300) * np.exp(-t / 0.6) * 0.6
     return peak_to(fade(drop * 0.6 + thump + rumble, 0.0005, 0.2), -3)
 
 
 def synth_empty():
     n = int(0.09 * SR)
     t = np.arange(n) / SR
-    return peak_to(fade(bandpass(noise(n), 1500, 6000) * np.exp(-t / 0.008) + 0.5 * np.sin(2 * np.pi * 1800 * t) * np.exp(-t / 0.01), 0.0002, 0.01), -8)
+    return peak_to(fade(band(noise(n), 1500, 6000) * np.exp(-t / 0.008) + 0.5 * np.sin(2 * np.pi * 1800 * t) * np.exp(-t / 0.01), 0.0002, 0.01), -8)
 
 
 def synth_swap():
@@ -93,7 +55,7 @@ def synth_swap():
         s = int(at * SR)
         m = int(0.06 * SR)
         t = np.arange(m) / SR
-        x[s : s + m] += bandpass(noise(m), f, f * 3) * np.exp(-t / 0.012) + 0.4 * np.sin(2 * np.pi * f * 0.7 * t) * np.exp(-t / 0.01)
+        x[s : s + m] += band(noise(m), f, f * 3) * np.exp(-t / 0.012) + 0.4 * np.sin(2 * np.pi * f * 0.7 * t) * np.exp(-t / 0.01)
     return peak_to(fade(x, 0.0002, 0.02), -7)
 
 
@@ -107,7 +69,7 @@ def build_sfx(src, out):
     made = []
 
     def save(name, x):
-        write(out, name, x)
+        write_sound(out, name, x)
         made.append(name)
 
     # Reloads and handling.
@@ -128,7 +90,7 @@ def build_sfx(src, out):
         save(f"hit-player-{i + 1}", peak_to(fade(impact("impact_punch_heavy", i), 0.0005, 0.05), -2))
         save(f"kill-{i + 1}", peak_to(fade(impact("impact_soft_heavy", i), 0.0005, 0.06), -3))
     for i in range(3):
-        save(f"ricochet-{i + 1}", peak_to(fade(highpass(impact("impact_metal_light", i), 400), 0.0005, 0.05), -6))
+        save(f"ricochet-{i + 1}", peak_to(fade(high(impact("impact_metal_light", i), 400), 0.0005, 0.05), -6))
     # Footsteps and loot sounds are made in code (scripts/stackdead_foley.py); the Kenney footsteps were bright clicks.
     made += stackdead_foley.build(out)
 
@@ -153,12 +115,9 @@ def main():
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
     names = build_sfx(args.src, args.out)
-    path = os.path.join(args.out, "manifest.json")
-    manifest = json.load(open(path)) if os.path.exists(path) else {"sfx": [], "music": []}
-    manifest["sfx"] = sorted(set(manifest["sfx"]) | set(names))
-    with open(path, "w") as f:
-        json.dump(manifest, f, indent=2)
+    add_to_manifest(args.out, names)
     print(f"{len(names)} sounds")
 
 
-main()
+if __name__ == "__main__":
+    main()

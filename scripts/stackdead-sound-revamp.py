@@ -11,49 +11,13 @@ recordings are all body and no snap.
 The knife and the gore are made in code (numpy only), so there is nothing to credit. Deterministic.
 """
 import argparse
-import json
 import os
-import subprocess
-import wave
 
 import numpy as np
-from scipy.signal import butter, sosfilt
 
-SR = 44100
+from stackdead_dsp import SR, decode, sos, peak_to, fade, write_sound, add_to_manifest
+
 rng = np.random.default_rng(23)
-
-
-def decode(path):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
-
-
-def sos(kind, hz, x, order=2):
-    return sosfilt(butter(order, hz, kind, fs=SR, output="sos"), x)
-
-
-def peak_to(x, db):
-    p = np.abs(x).max()
-    return x * (10 ** (db / 20) / p) if p > 0 else x
-
-
-def fade(x, ins=0.0005, outs=0.02):
-    x = x.copy()
-    i, o = int(ins * SR), int(outs * SR)
-    if i:
-        x[:i] *= np.linspace(0, 1, i)
-    if o:
-        x[-o:] *= np.linspace(1, 0, o)
-    return x
-
-
-def write(out, name, x):
-    pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
-    with wave.open(os.path.join(out, f"{name}.wav"), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes(pcm.tobytes())
 
 
 def onsets(x, rel=0.2, refractory=0.35):
@@ -110,7 +74,7 @@ def build_guns(src, out):
         ("shotgun", "Nova", "O_21P.wav", 2, (1.4, 0.5, 16000, 0.16, 0.26, 1.3, 1.0, 1200, 8000, 0.009)),
     ):
         for i, s in enumerate(shots(os.path.join(fire, folder, file))[:count], 1):
-            write(out, f"shot-{name}-{i}", peak_to(fade(gun(s, *cfg), 0.0008, 0.08), -1.5))
+            write_sound(out, f"shot-{name}-{i}", peak_to(fade(gun(s, *cfg), 0.0008, 0.08), -1.5))
             made.append(f"shot-{name}-{i}")
     return made
 
@@ -146,10 +110,10 @@ def stab(take):
 def build_knife(out):
     made = []
     for i in range(3):
-        write(out, f"knife-swing-{i + 1}", swish(i))
+        write_sound(out, f"knife-swing-{i + 1}", swish(i))
         made.append(f"knife-swing-{i + 1}")
     for i in range(3):
-        write(out, f"knife-hit-{i + 1}", stab(i))
+        write_sound(out, f"knife-hit-{i + 1}", stab(i))
         made.append(f"knife-hit-{i + 1}")
     return made
 
@@ -174,7 +138,7 @@ def gore(take):
 def build_gore(out):
     made = []
     for i in range(4):
-        write(out, f"gore-{i + 1}", gore(i))
+        write_sound(out, f"gore-{i + 1}", gore(i))
         made.append(f"gore-{i + 1}")
     return made
 
@@ -185,12 +149,9 @@ def main():
     ap.add_argument("--out", default="public/stackdead/audio")
     args = ap.parse_args()
     names = build_guns(args.src, args.out) + build_knife(args.out) + build_gore(args.out)
-    path = os.path.join(args.out, "manifest.json")
-    manifest = json.load(open(path))
-    manifest["sfx"] = sorted(set(manifest["sfx"]) | set(names))
-    with open(path, "w") as f:
-        json.dump(manifest, f, indent=2)
+    add_to_manifest(args.out, names)
     print(f"{len(names)} sounds")
 
 
-main()
+if __name__ == "__main__":
+    main()

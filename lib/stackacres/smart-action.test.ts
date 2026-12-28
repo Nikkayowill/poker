@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interactWordForTag, liveTools, nextSeed, resolveSmartAction, walksWithoutDigging, type SmartInput } from "./smart-action";
+import { cropWaitReason, interactWordForTag, liveTools, nextSeed, resolveSmartAction, walksWithoutDigging, type SmartInput } from "./smart-action";
 import type { BeltContext, BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
 
@@ -188,5 +188,23 @@ describe("walksWithoutDigging", () => {
   it("still digs there with the hoe chosen, and still waters a bed he walked to", () => {
     expect(walksWithoutDigging(till, { walked: true }, "hoe")).toBe(false);
     expect(walksWithoutDigging({ kind: "water", unitId: "u1" } as typeof till, { walked: true }, "hand")).toBe(false);
+  });
+});
+
+describe("cropWaitReason", () => {
+  it("says how long a watered crop has left", () => {
+    expect(cropWaitReason(onBed(unit({ growDays: 2, daysGrown: 1 })), ctx())).toBe("No water needed today. Ready in 1 day");
+  });
+
+  it("says the can is empty over a thirsty crop", () => {
+    const dry = onBed(unit({ state: "dry", growDays: 2, daysGrown: 0 }));
+    expect(cropWaitReason(dry, ctx({ water: 0 }))).toMatch(/can is empty/);
+    expect(cropWaitReason(dry, ctx())).toBeNull();
+  });
+
+  it("stays quiet over open ground, an empty bed and a ripe crop", () => {
+    expect(cropWaitReason(grass, ctx())).toBeNull();
+    expect(cropWaitReason(bareBed, ctx())).toBeNull();
+    expect(cropWaitReason(onBed(unit({ state: "ready", growDays: 2, daysGrown: 2 })), ctx())).toBeNull();
   });
 });

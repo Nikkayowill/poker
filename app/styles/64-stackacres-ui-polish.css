@@ -507,3 +507,80 @@
 .sa-theme .sa-barn-tend { min-height: 44px; padding: 0 14px; font-size: 13.5px; }
 .sa-barn-pets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .sa-theme .sa-animal-blood { gap: 10px 28px; }
+
+/* On the shortest phones the seed counter shows its Buy buttons without a scroll. */
+@media (max-height: 400px) {
+  .sa-theme .sa-store-panel > header { padding-block: 0 4px; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-stock-card { padding-block: 6px; gap: 3px; }
+  .sa-theme .sa-seed-weather .sa-stock-terms { display: none; }
+}
+/* Two seed cards to a row on a small phone: the price stays on the Buy button. */
+@media (max-width: 720px) {
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-cta { padding-inline: 6px; gap: 4px; font-size: 13px; }
+}
+
+/* A shop for sale: working there and owning it sit side by side, so neither is under the fold. */
+.sa-theme .sa-restaurant-sale { width: min(640px, 100%); max-width: 640px; }
+.sa-sale-ways { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px 20px; }
+.sa-sale-ways .sa-sale-own { margin-top: 0; }
+.sa-sale-ways .sa-swipe { margin-top: 10px; }
+/* Paying with Gold uses the swipe on a computer too: a mouse can drag it, and there is no second button here. */
+.sa-theme :is(.sa-sale-ways, .sa-lounge-actions, .sa-contracts) .sa-swipe { display: block; }
+.sa-lounge-actions .sa-swipe { grid-column: 1 / -1; }
+/* The Arrange key sat on top of the middle answer while somebody was talking. */
+.sa-theme:has(.sa-story-dialogue-card) .sa-build-open { display: none; }
+/* Stock bins are named by their ids, which are lowercase. */
+.sa-grocery-card .sa-stock-card h3::first-letter { text-transform: uppercase; }
+/* Ray's words scroll and the way out stays in view under them. */
+.sa-letter { display: flex; flex-direction: column; overflow: hidden; }
+.sa-letter > * { flex-shrink: 0; }
+.sa-letter > .sa-letter-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+.sa-letter > .sa-letter-close { margin-top: 10px; }
+
+/* What a repair needs, ticked as you gather it. */
+.sa-revival-needs { display: grid; gap: 6px; margin: 6px 0 12px; padding: 0; list-style: none; font-size: 14px; line-height: 1.3; }
+.sa-revival-needs li { display: flex; align-items: flex-start; gap: 8px; color: var(--sa-ink); }
+.sa-revival-needs i { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border: 2px solid var(--sa-ink); border-radius: 4px; }
+.sa-revival-needs .is-met i { background: #8fc06a; }
+/* On a hunt neither key does anything: the woods are for creeping through and the bow has its own touch. */
+.sa-shell.is-hunting :is(.sa-use-key, .sa-kit-key) { visibility: hidden; }
+.sa-hunt-leave { flex: none; white-space: nowrap; }
+/* The free practice shot was under the fold on a sideways phone. */
+@media (max-height: 420px) {
+  .sa-field-guide { grid-template-columns: 1fr 1fr; gap: 6px 10px; width: min(440px, 90vw); padding: 10px 12px; line-height: 1.3; }
+  .sa-field-guide > :is(strong, span, label, .sa-cta) { grid-column: 1 / -1; }
+  .sa-field-guide > .sa-cta { min-height: 44px; }
+}
+/* The nightly recap was taller than a sideways phone, which cut its title off and pushed the page up. */
+.sa-day-summary { max-height: 100%; overflow-y: auto; }
+.sa-day-summary-scrim { grid-template-rows: minmax(0, 1fr); }
+@media (max-height: 520px) {
+  .sa-day-summary-scrim { padding: 8px; }
+  .sa-day-summary { width: min(100%, 520px); padding: 14px 20px; }
+  .sa-day-summary-kicker { display: none; }
+  .sa-day-summary h2 { font-size: 22px; }
+  .sa-day-summary-subtitle { margin: 2px 0 10px; }
+  .sa-day-summary-lines { gap: 5px; }
+  .sa-day-summary-net { margin: 10px 0; padding-top: 8px; }
+}
+/* The Workshop and the town counters on a sideways phone: every first button whole without scrolling. */
+@media (max-height: 420px) and (min-width: 600px) {
+  .sa-sheet.sa-workshop { width: calc(100vw - 16px); max-width: 760px; }
+  .sa-workshop .sa-clear-kicker { display: none; }
+  .sa-workshop > .sa-sheet-note { margin: 0; max-width: none; font-size: 12px; }
+  .sa-workshop-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 12px; align-items: start; }
+  .sa-workshop-col > .sa-group-label { margin-top: 6px; }
+  .sa-workshop-machines { grid-template-columns: minmax(0, 1fr); margin-top: 4px; }
+  .sa-workshop-machine { gap: 3px; padding-block: 5px 8px; }
+  .sa-workshop-machine > :is(.sa-stock-wanted, .sa-workshop-job) { margin: 0; line-height: 1.25; }
+  .sa-workshop-empty { margin-top: 2px; font-size: 12px; line-height: 1.25; }
+  .sa-store-panel > .sa-sheet-note { margin-bottom: 2px; max-width: none; }
+  .sa-store-panel .sa-stock-card .sa-stock-yield { margin: 2px 0; }
+}
+@media (max-height: 420px) {
+  .sa-house-card .sa-store-panel { padding-top: 6px; }
+  .sa-house-card .sa-kitchen-note { margin: 0 0 4px; }
+  .sa-house-card .sa-kitchen-card { gap: 2px; padding-block: 5px 8px; }
+  .sa-house-card .sa-kitchen-card > p { margin-block: 0 2px; }
+  .sa-house-card .sa-build-cost { gap: 2px 8px; }
+}

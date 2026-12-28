@@ -9,6 +9,11 @@ export interface StackAcresDaySummaryData {
   spent: number;
 }
 
+/** "+40", "-40", or a plain "0" on a day nothing moved. */
+function signed(gold: number): string {
+  return gold > 0 ? `+${gold.toLocaleString()}` : gold < 0 ? gold.toLocaleString() : "0";
+}
+
 export function StackAcresDaySummary({ data, onClose }: { data: StackAcresDaySummaryData; onClose: () => void }) {
   const closeRef = useRef<HTMLButtonElement | null>(null);
   const net = data.earned - data.spent;
@@ -31,13 +36,13 @@ export function StackAcresDaySummary({ data, onClose }: { data: StackAcresDaySum
         <div className="sa-day-summary-lines">
           <SummaryLine label="Crops watered" value={String(data.watered)} />
           <SummaryLine label="Crops ready to harvest" value={String(data.ready)} />
-          {data.earned > 0 && <SummaryLine label="Gold earned" value={`+${data.earned.toLocaleString()}`} positive />}
-          {data.spent > 0 && <SummaryLine label="Gold spent" value={`-${data.spent.toLocaleString()}`} negative />}
+          {data.earned > 0 && <SummaryLine label="Gold earned" value={signed(data.earned)} positive />}
+          {data.spent > 0 && <SummaryLine label="Gold spent" value={signed(-data.spent)} negative />}
         </div>
         {data.earned > 0 && data.spent > 0 && (
           <div className={`sa-day-summary-net ${net >= 0 ? "is-positive" : "is-negative"}`}>
             <span>Over the day</span>
-            <strong>{net >= 0 ? "+" : ""}{net.toLocaleString()}</strong>
+            <strong>{signed(net)}</strong>
           </div>
         )}
         <button ref={closeRef} type="button" className="sa-cta" onClick={onClose}>Wake up</button>

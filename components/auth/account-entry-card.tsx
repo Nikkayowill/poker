@@ -6,12 +6,14 @@ import { FormEvent, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { ArcadeMarquee } from "@/components/brand/arcade-marquee";
+import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { InstallLine } from "@/components/pwa/install-line";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { TurnstileWidget } from "@/components/auth/turnstile-widget";
 import { TURNSTILE_SITE_KEY } from "@/lib/auth/turnstile";
 import { requestPushPermissionAndSubscribe } from "@/lib/push/client";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
+import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
 
 const AGE_CONFIRMED_KEY = "stackchips:age-confirmed";
 const ageListeners = new Set<() => void>();
@@ -43,6 +45,12 @@ function GoogleMark() {
   );
 }
 
+/** The legal pages live on StackChips, so the farm's own address links out to them. */
+function LegalLink({ farm, to, children }: { farm: boolean; to: string; children: string }) {
+  if (farm) return <a href={`${STACKCHIPS_ORIGIN}/legal/${to}`}>{children}</a>;
+  return <Link href={`/legal/${to}`}>{children}</Link>;
+}
+
 export function AccountEntryCard({
   ready,
   accountsAvailable,
@@ -58,6 +66,7 @@ export function AccountEntryCard({
   onContinueAsGuest,
   onSignOut,
   onForgotPassword,
+  farm = false,
 }: {
   ready: boolean;
   accountsAvailable: boolean;
@@ -73,6 +82,8 @@ export function AccountEntryCard({
   onContinueAsGuest: () => void;
   onSignOut: () => void;
   onForgotPassword: (email: string, captchaToken?: string) => void;
+  /** The same card at StackAcres' own address, in the farm's words and without the arcade around it. */
+  farm?: boolean;
 }) {
   const signedIn = Boolean(profile?.isRegistered);
   const [emailFormOpen, setEmailFormOpen] = useState(false);
@@ -175,7 +186,7 @@ export function AccountEntryCard({
     if (emailMode === "sign-in") {
       onEmailSignIn(email.trim(), password, token);
     } else {
-      void requestPushPermissionAndSubscribe();
+      if (!farm) void requestPushPermissionAndSubscribe();
       onEmailSignUp(email.trim(), password, token);
     }
   };
@@ -184,8 +195,10 @@ export function AccountEntryCard({
     <>
     <section className="account-entry-card" aria-labelledby="account-entry-title">
       <header className="entry-head">
-        <ArcadeMarquee />
-        <h1 id="account-entry-title">Play free. Stack chips.</h1>
+        {farm ? <StackAcresLogo variant="wordmark" className="sa-account-logo" /> : <ArcadeMarquee />}
+        <h1 id="account-entry-title">
+          {!farm ? "Play free. Stack chips." : signedIn ? "Your farm is saved" : "Keep your farm safe"}
+        </h1>
 
         {!ready ? (
           <p className="account-entry-status" role="status">
@@ -194,13 +207,14 @@ export function AccountEntryCard({
           </p>
         ) : signedIn ? (
           <p>
-            Welcome back, <strong>{profile?.displayName}</strong>. Your Gold,
-            avatar, and collection are ready.
+            Welcome back, <strong>{profile?.displayName}</strong>.{" "}
+            {farm ? "This account holds your farm on every device." : "Your Gold, avatar, and collection are ready."}
           </p>
         ) : (
           <p>
-            Poker, duels and the daily puzzles — one wallet across
-            all of Ante Up.
+            {farm
+              ? "Sign in to open your farm on any device. A StackChips account works here too."
+              : "Poker, duels and the daily puzzles — one wallet across all of Ante Up."}
           </p>
         )}
       </header>
@@ -215,8 +229,8 @@ export function AccountEntryCard({
               onClick={() => { selectSound(); onContinueAccount(); }}
             >
               {pending
-                ? <><LoaderCircle className="account-entry-spinner" size={17} /> Preparing your seat…</>
-                : <>Enter StackChips <ArrowRight size={17} /></>}
+                ? <><LoaderCircle className="account-entry-spinner" size={17} /> {farm ? "One moment…" : "Preparing your seat…"}</>
+                : <>{farm ? "Back to the farm" : "Enter StackChips"} <ArrowRight size={17} /></>}
             </button>
             <button
               type="button"
@@ -241,7 +255,7 @@ export function AccountEntryCard({
                   <span className="entry-remember-copy">
                     <strong>I am 18 or older and meet my local age requirement</strong>
                     <small>
-                      Required to play. See the <Link href="/legal/terms">Terms</Link>.
+                      {farm ? "Required for an account." : "Required to play."} See the <LegalLink farm={farm} to="terms">Terms</LegalLink>.
                     </small>
                   </span>
                 </label>
@@ -264,7 +278,7 @@ export function AccountEntryCard({
                         return;
                       }
                       selectSound();
-                      void requestPushPermissionAndSubscribe();
+                      if (!farm) void requestPushPermissionAndSubscribe();
                       onSignIn();
                     }}
                   >
@@ -436,7 +450,7 @@ export function AccountEntryCard({
                 onContinueAsGuest();
               }}
             >
-              Play as guest
+              {farm ? "Keep playing as a guest" : "Play as guest"}
             </button>
 
             {!accountsAvailable && (
@@ -451,9 +465,9 @@ export function AccountEntryCard({
       {error && <p className="account-entry-error" role="alert">{error}</p>}
 
       <div className="entry-scroll-footer">
-        <BrowserOnly><InstallLine /></BrowserOnly>
+        {!farm && <BrowserOnly><InstallLine /></BrowserOnly>}
         <p className="account-entry-footnote">
-          Adults only (18+ or local age of majority if higher). Simulated poker uses virtual Gold. No cash prizes, withdrawals or redemption. Guest progress stays on this device.
+          Adults only (18+ or local age of majority if higher). {farm ? "Gold is virtual." : "Simulated poker uses virtual Gold."} No cash prizes, withdrawals or redemption. Guest progress stays on this device.
         </p>
         <a className="entry-support" href="mailto:support@stackchips.app">
           support@stackchips.app
@@ -463,9 +477,9 @@ export function AccountEntryCard({
 
     <footer className="entry-footer">
       <nav className="entry-legal-links" aria-label="Legal">
-        <Link href="/legal/terms">Terms of Service</Link>
-        <Link href="/legal/privacy">Privacy Policy</Link>
-        <Link href="/legal/disclaimer">App Disclaimer</Link>
+        <LegalLink farm={farm} to="terms">Terms of Service</LegalLink>
+        <LegalLink farm={farm} to="privacy">Privacy Policy</LegalLink>
+        <LegalLink farm={farm} to="disclaimer">App Disclaimer</LegalLink>
       </nav>
     </footer>
     </>

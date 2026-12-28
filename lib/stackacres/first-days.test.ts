@@ -9,6 +9,7 @@ import {
   firstDaysMark,
   firstDaysNext,
   firstDaysStart,
+  firstDaysTip,
   initialFirstDays,
   parseFirstDays,
 } from "./first-days";
@@ -41,6 +42,17 @@ describe("the first-days list", () => {
     expect(parseFirstDays("not json")).toBeNull();
     expect(parseFirstDays(JSON.stringify({ done: "dig", hidden: false }))).toBeNull();
     expect(parseFirstDays(null)).toBeNull();
+  });
+});
+
+describe("Ray's tip on a new farm", () => {
+  it("names the next step until the first seed is in, then leaves it to his usual tips", () => {
+    let state = firstDaysStart(true);
+    expect(firstDaysTip(state)).toContain("Read Ray's letter");
+    for (const task of ["letter", "clear", "dig"] as const) state = firstDaysMark(state, task);
+    expect(firstDaysTip(state)).toContain("Plant some seed");
+    expect(firstDaysTip(firstDaysMark(state, "plant"))).toBeNull();
+    expect(firstDaysTip({ ...state, hidden: true })).toBeNull();
   });
 });
 

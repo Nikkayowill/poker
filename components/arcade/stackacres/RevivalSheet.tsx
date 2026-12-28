@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useState, type SyntheticEvent } from "react";
-import { Hammer } from "lucide-react";
+import { useCallback, useState, type ReactNode, type SyntheticEvent } from "react";
+import { Check, Hammer } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { INSTITUTION_LABELS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
@@ -11,7 +11,6 @@ import {
   gateProgress,
   nextStage,
   repairBlock,
-  repairBlockMessage,
   type RevivalStages,
   type StageGate,
 } from "@/lib/stackacres/revival";
@@ -26,9 +25,21 @@ function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
 
 function gateLine(gate: StageGate, have: number): string {
   if (gate.kind === "deliveries") {
-    return `${Math.min(have, gate.units).toLocaleString()} / ${gate.units.toLocaleString()} deliveries to the ${INSTITUTION_LABELS[gate.to]}`;
+    return `${Math.min(have, gate.units).toLocaleString()} / ${gate.units.toLocaleString()} deliveries to the ${INSTITUTION_LABELS[gate.to]}, from Supply Board orders`;
   }
   return `${INSTITUTION_LABELS[gate.of]} at stage ${gate.atLeast} (now ${have})`;
+}
+
+function Need({ met, children }: { met: boolean; children: ReactNode }) {
+  return (
+    <li className={met ? "is-met" : undefined}>
+      <i aria-hidden="true">{met && <Check size={12} strokeWidth={3} />}</i>
+      <span>
+        {children}
+        <span className="sr-only">{met ? " (ready)" : " (still needed)"}</span>
+      </span>
+    </li>
+  );
 }
 
 interface RevivalSheetProps {
@@ -52,6 +63,7 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
   const done = stages[institution];
   const next = nextStage(stages, institution);
   const block = repairBlock({ institution, stages, community, held, gold });
+  const gate = next && gateProgress(next.stage.gate, stages, community);
   const text = next ? REVIVAL_STAGE_TEXT[institution][next.number - 1] : null;
 
   const repair = useCallback(async () => {
@@ -103,22 +115,21 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
           </p>
         )}
 
-        {next ? (
+        {next && gate ? (
           <>
             <p className="sa-sheet-note">
               <strong>{text?.title || `Stage ${next.number} of ${REVIVAL_MAX_STAGE}`}</strong>
               {text?.blurb ? ` · ${text.blurb}` : null}
             </p>
-            <ul className="sa-sheet-note">
-              <li>{gateLine(next.stage.gate, gateProgress(next.stage.gate, stages, community).have)}</li>
-              <li>{next.stage.cost.gold.toLocaleString()} Gold</li>
+            <ul className="sa-revival-needs">
+              <Need met={gate.met}>{gateLine(next.stage.gate, gate.have)}</Need>
+              <Need met={gold === null || gold >= next.stage.cost.gold}>{next.stage.cost.gold.toLocaleString()} Gold</Need>
               {next.stage.cost.materials.map((material) => (
-                <li key={material.item}>
+                <Need key={material.item} met={held(material.item) >= material.quantity}>
                   {machineItemLabel(material.item, material.quantity)} (you have {held(material.item).toLocaleString()})
-                </li>
+                </Need>
               ))}
             </ul>
-            {block && <p className="sa-sheet-note">{repairBlockMessage(block, institution)}</p>}
             <button type="button" className="sa-cta sa-contracts-ask" disabled={working || busy || block !== null} onClick={contain(() => void repair())}>
               Repair it
             </button>

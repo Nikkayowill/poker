@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useCallback, useState } from "react";
 import { X } from "lucide-react";
+import { useFarmSite } from "@/components/shell/use-farm-site";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemLabel, machineItemNoun } from "@/lib/stackacres/machine-items";
@@ -18,6 +20,7 @@ import {
   type LoungeView,
 } from "@/lib/stackacres/lounge";
 import type { ContractActionResult } from "./TownContractsModal";
+import { SwipeToPay } from "./swipe-to-pay";
 
 type LoungeProps = {
   gold: number | null;
@@ -92,10 +95,14 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               </p>
             </div>
             <div className="sa-lounge-actions">
-              <button type="button" disabled={busy || !canAfford(lounge.price)} onClick={() => void buyLounge()}>
-                Buy the Lounge
-                <small>{fmt(lounge.price)} Gold</small>
-              </button>
+              {canAfford(lounge.price) ? (
+                <SwipeToPay label={`Swipe to buy for ${fmt(lounge.price)}`} busy={busy} onConfirm={() => void buyLounge()} />
+              ) : (
+                <button type="button" disabled>
+                  Buy the Lounge
+                  <small>{fmt(lounge.price)} Gold</small>
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -137,7 +144,26 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
           <button className="sa-lounge-leave" type="button" onClick={onClose}>← Back to the room</button>
         </div>
       </div>
-      {cardOpen && <div className="sa-card-modal" role="dialog" aria-modal="true" aria-labelledby="sa-card-title"><div className="sa-card-sheet"><p className="sa-lounge-kicker">StackChips at the Lounge</p><h2 id="sa-card-title">Choose your table</h2><p>Shared Gold: <strong>{wallet === null ? "—" : fmt(wallet)}</strong></p><div className="sa-card-links"><Link href="/?from=stackacres">Texas Hold&apos;em<small>Six-max tables</small></Link><Link href="/games/heads-up?from=stackacres">1v1 Duels<small>Challenge a player</small></Link></div><button type="button" onClick={() => compact ? onClose() : setCardOpen(false)}>Back to the lounge</button></div></div>}
+      {cardOpen && <div className="sa-card-modal" role="dialog" aria-modal="true" aria-labelledby="sa-card-title"><div className="sa-card-sheet"><p className="sa-lounge-kicker">StackChips at the Lounge</p><h2 id="sa-card-title">Choose your table</h2><p>Shared Gold: <strong>{wallet === null ? "—" : fmt(wallet)}</strong></p><CardLinks /><button type="button" onClick={() => compact ? onClose() : setCardOpen(false)}>Back to the lounge</button></div></div>}
+    </div>
+  );
+}
+
+/** At the farm's own address the tables are on StackChips, which brings this player along by the flag. */
+function CardLinks() {
+  const farmSite = useFarmSite();
+  if (farmSite) {
+    return (
+      <div className="sa-card-links">
+        <a href={`${STACKCHIPS_ORIGIN}/?from=stackacres-site`}>Texas Hold&apos;em<small>Six-max tables</small></a>
+        <a href={`${STACKCHIPS_ORIGIN}/games/heads-up?from=stackacres-site`}>1v1 Duels<small>Challenge a player</small></a>
+      </div>
+    );
+  }
+  return (
+    <div className="sa-card-links">
+      <Link href="/?from=stackacres">Texas Hold&apos;em<small>Six-max tables</small></Link>
+      <Link href="/games/heads-up?from=stackacres">1v1 Duels<small>Challenge a player</small></Link>
     </div>
   );
 }

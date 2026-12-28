@@ -3,21 +3,24 @@ import { BrowserOnly } from "@/components/shell/browser-only";
 import { Lock } from "lucide-react";
 import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { StackAcresLogo } from "@/components/brand/stackacres-logo";
+import { StackAcresAccount } from "./stackacres-account";
 import { StackAcresBuy } from "./stackacres-buy";
 import { formatStackAcresPrice, type StackAcresOffer } from "./stackacres-offer";
 
 export function StackAcresLock({
   offer,
   registered,
+  farmSite = false,
 }: {
   offer: StackAcresOffer | null;
   registered: boolean;
+  farmSite?: boolean;
 }) {
   return (
     <main className="duel-shell ante-shell sa-shell">
       <header className="floor-bar">
         <div className="floor-bar-left">
-          <FloorBackLink />
+          {farmSite ? <StackAcresAccount className="floor-back" /> : <FloorBackLink />}
         </div>
       </header>
 

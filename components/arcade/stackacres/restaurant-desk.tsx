@@ -136,7 +136,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
   const lasts = SERVICE.tillDays * STACKACRES_DAY_MS;
   const filled = Math.max(0, Math.min(1, (now - state.till.openedAt) / lasts));
   const full = filled >= 1;
-  const plan = restaurantPlan(state.layout);
+  const plan = restaurantPlan(state.layout, state.shift.venue);
   const pace = crewPace({ plan, staff: state.staff });
   const wages = wagesPerHour(state.staff);
   const status = restaurantStatus(state, now);
@@ -295,7 +295,7 @@ function FridgeTab({ state, inventory, gold, unlimitedGold, act }: Pick<Restaura
   const { busy, press, said } = usePress(act);
   const total = fridgeTotal(state.fridge);
   const room = MENU_RULES.fridgeHolds - total;
-  const seats = restaurantPlan(state.layout).seats.length;
+  const seats = restaurantPlan(state.layout, state.shift.venue).seats.length;
   const due = SHIFT_IDS.reduce((sum, shift) => sum + guestsFor(shift, seats, state.shift.venue), 0);
   const [quantity, setQuantity] = useState(BATCH);
   const wanted = new Map<MachineItemId, number>();
@@ -310,7 +310,7 @@ function FridgeTab({ state, inventory, gold, unlimitedGold, act }: Pick<Restaura
     <div>
       <p className="sa-grocery-intro">
         {total} of {MENU_RULES.fridgeHolds} in the fridge. Bring food from the farm, or have the Market deliver it for more than it sells for.
-        With {seats} seats, {due} guests come in a day and each one eats a plate.
+        Expect {due} guests a day. Each orders one dish.
       </p>
       <div className="sa-restaurant-picks" role="group" aria-label="Transfer quantity">
         {[1, 5, BATCH, MENU_RULES.fridgeHolds].map((amount) => (
@@ -402,7 +402,7 @@ function StaffTab({ state, focus, act }: Pick<RestaurantDeskProps, "state" | "fo
               <div className="sa-grocery-person-about">
                 <h3>{first}</h3>
                 <p className="sa-grocery-job">{ROLE_LABELS[role].one}</p>
-                <p className="sa-grocery-does">{ROLE_LABELS[role].does}</p>
+                <p className="sa-grocery-does">{state.shift.venue === "bakery" && role === "host" ? "Takes orders at the counter and seats café guests." : ROLE_LABELS[role].does}</p>
                 <PersonFacts person={person} />
                 <p className="sa-grocery-wage">Wage {hourlyWage(person)} Gold an hour</p>
                 {said(name)}
@@ -457,7 +457,7 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
           const role = picked[person.name] ?? needed;
           const best = STAFF_ROLES.reduce((a, b) => paceOf(person.name, a) >= paceOf(person.name, b) ? a : b);
           const crew = [...state.staff, { name: person.name, role }];
-          const capacity = crewPace({ plan: restaurantPlan(state.layout), staff: crew });
+          const capacity = crewPace({ plan: restaurantPlan(state.layout, state.shift.venue), staff: crew });
           const short = !unlimitedGold && gold < fee ? fee - gold : 0;
           return (
             <li key={person.name} className="sa-grocery-applicant">
@@ -484,7 +484,7 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
                 </div>
               </dl>
               <RolePicker name={first} value={role} disabled={busy !== null} onPick={(next) => setPicked((was) => ({ ...was, [person.name]: next }))} />
-              <p className="sa-grocery-does">{ROLE_LABELS[role].does}</p>
+              <p className="sa-grocery-does">{state.shift.venue === "bakery" && role === "host" ? "Takes orders at the counter and seats café guests." : ROLE_LABELS[role].does}</p>
               <p className="sa-grocery-note">
                 Best fit · {ROLE_LABELS[best].one} · {Math.round(paceOf(person.name, role) * 100)}% pace as {ROLE_LABELS[role].one}
               </p>

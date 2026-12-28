@@ -15,9 +15,9 @@ export function zoomRange(canvasW: number, canvasH: number, mapW: number, mapH: 
   return { min, max: Math.max(min, fitZoom + EXTRA_ZOOM_IN) };
 }
 
-export function roomZoom(canvasW: number, canvasH: number, mapW: number, mapH: number, fitZoom: number): number {
-  const whole = Math.floor(Math.min(canvasW / Math.max(1, mapW), canvasH / Math.max(1, mapH)));
-  return clampZoom(whole, zoomRange(canvasW, canvasH, mapW, mapH, fitZoom));
+export function roomZoom(canvasW: number, canvasH: number, mapW: number, mapH: number, fitZoom: number, step: 1 | 0.5 = 1): number {
+  const fit = Math.min(canvasW / Math.max(1, mapW), canvasH / Math.max(1, mapH));
+  return clampZoom(Math.floor(fit / step) * step, zoomRange(canvasW, canvasH, mapW, mapH, fitZoom));
 }
 
 export function clampZoom(zoom: number, range: ZoomRange): number {

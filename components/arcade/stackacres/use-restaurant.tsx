@@ -212,9 +212,11 @@ export function useRestaurant({
         setNotice("Check in with Marlowe before taking a station.");
         return;
       }
+      // Getting to work ends the chat, which otherwise covers half the room and the wages button.
+      setManagerTalk(null);
       const at = farmNow();
       const { shift } = settleRestaurant(saved, at);
-      const ticket = ticketFor(shift.tickets, step, restaurantPlan(saved.layout));
+      const ticket = ticketFor(shift.tickets, step, restaurantPlan(saved.layout, saved.shift.venue));
       if (!ticket) {
         setNotice(NOTHING_TO[step]);
         return;
@@ -252,6 +254,7 @@ export function useRestaurant({
           setNotice("Check in with Marlowe before handling an order.");
           return;
         }
+        setManagerTalk(null);
         const saved = stateRef.current;
         if (!saved || cookingRef.current) return;
         void handingIn.current.then(async () => {
@@ -388,7 +391,10 @@ function RoomStrip({ state, now, notice }: { state: RestaurantState; now: number
     hint = `${dishLabel(open[0].dish)} · Use the ${station}.`;
   }
   if (ready) hint = "Pick up the order at the pass-through counter.";
-  if (carried) hint = `Carrying ${dishLabel(carried.dish)}. Serve the guest at the marked seat.`;
+  if (carried) {
+    const pickup = restaurantPlan(state.layout, state.shift.venue).seats.find((seat) => seat.id === carried.seat)?.pickup;
+    hint = `Carrying ${dishLabel(carried.dish)}. Serve the guest at the marked ${pickup ? "pickup spot" : "seat"}.`;
+  }
   const say = notice ?? hint;
   return (
     <section className="sa-restaurant-strip" aria-label={state.shift.venue === "bakery" ? "The bakery" : "The restaurant"}>

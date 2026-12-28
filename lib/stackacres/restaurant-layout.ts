@@ -1,16 +1,14 @@
 /** The restaurant's floor, as furniture the owner places. */
 
 import room from "@/public/stackacres-td/areas/restaurant/area.json";
+import bakery from "@/public/stackacres-td/areas/restaurant/bakery.json";
 import plans from "@/public/stackacres-td/areas/restaurant/piece-plans.json";
 import type { Cell } from "./grocery-layout";
 import type { Venue } from "./restaurant-menu";
 
 export const RESTAURANT_ROOM = { width: room.width, height: room.height, tile: room.tile } as const;
-const KITCHEN = room.kitchen;
 export const RESTAURANT_DOOR: Cell = room.door;
-const DOORSTEP: readonly Cell[] = [-1, 0].flatMap((dy) => [-1, 0].map((dx) => ({ tx: room.door.tx + dx, ty: room.door.ty + dy })));
-const FIXED_USE: readonly Cell[] = room.use;
-const WALL_TAKEN: ReadonlySet<number> = new Set(room.wallTaken);
+export const roomFor = (venue?: Venue) => venue === "bakery" ? bakery : room;
 const WALL_ROW = 1;
 export const MAX_SEATS = 32;
 
@@ -120,6 +118,16 @@ export const STARTING_RESTAURANT_LAYOUT: readonly PlacedRestaurantItem[] = [
   start("palm-1", "palm", 1, 2), start("palm-2", "palm", 21, 2),
 ];
 
+export const STARTING_BAKERY_LAYOUT: readonly PlacedRestaurantItem[] = [
+  start("host-1", "host-stand", 7, 6),
+  start("stove-1", "stove", 14, 2), start("prep-1", "prep-board", 11, 2), start("pass-1", "pass-counter", 13, 6),
+  start("table-1", "table-check", 3, 10), start("chair-1", "chair-oak", 2, 10), start("chair-2", "chair-oak", 5, 10),
+  start("rug-1", "rug-red", 2, 9),
+  start("lights-1", "wall-lights", 9, 1), start("painting-1", "painting", 13, 1),
+  start("flowers-1", "box-red", 14, 8), start("bread-1", "bread-stand", 16, 8), start("lamp-1", "lamp", 1, 8),
+  start("palm-1", "palm", 1, 5), start("palm-2", "palm", 14, 12),
+];
+
 export const cellKey = (c: Cell): string => `${c.tx},${c.ty}`;
 
 export function pieceFootprint(kind: RestaurantItemKind, tx: number, ty: number): Cell[] {
@@ -129,10 +137,13 @@ export function pieceFootprint(kind: RestaurantItemKind, tx: number, ty: number)
 
 const isSolid = (kind: RestaurantItemKind) => RESTAURANT_ITEMS[kind].solid;
 
-const RESTAURANT_WALLS: ReadonlySet<string> = new Set([...room.blocked, ...room.props.flatMap((prop) => prop.blocks)].map(([tx, ty]) => `${tx},${ty}`));
+function fixedWalls(spec: ReturnType<typeof roomFor>) {
+  return new Set([...spec.blocked, ...spec.props.flatMap((prop) => prop.blocks)].map(([tx, ty]) => `${tx},${ty}`));
+}
+const walls = { restaurant: fixedWalls(room), bakery: fixedWalls(bakery) };
 
-export function restaurantBlocked(layout: readonly RestaurantPlacement[]): Set<string> {
-  const blocked = new Set(RESTAURANT_WALLS);
+export function restaurantBlocked(layout: readonly RestaurantPlacement[], venue: Venue = "restaurant"): Set<string> {
+  const blocked = new Set(walls[venue]);
   for (const item of layout) if (isPlacedPiece(item) && isSolid(item.kind)) for (const c of pieceFootprint(item.kind, item.tx, item.ty)) blocked.add(cellKey(c));
   return blocked;
 }
@@ -140,7 +151,8 @@ export function restaurantBlocked(layout: readonly RestaurantPlacement[]): Set<s
 export interface Seat {
   id: string;
   at: Cell;
-  facing: "left" | "right";
+  facing: "left" | "right" | "up";
+  pickup?: boolean;
   plate: Cell;
   serveFrom: Cell;
 }
@@ -151,6 +163,7 @@ export interface Station {
   pickUp?: Cell;
 }
 export interface RestaurantPlan {
+  door: Cell;
   host: Station | null;
   seats: Seat[];
   stoves: Station[];
@@ -159,12 +172,15 @@ export interface RestaurantPlan {
   ambiance: number;
 }
 
-export function restaurantPlan(layout: readonly RestaurantPlacement[]): RestaurantPlan {
+export function restaurantPlan(layout: readonly RestaurantPlacement[], venue?: Venue): RestaurantPlan {
   const placed = layout.filter(isPlacedPiece);
   const of = (role: RestaurantRole) => placed.filter((item) => RESTAURANT_ITEMS[item.kind].role === role);
   const station = (item: PlacedRestaurantItem): Station => ({ id: item.id, at: { tx: item.tx, ty: item.ty }, use: { tx: item.tx, ty: item.ty + 1 } });
   const chairs = new Map(of("chair").map((chair) => [`${chair.tx},${chair.ty}`, chair]));
-  const seats: Seat[] = [];
+  // Standing orders share the ticket and capacity rules with seated guests.
+  const seats: Seat[] = venue === "bakery" ? bakery.pickup.map(({ tx, ty }) => ({
+    id: `pickup-${tx}`, pickup: true, facing: "up", at: { tx, ty: ty + 1 }, plate: { tx, ty }, serveFrom: { tx, ty: ty - 1 },
+  })) : [];
   for (const table of of("table")) {
     const left = chairs.get(`${table.tx - 1},${table.ty}`);
     const right = chairs.get(`${table.tx + 2},${table.ty}`);
@@ -177,6 +193,7 @@ export function restaurantPlan(layout: readonly RestaurantPlacement[]): Restaura
   }
   const host = of("host")[0];
   return {
+    door: roomFor(venue).door,
     host: host ? { id: host.id, at: { tx: host.tx, ty: host.ty }, use: { tx: host.tx, ty: host.ty - 1 } } : null,
     seats,
     stoves: of("stove").map(station),
@@ -213,57 +230,62 @@ export const RESTAURANT_ARRANGE_MESSAGES: Readonly<Record<RestaurantArrangeProbl
   max: "The room has as many of those as it takes.",
 };
 
-const inKitchen = (c: Cell) => c.tx >= KITCHEN.x && c.tx < KITCHEN.x + KITCHEN.w && c.ty >= KITCHEN.y && c.ty < KITCHEN.y + KITCHEN.h;
 const KITCHEN_ROLES: ReadonlySet<RestaurantRole> = new Set(["stove", "prep", "pass"]);
 
 export function chairsOwned(layout: readonly RestaurantPlacement[]): number {
   return layout.filter((item) => RESTAURANT_ITEMS[item.kind].role === "chair").length;
 }
 
-export function restaurantLayoutProblem(layout: readonly RestaurantPlacement[], alsoReach: readonly Cell[] = []): RestaurantArrangeProblem | null {
+export function restaurantLayoutProblem(layout: readonly RestaurantPlacement[], alsoReach: readonly Cell[] = [], venue: Venue = "restaurant"): RestaurantArrangeProblem | null {
   for (const kind of RESTAURANT_ITEM_KINDS) if (layout.filter((item) => item.kind === kind).length > RESTAURANT_ITEMS[kind].max) return "max";
   if (chairsOwned(layout) > MAX_SEATS) return "max";
   const placed = layout.filter(isPlacedPiece);
   const used: Record<RestaurantItemDef["on"], Set<string>> = { floor: new Set(), wall: new Set(), rug: new Set() };
-  const doorstep = new Set(DOORSTEP.map(cellKey));
+  const { door, kitchen, width, height, wallTaken, use } = roomFor(venue);
+  const inKitchen = (c: Cell) => c.tx >= kitchen.x && c.tx < kitchen.x + kitchen.w && c.ty >= kitchen.y && c.ty < kitchen.y + kitchen.h;
   for (const item of placed) {
     const def = RESTAURANT_ITEMS[item.kind];
     for (const cell of pieceFootprint(item.kind, item.tx, item.ty)) {
       const key = cellKey(cell);
       if (def.on === "wall") {
         if (cell.ty !== WALL_ROW) return "wall";
-        if (cell.tx < 1 || cell.tx > RESTAURANT_ROOM.width - 2) return "edge";
-        if (WALL_TAKEN.has(cell.tx)) return "taken";
-      } else if (cell.tx < 1 || cell.tx > RESTAURANT_ROOM.width - 2 || cell.ty < 2 || cell.ty > RESTAURANT_ROOM.height - 2) return "edge";
-      if (used[def.on].has(key) || (def.on === "floor" && RESTAURANT_WALLS.has(key))) return "taken";
-      if (def.on === "floor" && doorstep.has(key)) return "door";
+        if (cell.tx < 1 || cell.tx > width - 2) return "edge";
+        if (wallTaken.includes(cell.tx)) return "taken";
+      } else if (cell.tx < 1 || cell.tx > width - 2 || cell.ty < 2 || cell.ty > height - 2) return "edge";
+      if (used[def.on].has(key) || (def.on === "floor" && walls[venue].has(key))) return "taken";
+      if (def.on === "floor" && [door.tx - 1, door.tx].includes(cell.tx) && [door.ty - 1, door.ty].includes(cell.ty)) return "door";
       if (def.role && KITCHEN_ROLES.has(def.role) && !inKitchen(cell)) return "kitchen";
       if (def.role && !KITCHEN_ROLES.has(def.role) && inKitchen(cell)) return "dining";
       used[def.on].add(key);
     }
   }
-  const blocked = restaurantBlocked(placed);
-  const reached = reachable(blocked);
-  const plan = restaurantPlan(placed);
+  const blocked = restaurantBlocked(placed, venue);
+  const reached = reachable(blocked, venue);
+  const plan = restaurantPlan(placed, venue);
   const need: Cell[] = [
-    ...alsoReach, ...FIXED_USE,
+    ...alsoReach, ...use,
     ...[...plan.stoves, ...plan.prep, ...plan.pass].flatMap((s) => (s.pickUp ? [s.use, s.pickUp] : [s.use])),
     ...(plan.host ? [plan.host.use] : []),
     ...plan.seats.map((seat) => seat.serveFrom),
   ];
   if (need.some((cell) => !reached.has(cellKey(cell)))) return "path";
-  if (plan.seats.some((seat) => seatApproach(seat, reached) === null)) return "path";
+  for (const seat of plan.seats) {
+    if (seat.pickup) {
+      if (!reached.has(cellKey(seat.at)) || [seat.at, seat.serveFrom].some((cell) => used.floor.has(cellKey(cell)))) return "path";
+    } else if (!seatApproach(seat, reached)) return "path";
+  }
   return null;
 }
 
-function reachable(blocked: ReadonlySet<string>): Set<string> {
-  const reached = new Set([cellKey(RESTAURANT_DOOR)]);
-  const queue: Cell[] = [RESTAURANT_DOOR];
+function reachable(blocked: ReadonlySet<string>, venue: Venue): Set<string> {
+  const { door, width, height } = roomFor(venue);
+  const reached = new Set([cellKey(door)]);
+  const queue: Cell[] = [door];
   for (let head = 0; head < queue.length; head++) {
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
       const next = { tx: queue[head].tx + dx, ty: queue[head].ty + dy };
       const key = cellKey(next);
-      if (next.tx < 0 || next.ty < 0 || next.tx >= RESTAURANT_ROOM.width || next.ty >= RESTAURANT_ROOM.height || reached.has(key) || blocked.has(key)) continue;
+      if (next.tx < 0 || next.ty < 0 || next.tx >= width || next.ty >= height || reached.has(key) || blocked.has(key)) continue;
       reached.add(key);
       queue.push(next);
     }
@@ -314,7 +336,7 @@ export function composeRestaurantRoom<T extends RoomSpec>(base: T, layout: reado
       ...(def.on === "rug" ? { flat: true, passable: true } : {}),
     }));
   });
-  const blocked = [...restaurantBlocked(layout)].map((key) => key.split(",").map(Number) as [number, number]);
+  const blocked = [...restaurantBlocked(layout, venue)].map((key) => key.split(",").map(Number) as [number, number]);
   return { ...base, props: [...base.props, ...props], blocked };
 }
 
@@ -335,7 +357,7 @@ interface RestaurantPiece {
   flat?: boolean;
 }
 
-const nameIn = (kind: RestaurantItemKind, venue?: Venue) => (venue === "bakery" && kind === "pass-counter" ? "pass-counter-bakery" : kind);
+const nameIn = (kind: RestaurantItemKind, venue?: Venue) => (venue === "bakery" && (kind === "pass-counter" || kind === "host-stand") ? `${kind}-bakery` : kind);
 
 export function restaurantPieces(kind: RestaurantItemKind, faces: "l" | "r" = "r", venue?: Venue): readonly RestaurantPiece[] {
   return piecesNamed(RESTAURANT_ITEMS[kind].role === "chair" ? `${kind}-${faces}` : nameIn(kind, venue));

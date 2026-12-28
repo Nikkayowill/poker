@@ -16,6 +16,17 @@ export function introOwed(input: { newFarm: boolean; replay: boolean; off: boole
   return input.replay || (input.newFarm && !input.off);
 }
 
+interface SaveSlot {
+  exists: boolean;
+  lastPlayedAt: string | null;
+  farmRevision: number;
+}
+
+/** Slot 1 holds a farm from the moment an account is made, so having a farm does not mean anyone has played it. */
+export function neverPlayed(slot: SaveSlot): boolean {
+  return !slot.exists || (slot.lastPlayedAt === null && slot.farmRevision === 0);
+}
+
 export function openingStep(input: {
   settled: boolean;
   chosen?: boolean;

@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createCribbageState } from "@/lib/cribbage/engine";
 import {
   __resetCribbageTablesForTest,
@@ -10,7 +10,11 @@ import {
   leaveCribbageTable,
 } from "./cribbage-table-store";
 
+const db = vi.hoisted(() => ({ client: null as unknown }));
+vi.mock("./supabase-admin", () => ({ adminClient: () => db.client }));
+
 beforeEach(() => {
+  db.client = null;
   __resetCribbageTablesForTest();
 });
 
@@ -74,5 +78,13 @@ describe("dealCribbageTable", () => {
       state,
     });
     expect(dealt?.status).toBe("active");
+  });
+});
+
+describe("leaveCribbageTable", () => {
+  it("reads Postgres's row of nulls as nobody having left, so the caller refunds nothing", async () => {
+    const row = { id: null, table_id: null, player_id: null, seat: null, joined_at: null };
+    db.client = { rpc: () => ({ maybeSingle: async () => ({ data: row, error: null }) }) };
+    expect(await leaveCribbageTable(randomUUID(), randomUUID())).toBeNull();
   });
 });

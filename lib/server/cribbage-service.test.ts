@@ -15,7 +15,7 @@ import {
 } from "./cribbage-service";
 import { __resetCribbageTablesForTest } from "./cribbage-table-store";
 import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
-import { adjustGold, ensureProfile } from "./profile-store";
+import { adjustGold, creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 
 const STAKE = 1000;
 
@@ -156,6 +156,24 @@ describe("leaving before the deal", () => {
 
     await expect(leaveCribbageTable(joiner.token, table.id)).rejects.toBeInstanceOf(CribbageRequestError);
     expect(await balance(joiner.token)).toBe(before);
+  });
+
+  it("credits the refund under the stake's own correlation id, so the reconcile cron can't refund it again", async () => {
+    const { players: [host] } = await group(1);
+    const before = await balance(host.token);
+    const { table } = await openCribbageTable(host.token, STAKE);
+    await leaveCribbageTable(host.token, table.id);
+    expect(await balance(host.token)).toBe(before);
+
+    const keys = [...(globalThis.__riverGoldLedger ?? new Map()).entries()]
+      .filter(([, row]) => row.profileId === host.id)
+      .map(([key]) => key);
+    const stakeId = keys.find((key) => key.endsWith(":debit"))!.replace(/:debit$/, "");
+    expect(keys.sort()).toEqual([`${stakeId}:credit`, `${stakeId}:debit`]);
+
+    const cron = await creditGoldByProfileLedgered(host.id, STAKE, stakeId, "reconciliation_refund:test");
+    expect(cron).toMatchObject({ success: true, alreadyApplied: true });
+    expect(await balance(host.token)).toBe(before);
   });
 
   it("hands the host role to the next-seated player rather than cancelling a table others already staked into", async () => {

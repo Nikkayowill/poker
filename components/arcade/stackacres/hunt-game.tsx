@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
+import { kindFor } from "@/lib/stackacres/hunt-anatomy";
 import type { ShotResult, Spot } from "@/lib/stackacres/hunt-shot";
 import { SPRITES, SPRITE_SHEET } from "@/lib/stackacres/hunt-sprites";
 import { FOUL_WORDS, MISS_WORDS, PART_WORDS, huntScore, type Miss } from "@/lib/stackacres/hunt-words";
@@ -43,6 +44,7 @@ interface Verdict {
   readonly species: QuarrySpecies;
   readonly stalk: number;
   readonly result: ShotResult;
+  readonly departure: Pick<Spot, "kind" | "frame"> | null;
   /** What went in the pack, once the server has said. */
   readonly haul: string | null;
 }
@@ -106,10 +108,14 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
       },
       onShot: ({ stalk, young, antlers, arrows, result }) => {
         fired = true;
+        // It walks away undisturbed, but bolts after the first miss.
+        const departure = result.miss === "late"
+          ? { kind: kindFor(hunt.species, { young, antlers }), frame: arrows.length > 1 ? "flee1" : "walk1" }
+          : null;
         // Told only once it has been seen.
         window.setTimeout(() => {
           count.current += 1;
-          setVerdict({ key: count.current, practice: free, species: hunt.species, stalk, result, haul: haul.current });
+          setVerdict({ key: count.current, practice: free, species: hunt.species, stalk, result, departure, haul: haul.current });
           if (result.zone !== "miss" && !result.foul) goldSound();
         }, result.zone === "miss" || result.zone === "bad" ? MISS_VERDICT_MS : HIT_VERDICT_MS);
         haul.current = null;
@@ -132,6 +138,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
   const foul = verdict?.result.foul ?? null;
   const landed = verdict !== null && verdict.result.zone !== "miss" && foul === null;
   const score = verdict ? (verdict.practice ? verdict.result.score : huntScore(verdict.stalk, verdict.result.score)) : 0;
+  const missedTitle = verdict?.departure ? "Too late" : "It got away";
 
   return {
     active: stage !== "none",
@@ -161,11 +168,8 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
         )}
         {verdict && (
           <section key={verdict.key} className={clsx("sa-hunt-verdict", landed ? "is-landed" : "is-missed")} role="status" aria-label="How the hunt went">
-            <h2>{landed ? `${verdictWord(score / 100)}: ${score}%` : foul ? "A bad shot" : "It got away"}</h2>
-            {verdict.result.spot && verdict.result.part && (
-              // A wounded one's line below already names the part.
-              <Report spot={verdict.result.spot} words={foul === "wounded" && !verdict.practice ? null : PART_WORDS[verdict.result.part]} />
-            )}
+            <h2>{landed ? `${verdictWord(score / 100)}: ${score}%` : foul ? "A bad shot" : missedTitle}</h2>
+            <Report verdict={verdict} />
             {!verdict.practice && !foul && <Bar name="Stalk" value={verdict.stalk} />}
             {!foul && <Bar name="Shot" value={verdict.result.score} />}
             <p>
@@ -195,10 +199,15 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
   };
 }
 
-/** The animal as it stood, and where the bullet went in. */
-function Report({ spot, words }: { spot: Spot; words: string | null }) {
-  const sprite = SPRITES[spot.kind];
-  const frame = sprite.frames[spot.frame];
+/** The animal as it left, or as it stood with the point of impact. */
+function Report({ verdict }: { verdict: Verdict }) {
+  const { spot, part, foul } = verdict.result;
+  const picture = spot ?? verdict.departure;
+  if (!picture) return null;
+  // A wounded one's line from the server already names the part.
+  const words = part && (foul !== "wounded" || verdict.practice) ? PART_WORDS[part] : null;
+  const sprite = SPRITES[picture.kind];
+  const frame = sprite.frames[picture.frame];
   if (!frame) return null;
   // Big animals at their own size, small ones brought up to be seen.
   const scale = Math.max(1, Math.min(3, Math.floor(130 / sprite.w)));
@@ -214,7 +223,7 @@ function Report({ spot, words }: { spot: Spot; words: string | null }) {
           backgroundPosition: `${-frame.x * scale}px ${-frame.y * scale}px`,
         }}
       >
-        <i style={{ left: (spot.x + sprite.w / 2) * scale, top: (sprite.h - 1 - spot.y) * scale }} />
+        {spot && <i style={{ left: (spot.x + sprite.w / 2) * scale, top: (sprite.h - 1 - spot.y) * scale }} />}
       </div>
       {words && <figcaption>{words}</figcaption>}
     </figure>

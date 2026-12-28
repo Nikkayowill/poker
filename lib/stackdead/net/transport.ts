@@ -4,6 +4,5 @@ export interface NetTransport {
   join(topics: readonly string[]): Promise<void>;
   send(topic: string, message: unknown): void;
   on(topic: string, handler: (message: unknown) => void): () => void;
-  onLink(handler: (up: boolean) => void): () => void;
   close(): void;
 }

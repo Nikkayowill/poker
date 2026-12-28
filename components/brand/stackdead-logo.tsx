@@ -1,5 +1,4 @@
 import type { ImgHTMLAttributes } from "react";
-import clsx from "clsx";
 
 const ART = {
   title: { src: "/stackdead/logo.webp", width: 771, height: 295 },
@@ -24,7 +23,7 @@ export function StackDeadLogo({
       alt={alt}
       decoding="async"
       draggable={false}
-      className={clsx("stackdead-logo", className)}
+      className={className}
       {...rest}
     />
   );

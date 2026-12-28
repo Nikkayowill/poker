@@ -1,5 +1,5 @@
 import * as Phaser from "phaser";
-import { ALL_SOUNDS, CueLimiter, MUSIC_TRACKS, MusicDirector, type Cue, type MusicInput, type MusicMix } from "@/lib/stackdead/audio";
+import { ALL_SOUNDS, CueLimiter, MUSIC_TRACKS, MusicDirector, type Cue, type MusicInput } from "@/lib/stackdead/audio";
 
 const DIR = "/stackdead/audio";
 const MUSIC_VOLUME = 0.5;
@@ -68,14 +68,13 @@ export class StackDeadAudio {
     }
   }
 
-  update(dt: number, input: MusicInput): MusicMix {
+  update(dt: number, input: MusicInput): void {
     const mix = this.director.update(dt, input);
     this.set(this.calm, mix.calm * MUSIC_VOLUME);
     this.set(this.fight, mix.fight * MUSIC_VOLUME);
     this.set(this.ambient, mix.ambient * AMBIENT_VOLUME);
     this.set(this.heartSlow, mix.heartSlow * HEART_VOLUME);
     this.set(this.heartFast, mix.heartFast * HEART_VOLUME);
-    return mix;
   }
 
   private set(sound: Phaser.Sound.BaseSound | null, volume: number): void {

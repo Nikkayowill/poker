@@ -64,8 +64,6 @@ export interface WeaponUpgrade {
   magazineMult: number;
   reserveMult: number;
   fireRateMult?: number;
-  reloadMult?: number;
-  spreadMult?: number;
   knockbackMult?: number;
   staggerMult?: number;
   ammoCostMult: number;

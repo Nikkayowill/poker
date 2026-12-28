@@ -31,8 +31,6 @@ function upgraded(base: WeaponDefinition): HeldWeapon {
     magazineSize: Math.round(base.magazineSize * up.magazineMult),
     reserve: Math.round(base.reserve * up.reserveMult),
     fireRate: base.fireRate * (up.fireRateMult ?? 1),
-    reloadDuration: base.reloadDuration * (up.reloadMult ?? 1),
-    spread: base.spread * (up.spreadMult ?? 1),
     knockback: base.knockback * (up.knockbackMult ?? 1),
     stagger: base.stagger * (up.staggerMult ?? 1),
     look: up.look,

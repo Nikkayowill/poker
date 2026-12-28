@@ -14,7 +14,6 @@ export function createMemoryHub(): MemoryHub {
     transport: NetTransport;
     joined: Set<string>;
     handlers: Map<string, Set<(message: unknown) => void>>;
-    links: Set<(up: boolean) => void>;
     cut: boolean;
     closed: boolean;
   }
@@ -28,7 +27,7 @@ export function createMemoryHub(): MemoryHub {
     },
     log: hub.log,
     connect() {
-      const peer: Peer = { transport: null as unknown as NetTransport, joined: new Set(), handlers: new Map(), links: new Set(), cut: false, closed: false };
+      const peer: Peer = { transport: null as unknown as NetTransport, joined: new Set(), handlers: new Map(), cut: false, closed: false };
       peer.transport = {
         async join(topics) {
           for (const topic of topics) peer.joined.add(topic);
@@ -51,10 +50,6 @@ export function createMemoryHub(): MemoryHub {
           peer.handlers.set(topic, set);
           return () => set.delete(handler);
         },
-        onLink(handler) {
-          peer.links.add(handler);
-          return () => peer.links.delete(handler);
-        },
         close() {
           peer.closed = true;
         },
@@ -64,15 +59,11 @@ export function createMemoryHub(): MemoryHub {
     },
     cut(connection) {
       const peer = peerOf(connection);
-      if (!peer) return;
-      peer.cut = true;
-      for (const link of peer.links) link(false);
+      if (peer) peer.cut = true;
     },
     heal(connection) {
       const peer = peerOf(connection);
-      if (!peer) return;
-      peer.cut = false;
-      for (const link of peer.links) link(true);
+      if (peer) peer.cut = false;
     },
   };
 }

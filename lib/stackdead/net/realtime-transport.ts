@@ -12,8 +12,6 @@ function roomChannelName(code: string, topic: string): string {
 export function realtimeTransport(supabase: Pick<SupabaseClient, "channel" | "removeChannel">, code: string): NetTransport {
   const channels = new Map<string, RealtimeChannel>();
   const handlers = new Map<string, Set<(message: unknown) => void>>();
-  const links = new Set<(up: boolean) => void>();
-  let live = 0;
   let closed = false;
 
   function joinOne(topic: string): Promise<void> {
@@ -41,26 +39,19 @@ export function realtimeTransport(supabase: Pick<SupabaseClient, "channel" | "re
         .subscribe((status) => {
           if (closed) return;
           if (status === "SUBSCRIBED") {
-            live += 1;
             if (first) {
               first = false;
               clearTimeout(timer);
               resolve();
-            } else if (live === channels.size) {
-              for (const link of links) link(true);
             }
             return;
           }
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-            live = Math.max(0, live - 1);
-            if (first) {
-              first = false;
-              clearTimeout(timer);
-              giveUp();
-              reject(new Error(`Could not join the room (${status})`));
-            } else {
-              for (const link of links) link(false);
-            }
+          // Once joined, a dropped channel is left to Supabase to rejoin; the host and guest notice long silences.
+          if (first && (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED")) {
+            first = false;
+            clearTimeout(timer);
+            giveUp();
+            reject(new Error(`Could not join the room (${status})`));
           }
         });
       channels.set(topic, channel);
@@ -81,10 +72,6 @@ export function realtimeTransport(supabase: Pick<SupabaseClient, "channel" | "re
       set.add(handler);
       handlers.set(topic, set);
       return () => set.delete(handler);
-    },
-    onLink(handler) {
-      links.add(handler);
-      return () => links.delete(handler);
     },
     close() {
       if (closed) return;

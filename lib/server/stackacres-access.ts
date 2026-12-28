@@ -18,7 +18,7 @@ export async function tokenHasStackAcresAccess(token: string | null): Promise<bo
  */
 export function stackacresLocked(): NextResponse {
   return NextResponse.json(
-    { error: "The StackAcres is not open to you yet.", locked: true },
+    { error: "StackAcres is not open to you yet.", locked: true },
     { status: 401 },
   );
 }

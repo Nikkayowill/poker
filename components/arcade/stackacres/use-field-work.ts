@@ -58,7 +58,6 @@ interface UseFieldWorkInput {
   acreDeed: AcreDeed;
   tapBatched: (kind: BatchableAction, unitId: string) => void;
   inFlightRef: RefObject<Set<string>>;
-  pickComboRef: RefObject<ComboState | null>;
   triggerCascade: (originUnitId: string, originStock: StackAcresStock) => Promise<void>;
   lastHarvestsRef: RefObject<Map<string, { crit: boolean; units: StackAcresUnitSnapshot[]; }>>;
   setError: Dispatch<SetStateAction<string | null>>;
@@ -99,7 +98,6 @@ export function useFieldWork({
   acreDeed,
   tapBatched,
   inFlightRef,
-  pickComboRef,
   triggerCascade,
   lastHarvestsRef,
   setError,
@@ -107,6 +105,7 @@ export function useFieldWork({
   onTendAnimal,
   onSowTile,
 }: UseFieldWorkInput) {
+  const pickComboRef = useRef<ComboState | null>(null);
   const onPlaceSoilTile = useCallback(
     (tx: number, ty: number) => {
       const key = `${tx},${ty}`;

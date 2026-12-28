@@ -44,12 +44,9 @@ interface UseFarmActionsInput {
   mountedRef: RefObject<boolean>;
   setOfflineNudge: Dispatch<SetStateAction<number>>;
   setError: Dispatch<SetStateAction<string | null>>;
-  swingTailsRef: RefObject<Map<string, Promise<void>>>;
-  swingSeqRef: RefObject<number>;
   inFlightRef: RefObject<Set<string>>;
   tapAnchorRef: RefObject<TapPoint | null>;
   buildPredictContext: () => FarmPredictContext;
-  markInFlight: (intent: string) => void;
   worldRef: RefObject<StackAcresWorldApi | null>;
   heldGuessesRef: RefObject<GuessClaims>;
   layFarm: (fields: Partial<FarmFields>, mode: LayMode) => void;
@@ -57,9 +54,7 @@ interface UseFarmActionsInput {
   pendingUnitCreatesRef: RefObject<Set<Promise<unknown>>>;
   settleProvisionalTargets: (body: Action) => Promise<Action | null>;
   refresh: () => Promise<void>;
-  clearInFlight: (intent: string) => void;
   unitsFromLastCreateRef: RefObject<StackAcresUnitSnapshot[] | null>;
-  pendingKeysRef: RefObject<Map<string, SentAction<Action>>>;
   farmFetch: (path: string, init?: RequestInit) => Promise<Response>;
   applyResponse: (data: Partial<StackAcresResponse>, own?: ReadonlySet<ClaimKey>, sameToo?: boolean) => boolean;
   skillXpSeenRef: RefObject<Readonly<Record<"farming" | "forestry" | "fishing" | "husbandry" | "hunting" | "fitness", number>> | null>;
@@ -78,15 +73,13 @@ interface UseFarmActionsInput {
   beginHuntRef: RefObject<((started: HuntStarted) => void) | null>;
   settleHuntRef: RefObject<((attemptId: string, shot: ShotOutcome) => void) | null>;
   setGiftDialogue: Dispatch<SetStateAction<GiftDialogueState | null>>;
-  uncertainActionsRef: RefObject<Map<string, SentAction<Action>>>;
-  settleGuess: (keys: Iterable<ClaimKey>) => void;
   actionsSentRef: RefObject<number>;
   unansweredRef: RefObject<Set<Promise<FarmActionResult>>>;
   batchWindowsRef: RefObject<Map<BatchableAction, { window: ActionBatchWindow; timer: number | null; }>>;
   flushSowRef: RefObject<() => void>;
-  drainInProgressRef: RefObject<Promise<boolean> | null>;
   transitionInProgressRef: RefObject<boolean>;
   hasStarted: boolean;
+  setPendingIntents: Dispatch<SetStateAction<ReadonlySet<string>>>;
 }
 
 export function useFarmActions({
@@ -94,12 +87,9 @@ export function useFarmActions({
   mountedRef,
   setOfflineNudge,
   setError,
-  swingTailsRef,
-  swingSeqRef,
   inFlightRef,
   tapAnchorRef,
   buildPredictContext,
-  markInFlight,
   worldRef,
   heldGuessesRef,
   layFarm,
@@ -107,9 +97,7 @@ export function useFarmActions({
   pendingUnitCreatesRef,
   settleProvisionalTargets,
   refresh,
-  clearInFlight,
   unitsFromLastCreateRef,
-  pendingKeysRef,
   farmFetch,
   applyResponse,
   skillXpSeenRef,
@@ -128,17 +116,46 @@ export function useFarmActions({
   beginHuntRef,
   settleHuntRef,
   setGiftDialogue,
-  uncertainActionsRef,
-  settleGuess,
   actionsSentRef,
   unansweredRef,
   batchWindowsRef,
   flushSowRef,
-  drainInProgressRef,
   transitionInProgressRef,
   hasStarted,
+  setPendingIntents,
 }: UseFarmActionsInput) {
+  const swingTailsRef = useRef(new Map<string, Promise<void>>());
+  /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
+  const swingSeqRef = useRef(0);
+  const pendingKeysRef = useRef(new Map<string, SentAction<Action>>());
+  const uncertainActionsRef = useRef(new Map<string, SentAction<Action>>());
+  const drainInProgressRef = useRef<Promise<boolean> | null>(null);
   /** A line across the top of the farm. The nonce makes the same words show again. */
+  const markInFlight = useCallback((intent: string) => {
+    inFlightRef.current.add(intent);
+    setPendingIntents((prev) => {
+      if (prev.has(intent)) return prev;
+      const next = new Set(prev);
+      next.add(intent);
+      return next;
+    });
+  }, [inFlightRef, setPendingIntents]);
+  const clearInFlight = useCallback((intent: string) => {
+    inFlightRef.current.delete(intent);
+    setPendingIntents((prev) => {
+      if (!prev.has(intent)) return prev;
+      const next = new Set(prev);
+      next.delete(intent);
+      return next;
+    });
+  }, [inFlightRef, setPendingIntents]);
+  const settleGuess = useCallback(
+    (keys: Iterable<ClaimKey>) => {
+      const freed = heldGuessesRef.current.release(keys);
+      if (freed.size > 0) layFarm(confirmedFarmRef.current, { base: "prev", keys: freed });
+    },
+    [layFarm, heldGuessesRef, confirmedFarmRef],
+  );
   const toast = useCallback((text: string) => setLastCollect({ text, nonce: Date.now() }), [setLastCollect]);
 
   /** Answers what became of the action, for callers with something of their own to undo. */

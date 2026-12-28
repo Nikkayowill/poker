@@ -2,7 +2,7 @@
 
 /** What happens once the float is out: asking the server what bit, the fight on the gauge, and landing or losing the fish. Lifted out of the farm screen as it was. */
 
-import { type Dispatch, type SetStateAction, useCallback } from "react";
+import { type Dispatch, type SetStateAction, useCallback, useRef } from "react";
 import { type CastOut, type StackAcresWorldApi, type TapPoint } from "./world-contract";
 import { type Bite, castTier, isFishingNight, rollBite } from "@/lib/stackacres/fishing";
 import { HEIRLOOM_UNLOCK, LEGEND_UNLOCK, LEGENDS, onFeedingSpot, recordOuting, recordTag, waterCount } from "@/lib/stackacres/fishing-trips";
@@ -25,8 +25,6 @@ import type { RefObject } from "react";
 
 interface UseFishingCatchInput {
   tapAnchorRef: RefObject<TapPoint | null>;
-  baitOnCastRef: RefObject<boolean>;
-  biteAskedRef: RefObject<Promise<{ bite: Bite; hookedAt: number; } | null> | null>;
   fishLog: Readonly<Partial<Record<"bluegill" | "perch" | "trout" | "bass" | "carp" | "walleye" | "catfish" | "pike" | "eel" | "koi" | "sturgeon" | "herring" | "mackerel" | "flounder" | "striped_bass" | "snapper" | "pufferfish" | "squid" | "tuna" | "marlin", FishLogEntry>>>;
   worldRef: RefObject<StackAcresWorldApi | null>;
   setFighting: Dispatch<SetStateAction<boolean>>;
@@ -47,8 +45,6 @@ interface UseFishingCatchInput {
 
 export function useFishingCatch({
   tapAnchorRef,
-  baitOnCastRef,
-  biteAskedRef,
   fishLog,
   worldRef,
   setFighting,
@@ -66,6 +62,10 @@ export function useFishingCatch({
   baitOnHookRef,
   farmFetch,
 }: UseFishingCatchInput) {
+  /** Whether the cast in the water went in baited, whatever the toggle says since. */
+  const baitOnCastRef = useRef(false);
+  /** What is under the float, on its way from the server (`onWorldCastOut`). */
+  const biteAskedRef = useRef<Promise<{ bite: Bite; hookedAt: number } | null> | null>(null);
   const onWorldFishHooked = useCallback(
     (at: TapPoint, cast: CastOut) => {
       tapAnchorRef.current = at;

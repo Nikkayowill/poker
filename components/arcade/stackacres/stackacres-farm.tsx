@@ -109,7 +109,7 @@ import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
 import { type MachineItemId } from "@/lib/stackacres/machine-items";
-import { FISHING_BAIT_ITEM, type Bite } from "@/lib/stackacres/fishing";
+import { FISHING_BAIT_ITEM } from "@/lib/stackacres/fishing";
 import { startFishingRun } from "@/lib/stackacres/fishing-score";
 import { useFishingBook } from "./use-fishing-book";
 import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
@@ -165,7 +165,6 @@ import { StackAcresRayLetter } from "./stackacres-first-days";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { type SentAction } from "@/lib/stackacres/sent-actions";
 import { firstDaysChecklist, firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
 import { rayMoodGesture, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
@@ -266,7 +265,6 @@ import { useGreenhousePlace } from "./greenhouse-place";
 import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { useHerdPlace } from "./herd-place";
 import { useHerdRoundUp } from "./herd-round-up";
-import { type ComboState } from "@/lib/stackacres/combo";
 import { useAcreDeed } from "./acre-deed";
 import { acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
@@ -607,7 +605,6 @@ function StackAcresFarmScreen({
   const pathAt = useMemo(() => new Set(paths.map((piece) => pathKey(piece.tx, piece.ty))), [paths]);
   const [sprinklerKind, setSprinklerKind] = useState<SprinklerKind>("wooden");
   const sprinklerAt = useMemo(() => new Map(sprinklers.map((sprinkler) => [sprinklerKey(sprinkler.tx, sprinkler.ty), sprinkler])), [sprinklers]);
-  const pickCombo = useRef<ComboState | null>(null);
   /** Server answers only: an acre is never guessed. */
   const [acres, setAcres] = useState<StackAcresAcresView>(() => acresView([]));
   const ownedAcres = useMemo(() => new Set(acres.owned), [acres]);
@@ -803,10 +800,6 @@ function StackAcresFarmScreen({
   /** The fish `catch-fish` just landed, kept until the gauge is off the
    *  screen and the map can show it jumping out (see `onWorldFishHooked`). */
   const landedFish = useRef<LandedFish | null>(null);
-  /** Whether the cast in the water went in baited, whatever the toggle says since. */
-  const baitOnCast = useRef(false);
-  /** What is under the float, on its way from the server (`onWorldCastOut`). */
-  const biteAsked = useRef<Promise<{ bite: Bite; hookedAt: number } | null> | null>(null);
   /** A fight has the screen: everything pinned over the map steps aside. */
   const [fighting, setFighting] = useState(false);
   const { book, load: loadBook, update: updateBook } = useFishingBook(farmFetch);
@@ -818,41 +811,17 @@ function StackAcresFarmScreen({
   const lastHarvests = useRef(new Map<string, { crit: boolean; units: StackAcresUnitSnapshot[] }>());
   /** The idempotency key of each action whose fate is unknown (a dropped connection). Pressing again reuses it, so it
    *  is a retry and not a second purchase. */
-  const pendingKeys = useRef(new Map<string, SentAction<Action>>());
   /** Intents already out. A ref, not state: two presses in one frame would both read the old state. */
   const inFlight = useRef(new Set<string>());
   const unanswered = useRef(new Set<Promise<FarmActionResult>>());
   const actionsSent = useRef(0);
   const batchWindows = useRef(new Map<BatchableAction, { window: ActionBatchWindow; timer: number | null }>());
-  const uncertainActions = useRef(new Map<string, SentAction<Action>>());
   const flushSowRef = useRef<() => void>(() => undefined);
   const transitionInProgress = useRef(false);
-  const drainInProgress = useRef<Promise<boolean> | null>(null);
   const [savingFarm, setSavingFarm] = useState(false);
 
-  const markInFlight = useCallback((intent: string) => {
-    inFlight.current.add(intent);
-    setPendingIntents((prev) => {
-      if (prev.has(intent)) return prev;
-      const next = new Set(prev);
-      next.add(intent);
-      return next;
-    });
-  }, []);
-  const clearInFlight = useCallback((intent: string) => {
-    inFlight.current.delete(intent);
-    setPendingIntents((prev) => {
-      if (!prev.has(intent)) return prev;
-      const next = new Set(prev);
-      next.delete(intent);
-      return next;
-    });
-  }, []);
   /** Outstanding `place-soil-tile` requests by `tx,ty`. Sowing awaits its bed, or the server may not find it yet. */
   const pendingSoilPlacements = useRef(new Map<string, Promise<FarmActionResult>>());
-  const swingTails = useRef(new Map<string, Promise<void>>());
-  /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
-  const swingSeq = useRef(0);
   /** Unit-creating requests still out. Until one lands, its crop has a made-up id the server would reject. */
   const pendingUnitCreates = useRef(new Set<Promise<unknown>>());
   /** What every guess in the air is holding: an answer paints everything except these
@@ -982,14 +951,6 @@ function StackAcresFarmScreen({
       });
     }
   }, []);
-
-  const settleGuess = useCallback(
-    (keys: Iterable<ClaimKey>) => {
-      const freed = heldGuesses.current.release(keys);
-      if (freed.size > 0) layFarm(confirmedFarm.current, { base: "prev", keys: freed });
-    },
-    [layFarm],
-  );
 
   const applyResponse = useCallback((data: Partial<StackAcresResponse>, own: ReadonlySet<ClaimKey> = NO_CLAIMS, sameToo = false) => {
     // A stale response is dropped whole, never merged field by field: that mix was never a real state of the farm.
@@ -1265,7 +1226,6 @@ function StackAcresFarmScreen({
   const barnWaiting = barnCards.filter((card) => card.canTend || card.status === "hungry").length;
   const hasBarn = processing.machines.some((machine) => machine.kind === "barn");
 
-
   const soilMapForTiles = useMemo(() => createSoilMap(soilTiles), [soilTiles]);
 
   const anyWorking = units.some(
@@ -1281,7 +1241,7 @@ function StackAcresFarmScreen({
     const timer = window.setInterval(() => setNowMs(serverNow()), 1000);
     return () => window.clearInterval(timer);
   }, [anyWorking]);
-  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, swingTailsRef: swingTails, swingSeqRef: swingSeq, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, markInFlight, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, pendingUnitCreatesRef: pendingUnitCreates, settleProvisionalTargets, refresh, clearInFlight, unitsFromLastCreateRef: unitsFromLastCreate, pendingKeysRef: pendingKeys, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, daySummaryRef, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, uncertainActionsRef: uncertainActions, settleGuess, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, drainInProgressRef: drainInProgress, transitionInProgressRef: transitionInProgress, hasStarted });
+  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, pendingUnitCreatesRef: pendingUnitCreates, settleProvisionalTargets, refresh, unitsFromLastCreateRef: unitsFromLastCreate, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, daySummaryRef, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, transitionInProgressRef: transitionInProgress, hasStarted, setPendingIntents });
 
   const leaveFarm = useCallback(async () => {
     if (transitionInProgress.current) return;
@@ -1773,7 +1733,6 @@ function StackAcresFarmScreen({
     setPickedCutter(next);
   }, [setPickedCutter]);
 
-
   const onWorldGroundTap = useCallback(
     (zone: ZoneId, at: TapPoint) => {
       setPlace(zone);
@@ -1953,7 +1912,7 @@ function StackAcresFarmScreen({
     },
     [ask, water, canCapacity],
   );
-  const { onWorldFishHooked, onWorldCastOut } = useFishingCatch({ tapAnchorRef: tapAnchor, baitOnCastRef: baitOnCast, biteAskedRef: biteAsked, fishLog, worldRef: world, setFighting, skills, updateBook, energy, mountedRef: mounted, rainy, landedFishRef: landedFish, act, setFishingRun, fishingRun, setCatchCard, anglerSaveRef: anglerSave, baitOnHookRef: baitOnHook, farmFetch });
+  const { onWorldFishHooked, onWorldCastOut } = useFishingCatch({ tapAnchorRef: tapAnchor, fishLog, worldRef: world, setFighting, skills, updateBook, energy, mountedRef: mounted, rainy, landedFishRef: landedFish, act, setFishingRun, fishingRun, setCatchCard, anglerSaveRef: anglerSave, baitOnHookRef: baitOnHook, farmFetch });
 
   const onWorldGreenhouseTap = useCallback(() => {
     panelSound();
@@ -2095,7 +2054,7 @@ function StackAcresFarmScreen({
     sellSound();
     return act({ action: "ship-livestock" });
   }, [act]);
-  const { onUseCharge, smart, belt, workPreview, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, pickComboRef: pickCombo, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
+  const { onUseCharge, smart, belt, workPreview, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
 
   const districtUnits = useMemo(
     () => liveUnits.filter((unit) => stockZone(unit.stock) === place),

@@ -9,7 +9,7 @@ const TIPS = [
   "A power-up only sits for a short while. Grab it before it blinks out.",
   "Your health comes back if you stay out of reach for a few seconds. Run first, shoot later.",
   "The knife is free and never runs dry. Use it when a gun is empty and one zombie is close.",
-  "Two guns is the limit. Pick the ones you can afford to feed.",
+  "Two guns, or three with Mule Kick. Pick the ones you can afford to feed.",
   "The upgraded guns, the Chop Shop ones, hit much harder and hold more. Save for it.",
   "Gates cost a lot but open new rooms, and new rooms have new guns and perks.",
 ];

@@ -254,7 +254,10 @@ export function StackDeadGame() {
         fit();
       });
       observer.observe(host);
-    })();
+    })().catch((error: unknown) => {
+      console.error("StackDead failed to load", error);
+      if (!cancelled) setLost("StackDead could not load. Check your connection and try again.");
+    });
 
     return () => {
       cancelled = true;
@@ -413,9 +416,9 @@ function howToPlay(touch: boolean): string[] {
   return [
     touch
       ? "Left thumb moves. Touch the middle or right of the screen to shoot there. Hold to keep firing and slide to turn. A touch on a zombie locks on to it. The grenade button under the reload button lobs a frag: it goes off after a moment, so throw and run."
-      : "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, G throws a frag, 1-2 or the wheel swaps guns.",
+      : "WASD moves, the mouse aims, click fires (hold for automatic guns), R reloads, V knifes, G throws a frag, 1-3 or the wheel swaps guns.",
     `Zombies come into the yard and tear the boards off the windows. Stand at a window and hold ${touch ? "USE" : "E"} to put the boards back: 10 points each.`,
-    `Points buy things. Walk up to a gun on the wall and ${touch ? "tap USE" : "press E"} to buy it (or its ammo). The boarded door opens the east room. You carry two guns.`,
+    `Points buy things. Walk up to a gun on the wall and ${touch ? "tap USE" : "press E"} to buy it (or its ammo). The boarded door opens the east room. You carry two guns, or three with the Mule Kick perk.`,
     "Zombies drop power-ups that only sit for a while. Walk over them: Insta-Kill, Double Points, Max Ammo, Carpenter (fixes every window) and Kaboom (kills them all).",
     "Hold out as many rounds as you can. Your health comes back if you stay out of reach.",
   ];

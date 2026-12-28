@@ -389,6 +389,7 @@ export class StackDeadScene extends Phaser.Scene {
     super("stackdead");
     this.touch = options.touch;
     this.progress = loadProgress();
+    this.medalsSeen = new Set(this.progress.medals);
     this.net = options.net ?? null;
     if (this.net) {
       this.localPlayer = this.net.localPlayer;
@@ -609,13 +610,14 @@ export class StackDeadScene extends Phaser.Scene {
       if (document.hidden && this.sim.status === "playing") this.setManualPause(true);
     };
     document.addEventListener("visibilitychange", onHidden);
-    this.events.once("shutdown", () => document.removeEventListener("visibilitychange", onHidden));
+    this.whenGone(() => document.removeEventListener("visibilitychange", onHidden));
     this.scale.on("resize", this.onResize, this);
-    this.events.once("shutdown", () => this.scale.off("resize", this.onResize, this));
+    this.whenGone(() => this.scale.off("resize", this.onResize, this));
     this.onResize();
 
     this.audio = new StackDeadAudio(this);
     this.audio.setMuted(this.muted);
+    this.audio.setPaused(this.paused);
     this.audio.startMusic();
     this.lastWeapon = this.me.weaponIndex;
     this.joinParty();
@@ -648,7 +650,7 @@ export class StackDeadScene extends Phaser.Scene {
 
   setPaused(paused: boolean): void {
     this.paused = paused;
-    this.audio?.setPaused(paused);
+    this.audio?.setPaused(paused || this.manualPause);
     this.accumulator = 0;
     if (paused) {
       this.moveStick = null;
@@ -1089,6 +1091,7 @@ export class StackDeadScene extends Phaser.Scene {
       keyboard.on("keydown-G", () => (this.grenadeQueued = true));
       keyboard.on("keydown-ONE", () => (this.selectQueued = 0));
       keyboard.on("keydown-TWO", () => (this.selectQueued = 1));
+      keyboard.on("keydown-THREE", () => (this.selectQueued = 2));
     }
 
     this.input.on("wheel", (_pointer: Phaser.Input.Pointer, _over: unknown, _dx: number, dy: number) => {
@@ -1283,6 +1286,7 @@ export class StackDeadScene extends Phaser.Scene {
     let best: ButtonName | null = null;
     let bestDistance = Infinity;
     for (const name of BUTTON_NAMES) {
+      if (name === "use" && !this.nearby) continue;
       if (name === "swap" && this.me.weaponIds.length < 2) continue;
       if (name === "grenade" && this.me.grenades <= 0) continue;
       const dist = Math.hypot(x - buttons[name].x, y - buttons[name].y);

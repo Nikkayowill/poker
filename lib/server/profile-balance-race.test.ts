@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import { beforeEach, expect, it, vi } from "vitest";
+import { BACKSTOP_GRANT } from "@/lib/profile/backstop";
 
 type Row = Record<string, unknown>;
 const db = vi.hoisted(() => ({ row: {} as Record<string, unknown>, beforeWrite: null as (() => void) | null, uploads: [] as string[] }));
@@ -17,25 +18,32 @@ vi.mock("./supabase-admin", () => ({
         remove: async () => ({ error: null }),
       }),
     },
-    rpc: () => ({ single: async () => ({ data: null, error: null }) }),
+    rpc: (name: string, args: Row) => ({
+      single: async () => {
+        if (name !== "credit_gold_by_profile_ledgered") return { data: null, error: null };
+        db.row.gold_balance = Number(db.row.gold_balance) + Number(args.p_amount);
+        return { data: { success: true, gold_balance: db.row.gold_balance, already_applied: false }, error: null };
+      },
+    }),
     from: () => {
       let patch: Row | null = null;
-      const filters: [string, unknown][] = [];
+      const filters: ((row: Row) => boolean)[] = [];
       const run = async () => {
         if (patch && db.beforeWrite) {
           const act = db.beforeWrite;
           db.beforeWrite = null;
           act();
         }
-        if (!filters.every(([key, value]) => (db.row[key] ?? null) === value)) return { data: null, error: null };
+        if (!filters.every((matches) => matches(db.row))) return { data: null, error: null };
         if (patch) db.row = { ...db.row, ...patch };
         return { data: { ...db.row }, error: null };
       };
       const query = {
         select: () => query,
         update: (next: Row) => ((patch = next), query),
-        eq: (key: string, value: unknown) => (filters.push([key, value]), query),
-        is: (key: string, value: unknown) => (filters.push([key, value]), query),
+        eq: (key: string, value: unknown) => (filters.push((row) => row[key] === value), query),
+        lt: (key: string, value: number) => (filters.push((row) => Number(row[key]) < value), query),
+        is: (key: string, value: unknown) => (filters.push((row) => (row[key] ?? null) === value), query),
         single: run,
         maybeSingle: run,
       };
@@ -68,7 +76,7 @@ it("keeps Gold that lands while a top-up is being claimed", async () => {
   db.row.gold_balance = 10;
   db.beforeWrite = () => { db.row.gold_balance = 60; };
   const profile = await claimBackstopGold(token, 1_000);
-  expect(profile.goldBalance - 60).toBeGreaterThan(0);
+  expect(profile.goldBalance).toBe(60 + BACKSTOP_GRANT);
   await expect(claimBackstopGold(token, 1_000_000)).rejects.toThrow("recently");
 });
 

@@ -549,60 +549,41 @@ export async function findSessionByUserId(
   return { token: String(data.session_token), profile: await publicProfile(fromRow(data)) };
 }
 
+/** Claims the cooldown first, so of two requests at once only one is paid. */
 export async function claimBackstopGold(token: string, threshold: number): Promise<PlayerProfile> {
   const now = new Date();
-  const supabase = adminClient();
-
-  const eligible = (balance: number, unlimited: boolean, lastAt: string | null) => {
-    if (unlimited) throw new Error("You have unlimited Gold.");
-    if (balance >= threshold) throw new Error("You still have enough Gold to sit down.");
-    if (lastAt && now.getTime() - Date.parse(lastAt) < BACKSTOP_COOLDOWN_MS) {
-      throw new Error("You've already had a top-up recently. Try again later.");
-    }
-  };
-
-  if (!supabase) {
-    const current = memoryProfiles.get(token);
-    if (!current) throw new Error("Profile not found.");
-    eligible(current.goldBalance, current.unlimitedGold, current.lastBackstopAt);
-    const next: StoredProfile = {
-      ...current,
-      goldBalance: current.goldBalance + BACKSTOP_GRANT,
-      lastBackstopAt: now.toISOString(),
-      updatedAt: now.toISOString(),
-    };
-    memoryProfiles.set(token, next);
-    return publicProfile(next);
+  const profile = await findProfileBySessionToken(token);
+  if (!profile) throw new Error("Profile not found.");
+  const { lastBackstopAt } = profile;
+  if (profile.unlimitedGold) throw new Error("You have unlimited Gold.");
+  if (profile.goldBalance >= threshold) throw new Error("You still have enough Gold to sit down.");
+  if (lastBackstopAt && now.getTime() - Date.parse(lastBackstopAt) < BACKSTOP_COOLDOWN_MS) {
+    throw new Error("You've already had a top-up recently. Try again later.");
   }
 
-  for (let attempt = 0; attempt < BALANCE_WRITE_ATTEMPTS; attempt += 1) {
-    const { data: row, error: readError } = await supabase
-      .from("profiles")
-      .select("*")
-      .eq("session_token", token)
-      .single();
-    if (readError) throw new Error("Profile not found.");
-    const current = fromRow(row);
-    // Rechecked on every try, so of two requests at once the second one meets the cooldown.
-    eligible(current.goldBalance, current.unlimitedGold, current.lastBackstopAt);
-
+  const claimed = { ...profile, lastBackstopAt: now.toISOString() };
+  const supabase = adminClient();
+  if (!supabase) {
+    const stored = memoryProfiles.get(token);
+    if (!stored || stored.lastBackstopAt !== lastBackstopAt) throw new Error("Could not add your top-up. Try again.");
+    memoryProfiles.set(token, { ...stored, lastBackstopAt: claimed.lastBackstopAt, updatedAt: claimed.lastBackstopAt });
+  } else {
     const write = supabase
       .from("profiles")
-      .update({
-        gold_balance: current.goldBalance + BACKSTOP_GRANT,
-        last_backstop_at: now.toISOString(),
-        updated_at: now.toISOString(),
-      })
-      .eq("session_token", token)
-      .eq("gold_balance", current.goldBalance);
-    const { data, error } = await (current.lastBackstopAt
-      ? write.eq("last_backstop_at", current.lastBackstopAt)
+      .update({ last_backstop_at: claimed.lastBackstopAt, updated_at: claimed.lastBackstopAt })
+      .eq("id", profile.id)
+      .lt("gold_balance", threshold);
+    const { data, error } = await (lastBackstopAt
+      ? write.eq("last_backstop_at", lastBackstopAt)
       : write.is("last_backstop_at", null)
-    ).select("*").maybeSingle();
-    if (error) throw new Error("Could not add your top-up. Try again.");
-    if (data) return publicProfile(fromRow(data));
+    ).select("id").maybeSingle();
+    if (error || !data) throw new Error("Could not add your top-up. Try again.");
   }
-  throw new Error("Could not add your top-up. Try again.");
+
+  const id = `backstop:${profile.id}:${claimed.lastBackstopAt}`;
+  const paid = await creditGoldByProfileLedgered(profile.id, BACKSTOP_GRANT, id, "backstop");
+  if (!paid.success) throw new Error("Could not add your top-up. Try again.");
+  return { ...claimed, goldBalance: paid.goldBalance };
 }
 
 export async function getPublicProfilesByIds(ids: string[]): Promise<Map<string, PublicProfileSummary>> {

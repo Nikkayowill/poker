@@ -6,7 +6,7 @@ import { checkAchievements } from "./achievement-store";
 import { purchaseCosmetic } from "./cosmetics-store";
 import { applyMissionEvent } from "./mission-store";
 import { openTable, takeSeat } from "./paid-seat";
-import { adjustGold, ensureProfile, reconcileOrphanedGoldDebits } from "./profile-store";
+import { adjustGold, claimBackstopGold, ensureProfile, reconcileOrphanedGoldDebits } from "./profile-store";
 import { recordSoloResult } from "./solo-earnings-store";
 import { adminClient } from "./supabase-admin";
 import { creditCashOut } from "./table-gold";
@@ -57,6 +57,13 @@ describe.skipIf(!local)("the Gold ledger on Postgres", () => {
     await adminClient()!.rpc("claim_daily_gold", { p_token: someone.token, p_amount: 1_000 });
     await adminClient()!.rpc("claim_daily_gold", { p_token: someone.token, p_amount: 1_000 });
     await someone.expectExplained(["daily_gold"]);
+  });
+
+  it("explains the low-balance top-up, and pays it once when asked twice at once", async () => {
+    const broke = await player(100);
+    const asked = await Promise.allSettled([1, 2, 3].map(() => claimBackstopGold(broke.token, 500)));
+    expect(asked.filter((result) => result.status === "fulfilled")).toHaveLength(1);
+    await broke.expectExplained(["backstop"]);
   });
 
   it("explains cosmetics and admin corrections, including one clamped at zero", async () => {

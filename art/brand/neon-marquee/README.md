@@ -43,10 +43,6 @@ itself: the app's own copies (`app/icon.svg`, `app/apple-icon.png`,
   actually needs.
 - **`icon-stacked-512-maskable.png`** — `wordmark-stacked-maskable.svg`
   rasterized.
-- **`preview-on-dark-wordmark.png`** / **`preview-on-dark-wordmark-hero.png`**
-  — quick-look renders on the brand's dark ground, for viewing outside a
-  browser (most file previewers render SVG on white, where the chalk text
-  disappears). Not logo files themselves — use the SVGs.
 
 ## How these were built
 

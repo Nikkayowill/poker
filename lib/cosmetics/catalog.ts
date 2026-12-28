@@ -429,12 +429,10 @@ export const characterAvatarCosmetics: Cosmetic[] = SEAT_ART_CHARACTERS.map((cha
   };
 });
 
-export const avatarCosmetics: Cosmetic[] = characterAvatarCosmetics;
-
 export const DEFAULT_CARD_BACK = "back-house";
 export const DEFAULT_AVATAR_COSMETIC = "character4";
 
-export const cosmetics: Cosmetic[] = [...cardBackCosmetics, ...avatarCosmetics, ...chipDesignCosmetics];
+export const cosmetics: Cosmetic[] = [...cardBackCosmetics, ...characterAvatarCosmetics, ...chipDesignCosmetics];
 
 export function cosmeticById(id: string): Cosmetic | null {
   return cosmetics.find((item) => item.id === id) ?? null;

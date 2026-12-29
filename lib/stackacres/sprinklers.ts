@@ -80,7 +80,7 @@ export function sprinkledUnitIds(
   return ids;
 }
 
-export const SPRINKLER_NOT_HERE = "Sprinklers go on open grass.";
+export const SPRINKLER_NOT_HERE = "Sprinklers go on clear ground.";
 export const SPRINKLER_FULL = `That's as many sprinklers as one farm can stand (${SPRINKLER_CAP}).`;
 
 export function sprinklerNeeds(kind: SprinklerKind): string {

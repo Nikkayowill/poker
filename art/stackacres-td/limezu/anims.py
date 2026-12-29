@@ -14,6 +14,9 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(__file__))
+from homestead_debris import spring_oak
+
 BASE, REPO = sys.argv[1], sys.argv[2]
 T = 16
 MI = f"{BASE}/mint/3_Animated_objects/16x16/spritesheets/animated_"
@@ -147,6 +150,9 @@ class Area:
             if not os.path.exists(path): continue
             static = Image.open(f"{folder}/Tree_{tree}_16x16.png").convert("RGBA")
             frames = strip(path, static.width, static.height)
+            if self.name == "homestead" and tree == "Oak_Brown_Big":
+                static = spring_oak(static)
+                frames = [spring_oak(frame) for frame in frames]
             for flip in (False, True):
                 st = static.transpose(Image.FLIP_LEFT_RIGHT) if flip else static
                 fr = [f.transpose(Image.FLIP_LEFT_RIGHT) for f in frames] if flip else frames

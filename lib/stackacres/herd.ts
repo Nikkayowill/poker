@@ -19,7 +19,7 @@ export function herdKey(tx: number, ty: number): string {
 export type HerdPlacementProblem = "off_yard" | "bed" | "fence" | "occupied";
 
 export const HERD_PLACEMENT_MESSAGES: Record<HerdPlacementProblem, string> = {
-  off_yard: "Animals go on open grass in the yard.",
+  off_yard: "Animals go on clear ground in the yard.",
   bed: "There's a bed there.",
   fence: "There's a fence there.",
   occupied: "Another animal is already standing there.",

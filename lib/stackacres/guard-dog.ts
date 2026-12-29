@@ -32,7 +32,7 @@ export function dogSquares(dogs: readonly GuardDog[], exceptId: string | null = 
 type DogPlacementProblem = HerdPlacementProblem | "full";
 
 export const DOG_PLACEMENT_MESSAGES: Record<DogPlacementProblem, string> = {
-  off_yard: "Your dog goes on open grass in the yard.",
+  off_yard: "Your dog goes on clear ground in the yard.",
   bed: "There's a bed there.",
   fence: "There's a fence there.",
   occupied: "Something is already standing there.",

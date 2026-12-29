@@ -112,7 +112,7 @@ export function useHerdRoundUp({ active, busy, area, units, dogs, world, act }: 
     const moves = world.current?.settleMoves() ?? [];
     if (moves.length === 0) {
       refusedSound();
-      setNotice("No open grass here. Move them on a bit.");
+      setNotice("Find a patch of clear ground.");
       return;
     }
     sowSound();

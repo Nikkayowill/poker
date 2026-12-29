@@ -45,6 +45,7 @@ def texture():
     px = ground.load()
     for color, palette, count in [
         (grass, ["#459053", "#4e9d55", "#539f54", "#509950"], 1500),
+        ((226, 175, 93, 255), ["#e6b460", "#dfaa58", "#eab968", "#dfa856"], 1350),
         (dirt, ["#b39862", "#b89b63", "#a98a57"], 520),
         (lake, ["#42a9b5", "#40a6b4"], 190),
     ]:
@@ -69,6 +70,10 @@ def texture():
             draw.line((x, y, x+2, y), rng.choice(["#63ad58", "#39884e"]))
             if rng.random() < .5:
                 draw.point((x+1, y-1), "#75b95e")
+        elif 223 <= r <= 234 and 168 <= g <= 185 and b <= 104:
+            draw.line((x, y, x+rng.randrange(1, 5), y), rng.choice(["#ce914a", "#f3c675"]))
+            if rng.random() < .23:
+                draw.point((x+2, y+2), "#b97f44")
         elif 169 <= r <= 184 and g >= 138 and b <= 100:
             draw.line((x, y, x+rng.randrange(4), y), rng.choice(["#977750", "#c3a66c"]))
         elif b > 175 and g > 160 and r < 70:

@@ -43,7 +43,7 @@ type GreenhouseProblem = "debris" | "ground" | "building" | "bed" | "fence" | "a
 
 export const GREENHOUSE_PROBLEM_MESSAGES: Readonly<Record<GreenhouseProblem, string>> = {
   debris: "Clear that ground first.",
-  ground: "The Greenhouse goes on open grass in the yard.",
+  ground: "The Greenhouse goes on clear ground in the yard.",
   building: "A building is in the way.",
   bed: "There's a bed in the way.",
   fence: "There's a fence in the way.",

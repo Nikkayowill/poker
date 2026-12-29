@@ -203,7 +203,8 @@ const LAND_ART: Readonly<Record<"boulder" | "scrub", readonly string[]>> = {
   scrub: ["land-scrub-0", "land-scrub-1", "land-scrub-2", "land-scrub-3", "land-scrub-4", "land-scrub-5"],
 };
 const GARDEN_WEED_ART = ["land-grass", "land-wildflowers"];
-const WILD_LAND_SCRUB_ART = [...GARDEN_WEED_ART, "land-branch", ...LAND_ART.scrub];
+const WILD_LAND_SCRUB_ART = [...GARDEN_WEED_ART, "land-branch", "land-scrub-0", "land-scrub-3", "land-scrub-4"];
+const WOODLAND_SCRUB_ART = ["yard-stump-oak", "yard-log", "yard-stump-pine", ...WILD_LAND_SCRUB_ART];
 interface LandArt {
   readonly texture: string;
   readonly flip: boolean;
@@ -218,6 +219,7 @@ export function landArt(kind: "boulder" | "scrub", id: string): LandArt {
   if (kind === "scrub" && id.startsWith("garden-weed-")) pool = GARDEN_WEED_ART;
   if (kind === "scrub" && id.startsWith("cropfields-")) pool = WILD_LAND_SCRUB_ART;
   if (kind === "scrub" && id.startsWith("yard-")) pool = ["land-branch", "yard-log", "yard-wood", "land-grass", "yard-log"];
+  if (kind === "scrub" && id.startsWith("yard-expansion-")) pool = WOODLAND_SCRUB_ART;
   if (kind === "boulder" && id.startsWith("yard-")) pool = ["yard-rock", "yard-stone"];
   let hash = 0;
   for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;

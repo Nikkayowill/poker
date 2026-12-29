@@ -291,7 +291,7 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   overlap: "Another building is there.",
   door: "Leave room in front of the door.",
   path: "That would block a door or you in.",
-  grass: "Homestead buildings go on open grass.",
+  grass: "Homestead buildings go on clear ground.",
   unowned: "This ground isn't yours yet.",
 };
 

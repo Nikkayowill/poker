@@ -26,7 +26,7 @@ def generate(packs):
     return terrain, {kind: sites == gid for kind, gid in markers.items() if gid}
 
 
-def paint(terrain, sheet, packs, water, path, tall, bridge, plank, cap):
+def paint(terrain, sheet, packs, water, path, field, tall, bridge, plank, cap):
     h, w = water.shape
     out = Image.new("RGBA", (w * 16, h * 16))
     tiles = {}
@@ -38,6 +38,15 @@ def paint(terrain, sheet, packs, water, path, tall, bridge, plank, cap):
             out.alpha_composite(tiles[terrain[y, x]], (16*x, 16*y))
     farm = f"{packs}/mfarm/16x16/Autotiles_16x16/Autotiles_Godot_16x16.png"
     exterior = f"{packs}/mext/Modern_Exteriors_16x16/Autotiles_16x16/Godot_Autotiles_16x16.png"
+    # A warm fallow field around the starter yard. Keep dirt paths darker so
+    # the player can tell the cultivated area from the permanent approaches.
+    loam = Block(farm, 1)
+    pixels = np.array(loam.img)
+    r, g, b = pixels[:, :, :3].transpose(2, 0, 1)
+    clay = (r > 155) & (r > g) & (b < 135)
+    pixels[clay, :3] = (226, 175, 93)
+    loam.img = Image.fromarray(pixels)
+    paint_padded(field, loam, out)
     paint_padded(tall, Block(exterior, 12, by_alpha=True), out)
     paint_padded(path & ~water, Block(farm, 0), out)
     paint_padded(water, Block(farm, 2), out)

@@ -3,7 +3,7 @@
  * re-export the Homestead instead, and this is rewritten from the same map the player sees.
  *
  * One string per map row, one character per map tile: "1" where the hoe may break a bed
- * (grass with nothing standing on it), "0" everywhere else. Read it through
+ * (grass or field once cleared), "0" everywhere else. Read it through
  * lib/stackacres/hoeable.ts, never directly.
  */
 

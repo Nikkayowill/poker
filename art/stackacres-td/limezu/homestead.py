@@ -20,7 +20,7 @@ from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
 import woodland
-from homestead_debris import debris_sprites
+from homestead_debris import debris_sprites, spring_oak
 
 BASE, REPO = sys.argv[1], sys.argv[2]
 # Legacy acreage coordinates. The Tiled layer sets the playable dimensions.
@@ -40,7 +40,9 @@ def prop(n):
             f = f"{SF}/{d}/{n}{suf}"
             if os.path.exists(f): return img(f)
     raise FileNotFoundError(n)
-def tree(n): return img(f"{SF}/Trees_16x16/{n}_16x16.png")
+def tree(n):
+    sprite = img(f"{SF}/Trees_16x16/{n}_16x16.png")
+    return spring_oak(sprite) if n == "Tree_Oak_Brown_Big" else sprite
 def ext(theme, name): return img(f"{ME}/{theme}/ME_Singles_{name}.png")
 
 # ------------------------------------------------------------ noise + masks
@@ -385,12 +387,12 @@ def tree_template(name):
 # prop must not turn a whole stand of pines into fruit trees.
 timber = {
     "upland": ["Pine_Dark_Green_Big", "Pine_Green_Huge", "Pine_Blue_Green_Big",
-               "Pine_Dark_Green_Medium", "Oak_Green_Big", "Birch_Green_Big"],
+               "Pine_Dark_Green_Medium", "Oak_Green_Big", "Birch_Green_Big", "Oak_Brown_Big"],
     "bank": ["Birch_Green_Big", "Birch_Green_Medium", "Birch_Yellow_Big",
              "Oak_Blue_Green_Big", "Oak_Green_Medium", "Oak_Brown_Big"],
-    "meadow": ["Oak_Green_Big", "Oak_Green_Medium", "Pine_Green_Small",
-               "Oak_Blue_Green_Big", "Pine_Dark_Green_Medium", "Birch_Green_Medium",
-               "Oak_Green_Huge", "Birch_Yellow_Medium"],
+    "meadow": ["Oak_Green_Small", "Oak_Green_Medium", "Pine_Green_Small",
+               "Oak_Blue_Green_Medium", "Pine_Dark_Green_Medium", "Birch_Green_Medium",
+               "Oak_Green_Medium", "Birch_Green_Small"],
 }
 timber = {zone: [tree_template(n) for n in names] for zone, names in timber.items()}
 _rocks = sorted(glob.glob(f"{ME}/11_Camping_Singles_16x16/ME_Singles_Camping_16x16_Rock_*.png"))
@@ -398,6 +400,9 @@ _bush = [f for f in sorted(glob.glob(f"{ME}/17_Garden_Singles_16x16/ME_Singles_G
 for index, path in enumerate(_rocks[:4]): uniq.append((f"land-boulder-{index}", img(path)))
 for index, path in enumerate(_bush[:6]): uniq.append((f"land-scrub-{index}", img(path)))
 uniq.extend(debris_sprites().items())
+for name in ("Oak", "Pine"):
+    stump = tree(f"Tree_Trunk_{name}_Small")
+    uniq.append((f"yard-stump-{name.lower()}", stump.crop(stump.getbbox())))
 for frame, name in [("yard-log", "Trunk_Big_1"), ("yard-wood", "Wood_Piece_1_Woodwork_Crafting_Table"),
                     ("yard-rock", "Rock_Medium"), ("yard-stone", "Rock_Small")]:
     sprite = prop(name)
@@ -548,17 +553,24 @@ near_gate = ((XS >= 92) & (YS >= 31) & (YS <= 39)) | ((abs(XS-62) <= 2) & (YS < 
 eligible = hoe & new_land & ~wild & ~trail & ~near_gate & erode(~water)
 eligible[79:, 76:96] = False  # leave a walkable bank at the oxbow
 woodland.write_sites(REPO, sites, eligible, glades, edge, props)
-tall = tidy(((N1 > .6) | (N3 > .71)) & ~trail & ~glades & (new_land | (XS > 32)))
-tall &= erode(grass_open)
+# A single broad clearing with grass at the waterline and under the house.
+# Both colours are usable land. No districts or internal fences are permanent.
+rim = np.minimum.reduce([XS, YS, W-1-XS, H-1-YS])
+orchard = ellipse(12, 16, 12, 10, .21) | ellipse(6, 20, 9, 9, .36)
+sward = (ellipse(30, 37, 7, 5) | ellipse(42, 60, 6, 6) | ellipse(76, 57, 9, 6) |
+         ellipse(84, 61, 6, 5) | ellipse(70, 20, 4, 5) | ellipse(16, 70, 6, 3))
+field = tidy((rim >= 2 + 3*N1) & erode(~water, 2) & ~orchard & ~sward & (XS < 98))
+field &= erode(~(water | bridge | clearing))
+tall = tidy((sward | ((rim < 5) & (N3 > .48))) & ~trail) & erode(grass_open & ~field)
 cap = ext("11_Camping_Singles_16x16", "Camping_16x16_Pier_Bridge_3")
-canvas = woodland.paint(terrain, terr, BASE, water, clearing, tall, bridge, plank, cap)
+canvas = woodland.paint(terrain, terr, BASE, water, clearing, field, tall, bridge, plank, cap)
 rng = random.Random(251)
 for mask, pool, chance in [(erode(water & ~bridge, 2), PWATER, .13),
-                           (erode(clearing), PDIRT, .25), (erode(grass_open), PGRASS, .09)]:
+                           (erode(clearing), PDIRT, .25), (erode(grass_open & ~field), PGRASS, .09)]:
     for y, x in zip(*np.where(mask)):
         if rng.random() < chance:
             canvas.alpha_composite(rng.choice(pool), (int(x)*T, int(y)*T))
-for y, x in zip(*np.where(sites["f"] & erode(grass_open) & new_land & ~trail)):
+for y, x in zip(*np.where(sites["f"] & erode(grass_open) & (new_land | field) & ~trail)):
     for _ in range(rng.randint(2, 6)):
         canvas.alpha_composite(rng.choice(TUFT), (int(x)*T+rng.randint(-13,13), int(y)*T+rng.randint(-7,7)))
 canvas.resize((W*T*2, H*T*2), Image.NEAREST).save(f"{OUT}/ground-0.png", optimize=True)
@@ -570,7 +582,7 @@ open(f"{REPO}/lib/stackacres/homestead-ground.ts", "w").write(f'''/**
  * re-export the Homestead instead, and this is rewritten from the same map the player sees.
  *
  * One string per map row, one character per map tile: "1" where the hoe may break a bed
- * (grass with nothing standing on it), "0" everywhere else. Read it through
+ * (grass or field once cleared), "0" everywhere else. Read it through
  * lib/stackacres/hoeable.ts, never directly.
  */
 

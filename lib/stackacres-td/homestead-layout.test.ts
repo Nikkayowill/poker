@@ -17,6 +17,7 @@ const yard = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/area.
   spawn: { x: number; y: number };
   blocked: Tile[];
   ambient: { pond: Tile[] };
+  timber: Record<string, { frame: string }[]>;
   props: { tag?: string; frame: string; flat?: boolean; x: number; y: number; ax: number; ay: number; w: number; h: number; blocks: Tile[] }[];
   exits: { to: string; x: number; y: number; w: number; h: number }[];
 };
@@ -68,14 +69,36 @@ it("starts with a house and two small counters and keeps every exit reachable be
   }
 });
 
-it("exports a full 2x terrain sheet and over 7,000 cultivable tiles outside paid acres", async () => {
-  const ground = await sharp("public/stackacres-td/areas/homestead/ground-0.png").metadata();
-  expect([ground.width, ground.height]).toEqual([yard.width * yard.tile * 2, yard.height * yard.tile * 2]);
+it("keeps the golden field and green banks usable after clearing, with over 7,000 tiles outside paid acres", async () => {
+  const { data, info } = await sharp("public/stackacres-td/areas/homestead/ground-0.png")
+    .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const size = yard.tile * 2;
+  expect([info.width, info.height]).toEqual([yard.width * size, yard.height * size]);
   let owned = 0;
+  let field = 0;
+  let grass = 0;
   for (let y = 0; y < yard.height; y++) for (let x = 0; x < yard.width; x++) {
-    if (isHomesteadGrass(x, y) && !isWildMapTile(x, y)) owned++;
+    if (!isHomesteadGrass(x, y) || isWildMapTile(x, y)) continue;
+    owned++;
+    const center = ((y + 0.5) * info.width + x + 0.5) * size * info.channels;
+    const [r, g, b] = data.subarray(center, center + 3);
+    if (r >= 210 && g > 150 && g < 205 && b <= 125) field++;
+    if (g > r + 25) grass++;
   }
   expect(owned).toBeGreaterThan(7000);
+  expect(field).toBeGreaterThan(owned * 0.55);
+  expect(grass).toBeGreaterThan(owned * 0.15);
+});
+
+it("leaves a continuous 73 by 36 field south of the pond without buying any acres", () => {
+  for (let y = 47; y < 83; y++) for (let x = 1; x < 74; x++) {
+    expect(isHomesteadGrass(x, y) && !isWildMapTile(x, y), `plot at ${x},${y}`).toBe(true);
+  }
+});
+
+it("exports axe shake animations for all woodland trees, including the flowering oaks", () => {
+  const { shakes } = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/anims.json", "utf8"));
+  for (const tree of Object.values(yard.timber).flat()) expect(shakes[tree.frame]).toBeDefined();
 });
 
 it("lets a fresh farmer approach every tree, rock and branch, including the far bank", () => {

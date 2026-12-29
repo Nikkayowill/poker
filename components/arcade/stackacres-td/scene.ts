@@ -156,7 +156,7 @@ import { PATH_KIND_DEFS, floorFrame, pathKey, type PathPiece } from "@/lib/stack
 import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
-import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "@/lib/stackacres/crop-field-obstacles";
+import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements, landObstaclePlacementById } from "@/lib/stackacres/crop-field-obstacles";
 import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
 import { huntingPace } from "@/lib/stackacres/hunt-band";
@@ -1575,8 +1575,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private bedOverObstacle(id: string): boolean {
-    const byId = (candidate: LandObstaclePlacement) => candidate.id === id;
-    const placement = kitchenGardenWeedPlacements.find(byId) ?? cropFieldObstaclePlacements().find(byId);
+    const placement = landObstaclePlacementById(id);
     if (!placement) return false;
     const { tx, ty } = mapToSoilTile(placement.tx, placement.ty);
     return this.hasBed(tx, ty);

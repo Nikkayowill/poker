@@ -29,16 +29,15 @@
 @import "./styles/20-menu.css";
 @import "./styles/21-friends.css";
 @import "./styles/22-arcade.css";
-@import "./styles/23-blackjack.css";
-/* After 23: the puzzle pages reuse the Blackjack shell and override parts
-   of it, so they must cascade later. */
+@import "./styles/23-arcade-page.css";
+/* After 23: the puzzle pages override parts of the shared arcade page, so they must cascade later. */
 @import "./styles/25-puzzles.css";
 @import "./styles/33-sudoku.css";
 @import "./styles/34-memory.css";
 @import "./styles/35-legal.css";
 /* 36-40: the head-to-head duels. 36 is the shared shell -- the lobby, the
    match frame, the result card -- and every per-game sheet below narrows it,
-   so they must cascade later. Same relationship 23-blackjack.css has with
+   so they must cascade later. Same relationship 23-arcade-page.css has with
    25-puzzles.css. */
 @import "./styles/36-duels.css";
 @import "./styles/37-chess.css";

@@ -347,6 +347,17 @@ describe("invite codes", () => {
     expect((await getFriendsOverview(villain)).friends.map((row) => row.profileId)).toEqual([hero]);
   });
 
+  it("closes a friend request that was still open between the two", async () => {
+    const [hero, villain] = [await newPlayer("Hero"), await newPlayer("Villain")];
+    await sendFriendRequest(hero, villain);
+    const { code } = await getOrCreateFriendInviteCode(hero);
+
+    await redeemFriendInviteCode(villain, code);
+
+    expect((await getFriendsOverview(villain)).incoming).toEqual([]);
+    expect((await getFriendsOverview(hero)).outgoing).toEqual([]);
+  });
+
   it("is case- and whitespace-insensitive", async () => {
     const [hero, villain] = [await newPlayer("Hero"), await newPlayer("Villain")];
     const { code } = await getOrCreateFriendInviteCode(hero);

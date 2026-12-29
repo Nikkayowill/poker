@@ -13,24 +13,24 @@ components  →  app/api  →  lib/game  →  lib/server  →  memory | Supabase
 For **visual** stuff specifically, ignore most of that — you mostly need two
 folders:
 
-- `app/styles/` — all CSS, split into ~40 numbered files, imported in order
+- `app/styles/` — all CSS, split into numbered files, imported in order
   by `app/globals.css`. The number is load order, not importance: a rule in
   `12-responsive.css` can override one in `06-table.css` because it loads
   later, and moving a file earlier/later in `globals.css` can silently break
   things. **Don't renumber files** — add new ones at the next free number.
-- `lib/game/table-geometry.ts` and `lib/scene/scene-config.ts` — a handful of
-  layouts (where seats sit around the table, the 2.5D canvas room) are
-  computed as **JavaScript constants**, not CSS. If a number "isn't in the
-  CSS anywhere," it's probably one of these two files.
+- `lib/scene/table-anchors.ts` — where the seats, board, pot and bets sit on
+  the poker table. The table is drawn through a perspective camera, so these are
+  **JavaScript constants in metres**, not CSS. Changing a CSS `left` or `top`
+  for one of them does nothing once the table has loaded. The table in
+  `app/styles/CLAUDE.md` lists the real source for each one.
 
 ## Cards
 
 - **Shape/size**: `app/styles/07-cards.css`
-  - `.card-large` — hole cards / community cards. Sized with
-    `clamp(68px, 7.4vw, 88px)` — that's (min, preferred, max), so bumping the
-    `88px` grows cards on wide screens, `68px` on narrow ones.
-  - `.card-small` — the tiny cards used in hand-history / muck previews.
-  - `.card-index`, `.card-suit-large` — the rank/suit glyphs inside a card,
+  - `.card-large` — your own cards when dealt. The board and your seated hand
+    set their own size (see below, and `16-first-person.css`).
+  - `.card-small` — opponents' cards and the small cards in Cribbage.
+  - `.card-index` — the rank/suit glyph inside a card,
     sized in `cqw` (container query width) so they scale with the card
     itself — you basically never need to touch these directly.
   - The suit shapes (♠♥♦♣) are inline SVG paths in
@@ -38,22 +38,18 @@ folders:
 - **Where cards sit**:
   - Hole cards: inside `.player-seat` / `.seat-cards`, so they move with the
     seat (see below) — you don't position a card, you position its seat.
-  - Community cards (the board): `.community-cards` / `.board-stack` in
-    `app/styles/06-table.css` (~line 542 and ~line 323). `.board-stack` is
-    the centred column that holds "Pot" + the five cards; it's pinned with
-    `left: 50%; top: 48%; transform: translate(-50%, -50%)`. Nudge `top:
-    48%` to move the whole board+pot stack up or down.
+  - Community cards (the board): `communityCardsAnchor()` in
+    `lib/scene/table-anchors.ts`. Raise or lower `BOARD_DEPTH_FRACTION` to move
+    the row away from or towards the viewer. Its size limits are
+    `RACETRACK_BOARD_CARD_MIN_PX` and `_MAX_PX` in
+    `components/table/poker-table.tsx`.
 
 ## Seats (where players sit)
 
-- **Ring math (the actual X/Y position of each seat)**:
-  `lib/game/table-geometry.ts`. This is TypeScript, not CSS — the seats sit
-  on an ellipse, and this file has separate radius constants for desktop,
-  narrow phones, portrait phones, and landscape phones:
-  `RADIUS_X`/`RADIUS_Y`, `NARROW_RADIUS_X`, `PORTRAIT_RADIUS_X`/`_Y`,
-  `LANDSCAPE_*`. Each constant has a comment explaining why it's the value
-  it is (usually "avatar clipped the header at X, so it's Y now") — read the
-  comment before changing the number, it'll tell you what breaks.
+- **Position**: `lib/scene/table-anchors.ts`. `SEAT_SPACING_DEG` spreads the
+  seats around the table, and `SEAT_OFFSET_PER_SEAT` nudges one seat.
+  (`lib/game/table-geometry.ts` only places seats for the first frame, before
+  the camera is ready.)
 - **Seat appearance** (the figure, nameplate, cards, pills):
   `app/styles/08-seat.css`. Key selectors:
   - `.player-seat` — the positioned box itself (`position: absolute`).
@@ -65,13 +61,12 @@ folders:
 
 ## Table felt, rail, pot, HUD
 
-All in `app/styles/06-table.css`:
+In `app/styles/06-table.css`, except where noted:
 - `.poker-table-wrap` — the outer table box.
-- `.poker-rail` — the wooden/dark rail ring around the felt.
-- `.poker-felt` — the green playing surface itself.
-- `.pot-anchor` / `.board-stack` / `.center-pot-amount` — pot position and
-  the "Pot $X" label (see Cards section above).
-- `.table-hud`, `.table-feed`, `.blind-structure` — the on-table info
+- The felt and rail are painted in `components/table/scene/paint-room.ts`.
+- `.center-pot-amount` — the "Pot $X" label. Its position is
+  `POT_DEPTH_FRACTION` in `lib/scene/table-anchors.ts`.
+- `.table-hud`, `.table-feed` — the on-table info
   overlays (action feed, blind timer).
 
 ## Action bar (fold/call/raise buttons)
@@ -100,30 +95,25 @@ here. Search for the selector you just edited — there's likely a
 
 ## The table renderer
 
-There is one table renderer, the 2.5D racetrack — a tilted-camera room
-painted on `<canvas>` (`lib/scene/scene-config.ts`, `lib/scene/seat-ring.ts`)
-behind the same DOM seats/cards/HUD every other file on this page describes.
-If you're chasing a number for the room itself rather than for a seat/card/HUD
-number, it's in `lib/scene/`, not `app/styles/`.
-
-Two earlier renderers are gone outright, not just disabled: a flat CSS-only
-table (the original `canvas_2d` room), and a full WebGL 3D room
-(`components/game3d/`, `lib/game3d/`, full rigged character models) — both
-recoverable from git history/the `archive/webgl-3d-table` tag if either is
-ever wanted back, but nothing in the live tree references them any more.
+There is one table renderer, the 2.5D racetrack: a room painted on `<canvas>`
+by `components/table/scene/racetrack-scene.tsx`, behind DOM seats, cards and
+HUD. Its shape, seats and camera are in `lib/scene/table-anchors.ts`, and the
+CSS that applies only to it is `app/styles/42-racetrack-table.css`. Anything
+there wins over files 06 to 17.
 
 ## Quick cheatsheet
 
 | I want to... | Edit |
 |---|---|
-| Make cards bigger/smaller | `app/styles/07-cards.css` → `.card-large` / `.card-small` |
-| Move the pot / board up or down | `app/styles/06-table.css` → `.board-stack` `top: 48%` |
-| Move seats closer/further from center | `lib/game/table-geometry.ts` → `RADIUS_X` / `RADIUS_Y` (and the phone variants) |
-| Change the felt/rail color or image | `app/styles/06-table.css` → `.poker-felt`, `.poker-rail` |
+| Make the board cards bigger/smaller | `components/table/poker-table.tsx` → `RACETRACK_BOARD_CARD_MIN_PX` / `_MAX_PX` |
+| Move the board or the pot | `lib/scene/table-anchors.ts` → `BOARD_DEPTH_FRACTION` / `POT_DEPTH_FRACTION` |
+| Move the seats | `lib/scene/table-anchors.ts` → `SEAT_SPACING_DEG` / `SEAT_OFFSET_PER_SEAT` |
+| Move a player's bet | `lib/scene/table-anchors.ts` → `CHIP_INSET_PER_SEAT` / `CHIP_OFFSET_PER_SEAT` |
+| Change the felt or rail color | `components/table/scene/paint-room.ts` |
 | Change a color everywhere at once | `app/styles/01-tokens.css` |
 | Fix something that's only wrong on phone | `app/styles/12-responsive.css` (search for the selector) |
 | Change the action bar buttons | `app/styles/09-action-bar.css` |
-| Change the 2.5D canvas room's camera/seat ring | `lib/scene/scene-config.ts`, `lib/scene/seat-ring.ts`, `lib/scene/scene-projection.ts` |
+| Change the camera angle | `lib/scene/table-anchors.ts` → `CAMERA_ELEVATION_DEG` / `CAMERA_FOV_DEG` |
 
 ## Two easy ways to break the whole stylesheet
 

@@ -65,10 +65,10 @@ export function DailyArchive({ game, name, Board }: {
   }
 
   return (
-    <main className="bj-shell puzzle-shell">
-      <header className="bj-header">
-        <div className="bj-header-copy">
-          <div className="bj-back-row">
+    <main className="arcade-page puzzle-shell">
+      <header className="arcade-page-header">
+        <div className="arcade-page-header-copy">
+          <div className="arcade-page-back-row">
             <FloorBackLink />
           </div>
           <h1>{name} Archive</h1>

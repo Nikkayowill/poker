@@ -338,7 +338,11 @@ export async function enforceGoldBillingRestriction(session: Stripe.Checkout.Ses
   const stripe = clientFor(mode);
   const paymentIntentId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
   if (stripe && paymentIntentId) {
-    await stripe.refunds.create({ payment_intent: paymentIntentId, reason: "requested_by_customer" });
+    // The webhook and the return page both reach this, and Stripe redelivers. Same key, same refund.
+    await stripe.refunds.create(
+      { payment_intent: paymentIntentId, reason: "requested_by_customer" },
+      { idempotencyKey: `restricted-gold-refund:${session.id}` },
+    );
   }
   return true;
 }

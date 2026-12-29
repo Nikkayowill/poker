@@ -1,18 +1,8 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-// This app is fully server-rendered (API routes, middleware.ts doing
-// per-request auth-cookie refresh, per-request CSP headers) -- it cannot be
-// statically exported into a bundled native build. The native shell instead
-// runs in Capacitor's *remote* mode: `server.url` points the WebView at the
-// live, already-deployed site, so the native app always shows the real,
-// current production build with no separate native release needed for
-// ordinary web changes. `webDir` is required by the CLI and copied by sync. Bundle only the
-// local recovery page, not the deployed public asset tree.
-//
-// CAPACITOR_SERVER_URL lets a local dev build point at a LAN dev server
-// (mirrors next.config.ts's allowedDevOrigins pattern for the same reason:
-// testing from a phone/emulator against `next dev`) without hardcoding a
-// developer's machine into source control. Falls back to production.
+// The app is server-rendered, so the native shell opens the live site instead of a bundled copy, and web changes need
+// no store release. `webDir` holds only the page shown when the site cannot be reached.
+// Set CAPACITOR_SERVER_URL to point a phone or emulator at a local dev server.
 const serverUrl = process.env.CAPACITOR_SERVER_URL ?? "https://www.stackchips.app";
 
 const config: CapacitorConfig = {

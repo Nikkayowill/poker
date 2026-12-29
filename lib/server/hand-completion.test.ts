@@ -4,7 +4,7 @@ import { randomUUID } from "crypto";
 import { describe, expect, it, vi } from "vitest";
 import { createGame } from "@/lib/game/engine";
 import { listOwnedCosmetics } from "./cosmetics-store";
-import { onHandCompleted } from "./hand-completion";
+import { onHandCompleted, recordHandAfterResponse } from "./hand-completion";
 import { ensureProfile } from "./profile-store";
 import { getLifetimeStats } from "./stats-store";
 
@@ -44,6 +44,18 @@ describe("onHandCompleted", () => {
     const stats = await getLifetimeStats(profile.id);
     expect(stats?.handsWon).toBe(250);
   }, 20_000);
+
+  it("records the finished hand even when the next one is dealt into the same state first", async () => {
+    const token = randomUUID();
+    const profile = await ensureProfile(token);
+    const state = wonHand(token, 1000);
+
+    recordHandAfterResponse(state);
+    state.winners = [];
+    state.seats[0].holeCards = [];
+
+    await vi.waitFor(async () => expect((await getLifetimeStats(profile.id))?.handsWon).toBe(1));
+  });
 
   it("is safe to run twice for the same hand", async () => {
     const token = randomUUID();
@@ -117,9 +129,9 @@ describe("both hand-completion paths route through the hook", () => {
   ];
 
   for (const relativePath of callSites) {
-    it(`${relativePath} calls onHandCompleted and not recordHandStats directly`, () => {
+    it(`${relativePath} calls recordHandAfterResponse and not the stores directly`, () => {
       const source = readFileSync(join(process.cwd(), relativePath), "utf8");
-      expect(source).toMatch(/onHandCompleted\(/);
+      expect(source).toMatch(/recordHandAfterResponse\(/);
       expect(source).not.toMatch(/recordHandStats\(/);
       expect(source).not.toMatch(/checkAvatarUnlocks\(/);
       expect(source).not.toMatch(/checkAchievements\(/);

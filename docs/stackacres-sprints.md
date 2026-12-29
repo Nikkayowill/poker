@@ -15,6 +15,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Rows 8 to 48 are merged, through #1007, except those marked with an open branch.
 - Every migration on main is applied to production, through `20261228013432`. Both sides hold 274. Do not reapply them.
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
+- Sunlight on the trees is drawn on the trees (#1010). Every swaying tree used to leave a pale copy of its top on the grass beside it. Unit tested, and looked at from morning to night at phone and desktop size.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
 ## Verification for StackAcres

@@ -16,6 +16,12 @@ interface Part {
 
 const VIEW_MARGIN = 96;
 
+/** Lays one image exactly over another of the same frame. A swaying one is held by its foot and not its corner, so its
+ *  position alone does not say where it is drawn. */
+export function standWhere(image: Phaser.GameObjects.Image, over: Phaser.GameObjects.Image): Phaser.GameObjects.Image {
+  return image.setOrigin(over.originX, over.originY).setScale(over.scaleX, over.scaleY).setPosition(over.x, over.y);
+}
+
 export class WindSway {
   private parts: Part[] = [];
 

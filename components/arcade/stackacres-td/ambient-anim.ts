@@ -1,4 +1,7 @@
 import type Phaser from "phaser";
+import type { Body } from "@/lib/stackacres-td/elbow-room";
+import type { Point } from "@/lib/stackacres-td/movement";
+import { DRIVE_MS, VISIT_MS, carAt, carBody, carEnds, driveOn, type Drive } from "@/lib/stackacres-td/town-car";
 import { cullScenery, inView, type CityView } from "./city-view";
 
 interface AmbientAnim {
@@ -25,6 +28,8 @@ interface Playing {
   phase: number;
   startedAt: number;
   until: number;
+  /** A car's visit to town, while it is on one. */
+  drive?: Drive | null;
 }
 
 function inHours(hour: number, [from, to]: [number, number]): boolean {
@@ -45,31 +50,12 @@ function clockFrame(hand: "hours" | "minutes", hour: number): number {
   return Math.floor(hour * (hand === "hours" ? 1 : 12)) % 12;
 }
 
-const VISIT_MS = 24000;
-function civicCar(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: number, hour: number,
-                  reduced: boolean, view?: CityView) {
-  const t = (time % VISIT_MS) / 1000;
-  if (reduced || hour < 8 || hour >= 17.5 || Math.floor(time / VISIT_MS) % 3 !== spec.traffic || t >= 19) {
+function placeCar(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, drive: Drive | null, view?: CityView): void {
+  if (!drive) {
     if (sprite.visible) sprite.setVisible(false);
     return;
   }
-  let x: number;
-  let y = 388;
-  let frame = 0;
-  if (t < 5) {
-    x = t < 2 ? 1766 - 96 * t : 1526 + 48 * Math.max(0, 3 - t) ** 2;
-  } else if (t < 10) {
-    x = t < 6 ? 1526 - 40 * (t - 5) ** 2 : 1486 - 80 * (t - 6);
-  } else if (t < 11.6) {
-    const angle = (t - 10) * Math.PI / 1.6;
-    x = 1166 - 38 * Math.sin(angle);
-    y = 408 - 20 * Math.cos(angle);
-    frame = Math.round(6 * angle / Math.PI);
-  } else {
-    x = 1166 + (t - 11.6) * 82;
-    y = 428 - Math.min(36, Math.max(0, (x - 1570) * .36));
-    frame = 6;
-  }
+  const { x, y, frame } = carAt(drive.ms);
   const left = Math.round(x - sprite.width / 2);
   const top = Math.round(y - sprite.height / 2 - 5);
   const visible = !view || inView(view, left, top, sprite.width, sprite.height);
@@ -87,6 +73,7 @@ export class AmbientAnims {
   private playing: Playing[] = [];
   private shakes = new Map<string, string[]>();
   private key = "";
+  private built = false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -100,6 +87,7 @@ export class AmbientAnims {
     strips?: readonly { x0: number; x1: number }[];
   }[] = []): void {
     this.playing = [];
+    this.built = true;
     this.shakes.clear();
     const key = `anims:${area}`;
     this.key = key;
@@ -158,11 +146,32 @@ export class AmbientAnims {
     }
   }
 
-  update(time: number, hour: number, reducedMotion: boolean, view?: CityView): void {
+  /** The cars on the road now, as things to walk round. */
+  cars(): Body[] {
+    return this.playing.flatMap(({ drive }) => (drive ? [carBody(drive.ms)] : []));
+  }
+
+  private drive(playing: Playing, time: number, delta: number, hour: number, onFoot: readonly Point[]): Drive | null {
+    const others = this.playing.flatMap((other) => (other !== playing && other.drive ? carEnds(other.drive.ms) : []));
+    if (playing.drive) {
+      const drive = driveOn(playing.drive, delta, [...onFoot, ...others]);
+      return drive.ms < DRIVE_MS ? drive : null;
+    }
+    const ms = time % VISIT_MS;
+    const itsTurn = hour >= 8 && hour < 17.5 && Math.floor(time / VISIT_MS) % 3 === playing.spec.traffic;
+    // Coming into town he may find one part way through its visit. After that they only ever drive in at the edge.
+    if (!itsTurn || ms >= (this.built ? DRIVE_MS : 1000)) return null;
+    const place = carBody(ms);
+    const taken = [...onFoot, ...others].some((p) => Math.abs(p.x - place.x) < place.rx * 2 && Math.abs(p.y - place.y) < place.ry * 2);
+    return taken ? null : { ms, pace: 1 };
+  }
+
+  update(time: number, delta: number, hour: number, reducedMotion: boolean, onFoot: () => readonly Point[], view?: CityView): void {
     for (const playing of this.playing) {
       const { spec, sprite, phase } = playing;
       if (spec.traffic !== undefined) {
-        civicCar(sprite, spec, time, hour, reducedMotion, view);
+        playing.drive = reducedMotion ? null : this.drive(playing, time, delta, hour, onFoot());
+        placeCar(sprite, spec, playing.drive, view);
         continue;
       }
       const visible = spec.hours ? inHours(hour, spec.hours) : sprite.visible;
@@ -198,5 +207,6 @@ export class AmbientAnims {
         );
       }
     }
+    this.built = false;
   }
 }

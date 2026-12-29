@@ -2,7 +2,8 @@ import Phaser from "phaser";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { SEE_THROUGH_ALPHA, fadeStep } from "@/lib/stackacres-td/see-through";
 import { BUS_ARRIVES_HOUR, BUS_LEAVES_HOUR } from "@/lib/stackacres/supply-bus";
-import { TRUCK_ROUTES, truckFootprint, truckPoseAt, type TruckFacing, type TruckPose } from "@/lib/stackacres-td/supply-truck";
+import type { Body } from "@/lib/stackacres-td/elbow-room";
+import { TRUCK_ROUTES, truckFootprint, truckHeldUp, truckLate, truckPoseAt, type TruckFacing, type TruckPose } from "@/lib/stackacres-td/supply-truck";
 
 const TEXTURE = "delivery-truck";
 const FACING: Record<TruckFacing, { frame: number; ox: number; oy: number }> = {
@@ -18,6 +19,8 @@ export class SupplyBusRig {
   private shadow: Phaser.GameObjects.Ellipse | null = null;
   private pose: TruckPose | null = null;
   private area: "homestead" | "city" = "city";
+  private late = 0;
+  private lastHour = 0;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -32,13 +35,17 @@ export class SupplyBusRig {
     return this.pose?.at ?? TRUCK_ROUTES[this.area].stand;
   }
 
-  update(area: "homestead" | "city" | "other", isHere: boolean, hour: number, time: number): boolean {
+  update(area: "homestead" | "city" | "other", isHere: boolean, hour: number, time: number, onFoot: readonly Point[]): boolean {
     if (this.image && !this.image.scene) {
       this.image = null;
       this.shadow = null;
     }
     const wasParked = this.pose?.parked ?? false;
-    this.pose = area !== "other" && isHere ? truckPoseAt(TRUCK_ROUTES[area], hour, BUS_ARRIVES_HOUR, BUS_LEAVES_HOUR) : null;
+    this.late = area === this.area && this.pose ? truckLate(this.late, hour - this.lastHour, truckHeldUp(this.pose, onFoot)) : 0;
+    this.lastHour = hour;
+    const due = hour - this.late;
+    // Held up on its way out, it finishes the drive after its time.
+    this.pose = area !== "other" && (isHere || this.late > 0) ? truckPoseAt(TRUCK_ROUTES[area], due, BUS_ARRIVES_HOUR, BUS_LEAVES_HOUR) : null;
     if (area !== "other") this.area = area;
     if (!this.pose) {
       this.image?.setVisible(false);
@@ -65,6 +72,13 @@ export class SupplyBusRig {
       .setDisplaySize(foot.halfW * 2, 8)
       .setVisible(true);
     return parked !== wasParked;
+  }
+
+  /** The truck as something to walk round while it drives. Parked, the ground under it is closed instead. */
+  bodies(): Body[] {
+    if (!this.pose || this.pose.parked) return [];
+    const { halfW, up, down } = truckFootprint(this.pose.facing);
+    return [{ ...this.pose.at, rx: halfW + 8, ry: Math.max(up, down) + 6 }];
   }
 
   /** Fades the truck while the farmer or an animal stands behind it, the way a building does. */

@@ -2,6 +2,7 @@ import Phaser from "phaser";
 import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { preparePaths, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { offTheRoad } from "@/lib/stackacres-td/town-car";
 import { inView, type CityView } from "./city-view";
 import type { Fisher } from "./angler-rig";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
@@ -164,7 +165,7 @@ export class NpcWalkers {
     const before = this.grids.get(area);
     this.grids.set(area, grid);
     if (before && sameBlocked(before.blocked, grid.blocked)) return;
-    if (area === "city") this.cityPaths = preparePaths(grid);
+    if (area === "city") this.cityPaths = preparePaths(offTheRoad(grid));
     this.ground += 1;
   }
 
@@ -289,6 +290,7 @@ export class NpcWalkers {
     say: (name: string, what: Says) => void,
     speak: (name: string, partner: string, text: string, ms: number) => void,
     cityView?: CityView,
+    underfoot: readonly Point[] = [],
   ): void {
     const dt = Math.min(delta, 100);
     this.planned = 0;
@@ -372,6 +374,7 @@ export class NpcWalkers {
         farmer,
         talking: this.talk?.name === name || waitingFor === name,
         others,
+        underfoot,
         open: (p) => this.open(area, p),
       });
       if (look.area !== area) {

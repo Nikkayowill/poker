@@ -3,6 +3,7 @@
 import { hashString, mulberry32 } from "@/lib/seeded-random";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
+import { gapBetween } from "./elbow-room";
 import { findPath, tileKey, type Grid, type Point } from "./movement";
 
 export type Dir = "down" | "up" | "left" | "right";
@@ -370,7 +371,6 @@ export function areaMapOf(spec: AreaSpecForRoutines): AreaMap {
   return { grid: { width: spec.width, height: spec.height, tile: spec.tile, blocked }, exits: spec.exits };
 }
 
-const ELBOW_ROOM = 14;
 const SIDESTEP = 16;
 const SIDESTEPS = 5;
 
@@ -440,7 +440,7 @@ export function ownStations(routines: Record<string, Routine>, stations: Record<
       const grid = areas[station?.area]?.grid;
       if (!station || !grid) continue;
       const others = taken.filter((t) => t.who !== who && t.area === station.area && t.hours.some((a) => hours.some((b) => a.from < b.to && b.from < a.to)));
-      const free = (p: Point) => others.every((t) => Math.hypot(t.x - p.x, t.y - p.y) >= ELBOW_ROOM);
+      const free = (p: Point) => others.every((t) => gapBetween(t, p) >= 1);
       const spots = station.spots.map((spot) => {
         if (spot.indoors) return spot;
         let at = spot;

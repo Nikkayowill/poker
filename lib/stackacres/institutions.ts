@@ -36,12 +36,14 @@ export function supplyInstitutionOf(item: MachineItemId): SupplyInstitution {
   return SHELTER_GOODS.has(item) ? "shelter" : "grocery";
 }
 
-interface FilledSupply {
+export interface FilledSupply {
   readonly item: MachineItemId;
   readonly quantity: number;
 }
 
-export type CommunitySupply = Readonly<Record<SupplyInstitution, number>>;
+export type CommunitySupply = Readonly<Record<SupplyInstitution, number>> & {
+  readonly lastDelivery?: FilledSupply;
+};
 
 export function communitySupplyFrom(filled: readonly FilledSupply[]): CommunitySupply {
   const totals = { shelter: 0, grocery: 0 };

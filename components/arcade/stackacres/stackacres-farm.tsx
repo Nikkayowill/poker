@@ -963,7 +963,11 @@ function StackAcresFarmScreen({
     }
     const nextCommunity = data.community;
     if (nextCommunity) {
-      setCommunity((now) => (now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery ? now : nextCommunity));
+      setCommunity((now) => (
+        now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery &&
+        now.lastDelivery?.item === nextCommunity.lastDelivery?.item &&
+        now.lastDelivery?.quantity === nextCommunity.lastDelivery?.quantity ? now : nextCommunity
+      ));
     }
     const nextRainyDays = data.rainyDays;
     if (Array.isArray(nextRainyDays)) setRainyDays((days) => (days.join(",") === nextRainyDays.join(",") ? days : nextRainyDays));
@@ -3091,6 +3095,7 @@ function StackAcresFarmScreen({
       {showContracts && (
         <TownContractsModal
           inventory={processing.inventory}
+          revival={revival}
           contract={processing.contract}
           community={community}
           influence={influence}

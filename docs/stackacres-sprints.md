@@ -12,7 +12,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Player-built Homestead · `feature/farm-clearing`
 
-Requested layout change. Start with a porch clearing, chop and salvage the old yard, then open **Bag → Build & arrange**. The Homestead is now a 96×72 owned canvas with more than 5,000 open/hoeable tiles and irregular woodland debris around the edges, so the player gets a large blank design space rather than a pre-filled layout. New pieces cost Wood and Gold. Carrying, moving and storing owned pieces are free. Apply `20261229021500_stackacres_yard_pieces.sql` before deploying.
+The 112×84 Homestead starts at a small porch clearing. Clear trees, brush and rubble for materials, then open **Bag → Build & arrange**. New pieces cost Wood and Gold. Carrying, moving and storing owned pieces are free. The generator uses seeded Reldens layers at export time. See `art/stackacres-td/limezu/homestead.py` for the recipe.
+
+The layout test checks day-one access across the creek, the saved Crop Fields deal and over 7,000 cultivable tiles outside paid acres. Five different pieces fit independently on 20 test sites after clearing, giving 1,860,480 layouts. These sites impose no in-game restrictions.
+
+Apply `20261229021500_stackacres_yard_pieces.sql` and `20261229025837_stackacres_woodland_greenhouse.sql` before deploying. The second migration lets greenhouse coordinates use the expanded map.
 
 ## Where it stands, 28 December
 

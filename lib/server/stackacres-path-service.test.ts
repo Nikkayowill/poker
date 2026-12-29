@@ -31,8 +31,9 @@ function squares(): { grass: { tx: number; ty: number }; road: { tx: number; ty:
   let road: { tx: number; ty: number } | null = null;
   for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty += 1) {
     for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH - 2; tx += 1) {
-      const yard = (x: number) => isHoeableMapTile(x, ty) && !isWildMapTile(x, ty);
-      if (!grass && yard(tx) && yard(tx + 1) && yard(tx + 2)) grass = { tx, ty };
+      const yard = (x: number, y = ty) =>
+        isHoeableMapTile(x, y) && !isWildMapTile(x, y) && !cropFieldObstacleOnMapTile(x, y);
+      if (!grass && yard(tx) && yard(tx + 1) && yard(tx + 2) && yard(tx, ty + 1)) grass = { tx, ty };
       if (!road && ty > 40 && !isHoeableMapTile(tx, ty)) road = { tx, ty };
     }
   }

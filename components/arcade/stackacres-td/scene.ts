@@ -250,7 +250,7 @@ import { depthStrips, hitsCityFacade, type DepthStrip } from "@/lib/stackacres-t
 import { SeeThrough } from "./see-through";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
-import { LAND_ART_SCALE, landArt, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
+import { LAND_ART_SCALE, landArt, treeForSite, type LandObstaclePlacement, type Timber } from "@/lib/stackacres-td/land-obstacles";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
@@ -466,6 +466,7 @@ interface AreaSpec {
   ground?: string;
   spawn: Point;
   props: PropSpec[];
+  timber?: Timber<PropSpec>;
   npcs: { name: string; x: number; y: number }[];
   blocked: [number, number][];
   zones: { tag: string; x: number; y: number; w: number; h: number }[];
@@ -1811,6 +1812,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private landTemplate(placement: LandObstaclePlacement): PropSpec | null {
+    if (this.area.timber) return treeForSite(this.area.timber, placement);
     const candidates = this.area.props.filter((spec) => spec.tag === undefined && spec.sway !== undefined && spec.h >= 30);
     if (candidates.length === 0) return null;
     let hash = 0;
@@ -1834,7 +1836,11 @@ export class TopdownScene extends Phaser.Scene {
     for (const { spec, image, canopy, treeShade, extras, stump } of this.propImages) {
       const [kind, detail] = (spec.tag ?? "").split(":") as [string, ZoneId | undefined];
       const isSpent = spec.tag !== undefined && gatherKindOfTag(spec.tag) !== null && this.spent.has(spec.tag);
-      const down = kind === "land" && detail !== undefined && (this.landDown.has(detail) || this.bedOverObstacle(detail));
+      const down = kind === "land" && detail !== undefined && (this.landDown.has(detail) ||
+        (this.areaName === "homestead" && spec.blocks.some(([x, y]) => {
+          const { tx, ty } = mapToSoilTile(x, y);
+          return this.hasBed(tx, ty);
+        })));
       const held = spec.tag !== undefined && this.holding.has(spec.tag);
       const covered = spec.tag?.startsWith("tree:far-") && spec.blocks.some(([x,y]) => cultivated.has(tileKey(x,y)));
       const staged = spec.revival ? revivalGateShows(spec.revival, this.revival) : true;
@@ -1924,14 +1930,6 @@ export class TopdownScene extends Phaser.Scene {
   private soilWorldAt(map: { x: number; y: number }): WorldPoint | null {
     const area = this.bedArea();
     return area ? mapToSoilWorld(map, area) : null;
-  }
-
-  private bedOverObstacle(id: string): boolean {
-    const byId = (candidate: LandObstaclePlacement) => candidate.id === id;
-    const placement = yardObstaclePlacements.find(byId) ?? cropFieldObstaclePlacements().find(byId);
-    if (!placement) return false;
-    const { tx, ty } = mapToSoilTile(placement.tx, placement.ty);
-    return this.hasBed(tx, ty);
   }
 
   private hasBed(tx: number, ty: number): boolean {

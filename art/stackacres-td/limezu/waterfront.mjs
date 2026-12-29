@@ -409,6 +409,19 @@ await exportArea("homestead", (area, place, lamp) => {
   lamp(384, 172);
   place("lake-landing", true);
 
+  // Shallow banks only. Keep the plank crossing and the casting lane clear.
+  const pond = new Set(area.ambient.pond.map(([x, y]) => x + "," + y));
+  for (const [name, left, top, w, h] of [["spring", 44, 39, 16, 10], ["brook", 70, 6, 42, 78]]) {
+    start(left * 16, top * 16, w * 16, h * 16);
+    for (const [x, y] of area.ambient.pond) {
+      if (x < left || x >= left + w || y < top || y >= top + h || (y >= 31 && y <= 35)) continue;
+      const bank = !pond.has((x - 1) + "," + y) || !pond.has((x + 1) + "," + y);
+      if (bank && !rand(3)) reeds(x * 16 + 8, y * 16 + 8);
+      else if (!bank && !rand(12)) lilies(x * 16 + 8, y * 16 + 7);
+    }
+    place(name, true);
+  }
+
 });
 
 await exportArea("city", (area, place, lamp) => {

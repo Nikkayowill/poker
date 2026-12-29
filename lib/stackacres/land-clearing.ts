@@ -4,6 +4,7 @@
  */
 
 import { AXE_DAMAGE, type AxeLevel } from "./axe";
+import { HOMESTEAD_WOODLAND } from "./homestead-woodland";
 import type { TreeThickness } from "./tree-nodes";
 import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "./wood";
 import type { MachineRawItem } from "./machine-items";
@@ -88,21 +89,16 @@ export const YARD_DEBRIS = [
   ...debris("scrub", [[6, 13], [7, 12], [28, 16], [29, 17], [32, 18], [33, 16], [34, 19], [36, 20], [39, 17], [42, 18], [45, 19], [46, 17], [48, 19], [35, 26], [37, 25], [22, 26], [24, 27], [27, 29], [28, 28], [29, 30], [7, 29], [9, 30], [10, 32], [6, 32], [14, 34], [16, 33], [51, 5], [39, 6], [29, 11], [35, 8], [57, 20], [59, 26]]),
 ];
 
-/** The eastern and southern extension is a large owned design canvas. It starts wooded so the
- * first few days have a satisfying clear-and-build rhythm, while every tree has a stable save id. */
-const EXPANSION_DEBRIS: { id: string; kind: LandObstacleKind; tx: number; ty: number }[] = [];
-for (let ty = 7; ty < 70; ty += 4) {
-  for (let tx = 7; tx < 94; tx += 5) {
-    if (tx < 64 && ty < 53) continue;
-    const hash = (tx * 37 + ty * 61 + tx * ty * 11) % 100;
-    if (hash >= 58) continue;
-    const index = EXPANSION_DEBRIS.length;
-    const kind: LandObstacleKind = index % 11 === 0 ? "boulder" : index % 5 === 0 ? "scrub" : "tree";
-    EXPANSION_DEBRIS.push({ id: `yard-expansion-${kind}-${tx}-${ty}`, kind, tx, ty });
+// Coordinate ids let individual clearings persist regardless of generation order.
+const yardKeys = new Set(YARD_DEBRIS.map(({ tx, ty }) => `${tx},${ty}`));
+HOMESTEAD_WOODLAND.forEach((row, ty) => {
+  for (let tx = 0; tx < row.length; tx++) {
+    const symbol = row[tx];
+    if (symbol === "." || yardKeys.has(`${tx},${ty}`)) continue;
+    const kind = symbol === "T" ? "tree" : symbol === "s" ? "scrub" : "boulder";
+    YARD_DEBRIS.push({ id: `yard-expansion-${kind}-${tx}-${ty}`, kind, tx, ty });
   }
-}
-
-YARD_DEBRIS.push(...EXPANSION_DEBRIS);
+});
 
 export const WILD_LAND_OBSTACLES: readonly LandObstacle[] = dealObstacles("cropfields");
 

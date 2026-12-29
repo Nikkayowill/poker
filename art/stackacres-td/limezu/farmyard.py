@@ -17,7 +17,9 @@ src = root / areas / "homestead"
 dest = out / areas / "homestead"
 dest.mkdir(parents=True, exist_ok=True)
 area = json.loads((src / "area.json").read_text())
-ground = Image.open(src / "ground-0.png").convert("RGBA").resize((1024, 832), Image.NEAREST)
+width, height = area["width"] * area["tile"], area["height"] * area["tile"]
+ground = Image.open(src / "ground-0.png").convert("RGBA").resize((width, height), Image.NEAREST)
+density = width * height / (1024 * 832)
 sheet = Image.open(src / "props.png").convert("RGBA")
 frames = json.loads((src / "props.json").read_text())["frames"]
 city = root / areas / "city"
@@ -46,8 +48,8 @@ def texture():
         (dirt, ["#b39862", "#b89b63", "#a98a57"], 520),
         (lake, ["#42a9b5", "#40a6b4"], 190),
     ]:
-        for _ in range(count):
-            cx, cy = rng.randrange(1024), rng.randrange(832)
+        for _ in range(round(count*density)):
+            cx, cy = rng.randrange(width), rng.randrange(height)
             if px[cx, cy] != color:
                 continue
             tint = tuple(bytes.fromhex(rng.choice(palette)[1:])) + (255,)
@@ -57,11 +59,11 @@ def texture():
                 for dy in range(-h, h):
                     span = round(w * math.sqrt(1 - (dy/h)**2)) + rng.randrange(3)
                     for dx in range(-span, span):
-                        if 0 <= x+dx < 1024 and 0 <= y+dy < 832 and px[x+dx, y+dy] == color:
+                        if 0 <= x+dx < width and 0 <= y+dy < height and px[x+dx, y+dy] == color:
                             px[x+dx, y+dy] = tint
     draw = ImageDraw.Draw(ground)
-    for _ in range(10000):
-        x, y = rng.randrange(1020), rng.randrange(830)
+    for _ in range(round(10000*density)):
+        x, y = rng.randrange(width-4), rng.randrange(height-2)
         r, g, b, _ = px[x, y]
         if 68 <= r <= 83 and g >= 150:
             draw.line((x, y, x+2, y), rng.choice(["#63ad58", "#39884e"]))
@@ -125,4 +127,4 @@ shadows()
 planting()
 dress_pier()
 
-ground.resize((2048,1664), Image.NEAREST).save(dest/"ground-0.png", optimize=True)
+ground.resize((2*width, 2*height), Image.NEAREST).save(dest/"ground-0.png", optimize=True)

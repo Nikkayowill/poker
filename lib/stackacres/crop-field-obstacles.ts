@@ -3,7 +3,6 @@
 import { dealLandObstacles, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
 import { tileKey } from "@/lib/stackacres-td/movement";
 import { isHoeableMapTile, isWildMapTile, soilToMapTile } from "./hoeable";
-import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "./homestead-ground";
 import { CROP_FIELD_DEAL_ROWS } from "./crop-field-deal";
 import { KITCHEN_GARDEN_WEEDS, WILD_LAND_OBSTACLES, YARD_DEBRIS } from "./land-clearing";
 import { farFieldObstacleOnMapTile } from "./far-field-obstacles";
@@ -54,9 +53,10 @@ export const yardObstaclePlacements: readonly LandObstaclePlacement[] = [
   ...YARD_DEBRIS.map(({ id, kind, tx, ty }) => ({ id, kind, tx, ty, x: (tx + 0.5) * MAP_TILE, y: (ty + 1) * MAP_TILE })),
 ];
 
+const yardByTile = new Map(yardObstaclePlacements.map(p => [tileKey(p.tx, p.ty), p]));
+
 export function cropFieldObstacleOnMapTile(mx: number, my: number): LandObstaclePlacement | null {
-  const atTile = (p: LandObstaclePlacement) => p.tx === mx && p.ty === my;
-  return yardObstaclePlacements.find(atTile) ?? cropFieldObstaclePlacements().find(atTile) ?? null;
+  return yardByTile.get(tileKey(mx, my)) ?? cropFieldObstaclePlacements().find(p => p.tx === mx && p.ty === my) ?? null;
 }
 
 export function cropFieldObstacleKeys(cleared: ReadonlySet<string>): Set<string> {

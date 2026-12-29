@@ -1,4 +1,8 @@
-import { cropFieldObstacleKeys, yardObstaclePlacements } from "../stackacres/crop-field-obstacles";
+import { cropFieldObstacleKeys, cropFieldObstaclePlacements, yardObstaclePlacements } from "../stackacres/crop-field-obstacles";
+import { placementProblemForArea, type PlacedEmpireBuilding } from "../stackacres/empire-buildings";
+import { offLimitsGround } from "../stackacres/building-ground";
+import { isWildMapTile } from "../stackacres/hoeable";
+import sharp from "sharp";
 import { isHomesteadGrass } from "../stackacres/homestead-grass";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
@@ -64,15 +68,49 @@ it("starts with a house and two small counters and keeps every exit reachable be
   }
 });
 
-it("leaves a large owned canvas for player-designed farms", () => {
-  expect(yard.width).toBeGreaterThanOrEqual(96);
-  expect(yard.height).toBeGreaterThanOrEqual(72);
+it("exports a full 2x terrain sheet and over 7,000 cultivable tiles outside paid acres", async () => {
+  const ground = await sharp("public/stackacres-td/areas/homestead/ground-0.png").metadata();
+  expect([ground.width, ground.height]).toEqual([yard.width * yard.tile * 2, yard.height * yard.tile * 2]);
+  let owned = 0;
+  for (let y = 0; y < yard.height; y++) for (let x = 0; x < yard.width; x++) {
+    if (isHomesteadGrass(x, y) && !isWildMapTile(x, y)) owned++;
+  }
+  expect(owned).toBeGreaterThan(7000);
+});
 
-  const openTiles = Array.from({ length: yard.height }, (_, y) =>
-    Array.from({ length: yard.width }, (_, x) => !blocked.has(tileKey(x, y))).filter(Boolean).length,
-  ).reduce((total, row) => total + row, 0);
+it("lets a fresh farmer approach every tree, rock and branch, including the far bank", () => {
+  const debris = [...yardObstaclePlacements, ...cropFieldObstaclePlacements()];
+  const closed = new Set([...blocked, ...cropFieldObstacleKeys(new Set())]);
+  const start: Tile = [Math.floor(yard.spawn.x / yard.tile), Math.floor(yard.spawn.y / yard.tile)];
+  const queue = [start];
+  const seen = new Set([tileKey(...start)]);
+  const neighbors = (x: number, y: number): Tile[] => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+  for (const [x, y] of queue) {
+    for (const [a, b] of neighbors(x, y)) {
+      const key = tileKey(a, b);
+      if (a < 0 || b < 0 || a >= yard.width || b >= yard.height || closed.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      queue.push([a, b]);
+    }
+  }
+  expect(closed.size).toBe(blocked.size + debris.length);
+  expect(debris.filter(p => !neighbors(p.tx, p.ty).some(t => seen.has(tileKey(...t))))).toEqual([]);
+  expect(seen.size + closed.size).toBe(yard.width * yard.height);
+  expect(debris.filter(p => p.kind === "tree").length).toBeGreaterThan(300);
+});
 
-  // Woodland is cleared over time, but the starting map must already have room
-  // for genuinely different farm plans instead of a pre-filled museum layout.
-  expect(openTiles).toBeGreaterThan(4_500);
+it("supports over a million arrangements of five different pieces after clearing", () => {
+  // These are test coordinates only. Verify every piece with all other sites
+  // occupied by the largest footprint. Removing any of them only opens routes.
+  const sites: PlacedEmpireBuilding[] = [5, 19, 36, 48, 57].flatMap(ty =>
+    [64, 72, 80, 88].map(tx => ({ id: tileKey(tx, ty), area: "homestead", kind: "barn", tx, ty })),
+  );
+  const kinds = ["barn", "coop", "stall", "tractor", "woodshed"] as const;
+  const unowned = offLimitsGround("homestead", new Set());
+  for (const { tx, ty, id } of sites) {
+    for (const kind of kinds) {
+      expect(placementProblemForArea("homestead", kind, tx, ty, sites, id, [], new Set(), unowned), `${kind} at ${id}`).toBeNull();
+    }
+  }
+  expect(kinds.reduce((count, _, i) => count * (sites.length - i), 1)).toBeGreaterThan(1_000_000);
 });

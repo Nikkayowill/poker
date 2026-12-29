@@ -32,6 +32,17 @@ export interface LandObstaclePlacement {
   readonly y: number;
 }
 
+export type Timber<T> = Record<"upland" | "bank" | "meadow", readonly T[]>;
+
+export function treeForSite<T>(timber: Timber<T>, { tx, ty, id }: LandObstaclePlacement): T {
+  const pool = tx >= 92 || (tx > 72 && ty > 66) || Math.hypot(tx - 52, ty - 44) < 9
+    ? timber.bank
+    : ty < 14 || tx < 7 || ty >= 76 ? timber.upland : timber.meadow;
+  let hash = 0;
+  for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  return pool[hash % pool.length];
+}
+
 const SPACINGS = [2, 1, 0] as const;
 
 const EDGE_MARGIN = 1;

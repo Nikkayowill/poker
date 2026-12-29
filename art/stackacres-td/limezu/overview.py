@@ -69,6 +69,10 @@ def render(area):
     return {"w": spec["width"], "h": spec["height"], "labels": labels, "gates": gates}
 
 
-overview = {"px": PX, "areas": {a: render(a) for a in OUTDOOR}}
+if len(sys.argv) > 2:
+    overview = json.load(open(f"{OUT}/overview.json"))
+    for name in sys.argv[2:]:
+        overview["areas"][name] = render(name)
+else:
+    overview = {"px": PX, "areas": {a: render(a) for a in OUTDOOR}}
 json.dump(overview, open(f"{OUT}/overview.json", "w"), separators=(",", ":"))
-print({a: (v["w"], v["h"], len(v["labels"])) for a, v in overview["areas"].items()})

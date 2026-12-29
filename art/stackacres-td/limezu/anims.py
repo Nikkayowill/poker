@@ -133,7 +133,8 @@ class Area:
         def cut(name):
             r = atlas[name]["frame"]; return sheet.crop((r["x"], r["y"], r["x"] + r["w"], r["y"] + r["h"]))
         pics = {}
-        for p in self.area["props"]:
+        timber = [p for zone in self.area.get("timber", {}).values() for p in zone]
+        for p in self.area["props"] + timber:
             if p.get("atlas") or p["frame"] in pics: continue
             whole = cut(p["frame"])
             if p.get("sway"):                                   # trunk and crown are drawn apart: put them back together

@@ -31,3 +31,5 @@ Shared integration files for the cooking agent: `restaurant-shift.ts`, `restaura
 - TypeScript and focused ESLint checks pass.
 - The full paid bakery browser flow passes at phone landscape size; final phone and desktop checks also assert that recipe controls fit on screen and save screenshots.
 - Production build remains unverified: Turbopack's instrumentation loader cannot bind a local port in this environment. The supported webpack fallback fails processing unchanged `app/icon.svg` with `unsupported file type`. Neither failure concerns a changed bakery source file; both need build-environment follow-up before release.
+
+Recipe bench screenshots: [phone landscape](screenshots/stackacres-kitchen/recipe-bench-812.png) · [desktop](screenshots/stackacres-kitchen/recipe-bench-1280.png).

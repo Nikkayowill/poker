@@ -173,6 +173,18 @@ Test a real supply order. Where the existing order identifies a recipient, give 
 
 **Review.** On a later visit, can the player recall what they supplied and why it mattered? If players only remember the money, test a visible consequence before planning more dialogue or friend visits.
 
+**What changed.** On `93f6e17a`, [the board showed the Gold twice](screenshots/stackacres-town-delivery/before.png) and the goods disappeared from view. Orders identify the Market or Town Shelter through the supplied item. The receipt now names the goods, quantity and destination and shows how close that institution is to its next supply goal. The last delivery comes from the existing fulfilled orders. It stays in the Progress tab even with another order open. Neither a pass nor a failed delivery replaces it.
+
+**Developer check, 28 December.** Used local Chromium with in-memory saves. Prepared fish inventory through the test admin route and grew and milled wheat for a fixture order. Delivered through the board.
+
+| Check | Result |
+|---|---|
+| Fresh farm · 1280 × 720 | The first order took [four Bluegill to the Market](screenshots/stackacres-town-delivery/desktop.png), paid 15 Gold and 10 Influence and showed 4 of 20 supplies. Reopening showed the same count without another payment. |
+| Touch emulation · 812 × 375 | [Two Flour](screenshots/stackacres-town-delivery/flour.png) brought the Market to 6 of 20. After reopening, the [journal](screenshots/stackacres-town-delivery/journal.png) and [board](screenshots/stackacres-town-delivery/small.png) recalled the same delivery. |
+| Touch emulation · 568 × 320 | The sheet originally kept its scroll position after delivery and hid the result. On retest, eight Trout took the total from 18 to 26. The [receipt and discount](screenshots/stackacres-town-delivery/goal.png) were both visible. Market repairs remained at stage zero. |
+
+**Player review still open.** On a physical phone, ask a returning player what they sent, where it went and what still needs doing. Record their answer before opening the board or journal.
+
 ### 8. Preference review — choose the next investment
 
 Run the [comparison session](stackacres-choice-test.md#whole-game-comparison). Separate farming players from cooking and shop players. If the bakery wins a short session but the farm loses the free-choice test, inspect the route between the two. If players choose another game, record what they went there to do. Use that reason to revise a specific sprint. Publish the counts, counterexamples and unfinished checks with the decision.

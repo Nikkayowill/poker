@@ -461,13 +461,8 @@ export function useFarmActions({
             nonce: Date.now(),
           });
         }
-        if (body.action === "fulfill-contract" && data.contractReward) {
-          goldSound();
-          setLastCollect({
-            text: `Order filled · +${data.contractReward.gold.toLocaleString()} Gold`,
-            nonce: Date.now(),
-          });
-        }
+        // The board shows the item, destination and reward together. A second toast covers it on phones.
+        if (body.action === "fulfill-contract" && data.contractReward) goldSound();
         if ((body.action === "feed" || body.action === "feed-pen") && data.fed) {
           toast(data.fed.toast);
         }

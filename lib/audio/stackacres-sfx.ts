@@ -144,6 +144,14 @@ export function bowShotSound() {
   playFarmSample("whoosh", 0.9, 0.04);
 }
 
+export function whistleSound() {
+  const whistle = startFarmTone(0.042, 1_150);
+  if (!whistle) return;
+  window.setTimeout(() => whistle.pitch(1_650), 55);
+  window.setTimeout(() => whistle.pitch(1_480), 155);
+  window.setTimeout(() => whistle.stop(), 215);
+}
+
 /** What he hears on the stalk: one blowing as its head comes up, the brush as they run. */
 export function stalkSound(sound: "looked" | "fled" | "charge") {
   if (sound === "fled") playFarmSample("leaf-rustle", 1);

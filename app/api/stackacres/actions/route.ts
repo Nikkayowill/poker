@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DIRECTIONS } from "@/lib/stackacres/hunt-wind";
 import { MAX_ARROWS } from "@/lib/stackacres/hunt-shot";
 import { SETTLE_MAX } from "@/lib/stackacres/herd-settle";
 import { CITY_HOMES } from "@/lib/stackacres/housing";
@@ -242,9 +243,15 @@ const bodySchema = z.discriminatedUnion("action", [
     stalk: z.number().int().min(0).max(100),
     young: z.boolean().optional(),
     antlers: z.boolean().optional(),
+    approach: z.object({
+      bearing: z.number().int().min(0).lt(DIRECTIONS),
+      facing: z.union([z.literal(-1), z.literal(1)]),
+      opening: z.enum(["walk", "look", "graze"]),
+    }).optional(),
     arrows: z
       .array(
         z.object({
+          callMs: z.number().int().min(0).max(60_000).optional(),
           pressMs: z.number().int().min(0).max(60_000),
           releaseMs: z.number().int().min(0).max(60_000),
           x: z.number().min(-1_000).max(1_000),
@@ -511,7 +518,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "buy-hunting-weapon":
       return buyStackAcresHuntingWeapon(token, { weapon: action.weapon }, now);
     case "take-shot":
-      return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, young: action.young, antlers: action.antlers, arrows: action.arrows }, now);
+      return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, young: action.young, antlers: action.antlers, approach: action.approach, arrows: action.arrows }, now);
     case "abandon-hunt":
       return abandonStackAcresHunt(token, action.attemptId, now);
     case "chop-tree":

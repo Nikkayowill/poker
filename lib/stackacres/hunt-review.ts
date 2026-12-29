@@ -48,14 +48,15 @@ export function reviewArrow({ params, arrows }: HuntReview, index: number) {
   const beats = quarryBeats(params);
   const flight = flightMsFor(params);
   const startled = index === 0 ? null : arrows[0].releaseMs + flight;
-  const impact = resolveArrow(params, beats, arrow, startled);
+  const callMs = arrows[0].callMs;
+  const impact = resolveArrow(params, beats, arrow, startled, callMs);
   const sway = swayAt(params, arrow.releaseMs, arrow.releaseMs - arrow.pressMs);
   const aim = { x: arrow.x + sway.x, y: arrow.y + sway.y };
   const kind = spriteOf(params);
   const at = (offset: number) => {
     const ms = arrow.releaseMs + offset;
-    const animal = quarryAt(params, beats, ms, startled);
-    const frame = animal.act === "startle" || (animal.act === "gone" && startled !== null)
+    const animal = quarryAt(params, beats, ms, startled, callMs);
+    const frame = animal.act === "startle" || (animal.act === "gone" && (startled !== null || callMs !== undefined))
       ? `flee${Math.floor(ms / 150) % 2}` : frameFor(animal, ms);
     return { ...animal, frame };
   };
@@ -66,7 +67,8 @@ export function reviewArrow({ params, arrows }: HuntReview, index: number) {
   const dy = mark.y - impact.y;
   const missed = impact.zone === "miss" || impact.zone === "bad";
   let tip = "";
-  if (impact.miss === "late") tip = "It was already leaving when the shot arrived.";
+  if (impact.miss === "late" && index === 0 && callMs !== undefined) tip = "It bolted after the whistle. Line up before you call.";
+  else if (impact.miss === "late") tip = "It was already leaving when the shot arrived.";
   else if (params.young) tip = "Let the young one pass. Look for an adult.";
   else if (missed) {
     const horizontal = Math.abs(dx / mark.rx) > Math.abs(dy / mark.ry);
@@ -80,6 +82,7 @@ export function reviewArrow({ params, arrows }: HuntReview, index: number) {
       tip = "The shot dropped. Use a lower range mark.";
     else tip = `Hold a little ${horizontal ? (dx > 0 ? "further right" : "further left") : dy > 0 ? "higher" : "lower"} for the chest.`;
   }
-  const start = -Math.min(900, arrow.releaseMs - (startled ?? 0));
-  return { aim, impact, kind, flight, mark, start, tip, from, to, at: (ms: number) => at(clamp(ms, start, flight)) };
+  const whistle = arrow.callMs === undefined ? null : arrow.callMs - arrow.releaseMs;
+  const start = -Math.min(Math.max(900, -(whistle ?? 0)), arrow.releaseMs - (startled ?? 0));
+  return { whistle, aim, impact, kind, flight, mark, start, tip, from, to, at: (ms: number) => at(clamp(ms, start, flight)) };
 }

@@ -4368,24 +4368,26 @@ describe("hunting", () => {
 
   /** A started hunt on a deer, the arrow a steady hand would loose, and when it would be reported. */
   /** A deer's trail, and a shot that would go into `part` of it: its heart unless told otherwise. */
-  async function deerInSight(token: string, young = false, part = "heart") {
+  async function deerInSight(token: string, young = false, part = "heart", called = false) {
     woodsRoll("deer");
     const started = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, T0);
     randomSpy?.mockRestore();
     const info = started.huntStarted!;
     const stalk = 80;
-    const params = { ...info, stalk, young };
+    const approach = called ? { bearing: 3, opening: "walk", facing: -1 } as const : undefined;
+    const callMs = called ? 1_200 : undefined;
+    const params = { ...info, stalk, young, approach };
     const releaseMs = 3_000;
     const pressMs = releaseMs - SETTLE_MS - 200;
-    const at = quarryAt(params, quarryBeats(params), releaseMs + flightMsFor(params), null);
+    const at = quarryAt(params, quarryBeats(params), releaseMs + flightMsFor(params), null, callMs);
     const mark = heartFor(params);
     const sway = swayAt(params, releaseMs, releaseMs - pressMs);
-    const heart = { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params, releaseMs) - sway.x, y: mark.y + dropAt(params.weapon, rangeFor(params)) - sway.y };
+    const heart = { callMs, pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params, releaseMs) - sway.x, y: mark.y + dropAt(params.weapon, rangeFor(params)) - sway.y };
     // Swept back from the heart until it goes where it was asked to.
     const arrow = [...Array(41).keys()]
       .flatMap((up) => [...Array(61).keys()].map((back) => ({ ...heart, x: heart.x - at.facing * back, y: heart.y + up - 20 })))
       .find((shot) => part === "heart" || resolveArrow(params, quarryBeats(params), shot, null).part === part)!;
-    return { shot: { attemptId: info.attemptId, stalk, young, arrows: [part === "heart" ? heart : arrow] }, arrow: part === "heart" ? heart : arrow, later: new Date(T0.getTime() + releaseMs + 5_000) };
+    return { shot: { attemptId: info.attemptId, stalk, young, approach, arrows: [part === "heart" ? heart : arrow] }, arrow: part === "heart" ? heart : arrow, later: new Date(T0.getTime() + releaseMs + 5_000) };
   }
 
   /** A funded player who already owns the bow. */
@@ -4487,6 +4489,18 @@ describe("hunting", () => {
     woodsRoll("deer");
     const started = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, T0);
     expect(isBigGame(started.huntStarted!.species)).toBe(false);
+  });
+
+  it("checks a whistle before spending the tag and replays the hunter’s approach", async () => {
+    const { token, id } = await hunter();
+    await buyStackAcresHuntingTag(token, T0);
+    const { shot, arrow, later } = await deerInSight(token, false, "heart", true);
+    const invalid = { ...shot, arrows: [{ ...arrow, callMs: arrow.releaseMs + 1 }] };
+    await expect(takeStackAcresShot(token, invalid, later)).rejects.toMatchObject({ status: 400 });
+    expect((await readStackAcresInventory(id)).hunting_tag).toBe(1);
+    const result = await takeStackAcresShot(token, shot, later);
+    expect(result.shot).toMatchObject({ zone: "prime", harvest: { item: "prime_venison" } });
+    expect((await readStackAcresInventory(id)).hunting_tag ?? 0).toBe(0);
   });
 
   it("lands a clean deer shot: game meat, a pelt, Hunting XP, and the tag used once", async () => {

@@ -11,7 +11,9 @@ function clearing(practice = false, weapon: HuntAimOptions["weapon"] = "bow") {
     hour: 9, raining: false, dpr: 1, reducedMotion: false, practice,
   };
   const onResult = vi.fn();
-  const scene = new HuntAimScene(options, { onResult });
+  const onCall = vi.fn();
+  const onBack = vi.fn();
+  const scene = new HuntAimScene(options, { onResult, onCall, onBack });
   Object.assign(scene, { drawAll: vi.fn(), throwUp: vi.fn(), aim: { x: 0, y: 180 } });
   const tick = (frames: number) => {
     for (let i = 0; i < frames; i++) scene.update(0, 100);
@@ -19,7 +21,7 @@ function clearing(practice = false, weapon: HuntAimOptions["weapon"] = "bow") {
   tick(5);
   scene.hold();
   tick(7);
-  return { scene, tick, onResult, options };
+  return { scene, tick, onResult, onCall, onBack, options };
 }
 
 describe("leaving a hunt", () => {
@@ -96,4 +98,49 @@ it("accepts a draw begun right away and still requires the whole draw and reload
   scene.finishOnExit();
   const arrows = [{ x: 0, y: 180, pressMs: 0, releaseMs: 600 }];
   expect(onResult).toHaveBeenCalledWith(arrows, resolveArrows(options, arrows));
+});
+
+describe("the Call button", () => {
+  function withButtons(weapon: HuntAimOptions["weapon"]) {
+    const test = clearing(false, weapon);
+    Object.assign(test.scene, {
+      lowerButton: { x: 500, y: 125, r: 24 }, callButton: { x: 66, y: 140, r: 28 },
+      eye: 1, recoil: vi.fn(),
+    });
+    return test;
+  }
+
+  it.each(["bow", "rifle"] as const)("uses one whistle without disturbing the %s", (weapon) => {
+    const { scene, tick, onCall, onResult, options } = withButtons(weapon);
+    for (let i = 0; i < 2; i++) {
+      scene.press(66, 140, false, 8);
+      scene.release(8);
+      tick(2);
+    }
+    expect(onCall).toHaveBeenCalledOnce();
+    expect(scene.finishOnExit()).toBe(false);
+    if (weapon === "bow") scene.release();
+    else scene.hold();
+    tick(15);
+    scene.hold();
+    tick(7);
+    if (weapon === "bow") scene.release();
+    expect(scene.finishOnExit()).toBe(true);
+    const arrows: Arrow[] = onResult.mock.calls[0][0];
+    expect(arrows).toHaveLength(2);
+    expect(arrows[0]).toMatchObject({ callMs: 1_200, releaseMs: 1_600 });
+    expect(arrows[1].callMs).toBeUndefined();
+    expect(onResult).toHaveBeenCalledWith(arrows, resolveArrows(options, arrows));
+  });
+
+  it("lets the animal leave without spending an arrow or restarting the stalk", () => {
+    const { scene, tick, onBack, onResult } = withButtons("bow");
+    scene.press(66, 140, false, 8);
+    scene.letDown(-1);
+    scene.press(500, 125, true, 9, 2);
+    expect(onBack).not.toHaveBeenCalled();
+    tick(32);
+    expect(onResult).toHaveBeenCalledWith([], expect.objectContaining({ zone: "miss" }));
+    expect(scene.finishOnExit()).toBe(false);
+  });
 });

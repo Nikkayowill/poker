@@ -159,7 +159,8 @@ import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/ho
 import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements, landObstaclePlacementById } from "@/lib/stackacres/crop-field-obstacles";
 import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
-import { huntingPace } from "@/lib/stackacres/hunt-band";
+import type { HuntPick } from "@/lib/stackacres/hunt-shot";
+import { approachOf, huntingPace } from "@/lib/stackacres/hunt-band";
 import { HuntGround, type HuntGroundOptions } from "./hunt-ground";
 import { preloadQuarry } from "./quarry-frames";
 import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
@@ -5427,11 +5428,11 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /** The animal a tap at `client` picks, or with no tap (the Use key) the one in front of him, and how the stalk scores. */
-  huntPick(client: { x: number; y: number } | null): { antlers: boolean; young: boolean; stalk: number } | null {
+  huntPick(client: { x: number; y: number } | null): HuntPick | null {
     const { hunt } = this;
     if (!hunt) return null;
     const animal = client ? hunt.hit(this.clientToMap(client), this.pos) : hunt.inSight(this.pos);
-    return animal ? { antlers: animal.antlers, young: animal.young, stalk: hunt.score(animal, this.pos) } : null;
+    return animal ? { antlers: animal.antlers, young: animal.young, stalk: hunt.score(animal, this.pos), approach: approachOf(animal, this.pos) } : null;
   }
 
   /** His share of a full walk: a creep near game, 1 with no hunt on. */

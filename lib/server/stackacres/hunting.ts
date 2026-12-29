@@ -183,7 +183,7 @@ export async function startStackAcresHunt(
  */
 export async function takeStackAcresShot(
   token: string,
-  input: { attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: readonly Arrow[] },
+  input: { attemptId: string; stalk: number; young?: boolean; antlers?: boolean; approach?: ShotParams["approach"]; arrows: readonly Arrow[] },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
@@ -206,6 +206,7 @@ export async function takeStackAcresShot(
     assist: attempt.assist,
     seed: attempt.seed,
     stalk: input.stalk,
+    approach: input.approach,
     // Only the browser knows which of the band he raised on. Claiming a grown one gains nothing a grown one would not.
     young: input.young ?? false,
     antlers: input.antlers ?? false,

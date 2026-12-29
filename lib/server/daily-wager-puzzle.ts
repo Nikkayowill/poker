@@ -218,7 +218,7 @@ export function dailyWagerPuzzle<
 
     const { wager } = stored.round;
     if (wager <= 0) {
-      if (isToday) await creditDailyBonus(profileId, rules.dailyBonusMultiplier(stored.round));
+      if (isToday) await creditDailyBonus(profileId, game, stored.day, rules.dailyBonusMultiplier(stored.round));
       return;
     }
 

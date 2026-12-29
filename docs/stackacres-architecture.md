@@ -183,7 +183,8 @@ These were left alone on purpose.
   them. Dropping all this is one migration, to ship only after the code that stopped reading it is live.
 - Beara (stored as `ivy`) is now an ordinary neighbour who is always on the Homestead.
 - **`homestead_harvests`** is written on every harvest and never read by the game. It is kept as a record.
-- **`move_homestead_soil_tile_group`** is a database function nothing calls since bed moving was removed.
+- The database functions nothing calls any more go in `20261229170000_drop_uncalled_functions.sql`. The tables above
+  stay for now, because the farm's batch read and the payout function still name some of them.
 - Two files are still far too long. They were left whole because a split of screen or map code needs to be
   played by hand afterwards.
   - `stackacres-farm.tsx`, about 3,180 lines, down from 5,260. Lifted out so far, each as it was: Ray's Shop

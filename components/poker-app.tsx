@@ -52,6 +52,7 @@ import { ProfileModal } from "@/components/profile/profile-modal";
 import { Menu, type MenuItem } from "@/components/nav/menu";
 import { DonateButton } from "@/components/nav/donate-button";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import type { JoinedTable } from "@/components/social/use-table-invites";
 import { NotificationToast } from "@/components/notifications/notification-toast";
 import { TierUpPopup } from "@/components/profile/tier-up-popup";
 import { useNotifications } from "@/lib/notifications/use-notifications";
@@ -443,6 +444,11 @@ export function PokerApp() {
     }
   };
 
+  const openJoinedTable = useCallback((table: JoinedTable) => {
+    ingest(table);
+    window.history.pushState({}, "", keepStackAcresReturn(`/?table=${table.game.id}`, window.location.search));
+  }, [ingest]);
+
   const act = (action: PlayerAction) => {
     if (!game || loading) return;
     const actionSound: Partial<Record<PlayerAction["type"], Parameters<typeof playSound>[0]>> = {
@@ -752,6 +758,7 @@ export function PokerApp() {
             onQuickPlay={quickPlay}
             onHostPrivate={hostPrivate}
             onJoinCode={joinWithCode}
+            onJoinedTable={openJoinedTable}
             loading={loading}
             sessionReady={!profileLoading}
             error={error ?? profileError}

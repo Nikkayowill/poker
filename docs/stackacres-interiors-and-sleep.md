@@ -23,29 +23,8 @@ you can actually sleep in so time passes. A full day lasts 15 real minutes.
 
 ### What we built
 
-The current area exporters build each room from the shipped art sources (with **LPC Revised** retained for
-github.com/ElizaWy/LPC). Every sheet it uses is OGA-BY 3.0, so it can ship commercially, including in the
-iOS and Android wrappers, with credit. The sheets are vendored under `art/stackacres-td/lpc/interior/` and
-listed in its `CREDITS.md`, which is also published at `/stackacres-td/rooms-CREDITS.md` and linked from the
-Credits page.
-
-Nothing is shaded by formula. The code cuts, tiles and places the pack's drawings. The only change to the art
-is the room band: the pack's gold border is recoloured, shade for shade, to the orange sampled from Stardew.
-
-The rooms are painted at the pack's 32px per tile and shown at half size, the same as the LPC terrain and
-trees outside. They have twice the detail of the old rooms. `interiors.py` hands them to the rig as half-size
-stand-ins carrying the full picture, like `lpc_trees.py` does.
-
-- **The house** has a kitchen run with a sink, herbs and a bowl, and a cookstove with its pipe up the wall.
-  There is a brick fireplace with a grandfather clock and a bookcase beside it, and a loveseat and two
-  armchairs on a green rug. The supper table sits on a blue rug. The double bed has a plaid quilt, a
-  nightstand lamp and a wardrobe. There are four curtained windows with flowers on the sills, and plants in
-  every corner and either side of the door.
-- **The barn** is Ray's shop. It has red board walls with timber posts and Ray's counter with produce on it.
-  Market bins of grain run along the back wall, and there are produce crates, feed troughs on straw, tool
-  racks and stacked crates and barrels.
-- **The workshop** has tool racks along the wall and the carpenter's bench on a blue rug. It also has a
-  spinning wheel and loom, a wire-drawing bench, a shavehorse and sawhorse with lumber, and a cookstove.
+`art/stackacres-td/limezu/interiors.py` builds the farmhouse, barn, workshop and lounge from LimeZu's Modern
+Interiors and Modern Farm packs. Its docstring says how the rooms are laid out and how to rebuild them.
 
 The tap targets are the same kinds as before:
 
@@ -56,9 +35,7 @@ The tap targets are the same kinds as before:
 | `barn` | Ray's counter | opens the store |
 | `workshop` | the carpenter's bench | opens the Workshop |
 
-Each target stands on or beside a rug so a young player can find it. Rebuild with
-Run the current area export into a scratch directory, then copy the three
-`areas/<room>/` folders into `public/stackacres-td/areas/`.
+Each target stands on or beside a rug so a young player can find it.
 
 ## Time and sleep
 

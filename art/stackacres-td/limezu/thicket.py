@@ -40,7 +40,7 @@ def trim(im):
 
 # ------------------------------------------------------------ the plan
 # The way back to the Homestead, along the bottom edge, and where the farmer lands coming in (both fixed by the
-# Homestead's north trail; lib/stackacres-td/thicket-area.test.ts holds them together).
+# Homestead's north trail).
 GATE = {"x": 288, "y": 462, "w": 64, "h": 18}
 SPAWN = {"x": 320, "y": 430}
 HOME_LANDING = {"x": 988, "y": 64}

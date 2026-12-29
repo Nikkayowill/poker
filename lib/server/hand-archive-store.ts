@@ -6,9 +6,6 @@ import { adminClient } from "./supabase-admin";
 
 const MAX_ARCHIVED_ACTIONS = 200;
 
-export const HISTORY_PAGE_SIZE = 20;
-const MAX_HISTORY_PAGE_SIZE = 50;
-
 interface ArchivedAction {
   at: string;
   text: string;
@@ -21,12 +18,12 @@ interface ArchivedPlayer {
   profileId: string | null;
   displayName: string;
   isHuman: boolean;
-  holeCards: Card[] | null;
+  holeCards: Card[];
+  /** Whether the table saw them: anything that replays a hand must hide the rest. */
   cardsWereShown: boolean;
   committed: number;
   amountWon: number;
   netProfit: number;
-  isMine: boolean;
 }
 
 interface ArchivedHand {
@@ -41,74 +38,10 @@ interface ArchivedHand {
   endedAt: string;
 }
 
-interface ArchivedHandDetail extends ArchivedHand {
-  actions: ArchivedAction[];
-  players: ArchivedPlayer[];
-}
-
-interface HandHistoryEntry extends ArchivedHand {
-  seatId: string;
-  amountWon: number;
-  netProfit: number;
-  won: boolean;
-}
-
-export interface HandHistoryPage {
-  entries: HandHistoryEntry[];
-  /** Pass back as `cursor` for the next page; null when the list is exhausted. */
-  nextCursor: string | null;
-}
-
-interface HistoryCursor {
-  endedAt: string;
-  gameId: string;
-  handNumber: number;
-}
-
-function encodeCursor(entry: HandHistoryEntry): string {
-  return `${entry.endedAt}|${entry.gameId}|${entry.handNumber}`;
-}
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Matched as text, not through Date: Postgres keeps microseconds, and truncating them would make the cursor skip
- * hands.
- */
-const TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}(:?\d{2})?)?$/;
-
-/**
- * Strict because these values are interpolated into a PostgREST `or(...)` filter: an unchecked cursor is
- * attacker-controlled filter syntax. A bad one means "from the top".
- */
-function decodeCursor(cursor: string | null): HistoryCursor | null {
-  if (!cursor) return null;
-  const parts = cursor.split("|");
-  if (parts.length !== 3) return null;
-  const [endedAt, gameId, handNumber] = parts;
-
-  if (!UUID_PATTERN.test(gameId)) return null;
-  if (!TIMESTAMP_PATTERN.test(endedAt)) return null;
-  const parsedHand = Number(handNumber);
-  if (!Number.isInteger(parsedHand) || parsedHand <= 0) return null;
-
-  return { endedAt, gameId, handNumber: parsedHand };
-}
-
-/** Strictly after the cursor in (ended_at desc, game_id, hand_number) order. */
-function isAfterCursor(entry: { endedAt: string; gameId: string; handNumber: number }, cursor: HistoryCursor) {
-  if (entry.endedAt !== cursor.endedAt) return entry.endedAt < cursor.endedAt;
-  if (entry.gameId !== cursor.gameId) return entry.gameId > cursor.gameId;
-  return entry.handNumber > cursor.handNumber;
-}
-
-/** Hole cards are always present here. Redaction happens per read. */
-type StoredPlayer = Omit<ArchivedPlayer, "isMine" | "holeCards"> & { holeCards: Card[] };
-
 interface MemoryArchive {
   hand: ArchivedHand;
   actions: ArchivedAction[];
-  players: StoredPlayer[];
+  players: ArchivedPlayer[];
 }
 
 declare global {
@@ -208,186 +141,11 @@ export async function archiveCompletedHand(state: GameState): Promise<void> {
   if (error) throw new Error(`Could not archive hand: ${error.message}`);
 }
 
-/**
- * The redaction gate, and the only place hole cards leave this module: a caller sees their own, and others' only
- * if they were shown at the table (seatCardsWereShown).
- */
-function redactPlayer(player: StoredPlayer, callerProfileId: string): ArchivedPlayer {
-  const isMine = player.profileId !== null && player.profileId === callerProfileId;
-  return {
-    ...player,
-    isMine,
-    holeCards: isMine || player.cardsWereShown ? player.holeCards : null,
-  };
+/** Nothing in the app reads an archive back; tests check what was recorded in memory mode. */
+export function __readArchivedHandForTest(gameId: string, handNumber: number): MemoryArchive | null {
+  return memoryArchives.get(archiveKey(gameId, handNumber)) ?? null;
 }
 
-export async function listHandHistory(
-  profileId: string,
-  options: { limit?: number; cursor?: string | null } = {},
-): Promise<HandHistoryPage> {
-  // NaN survives `??`, Math.max and Math.min and would reach PostgREST as `limit=NaN`.
-  const requested = Number(options.limit);
-  const limit = Number.isFinite(requested)
-    ? Math.min(Math.max(requested, 1), MAX_HISTORY_PAGE_SIZE)
-    : HISTORY_PAGE_SIZE;
-  const cursor = decodeCursor(options.cursor ?? null);
-
-  const supabase = adminClient();
-  if (!supabase) {
-    const rows = [...memoryArchives.values()]
-      .flatMap((archive) =>
-        archive.players
-          .filter((player) => player.profileId === profileId)
-          .map((player) => ({ archive, player })),
-      )
-      .sort((a, b) =>
-        b.archive.hand.endedAt.localeCompare(a.archive.hand.endedAt)
-        || a.archive.hand.gameId.localeCompare(b.archive.hand.gameId)
-        || a.archive.hand.handNumber - b.archive.hand.handNumber)
-      .filter(({ archive }) => (cursor ? isAfterCursor(archive.hand, cursor) : true));
-
-    const page = rows.slice(0, limit + 1);
-    const entries = page.slice(0, limit).map(({ archive, player }): HandHistoryEntry => ({
-      ...archive.hand,
-      seatId: player.seatId,
-      amountWon: player.amountWon,
-      netProfit: player.netProfit,
-      won: player.amountWon > 0,
-    }));
-    const last = entries[entries.length - 1];
-    return {
-      entries,
-      nextCursor: page.length > limit && last ? encodeCursor(last) : null,
-    };
-  }
-
-  let query = supabase
-    .from("hand_archive_players")
-    .select("game_id, hand_number, seat_id, amount_won, net_profit, ended_at")
-    .eq("profile_id", profileId)
-    .order("ended_at", { ascending: false })
-    .order("game_id", { ascending: true })
-    .order("hand_number", { ascending: true })
-    .limit(limit + 1);
-  if (cursor) {
-    // The SQL keyset predicate, spelled in PostgREST: strictly past the
-    // cursor on the leading column, or tied on it and past the next one.
-    query = query.or(
-      [
-        `ended_at.lt.${cursor.endedAt}`,
-        `and(ended_at.eq.${cursor.endedAt},game_id.gt.${cursor.gameId})`,
-        `and(ended_at.eq.${cursor.endedAt},game_id.eq.${cursor.gameId},hand_number.gt.${cursor.handNumber})`,
-      ].join(","),
-    );
-  }
-
-  const { data, error } = await query;
-  if (error) throw new Error(`Could not load hand history: ${error.message}`);
-
-  const rows = (data ?? []) as unknown as Record<string, unknown>[];
-  const pageRows = rows.slice(0, limit);
-  if (pageRows.length === 0) return { entries: [], nextCursor: null };
-
-  const { data: archiveData, error: archiveError } = await supabase
-    .from("hand_archives")
-    .select("game_id, hand_number, tier, community, pot, winners, reached_showdown, final_version")
-    .in("game_id", [...new Set(pageRows.map((row) => String(row.game_id)))])
-    .in("hand_number", [...new Set(pageRows.map((row) => Number(row.hand_number)))]);
-  if (archiveError) throw new Error(`Could not load hand history: ${archiveError.message}`);
-
-  const archivesByHand = new Map<string, Record<string, unknown>>();
-  for (const archive of (archiveData ?? []) as unknown as Record<string, unknown>[]) {
-    archivesByHand.set(`${String(archive.game_id)}:${Number(archive.hand_number)}`, archive);
-  }
-
-  const entries = pageRows.flatMap((row): HandHistoryEntry[] => {
-    const gameId = String(row.game_id);
-    const handNumber = Number(row.hand_number);
-    const archive = archivesByHand.get(`${gameId}:${handNumber}`);
-    if (!archive) return [];
-    return [{
-      gameId,
-      handNumber,
-      tier: String(archive.tier),
-      community: (archive.community ?? []) as Card[],
-      pot: Number(archive.pot),
-      winners: (archive.winners ?? []) as Winner[],
-      reachedShowdown: Boolean(archive.reached_showdown),
-      finalVersion: Number(archive.final_version),
-      endedAt: String(row.ended_at),
-      seatId: String(row.seat_id),
-      amountWon: Number(row.amount_won),
-      netProfit: Number(row.net_profit),
-      won: Number(row.amount_won) > 0,
-    }];
-  });
-  const last = entries[entries.length - 1];
-  return {
-    entries,
-    nextCursor: rows.length > limit && last ? encodeCursor(last) : null,
-  };
-}
-
-export async function getArchivedHand(
-  profileId: string,
-  gameId: string,
-  handNumber: number,
-): Promise<ArchivedHandDetail | null> {
-  const supabase = adminClient();
-  if (!supabase) {
-    const archive = memoryArchives.get(archiveKey(gameId, handNumber));
-    if (!archive) return null;
-    if (!archive.players.some((player) => player.profileId === profileId)) return null;
-    return {
-      ...archive.hand,
-      actions: archive.actions,
-      players: archive.players.map((player) => redactPlayer(player, profileId)),
-    };
-  }
-
-  const { data: handRow, error: handError } = await supabase
-    .from("hand_archives")
-    .select("*")
-    .eq("game_id", gameId)
-    .eq("hand_number", handNumber)
-    .maybeSingle();
-  if (handError) throw new Error(`Could not load the hand: ${handError.message}`);
-  if (!handRow) return null;
-
-  const { data: playerRows, error: playerError } = await supabase
-    .from("hand_archive_players")
-    .select("*")
-    .eq("game_id", gameId)
-    .eq("hand_number", handNumber)
-    .order("seat_position", { ascending: true });
-  if (playerError) throw new Error(`Could not load the hand's players: ${playerError.message}`);
-
-  const players = (playerRows ?? []).map((row) => ({
-    seatId: String(row.seat_id),
-    seatPosition: Number(row.seat_position),
-    profileId: row.profile_id ? String(row.profile_id) : null,
-    displayName: String(row.display_name),
-    isHuman: Boolean(row.is_human),
-    holeCards: (row.hole_cards ?? []) as Card[],
-    cardsWereShown: Boolean(row.cards_were_shown),
-    committed: Number(row.committed),
-    amountWon: Number(row.amount_won),
-    netProfit: Number(row.net_profit),
-  }));
-
-  if (!players.some((player) => player.profileId === profileId)) return null;
-
-  return {
-    gameId: String(handRow.game_id),
-    handNumber: Number(handRow.hand_number),
-    tier: String(handRow.tier),
-    community: (handRow.community ?? []) as Card[],
-    pot: Number(handRow.pot),
-    winners: (handRow.winners ?? []) as Winner[],
-    reachedShowdown: Boolean(handRow.reached_showdown),
-    finalVersion: Number(handRow.final_version),
-    endedAt: String(handRow.ended_at),
-    actions: (handRow.actions ?? []) as ArchivedAction[],
-    players: players.map((player) => redactPlayer(player, profileId)),
-  };
+export function __archivedHandCountForTest(gameId: string): number {
+  return [...memoryArchives.values()].filter((archive) => archive.hand.gameId === gameId).length;
 }

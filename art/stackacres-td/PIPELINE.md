@@ -1,5 +1,13 @@
 # StackAcres top-down art pipeline
 
+## Direction
+
+Depth through movement and polish (Kayo, 2026-09-16): static texture is done. Life comes from
+atmosphere run in the engine, from emotion through portraits and emotes on the compact rig, and
+from motion that never competes with tap targets.
+
+## Where the art comes from
+
 The shipped world is generated from the LimeZu sources in `limezu/`. The scripts
 write the area sheets, common atlases, character sheets, wardrobe layers, and
 portraits consumed from `public/stackacres-td/`.

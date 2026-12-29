@@ -28,9 +28,10 @@ StackChips does not support real-money wagering.
 ## Supabase controls
 
 - Keep Row Level Security (RLS) enabled on every application table.
-- Verify browser roles can select only from `public.game_signals`.
+- Verify browser roles can select only from the six leaderboard tables: `game_leaderboard_stats`,
+  `player_stats`, `profile_badges`, `season_results`, `season_stats` and `seasons`.
 - Keep `persist_game_action` executable by `service_role` only.
-- Keep only `public.game_signals` in the `supabase_realtime` publication.
+- Keep the `supabase_realtime` publication empty. Table updates reach browsers by Broadcast.
 - Enable Secure Sockets Layer (SSL) enforcement for every Supabase organization owner.
 - Enable multi-factor authentication (MFA) for every Supabase organization owner.
 - Use a paid Supabase plan, or verify the project will not pause during the invite window.
@@ -225,38 +226,35 @@ Then verify these steps in separate browser profiles:
 3. Join the private room from a second profile.
 4. Verify both players see the same turn.
 5. Verify opponents' hole cards stay hidden before showdown.
-6. Use a time card.
-7. Verify the server adds 20 seconds for this time card.
-8. Verify the server uses one time card.
-9. Let a paid action time out.
-10. Verify the server folds the player.
-11. Raise into the bots.
-12. Verify the game paces bot decisions visibly.
-13. Give up a seat.
-14. Verify a bot takes control of the seat.
-15. Verify the bot does not stall the hand.
-16. Upload a valid avatar.
-17. Remove the valid avatar.
-18. Switch a player offline during the player's turn.
-19. Verify the game controls lock.
-20. Verify the controls unlock only after the game receives the newest server snapshot.
-21. Verify the installed app shell opens while offline.
-22. Verify the app shell shows the reconnect state.
-23. Verify the app shell does not allow stale gameplay.
-24. In Stripe test mode, complete a one-time support payment.
-25. In Stripe test mode, complete a monthly support signup.
-26. Verify the support panel shows the active membership.
-27. Verify the "Manage membership" button opens the Stripe Customer Portal.
-28. Verify neither payment changed the test profile's Gold balance.
-29. In Stripe test mode, complete a Gold purchase.
-30. Verify the Gold balance increases by exactly the purchased amount.
-31. Verify the Gold balance increases only once.
-32. Play a Sit & Go tournament to completion with a second browser profile.
-33. Play a Cribbage table to completion with a second browser profile.
-34. Play one PvP duel to completion with a second browser profile.
-35. Play one Ante Up wager to completion with a second browser profile.
-36. Verify each game settles Gold exactly once.
-37. Verify each game appears correctly on its leaderboard or head-to-head record.
+6. Let a paid action time out.
+7. Verify the server folds the player.
+8. Raise into the bots.
+9. Verify the game paces bot decisions visibly.
+10. Give up a seat.
+11. Verify a bot takes control of the seat.
+12. Verify the bot does not stall the hand.
+13. Upload a valid avatar.
+14. Remove the valid avatar.
+15. Switch a player offline during the player's turn.
+16. Verify the game controls lock.
+17. Verify the controls unlock only after the game receives the newest server snapshot.
+18. Verify the installed app shell opens while offline.
+19. Verify the app shell shows the reconnect state.
+20. Verify the app shell does not allow stale gameplay.
+21. In Stripe test mode, complete a one-time support payment.
+22. In Stripe test mode, complete a monthly support signup.
+23. Verify the support panel shows the active membership.
+24. Verify the "Manage membership" button opens the Stripe Customer Portal.
+25. Verify neither payment changed the test profile's Gold balance.
+26. In Stripe test mode, complete a Gold purchase.
+27. Verify the Gold balance increases by exactly the purchased amount.
+28. Verify the Gold balance increases only once.
+29. Play a Sit & Go tournament to completion with a second browser profile.
+30. Play a Cribbage table to completion with a second browser profile.
+31. Play one PvP duel to completion with a second browser profile.
+32. Play one Ante Up wager to completion with a second browser profile.
+33. Verify each game settles Gold exactly once.
+34. Verify each game appears correctly on its leaderboard or head-to-head record.
 
 ## Operating envelope
 

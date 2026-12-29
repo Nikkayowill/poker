@@ -104,8 +104,7 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
 
 ## 2026-12-11 audit follow-ups
 
-Code-side fixes from this audit are on `fix/security-audit-hardening`. These
-need the owner:
+The code-side fixes from this audit are done. These need the owner:
 
 - [ ] **Rotate `ADMIN_SECRET`.** The copy in a local `.env.local` was 12
   characters. Use `openssl rand -hex 32` in Vercel, redeploy, sign in again.

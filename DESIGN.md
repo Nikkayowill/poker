@@ -209,8 +209,8 @@ tokens instead of the raw `env()` call. The lobby header height is a single toke
 separate ladder (`--game-header-h`, 68px stepping down through 42/34) because it steps down at
 different breakpoints.
 
-The mobile lobby shell (`.mshell`) is a horizontally-paged three-tab layout (Texas Hold'em / Ante Up /
-Profile) with a fixed bottom tab bar (`.mshell-nav`) rather than a scrolling single column — the bar
+The mobile lobby shell (`.mshell`) is a horizontally-paged four-tab layout (Play / Ante Up /
+Leaderboard / Profile) with a fixed bottom tab bar (`.mshell-nav`) rather than a scrolling single column — the bar
 is `position: fixed` against the true viewport rather than sized by the shell's own `100dvh`, because
 an installed iOS PWA's standalone `dvh` measures short of the real screen bottom.
 
@@ -284,7 +284,7 @@ value — two boxes sharing one radius across a visible gap reads as the boxes f
   choice is a single boolean.
 
 ### Bottom navigation (mobile)
-- **Style:** three equal columns, fixed to the true viewport bottom, translucent dark fill
+- **Style:** four equal columns, fixed to the true viewport bottom, translucent dark fill
   (`rgba(22,27,38,.94)`) with a backdrop blur where supported, a hairline top shadow instead of a
   border. A 44px hit-target floor per item (TikTok/Quora's own bar height, not a taller Material bar).
   The active tab's icon and label both shift to `--brand-gold-light`, and the active icon alone gets a

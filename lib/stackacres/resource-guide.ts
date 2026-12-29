@@ -196,6 +196,14 @@ export function resourceSources(item: GuideItemId): ResourceSource[] {
   return sources;
 }
 
+/** One short line on where a good comes from, for a town order the farm is short on. Null when nothing open gives it. */
+export function whereToGet(item: GuideItemId): string | null {
+  const source = resourceSources(item).find((each) => each.open);
+  if (!source) return null;
+  if (source.recipe) return `Make it at the ${MACHINE_CATALOGUE[RECIPE_CATALOGUE[source.recipe].machine].label}.`;
+  return `${source.label}.`;
+}
+
 export function resourceUses(item: GuideItemId): ResourceUse[] {
   const uses: ResourceUse[] = [];
 

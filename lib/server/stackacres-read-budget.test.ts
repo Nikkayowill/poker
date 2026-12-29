@@ -9,7 +9,7 @@ describe("the StackAcres read budget", () => {
   const SERVICE = readdirSync(MODULES).sort().map((file) => readFileSync(join(MODULES, file), "utf8")).join("\n");
   // The newest migration that redefines the batch: point this at the new file whenever one does.
   const MIGRATION = readFileSync(
-    join(process.cwd(), "supabase/migrations/20261229190000_drop_retired_tables.sql"),
+    join(process.cwd(), "supabase/migrations/20261229183719_drop_retired_tables.sql"),
     "utf8",
   );
 

@@ -227,20 +227,25 @@ export class HuntGround {
 
   /** The one he would raise the rifle on from here, if he can see any. */
   inSight(farmer: Point): BandAnimal | null {
-    return inSight(this.band, farmer, this.hidden, this.options.weapon);
+    // At rifle range an animal can still be invisible in the woods.
+    return inSight(this.band, farmer, (a, b) => this.drawn[a.id].shown <= 0.5 || this.hidden(a, b), this.options.weapon);
   }
 
   /** The animal under a finger, if he can make it out and has a line to it. */
   hit(at: Point, farmer: Point): BandAnimal | null {
     if (this.band.phase !== "feeding") return null;
-    const under = this.drawn.find(
-      ({ animal, shown }) =>
-        shown > 0.5 &&
-        Math.hypot(at.x - animal.x, at.y - (animal.y - 12)) < 22 &&
-        Math.hypot(animal.x - farmer.x, animal.y - farmer.y) <= SHOT_REACH[this.options.weapon] &&
-        !this.hidden(animal, farmer),
-    );
-    return under?.animal ?? null;
+    // Overlapping finger-sized hit areas should pick the animal touched,
+    // independent of its position in the herd.
+    let best: BandAnimal | null = null;
+    let closest = 22;
+    for (const { animal, shown } of this.drawn) {
+      const d = Math.hypot(at.x - animal.x, at.y - (animal.y - 12));
+      if (shown <= 0.5 || d >= closest) continue;
+      if (Math.hypot(animal.x - farmer.x, animal.y - farmer.y) > SHOT_REACH[this.options.weapon] || this.hidden(animal, farmer)) continue;
+      closest = d;
+      best = animal;
+    }
+    return best;
   }
 
   private drawAnimals(time: number, delta: number, farmer: Point): void {

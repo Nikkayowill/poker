@@ -50,7 +50,7 @@ import { heartOf, kindFor, lungsOf, partAt, solid, within, type Organ, type Part
 import type { SpriteKind } from "./hunt-sprites";
 import type { Miss, ShotFoul } from "./hunt-words";
 import type { HuntingWeapon, QuarrySpecies, ShotQuality } from "./hunting";
-import { clamp } from "./maths";
+import { clamp, smoothstep } from "./maths";
 
 /** Raising the rifle: no shot can go before this. */
 export const RAISE_MS = 350;
@@ -203,36 +203,46 @@ export const heartFor = (p: ShotParams): Organ => heartOf(spriteOf(p), growOf(p)
 /* The animal                                                          */
 /* ------------------------------------------------------------------ */
 
-/** What the animal does if nobody shoots, from the hunt's seed. */
+// Travel and pace are in sprite pixels and pixels per second before scaling. The pause after
+// a miss is time spent listening before it starts edging away, in ms.
+const HABITS = {
+  dart:   { feed: 0.78, watch: 0.75, travel: 40, pace: 58, move: 0.74, pause: 2_600 },
+  peck:   { feed: 0.85, watch: 1.15, travel: 28, pace: 25, move: 0.56, pause: 2_000 },
+  prowl:  { feed: 0.72, watch: 1.1, travel: 74, pace: 39, move: 0.88, pause: 1_300 },
+  browse: { feed: 1, watch: 1, travel: 55, pace: 26, move: 0.58, pause: 2_300 },
+  root:   { feed: 1.25, watch: 0.85, travel: 38, pace: 18, move: 0.65, pause: 2_900 },
+};
+const HABIT: Record<QuarrySpecies, keyof typeof HABITS> = {
+  rabbit: "dart", squirrel: "dart", turkey: "peck", pheasant: "peck",
+  fox: "prowl", coyote: "prowl", deer: "browse", elk: "browse",
+  raccoon: "root", boar: "root", bear: "root",
+};
+
+/** A raised head always precedes a move. Sometimes it just listens and feeds
+ * again. It turns during the look so a player can see which way to lead. */
 export function quarryBeats(p: ShotParams): Beat[] {
   const random = mulberry32((Math.trunc(p.seed) ^ 0x51ab1e) >>> 0);
   const span = STATURE[p.species].span;
+  const habit = HABITS[HABIT[p.species]];
+  const calm = near(p);
   const beats: Beat[] = [];
   let at = 0;
   let x = (random() - 0.5) * 240 * span;
   let facing: 1 | -1 = random() < 0.5 ? 1 : -1;
-  // It is always feeding when the view opens, so the first look is never at a raised head.
-  let act: Beat["act"] = "graze";
-  // A calmer animal feeds longer between looks and walks less.
-  const calm = near(p);
-  while (at < AIM_WINDOW_MS) {
-    const roll = random();
-    let ms: number;
-    let to = x;
-    if (act === "graze") ms = mix(1_500, 2_500, calm) + roll * 1_300;
-    else if (act === "look") ms = mix(1_500, 1_000, calm) + roll * 700;
-    else {
-      const far = (30 + roll * 50) * span;
-      // Turns back rather than walk out of the clearing.
-      if (Math.abs(x + facing * far) > 170 * span) facing = facing === 1 ? -1 : 1;
-      to = x + facing * far;
-      ms = (Math.abs(to - x) / (26 * span)) * 1_000;
-    }
+  const add = (act: Beat["act"], ms: number, to = x) => {
     beats.push({ act, from: at, to: at + ms, x0: x, x1: to, facing });
     at += ms;
     x = to;
-    const next = random();
-    act = act === "graze" ? (next < mix(0.6, 0.45, calm) ? "look" : "walk") : act === "look" ? (next < 0.7 ? "graze" : "walk") : "graze";
+  };
+  while (at < AIM_WINDOW_MS) {
+    const feed = habit.feed * (mix(1_500, 2_500, calm) + random() * 1_300);
+    add("graze", at === 0 ? 1_500 + feed * 0.55 : feed);
+    if (at >= AIM_WINDOW_MS) break;
+    const move = random() < habit.move - 0.18 * calm;
+    const far = habit.travel * (0.65 + random() * 0.7) * span;
+    if (move && Math.abs(x + facing * far) > 170 * span) facing = facing === 1 ? -1 : 1;
+    add("look", habit.watch * (mix(1_500, 1_000, calm) + random() * 700));
+    if (move && at < AIM_WINDOW_MS) add("walk", far / (habit.pace * span) * 1_000, x + facing * far);
   }
   return beats;
 }
@@ -257,11 +267,18 @@ export function quarryAt(p: ShotParams, beats: readonly Beat[], ms: number, star
     }
     const listening = since - STARTLE_MS;
     if (listening < SECOND_CHANCE_MS) {
-      // It creeps on a little as it listens, so the second arrow still has to be led.
-      const t = listening / SECOND_CHANCE_MS;
-      return { act: "listen", x: landed + away * 34 * span * t, facing: away, through: t, head: 1 };
+      const pause = HABITS[HABIT[p.species]].pause;
+      if (listening < pause) return { act: "listen", x: landed, facing: away, through: listening / pause, head: 1 };
+      const t = (listening - pause) / (SECOND_CHANCE_MS - pause);
+      return { act: "walk", x: landed + away * 34 * span * smoothstep(t), facing: away, through: t, head: 1 };
     }
     return { act: "gone", x: landed + away * (34 + (listening - SECOND_CHANCE_MS) * 0.22) * span, facing: away, through: ((listening - SECOND_CHANCE_MS) / 480) % 1, head: 1 };
+  }
+  if (ms > AIM_WINDOW_MS) {
+    // Leave from where it actually was, even halfway through a stride.
+    const end = quarryAt(p, beats, AIM_WINDOW_MS, null);
+    const elapsed = ms - AIM_WINDOW_MS;
+    return { act: "gone", x: end.x + end.facing * elapsed * 0.08 * STATURE[p.species].span, facing: end.facing, through: (elapsed / 900) % 1, head: 0.72 };
   }
   for (let i = 0; i < beats.length; i++) {
     const beat = beats[i];
@@ -271,11 +288,9 @@ export function quarryAt(p: ShotParams, beats: readonly Beat[], ms: number, star
     const before = beats[i - 1]?.act;
     const had = before === undefined || before === "graze" ? 0 : before === "look" ? 1 : 0.72;
     const head = mix(had, want, clamp((ms - beat.from) / HEAD_MS, 0, 1));
-    if (ms > AIM_WINDOW_MS) {
-      const span = STATURE[p.species].span;
-      return { act: "gone", x: beat.x1 + beat.facing * (ms - AIM_WINDOW_MS) * 0.08 * span, facing: beat.facing, through: ((ms - AIM_WINDOW_MS) / 900) % 1, head: 0.72 };
-    }
-    return { act: beat.act, x: mix(beat.x0, beat.x1, through), facing: beat.facing, through, head };
+    // Hops start and stop sharply. A longer stride holds a steady pace.
+    const travel = beat.act === "walk" && HABIT[p.species] === "dart" ? smoothstep(through) : through;
+    return { act: beat.act, x: mix(beat.x0, beat.x1, travel), facing: beat.facing, through, head };
   }
   return { act: "gone", x: 0, facing: 1, through: 0, head: 1 };
 }
@@ -315,11 +330,15 @@ export function swayAt(p: ShotParams, ms: number, heldMs: number): { x: number; 
   };
 }
 
-/** The wind in this clearing, -1 (hard to the left) to 1. Never dead calm, so there is always something to read. */
-export function windFor(seed: number): number {
+/** A steady direction with slow gusts and sheltered lulls. The leaves,
+ * chevrons and server all sample the same wind at release. */
+export function windFor(seed: number, ms: number): number {
   const random = mulberry32((Math.trunc(seed) ^ 0x71d) >>> 0);
-  const strength = 0.2 + random() * 0.8;
-  return random() < 0.5 ? -strength : strength;
+  const peak = 0.55 + random() * 0.45;
+  const direction = random() < 0.5 ? -1 : 1;
+  const period = 5_200 + random() * 3_000;
+  const wave = Math.cos(2 * Math.PI * (ms / period + random()));
+  return direction * mix(0.2, peak, smoothstep((1 + wave) / 2));
 }
 
 /** How far off the animal stands. A good stalk is a nearer one, and a rabbit is shot closer than a deer. */
@@ -346,8 +365,8 @@ export function driftAt(weapon: HuntingWeapon, wind: number, yards: number): num
 }
 
 /** How far the wind carries a bullet by the time it arrives. */
-export function driftFor(p: ShotParams): number {
-  return driftAt(p.weapon, windFor(p.seed), rangeFor(p));
+export function driftFor(p: ShotParams, releaseMs: number): number {
+  return driftAt(p.weapon, windFor(p.seed, releaseMs), rangeFor(p));
 }
 
 /** The drawing that shows what it is doing, for every moment it can be hit. */
@@ -362,7 +381,7 @@ export function resolveArrow(p: ShotParams, beats: readonly Beat[], arrow: Arrow
   const held = arrow.releaseMs - arrow.pressMs;
   const sway = swayAt(p, arrow.releaseMs, held);
   const arriveMs = arrow.releaseMs + flightMsFor(p);
-  const x = arrow.x + sway.x + driftFor(p);
+  const x = arrow.x + sway.x + driftFor(p, arrow.releaseMs);
   const y = arrow.y + sway.y - dropAt(p.weapon, rangeFor(p));
   const at = quarryAt(p, beats, arriveMs, startledMs);
   // Once it leaves, even a perfectly placed shot misses. A direction would
@@ -433,6 +452,8 @@ export function resolveArrows(p: ShotParams, arrows: readonly Arrow[]): ShotResu
       const { zone, part, spot } = last;
       return { zone, score: foul ? 0 : Math.max(1, last.accuracy - i * SECOND_ARROW_COST), miss: null, foul, part, spot };
     }
+    // A shot that arrived after it left cannot startle it back into view.
+    if (last.miss === "late") break;
     startled ??= last.arriveMs;
   }
   return { zone: "miss", score: 0, miss: last?.miss ?? null, foul: null, part: null, spot: null };

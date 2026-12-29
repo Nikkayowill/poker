@@ -8,7 +8,7 @@ import type { ShotResult, Spot } from "@/lib/stackacres/hunt-shot";
 import { SPRITES, SPRITE_SHEET } from "@/lib/stackacres/hunt-sprites";
 import { FOUL_WORDS, MISS_WORDS, PART_WORDS, huntScore, type Miss } from "@/lib/stackacres/hunt-words";
 import type { HuntStarted, ShotOutcome } from "@/lib/stackacres/hunt-types";
-import { QUARRY_CATALOGUE, isBigGame, type HuntingWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
+import { QUARRY_CATALOGUE, QUARRY_SPECIES, isBigGame, type HuntingWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
 import { verdictWord } from "@/lib/stackacres/restaurant-cooking";
 import { breathSound, bowShotSound, bulletSound, goldSound, loadRifleSamples, rifleShotSound, stalkSound } from "@/lib/audio/stackacres-sfx";
@@ -41,6 +41,8 @@ const MISS_VERDICT_MS = 1_900;
 interface Verdict {
   readonly key: number;
   readonly practice: boolean;
+  readonly seed: number;
+  readonly shots: number;
   readonly species: QuarrySpecies;
   readonly stalk: number;
   readonly result: ShotResult;
@@ -74,6 +76,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
   /** Read out, not shown: the scope draws it. */
   const [heard, setHeard] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [target, setTarget] = useState<QuarrySpecies>("deer");
   const [practising, setPractising] = useState(false);
   const count = useRef(0);
   const reportTimer = useRef<number | undefined>(undefined);
@@ -97,6 +100,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
     currentAttempt.current = attemptId;
     setVerdict(null);
     setPractising(free);
+    if (free) setTarget(hunt.species);
     setStage("stalk");
     setHeard("");
     loadRifleSamples();
@@ -121,7 +125,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
         // Told only once it has been seen.
         reportTimer.current = window.setTimeout(() => {
           count.current += 1;
-          setVerdict({ key: count.current, practice: free, species: hunt.species, stalk, result, departure, haul: haul.current });
+          setVerdict({ key: count.current, practice: free, species: hunt.species, seed: hunt.seed, shots: arrows.length, stalk, result, departure, haul: haul.current });
           if (result.zone !== "miss" && !result.foul) goldSound();
         }, result.zone === "miss" || result.zone === "bad" ? MISS_VERDICT_MS : HIT_VERDICT_MS);
         haul.current = null;
@@ -142,8 +146,8 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
     });
   };
 
-  const practice = () =>
-    play({ species: "deer", weapon, level, assist, seed: Math.floor(Math.random() * 2 ** 31), attemptId: null });
+  const practiseOn = (species: QuarrySpecies, seed = Math.floor(Math.random() * 2 ** 31)) =>
+    play({ species, weapon, level, assist, seed, attemptId: null });
 
   const foul = verdict?.result.foul ?? null;
   const landed = verdict !== null && verdict.result.zone !== "miss" && foul === null;
@@ -164,7 +168,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
       haul.current = text;
       setVerdict((was) => (was && !was.practice ? { ...was, haul: text } : was));
     },
-    practice,
+    practice: () => practiseOn("deer"),
     ui: (
       <>
         {stage !== "none" && (
@@ -188,7 +192,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
                 ? foul
                   ? FOUL_WORDS[foul]
                   : landed
-                  ? verdict.result.zone === "prime" ? "Right in the heart." : "A clean shot."
+                  ? `${QUARRY_CATALOGUE[verdict.species].label} · ${verdict.shots === 1 ? "First shot" : "Second shot"}`
                   : verdict.result.miss ? MISS_WORDS[verdict.result.miss] : ""
                 : verdict.haul ??
                   (foul
@@ -199,7 +203,14 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
             </p>
             {verdict.practice && stage === "none" && (
               <div className="sa-hunt-keys">
-                <button type="button" className="sa-cta" onClick={practice}>Again</button>
+                <select aria-label="Practice animal" value={target} onChange={(event) => setTarget(event.target.value as QuarrySpecies)}>
+                  {QUARRY_SPECIES.filter((species) => weapon === "rifle" || !QUARRY_CATALOGUE[species].heavy).map((species) => (
+                    <option key={species} value={species}>{QUARRY_CATALOGUE[species].label}</option>
+                  ))}
+                </select>
+                <button type="button" className="sa-cta" onClick={() => practiseOn(target, target === verdict.species ? verdict.seed : undefined)}>
+                  {target === verdict.species ? "Retry" : "Try"}
+                </button>
                 <button type="button" className="sa-sheet-close" onClick={() => setVerdict(null)}>Done</button>
               </div>
             )}

@@ -140,6 +140,8 @@ export interface Band {
   read: number;
   /** The highest alarm since they last settled, for the score. */
   peak: number;
+  /** One warning per scare, until the whole group settles. */
+  warned: boolean;
   /** When the next head comes up. */
   nextLook: number;
   /** What gave him away the last time they ran. */
@@ -193,6 +195,7 @@ const TRACK_SIGHT = 7;
 export function tracksAlong(path: readonly BandPoint[], random: () => number, raining: boolean): Track[] {
   const tracks: Track[] = [];
   let carry = TRACK_STEP;
+  let washedOut = false;
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1];
     const b = path[i];
@@ -202,14 +205,15 @@ export function tracksAlong(path: readonly BandPoint[], random: () => number, ra
     for (; carry <= len; carry += TRACK_STEP) {
       const t = carry / len;
       const side = tracks.length % 2 === 0 ? 2.5 : -2.5;
-      const gone = raining && random() < 0.4;
+      // Even a downpour leaves a print within one step of the missing one.
+      washedOut = raining && !washedOut && random() < 0.4;
       const track = {
         x: a.x + (b.x - a.x) * t - Math.sin(angle) * side + (random() - 0.5) * 2,
         y: a.y + (b.y - a.y) * t + Math.cos(angle) * side + (random() - 0.5) * 2,
         angle,
         sign: random() < 0.12,
       };
-      if (!gone) tracks.push(track);
+      if (!washedOut) tracks.push(track);
     }
     carry -= len;
   }
@@ -268,6 +272,7 @@ export function newBand({ species, spots, tracks, now, open }: NewBand, random: 
     tracks,
     read: TRACK_SIGHT,
     peak: 0,
+    warned: false,
     gaveAway: null,
     nextLook: now + SENSES[species].feeds,
   };
@@ -457,6 +462,7 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
     band.moved += 1;
     band.phase = "feeding";
     band.peak = 0;
+    band.warned = false;
     for (const a of band.animals) {
       a.path = [];
       a.act = "look";
@@ -490,13 +496,19 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
       off = true;
     }
 
+    // Warn even if a sentry already has its head up. It keeps watching,
+    // so continuing to walk cannot restart the grace period.
+    if (!band.warned && a.alarm > LOOK_AT && !off) {
+      band.warned = true;
+      events.push("looked");
+      turn(a, farmer.x - a.x);
+    }
     if (a.alarm > LOOK_AT && a.act !== "look") {
       a.act = "look";
       a.since = now;
       a.path = [];
       a.until = now + 1_300 + random() * 700;
       turn(a, farmer.x - a.x);
-      events.push("looked");
       continue;
     }
     if (a.act === "walk" && !follow(a, bodies, SENSES[a.species].walk, dt, around.open)) continue;
@@ -523,6 +535,7 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
     a.act = "graze";
     a.until = now + 1_700 + random() * 2_600;
   }
+  if (band.warned && band.animals.every((a) => a.alarm < LOOK_AT * 0.7)) band.warned = false;
   if (off) putUp(band, around, random, events);
   return events;
 }
@@ -535,14 +548,15 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
 export const SHOT_REACH: Readonly<Record<HuntingWeapon, number>> = { bow: 100, rifle: PICKED_OUT + 70 };
 
 /**
- * The one he would take aim at: the nearest in reach that he can see, young or grown.
+ * The weapon key picks the closest adult in the clear. A direct tap still lets him inspect any animal.
  * Nothing tells him to. Which one to take, and whether to, is his business.
  */
-export function inSight(band: Band, farmer: BandPoint, hidden: BandSurroundings["hidden"], weapon: HuntingWeapon): BandAnimal | null {
+export function inSight(band: Band, farmer: BandPoint, hidden: (animal: BandAnimal, farmer: BandPoint) => boolean, weapon: HuntingWeapon): BandAnimal | null {
   if (band.phase !== "feeding") return null;
   let best: BandAnimal | null = null;
   let closest = SHOT_REACH[weapon];
   for (const a of band.animals) {
+    if (a.young) continue;
     const d = dist(a, farmer);
     if (d <= closest && !hidden(a, farmer)) {
       best = a;

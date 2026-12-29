@@ -102,6 +102,7 @@ Kayo asked for big upgrades to both, so they are an exception to the no new game
 | Names, life spans, breeding seasons and bloodlines. [Design](stackacres-bloodlines-design.md) | #966 | Merged. Its migration, `20261227173828`, is applied. Kayo chose that old animals rest and pairing costs 40% of buying |
 | [Depth sprint 5](stackacres-depth.md#5-animals-and-hunting--test-whether-the-world-is-readable) · A named stray and a hunt | `codex/acres-field-signs` | Pip’s return and care streak survived reopening. The shot result explains late arrivals. Checked locally. Independent play and a real phone still needed. |
 | [Sprint 5 follow-up](stackacres-depth.md#leaving-a-hunt-after-firing) · Keep fired shots and limit Leave to the right hunt | `codex/acres-hunt-exit` | Leave and Escape now settle released shots. Verified retries, delayed exits and practice on the local server. |
+| [Hunting](stackacres-hunting-design.md) · Read the animal and wind, recover from a scare and practise the same shot | `codex/hunt-depth` | Stalk, shot and server tests pass. Checked practice in isolated Chromium with a scripted shot at 667 × 375 and 1120 × 700, including Retry and switching animals. Unaided play on a real phone still to check. |
 
 ## Homecoming · art/acres-homecoming-sound
 

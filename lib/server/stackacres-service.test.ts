@@ -4380,7 +4380,7 @@ describe("hunting", () => {
     const at = quarryAt(params, quarryBeats(params), releaseMs + flightMsFor(params), null);
     const mark = heartFor(params);
     const sway = swayAt(params, releaseMs, releaseMs - pressMs);
-    const heart = { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params) - sway.x, y: mark.y + dropAt(params.weapon, rangeFor(params)) - sway.y };
+    const heart = { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(params, releaseMs) - sway.x, y: mark.y + dropAt(params.weapon, rangeFor(params)) - sway.y };
     // Swept back from the heart until it goes where it was asked to.
     const arrow = [...Array(41).keys()]
       .flatMap((up) => [...Array(61).keys()].map((back) => ({ ...heart, x: heart.x - at.facing * back, y: heart.y + up - 20 })))

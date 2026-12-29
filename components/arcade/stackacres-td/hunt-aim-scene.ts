@@ -57,7 +57,7 @@ export interface HuntAimOptions extends ShotParams {
   raining: boolean;
   dpr: number;
   reducedMotion: boolean;
-  /** A practice round marks the heart. */
+  /** Practice shows both the lungs and the projected impact. */
   practice: boolean;
   /** The first shot can't go before this, on a hunt only just begun. */
   holdMs?: number;
@@ -152,6 +152,14 @@ interface Bit {
   spin: number;
 }
 
+/** The practice ring in screen coordinates, relative to the bow pin or centre of the glass. */
+export function practiceImpact(origin: { x: number; y: number }, weapon: ShotParams["weapon"], range: number, wind: number, scale: number) {
+  return {
+    x: origin.x + driftAt(weapon, wind, range) * scale,
+    y: origin.y + dropAt(weapon, range) * scale,
+  };
+}
+
 export class HuntAimScene extends Phaser.Scene {
   private readonly beats: ReturnType<typeof quarryBeats>;
   private readonly range: number;
@@ -164,7 +172,7 @@ export class HuntAimScene extends Phaser.Scene {
   private arrows: Arrow[] = [];
   private flying: ArrowResult | null = null;
   private hit = false;
-  /** A wounded one making off: where it was hit, and which way it goes. */
+  /** Where it broke into a run after a wound or the last miss. */
   private bolting: { x: number; away: 1 | -1 } | null = null;
   private leaving = false;
   /** When the bolt is closed again. */
@@ -755,6 +763,10 @@ export class HuntAimScene extends Phaser.Scene {
       return;
     }
     this.throwUp(result.x, Math.max(0, result.y));
+    if (result.miss === "late") {
+      this.finish(resolveArrows(this.options, this.arrows));
+      return;
+    }
     this.startledMs ??= result.arriveMs;
     if (result.miss) this.words = { miss: result.miss, until: this.clock + WORDS_MS };
     if (this.arrows.length < MAX_ARROWS) {
@@ -762,6 +774,8 @@ export class HuntAimScene extends Phaser.Scene {
       this.callbacks.onCue?.("second", result.miss);
       return;
     }
+    const was = quarryAt(this.options, this.beats, result.arriveMs, this.startledMs);
+    this.bolting = { x: was.x, away: was.facing };
     this.finish(resolveArrows(this.options, this.arrows));
   }
 
@@ -819,7 +833,7 @@ export class HuntAimScene extends Phaser.Scene {
   private drawAll(dt: number): void {
     const { width: w, height: h } = this.scale;
     const still = this.options.reducedMotion;
-    const wind = windFor(this.options.seed);
+    const wind = windFor(this.options.seed, Math.round(this.clock));
     this.eye = still ? (this.scoped ? 1 : 0) : Math.max(0, Math.min(1, this.eye + (this.scoped ? dt : -dt) / SCOPE_MS));
     const eye = smoothstep(this.eye);
     const settle = Math.exp(-dt / 110);
@@ -835,11 +849,14 @@ export class HuntAimScene extends Phaser.Scene {
     this.animal.setAlpha(at.act === "gone" && Math.abs(at.x) > 190 ? Math.max(0, 1 - (Math.abs(at.x) - 190) / 60) : 1);
     this.shadow.setAlpha(0.3 * this.animal.alpha);
 
-    // Where the heart is: marked in practice and with easy aim, and nowhere else.
+    // The lung outline stays on the animal. In practice a gold bead shows
+    // where the shot would land, leaving the player to lead movement.
+    const visibleTarget = this.phase === "live" && at.act !== "gone" && at.act !== "startle";
     this.markRing.clear();
-    if ((this.options.practice || this.options.assist) && (this.scoped || this.bow) && this.phase === "live") {
+    if ((this.options.practice || this.options.assist) && (this.scoped || this.bow) && visibleTarget) {
       const mark = markFor(this.options);
-      this.markRing.lineStyle(1.4 * this.options.dpr / ZOOM, 0xfff4d6, 0.6);
+      const px = this.options.dpr / (this.bow ? 1 : ZOOM);
+      this.markRing.lineStyle(1.4 * px, 0xfff4d6, 0.8);
       this.markRing.strokeEllipse(this.toX(at.x + mark.x * at.facing), this.toY(mark.y), mark.rx * 2 * this.unit, mark.ry * 2 * this.unit, 32);
     }
 
@@ -870,6 +887,15 @@ export class HuntAimScene extends Phaser.Scene {
     if (this.bow) this.drawBow(cross, breathe, dt);
     else this.held.setAlpha(1 - eye).setPosition(w - 44 * this.options.dpr - eye * w * 0.16, h * 1.09 + breathe - eye * h * 0.19);
 
+    // Draw over the pins and reticle so even a small correction is visible.
+    if (this.options.practice && visibleTarget && (this.bow || eye === 1)) {
+      const origin = this.bow ? { x: this.toX(cross.x), y: this.toY(cross.y) } : { x: w / 2, y: h / 2 };
+      const { x, y } = practiceImpact(origin, this.options.weapon, this.range, wind, this.scale2);
+      const px = this.options.dpr;
+      this.hands.lineStyle(3.6 * px, 0x14091a, 0.85).strokeCircle(x, y, 4.5 * px);
+      this.hands.lineStyle(1.8 * px, 0xffd23f, 1).strokeCircle(x, y, 4.5 * px);
+    }
+
     this.drawReadout(wind, eye);
     this.drawButtons();
 
@@ -885,7 +911,8 @@ export class HuntAimScene extends Phaser.Scene {
     const drawn = this.drawId !== null;
     this.pull = reducedMotion ? (drawn ? 1 : 0) : Math.max(0, Math.min(1, this.pull + (drawn ? dt / DRAW_MS : -dt / 140)));
     const up = smoothstep(this.pull);
-    this.held.setPosition(w - 8 * dpr - up * w * 0.09, h * 1.16 + breathe - up * h * 0.13);
+    // Keep the upper limb below the vital area, including on small game to the right.
+    this.held.setPosition(w - 8 * dpr - up * w * 0.04, h * 1.22 + breathe - up * h * 0.08);
 
     const g = this.pins;
     g.clear();

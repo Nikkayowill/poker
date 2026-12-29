@@ -35,6 +35,17 @@ describe("leaving a hunt", () => {
     expect(onResult).toHaveBeenCalledWith(arrows, resolveArrows(options, arrows));
   });
 
+  it("settles immediately when the first arrow arrives too late, without a second chance", () => {
+    const { scene, tick, onResult } = clearing();
+    tick(287);
+    scene.release();
+    tick(7);
+    expect(onResult).toHaveBeenCalledTimes(1);
+    expect(onResult.mock.calls[0][1]).toMatchObject({ zone: "miss", miss: "late" });
+    expect(scene.finishOnExit()).toBe(true);
+    expect(onResult).toHaveBeenCalledTimes(1);
+  });
+
   it("leaves a held draw and free practice without submitting anything", () => {
     const held = clearing();
     const practice = clearing(true);

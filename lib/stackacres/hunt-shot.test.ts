@@ -15,7 +15,7 @@ function perfect(p: ShotParams, releaseMs: number, startled: number | null = nul
   const at = quarryAt(p, quarryBeats(p), releaseMs + flightMsFor(p), startled);
   const mark = heartFor(p);
   const sway = swayAt(p, releaseMs, releaseMs - pressMs);
-  return { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(p) - sway.x, y: mark.y + dropAt(p.weapon, rangeFor(p)) - sway.y };
+  return { pressMs, releaseMs, x: at.x + mark.x * at.facing - driftFor(p, releaseMs) - sway.x, y: mark.y + dropAt(p.weapon, rangeFor(p)) - sway.y };
 }
 
 describe("the animal in the shot", () => {
@@ -34,6 +34,38 @@ describe("the animal in the shot", () => {
     }
   });
 
+  it("signals each move with a look in the direction of travel", () => {
+    for (const species of QUARRY_SPECIES) {
+      const p = params({ species });
+      const beats = quarryBeats(p);
+      expect(beats).toEqual(quarryBeats(p));
+      for (const [i, step] of beats.entries()) {
+        if (step.act !== "walk") continue;
+        expect(beats[i - 1]).toMatchObject({ act: "look", facing: Math.sign(step.x1 - step.x0) });
+        expect(quarryAt(p, beats, step.from - 400, null).head).toBe(1);
+      }
+    }
+  });
+
+  it("gives a rabbit quick hops and a boar longer feeding stops", () => {
+    const steps = (species: "rabbit" | "boar") => SEEDS.flatMap((seed) => quarryBeats(params({ species, seed })));
+    const rabbit = steps("rabbit");
+    const boar = steps("boar");
+    const stride = (beats: typeof rabbit) => beats.filter((b) => b.act === "walk").map((b) => b.to - b.from);
+    expect(Math.max(...stride(rabbit))).toBeLessThan(Math.min(...stride(boar)));
+    expect(rabbit.filter((b) => b.act === "graze").length).toBeGreaterThan(boar.filter((b) => b.act === "graze").length);
+  });
+
+  it("a fox moves on while the deer still listens after a miss", () => {
+    const afterMiss = (species: "fox" | "deer", elapsed: number) => {
+      const p = params({ species });
+      return quarryAt(p, quarryBeats(p), 3_000 + STARTLE_MS + elapsed, 3_000);
+    };
+    expect(afterMiss("deer", 1_900).x).toBe(afterMiss("deer", 0).x);
+    expect(afterMiss("fox", 1_900).act).toBe("walk");
+    expect(afterMiss("fox", 1_900).x).not.toBe(afterMiss("fox", 0).x);
+  });
+
   it("bounds off from a miss, listens, then goes", () => {
     const p = params();
     const beats = quarryBeats(p);
@@ -49,6 +81,8 @@ describe("the animal in the shot", () => {
     const late = perfect(p, last + 1);
     expect(late.releaseMs).toBeLessThan(AIM_WINDOW_MS);
     expect(arrowsProblem(p, [late])).toBeNull();
+    const extra = perfect(p, AIM_WINDOW_MS + 2_000, AIM_WINDOW_MS + 1);
+    expect(resolveArrows(p, [late, extra])).toEqual(resolveArrows(p, [late]));
     expect(resolveArrows(p, [late])).toMatchObject({ zone: "miss", miss: "late", score: 0, part: null, spot: null });
   });
 
@@ -87,8 +121,18 @@ describe("the rifle", () => {
     expect(low.y).toBeLessThan(resolveArrow(p, quarryBeats(p), held, null).y - 5);
   });
 
+  it("allows waiting for a lull without wind reversing or jumping between frames", () => {
+    for (const seed of SEEDS) {
+      const p = params({ seed, weapon: "bow" });
+      const samples = Array.from({ length: 85 }, (_, i) => driftFor(p, i * 100));
+      expect(samples.every((v) => Math.sign(v) === Math.sign(samples[0]))).toBe(true);
+      expect(Math.min(...samples.map(Math.abs))).toBeLessThan(Math.max(...samples.map(Math.abs)) * 0.4);
+      expect(samples.every((v, i) => !i || Math.abs(v - samples[i - 1]) < 1)).toBe(true);
+    }
+  });
+
   it("always has some wind, and blows both ways", () => {
-    const winds = SEEDS.map(windFor);
+    const winds = SEEDS.map((seed) => windFor(seed, 0));
     expect(winds.every((w) => Math.abs(w) >= 0.2 && Math.abs(w) <= 1)).toBe(true);
     expect(winds.some((w) => w > 0) && winds.some((w) => w < 0)).toBe(true);
   });
@@ -159,7 +203,7 @@ describe("where it lands", () => {
   });
 
   it("asks less of a hand after a good stalk", () => {
-    const wide = (stalk: number) => Math.abs(driftFor(params({ stalk }))) + flightMsFor(params({ stalk })) / 100;
+    const wide = (stalk: number) => Math.abs(driftFor(params({ stalk }), 3_000)) + flightMsFor(params({ stalk })) / 100;
     expect(wide(100)).toBeLessThan(wide(0));
   });
 });

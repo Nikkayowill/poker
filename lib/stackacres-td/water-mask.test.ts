@@ -12,14 +12,16 @@ function pngSize(file: string): { w: number; h: number } {
 
 describe("water masks", () => {
   // The City's was once half as wide again as its box, which squashed the shimmer and washed it over the pier.
-  it("are exactly their area's water box, two pixels to a map unit", () => {
+  it("are exactly their area's water box, at the exported scale", () => {
     const checked: string[] = [];
     for (const area of readdirSync(AREAS)) {
       const mask = join(AREAS, area, "water.png");
       if (!existsSync(mask)) continue;
-      const { water } = JSON.parse(readFileSync(join(AREAS, area, "area.json"), "utf8")) as { water?: { w: number; h: number } | null };
+      const { water } = JSON.parse(readFileSync(join(AREAS, area, "area.json"), "utf8")) as { water?: { w: number; h: number; scale?: number } | null };
       if (!water) continue;
-      expect(pngSize(mask), area).toEqual({ w: water.w * 2, h: water.h * 2 });
+      const scale = water.scale ?? 2;
+      expect(scale).toBe(area === "city" ? 1 : 2);
+      expect(pngSize(mask), area).toEqual({ w: water.w * scale, h: water.h * scale });
       checked.push(area);
     }
     expect(checked).toEqual(expect.arrayContaining(["city", "homestead"]));

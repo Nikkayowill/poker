@@ -106,7 +106,7 @@ import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib
 import { HousingSheet } from "./HousingSheet";
 import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
-import { hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
+import { GYM_STATIONS, hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
 import { type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM } from "@/lib/stackacres/fishing";
@@ -2651,6 +2651,7 @@ function StackAcresFarmScreen({
               onGiftTo={onWorldGiftTo}
               talkSituation={talkSituation}
               onHomeTap={setHomeOpen}
+              cityHomes={cityHomes}
               onRevivalTap={onWorldRevivalTap}
               onGymTap={onWorldGymTap}
               onSupplyBusTap={onWorldSupplyBusTap}
@@ -3047,6 +3048,9 @@ function StackAcresFarmScreen({
 
       {showMap && (
         <StackAcresMapSheet
+          gymOpen={revival.gym >= GYM_STATIONS.bag.stage}
+          restaurantOpen={Boolean(restaurantView?.owned)}
+          owned={cityHomes}
           readPin={readMapPin}
           onClose={() => { mapSound(); setShowMap(false); }}
         />

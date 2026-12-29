@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { RENT_HOUR_MS, HOURLY_RENT, RENT_HOLDS_HOURS, HOME_PRICE } from "@/lib/stackacres/housing";
+import { CITY_HOMES, RENT_HOUR_MS, HOURLY_RENT, RENT_HOLDS_HOURS, HOME_PRICE } from "@/lib/stackacres/housing";
 import * as wallet from "./profile-store";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { readCityHomes } from "./stackacres-housing-store";
@@ -8,6 +8,20 @@ import { advanceStackAcresRevival } from "./stackacres-revival-store";
 import { buyStackAcresHome, settleStackAcresRent } from "./stackacres-service";
 
 describe("affordable housing", () => {
+  it("allows the full city portfolio and credits one hour per home", async () => {
+    const token = randomUUID();
+    const profile = await ensureProfile(token);
+    await advanceStackAcresRevival(profile.id, "shelter", 0);
+    await adjustGold(profile.id, CITY_HOMES.length * HOME_PRICE - profile.goldBalance);
+    const start = new Date("2026-12-28T12:00:00Z");
+    for (const home of CITY_HOMES) await buyStackAcresHome(token, home, start);
+    expect((await ensureProfile(token)).goldBalance).toBe(0);
+    expect((await readCityHomes(profile.id)).cityHomes.sort()).toEqual([...CITY_HOMES].sort());
+    const after = new Date(start.getTime() + RENT_HOUR_MS);
+    expect((await settleStackAcresRent(token, after)).rentPaid).toBe(CITY_HOMES.length * HOURLY_RENT);
+    expect((await settleStackAcresRent(token, after)).rentPaid).toBe(0);
+  });
+
   it("rejects unknown, locked and unaffordable homes without charging", async () => {
     const token = randomUUID();
     const profile = await ensureProfile(token);

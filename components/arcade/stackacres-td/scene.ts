@@ -239,6 +239,7 @@ import { gridRouter } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
 import { CityFrameBudget, cullScenery } from "./city-view";
 import { WindSway } from "./wind-sway";
+import { CitySigns } from "./city-signs";
 import { LandmarkLabel } from "./landmark-label";
 import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import { HandRig, type HandJobKind } from "./hand-rig";
@@ -397,6 +398,7 @@ export class TopdownScene extends Phaser.Scene {
   private walkers!: NpcWalkers;
   private speech!: SpeechBubbles;
   private choices!: TownChoices;
+  private citySigns = new CitySigns<PropSpec>();
   private landmarks!: LandmarkLabel;
   private hoverAt = 0;
   private busRig!: SupplyBusRig;
@@ -583,6 +585,7 @@ export class TopdownScene extends Phaser.Scene {
       this.speech.clear();
       this.choices.close();
       this.gates.clear();
+      this.citySigns.clear();
       this.landmarks.hide();
       // The cast meter is a DOM node on the React-owned host, which outlives the canvas.
       this.cast?.meter?.root.remove();
@@ -648,7 +651,8 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
     const cityView = this.areaName === "city" ? this.cityView : undefined;
     this.smoke.update(time, this.reducedMotion, cityView);
-    this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView);
+    this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
+      this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion, cityView);
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
@@ -684,6 +688,11 @@ export class TopdownScene extends Phaser.Scene {
     this.anglers.update(time, this.walkers.anglers(), this.reducedMotion);
     this.speech.update(time);
     this.landmarks.update(time);
+    if (cityView) this.citySigns.update(
+      p => this.mapToCss(p), this.hostSize?.width ?? this.host.clientWidth,
+      this.hostSize?.height ?? this.host.clientHeight, this.canEnter("gym"), this.canEnter("restaurant"),
+      this.ownedHomes, this.revival.shelter >= 1,
+    );
     this.updateTownChoices(time);
     this.updateSupplyBus();
     this.updateGatePointers();
@@ -711,6 +720,12 @@ export class TopdownScene extends Phaser.Scene {
     this.revival = stages;
     this.walkers?.setRevival(stages);
     if (this.booted && this.areaName === "city") this.applyGates();
+  }
+
+  private ownedHomes = new Set<string>();
+
+  setCityHomes(homes: readonly string[] | undefined): void {
+    this.ownedHomes = new Set(homes);
   }
 
   private revival: RevivalStages = FRESH_REVIVAL;
@@ -857,6 +872,14 @@ export class TopdownScene extends Phaser.Scene {
     return true;
   }
 
+  // Resolve city coordinates after loading the destination. Indoor maps
+  // only own the room side of a doorway.
+  private arrivalPoint(to: TopdownArea, fallback: Point): Point {
+    if (to !== "city") return fallback;
+    const from = this.area.ground === "bakery" ? "bakery" : this.areaName;
+    return this.specs.get(to)?.arrivals?.[from] ?? fallback;
+  }
+
   private warmPlaces(now: number): void {
     if (this.travelling || !this.booted) return;
     const here = LOADS_WITH[this.areaName];
@@ -890,7 +913,7 @@ export class TopdownScene extends Phaser.Scene {
         return;
       }
       if (ok) {
-        this.crossTo(to, spawn);
+        this.crossTo(to, this.arrivalPoint(to, spawn));
         return;
       }
       this.path = [];
@@ -1122,6 +1145,7 @@ export class TopdownScene extends Phaser.Scene {
     this.speech.clear();
     this.choices.close();
     this.gates.clear();
+    this.citySigns.clear();
     this.landmarks.hide();
     this.anglers.reset();
     if (name === "city" || name === "empire") this.gates.markSeen(name);
@@ -1214,6 +1238,7 @@ export class TopdownScene extends Phaser.Scene {
       } else if (spec.passable && !spec.flat) {
         this.wind.add(image, spec.x, spec.y, 0, true);
       }
+      if (name === "city") this.citySigns.add(this.host, spec, this.area.exits, () => image.visible && image.alpha > 0.9);
       // The two places with over a thousand props. On the Far Field about one prop in seven is near the screen.
       if (name === "city" || name === "empire") {
         cullScenery(image);
@@ -1287,7 +1312,7 @@ export class TopdownScene extends Phaser.Scene {
     this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
     this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages);
     this.life.build(this.area.ambient);
-    this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
+    this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable(), name === "city" ? 1 : 2);
 
     if (name !== "city") this.applyGates();
     this.drawSoil();
@@ -2095,6 +2120,7 @@ export class TopdownScene extends Phaser.Scene {
       const earl = this.hand.position;
       if (Math.abs(map.x - earl.x) <= 9 && map.y >= earl.y - 30 && map.y <= earl.y + 2) return nameOfPerson("earl");
     }
+    if (this.areaName === "city" && this.citySigns.hit(this.mapToCss(map))) return null;
     return this.nameOfTarget(this.targetAt(map));
   }
 
@@ -2184,6 +2210,8 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private followZoom(): number {
+    // Frame a whole block on desktop. Phones already budget for a smaller viewport.
+    if (this.areaName === "city" && !this.touch) return Math.max(1, Math.round(this.fitZoom * 0.8));
     if (!this.area.indoor) return this.fitZoom;
     const cam = this.cameras.main;
     return roomZoom(cam.width, cam.height, this.area.width * this.area.tile, this.area.height * this.area.tile, this.fitZoom, this.area.ground === "bakery" ? 0.5 : 1);
@@ -2360,7 +2388,14 @@ export class TopdownScene extends Phaser.Scene {
       this.callbacks.onStaffTap(worker.name, this.mapToCss({ x: worker.x, y: worker.y - 26 }));
       return;
     }
-    const target = this.targetAt(map);
+    const sign = this.areaName === "city" ? this.citySigns.hit(this.mapToCss(map)) : undefined;
+    const target: Target = sign
+      ? { kind: "tag", tag: sign.tag, ...this.propApproach(sign.front) }
+      : this.targetAt(map);
+    if (target.kind === "tag" && target.tag === "mall" && this.areaName === "city") {
+      this.callbacks.onBarnTap();
+      return;
+    }
     if (target.kind === "tag" && target.tag === "bakery" && this.areaName === "city") {
       this.callbacks.onRestaurantTap("bakery");
       return;
@@ -2369,7 +2404,11 @@ export class TopdownScene extends Phaser.Scene {
       this.travelTo("lounge", this.specs.get("lounge")!.spawn);
       return;
     }
-    const named = this.nameOfTarget(target);
+    if (target.kind === "tag" && this.areaName === "city" && this.citySigns.closed(target.tag)) {
+      this.floatAt(this.mapToCss(map), "Closed · Look for a green Enter sign", "deny");
+      return;
+    }
+    const named = sign ? null : this.nameOfTarget(target);
     if (named) this.landmarks.show(named, map, this.time.now, TAP_LABEL_MS);
     else this.landmarks.hide();
     if (this.stick) {
@@ -2379,7 +2418,7 @@ export class TopdownScene extends Phaser.Scene {
     const forSale = target.kind === "tag" && target.tag === "restaurant" && this.restaurant === null;
     const door =
       target.kind === "tag" && !forSale ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag) : undefined;
-    if (door?.to === "gym" && (!this.canEnter("gym") || map.y < door.y - 40)) {
+    if (door?.to === "gym" && (!this.canEnter("gym") || (map.y < door.y - 40 && !sign))) {
       this.path = [];
       this.pending = null;
       this.clearMarker();
@@ -5377,7 +5416,7 @@ export class TopdownScene extends Phaser.Scene {
       const door = this.specs.get(area)?.exits[0];
       if (!door) break;
       area = door.to;
-      at = door.spawn;
+      at = this.arrivalPoint(door.to, door.spawn);
     }
     if (!(area in MAP_AREA_NAMES)) return null;
     const tile = this.specs.get(area)?.tile ?? 16;

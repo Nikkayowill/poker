@@ -393,6 +393,7 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   sprinklerPreview: SprinklerKind | null;
   placement: PlacementPreview | null;
   revival: RevivalStages;
+  cityHomes?: readonly import("@/lib/stackacres/housing").CityHome[];
   clockHour: () => number;
   clockDay: () => number;
   farmNow: () => number;

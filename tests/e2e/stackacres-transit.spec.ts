@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, unlockAdmin } from "./farm";
+import { doorOf, enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 const PHONE = { width: 844, height: 390 };
 const SHOTS = process.env.STACKACRES_TRANSIT_SHOTS ?? "";
@@ -106,7 +106,7 @@ test("walking out of the Homestead's west edge crosses the Country Road into Tow
     await shot(page, "04-town-square-arrival");
 
     const pos = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.pos);
-    await tapMap(page, 1678, pos.y);
+    await tapMap(page, doorOf("city", "roadside").x, pos.y);
     await expect.poll(() => where(page), { timeout: 40_000 }).toBe("roadside");
     expect(errors).toEqual([]);
   } finally {
@@ -142,33 +142,33 @@ test("the civic block: the Gym and the Post Office are walked into and out of", 
   const place = (area: string, x: number, y: number) =>
     page.evaluate(([a, px, py]) => (window as unknown as Handle).__stackacres.scene.placeFarmer(a as string, { x: px as number, y: py as number }), [area, x, y]);
   try {
-    await place("city", 166, 312);
+    await place("city", 240, 1232);
     await page.waitForTimeout(800);
-    await tapMap(page, 166, 250);
+    await tapMap(page, 240, 1176);
     const house = page.getByRole("dialog", { name: "Mabel's House" });
     await expect(house.getByRole("button", { name: /Buy for/ })).toBeDisabled();
     await house.getByText("Done").click();
-    await place("city", 1300, 392);
+    await place("city", 1628, 1068);
     await page.waitForTimeout(1_500);
     await shot(page, "06-civic-row");
-    const crossed = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.takeExit({ x: 1192, y: 356 }));
+    const crossed = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.takeExit({ x: 1600, y: 1028 }));
     expect(crossed).toBe(false);
-    await tapMap(page, 1190, 336);
+    await tapMap(page, 1600, 1008);
     const repairs = page.getByRole("dialog", { name: "Community Gym" });
     await expect(repairs.getByText(/Closed until/)).toBeVisible();
     expect(await where(page)).toBe("city");
     await repairs.getByText("Done").click();
     await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.setRevival({ gym: 1, shelter: 1, grocery: 0, safety: 0 }));
-    await tapMap(page, 1190, 336);
+    await tapMap(page, 1600, 1008);
     await expect.poll(() => where(page), { timeout: 30_000 }).toBe("gym");
     await page.waitForTimeout(1_200);
     await shot(page, "07-gym");
     await tapMap(page, 200, 232);
     await expect.poll(() => where(page), { timeout: 30_000 }).toBe("city");
     await page.waitForTimeout(800);
-    await place("city", 512, 228);
+    await place("city", 1360, 344);
     await page.waitForTimeout(800);
-    await tapMap(page, 512, 180);
+    await tapMap(page, 1360, 304);
     await expect.poll(() => where(page), { timeout: 30_000 }).toBe("postoffice");
     await page.waitForTimeout(1_200);
     await shot(page, "08-post-office");
@@ -176,7 +176,7 @@ test("the civic block: the Gym and the Post Office are walked into and out of", 
     await page.waitForTimeout(500);
     await tapMap(page, 160, 186);
     await expect.poll(() => where(page), { timeout: 30_000 }).toBe("city");
-    await place("city", 1500, 392);
+    await place("city", 1744, 1476);
     await page.waitForTimeout(1_000);
     await shot(page, "09-fire-station");
     expect(errors).toEqual([]);

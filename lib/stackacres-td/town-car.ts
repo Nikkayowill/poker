@@ -1,27 +1,30 @@
-/** The cars that call at the town's police station: where they drive, and how they stop for whoever is in the road. */
+/** The cars that call in town: where they drive, and how they stop for whoever is in the road. */
 
 import { tileKey, type Grid, type Point } from "./movement";
 import type { Body } from "./elbow-room";
 
 /** One car comes by every so often, each taking its turn. */
-export const VISIT_MS = 24_000;
-export const DRIVE_MS = 19_000;
+export const VISIT_MS = 36_000;
+export const DRIVE_MS = 34_000;
 
 export interface CarPose extends Point {
-  /** Which of its seven drawings: 0 heads left, 6 heads right, and the rest are the turn between. */
+  /** Which of its twelve headings, starting west and turning through south: 0 heads left, 6 heads right. */
   frame: number;
 }
 
 export function carAt(ms: number): CarPose {
   const t = ms / 1000;
-  if (t < 5) return { x: t < 2 ? 1766 - 96 * t : 1526 + 48 * Math.max(0, 3 - t) ** 2, y: 388, frame: 0 };
-  if (t < 10) return { x: t < 6 ? 1526 - 40 * (t - 5) ** 2 : 1486 - 80 * (t - 6), y: 388, frame: 0 };
-  if (t < 11.6) {
-    const angle = ((t - 10) * Math.PI) / 1.6;
-    return { x: 1166 - 38 * Math.sin(angle), y: 408 - 20 * Math.cos(angle), frame: Math.round((6 * angle) / Math.PI) };
+  // Brake before the zebra crossing. Follow the planted roundabout from the north lane to the south lane before
+  // leaving town.
+  if (t < 9) return { x: t < 6 ? 2050 - 40 * t : 1790 + 20 * Math.max(0, 7 - t) ** 2, y: 756, frame: 0 };
+  if (t < 15.5) return { x: t < 10 ? 1790 - 45 * (t - 9) ** 2 : 1745 - (454 / 5.5) * (t - 10), y: 756, frame: 0 };
+  if (t < 21.5) {
+    const angle = -0.237 - ((t - 15.5) / 6) * (Math.PI * 2 - 0.474);
+    // The tangent turns through north, west, south and east.
+    const frame = (Math.round(3 - (angle * 6) / Math.PI) + 6) % 12;
+    return { x: 1208 + 85 * Math.cos(angle), y: 776 + 85 * Math.sin(angle), frame };
   }
-  const x = 1166 + (t - 11.6) * 82;
-  return { x, y: 428 - Math.min(36, Math.max(0, (x - 1570) * 0.36)), frame: 6 };
+  return { x: 1291 + (t - 21.5) * 90, y: 796, frame: 6 };
 }
 
 export interface Drive {
@@ -77,7 +80,8 @@ export function carEnds(ms: number): Point[] {
   return [{ x: x - HALF_LENGTH, y: y + MIDDLE_DOWN }, { x, y: y + MIDDLE_DOWN }, { x: x + HALF_LENGTH, y: y + MIDDLE_DOWN }];
 }
 
-const ROAD = { fromTx: 70, toTx: 102, fromTy: 24, toTy: 27 };
+/** Country Road's lanes, between the signalled crossings at the roundabout and by the grocery. */
+const ROAD = { fromTx: 85, toTx: 105, fromTy: 47, toTy: 49 };
 
 /** The town as people on foot plan their walks across it: along the pavement, not down the lanes the cars use, until they are at the gate. */
 export function offTheRoad(grid: Grid): Grid {

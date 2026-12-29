@@ -119,7 +119,7 @@ export async function tapCounter(page: Page, area: string, tag: string) {
 }
 
 export async function tapSeedStall(page: Page) {
-  await standAt(page, "city", { x: 480, y: 620 });
+  await standAt(page, "city", { x: 884, y: 732 });
   const cora = await page.evaluate(() => {
     const sprite = (window as unknown as Handle).__stackacres.scene.npcSprites.get("cora")?.sprite;
     return sprite?.visible ? { x: sprite.x, y: sprite.y } : null;

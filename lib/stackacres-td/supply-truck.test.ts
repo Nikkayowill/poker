@@ -27,9 +27,9 @@ describe("somebody in the truck's way", () => {
   const FRAME_HOURS = TRUCK_DRIVE_HOURS / 1800;
 
   it.each([
-    ["on the road in", { x: 1300, y: 400 }],
-    ["at the turn", { x: 872, y: 520 }],
-    ["by where it parks", { x: 790, y: 650 }],
+    ["on the road in", { x: 1750, y: 760 }],
+    ["at the turn", { x: 1545, y: 742 }],
+    ["by where it parks", { x: 1470, y: 729 }],
   ])("is stopped for %s, and the truck still parks once they have gone", (_name, p) => {
     let late = 0;
     let hour = 7;
@@ -51,7 +51,7 @@ describe("somebody in the truck's way", () => {
 
   it("pays no heed to people beside or behind it, or once it is parked", () => {
     const pose = truckPoseAt(route, 7.05, 7, 18)!;
-    expect(truckHeldUp(pose, [{ x: pose.at.x + 70, y: 396 }, { x: pose.at.x - 70, y: 420 }])).toBe(false);
-    expect(truckHeldUp(truckPoseAt(route, 12, 7, 18)!, [{ x: 680, y: 648 }])).toBe(false);
+    expect(truckHeldUp(pose, [{ x: pose.at.x + 70, y: 756 }, { x: pose.at.x - 70, y: 780 }])).toBe(false);
+    expect(truckHeldUp(truckPoseAt(route, 12, 7, 18)!, [{ x: 1386, y: 729 }])).toBe(false);
   });
 });

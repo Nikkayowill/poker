@@ -65,8 +65,8 @@ test("enters the Deep Woods and buys a hunting tag", async ({ context, page }) =
 
 test("walks through the City's inn door into the real Lantern Lounge room", async ({ context, page }) => {
   await openFarm(context, page);
-  await page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.placeFarmer("city", { x: 222, y: 604 }));
-  await tapMap(page, 204, 545);
+  await page.evaluate(() => (window as unknown as SceneHandle).__stackacres.scene.placeFarmer("city", { x: 896, y: 408 }));
+  await tapMap(page, 896, 358);
   await expect.poll(() => page.evaluate(() => {
     const scene = (window as unknown as SceneHandle).__stackacres.scene;
     return scene.travelling ? "" : scene.areaName;

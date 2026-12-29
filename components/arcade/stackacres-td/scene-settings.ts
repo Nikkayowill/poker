@@ -292,6 +292,7 @@ export interface PropSpec {
 }
 
 export interface AreaSpec {
+  arrivals?: Record<string, Point>;
   name: TopdownArea;
   width: number;
   height: number;

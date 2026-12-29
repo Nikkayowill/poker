@@ -620,11 +620,10 @@
       0 4px 14px rgba(0, 0, 0, .35);
   }
 
-  /* No @supports guard: iOS 16 and 17 only have the prefixed property, so a
-     check on the unprefixed one hid the blur there. */
+  /* No @supports guard: iOS 16 and 17 only have the prefixed property. The build adds that one; writing it here
+     too makes the build drop the unprefixed line, and Chrome shows no blur. */
   .mshell-nav {
     backdrop-filter: blur(20px) saturate(1.7);
-    -webkit-backdrop-filter: blur(20px) saturate(1.7);
   }
 
   .mshell-nav-item {

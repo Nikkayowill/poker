@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Bomb, Flag } from "lucide-react";
-import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, capitalized, clockLabel } from "@/components/arcade/solo-ui";
+import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, capitalized, clockLabel, useWager } from "@/components/arcade/solo-ui";
 import { useFlash, useSoloAttempt } from "@/components/arcade/use-solo-attempt";
 import { useActionQueue } from "@/components/shared/use-action-queue";
-import { MIN_ANTE_UP_WAGER, anteUpStakeProblem, tierForStake } from "@/lib/arcade/ante-up-stakes";
+import { anteUpStakeProblem, tierForStake } from "@/lib/arcade/ante-up-stakes";
 import { clearSound, comboSound, selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import {
   ANTE_UP_MINESWEEPER_TIERS,
@@ -45,7 +45,7 @@ const NO_REVEAL = { cells: [] as readonly number[], cascade: false };
 
 export function AnteUpMinesweeper() {
   const [difficulty, setDifficulty] = useState<MinesweeperDifficulty>("beginner");
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const [flagMode, setFlagMode] = useState(false);
   const [revealed, setRevealed] = useFlash(NO_REVEAL, 420);
   const solo = useSoloAttempt<AnteUpMinesweeperSnapshot>("/api/ante-up-minesweeper", { clock: "always" });
@@ -211,7 +211,7 @@ export function AnteUpMinesweeper() {
             <span className="ante-clock" aria-live="polite">
               {formatDuration(solo.clockMs)}
             </span>
-            <SoloPot wager={attempt.wager} payout={attempt.payout} />
+            <SoloPot wager={attempt.wager} payout={active ? Math.round(attempt.wager * attempt.multiplier) : attempt.payout} />
           </div>
 
           <div

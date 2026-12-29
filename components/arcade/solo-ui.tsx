@@ -9,6 +9,7 @@ import { StakePressureNote } from "@/components/arcade/stake-pressure-note";
 import type { Solo } from "@/components/arcade/use-solo-attempt";
 import { WinCelebration } from "@/components/celebration/win-celebration";
 import { StakePicker } from "@/components/pvp/stake-picker";
+import { useAppShell } from "@/components/shell/app-shell";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import { anteUpResultLine } from "@/lib/arcade/ante-up-result";
 import { MIN_ANTE_UP_WAGER, anteUpTierAllowed, tierLockedFrom, type AnteUpGame } from "@/lib/arcade/ante-up-stakes";
@@ -38,6 +39,14 @@ export const capitalized = (id: string): string => id[0].toUpperCase() + id.slic
 /** "5 min" for whole minutes, "2:30" otherwise. */
 export const clockLabel = (ms: number): string =>
   ms % 60_000 === 0 ? `${ms / 60_000} min` : formatDuration(ms);
+
+/** The chosen wager. Until the player picks one it is the smallest they can afford, so an empty wallet starts on Free. */
+export function useWager(): [number, (next: number) => void] {
+  const { profile } = useAppShell();
+  const [picked, setPicked] = useState<number | null>(null);
+  const opening = profile && goldOf(profile) < MIN_ANTE_UP_WAGER ? 0 : MIN_ANTE_UP_WAGER;
+  return [picked ?? opening, setPicked];
+}
 
 export function WagerPicker({ picks = PICKS, wager, onWager }: {
   picks?: readonly number[];
@@ -188,7 +197,7 @@ export function SoloLobby({
         onClick={() => { selectSound(); onStart(); }}
       >
         <Coins size={15} aria-hidden="true" />
-        {!loaded ? "…" : blocked ?? (!canAfford ? "Not enough Gold" : busy ? dealing : "Ante up")}
+        {!loaded ? "…" : blocked ?? (!canAfford ? "Not enough Gold" : busy ? dealing : wager === 0 ? "Play free" : "Ante up")}
       </button>
       {loaded && wager >= MIN_ANTE_UP_WAGER && balance < wager && <GoldShortfallHint needed={wager} compact />}
     </section>

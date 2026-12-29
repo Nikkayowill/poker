@@ -477,6 +477,6 @@
 /* Shared "you're short, here's how to fix it" hint -- components/shared/gold-shortfall-hint.tsx. */
 .gold-shortfall-hint { margin: 8px 0 0; font-size: 11px; line-height: 1.5; }
 .gold-shortfall-hint span { color: #ff9c8a; }
-.gold-shortfall-hint a { color: var(--brand-gold-light); font-weight: 650; text-decoration: none; }
+.gold-shortfall-hint a { display: inline-block; padding: 6px 0; color: var(--brand-gold-light); font-weight: 650; text-decoration: none; }
 .gold-shortfall-hint a:hover { text-decoration: underline; }
-.gold-shortfall-hint-compact { margin-top: 4px; font-size: 9.5px; line-height: 1.4; }
+.gold-shortfall-hint-compact { margin-top: 4px; font-size: 12px; line-height: 1.4; }

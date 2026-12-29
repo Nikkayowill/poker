@@ -160,7 +160,7 @@ export function Leaderboard({ embedded = false }: { embedded?: boolean } = {}) {
             Entertainment only &mdash; nothing here can be cashed out.
           </p>
         </div>
-        {!embedded && <Link className="leaderboard-back" href="/">← Back to the table</Link>}
+        {!embedded && <Link className="leaderboard-back" href="/">← Back to the lobby</Link>}
       </header>
 
       <div className="leaderboard-game-tabs">

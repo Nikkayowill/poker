@@ -14,6 +14,7 @@ import {
   type EquippedCosmetics,
 } from "@/lib/cosmetics/catalog";
 import { seatArtCharacter, seatArtSrc } from "@/lib/scene/seat-art";
+import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { useAppShell } from "@/components/shell/app-shell";
 import { CardBackArt } from "@/components/card-back-art";
 import { ChipDesignArt } from "@/components/store/chip-design-art";
@@ -103,6 +104,7 @@ export function Collection() {
   const [notice, setNotice] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<Cosmetic | null>(null);
   const [previewing, setPreviewing] = useState<Cosmetic | null>(null);
+  useModalDismiss(() => { setConfirming(null); setPreviewing(null); });
   const [previewAngle, setPreviewAngle] = useState(0);
   const [assigningDenomination, setAssigningDenomination] = useState<ChipDesignDenomination | null>(null);
   const [activeSlot, setActiveSlot] = useState<CosmeticSlot>(SLOTS[0].slot);
@@ -201,7 +203,7 @@ export function Collection() {
             <Coins size={15} />
             <strong>{unlimited ? "Unlimited" : balance.toLocaleString()}</strong>
           </span>
-          <Link className="collection-back" href="/">← Back to the table</Link>
+          <Link className="collection-back" href="/">← Back to the lobby</Link>
         </div>
       </header>
 

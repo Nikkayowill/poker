@@ -7,6 +7,7 @@ import clsx from "clsx";
 import { X } from "lucide-react";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { CHEAPEST_TIER, STAKES_TIERS, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
+import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import { TABLE_FORMATS, type TableFormat } from "./table-format";
 
@@ -38,6 +39,7 @@ export function BuyInModal({
   onConfirm: (tier: StakesTier, buyIn: number) => void;
 }) {
   const router = useRouter();
+  const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [tier, setTier] = useState<StakesTier>(lockedTier ?? CHEAPEST_TIER);
   const [format, setFormat] = useState<TableFormat>("cash");
   const config = TIER_CONFIG[tier];
@@ -56,16 +58,14 @@ export function BuyInModal({
   const affordableNow = format === "cash" ? canAfford(tier) && buyIn <= affordableMax : canAfford(tier);
 
   return (
-    <div className="profile-overlay" role="presentation" onMouseDown={(event) => {
-      if (event.currentTarget === event.target) onClose();
-    }}>
+    <div className="profile-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="profile-modal buyin-modal" role="dialog" aria-modal="true" aria-labelledby="buyin-title">
         <header className="profile-modal-header">
           <div>
             <span>BUY-IN</span>
             <h2 id="buyin-title">{title}</h2>
           </div>
-          <button className="modal-close" onClick={() => { tapSound(); onClose(); }} aria-label="Close"><X size={18} /></button>
+          <button ref={closeButtonRef} className="modal-close" onClick={() => { tapSound(); onClose(); }} aria-label="Close"><X size={18} /></button>
         </header>
         <div className="buyin-body">
           <p className="buyin-description">{description}</p>

@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { FREE_PRACTICE, GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell } from "@/components/arcade/solo-ui";
+import { FREE_PRACTICE, GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, useWager } from "@/components/arcade/solo-ui";
 import { useFlash, useSoloAttempt } from "@/components/arcade/use-solo-attempt";
 import { useActionQueue } from "@/components/shared/use-action-queue";
-import { MIN_ANTE_UP_WAGER } from "@/lib/arcade/ante-up-stakes";
 import { clearSound, comboSound, tapSound } from "@/lib/audio/ui-sounds";
 import {
   LIGHTS_OUT_BANDS,
@@ -25,7 +24,7 @@ function pressureLine(pressure: 1 | 2 | 3): string {
 const PRESSURE_RULES = { 1: [pressureLine(1)], 2: [pressureLine(2)], 3: [pressureLine(3)] };
 
 export function BrainLightsOut() {
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const [wonPulse, setWonPulse] = useFlash(false, 500);
   const solo = useSoloAttempt<BrainLightsOutSnapshot>("/api/brain-lights-out", { place: "board" });
   const { attempt, active, busy, move, play, sequence, setError } = solo;

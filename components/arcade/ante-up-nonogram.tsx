@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import clsx from "clsx";
 import { Lightbulb, Move, Pencil, Undo2, X, ZoomIn, ZoomOut } from "lucide-react";
-import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, capitalized, clockLabel } from "@/components/arcade/solo-ui";
+import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, capitalized, clockLabel, useWager } from "@/components/arcade/solo-ui";
 import { useFlash, useSoloAttempt } from "@/components/arcade/use-solo-attempt";
 import { useActionQueue } from "@/components/shared/use-action-queue";
-import { MIN_ANTE_UP_WAGER, anteUpStakeProblem, tierForStake } from "@/lib/arcade/ante-up-stakes";
+import { anteUpStakeProblem, tierForStake } from "@/lib/arcade/ante-up-stakes";
 import { clearSound, comboSound, selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import {
   ANTE_UP_NONOGRAM_TIERS,
@@ -94,7 +94,7 @@ const NO_CELEBRATION = { cells: [] as readonly number[], combo: false };
 
 export function AnteUpNonogram() {
   const [difficulty, setDifficulty] = useState<NonogramDifficulty>("easy");
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const [autoCross, setAutoCross] = useState(true);
   const [tool, setTool] = useState<NonogramTool>("fill");
   const [zoomIndex, setZoomIndex] = useState(DEFAULT_ZOOM_INDEX);
@@ -481,7 +481,7 @@ export function AnteUpNonogram() {
             >
               {formatDuration(clockMs)}
             </span>
-            <SoloPot wager={attempt.wager} payout={attempt.payout} />
+            <SoloPot wager={attempt.wager} payout={active ? Math.round(attempt.wager * attempt.multiplier) : attempt.payout} />
           </div>
 
           <div

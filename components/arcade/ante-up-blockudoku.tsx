@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Target } from "lucide-react";
-import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, capitalized } from "@/components/arcade/solo-ui";
+import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, capitalized, useWager } from "@/components/arcade/solo-ui";
 import { useSoloAttempt } from "@/components/arcade/use-solo-attempt";
 import { useActionQueue } from "@/components/shared/use-action-queue";
-import { MIN_ANTE_UP_WAGER, anteUpTierAllowed, tierForStake } from "@/lib/arcade/ante-up-stakes";
+import { anteUpTierAllowed, tierForStake } from "@/lib/arcade/ante-up-stakes";
 import { clearSound, comboSound, selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import {
   ANTE_UP_BLOCKUDOKU_GRANDMASTER,
@@ -167,7 +167,7 @@ function PieceGlyph({ shape }: { shape: BlockudokuShape }) {
 
 export function AnteUpBlockudoku() {
   const [difficulty, setDifficulty] = useState<BlockudokuDifficulty>("casual");
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const [selected, setSelected] = useState<number | null>(null);
   const [aim, setAim] = useState<Anchor | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -485,7 +485,7 @@ export function AnteUpBlockudoku() {
             <span className={clsx("ante-clock", lowTime && "bk-clock-low")} aria-live="polite">
               {formatDuration(clockMs)}
             </span>
-            <SoloPot wager={attempt.wager} payout={Math.round(attempt.wager * attempt.multiplier)} />
+            <SoloPot wager={attempt.wager} payout={active ? Math.round(attempt.wager * attempt.multiplier) : attempt.payout} />
           </div>
           <div className="bk-progress" aria-hidden="true">
             <span style={{ width: `${progress * 100}%` }} />

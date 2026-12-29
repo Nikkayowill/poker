@@ -3,10 +3,10 @@
 import { useCallback, useMemo, useState } from "react";
 import clsx from "clsx";
 import { Eraser } from "lucide-react";
-import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker } from "@/components/arcade/solo-ui";
+import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, useWager } from "@/components/arcade/solo-ui";
 import { useFlash, useSoloAttempt } from "@/components/arcade/use-solo-attempt";
 import { useActionQueue } from "@/components/shared/use-action-queue";
-import { MIN_ANTE_UP_WAGER, anteUpTierAllowed, tierForStake } from "@/lib/arcade/ante-up-stakes";
+import { anteUpTierAllowed, tierForStake } from "@/lib/arcade/ante-up-stakes";
 import { STAKE_PRESSURE_STEPS } from "@/lib/arcade/stake-pressure";
 import { clearedSlotGuesses, placedSlotGuesses } from "@/lib/arcade/puzzles/word-fill-in-grid";
 import { clearSound, comboSound, tapSound } from "@/lib/audio/ui-sounds";
@@ -56,7 +56,7 @@ const NO_CELEBRATION = { cells: [] as readonly number[], combo: false };
 
 export function AnteUpWordFillIn() {
   const [tier, setTier] = useState<AnteUpWordFillInTier>("quick");
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const [selected, setSelected] = useState<number | null>(null);
   const [armedWord, setArmedWord] = useState<string | null>(null);
   const [celebrate, setCelebrate] = useFlash(NO_CELEBRATION, 460);

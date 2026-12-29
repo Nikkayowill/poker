@@ -8,7 +8,6 @@ type Snapshot = {
   street: string;
   currentPlayer: number | null;
   pot: number;
-  rake: number;
   community: unknown[];
   log: unknown[];
   legalActions: {
@@ -159,7 +158,7 @@ test("six isolated players keep private cards, action order, layout, pot, and re
     expect(folded).toBe(true);
     expect([...boardSizes]).toEqual(expect.arrayContaining([3, 4, 5]));
     expect(state.community).toHaveLength(5);
-    expect(stacks(state) + state.rake).toBe(chipsInPlay);
+    expect(stacks(state)).toBe(chipsInPlay);
 
     // Open pages normally hear about these moves over Supabase and ask for the next hand themselves.
     await expect.poll(async () => {

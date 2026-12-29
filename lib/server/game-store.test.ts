@@ -260,7 +260,7 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
 
     await archiveStaleGames();
 
-    expect((await ensureProfile(token)).goldBalance).toBe(before.goldBalance + 884);
+    expect((await ensureProfile(token)).goldBalance).toBe(before.goldBalance + 900);
   });
 
   it("never pays an archived table out twice", async () => {
@@ -272,7 +272,7 @@ describe("stale-table matchmaking and archival (memory mode)", () => {
 
     await archiveStaleGames();
     const paid = (await ensureProfile(token)).goldBalance;
-    expect(paid).toBe(before.goldBalance + 884);
+    expect(paid).toBe(before.goldBalance + 900);
 
     const archived = (await getStoredGame(game.id))!;
     expect(() => applyPlayerAction(archived, { type: "leave-seat" }, token)).toThrow(/closed/i);

@@ -130,9 +130,6 @@ describe("heads-up match settlement", () => {
 
     const handOver = applyPlayerAction(game, { type: "check" }, tokens[0]);
     expect(handOver.status).toBe("complete");
-    // No rake: a heads-up loss shouldn't leak Gold out of the two stacks --
-    // every chip either seat had is still in play between the two of them.
-    expect(handOver.rake).toBe(0);
     expect(handOver.seats[0].stack + handOver.seats[1].stack).toBe(totalChips);
     expect(handOver.seats[1].stack).toBe(0);
     expect(handOver.tournament?.winnerProfileId).toBe(handOver.seats[0].profileId);
@@ -143,7 +140,7 @@ describe("heads-up match settlement", () => {
     expect(finished.tournament?.finishedAtHand).toBe(handOver.handNumber);
   });
 
-  it("never takes rake on a heads-up pot", () => {
+  it("pays every chip of a heads-up pot", () => {
     const { tokens, entrants } = twoEntrants();
     const game = createHeadsUpGame(entrants, "1k");
     game.status = "playing";
@@ -166,7 +163,6 @@ describe("heads-up match settlement", () => {
     game.seats[1].holeCards = cards("Ks Kd");
 
     const finished = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(finished.rake).toBe(0);
     expect(finished.winners[0].amount).toBe(10000);
   });
 });

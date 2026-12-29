@@ -248,17 +248,12 @@ describe("server game engine", () => {
     const startingTotal = game.seats.reduce((sum, seat) => sum + seat.stack + seat.committed, 0);
     let completed = 0;
     let safety = 0;
-    // Rake is the only sanctioned way for chips to leave the table, so the
-    // invariant is "everything still accounted for, minus what the house
-    // took" -- which also proves nothing leaks anywhere else.
-    let rakeTaken = 0;
     let mintedTotal = 0;
 
     while (completed < 24) {
       game = advanceBotsUntilHuman(game);
       if (game.status === "complete") {
-        rakeTaken += game.rake;
-        expect(game.seats.reduce((sum, seat) => sum + seat.stack, 0) + rakeTaken)
+        expect(game.seats.reduce((sum, seat) => sum + seat.stack, 0))
           .toBe(startingTotal + mintedTotal);
         completed += 1;
         if (completed >= 24 || game.seats[0].stack === 0) break;
@@ -277,7 +272,7 @@ describe("server game engine", () => {
         game = applyPlayerAction(game, action, token);
         if (game.status === "playing") {
           expect(
-            game.seats.reduce((sum, seat) => sum + seat.stack, 0) + game.pot + rakeTaken,
+            game.seats.reduce((sum, seat) => sum + seat.stack, 0) + game.pot,
           ).toBe(startingTotal + mintedTotal);
         }
       }
@@ -285,7 +280,6 @@ describe("server game engine", () => {
       expect(safety).toBeLessThan(1000);
     }
     expect(completed).toBeGreaterThan(0);
-    expect(rakeTaken).toBeGreaterThan(0);
   });
 
   it("keeps fold available even when checking is free", () => {
@@ -556,9 +550,8 @@ describe("server game engine", () => {
 
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
     expect(complete.status).toBe("complete");
-    expect(complete.rake).toBe(30);
-    expect(complete.winners.find((winner) => winner.seatId === complete.seats[0].id)?.amount).toBe(385);
-    expect(complete.winners.find((winner) => winner.seatId === complete.seats[1].id)?.amount).toBe(385);
+    expect(complete.winners.find((winner) => winner.seatId === complete.seats[0].id)?.amount).toBe(400);
+    expect(complete.winners.find((winner) => winner.seatId === complete.seats[1].id)?.amount).toBe(400);
     expect(complete.winners.find((winner) => winner.seatId === complete.seats[2].id)?.amount).toBe(200);
     expect(complete.winners.some((winner) => winner.seatId === complete.seats[3].id)).toBe(false);
   });
@@ -601,9 +594,8 @@ describe("server game engine", () => {
     const complete = applyPlayerAction(game, { type: "check" }, tokens[1]);
     const buttonWinner = complete.winners.find((winner) => winner.seatId === complete.seats[0].id)!;
     const leftWinner = complete.winners.find((winner) => winner.seatId === complete.seats[2].id)!;
-    expect(complete.rake).toBe(12);
-    expect(buttonWinner.amount).toBe(145);
-    expect(leftWinner.amount).toBe(146);
+    expect(buttonWinner.amount).toBe(151);
+    expect(leftWinner.amount).toBe(152);
   });
 });
 
@@ -1279,7 +1271,7 @@ describe("card backs follow the player, not the seat", () => {
   });
 });
 
-describe("rake", () => {
+describe("the winner gets the whole pot", () => {
   function riverShowdown(committed: number) {
     const { game, tokens } = createHumanTable();
     game.status = "playing";
@@ -1311,33 +1303,16 @@ describe("rake", () => {
     return { game, tokens };
   }
 
-  it("takes nothing from a pot below the ten-big-blind floor", () => {
-    const { game, tokens } = riverShowdown(45);
-    const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(complete.rake).toBe(0);
-    expect(complete.winners[0].amount).toBe(90);
-  });
-
-  it("takes four percent of a pot above the floor", () => {
+  it("pays every chip at showdown", () => {
     const { game, tokens } = riverShowdown(150);
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(complete.rake).toBe(12);
-    expect(complete.winners[0].amount).toBe(288);
+    expect(complete.winners[0].amount).toBe(300);
   });
 
-  it("caps rake at three big blinds however large the pot gets", () => {
+  it("pays every chip of a very large pot", () => {
     const { game, tokens } = riverShowdown(5000);
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(complete.rake).toBe(30);
-    expect(complete.winners[0].amount).toBe(9970);
-  });
-
-  it("resets to zero when the next hand is dealt", () => {
-    const { game, tokens } = riverShowdown(5000);
-    let complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(complete.rake).toBeGreaterThan(0);
-    complete = dealNextHandIfDue(complete, Date.parse(complete.nextHandAt!)).state;
-    expect(complete.rake).toBe(0);
+    expect(complete.winners[0].amount).toBe(10_000);
   });
 
   function preflopUncontested(committed: number) {
@@ -1371,11 +1346,10 @@ describe("rake", () => {
     return { game, tokens };
   }
 
-  it("takes nothing from a pot that never saw a flop, however big it got", () => {
+  it("pays every chip when the hand ends before the flop", () => {
     const { game, tokens } = preflopUncontested(150);
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
     expect(complete.community).toHaveLength(0);
-    expect(complete.rake).toBe(0);
     expect(complete.winners[0].amount).toBe(300);
   });
 
@@ -1386,13 +1360,12 @@ describe("rake", () => {
     complete.seats.forEach((seat) => expect(seat.streetBet).toBe(0));
   });
 
-  it("still rakes an uncontested pot once a flop is out", () => {
+  it("pays every chip when everyone folds after the flop", () => {
     const { game, tokens } = preflopUncontested(150);
     game.street = "flop";
     game.community = cards("2c 3d 7h");
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(complete.rake).toBe(12);
-    expect(complete.winners[0].amount).toBe(288);
+    expect(complete.winners[0].amount).toBe(300);
   });
 
   it("clears every seat's standing streetBet once the river reaches showdown", () => {
@@ -1405,33 +1378,40 @@ describe("rake", () => {
     complete.seats.forEach((seat) => expect(seat.streetBet).toBe(0));
   });
 
-  it("hands an uncalled bet back unraked when everyone folds to it", () => {
+  it("hands an uncalled bet back when everyone folds to it", () => {
     const { game, tokens } = preflopUncontested(150);
     game.street = "flop";
     game.community = cards("2c 3d 7h");
     Object.assign(game.seats[0], { committed: 650, streetBet: 500 });
     game.currentBet = 500;
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(complete.rake).toBe(12);
-    expect(complete.winners[0].amount).toBe(788);
-    expect(complete.seats[0].stack).toBe(500 + 788);
+    expect(complete.winners[0].amount).toBe(800);
+    expect(complete.seats[0].stack).toBe(500 + 800);
   });
 
-  it("returns an uncalled overbet at showdown before raking", () => {
+  it("returns an uncalled overbet at showdown", () => {
     const { game, tokens } = riverShowdown(150);
     game.seats[0].committed = 400;
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(complete.rake).toBe(12);
-    expect(complete.winners[0].amount).toBe(288 + 250);
+    expect(complete.winners[0].amount).toBe(300 + 250);
   });
 
-  it("rakes an all-in pot that was run out from preflop", () => {
+  it("pays every chip of an all-in run out from preflop", () => {
     const { game, tokens } = riverShowdown(150);
     game.street = "preflop";
     game.community = [];
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
     expect(complete.community).toHaveLength(5);
-    expect(complete.rake).toBe(12);
+    expect(complete.winners[0].amount).toBe(300);
+  });
+
+  it("pays the top of a bet whose owner has left to whoever wins the pot", () => {
+    const { game, tokens } = riverShowdown(150);
+    game.seats[2].committed = 400;
+    const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
+    expect(complete.winners).toHaveLength(1);
+    expect(complete.winners[0].amount).toBe(150 + 150 + 400);
+    expect(complete.pot).toBe(700);
   });
 });
 
@@ -1506,7 +1486,7 @@ describe("archiving a table", () => {
 
     const released = archiveTable(game);
 
-    expect(released[0].cashedOut).toBe(500 + 384);
+    expect(released[0].cashedOut).toBe(500 + 400);
     expect(game.status).toBe("archived");
     expect(game.currentPlayer).toBeNull();
   });
@@ -1766,7 +1746,7 @@ describe("tournament mode", () => {
     expect(state.status).toBe("complete");
   });
 
-  it("never takes rake from a tournament pot, even one well above the cash-table floor", () => {
+  it("pays every chip of a tournament pot", () => {
     const { game, tokens } = createHumanTable();
     game.tournament = {
       format: "sit_and_go",
@@ -1803,7 +1783,6 @@ describe("tournament mode", () => {
       holeCards: cards("Ks Kd"),
     });
     const complete = applyPlayerAction(game, { type: "check" }, tokens[0]);
-    expect(complete.rake).toBe(0);
     expect(complete.winners[0].amount).toBe(10000);
   });
 

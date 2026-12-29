@@ -35,7 +35,6 @@ interface ArchivedHand {
   tier: string;
   community: Card[];
   pot: number;
-  rake: number;
   winners: Winner[];
   reachedShowdown: boolean;
   finalVersion: number;
@@ -148,7 +147,6 @@ function buildArchiveRows(state: GameState, profileIdBySeatId: Map<string, strin
     tier: state.tier,
     community: state.community,
     pot: state.pot,
-    rake: state.rake,
     winners: state.winners,
     reachedShowdown,
     finalVersion: state.version,
@@ -188,7 +186,8 @@ export async function archiveCompletedHand(state: GameState): Promise<void> {
     p_tier: hand.tier,
     p_community: hand.community,
     p_pot: hand.pot,
-    p_rake: hand.rake,
+    // The room takes no cut. The column stays for hands played before 2026-12-29, when it did.
+    p_rake: 0,
     p_winners: hand.winners,
     p_actions: actions,
     p_reached_showdown: hand.reachedShowdown,
@@ -291,7 +290,7 @@ export async function listHandHistory(
 
   const { data: archiveData, error: archiveError } = await supabase
     .from("hand_archives")
-    .select("game_id, hand_number, tier, community, pot, rake, winners, reached_showdown, final_version")
+    .select("game_id, hand_number, tier, community, pot, winners, reached_showdown, final_version")
     .in("game_id", [...new Set(pageRows.map((row) => String(row.game_id)))])
     .in("hand_number", [...new Set(pageRows.map((row) => Number(row.hand_number)))]);
   if (archiveError) throw new Error(`Could not load hand history: ${archiveError.message}`);
@@ -312,7 +311,6 @@ export async function listHandHistory(
       tier: String(archive.tier),
       community: (archive.community ?? []) as Card[],
       pot: Number(archive.pot),
-      rake: Number(archive.rake),
       winners: (archive.winners ?? []) as Winner[],
       reachedShowdown: Boolean(archive.reached_showdown),
       finalVersion: Number(archive.final_version),
@@ -385,7 +383,6 @@ export async function getArchivedHand(
     tier: String(handRow.tier),
     community: (handRow.community ?? []) as Card[],
     pot: Number(handRow.pot),
-    rake: Number(handRow.rake),
     winners: (handRow.winners ?? []) as Winner[],
     reachedShowdown: Boolean(handRow.reached_showdown),
     finalVersion: Number(handRow.final_version),

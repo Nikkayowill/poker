@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { RAKE_CAP_BB, RAKE_MIN_POT_BB, RAKE_PERCENT } from "@/lib/game/rake";
 import { STAKES_TIERS, TIER_CONFIG } from "@/lib/game/tiers";
 
 type RankingCard = { rank: string; suit: "♠" | "♥" | "♦" | "♣" };
@@ -118,7 +117,7 @@ export function HowToPlayPage() {
             <li><strong>Flop</strong> — three shared community cards are dealt face up, then another round of betting.</li>
             <li><strong>Turn</strong> — a fourth community card, then betting.</li>
             <li><strong>River</strong> — the fifth and final community card, then a last round of betting.</li>
-            <li><strong>Showdown</strong> — anyone still in makes their best five-card hand from their two hole cards and the five on the board; the best hand takes the pot.</li>
+            <li><strong>Showdown</strong> — anyone still in makes their best five-card hand from their two hole cards and the five on the board; the best hand takes the whole pot. The house never takes a cut.</li>
           </ol>
           <p>
             A hand can also end early — everyone but one player folds, and the
@@ -169,16 +168,6 @@ export function HowToPlayPage() {
               );
             })}
           </ul>
-        </section>
-
-        <section className="info-page-section">
-          <h2>The house&rsquo;s cut</h2>
-          <p>
-            At a cash table the house keeps {RAKE_PERCENT}% of each pot, and never more than {RAKE_CAP_BB} big
-            blinds. It takes nothing from a hand that ends before the flop or from a pot smaller than{" "}
-            {RAKE_MIN_POT_BB} big blinds, and a bet nobody called comes back whole. Heads-Up and Sit &amp; Go
-            have no cut: the winner gets every Gold that was staked.
-          </p>
         </section>
 
         <section className="info-page-section">

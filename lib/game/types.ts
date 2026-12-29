@@ -101,7 +101,6 @@ export interface GameState {
   /** Shareable join code for private tables; null for public (quick-play) tables. */
   roomCode: string | null;
   tier: StakesTier;
-  rake: number;
   version: number;
   status: GameStatus;
   street: Street;

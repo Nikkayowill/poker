@@ -29,7 +29,6 @@ async function twoHandedHand(options: {
   state.status = "complete";
   state.community = options.street === "showdown" ? [ACE, KING, SEVEN, DEUCE, { rank: "9", suit: "diamonds" }] : [];
   state.pot = 1000;
-  state.rake = 0;
 
   const hero = state.seats[0];
   hero.isHuman = true;

@@ -1,6 +1,5 @@
 import { BrowserOnly } from "@/components/shell/browser-only";
 import Link from "next/link";
-import { RAKE_CAP_BB, RAKE_MIN_POT_BB, RAKE_PERCENT } from "@/lib/game/rake";
 
 const FAQ: Array<{ q: string; a: React.ReactNode }> = [
   {
@@ -22,10 +21,6 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
   {
     q: "Are the other seats at my table real people?",
     a: "Not necessarily — any seat that isn't held by another player is filled by a computer-controlled opponent, following the same rules and betting limits as everyone else, with no view of your cards and no advantage.",
-  },
-  {
-    q: "Why did I win less than the pot?",
-    a: `At a cash table the house keeps ${RAKE_PERCENT}% of a pot that sees a flop, up to ${RAKE_CAP_BB} big blinds, and nothing from a pot under ${RAKE_MIN_POT_BB} big blinds. Heads-Up, Sit & Go, Cribbage and duels have no cut.`,
   },
   {
     q: "What are duels?",

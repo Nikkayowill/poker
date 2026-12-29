@@ -20,7 +20,8 @@ const { grid } = areaMapOf(city);
 const { tile } = grid;
 const centre = (x: number, y: number) => ({ x: (x + 0.5) * tile, y: (y + 0.5) * tile });
 
-it("can reach every open city tile from spawn and step between all open neighbours", () => {
+// Southbank nearly doubles the area covered by this exhaustive path check.
+it("can reach every open city tile from spawn and step between all open neighbours", { timeout: 20_000 }, () => {
   expect(city.blocked).toEqual(city.ambient.pond);
   const path = preparePaths(grid);
   const failures: string[] = [];

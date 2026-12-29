@@ -247,7 +247,7 @@ import { depthStrips, hitsCityFacade, type DepthStrip } from "@/lib/stackacres-t
 import { SeeThrough } from "./see-through";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
-import { LAND_ART_SCALE, landArt, treeForSite, type LandObstaclePlacement, type Timber } from "@/lib/stackacres-td/land-obstacles";
+import { LAND_ART_SCALE, landArt, treeForSite, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";

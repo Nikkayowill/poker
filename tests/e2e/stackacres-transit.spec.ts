@@ -2,7 +2,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, unlockAdmin } from "./farm";
+import { doorOf, enterFarm, grantAccess, unlockAdmin } from "./farm";
 
 const PHONE = { width: 844, height: 390 };
 const SHOTS = process.env.STACKACRES_TRANSIT_SHOTS ?? "";
@@ -106,7 +106,7 @@ test("walking out of the Homestead's west edge crosses the Country Road into Tow
     await shot(page, "04-town-square-arrival");
 
     const pos = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.pos);
-    await tapMap(page, 1678, pos.y);
+    await tapMap(page, doorOf("city", "roadside").x, pos.y);
     await expect.poll(() => where(page), { timeout: 40_000 }).toBe("roadside");
     expect(errors).toEqual([]);
   } finally {

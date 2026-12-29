@@ -28,8 +28,7 @@ StackChips does not support real-money wagering.
 ## Supabase controls
 
 - Keep Row Level Security (RLS) enabled on every application table.
-- Verify browser roles can select only from the six leaderboard tables: `game_leaderboard_stats`,
-  `player_stats`, `profile_badges`, `season_results`, `season_stats` and `seasons`.
+- Verify browser roles (`anon` and `authenticated`) can select from no table. The app reads through the server.
 - Keep `persist_game_action` executable by `service_role` only.
 - Keep the `supabase_realtime` publication empty. Table updates reach browsers by Broadcast.
 - Enable Secure Sockets Layer (SSL) enforcement for every Supabase organization owner.

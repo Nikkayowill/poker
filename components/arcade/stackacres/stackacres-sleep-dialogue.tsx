@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import { useKeepOnScreen } from "./use-keep-on-screen";
 import type { TapPoint } from "./world-contract";
+import { useEscape } from "./use-escape";
 
 interface StackAcresSleepDialogueProps {
   at: TapPoint;
@@ -19,13 +20,7 @@ export function StackAcresSleepDialogue({ at, onSleep, onClose }: StackAcresSlee
     return () => window.clearTimeout(timer);
   }, []);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   return (
     <div className="sa-monk-dialogue sa-sleep-dialogue" style={{ left: `${at.x}px`, top: `${at.y}px` }}>

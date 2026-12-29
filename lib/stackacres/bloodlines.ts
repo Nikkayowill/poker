@@ -120,16 +120,12 @@ export const TRAIT_WORDS: Readonly<Record<keyof Traits, { name: string; does: st
  * animal has is the one that shows. So two plain ones can have a honey lamb, if
  * both were carrying it.
  */
-export const COATS = ["plain", "russet", "slate", "honey"] as const;
+const COATS = ["plain", "russet", "slate", "honey"] as const;
 export type Coat = (typeof COATS)[number];
 export const COAT_WORDS: Readonly<Record<Coat, string>> = { plain: "Plain", russet: "Russet", slate: "Slate", honey: "Honey" };
 /** Two letters, one from each parent: "pp", "ph". */
 export type CoatPair = string;
 const LETTERS: Readonly<Record<string, Coat>> = { p: "plain", r: "russet", s: "slate", h: "honey" };
-
-export function isCoatPair(value: unknown): value is CoatPair {
-  return typeof value === "string" && /^[prsh]{2}$/.test(value);
-}
 
 /** The coat that shows. */
 export function coatOf(pair: CoatPair): Coat {
@@ -192,13 +188,6 @@ export function youngOf(
   return { traits, coat: one(a.coat) + one(b.coat) };
 }
 
-/** Every coat the pair could throw, and how likely, commonest first. For the matching screen: carried coats stay a surprise. */
-export function coatOdds(a: CoatPair, b: CoatPair): { coat: Coat; chance: number }[] {
-  const odds = new Map<Coat, number>();
-  for (const x of a) for (const y of b) odds.set(coatOf(x + y), (odds.get(coatOf(x + y)) ?? 0) + 0.25);
-  return [...odds].map(([coat, chance]) => ({ coat, chance })).sort((p, q) => q.chance - p.chance);
-}
-
 /* ------------------------------------------------------------------ */
 /* A life                                                              */
 /* ------------------------------------------------------------------ */
@@ -225,7 +214,7 @@ export interface HerdRecord {
   readonly young: number;
 }
 
-export interface RememberedAnimal {
+interface RememberedAnimal {
   readonly unitId: string;
   readonly stock: string;
   readonly name: string | null;

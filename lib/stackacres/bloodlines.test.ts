@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/seeded-random";
 import {
-  FARM_YEAR, LIVES, NAME_MAX, TRAIT_MAX, ageLabel, animalNameFrom, betterChance, boughtBlood, carriedCoat, closeKin, coatOdds, coatOf,
-  daysToSeason, givingBonus, inSeason, isCoatPair, lifeSpan, lineBonus, matchProblem, pairingPrice, seasonsLeft, soloProblem, stageOf, youngOf,
+  FARM_YEAR, LIVES, NAME_MAX, TRAIT_MAX, ageLabel, animalNameFrom, betterChance, boughtBlood, carriedCoat, closeKin, coatOf,
+  daysToSeason, givingBonus, inSeason, lifeSpan, lineBonus, matchProblem, pairingPrice, seasonsLeft, soloProblem, stageOf, youngOf,
   type HerdRecord, type KeptAnimal, type MatchWhen, type Traits,
 } from "./bloodlines";
 import { stackacresStockPrice } from "./market";
@@ -69,7 +69,7 @@ describe("blood", () => {
       const { traits, coat } = boughtBlood(`unit-${i}`);
       expect(givingBonus(traits.giving)).toBe(0);
       expect(coatOf(coat)).toBe("plain");
-      expect(isCoatPair(coat)).toBe(true);
+      expect(coat).toMatch(/^[prsh]{2}$/);
     }
     expect(boughtBlood("same")).toEqual(boughtBlood("same"));
     expect(new Set(Array.from({ length: 200 }, (_, i) => boughtBlood(`u${i}`).coat)).size).toBe(4);
@@ -87,7 +87,6 @@ describe("blood", () => {
     expect(coatOf("hh")).toBe("honey");
     expect(carriedCoat("hh")).toBeNull();
     expect(coatOf("sr")).toBe("russet");
-    expect(coatOdds("ph", "ph")).toEqual([{ coat: "plain", chance: 0.75 }, { coat: "honey", chance: 0.25 }]);
   });
   it("breeds true to its own odds, inside its bounds, and rewards choosing", () => {
     const random = mulberry32(9);

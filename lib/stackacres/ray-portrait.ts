@@ -1,7 +1,6 @@
 import type { Gesture } from "./speech";
 
-export const RAY_MOODS = ["neutral", "happy", "sad", "surprised", "angry", "tired"] as const;
-export type RayMood = (typeof RAY_MOODS)[number];
+export type RayMood = "neutral" | "happy" | "sad" | "surprised" | "angry" | "tired";
 
 export function rayPortrait(mood: RayMood): string {
   return `/stackacres-td/portraits/ray-${mood}.png`;

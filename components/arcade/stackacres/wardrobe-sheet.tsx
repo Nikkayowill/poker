@@ -14,6 +14,7 @@ import {
   type WardrobeItem,
   type WardrobeSlot,
 } from "@/lib/stackacres/wardrobe/types";
+import { useEscape } from "./use-escape";
 
 type Tab = WardrobeSlot | "body" | "outfits";
 
@@ -105,13 +106,7 @@ export function WardrobeSheet({
   const [busy, setBusy] = useState(false);
   const [armed, setArmed] = useState<string | null>(null);
 
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !first) onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [first, onClose]);
+  useEscape(onClose, !first);
 
   const unowned = useMemo(
     () =>

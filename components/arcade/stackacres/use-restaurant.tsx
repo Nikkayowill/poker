@@ -19,7 +19,7 @@ import { RestaurantCookGame } from "./restaurant-cook-game";
 import { RestaurantDesk, type RestaurantDeskProps, type RestaurantTab } from "./restaurant-desk";
 import { RestaurantManagerDialogue } from "./restaurant-manager-dialogue";
 import { RestaurantSaleSheet } from "./restaurant-sale-sheet";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import type { RestaurantGhost, RestaurantTap } from "./world-contract";
 
 const TICK_MS = 500;
@@ -66,7 +66,7 @@ interface Cooking {
   recipes: NonNullable<RestaurantState["shift"]["recipes"]>;
   /** Set once the round is handed in or walked away from, so neither happens twice. */
   over: boolean;
-  taken: Promise<ContractActionResult>;
+  taken: Promise<FarmActionResult>;
   takenAt: number;
 }
 
@@ -108,7 +108,7 @@ export function useRestaurant({
   unlimitedGold: boolean;
   inventory: StackAcresInventory;
   flour: RestaurantDeskProps["flour"];
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   farmNow: () => number;
   farmerTile: () => Cell | null;
 }): RestaurantShell {

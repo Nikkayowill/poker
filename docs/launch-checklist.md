@@ -166,9 +166,9 @@ Check the items below before you invite players to the farm.
 - Mine one Mine boulder on a real account.
   Verify the Stone count rises by the swing's yield.
   Verify a tap on a broken boulder pays nothing.
-- Build the Mill on a real account.
+- Build the Feed Grinder (the machine stored as `mill`) on a real account.
   Verify 15 Wood leaves the inventory once.
-  Verify the Mill is still there after a page refresh.
+  Verify the Feed Grinder is still there after a page refresh.
 - Verify every StackAcres migration is in the production migration ledger.
   Follow the check in the "Deployment" section.
 - Verify crops grow and machines finish while the player is away.
@@ -195,7 +195,7 @@ Check the items below before you invite players to the farm.
 - Verify the farm layout on mobile Safari in portrait and landscape.
 - Play the first 10 minutes on a completely fresh account.
   Verify the player always knows the next action.
-  Verify the player can build the Mill without outside help.
+  Verify the player can build the Feed Grinder without outside help.
 - Verify there is no infinite Gold or resource exploit.
   Sell an item the profile does not hold.
   Verify the server refuses the sale.

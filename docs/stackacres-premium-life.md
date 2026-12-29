@@ -7,6 +7,11 @@ from motion, light and expression, run in the engine, never at the cost of what 
 
 ## Status
 
+Checked 28 December 2026: phases 1 to 4 are on main. Time of day follows the farm's own clock, not the
+device's. `setCloudShadows`, `setWildlifeTimeOfDay` and `GOD_RAY_MAX_ALPHA` no longer exist; the layers are
+`daylight-layer.ts`, `sunlight-layer.ts`, `wind-sway.ts` and `ambient-life.ts` in
+`components/arcade/stackacres-td/`. The note below is the original.
+
 2026-09-16, branch `feat/stackacres-rich-art`, uncommitted: phases 1-4 are built and checked in the real game on
 a memory-mode dev server (review page: https://claude.ai/artifact/PWYF1hH66dMH6nEr9311Kg). Cloud shadows are built
 but off (`scene.setCloudShadows`) until Kayo decides. Portraits (phase 5) are next.
@@ -32,8 +37,7 @@ Dev previews: `window.__stackacres.scene.setClock(hour)` pins the time of day; `
 - **Reduced motion.** `prefers-reduced-motion` turns off sway, critters, falling leaves and drifting
   shadows (WCAG 2.2.2 exempts only essential motion). The day/night tint stays (it changes minutes apart),
   and so do cues, the walk and action animations.
-- **One owner per concern**, each reading numbers from a pure module, like the isometric layer did
-  (`docs/stackacres-atmosphere-and-audio.md`).
+- **One owner per concern**, each reading numbers from a pure module.
 
 ## The pieces
 

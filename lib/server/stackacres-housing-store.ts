@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import { randomUUID } from "node:crypto";
 import { HOME_PRICE, HOURLY_RENT, RENT_HOLDS_HOURS, RENT_HOUR_MS, type CityHome, type HOME_BLOCKS } from "@/lib/stackacres/housing";
 import { creditGoldByProfileLedgered, spendConfirmedGoldByProfile } from "./profile-store";
@@ -13,10 +14,7 @@ interface Rental {
   pending_hours: number | null;
 }
 
-declare global {
-  var __stackAcresRentals: Map<string, Rental> | undefined;
-}
-const rentals = globalThis.__stackAcresRentals ??= new Map<string, Rental>();
+const rentals = heldMemory("Rentals", () => new Map<string, Rental>());
 const table = "homestead_city_homes";
 const columns = "home,order_id,purchased_at,paid_hours,pending_hours";
 

@@ -3,6 +3,8 @@
  * water.test.ts checks them.
  */
 
+import { smoothstep } from "../stackacres/maths";
+
 export const FILM_FRAMES = 10;
 const FILM_FRAME_MS = 200;
 export const FILM_SIZE = 128;
@@ -24,13 +26,13 @@ export function filmFrame(ms: number): number {
 
 export function filmFrameMix(ms: number): number {
   const t = (ms % FILM_FRAME_MS) / FILM_FRAME_MS;
-  return t * t * (3 - 2 * t);
+  return smoothstep(t);
 }
 
 export function foamMix(ms: number): number {
   const turn = ms / FOAM_SWAP_MS;
   const t = Math.min(1, Math.max(0, (turn - Math.floor(turn) - 0.75) / 0.25));
-  const eased = t * t * (3 - 2 * t);
+  const eased = smoothstep(t);
   return Math.floor(turn) % 2 === 0 ? eased : 1 - eased;
 }
 

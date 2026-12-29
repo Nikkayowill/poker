@@ -145,7 +145,7 @@ function readyIn(ms: number): string {
   return minutes < 60 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`;
 }
 
-interface LockedLivestock {
+export interface LockedLivestock {
   stock: StackAcresStock;
   label: string;
   sector: SectorId;

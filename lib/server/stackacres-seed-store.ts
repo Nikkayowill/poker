@@ -1,15 +1,10 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { isStackAcresCrop, type SeedStock, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { adminClient } from "./supabase-admin";
 
-declare global {
-  var __riverRoomStackAcresSeedStock: Map<string, Map<StackAcresCrop, number>> | undefined;
-}
-
-const memorySeedStock =
-  globalThis.__riverRoomStackAcresSeedStock ?? new Map<string, Map<StackAcresCrop, number>>();
-globalThis.__riverRoomStackAcresSeedStock = memorySeedStock;
+const memorySeedStock = heldMemory("SeedStock", () => new Map<string, Map<StackAcresCrop, number>>());
 
 export function __resetStackAcresSeedStockForTest(): void {
   memorySeedStock.clear();

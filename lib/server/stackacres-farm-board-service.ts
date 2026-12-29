@@ -17,7 +17,7 @@ import {
 } from "@/lib/stackacres/farm-board";
 import { isLivestock, isStackAcresCrop, type SeedStock, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { MachineKind } from "@/lib/stackacres/machines";
-import type { StoryEvent } from "@/lib/stackacres/story/events";
+import type { FarmEvent } from "@/lib/stackacres/farm-events";
 import {
   drawStackAcresFarmBoard,
   farmBoardFromBatchRow,
@@ -156,7 +156,7 @@ export async function storeFarmBoardBeforeAction(
 
 export async function recordFarmBoardEvents(
   profileId: string,
-  events: readonly StoryEvent[],
+  events: readonly FarmEvent[],
   now: Date,
 ): Promise<void> {
   if (events.length === 0) return;
@@ -177,7 +177,7 @@ export async function recordFarmBoardEvents(
 async function advanceOnePeriod(
   profileId: string,
   period: FarmBoardPeriod,
-  events: readonly StoryEvent[],
+  events: readonly FarmEvent[],
 ): Promise<void> {
   for (let attempt = 0; attempt < BOARD_WRITE_ATTEMPTS; attempt += 1) {
     const current = await readStackAcresFarmBoard(profileId, period.kind, period.start);

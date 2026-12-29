@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { buyOwnedItem, listOwnedCosmetics } from "@/lib/server/cosmetics-store";
-import { ensurePlayerAndFarmSave, stackAcresActionGate } from "@/lib/server/profile-store";
+import { ensurePlayerAndFarmSave } from "@/lib/server/profile-store";
 import { publicErrorMessage } from "@/lib/server/public-error";
 import { ArcadeRequestError, toArcadeErrorResponse } from "@/lib/server/arcade-request";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -14,6 +14,7 @@ import { WARDROBE_CATALOGUE } from "@/lib/stackacres/wardrobe/catalogue";
 import { earnedCosmetics } from "@/lib/stackacres/wardrobe/earned";
 import { normalizeLook, readWardrobe, wardrobeCosmeticId, wardrobeItem } from "@/lib/stackacres/wardrobe/look";
 import { OUTFIT_SLOTS, type FarmerWardrobeState } from "@/lib/stackacres/wardrobe/types";
+import { farmWriteGate } from "../write-gate";
 
 export const runtime = "nodejs";
 
@@ -68,13 +69,9 @@ const requestSchema = z.discriminatedUnion("action", [
 ]);
 
 export async function POST(request: NextRequest) {
-  const limited = await enforceRateLimit(request, "stackacres:wardrobe:act", 30, 60 * 1000);
-  if (limited) return limited;
-  const token = readSessionToken(request);
-  if (!token) return stackacresLocked();
-  const gate = await stackAcresActionGate(token);
-  if (!gate.access) return stackacresLocked();
-  if (gate.banned) return NextResponse.json({ error: "This account can't do that." }, { status: 403 });
+  const gate = await farmWriteGate(request, { key: "stackacres:wardrobe:act", perMinute: 30 });
+  if ("refusal" in gate) return gate.refusal;
+  const { token } = gate;
 
   const parsed = requestSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Send a valid wardrobe action." }, { status: 400 });

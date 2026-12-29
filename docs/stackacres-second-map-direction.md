@@ -1,5 +1,11 @@
 # StackAcres second map: empire/town direction (draft)
 
+> **Checked 28 December 2026.** The Far Field (stored as `empire`), the City, the Market, housing and Far Field
+> buildings all shipped and their migrations are applied. The status notes below are from September and say
+> otherwise. Several files and scripts named here no longer exist, the smelter is retired, and line numbers are
+> stale. The `feedback_*` and `project_*` names are an agent's notes, not files. Sections 1 to 6 and 8 are still
+> open design. For where things live now, see [the architecture guide](stackacres-architecture.md).
+
 Status: **v1 world scaffold build authorized and started 2026-09-24** (Kayo: "You are to build the
 first map reference I gave you first than this second map" — build-order confirmed in section 7).
 Scope authorization (OPEN item 1) is resolved for the v1 slice described in section 7 specifically

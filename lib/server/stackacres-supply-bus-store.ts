@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import type { BusLine, BusStatus, StoredBus } from "@/lib/stackacres/supply-bus";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
@@ -11,12 +12,7 @@ export interface BusRow {
   readonly version: number;
 }
 
-declare global {
-  var __riverRoomStackAcresSupplyBus: Map<string, BusRow> | undefined;
-}
-
-const memory = globalThis.__riverRoomStackAcresSupplyBus ?? new Map<string, BusRow>();
-globalThis.__riverRoomStackAcresSupplyBus = memory;
+const memory = heldMemory("SupplyBus", () => new Map<string, BusRow>());
 
 export function __resetStackAcresSupplyBusMemory(): void {
   memory.clear();
@@ -63,9 +59,10 @@ export async function drawBus(profileId: string, cycle: number, bus: StoredBus):
   const supabase = adminClient();
   if (!supabase) {
     const existing = memory.get(key(profileId, cycle));
-    if (existing) return existing;
+    // Copies out, as the other stores do: a caller that changes its answer must not change what is stored.
+    if (existing) return structuredClone(existing);
     const fresh: BusRow = { cycle, bus, version: 1 };
-    memory.set(key(profileId, cycle), fresh);
+    memory.set(key(profileId, cycle), structuredClone(fresh));
     return fresh;
   }
   const { error } = await supabase
@@ -111,7 +108,10 @@ export async function loadBus(
     p_expected_version: expectedVersion,
   });
   if (error || !data) throw new Error(`Could not load your supply bus: ${error?.message ?? "no answer"}`);
-  return data as BusLoad;
+  // Checked, so an answer this code does not know is an error here and not a silent "nothing happened" upstream.
+  const outcome = String(data);
+  if (outcome === "loaded" || outcome === "moved" || outcome === "short" || outcome === "stale") return outcome;
+  throw new Error(`load_stackacres_supply_bus answered ${outcome}`);
 }
 
 /** Memory mode only; with Supabase, `record_stackacres_payout` does this along with the receipt. */

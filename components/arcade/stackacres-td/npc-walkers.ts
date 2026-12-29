@@ -284,7 +284,6 @@ export class NpcWalkers {
     area: string,
     farmer: FarmerView,
     nodes: Map<string, WalkerNode>,
-    allowed: (name: string) => boolean,
     reducedMotion: boolean,
     waitingFor: string | null,
     say: (name: string, what: Says) => void,
@@ -313,7 +312,7 @@ export class NpcWalkers {
       const at = (lagMs: number) => this.scheduled(name, gameHours - lagMs / (this.clockMsPerHour ?? this.msPerHour), reducedMotion);
       const lag = mind.behind();
       const seen = at(lag);
-      const here = seen.area === area && !seen.indoors && allowed(name);
+      const here = seen.area === area && !seen.indoors;
       node.sprite.setVisible(here);
       node.shadow.setVisible(here);
       if (cityView) {

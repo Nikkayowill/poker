@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useEscape } from "./use-escape";
 
 export interface StackAcresDaySummaryData {
   watered: number;
@@ -20,12 +21,8 @@ export function StackAcresDaySummary({ data, onClose }: { data: StackAcresDaySum
 
   useEffect(() => {
     closeRef.current?.focus({ preventScroll: true });
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+  useEscape(onClose);
 
   return (
     <div className="sa-day-summary-scrim" role="presentation">

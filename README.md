@@ -21,7 +21,8 @@ Three games share one codebase, one login and one Gold balance.
   playing the other games, then spend it on land, buildings and animals. The farm keeps working
   while you're away and pays Gold back. Before you change
   anything about its economy or progression, read
-  `docs/stackacres-direction.md`.
+  `docs/stackacres-direction.md`. To find your way around its code, start with
+  `docs/stackacres-architecture.md`.
 - **StackDead** is a zombie survival shooter you can play solo or with friends.
   It opens from the lobby and runs at `/stackdead`.
 
@@ -30,15 +31,15 @@ Three games share one codebase, one login and one Gold balance.
 | | Rules and server logic | UI and art |
 | --- | --- | --- |
 | StackChips | `lib/game/`, `lib/pvp/`, `lib/cribbage/`, `lib/arcade/` | `components/lobby/`, `components/table/` |
-| StackAcres | `lib/stackacres/`, `app/api/stackacres/` | `components/arcade/stackacres/`, `lib/stackacres-td/` |
+| StackAcres | `lib/stackacres/`, `lib/server/stackacres/`, `lib/server/stackacres-*`, `app/api/stackacres/` | `components/arcade/stackacres/`, `components/arcade/stackacres-td/`, `lib/stackacres-td/` |
 | StackDead | `lib/stackdead/` | `components/stackdead/` |
 
 ### Names that look wrong but aren't
 
 - **`stackacres-td`**: "td" means top-down. That folder draws the farm map
   (camera, daylight, crops). It has nothing to do with tower defense.
-- **Homestead** is StackAcres' old name. A few database tables are still called
-  `homestead_*` on purpose, so don't rename them.
+- **Homestead** is StackAcres' old name. Nearly all of its database tables are still
+  called `homestead_*` on purpose, so don't rename them.
 - **`river_*`** cookies and module names are from an earlier version of the app.
   They're still in use, so leave them alone.
 - If your checkout folder is called `PokerGame`, that's a leftover from when

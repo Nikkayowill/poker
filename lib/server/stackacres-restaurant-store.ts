@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import { kitchenKey, staffConflict } from "./stackacres-staff";
 
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
@@ -8,12 +9,7 @@ import { adminClient } from "./supabase-admin";
 
 /** Every write lands only if the row is still at the version it was read at. Paying is the service's job. */
 
-declare global {
-  var __riverRoomStackAcresRestaurant: Map<string, RestaurantState> | undefined;
-}
-
-const memoryRestaurant = globalThis.__riverRoomStackAcresRestaurant ?? new Map<string, RestaurantState>();
-globalThis.__riverRoomStackAcresRestaurant = memoryRestaurant;
+const memoryRestaurant = heldMemory("Restaurant", () => new Map<string, RestaurantState>());
 
 export function __resetStackAcresRestaurantForTest(): void {
   memoryRestaurant.clear();

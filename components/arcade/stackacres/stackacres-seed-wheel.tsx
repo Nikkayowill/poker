@@ -6,6 +6,7 @@ import type { StackAcresCrop } from "@/lib/stackacres/catalogue";
 import type { PainterName } from "./stackacres-art";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import { StackAcresIcon } from "./stackacres-icon";
+import { useEscape } from "./use-escape";
 
 export interface SeedWheelItem {
   stock: StackAcresCrop;
@@ -27,12 +28,8 @@ export function StackAcresSeedWheel({ items, picked, onPick, onClose }: StackAcr
 
   useEffect(() => {
     firstRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+  useEscape(onClose);
 
   return (
     <div className="sa-seed-wheel" role="group" aria-label="Seeds">

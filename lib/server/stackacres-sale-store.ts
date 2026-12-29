@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { randomUUID } from "node:crypto";
 import { creditGoldByProfileLedgered } from "./profile-store";
@@ -39,15 +40,8 @@ type SaleRecord =
   | { kind: "sold" | "replay"; receipt: SaleReceipt }
   | { kind: "conflict" | "short" | "stale" };
 
-declare global {
-  var __riverStackAcresSales: Map<string, SaleReceipt> | undefined;
-  var __riverStackAcresSaleQueues: Map<string, Promise<unknown>> | undefined;
-}
-
-const receipts = globalThis.__riverStackAcresSales ?? new Map<string, SaleReceipt>();
-globalThis.__riverStackAcresSales = receipts;
-const queues = globalThis.__riverStackAcresSaleQueues ?? new Map<string, Promise<unknown>>();
-globalThis.__riverStackAcresSaleQueues = queues;
+const receipts = heldMemory("Sales", () => new Map<string, SaleReceipt>());
+const queues = heldMemory("SaleQueues", () => new Map<string, Promise<unknown>>());
 
 async function recordInMemory(sale: SaleRequest): Promise<SaleRecord> {
   const id = `${sale.farmProfileId}:${sale.key}`;

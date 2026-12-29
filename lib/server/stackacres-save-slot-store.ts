@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import { randomUUID } from "node:crypto";
 import { adminClient } from "./supabase-admin";
 import { STACKACRES_SAVE_SLOT_COUNT } from "./stackacres-save-slot-context";
@@ -14,12 +15,10 @@ interface StackAcresSaveSlotSummary {
   farmRevision: number;
 }
 
-declare global {
-  var __riverStackAcresSaveSlots: Map<string, { generation: string; farmProfileId: string | null; name: string | null; lastPlayedAt: string | null }> | undefined;
-}
-
-const memorySlots = globalThis.__riverStackAcresSaveSlots ?? new Map();
-globalThis.__riverStackAcresSaveSlots = memorySlots;
+const memorySlots = heldMemory(
+  "SaveSlots",
+  () => new Map<string, { generation: string; farmProfileId: string | null; name: string | null; lastPlayedAt: string | null }>(),
+);
 
 function key(ownerProfileId: string, slot: number): string {
   return `${ownerProfileId}:${slot}`;
@@ -126,12 +125,7 @@ export async function readStackAcresSaveSlotFarm(ownerProfileId: string, slot: n
 
 export const SAVE_SLOT_TOUCH_MS = 5 * 60_000;
 
-declare global {
-  var __riverStackAcresSaveSlotTouches: Map<string, number> | undefined;
-}
-
-const lastTouched = globalThis.__riverStackAcresSaveSlotTouches ?? new Map<string, number>();
-globalThis.__riverStackAcresSaveSlotTouches = lastTouched;
+const lastTouched = heldMemory("SaveSlotTouches", () => new Map<string, number>());
 
 /**
  * Written at most once per SAVE_SLOT_TOUCH_MS per server. True means a live slot was touched, false that this

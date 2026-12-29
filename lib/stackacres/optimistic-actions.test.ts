@@ -87,8 +87,6 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     upkeep: { plots: 0, fee: 0, paidToday: 0, due: 0 },
     influence: 0,
     contract: null,
-    secrets: { held: {}, boostArmed: false },
-    secretDonations: {} as FarmPredictContext["secretDonations"],
     greenhouse: null,
     cropFieldsUnlocked: false,
     soilTiles: [],
@@ -98,7 +96,6 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     stoneNodes: [],
     fences: [],
     inventory: {},
-    wheatPlots: [],
     machines: [],
     nowMs: NOW.getTime(),
     day: DAY,
@@ -118,8 +115,6 @@ function machine(overrides: Partial<MachineView> = {}): MachineView {
     done: false,
     progress: null,
     autoFeedsLeft: null,
-    standingRecipe: null,
-    kitchenSince: null,
     canStart: false,
     ...overrides,
   };
@@ -791,14 +786,6 @@ describe("predictStackAcresAction: the rest of the shop", () => {
     expect(again).toBeNull();
   });
 
-  it("refuses to consume a second boost while one is already armed", () => {
-    const patch = predictStackAcresAction(
-      { action: "consume-secret-item", itemId: "lucky_poker_dice" },
-      ctx({ secrets: { held: { lucky_poker_dice: 1 }, boostArmed: true } }),
-    );
-    expect(patch).toBeNull();
-  });
-
   it("builds the Greenhouse once", () => {
     const patch = predictStackAcresAction({ action: "build-greenhouse", tx: 40, ty: 20 }, ctx());
     expect(patch?.greenhouse).toEqual({ tx: 40, ty: 20 });
@@ -808,7 +795,6 @@ describe("predictStackAcresAction: the rest of the shop", () => {
 
 describe("predictStackAcresAction: dice rolls stay unpredicted", () => {
   it.each([
-    { action: "tap-secret-zone", zoneId: "wishing-well" } as const,
     { action: "request-contract" } as const,
     { action: "work" } as const,
   ])("returns null for %o", (body) => {

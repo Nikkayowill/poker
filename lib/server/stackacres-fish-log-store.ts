@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import type { FishSpecies } from "@/lib/stackacres/fishing";
 import { EMPTY_FISH_LOG, logCatch, parseFishLog, type FishLog } from "@/lib/stackacres/fish-log";
@@ -9,16 +10,7 @@ import { adminClient } from "./supabase-admin";
  * statement in the database, so two landing together are both counted.
  */
 
-declare global {
-  var __riverRoomStackAcresFishLog: Map<string, FishLog> | undefined;
-}
-
-const memoryLogs = globalThis.__riverRoomStackAcresFishLog ?? new Map<string, FishLog>();
-globalThis.__riverRoomStackAcresFishLog = memoryLogs;
-
-export function __resetStackAcresFishLogForTest(): void {
-  memoryLogs.clear();
-}
+const memoryLogs = heldMemory("FishLog", () => new Map<string, FishLog>());
 
 export async function readStackAcresFishLog(profileId: string): Promise<FishLog> {
   const supabase = adminClient();

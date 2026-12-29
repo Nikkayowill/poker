@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
 
   try {
     return NextResponse.json({ slots: await listFarmSaves(token) });
-  } catch {
+  } catch (error) {
+    console.error("stackacres.save_slots_list_failed", { error });
     return NextResponse.json({ error: "Could not load farm saves." }, { status: 500 });
   }
 }

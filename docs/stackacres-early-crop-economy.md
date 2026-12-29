@@ -1,5 +1,10 @@
 # StackAcres early-game crop economy: carrot, potato, radish, wheat
 
+> **Checked 28 December 2026.** Mostly shipped. The "Live today" table and the list of files to change describe the
+> game before this work: energy, Wood and Stone exist now, and wheat is an ordinary bed crop (`wheat-plot.ts` is
+> a leftover). Current numbers are in [regional agriculture](regional-agriculture.md) and the
+> [26 December balance notes](stackacres-balance-2026-12-26.md).
+
 Design spec, written 2026-09-16 from Kayo's brief ("Early-Game Crop Economy & Wheat
 Progression"). The first crop-role pass is now implemented in the live catalogue: carrot is
 the fast money crop, potato is bulk cooking supply, radish is a slower gift/bait crop, and

@@ -10,7 +10,7 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { BakeryBook } from "./bakery-book";
 import { SwipeToPay } from "./swipe-to-pay";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 
 export function RestaurantSaleSheet({
   venue,
@@ -29,7 +29,7 @@ export function RestaurantSaleSheet({
   price: number;
   gold: number;
   unlimitedGold: boolean;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);

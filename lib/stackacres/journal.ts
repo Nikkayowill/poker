@@ -36,11 +36,7 @@ import {
   type StackAcresQuestFlag,
   type StackAcresShopProgress,
 } from "./shop-locks";
-import { CELLAR_CAPACITY, type VatContainer } from "./aging";
 import type { StackAcresUnitSnapshot } from "./units";
-import type { StackAcresStoryView } from "./story/state";
-import { STORY_MAX_LEVEL, storyLevel } from "./story/unlocks";
-import { TRAVELER_CATALOGUE, TRAVELER_IDS, type TravelerId } from "./story/travelers";
 import { SKILL_IDS, skillProgress, type SkillProgress, type SkillXp } from "./skills";
 import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
 
@@ -62,7 +58,6 @@ export type JournalCueKind =
   | "make"
   | "build"
   | "gather"
-  | "caller"
   | "reach"
   | "idle";
 
@@ -80,7 +75,6 @@ const CUE_ORDER: readonly JournalCueKind[] = [
   "loaf",
   "sow",
   "seeds",
-  "caller",
   "make",
   "build",
   "gather",
@@ -122,14 +116,6 @@ interface JournalReachStep {
   readonly done: boolean;
   readonly cost: string | null;
   readonly lines: readonly BuildLine[];
-  readonly brings: readonly string[];
-}
-
-interface JournalCaller {
-  readonly traveler: TravelerId;
-  readonly name: string;
-  readonly state: "waiting" | "working" | "ready";
-  readonly detail: string | null;
 }
 
 interface JournalWaiting {
@@ -151,7 +137,6 @@ export interface JournalView {
   readonly standingMax: number;
   readonly reach: readonly JournalReachStep[];
   readonly nextMilestoneOpens: readonly string[];
-  readonly callers: readonly JournalCaller[];
   readonly board: readonly FarmBoardLine[];
   readonly bus: JournalBus | null;
   readonly market: JournalMarket | null;
@@ -230,9 +215,6 @@ export interface JournalInput {
   readonly made: ReadonlySet<ChapterGoal>;
   readonly units: readonly StackAcresUnitSnapshot[];
   readonly contract: StackAcresContractRow | null;
-  readonly vat: VatContainer | null;
-  readonly cellar: VatContainer | null;
-  readonly story: StackAcresStoryView | null;
   readonly progress: StackAcresShopProgress;
   readonly machines: readonly StackAcresMachineSnapshot[];
   readonly nowMs: number;
@@ -270,19 +252,8 @@ function nextBuilding(chapters: readonly JournalChapter[]): JournalStep | null {
   return current?.steps.find((step) => !step.built) ?? null;
 }
 
-function travelersOnFlag(flag: StackAcresQuestFlag): string[] {
-  return TRAVELER_IDS.filter((id) => {
-    const unlock = TRAVELER_CATALOGUE[id].unlock;
-    return unlock.kind === "flag" && unlock.flag === flag;
-  }).map((id) => TRAVELER_CATALOGUE[id].name);
-}
-
 function opensAtMilestone(count: number): string[] {
   const opens: string[] = [];
-  for (const id of TRAVELER_IDS) {
-    const unlock = TRAVELER_CATALOGUE[id].unlock;
-    if (unlock.kind === "milestone" && unlock.count === count) opens.push(TRAVELER_CATALOGUE[id].name);
-  }
   for (const tier of STACKACRES_TOOL_TIERS) {
     const def = STACKACRES_TOOL_TIER_DEFS[tier];
     if (def.minimumMilestone === count) opens.push(`${def.label} on Ray's shelf`);
@@ -320,31 +291,8 @@ function journalReach(input: JournalInput): JournalReachStep[] {
       done: earned.has(flag),
       cost: lines.length > 0 ? costSummary({ lines }) : null,
       lines,
-      brings: travelersOnFlag(flag),
     };
   });
-}
-
-function journalCallers(story: StackAcresStoryView | null): JournalCaller[] {
-  if (!story) return [];
-  const callers: JournalCaller[] = [];
-  for (const id of TRAVELER_IDS) {
-    const traveler = story.travelers[id];
-    if (!traveler.unlocked || traveler.done) continue;
-    const name = TRAVELER_CATALOGUE[id].name;
-    if (!traveler.met) {
-      callers.push({ traveler: id, name, state: "waiting", detail: null });
-      continue;
-    }
-    if (traveler.quest === null) continue;
-    callers.push({
-      traveler: id,
-      name,
-      state: traveler.ready ? "ready" : "working",
-      detail: traveler.quest.title,
-    });
-  }
-  return callers;
 }
 
 const readyCount = (nodes: readonly { readonly ready: boolean }[]) =>
@@ -352,37 +300,6 @@ const readyCount = (nodes: readonly { readonly ready: boolean }[]) =>
 
 function journalWaiting(input: JournalInput): JournalWaiting[] {
   const rows: JournalWaiting[] = [];
-
-  if (input.cellar?.manifest) {
-    const jars = input.cellar.manifest.quantity;
-    rows.push({
-      key: "cellar",
-      label: "The cellar",
-      detail:
-        input.cellar.status === "collectible"
-          ? `${jars} jars, ready to open`
-          : jars > 0
-            ? `${jars} of ${CELLAR_CAPACITY} jars aging`
-            : "Empty",
-      fill: jars / CELLAR_CAPACITY,
-      ready: input.cellar.status === "collectible",
-    });
-  }
-
-  if (input.vat?.manifest) {
-    rows.push({
-      key: "vat",
-      label: "The vat",
-      detail:
-        input.vat.status === "collectible"
-          ? `Ready at ${input.vat.currentTier?.label ?? "full strength"}`
-          : input.vat.status === "aging"
-            ? `Aging${input.vat.nextTier ? ` toward ${input.vat.nextTier.label}` : ""}`
-            : "Empty",
-      fill: null,
-      ready: input.vat.status === "collectible",
-    });
-  }
 
   for (const [place, label] of [["Workshop", "The Workshop"], ["House", "The kitchen"]] as const) {
     if (!roomHasMachines(input.machines, place)) continue;
@@ -596,19 +513,6 @@ function candidateCues(input: JournalInput, milestone: JournalCue | null): Journ
     }
   }
 
-  const callers = journalCallers(input.story);
-  const waiting = callers.find((caller) => caller.state === "ready") ?? callers.find((caller) => caller.state === "waiting");
-  if (waiting) {
-    cues.push(
-      cue(
-        "caller",
-        waiting.state === "ready"
-          ? `${waiting.name} is waiting on what you've already done.`
-          : `${waiting.name} is about, and you've not spoken yet.`,
-      ),
-    );
-  }
-
   if (milestone) cues.push(milestone);
 
   const next = nextStackAcresMilestone(input.progress);
@@ -641,11 +545,10 @@ export function journalView(input: JournalInput): JournalView {
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,
-    standing: storyLevel(input.progress),
-    standingMax: STORY_MAX_LEVEL,
+    standing: 1 + stackacresMilestone(input.progress),
+    standingMax: 1 + STACKACRES_QUEST_FLAGS.length,
     reach: journalReach(input),
     nextMilestoneOpens: milestone >= STACKACRES_QUEST_FLAGS.length ? [] : opensAtMilestone(milestone + 1),
-    callers: journalCallers(input.story),
     board: input.farmBoard?.lines ?? [],
     bus: input.bus ?? null,
     market: journalMarket(input),

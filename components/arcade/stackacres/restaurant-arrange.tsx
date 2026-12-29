@@ -24,7 +24,7 @@ import {
 import { guestsFor, hoursFor, tipRate } from "@/lib/stackacres/restaurant-shift";
 import { ArrangeKey, BuildBar, FurnitureTray, PlacingBar } from "./build-bar";
 import { RestaurantPicture } from "./grocery-art";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import type { RestaurantGhost } from "./world-contract";
 
 type Placing = { id: string | null; kind: RestaurantItemKind; tx: number; ty: number; stored: boolean };
@@ -61,7 +61,7 @@ export function useRestaurantArrange({
   state: RestaurantState | null;
   gold: number;
   unlimitedGold: boolean;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   farmerTile: () => Cell | null;
 }): RestaurantArrange {
   const [mode, setMode] = useState<Mode>({ at: "off" });

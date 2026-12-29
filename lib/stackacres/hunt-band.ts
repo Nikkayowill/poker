@@ -27,6 +27,7 @@
 
 import { clearance, inTheWay, lookToward, stepRound, type Body } from "./body-room";
 import type { HuntingWeapon, QuarrySpecies } from "./hunting";
+import { clamp } from "./maths";
 
 export interface BandPoint {
   x: number;
@@ -49,7 +50,7 @@ interface Senses {
   readonly looks: number;
 }
 
-export const SENSES: Readonly<Record<QuarrySpecies, Senses>> = {
+const SENSES: Readonly<Record<QuarrySpecies, Senses>> = {
   rabbit: { sight: 180, hearing: 330, scent: 70, walk: 22, run: 132, feeds: 1_300, looks: 900 },
   // Small and busy: heads are never down for long.
   squirrel: { sight: 190, hearing: 240, scent: 50, walk: 26, run: 120, feeds: 1_200, looks: 800 },
@@ -92,7 +93,7 @@ const SMALL: ReadonlySet<QuarrySpecies> = new Set(["rabbit", "squirrel", "pheasa
 /** These come at him if he puts them up from too close. */
 const CHARGERS: ReadonlySet<QuarrySpecies> = new Set(["boar", "bear"]);
 
-export type BandAct = "graze" | "look" | "walk" | "rest" | "run" | "gone";
+type BandAct = "graze" | "look" | "walk" | "rest" | "run" | "gone";
 
 export interface BandAnimal {
   readonly id: number;
@@ -163,11 +164,10 @@ export type Sense = "sight" | "sound" | "scent";
 
 export type BandEvent = "looked" | "fled" | "settled" | "gone" | "charge";
 
-const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const dist = (a: BandPoint, b: BandPoint) => Math.hypot(a.x - b.x, a.y - b.y);
 
 /** Within this, in map px, a nearer animal is an easier shot. Past it, it is as far as it gets. */
-export const CLOSE_REACH = 125;
+const CLOSE_REACH = 125;
 /**
  * How much of a walk he goes at, by how far off the nearest one is. He follows a
  * trail at a fair pace and drops to a creep by himself as he nears them, so a

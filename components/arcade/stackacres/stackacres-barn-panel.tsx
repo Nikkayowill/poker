@@ -2,7 +2,7 @@
 
 import { GUARD_DOG_GOLD } from "@/lib/stackacres/guard-dog";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
-import { useCallback, useMemo, useState, type SyntheticEvent } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { Heart } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, marketAnimalPrice } from "@/lib/stackacres/catalogue";
@@ -24,14 +24,7 @@ import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { KIND_WORDS, STAGE_WORDS, isKeptAnimal, stageOf, type HerdBook } from "@/lib/stackacres/bloodlines";
 import { AnimalPage, Remembered, type AnimalPageProps } from "./animal-page";
 import { StackAcresIcon } from "./stackacres-icon";
-
-/** The canvas under every sheet listens for pointers of its own, so a tap on this panel must not reach it. */
-function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
-  return (event: E) => {
-    event.stopPropagation();
-    handler?.(event);
-  };
-}
+import { SheetScrim, contain } from "./sheet-scrim";
 
 const STATUS_ORDER: Readonly<Record<BarnStatus, number>> = {
   away: -1,
@@ -186,18 +179,7 @@ export function StackAcresBarnPanel({
   const open = book ? units.find((unit) => unit.id === openId) : undefined;
 
   return (
-    <div
-      className="sa-sheet-scrim"
-      role="presentation"
-      onMouseDown={contain(onBackdropMouseDown)}
-      onPointerDown={contain()}
-      onPointerUp={contain()}
-      onPointerMove={contain()}
-      onTouchStart={contain()}
-      onTouchMove={contain()}
-      onClick={contain()}
-      onWheel={contain()}
-    >
+    <SheetScrim onBackdropMouseDown={onBackdropMouseDown}>
       <section
         className="sa-sheet sa-barn"
         role="dialog"
@@ -329,6 +311,6 @@ export function StackAcresBarnPanel({
         {book && <Remembered book={book} />}
         </>)}
       </section>
-    </div>
+    </SheetScrim>
   );
 }

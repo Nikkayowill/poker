@@ -105,8 +105,3 @@ export function cropSpot(zone: ZoneId, unitId: string, placement?: CropPlacement
   return pointWithin(growAreaInterior(zone), random);
 }
 
-/** NaN-safe: a non-finite input returns 0. */
-export function clamp01(v: number): number {
-  if (!Number.isFinite(v)) return 0;
-  return v < 0 ? 0 : v > 1 ? 1 : v;
-}

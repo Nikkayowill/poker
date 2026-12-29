@@ -10,15 +10,11 @@ const PLACE: Record<MachineKind, BuildPlace> = {
   mill: "Workshop",
   dairy: "Workshop",
   loom: "Workshop",
-  vat: "Workshop",
   feed_silo: "Workshop",
-  smelter: "Workshop",
   barn: "Workshop",
   oven: "House",
   stew_pot: "House",
   counter: "House",
-  cellar: "House",
-  farm_kitchen: "House",
 };
 
 const SOURCE: Partial<Record<MachineItemId, string>> = {

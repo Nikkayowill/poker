@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { randomUUID } from "node:crypto";
 import { GUARD_DOG_CAP, type GuardDog } from "@/lib/stackacres/guard-dog";
@@ -6,12 +7,7 @@ import { adminClient } from "./supabase-admin";
 
 /** Dogs are paid for before they are written. `add_homestead_guard_dog` holds the cap under a lock. */
 
-declare global {
-  var __riverRoomStackAcresGuardDogs: Map<string, GuardDog[]> | undefined;
-}
-
-const memoryDogs = globalThis.__riverRoomStackAcresGuardDogs ?? new Map<string, GuardDog[]>();
-globalThis.__riverRoomStackAcresGuardDogs = memoryDogs;
+const memoryDogs = heldMemory("GuardDogs", () => new Map<string, GuardDog[]>());
 
 type DogAddition = { added: string } | "taken" | "full";
 type DogMove = "ok" | "taken" | "missing";

@@ -1,6 +1,7 @@
 import { ARRIVAL_FPS, ARRIVAL_SECONDS, GROUND, LANDINGS, TALK_SECONDS, arrivalCamera, walkCell } from "@/lib/stackacres/arrival-timing";
 
 import { gradePlate } from "./arrival-pixels";
+import { clamp01, smoothstep } from "@/lib/stackacres/maths";
 
 type Context = CanvasRenderingContext2D;
 interface ArrivalCast {
@@ -12,16 +13,12 @@ interface ArrivalCast {
   title: HTMLImageElement;
 }
 
-const clamp = (n: number) => Math.max(0, Math.min(1, n));
-function smooth(u: number) {
-  const p = clamp(u);
-  return p * p * (3 - 2 * p);
-}
+const smooth = (u: number) => smoothstep(clamp01(u));
 
 /** Seen through the window. Nearby posts move much faster than the ridgeline. */
 function ride(c: Context, cast: ArrivalCast, t: number) {
   // Lean toward the glass until the window frame slides out of view.
-  const lean = 1 + 0.6 * clamp((t - 4.4) / 1.8) ** 2;
+  const lean = 1 + 0.6 * clamp01((t - 4.4) / 1.8) ** 2;
   c.translate(320, 165);
   c.scale(lean, lean);
   c.translate(-320, -165);
@@ -201,7 +198,7 @@ export function drawArrival(c: Context, cast: ArrivalCast, frame: number) {
 /** Where everything on the road is at one frame, shared by the painted plate and the people on top of it. */
 function staging(frame: number) {
   const t = frame / ARRIVAL_FPS;
-  const beat = (from: number, to: number) => clamp((t - from) / (to - from));
+  const beat = (from: number, to: number) => clamp01((t - from) / (to - from));
   const ease = (from: number, to: number) => smooth(beat(from, to));
   const coach = -154 - 364 * (1 - beat(6, 10)) ** 2 + 850 * beat(15, 18.75) ** 2;
   return {

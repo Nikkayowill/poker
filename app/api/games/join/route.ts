@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { seatingRefusal, toSnapshot } from "@/lib/game/engine";
+import { seatingRefusal } from "@/lib/game/engine";
+import { toSnapshot } from "@/lib/game/snapshot";
 import { findGameByRoomCode, getStoredGame, persistenceMode } from "@/lib/server/game-store";
 import { takeSeat } from "@/lib/server/paid-seat";
 import { enforceRateLimit } from "@/lib/server/rate-limit";

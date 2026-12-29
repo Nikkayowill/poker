@@ -25,7 +25,8 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
   table in sync, and account sign-in)
 - Main views: `components/lobby/lobby.tsx`, `components/table/poker-table.tsx`
 - Game HTTP: `app/api/games/route.ts`, `app/api/games/join/route.ts`, `app/api/games/[id]/{route,actions/route,advance/route}.ts`
-- Rules/contracts: `lib/game/engine.ts`, `lib/game/types.ts`, `lib/game/evaluator.ts`
+- Rules/contracts: `lib/game/engine.ts` (dealing, betting, seating), `lib/game/bot-strategy.ts`,
+  `lib/game/snapshot.ts` (what a client may see), `lib/game/types.ts`, `lib/game/evaluator.ts`
 - Gold flows: `lib/server/paid-seat.ts` (cash-table buy-ins), `lib/server/daily-wager-puzzle.ts` (Word Stack and
   Connections), `lib/server/staked-entry.ts` (who may stake against players)
 - Persistence: `lib/server/game-store.ts`, `lib/server/profile-store.ts`, `lib/server/supabase-admin.ts`

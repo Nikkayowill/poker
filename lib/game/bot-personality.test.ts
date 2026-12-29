@@ -1,9 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  chooseBotAction,
-  createGame,
-  dealNextHandIfDue,
-} from "./engine";
+import { createGame, dealNextHandIfDue } from "./engine";
+import { chooseBotAction } from "./bot-strategy";
 import type { BotPersonality, Card, GameState, Rank, Suit } from "./types";
 
 afterEach(() => {

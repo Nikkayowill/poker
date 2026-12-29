@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { applyPlayerAction, toSnapshot } from "@/lib/game/engine";
+import { applyPlayerAction } from "@/lib/game/engine";
+import { toSnapshot } from "@/lib/game/snapshot";
 import { isSeatRebuyEligible } from "@/lib/game/rebuy";
 import { clampBuyIn } from "@/lib/game/tiers";
 import { loadGameWithTimeouts, logTurn, persistenceMode, updateStoredGame } from "@/lib/server/game-store";

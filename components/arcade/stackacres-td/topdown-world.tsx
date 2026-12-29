@@ -318,7 +318,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onFront: (probe) => p().onFront(probe),
           onBuildTap: (tile) => p().onBuildTap(tile),
           onJobBoardTap: () => p().onJobBoardTap(),
-          onStoreDeskTap: () => p().onStoreDeskTap(),
+          onStoreDeskTap: (tab) => p().onStoreDeskTap(tab),
           onStaffTap: (name, at) => p().onStaffTap(name, at),
           onRestaurantTap: (what) => p().onRestaurantTap(what),
           onLoungeDoorTap: () => p().onLoungeDoorTap(),

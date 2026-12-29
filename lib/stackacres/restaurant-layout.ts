@@ -241,7 +241,8 @@ export function restaurantLayoutProblem(layout: readonly RestaurantPlacement[], 
   if (chairsOwned(layout) > MAX_SEATS) return "max";
   const placed = layout.filter(isPlacedPiece);
   const used: Record<RestaurantItemDef["on"], Set<string>> = { floor: new Set(), wall: new Set(), rug: new Set() };
-  const { door, kitchen, width, height, wallTaken, use } = roomFor(venue);
+  // The attached rooms are walkable but have their own fixed furnishings.
+  const { door, kitchen, mainFloor: { width, height }, wallTaken, use } = roomFor(venue);
   const inKitchen = (c: Cell) => c.tx >= kitchen.x && c.tx < kitchen.x + kitchen.w && c.ty >= kitchen.y && c.ty < kitchen.y + kitchen.h;
   for (const item of placed) {
     const def = RESTAURANT_ITEMS[item.kind];

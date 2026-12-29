@@ -530,7 +530,8 @@ export function layoutProblem(layout: readonly GroceryPlacement[], alsoReach: re
   for (const item of placed) {
     const def = GROCERY_ITEMS[item.kind];
     const footprint = def.flat ? itemFootprint(item.kind, item.tx, item.ty) : claims(item);
-    if (footprint.some((c) => !inFloor(c))) return "edge";
+    // Keep the public service hall and its doorway outside the sales floor.
+    if (footprint.some((c) => !inFloor(c) || c.ty >= room.mainFloor.height - 1)) return "edge";
     if (def.backWall && item.ty !== BACK_ROW) return "wall";
     if (def.flat) {
       for (const c of footprint) {
@@ -687,4 +688,4 @@ export function layoutFingerprint(layout: readonly GroceryPlacement[]): string {
     .join(",");
 }
 
-export const GROCERY_ROOM_SIZE = { width: ROOM.width, height: ROOM.height, tile: TILE };
+export const GROCERY_ROOM_SIZE = { ...room.mainFloor, tile: TILE };

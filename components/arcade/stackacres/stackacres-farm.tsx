@@ -2725,7 +2725,7 @@ function StackAcresFarmScreen({
     [groceryLayout, groceryStaff],
   );
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
-  const onStoreDeskTap = useCallback(() => setDesk({ tab: "till", focus: null }), []);
+  const onStoreDeskTap = useCallback((tab: "till" | "stock") => setDesk({ tab, focus: null }), []);
   const selectedKitchen = venue === "bakery" ? bakeryView : restaurantView;
   useEffect(() => {
     if (!enteringKitchen || !selectedKitchen?.state) return;

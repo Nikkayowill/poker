@@ -298,7 +298,7 @@ export interface StackAcresWorldProps {
   grocery: GroceryScene | null;
   groceryGhost: GroceryGhost | null;
   onJobBoardTap: () => void;
-  onStoreDeskTap: () => void;
+  onStoreDeskTap: (tab: "till" | "stock") => void;
   onStaffTap: (name: string, at: TapPoint) => void;
   restaurant: RestaurantState | null;
   restaurantGhost: RestaurantGhost | null;

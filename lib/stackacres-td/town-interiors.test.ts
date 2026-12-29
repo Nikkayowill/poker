@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GROCERY_LAYOUT, itemVariants, OWNER_SQUARES } from "@/lib/stackacres/grocery-layout";
+import { DEFAULT_GROCERY_LAYOUT, itemVariants, layoutProblem, OWNER_SQUARES } from "@/lib/stackacres/grocery-layout";
+import { restaurantBlocked, restaurantLayoutProblem, STARTING_BAKERY_LAYOUT, STARTING_RESTAURANT_LAYOUT } from "@/lib/stackacres/restaurant-layout";
 import { tileKey, tilePath } from "./movement";
 
 type Cell = [number, number];
@@ -19,7 +20,7 @@ const stops = {
   lounge: ["lounge-card-table", "lounge-barkeep"],
   restaurant: ["restaurant-fridge", "restaurant-desk"],
   bakery: ["restaurant-fridge", "restaurant-desk"],
-  grocery: ["desk", "seeds", "jobboard"],
+  grocery: ["desk", "seeds", "jobboard", "customer-service"],
   postoffice: ["postoffice-counter"],
   generalstore: ["generalstore-counter"],
   elevator: ["elevator-counter"],
@@ -27,16 +28,33 @@ const stops = {
   gym: ["gym-bag", "gym-weights", "gym-treadmill", "gym-rest"],
 };
 
+// A walkable destination inside each new wing and a point in its exterior notch.
+const outlines: Record<string, { inside: Cell[]; outside: Cell }> = {
+  lounge: { inside: [[4, 17], [21, 17]], outside: [13, 19] },
+  restaurant: { inside: [[39, 15]], outside: [39, 5] },
+  bakery: { inside: [[3, 17], [23, 4]], outside: [14, 17] },
+  grocery: { inside: [[5, 22]], outside: [21, 22] },
+  postoffice: { inside: [[10, 9]], outside: [2, 10] },
+  generalstore: { inside: [[23, 9]], outside: [23, 3] },
+  elevator: { inside: [[3, 15]], outside: [16, 10] },
+  salebarn: { inside: [[13, 10]], outside: [3, 10] },
+  gym: { inside: [[7, 17]], outside: [15, 17] },
+};
+
 describe("Town Square interiors", () => {
   it.each(Object.entries(stops))("keeps %s services and the return door reachable", (name, tags) => {
     const file = name === "bakery" ? "restaurant/bakery" : `${name}/area`;
     const room: Room = JSON.parse(readFileSync(`public/stackacres-td/areas/${file}.json`, "utf8"));
     const { width, height, tile, spawn, props } = room;
-    const blocked = new Set([...room.blocked, ...props.flatMap(p => p.blocks)].map(([x, y]) => tileKey(x, y)));
+    const blocked = name === "restaurant" || name === "bakery"
+      ? restaurantBlocked(name === "bakery" ? STARTING_BAKERY_LAYOUT : STARTING_RESTAURANT_LAYOUT, name)
+      : new Set([...room.blocked, ...props.flatMap(p => p.blocks)].map(([x, y]) => tileKey(x, y)));
     const cell = (x: number, y: number): Cell => [Math.floor(x / tile), Math.floor(y / tile)];
     const start = cell(spawn.x, spawn.y);
     const reachable = (to: Cell) => tilePath({ width, height, tile, blocked }, start, to) !== null;
     expect(reachable(start)).toBe(true);
+    for (const point of outlines[name].inside) expect(reachable(point), point.join(",")).toBe(true);
+    expect(blocked.has(tileKey(...outlines[name].outside))).toBe(true);
     const door = room.exits.find(e => e.to === "city")!;
     expect(reachable(cell(door.x + door.w / 2, door.y))).toBe(true);
     for (const tag of tags) {
@@ -64,6 +82,15 @@ describe("Town Square interiors", () => {
         const cells = part.blocks.length ? part.blocks : [cell(part.x, part.y - 1)];
         expect(cells.some(([x, y]) => reachable([x, y + 1]) || reachable([x - 1, y]) || reachable([x + 1, y])), tag).toBe(true);
       }
+    }
+  });
+
+  it("keeps the service hall and attached rooms outside player placement grids", () => {
+    expect(layoutProblem([...DEFAULT_GROCERY_LAYOUT, { id: "hall", kind: "fern", tx: 5, ty: 22 }])).toBe("edge");
+    for (const venue of ["bakery", "restaurant"] as const) {
+      const layout = venue === "bakery" ? STARTING_BAKERY_LAYOUT : STARTING_RESTAURANT_LAYOUT;
+      const [tx, ty] = outlines[venue].inside[0];
+      expect(restaurantLayoutProblem([...layout, { id: "wing", kind: "ivy", tx, ty }], [], venue)).toBe("edge");
     }
   });
 

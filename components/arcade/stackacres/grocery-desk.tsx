@@ -530,6 +530,7 @@ function LoanCard({
 export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose }: GroceryDeskProps) {
   const [taking, setTaking] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
+  const visitorHelp = !grocery.owned && tab === "stock";
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -550,7 +551,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
       className="sa-store-scrim sa-grocery-scrim"
       role="dialog"
       aria-modal="true"
-      aria-label="The manager's desk"
+      aria-label={visitorHelp ? "Customer Service" : "The manager's desk"}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
@@ -558,7 +559,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
       <div className="sa-store-card sa-grocery-desk">
         <header className="sa-store-head">
           <Store size={20} aria-hidden="true" className="sa-grocery-mark" />
-          <h2>The Market</h2>
+          <h2>{visitorHelp ? "Customer Service" : "The Market"}</h2>
           {grocery.owned && (
             <span className="sa-grocery-head-staff" title="Who works here">
               <StackAcresPixelIcon name="workers" /> {grocery.staff.length}
@@ -571,6 +572,12 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
 
         {!grocery.owned ? (
           <div className="sa-store-panel sa-grocery-unowned">
+            {visitorHelp && (
+              <p className="sa-grocery-intro">
+                Looking for seeds? Head to the back wall, just right of the stockroom. The hiring board is to its left.
+                You’ll find the manager’s desk past the carts on the right as you enter.
+              </p>
+            )}
             <p className="sa-grocery-intro">
               The Market isn&apos;t yours yet. Its owner stops by on two days a week, mid-morning to mid-afternoon. Come when he&apos;s here with
               100,000 Gold, or something to put down on a loan.

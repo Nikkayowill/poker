@@ -15,7 +15,7 @@ type Handle = { __stackacres: TopdownHandle };
 
 async function inTown(page: Page, hour: number) {
   await page.evaluate((h) => (window as unknown as Handle).__stackacres.scene.setClock(h), hour);
-  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("city", { x: 330, y: 540 }));
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("city", { x: 800, y: 632 }));
   await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.travelling), { timeout: 10_000 }).toBe(false);
   await page.waitForTimeout(500);
 }

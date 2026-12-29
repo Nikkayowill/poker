@@ -18,12 +18,12 @@ const city = load("city");
 const { grid } = areaMapOf(city);
 
 it.each([
-  [248, 760, 248, 968], // straight through the pergola
-  [168, 808, 168, 984], // past the east edge of Lena's porch
-  [152, 840, 280, 840], // across the former rail
-  [168, 936, 536, 936], // around the south of the market
-  [40, 968, 136, 968], // along the front step
-  [392, 632, 568, 632], // behind the market roof
+  [1192, 760, 1192, 1064], // road bridge
+  [1392, 840, 1392, 1048], // footbridge
+  [152, 840, 536, 840], // across the west junction
+  [168, 968, 536, 968], // aisle between the flower beds
+  [600, 776, 1128, 776], // south of the market
+  [168, 1096, 360, 1096], // behind the condos
   [1096, 904, 1592, 904], // canal bank
 ])("walks directly from (%i,%i) to (%i,%i) with taps and the stick", (x, y, endX, endY) => {
   const from = { x, y };
@@ -33,12 +33,12 @@ it.each([
   expect(steer(grid, from, dir, Math.hypot(dir.x, dir.y))).toEqual(to);
 });
 
-it("keeps the pergola posts, buildings, trunks and water solid and connects the park to every cast", () => {
-  for (const [x, y] of [[14, 56], [17, 56], [4, 58], [4, 42], [26, 52], [15, 63], ...city.ambient.pond]) {
+it("keeps flower beds, the sale barn, trunks and water solid and connects the park to every cast", () => {
+  for (const [x, y] of [[12, 58], [22, 61], [118, 62], [115, 59], [68, 55], [101, 55], ...city.ambient.pond]) {
     expect(grid.blocked.has(tileKey(x, y)), tileKey(x, y)).toBe(true);
   }
   for (const { anchor } of CITY_BANKS) {
-    expect(tilePath(grid, [15, 56], [Math.floor(anchor.x / city.tile), Math.floor(anchor.y / city.tile)])).not.toBeNull();
+    expect(tilePath(grid, [15, 60], [Math.floor(anchor.x / city.tile), Math.floor(anchor.y / city.tile)])).not.toBeNull();
   }
 });
 

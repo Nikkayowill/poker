@@ -19,9 +19,11 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## City exteriors · `feat/city-uplift`
 
-- Entrance signs and the map distinguish usable doors, services, repairs and homes. The precinct moved to the quay. The shopping centre on the arrival road opens Ray’s Shop. Hank and Priya moved to the flats above Food Street. Their ownership IDs stay the same.
-- Southbank has four Cedar Court condos, two flats and six garden homes. Ten are new, bringing the city total to 17. The east footbridge leads to Fountain Garden and the west path connects the old square to Cedar Court. The Bake Shop shares the original bakery service. The ice cream shop is marked closed.
-- The exterior uses LimeZu’s door, bus, clothesline, signal and fountain frames. The Southbank bus is scenery and stops at the bay during the day.
+- Town Square now spans 156 × 128 tiles. Four avenues connect to two perimeter roads and three shorter streets. The middle one crosses the canal next to the footbridge. The pier and fishing casts stay in place.
+- The hotel has a six-tile forecourt on the north promenade. The farmers’ market occupies its own block across the avenue. The shopping centre by Country Road opens Ray’s Shop. The police motor court overlooks the quay. The Sale Barn sits with Supply and Grain.
+- Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks all 17 homes, including four Cedar Court condos, two Food Street flats and eleven houses on Garden Way. Hank and Priya keep their property IDs. The Bake Shop shares the bakery service. Ice Cream is closed.
+- The exterior uses LimeZu’s door, bus, clothesline, signal and fountain frames. The Southbank bus is scenery. The supply truck follows the main avenue to the farmers’ market.
+- City tests trace the street network from Country Road, sample the exported asphalt under both lanes and check the truck route. Separate tests cover the forecourt, return steps, bridges and paths to every open tile.
 - Apply `20261229022500_stackacres_southbank_homes.sql` before deploying the new housing list. The existing price, shelter requirement and hourly rent still apply. The migration has been checked on disposable PostgreSQL only.
 - For the city art export, run `city_districts.py` after `waterfront.mjs`, then `anims.py <packs> <repo> city` and `overview.py <repo> city` in `art/stackacres-td/limezu`. Use a fresh waterfront export for each rebuild. The city ground now ships at one pixel per world unit.
 

@@ -11,8 +11,8 @@ export const TRUCK_ROUTES: Readonly<Record<"homestead" | "city", TruckRoute>> = 
   // Parked where the road is widest, so it covers road and not grass a player might plant or keep animals on.
   homestead: { path: [{ x: 1140, y: 546 }, { x: 938, y: 546 }], stand: { x: 938, y: 568 } },
   city: {
-    path: [{ x: 1800, y: 396 }, { x: 872, y: 396 }, { x: 872, y: 648 }, { x: 744, y: 648 }],
-    stand: { x: 744, y: 672 },
+    path: [{ x: 2580, y: 388 }, { x: 1192, y: 388 }, { x: 1192, y: 804 }, { x: 888, y: 804 }],
+    stand: { x: 888, y: 772 },
   },
 };
 

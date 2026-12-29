@@ -459,6 +459,7 @@ interface PropSpec {
 }
 
 interface AreaSpec {
+  arrivals?: Record<string, Point>;
   name: TopdownArea;
   width: number;
   height: number;
@@ -768,7 +769,7 @@ export class TopdownScene extends Phaser.Scene {
   private speech!: SpeechBubbles;
   private choices!: TownChoices;
   private citySigns = new CitySigns<PropSpec>();
-  private southbankBakeryStep?: Point;
+  private bakeryFront: "bakery" | "bakeshop" = "bakery";
   private landmarks!: LandmarkLabel;
   private hoverAt = 0;
   private busRig!: SupplyBusRig;
@@ -1198,15 +1199,16 @@ export class TopdownScene extends Phaser.Scene {
     if (!exit) return false;
     this.path = [];
     this.pending = null;
-    this.travelTo(exit.to, this.exteriorStep(exit));
+    this.travelTo(exit.to, exit.spawn);
     return true;
   }
 
-  // Two storefronts share the bakery. Preserve the city entrance used
-  // for this visit both when plotting the pin and when walking back out.
-  private exteriorStep(exit: AreaExit): Point {
-    return exit.to === "city" && this.area.ground === "bakery" && this.southbankBakeryStep
-      ? this.southbankBakeryStep : exit.spawn;
+  // Resolve city coordinates after loading the destination. Indoor maps
+  // only own the room side of a doorway, even when two fronts share it.
+  private arrivalPoint(to: TopdownArea, fallback: Point): Point {
+    if (to !== "city") return fallback;
+    const from = this.area.ground === "bakery" ? this.bakeryFront : this.areaName;
+    return this.specs.get(to)?.arrivals?.[from] ?? fallback;
   }
 
   private warmPlaces(now: number): void {
@@ -1242,7 +1244,7 @@ export class TopdownScene extends Phaser.Scene {
         return;
       }
       if (ok) {
-        this.crossTo(to, spawn);
+        this.crossTo(to, this.arrivalPoint(to, spawn));
         return;
       }
       this.path = [];
@@ -2736,8 +2738,7 @@ export class TopdownScene extends Phaser.Scene {
       return;
     }
     if (target.kind === "tag" && (target.tag === "bakery" || target.tag === "bakeshop") && this.areaName === "city") {
-      const shop = target.tag === "bakeshop" && this.area.props.find(p => p.tag === target.tag);
-      this.southbankBakeryStep = shop ? { x: shop.x + 32, y: shop.y + 24 } : undefined;
+      this.bakeryFront = target.tag;
       this.callbacks.onRestaurantTap("bakery");
       return;
     }
@@ -5679,7 +5680,7 @@ export class TopdownScene extends Phaser.Scene {
       const door = this.specs.get(area)?.exits[0];
       if (!door) break;
       area = door.to;
-      at = this.exteriorStep(door);
+      at = this.arrivalPoint(door.to, door.spawn);
     }
     if (!(area in MAP_AREA_NAMES)) return null;
     const tile = this.specs.get(area)?.tile ?? 16;

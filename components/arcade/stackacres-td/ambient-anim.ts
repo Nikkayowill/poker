@@ -47,29 +47,31 @@ function clockFrame(hand: "hours" | "minutes", hour: number): number {
   return Math.floor(hour * (hand === "hours" ? 1 : 12)) % 12;
 }
 
-const VISIT_MS = 24000;
+const VISIT_MS = 36000;
 function civicCar(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: number, hour: number,
                   reduced: boolean, view?: CityView) {
   const t = (time % VISIT_MS) / 1000;
-  if (reduced || hour < 8 || hour >= 17.5 || Math.floor(time / VISIT_MS) % 3 !== spec.traffic || t >= 19) {
+  if (reduced || hour < 8 || hour >= 17.5 || Math.floor(time / VISIT_MS) % 3 !== spec.traffic || t >= 34) {
     if (sprite.visible) sprite.setVisible(false);
     return;
   }
   let x: number;
   let y = 388;
   let frame = 0;
-  if (t < 5) {
-    x = t < 2 ? 1766 - 96 * t : 1526 + 48 * Math.max(0, 3 - t) ** 2;
-  } else if (t < 10) {
-    x = t < 6 ? 1526 - 40 * (t - 5) ** 2 : 1486 - 80 * (t - 6);
-  } else if (t < 11.6) {
-    const angle = (t - 10) * Math.PI / 1.6;
-    x = 1166 - 38 * Math.sin(angle);
+  // Enter from Country Road, brake before the crossing at 1832,
+  // turn at the bridge junction and leave in the opposite lane.
+  if (t < 9) {
+    x = t < 6 ? 2540 - 100 * t : 1890 + 50 * Math.max(0, 7 - t) ** 2;
+  } else if (t < 16.5) {
+    x = t < 10 ? 1890 - 50 * (t - 9) ** 2 : 1840 - 100 * (t - 10);
+  } else if (t < 18) {
+    const angle = (t - 16.5) * Math.PI / 1.5;
+    x = 1190 - 38 * Math.sin(angle);
     y = 408 - 20 * Math.cos(angle);
     frame = Math.round(6 * angle / Math.PI);
   } else {
-    x = 1166 + (t - 11.6) * 82;
-    y = 428 - Math.min(36, Math.max(0, (x - 1570) * .36));
+    x = 1190 + (t - 18) * 100;
+    y = 428;
     frame = 6;
   }
   const left = Math.round(x - sprite.width / 2);
@@ -88,14 +90,14 @@ function civicCar(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: num
 function southbankBus(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: number, hour: number,
                       reduced: boolean, view?: CityView) {
   const seconds = (time % VISIT_MS) / 1000;
-  const away = Math.max(0, 8 - seconds, seconds - 13);
+  const away = Math.max(0, 16 - seconds, seconds - 21);
   const travel = (away < 1 ? away * away / 2 : away - .5) * 108;
-  const x = Math.round(spec.x - spec.ax + (seconds < 8 ? travel : -travel));
+  const x = Math.round(spec.x - spec.ax + (seconds < 16 ? travel : -travel));
   const y = spec.y - spec.ay + Math.round(Math.min(1, away / 1.5) * 10);
   const visible = !reduced && hour >= 6 && hour < 22 && (!view || inView(view, x, y, sprite.width, sprite.height));
   if (sprite.visible !== visible) sprite.setVisible(visible);
   if (!visible) return;
-  const elapsed = Math.max(0, Math.min(seconds - 8.25, 12.75 - seconds));
+  const elapsed = Math.max(0, Math.min(seconds - 16.25, 20.75 - seconds));
   const frame = Math.min(Math.floor(spec.frames.length / 2), Math.floor(elapsed * 1000 / spec.ms));
   if (sprite.frame.name !== spec.frames[frame]) sprite.setFrame(spec.frames[frame]);
   if (sprite.x !== x || sprite.y !== y) sprite.setPosition(x, y).setDepth(y + spec.ay);
@@ -217,7 +219,7 @@ export class AmbientAnims {
           if (time < playing.until) index = frameAt(spec, time - playing.startedAt, 0);
         } else if (spec.signal) {
           const ms = time % VISIT_MS;
-          index = ms < 5000 || ms >= 20500 ? 0 : ms >= 19000 ? 1 : 2;
+          index = ms < 9000 || ms >= 30000 ? 0 : ms >= 28500 ? 1 : 2;
         } else {
           index = frameAt(spec, time, phase);
         }

@@ -66,11 +66,14 @@ def render(area):
                 labels[-1]["door"] = p["tag"]
     if area == "city":
         labels.extend([
+            {"text": "Farmers’ Market", "x": 53, "y": 38},
             {"text": "Fishing pier", "x": 50, "y": 59},
             {"text": "Southbank", "x": 87, "y": 65},
             {"text": "Fountain Garden", "x": 90, "y": 78},
-            {"text": "Cedar Court", "x": 16, "y": 76},
-            {"text": "Playground", "x": 53, "y": 106},
+            {"text": "Cedar Court", "x": 19, "y": 76},
+            {"text": "Allotments", "x": 19, "y": 60},
+            {"text": "Garden Way", "x": 75, "y": 108},
+            {"text": "Playground", "x": 139, "y": 61},
         ])
     for z in spec["zones"]:
         name = NAMES.get(z.get("tag", ""))

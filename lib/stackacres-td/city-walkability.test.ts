@@ -1,11 +1,15 @@
 import { readFileSync } from "node:fs";
+import sharp from "sharp";
 import { expect, it } from "vitest";
 import { CITY_HOMES } from "@/lib/stackacres/housing";
 import { depthStrips, hitsCityFacade } from "./building-depth";
 import { findPath, footClear, preparePaths, steer, tileKey } from "./movement";
 import { areaMapOf, type AreaSpecForRoutines } from "./npc-routine";
+import { TRUCK_DRIVE_HOURS, TRUCK_ROUTES, truckPoseAt } from "./supply-truck";
 
 interface City extends AreaSpecForRoutines {
+  roads: [number, number, number, number][];
+  arrivals: Record<string, { x: number; y: number }>;
   spawn: { x: number; y: number };
   zones: { tag: string; x: number; y: number; w: number; h: number }[];
   ambient: { pond: [number, number][] };
@@ -18,16 +22,102 @@ interface City extends AreaSpecForRoutines {
 const city: City = JSON.parse(readFileSync("public/stackacres-td/areas/city/area.json", "utf8"));
 const { grid } = areaMapOf(city);
 const { tile } = grid;
+const pathFromSpawn = preparePaths(grid);
+const keyAt = (x: number, y: number) => tileKey(Math.floor(x / tile), Math.floor(y / tile));
 const centre = (x: number, y: number) => ({ x: (x + 0.5) * tile, y: (y + 0.5) * tile });
 
 it("uses only the pond for terrain collisions", () => {
   expect(city.blocked).toEqual(city.ambient.pond);
 });
 
+// Walkability alone can't catch a road ending in a pavement. Check the
+// shipped pixels under both traffic lanes as well as the road graph.
+it("joins both lanes of every street to Country Road, including the canal crossing", async () => {
+  const { data, info } = await sharp("public/stackacres-td/areas/city/ground-0.png")
+    .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  expect([info.width, info.height]).toEqual([grid.width * tile, grid.height * tile]);
+  function asphaltPixels(cx: number, cy: number) {
+    let asphalt = 0;
+    for (let i = cy - tile / 2; i < cy + tile / 2; i++) {
+      for (let j = cx - tile / 2; j < cx + tile / 2; j++) {
+        const p = (i * info.width + j) * info.channels;
+        const red = data[p];
+        if (red > 50 && red < 106 && Math.abs(red - data[p + 1]) < 16 && Math.abs(red - data[p + 2]) < 19) asphalt++;
+      }
+    }
+    return asphalt;
+  }
+  const streets = new Set<string>();
+  const lanes = new Set<string>();
+  for (const [left, top, right, bottom] of city.roads) {
+    expect((left === right) !== (top === bottom)).toBe(true);
+    for (let x = left; x <= right; x += tile) {
+      for (let y = top; y <= bottom; y += tile) {
+        streets.add(keyAt(x, y));
+        for (const offset of [-tile, 0, tile]) {
+          const cx = x + (left === right ? offset : 0);
+          const cy = y + (top === bottom ? offset : 0);
+          const key = keyAt(cx, cy);
+          expect(grid.blocked.has(key), key).toBe(false);
+          lanes.add(key);
+          // Zebra stripes and centre markings can cover half a tile.
+          expect(asphaltPixels(cx, cy), key).toBeGreaterThan(tile * tile / 3);
+        }
+      }
+    }
+  }
+
+  const start = keyAt(city.spawn.x, city.spawn.y);
+  const reached = new Set([start]);
+  const ends = [];
+  for (const key of reached) {
+    const [x, y] = key.split(",").map(Number);
+    const next = [tileKey(x - 1, y), tileKey(x + 1, y), tileKey(x, y - 1), tileKey(x, y + 1)].filter(k => streets.has(k));
+    if (next.length === 1) ends.push(centre(x, y));
+    for (const neighbour of next) reached.add(neighbour);
+  }
+  expect(reached).toEqual(streets);
+  // Only the garage ramp may end away from the boundary.
+  expect(ends.filter(p => p.x > 40 && p.x < info.width - 40)).toEqual([{ x: 2200, y: 344 }]);
+  const samples = 200;
+  for (let i = 0; i <= samples; i++) {
+    const hour = 8 + TRUCK_DRIVE_HOURS * i / samples;
+    const { x, y } = truckPoseAt(TRUCK_ROUTES.city, hour, 8, 12)!.at;
+    if (x < info.width) expect(lanes.has(keyAt(x, y)), `${x},${y}`).toBe(true);
+  }
+});
+
+it("keeps the hotel forecourt open to the avenue and the market across it", () => {
+  const inn = city.props.find(p => p.tag === "inn")!;
+  const avenue = city.roads.find(([l, t, r, b]) => t === b && t > inn.y && l < inn.x && r > inn.x)!;
+  expect(avenue[1] - 40 - inn.y).toBeGreaterThanOrEqual(6 * tile);
+  for (const stall of city.props.filter(p => p.tag?.startsWith("stall:"))) {
+    expect(stall.y - stall.ay).toBeGreaterThan(avenue[1] + 40);
+  }
+  for (let dx = -3; dx < 3; dx++) {
+    for (let dy = 0; dy < 4; dy++) {
+      expect(footClear(grid, centre(inn.x / tile + dx, inn.y / tile + dy))).toBe(true);
+    }
+  }
+  const step = city.arrivals.lounge;
+  const crossing = { x: inn.x, y: avenue[1] };
+  expect(findPath(grid, step, crossing)).toEqual([crossing]);
+});
+
+it("returns visitors to reachable steps outside their original doors", () => {
+  for (const exit of city.exits) {
+    if (exit.to === "roadside") continue;
+    expect(city.arrivals[exit.to]).toEqual({ x: exit.x + exit.w / 2, y: exit.y + 24 });
+  }
+  for (const [door, point] of Object.entries(city.arrivals)) {
+    expect(footClear(grid, point), door).toBe(true);
+    expect(pathFromSpawn(city.spawn, point).at(-1), door).toEqual(point);
+  }
+});
+
 // Check every destination from the same spawn. Split the 128-row map
 // into bands so a slow CI worker can report which section timed out.
 const bands = Array.from({ length: Math.ceil(grid.height / 16) }, (_, i) => [16 * i, Math.min(grid.height, 16 * (i + 1)) - 1]);
-const pathFromSpawn = preparePaths(grid);
 it.each(bands)("reaches all open tiles and neighbours in city rows %i to %i", { timeout: 20_000 }, (first, last) => {
   const failures: string[] = [];
   for (let y = first; y <= last; y++) {
@@ -73,7 +163,7 @@ it("leaves all upper floors walkable and tappable, with an uninterrupted lane be
 });
 
 it("keeps the inn, gym upgrade and grocery entrance tappable", () => {
-  for (const [tag, x, y] of [["inn", 298, 486], ["gym", 1160, 308], ["grocery", 560, 384]] as const) {
+  for (const [tag, x, y] of [["inn", 784, 250], ["gym", 1968, 640], ["grocery", 1528, 240]] as const) {
     const building = city.props.find(p => p.tag === tag)!;
     expect(hitsCityFacade(building, { x, y }, tile), tag).toBe(true);
   }

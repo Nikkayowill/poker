@@ -144,6 +144,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     lounge: true,
     restaurant: true,
     bakery: true,
+    house: true,
     openingSeen: true,
   } satisfies Record<keyof StackAcresView, true>),
 );

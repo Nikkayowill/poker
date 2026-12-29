@@ -22,6 +22,8 @@ interface AmbientAnim {
   drift?: { x: number; y: number; ms: number };
   hours?: [number, number];
   trigger?: string;
+  /** The kind of furniture it sits on. Its place is then measured from that piece's top left square. */
+  on?: string;
 }
 
 interface Playing {
@@ -100,7 +102,7 @@ export class AmbientAnims {
     image: Phaser.GameObjects.Image;
     extras?: Phaser.GameObjects.Image[];
     strips?: readonly { x0: number; x1: number }[];
-  }[] = []): void {
+  }[] = [], furniture: readonly { kind: string; x: number; y: number }[] = []): void {
     this.playing = [];
     this.built = true;
     this.shakes.clear();
@@ -109,7 +111,8 @@ export class AmbientAnims {
     if (!this.scene.textures.exists(key)) return;
     const data = this.scene.textures.get(key).customData as { anims?: AmbientAnim[]; shakes?: Record<string, string[]> };
     for (const [frame, frames] of Object.entries(data.shakes ?? {})) this.shakes.set(frame, frames);
-    const specs = data.anims ?? [];
+    const specs = (data.anims ?? []).flatMap((spec) =>
+      spec.on === undefined ? [spec] : furniture.filter(({ kind }) => kind === spec.on).map(({ x, y }) => ({ ...spec, x: spec.x + x, y: spec.y + y })));
     for (const spec of specs) {
       const original = spec.replaces && props.find(({ spec: p }) =>
         p.frame === spec.replaces && p.x === spec.x && p.y === spec.y);

@@ -1,3 +1,4 @@
+import type { HouseItemKind, HousePlacement } from "@/lib/stackacres/house-layout";
 import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
@@ -272,6 +273,14 @@ export interface RestaurantGhost {
   ok: boolean;
 }
 
+export interface HouseGhost {
+  id: string;
+  kind: HouseItemKind;
+  tx: number;
+  ty: number;
+  ok: boolean;
+}
+
 export type RestaurantTap = "bakery" | "sign" | "desk" | "fridge" | CookStep | { seat: string };
 
 export interface TownTalk {
@@ -365,6 +374,8 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   groceryGhost: GroceryGhost | null;
   restaurant: RestaurantState | null;
   restaurantGhost: RestaurantGhost | null;
+  house: readonly HousePlacement[];
+  houseGhost: HouseGhost | null;
   marketForSale: boolean;
   rayLetter: boolean;
   shelvesBare: boolean;

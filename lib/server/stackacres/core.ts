@@ -159,6 +159,8 @@ import { addStackAcresSkillXp, readStackAcresSkillXp } from "../stackacres-skill
 import { listStackAcresPaths } from "../stackacres-path-store";
 import { readStackAcresHunt, type StoredHunt } from "../stackacres-hunt-store";
 import { readLounge } from "../stackacres-lounge-store";
+import { readStackAcresHouse } from "../stackacres-house-store";
+import type { HousePlacement } from "@/lib/stackacres/house-layout";
 import { readRestaurant } from "../stackacres-restaurant-store";
 import { readStackAcresRevival } from "../stackacres-revival-store";
 import { readCityHomes } from "../stackacres-housing-store";
@@ -256,6 +258,8 @@ export interface StackAcresView {
   lounge: LoungeView;
   restaurant: RestaurantView;
   bakery: RestaurantView;
+  /** The furniture in the player's own house. */
+  house: readonly HousePlacement[];
 }
 
 function sprinklableCrops(
@@ -492,7 +496,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   // Field migration, 20260928232207, says why). The `fallback` slot below is the per-table reads used when there is
   // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, recentBuses] = await Promise.all([
+  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, storedHouse, recentBuses] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     supabase
       ? Promise.resolve(null)
@@ -541,6 +545,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     readCityHomes(profile.id),
     readHerd(profile.id),
     fishLogOrEmpty(profile.id),
+    readStackAcresHouse(profile.id),
     readRecentBuses(profile.id).catch((error: unknown) => {
       console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
       return null;
@@ -749,6 +754,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     lounge: loungeView(storedLounge, now),
     restaurant: restaurantView(storedRestaurant, [...(groceryState?.staff ?? []), ...workersAt(storedBakery)], profile.id, now, clockOffset),
     bakery: restaurantView(storedBakery, [...(groceryState?.staff ?? []), ...workersAt(storedRestaurant)], profile.id, now, clockOffset, "bakery"),
+    house: storedHouse.layout,
   };
 }
 

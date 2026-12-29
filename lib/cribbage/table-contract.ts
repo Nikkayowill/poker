@@ -1,7 +1,7 @@
 import type { CribbageSeat } from "./types";
 
 export interface CribbageOutcome {
-  /** Null exactly when the table ended on a forfeit. */
+  /** Null when everyone left ran out of time at once: they share the pot. */
   winner: CribbageSeat | null;
   reason: string;
   forfeited: CribbageSeat[];
@@ -16,7 +16,7 @@ interface CribbageGame<TState, TMove, TSnapshot> {
   label: string;
   createState(seed: number, now: number, playerCount: number): TState;
   applyMove(state: TState, seat: CribbageSeat, move: TMove, now: number): CribbageMoveResult<TState>;
-  /** The turn clock: a seat that runs out of time forfeits. Null when nothing changed. */
+  /** The turn clock: a seat that runs out of time forfeits and the rest play on. Null when nothing changed. */
   tick?(state: TState, now: number): TState | null;
   result(state: TState): CribbageOutcome | null;
   snapshot(state: TState, seat: CribbageSeat | null, now: number): TSnapshot;

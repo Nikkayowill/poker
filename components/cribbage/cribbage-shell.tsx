@@ -55,6 +55,8 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
     setImmersive(Boolean(table));
   }, [table, setImmersive]);
 
+  // The result card the player closed with Play again. The server keeps listing that table for a while.
+  const dismissedTable = useRef<string | null>(null);
   const play = useArcadeSound({ gameSounds: true });
 
   const { loaded, busy, error, setError, refresh, send, pausedUntil } = useTableRequests<LobbyResponse, CribbageTableView>(
@@ -66,6 +68,7 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
       }
       if (data.tables) setOpenTables(data.tables);
       const next = data.table;
+      if (source === "read" && next?.status === "completed" && next.id === dismissedTable.current) return;
       if (next === undefined || !admit(next)) return;
       // A poll drops a finished table from the lobby; keep its result card up until the player leaves it.
       setTable((current) => (source === "read" && next === null && current?.status === "completed" ? current : next));
@@ -117,7 +120,10 @@ export function CribbageShell({ Board }: { Board: ComponentType<CribbageBoardPro
             play={play}
             onMove={(move) => onMove(table, move)}
             onResign={() => void send(`/api/cribbage/${table.id}`, { action: "resign" })}
-            onLeave={() => setTable(null)}
+            onLeave={() => {
+              dismissedTable.current = table.id;
+              setTable(null);
+            }}
           />
         )
       ) : (
@@ -253,17 +259,15 @@ function CribbageMatchFrame({
   const yourId = table.players.find((p) => p.seat === table.yourSeat)?.profileId ?? null;
   const won = completed && table.winnerId !== null && yourId === table.winnerId;
   const winner = completed ? table.players.find((p) => p.profileId === table.winnerId) : null;
-  // A forfeit has no winner: whoever resigned or ran out of time loses their
-  // stake and everyone else is refunded plus a share of it.
-  const forfeit = completed && table.winnerId === null;
-  const youForfeited = forfeit && yourId !== null && table.forfeitedIds.includes(yourId);
+  // Quitting or running out of time loses the stake at once, and the rest play on for the pot.
+  const youForfeited = completed && yourId !== null && table.forfeitedIds.includes(yourId);
   const net = table.yourPayout === null ? (won ? table.pot - table.stake : -table.stake) : table.yourPayout - table.stake;
   const headline = won
     ? "You win"
-    : !forfeit
-      ? `${winner?.displayName ?? "Someone"} wins`
-      : youForfeited
-        ? table.state?.winReason === "Timeout" ? "You ran out of time" : "You resigned"
+    : youForfeited
+      ? table.state?.winReason === "Timeout" ? "You ran out of time" : "You resigned"
+      : table.winnerId !== null
+        ? `${winner?.displayName ?? "Someone"} wins`
         : "Table ended early";
 
   const announcedRef = useRef<string | null>(null);
@@ -279,11 +283,15 @@ function CribbageMatchFrame({
         {table.players.map((player) => (
           <span
             key={player.profileId}
-            className={clsx("crib-score-chip", player.seat === table.yourSeat && "crib-score-chip-you")}
+            className={clsx(
+              "crib-score-chip",
+              player.seat === table.yourSeat && "crib-score-chip-you",
+              table.forfeitedIds.includes(player.profileId) && "crib-score-chip-left",
+            )}
             role="listitem"
           >
             <PlayerAvatar player={player} />
-            <strong>{table.state?.scores[player.seat] ?? 0}</strong>
+            <strong>{table.forfeitedIds.includes(player.profileId) ? "Left" : table.state?.scores[player.seat] ?? 0}</strong>
           </span>
         ))}
         <span className="duel-pot">

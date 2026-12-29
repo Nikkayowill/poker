@@ -22,12 +22,13 @@ export const GET = sessionRoute(
   toCribbageErrorResponse,
   async (request, token) => {
     const mine = await readMyCribbageTable(token);
-    if (mine.table) {
+    // A finished table, or one this player quit, still lets them look for the next one.
+    if (mine.table && mine.table.status !== "completed") {
       return NextResponse.json({ table: mine.table, tables: [], profile: mine.profile });
     }
 
     const open = await listOpenCribbageTables(token);
-    return NextResponse.json({ table: null, tables: open.tables, profile: open.profile });
+    return NextResponse.json({ table: mine.table, tables: open.tables, profile: open.profile });
   },
 );
 

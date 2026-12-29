@@ -77,6 +77,10 @@
   color: var(--text-primary);
 }
 
+.crib-score-chip-left {
+  opacity: 0.55;
+}
+
 /* --------------------------------------------------------------- the board */
 
 .crib-board {

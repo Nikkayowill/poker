@@ -24,7 +24,7 @@ import {
   useTableRequests,
 } from "./table-kit";
 
-type DuelMatch<TSnapshot = unknown> = Omit<DuelMatchView, "state"> & { state: TSnapshot };
+type DuelMatch<TSnapshot = unknown> = Omit<DuelMatchView, "state"> & { state: TSnapshot | null };
 
 /**
  * What a board receives. The shell stamps the version on each move. A board must disable its controls while
@@ -340,13 +340,19 @@ function DuelMatchFrame<TSnapshot>({
       </div>
 
       <div className="duel-board">
-        <Board
-          state={match.state}
-          yourSeat={match.yourSeat}
-          status={match.status}
-          busy={busy || settled}
-          onMove={onMove}
-        />
+        {match.state !== null ? (
+          <Board
+            state={match.state}
+            yourSeat={match.yourSeat}
+            status={match.status}
+            busy={busy || settled}
+            onMove={onMove}
+          />
+        ) : !settled && (
+          <p className="duel-empty" role="status">
+            Waiting for {them.displayName} to arrive. If they don&apos;t within a minute, both stakes go back.
+          </p>
+        )}
       </div>
 
       {settled ? (
@@ -365,7 +371,7 @@ function DuelMatchFrame<TSnapshot>({
               already settled and paid; there is nothing to tell the server. */}
           <button type="button" className="floor-play" onClick={onLeave}>Play again</button>
         </div>
-      ) : (
+      ) : match.state !== null && (
         <div className="duel-controls">
           <button type="button" className="duel-resign" disabled={busy} onClick={onResign}>
             Resign

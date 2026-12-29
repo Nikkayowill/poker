@@ -63,3 +63,16 @@ it("starts with a house and two small counters and keeps every exit reachable be
     expect(isHomesteadGrass(piece.tx, piece.ty)).toBe(true);
   }
 });
+
+it("leaves a large owned canvas for player-designed farms", () => {
+  expect(yard.width).toBeGreaterThanOrEqual(96);
+  expect(yard.height).toBeGreaterThanOrEqual(72);
+
+  const openTiles = Array.from({ length: yard.height }, (_, y) =>
+    Array.from({ length: yard.width }, (_, x) => !blocked.has(tileKey(x, y))).filter(Boolean).length,
+  ).reduce((total, row) => total + row, 0);
+
+  // Woodland is cleared over time, but the starting map must already have room
+  // for genuinely different farm plans instead of a pre-filled museum layout.
+  expect(openTiles).toBeGreaterThan(4_500);
+});

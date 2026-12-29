@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Player-built Homestead · `feature/farm-clearing`
 
-Requested layout change. Start with a porch clearing, chop and salvage the old yard, then open **Bag → Build & arrange**. New pieces cost Wood and Gold. Carrying, moving and storing owned pieces are free. Apply `20261229021500_stackacres_yard_pieces.sql` before deploying.
+Requested layout change. Start with a porch clearing, chop and salvage the old yard, then open **Bag → Build & arrange**. The Homestead is now a 96×72 owned canvas with more than 5,000 open/hoeable tiles and irregular woodland debris around the edges, so the player gets a large blank design space rather than a pre-filled layout. New pieces cost Wood and Gold. Carrying, moving and storing owned pieces are free. Apply `20261229021500_stackacres_yard_pieces.sql` before deploying.
 
 ## Where it stands, 28 December
 

@@ -12,6 +12,10 @@ import { FAR_FIELD_MAP_X } from "./far-field-ground";
 const MAP_TILE = 16;
 const START = { tx: 29, ty: 25 } as const;
 const SEED = 0x5eed_f1e1d;
+// The original Crop Fields deal is frozen at the old map size so an existing farm's
+// obstacle ids never move when the Homestead gains its owned design extension.
+const LEGACY_MAP_WIDTH = 64;
+const LEGACY_MAP_HEIGHT = 52;
 
 let dealt: readonly LandObstaclePlacement[] | null = null;
 
@@ -19,8 +23,8 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
   if (dealt) return dealt;
   const blocked = new Set<string>();
   const eligible = new Set<string>();
-  for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my += 1) {
-    for (let mx = 0; mx < HOMESTEAD_MAP_WIDTH; mx += 1) {
+  for (let my = 0; my < LEGACY_MAP_HEIGHT; my += 1) {
+    for (let mx = 0; mx < LEGACY_MAP_WIDTH; mx += 1) {
       if (CROP_FIELD_DEAL_ROWS[my]?.[mx] !== "1") blocked.add(tileKey(mx, my));
       else if (isWildMapTile(mx, my) && isHoeableMapTile(mx, my)) eligible.add(tileKey(mx, my));
     }
@@ -28,8 +32,8 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
   dealt = dealLandObstacles(
     WILD_LAND_OBSTACLES,
     {
-      width: HOMESTEAD_MAP_WIDTH,
-      height: HOMESTEAD_MAP_HEIGHT,
+      width: LEGACY_MAP_WIDTH,
+      height: LEGACY_MAP_HEIGHT,
       tile: MAP_TILE,
       blocked,
       keepClear: [],

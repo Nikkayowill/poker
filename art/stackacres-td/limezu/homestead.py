@@ -17,6 +17,8 @@ from autotile import Block, paint_padded
 from homestead_debris import debris_sprites
 
 BASE, REPO = sys.argv[1], sys.argv[2]
+# This script paints the legacy starter quarter. `expand_homestead.py` then
+# wraps it in the 96x72 owned canvas used by the live Homestead.
 W, H = 64, 52
 MF = f"{BASE}/mfarm/16x16"; SF = f"{MF}/Single_Files_16x16"
 ME = f"{BASE}/mext/Modern_Exteriors_16x16/ME_Theme_Sorter_16x16"

@@ -2509,9 +2509,6 @@
 
 /* ---- Ray ------------------------------------------------------------- */
 
-/* Ray's portrait on the chapter card (stackacres-chapters.tsx): centred and
-   a good deal bigger than the byline above, since this is the one place he is
-   the whole point of the screen rather than a small attribution. */
 .sa-ray-welcome-portrait {
   width: 128px;
   height: 128px;
@@ -4809,17 +4806,6 @@
 .sa-grocery-gives { color: var(--sa-sprout-3); font-weight: 800; }
 .sa-grocery-have { color: var(--sa-ink-soft); font-family: var(--sa-font); font-size: 12px; font-weight: 700; }
 
-.sa-goals-list { display: grid; gap: 10px; margin: 0; padding: 2px 27px 27px; list-style: none; }
-.sa-goals-list > li { display: grid; grid-template-columns: 26px 1fr; gap: 10px; opacity: 0.7; }
-.sa-goals-list > li.is-current { opacity: 1; }
-.sa-goals-num { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--sa-paint-fill-ctl); font-size: 12px; font-weight: 800; }
-.is-done .sa-goals-num { background: var(--sa-tint-corn); }
-.sa-goals-list h3 { margin: 0; font-size: 14px; }
-.sa-goals-list p { margin: 1px 0 4px; font-size: 12px; line-height: 1.4; }
-.sa-goals-list ul { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-variant-numeric: tabular-nums; }
-.sa-goals-list ul li.is-built { color: var(--sa-ink-soft); }
-.sa-chapter-opened { font-weight: 700; }
-.sa-chapter-next { color: var(--sa-ink-soft); }
 
 /* The Journal sheet: one line at the top, then the two tracks. */
 .sa-journal { display: grid; gap: 14px; padding: 2px 27px 27px; }
@@ -4859,8 +4845,6 @@
   color: var(--sa-ink-soft);
 }
 .sa-journal-standing { font-size: 11px; letter-spacing: 0.04em; font-variant-numeric: tabular-nums; }
-.sa-journal .sa-goals-list { padding: 0; }
-.sa-journal .sa-goals-list h4 { margin: 0; font-size: 14px; }
 .sa-journal-step-head { font-weight: 700; }
 .sa-journal-place { font-weight: 400; color: var(--sa-ink-soft); }
 .sa-journal-costs { display: flex; flex-wrap: wrap; gap: 4px 10px; }
@@ -4905,9 +4889,6 @@
 .sa-journal-order-label { font-size: 15px; line-height: 1.25; }
 .sa-journal-order-lines { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; font-size: 12px; font-variant-numeric: tabular-nums; }
 .sa-journal-order-lines > li.is-met { color: var(--sa-ink-soft); }
-.sa-goals-list details > summary { cursor: pointer; list-style: none; }
-.sa-goals-list details > summary::-webkit-details-marker { display: none; }
-.sa-goals-list details:not([open]) > summary h4 { font-weight: 600; }
 .sa-journal-board-claim {
   margin-top: 4px;
   padding: 3px 10px;
@@ -4947,13 +4928,6 @@
 .sa-journal-waiting > li.is-ready .sa-journal-meter > span { background: var(--sa-ink); }
 .sa-journal-costs > span { display: inline-flex; align-items: center; gap: 3px; }
 
-/* One scroller, and it is the modal's. The goals sheet this replaced was a
-   single list, so giving that list its own max-height was harmless; the
-   Journal is three blocks inside the same modal, and a scroller per block
-   leaves the player dragging one pane past another. */
-.sa-journal,
-.sa-journal .sa-goals-list { max-height: none; overflow: visible; }
-
 @media (max-height: 520px) {
   .sa-journal { padding: 2px 20px 16px; }
   .sa-journal-now img { width: 40px; height: 40px; }
@@ -4963,9 +4937,6 @@
   .sa-journal-now-line { font-size: 13px; }
 }
 
-@media (max-height: 520px) {
-  .sa-goals-list { max-height: calc(100vh - 110px); overflow-y: auto; padding: 2px 20px 16px; }
-}
 /* ---------------------------------------------------------------------- */
 /* ---- barn paint: the 9-slice pieces --------------------------------- */
 /* ---------------------------------------------------------------------- */
@@ -6296,3 +6267,74 @@
 }
 
 .sa-a2hs-nudge p { margin: 0; }
+
+/* Farm Journal. Keep the section list in reach while only the page scrolls. */
+.sa-journal-chip { position: relative; }
+.sa-journal-chip .sa-journal-tab-dot { box-shadow: 0 0 0 2px #fff5cb; }
+.sa-theme .profile-modal.sa-journal-modal {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(820px, 94vw);
+  height: min(560px, 94dvh);
+  max-height: 94dvh;
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+  font-family: system-ui, sans-serif;
+}
+.sa-journal-modal .profile-modal-header { padding: 4px 14px; }
+.sa-journal-modal .profile-modal-header h2 { font: 800 20px/1.2 system-ui, sans-serif; }
+.sa-journal-modal .sa-journal {
+  grid-template-columns: clamp(130px, 21vw, 175px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 10px;
+  min-height: 0;
+  padding: 4px 12px 10px;
+}
+.sa-journal-modal .sa-journal-tabs { flex-direction: column; gap: 4px; overflow-y: auto; }
+.sa-journal-tabs .sa-journal-tab {
+  flex: 0 0 clamp(38px, 12dvh, 48px);
+  text-align: left;
+  padding: 4px 8px;
+  color: var(--sa-ink);
+  font: 700 14px/1.2 system-ui, sans-serif;
+  letter-spacing: normal;
+}
+.sa-journal-tabs .sa-journal-tab.is-on { background: #315b3d; color: #fffbe9; border-color: #213e29; }
+.sa-journal-modal .sa-journal-panel {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 2px 6px 12px 2px;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.sa-journal-panel :is(h3, p, ul) { margin: 0; }
+.sa-journal-panel :is(button, summary) { min-height: 40px; }
+.sa-journal-panel summary { cursor: pointer; font-weight: 750; padding: 10px 0; }
+.sa-journal-panel details.sa-journal-card { display: block; padding: 2px 12px; }
+.sa-journal-panel details ul { list-style: none; padding: 8px 0; display: grid; gap: 10px; }
+.sa-journal-modal .sa-journal-panel :is(li, p, button, summary, .sa-journal-waiting-detail, .sa-journal-source) {
+  font-size: 14px;
+  line-height: 1.4;
+}
+.sa-journal-modal .sa-journal-panel :is(.sa-journal-now-line, h3, summary) { font-size: 16px; }
+.sa-journal-panel > .sa-journal-card {
+  border: 2px solid var(--sa-paint-line);
+  border-radius: var(--sa-r-block);
+  background: var(--sa-paint-fill-ctl);
+  padding: 10px 12px;
+}
+.sa-journal-panel .sa-journal-reach > li {
+  align-items: center;
+  padding: 7px 0;
+  opacity: 1;
+}
+.sa-journal-panel .sa-journal-reach .sa-journal-tick {
+  border: 1px solid var(--sa-trim-2);
+  border-radius: 4px;
+}
+.sa-journal-panel .is-done .sa-journal-tick { background: #315b3d; color: white; }
+.sa-journal-modal .sa-journal-panel :is(button, summary):focus-visible,
+.sa-journal-modal .sa-journal-tab:focus-visible { outline: 2px solid var(--sa-ink); outline-offset: -3px; }

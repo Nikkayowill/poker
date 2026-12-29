@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { toSnapshot } from "@/lib/game/engine";
+import { toSnapshot } from "@/lib/game/snapshot";
 import { getStoredGame, persistenceMode } from "@/lib/server/game-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";

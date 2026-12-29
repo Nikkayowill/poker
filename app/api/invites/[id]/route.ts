@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { seatingRefusal, toSnapshot } from "@/lib/game/engine";
+import { seatingRefusal } from "@/lib/game/engine";
+import { toSnapshot } from "@/lib/game/snapshot";
 import { clampBuyIn, TIER_CONFIG } from "@/lib/game/tiers";
 import { requireRegisteredProfile } from "@/lib/server/api-auth";
 import { getStoredGame, persistenceMode } from "@/lib/server/game-store";

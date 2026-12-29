@@ -1,5 +1,5 @@
 import "server-only";
-import { handReachedShowdown, seatCardsWereShown } from "@/lib/game/engine";
+import { handReachedShowdown, seatCardsWereShown } from "@/lib/game/table-rules";
 import type { Card, GameState, Winner } from "@/lib/game/types";
 import { ensureProfile } from "./profile-store";
 import { adminClient } from "./supabase-admin";

@@ -2,10 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { FREE_PRACTICE, GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell } from "@/components/arcade/solo-ui";
+import { FREE_PRACTICE, GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, useWager } from "@/components/arcade/solo-ui";
 import { useFlash, useSoloAttempt } from "@/components/arcade/use-solo-attempt";
 import { useActionQueue } from "@/components/shared/use-action-queue";
-import { MIN_ANTE_UP_WAGER } from "@/lib/arcade/ante-up-stakes";
 import { clearSound, comboSound, tapSound } from "@/lib/audio/ui-sounds";
 import {
   WORD_GUESS_BANDS,
@@ -28,7 +27,7 @@ const ALPHABET = "abcdefghijklmnopqrstuvwxyz".split("");
 const NO_SLOTS: readonly number[] = [];
 
 export function BrainWordGuess() {
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const [popSlots, setPopSlots] = useFlash(NO_SLOTS, 420);
   const solo = useSoloAttempt<BrainWordGuessSnapshot>("/api/brain-word-guess", { place: "word" });
   const { attempt, active, busy, move, play, sequence, setError } = solo;

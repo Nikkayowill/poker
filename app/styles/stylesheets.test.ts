@@ -166,3 +166,12 @@ describe("stylesheets", () => {
     expect(imported).toEqual([...sheets].sort());
   });
 });
+
+describe("backdrop-filter", () => {
+  it("is written without its prefix, which makes the build drop the line Chrome needs", () => {
+    for (const file of sheets.filter((name) => !name.includes("stackacres"))) {
+      expect(stripNonStructural(readFileSync(join(STYLES_DIR, file), "utf8")), file)
+        .not.toContain("-webkit-backdrop-filter");
+    }
+  });
+});

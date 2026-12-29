@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { Eraser, Pencil, X } from "lucide-react";
-import { FREE_PRACTICE, GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, capitalized, clockLabel } from "@/components/arcade/solo-ui";
+import { FREE_PRACTICE, GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, TierPicker, capitalized, clockLabel, useWager } from "@/components/arcade/solo-ui";
 import { useFlash, useSoloAttempt } from "@/components/arcade/use-solo-attempt";
 import { useActionQueue } from "@/components/shared/use-action-queue";
 import { clearSound, comboSound, selectSound, tapSound } from "@/lib/audio/ui-sounds";
-import { ANTE_UP_TIERS, MIN_ANTE_UP_WAGER, anteUpTimeLimitMs, type AnteUpSnapshot } from "@/lib/arcade/ante-up";
+import { ANTE_UP_TIERS, anteUpTimeLimitMs, type AnteUpSnapshot } from "@/lib/arcade/ante-up";
 import { anteUpStakeProblem, tierForStake } from "@/lib/arcade/ante-up-stakes";
 import {
   SUDOKU_CELLS,
@@ -48,7 +48,7 @@ const NO_CELEBRATION = { cells: [] as readonly number[], combo: false };
 
 export function AnteUpSudoku() {
   const [difficulty, setDifficulty] = useState<SudokuDifficulty>("easy");
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const [selected, setSelected] = useState<number | null>(null);
   const [rejected, setRejected] = useFlash<number | null>(null, 420);
   const [notesMode, setNotesMode] = useState(false);

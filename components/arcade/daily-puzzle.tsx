@@ -8,7 +8,7 @@ import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { HowToPlayModal } from "@/components/arcade/how-to-play-modal";
 import { NextPuzzleCountdown } from "@/components/arcade/next-puzzle-countdown";
 import { ShareResultButton } from "@/components/arcade/share-result-button";
-import { WagerPicker, goldLabel, goldOf, wagerLine, type PressureRules } from "@/components/arcade/solo-ui";
+import { WagerPicker, goldLabel, goldOf, wagerLine, useWager, type PressureRules } from "@/components/arcade/solo-ui";
 import { StakePressureNote } from "@/components/arcade/stake-pressure-note";
 import { useArcadeSound } from "@/components/arcade/use-arcade-sound";
 import { useFlash } from "@/components/arcade/use-solo-attempt";
@@ -128,7 +128,7 @@ export function useDailyPuzzle<R extends DailyRound>(game: DailyGame, day: strin
 type Daily = ReturnType<typeof useDailyPuzzle<DailyRound>>;
 
 function DailyLobby({ daily, noun, staked, rules }: { daily: Daily; noun: string; staked: string; rules: PressureRules }) {
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const { busy } = daily;
   const canAfford = goldOf(daily.profile) >= wager;
 

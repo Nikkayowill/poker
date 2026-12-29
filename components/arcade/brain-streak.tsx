@@ -2,9 +2,8 @@
 
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import clsx from "clsx";
-import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, type PressureRules } from "@/components/arcade/solo-ui";
+import { GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, useWager, type PressureRules } from "@/components/arcade/solo-ui";
 import { useSoloAttempt } from "@/components/arcade/use-solo-attempt";
-import { MIN_ANTE_UP_WAGER } from "@/lib/arcade/ante-up-stakes";
 import {
   BRAIN_STREAK_RULES,
   brainStreakLadder,
@@ -68,7 +67,7 @@ export function BrainStreak({ gameId, title, heading = title, lobbyBlurb, help, 
   pressureRules: PressureRules;
 }) {
   const apiPath = `/api/brain-${gameId}`;
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const [verdict, setVerdict] = useState<BrainStreakRound["verdict"]>(null);
   const solo = useSoloAttempt<BrainStreakSnapshot>(apiPath, { place: "game", clock: "deadline", pollMs: 2000, tickMs: 250 });
   const { attempt, active, busy, now, refresh } = solo;

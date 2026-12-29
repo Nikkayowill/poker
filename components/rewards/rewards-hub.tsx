@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Coins } from "lucide-react";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { dailyGoldState } from "@/lib/profile/daily-gold";
-import { backstopState, BACKSTOP_GRANT } from "@/lib/profile/backstop";
+import { backstopState, BACKSTOP_COOLDOWN_MS, BACKSTOP_GRANT } from "@/lib/profile/backstop";
 import { streakMultiplier, STREAK_CAP_DAYS } from "@/lib/progression/streak";
 import { CHEAPEST_TIER, TIER_CONFIG } from "@/lib/game/tiers";
 import { tapSound } from "@/lib/audio/ui-sounds";
@@ -88,10 +88,11 @@ export function RewardsHub() {
           <article className="floor-card">
             <strong>Recovery top-up</strong>
             <small>
-              Drop below the cheapest table&rsquo;s buy-in and the lobby offers a one-time{" "}
-              {BACKSTOP_GRANT.toLocaleString()}-Gold top-up — never far off, never a farmable income.
+              Drop below the cheapest table&rsquo;s buy-in and the lobby tops you up{" "}
+              with {BACKSTOP_GRANT.toLocaleString()} Gold, up to once every {BACKSTOP_COOLDOWN_MS / 3_600_000} hours.
             </small>
             <small className="floor-card-stake">{backstopStatusLabel(backstop)}</small>
+            {backstop === "ready" && <Link className="floor-play" href="/" onClick={tapSound}>Claim in the lobby</Link>}
           </article>
         </div>
       </section>

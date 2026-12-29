@@ -6,6 +6,7 @@ import { Award, Camera, Palette, Save, Upload, X } from "lucide-react";
 import type { ProfileBadge, ProfileBadgesPayload } from "@/lib/badges/types";
 import { profileAccents } from "@/lib/profile/types";
 import type { AvatarPreset, PlayerProfile } from "@/lib/profile/types";
+import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { ProfileAvatar, type AvatarView } from "./profile-avatar";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { useClipboardCopy } from "@/components/use-clipboard-copy";
@@ -19,6 +20,7 @@ export function ProfileModal({
   onClose: () => void;
   onSaved: (profile: PlayerProfile) => void;
 }) {
+  const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [displayName, setDisplayName] = useState(profile.displayName);
   // Legacy field: still sent so the existing column stays populated, but the
   // layered avatar has replaced it as what players actually choose.
@@ -109,16 +111,14 @@ export function ProfileModal({
   };
 
   return (
-    <div className="profile-overlay" role="presentation" onMouseDown={(event) => {
-      if (event.currentTarget === event.target) onClose();
-    }}>
+    <div className="profile-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="profile-modal" role="dialog" aria-modal="true" aria-labelledby="profile-title">
         <header className="profile-modal-header">
           <div>
             <span>PROFILE</span>
             <h2 id="profile-title">Edit player details</h2>
           </div>
-          <button className="modal-close" onClick={() => { tapSound(); onClose(); }} aria-label="Close profile editor"><X size={18} /></button>
+          <button ref={closeButtonRef} className="modal-close" onClick={() => { tapSound(); onClose(); }} aria-label="Close profile editor"><X size={18} /></button>
         </header>
         <form onSubmit={save}>
           <div className="profile-preview">

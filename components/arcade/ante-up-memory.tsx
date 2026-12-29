@@ -3,11 +3,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { PlayingCard } from "@/components/table/playing-card";
-import { FREE_PRACTICE, GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell } from "@/components/arcade/solo-ui";
+import { FREE_PRACTICE, GiveUp, SoloLobby, SoloPot, SoloResult, SoloShell, useWager } from "@/components/arcade/solo-ui";
 import { StakePressureNote } from "@/components/arcade/stake-pressure-note";
 import { useSoloAttempt } from "@/components/arcade/use-solo-attempt";
 import { useActionQueue } from "@/components/shared/use-action-queue";
-import { MIN_ANTE_UP_WAGER } from "@/lib/arcade/ante-up-stakes";
 import { tapSound } from "@/lib/audio/ui-sounds";
 import {
   MEMORY_PRESSURE_RULES,
@@ -17,7 +16,7 @@ import {
 } from "@/lib/arcade/ante-up-memory";
 
 export function AnteUpMemory() {
-  const [wager, setWager] = useState<number>(MIN_ANTE_UP_WAGER);
+  const [wager, setWager] = useWager();
   const solo = useSoloAttempt<AnteUpMemorySnapshot>("/api/ante-up-memory");
   const { attempt, active, busy, move, play, sequence } = solo;
 

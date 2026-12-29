@@ -27,16 +27,13 @@
 }
 .arcade-head-copy small { color: #93a1bb; font-size: 11.5px; line-height: 1.4; }
 
-/* Every game as a link chip. Wraps, and scrolls inside the tile if the
-   catalogue outgrows it. */
+/* Every game as a link chip. */
 .arcade-links {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  max-height: 132px;
   margin: 0;
   padding: 0;
-  overflow-y: auto;
   list-style: none;
 }
 .arcade-link {
@@ -54,33 +51,25 @@ a.arcade-link:hover { color: #fff; box-shadow: var(--accent-edge), var(--accent-
 a.arcade-link:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 .arcade-link-locked { color: #6f7b92; box-shadow: none; border: 1px solid rgba(255,255,255,.08); }
 
-/* Pushed to the bottom of the tile by the auto margin, so the balance row lines up with the other
-   tiles' labels regardless of how tall the grid row ends up. */
-.arcade-see-all {
+.arcade-group h3 {
+  margin: 4px 0 7px;
+  color: #93a1bb;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+/* Pushed to the bottom of the tile by the auto margin. */
+.arcade-balance {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
   margin-top: auto;
-  min-height: 44px;
-  padding: 0 12px;
-  color: #e9dcfb;
-  text-decoration: none;
-  border-radius: var(--radius-control);
-  box-shadow: var(--accent-edge);
-  font-size: 13px;
-  font-weight: 700;
-  transition: box-shadow var(--duration-base) ease, color var(--duration-base) ease;
-}
-.arcade-see-all:hover { color: #fff; box-shadow: var(--accent-edge), var(--accent-glow); }
-.arcade-see-all:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
-.arcade-see-all-wallet {
-  flex: 0 0 auto;
+  padding-top: 8px;
   color: #93a1bb;
-  font-size: 11px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
+  font-size: 12px;
 }
+.arcade-balance-amount { color: #e9dcfb; font-weight: 700; font-variant-numeric: tabular-nums; }
 
 /* ===========================================================================
    Shared game-screen styles (.floor-*), still used by the game shells.
@@ -330,7 +319,6 @@ a.arcade-link:focus-visible { outline: 0; box-shadow: var(--brand-focus); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .arcade-see-all,
   .floor-back,
   .floor-card,
   .floor-play { transition: none; }

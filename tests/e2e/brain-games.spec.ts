@@ -12,8 +12,8 @@ function solve(problem: string): string {
 async function startFreeRun(page: Page, path: string) {
   await page.request.post("/api/profile");
   await page.goto(path);
-  await page.getByRole("button", { name: "Free" }).click();
-  await page.getByRole("button", { name: "Ante up" }).click();
+  await page.getByRole("button", { name: "Free", exact: true }).click();
+  await page.getByRole("button", { name: "Play free" }).click();
 }
 
 test("quick math takes answers typed straight from the keyboard, no clicking", async ({ page }) => {

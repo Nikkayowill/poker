@@ -6,6 +6,7 @@ import { navigateWithOrb } from "@/lib/loading/orb-transition";
 import { Check, Copy, RotateCw, Send, Spade, UserMinus, UserPlus, X } from "lucide-react";
 import { ProfileAvatar } from "@/components/profile/profile-avatar";
 import { useClipboardCopy } from "@/components/use-clipboard-copy";
+import { AccountButton } from "@/components/shared/account-gate";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 import { subscribeHub } from "@/lib/hub/hub-poller";
@@ -531,8 +532,9 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
               <strong>Friends need an account</strong>
               <p>
                 A guest profile lives only in this browser, so a friendship would
-                disappear with it. Save your progress to keep a friends list.
+                disappear with it. An account keeps your friends and your Gold.
               </p>
+              {!tableSeats && <AccountButton />}
             </div>
           )}
 
@@ -541,6 +543,7 @@ export function FriendsDrawer({ onClose, inviteGameId, onJoinedTable, tableSeats
               <UserPlus size={20} aria-hidden="true" />
               <strong>Sign in to see your friends</strong>
               <p>Your friends list travels with your account, not with this browser.</p>
+              {!tableSeats && <AccountButton />}
             </div>
           )}
 

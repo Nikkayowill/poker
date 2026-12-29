@@ -53,10 +53,18 @@ cast is worth within 10% of what it was with three fish, and a test holds that (
 
 The server chooses rarity from cast quality and bait. Depth weights species within that rarity. A matching depth triples a common species’ weight and multiplies other weights by 1.5. Older clients can omit it.
 
-`GET /api/stackacres/bite` says what is under the float so the fight can draw it. It stores nothing.
+`POST /api/stackacres/bite` says what is under the float so the fight can draw it, and takes the cast's energy:
+seeing the fish is the cast. The browser makes up a `castId` for each cast and sends it with the bite and with
+`catch-fish`. The server takes the energy once under that id, whichever of the two arrives first, and holds the
+landing to the water, depth, bait, power and minute the cast was paid for. Day or night comes from the farm's own
+clock. A fish that gets away has still cost its cast.
+
+It was free to ask before 2026-12-29, and a script could ask until a rare fish came up and land only that one.
+
 `catch-fish` works out the same fish again when it is landed. The roll depends on the farm, its fishing XP and a
 two-minute window, so asking again does not give another roll. If the first answer never arrives, the fight still
-runs, and the fish on the card can differ from the one in the fight.
+runs, the landing pays for the cast, and the fish on the card can differ from the one in the fight. A page opened
+before casts had ids sends none, and pays at the landing as it always did.
 
 ## Deployment
 

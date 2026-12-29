@@ -230,8 +230,11 @@ const bodySchema = z.discriminatedUnion("action", [
     // Left out by a page opened before there were two waters.
     depth: z.enum(FISHING_DEPTHS).optional(),
     water: z.enum(FISHING_WATERS).default("lake"),
-    night: z.boolean().default(false),
-    hookedAt: z.number().int().positive().optional(),
+    // Sent by pages opened before the farm's own clock decided these. Read and ignored.
+    night: z.boolean().optional(),
+    hookedAt: z.number().optional(),
+    // The cast the bite was paid for under. Left out by an older page, which pays at the landing.
+    castId: uuid.optional(),
   }),
   z.object({ action: z.literal("buy-hunting-tag") }),
   z.object({ action: z.literal("buy-hunting-weapon"), weapon: weapon }),
@@ -453,7 +456,11 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "pay-upkeep":
       return payStackAcresUpkeep(token, now);
     case "catch-fish":
-      return catchStackAcresFish(token, action, now);
+      return catchStackAcresFish(
+        token,
+        { castId: action.castId, water: action.water, depth: action.depth, bait: action.bait, cast: action.cast },
+        now,
+      );
     case "eat":
       return eatStackAcresFoodAction(token, action.item, now);
     case "buy-lounge-refreshment":

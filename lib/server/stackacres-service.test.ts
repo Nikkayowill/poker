@@ -58,6 +58,7 @@ import {
   buyStackAcresHuntingWeapon,
   startStackAcresHunt,
   takeStackAcresShot,
+  biteStackAcresFish,
   catchStackAcresFish,
   eatStackAcresFoodAction,
   buyStackAcresLounge,
@@ -198,6 +199,9 @@ import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
+import { gameHourAt } from "@/lib/stackacres/clock";
+import { isFishingNight } from "@/lib/stackacres/fishing";
+import { readStackAcresClockOffset } from "./stackacres-clock-store";
 
 // These tests assert exact payouts, so the Trowel's luck is off here; it has its own tests below.
 __setTrowelCritChanceForTest(0);
@@ -3359,6 +3363,68 @@ describe("Chapter 1: the bread basket", () => {
     const shelfBefore = await readStackAcresInventory(id);
     await expect(catchStackAcresFish(token, CAST, T0)).rejects.toThrow(TOO_TIRED_TO_FISH);
     expect(await readStackAcresInventory(id)).toEqual(shelfBefore);
+  });
+
+  it("takes the cast's energy when the fish is shown, once, however often that cast is asked about", async () => {
+    const { token, id } = await funded();
+    const castId = randomUUID();
+    const cast = { castId, water: "lake", bait: false, cast: 0.5 } as const;
+    const shown = await biteStackAcresFish(token, cast, T0);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+
+    // Asked again, and with a better story: the same fish, and nothing more spent.
+    const again = await biteStackAcresFish(token, { ...cast, water: "harbour", cast: 1 }, new Date(T0.getTime() + 30_000));
+    expect(again).toEqual(shown);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+
+    // Looking at a second cast costs a second cast, landed or not.
+    await biteStackAcresFish(token, { ...cast, castId: randomUUID() }, T0);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - 2 * FISHING_CAST_ENERGY);
+    expect((await readStackAcresInventory(id))[shown.bite.species] ?? 0).toBe(0);
+  });
+
+  it("lands the fish that was shown for no more energy, held to the cast that was paid for", async () => {
+    const { token, id } = await funded();
+    const castId = randomUUID();
+    const shown = await biteStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0);
+
+    // The landing claims another water, bait it never used and a perfect throw. None of it counts.
+    await adjustStackAcresInventory(id, "radish", 1);
+    const landed = await catchStackAcresFish(token, { castId, water: "harbour", bait: true, cast: 1 }, new Date(T0.getTime() + 20_000));
+    expect(landed.fishCaught).toMatchObject(shown.bite);
+    expect(landed.inventory.radish).toBe(1);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+
+    // And only once.
+    await expect(catchStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0)).rejects.toThrow("already in the bag");
+    expect((await readStackAcresInventory(id))[shown.bite.species]).toBe(1);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+  });
+
+  it("pays at the landing when the bite never reached the server, and still only once", async () => {
+    const { token, id } = await funded();
+    const castId = randomUUID();
+    const landed = await catchStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0);
+    expect(landed.energy.level).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+    // The bite turns up late: nothing more to pay.
+    await biteStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+  });
+
+  it("shows no fish to a farmer too tired to cast, and takes nothing", async () => {
+    const { token, id } = await funded();
+    await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: FISHING_CAST_ENERGY - 1, updatedAt: T0.toISOString() });
+    const castId = randomUUID();
+    await expect(biteStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0)).rejects.toThrow(TOO_TIRED_TO_FISH);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(FISHING_CAST_ENERGY - 1);
+  });
+
+  it("goes by the farm's clock for day or night, not the browser's", async () => {
+    const { token, id } = await funded();
+    const midnight = new Date("2026-12-12T00:30:00.000Z");
+    const hour = gameHourAt(midnight.getTime(), await readStackAcresClockOffset(id));
+    const shown = await biteStackAcresFish(token, { castId: randomUUID(), water: "lake", bait: false, cast: 0.5 }, midnight);
+    expect(shown.bite).toEqual(biteFor(id, 0, { water: "lake", bait: false, cast: 0.5, night: isFishingNight(hour) }, midnight.getTime()));
   });
 
   it("keeps a sale whose payment fails, and pays it when the same key comes again", async () => {

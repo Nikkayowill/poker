@@ -4,7 +4,11 @@ import "server-only";
  * Landing a fish and eating food for energy.
  */
 
-import { biteFor, type CastReport, settledHookedAt } from "../stackacres-fishing";
+import { z } from "zod";
+import { biteFor, type CastReport } from "../stackacres-fishing";
+import { claimStackAcresIntent, completeStackAcresIntent, releaseStackAcresIntent } from "../stackacres-intent-store";
+import { gameHourAt } from "@/lib/stackacres/clock";
+import { readStackAcresClockOffset } from "../stackacres-clock-store";
 import { ensureProfile } from "../profile-store";
 import {
   applyEnergyDelta,
@@ -17,7 +21,7 @@ import {
   TOO_TIRED_TO_FISH,
 } from "@/lib/stackacres/energy";
 import { adjustStackAcresInventory, eatStackAcresFood as eatStackAcresFoodRow, readStackAcresEnergy } from "../stackacres-store";
-import { type Bite, FISHING_BAIT_ITEM } from "@/lib/stackacres/fishing";
+import { type Bite, FISHING_BAIT_ITEM, FISHING_DEPTHS, FISHING_WATERS, type FishingDepth, type FishingWater, isFishingNight } from "@/lib/stackacres/fishing";
 import { readStackAcresSkillXp } from "../stackacres-skill-store";
 import { catchNews } from "@/lib/stackacres/fish-log";
 import { SKILL_XP } from "@/lib/stackacres/skills";
@@ -37,62 +41,145 @@ import {
 } from "./core";
 import type { StackAcresActionResult } from "./runner";
 
+/** What a cast was paid for with, kept under its key so the landing uses these and not what the browser says then. */
+const paidCastSchema = z.object({
+  hookedAt: z.number(),
+  water: z.enum(FISHING_WATERS),
+  depth: z.enum(FISHING_DEPTHS).optional(),
+  night: z.boolean(),
+  bait: z.boolean(),
+  cast: z.number().min(0).max(1),
+});
+type PaidCast = z.infer<typeof paidCastSchema>;
+
+const biteKey = (castId: string) => `bite:${castId}`;
+const landKey = (castId: string) => `land:${castId}`;
+const LINE_BUSY = "The line is still settling. Try again.";
+
+/** Day or night by the farm's own clock, never the browser's word for it. */
+async function fishingNight(profileId: string, now: Date): Promise<boolean> {
+  return isFishingNight(gameHourAt(now.getTime(), await readStackAcresClockOffset(profileId)));
+}
+
 /**
- * The fish was settled at the bite and is worked out again here (./stackacres-fishing.ts), never taken from the
- * client. `report.cast` (0 to 1) is the player's own reported skill and only moves the odds.
+ * Pays the energy for one cast, once, whichever of the bite and the landing reaches the server first, and answers
+ * the conditions that cast is held to. The energy is spent when the fish is shown: looking at what is on the line
+ * and letting it go costs the same as landing it, so asking again and again for a rare one buys nothing.
+ */
+async function payForCast(
+  profileId: string,
+  castId: string,
+  asked: Omit<PaidCast, "hookedAt" | "night">,
+  now: Date,
+): Promise<{ cast: PaidCast; refund: (() => Promise<void>) | null }> {
+  const claim = await claimStackAcresIntent(profileId, biteKey(castId), "fish-bite", now.getTime());
+  if (claim.kind === "in-flight") throw new StackAcresRequestError(LINE_BUSY, 409);
+  if (claim.kind === "replay") {
+    const kept = paidCastSchema.safeParse(claim.result);
+    if (kept.success) return { cast: kept.data, refund: null };
+    throw new StackAcresRequestError("That cast is over. Cast again.", 409);
+  }
+  let energy = 0;
+  try {
+    energy = await fitnessDrain(profileId, FISHING_CAST_ENERGY);
+    if (!(await moveStackAcresEnergy(profileId, -energy, now))) {
+      energy = 0;
+      throw await refusal(profileId, now, TOO_TIRED_TO_FISH);
+    }
+    const cast: PaidCast = { ...asked, night: await fishingNight(profileId, now), hookedAt: now.getTime() };
+    await completeStackAcresIntent(profileId, biteKey(castId), cast);
+    const spent = energy;
+    return {
+      cast,
+      refund: async () => {
+        await moveStackAcresEnergy(profileId, spent, now).catch(lost("cast energy"));
+        await releaseStackAcresIntent(profileId, biteKey(castId));
+      },
+    };
+  } catch (error) {
+    if (energy > 0) await moveStackAcresEnergy(profileId, energy, now).catch(lost("cast energy"));
+    await releaseStackAcresIntent(profileId, biteKey(castId));
+    throw error;
+  }
+}
+
+/**
+ * The float is down: pays for the cast and says what is on the line, so the fight can draw the real fish. Asked
+ * again with the same cast id, it answers the same fish and spends nothing more.
+ */
+export async function biteStackAcresFish(
+  token: string,
+  input: { castId: string; water: FishingWater; depth?: FishingDepth; bait: boolean; cast: number },
+  now = new Date(),
+): Promise<{ bite: Bite; hookedAt: number }> {
+  const profile = await ensureProfile(token);
+  const { castId, ...asked } = input;
+  const { cast } = await payForCast(profile.id, castId, asked, now);
+  const skills = await readStackAcresSkillXp(profile.id);
+  return { bite: biteFor(profile.id, skills.fishing, cast, cast.hookedAt), hookedAt: cast.hookedAt };
+}
+
+/**
+ * The fish is worked out again here (./stackacres-fishing.ts), never taken from the client. A cast with an id is
+ * held to what it was paid for at the bite: its water, depth, bait, power and the minute it bit. One without an id
+ * (a page opened before casts had them, or a bite that never reached the server) pays here and bites now.
+ * `cast` (0 to 1) is the player's own reported power and only moves the odds.
  */
 export async function catchStackAcresFish(
   token: string,
-  report: CastReport & { hookedAt?: number },
+  report: Omit<CastReport, "night"> & { castId?: string },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
-  const { bait } = report;
   const profile = await ensureProfile(token);
-  const castEnergy = await fitnessDrain(profile.id, FISHING_CAST_ENERGY);
-  const spent = await moveStackAcresEnergy(profile.id, -castEnergy, now);
-  if (!spent) {
-    throw await refusal(profile.id, now, TOO_TIRED_TO_FISH);
+  const { castId, ...asked } = report;
+  if (castId) {
+    const landing = await claimStackAcresIntent(profile.id, landKey(castId), "fish-land", now.getTime());
+    if (landing.kind !== "fresh") throw await refusal(profile.id, now, "That fish is already in the bag.");
   }
-  const refundEnergy = () => moveStackAcresEnergy(profile.id, castEnergy, now).catch(lost("cast energy"));
-  if (bait) {
-    let baitLeft: number | null;
+  let refundEnergy: (() => Promise<void>) | null = null;
+  try {
+    let cast: PaidCast;
+    if (castId) {
+      ({ cast, refund: refundEnergy } = await payForCast(profile.id, castId, asked, now));
+    } else {
+      const energy = await fitnessDrain(profile.id, FISHING_CAST_ENERGY);
+      if (!(await moveStackAcresEnergy(profile.id, -energy, now))) throw await refusal(profile.id, now, TOO_TIRED_TO_FISH);
+      refundEnergy = async () => {
+        await moveStackAcresEnergy(profile.id, energy, now).catch(lost("cast energy"));
+      };
+      cast = { ...asked, night: await fishingNight(profile.id, now), hookedAt: now.getTime() };
+    }
+    const { bait } = cast;
+    if (bait) {
+      const baitLeft = await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, -1);
+      if (baitLeft === null) throw await refusal(profile.id, now, "You have no radishes for bait.");
+    }
+    let bite: Bite;
+    let news: "new" | "record" | null;
     try {
-      baitLeft = await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, -1);
+      const [skills, log] = await Promise.all([readStackAcresSkillXp(profile.id), fishLogOrEmpty(profile.id)]);
+      bite = biteFor(profile.id, skills.fishing, cast, cast.hookedAt);
+      news = catchNews(log, bite.species, bite.length);
+      await adjustStackAcresInventory(profile.id, bite.species, 1);
     } catch (error) {
-      await refundEnergy();
+      if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(lost("bait"));
       throw error;
     }
-    if (baitLeft === null) {
-      await refundEnergy();
-      throw await refusal(profile.id, now, "You have no radishes for bait.");
-    }
-  }
-  let bite: Bite;
-  let news: "new" | "record" | null;
-  try {
-    const [skills, log] = await Promise.all([readStackAcresSkillXp(profile.id), fishLogOrEmpty(profile.id)]);
-    bite = biteFor(profile.id, skills.fishing, report, settledHookedAt(report.hookedAt, now.getTime()));
-    news = catchNews(log, bite.species, bite.length);
+    const { species } = bite;
+    if (castId) await completeStackAcresIntent(profile.id, landKey(castId), null);
+    await Promise.all([
+      recordFarmEvents(profile.id, [{ kind: "fish-caught", species }], now),
+      grantSkillXp(profile.id, "fishing", SKILL_XP.fish),
+      // The fish is in the bag either way. A hiccup here only costs a line in the log.
+      recordStackAcresCatch(profile.id, species, bite.length).catch((error) => console.error("stackacres.fish_log_failed", { profileId: profile.id, species, error })),
+    ]);
+    return { ...(await view(profile, now)), fishCaught: { ...bite, news } };
   } catch (error) {
-    if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(lost("bait"));
-    await refundEnergy();
+    // Energy paid in this call goes back; energy paid at the bite was for seeing the fish, and stays spent.
+    if (refundEnergy) await refundEnergy();
+    if (castId) await releaseStackAcresIntent(profile.id, landKey(castId));
     throw error;
   }
-  const { species } = bite;
-  try {
-    await adjustStackAcresInventory(profile.id, species, 1);
-  } catch (error) {
-    if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(lost("bait"));
-    await refundEnergy();
-    throw error;
-  }
-  await Promise.all([
-    recordFarmEvents(profile.id, [{ kind: "fish-caught", species }], now),
-    grantSkillXp(profile.id, "fishing", SKILL_XP.fish),
-    // The fish is in the bag either way. A hiccup here only costs a line in the log.
-    recordStackAcresCatch(profile.id, species, bite.length).catch((error) => console.error("stackacres.fish_log_failed", { profileId: profile.id, species, error })),
-  ]);
-  return { ...(await view(profile, now)), fishCaught: { ...bite, news } };
 }
 
 /** The food debit and the energy credit are one transaction (`eat_homestead_food`). */

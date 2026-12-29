@@ -53,6 +53,7 @@ export {
   drawStackAcresWater,
 } from "./stackacres/watering";
 export {
+  biteStackAcresFish,
   catchStackAcresFish,
   eatStackAcresFoodAction,
 } from "./stackacres/fishing-and-food";

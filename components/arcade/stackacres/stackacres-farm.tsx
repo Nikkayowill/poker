@@ -1877,7 +1877,7 @@ function StackAcresFarmScreen({
     },
     [ask, water, canCapacity],
   );
-  const { onWorldFishHooked, onWorldCastOut } = useFishingCatch({ tapAnchorRef: tapAnchor, fishLog, worldRef: world, setFighting, skills, updateBook, energy, mountedRef: mounted, rainy, landedFishRef: landedFish, act, setFishingRun, fishingRun, setCatchCard, anglerSaveRef: anglerSave, baitOnHookRef: baitOnHook, farmFetch });
+  const { onWorldFishHooked, onWorldCastOut } = useFishingCatch({ tapAnchorRef: tapAnchor, fishLog, worldRef: world, setFighting, skills, updateBook, energy, mountedRef: mounted, rainy, landedFishRef: landedFish, act, setFishingRun, fishingRun, setCatchCard, anglerSaveRef: anglerSave, baitOnHookRef: baitOnHook, farmFetch, refresh });
 
   const onWorldGreenhouseTap = useCallback(() => {
     panelSound();

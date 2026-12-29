@@ -41,6 +41,7 @@ interface UseFishingCatchInput {
   anglerSaveRef: RefObject<string>;
   baitOnHookRef: RefObject<boolean>;
   farmFetch: (path: string, init?: RequestInit) => Promise<Response>;
+  refresh: () => Promise<void>;
 }
 
 export function useFishingCatch({
@@ -61,17 +62,22 @@ export function useFishingCatch({
   anglerSaveRef,
   baitOnHookRef,
   farmFetch,
+  refresh,
 }: UseFishingCatchInput) {
   /** Whether the cast in the water went in baited, whatever the toggle says since. */
   const baitOnCastRef = useRef(false);
   /** What is under the float, on its way from the server (`onWorldCastOut`). */
   const biteAskedRef = useRef<Promise<{ bite: Bite; hookedAt: number } | null> | null>(null);
+  /** The cast in the water. The server takes its energy once under this, at the bite or at the landing. */
+  const castIdRef = useRef<string | null>(null);
   const onWorldFishHooked = useCallback(
     (at: TapPoint, cast: CastOut) => {
       tapAnchorRef.current = at;
-      const conditions = { water: cast.water, depth: cast.depth, night: isFishingNight(cast.hour), bait: baitOnCastRef.current };
+      const conditions = { water: cast.water, depth: cast.depth, bait: baitOnCastRef.current };
       const asked = biteAskedRef.current;
       biteAskedRef.current = null;
+      const castId = castIdRef.current ?? undefined;
+      castIdRef.current = null;
       const precision = onFeedingSpot(cast.spot, cast.depth, cast.power);
       const heirloom = kindsCaught(fishLog) >= HEIRLOOM_UNLOCK;
       // A conservation challenge. No bite, settlement, inventory or run score.
@@ -130,12 +136,14 @@ export function useFishingCatch({
             accuracy = result;
             worldRef.current?.endFishingCast("landed");
             landedFishRef.current = null;
-            landing = act({ action: "catch-fish", ...conditions, cast: cast.power, hookedAt: known.hookedAt });
+            landing = act({ action: "catch-fish", ...conditions, cast: cast.power, castId });
           },
           onEscaped: () => {
             worldRef.current?.endFishingCast("escaped");
             setFishingRun((run) => startFishingRun(run.best));
             updateBook((b) => recordOuting(b, null));
+            // The cast's energy went at the bite. Nothing else will show it until the next action.
+            void refresh();
           },
           // After a landed fight, the reveal. Otherwise a no-op after the
           // escape above, and the thing that saves the player from a farmer
@@ -183,7 +191,7 @@ export function useFishingCatch({
           },
         });
       };
-      const guess = () => fight({ bite: rollBite(Math.random, { ...conditions, cast: castTier(cast.power) }) });
+      const guess = () => fight({ bite: rollBite(Math.random, { ...conditions, night: isFishingNight(cast.hour), cast: castTier(cast.power) }) });
       if (!asked) {
         guess();
         return;
@@ -192,7 +200,7 @@ export function useFishingCatch({
       void Promise.race([asked, new Promise<null>((resolve) => window.setTimeout(() => resolve(null), BITE_PATIENCE_MS))])
         .then((answer) => (answer ? fight(answer) : guess()));
     },
-    [act, anglerSaveRef, baitOnCastRef, biteAskedRef, energy, fishLog, fishingRun, landedFishRef, mountedRef, rainy, setCatchCard, setFighting, setFishingRun, skills.fishing, skills.fitness, tapAnchorRef, updateBook, worldRef],
+    [act, anglerSaveRef, energy, fishLog, fishingRun, landedFishRef, mountedRef, rainy, refresh, setCatchCard, setFighting, setFishingRun, skills.fishing, skills.fitness, tapAnchorRef, updateBook, worldRef],
   );
 
   /** The float is down: ask what is under it. The hook is baited, or not, from here on. */
@@ -200,18 +208,18 @@ export function useFishingCatch({
     (cast: CastOut) => {
       if (cast.legend) {
         biteAskedRef.current = null;
+        castIdRef.current = null;
         baitOnCastRef.current = false;
         return;
       }
       baitOnCastRef.current = baitOnHookRef.current;
-      const query = new URLSearchParams({
-        water: cast.water,
-        depth: cast.depth,
-        night: isFishingNight(cast.hour) ? "1" : "0",
-        bait: baitOnCastRef.current ? "1" : "0",
-        cast: String(cast.power),
-      });
-      biteAskedRef.current = farmFetch(`/api/stackacres/bite?${query}`)
+      const castId = crypto.randomUUID();
+      castIdRef.current = castId;
+      biteAskedRef.current = farmFetch("/api/stackacres/bite", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ castId, water: cast.water, depth: cast.depth, bait: baitOnCastRef.current, cast: cast.power }),
+      })
         .then(async (response) => (response.ok ? ((await response.json()) as { bite: Bite; hookedAt: number }) : null))
         .catch(() => null);
     },

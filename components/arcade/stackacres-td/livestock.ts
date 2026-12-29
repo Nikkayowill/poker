@@ -13,6 +13,8 @@ import {
   type RoundUp,
 } from "@/lib/stackacres/herd-mind";
 import { bubbleArt, bubbleFor } from "./animal-cues";
+import { gapBetween, type Body } from "@/lib/stackacres-td/elbow-room";
+import { petCanWalk, petFits, petReach } from "@/lib/stackacres-td/pet-ground";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 
 export interface Roam {
@@ -126,6 +128,8 @@ interface LivestockAround {
   raining: boolean;
   /** The animal he is walking over to. */
   heldId: string | null;
+  /** Everyone else on foot. The pets stop for them, and for him. */
+  people?: readonly { x: number; y: number }[];
 }
 
 interface Animal {
@@ -204,7 +208,7 @@ export class Livestock {
       if (!meta) return;
       const water = spec.water === true;
       const start = spec.start;
-      const spot = start && open(start.x, start.y, water)
+      const spot = start && petFits(start, meta.w, water, open)
         ? start
         : this.pickSpot(spec.roam, water, open, null, 40, meta.w);
       if (!spot) return;
@@ -447,7 +451,7 @@ export class Livestock {
         } else {
           const nx = a.x + (tx / left) * step;
           const ny = a.y + (ty / left) * step;
-          if (open(nx, ny, a.water)) {
+          if (petCanWalk(a, a.target, a.meta.w, a.water, open) && !this.someoneAhead(a, nx, ny, around)) {
             a.x = nx;
             a.y = ny;
           } else {
@@ -634,9 +638,9 @@ export class Livestock {
         y = roam.y + 8 + Math.random() * Math.max(1, roam.h - 16);
       }
       if (x < roam.x + 4 || y < roam.y + 4 || x > roam.x + roam.w - 4 || y > roam.y + roam.h - 4) continue;
-      if (!open(x, y, water)) continue;
+      if (!petFits({ x, y }, width, water, open)) continue;
       if (this.crowded(x, y, from, width)) continue;
-      if (from && !clearLine(from, { x, y }, water, open)) continue;
+      if (from && !petCanWalk(from, { x, y }, width, water, open)) continue;
       return { x, y };
     }
     return null;
@@ -646,7 +650,18 @@ export class Livestock {
     const x = Math.max(a.roam.x + 4, Math.min(a.roam.x + a.roam.w - 4, want.x));
     const y = Math.max(a.roam.y + 4, Math.min(a.roam.y + a.roam.h - 4, want.y));
     if (Math.hypot(x - a.x, y - a.y) < 6) return null;
-    return open(x, y, a.water) && clearLine(a, { x, y }, a.water, open) ? { x, y } : null;
+    return petCanWalk(a, { x, y }, a.meta.w, a.water, open) ? { x, y } : null;
+  }
+
+  /** The pets on the ground, as things to walk round. */
+  petBodies(): Body[] {
+    return [...this.animals.values()].filter((a) => !a.water).map(petBody);
+  }
+
+  private someoneAhead(a: Animal, x: number, y: number, { farmer, people = [] }: LivestockAround): boolean {
+    const now = petBody(a);
+    const next = { ...now, x, y };
+    return [farmer, ...people].some((p) => gapBetween(p, next, next) < 1 && gapBetween(p, next, next) < gapBetween(p, now, now));
   }
 
   private crowded(x: number, y: number, self: Animal | null, width: number): boolean {
@@ -661,21 +676,16 @@ export class Livestock {
   }
 }
 
+function petBody(a: Animal): Body {
+  return { x: a.x, y: a.y, rx: petReach(a.meta.w) + 4, ry: 8 };
+}
+
 function animKey(breed: string, anim: string, dir: Dir): string {
   return `lv:${breed}:${anim}:${dir}`;
 }
 
 function faceOf(dx: number, dy: number): Dir {
   return Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? "right" : "left") : dy > 0 ? "down" : "up";
-}
-
-function clearLine(from: { x: number; y: number }, to: { x: number; y: number }, water: boolean, open: OpenAt): boolean {
-  const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 4);
-  for (let i = 1; i <= steps; i++) {
-    const t = i / steps;
-    if (!open(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t, water)) return false;
-  }
-  return true;
 }
 
 /** Which livestock breed draws one of the player's animals. Hens, sheep and cattle vary by id so a flock isn't all one colour. */

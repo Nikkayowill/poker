@@ -66,3 +66,27 @@ export function truckPoseAt(route: TruckRoute, hour: number, arrives: number, le
   }
   return { ...alongPath([...path].reverse(), goingOut), parked: false };
 }
+
+const STOP_SHORT = 18;
+
+/** Whether somebody is close in front of the truck while it drives. */
+export function truckHeldUp({ at, facing, parked }: TruckPose, inRoad: readonly Point[]): boolean {
+  if (parked) return false;
+  const { halfW, up, down } = truckFootprint(facing);
+  const sideways = facing === "left" || facing === "right";
+  const way = facing === "left" || facing === "up" ? -1 : 1;
+  const nose = sideways ? halfW : way < 0 ? up : down;
+  return inRoad.some((p) => {
+    const dx = p.x - at.x;
+    const dy = p.y - at.y;
+    const ahead = (sideways ? dx : dy) * way;
+    const beside = sideways ? dy > -up - 4 && dy < down + 4 : Math.abs(dx) < halfW + 4;
+    return ahead > nose / 2 && ahead < nose + STOP_SHORT && beside;
+  });
+}
+
+/** How many hours behind its time the truck is: longer while it is held up, and made up on the way. */
+export function truckLate(late: number, hoursPassed: number, heldUp: boolean): number {
+  const passed = Math.max(0, Math.min(hoursPassed, TRUCK_DRIVE_HOURS / 10));
+  return heldUp ? late + passed : Math.max(0, late - passed / 2);
+}

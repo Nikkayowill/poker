@@ -14,6 +14,8 @@ import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacre
 import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
+import { PERSON, type Body } from "@/lib/stackacres-td/elbow-room";
+import { WalkRound } from "@/lib/stackacres-td/walk-round";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   ARRANGE_BAR_CSS,
@@ -989,7 +991,7 @@ export class TopdownScene extends Phaser.Scene {
       // Nothing to walk: the farmer is between two places.
     } else if (this.stick) this.walkByStick(delta);
     else if (this.path.length > 0) this.walk(delta);
-    if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.reducedMotion);
+    if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.pos, this.reducedMotion);
     if (this.charging !== null) this.updateCharge(time);
     if (this.sprinklerKind !== null) this.updateSprinklerPreview();
     if (this.useDown && this.charging === null) {
@@ -1015,7 +1017,7 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
     const cityView = this.areaName === "city" ? this.cityView : undefined;
     this.smoke.update(time, this.reducedMotion, cityView);
-    this.loops.update(time, this.daylight.hour(), this.reducedMotion, cityView);
+    this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView);
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion, cityView);
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
@@ -1047,6 +1049,7 @@ export class TopdownScene extends Phaser.Scene {
         if (node) this.speech.say(name, partner, text, ms, time, () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null));
       },
       cityView,
+      this.livestock.petBodies(),
     );
     this.anglers.update(time, this.walkers.anglers(), this.reducedMotion);
     this.speech.update(time);
@@ -1118,17 +1121,53 @@ export class TopdownScene extends Phaser.Scene {
     return out;
   }
 
+  private walkRound = new WalkRound();
+
+  /** Everybody and everything on the move he could bump into from where he is. */
+  private bodiesNear(at: Point): Body[] {
+    const people = [...this.peopleOnFoot(), ...(this.worksite?.people() ?? []), ...(this.restaurantCrew?.people() ?? [])];
+    if (this.hand.drawn) people.push(this.hand.position);
+    return [
+      ...people.map((p) => ({ ...p, ...PERSON })),
+      ...this.loops.cars(),
+      ...this.busRig.bodies(),
+      ...this.livestock.petBodies(),
+    ].filter((body) => Math.abs(body.x - at.x) < body.rx + 24 && Math.abs(body.y - at.y) < body.ry + 24);
+  }
+
+  private canStandAt(from: Point): (p: Point) => boolean {
+    const tight = !footClear(this.grid, from);
+    return (p) => footClear(this.grid, p) || (tight && lineClear(this.grid, p, p));
+  }
+
+  private peopleOnFoot(): Point[] {
+    const on: Point[] = [];
+    // They stand at their depth: someone sitting is drawn lifted onto the bench.
+    for (const { sprite } of this.npcSprites.values()) if (sprite.visible) on.push({ x: sprite.x, y: sprite.depth });
+    return on;
+  }
+
   private walk(delta: number): void {
     const from = this.pos;
     const next = this.path[0];
     const goal = this.path[this.path.length - 1];
     if (Math.hypot(next.x - from.x, next.y - from.y) > 0.01) this.facing = this.headingFor(next.x - from.x, next.y - from.y);
     const pace = WALK_SPEED * this.huntPace();
+    const { at: ahead, path } = advance(from, this.path, (pace * delta) / 1000);
+    const bodies = this.bodiesNear(from);
+    const at = this.walkRound.step(from, ahead, bodies, this.canStandAt(from), delta);
+    const turned = at !== ahead;
+    if (turned && at !== from) this.facing = this.headingFor(at.x - from.x, at.y - from.y);
     this.playWalk(pace);
-    const { at, path } = advance(from, this.path, (pace * delta) / 1000);
     this.path = path;
     this.setPlayerAt(at);
     if (this.takeExit(at, goal)) return;
+    if (turned) {
+      const mapW = this.area.width * this.area.tile;
+      const intoDoor = this.area.exits.some((door) => inDoorway(door, goal, mapW));
+      this.path = this.walkRound.onward(at, path.length > 0 ? path : [goal], bodies, intoDoor);
+      if (this.path.length > 0 && !lineClear(this.grid, at, this.path[0])) this.path = findPath(this.grid, at, goal);
+    }
     if (this.path.length === 0) this.arrive();
   }
 
@@ -1141,7 +1180,8 @@ export class TopdownScene extends Phaser.Scene {
     }
     const speed = WALK_SPEED * this.huntPace() * Math.hypot(stick.x, stick.y);
     // A slow phone still walks at full speed, but a long stall (a tab coming back) isn't one big lurch.
-    const at = steer(this.grid, this.pos, stick, (speed * Math.min(delta, 100)) / 1000);
+    const ahead = steer(this.grid, this.pos, stick, (speed * Math.min(delta, 100)) / 1000);
+    const at = this.walkRound.step(this.pos, ahead, this.bodiesNear(this.pos), this.canStandAt(this.pos), delta);
     this.facing = this.headingFor(stick.x, stick.y);
     if (Math.hypot(at.x - this.pos.x, at.y - this.pos.y) > 0.001) {
       this.playWalk(speed);
@@ -1446,6 +1486,7 @@ export class TopdownScene extends Phaser.Scene {
     this.waterTiles = new Set();
     this.npcSprites.clear();
     this.walkers.clear();
+    this.walkRound.reset();
     this.speech.clear();
     this.choices.close();
     this.gates.clear();
@@ -2052,7 +2093,7 @@ export class TopdownScene extends Phaser.Scene {
     this.livestock.update(
       time,
       delta,
-      { farmer: this.pos, farmerSpeed: speed, hour: this.daylight.hour(), raining: this.rainy, heldId: held },
+      { farmer: this.pos, farmerSpeed: speed, hour: this.daylight.hour(), raining: this.rainy, heldId: held, people: this.peopleOnFoot() },
       this.animalOpenAt,
       this.reducedMotion,
     );
@@ -5881,7 +5922,7 @@ export class TopdownScene extends Phaser.Scene {
   private updateSupplyBus(): void {
     const phase = busPhaseAt(this.routineDay(), this.routineHour());
     const area = this.areaName === "homestead" || this.areaName === "city" ? this.areaName : "other";
-    if (this.busRig.update(area, phase.kind === "here", this.routineHour(), this.time.now)) this.applyGates();
+    if (this.busRig.update(area, phase.kind === "here", this.routineHour(), this.time.now, [this.pos, ...this.peopleOnFoot()])) this.applyGates();
     if (area === "other") return;
     const animals = this.units.flatMap((unit) => (isHerdStock(unit.stock) ? (this.unitNodes.get(unit.id)?.sprite ?? []) : []));
     this.busRig.veil([this.pos, ...animals], this.game.loop.delta, this.reducedMotion);

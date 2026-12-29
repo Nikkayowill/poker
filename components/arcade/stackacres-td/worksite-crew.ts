@@ -97,6 +97,11 @@ export class WorksiteCrew<Site extends CrewSite = Worksite> {
     return null;
   }
 
+  /** Where everyone is standing, for the farmer to walk round. */
+  people(): { x: number; y: number }[] {
+    return [...this.nodes.values()].map(({ sprite }) => ({ x: sprite.x, y: sprite.y }));
+  }
+
   destroy(): void {
     for (const node of this.nodes.values()) this.remove(node);
     this.nodes.clear();

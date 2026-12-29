@@ -132,6 +132,7 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 | PR | What | Next step |
 |---|---|---|
 | Row 35 | Ray's Shop named and marked, and townspeople who keep up with the repairs | Waiting for Kayo |
+| This PR, `claude/farm-solid-people` | Nobody walks through anybody. Townspeople give each other and the farmer room and wait or step round (`elbow-room.ts`), the farmer goes round people, pets and cars and can always squeeze by (`walk-round.ts`), the town's cars and the Supply Truck stop for whoever is in front (`town-car.ts`, `supply-truck.ts`), and the cat and dog need room for their whole body (`pet-ground.ts`). In a simulated town from 11:30 to 14:30, overlaps fell from 48 seconds to 5. No price, yield or save changes | Unit tested, and filmed frame by frame in town and by the well at phone and desktop sizes. Waiting for Kayo |
 
 ## Proposed art edits, not scheduled
 

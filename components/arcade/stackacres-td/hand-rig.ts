@@ -1,7 +1,9 @@
 import type Phaser from "phaser";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
-import { advance, findPath, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { PERSON } from "@/lib/stackacres-td/elbow-room";
+import { WalkRound } from "@/lib/stackacres-td/walk-round";
+import { advance, findPath, lineClear, type Grid, type Point } from "@/lib/stackacres-td/movement";
 
 export type HandJobKind = "water" | "harvest";
 
@@ -24,6 +26,7 @@ export class HandRig {
   private working: { kind: HandJobKind; until: number } | null = null;
   private pending: HandJobKind | null = null;
   private goingHome = false;
+  private round = new WalkRound();
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -56,7 +59,7 @@ export class HandRig {
     this.goingHome = false;
   }
 
-  update(time: number, delta: number, grid: Grid, reducedMotion: boolean): void {
+  update(time: number, delta: number, grid: Grid, farmer: Point, reducedMotion: boolean): void {
     if (!this.sprite || !this.hired) return;
     if (this.working) {
       if (time < this.working.until) return;
@@ -90,9 +93,16 @@ export class HandRig {
     }
 
     const step = advance(this.at, this.path, (SPEED * Math.min(delta, 100)) / 1000);
-    this.face(step.at.x - this.at.x, step.at.y - this.at.y);
-    this.place(step.at);
+    const goal = this.path[this.path.length - 1];
+    const inWay = [{ ...farmer, ...PERSON }];
+    const at = this.round.step(this.at, step.at, inWay, (p) => lineClear(grid, p, p), delta);
+    this.face(at.x - this.at.x, at.y - this.at.y);
+    this.place(at);
     this.path = step.path;
+    if (at !== step.at) {
+      this.path = this.round.onward(at, step.path.length > 0 ? step.path : [goal], inWay, false);
+      if (this.path.length > 0 && !lineClear(grid, at, this.path[0])) this.path = findPath(grid, at, goal);
+    }
     if (this.path.length > 0) {
       this.play(`walk_${this.dir}`);
       return;

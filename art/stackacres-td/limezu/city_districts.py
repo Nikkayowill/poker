@@ -156,7 +156,7 @@ for tag,dx in [('tailor',-16),('bakery',16)]:
 letters = dict(A='25755', B='65656', C='34443', D='65556', E='74647',
                F='74644', G='34553', I='72227', L='44447', N='57775',
                O='25552', R='65655', S='34216', T='72222', U='55557',
-               Y='55222', H='55755', P='65644', M='57755')
+               Y='55222', H='55755', P='65644', M='57755', K='55655')
 
 
 def marquee(pic, title, top, colour):
@@ -203,106 +203,387 @@ box(1292,378,40,2,'#efb64c')
 box(1292,378,2,18,'#efb64c')
 box(1330,378,2,18,'#efb64c')
 
-# Southbank. Leave sightlines down both sides of the square and all the
-# way from the bridge to the shore road. Texture stays under 4096 px.
-area['height'] = 116
+# The shopping centre faces the arrival road. Hank and Priya take the
+# two upstairs flats on the other bank. Their ownership IDs never change.
+props[:] = [p for p in props if not (752 <= p['x'] < 1088 and 48 < p['y'] <= 368)]
+area['lights'] = [l for l in area['lights'] if not (752 <= l['x'] < 1088 and l['y'] <= 368)]
+area['zones'] = [z for z in area['zones'] if z['tag'] not in ('door:hank','door:priya')]
+tiles = Image.open(theme / '1_Terrains_and_Fences_16x16.png').convert('RGBA')
+
+
+animated = theme.parent / 'Animated_16x16/Animated_sheets_16x16'
+
+
+def first(name,width):
+    sheet = Image.open(animated / (name+'.png')).convert('RGBA')
+    return sheet.crop((0,0,width,sheet.height))
+
+
+def frontage(tag, pic, x, y, door=None):
+    left, right = (x-pic.width//2+15)//16, (x+pic.width//2)//16
+    blocks = [[i,j] for i in range(left,right) for j in range(y//16-3,y//16)]
+    props.append(dict(**frame(tag.replace(':','-'),pic),x=x,y=y,blocks=blocks,tag=tag))
+    if door is not None:
+        area['zones'].append(dict(tag='door:'+tag.split(':')[1],x=door-8,y=y-16,w=16,h=16))
+    for dx in (-pic.width//4,pic.width//4):
+        area['lights'].append(dict(kind='window',x=x+dx,y=y-63))
+
+
+def curb(x,y,w):
+    for i,c in enumerate(('#b7aaa8','#776c70','#484457','#3d3844')):
+        box(x,y-4+i,w,1,c)
+
+
+def bay(x,y,car=None):
+    stamp(terrain.crop((144,128,224,160)),x,y)
+    if car:
+        put(10,car,x+40,y+29,3)
+
+
+pave(752,48,1088,368)
+curb(752,368,336)
+mall = single(9,'Mall_1')
+mall.alpha_composite(single(9,'Mall_Signboard_1'),(160,92))
+mall.alpha_composite(single(9,'Mall_Props_1'),(224,116))
+mall.alpha_composite(first('Shopping_Center_Door_2_Left',64),(112,144))
+mall.alpha_composite(first('Shopping_Center_Door_2',64),(208,144))
+frontage('mall',mall,896,240)
+put(9,'Shopping_Carts_3',803,302,3,2)
+put(9,'Mall_Props_3',939,244,1)
+put(3,'Small_Closed_Trash_Can',914,244)
+put(3,'Small_Closed_Trash_Can',962,244)
+for x,tree in ((765,765),(1000,1031)):
+    put(3,'Tree_13',tree,235,1)
+    for y in (272,304,336):
+        put(3,'Flower_Bush_5',x,y)
+pave(1024,272,1104,368,True)
+put(3,'Underground_Parking_3',1064,339,6,5)
+box(1063,340,2,16,chalk)
+bay(816,348)
+bay(928,348,'Car_Left_5')
+put(3,'Traffic_Sign_18',907,361)
+put(3,'Parking_Meter_1',816,344)
+put(3,'Green_Closed_Trash_Can',1060,202)
+put(3,'Green_Open_Full_Trash_Can',1060,234)
+put(3,'Street_Lamp_2',778,362)
+
+# Three distinct pedestrian blocks on the south quay, with a through
+# street from each end of the embankment and a continuous southern loop.
+area['height'] = 128
 ground = ground.crop((0,0,3392,area['height']*32))
 lawn = ground.crop((2784,160,2912,288))
-for y in range(1024,1856,64):
+for y in range(1024,2048,64):
     for x in range(0,1696,64):
         ground.paste(lawn,(2*x,2*y))
 draw = ImageDraw.Draw(ground)
-pave(32,1024,1664,1056)
+pave(32,1024,1664,1072)
 pave(32,1008,640,1024)
 pave(1072,1008,1664,1024)
 pave(1376,992,1408,1008)
-for left in [48,544,1360]:
-    pave(left-16,1056,left+80,1792)
-    pave(left,1056,left+64,1792,True)
-    for y in range(1072,1776,32):
+# The west route follows the water's edge between the mill parking
+# lot and the flats. A branch leads directly into Cedar Court.
+pave(560,928,592,1024)
+pave(352,976,576,1008)
+pave(352,912,384,1024)
+put(3,'Street_Lamp_2',394,969)
+put(3,'Street_Lamp_2',544,968)
+for x in (416,448,480,512):
+    put(17,'Bush_14',x,974)
+for x in (320,400,548):
+    put(3,'Flowers_2',x,962)
+pave(32,1392,1664,1536)
+pave(32,1888,1664,2016)
+for left in (32,480,1152,1600):
+    start,stop = (1520,1920) if left in (32,1600) else (1056,1440)
+    pave(left-16,start,left+80,stop)
+    pave(left,start,left+64,stop,True)
+    for y in range(start+16,stop-16,32):
         box(left+31,y,2,14,chalk)
-for top in (1344,1728):
-    pave(32,top-32,1664,top+96)
-    pave(48,top,1648,top+64,True)
-    for x in range(128,1648,32):
-        if x not in (544,576,1360,1392):
-            box(x,top+31,14,2,chalk)
-    for x in (496,624,1312,1440):
+for top in (1440,1920):
+    pave(32,top,1664,top+80,True)
+    curb(32,top,1632)
+    for x in range(48,1648,32):
+        if top==1920 or not (480 <= x < 544 or 1152 <= x < 1216):
+            box(x,top+39,14,2,chalk)
+    for x in ((480,1152) if top==1440 else (32,1600)):
+        pave(x,top-16,x+64,top+16,True)
+    if top==1440:
+        for x in (32,1600):
+            pave(x,top+64,x+64,top+112,True)
+    for x in (400,608,1072,1232,1568):
         for i in range(6):
-            box(x+5*i,top+3,3,58,chalk)
-        put(3,'Traffic_Sign_18',x,top-4)
-    for x in (160,352,680,880,1056,1264,1616):
-        put(3,'Street_Lamp_2',x,top+92)
-        area['lights'].append(dict(kind='lamp',x=x,y=top+46))
-    for x in (204,460,780,1016,1160,1512):
-        put(3,'Tree_9',x,top+92,1)
-    for x in (208,392,1168):
-        put(3,'Flower_Bush_1',x,top-4)
-    for x in (208,272,1072):
-        stamp(terrain.crop((0,128,48,208)).rotate(90,expand=True).resize((64,28),Image.NEAREST),x,top+34)
-    put(10,'Car_Left_1' if top==1344 else 'Car_Left_5',240,top+62,3)
-    put(10,'Car_Right_3' if top==1344 else 'Car_Right_9',1104,top+62,3)
+            box(x+6*i,top+4,3,72,chalk)
+        put(3,'Traffic_Sign_18',x-14,top-4)
+    for x in (128,320,688,896,1008,1344,1504):
+        put(3,'Street_Lamp_2',x,top+95)
+    for x in (192,368,740,968,1296,1464):
+        put(3,'Tree_13',x,top+95)
+    for x in (96,256,1360):
+        bay(x,top-14)
+    bay(176,top-14,'Car_Left_3')
+    bay(1440,top-14,'Car_Right_9')
 
-# Name, centre, street level, sprite, offset to the front door.
+# Herringbone court. Four apartment entrances face two short parallel
+# walks, connected by a tree-lined passage along the candy stalls.
+for x in range(32,464,16):
+    for y in range(1104,1424,16):
+        u,v = 432+x%32,144+y%32
+        stamp(tiles.crop((u,v,u+16,v+16)),x,y)
+for x in range(32,448,32):
+    put(3,'Tree_5',x,1114)
+# A short border of wrought iron with openings toward the river and plaza.
+rail = Image.new('RGBA',(16,32))
+rail.paste(tiles.crop((368,960,384,976)))
+rail.paste(tiles.crop((368,992,384,1008)),(0,16))
+for x in range(32,448,16):
+    if x<304 or x>368:
+        stamp(rail,x,1096)
+    if x>=288:
+        stamp(rail,x,1248)
+for name,x,y,n in [('iris',112,1200,1),('felix',256,1200,2),
+                   ('vince',112,1392,3),('winnie',256,1392,3)]:
+    condo = single(4,f'Condo_5_{n}')
+    if n == 3:
+        low = condo.crop((0,32,96,176))
+        low.paste(condo.crop((0,0,96,64)))
+        condo = low
+    condo.alpha_composite(single(3,'Structure_Roof_Prop_6' if n==1 else 'Structure_Roof_Prop_3'),(57,9))
+    if name in ('iris','vince'):
+        condo.alpha_composite(single(3,'Structure_Roof_Prop_1'),(12,20))
+    frontage('home:'+name,condo,x,y,x)
+    put(3,'Small_Closed_Trash_Can',x-36,y+4)
+    put(3,'Mailbox_1',x+36,y+5)
+for x in (48,168,200,320):
+    put(3,'Tree_8',x,1216,1)
+for x in (184,360):
+    put(3,'Bench_1',x,1192,2)
+put(3,'Bench_1',184,1344,2)
+put(3,'Street_Lamp_2',392,1216)
+put(3,'Street_Lamp_2',352,1420)
+put(3,'Candies_Cart_2',352,1336,2)
+put(3,'Candies_Cart_3',416,1336,2)
+for x in range(48,336,32):
+    if x not in (112,240,272):
+        put(17,'Bush_14',x,1424,2)
+for y in range(1104,1216,16):
+    for x in range(368,464,16):
+        stamp(tiles.crop((16,112,32,128)),x,y)
+        if (x//16+y//16)%3==0:
+            stamp(single(3,'Flowers_1'),x,y)
+for x in (372,428):
+    put(3,'Tree_7',x,1152)
+put(3,'Green_Closed_Trash_Can',328,1128)
+put(3,'Green_Closed_Trash_Can',356,1128)
+put(17,'Small_Bench_Horizontal',418,1190,2)
+
+# The stepped roofs of the food street share a parapet. Keep each front
+# separate for hit testing, ownership and occlusion behind the row.
+def module(name):
+    return single(5,name)
+
+
+def stack(top,middle,shop):
+    parts = [module(n) for n in (top,middle,shop)]
+    parts = [p.crop(p.getbbox()) for p in parts]
+    roof,floor,front = parts
+    overlap = next(y for y in range(front.height)
+                   if sum(front.getchannel('A').crop((0,y,112,y+1)).tobytes()) > 112*230)
+    pic = Image.new('RGBA',(112,roof.height+floor.height+front.height-overlap))
+    pic.alpha_composite(roof)
+    pic.alpha_composite(floor,(0,roof.height))
+    pic.alpha_composite(front,(0,pic.height-front.height))
+    return pic
+
+
+for x in range(560,1136,16):
+    for y in range(1072,1440,16):
+        u,v=624+x%32,y%32
+        stamp(terrain.crop((u,v,u+16,v+16)),x,y)
+curb(560,1440,576)
+# Extend the roof membrane in whole tiles. The flashing runs the full
+# width of the building, including across the two separately sold flats.
+roof = module('Roof_1')
+deck = Image.new('RGBA',(224,144))
+for x,w,u in [(0,16,0),(208,16,96)]+[(i,16,32) for i in range(16,208,16)]:
+    deck.paste(roof.crop((u,0,u+16,32)),(x,0))
+    for y in range(32,112,16):
+        deck.paste(roof.crop((u,32,u+16,48)),(x,y))
+    deck.paste(roof.crop((u,64,u+16,96)),(x,112))
+for n,x,y in [(6,94,12),(10,108,4),(7,180,58),(14,14,84),(13,126,84)]:
+    deck.alpha_composite(module(f'Roof_Props_{n}'),(x,y))
+for i,(name,door) in enumerate([('hank',632),('priya',768)]):
+    flat = Image.new('RGBA',(112,256))
+    flat.paste(deck.crop((112*i,0,112*(i+1),144)))
+    flat.paste(module('Middle_Floor_1'),(0,144))
+    flat.paste(module('Ground_Floor_Condo_'+str(2+i)),(0,208))
+    frontage('home:'+name,flat,632+112*i,1376,door)
+ice = stack('Roof_1','Middle_Floor_5','Ground_Floor_Ice_Cream_Shop_1')
+ice.alpha_composite(module('Roof_Props_1'),(6,-2))
+ice.alpha_composite(module('Roof_Props_6'),(78,45))
+frontage('icecream',ice,856,1328)
+frontage('bakeshop',stack('Roof_8','Middle_Floor_2','Ground_Floor_Bakery_1'),1016,1328)
+put(3,'Green_Open_Full_Trash_Can',938,1224)
+put(3,'Small_Trash_Pile_1',924,1234)
+put(11,'Benched_Table_4',896,1360,2)
+put(3,'Hydrant_1',578,1424)
+put(3,'Street_Lamp_2',594,1436)
+put(3,'Street_Lamp_2',1064,1436)
+put(3,'Small_Closed_Trash_Can',930,1435)
+put(3,'Small_Closed_Trash_Can',1066,1336)
+put(10,'Bus_Stop_1',982,1434,4)
+put(10,'Bus_Stop_Sign_1',1032,1434)
+stamp(terrain.crop((224,0,336,48)),928,1436)
+bay(704,1424)
+bay(784,1424,'Car_Right_3')
+put(3,'Parking_Meter_1',782,1423)
+for x in (1120,568):
+    put(3,'Tree_13',x,1344)
+    if x==1120:
+        put(3,'Flower_Bush_5',x,1392)
+        put(3,'Flower_Bush_5',x,1424)
+for x in (574,1108):
+    put(3,'Billboard_5' if x<600 else 'Billboard_2',x,1534)
+
+# A formal sculpture garden, with a long aisle through the arch, a
+# gardeners' court and a side path between the two working fountains.
+for y in range(1072,1424,16):
+    for x in range(1232,1664,16):
+        stamp(tiles.crop((16,816,32,832)),x,y)
+
+
+# Pack the straight runs into one sprite each. The planting occupies
+# only the 16-pixel strip at its roots, leaving two open side passages.
+garden = Image.open(theme/'17_Garden_16x16.png').convert('RGBA')
+
+
+def hedge(x,y,n,vertical=False):
+    w,h = (16,16*n) if vertical else (16*n,16)
+    wall = Image.new('RGBA',(w,h))
+    cells = []
+    for i in range(n):
+        dx,dy = (0,i*16) if vertical else (i*16,0)
+        u,v = (0,32) if vertical else (32,0)
+        wall.paste(garden.crop((u,v,u+16,v+16)),(dx,dy))
+        cells.append([(x+dx)//16,(y+dy)//16-1])
+    name = ('column-' if vertical else 'hedge-') + str(n)
+    props.append(dict(**frame(name,wall),x=x+w//2,y=y+h-16,blocks=cells))
+
+
+for x,y,n in [(1248,1120,15),(1504,1136,8),(1376,1200,2),(1440,1200,2),
+              (1488,1200,6),(1520,1248,6),(1488,1280,6),(1248,1280,5),
+              (1408,1280,4),(1248,1392,5),(1408,1392,4)]:
+    hedge(x,y,n)
+for x,y,n in [(1248,1136,9),(1248,1296,6),(1360,1136,5),(1456,1136,4),
+              (1456,1296,6),(1312,1296,2),(1408,1296,2),(1312,1360,2),(1408,1360,2),(1616,1152,6),
+              (1616,1296,6)]:
+    hedge(x,y,n,True)
+for x in (1384,1448):
+    put(17,'Bush_12',x,1142)
+    put(17,'Bush_12',x,1162)
+put(17,'Statue_Angel_1',1304,1200,3,2)
+put(17,'Statue_Putto_5',1416,1168,1)
+put(17,'Gate_3',1416,1200,2)
+put(17,'Big_Wood_Cart_Full_4',1490,1176,1)
+put(17,'Big_Wood_Cart_Full_1',1592,1300,2)
+put(17,'Grass_Statue_1',1536,1230,2)
+put(17,'Ground_Red_Shovel_Left',1386,1168)
+put(17,'Yellow_Watering_Can_Full_Left',1394,1184)
+for x in (1280,1440):
+    put(17,'Pillar_3',x,1280,1)
+for x in (1496,1576):
+    put(17,'Pillar_3',x,1400,1)
+for x in (1280,1432):
+    put(17,'Statue_Putto_1' if x==1280 else 'Statue_Putto_2',x,1344,1)
+    for dx in (-12,12):
+        for y in (1308,1344):
+            put(17,'Bush_12',x+dx,y)
+for x in (1276,1332,1256,1456):
+    put(17,'Blue_Vase_1_Four_Flowers',x,1208 if x in (1276,1332) else 1416)
+put(17,'Grass_Arch_3',1360,1416)
+# Solid fountain basins also show on the small static map. Animation
+# replaces the matching still at the same depth during play.
+for n,width,x,y in [(4,48,1544,1184),(5,64,1536,1344),(1,32,1304,1416),(1,32,1416,1416)]:
+    pic = first(f'Garden_Fountain_{n}_16x16',width)
+    pic = pic.crop(pic.getbbox())
+    root = [[tx,y//16-1] for tx in range((x-width//2+8)//16,(x+width//2+8)//16)]
+    props.append(dict(**frame(f'fountain-{n}',pic),x=x,y=y,blocks=root))
+put(17,'Green_Watering_Can_Left_Full',1434,1416)
+for y in (1104,1184,1312,1392):
+    put(3,'Tree_5',1650,y)
+
+# Raised gardens, porches and driveways along the residential street.
 lots = [
-    ('iris',216,1296,'Villa_3',-24), ('felix',408,1296,'Terraced_House_1',-48),
-    ('sam',752,1296,'One_Story_House',48), ('olive',1192,1296,'Japanese_House',-32),
-    ('rhea',1544,1296,'Villa_1',-24), ('vince',224,1680,'Terraced_House_4',32),
-    ('winnie',424,1680,'Villa_4',-24), ('tilly',736,1680,'Tree_House_1',-24),
-    ('hugo',1200,1680,'Villa_2',-24), ('ned',1544,1680,'Terraced_House_2',-48),
+    ('sam',240,'One_Story_House',48), ('rhea',448,'Villa_1',-24),
+    ('tilly',656,'Tree_House_1',-24), ('hugo',1040,'Villa_2',-24),
+    ('olive',1248,'Japanese_House',-32), ('ned',1488,'Terraced_House_2',-48),
 ]
-for resident,x,y,style,offset in lots:
+for resident,x,style,offset in lots:
     if style.startswith(('Villa','Tree')):
         pic = single(7,style)
     else:
         pic = Image.open(theme / f'24_Additional_Houses_Singles_16x16/24_Additional_Houses_{style}_16x16.png').convert('RGBA')
+    y=1824 if resident in ('rhea','hugo','ned') else 1856
     door = x+offset
-    left,right = (x-pic.width//2+15)//16,(x+pic.width//2)//16
-    blocks = [[i,j] for i in range(left,right) for j in range(y//16-3,y//16)]
-    props.append(dict(**frame(style,pic),x=x,y=y,blocks=blocks,tag='home:'+resident))
-    area['zones'].append(dict(tag='door:'+resident,x=door-8,y=y-16,w=16,h=16))
+    frontage('home:'+resident,pic,x,y,door)
+    pave(door-16,y,door+16,1888)
     put(3,'Mailbox_1',door+36,y+12)
     put(17,'Bush_14',door+64 if offset < -32 else door-48,y+12)
-    if style not in ('Tree_House_1','One_Story_House'):
-        put(17,'Flowers_Bench_Horizontal',x+54,y-2)
-    put(3,'Tree_9',x+64 if offset < -32 else x-64,y+10)
+    put(17,'Flowers_Bench_Horizontal',x+54,y-2)
+    put(3,'Tree_1',x+64 if offset < -32 else x-64,y+10)
+    for dx in (-64,64):
+        put(17,'Bush_14',door+dx,1888,2)
     box(x-pic.width//2+10,y,pic.width-20,3,'#607c56')
-    pave(door-16,y,door+16,y+16)
-
-# Community gardens between the two residential rows.
-for top in (1072,1456):
-    pave(896,top,1056,top+240)
-    for x in (904,1048):
-        for dy in (32,80,128,176):
-            put(17,'Bush_12',x,top+dy,1)
-    for x in (944,1008):
-        put(17,'Flowers_Bench_Horizontal',x,top+48,2)
-    for x in (928,1024):
-        put(3,'Bench_1',x,top+192,2)
-    put(17,'Grass_Arch_3',976,top+240)
-    put(17,'Bush_14',928,top+236,2)
-    put(17,'Bush_14',1024,top+236,2)
-# Edge planting, picnic lawns and the riverside walk.
-for x in (160,288,368,480,672,848,1072,1216,1328,1496,1624):
+pave(768,1552,944,1888)
+for x in (784,928):
+    for dy in range(0,288,48):
+        put(17,'Bush_14',x,1584+dy,2)
+    put(3,'Bench_1',x,1872,2)
+put(17,'Grass_Arch_3',856,1880)
+for x in (152,336,552,726,980,1140,1340,1544):
+    put(17,'Bush_14',x,1614)
+    put(3,'Flowers_1',x+24,1614)
+for x in (380,552,736,960,1120,1376):
+    put(3,'Tree_5',x,1836)
+    put(3,'Tree_5',x,1794)
+for x in (152,336,736,1176,1320,1528):
+    put(3,'Flowers_2',x,1876)
+    put(3,'Flowers_1',x-14,1886)
+    put(3,'Flowers_3',x+16,1886)
+for x in (536,944,1392):
+    put(3,'Bench_1',x,1904,2)
+put(11,'Benched_Table_4',854,1812,2)
+for x in (160,288,414,656,976,1216,1296,1496,1624):
     put(3,'Tree_9',x,1040)
-for x in (336,752,924,1144,1560):
+for x in (336,752,924,1120,1560):
     put(3,'Bench_1',x,1042 if 640 < x < 1072 else 1012)
-for x in (648,852):
-    put(3,'Tree_2',x,1520)
-    put(17,'Bush_14',x,1530,1)
-put(11,'Benched_Table_4',840,1576,2)
-put(17,'Pergola_Example',1096,1552)
-put(17,'Grass_Statue_1',640,1616)
-put(3,'Tree_2',1312,1536)
-put(17,'Flowers_Bench_Horizontal',1312,1564)
-put(17,'Bush_14',1296,1600,2)
-for x in (304,488,656,1320,1456,1632):
-    put(3,'Tree_1',x,1680)
+for x in range(112,1600,32):
+    if x < 768 or x > 944:
+        put(3,'Tree_5',x,1590)
 for x in range(24,1696,48):
-    put(3,'Tree_1',x,1856)
-for y in range(1072,1810,64):
+    put(3,'Tree_1',x,2048)
+for y in range(1072,2010,64):
     for x in (16,1680):
         put(3,'Tree_2',x,y)
+
+# Two approach signs face walkers coming from the town square and
+# the far side of the bridge. Keep the full crossing and ramp clear.
+for title,x,y in [('SOUTHBANK',1332,899),('SHOPS',1340,1048),('SHOPS',524,1012)]:
+    board = Image.new('RGBA',(8*len(title)+12,40))
+    pen = ImageDraw.Draw(board)
+    mid = board.width//2
+    pen.rectangle((mid-2,16,mid+2,39),'#383246')
+    pen.rectangle((mid-1,16,mid,38),'#b2acb1')
+    marquee(board,title,0,'#365c55')
+    if title=='SHOPS':
+        direction = 1 if x < 600 else -1
+        pen.polygon([(mid+10*direction,25),(mid+4*direction,21),(mid+4*direction,29)],'#f6bc50')
+    else:
+        pen.polygon([(mid+4,22),(mid+12,22),(mid+8,28)],'#f6bc50')
+    props.append(dict(**frame(title,board),x=x,y=y,blocks=[]))
+
+for p in props:
+    if p['frame']=='district-Street_Lamp_2' and p['y'] != 894:
+        area['lights'].append(dict(kind='lamp',x=p['x'],y=p['y']-46))
 
 # Keep walkable scenery in decor. Solid props use the native props sheet
 # and the city's cached alpha hit masks. Never duplicate a shared frame.
@@ -327,6 +608,7 @@ def append_sheet(name, images):
                                    spriteSourceSize=dict(x=0,y=0,w=w,h=h),sourceSize=dict(w=w,h=h))
         x += w+2
         row = max(row,h)
+    assert y+row+2 <= min(4096,atlas.height), f'{name} sheet overflow'
     atlas = atlas.crop((0,0,atlas.width,y+row+2))
     data['meta']['size']['h'] = atlas.height
     atlas.save(out/f'{name}.png')

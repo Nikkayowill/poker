@@ -10,7 +10,7 @@ interface City extends AreaSpecForRoutines {
   zones: { tag: string; x: number; y: number; w: number; h: number }[];
   ambient: { pond: [number, number][] };
   props: {
-    tag?: string; x: number; y: number; ax: number; ay: number;
+    frame: string; tag?: string; x: number; y: number; ax: number; ay: number;
     w: number; h: number; blocks: [number, number][];
   }[];
 }
@@ -20,16 +20,21 @@ const { grid } = areaMapOf(city);
 const { tile } = grid;
 const centre = (x: number, y: number) => ({ x: (x + 0.5) * tile, y: (y + 0.5) * tile });
 
-// Southbank nearly doubles the area covered by this exhaustive path check.
-it("can reach every open city tile from spawn and step between all open neighbours", { timeout: 20_000 }, () => {
+it("uses only the pond for terrain collisions", () => {
   expect(city.blocked).toEqual(city.ambient.pond);
-  const path = preparePaths(grid);
+});
+
+// Check every destination from the same spawn. Split the 128-row map
+// into bands so a slow CI worker can report which section timed out.
+const bands = Array.from({ length: Math.ceil(grid.height / 16) }, (_, i) => [16 * i, Math.min(grid.height, 16 * (i + 1)) - 1]);
+const pathFromSpawn = preparePaths(grid);
+it.each(bands)("reaches all open tiles and neighbours in city rows %i to %i", { timeout: 20_000 }, (first, last) => {
   const failures: string[] = [];
-  for (let y = 0; y < grid.height; y++) {
+  for (let y = first; y <= last; y++) {
     for (let x = 0; x < grid.width; x++) {
       if (grid.blocked.has(tileKey(x, y))) continue;
       const at = centre(x, y);
-      const end = path(city.spawn, at).at(-1);
+      const end = pathFromSpawn(city.spawn, at).at(-1);
       if (!footClear(grid, at) || end?.x !== at.x || end.y !== at.y) failures.push(tileKey(x, y));
       for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
         const next = centre(x + dx, y + dy);
@@ -44,7 +49,7 @@ it("can reach every open city tile from spawn and step between all open neighbou
 
 it("leaves all upper floors walkable and tappable, with an uninterrupted lane behind each facade", () => {
   const buildings = city.props.filter(p => p.tag && p.h >= 8 * tile);
-  expect(buildings).toHaveLength(16 + CITY_HOMES.length);
+  expect(buildings).toHaveLength(19 + CITY_HOMES.length);
   for (const p of buildings) {
     const left = Math.min(...p.blocks.map(([x]) => x));
     const right = Math.max(...p.blocks.map(([x]) => x));
@@ -88,6 +93,30 @@ it("has a reachable front step for each purchasable home", () => {
 it("marks every home and room on the city map once", () => {
   const overview = JSON.parse(readFileSync("public/stackacres-td/map/overview.json", "utf8")).areas.city;
   expect(overview.homes.map((h: { id: string }) => h.id).sort()).toEqual([...CITY_HOMES].sort());
+  for (const id of CITY_HOMES) {
+    const door = city.zones.find(z => z.tag === "door:" + id)!;
+    expect(overview.homes).toContainEqual({ id, x: (door.x + door.w / 2) / tile, y: (door.y + door.h) / tile });
+  }
   const doors = overview.labels.map((l: { door?: string }) => l.door).filter(Boolean);
   expect(doors.sort()).toEqual(["inn", ...city.exits.map(e => e.to).filter(to => to !== "roadside")].sort());
+});
+
+it("aligns animated storefronts with reachable steps and garden water with solid basins", () => {
+  type Loop = { door?: string; replaces?: string; x: number; y: number; frames: string[] };
+  const { anims }: { anims: Loop[] } = JSON.parse(readFileSync("public/stackacres-td/areas/city/anims.json", "utf8"));
+  const shops = anims.filter(a => a.door === "mall" || a.door === "bakeshop" || a.door === "bakery");
+  expect(shops.map(a => a.door).sort()).toEqual(["bakery", "bakeshop", "mall", "mall"]);
+  for (const loop of shops) {
+    const shop = city.props.find(p => p.tag === loop.door)!;
+    expect(hitsCityFacade(shop, { x: loop.x, y: loop.y - 12 }, tile), loop.door).toBe(true);
+    expect(footClear(grid, { x: loop.x, y: loop.y + 12 }), loop.door).toBe(true);
+    expect(new Set(loop.frames).size).toBeGreaterThan(1);
+  }
+  const basins = city.props.filter(p => p.frame.startsWith("district-fountain-"));
+  expect(basins).toHaveLength(4);
+  for (const basin of basins) {
+    const water = anims.find(a => a.replaces === basin.frame && a.x === basin.x && a.y === basin.y);
+    expect(new Set(water?.frames).size).toBeGreaterThan(1);
+    expect(basin.blocks.length).toBeGreaterThan(0);
+  }
 });

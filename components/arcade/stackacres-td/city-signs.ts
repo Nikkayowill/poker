@@ -2,7 +2,7 @@ import { nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import type { Point } from "@/lib/stackacres-td/movement";
 
 const services: Record<string, string> = {
-  bakery: "Shop", chapel: "Shelter", policestation: "Safety", firestation: "Safety",
+  mall: "Shop", bakeshop: "Shop", bakery: "Shop", chapel: "Shelter", policestation: "Safety", firestation: "Safety",
 };
 
 interface Front extends Point { tag?: string; h: number }
@@ -29,9 +29,11 @@ export class CitySigns<T extends Front> {
     const action = document.createElement("strong");
     element.append(name, action);
     host.append(element);
+    // The large food icons sit immediately above their awnings.
+    const lift = tag === "icecream" || tag === "bakeshop" || tag === "bakery" ? 88 : 42;
     this.signs.push({
       front, tag, element, action, shown, door: Boolean(door) || tag === "inn",
-      at: { x: door ? door.x + door.w / 2 : front.x, y: front.y - 42 },
+      at: { x: door ? door.x + door.w / 2 : front.x, y: front.y - lift },
       x: 0, y: 0,
     });
   }

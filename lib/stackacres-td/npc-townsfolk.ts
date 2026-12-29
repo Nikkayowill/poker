@@ -34,8 +34,11 @@ const PLACES: Record<string, Spot[]> = {
   mill: [spot(1030, 866, "up"), spot(1044, 864, "right"), spot(1042, 864, "down", "idle", 12_000)],
   gym: [spot(1160, 362, "up", "idle", 10_000), spot(1240, 360, "left", "idle", 10_000)],
   firehall: [spot(1404, 362, "up", "idle", 10_000), spot(1500, 360, "up", "idle", 12_000), spot(1428, 360, "right", "idle", 10_000)],
-  southbank: [spot(972, 1256, "up", "idle", 14_000), spot(1020, 1236, "left", "idle", 10_000)],
-  playground: [spot(968, 1596, "up", "idle", 14_000), spot(928, 1580, "right", "idle", 12_000)],
+  southbank: [spot(1360, 1296, "up", "idle", 14_000), spot(1540, 1370, "left", "idle", 10_000)],
+  shops: [spot(900, 268, "up"), spot(948, 288, "left")],
+  sweets: [spot(856, 1356, "up"), spot(1048, 1352, "up")],
+  carts: [spot(350, 1360, "up"), spot(416, 1360, "up")],
+  playground: [spot(845, 1732, "up", "idle", 14_000), spot(876, 1672, "right", "idle", 12_000)],
   precinct: [spot(1256, 776, "up", "idle", 10_000)],
   shelter: [spot(72, 748, "up", "idle", 10_000), spot(132, 748, "left", "idle", 10_000), spot(40, 728, "right", "idle", 12_000)],
 };
@@ -43,8 +46,8 @@ const PLACES: Record<string, Spot[]> = {
 const HOMES: Spot[] = [
   spot(168, 312, "up", "idle", 60_000),
   spot(270, 304, "up", "idle", 60_000),
-  spot(837, 363, "up", "idle", 60_000),
-  spot(1000, 357, "up", "idle", 60_000),
+  spot(768, 1400, "up", "idle", 60_000),
+  spot(632, 1400, "up", "idle", 60_000),
   spot(69, 992, "up", "idle", 60_000),
   spot(92, 566, "up", "idle", 60_000),
   spot(682, 860, "up", "idle", 60_000),
@@ -52,9 +55,9 @@ const HOMES: Spot[] = [
   spot(938, 856, "up", "idle", 60_000),
   spot(449, 413, "up", "idle", 60_000),
   spot(683, 429, "up", "idle", 60_000),
-  spot(1520, 1320, "up", "idle", 60_000), // Rhea
+  spot(424, 1848, "up", "idle", 60_000), // Rhea
   spot(92, 732, "up", "idle", 60_000),
-  spot(256, 1704, "up", "idle", 60_000), // Vince
+  spot(112, 1416, "up", "idle", 60_000), // Vince
   spot(233, 563, "up", "idle", 60_000),
 ];
 
@@ -79,12 +82,12 @@ const PEOPLE: Record<string, Person> = {
   },
   bruno: {
     speed: 40,
-    day: [[5.5, "bakery"], [9.5, "grocery", ["road"]], [12, "table"], [14, "quay", ["bridge"]], [17, "inn", ["bench"]], [20, "home"]],
+    day: [[5.5, "bakery"], [9.5, "grocery", ["road"]], [12, "sweets"], [14, "carts", ["bridge"]], [17, "inn", ["bench"]], [20, "home"]],
     temperament: { react: [300, 560], attention: [3000, 5500], fidget: [3500, 7500], chatty: 0.5, tempo: 0.95 },
   },
   dev: {
     speed: 46,
-    day: [[7, "bridge"], [9, "stalls", ["cross"]], [11, "southbank", ["green"]], [13.5, "playground", ["cross"]], [16, "allotments", ["beds"]], [19, "inn", ["cross"]], [21.5, "home"]],
+    day: [[7, "bridge"], [9, "shops", ["cross"]], [11, "southbank", ["green"]], [13.5, "playground", ["cross"]], [16, "allotments", ["beds"]], [19, "inn", ["cross"]], [21.5, "home"]],
     temperament: { react: [180, 340], attention: [2500, 4800], fidget: [2000, 4800], chatty: 0.65, tempo: 1.1 },
   },
   elsie: {

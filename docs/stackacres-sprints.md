@@ -19,7 +19,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## City exteriors · `feat/city-uplift`
 
-- Entrance signs and the map distinguish usable doors, services, repairs and homes. The precinct moved to the quay. Southbank adds ten rental properties across the footbridge, bringing the total to 17.
+- Entrance signs and the map distinguish usable doors, services, repairs and homes. The precinct moved to the quay. The shopping centre on the arrival road opens Ray’s Shop. Hank and Priya moved to the flats above Food Street. Their ownership IDs stay the same.
+- Southbank has four Cedar Court condos, two flats and six garden homes. Ten are new, bringing the city total to 17. The east footbridge leads to Fountain Garden and the west path connects the old square to Cedar Court. The Bake Shop shares the original bakery service. The ice cream shop is marked closed.
+- The exterior uses LimeZu’s door, bus, clothesline, signal and fountain frames. The Southbank bus is scenery and stops at the bay during the day.
 - Apply `20261229022500_stackacres_southbank_homes.sql` before deploying the new housing list. The existing price, shelter requirement and hourly rent still apply. The migration has been checked on disposable PostgreSQL only.
 - For the city art export, run `city_districts.py` after `waterfront.mjs`, then `anims.py <packs> <repo> city` and `overview.py <repo> city` in `art/stackacres-td/limezu`. Use a fresh waterfront export for each rebuild. The city ground now ships at one pixel per world unit.
 

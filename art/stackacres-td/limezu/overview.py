@@ -20,7 +20,7 @@ NAMES = {
     "grocery": "Market", "bakery": "Bakery", "tailor": "Tailor", "inn": "Lantern Lounge", "markethall": "Market Hall",
     "chapel": "Chapel", "mill": "Mill", "generalstore": "General Store", "elevator": "Grain Elevator",
     "salebarn": "Sale Barn", "restaurant": "Restaurant", "postoffice": "Post Office", "gym": "Gym", "firestation": "Fire Station",
-    "policestation": "Police",
+    "policestation": "Police", "mall": "Shopping Centre", "bakeshop": "Bake Shop", "icecream": "Ice Cream",
 }
 os.makedirs(OUT, exist_ok=True)
 
@@ -68,8 +68,9 @@ def render(area):
         labels.extend([
             {"text": "Fishing pier", "x": 50, "y": 59},
             {"text": "Southbank", "x": 87, "y": 65},
-            {"text": "Fountain Garden", "x": 61, "y": 74},
-            {"text": "Playground", "x": 61, "y": 98},
+            {"text": "Fountain Garden", "x": 90, "y": 78},
+            {"text": "Cedar Court", "x": 16, "y": 76},
+            {"text": "Playground", "x": 53, "y": 106},
         ])
     for z in spec["zones"]:
         name = NAMES.get(z.get("tag", ""))
@@ -79,8 +80,8 @@ def render(area):
     gates = [{"to": e["to"], "x": round((e["x"] + e["w"] / 2) / T, 1), "y": round((e["y"] + e["h"] / 2) / T, 1)} for e in spec["exits"] if e["to"] in OUTDOOR]
     data = {"w": spec["width"], "h": spec["height"], "labels": labels, "gates": gates}
     if area == "city":
-        data["homes"] = [{"id": p["tag"][5:], "x": p["x"]/T, "y": p["y"]/T}
-                         for p in spec["props"] if p.get("tag","").startswith("home:")]
+        data["homes"] = [{"id": z["tag"][5:], "x": (z["x"]+z["w"]/2)/T, "y": (z["y"]+z["h"])/T}
+                         for z in spec["zones"] if z["tag"].startswith("door:")]
     return data
 
 

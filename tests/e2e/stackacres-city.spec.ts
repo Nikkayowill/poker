@@ -121,6 +121,36 @@ test.describe("mobile city rendering", () => {
 test.describe("city wayfinding", () => {
   test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
 
+  test("the two shopping centre doors serve one shop and Food Street marks closed fronts", async ({ context, page }) => {
+    await admitGuest(context);
+    await openSave(page, { hour: 11 });
+    await standAt(page, "city", { x: 896, y: 264 });
+    const sign = (tag: string) => page.locator(`[data-city-sign="${tag}"]`);
+    await expect(sign("mall")).toHaveText("Shopping CentreShop");
+    await tapMap(page, 896, 222);
+    const store = page.getByRole("dialog", { name: "Ray's Shop" });
+    await expect(store).toBeVisible();
+    await store.getByRole("button", { name: "Close" }).click();
+    await tapMap(page, 992, 222);
+    await expect(store).toBeVisible();
+    await store.getByRole("button", { name: "Close" }).click();
+    await standAt(page, "city", { x: 952, y: 1352 });
+    await expect(sign("icecream")).toHaveText("Ice CreamClosed");
+    await expect(sign("bakeshop")).toHaveText("Bake ShopShop");
+    await tapMap(page, 1048, 1312);
+    const board = page.getByRole("dialog", { name: "The bakery is for sale" });
+    await expect(board).toBeVisible();
+    await board.getByRole("button", { name: "Work a shift" }).click();
+    await arrived(page, "restaurant");
+    const pin = await page.evaluate(() => {
+      const scene = (window as unknown as Handle).__stackacres.scene as TopdownHandle["scene"] & {
+        mapPin: () => { area: string; x: number; y: number };
+      };
+      return scene.mapPin();
+    });
+    expect(pin).toEqual({ area: "city", x: 1048 / 16, y: 1352 / 16 });
+  });
+
   test("the sign opens the market and Southbank homes show their purchase status", async ({ context, page }) => {
     await admitGuest(context);
     await openSave(page, { hour: 11 });
@@ -137,7 +167,7 @@ test.describe("city wayfinding", () => {
     await tapSign("grocery");
     await arrived(page, "grocery");
     await expect(sign("grocery")).toHaveCount(0);
-    await standAt(page, "city", { x: 216, y: 1320 });
+    await standAt(page, "city", { x: 112, y: 1224 });
     await expect(sign("home:iris")).toHaveText("Iris's HouseLocked");
     await tapSign("home:iris");
     await expect(page.getByRole("dialog", { name: "Iris's House" })).toBeVisible();

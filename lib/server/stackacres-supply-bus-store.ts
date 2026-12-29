@@ -59,9 +59,10 @@ export async function drawBus(profileId: string, cycle: number, bus: StoredBus):
   const supabase = adminClient();
   if (!supabase) {
     const existing = memory.get(key(profileId, cycle));
-    if (existing) return existing;
+    // Copies out, as the other stores do: a caller that changes its answer must not change what is stored.
+    if (existing) return structuredClone(existing);
     const fresh: BusRow = { cycle, bus, version: 1 };
-    memory.set(key(profileId, cycle), fresh);
+    memory.set(key(profileId, cycle), structuredClone(fresh));
     return fresh;
   }
   const { error } = await supabase

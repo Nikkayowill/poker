@@ -35,6 +35,7 @@ import {
 import { ROLE_LABELS, SERVICE, guestsFor, hoursFor, paceOf, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { BakeryBook } from "./bakery-book";
+import { ChefBookPanel } from "./restaurant-review";
 import { BakerySales, BakeryStock } from "./bakery-till";
 import bakeryStyles from "./bakery-game.module.css";
 import { RestaurantPicture, StaffPortrait } from "./grocery-art";
@@ -244,6 +245,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
           {Math.round(SERVICE.qualityBonus * 100)}%.
         </p>
       </section>
+      {!bakery && <ChefBookPanel book={state.shift.chef} />}
       <BusinessSummary businesses={businesses} />
       <p className="sa-grocery-foot">Collected so far: {count(state.collected)} Gold</p>
     </div>

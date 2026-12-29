@@ -166,6 +166,14 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - [x] Require manager check-in before taking a prep, cook or plate station, serving an order, or receiving automatic shift attendance.
 - [ ] Manually play the manager conversation and cooking loop on desktop and phone; tune dialogue after the first video pass.
 
+## Restaurant service · feat/restaurant-service
+
+- Kayo requested deeper restaurant play on 29 December. [Delixia’s order service](https://github.com/TriForMine/Delixia/blob/053256f/src/server/services/OrderService.ts) provided a reference for timed tickets and seat reservations. The dining room uses StackAcres’ own crowd routing.
+- Guests enter single file. Staff and customers route around one another, idle staff yield and cooks choose nearby free stations. Owners can tap a dish to prioritize it at the next matching station.
+- Paid shifts rotate two six-dish menus. Chain the three stations, bank the plate or time the finishing touch, then deliver to the marked seat. Start the next ticket while the last guest eats.
+- The chef’s book awards stars for delivery within 60 seconds, 65% average quality and 85% at the guest’s preferred station. Two consecutive deliveries with two or more stars reveal one plating clue. Mastering a dish reveals two. Personal records stay with the kitchen after collection and purchase.
+- The server records reviews with the delivery in the existing shift data. Gold limits and the daily ticket cap stay the same.
+
 ## Not in a pull request
 
 - `feat/farm-journal`: uncommitted. Milestones shipped in #940 instead, so this looks replaced.

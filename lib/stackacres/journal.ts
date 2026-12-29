@@ -1,39 +1,7 @@
-/**
- * The Journal: the one place that answers "what now, and why does it matter".
- *
- * StackAcres had five surfaces that each claimed to say what to do next --
- * the chapter chip (./chapters.ts), a locked shop row (./shop-locks.ts), a
- * locked seed (./seed-unlocks.ts), a traveler's bubble (./story/) and the
- * Town Board (./contracts.ts) -- and no way to tell which of them mattered.
- * Worse, only the first of those was ever on screen without walking
- * somewhere, and it names buildings alone, so the whole expansion half of
- * the progression model (Standing, the five milestone flags, who arrives
- * when) was computed on the server, shipped in `StackAcresView.story.level`,
- * and rendered nowhere at all.
- *
- * Three blocks, which is the whole design:
- *
- *   now     one reactive line. Ray notices what the farm is doing rather
- *           than issuing an errand -- the difference Kayo asked for on
- *           2026-09-21. Everything that finished while the player was away
- *           (jars, a vat batch, hungry animals, a fillable order) sorts
- *           above everything that is merely a good idea, so the top line
- *           doubles as the return-loop signal the farm never had.
- *   farm    the production track: the chapters, what each building costs,
- *           where it goes up and what it opens.
- *   reach   the expansion track: Standing, the five flags, and who the next
- *           one brings.
- *
- * PURE, AND DERIVED FROM THE SNAPSHOT THE SERVER ALREADY SENDS. Nothing here
- * is stored, nothing here is authoritative, and nothing here moves Gold. It
- * reads exactly the atoms the optimistic layer already patches
- * (./optimistic-actions.ts), so a journal line reflects a tap at the same
- * instant the world does and there is no second source of truth to drift.
- */
-
+/** Farm suggestions and optional projects derived from the current farm snapshot. */
 import type { CommunitySupply } from "./institutions";
 import type { RevivalStages } from "./revival";
-import { CHAPTERS, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
+import { MILESTONES, milestoneGoalCue, isMilestoneDone, type MilestoneGoal, type GoalCue } from "./milestones";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine, type BuildPlace } from "./build-cost";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, type SeedStock } from "./catalogue";
@@ -98,7 +66,7 @@ export type JournalCueKind =
   | "sow"
   /** Nothing planted and no seed left: Cora sells it at the city market. */
   | "seeds"
-  /** The buildings are up and the chapter's food has not been made yet. */
+  /** The buildings are up and the milestone's food has not been made yet. */
   | "make"
   /** The next building is affordable. */
   | "build"
@@ -164,12 +132,10 @@ export interface JournalStep extends BuildCost {
   readonly opens: string | null;
 }
 
-export interface JournalChapter {
-  readonly number: number;
+export interface JournalProject {
   readonly title: string;
   readonly blurb: string;
   readonly done: boolean;
-  readonly current: boolean;
   readonly steps: readonly JournalStep[];
   /** What to do next once the buildings are up but the food isn't made. Null otherwise. */
   readonly goal: GoalCue | null;
@@ -220,16 +186,15 @@ export interface JournalWaiting {
 
 export interface JournalView {
   readonly now: JournalCue;
+  readonly ownership: readonly { title: string; done: boolean }[];
+  readonly today: readonly JournalCue[];
+  readonly order: string | null;
   /** Capacities that fill while the player is away. Empty on a farm with
    *  nothing to come back to. */
   readonly waiting: readonly JournalWaiting[];
   readonly newFarm: boolean;
   /** The production track. */
-  readonly chapters: readonly JournalChapter[];
-  /** The chapter the chip names, or null once all six are done. */
-  readonly currentChapter: JournalChapter | null;
-  /** 0..1 on the next building, for the chip's bar. 1 when there is none. */
-  readonly readiness: number;
+  readonly projects: readonly JournalProject[];
   /** Standing, as the travelers count it: 1 on a fresh farm, 6 at the top. */
   readonly standing: number;
   readonly standingMax: number;
@@ -323,6 +288,7 @@ export interface JournalBus {
 }
 
 export interface JournalInput {
+  readonly ownsHome?: boolean;
   readonly gold: number;
   /** Units delivered to the shelter and the grocery, off the last snapshot. Left out before one lands. */
   readonly community?: CommunitySupply;
@@ -333,8 +299,8 @@ export interface JournalInput {
   readonly market?: { readonly owned: boolean; readonly loanOwed: number; readonly day: number; readonly hour: number };
   readonly inventory: StackAcresInventory;
   readonly built: ReadonlySet<MachineKind>;
-  /** The chapter foods made at least once, off the last snapshot. */
-  readonly made: ReadonlySet<ChapterGoal>;
+  /** The milestone foods made at least once, off the last snapshot. */
+  readonly made: ReadonlySet<MilestoneGoal>;
   readonly units: readonly StackAcresUnitSnapshot[];
   readonly contract: StackAcresContractRow | null;
   readonly vat: VatContainer | null;
@@ -376,40 +342,25 @@ export interface JournalInput {
 /* The production track                                                */
 /* ------------------------------------------------------------------ */
 
-function journalChapters(input: JournalInput): JournalChapter[] {
-  let currentFound = false;
-  return CHAPTERS.map((chapter) => {
-    const steps = chapter.steps.map((kind) => ({
+function journalProjects(input: JournalInput): JournalProject[] {
+  return MILESTONES.map((milestone) => {
+    const steps = milestone.steps.map((kind) => ({
       ...buildCost(kind, input.gold, input.inventory),
       built: input.built.has(kind),
       opens: seedsOpenedLine(kind),
     }));
-    const done = isChapterDone(chapter, input.built, input.made);
-    const goal = !done && chapter.makes && steps.every((step) => step.built) ? chapterGoalCue(chapter.makes, input.inventory, input.machines) : null;
-    const current = !done && !currentFound;
-    if (current) currentFound = true;
-    return { number: chapter.number, title: chapter.title, blurb: chapter.blurb, done, current, steps, goal };
+    const done = isMilestoneDone(milestone, input.built, input.made);
+    const goal = !done && milestone.makes && steps.every((step) => step.built) ? milestoneGoalCue(milestone.makes, input.inventory, input.machines) : null;
+    return { title: milestone.title, blurb: milestone.blurb, done, steps, goal };
   });
 }
 
-/** The first building still to build in the current chapter, or null. */
-function nextBuilding(chapters: readonly JournalChapter[]): JournalStep | null {
-  const current = chapters.find((chapter) => chapter.current);
-  return current?.steps.find((step) => !step.built) ?? null;
-}
-
-/**
- * How close the next building is, as the worst of its lines. A building with
- * Gold and Wood is only as ready as whichever is furthest behind, which is
- * what the chip's bar has to show or it reads as nearly-done on a farm with
- * the Gold and none of the Wood.
- */
-function buildReadiness(step: JournalStep | null): number {
-  if (!step) return 1;
-  return step.lines.reduce(
-    (worst, line) => Math.min(worst, line.need === 0 ? 1 : Math.min(1, line.have / line.need)),
-    1,
-  );
+/** Suggest a project the player can start with their current supplies. */
+function nextBuilding(projects: readonly JournalProject[]): JournalStep | null {
+  const options = projects.filter(project => !project.done)
+    .map(project => project.steps.find(step => !step.built))
+    .filter((step): step is JournalStep => Boolean(step));
+  return options.find(step => step.affordable) ?? options[0] ?? null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -632,7 +583,7 @@ function listOf(parts: readonly string[]): string {
 }
 
 /** Every cue the farm could truthfully show right now, unsorted. */
-function candidateCues(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue[] {
+function candidateCues(input: JournalInput, milestones: readonly JournalProject[]): JournalCue[] {
   const cues: JournalCue[] = [];
 
   const hungry = input.units.filter((unit) => unit.state === "hungry" && isLivestock(unit.stock));
@@ -716,10 +667,10 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
     );
   }
 
-  const goal = chapters.find((chapter) => chapter.current)?.goal;
+  const goal = milestones.find((milestone) => milestone.goal)?.goal;
   if (goal) cues.push(cue("make", goal.line, goal.at ? buildCost(goal.at, input.gold, input.inventory).place : null));
 
-  const step = nextBuilding(chapters);
+  const step = nextBuilding(milestones);
   if (step) {
     if (step.affordable) {
       cues.push(cue("build", `You can put up the ${step.name} now.`, step.place));
@@ -749,8 +700,8 @@ function candidateCues(input: JournalInput, chapters: readonly JournalChapter[])
 }
 
 /** The highest-priority cue the farm can truthfully show. */
-export function journalCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue {
-  const cues = candidateCues(input, chapters);
+export function journalCue(input: JournalInput, milestones: readonly JournalProject[]): JournalCue {
+  const cues = candidateCues(input, milestones);
   for (const kind of CUE_ORDER) {
     const cue = cues.find((candidate) => candidate.kind === kind);
     if (cue) return cue;
@@ -767,16 +718,23 @@ export function journalCue(input: JournalInput, chapters: readonly JournalChapte
 /* ------------------------------------------------------------------ */
 
 export function journalView(input: JournalInput): JournalView {
-  const chapters = journalChapters(input);
-  const step = nextBuilding(chapters);
+  const milestones = journalProjects(input);
+  const candidates = candidateCues(input, milestones);
+  const today = CUE_ORDER.flatMap(kind => candidates.filter(item => item.kind === kind && kind !== "idle")).slice(0, 3);
+  const order = input.contract;
   const milestone = stackacresMilestone(input.progress);
   return {
-    now: journalCue(input, chapters),
+    now: today[0] ?? journalCue(input, milestones),
+    today,
+    ownership: [
+      { title: "Keep livestock", done: input.units.some(unit => isLivestock(unit.stock)) },
+      { title: "Own the Grocery", done: input.market?.owned === true },
+      { title: "Own a city home", done: input.ownsHome === true },
+    ],
+    order: order ? `Deliver ${machineItemLabel(order.item, order.quantity)} at the Town Board. You have ${inventoryQuantity(input.inventory, order.item)}.` : null,
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
-    chapters,
-    currentChapter: chapters.find((chapter) => chapter.current) ?? null,
-    readiness: buildReadiness(step),
+    projects: milestones,
     standing: storyLevel(input.progress),
     standingMax: STORY_MAX_LEVEL,
     reach: journalReach(input),
@@ -792,12 +750,6 @@ export function journalView(input: JournalInput): JournalView {
         ? input.revival
         : null,
   };
-}
-
-/** What the chip shows above its bar. Null once every chapter is done. */
-export function journalChapterLabel(view: JournalView): string | null {
-  const chapter = view.currentChapter;
-  return chapter ? `Chapter ${chapter.number} · ${chapter.title}` : null;
 }
 
 export type { BuildPlace };

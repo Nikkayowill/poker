@@ -3,11 +3,10 @@ import { stackacresStockPrice } from "./market";
 import {
   journalCue,
   journalView,
-  journalChapterLabel,
   type JournalCueKind,
   type JournalInput,
 } from "./journal";
-import { CHAPTERS } from "./chapters";
+import { MILESTONES } from "./milestones";
 import { emptyInventory, type StackAcresInventory } from "./inventory";
 import type { MachineKind } from "./machines";
 import { STACKACRES_QUEST_FLAGS } from "./shop-locks";
@@ -217,7 +216,7 @@ describe("the one line", () => {
     } as unknown as StackAcresStoryView;
     expect(cueFor({ story })).toBe("caller");
     expect(cueFor({ story, gold: 200, inventory: holding("wood", 15) })).toBe("caller");
-    expect(cueFor({ story, built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) })).toBe("caller");
+    expect(cueFor({ story, built: new Set(MILESTONES.flatMap((milestone) => milestone.steps)), made: new Set(["bread", "stew"] as const) })).toBe("caller");
     // Once Ray has been met and has a quest still running, the building leads again.
     const met = {
       ...story,
@@ -231,12 +230,11 @@ describe("the one line", () => {
 
   it("asks for bread to be made once the mill and oven are up", () => {
     const view = journalView(farm({ built: new Set<MachineKind>(["mill", "oven"]), inventory: holding("flour", 1) }));
-    expect(view.currentChapter?.number).toBe(1);
     expect(view.now).toMatchObject({ kind: "make", line: "Bake bread at the Oven." });
   });
 
   it("falls back to the next milestone when the buildings are all up", () => {
-    const cue = journalView(farm({ built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) })).now;
+    const cue = journalView(farm({ built: new Set(MILESTONES.flatMap((milestone) => milestone.steps)), made: new Set(["bread", "stew"] as const) })).now;
     expect(cue.kind).toBe("reach");
     expect(cue.line).toContain("Break ground in the Crop Fields");
   });
@@ -244,7 +242,7 @@ describe("the one line", () => {
   it("has nothing to say on a finished farm", () => {
     expect(
       cueFor({
-        built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const),
+        built: new Set(MILESTONES.flatMap((milestone) => milestone.steps)), made: new Set(["bread", "stew"] as const),
         progress: {
           sectors: ["wallow", "oxfields"],
           influence: 10,
@@ -265,13 +263,13 @@ describe("the one line", () => {
       { units: [unit("ready")] },
       { units: [unit("dry")] },
       { gold: 200, inventory: holding("wood", 15) },
-      { built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) },
+      { built: new Set(MILESTONES.flatMap((milestone) => milestone.steps)), made: new Set(["bread", "stew"] as const) },
     ];
     for (const patch of farms) expect(journalView(farm(patch)).now.line).not.toMatch(/[—–]/);
   });
 
   it("always answers with a rung on the ladder", () => {
-    expect(() => journalCue(FRESH, journalView(FRESH).chapters)).not.toThrow();
+    expect(() => journalCue(FRESH, journalView(FRESH).projects)).not.toThrow();
   });
 
   // The chip is one nowrap line, so it takes the first sentence and the sheet
@@ -356,34 +354,19 @@ describe("what filled up while you were away", () => {
 });
 
 describe("the production track", () => {
-  it("shows every chapter, with exactly one current until they are all done", () => {
-    const view = journalView(FRESH);
-    expect(view.chapters).toHaveLength(CHAPTERS.length);
-    expect(view.chapters.filter((chapter) => chapter.current)).toHaveLength(1);
-    expect(view.currentChapter?.number).toBe(1);
-    expect(journalChapterLabel(view)).toBe("Chapter 1 · Bread");
-  });
-
-  it("has no current chapter, and a full bar, once every building is up", () => {
-    const view = journalView(farm({ built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) }));
-    expect(view.currentChapter).toBeNull();
-    expect(journalChapterLabel(view)).toBeNull();
-    expect(view.readiness).toBe(1);
+  it("can finish stew while bread is still open", () => {
+    const view = journalView(farm({ made: new Set(["stew"]) }));
+    expect(view.projects.map(project => project.done)).toEqual([false, true, false, false]);
   });
 
   it("carries where each building goes up and what it opens", () => {
-    const mill = journalView(FRESH).chapters[0].steps[0];
+    const mill = journalView(FRESH).projects[0].steps[0];
     expect(mill.place).toBe("Workshop");
     expect(mill.opens).toContain("Corn");
-    const oven = journalView(FRESH).chapters[0].steps[1];
+    const oven = journalView(FRESH).projects[0].steps[1];
     expect(oven.place).toBe("House");
   });
 
-  // A farm with the Gold and none of the Wood is not nearly done.
-  it("measures readiness by the line furthest behind, not by Gold alone", () => {
-    expect(journalView(farm({ gold: 200 })).readiness).toBe(0);
-    expect(journalView(farm({ gold: 100, inventory: holding("wood", 15) })).readiness).toBeCloseTo(0.5);
-  });
 });
 
 describe("the expansion track", () => {

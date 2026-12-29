@@ -1,6 +1,6 @@
 "use client";
 
-import type { ChapterGoal } from "@/lib/stackacres/chapters";
+import type { MilestoneGoal } from "@/lib/stackacres/milestones";
 import {
   AXE_LEVEL_DEFS,
   AXE_SWING_ENERGY,
@@ -88,13 +88,13 @@ export type WorkshopActionResult =
         readonly machinesStarted: number;
         readonly machinesCollected: number;
         readonly siloServings: number;
-        readonly goal?: ChapterGoal;
+        readonly goal?: MilestoneGoal;
       };
       readonly processed?: {
         readonly recipe: RecipeId;
         readonly produced: { readonly item: MachineProcessedItem; readonly quantity: number } | null;
         readonly readyAt: string | null;
-        readonly goal?: ChapterGoal;
+        readonly goal?: MilestoneGoal;
       };
       readonly sold?: { readonly item: MachineItemId; readonly quantity: number; readonly gold: number; readonly net: number };
     }

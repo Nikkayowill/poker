@@ -258,8 +258,7 @@ import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import { TownBuyerSheet } from "./town-buyer-sheet";
 import { SupplyBusSheet } from "./supply-bus-sheet";
 import { busHasLeft, busPhaseAt, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
-import { chapterFinishedBy, chapterGoalCue, chapterMadeBy, chapterViews, currentChapter, type Chapter, type ChapterGoal } from "@/lib/stackacres/chapters";
-import { StackAcresChapterCard } from "./stackacres-chapters";
+import type { MilestoneGoal } from "@/lib/stackacres/milestones";
 import { StackAcresJournalChip, StackAcresJournalSheet } from "./stackacres-journal";
 import {
   isClearableSector,
@@ -468,7 +467,7 @@ interface StackAcresResponse {
   /** Water in the can. Absent from a response older than the can. */
   water?: number;
   /** The energy anchor (lib/stackacres/energy.ts). Absent from a response
-   *  older than Chapter 1. */
+   *  older than Milestone 1. */
   energy?: StackAcresEnergyAnchor;
   rainyDays?: number[];
   /** The farm clock (lib/stackacres/clock.ts): this farm's offset and the
@@ -578,13 +577,13 @@ interface StackAcresResponse {
     machinesStarted: number;
     machinesCollected: number;
     siloServings: number;
-    goal?: ChapterGoal;
+    goal?: MilestoneGoal;
   };
   processed?: {
     recipe: RecipeId;
     produced: { item: MachineProcessedItem; quantity: number } | null;
     readyAt: string | null;
-    goal?: ChapterGoal;
+    goal?: MilestoneGoal;
   };
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
   vatCollected?: { quantity: number; tier: 1 | 2 | 3; stars: 1 | 2 | 3; multiplier: number; gold: number };
@@ -658,7 +657,7 @@ interface StackAcresResponse {
   /** The guard dogs standing on the Homestead, by map square. */
   guardDogs?: GuardDog[];
   ownsCat?: boolean;
-  made?: ChapterGoal[];
+  made?: MilestoneGoal[];
   /** Set (to an item id or null) by a `tap-secret-zone` response only --
    *  absent from every other action's answer. */
   discovery?: SecretItemId | null;
@@ -1255,8 +1254,6 @@ function StackAcresFarmScreen({
   );
   const [showMap, setShowMap] = useState(false);
   const [showGoals, setShowGoals] = useState(false);
-  /** The chapter Ray is congratulating the player on, or null. */
-  const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   /** Where the farmer stood when the map was opened, for its "you are here". */
   const [showStore, setShowStore] = useState(false);
   const [showSeedSeller, setShowSeedSeller] = useState(false);
@@ -1358,7 +1355,7 @@ function StackAcresFarmScreen({
   const ownedAcres = useMemo(() => new Set(acres.owned), [acres]);
   const [guardDogs, setGuardDogs] = useState<GuardDog[]>([]);
   const [ownsCat, setOwnsCat] = useState(false);
-  const [madeGoals, setMadeGoals] = useState<ChapterGoal[]>([]);
+  const [madeGoals, setMadeGoals] = useState<MilestoneGoal[]>([]);
   /** Which map squares hold a piece, for the belt's "is there a fence here". */
   const fencedSquares = useMemo(() => new Set(fences.map((piece) => fenceKey(piece.tx, piece.ty))), [fences]);
   /** Same sidecar for the Workshop and the vat: what the last processing
@@ -3222,16 +3219,7 @@ function StackAcresFarmScreen({
     () => new Set(processing.machines.map((machine) => machine.kind)),
     [processing.machines],
   );
-  const builtKindsRef = useRef(builtKinds);
-  useEffect(() => {
-    builtKindsRef.current = builtKinds;
-  });
   const made = useMemo(() => new Set(madeGoals), [madeGoals]);
-  const chapters = useMemo(
-    () => chapterViews(builtKinds, { gold, inventory: processing.inventory }, made),
-    [builtKinds, gold, processing.inventory, made],
-  );
-  const chapterNow = currentChapter(chapters);
   /** Cora's stall: the seeds this farm can buy now, and the rest grouped by what unlocks them. */
   const { openSeeds, lockedSeedGroups } = useMemo(() => {
     const active = STACKACRES_CROPS.filter(isActiveStock);
@@ -4026,11 +4014,9 @@ function StackAcresFarmScreen({
       const result = await act(body);
       if (!result.ok) return { ok: false, message: result.message };
       const delta = takeProcessingDelta();
-      // The server names a chapter food only the first time it's made.
+      // The server names a milestone food only the first time it's made.
       const goal = delta?.work?.goal ?? delta?.processed?.goal;
-      const finished = goal ? chapterMadeBy(goal) : null;
-      if (finished) {
-        setChapterCard(finished);
+      if (goal) {
         townFavorSound();
         world.current?.emote("farmer", "sparkle");
       }
@@ -4042,9 +4028,7 @@ function StackAcresFarmScreen({
     async (kind: MachineKind) => {
       const result = await workshopAct({ action: "place-machine", kind });
       // Only once the server has said yes, so a refused build never celebrates.
-      const finished = result.ok ? chapterFinishedBy(kind, new Set([...builtKindsRef.current, kind])) : null;
-      if (finished) {
-        setChapterCard(finished);
+      if (result.ok && (kind === "counter" || kind === "feed_silo")) {
         townFavorSound();
         world.current?.emote("farmer", "sparkle");
       }
@@ -4675,6 +4659,7 @@ function StackAcresFarmScreen({
       newFarm: newFarmVisit,
       skills,
       bus: supplyBus ? { view: supplyBus, phase: busPhaseAt(clockDay, clockHour), hour: clockHour } : null,
+      ownsHome: cityHomes.length > 0,
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
       community,
       revival,
@@ -4703,6 +4688,7 @@ function StackAcresFarmScreen({
       skills,
       supplyBus,
       grocery,
+      cityHomes,
       clockDay,
       clockHour,
       newFarmVisit,
@@ -4971,11 +4957,6 @@ function StackAcresFarmScreen({
   const showFeedPill = feed > 0 || hasAnimals;
   const secondaryHud = (
     <>
-      {/* The Journal's own entry point -- moved off the persistent left-hand
-          nav row (it used to be a chip with its own line of text and a
-          progress bar, always on screen) and folded into this same
-          standing-badge row as the pills below it. */}
-      <StackAcresJournalChip view={journal} onOpen={() => { journalSound(); setShowGoals(true); }} />
       {showFeedPill && (
         <span className="sa-feed" title="Feed servings" data-label="Feed">
           <StackAcresPixelIcon name="sack" />
@@ -5114,6 +5095,7 @@ function StackAcresFarmScreen({
             referenced from whichever branch is live, never both at once, so
             nothing here mounts twice. */}
         <div className="sa-hud">
+          <StackAcresJournalChip view={journal} onOpen={() => { journalSound(); setShowGoals(true); }} />
           {!compactNav && secondaryHud}
           {/* The farm clock, in the row with Energy and Gold rather than hanging under it. */}
           <p className="sa-clock" title="Time on the farm. A day lasts 15 minutes. Sleep in your bed from 6 PM to fill your energy.">
@@ -6116,10 +6098,6 @@ function StackAcresFarmScreen({
           }}
           onClose={() => { panelSound(); setShowGoals(false); }}
         />
-      )}
-
-      {chapterCard && (
-        <StackAcresChapterCard chapter={chapterCard} built={builtKinds} next={chapterNow} nextGoalLine={chapterNow?.chapter.makes ? chapterGoalCue(chapterNow.chapter.makes, processing.inventory, processing.machines).line : null} onClose={() => setChapterCard(null)} />
       )}
 
       {showMap && (

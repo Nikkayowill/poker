@@ -71,7 +71,7 @@ export function StackAcresHudOverflow({ children, onReturnHome }: { children: Re
         aria-haspopup="true"
         aria-expanded={open}
         aria-label="More"
-        title="More — Objectives and farm tools"
+        title="More farm tools"
         onClick={() => setOpen((value) => !value)}
       >
         <StackAcresPixelIcon name="more" />

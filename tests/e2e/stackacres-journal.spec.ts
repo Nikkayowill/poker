@@ -49,37 +49,30 @@ async function openStackAcres(context: BrowserContext, page: Page) {
   await page.waitForTimeout(1500);
 }
 
-/** At this viewport height the HUD is in its tight-landscape tier, so the
- *  Journal chip lives behind the "More" drawer instead of sitting inline. */
-async function openMore(page: Page) {
-  await page.getByRole("button", { name: "More" }).click();
-}
-
-test("the chip's title and the sheet's line are the same line", async ({ context, page }) => {
+test("the journal opens on Today and keeps all five destinations available", async ({ context, page }) => {
   await openStackAcres(context, page);
-  await openMore(page);
-
-  // The chip is a compact badge now (icon + "1/4"); the line it used to show
-  // in its own text lives in the title and in the sheet, not duplicated on
-  // screen. The title is "<chapter>: <now line>".
-  const chip = page.getByTitle(/^Chapter 1/);
-  await expect(chip).toHaveAccessibleName(/Objectives.*Feed Grinder.*Wood/);
-  const title = (await chip.getAttribute("title")) ?? "";
-  const line = title.split(": ").slice(1).join(": ");
-  expect(line).toContain("Feed Grinder");
-  expect(line).toContain("Wood");
-
-  await chip.click();
-  const sheet = page.getByRole("dialog", { name: "Objectives" });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.locator(".sa-journal-now-line")).toContainText(line);
+  await page.getByRole("button", { name: /^Farm Journal/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Farm Journal" });
+  await expect(sheet.locator(".sa-journal-now-line")).toBeVisible();
+  for (const [width, height] of [[667, 375], [932, 430], [1280, 720]]) {
+    await page.setViewportSize({ width, height });
+    for (const name of ["Today", "Milestones", "Opportunities", "Town Board", "Skills"]) {
+      const tab = sheet.getByRole("tab", { name });
+      await expect(tab).toBeInViewport({ ratio: 1 });
+      await tab.click();
+      if (process.env.FJ_CAPTURE && name === "Today") await page.screenshot({ path: `/tmp/fj-${width}.png` });
+      await expect(sheet.getByRole("tabpanel", { name })).toBeVisible();
+      await expect(sheet.getByRole("button", { name: "Close", exact: true })).toBeInViewport();
+    }
+    await page.keyboard.press("Home");
+    await expect(sheet.getByRole("tab", { name: "Today" })).toHaveAttribute("aria-selected", "true");
+  }
 });
 
 test("the sheet says what filled up while the player was away", async ({ context, page }) => {
   await openStackAcres(context, page);
-  await openMore(page);
-  await page.getByTitle(/^Chapter 1/).click();
-  const sheet = page.getByRole("dialog", { name: "Objectives" });
+  await page.getByRole("button", { name: /^Farm Journal/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Farm Journal" });
   await expect(sheet).toBeVisible();
 
   // A farm with nothing built still has things regrowing, which is the whole
@@ -93,26 +86,20 @@ test("the sheet says what filled up while the player was away", async ({ context
 
 test("the sheet shows both tracks: the buildings and the reach", async ({ context, page }) => {
   await openStackAcres(context, page);
-  await openMore(page);
-  await page.getByTitle(/^Chapter 1/).click();
-  const sheet = page.getByRole("dialog", { name: "Objectives" });
+  await page.getByRole("button", { name: /^Farm Journal/ }).click();
+  const sheet = page.getByRole("dialog", { name: "Farm Journal" });
   await expect(sheet).toBeVisible();
 
-  // The production track: every chapter, and the Mill's real cost, where
-  // it goes up, where the Wood comes from and what it opens.
-  await sheet.getByRole("tab", { name: "My farm" }).click();
-  for (const title of ["Bread", "Stew", "Fresh Greens", "Feed the Herd"]) {
-    await expect(sheet.getByRole("heading", { name: title })).toBeVisible();
-  }
-  // Chapter 1's first step. Locate it by position, not by the word "Mill".
-  const mill = sheet.locator(".sa-goals-list > li").first().locator("ul > li").first();
+  await sheet.getByRole("tab", { name: "Opportunities" }).click();
+  await sheet.getByText("Bake bread", { exact: true }).click();
+  const mill = sheet.locator("details[open] ul > li").first();
   await expect(mill).toContainText("in the Workshop");
   await expect(mill).toContainText("0 / 15 Wood");
   await expect(mill).toContainText("Chop the trees by the workshop and the house");
   await expect(mill).toContainText("Opens Corn and Green Bean seeds");
 
   // The expansion track, which had no surface at all before this sheet.
-  await sheet.getByRole("tab", { name: "Town" }).click();
+  await sheet.getByRole("tab", { name: "Milestones" }).click();
   await expect(sheet).toContainText("Standing 1 of 6");
   for (const flag of [
     "Break ground in the Crop Fields",
@@ -121,15 +108,15 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
     "Raise the Greenhouse",
     "Buy a Cattle Pen",
   ]) {
-    await expect(sheet.locator(".sa-journal-reach")).toContainText(flag);
+    await expect(sheet.locator("#sa-journal-reach + ul")).toContainText(flag);
   }
   // No remaining traveler is pinned to a flag any more (all three are
   // milestone-gated) -- Knight Arthur left with the six removed districts
   // (lib/stackacres/story/travelers.ts's own header), so no reach step
   // shows a "Brings" line now.
-  await expect(sheet.locator(".sa-journal-reach")).not.toContainText("Brings");
+  await expect(sheet.locator("#sa-journal-reach + ul")).not.toContainText("Brings");
   // The first acre prices the Crop Fields, and a sheep prices the Fold.
-  await expect(sheet.locator(".sa-journal-reach")).toContainText("300 Gold + 15 Wood + 5 Stone");
-  await expect(sheet.locator(".sa-journal-reach")).toContainText("8,500 Gold");
-  await expect(sheet.locator(".sa-journal-reach")).not.toContainText("Not open yet");
+  await expect(sheet.locator("#sa-journal-reach + ul")).toContainText("300 Gold + 15 Wood + 5 Stone");
+  await expect(sheet.locator("#sa-journal-reach + ul")).toContainText("8,500 Gold");
+  await expect(sheet.locator("#sa-journal-reach + ul")).not.toContainText("Not open yet");
 });

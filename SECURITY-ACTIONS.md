@@ -140,9 +140,6 @@ Two-step sign-in and leaked-password checks in Supabase are left out: they are n
 
 ### Decisions for the owner
 
-- [ ] **Solo wagers have no ceiling, and a script can win them.** Sequence Recall shows the answer on screen, so a
-  test script turned 10,000 Gold into 70,858,800 in 8 runs. Lights Out, Quick Math, Sudoku, Nonogram and Minesweeper
-  look scriptable too. Capping the wager, or a player's solo winnings per day, would stop it. Harder puzzles would not.
 - [ ] **Cribbage: two friends can deny a third player a win.** When any player quits, the table ends and stakes go back,
   so one of them can quit just before the third wins. The game could instead play on with the quitter's seat automated.
 - [ ] **Liar's Dice: free re-rolls.** The challenger sees their dice, and never moving refunds both stakes. Making them
@@ -153,5 +150,5 @@ Two-step sign-in and leaked-password checks in Supabase are left out: they are n
 ### Known and accepted for now
 
 - A banned player can still collect a timed solo run that was already open.
-- A fishing script can pick the best of a few bites. Energy and the daily farm limit cap the gain.
-- StackDead: someone with a room code can answer a guest before the host does. No Gold is involved.
+- Solo wagers have no ceiling, and a script can win them: 10,000 Gold became 70,858,800 in 8 runs of Sequence Recall.
+  Kayo chose on 2026-12-29 to leave it. Gold can't be cashed out, and nobody else loses any.

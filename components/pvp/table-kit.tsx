@@ -8,6 +8,7 @@ import { selectSound } from "@/lib/audio/ui-sounds";
 import { STAKES_TIERS, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { MIN_DUEL_STAKE } from "@/lib/pvp/match-contract";
+import { listenForSignals } from "@/lib/realtime/listen-for-signals";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 import { createRequestSequence, type RequestSequence, type Versioned } from "@/lib/ui/request-sequence";
 
@@ -126,13 +127,13 @@ export function useBackedUpInvalidations(
       });
     };
 
-    const channel = supabase.channel(channelName).on("broadcast", { event }, refreshLatest).subscribe();
+    const stopListening = listenForSignals({ supabase, channelName, event, onSignal: refreshLatest });
     const backupTimer = window.setInterval(refreshLatest, BACKUP_POLL_MS);
 
     return () => {
       window.clearInterval(backupTimer);
       document.removeEventListener("visibilitychange", resyncOnReturn);
-      void supabase.removeChannel(channel);
+      stopListening();
     };
   }, [channelName, event, pausedUntil, refresh]);
 }

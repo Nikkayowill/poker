@@ -285,21 +285,77 @@ describe("the first move", () => {
     expect((await getHeadToHeadRecords(a.id, [b.id])).get(b.id)).toBeUndefined();
   });
 
-  it.each(["mancala", "liars-dice"] as const)(
-    "calls off a %s match the challenger never opens, now that it runs a clock",
-    async (game) => {
+  it("calls off a mancala match the challenger never opens, now that it runs a clock", async () => {
+    const a = await funded();
+    const b = await funded();
+    const { challenge } = await openDuelChallenge(a.token, "mancala", STAKE, null);
+    await acceptDuelChallenge(b.token, challenge.id);
+    advance(OPENING_MOVE_WINDOW_MS);
+
+    const { match: read } = await readDuelMatch(b.token, "mancala");
+    expect(read?.outcome).toEqual({ winner: null, reason: "No first move" });
+    expect(await balance(a.token)).toBe(START);
+    expect(await balance(b.token)).toBe(START);
+  });
+
+  describe.each(["trivia", "word-race", "liars-dice"] as const)("%s waits for the challenger", (game) => {
+    async function accepted() {
       const a = await funded();
       const b = await funded();
       const { challenge } = await openDuelChallenge(a.token, game, STAKE, null);
-      await acceptDuelChallenge(b.token, challenge.id);
-      advance(OPENING_MOVE_WINDOW_MS);
+      const { match } = await acceptDuelChallenge(b.token, challenge.id);
+      return { a, b, match };
+    }
 
-      const { match: read } = await readDuelMatch(b.token, game);
-      expect(read?.outcome).toEqual({ winner: null, reason: "No first move" });
+    it("shows nothing and accepts nothing before they arrive", async () => {
+      const { b, match } = await accepted();
+      expect(match.state).toBeNull();
+      expect((await readDuelMatch(b.token, game)).match).toMatchObject({ state: null, version: 1, status: "active" });
+      await expect(
+        playDuelMove(b.token, { matchId: match.id, version: 1, move: { type: "challenge" } }),
+      ).rejects.toMatchObject({ status: 409 });
+      await expect(resignDuelMatch(b.token, match.id)).rejects.toMatchObject({ status: 409 });
+    });
+
+    it("refunds both once if they never arrive, without showing them the deal", async () => {
+      const { a, b } = await accepted();
+      advance(OPENING_MOVE_WINDOW_MS);
+      const { match: late } = await readDuelMatch(a.token, game);
+      expect(late).toMatchObject({
+        state: null,
+        status: "settled",
+        outcome: { winner: null, reason: "The challenger never arrived" },
+      });
+      await readDuelMatch(b.token, game);
       expect(await balance(a.token)).toBe(START);
       expect(await balance(b.token)).toBe(START);
-    },
-  );
+    });
+
+    it("deals once they arrive, and then walking away costs them the match", async () => {
+      const { a, b, match } = await accepted();
+      advance(OPENING_MOVE_WINDOW_MS - 1_000);
+      const { match: dealt } = await readDuelMatch(a.token, game);
+      expect(dealt?.state).not.toBeNull();
+      expect(dealt?.version).toBe(2);
+      expect((await readDuelMatch(a.token, game)).match?.version).toBe(2);
+
+      advance(OPENING_MOVE_WINDOW_MS);
+      expect((await readDuelMatch(b.token, game)).match?.outcome?.reason).not.toBe("No first move");
+      await resignDuelMatch(a.token, match.id);
+      expect(await balance(a.token)).toBe(START - STAKE);
+      expect(await balance(b.token)).toBe(START + STAKE);
+    });
+  });
+
+  it("deals one hand when two of the challenger's tabs arrive together", async () => {
+    const a = await funded();
+    const b = await funded();
+    const { challenge } = await openDuelChallenge(a.token, "liars-dice", STAKE, null);
+    await acceptDuelChallenge(b.token, challenge.id);
+    const [one, two] = await Promise.all([readDuelMatch(a.token, "liars-dice"), readDuelMatch(a.token, "liars-dice")]);
+    expect(one.match?.version).toBe(2);
+    expect((one.match?.state as { seats: unknown }).seats).toEqual((two.match?.state as { seats: unknown }).seats);
+  });
 
   it("refuses a first move that comes after the window, and refunds both", async () => {
     const { a, b, match } = await started();

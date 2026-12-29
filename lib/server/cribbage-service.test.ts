@@ -183,10 +183,11 @@ describe("money safety at the deal", () => {
     await startCribbageTableAsHost(host.token, table.id);
 
     await resignCribbageTable(host.token, table.id);
+    await resignCribbageTable(joiners[0].token, table.id);
 
     const credits = [...(globalThis.__riverGoldLedger?.keys() ?? [])]
       .filter((key) => key.startsWith(`cribbage_payout:${table.id}:`));
-    expect(credits.sort()).toEqual([1, 2].map((seat) => `cribbage_payout:${table.id}:${seat}:credit`));
+    expect(credits.sort()).toEqual([2].map((seat) => `cribbage_payout:${table.id}:${seat}:credit`));
   });
 });
 
@@ -333,7 +334,7 @@ describe("playing a table to completion", () => {
 });
 
 describe("resigning", () => {
-  it("forfeits only the resigner's stake: the others are refunded and split it, exactly once", async () => {
+  it("takes only the resigner's stake, plays on, and pays the whole pot to the last one in, exactly once", async () => {
     const { players, total } = await group(3);
     const before = await total();
     const balances = await Promise.all(players.map((p) => balance(p.token)));
@@ -344,26 +345,53 @@ describe("resigning", () => {
     expect(resigned.winnerId).toBeNull();
     expect(resigned.forfeitedIds).toEqual([players[0].id]);
     expect(resigned.yourPayout).toBe(0);
-    expect(await balance(players[0].token)).toBe(balances[0] - STAKE);
-    expect(await balance(players[1].token)).toBe(balances[1] + STAKE / 2);
-    expect(await balance(players[2].token)).toBe(balances[2] + STAKE / 2);
-    expect(await total()).toBe(before);
+    const { table: others } = await readMyCribbageTable(players[1].token);
+    expect(others?.status).toBe("active");
+    expect(others?.forfeitedIds).toEqual([players[0].id]);
+    expect(others?.yourPayout).toBeNull();
+    expect(await total()).toBe(before - STAKE * 3);
 
-    const { table: again } = await resignCribbageTable(players[1].token, table.id);
-    expect(again.status).toBe("completed");
+    await resignCribbageTable(players[0].token, table.id);
+    expect((await readMyCribbageTable(players[1].token)).table?.version).toBe(others?.version);
+
+    await resignCribbageTable(players[1].token, table.id);
+    await resignCribbageTable(players[2].token, table.id);
+    expect(await balance(players[0].token)).toBe(balances[0] - STAKE);
+    expect(await balance(players[1].token)).toBe(balances[1] - STAKE);
+    expect(await balance(players[2].token)).toBe(balances[2] + STAKE * 2);
     expect(await total()).toBe(before);
   });
 
-  it("gives two colluders no way to take a stranger's stake", async () => {
+  it("refuses a move from a player who has left", async () => {
+    const { players } = await group(3);
+    const table = await startedTable(players.map((p) => p.token));
+    const { table: left } = await resignCribbageTable(players[0].token, table.id);
+    await expect(
+      playCribbageMove(players[0].token, { tableId: table.id, version: left.version, move: { type: "go" } }),
+    ).rejects.toMatchObject({ status: 409 });
+  });
+
+  it("lets a player who left join another table while the first plays on", async () => {
+    const { players } = await group(3);
+    const table = await startedTable(players.map((p) => p.token));
+    await expect(openCribbageTable(players[0].token, STAKE)).rejects.toMatchObject({ status: 409 });
+
+    await resignCribbageTable(players[0].token, table.id);
+    const { table: next } = await openCribbageTable(players[0].token, STAKE);
+    expect((await readMyCribbageTable(players[0].token)).table?.id).toBe(next.id);
+    expect((await readMyCribbageTable(players[1].token)).table?.id).toBe(table.id);
+  });
+
+  it("gives two colluders no way to end the table on a stranger", async () => {
     const { players } = await group(3);
     const [friendA, friendB, stranger] = players;
-    const pairBefore = (await balance(friendA.token)) + (await balance(friendB.token));
     const strangerBefore = await balance(stranger.token);
     const table = await startedTable(players.map((p) => p.token));
 
     await resignCribbageTable(friendA.token, table.id);
-    expect(await balance(stranger.token)).toBeGreaterThanOrEqual(strangerBefore);
-    expect((await balance(friendA.token)) + (await balance(friendB.token))).toBeLessThan(pairBefore);
+    expect((await readMyCribbageTable(stranger.token)).table?.status).toBe("active");
+    await resignCribbageTable(friendB.token, table.id);
+    expect(await balance(stranger.token)).toBe(strangerBefore + STAKE * 2);
   });
 
   it("surfaces the result to a seated player whose own poll never triggered the settlement", async () => {
@@ -371,12 +399,13 @@ describe("resigning", () => {
     const table = await startedTable(players.map((p) => p.token));
 
     await resignCribbageTable(players[0].token, table.id);
+    await resignCribbageTable(players[2].token, table.id);
 
     const { table: seenByOther } = await readMyCribbageTable(players[1].token);
     expect(seenByOther?.status).toBe("completed");
-    expect(seenByOther?.winnerId).toBeNull();
-    expect(seenByOther?.forfeitedIds).toEqual([players[0].id]);
-    expect(seenByOther?.yourPayout).toBe(STAKE + STAKE / 2);
+    expect(seenByOther?.winnerId).toBe(players[1].id);
+    expect(seenByOther?.forfeitedIds).toEqual([players[0].id, players[2].id]);
+    expect(seenByOther?.yourPayout).toBe(STAKE * 3);
   });
 });
 
@@ -402,14 +431,17 @@ describe("the turn clock", () => {
 
     vi.setSystemTime(Date.now() + 2_000);
     const { table: seen } = await readMyCribbageTable(tokens[1]);
-    expect(seen?.status).toBe("completed");
-    expect(seen?.state?.winReason).toBe("Timeout");
+    expect(seen?.status).toBe("active");
     expect(seen?.forfeitedIds).toEqual([players[0].id]);
-    expect(await balance(tokens[0])).toBe(balances[0] - STAKE);
-    expect(await balance(tokens[1])).toBe(balances[1] + STAKE / 2);
-    expect(await total()).toBe(before);
+    const { table: late } = await readMyCribbageTable(tokens[0]);
+    expect(late?.status).toBe("completed");
+    expect(late?.state?.winReason).toBe("Timeout");
+    expect(late?.yourPayout).toBe(0);
+    expect(await total()).toBe(before - STAKE * 3);
 
-    await readMyCribbageTable(tokens[2]);
+    await resignCribbageTable(tokens[2], table.id);
+    expect(await balance(tokens[0])).toBe(balances[0] - STAKE);
+    expect(await balance(tokens[1])).toBe(balances[1] + STAKE * 2);
     expect(await total()).toBe(before);
   });
 
@@ -453,13 +485,25 @@ describe("per-game leaderboard stats", () => {
     expect(board.reduce((sum, row) => sum + row.wins, 0)).toBe(3);
   });
 
-  it("records nothing for a table that ended on a forfeit, since nobody won it", async () => {
+  it("records a loss for the players who quit and a win for the one who stayed", async () => {
     const { players } = await group(3);
     const tokens = players.map((p) => p.token);
     for (let round = 0; round < 3; round += 1) {
       const table = await startedTable(tokens);
       await resignCribbageTable(tokens[0], table.id);
+      await resignCribbageTable(tokens[1], table.id);
     }
+    expect(__leaderboardStatsForTest(players[0].id, "cribbage")).toMatchObject({ wins: 0, losses: 3 });
+    expect(__leaderboardStatsForTest(players[2].id, "cribbage")).toMatchObject({ wins: 3, losses: 0 });
+  });
+
+  it("records nothing when everyone ran out of time and was refunded", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const { players } = await group(3);
+    const tokens = players.map((p) => p.token);
+    await startedTable(tokens);
+    vi.setSystemTime(Date.now() + CRIBBAGE_TURN_MS + 1);
+    expect((await readMyCribbageTable(tokens[0])).table?.yourPayout).toBe(STAKE);
     for (const p of players) expect(__leaderboardStatsForTest(p.id, "cribbage")).toBeNull();
   });
 });

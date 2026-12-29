@@ -60,6 +60,7 @@ export interface CribbagePlayerView {
 
 export interface CribbageTableView {
   id: string;
+  /** Also "completed" for a reader who has left a table the others are still playing. */
   status: "waiting" | "active" | "completed" | "cancelled";
   version: number;
   stake: number;
@@ -71,10 +72,11 @@ export interface CribbageTableView {
   isHost: boolean;
   canStart: boolean;
   players: CribbagePlayerView[];
-  /** Null while playing, and on a table that ended on a forfeit. */
+  /** Null while playing, and on a table where everyone left ran out of time at once. */
   winnerId: string | null;
+  /** Who has quit or run out of time so far. The others play on. */
   forfeitedIds: string[];
-  /** What settling credited the READER, once completed. Null before then. */
+  /** What settling credited the READER, once completed. Null before then, and zero as soon as they leave. */
   yourPayout: number | null;
   /** The game's own redacted view, for this reader. Null before the table has dealt. */
   state: CribbageSnapshot | null;
@@ -128,9 +130,12 @@ async function tableView(
   const players = await playerViews(seats);
   const outcome = table.status === "completed" && table.state ? CRIBBAGE_GAME.result(table.state) : null;
   const payouts = table.status === "completed" && table.state ? payoutsFor(table.state, table.stake) : null;
+  const forfeited = outcome?.forfeited ?? table.state?.forfeited ?? [];
+  // A player who has left is done, though the others play on: they can start another game and are paid nothing here.
+  const youLeft = table.status === "active" && yourSeat !== null && forfeited.includes(yourSeat);
   return {
     id: table.id,
-    status: table.status,
+    status: youLeft ? "completed" : table.status,
     version: table.version,
     stake: table.stake,
     pot: table.stake * seats.length,
@@ -142,8 +147,8 @@ async function tableView(
     canStart: table.status === "waiting" && table.hostId === readerId && seats.length >= MIN_SEATS_TO_START,
     players,
     winnerId: table.winnerId,
-    forfeitedIds: (outcome?.forfeited ?? []).flatMap((seat) => playerAt(seats, seat) ?? []),
-    yourPayout: payouts && yourSeat !== null ? payouts[yourSeat] ?? 0 : null,
+    forfeitedIds: forfeited.flatMap((seat) => playerAt(seats, seat) ?? []),
+    yourPayout: youLeft ? 0 : payouts && yourSeat !== null ? payouts[yourSeat] ?? 0 : null,
     state: table.state ? CRIBBAGE_GAME.snapshot(table.state, yourSeat, now) : null,
   };
 }
@@ -332,7 +337,7 @@ export async function readMyCribbageTable(
   token: string,
 ): Promise<{ table: CribbageTableView | null; profile: PlayerProfile }> {
   const profile = await ensureProfile(token);
-  const table = await getActiveCribbageTableFor(profile.id);
+  const table = await getActiveCribbageTableFor(profile.id, { includeLeft: true });
   if (!table) {
     const recent = await getRecentlyCompletedCribbageTableFor(profile.id);
     if (!recent) return { table: null, profile };
@@ -465,8 +470,7 @@ export async function playCribbageMove(
 }
 
 /**
- * Resigning ends the whole table: the resigner forfeits the stake and every other seat is refunded plus a share of
- * it.
+ * The resigner forfeits the stake and the rest play on for the whole pot, so quitting can't take a win from anyone.
  */
 export async function resignCribbageTable(
   token: string,
@@ -486,6 +490,7 @@ export async function resignCribbageTable(
   }
 
   const next = CRIBBAGE_GAME.resign ? CRIBBAGE_GAME.resign(current.state, seat, now) : current.state;
+  if (next === current.state) return { table: await tableView(current, seats, profile.id, now), profile };
   const settle = settlementOf(next, seats);
 
   const stored = await advanceCribbageTable(current, next, settle);

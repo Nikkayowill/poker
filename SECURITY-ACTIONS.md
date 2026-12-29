@@ -130,22 +130,21 @@ Two-step sign-in and leaked-password checks in Supabase are left out: they are n
   limited to 2 emails an hour. Until "Confirm email" is on, anyone can register someone else's address with a
   password they choose. If the real owner later signs in with Google, Supabase can join both to one account, and the
   stranger's password still opens it. Set up SMTP first, or new players will wait for an email that never comes.
-- [ ] **Take `http://localhost:3000/auth/callback` out of the production redirect list** (Authentication, URL
-  Configuration), unless local sign-in against production is needed.
-- [ ] **Realtime channels accept messages from anyone who knows a table's id.** The channels carry no cards or
-  Gold, but a player could fake emoji reactions or make an opponent's screen refetch until it is rate limited. The
-  fix is private channels with a receive-only policy, tried on a separate project first.
-- [ ] **Turn on "Secure password change" in Supabase** (Authentication, Email). It is free. Without it, someone with a
-  stolen sign-in can change the password directly through Supabase, which skips our own route.
+- [x] **Take `http://localhost:3000/auth/callback` out of the production redirect list.** Done 2026-12-29.
+- [ ] **Realtime channels accept messages from anyone who knows a table's id.** Fixed in code: signals now also go out
+  on private channels that browsers can listen to but not send on, and browsers use those first
+  (`lib/realtime/listen-for-signals.ts`, migration `private_signal_channels`). After it is live, open a table and look
+  in the browser console for "the private one refused". If it never appears, a later migration can drop the open send
+  in `send_signal`, and the reactions route can stop sending twice.
+- [x] **Turn on "Secure password change" in Supabase.** Done 2026-12-29.
 
-### Decisions for the owner
+### Fixed game exploits
 
-- [ ] **Cribbage: two friends can deny a third player a win.** When any player quits, the table ends and stakes go back,
-  so one of them can quit just before the third wins. The game could instead play on with the quitter's seat automated.
-- [ ] **Liar's Dice: free re-rolls.** The challenger sees their dice, and never moving refunds both stakes. Making them
-  forfeit instead would also punish someone who missed that their challenge was accepted.
-- [ ] **Trivia and Word Race: an absent challenger can lose** when a challenge is accepted minutes later. A ready check
-  would fix this and the dice.
+- [x] **Cribbage: two friends could deny a third player a win.** Quitting no longer ends the table. The quitter loses
+  their stake, their cards play themselves without scoring, and the rest play on for the pot.
+- [x] **Liar's Dice: free re-rolls, and absent challengers losing at Trivia and Word Race.** These are now dealt when
+  the challenger's screen first reads the match. If that takes a minute, both stakes go back and nobody has seen
+  anything.
 
 ### Known and accepted for now
 

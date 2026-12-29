@@ -53,13 +53,32 @@ import { buyWithStake } from "./stake";
  * status-guarded write returned it.
  */
 
-const OPENING_MOVE_GAMES: ReadonlySet<string> = new Set(["chess", "checkers", "othello", "mancala", "liars-dice"]);
+const OPENING_MOVE_GAMES: ReadonlySet<string> = new Set(["chess", "checkers", "othello", "mancala"]);
+
+/**
+ * Games that aren't dealt until the challenger is looking. Someone may accept minutes after the challenge went up, and
+ * these run their clock at once, or show a hand the challenger could look at and then walk away from for a refund.
+ */
+const DEALT_ON_ARRIVAL_GAMES: ReadonlySet<string> = new Set(["trivia", "word-race", "liars-dice"]);
+
+/** What a match holds until it is dealt. */
+const NOT_DEALT = { awaitingChallenger: true } as const;
+
+function awaitsChallenger(match: StoredPvpMatch): boolean {
+  return (match.state as { awaitingChallenger?: unknown } | null)?.awaitingChallenger === true;
+}
+
+/** A crypto seed: it decides the questions and words of a staked match. */
+function dealtState(game: AnyDuelGame): unknown {
+  return game.createState(randomInt(0, 2 ** 31 - 1), Date.now());
+}
 
 export const OPENING_MOVE_WINDOW_MS = 60_000;
 
 export const STRANDED_CLAIM_AFTER_MS = 15 * 60_000;
 
 const NO_OPENING_MOVE: DuelOutcome = { winner: null, reason: "No first move" };
+const NO_CHALLENGER: DuelOutcome = { winner: null, reason: "The challenger never arrived" };
 
 /** The challenger's escrow. Its debit and whichever refund ends it share this key. */
 function challengeStakeKey(challengeId: string): string {
@@ -98,6 +117,7 @@ export interface DuelMatchView {
   /** Null while playing; on a settled match, null means a draw. */
   winnerSeat: DuelSeat | null;
   outcome: DuelOutcome | null;
+  /** Null until the match is dealt, which waits for the challenger to arrive. */
   state: unknown;
 }
 
@@ -111,6 +131,10 @@ export interface DuelChallengeView {
   expiresAt: string;
   /** Whether the reader is the one whose Gold is escrowed against this. */
   mine: boolean;
+}
+
+function notDealtYet(): DuelRequestError {
+  return new DuelRequestError("The match starts when the challenger arrives. If they don't, both stakes go back.", 409);
 }
 
 function requireGame(id: string): AnyDuelGame {
@@ -157,11 +181,12 @@ async function matchView(
     pot: match.stake * 2,
     winnerSeat: match.winnerSeat,
     outcome: match.status === "settled" ? settledOutcome(game, match) : null,
-    state: game.snapshot(match.state, seat, now),
+    state: awaitsChallenger(match) ? null : game.snapshot(match.state, seat, now),
   };
 }
 
 function settledOutcome(game: AnyDuelGame, match: StoredPvpMatch): DuelOutcome | null {
+  if (awaitsChallenger(match)) return NO_CHALLENGER;
   const outcome = game.result(match.state);
   if (outcome) return outcome;
   return match.winnerSeat === null ? NO_OPENING_MOVE : null;
@@ -226,14 +251,14 @@ async function settleIfFinished(
   return settled;
 }
 
-/** Version 1 means seat 0 never moved. The void is a version-guarded settle, so a late first move races it safely. */
+/** Version 1 means seat 0 never moved, or never arrived to be dealt in. The void is a version-guarded settle, so a late first move races it safely. */
 async function voidIfNeverOpened(
   match: StoredPvpMatch,
   now: number,
 ): Promise<StoredPvpMatch | null> {
   if (
     match.status !== "active"
-    || !OPENING_MOVE_GAMES.has(match.game)
+    || !(OPENING_MOVE_GAMES.has(match.game) || awaitsChallenger(match))
     || match.version !== 1
     || now - Date.parse(match.createdAt) < OPENING_MOVE_WINDOW_MS
   ) {
@@ -588,9 +613,8 @@ export async function acceptDuelChallenge(
     goldBalance = debited.goldBalance;
 
     stage = "creating";
-    // The challenger is seat 0 and moves first. A crypto seed: it decides the questions and words of a staked
-    // match.
-    const state = game.createState(randomInt(0, 2 ** 31 - 1), Date.now());
+    // The challenger is seat 0 and moves first.
+    const state = DEALT_ON_ARRIVAL_GAMES.has(game.id) ? NOT_DEALT : dealtState(game);
     match = await createPvpMatch({
       id: matchId,
       challengeId: claimed.id,
@@ -648,6 +672,14 @@ export async function readDuelMatch(
   // Before the tick: a challenger who never moved is refunded, not flagged.
   const voided = await voidIfNeverOpened(match, now);
   if (voided) return { match: await matchView(game, voided, seat, now), profile };
+
+  if (awaitsChallenger(match)) {
+    // The challenger's own read deals them in. A lost race means another of their tabs already has.
+    if (seat === 0) {
+      match = (await advancePvpMatch(match, dealtState(game), null)) ?? (await getPvpMatchById(match.id)) ?? match;
+    }
+    return { match: await matchView(game, match, seat, Date.now()), profile };
+  }
 
   const ticked = game.tick?.(match.state, now) ?? null;
   if (ticked !== null) {
@@ -708,6 +740,8 @@ export async function playDuelMove(
     });
   }
 
+  if (awaitsChallenger(current)) throw notDealtYet();
+
   // The clock is applied before the move: a player whose flag fell while the
   // request was in flight has lost, and must not get one more move in.
   const ticked = game.tick?.(current.state, now) ?? current.state;
@@ -759,6 +793,9 @@ export async function resignDuelMatch(
   // or cost them theirs, for a game that never started.
   const voided = await voidIfNeverOpened(current, now);
   if (voided) return { match: await matchView(game, voided, seat, now), profile };
+
+  // Nothing has been dealt, so there is nothing to give up yet. It starts or is refunded within the minute.
+  if (awaitsChallenger(current)) throw notDealtYet();
 
   const next = game.resign
     ? game.resign(current.state, seat, now)

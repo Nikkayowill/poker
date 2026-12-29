@@ -25,8 +25,8 @@ function setup() {
   let ping: (() => void) | null = null;
   let onStatus: StatusCallback | null = null;
   const channel = {
-    on: vi.fn((_type: string, _filter: unknown, handler: () => void) => {
-      ping = handler;
+    on: vi.fn((_type: string, _filter: unknown, handler: (message: object) => void) => {
+      ping = () => handler({ payload: {} });
       return channel;
     }),
     subscribe: vi.fn((callback: StatusCallback) => {

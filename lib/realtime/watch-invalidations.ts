@@ -1,12 +1,8 @@
-import type { RealtimeChannel } from "@supabase/supabase-js";
-
-interface InvalidationClient {
-  channel(name: string): RealtimeChannel;
-  removeChannel(channel: RealtimeChannel): unknown;
-}
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { listenForSignals } from "./listen-for-signals";
 
 interface WatchInvalidationsOptions {
-  supabase: InvalidationClient;
+  supabase: Pick<SupabaseClient, "channel" | "removeChannel">;
   channelName: string;
   event: string;
   refresh: () => Promise<unknown>;
@@ -37,19 +33,22 @@ export function watchInvalidations({ supabase, channelName, event, refresh }: Wa
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("online", refreshLatest);
 
-  const channel = supabase
-    .channel(channelName)
-    .on("broadcast", { event }, () => {
+  const stopListening = listenForSignals({
+    supabase,
+    channelName,
+    event,
+    onSignal: () => {
       if (!document.hidden) refreshLatest();
-    })
-    .subscribe((status) => {
+    },
+    onStatus: (status) => {
       if (status === "SUBSCRIBED") refreshLatest();
-    });
+    },
+  });
 
   return () => {
     stopped = true;
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("online", refreshLatest);
-    void supabase.removeChannel(channel);
+    stopListening();
   };
 }

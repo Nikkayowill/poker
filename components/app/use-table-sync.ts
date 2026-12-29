@@ -1,6 +1,5 @@
 "use client";
 
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ConnectionState } from "@/components/table/poker-table";
 import type { GameSnapshot } from "@/lib/game/types";
@@ -13,6 +12,7 @@ import {
   type TurnClockInput,
 } from "@/lib/game/turn-clock";
 import type { PlayerProfile } from "@/lib/profile/types";
+import { listenForSignals } from "@/lib/realtime/listen-for-signals";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 
 const MAX_REFRESH_RETRIES = 4;
@@ -218,25 +218,20 @@ export function useTableSync(setProfile: (profile: PlayerProfile) => void) {
         });
     };
 
-    let channel: RealtimeChannel | null = supabase
-      .channel(tableChannelName(gameId))
-      .on(
-        "broadcast",
-        { event: TABLE_STATE_CHANGED },
-        (payload) => {
-          const event = parseTableStateChanged(payload.payload);
-          if (
-            !event
-            || event.version <= Math.max(pendingVersion, gameVersionRef.current)
-          ) return;
-          pendingVersion = event.version;
-          refreshLatest();
-        },
-      )
-      .subscribe((status) => {
-        // removeChannel in the cleanup below reports CLOSED after this table
-        // is already gone, and that must not flag a reconnect on the next one.
-        if (disposed) return;
+    const stopListening = listenForSignals({
+      supabase,
+      channelName: tableChannelName(gameId),
+      event: TABLE_STATE_CHANGED,
+      onSignal: (payload) => {
+        const event = parseTableStateChanged(payload);
+        if (
+          !event
+          || event.version <= Math.max(pendingVersion, gameVersionRef.current)
+        ) return;
+        pendingVersion = event.version;
+        refreshLatest();
+      },
+      onStatus: (status) => {
         if (status === "SUBSCRIBED") {
           if (!channelDropped) {
             setConnectionState("connected");
@@ -254,12 +249,12 @@ export function useTableSync(setProfile: (profile: PlayerProfile) => void) {
           channelDropped = true;
           setConnectionState(window.navigator.onLine ? "reconnecting" : "offline");
         }
-      });
+      },
+    });
     return () => {
       disposed = true;
       clearRefreshRetry();
-      if (channel) void supabase.removeChannel(channel);
-      channel = null;
+      stopListening();
     };
   }, [gameId, refresh]);
 

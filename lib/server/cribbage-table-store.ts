@@ -63,8 +63,24 @@ export function getOpenCribbageTables(): Promise<StoredCribbageTable[]> {
   return store.list({ filters: [["eq", "status", "waiting"]], orderBy: "created_at", ascending: false, limit: 100 });
 }
 
-export async function getActiveCribbageTableFor(playerId: string): Promise<StoredCribbageTable | null> {
-  return (await store.listFor(playerId, [["in", "status", ["waiting", "active"]]]))[0] ?? null;
+/**
+ * The table a player is at. One they have quit plays on without them, so it only counts if `includeLeft` asks for it
+ * and there is no other.
+ */
+export async function getActiveCribbageTableFor(
+  playerId: string,
+  { includeLeft = false } = {},
+): Promise<StoredCribbageTable | null> {
+  const tables = await store.listFor(playerId, [["in", "status", ["waiting", "active"]]]);
+  let left: StoredCribbageTable | null = null;
+  for (const table of tables) {
+    const forfeited = table.state?.forfeited ?? [];
+    if (forfeited.length === 0) return table;
+    const seat = (await store.getPlayers(table.id)).find((player) => player.playerId === playerId)?.seat;
+    if (seat === undefined || !forfeited.includes(seat)) return table;
+    left ??= table;
+  }
+  return includeLeft ? left : null;
 }
 
 export async function getRecentlyCompletedCribbageTableFor(playerId: string): Promise<StoredCribbageTable | null> {

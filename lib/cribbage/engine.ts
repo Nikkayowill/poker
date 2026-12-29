@@ -30,6 +30,7 @@ export const CRIBBAGE_TURN_MS = 2 * 60 * 1000;
 
 const REASON_RESIGNED = "Resigned";
 const REASON_TIMEOUT = "Timeout";
+const REASON_LAST_IN = "Everyone else left";
 
 export interface CribbageState {
   playerCount: number;
@@ -67,10 +68,35 @@ export interface CribbageState {
 
   winner: CribbageSeat | null;
   winReason: string | null;
+  /**
+   * Seats that quit or ran out of time. Their stake is lost, their cards play themselves and they can't score, so
+   * nobody can end a table just to stop someone else winning it.
+   */
   forfeited?: CribbageSeat[];
+  /** Which of `forfeited` ran out of time rather than quitting. */
+  timedOut?: CribbageSeat[];
 }
 
 type CribbageMoveResult = GenericMoveResult<CribbageState>;
+
+function hasForfeited(state: CribbageState, seat: CribbageSeat): boolean {
+  return state.forfeited?.includes(seat) ?? false;
+}
+
+/** Why this seat is out. Tables stored before `timedOut` ended on the spot, so their one reason covers it. */
+function leftReason(state: CribbageState, seat: CribbageSeat): string {
+  if (!state.timedOut) return state.winReason ?? REASON_RESIGNED;
+  return state.timedOut.includes(seat) ? REASON_TIMEOUT : REASON_RESIGNED;
+}
+
+function seatsStillIn(state: CribbageState): CribbageSeat[] {
+  return state.scores.flatMap((_score, seat) => (hasForfeited(state, seat) ? [] : [seat]));
+}
+
+/** What a seat really pegs: a seat that has forfeited scores nothing. */
+function pointsFor(state: CribbageState, seat: CribbageSeat, points: number): number {
+  return hasForfeited(state, seat) ? 0 : points;
+}
 
 function orderFromLeftOfDealer(dealerSeat: CribbageSeat, playerCount: number): CribbageSeat[] {
   const order: CribbageSeat[] = [];
@@ -186,7 +212,7 @@ function beginPegging(state: CribbageState, _now: number): CribbageState {
   const starter = deckRemaining.shift() ?? null;
 
   const scores = [...state.scores];
-  const heels = starter ? heelsBonus(starter) : 0;
+  const heels = starter ? pointsFor(state, state.dealerSeat, heelsBonus(starter)) : 0;
   scores[state.dealerSeat] += heels;
 
   const peggingOrder = orderFromLeftOfDealer(state.dealerSeat, state.playerCount);
@@ -259,7 +285,7 @@ function finishCycleAndContinue(
   let scores = state.scores;
   if (awardGoPoint) {
     scores = [...state.scores];
-    scores[resetRecipient] += 1;
+    scores[resetRecipient] += pointsFor(state, resetRecipient, 1);
   }
   const next: CribbageState = {
     ...state,
@@ -320,7 +346,7 @@ function applyPeg(
   next.lastToPlaySeat = seat;
 
   const played = scorePeggingPlay(pileBefore, card, next.peggingCount);
-  next.scores[seat] += played.total;
+  next.scores[seat] += pointsFor(state, seat, played.total);
 
   const won = maybeWin(next, seat);
   if (won) return { next: won };
@@ -353,12 +379,15 @@ function concludeHand(state: CribbageState, now: number, randomInt: RandomInt): 
 
   const scores = [...state.scores];
   const entries: CribbageHandEntry[] = [];
+  const heelsPoints = pointsFor(state, state.dealerSeat, heelsBonus(starter));
 
   for (const subject of subjects) {
     const isCrib = subject === "crib";
     const owner: CribbageSeat = isCrib ? state.dealerSeat : subject;
     const cards = isCrib ? state.crib : state.originalHands[subject as CribbageSeat];
-    const { total, breakdown } = scoreHand(cards, starter, isCrib);
+    const { total, breakdown } = hasForfeited(state, owner)
+      ? { total: 0, breakdown: [] }
+      : scoreHand(cards, starter, isCrib);
     scores[owner] += total;
     entries.push({ subject, owner, cards, breakdown, points: total, runningScoreAfter: scores[owner] });
 
@@ -367,7 +396,7 @@ function concludeHand(state: CribbageState, now: number, randomInt: RandomInt): 
         handNumber: state.handNumber,
         dealerSeat: state.dealerSeat,
         starter,
-        heelsPoints: heelsBonus(starter),
+        heelsPoints,
         entries,
       };
       return { ...state, scores, phase: "done", winner: owner, winReason: "121", lastHandSummary: summary };
@@ -378,12 +407,18 @@ function concludeHand(state: CribbageState, now: number, randomInt: RandomInt): 
     handNumber: state.handNumber,
     dealerSeat: state.dealerSeat,
     starter,
-    heelsPoints: heelsBonus(starter),
+    heelsPoints,
     entries,
   };
   const nextDealer = (state.dealerSeat + 1) % state.playerCount;
   const dealt = dealHand(state.playerCount, nextDealer, state.handNumber + 1, randomInt, now);
-  return { ...state, ...dealt, scores, lastHandSummary: summary };
+  return {
+    ...state,
+    ...dealt,
+    scores,
+    lastHandSummary: summary,
+    forfeited: state.forfeited ?? [],
+  };
 }
 
 function isCard(value: unknown): value is Card {
@@ -417,11 +452,12 @@ export function applyCribbageMove(
 ): CribbageMoveResult {
   if (state.phase === "done") return { reject: "This match is already over." };
   if (seat < 0 || seat >= state.playerCount) return { reject: "That is not your seat." };
+  if (hasForfeited(state, seat)) return { reject: "You are out of this game." };
 
   const parsed = parseMove(move);
   if (!parsed) return { reject: "That is not a move." };
 
-  const timedOut = timedOutState(state, now);
+  const timedOut = timedOutState(state, now, randomInt);
   if (timedOut) return { next: timedOut };
 
   const result =
@@ -432,9 +468,34 @@ export function applyCribbageMove(
         : applyGo(state, seat, now, randomInt);
   if ("reject" in result) return result;
 
-  const next = result.next;
-  const stillDiscarding = next.phase === "discard" && state.phase === "discard" && next.handNumber === state.handNumber;
-  return { next: stillDiscarding ? { ...next, actionStartedAt: actionStart(state, now) } : { ...next, actionStartedAt: now } };
+  return { next: withTurnClock(state, playForfeitedSeats(result.next, now, randomInt), now) };
+}
+
+/** Discarding is one shared clock, so a card laid away doesn't restart it for the others. Every other move does. */
+function withTurnClock(before: CribbageState, next: CribbageState, now: number): CribbageState {
+  const stillDiscarding = next.phase === "discard" && before.phase === "discard" && next.handNumber === before.handNumber;
+  return { ...next, actionStartedAt: stillDiscarding ? actionStart(before, now) : now };
+}
+
+/** Lays random legal cards for the seats that have left, until the table waits on someone who hasn't. */
+function playForfeitedSeats(start: CribbageState, now: number, randomInt: RandomInt): CribbageState {
+  let state = start;
+  while (state.phase !== "done") {
+    const waitingOn = stalledSeats(state).find((seat) => hasForfeited(state, seat));
+    if (waitingOn === undefined) return state;
+
+    const hand = state.hands[waitingOn];
+    const pegging = state.phase === "pegging";
+    const legal = pegging ? hand.filter((card) => pointValue(card.rank) + state.peggingCount <= 31) : hand;
+    const result = legal.length === 0
+      ? applyGo(state, waitingOn, now, randomInt)
+      : pegging
+        ? applyPeg(state, waitingOn, legal[randomInt(legal.length)], now, randomInt)
+        : applyDiscard(state, waitingOn, legal[randomInt(legal.length)], now);
+    if ("reject" in result) throw new Error(`An empty cribbage seat could not play: ${result.reject}`);
+    state = result.next;
+  }
+  return state;
 }
 
 function actionStart(state: CribbageState, now: number): number {
@@ -460,45 +521,73 @@ function stalledSeats(state: CribbageState): CribbageSeat[] {
   return [];
 }
 
-function forfeit(state: CribbageState, seats: CribbageSeat[], reason: string): CribbageState {
-  return { ...state, phase: "done", winner: null, winReason: reason, forfeited: [...seats].sort((a, b) => a - b) };
+/**
+ * Takes seats out of the game. The rest play on for the whole pot, and the last one left wins it. If everyone still in
+ * runs out of time at once, there is no winner and they share the pot.
+ */
+function forfeit(
+  state: CribbageState,
+  seats: CribbageSeat[],
+  reason: string,
+  now: number,
+  randomInt: RandomInt,
+): CribbageState {
+  const earlier = state.forfeited ?? [];
+  const forfeited = [...earlier, ...seats].sort((a, b) => a - b);
+  const timedOut = reason === REASON_TIMEOUT ? [...(state.timedOut ?? []), ...seats] : state.timedOut ?? [];
+  const next: CribbageState = { ...state, forfeited, timedOut };
+  const left = seatsStillIn(next);
+
+  if (left.length === 1) return { ...next, phase: "done", winner: left[0], winReason: REASON_LAST_IN };
+  if (left.length === 0) {
+    const sharing = earlier.length > 0 ? earlier : forfeited;
+    return { ...next, phase: "done", winner: null, winReason: reason, forfeited: [...sharing] };
+  }
+
+  const played = playForfeitedSeats(next, now, randomInt);
+  const sameTurn = played.phase === state.phase
+    && played.handNumber === state.handNumber
+    && played.peggingTurn === state.peggingTurn;
+  return sameTurn && reason !== REASON_TIMEOUT ? played : { ...played, actionStartedAt: now };
 }
 
-/** The table ended by timeout if the current decision is overdue, else null. */
-function timedOutState(state: CribbageState, now: number): CribbageState | null {
+/** The table after its overdue seats forfeit, or null if the current decision still has time. */
+function timedOutState(state: CribbageState, now: number, randomInt: RandomInt): CribbageState | null {
   const remaining = cribbageTurnRemainingMs(state, now);
   if (remaining === null || remaining > 0) return null;
   const stalled = stalledSeats(state);
   if (stalled.length === 0) return null;
-  return forfeit(state, stalled, REASON_TIMEOUT);
+  return forfeit(state, stalled, REASON_TIMEOUT, now, randomInt);
 }
 
 /** Must return null when nothing changed, or every poll would bump the version. */
-export function tickCribbage(state: CribbageState, now: number): CribbageState | null {
+export function tickCribbage(
+  state: CribbageState,
+  now: number,
+  randomInt: RandomInt = secureRandomInt,
+): CribbageState | null {
   if (state.phase === "done") return null;
   if (typeof (state as Partial<CribbageState>).actionStartedAt !== "number") {
     return { ...state, actionStartedAt: now };
   }
-  return timedOutState(state, now);
+  return timedOutState(state, now, randomInt);
 }
 
 export function cribbageResult(state: CribbageState): CribbageOutcome | null {
   if (state.phase !== "done") return null;
-  const forfeited = state.forfeited ?? [];
-  if (forfeited.length > 0) {
-    return { winner: null, reason: state.winReason ?? REASON_RESIGNED, forfeited: [...forfeited] };
-  }
-  if (state.winner === null) return null;
-  return { winner: state.winner, reason: state.winReason ?? "121", forfeited: [] };
+  const forfeited = [...(state.forfeited ?? [])];
+  if (state.winner !== null) return { winner: state.winner, reason: state.winReason ?? "121", forfeited };
+  if (forfeited.length === 0) return null;
+  return { winner: null, reason: state.winReason ?? REASON_RESIGNED, forfeited };
 }
 
 /**
- * The only place the split is decided. A win pays the whole pot; a forfeit refunds every other seat and splits the
- * forfeited stakes between them, odd Gold going to the lowest seats.
+ * The only place the split is decided. A win pays the whole pot. A table with no winner refunds every seat still in and
+ * splits the forfeited stakes between them, odd Gold going to the lowest seats.
  */
 export function cribbagePayouts(outcome: CribbageOutcome, playerCount: number, stake: number): number[] {
   const payouts = new Array<number>(playerCount).fill(0);
-  if (outcome.winner !== null && outcome.forfeited.length === 0) {
+  if (outcome.winner !== null) {
     payouts[outcome.winner] = stake * playerCount;
     return payouts;
   }
@@ -520,11 +609,14 @@ export function cribbagePayouts(outcome: CribbageOutcome, playerCount: number, s
   return payouts;
 }
 
-export function resignCribbage(state: CribbageState, seat: CribbageSeat, _now: number): CribbageState {
-  void _now;
-  if (state.phase === "done") return state;
-  if (seat < 0 || seat >= state.playerCount) return state;
-  return forfeit(state, [seat], REASON_RESIGNED);
+export function resignCribbage(
+  state: CribbageState,
+  seat: CribbageSeat,
+  now: number,
+  randomInt: RandomInt = secureRandomInt,
+): CribbageState {
+  if (state.phase === "done" || seat < 0 || seat >= state.playerCount || hasForfeited(state, seat)) return state;
+  return forfeit(state, [seat], REASON_RESIGNED, now, randomInt);
 }
 
 interface CribbagePeggingView {
@@ -560,7 +652,7 @@ export interface CribbageSnapshot {
   turnRemainingMs: number | null;
   winner: CribbageSeat | null;
   winReason: string | null;
-  /** Seats that resigned or timed out. Empty unless the table ended on a forfeit. */
+  /** Seats that resigned or timed out, whether or not the table is still playing. */
   forfeited: CribbageSeat[];
 }
 
@@ -610,7 +702,9 @@ export function cribbageSnapshot(
     lastHandSummary: state.lastHandSummary,
     turnRemainingMs: cribbageTurnRemainingMs(state, now),
     winner: state.winner,
-    winReason: state.winReason,
+    winReason: seat !== null && hasForfeited(state, seat)
+      ? leftReason(state, seat)
+      : state.winReason,
     forfeited: [...(state.forfeited ?? [])],
   };
 }

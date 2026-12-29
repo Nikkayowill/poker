@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { seededRandomInt } from "@/lib/pvp/secure-random";
 import {
   applyCribbageMove,
-  CRIBBAGE_GAME,
   CRIBBAGE_TURN_MS,
   createCribbageState,
   cribbagePayouts,
@@ -356,14 +355,14 @@ describe("turn clock", () => {
     expect(tickCribbage(done, T0 + CRIBBAGE_TURN_MS * 10)).toBeNull();
   });
 
-  it("forfeits every seat that has not discarded when the discard clock runs out", () => {
+  it("forfeits every seat that has not discarded, and the last one in wins", () => {
     const dealt = createCribbageState(9, T0, 3);
     const one = play(dealt, 1, { type: "discard", card: dealt.hands[1][0] }, T0 + 5_000);
     expect(one.actionStartedAt).toBe(T0);
     const ticked = tickCribbage(one, T0 + CRIBBAGE_TURN_MS);
     expect(ticked?.phase).toBe("done");
     expect(ticked?.forfeited).toEqual([0, 2]);
-    expect(ticked && cribbageResult(ticked)).toEqual({ winner: null, reason: "Timeout", forfeited: [0, 2] });
+    expect(ticked && cribbageResult(ticked)).toEqual({ winner: 1, reason: "Everyone else left", forfeited: [0, 2] });
   });
 
   it("forfeits the seat to peg when it stalls, with the clock restarting on every play", () => {
@@ -376,7 +375,9 @@ describe("turn clock", () => {
     expect(tickCribbage(played, T0 + CRIBBAGE_TURN_MS)).toBeNull();
     const ticked = tickCribbage(played, T0 + 60_000 + CRIBBAGE_TURN_MS);
     expect(ticked?.forfeited).toEqual([played.peggingTurn]);
-    expect(CRIBBAGE_GAME.tick?.(played, T0 + 60_000 + CRIBBAGE_TURN_MS)).toEqual(ticked);
+    expect(ticked?.phase).not.toBe("done");
+    expect(ticked?.actionStartedAt).toBe(T0 + 60_000 + CRIBBAGE_TURN_MS);
+    expect(ticked && cribbageSnapshot(ticked, played.peggingTurn, T0).winReason).toBe("Timeout");
   });
 
   it("ends the table on a move sent after the clock ran out", () => {
@@ -399,20 +400,81 @@ describe("turn clock", () => {
   it("shows the time left in the snapshot, and none once over", () => {
     const dealt = createCribbageState(9, T0, 3);
     expect(cribbageSnapshot(dealt, 0, T0 + 30_000).turnRemainingMs).toBe(CRIBBAGE_TURN_MS - 30_000);
-    const resigned = resignCribbage(dealt, 0, T0);
-    expect(cribbageSnapshot(resigned, 1, T0).turnRemainingMs).toBeNull();
-    expect(cribbageSnapshot(resigned, 1, T0).forfeited).toEqual([0]);
+    const over = resignCribbage(resignCribbage(dealt, 0, T0), 2, T0);
+    expect(cribbageSnapshot(over, 1, T0).turnRemainingMs).toBeNull();
+    expect(cribbageSnapshot(over, 1, T0).forfeited).toEqual([0, 2]);
   });
 });
 
 describe("resign", () => {
-  it("forfeits only the resigner and names no winner", () => {
-    const state = craftedState({ playerCount: 4, scores: [10, 50, 30, 5], hands: Array.from({ length: 4 }, () => []) });
-    const resigned = resignCribbage(state, 1, T0);
-    expect(resigned.phase).toBe("done");
-    expect(resigned.winner).toBeNull();
-    expect(resigned.winReason).toBe("Resigned");
-    expect(cribbageResult(resigned)).toEqual({ winner: null, reason: "Resigned", forfeited: [1] });
+  it("plays on without the resigner, who can neither move nor score", () => {
+    const dealt = createCribbageState(9, T0, 3);
+    const resigned = resignCribbage(dealt, 0, T0 + 5_000);
+    expect(resigned.phase).toBe("discard");
+    expect(resigned.discarded[0]).not.toBeNull();
+    expect(resigned.actionStartedAt).toBe(T0);
+    expect(cribbageResult(resigned)).toBeNull();
+    expect(cribbageSnapshot(resigned, 0, T0).winReason).toBe("Resigned");
+    expect(cribbageSnapshot(resigned, 1, T0).winReason).toBeNull();
+    expect(applyCribbageMove(resigned, 0, { type: "go" }, T0 + 6_000)).toHaveProperty("reject");
+    expect(resignCribbage(resigned, 0, T0 + 6_000)).toBe(resigned);
+  });
+
+  it("can't be used to stop a player who is about to win", () => {
+    const state = craftedState({ scores: [40, 120, 60], hands: [[c(2, "S")], [c(3, "S")], [c(4, "S")]] });
+    const resigned = resignCribbage(state, 0, T0);
+    expect(resigned.phase).toBe("pegging");
+    expect(resigned.scores[1]).toBeGreaterThanOrEqual(120);
+    const both = resignCribbage(resigned, 2, T0);
+    expect(cribbageResult(both)).toEqual({ winner: 1, reason: "Everyone else left", forfeited: [0, 2] });
+  });
+
+  it("shares the pot between the last players in if they all run out of time together", () => {
+    const resigned = resignCribbage(createCribbageState(9, T0, 3), 0, T0);
+    const ticked = tickCribbage(resigned, T0 + CRIBBAGE_TURN_MS);
+    const outcome = ticked && cribbageResult(ticked);
+    expect(outcome).toEqual({ winner: null, reason: "Timeout", forfeited: [0] });
+    expect(outcome && cribbagePayouts(outcome, 3, 1000)).toEqual([0, 1500, 1500]);
+  });
+
+  it("always finishes with a live winner and an exact pot, whoever quits and whenever", () => {
+    let seed = 7;
+    const random = (max: number) => {
+      seed = (seed * 48271) % 2147483647;
+      return seed % max;
+    };
+    for (let game = 0; game < 150; game += 1) {
+      const seats = 3 + random(2);
+      let state = createCribbageState(game, T0, seats, random);
+      const quitAt = Array.from({ length: seats }, () => (random(2) === 0 ? random(120) : -1));
+      const frozen = new Map<number, number>();
+      for (let step = 0; state.phase !== "done"; step += 1) {
+        if (step > 5_000) throw new Error("the table never finished");
+        for (let seat = 0; seat < seats; seat += 1) {
+          if (quitAt[seat] !== step || (state.phase as string) === "done") continue;
+          frozen.set(seat, state.scores[seat]);
+          state = resignCribbage(state, seat, T0, random);
+        }
+        if ((state.phase as string) === "done") break;
+        const seat = state.phase === "discard" ? state.discarded.indexOf(null) : state.peggingTurn as CribbageSeat;
+        expect(state.forfeited).not.toContain(seat);
+        const hand = state.hands[seat];
+        const fits = hand.filter((card) => Math.min(card.rank, 10) + state.peggingCount <= 31);
+        const move = state.phase === "discard"
+          ? { type: "discard", card: hand[random(hand.length)] }
+          : fits.length > 0 ? { type: "peg", card: fits[random(fits.length)] } : { type: "go" };
+        const result = applyCribbageMove(state, seat, move, T0, random);
+        if ("reject" in result) throw new Error(result.reject);
+        state = result.next;
+      }
+      for (const [seat, score] of frozen) expect(state.scores[seat]).toBe(score);
+      const outcome = cribbageResult(state)!;
+      expect(outcome.winner).not.toBeNull();
+      expect(outcome.forfeited).not.toContain(outcome.winner);
+      const payouts = cribbagePayouts(outcome, seats, 777);
+      expect(payouts[outcome.winner!]).toBe(777 * seats);
+      expect(payouts.reduce((sum, value) => sum + value, 0)).toBe(777 * seats);
+    }
   });
 
   it("does nothing to an already-finished match", () => {
@@ -426,6 +488,10 @@ describe("resign", () => {
 describe("cribbagePayouts", () => {
   it("pays the whole pot to a winner at 121", () => {
     expect(cribbagePayouts({ winner: 2, reason: "121", forfeited: [] }, 4, 1000)).toEqual([0, 0, 4000, 0]);
+  });
+
+  it("pays the whole pot to a winner after others quit", () => {
+    expect(cribbagePayouts({ winner: 1, reason: "121", forfeited: [0] }, 3, 1000)).toEqual([0, 3000, 0]);
   });
 
   it("gives colluders nothing from a stranger when one of them resigns at a 3-seat table", () => {

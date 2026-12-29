@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
 import { NOTIFICATION_CREATED, notificationChannelName } from "./notification-channel";
 import type { StoredNotification } from "./types";
+import { listenForSignals } from "@/lib/realtime/listen-for-signals";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 import { refreshHub, subscribeHub } from "@/lib/hub/hub-poller";
 
@@ -59,21 +59,23 @@ function createFeed(profileId: string | null | undefined): Feed {
   });
 
   const supabase = browserSupabase();
-  let channel: RealtimeChannel | null = null;
+  let stopListening: (() => void) | null = null;
   if (supabase && profileId) {
-    channel = supabase
-      .channel(notificationChannelName(profileId))
-      .on("broadcast", { event: NOTIFICATION_CREATED }, () => {
+    stopListening = listenForSignals({
+      supabase,
+      channelName: notificationChannelName(profileId),
+      event: NOTIFICATION_CREATED,
+      onSignal: () => {
         if (!document.hidden) void refreshHub(["notifications"]);
-      })
-      .subscribe();
+      },
+    });
   }
 
   feed.stop = () => {
     if (stopped) return;
     stopped = true;
     unsubscribe();
-    if (channel && supabase) void supabase.removeChannel(channel);
+    stopListening?.();
   };
 
   return feed;

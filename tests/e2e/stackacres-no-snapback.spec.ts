@@ -15,7 +15,7 @@ interface TopdownHandle {
     placeFarmer: (area: string, at: { x: number; y: number }) => void;
     farmerTile: () => { tx: number; ty: number };
     isWalking: () => boolean;
-    soilTiles: () => { tx: number; ty: number }[];
+    soil: { tx: number; ty: number }[];
   };
 }
 
@@ -34,7 +34,7 @@ const WHEAT_RIPENS_MS = 61 * 60 * 1000;
 const handle = (page: Page) =>
   page.evaluate(() => {
     const scene = (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene;
-    return { units: scene.units.map((u) => ({ id: u.id, stock: u.stock, state: u.state })), beds: scene.soilTiles() };
+    return { units: scene.units.map((u) => ({ id: u.id, stock: u.stock, state: u.state })), beds: [...scene.soil] };
   });
 
 const farmAction = async (context: BrowserContext, data: Record<string, unknown>) => {

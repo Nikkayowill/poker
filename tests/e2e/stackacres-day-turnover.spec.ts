@@ -1,6 +1,6 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt, growDayAt } from "@/lib/stackacres/clock";
 import { admitWithWeather, expect, test, type Browser, type BrowserContext, type FarmWeather, type Page } from "./fixtures";
-import { enterFarm, unlockAdmin } from "./farm";
+import { enterFarm, unlockAdmin, faceDown } from "./farm";
 
 const YARD_START = { x: 504, y: 472 };
 const BED_TILE = { tx: -1, ty: 8 };
@@ -94,12 +94,7 @@ test("a watering still on its way at bedtime counts for the night, and the summa
 
     await place(page, "homestead", YARD_START);
     await page.waitForTimeout(300);
-    await page.evaluate(async () => {
-      const { scene } = (window as unknown as { __stackacres: Handle }).__stackacres;
-      scene.setStick({ x: 0, y: 1 });
-      await new Promise((resolve) => setTimeout(resolve, 120));
-      scene.setStick(null);
-    });
+    await faceDown(page);
     const use = page.locator(".sa-use-key");
     await expect(use).not.toHaveClass(/is-away/);
     await page.keyboard.press("e");

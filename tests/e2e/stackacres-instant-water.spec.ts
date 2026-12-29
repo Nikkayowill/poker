@@ -1,6 +1,6 @@
 import { mapToSoilTile } from "../../lib/stackacres/hoeable";
 import { admitWithWeather, expect, test, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
-import { dismissRay, enterFarm, setGold, unlockAdmin } from "./farm";
+import { dismissRay, enterFarm, setGold, unlockAdmin, faceDown } from "./farm";
 
 interface SceneUnit {
   id: string;
@@ -14,7 +14,7 @@ interface TopdownHandle {
     clientPointFor: (x: number, y: number) => { x: number; y: number };
     placeFarmer: (area: string, at: { x: number; y: number }) => void;
     isWalking: () => boolean;
-    soilTiles: () => unknown[];
+    soil: unknown[];
   };
 }
 
@@ -86,13 +86,7 @@ async function openSlowFarm(browser: Browser, before: (context: BrowserContext) 
   );
   await page.waitForTimeout(300);
   await dismissRay(page);
-  await page.evaluate(async () => {
-    const scene = (window as unknown as { __stackacres: { scene: { setStick: (p: { x: number; y: number } | null) => void } } }).__stackacres.scene;
-    scene.setStick({ x: 0, y: 1 });
-    await new Promise((resolve) => setTimeout(resolve, 120));
-    scene.setStick(null);
-  });
-  await page.waitForTimeout(200);
+  await faceDown(page);
 
   const close = async () => {
     for (const open of farmerContext.pages()) await open.unrouteAll({ behavior: "ignoreErrors" });
@@ -145,11 +139,11 @@ test("a bed hoed, sown and watered on a slow server changes the moment each pres
 
     await expect(useKey).not.toHaveClass(/is-away/);
     const beds = await page.evaluate(
-      () => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.soilTiles().length,
+      () => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.soil.length,
     );
     await useKey.click();
     await page.waitForFunction(
-      (was) => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.soilTiles().length > was,
+      (was) => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.soil.length > was,
       beds,
       { timeout: INSTANT_MS },
     );

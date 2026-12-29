@@ -8,7 +8,7 @@ files under ``public/stackacres-td/areas/roadside/``. Run it after homestead.py 
 36 x 18 tiles (a walk of about seven seconds at 72 px/s) between the Homestead's west edge and the City's east
 edge. The farm's dirt track comes in from the east, bends once, and turns to asphalt where it meets the town. A bus
 stop sits beside the middle of the road: a bench, a sign and a lamp on a paved pad, with the west half of the pad
-left bare for a shelter that comes later (STOP_SLOT, held in place by lib/stackacres-td/roadside-area.test.ts).
+left bare for a shelter that comes later (STOP_SLOT).
 
 It also points the Homestead's west gate and the City's east gate at this road instead of at each other (homestead.py
 and city.py write the same gates when they are re-run)."""

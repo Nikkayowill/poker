@@ -113,8 +113,8 @@
   box-shadow: inset 0 -2px 4px rgba(0, 0, 0, .45);
 }
 
-/* A near-black disc on a near-black square is a hole in the picture -- the same problem Finn's
-   coat has in lib/arcade/dealer.ts, and the same fix: a light rim, not a lighter fill. */
+/* A near-black disc on a near-black square is a hole in the picture. The fix is a light rim, not a
+   lighter fill. */
 .ck-piece-black {
   background: radial-gradient(circle at 34% 28%, #545b6b, #191c23 68%);
   box-shadow:

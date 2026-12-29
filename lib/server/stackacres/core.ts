@@ -487,14 +487,9 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   const day = stackacresExchangeDay(now);
   const supabase = adminClient();
 
-  // Stone's three GLOBAL boulders (not per-profile; see
-  // lib/server/stone-node-store.ts's own header) never come from the batch --
-  // a global table has no profile id to key a batch RPC on -- so they are
-  // kicked off up front alongside the batch fetch, and nothing here waits on
-  // anything else. Everything else that used to ride alongside them (wood/forage/land-
-  // obstacle/fences/axe/empire buildings/grocery) was folded into the batch
-  // RPC by the Far Field migration (20260928232207); see that migration for
-  // why. The `fallback` slot below is the per-table reads used when there is
+  // Wood, forage, land obstacles (the stone boulders among them), fences, the
+  // axe, empire buildings and the grocery all come from the batch RPC (the Far
+  // Field migration, 20260928232207, says why). The `fallback` slot below is the per-table reads used when there is
   // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
   const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, recentBuses] = await Promise.all([

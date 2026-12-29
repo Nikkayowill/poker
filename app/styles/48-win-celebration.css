@@ -1,5 +1,5 @@
 /* components/celebration/win-celebration.tsx -- a canvas-drawn particle orb
-   (lib/celebration/win-orb.ts) swarms together over the result panel, holds, then splits into
+   swarms together over the result panel, holds, then splits into
    coins that fly to the header's Gold badge. */
 
 .win-celebration {

@@ -60,6 +60,7 @@ export interface ProcessedBatch {
 }
 
 interface WorkshopModalProps {
+  spadeUpgrade: React.ReactNode;
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
   goldBalance: number;
@@ -255,6 +256,7 @@ function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>[
 }
 
 export function WorkshopModal({
+  spadeUpgrade,
   inventory,
   machines,
   goldBalance,
@@ -410,6 +412,7 @@ export function WorkshopModal({
               pending={isPending("upgrade-axe")}
               onUpgrade={(pay) => void handleUpgradeAxe(pay)}
             />
+            {spadeUpgrade}
           </div>
 
           <div className="sa-workshop-col">

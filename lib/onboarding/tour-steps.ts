@@ -21,7 +21,7 @@ export const LOBBY_TOUR_STEPS: DriveStep[] = [
     element: '[data-tour="gold-balance"]',
     popover: {
       title: "That's your Gold",
-      description: "Every game shares one balance. Win a hand here, spend it at Ray's shop in StackAcres later.",
+      description: "Every game shares one balance. Win a hand here, spend it at the General Store in StackAcres later.",
     },
   },
 ];

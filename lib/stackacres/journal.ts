@@ -258,7 +258,7 @@ function opensAtMilestone(count: number): string[] {
   const opens: string[] = [];
   for (const tier of STACKACRES_TOOL_TIERS) {
     const def = STACKACRES_TOOL_TIER_DEFS[tier];
-    if (def.minimumMilestone === count) opens.push(`${def.label} on Ray's shelf`);
+    if (def.minimumMilestone === count) opens.push(`${def.label} at the Workshop`);
   }
   return opens;
 }
@@ -414,7 +414,7 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   if (goal) return cue("make", goal.line, place ?? null);
   if (!step) return null;
   if (step.kind === "feed_silo" && !input.units.some((unit) => isLivestock(unit.stock))) {
-    return cue("build", "The Feed Silo feeds hens while you're away. Find hens under Ray’s Shop → Livestock.");
+    return cue("build", "The Feed Silo feeds hens while you're away. Find hens under Sale Barn → Livestock.");
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);

@@ -25,7 +25,7 @@ import type { Rope } from "@/lib/stackacres-td/fishing-line";
 export const ASSETS = "/stackacres-td";
 
 export const AREAS: TopdownArea[] = [
-  "homestead", "barn", "workshop", "farmhouse",
+  "homestead", "workshop", "farmhouse",
   "empire",
   "city", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn", "restaurant",
   "roadside",
@@ -33,7 +33,7 @@ export const AREAS: TopdownArea[] = [
 ];
 
 export const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
-  homestead: "homestead", barn: "roadside", workshop: "homestead", farmhouse: "homestead",
+  homestead: "homestead", workshop: "homestead", farmhouse: "homestead",
   empire: "empire",
   city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city", elevator: "city", generalstore: "city", salebarn: "city", restaurant: "city",
   roadside: "roadside",
@@ -68,7 +68,6 @@ export function shrunk(image: HTMLImageElement | HTMLCanvasElement, width: numbe
 
 export const AREA_NAMES: Record<TopdownArea, string> = {
   homestead: "The Homestead",
-  barn: "Ray's Shop",
   workshop: "Workshop",
   farmhouse: "Your House",
   empire: "The Far Field",

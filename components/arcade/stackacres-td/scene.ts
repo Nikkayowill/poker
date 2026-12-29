@@ -2409,7 +2409,7 @@ export class TopdownScene extends Phaser.Scene {
       ? { kind: "tag", tag: sign.tag, ...this.propApproach(sign.front) }
       : this.targetAt(map);
     if (target.kind === "tag" && target.tag === "mall" && this.areaName === "city") {
-      this.callbacks.onRayShopTap();
+      this.callbacks.onTownBuyerTap("general-store");
       return;
     }
     if (target.kind === "tag" && target.tag === "bakery" && this.areaName === "city") {
@@ -3339,7 +3339,7 @@ export class TopdownScene extends Phaser.Scene {
       case "supply-bus":
         return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city", at);
       case "barn":
-        return detail === "yard" ? cb.onBarnTap() : cb.onRayShopTap();
+        return cb.onBarnTap();
       case "inn":
         return cb.onLoungeDoorTap();
       case "lounge-barkeep":
@@ -5562,7 +5562,7 @@ export class TopdownScene extends Phaser.Scene {
 
   currentPlace(): MapPlaceId {
     if (this.areaName === "city" || this.areaName === "grocery" || this.areaName === "lounge" || this.areaName === "gym" || this.areaName === "postoffice" || this.areaName === "elevator" || this.areaName === "generalstore" || this.areaName === "salebarn" || this.areaName === "restaurant") return "city";
-    if (this.areaName === "roadside" || this.areaName === "barn") return "roadside";
+    if (this.areaName === "roadside") return "roadside";
     if (this.areaName === "thicket") return "thicket";
     if (this.areaName === "empire") return "farfield";
     return this.onCropField(this.pos) ? "cropfields" : "farmstead";

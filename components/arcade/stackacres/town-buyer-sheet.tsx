@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { STORE_TABS, type StoreTab } from "./shop-parts";
+import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { FlourChoices } from "@/lib/stackacres/flour-choice";
@@ -50,7 +51,9 @@ export function TownBuyerSheet({
   onSell,
   onClose,
   saleBarn,
+  renderStock,
 }: {
+  renderStock: (tab: StoreTab) => ReactNode;
   market: { profile: string; day: number };
   buyer: TownBuyerId;
   soldVegetable?: boolean;
@@ -63,6 +66,8 @@ export function TownBuyerSheet({
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [note, setNote] = useState<ActionNoteText | null>(null);
+  const [shelf, setShelf] = useState<StoreTab | null>(null);
+  const tabs = STORE_TABS.filter(tab => buyer === "sale-barn" ? tab.id === "livestock" : buyer === "general-store" && tab.id !== "livestock");
   const def = TOWN_BUYERS[buyer];
   const takes = itemsBoughtBy(buyer);
   const held = takes.filter((item) => inventoryQuantity(inventory, item) > 0);
@@ -93,70 +98,91 @@ export function TownBuyerSheet({
             <X size={16} aria-hidden="true" />
           </button>
         </header>
-        <div className="sa-store-panel">
-          <p className="sa-sheet-note">
-            {def.greeting}
-          </p>
-          <ActionNote note={note} />
-          {saleBarn && <SaleBarnPanel {...saleBarn} isPending={isPending} onNote={setNote} />}
-          {takes.length > 0 && held.length === 0 && (
-            <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>
-          )}
-          {held.length > 0 && (
-            <div className="sa-stock-cards sa-sell-cards">
-              {held.map((item) => {
-                const count = inventoryQuantity(inventory, item);
-                const price = isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
-                return (
-                  <div key={item} className="sa-stock-card">
-                    <h3>
-                      <StackAcresIcon name={machineItemIcon(item) as PainterName} size={20} />
-                      {machineItemNoun(item, 2)}
-                    </h3>
-                    <p className="sa-stock-yield">
-                      <span className="sa-store-cost">
-                        <StackAcresPixelIcon name="coin" />
-                        {price.toLocaleString()}
-                      </span>{" "}
-                      each
-                    </p>
-                    {item === "flour" && flour.order && (
-                      <div className="sa-stock-terms">
-                        Town needs {flour.order.quantity} Flour.
-                        <FlourImpact choices={flour} amount={1} action="Sell 1" />
-                        {count > 1 && <FlourImpact choices={flour} amount={count} action="Sell all" />}
-                      </div>
-                    )}
-                    <div className="sa-buy-qty-row">
-                      <button
-                        type="button"
-                        className="sa-cta"
-                        disabled={isPending(`sell:${item}:1`)}
-                        onClick={() => void sell(item, 1)}
-                      >
-                        Sell 1
-                      </button>
-                      {count > 1 && (
+        {tabs.length > 0 && (
+          <div className="sa-store-tabs" role="tablist" aria-label={def.title}>
+            <button type="button" role="tab" aria-selected={shelf === null}
+              className={shelf === null ? "sa-store-tab sa-store-tab-active" : "sa-store-tab"}
+              onClick={() => setShelf(null)}>
+              {saleBarn ? "Feeders" : "Sell"}
+            </button>
+            {tabs.map(tab => (
+              <button key={tab.id} type="button" role="tab" aria-selected={shelf === tab.id}
+                className={shelf === tab.id ? "sa-store-tab sa-store-tab-active" : "sa-store-tab"}
+                onClick={() => setShelf(tab.id)}>
+                <StackAcresIcon name={tab.icon} size={18} />
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {shelf ? (
+          <div key={shelf} className="sa-store-panel" role="tabpanel">{renderStock(shelf)}</div>
+        ) : (
+          <div className="sa-store-panel" role={tabs.length ? "tabpanel" : undefined}>
+            <p className="sa-sheet-note">
+              {def.greeting}
+            </p>
+            <ActionNote note={note} />
+            {saleBarn && <SaleBarnPanel {...saleBarn} isPending={isPending} onNote={setNote} />}
+            {takes.length > 0 && held.length === 0 && (
+              <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>
+            )}
+            {held.length > 0 && (
+              <div className="sa-stock-cards sa-sell-cards">
+                {held.map((item) => {
+                  const count = inventoryQuantity(inventory, item);
+                  const price = isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
+                  return (
+                    <div key={item} className="sa-stock-card">
+                      <h3>
+                        <StackAcresIcon name={machineItemIcon(item) as PainterName} size={20} />
+                        {machineItemNoun(item, 2)}
+                      </h3>
+                      <p className="sa-stock-yield">
+                        <span className="sa-store-cost">
+                          <StackAcresPixelIcon name="coin" />
+                          {price.toLocaleString()}
+                        </span>{" "}
+                        each
+                      </p>
+                      {item === "flour" && flour.order && (
+                        <div className="sa-stock-terms">
+                          Town needs {flour.order.quantity} Flour.
+                          <FlourImpact choices={flour} amount={1} action="Sell 1" />
+                          {count > 1 && <FlourImpact choices={flour} amount={count} action="Sell all" />}
+                        </div>
+                      )}
+                      <div className="sa-buy-qty-row">
                         <button
                           type="button"
-                          className="sa-cta sa-sell-all"
-                          disabled={isPending(`sell:${item}:${count}`)}
-                          onClick={() => void sell(item, count)}
+                          className="sa-cta"
+                          disabled={isPending(`sell:${item}:1`)}
+                          onClick={() => void sell(item, 1)}
                         >
-                          <span>Sell all {count}</span>
-                          <span className="sa-store-cost">
-                            <StackAcresPixelIcon name="coin" />
-                            {(price * count).toLocaleString()}
-                          </span>
+                          Sell 1
                         </button>
-                      )}
+                        {count > 1 && (
+                          <button
+                            type="button"
+                            className="sa-cta sa-sell-all"
+                            disabled={isPending(`sell:${item}:${count}`)}
+                            onClick={() => void sell(item, count)}
+                          >
+                            <span>Sell all {count}</span>
+                            <span className="sa-store-cost">
+                              <StackAcresPixelIcon name="coin" />
+                              {(price * count).toLocaleString()}
+                            </span>
+                          </button>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
       </section>
     </div>
   );

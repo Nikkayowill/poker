@@ -317,14 +317,14 @@ def footprint(rec):
     if kind in ("tree", "grove"):
         cx = lx + w // 2
         return {(cx // T, (int(rec["base"]) - 1) // T)}
+    if rec["tag"] == "well":
+        # as deep as it is drawn, or anyone passing behind it looks to be standing in the water
+        return {((lx + w // 2) // T, y_) for y_ in range((bottom - 20) // T, (bottom - 1) // T + 1)}
     if kind in ("prop", "wildveg"):
         big = h >= 64 or w >= 64
         depth = min(int(h * .55), 80) if big else 12
         x0, x1 = (lx + (3 if big else 2)) // T, (lx + w - (4 if big else 3)) // T
         return {(tx, y_) for y_ in range((bottom - depth) // T, (bottom - 1) // T + 1) for tx in range(x0, max(x0, x1) + 1)}
-    if rec["tag"] == "well":
-        # as deep as it is drawn, or anyone passing behind it looks to be standing in the water
-        return {((lx + w // 2) // T, y_) for y_ in range((bottom - 20) // T, (bottom - 1) // T + 1)}
     if rec["tag"] in ("signpost", "trail"):
         return {((lx + w // 2) // T, (bottom - 1) // T)}
     return set()

@@ -350,7 +350,7 @@ export function TownContractsModal({
             <strong>{rungUp.tier.label}</strong>
             {/* Names only the three things the server discounts (tools, cutters, feed): the banner must not promise more than the till honours. */}
             <span>
-              Tools, cutters and feed at Ray&apos;s are now{" "}
+              Tools, cutters and feed are now{" "}
               {rungUp.tier.discountBps / 100}% off.
             </span>
           </p>
@@ -504,8 +504,8 @@ export function TownContractsModal({
               <strong>{tier.label}</strong>
               <span>
                 {tier.discountBps > 0
-                  ? `${tier.discountBps / 100}% off tools, cutters and feed at Ray's.`
-                  : "No discount at Ray's yet."}
+                  ? `${tier.discountBps / 100}% off tools, cutters and feed.`
+                  : "No discount yet."}
                 {next &&
                   ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
               </span>

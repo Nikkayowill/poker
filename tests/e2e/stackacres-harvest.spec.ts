@@ -1,20 +1,5 @@
 import { expect, test } from "./fixtures";
-import { admitWithGold, doorOf, enterFarm, propCentre, standAt, unlockAdmin } from "./farm";
-
-const BARN_DOOR = doorOf("roadside", "barn");
-const BARN_COUNTER = propCentre("barn", "barn");
-const WALK_MS = 4_000;
-
-async function tapWorld(page: import("@playwright/test").Page, at: { x: number; y: number }) {
-  const point = await page.evaluate(
-    (target) =>
-      (
-        window as unknown as { __stackacres: { scene: { clientPointFor: (x: number, y: number) => { x: number; y: number } } } }
-      ).__stackacres.scene.clientPointFor(target.x, target.y),
-    at,
-  );
-  await page.mouse.click(point.x, point.y);
-}
+import { admitWithGold, enterFarm, tapCounter, unlockAdmin } from "./farm";
 
 test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange actions are gone", async ({
   browser,
@@ -101,15 +86,11 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
 
     await expect(page.locator(".sa-theme .gold-balance").first()).toBeVisible();
 
-    await standAt(page, "roadside", { x: BARN_DOOR.x + 32, y: BARN_DOOR.y + 44 });
-    await page.waitForTimeout(800);
-    await tapWorld(page, BARN_DOOR);
-    await page.waitForTimeout(WALK_MS);
-    await tapWorld(page, BARN_COUNTER);
-    await page.waitForTimeout(WALK_MS);
-    const sheet = page.getByRole("dialog", { name: "Ray's Shop" });
+    await tapCounter(page, "generalstore", "generalstore-counter");
+    const sheet = page.getByRole("dialog", { name: "General Store" });
     await expect(sheet).toBeVisible();
 
+    await expect(sheet.getByRole("tab")).toHaveText(["Sell", "Feed", "Tools", "Hunting"]);
     await sheet.getByRole("tab", { name: "Feed" }).click();
     // A price is a coin badge and a number (`StoreCost`), not the words
     // "96 Gold" it used to spell out.

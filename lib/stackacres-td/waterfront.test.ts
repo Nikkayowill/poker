@@ -42,17 +42,15 @@ it("keeps flower beds, the sale barn, cliffs and water solid and connects the pa
   }
 });
 
-it("connects Ray’s Shop to the farm gate on Country Road in both directions", () => {
+it("keeps Country Road open between the farm and town with only the Supply Board on the verge", () => {
   const road = load("roadside");
   const { grid } = areaMapOf(road);
-  const farmGate = road.exits.find(exit => exit.to === "homestead")!;
-  const shopDoor = road.exits.find(exit => exit.to === "barn")!;
-  const roadEntrance = { x: shopDoor.x + shopDoor.w / 2, y: shopDoor.y + shopDoor.h / 2 };
-  expect(road.props.some(prop => prop.tag === "barn")).toBe(true);
-  expect(findPath(grid, road.spawn, roadEntrance).at(-1)).toEqual(roadEntrance);
-  const returnDoor = load("barn").exits.find(exit => exit.to === "roadside")!;
-  const gate = { x: farmGate.x + farmGate.w / 2, y: farmGate.y + farmGate.h / 2 };
-  expect(findPath(grid, returnDoor.spawn, gate).at(-1)).toEqual(gate);
+  expect(road.exits.map(exit => exit.to).sort()).toEqual(["city", "homestead"]);
+  expect(road.props.filter(prop => prop.tag).map(prop => prop.tag)).toEqual(["signpost"]);
+  for (const exit of road.exits) {
+    const gate = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
+    expect(findPath(grid, road.spawn, gate).at(-1)).toEqual(gate);
+  }
 });
 
 it("keeps a route from the workshop door to the main work mat and back out", () => {

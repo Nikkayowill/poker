@@ -2,7 +2,6 @@ import { displayName } from "@/lib/stackacres/display-names";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 
 const TAG_NAMES: Readonly<Record<string, string>> = {
-  barn: "Ray's Shop",
   workshop: "Workshop",
   "barn:yard": "Barn",
   "workshop:yard": "Workshop",
@@ -12,7 +11,7 @@ const TAG_NAMES: Readonly<Record<string, string>> = {
   "old-coop": "Old Coop",
   dock: "Dock",
   signpost: "Supply Board",
-  trail: "Deep Woods Trail. Hunting Tags are sold at Ray's Shop.",
+  trail: "Deep Woods Trail. Hunting Tags are sold at the General Store.",
   "supply-bus": "Supply Truck",
   inn: "City Inn & Lantern Lounge",
   tailor: "Tailor",

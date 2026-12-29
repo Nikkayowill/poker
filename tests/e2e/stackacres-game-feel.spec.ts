@@ -1,7 +1,6 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
-import { doorOf, enterFarm, grantAccess, propCentre, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, propCentre, unlockAdmin } from "./farm";
 
-const BARN_DOOR = doorOf("roadside", "barn");
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 
 interface TopdownHandle {
@@ -204,7 +203,7 @@ test("the thumb stick walks him, stops him when let go, and carries him between 
   }
 });
 
-test("the roadside shop and a player-built Workshop open their menus inside", async ({ browser }) => {
+test("a player-built Workshop opens the workbench inside", async ({ browser }) => {
   const { page, errors, close } = await openFarm(browser);
   try {
     const scene = () =>
@@ -217,7 +216,11 @@ test("the roadside shop and a player-built Workshop open their menus inside", as
       await page.touchscreen.tap(at.x, at.y);
     };
 
-    await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("roadside", at), { x: BARN_DOOR.x + 32, y: BARN_DOOR.y + 44 });
+    await page.evaluate(async () => {
+      const world = (window as unknown as Handle).__stackacres.scene;
+      await world.placeFarmer("homestead", { x: 680, y: 248 });
+      world.setEmpireBuildings([{ id: "workshop", kind: "woodshed", area: "homestead", tx: 40, ty: 12 }]);
+    });
     await page.waitForTimeout(300);
     await page.evaluate(() => {
       const w = window as unknown as { __veil: number[]; __stackacres: { scene: { children: { list: { texture?: { key: string }; alpha: number }[] } } } };
@@ -229,36 +232,13 @@ test("the roadside shop and a player-built Workshop open their menus inside", as
       };
       requestAnimationFrame(sample);
     });
-    await tapMap(BARN_DOOR.x, BARN_DOOR.y);
-    await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("barn");
-    await expect(page.locator(".sa-place-tag")).toHaveText("Ray's Shop");
-    await page.screenshot({ path: test.info().outputPath("barn-name-tag.png") });
+    await tapMap(680, 224);
+    await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("workshop");
     await page.waitForTimeout(600);
     const veil = await page.evaluate(() => (window as unknown as { __veil: number[] }).__veil);
     expect(veil.length).toBeGreaterThan(2);
     expect(veil.some((a) => a > 0.05 && a < 0.95)).toBe(true);
     expect(veil[veil.length - 1]).toBeLessThan(0.3);
-    await page.screenshot({ path: test.info().outputPath("inside-barn.png") });
-    await tapMap(propCentre("barn", "barn").x, propCentre("barn", "barn").y);
-    await expect(page.getByRole("dialog", { name: "Ray's Shop" })).toBeVisible({ timeout: 15_000 });
-    await page.getByRole("dialog", { name: "Ray's Shop" }).getByRole("button", { name: "Close" }).click();
-
-    await tapMap(208, 160);
-    await expect.poll(async () => (await scene()).walking, { timeout: 15_000 }).toBe(false);
-    await page.waitForTimeout(300);
-    await tapMap(208, 204);
-    await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("roadside");
-    expect(Math.abs((await scene()).pos.x - BARN_DOOR.x)).toBeLessThan(24);
-
-    await page.evaluate(async () => {
-      const world = (window as unknown as Handle).__stackacres.scene;
-      await world.placeFarmer("homestead", { x: 680, y: 248 });
-      world.setEmpireBuildings([{ id: "workshop", kind: "woodshed", area: "homestead", tx: 40, ty: 12 }]);
-    });
-    await page.waitForTimeout(300);
-    await tapMap(680, 224);
-    await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("workshop");
-    await page.waitForTimeout(600);
     await page.screenshot({ path: test.info().outputPath("inside-workshop.png") });
     await tapMap(propCentre("workshop", "workshop").x, propCentre("workshop", "workshop").y);
     await expect(page.locator(".sa-workshop")).toBeVisible({ timeout: 15_000 });

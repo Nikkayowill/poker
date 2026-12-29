@@ -5,7 +5,7 @@ import { YOU, carriedPlate, stationsFor, type RestaurantHire, type Shift, type T
 import { platePicture } from "@/lib/stackacres/restaurant-menu";
 import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
 import type { Dir } from "./npc-routine";
-import { sameTile, standingAt, stepWalk, type Act, type Router, type Tile, type Walker, type WalkerView } from "./work-board";
+import { Crowd, walkAmong, sameTile, standingAt, stepWalk, type Act, type Router, type Tile, type Walker, type WalkerView } from "./work-board";
 
 const MS_PER_TILE = 130;
 const SEATED_RAISE = 10;
@@ -52,6 +52,7 @@ export class RestaurantFloor {
   private pieces: FloorPiece[] = [];
   deliverySeat: Seat | undefined;
   private started = false;
+  private get bakery(): boolean { return this.plan.seats.some(seat => seat.pickup); }
 
   constructor(
     private readonly plan: RestaurantPlan,
@@ -70,7 +71,7 @@ export class RestaurantFloor {
     const host = plan.host;
     if (host && pickup.length) {
       const at = { tx: host.at.tx, ty: host.at.ty + 1 };
-      const reserved = new Set([...taken, cellKey(plan.door), ...pickup.map((seat) => cellKey(seat.at))]);
+      const reserved = new Set([...taken, cellKey(plan.door), cellKey(at), ...pickup.map((seat) => cellKey(seat.at))]);
       this.queue = this.near(at, 24, reserved).filter((tile) => tile.ty >= at.ty)
         .sort((a, b) => Math.abs(a.tx - at.tx) - Math.abs(b.tx - at.tx)).slice(0, 8);
     } else {
@@ -244,33 +245,57 @@ export class RestaurantFloor {
     actor.key = `seat:${seat.id}`;
     actor.seat = seat;
     const sit: Stop = { at: seat.at, face: seat.facing, act: seat.pickup ? "idle" : "sit", ms: 0, hop: !seat.pickup };
-    if (!this.started) {
+    if (!this.started && !this.bakery) {
       actor.walker = standingAt(seat.at, seat.facing);
       actor.stops = [sit];
       actor.routed = true;
       return;
     }
     const approach = seat.pickup ? null : this.approach(seat);
-    this.send(actor, approach ? [{ at: approach, face: seat.facing, act: "idle", ms: 0 }, sit] : [sit]);
+    const orderAt = this.bakery && this.plan.host
+      ? { tx: this.plan.host.at.tx, ty: this.plan.host.at.ty + 1 } : null;
+    // Customers order on the public side, then walk to pickup or approach the chair.
+    // A chair itself is solid: the final adjacent hop is the only furniture traversal.
+    const stops: Stop[] = orderAt ? [{ at: orderAt, face: "up", act: "idle", ms: 650 }] : [];
+    if (approach) stops.push({ at: approach, face: seat.facing, act: "idle", ms: 0 });
+    if (!seat.pickup && !approach && this.bakery) return;
+    stops.push(sit);
+    this.send(actor, stops);
   }
 
   step(ms: number): never[] {
-    for (const actor of this.staff) this.walk(actor, ms);
+    const crowd = this.bakery ? new Crowd([...this.staff, ...this.guests.values()].map(actor => actor.walker)) : undefined;
+    for (const actor of this.staff) this.walk(actor, ms, crowd);
     for (const [id, actor] of this.guests) {
-      this.walk(actor, ms);
+      this.walk(actor, ms, crowd);
       if (actor.leaving && actor.stops.length === 1 && sameTile(actor.walker.tile, this.plan.door) && actor.walker.stepLeft <= 0) this.guests.delete(id);
     }
     return [];
   }
 
-  private walk(actor: Actor, ms: number): void {
+  private walk(actor: Actor, ms: number, crowd?: Crowd): void {
     const { walker } = actor;
     const stop = actor.stops[0];
     if (!actor.routed) {
-      actor.routed = true;
-      walker.path = sameTile(walker.tile, stop.at) ? [] : stop.hop ? [stop.at] : this.route(walker.tile, stop.at) ?? [];
+      if (this.bakery) {
+        // A failed route is not arrival. Retry without advancing to a work/sit animation.
+        actor.stayed += ms;
+        if (actor.stayed < 500) return;
+        actor.stayed = 0;
+        const adjacent = Math.abs(walker.tile.tx - stop.at.tx) + Math.abs(walker.tile.ty - stop.at.ty) === 1;
+        const path = sameTile(walker.tile, stop.at) ? [] : stop.hop
+          ? (adjacent ? [stop.at] : null) : this.route(walker.tile, stop.at);
+        if (path === null) return;
+        walker.path = path;
+        actor.routed = true;
+      } else {
+        actor.routed = true;
+        walker.path = sameTile(walker.tile, stop.at) ? [] : stop.hop ? [stop.at] : this.route(walker.tile, stop.at) ?? [];
+      }
     }
-    if (!stepWalk(walker, ms, MS_PER_TILE)) return;
+    const arrived = crowd ? walkAmong(walker, stop.at, ms, MS_PER_TILE, crowd, this.route) : stepWalk(walker, ms, MS_PER_TILE);
+    if (!arrived) return;
+    if (this.bakery && !sameTile(walker.tile, stop.at)) { actor.routed = false; return; }
     walker.facing = stop.face;
     actor.stayed += ms;
     if (actor.stops.length > 1 && actor.stayed >= stop.ms) {
@@ -297,7 +322,7 @@ function tileOf(key: string): Tile {
 function viewOf(actor: Actor): WalkerView {
   const { walker, stops } = actor;
   const moving = walker.stepLeft > 0 || walker.path.length > 0;
-  const doing: Act = moving ? "walk" : stops[0].act;
+  const doing: Act = moving ? "walk" : sameTile(walker.tile, stops[0].at) ? stops[0].act : "idle";
   return {
     id: actor.id,
     sprite: actor.sprite,

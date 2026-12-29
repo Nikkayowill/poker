@@ -264,10 +264,11 @@ export function restaurantLayoutProblem(layout: readonly RestaurantPlacement[], 
   const need: Cell[] = [
     ...alsoReach, ...use,
     ...[...plan.stoves, ...plan.prep, ...plan.pass].flatMap((s) => (s.pickUp ? [s.use, s.pickUp] : [s.use])),
-    ...(plan.host ? [plan.host.use] : []),
+    ...(plan.host ? [plan.host.use, ...(venue === "bakery" ? [{ tx: plan.host.at.tx, ty: plan.host.at.ty + 1 }] : [])] : []),
     ...plan.seats.map((seat) => seat.serveFrom),
   ];
   if (need.some((cell) => !reached.has(cellKey(cell)))) return "path";
+  if (venue === "bakery" && plan.host && used.floor.has(cellKey({ tx: plan.host.at.tx, ty: plan.host.at.ty + 1 }))) return "path";
   for (const seat of plan.seats) {
     if (seat.pickup) {
       if (!reached.has(cellKey(seat.at)) || [seat.at, seat.serveFrom].some((cell) => used.floor.has(cellKey(cell)))) return "path";

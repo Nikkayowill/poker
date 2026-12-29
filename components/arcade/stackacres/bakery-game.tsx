@@ -5,15 +5,19 @@ import { AlarmClock, BookOpen, Check, Flame, Heart, Star, Undo2, Wheat, X } from
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { goldSound, kitchenHeatSound, kitchenPlateSound, kitchenPrepSound, kitchenTurnSound } from "@/lib/audio/stackacres-sfx";
 import {
-  BAKE_MS, MARK_RADIUS, POUR_MS, SHADES, upgrades, type Recipe,
+  BAKERY_PANTRY, bakeryAssembly, matchesBakeryRecipe, BAKE_MS, MARK_RADIUS, POUR_MS, SHADES, upgrades, type Recipe,
   bakeryOrder, bakeryResult, pourTime, type BakeryVisit, type Bake, type BakeryOrder, type Flavour, type Mark,
 } from "@/lib/stackacres/bakery";
 import { bakeryReaction, mixPrompt } from "@/lib/stackacres/bakery-dialogue";
+import { dishInputs } from "@/lib/stackacres/restaurant-menu";
 import { displayName } from "@/lib/stackacres/display-names";
 import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { nextPaidOrder, type RestaurantState } from "@/lib/stackacres/restaurant";
 import { BAKED_DISHES, dishLabel } from "@/lib/stackacres/restaurant-menu";
 import { MAX_PAID_ORDERS, ORDER_WAGE, orderWage, type Ticket } from "@/lib/stackacres/restaurant-shift";
+import { machineItemIcon, machineItemNoun } from "@/lib/stackacres/machine-items";
+import { StackAcresIcon } from "./stackacres-icon";
+import type { PainterName } from "./stackacres-art";
 import { StaffPortrait } from "./grocery-art";
 import { IngredientIcon, MixingBowl, Oven, Pastry } from "./bakery-art";
 import styles from "./bakery-game.module.css";
@@ -117,6 +121,8 @@ function useTimer(limit: number, onLimit: () => void) {
 type StationProps = { previous?: BakeryVisit; order: BakeryOrder; bake: Bake; done: (inputs: number[], feedback: string) => void };
 
 function Mix({ order, previous, done }: StationProps) {
+  const [scoops, setScoops] = useState<number[]>([]);
+  const [assembled, setAssembled] = useState(false);
   const [mix, choose] = useState<number>();
   const timer = useTimer(POUR_MS, release);
   function release() {
@@ -125,9 +131,32 @@ function Mix({ order, previous, done }: StationProps) {
     const delta = ms - pourTime(order);
     const exact = Math.abs(delta) <= order.pourWindow;
     kitchenPrepSound(true, exact);
-    done([mix, ms], mix !== order.mix ? `They asked for ${order.mixes[order.mix]}.` :
+    done([mix, ms, ...scoops], mix !== order.mix ? `They asked for ${order.mixes[order.mix]}.` :
       exact ? "Just the right amount!" : `${percent(ms / POUR_MS)} poured · ${delta < 0 ? "Hold longer" : "Release sooner"} next time.`);
   }
+  if (!assembled) return <>
+    <p>Build the recipe, one scoop at a time.</p>
+    <div className={styles.recipeCard}>
+      <strong>{dishLabel(order.dish)} · recipe card</strong>
+      {dishInputs(order.dish).map(({ item, quantity }) => <span key={item}>
+        {machineItemNoun(item, 1)} × {quantity}
+        <b>{scoops.filter(i => BAKERY_PANTRY[i] === item).length}/{quantity}</b>
+      </span>)}
+    </div>
+    <div className={styles.pantry} role="group" aria-label="Recipe ingredients">
+      {BAKERY_PANTRY.map((item, i) => <button key={item}
+        disabled={scoops.length >= bakeryAssembly(order.dish).length + 2}
+        onClick={() => { setScoops([...scoops, i]); kitchenPlateSound(scoops.length % 4, true); }}>
+        <StackAcresIcon name={machineItemIcon(item) as PainterName} size={28}/>{machineItemNoun(item, 1)}<b>+1</b>
+      </button>)}
+    </div>
+    <p role="status">{matchesBakeryRecipe(order.dish, scoops) ? "Recipe matched! Ready for your flavour." :
+      scoops.length ? `${scoops.map(i => machineItemNoun(BAKERY_PANTRY[i], 1)).join(" · ")}` : "Add the ingredients shown on the card."}</p>
+    <div className={styles.actions}>
+      <button disabled={!scoops.length} aria-label="Undo ingredient" onClick={() => setScoops(scoops.slice(0, -1))}><Undo2/></button>
+      <button className={styles.action} disabled={!matchesBakeryRecipe(order.dish, scoops)} onClick={() => setAssembled(true)}>Mix this batch</button>
+    </div>
+  </>;
   return <>
     <p>{mix === undefined ? mixPrompt(order, previous) : "Release in the green zone."}</p>
     <div className={styles.art}><MixingBowl flavour={mix === undefined ? undefined : order.mixes[mix]} ms={timer.ms} pouring={timer.running}/></div>

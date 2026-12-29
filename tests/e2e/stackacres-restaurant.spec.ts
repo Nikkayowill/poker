@@ -146,8 +146,9 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await expect.poll(async () => (await mine())?.step).toBe("eat");
 });
 
-test("work the bakery before buying it and keep its till separate", async ({ context, page }) => {
-  await page.setViewportSize({ width: 812, height: 375 });
+for (const viewport of [{ width: 812, height: 375 }, { width: 1280, height: 720 }]) {
+test(`work the bakery before buying it and keep its till separate (${viewport.width}px)`, async ({ context, page }) => {
+  await page.setViewportSize(viewport);
   await prepareFarm(context, page);
   await openFarm(page);
   await place(page, "city", { x: 682, y: 440 });
@@ -170,6 +171,22 @@ test("work the bakery before buying it and keep its till separate", async ({ con
     await round.getByRole("button", { name: line.split(" ")[0], exact: true }).tap();
     return line;
   };
+  const ingredients = round.getByRole("group", { name: "Recipe ingredients" });
+  await expect(ingredients.getByRole("button").last()).toBeInViewport({ ratio: .98 });
+  await expect(round.getByRole("button", { name: "Mix this batch" })).toBeInViewport({ ratio: .98 });
+  const instruction = await round.getByText("Build the recipe, one scoop at a time.").boundingBox();
+  const pantry = await ingredients.boundingBox();
+  const status = await round.getByRole("status").boundingBox();
+  expect(pantry!.y).toBeGreaterThanOrEqual(instruction!.y + instruction!.height - 1);
+  expect(status!.y).toBeGreaterThanOrEqual(pantry!.y + pantry!.height - 1);
+  await page.screenshot({ path: test.info().outputPath("recipe-bench.png") });
+  await expect(round.getByRole("button", { name: "Mix this batch" })).toBeDisabled();
+  await ingredients.getByRole("button", { name: "Egg +1", exact: true }).tap();
+  await expect(round.getByRole("button", { name: "Mix this batch" })).toBeDisabled();
+  await round.getByRole("button", { name: "Undo ingredient" }).tap();
+  await ingredients.getByRole("button", { name: "Flour +1", exact: true }).tap();
+  await expect(round.getByText("Recipe matched! Ready for your flavour.")).toBeVisible();
+  await round.getByRole("button", { name: "Mix this batch" }).tap();
   const mix = await pick();
   const pour = round.getByRole("button", { name: "Hold to pour" });
   await expect(pour).toBeInViewport({ ratio: 0.98 });
@@ -218,3 +235,5 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   await expect(page.getByRole("button", { name: "Arrange", exact: true })).toBeVisible();
   expect((await read(context)).bakery.owned).toBe(true);
 });
+
+}

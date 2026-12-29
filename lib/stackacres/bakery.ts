@@ -1,11 +1,22 @@
 /** One recipe card for the whole order, including after putting it down or reloading. */
 import { hashString, mulberry32 } from "@/lib/seeded-random";
 import type { CookStep } from "./restaurant-cooking";
-import type { DishId } from "./restaurant-menu";
+import { dishInputs, type DishId } from "./restaurant-menu";
+
+/** Stable input IDs: quantities are scoops, with the same recipe as the pantry debit. */
+export const BAKERY_PANTRY = ["flour", "eggs", "milk", "potato", "carrot", "onion", "meat"] as const;
+export function bakeryAssembly(dish: DishId): number[] {
+  return dishInputs(dish).flatMap(({ item, quantity }) =>
+    Array.from({ length: quantity }, () => BAKERY_PANTRY.indexOf(item as typeof BAKERY_PANTRY[number])));
+}
+export function matchesBakeryRecipe(dish: DishId, scoops: readonly number[]): boolean {
+  const needed = bakeryAssembly(dish).sort((a, b) => a - b);
+  return scoops.length === needed.length && [...scoops].sort((a, b) => a - b).every((n, i) => n === needed[i]);
+}
 
 export const POUR_MS = 3_600;
 export const BAKE_MS = 9_000;
-export const BAKERY_LOCK_MS = 30_000;
+export const BAKERY_LOCK_MS = 60_000;
 export const SHADES = ["Light", "Golden", "Toasty"] as const;
 const POURS = [50, 65, 80] as const;
 const SWEET = { mixes: ["Honey", "Berry", "Cocoa"], finishes: ["Cream", "Cherry", "Chips"] } as const;
@@ -92,7 +103,9 @@ export function bakeryResult(order: BakeryOrder, step: CookStep, inputs: readonl
   const [first, second] = inputs;
   if (step === "prep") {
     // Mix index and held milliseconds.
-    if (inputs.length !== 2 || first > 2 || !second || second > POUR_MS || second > elapsed) return null;
+    // Two values remain valid for an already-open older client. New clients append the recipe scoops.
+    if (inputs.length !== 2 && !matchesBakeryRecipe(order.dish, inputs.slice(2))) return null;
+    if (inputs.length < 2 || first > 2 || !second || second > POUR_MS || second > elapsed) return null;
     const measure = accuracy(second - pourTime(order), order.pourWindow);
     return { score: (first === order.mix ? 0.4 : 0) + 0.6 * measure, bake: { mix: first, pour: second } };
   }

@@ -63,6 +63,7 @@ describe("bakery pickup", () => {
     const put = (tx: number, ty: number) => restaurantLayoutProblem(withPiece(state.layout, { id: "extra", kind: "lamp", tx, ty }), [], "bakery");
     expect(put(24, 8)).toBe("edge");
     expect(put(room.door.tx, room.door.ty)).toBe("door");
+    expect(put(plan.host!.at.tx, plan.host!.at.ty + 1)).toBe("path");
     for (const spot of pickup) {
       expect(blocked.has(cellKey(spot.plate))).toBe(true);
       for (const cell of [spot.at, spot.serveFrom]) expect(put(cell.tx, cell.ty)).toBe("path");
@@ -100,5 +101,71 @@ describe("bakery pickup", () => {
     expect(sat.size).toBeGreaterThan(0);
     expect(current.shift.served).toBe(pickedUp.size + sat.size);
     expect(floor.view().customers).toEqual([]);
+  });
+});
+
+
+describe("bakery destinations", () => {
+  const state = newRestaurant("routes", at(5), "bakery");
+  const spec = roomFor("bakery");
+  const plan = restaurantPlan(state.layout, "bakery");
+  const blocked = restaurantBlocked(state.layout, "bakery");
+  const open = (tile: { tx: number; ty: number }) => tile.tx >= 0 && tile.ty >= 0 && tile.tx < spec.width && tile.ty < spec.height && !blocked.has(cellKey(tile));
+  const route = gridRouter({ ...spec, blocked });
+  const seat = plan.seats.find(s => !s.pickup)!;
+  const ticket = { id: "route-guest", guest: "rhea", dish: "cake" as const, seat: seat.id,
+    step: "prep" as const, by: null, from: 0, orderedAt: 0, until: null, scores: {} };
+
+  it("does not sit or skip the order counter when routing fails, then recovers and leaves through the door", () => {
+    let reachable = false;
+    const floor = new RestaurantFloor(plan, [], open, (from, to, avoid) => reachable ? route(from, to, avoid) : null);
+    floor.sync({ ...state.shift, tickets: [ticket] });
+    for (let i = 0; i < 50; i++) floor.step(100);
+    expect(floor.view().customers[0]).toMatchObject({ tile: plan.door, doing: "idle" });
+    reachable = true;
+    const visited = new Set<string>();
+    for (let i = 0; i < 300; i++) {
+      floor.step(100);
+      const guest = floor.view().customers[0];
+      visited.add(cellKey(guest.tile));
+      if (guest.doing === "sit") expect(guest.tile).toEqual(seat.at);
+    }
+    expect(visited.has(cellKey({ tx: plan.host!.at.tx, ty: plan.host!.at.ty + 1 }))).toBe(true);
+    expect(floor.view().customers[0]).toMatchObject({ tile: seat.at, doing: "sit" });
+    floor.sync({ ...state.shift, tickets: [] });
+    for (let i = 0; i < 300; i++) floor.step(100);
+    expect(floor.view().customers).toEqual([]);
+  });
+
+  it("finishes a counter handoff even when the server advances the ticket during the walk", () => {
+    const pickup = plan.seats.find(s => s.pickup)!;
+    const floor = new RestaurantFloor(plan, [{ name: "rosa", role: "server" }], open, route);
+    floor.sync({ ...state.shift, tickets: [{ ...ticket, seat: pickup.id, step: "serve", by: "rosa" }] });
+    floor.step(100);
+    floor.sync({ ...state.shift, tickets: [] });
+    let handedOver = false;
+    for (let i = 0; i < 200; i++) {
+      floor.step(100);
+      const worker = floor.view().workers[0];
+      if (worker.doing === "give") {
+        expect(worker.tile).toEqual(pickup.serveFrom);
+        handedOver = true;
+      }
+      expect(open(worker.tile)).toBe(true);
+    }
+    expect(handedOver).toBe(true);
+  });
+
+  it("only acts at a workstation after reaching its actual use tile", () => {
+    const floor = new RestaurantFloor(plan, [{ name: "omar", role: "cook" }], open, route);
+    floor.sync({ ...state.shift, tickets: [{ ...ticket, by: "omar" }] });
+    const destination = plan.prep[0].use;
+    for (let i = 0; i < 100; i++) {
+      floor.step(100);
+      const worker = floor.view().workers[0];
+      if (worker.doing === "reach") expect(worker.tile).toEqual(destination);
+      expect(open(worker.tile)).toBe(true);
+    }
+    expect(floor.view().workers[0]).toMatchObject({ tile: destination, doing: "reach" });
   });
 });

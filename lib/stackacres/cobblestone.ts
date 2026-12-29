@@ -95,5 +95,5 @@ export function farFieldPathKeys(pieces: readonly PathPiece[]): Set<string> {
 
 export const PATH_NEEDS_STONE = `Cobblestone takes ${PATH_STONE_COST} Stone a piece.`;
 export const PATH_FULL = `That's as much path as one farm can lay (${PATH_CAP} pieces).`;
-export const PATH_NOT_HERE = "Paths go on open grass.";
+export const PATH_NOT_HERE = "Paths go on clear ground.";
 export const PATH_IN_THE_WAY = "A path is in the way.";

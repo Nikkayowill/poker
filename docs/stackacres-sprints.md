@@ -20,6 +20,16 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Use `wing` to connect additional rooms across a shared wall, or `setback` to narrow a frontage. The market and kitchens keep their original `mainFloor` limits for player furniture. Walking uses the whole expanded map. Measure usable room area by excluding blocked tiles, including the void between wings.
 - For the next interior, design around its service flow. Give it a distinct floor plan and focal point, keep movable objects off the background, and check the entrance, service positions and exit in `lib/stackacres-td/town-interiors.test.ts`. Preview the starter furniture and animation frames together.
 
+## Player-built Homestead · `feature/farm-clearing`
+
+The 112×84 Homestead starts at a small porch clearing. Clear trees, brush and rubble for materials, then open **Bag → Build & arrange**. New pieces cost Wood and Gold. Carrying, moving and storing owned pieces are free. The generator uses seeded Reldens layers at export time. See `art/stackacres-td/limezu/homestead.py` for the recipe.
+
+The Standard layout has a golden field, green banks and flowering oaks. Both grass and soil accept beds and buildings on clear, owned tiles. The creek stays near the eastern edge so a 73×36 rectangle south of the pond can be cleared for a single field or subdivided by the player. Existing obstacle IDs and acre boundaries stay in place.
+
+The layout test checks day-one access across the creek, the saved Crop Fields deal and over 7,000 cultivable tiles outside paid acres. Five different pieces fit independently on 20 test sites after clearing, giving 1,860,480 layouts. These sites impose no in-game restrictions.
+
+Apply `20261229021500_stackacres_yard_pieces.sql` and `20261229025837_stackacres_woodland_greenhouse.sql` before deploying. The second migration lets greenhouse coordinates use the expanded map.
+
 ## Where it stands, 28 December
 
 - Rows 8 to 48 are merged, through #1007, except those marked with an open branch.

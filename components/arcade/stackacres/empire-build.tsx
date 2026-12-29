@@ -140,15 +140,16 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
 
   const problem = useMemo(() => (placing ? spotProblem(placing.kind, placing, placing.from === "owned" ? placing.id : null) : null), [placing, spotProblem]);
 
+  const movingId = placing?.from === "owned" ? placing.id : null;
   const ghostKind = placing?.kind;
   const ghostTx = placing?.tx;
   const ghostTy = placing?.ty;
   const ghost = useMemo<BuildGhost | null>(
     () =>
       ghostKind !== undefined && ghostTx !== undefined && ghostTy !== undefined
-        ? { kind: ghostKind, tx: ghostTx, ty: ghostTy, ok: problem === null }
+        ? { movingId, kind: ghostKind, tx: ghostTx, ty: ghostTy, ok: problem === null }
         : null,
-    [ghostKind, ghostTx, ghostTy, problem],
+    [movingId, ghostKind, ghostTx, ghostTy, problem],
   );
 
   const startSpot = useCallback(
@@ -233,7 +234,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     controls = (
       <>
         {mode.at === "arrange" && (
-          <BuildBar label="Building" problem={notice} say={placed.length > 0 ? "Tap a building to move it." : "Add your first building."}>
+          <BuildBar label="Building" problem={notice} say={shown.length > 0 ? "Tap a building to carry it." : "Clear brush and chop trees for Wood."}>
             <button type="button" className="sa-cta" onClick={() => setMode({ at: "tray" })}>
               Add building
             </button>
@@ -276,7 +277,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
                               return (
                                 <span key={material.item} className={clsx(have < material.quantity && "is-short")}>
                                   {material.item === "straw" ? <StackAcresIcon name="ico-straw" size={24} /> : <StackAcresPixelIcon name="wood" />}
-                                  {material.quantity.toLocaleString()}
+                                  {have.toLocaleString()} / {material.quantity.toLocaleString()}
                                 </span>
                               );
                             })}
@@ -298,8 +299,8 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
             label={EMPIRE_BUILDINGS[mode.placing.kind].label}
             notice={notice}
             problem={problem}
-            say={mode.placing.from === "buy" ? `Tap to move it. ✓ builds the ${EMPIRE_BUILDINGS[mode.placing.kind].label} here.` : "Tap to move it. ✓ puts it here."}
-            storeLabel="Pick up"
+            say={mode.placing.from === "buy" ? `Tap to move it. ✓ builds the ${EMPIRE_BUILDINGS[mode.placing.kind].label} here.` : "Walk or tap to aim. ✓ sets it down for free."}
+            storeLabel="Store"
             onConfirm={confirm}
             onStore={mode.placing.from === "owned" && !mode.placing.stored ? pickUp : null}
             onCancel={() => setMode({ at: "arrange" })}

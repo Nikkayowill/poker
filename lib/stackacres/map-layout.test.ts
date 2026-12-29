@@ -56,7 +56,7 @@ describe("the world map layout", () => {
   it("leaves out the pin's note where it would cover a place's name", () => {
     const home = at("homestead");
     const well = home.labels.find((l) => l.text === "Well")!;
-    expect(pinNoteFits(layout, { left: home.left + well.left, top: home.top + well.top })).toBe(false);
+    expect(pinNoteFits(layout, { left: home.left + well.left, top: home.top + well.top - 16 })).toBe(false);
     expect(pinNoteFits(layout, { left: home.left + home.width - 40, top: home.top + home.height - 30 })).toBe(true);
   });
 });

@@ -1,3 +1,4 @@
+import { cropFieldObstacleOnMapTile } from "@/lib/stackacres/crop-field-obstacles";
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PATH_CAP, PATH_NEEDS_STONE, PATH_NOT_HERE, PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
@@ -31,8 +32,9 @@ function squares(): { grass: { tx: number; ty: number }; road: { tx: number; ty:
   let road: { tx: number; ty: number } | null = null;
   for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty += 1) {
     for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH - 2; tx += 1) {
-      const yard = (x: number) => isHoeableMapTile(x, ty) && !isWildMapTile(x, ty);
-      if (!grass && yard(tx) && yard(tx + 1) && yard(tx + 2)) grass = { tx, ty };
+      const yard = (x: number, y = ty) =>
+        isHoeableMapTile(x, y) && !isWildMapTile(x, y) && !cropFieldObstacleOnMapTile(x, y);
+      if (!grass && yard(tx) && yard(tx + 1) && yard(tx + 2) && yard(tx, ty + 1)) grass = { tx, ty };
       if (!road && ty > 40 && !isHoeableMapTile(tx, ty)) road = { tx, ty };
     }
   }

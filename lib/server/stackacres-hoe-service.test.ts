@@ -1,3 +1,4 @@
+import { cropFieldObstacleOnMapTile } from "@/lib/stackacres/crop-field-obstacles";
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
@@ -27,7 +28,7 @@ const WIDE = STACKACRES_EQUIPMENT_DEFS.wide_hoe;
 
 /** Six bare yard squares in a row, read off the real map so a redrawn yard cannot leave this digging a road. */
 const YARD_ROW = (() => {
-  const yard = (mx: number, my: number) => isHoeableMapTile(mx, my) && !isWildMapTile(mx, my);
+  const yard = (mx: number, my: number) => isHoeableMapTile(mx, my) && !isWildMapTile(mx, my) && !cropFieldObstacleOnMapTile(mx, my);
   for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my++) {
     for (let mx = 0; mx + 6 <= HOMESTEAD_MAP_WIDTH; mx++) {
       if ([0, 1, 2, 3, 4, 5].every((dx) => yard(mx + dx, my))) return tilesAhead(mapToSoilTile(mx, my), "right", 6);

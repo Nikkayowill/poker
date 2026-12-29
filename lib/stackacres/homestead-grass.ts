@@ -1,4 +1,4 @@
-/** Open grass on the Homestead: where a bed, a fence or a building may go. */
+/** Clear ground on the Homestead: where a bed, a fence or a building may go. */
 
 import { HOMESTEAD_HOEABLE_ROWS, HOMESTEAD_MAP_WIDTH } from "./homestead-ground";
 

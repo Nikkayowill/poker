@@ -241,6 +241,7 @@ export interface StackAcresWorldApi {
 }
 
 export interface BuildGhost {
+  movingId: string | null;
   kind: EmpireBuildingKind;
   tx: number;
   ty: number;

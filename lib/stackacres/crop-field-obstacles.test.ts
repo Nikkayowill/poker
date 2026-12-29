@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cropFieldObstacleOnMapTile, cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "./crop-field-obstacles";
+import { cropFieldObstacleOnMapTile, cropFieldObstaclePlacements, yardObstaclePlacements } from "./crop-field-obstacles";
 import { isHoeableMapTile, isWildMapTile } from "./hoeable";
 import { LAND_OBSTACLES } from "./land-clearing";
 
@@ -7,7 +7,7 @@ describe("the Crop Fields' overgrowth", () => {
   const placements = cropFieldObstaclePlacements();
 
   it("seats every obstacle on the list", () => {
-    const all = [...placements, ...kitchenGardenWeedPlacements];
+    const all = [...placements, ...yardObstaclePlacements];
     expect(all.map((p) => p.id).sort()).toEqual(LAND_OBSTACLES.cropfields.map((o) => o.id).sort());
   });
 

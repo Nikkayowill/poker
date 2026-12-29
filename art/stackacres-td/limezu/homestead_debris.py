@@ -1,5 +1,20 @@
 """Native-size pixel art for the Homestead’s clearable debris."""
+import numpy as np
 from PIL import Image, ImageDraw
+
+
+def spring_oak(image):
+    """Swap the autumn leaf ramp on the standing oak and each axe shake frame."""
+    leaves = {
+        (161, 79, 68): (130, 77, 113), (168, 95, 70): (157, 92, 137),
+        (181, 117, 77): (185, 116, 161), (199, 140, 89): (218, 145, 185),
+        (218, 164, 99): (244, 174, 204), (224, 184, 112): (255, 211, 225),
+        (233, 157, 29): (248, 189, 211),
+    }
+    pixels = np.array(image)
+    for before, after in leaves.items():
+        pixels[(pixels[:, :, :3] == before).all(axis=2), :3] = after
+    return Image.fromarray(pixels)
 
 
 def debris_sprites():

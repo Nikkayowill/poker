@@ -118,7 +118,7 @@ export async function buyStackAcresStock(
   // nothing.
   let soilAssignment = await assignSoilSlot(profile.id, stock, false, null);
   if (isStackAcresCrop(stock) && soilAssignment.slot === null) {
-    throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`);
+    throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on clear ground by the house first.`);
   }
 
   const baseYield = baseYieldQuantity(stock);
@@ -241,7 +241,7 @@ export async function sowStackAcresBed(
 
   // Open-air crops need a bed. Greenhouse crops and livestock always get a null slot.
   if (!inGreenhouse && isStackAcresCrop(stock) && soilAssignment.slot === null) {
-    throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on the grass by the house first.`);
+    throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on clear ground by the house first.`);
   }
 
   const id = randomUUID();

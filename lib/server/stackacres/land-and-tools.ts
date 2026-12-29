@@ -23,6 +23,7 @@ import {
   takeStackAcresUpkeep,
   upgradeStackAcresAxeLevel,
   upgradeStackAcresToolTier,
+  listStackAcresLandObstacleStates,
 } from "../stackacres-store";
 import { listStackAcresAcres } from "../stackacres-acre-store";
 import { unlockedPlotCount } from "@/lib/stackacres/sectors";
@@ -70,6 +71,8 @@ import {
   viewAfresh,
   withRound,
 } from "./core";
+import { clearedObstacleIds } from "./gathering";
+import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
 import { confirmGoldSpent, ledgerScope, payForChange, refundGoldLedgered, spendStackAcresMaterials } from "./payments";
 
 /**
@@ -129,7 +132,7 @@ export async function buildStackAcresGreenhouse(
   const profile = await ensureProfile(token);
   const site: GreenhouseSite = { tx: Math.trunc(input.tx), ty: Math.trunc(input.ty) };
 
-  const [inventory, existing, beds, fences, units, dogs, buildings] = await Promise.all([
+  const [inventory, existing, beds, fences, units, dogs, buildings, obstacles] = await Promise.all([
     readStackAcresInventory(profile.id),
     readStackAcresGreenhouse(profile.id),
     listStackAcresSoilTiles(profile.id),
@@ -137,6 +140,7 @@ export async function buildStackAcresGreenhouse(
     listStackAcresUnits(profile.id),
     listStackAcresGuardDogs(profile.id),
     listEmpireBuildings(profile.id),
+    listStackAcresLandObstacleStates(profile.id),
   ]);
   const check = greenhouseBuildCheck(
     inventory,
@@ -147,6 +151,7 @@ export async function buildStackAcresGreenhouse(
     throw await refusal(profile.id, now, "The Greenhouse already stands.");
   }
   const problem = greenhousePlacementProblem(site, {
+    debris: cropFieldObstacleKeys(clearedObstacleIds(obstacles)),
     beds: new Set(
       beds.map((bed) => {
         const { mx, my } = soilToMapTile(bed.tx, bed.ty);

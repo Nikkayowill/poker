@@ -4,6 +4,9 @@ import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 const TAG_NAMES: Readonly<Record<string, string>> = {
   barn: "Barn & Ray's Shop",
   workshop: "Workshop",
+  "barn:yard": "Ray's Shop",
+  "workshop:yard": "Workshop",
+  "seeds:yard": "Seed Stall",
   farmhouse: "Farmhouse",
   well: "Well",
   "old-coop": "Old Coop",

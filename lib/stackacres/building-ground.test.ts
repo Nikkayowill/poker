@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { builtSquares, takenGround, type FarmGround, offLimitsGround } from "./building-ground";
 import { placementProblemForArea } from "./empire-buildings";
-import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "./crop-field-obstacles";
+import { cropFieldObstaclePlacements, yardObstaclePlacements } from "./crop-field-obstacles";
 import { farFieldObstaclePlacements } from "./far-field-obstacles";
 import type { EmpireBuilding } from "./empire-buildings";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
@@ -25,7 +25,7 @@ describe("the ground a building covers", () => {
 });
 
 describe("the ground already taken", () => {
-  const everything = new Set([...kitchenGardenWeedPlacements, ...cropFieldObstaclePlacements(), ...farFieldObstaclePlacements()].map(({ id }) => id));
+  const everything = new Set([...yardObstaclePlacements, ...cropFieldObstaclePlacements(), ...farFieldObstaclePlacements()].map(({ id }) => id));
   const bare: FarmGround = { beds: [], sprinklers: [], fences: [], paths: [], dogs: [], units: [], greenhouse: null, cleared: everything };
 
   it("counts everything set down on that map, by its own tiles", () => {

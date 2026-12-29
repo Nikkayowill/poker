@@ -14,6 +14,9 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(__file__))
+from homestead_debris import spring_oak
+
 BASE, REPO = sys.argv[1], sys.argv[2]
 T = 16
 MI = f"{BASE}/mint/3_Animated_objects/16x16/spritesheets/animated_"
@@ -133,7 +136,8 @@ class Area:
         def cut(name):
             r = atlas[name]["frame"]; return sheet.crop((r["x"], r["y"], r["x"] + r["w"], r["y"] + r["h"]))
         pics = {}
-        for p in self.area["props"]:
+        timber = [p for zone in self.area.get("timber", {}).values() for p in zone]
+        for p in self.area["props"] + timber:
             if p.get("atlas") or p["frame"] in pics: continue
             whole = cut(p["frame"])
             if p.get("sway"):                                   # trunk and crown are drawn apart: put them back together
@@ -146,6 +150,9 @@ class Area:
             if not os.path.exists(path): continue
             static = Image.open(f"{folder}/Tree_{tree}_16x16.png").convert("RGBA")
             frames = strip(path, static.width, static.height)
+            if self.name == "homestead" and tree == "Oak_Brown_Big":
+                static = spring_oak(static)
+                frames = [spring_oak(frame) for frame in frames]
             for flip in (False, True):
                 st = static.transpose(Image.FLIP_LEFT_RIGHT) if flip else static
                 fr = [f.transpose(Image.FLIP_LEFT_RIGHT) for f in frames] if flip else frames
@@ -263,10 +270,6 @@ def single(theme, name): return Image.open(f"{ME}/{theme}/ME_Singles_{name}.png"
 
 
 def homestead(a):
-    mill = Image.open(f"{ME}/24_Additional_Houses_Singles_16x16/24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_No_Propeller_16x16.png").convert("RGBA")
-    a.over(mill, strip(f"{EA}Additional_Houses_Wind_Mill_16x16.png", 64), 140)             # the windmill turning on its tower
-    oven = Image.open(f"{SF}/Props_and_Buildings_16x16/Stone_Oven_1_16x16.png").convert("RGBA")
-    a.over(oven, strip(f"{FA}Stone_Oven_Smoke_16x16.png", 48), 150)                      # smoke from the bread oven
     a.shakes_for_trees(f"{SF}/Trees_16x16", [f"{k}_{c}_{s}" for k in ("Oak", "Pine", "Birch") for c in ("Green", "Blue_Green", "Dark_Green", "Brown", "Yellow", "Blue")
                                              for s in ("Small", "Medium", "Big", "Huge")])
 

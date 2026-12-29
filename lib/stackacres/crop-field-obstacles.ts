@@ -3,15 +3,18 @@
 import { dealLandObstacles, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
 import { tileKey } from "@/lib/stackacres-td/movement";
 import { isHoeableMapTile, isWildMapTile, soilToMapTile } from "./hoeable";
-import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "./homestead-ground";
 import { CROP_FIELD_DEAL_ROWS } from "./crop-field-deal";
-import { KITCHEN_GARDEN_WEEDS, WILD_LAND_OBSTACLES } from "./land-clearing";
+import { KITCHEN_GARDEN_WEEDS, WILD_LAND_OBSTACLES, YARD_DEBRIS } from "./land-clearing";
 import { farFieldObstacleOnMapTile } from "./far-field-obstacles";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 
 const MAP_TILE = 16;
 const START = { tx: 29, ty: 25 } as const;
 const SEED = 0x5eed_f1e1d;
+// The original Crop Fields deal is frozen at the old map size so an existing farm's
+// obstacle ids never move when the Homestead gains its owned design extension.
+const LEGACY_MAP_WIDTH = 64;
+const LEGACY_MAP_HEIGHT = 52;
 
 let dealt: readonly LandObstaclePlacement[] | null = null;
 
@@ -19,8 +22,8 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
   if (dealt) return dealt;
   const blocked = new Set<string>();
   const eligible = new Set<string>();
-  for (let my = 0; my < HOMESTEAD_MAP_HEIGHT; my += 1) {
-    for (let mx = 0; mx < HOMESTEAD_MAP_WIDTH; mx += 1) {
+  for (let my = 0; my < LEGACY_MAP_HEIGHT; my += 1) {
+    for (let mx = 0; mx < LEGACY_MAP_WIDTH; mx += 1) {
       if (CROP_FIELD_DEAL_ROWS[my]?.[mx] !== "1") blocked.add(tileKey(mx, my));
       else if (isWildMapTile(mx, my) && isHoeableMapTile(mx, my)) eligible.add(tileKey(mx, my));
     }
@@ -28,8 +31,8 @@ export function cropFieldObstaclePlacements(): readonly LandObstaclePlacement[] 
   dealt = dealLandObstacles(
     WILD_LAND_OBSTACLES,
     {
-      width: HOMESTEAD_MAP_WIDTH,
-      height: HOMESTEAD_MAP_HEIGHT,
+      width: LEGACY_MAP_WIDTH,
+      height: LEGACY_MAP_HEIGHT,
       tile: MAP_TILE,
       blocked,
       keepClear: [],
@@ -45,14 +48,20 @@ export const kitchenGardenWeedPlacements: readonly LandObstaclePlacement[] = KIT
   ({ id, tx, ty }) => ({ id, kind: "scrub", tx, ty, x: tx * MAP_TILE + MAP_TILE / 2, y: (ty + 1) * MAP_TILE }),
 );
 
+export const yardObstaclePlacements: readonly LandObstaclePlacement[] = [
+  ...kitchenGardenWeedPlacements,
+  ...YARD_DEBRIS.map(({ id, kind, tx, ty }) => ({ id, kind, tx, ty, x: (tx + 0.5) * MAP_TILE, y: (ty + 1) * MAP_TILE })),
+];
+
+const yardByTile = new Map(yardObstaclePlacements.map(p => [tileKey(p.tx, p.ty), p]));
+
 export function cropFieldObstacleOnMapTile(mx: number, my: number): LandObstaclePlacement | null {
-  const atTile = (p: LandObstaclePlacement) => p.tx === mx && p.ty === my;
-  return kitchenGardenWeedPlacements.find(atTile) ?? cropFieldObstaclePlacements().find(atTile) ?? null;
+  return yardByTile.get(tileKey(mx, my)) ?? cropFieldObstaclePlacements().find(p => p.tx === mx && p.ty === my) ?? null;
 }
 
 export function cropFieldObstacleKeys(cleared: ReadonlySet<string>): Set<string> {
   return new Set(
-    [...kitchenGardenWeedPlacements, ...cropFieldObstaclePlacements()]
+    [...yardObstaclePlacements, ...cropFieldObstaclePlacements()]
       .filter((placement) => !cleared.has(placement.id))
       .map((placement) => tileKey(placement.tx, placement.ty)),
   );
@@ -73,18 +82,3 @@ export function overgrownSoilTile(tx: number, ty: number, cleared: ReadonlySet<s
 }
 
 export const OVERGROWN_SQUARE = "Clear that first.";
-
-let byId: ReadonlyMap<string, LandObstaclePlacement> | null = null;
-
-/** The kitchen-garden weed or Crop Field obstacle with this id. The garden's weeds win a shared id, as in a search
- *  of the garden first. Indexed once: the map asks for every land prop each time it redraws its gates. */
-export function landObstaclePlacementById(id: string): LandObstaclePlacement | undefined {
-  if (!byId) {
-    const index = new Map<string, LandObstaclePlacement>();
-    for (const placement of cropFieldObstaclePlacements()) index.set(placement.id, placement);
-    // Later sets win, so the garden goes last. Reversed to keep the first of two garden weeds with one id.
-    for (const placement of [...kitchenGardenWeedPlacements].reverse()) index.set(placement.id, placement);
-    byId = index;
-  }
-  return byId.get(id);
-}

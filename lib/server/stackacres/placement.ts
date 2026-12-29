@@ -40,10 +40,9 @@ import {
   listStackAcresGuardDogs,
   moveStackAcresGuardDog as moveGuardDogRow,
 } from "../stackacres-guard-dog-store";
-import type { LandObstacleState } from "@/lib/stackacres/land-clearing";
 import { HERD_PLACEMENT_MESSAGES, herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
-import { OVERGROWN_SQUARE } from "@/lib/stackacres/crop-field-obstacles";
+import { cropFieldObstacleOnMapTile, OVERGROWN_SQUARE } from "@/lib/stackacres/crop-field-obstacles";
 import {
   DOG_PLACEMENT_MESSAGES,
   dogPlacementProblem,
@@ -155,17 +154,13 @@ export async function placeStackAcresAnimal(
     listStackAcresGuardDogs(profile.id),
     readStackAcresGreenhouse(profile.id),
     listEmpireBuildings(profile.id),
-    area === "empire" ? listStackAcresLandObstacleStates(profile.id) : Promise.resolve({} as Record<string, LandObstacleState>),
+    listStackAcresLandObstacleStates(profile.id),
   ]);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
   await requireLivestockBuilding(profile.id, unit.stock);
-  if (area === "empire") {
-    const obstacle = farFieldObstacleOnMapTile(input.tx, input.ty);
-    if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) {
-      throw await refusal(profile.id, now, OVERGROWN_SQUARE);
-    }
-  }
+  const obstacle = area === "empire" ? farFieldObstacleOnMapTile(input.tx, input.ty) : cropFieldObstacleOnMapTile(input.tx, input.ty);
+  if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) throw await refusal(profile.id, now, OVERGROWN_SQUARE);
 
   if (builtSquares(buildings).has(`${mapTx},${input.ty}`)) {
     throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
@@ -207,7 +202,7 @@ async function herdGroundFor(profileId: string, area: "homestead" | "empire") {
     listStackAcresGuardDogs(profileId),
     readStackAcresGreenhouse(profileId),
     listEmpireBuildings(profileId),
-    area === "empire" ? listStackAcresLandObstacleStates(profileId) : Promise.resolve({} as Record<string, LandObstacleState>),
+    listStackAcresLandObstacleStates(profileId),
   ]);
   const built = builtSquares(buildings);
   const bedKeys = new Set(
@@ -220,10 +215,8 @@ async function herdGroundFor(profileId: string, area: "homestead" | "empire") {
   const fits = (tx: number, ty: number, held: ReadonlySet<string>): boolean => {
     if (built.has(`${tx},${ty}`)) return false;
     if (area === "homestead" && greenhouseCovers(greenhouse, tx, ty)) return false;
-    if (area === "empire") {
-      const obstacle = farFieldObstacleOnMapTile(tx - FAR_FIELD_MAP_X, ty);
-      if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) return false;
-    }
+    const obstacle = area === "empire" ? farFieldObstacleOnMapTile(tx - FAR_FIELD_MAP_X, ty) : cropFieldObstacleOnMapTile(tx, ty);
+    if (obstacle && !obstacleStates[obstacle.id]?.clearedAt) return false;
     return herdPlacementProblem(tx, ty, { beds: bedKeys, fences: fenceKeys, animals: held }, area) === null;
   };
   return { units, dogs, fits };
@@ -315,7 +308,7 @@ export async function settleStackAcresHerd(
     landing.push(move);
   }
   if (landing.length === 0) {
-    throw new StackAcresRequestError("There's no open grass here for them.", 409, { round: await snapshots(profile.id, now) });
+    throw new StackAcresRequestError("There's no clear ground here for them.", 409, { round: await snapshots(profile.id, now) });
   }
 
   const wanted = new Set(landing.map((move) => herdKey(move.tx, move.ty)));
@@ -385,6 +378,8 @@ async function dogSquareProblem(
     readStackAcresGreenhouse(profileId),
     listEmpireBuildings(profileId),
   ]);
+  const debris = cropFieldObstacleOnMapTile(tx, ty);
+  if (debris && !(await listStackAcresLandObstacleStates(profileId))[debris.id]?.clearedAt) return { problem: "off_yard", dogs };
   const glass = greenhouse ? greenhouseSquares(greenhouse).map((square) => herdKey(square.tx, square.ty)) : [];
   const problem = dogPlacementProblem(tx, ty, {
     beds: new Set(
@@ -582,8 +577,11 @@ export async function requireOwnedGround(
   const owned = new Set((await listStackAcresAcres(profileId)).map((entry) => entry.id));
   for (const { mx, my } of tiles) {
     const gate = acreGate(mx, my, owned);
-    if (gate.ok) continue;
-    throw await refusal(profileId, now, acreGateMessage(gate), gate.reason === "treeline" ? 400 : 409);
+    if (!gate.ok) throw await refusal(profileId, now, acreGateMessage(gate), gate.reason === "treeline" ? 400 : 409);
+    const obstacle = cropFieldObstacleOnMapTile(mx, my);
+    if (obstacle && !(await listStackAcresLandObstacleStates(profileId))[obstacle.id]?.clearedAt) {
+      throw await refusal(profileId, now, OVERGROWN_SQUARE);
+    }
   }
 }
 

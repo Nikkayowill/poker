@@ -15,8 +15,8 @@ export const RAY_LETTER_AT: Point = { x: 310, y: 358 };
 export const RAY_LETTER: readonly string[] = [
   "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",
   "Some folks in town have no home and not much to eat. They get by on food sent in from other places. I'd like it to come from here again.",
-  "The buildings need repairing, but the ground is better than it looks. I need somebody to lead and get this farm growing again. I think you can do it.",
-  "I sold the livestock a while back, so the barn and the doghouse are yours to fill.",
+  "The house is still standing. I left my tools on the table east of the porch. The apple crate beside it marks the way to my shop.",
+  "Chop the trees and clear the brush for Wood. Open your bag and choose Build & arrange. You decide where everything goes, and you can move it for free.",
   `I left you ${STARTER_SEED_COUNT} radish seeds. The number on your pouch shows how many are left. Pull the weeds beside the house, dig beds with the hoe and plant one seed in each. Water them from the well and they'll be up tomorrow.`,
   `I left a few carrots in the barn too. Take the west road to town. The General Store ${GENERAL_STORE_LOCATION} buys vegetables and fish. Tap the counter inside.`,
   "Most mornings I'm by the well. Come say hello.",
@@ -33,7 +33,7 @@ interface FirstDaysItem {
 export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
   { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door." },
   { id: "clear", label: "Pull the weeds", hint: "Tap a weed in the grass west of the house." },
-  { id: "dig", label: "Dig a bed", hint: "Walk to open grass in the yard, then tap the square in front of you." },
+  { id: "dig", label: "Dig a bed", hint: "Find clear soil or grass in the yard, then tap the square in front of you." },
   { id: "plant", label: "Plant some seed", hint: "Tap a bed to use one seed. Check the pouch for how many are left." },
   { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it." },
   { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then tap what's ripe." },

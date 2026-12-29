@@ -17,7 +17,9 @@ src = root / areas / "homestead"
 dest = out / areas / "homestead"
 dest.mkdir(parents=True, exist_ok=True)
 area = json.loads((src / "area.json").read_text())
-ground = Image.open(src / "ground-0.png").convert("RGBA").resize((1024, 832), Image.NEAREST)
+width, height = area["width"] * area["tile"], area["height"] * area["tile"]
+ground = Image.open(src / "ground-0.png").convert("RGBA").resize((width, height), Image.NEAREST)
+density = width * height / (1024 * 832)
 sheet = Image.open(src / "props.png").convert("RGBA")
 frames = json.loads((src / "props.json").read_text())["frames"]
 city = root / areas / "city"
@@ -43,11 +45,12 @@ def texture():
     px = ground.load()
     for color, palette, count in [
         (grass, ["#459053", "#4e9d55", "#539f54", "#509950"], 1500),
+        ((226, 175, 93, 255), ["#e6b460", "#dfaa58", "#eab968", "#dfa856"], 1350),
         (dirt, ["#b39862", "#b89b63", "#a98a57"], 520),
         (lake, ["#42a9b5", "#40a6b4"], 190),
     ]:
-        for _ in range(count):
-            cx, cy = rng.randrange(1024), rng.randrange(832)
+        for _ in range(round(count*density)):
+            cx, cy = rng.randrange(width), rng.randrange(height)
             if px[cx, cy] != color:
                 continue
             tint = tuple(bytes.fromhex(rng.choice(palette)[1:])) + (255,)
@@ -57,46 +60,24 @@ def texture():
                 for dy in range(-h, h):
                     span = round(w * math.sqrt(1 - (dy/h)**2)) + rng.randrange(3)
                     for dx in range(-span, span):
-                        if 0 <= x+dx < 1024 and 0 <= y+dy < 832 and px[x+dx, y+dy] == color:
+                        if 0 <= x+dx < width and 0 <= y+dy < height and px[x+dx, y+dy] == color:
                             px[x+dx, y+dy] = tint
     draw = ImageDraw.Draw(ground)
-    for _ in range(10000):
-        x, y = rng.randrange(1020), rng.randrange(830)
+    for _ in range(round(10000*density)):
+        x, y = rng.randrange(width-4), rng.randrange(height-2)
         r, g, b, _ = px[x, y]
         if 68 <= r <= 83 and g >= 150:
             draw.line((x, y, x+2, y), rng.choice(["#63ad58", "#39884e"]))
             if rng.random() < .5:
                 draw.point((x+1, y-1), "#75b95e")
+        elif 223 <= r <= 234 and 168 <= g <= 185 and b <= 104:
+            draw.line((x, y, x+rng.randrange(1, 5), y), rng.choice(["#ce914a", "#f3c675"]))
+            if rng.random() < .23:
+                draw.point((x+2, y+2), "#b97f44")
         elif 169 <= r <= 184 and g >= 138 and b <= 100:
             draw.line((x, y, x+rng.randrange(4), y), rng.choice(["#977750", "#c3a66c"]))
         elif b > 175 and g > 160 and r < 70:
             draw.line((x, y, x+rng.randrange(3, 13), y), "#59b7bf")
-
-
-def masonry():
-    draw = ImageDraw.Draw(ground)
-    # Fieldstone aprons worn smooth at each doorstep.
-    for cx, top, width, rows in [(305, 320, 54, 6), (672, 352, 74, 5), (130, 543, 54, 6),
-                                 (399, 186, 23, 19), (250, 365, 43, 4)]:
-        for row in range(rows):
-            y = top + 7*row
-            x = cx - width//2 + rng.randrange(-3, 4)
-            while x < cx + width//2 - 5:
-                w = min(rng.randrange(8, 17), cx+width//2 - x)
-                h = rng.choice([5, 6, 6])
-                draw.rounded_rectangle((x, y, x+w-1, y+h), 2, "#876948")
-                draw.rounded_rectangle((x, y, x+w-1, y+h-2), 2,
-                                       rng.choice(["#c4ac87", "#b29c80", "#c7ae8d", "#bb9e77"]))
-                draw.line((x+2, y, x+w-3, y), "#dfc59a")
-                x += w+1
-    # The tractor's two wheel ruts turn toward the barn.
-    for side in (-12, 12):
-        for i in range(152):
-            x, y = 454+i, round(406+side+9*math.sin(i/48))
-            if ground.getpixel((x, y))[0] > 145:
-                draw.line((x, y, x, y+3), "#a18150")
-                if i % 6 < 3:
-                    draw.line((x, y, x+1, y+2), "#947448")
 
 
 def shadows():
@@ -126,22 +107,8 @@ def planting():
                             for _ in range(30)], key=lambda pt: pt[1]):
             if ground.getpixel((x, y))[1] > ground.getpixel((x, y))[0]:
                 place(rng.choice(["c24","c26","c27","c28","c46","c78","c52"]), x, y)
-    for x, y in [(194,334),(207,333),(219,335),(322,333),(335,336),(449,327),
-                 (534,349),(550,348),(804,361),(813,358),(86,547),(222,551)]:
+    for x, y in [(194,334),(207,333),(219,335),(322,333),(335,336)]:
         place("c81", x, y)
-    for key, x, y in [
-        ("c43", 273, 172), ("c42", 337, 172),
-        ("c168", 354, 104),
-        ("c106", 425, 149), ("c157", 438, 151),
-        ("rv8", 242, 342), ("c142", 287, 342), ("c141", 328, 344),
-        ("c105", 373, 349), ("c94", 386, 345),
-        ("c91", 501, 346), ("c105", 522, 344),
-        ("c120", 605, 368), ("c122", 629, 370), ("c122", 607, 357),
-        ("c106", 717, 369), ("c105", 732, 366), ("c159", 724, 376),
-        ("c86", 202, 555), ("c105", 183, 555), ("c159", 173, 562),
-        ("c119", 908, 339), ("c119", 947, 331), ("c119", 854, 402),
-    ]:
-        place(key, x, y)
 
 
 def dress_pier():
@@ -161,9 +128,8 @@ def dress_pier():
 
 
 texture()
-masonry()
 shadows()
 planting()
 dress_pier()
 
-ground.resize((2048,1664), Image.NEAREST).save(dest/"ground-0.png", optimize=True)
+ground.resize((2*width, 2*height), Image.NEAREST).save(dest/"ground-0.png", optimize=True)

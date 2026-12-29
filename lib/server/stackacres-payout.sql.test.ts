@@ -103,20 +103,6 @@ describe.skipIf(!CONTAINER)("record_stackacres_payout on real Postgres", () => {
     expect(await value(`select count(*) from homestead_units where profile_id = $farm`)).toBe("1");
   });
 
-  it("opens a vat or cellar batch once, and only when it is ready", async () => {
-    const { record, value } = await newFarm();
-    const [machine, manifest] = [randomUUID(), randomUUID()];
-    await value(`
-      insert into homestead_machines (id, profile_id, kind) values ('${machine}', $farm, 'vat');
-      insert into homestead_vat_manifests (id, profile_id, machine_id, item, quantity, base_gold_value, sealed_at, ready_at, version)
-        values ('${manifest}', $farm, '${machine}', 'cheese', 1, 40, '2026-12-01', '2026-12-02', 1);
-    `);
-    const source = { type: "aging", id: manifest, version: 1 };
-    expect((await record({ ...source, now: "2026-12-01T12:00:00Z" }, 40)).kind).toBe("moved");
-    expect((await record({ ...source, now: NOW }, 40)).kind).toBe("recorded");
-    expect((await record({ ...source, now: NOW }, 40)).kind).toBe("moved");
-  });
-
   it("sends a bus off once, with its Influence", async () => {
     const { record, value } = await newFarm();
     await value(`insert into homestead_supply_bus (profile_id, cycle, manifest) values ($farm, 3, '[]')`);

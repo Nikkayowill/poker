@@ -18,7 +18,7 @@ export interface StoredMachine extends StackAcresMachineRow {
 }
 
 const MACHINE_COLUMNS =
-  "id, profile_id, kind, status, started_at, ready_at, recipe_id, units_processing, auto_feed_day, auto_feeds, standing_recipe, kitchen_since, version, created_at";
+  "id, profile_id, kind, status, started_at, ready_at, recipe_id, units_processing, auto_feed_day, auto_feeds, version, created_at";
 
 export interface MachineDbRow {
   id: string;
@@ -31,8 +31,6 @@ export interface MachineDbRow {
   units_processing: number | string | null;
   auto_feed_day: string | null;
   auto_feeds: number | string;
-  standing_recipe: string | null;
-  kitchen_since: string | null;
   version: number | string;
   created_at: string;
 }

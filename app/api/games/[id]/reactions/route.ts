@@ -60,16 +60,12 @@ export async function POST(
   const client = adminClient();
   if (client) {
     const reaction = { seatId: seat.id, reactionId, sentAt: Date.now() };
-    // Twice while the private channels roll out: see listenForSignals. A client keeps one channel per name, so each
-    // send has its own.
-    await Promise.all([true, false].map(async (isPrivate) => {
-      const sender = new RealtimeChannel(`realtime:${reactionChannelName(id)}`, { config: { private: isPrivate } }, client.realtime);
-      try {
-        await sender.httpSend(PLAYER_REACTION, reaction);
-      } catch (error) {
-        console.error("Could not broadcast table reaction", { isPrivate, error });
-      }
-    }));
+    const sender = new RealtimeChannel(`realtime:${reactionChannelName(id)}`, { config: { private: true } }, client.realtime);
+    try {
+      await sender.httpSend(PLAYER_REACTION, reaction);
+    } catch (error) {
+      console.error("Could not broadcast table reaction", error);
+    }
   }
 
   return NextResponse.json({ ok: true });

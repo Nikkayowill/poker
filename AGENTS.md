@@ -105,8 +105,7 @@ For StackAcres, use focused unit tests for changed rules and `pnpm test:acres` f
   Bumping the terms version re-prompts every player.
 - Turn clocks do not tick through React. `components/table/use-fuse.ts` writes
   `--fuse-duration`/`--fuse-delay` once per turn and CSS animates them.
-- Eight-max is not supported: `SEAT_COUNT` is 6 and the database constrains
-  `cash_game_sessions.seat_number` to 1–6. The geometry already handles eight.
+- Eight-max is not supported: `SEAT_COUNT` is 6. The geometry already handles eight.
 - Completed hands are archived (`lib/server/hand-archive-store.ts`) but nothing reads them back. Blocking a player
   (`/api/friends/blocks`) is built on the server with no UI yet.
 

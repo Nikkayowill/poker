@@ -213,8 +213,7 @@ The fix made this document's "no window to miss" claim true, not merely a
 goal.
 
 **A persistent Node worker.** One was written, never ran in production, and
-was deleted. The `cash_game_sessions` table and its RPCs remain in the
-database, because migrations here are append-only.
+was deleted, along with its `cash_game_sessions` table.
 
 Keeping the loop in the browsers lets guest play stay first-class. A seated
 guest already holds the session cookie the route needs, with:

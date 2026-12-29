@@ -9,7 +9,7 @@ describe("the StackAcres read budget", () => {
   const SERVICE = readdirSync(MODULES).sort().map((file) => readFileSync(join(MODULES, file), "utf8")).join("\n");
   // The newest migration that redefines the batch: point this at the new file whenever one does.
   const MIGRATION = readFileSync(
-    join(process.cwd(), "supabase/migrations/20261003030350_stackacres_cut_fantasy_systems.sql"),
+    join(process.cwd(), "supabase/migrations/20261229190000_drop_retired_tables.sql"),
     "utf8",
   );
 
@@ -51,7 +51,7 @@ describe("the StackAcres read budget", () => {
     // A table added to the memory fallback without an entry here would silently read as empty in production.
     const batchFn = MIGRATION.slice(MIGRATION.indexOf("create or replace function public.stackacres_read_batch"));
     const keys = batchFn.match(/^\s{4}'[a-z_]+', /gm) ?? [];
-    expect(keys.length).toBe(38);
+    expect(keys.length).toBe(31);
     expect(batchFn).toContain("'guard_dogs'");
     expect(batchFn).toContain("'acres'");
     expect(batchFn).toContain("'farm_board_daily'");

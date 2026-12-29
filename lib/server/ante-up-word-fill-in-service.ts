@@ -26,7 +26,6 @@ export const wordFillInService = createSoloWagerService<
   game: "word-fill-in",
   ledgerReason: "ante_up_word_fill_in_wager",
   payoutLog: "ante-up-word-fill-in",
-  openLog: "ante_up_word_fill_in",
   limitName: "Ante Up",
   notStarted: "Start an attempt first.",
   movedOn: "That grid moved on.",

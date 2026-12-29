@@ -30,7 +30,6 @@ export const minesweeperService = createSoloWagerService<
   game: "minesweeper",
   ledgerReason: "ante_up_minesweeper_wager",
   payoutLog: "ante-up-minesweeper",
-  openLog: "ante_up_minesweeper",
   limitName: "Ante Up",
   notStarted: "Start an attempt first.",
   movedOn: "That board moved on.",

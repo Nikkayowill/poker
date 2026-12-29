@@ -15,13 +15,12 @@ import { ArcadeRequestError, toArcadeErrorResponse } from "./arcade-request";
 import { applyAchievementEvent } from "./achievement-store";
 import { applyMissionEvent } from "./mission-store";
 import {
-  confirmGoldDebitLedgered,
   creditGoldByProfileLedgered,
   ensureProfile,
-  spendStakeLedgered,
 } from "./profile-store";
 import { awardWager } from "./progression-store";
 import { soloAdvance } from "./solo-settle";
+import { buyWithStake } from "./stake";
 
 /**
  * Everything between a solo wager and the wallet. Three ordering rules hold the money together:
@@ -47,7 +46,6 @@ interface SoloGame<TState, TSnapshot, TTier, TOptions> {
   /** Ledger reason, also the correlation id prefix. Stored in production: never rename one. */
   ledgerReason: string;
   payoutLog: string;
-  openLog: string;
   /** How the daily-limit refusal names the game. */
   limitName: string;
   notStarted: string;
@@ -148,14 +146,18 @@ export function createSoloWagerService<
       }
     }
 
-    const correlationId = `${ledgerReason}:${randomUUID()}`;
-    const debited = wager > 0 ? await spendStakeLedgered(profile, wager, correlationId, ledgerReason) : profile;
-    if (!debited) throw new SoloWagerError(`You need ${wager.toLocaleString()} Gold to wager this.`, 400);
-
-    let stored: Stored;
-    try {
+    const id = randomUUID();
+    const stake = {
+      profile,
+      amount: wager,
+      stakeId: `${ledgerReason}:${randomUUID()}`,
+      reason: ledgerReason,
+      purpose: "wager this",
+    };
+    const open = () => {
       const state = config.deal(tier, wager, now, options);
-      stored = await createAnteUpAttempt<TState>({
+      return createAnteUpAttempt<TState>({
+        id,
         profileId: profile.id,
         game,
         tier,
@@ -163,34 +165,15 @@ export function createSoloWagerService<
         multiplier: state.multiplier ?? 1,
         state,
       });
-    } catch (error) {
-      if (wager > 0) {
-        await creditGoldByProfileLedgered(profile.id, wager, correlationId, `${ledgerReason}_refund`).catch(
-          (refundError) => {
-            console.error(`${config.openLog}.open_refund_failed`, {
-              profileId: profile.id,
-              wager,
-              error: refundError,
-            });
-          },
-        );
-      }
-      if (error instanceof ActiveAnteUpAttemptExists) throw new SoloWagerError(error.message, 409);
-      throw error;
-    }
-
-    if (wager > 0) {
-      await confirmGoldDebitLedgered(correlationId).catch((confirmError) => {
-        console.error(`${config.openLog}.open_confirm_failed`, {
-          profileId: profile.id,
-          wagerCorrelationId: correlationId,
-          error: confirmError,
-        });
+    };
+    const { bought: stored, profile: paid } = await buyWithStake(stake, open, () => getAnteUpAttemptById<TState>(id))
+      .catch((error: unknown) => {
+        if (error instanceof ActiveAnteUpAttemptExists) throw new SoloWagerError(error.message, 409);
+        throw error;
       });
-      await awardWager(profile.id, token, wager, now);
-    }
+    if (wager > 0) await awardWager(profile.id, wager);
 
-    return { attempt: snapshot(stored, now), profile: debited };
+    return { attempt: snapshot(stored, now), profile: paid };
   }
 
   /**

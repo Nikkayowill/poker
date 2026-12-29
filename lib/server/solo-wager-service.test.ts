@@ -310,7 +310,6 @@ describe("the shared contract", () => {
       game: "sudoku",
       ledgerReason: "test_wager",
       payoutLog: "test",
-      openLog: "test",
       limitName: "Test",
       notStarted: "",
       movedOn: "",

@@ -1,22 +1,12 @@
 import "server-only";
-import { rankProgress, xpForWager, type TierReward } from "@/lib/progression/rank";
+import { rankProgress, xpForWager } from "@/lib/progression/rank";
 import { rankPointsFrom, summarizeSoloEarnings } from "@/lib/progression/solo-earnings";
 import { liveStreak, streakAfterClaim, utcDayKey } from "@/lib/progression/streak";
 import type { ProgressionSnapshot } from "@/lib/progression/types";
-import type { PlayerProfile } from "@/lib/profile/types";
 import { readSoloState, type SoloState } from "./solo-earnings-store";
 import { adminClient } from "./supabase-admin";
 
 /** Lifetime wagered and the daily streak. Rank comes from solo-earnings-store.ts. */
-
-interface WagerAward {
-  tierUps: TierReward[];
-  /** Gold actually credited for those tiers. */
-  goldAwarded: number;
-  xpAwarded: number;
-  progression: ProgressionSnapshot;
-  profile: PlayerProfile | null;
-}
 
 interface ProgressionRow {
   xp: number;
@@ -78,14 +68,13 @@ export async function getProgression(
   return toSnapshot(row, solo, now);
 }
 
+/** Never throws: a failed XP write must not undo the wager. */
 export async function awardWager(
   profileId: string,
-  _token: string | null,
   goldStaked: number,
-  now: Date = new Date(),
-): Promise<WagerAward | null> {
+): Promise<void> {
   const xp = xpForWager(goldStaked);
-  if (xp <= 0) return null;
+  if (xp <= 0) return;
 
   try {
     const supabase = adminClient();
@@ -104,12 +93,8 @@ export async function awardWager(
       });
       if (error) throw new Error(`Could not award XP: ${error.message}`);
     }
-
-    const [row, solo] = await Promise.all([readRow(profileId), readSoloState(profileId)]);
-    return { tierUps: [], goldAwarded: 0, xpAwarded: xp, progression: toSnapshot(row, solo, now), profile: null };
   } catch (error) {
     console.error("progression.award_wager_failed", { profileId, goldStaked, error });
-    return null;
   }
 }
 

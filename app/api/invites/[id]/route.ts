@@ -95,7 +95,7 @@ export async function POST(
     // a stale answer would hand out a free stack or charge for nothing.
     let seated;
     try {
-      seated = await takeSeat(game, token, auth.profile, buyIn, "invites.accept_refund_failed");
+      seated = await takeSeat(game, token, auth.profile, buyIn);
     } catch (claimError) {
       const message = publicErrorMessage(claimError, "Could not take that seat.");
       return NextResponse.json({ error: message }, { status: 409 });

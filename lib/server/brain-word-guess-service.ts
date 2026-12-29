@@ -19,7 +19,6 @@ export const wordGuessService = createSoloWagerService<BrainWordGuessAttempt, Br
   game: "word-guess",
   ledgerReason: "brain_word_guess_wager",
   payoutLog: "brain-word-guess",
-  openLog: "brain-word-guess",
   limitName: "Word Guess",
   notStarted: "Start a word first.",
   movedOn: "That word moved on.",

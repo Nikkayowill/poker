@@ -18,7 +18,6 @@ export const sudokuService = createSoloWagerService<AnteUpAttempt, AnteUpSnapsho
   game: "sudoku",
   ledgerReason: "ante_up_wager",
   payoutLog: "ante-up",
-  openLog: "ante_up",
   limitName: "Ante Up",
   notStarted: "Start an attempt first.",
   movedOn: "That board moved on.",

@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
         continue;
       }
       try {
-        ({ state: joined, profile } = await takeSeat(loaded, token, profile, buyIn, "games.quick_play_claim_refund_failed"));
+        ({ state: joined, profile } = await takeSeat(loaded, token, profile, buyIn));
       } catch {
         // Someone else took the seat first; the Gold is back, so try another table.
       }
@@ -70,11 +70,7 @@ export async function POST(request: NextRequest) {
 
     let game = joined;
     if (!game) {
-      ({ state: game, profile } = await openTable(
-        token,
-        { isPrivate: false, tier, buyIn },
-        "games.quick_play_create_refund_failed",
-      ));
+      ({ state: game, profile } = await openTable(token, profile, { isPrivate: false, tier, buyIn }));
     }
 
     const response = NextResponse.json({

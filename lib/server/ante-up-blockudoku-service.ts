@@ -24,7 +24,6 @@ export const blockudokuService = createSoloWagerService<
   game: "blockudoku",
   ledgerReason: "ante_up_blockudoku_wager",
   payoutLog: "ante-up-blockudoku",
-  openLog: "ante_up_blockudoku",
   limitName: "Ante Up",
   notStarted: "Start an attempt first.",
   movedOn: "That board moved on.",

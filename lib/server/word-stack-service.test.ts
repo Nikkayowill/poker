@@ -459,7 +459,9 @@ describe("a big stake plays a harder word", () => {
     [1_000_000, 3],
   ] as const)("opens a %i wager on a tier %i word, with that band's ladder", async (wager, tier) => {
     const { token, id } = await fundedPlayer(2_000_000);
+    const before = (await ensureProfile(token)).goldBalance;
     const view = await startWordStackPuzzle(token, wager);
+    expect(view.profile.goldBalance).toBe(before - wager);
     expect(view.round?.wordTier).toBe(tier);
 
     const stored = await getPuzzleRound<StoredWordStackRound>(id, WORD_STACK_GAME, today());

@@ -1,6 +1,8 @@
 "use client";
 
 import clsx from "clsx";
+import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
+import { GENERAL_STORE_LOCATION } from "@/lib/stackacres/town-buyers";
 import { DEPTH_LABEL, FISH_DEPTH, FISH, FISHING_WATERS, FISH_SPECIES, WATER_LABEL, fishInWater, fishLengthLabel } from "@/lib/stackacres/fishing";
 import { isTrophy, JONAH_PAGES, pageCount, kindsCaught } from "@/lib/stackacres/fish-log";
 import { BANKS, LEGENDS, LEGEND_UNLOCK, memoryOf, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
@@ -10,7 +12,7 @@ import { RarityStars } from "./stackacres-catch-card";
 const WHEN = { any: "Day or night", day: "By day", night: "After dark" } as const;
 
 /** The Fish tab: every kind there is, a shadow until it has been landed, then its best. */
-export function StackAcresFishLog({ angler: { log, book, update } }: { angler: Angler }) {
+export function StackAcresFishLog({ angler: { log, book, update }, inventory }: { angler: Angler; inventory: StackAcresInventory }) {
   return (
     <>
       <p className="sa-fish-tally">
@@ -18,6 +20,10 @@ export function StackAcresFishLog({ angler: { log, book, update } }: { angler: A
       </p>
       <p className="sa-fish-tally">
         <strong>{FISH_SPECIES.filter((s) => isTrophy(s, log[s]?.best ?? 0)).length}</strong> trophy sizes · Land a fish in the top fifth of its size range.
+      </p>
+      <p className="sa-sheet-note">
+        Open Items and choose a fish to see recipes and orders. To sell, take the west road from the farm
+        to the General Store {GENERAL_STORE_LOCATION}. Tap the counter inside.
       </p>
       <section className="sa-journal-block" aria-label="Jonah’s notebook">
         <h3>Jonah’s notebook</h3>
@@ -51,12 +57,13 @@ export function StackAcresFishLog({ angler: { log, book, update } }: { angler: A
                 <li key={species} className={clsx("sa-fish-tile", !held && "is-unseen")} data-rarity={def.rarity}>
                   <div className="sa-catch-window">
                     <img src={`/stackacres-td/fishing/portraits/${species}.png`} alt="" loading="lazy" />
-                    {held && <span className="sa-fish-count">×{held.caught}</span>}
+                    {held && <span className="sa-fish-count">{held.caught} caught</span>}
                   </div>
                   <strong>{held ? def.label : "???"}</strong>
                   <RarityStars rarity={def.rarity} />
                   <span>{DEPTH_LABEL[FISH_DEPTH[species]]} · {WHEN[def.when]}</span>
                   {held && <strong>{isTrophy(species, held.best) ? "Trophy" : "Best"} {fishLengthLabel(held.best)}</strong>}
+                  {held && <span>{inventoryQuantity(inventory, species)} in Items</span>}
                   {held && <em>{def.note}</em>}
                   {memory && <span>{BANKS[memory.bank]} · {clockLabel(memory.hour)} · {DEPTH_LABEL[memory.depth]} · {memory.gear}</span>}
                   {held && <button type="button" className="sa-fish-pin" aria-pressed={book.pinned === species}

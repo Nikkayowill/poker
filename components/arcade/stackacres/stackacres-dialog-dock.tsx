@@ -6,17 +6,23 @@ import { StackAcresSpeech } from "./stackacres-speech";
 
 export const DOCK_MAX = 2;
 
+interface DockChoice { label: string; pick: () => void }
+
 export interface DockCard {
   key: string;
   who?: SpeakerId;
   name: string;
   line: string;
   gesture?: { kind: Gesture; nonce: number } | null;
-  choices?: readonly { label: string; pick: () => void }[];
+  choices?: readonly DockChoice[];
   onClose?: () => void;
 }
 
-export function StackAcresDialogDock({ cards, children }: { cards: readonly DockCard[]; children?: ReactNode }) {
+export function StackAcresDialogDock({ cards, children, rayChoice }: {
+  cards: readonly DockCard[];
+  children?: ReactNode;
+  rayChoice?: DockChoice;
+}) {
   const waiting = Children.toArray(children);
   const room = Math.max(0, DOCK_MAX - waiting.length);
   const shown = room > 0 ? cards.slice(-room) : [];
@@ -33,15 +39,20 @@ export function StackAcresDialogDock({ cards, children }: { cards: readonly Dock
             </button>
           )}
           <StackAcresSpeech bare who={card.who} name={card.name} line={card.line} gesture={card.gesture} />
-          {card.choices && card.choices.length > 0 && (
+          {(card.choices?.length || (card.who === "ray" && rayChoice)) ? (
             <div className="sa-dock-choices">
-              {card.choices.map((choice) => (
+              {card.choices?.map((choice) => (
                 <button key={choice.label} type="button" className="sa-dock-choice" onClick={choice.pick}>
                   {choice.label}
                 </button>
               ))}
+              {card.who === "ray" && rayChoice && (
+                <button type="button" className="sa-dock-choice" onClick={() => { card.onClose?.(); rayChoice.pick(); }}>
+                  {rayChoice.label}
+                </button>
+              )}
             </div>
-          )}
+          ) : null}
         </section>
       ))}
     </div>

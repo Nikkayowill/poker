@@ -16,8 +16,8 @@ export const STACKACRES_QUEST_FLAGS = [
 export type StackAcresQuestFlag = (typeof STACKACRES_QUEST_FLAGS)[number];
 
 export const STACKACRES_QUEST_LABELS: Readonly<Record<StackAcresQuestFlag, string>> = {
-  crop_fields_unlocked: "Break ground in the Crop Fields",
-  town_trusted: "Fill an order for the town",
+  crop_fields_unlocked: "Dig a bed on cleared land beyond the Homestead yard",
+  town_trusted: "Earn Influence from a Farm Board job or a Supply Board delivery",
   cleared_wallow: "Rent or buy a Sheep",
   greenhouse_raised: "Raise the Greenhouse",
   cleared_oxfields: "Rent or buy a Cow",

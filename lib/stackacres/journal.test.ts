@@ -210,6 +210,18 @@ describe("the one line", () => {
     expect(cue.line).toContain("well");
   });
 
+  it("shows community supply even before the first delivery", () => {
+    const community = { shelter: 0, grocery: 0 };
+    expect(journalView(farm({ community })).community).toEqual(community);
+  });
+
+  it("explains the silo to farms without livestock and keeps the cost hint for hen owners", () => {
+    const built = new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]);
+    const made = new Set(["bread", "stew"] as const);
+    expect(journalView(farm({ built, made })).milestoneStep).toContain("Livestock");
+    expect(journalView(farm({ built, made, units: [unit("working", "hen")] })).milestoneStep).toContain("Stone");
+  });
+
   it("has nothing to say on a finished farm", () => {
     expect(
       cueFor({

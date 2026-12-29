@@ -345,3 +345,8 @@
   .sa-catch-card { gap: 6px; padding: 10px; }
   .sa-catch-card .sa-catch-window { height: 70px; }
 }
+@media (max-height: 350px) {
+  .sa-catch-card[data-rarity] { gap: 3px; padding: 8px 10px; }
+  .sa-catch-card .sa-catch-score { padding-top: 4px; }
+  .sa-catch-tip { line-height: 1.2; }
+}

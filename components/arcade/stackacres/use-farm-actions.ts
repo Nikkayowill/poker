@@ -38,6 +38,7 @@ import { type StackAcresWorldApi, type TapPoint } from "./world-contract";
 import type { FarmStatePatch } from "@/lib/stackacres/optimistic-actions";
 import type { RefObject } from "react";
 import type { GiftDialogueState } from "./farm-screen-shared";
+import { STARTER_SEED_CROP, starterSeedHint } from "@/lib/stackacres/starter-seeds";
 
 /** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 const PROVISIONAL_WAIT_PASSES = 3;
@@ -61,7 +62,7 @@ interface UseFarmActionsInput {
   confirmedFarmRef: RefObject<Partial<Required<FarmStatePatch>>>;
   slotRef: RefObject<string | null>;
   daySummaryRef: RefObject<StackAcresDaySummaryData>;
-  noteFirstDaysActionRef: RefObject<(action: string) => void>;
+  noteFirstDaysActionRef: RefObject<(action: Action, harvest: readonly { item: string; quantity: number }[]) => void>;
   daySummaryOpenRef: RefObject<boolean>;
   setDaySummary: Dispatch<SetStateAction<StackAcresDaySummaryData | null>>;
   lastHarvestsRef: RefObject<Map<string, { crit: boolean; units: StackAcresUnitSnapshot[]; }>>;
@@ -368,13 +369,19 @@ export function useFarmActions({
         const levelUps = data.skills && skillXpSeenRef.current ? levelUpsBetween(skillXpSeenRef.current, data.skills) : [];
         const confirmedBefore = confirmedFarmRef.current.units ?? [];
         const goldBefore = confirmedFarmRef.current.profile?.goldBalance;
+        const seedsBefore = confirmedFarmRef.current.seedStock;
         if (applyResponse(data, ownClaims)) {
           if (slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
+          const planting = (body.action === "stock" && body.stock === STARTER_SEED_CROP) || data.replanted;
+          if (planting && seedsBefore && data.seedStock && !guessedFrom.machines.some((machine) => machine.kind === "counter")) {
+            const hint = starterSeedHint(seedsBefore, data.seedStock);
+            if (hint) setLastCollect({ text: hint, nonce: Date.now(), hint: true });
+          }
           const moved = data.profile && goldBefore !== undefined ? data.profile.goldBalance - goldBefore : 0;
           if (moved > 0) daySummaryRef.current.earned += moved;
           else daySummaryRef.current.spent -= moved;
         }
-        noteFirstDaysActionRef.current(body.action);
+        noteFirstDaysActionRef.current(body, data.harvest?.tally ?? []);
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
           const actuallyWatered = (data.units ?? []).filter(

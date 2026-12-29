@@ -104,8 +104,8 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
 
   await expect(sheet).toContainText("Standing 1 of 6");
   for (const flag of [
-    "Break ground in the Crop Fields",
-    "Fill an order for the town",
+    "Dig a bed on cleared land beyond the Homestead yard",
+    "Earn Influence from a Farm Board job or a Supply Board delivery",
     "Rent or buy a Sheep",
     "Raise the Greenhouse",
     "Rent or buy a Cow",

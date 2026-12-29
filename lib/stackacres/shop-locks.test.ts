@@ -110,7 +110,7 @@ describe("evaluating a shelf row", () => {
     );
     expect(state.isUnlocked).toBe(false);
     expect(state.lockHint).toBe(
-      "Requires 3 farm milestones (1 done). Next: Fill an order for the town",
+      "Requires 3 farm milestones (1 done). Next: Earn Influence from a Farm Board job or a Supply Board delivery",
     );
   });
 

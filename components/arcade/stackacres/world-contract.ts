@@ -155,6 +155,7 @@ export interface HuntRequest {
   readonly seed: number;
   /** A free round at the shot alone, with no stalk and nothing hunted. */
   readonly practice?: boolean;
+  readonly practiceSetup?: { stalk: number; antlers: boolean };
   readonly onCue?: (cue: HuntCue, miss: Miss | null) => void;
   /** He settled to aim: the map has given way to the shot. */
   readonly onAim?: () => void;

@@ -20,11 +20,30 @@ Two rules came out of it, both Kayo's:
 - **Nothing is scripted.** The game never says "now". The player decides when they are set up, and whether to shoot at
   all. A clean shot is rewarded. A bad kill costs.
 
+## What makes the next encounter different
+
+[Dungeon Crawler Now](https://github.com/JohnVonDrashek/dungeon-crawler-now/tree/c64ee3c6247eafd9f0efa09403b111a6925232c7/src)
+varies room layouts, opponents and attack timing. A ranged enemy backs away when crowded. The spawn system warns
+players before danger arrives. Bosses change patterns as the fight goes on.
+
+StackAcres already varied the route and which senses matter on the approach. The clearing was where that variety
+fell away. Every species followed the same routine, the wind held steady and the second shot was always a slow drift.
+The hunt now gives the player three things to read.
+
+- A lookout that notices movement turns and snorts. Freeze and the group can settle. A second snort needs a fresh scare.
+- A head comes up before a step. Rabbits and squirrels dart, birds peck and take short steps, foxes and coyotes cover
+  more ground, deer and elk browse, and raccoons, boar and bears linger over food. Sometimes the head goes back down.
+- Wind rises and eases in the same direction. Wait for a lull or compensate for the gust. After a miss, a fox stands
+  listening for 1.3 seconds and a boar for 2.9 before moving again. Both give eight seconds in all after the bound.
+
+The farm keeps its existing skill levels, unlocks and harvests. The reward for reading a cue is a better chance at a
+clean shot. The comparison informed the design. No code or assets were imported.
+
 ## What is playable
 
 A hunt starts where it did: the brush in the Deep Woods, or **Track game** in the Far Field.
 
-**Trail and stalk.** Prints lead off through the trees. Move while heads are down and freeze when one looks up. Nothing
+**Trail and stalk.** Prints lead off through the trees. Rain can wash away every other print at most. Move while heads are down and freeze when one looks up. Nothing
 floats over the animals and nothing is written on the screen.
 
 **Two weapons, both bought.** Nobody starts with one. The Store sells them under Hunting.
@@ -35,8 +54,10 @@ floats over the animals and nothing is written on the screen.
 | Rifle | 1,500 Gold | Hunting level 4 | Everything | Scope. Far off, flatter, less wind |
 
 **Raising it** is up to you, at any moment of the stalk: the weapon's key on a phone, the Use key on desktop, or a tap or
-click on the animal you want. The key takes the nearest one in reach, young or grown, and sits dimmed while nothing is.
-Nearer and calmer is an easier shot.
+click on the animal you want. The key selects the nearest visible adult in range and dims when none is available. A direct tap can still select a young one.
+Nearer and calmer is an easier shot. Below 45 on the approach, the animal starts with its head up and takes a few
+steps before feeding. A careful hunter gets a longer first look at a feeding animal. Close bow shots leave enough
+room at the sides for the animal to walk across the clearing.
 
 **The wide view.** The clearing as he sees it, rifle low. Range and wind sit at the top. **Lower** steps back out: off
 the scope first, then back to the stalk. Until a shot is fired, backing out costs nothing.
@@ -47,7 +68,7 @@ the scope first, then back to the stalk. Until a shot is fired, backing out cost
 - Past 100 yards the bullet drops. The marks under the crosshair are where to hold at 150 and 200.
 - The wind carries the bullet. The chevrons by the range say which way and how hard.
 - A walking animal has to be led.
-- One miss says why in a few words. The animal bounds off, stops to listen and gives one more shot.
+- A miss while the animal is still there gives one more shot. Once it has left, the hunt ends.
 
 **Controls.** Phone: drag to aim, then Fire, Hold Breath and Lower. Desktop: move the mouse to aim, left click to fire,
 right click to lower, Shift to hold breath. The Use key raises and fires, and the arrow keys aim.
@@ -58,8 +79,38 @@ A clean shot drops the animal, he lowers the rifle to look, and then the score c
 40. A draw shorter than 0.6 seconds looses nothing, and one held too long starts to shake. Letting go over **Lower**
 lets the string down and puts the pins back where they were.
 
-**Practice the shot** is free, from the Far Field's hunting guide and Ray's Shop. It is the only place a mark is
-drawn on the animal, along with **Easy aim**.
+**Practice the shot** is free from the Far Field guide and Ray's Shop. The white oval marks the lungs, as it does with
+**Easy aim**. Only practice shows a gold ring for the impact after wind and drop. The animal can move during flight.
+Start on a buck. On the result card, **Retry** repeats the same range, wind and movement. Pick another animal and
+press **Try** for a fresh clearing. The bow offers eight species and the rifle all eleven.
+
+## After the shot
+
+[Way of the Hunter](https://wayofthehunter.thqnordic.com/) lets players rewind a shot.
+[theHunter: Call of the Wild](https://callofthewild.thehunter.com/en/about) gives memorable hunts a place in a trophy lodge.
+The question for StackAcres was what a player can learn from a miss and keep from a good hunt.
+
+**Shot review** stays open until dismissed. Pick either shot and drag the slider back through the last fraction of a
+second. The animal follows the same path it took in the clearing. The white cross appears at release, the gold dot
+at arrival. A gold arrow points to an impact beyond the frame. The dotted line shows the difference between aim
+and arrival. Earlier hand positions are never recorded. A late shot has no impact marker.
+
+**Retry free** opens the same adult, range, wind, skill, weapon and movement in practice, without another tag or
+energy charge. It starts at the beginning of the clearing. A shot at a young animal offers practice on an adult.
+Practice ends quickly so players can make small adjustments between attempts.
+
+![Bow shot review at 667 × 375](screenshots/stackacres-hunt/shot-review.png)
+
+**Field journal** opens from Hunt in the Far Field. Pick any of the eleven animals to see its habits, active hours
+and tag requirement, then practise directly with an eligible weapon. The journal keeps each species' best combined
+score and weapon in this browser, keyed by profile and farm slot. Only a server-confirmed harvest qualifies.
+There is no backfill or cross-device sync. The journal grants no items, XP or unlocks.
+
+![Field journal at 667 × 375](screenshots/stackacres-hunt/field-journal.png)
+
+These are isolated Chromium renders with a sample harvest. Browser checks used emulated touch to miss twice, inspected
+each shot, and used scripted hits and a simulated server response to check retries and reopening. The actual server
+rules run separately in Vitest. An unaided hunt through the full farm on a physical phone remains to be checked.
 
 ## Good shots and bad ones
 
@@ -120,7 +171,7 @@ does, so an average hunt with no tag is worth about a tenth more than before. No
 - `lib/stackacres/hunt-shot.ts` is the whole shot as arithmetic on the seed. The browser plays it. `take-shot` sends when
   breath was held, when the trigger went, where the rifle pointed and whether it was a young one, and **the server plays
   the same shot again**.
-- The stalk score comes from the browser, so it is held between 0 and 100 and only changes the range.
+- The stalk score comes from the browser, so it is held between 0 and 100 and affects range, movement and sway.
 - Before firing, **Leave** cancels that trail by its attempt ID. After firing, **Leave** or Escape gives up any unused
   shot and submits the shots already released, including one still in flight. Practice remains free.
 
@@ -141,7 +192,7 @@ animals there only cross left and right.
 None of these is built.
 
 - Animals known by sight: a buck with a torn ear that comes back.
-- A hunting log beside the Fish Log, with size and best shot.
+- Animal size and cross-device history in the field journal.
 - Woods that grow wary when hunted too often.
 - Calls, scent and blinds bought or crafted on the farm.
 

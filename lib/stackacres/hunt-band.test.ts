@@ -102,6 +102,26 @@ describe("the stalk", () => {
     expect(careless).toBeLessThan(careful * 0.6);
   });
 
+  it("warns once when a lookout picks up movement and lets a still hunter recover", () => {
+    const b = band("deer");
+    const [a] = b.animals;
+    Object.assign(b.wind, { force: 0 });
+    Object.assign(a, { act: "look", since: -800, until: 4_000, facing: 1, alarm: LOOK_AT - 0.01 });
+    const around = scene({ farmer: { x: a.x + 110, y: a.y }, speed: 30 });
+    const rng = mulberry32(17);
+    expect(stepBand(b, around, 50, rng)).toEqual(["looked"]);
+    expect(a.since).toBe(-800);
+    expect(stepBand(b, around, 50, rng)).toEqual([]);
+    around.speed = 0;
+    for (let n = 1; n <= 35; n++) {
+      around.now = n * 100;
+      expect(stepBand(b, around, 100, rng)).toEqual([]);
+    }
+    expect(a.alarm).toBe(0);
+    expect(b.warned).toBe(false);
+    expect(b.phase).toBe("feeding");
+  });
+
   it("always has a deer looking within a few seconds", () => {
     const b = band("deer", 4);
     const around = scene();
@@ -197,13 +217,14 @@ describe("the stalk", () => {
 });
 
 describe("settling to shoot", () => {
-  it("puts the rifle on the nearest he can see, young or grown", () => {
+  it("puts the weapon on the nearest visible adult, even when a fawn is closer", () => {
     const b = band("deer");
     const young = b.animals.find((a) => a.young)!;
     for (const a of b.animals) Object.assign(a, { x: 900, y: 900 });
     Object.assign(young, { x: 0, y: 0 });
+    expect(inSight(b, { x: 40, y: 0 }, () => false, "bow")).toBeNull();
     Object.assign(b.animals[0], { x: -60, y: 0 });
-    expect(inSight(b, { x: 40, y: 0 }, () => false, "bow")).toBe(young);
+    expect(inSight(b, { x: 40, y: 0 }, () => false, "bow")).toBe(b.animals[0]);
     expect(inSight(b, { x: -90, y: 0 }, () => false, "bow")).toBe(b.animals[0]);
     expect(inSight(b, { x: 40, y: 0 }, () => true, "rifle")).toBeNull();
     // Too far for an arrow is still in reach of a bullet.
@@ -230,4 +251,10 @@ it("lays a readable trail, thinner in the rain", () => {
   expect(dry.length).toBeGreaterThan(14);
   for (const [i, t] of dry.entries()) if (i > 0) expect(Math.hypot(t.x - dry[i - 1].x, t.y - dry[i - 1].y)).toBeLessThan(24);
   expect(tracksAlong(path, mulberry32(1), true).length).toBeLessThan(dry.length);
+  const downpour = tracksAlong(path, () => 0, true);
+  expect(downpour.length).toBe(Math.floor(dry.length / 2));
+  for (const [i, t] of downpour.entries()) {
+    const prev = downpour[i - 1] ?? path[0];
+    expect(Math.hypot(t.x - prev.x, t.y - prev.y)).toBeLessThan(32);
+  }
 });

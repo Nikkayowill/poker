@@ -2312,7 +2312,7 @@ function StackAcresFarmScreen({
   }, [act]);
 
   const huntGame = useHuntGame({
-    world, act, assist: huntAssist, weapon, level: levelForXp(skills.hunting),
+    world, act, save: anglerSave, assist: huntAssist, weapon, level: levelForXp(skills.hunting),
     toast: (text) => setLastCollect({ text, nonce: Date.now() }),
   });
   useEffect(() => {
@@ -2417,8 +2417,11 @@ function StackAcresFarmScreen({
           </button>
           {huntGuide && (
             <section className="sa-field-guide" aria-label="Hunting guide">
-              <strong>On the trail</strong>
-              <span>Follow the tracks. Creep while their heads are down and freeze when one looks up. Get close, then {weapon === "rifle" && ownedWeapons.rifle ? "raise the rifle" : "take aim"} when you like.</span>
+              <div className="sa-hunt-guide-title">
+                <strong>On the trail</strong>
+                <button className="sa-field-hunt" type="button" onClick={() => { setHuntGuide(false); huntGame.openJournal(); }}>Field journal</button>
+              </div>
+              <span>Follow the tracks. Keep the wind in your face and freeze when a head comes up. In the clearing, watch for a step or a lull in the wind. In practice, the gold ring shows where your shot will land.</span>
               <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from Ray" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
                 <span>You need a bow or a rifle. Ray sells both in the Barn, under Hunting.</span>

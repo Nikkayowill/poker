@@ -1,17 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
-import { kindFor } from "@/lib/stackacres/hunt-anatomy";
-import type { ShotResult, Spot } from "@/lib/stackacres/hunt-shot";
-import { SPRITES, SPRITE_SHEET } from "@/lib/stackacres/hunt-sprites";
-import { FOUL_WORDS, MISS_WORDS, PART_WORDS, huntScore, type Miss } from "@/lib/stackacres/hunt-words";
+import type { ShotParams } from "@/lib/stackacres/hunt-shot";
+import { readHuntBook, recordHunt, type HuntBook } from "@/lib/stackacres/hunt-review";
+import { MISS_WORDS, type Miss } from "@/lib/stackacres/hunt-words";
 import type { HuntStarted, ShotOutcome } from "@/lib/stackacres/hunt-types";
-import { QUARRY_CATALOGUE, isBigGame, type HuntingWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
+import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
+import { FieldJournal, ShotReview, type Verdict } from "./hunt-review";
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
-import { verdictWord } from "@/lib/stackacres/restaurant-cooking";
-import { breathSound, bowShotSound, bulletSound, goldSound, loadRifleSamples, rifleShotSound, stalkSound } from "@/lib/audio/stackacres-sfx";
+import { breathSound, bowShotSound, bulletSound, goldSound, journalSound, loadRifleSamples, rifleShotSound, stalkSound } from "@/lib/audio/stackacres-sfx";
 import type { FarmActionResult } from "./farm-action-result";
 import type { HuntCue, StackAcresWorldApi } from "./world-contract";
 
@@ -33,23 +32,16 @@ const LOST = {
   nowhere: "No fresh tracks here. Try another part of the woods.",
 } as const;
 
-const VERDICT_MS = 3_400;
-/** How long the clearing is left to be looked at before the score covers it. */
-const HIT_VERDICT_MS = 3_000;
-const MISS_VERDICT_MS = 1_900;
-
-interface Verdict {
-  readonly key: number;
-  readonly practice: boolean;
-  readonly species: QuarrySpecies;
-  readonly stalk: number;
-  readonly result: ShotResult;
-  readonly departure: Pick<Spot, "kind" | "frame"> | null;
-  /** What went in the pack, once the server has said. */
-  readonly haul: string | null;
+function localRecords(key: string): HuntBook {
+  try {
+    return readHuntBook(localStorage.getItem(key));
+  } catch {
+    return {};
+  }
 }
 
 interface HuntGameProps {
+  readonly save: RefObject<string>;
   readonly world: RefObject<StackAcresWorldApi | null>;
   readonly act: (action: Action) => Promise<FarmActionResult>;
   readonly weapon: HuntingWeapon;
@@ -66,37 +58,35 @@ interface HuntGame {
   readonly settle: (attemptId: string, shot: ShotOutcome) => void;
   /** The shot on its own, for nothing. */
   readonly practice: () => void;
+  readonly openJournal: () => void;
   readonly ui: React.ReactNode;
 }
 
-export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGameProps): HuntGame {
+export function useHuntGame({ world, act, weapon, level, assist, toast, save }: HuntGameProps): HuntGame {
   const [stage, setStage] = useState<"none" | "stalk" | "shot">("none");
   /** Read out, not shown: the scope draws it. */
   const [heard, setHeard] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [journal, setJournal] = useState<HuntBook | null>(null);
   const [practising, setPractising] = useState(false);
-  const count = useRef(0);
-  const reportTimer = useRef<number | undefined>(undefined);
-  const currentAttempt = useRef<string | null>(null);
-  /** What came home, if the server answers before the verdict is up. */
-  const haul = useRef<string | null>(null);
-
-  useEffect(() => () => window.clearTimeout(reportTimer.current), []);
-
-  useEffect(() => {
-    if (!verdict || verdict.practice) return;
-    const timer = window.setTimeout(() => setVerdict(null), VERDICT_MS);
-    return () => window.clearTimeout(timer);
-  }, [verdict]);
-
-  const play = (hunt: { species: QuarrySpecies; weapon: HuntingWeapon; level: number; seed: number; assist: boolean; attemptId: string | null }) => {
+  const notes = useRef<{ key: string; book: HuntBook } | null>(null);
+  const records = () => {
+    const key = `sa-hunting:v1:${save.current}`;
+    if (notes.current?.key !== key) notes.current = { key, book: localRecords(key) };
+    return notes.current;
+  };
+  const pending = useRef<{ id: string; weapon: HuntingWeapon; save: string } | null>(null);
+  const play = (hunt: Omit<HuntStarted, "attemptId"> & {
+    attemptId: string | null;
+    practiceSetup?: { stalk: number; antlers: boolean };
+  }) => {
     const { attemptId, ...rest } = hunt;
     const free = attemptId === null;
     let fired = false;
-    window.clearTimeout(reportTimer.current);
-    currentAttempt.current = attemptId;
+    let clean = false;
     setVerdict(null);
     setPractising(free);
+    setJournal(null);
     setStage("stalk");
     setHeard("");
     loadRifleSamples();
@@ -114,22 +104,20 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
       },
       onShot: ({ stalk, young, antlers, arrows, result }) => {
         fired = true;
-        // It walks away undisturbed, but bolts after the first miss.
-        const departure = result.miss === "late"
-          ? { kind: kindFor(hunt.species, { young, antlers }), frame: arrows.length > 1 ? "flee1" : "walk1" }
-          : null;
-        // Told only once it has been seen.
-        reportTimer.current = window.setTimeout(() => {
-          count.current += 1;
-          setVerdict({ key: count.current, practice: free, species: hunt.species, stalk, result, departure, haul: haul.current });
-          if (result.zone !== "miss" && !result.foul) goldSound();
-        }, result.zone === "miss" || result.zone === "bad" ? MISS_VERDICT_MS : HIT_VERDICT_MS);
-        haul.current = null;
-        if (attemptId !== null) void act({ action: "take-shot", attemptId, stalk, young, antlers, arrows });
+        const params = { species: hunt.species, seed: hunt.seed, weapon: hunt.weapon, level: hunt.level, assist: hunt.assist, stalk, young, antlers };
+        clean = result.zone !== "miss" && !result.foul;
+        // The scene itself decides when to uncover the review. A second
+        // timer used to let the map take input between the two views.
+        setVerdict({ practice: free, params, arrows, result, haul: null, record: null });
+        if (attemptId !== null) {
+          pending.current = { id: attemptId, weapon: hunt.weapon, save: save.current };
+          void act({ action: "take-shot", attemptId, stalk, young, antlers, arrows });
+        }
       },
       onLost: (why) => {
         if (free) {
-          window.clearTimeout(reportTimer.current);
+          clean = false;
+          setVerdict(null);
           return;
         }
         if (fired) return;
@@ -137,34 +125,47 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
         toast(LOST[why]);
       },
       onClosed: () => {
+        if (clean) goldSound();
         setStage("none");
       },
     });
   };
 
-  const practice = () =>
-    play({ species: "deer", weapon, level, assist, seed: Math.floor(Math.random() * 2 ** 31), attemptId: null });
-
-  const foul = verdict?.result.foul ?? null;
-  const landed = verdict !== null && verdict.result.zone !== "miss" && foul === null;
-  const score = verdict ? (verdict.practice ? verdict.result.score : huntScore(verdict.stalk, verdict.result.score)) : 0;
-  const missedTitle = verdict?.departure ? "Too late" : "It got away";
+  const practiseOn = (species: QuarrySpecies) =>
+    play({ species, weapon, level, assist, seed: Math.floor(Math.random() * 2 ** 31), attemptId: null });
+  const retry = ({ species, weapon, level, seed, assist, stalk, antlers }: ShotParams) =>
+    play({ species, weapon, level, seed, assist, attemptId: null, practiceSetup: { stalk, antlers: !!antlers } });
 
   return {
-    active: stage !== "none",
+    active: stage !== "none" || !!journal || !!verdict,
+    openJournal: () => { journalSound(); setJournal(records().book); },
     begin: (started) => play(started),
     settle: (attemptId, shot) => {
-      if (currentAttempt.current !== attemptId) return;
+      const trail = pending.current;
+      if (!trail || trail.id !== attemptId || trail.save !== save.current) return;
+      pending.current = null;
+      const page = records();
+      const updated = recordHunt(page.book, shot, trail.weapon);
+      let record = null;
+      if (updated !== page.book) {
+        record = page.book[shot.species] ? "Personal best" : "First harvest";
+        page.book = updated;
+        setJournal((shown) => shown ? updated : null);
+        try {
+          if (save.current) localStorage.setItem(page.key, JSON.stringify(updated));
+        } catch {
+          // The journal still works for this session.
+        }
+      }
       let text = shot.spooked ?? null;
       if (shot.harvest) {
         const parts = shot.harvest.quantity > 0 ? [machineItemLabel(shot.harvest.item, shot.harvest.quantity)] : [];
         if (shot.harvest.pelts > 0) parts.push(machineItemLabel("pelt", shot.harvest.pelts));
         text = `${parts.join(" and ")}. +${shot.xp} Hunting`;
       }
-      haul.current = text;
-      setVerdict((was) => (was && !was.practice ? { ...was, haul: text } : was));
+      setVerdict((was) => (was && !was.practice ? { ...was, haul: text, record } : was));
     },
-    practice,
+    practice: () => practiseOn("deer"),
     ui: (
       <>
         {stage !== "none" && (
@@ -177,76 +178,11 @@ export function useHuntGame({ world, act, weapon, level, assist, toast }: HuntGa
             )}
           </div>
         )}
-        {verdict && (
-          <section key={verdict.key} className={clsx("sa-hunt-verdict", landed ? "is-landed" : "is-missed")} role="status" aria-label="How the hunt went">
-            <h2>{landed ? `${verdictWord(score / 100)}: ${score}%` : foul ? "A bad shot" : missedTitle}</h2>
-            <Report verdict={verdict} />
-            {!verdict.practice && !foul && <Bar name="Stalk" value={verdict.stalk} />}
-            {!foul && <Bar name="Shot" value={verdict.result.score} />}
-            <p>
-              {verdict.practice
-                ? foul
-                  ? FOUL_WORDS[foul]
-                  : landed
-                  ? verdict.result.zone === "prime" ? "Right in the heart." : "A clean shot."
-                  : verdict.result.miss ? MISS_WORDS[verdict.result.miss] : ""
-                : verdict.haul ??
-                  (foul
-                    ? FOUL_WORDS[foul]
-                    : landed
-                    ? `${QUARRY_CATALOGUE[verdict.species].label}${verdict.result.zone === "prime" && isBigGame(verdict.species) ? ", prime cut" : ""}.`
-                    : verdict.result.miss ? MISS_WORDS[verdict.result.miss] : "")}
-            </p>
-            {verdict.practice && stage === "none" && (
-              <div className="sa-hunt-keys">
-                <button type="button" className="sa-cta" onClick={practice}>Again</button>
-                <button type="button" className="sa-sheet-close" onClick={() => setVerdict(null)}>Done</button>
-              </div>
-            )}
-          </section>
+        {verdict && stage === "none" && (
+          <ShotReview verdict={verdict} practice={practiseOn} retry={retry} close={() => setVerdict(null)} />
         )}
+        {journal && <FieldJournal book={journal} weapon={weapon} practice={practiseOn} close={() => setJournal(null)} />}
       </>
     ),
   };
-}
-
-/** The animal as it left, or as it stood with the point of impact. */
-function Report({ verdict }: { verdict: Verdict }) {
-  const { spot, part, foul } = verdict.result;
-  const picture = spot ?? verdict.departure;
-  if (!picture) return null;
-  // A wounded one's line from the server already names the part.
-  const words = part && (foul !== "wounded" || verdict.practice) ? PART_WORDS[part] : null;
-  const sprite = SPRITES[picture.kind];
-  const frame = sprite.frames[picture.frame];
-  if (!frame) return null;
-  // Big animals at their own size, small ones brought up to be seen.
-  const scale = Math.max(1, Math.min(3, Math.floor(130 / sprite.w)));
-  return (
-    <figure className="sa-hunt-report">
-      <div
-        aria-hidden="true"
-        style={{
-          width: sprite.w * scale,
-          height: sprite.h * scale,
-          backgroundImage: `url(${SPRITE_SHEET.url})`,
-          backgroundSize: `${SPRITE_SHEET.width * scale}px ${SPRITE_SHEET.height * scale}px`,
-          backgroundPosition: `${-frame.x * scale}px ${-frame.y * scale}px`,
-        }}
-      >
-        {spot && <i style={{ left: (spot.x + sprite.w / 2) * scale, top: (sprite.h - 1 - spot.y) * scale }} />}
-      </div>
-      {words && <figcaption>{words}</figcaption>}
-    </figure>
-  );
-}
-
-function Bar({ name, value }: { name: string; value: number }) {
-  return (
-    <div className="sa-hunt-score">
-      <span>{name}</span>
-      <i aria-hidden="true"><b style={{ width: `${value}%` }} /></i>
-      <strong>{value}%</strong>
-    </div>
-  );
 }

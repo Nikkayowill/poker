@@ -1,3 +1,5 @@
+import { cropFieldObstacleKeys, yardObstaclePlacements } from "../stackacres/crop-field-obstacles";
+import { isHomesteadGrass } from "../stackacres/homestead-grass";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { HOMESTEAD_WALKABLE_ROWS } from "../stackacres/homestead-ground";
@@ -44,4 +46,20 @@ it("a walk from the porch to the kitchen garden brushes the front door, which is
   expect(brushed).toBe(true);
   expect(inDoorway(door, goal, width)).toBe(false);
   expect(inDoorway(door, { x: door.x + door.w / 2, y: door.y + door.h / 2 }, width)).toBe(true);
+});
+
+it("starts with a house and two small counters and keeps every exit reachable before clearing", () => {
+  expect(yard.props.some(p => p.tag === "old-coop" || p.tag === "windmill")).toBe(false);
+  for (const service of ["barn", "workshop"]) {
+    expect(yard.props.find(p => p.tag === service)?.w).toBeLessThanOrEqual(3 * yard.tile);
+  }
+  const fresh = { ...grid, blocked: new Set([...blocked, ...cropFieldObstacleKeys(new Set())]) };
+  for (const exit of yard.exits) {
+    const goal = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
+    expect(findPath(fresh, yard.spawn, goal).at(-1)).toEqual(goal);
+  }
+  for (const piece of yardObstaclePlacements) {
+    expect(blocked.has(tileKey(piece.tx, piece.ty))).toBe(false);
+    expect(isHomesteadGrass(piece.tx, piece.ty)).toBe(true);
+  }
 });

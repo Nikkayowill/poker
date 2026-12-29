@@ -5,7 +5,7 @@ import { tileKey } from "@/lib/stackacres-td/movement";
 import { isHoeableMapTile, isWildMapTile, soilToMapTile } from "./hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "./homestead-ground";
 import { CROP_FIELD_DEAL_ROWS } from "./crop-field-deal";
-import { KITCHEN_GARDEN_WEEDS, WILD_LAND_OBSTACLES } from "./land-clearing";
+import { KITCHEN_GARDEN_WEEDS, WILD_LAND_OBSTACLES, YARD_DEBRIS } from "./land-clearing";
 import { farFieldObstacleOnMapTile } from "./far-field-obstacles";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 
@@ -45,14 +45,19 @@ export const kitchenGardenWeedPlacements: readonly LandObstaclePlacement[] = KIT
   ({ id, tx, ty }) => ({ id, kind: "scrub", tx, ty, x: tx * MAP_TILE + MAP_TILE / 2, y: (ty + 1) * MAP_TILE }),
 );
 
+export const yardObstaclePlacements: readonly LandObstaclePlacement[] = [
+  ...kitchenGardenWeedPlacements,
+  ...YARD_DEBRIS.map(({ id, kind, tx, ty }) => ({ id, kind, tx, ty, x: (tx + 0.5) * MAP_TILE, y: (ty + 1) * MAP_TILE })),
+];
+
 export function cropFieldObstacleOnMapTile(mx: number, my: number): LandObstaclePlacement | null {
   const atTile = (p: LandObstaclePlacement) => p.tx === mx && p.ty === my;
-  return kitchenGardenWeedPlacements.find(atTile) ?? cropFieldObstaclePlacements().find(atTile) ?? null;
+  return yardObstaclePlacements.find(atTile) ?? cropFieldObstaclePlacements().find(atTile) ?? null;
 }
 
 export function cropFieldObstacleKeys(cleared: ReadonlySet<string>): Set<string> {
   return new Set(
-    [...kitchenGardenWeedPlacements, ...cropFieldObstaclePlacements()]
+    [...yardObstaclePlacements, ...cropFieldObstaclePlacements()]
       .filter((placement) => !cleared.has(placement.id))
       .map((placement) => tileKey(placement.tx, placement.ty)),
   );

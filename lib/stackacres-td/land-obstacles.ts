@@ -206,6 +206,8 @@ export function landArt(kind: "boulder" | "scrub", id: string): LandArt {
   let pool = LAND_ART[kind];
   if (kind === "scrub" && id.startsWith("garden-weed-")) pool = GARDEN_WEED_ART;
   if (kind === "scrub" && id.startsWith("cropfields-")) pool = WILD_LAND_SCRUB_ART;
+  if (kind === "scrub" && id.startsWith("yard-")) pool = ["land-branch", "yard-log", "yard-wood", "land-grass", "yard-log"];
+  if (kind === "boulder" && id.startsWith("yard-")) pool = ["yard-rock", "yard-stone"];
   let hash = 0;
   for (const character of id) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
   hash ^= hash >>> 16;

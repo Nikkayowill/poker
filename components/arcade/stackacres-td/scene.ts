@@ -158,7 +158,7 @@ import { pathFrame, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone
 import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
-import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements } from "@/lib/stackacres/crop-field-obstacles";
+import { cropFieldObstaclePlacements, yardObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
 import { huntingPace } from "@/lib/stackacres/hunt-band";
@@ -205,7 +205,7 @@ import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-p
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
-import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
+import { EMPIRE_BUILDINGS, buildingTiles, doorTile, yardCounterAt, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { Acre } from "@/lib/stackacres/acres";
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, RestaurantGhost, RestaurantTap, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
@@ -804,6 +804,7 @@ export class TopdownScene extends Phaser.Scene {
   private empireBuildings: PlacedEmpireBuilding[] = [];
   private buildingImages: Phaser.GameObjects.Image[] = [];
   private buildMode = false;
+  private carriedPiece: Phaser.GameObjects.Image | null = null;
   private buildGhost: BuildGhost | null = null;
   private ghostObjects: Phaser.GameObjects.GameObject[] = [];
   private grocery: GroceryScene | null = null;
@@ -1145,7 +1146,15 @@ export class TopdownScene extends Phaser.Scene {
     this.facing = this.headingFor(stick.x, stick.y);
     if (Math.hypot(at.x - this.pos.x, at.y - this.pos.y) > 0.001) {
       this.playWalk(speed);
+      const before = this.buildGhost ? this.farmerTile() : null;
       this.setPlayerAt(at);
+      if (this.buildGhost && before) {
+        const now = this.farmerTile()!;
+        if (now.tx !== before.tx || now.ty !== before.ty) {
+          const { h } = EMPIRE_BUILDINGS[this.buildGhost.kind];
+          this.callbacks.onBuildTap({ tx: now.tx, ty: now.ty - Math.ceil(h / 2) - 1 });
+        }
+      }
       this.stickWalking = true;
       this.takeExit(at);
       return;
@@ -1175,7 +1184,7 @@ export class TopdownScene extends Phaser.Scene {
 
   /** `goal` is where he is headed. A walk that only brushes past a door doesn't go in. */
   private takeExit(at: Point, goal = at): boolean {
-    if (this.travelling) return false;
+    if (this.travelling || this.buildGhost) return false;
     const mapW = this.area.width * this.area.tile;
     const through = (door: AreaExit) => inDoorway(door, at, mapW) && inDoorway(door, goal, mapW);
     this.checkSaleDoor(through);
@@ -1322,6 +1331,7 @@ export class TopdownScene extends Phaser.Scene {
     const x = this.snap(at.x);
     const y = this.snap(at.y);
     this.player.setPosition(x, y);
+    this.carriedPiece?.setPosition(x, y - 33);
     if (this.player.depth !== y) this.player.setDepth(y);
     this.playerShadow.setPosition(x + 1, y + 1);
   }
@@ -1467,6 +1477,7 @@ export class TopdownScene extends Phaser.Scene {
     this.buildingImages = [];
     for (const object of this.ghostObjects) object.destroy();
     this.ghostObjects = [];
+    this.carriedPiece = null;
     for (const object of this.greenhouseGhostObjects) object.destroy();
     this.greenhouseGhostObjects = [];
     this.acreOutline?.destroy();
@@ -1738,7 +1749,7 @@ export class TopdownScene extends Phaser.Scene {
   private buildLandObstacles(): void {
     if (this.areaName === "homestead") {
       for (const placement of cropFieldObstaclePlacements()) this.buildLandObstacle(placement);
-      for (const placement of kitchenGardenWeedPlacements) this.buildLandObstacle(placement);
+      for (const placement of yardObstaclePlacements) this.buildLandObstacle(placement);
     }
     if (this.areaName === "empire") {
       for (const placement of farFieldObstaclePlacements()) this.buildLandObstacle(placement);
@@ -1760,7 +1771,7 @@ export class TopdownScene extends Phaser.Scene {
           .setFlipX(flip)
           .setDepth(placement.y),
       );
-      if (placement.kind === "scrub") this.wind.add(image, placement.x, placement.y, 0, true);
+      if (placement.kind === "scrub" && !texture.startsWith("yard-") && texture !== "land-branch") this.wind.add(image, placement.x, placement.y, 0, true);
       const spec: PropSpec = {
         frame: texture,
         frames: [],
@@ -1917,7 +1928,7 @@ export class TopdownScene extends Phaser.Scene {
 
   private bedOverObstacle(id: string): boolean {
     const byId = (candidate: LandObstaclePlacement) => candidate.id === id;
-    const placement = kitchenGardenWeedPlacements.find(byId) ?? cropFieldObstaclePlacements().find(byId);
+    const placement = yardObstaclePlacements.find(byId) ?? cropFieldObstaclePlacements().find(byId);
     if (!placement) return false;
     const { tx, ty } = mapToSoilTile(placement.tx, placement.ty);
     return this.hasBed(tx, ty);
@@ -2976,6 +2987,14 @@ export class TopdownScene extends Phaser.Scene {
     const awaySpot = this.awaySpotAt(map);
     if (awaySpot) return awaySpot;
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
+    if (this.areaName === "homestead") {
+      const { tile } = this.area;
+      const counter = yardCounterAt(this.empireBuildings, Math.floor(map.x / tile), Math.floor(map.y / tile));
+      if (counter) {
+        const anchor = { x: (counter.door.tx + 0.5) * tile, y: (counter.door.ty + 0.5) * tile };
+        consider({ kind: "tag", tag: counter.tag, anchor, face: { x: anchor.x, y: anchor.y - tile } }, anchor.y - tile / 2);
+      }
+    }
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
     // of whichever overlapping prop happens to have the greater draw depth.
@@ -5180,8 +5199,10 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   setBuildGhost(ghost: BuildGhost | null): void {
+    const changed = this.buildGhost?.movingId !== ghost?.movingId;
     this.buildGhost = ghost;
     if (!this.booted) return;
+    if (changed) this.drawBuildings();
     this.drawGhost();
     if (ghost) this.showSpot(ghost.tx, ghost.ty, EMPIRE_BUILDINGS[ghost.kind].w, EMPIRE_BUILDINGS[ghost.kind].h);
   }
@@ -5216,6 +5237,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName !== "empire" && this.areaName !== "homestead") return;
     for (const building of this.empireBuildings) {
       if ((building.area ?? "empire") !== this.areaName) continue;
+      if (building.id === this.buildGhost?.movingId) continue;
       if (building.kind === "fence") {
         const image = this.add.image(building.tx * this.area.tile, (building.ty + 1) * this.area.tile - FENCE_FRAME.height, "fence", 0).setOrigin(0).setDepth((building.ty + 1) * this.area.tile);
         this.buildingImages.push(image);
@@ -5361,6 +5383,7 @@ export class TopdownScene extends Phaser.Scene {
   private drawGhost(): void {
     for (const object of this.ghostObjects) object.destroy();
     this.ghostObjects = [];
+    this.carriedPiece = null;
     const ghost = this.buildGhost;
     if (!ghost || (this.areaName !== "empire" && this.areaName !== "homestead")) return;
     const { tile } = this.area;
@@ -5383,6 +5406,13 @@ export class TopdownScene extends Phaser.Scene {
         .setStrokeStyle(1, 0xf2cd5a, 0.9)
         .setDepth(top),
     );
+    // Carry a miniature while the full footprint previews the destination.
+    const piece = ghost.kind === "fence"
+      ? this.add.image(0, 0, "fence", 0)
+      : this.add.image(0, 0, "buildings", ghost.kind);
+    this.carriedPiece = piece.setPosition(this.player.x, this.player.y - 33)
+      .setOrigin(0.5, 1).setScale(24 / Math.max(piece.width, piece.height)).setDepth(top + 2);
+    this.ghostObjects.push(piece);
     const base = this.buildingBase(ghost.kind, ghost.tx, ghost.ty);
     if (ghost.kind === "fence") {
       this.ghostObjects.push(

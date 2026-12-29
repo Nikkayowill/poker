@@ -12,8 +12,8 @@ export const RAY_LETTER_AT: Point = { x: 310, y: 358 };
 export const RAY_LETTER: readonly string[] = [
   "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",
   "Some folks in town have no home and not much to eat. They get by on food sent in from other places. I'd like it to come from here again.",
-  "The buildings need repairing, but the ground is better than it looks. I need somebody to lead and get this farm growing again. I think you can do it.",
-  "I sold the livestock a while back, so the barn and the doghouse are yours to fill.",
+  "The house is still standing. I left my tools on the table east of the porch. The apple crate beside it marks the way to my shop.",
+  "Chop the trees and clear the brush for Wood. Open your bag and choose Build & arrange. You decide where everything goes, and you can move it for free.",
   "My old kitchen garden is beside the house. It's dry and a little weedy, but the soil's still good. Pull the weeds, dig a couple of beds with the hoe, put the radish seed in and water it from the well. Radishes come up by the next morning.",
   "I left a few carrots from my cellar in the barn. The general store in Town Square, down the west road, buys vegetables, if you want some money in your pocket.",
   "Most mornings I'm by the well. Come say hello.",

@@ -116,7 +116,7 @@ function grassTile(at = 0) {
   return BARE_GRASS[Math.round(at * (BARE_GRASS.length - 1))];
 }
 
-const HILL_MAP_TILE = { mx: 58, my: 5 };
+const HILL_MAP_TILE = { mx: 55, my: 9 };
 const POND_MAP_TILE = { mx: 30, my: 2 };
 
 const FAR_AWAY = { tx: 10_000, ty: 10_000 };

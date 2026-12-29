@@ -362,6 +362,7 @@ async function cityFootprints(area, dir) {
 // Each sheet uses a vertical strip. Place the flat layers after the existing
 // farm dock, but below all standing scenery, the farmer and visiting anglers.
 async function exportArea(name, paint) {
+  if (process.argv[2] && process.argv[2] !== name) return;
   const dir = root + "/" + name;
   const area = JSON.parse(readFileSync(dir + "/area.json"));
   const atlas = "decor:" + name;
@@ -408,28 +409,6 @@ await exportArea("homestead", (area, place, lamp) => {
   lamp(384, 172);
   place("lake-landing", true);
 
-  start(90, 400, 128, 147);
-  // A copper-capped loft vent tucked into the high side of the tin roof.
-  frame(164, 437, 26, 24, ink, "b5744a");
-  frame(167, 441, 20, 16, "623948", "303747");
-  for (let j = 0; j < 4; j++) box(168, 443 + j * 3, 18, 1, "aa8062");
-  for (let j = 0; j < 12; j++) {
-    box(176 - j, 425 + j, 2 + j * 2, 1, ink);
-    box(177 - j, 425 + j, j, 1, "cd7540");
-    box(177, 425 + j, j, 1, "a55038");
-  }
-  frame(161, 437, 32, 4, ink, "fca75a");
-  frame(162, 459, 30, 4, ink, "d0874c");
-  glass(167, 493, 28, 18);
-  awning(109, 500, 7, "32928c", "1f6068");
-  frame(162, 518, 36, 22, ink, "aa633a");
-  frame(164, 520, 32, 18, brass, "294957");
-  hammer(171, 534);
-  for (const x of [104, 204]) {
-    lantern(x, 519);
-    lamp(x, 515);
-  }
-  place("carpenter");
 });
 
 await exportArea("city", (area, place, lamp) => {

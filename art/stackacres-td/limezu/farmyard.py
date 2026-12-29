@@ -73,32 +73,6 @@ def texture():
             draw.line((x, y, x+rng.randrange(3, 13), y), "#59b7bf")
 
 
-def masonry():
-    draw = ImageDraw.Draw(ground)
-    # Fieldstone aprons worn smooth at each doorstep.
-    for cx, top, width, rows in [(305, 320, 54, 6), (672, 352, 74, 5), (130, 543, 54, 6),
-                                 (399, 186, 23, 19), (250, 365, 43, 4)]:
-        for row in range(rows):
-            y = top + 7*row
-            x = cx - width//2 + rng.randrange(-3, 4)
-            while x < cx + width//2 - 5:
-                w = min(rng.randrange(8, 17), cx+width//2 - x)
-                h = rng.choice([5, 6, 6])
-                draw.rounded_rectangle((x, y, x+w-1, y+h), 2, "#876948")
-                draw.rounded_rectangle((x, y, x+w-1, y+h-2), 2,
-                                       rng.choice(["#c4ac87", "#b29c80", "#c7ae8d", "#bb9e77"]))
-                draw.line((x+2, y, x+w-3, y), "#dfc59a")
-                x += w+1
-    # The tractor's two wheel ruts turn toward the barn.
-    for side in (-12, 12):
-        for i in range(152):
-            x, y = 454+i, round(406+side+9*math.sin(i/48))
-            if ground.getpixel((x, y))[0] > 145:
-                draw.line((x, y, x, y+3), "#a18150")
-                if i % 6 < 3:
-                    draw.line((x, y, x+1, y+2), "#947448")
-
-
 def shadows():
     layer = Image.new("RGBA", ground.size)
     d = ImageDraw.Draw(layer)
@@ -126,22 +100,8 @@ def planting():
                             for _ in range(30)], key=lambda pt: pt[1]):
             if ground.getpixel((x, y))[1] > ground.getpixel((x, y))[0]:
                 place(rng.choice(["c24","c26","c27","c28","c46","c78","c52"]), x, y)
-    for x, y in [(194,334),(207,333),(219,335),(322,333),(335,336),(449,327),
-                 (534,349),(550,348),(804,361),(813,358),(86,547),(222,551)]:
+    for x, y in [(194,334),(207,333),(219,335),(322,333),(335,336)]:
         place("c81", x, y)
-    for key, x, y in [
-        ("c43", 273, 172), ("c42", 337, 172),
-        ("c168", 354, 104),
-        ("c106", 425, 149), ("c157", 438, 151),
-        ("rv8", 242, 342), ("c142", 287, 342), ("c141", 328, 344),
-        ("c105", 373, 349), ("c94", 386, 345),
-        ("c91", 501, 346), ("c105", 522, 344),
-        ("c120", 605, 368), ("c122", 629, 370), ("c122", 607, 357),
-        ("c106", 717, 369), ("c105", 732, 366), ("c159", 724, 376),
-        ("c86", 202, 555), ("c105", 183, 555), ("c159", 173, 562),
-        ("c119", 908, 339), ("c119", 947, 331), ("c119", 854, 402),
-    ]:
-        place(key, x, y)
 
 
 def dress_pier():
@@ -161,7 +121,6 @@ def dress_pier():
 
 
 texture()
-masonry()
 shadows()
 planting()
 dress_pier()

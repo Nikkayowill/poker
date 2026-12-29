@@ -16,7 +16,7 @@ PX = 4                                       # map pixels per tile
 OUTDOOR = ["city", "roadside", "homestead", "empire", "thicket"]
 # prop tag -> the name written on the map. Houses and stalls are left off: there are too many to read.
 NAMES = {
-    "farmhouse": "Your House", "barn": "Barn & Ray's Shop", "workshop": "Workshop", "dock": "Dock", "well": "Well",
+    "farmhouse": "Your House", "barn": "Ray's", "workshop": "Workshop", "dock": "Dock", "well": "Well",
     "grocery": "Market", "bakery": "Bakery", "tailor": "Tailor", "inn": "Lantern Lounge", "markethall": "Market Hall",
     "chapel": "Chapel", "mill": "Mill", "generalstore": "General Store", "elevator": "Grain Elevator",
     "salebarn": "Sale Barn", "restaurant": "Restaurant", "postoffice": "Post Office", "gym": "Gym", "firestation": "Fire Station",
@@ -59,7 +59,7 @@ def render(area):
     for p in spec["props"]:
         name = NAMES.get(p.get("tag", ""))
         if name:
-            labels.append({"text": name, "x": round(p["x"] / T + (3 if name.startswith("Barn") else 0), 1), "y": round((p["y"] - p["h"] * .55) / T, 1)})
+            labels.append({"text": name, "x": round(p["x"] / T + (3 if p.get("tag") == "barn" else 0), 1), "y": round((p["y"] - p["h"] * .55) / T, 1)})
     for z in spec["zones"]:
         name = NAMES.get(z.get("tag", ""))
         if name:

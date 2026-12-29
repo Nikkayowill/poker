@@ -77,6 +77,17 @@ export const KITCHEN_GARDEN_WEEDS = [
   { id: "garden-weed-3", tx: 10, ty: 15 },
 ] as const;
 
+// Stable IDs tied to former solid scenery. No existing bed or building can occupy these tiles.
+function debris(kind: LandObstacleKind, tiles: [number, number][]) {
+  return tiles.map(([tx, ty]) => ({ id: `yard-${kind}-${tx}-${ty}`, kind, tx, ty }));
+}
+
+export const YARD_DEBRIS = [
+  ...debris("tree", [[5, 12], [31, 16], [37, 18], [44, 17], [48, 20], [23, 27], [8, 30], [15, 33], [39, 26], [54, 4], [57, 5], [38, 7]]),
+  ...debris("boulder", [[8, 13], [30, 18], [40, 19], [47, 18], [26, 28], [11, 29], [5, 33], [49, 10], [38, 5], [17, 32]]),
+  ...debris("scrub", [[6, 13], [7, 12], [28, 16], [29, 17], [32, 18], [33, 16], [34, 19], [36, 20], [39, 17], [42, 18], [45, 19], [46, 17], [48, 19], [35, 26], [37, 25], [22, 26], [24, 27], [27, 29], [28, 28], [29, 30], [7, 29], [9, 30], [10, 32], [6, 32], [14, 34], [16, 33], [51, 5], [39, 6], [29, 11], [35, 8], [57, 20], [59, 26]]),
+];
+
 export const WILD_LAND_OBSTACLES: readonly LandObstacle[] = dealObstacles("cropfields");
 
 export const LAND_OBSTACLES: Readonly<Record<ClearingGround, readonly LandObstacle[]>> = {
@@ -84,6 +95,7 @@ export const LAND_OBSTACLES: Readonly<Record<ClearingGround, readonly LandObstac
   oxfields: dealObstacles("oxfields"),
   cropfields: [
     ...WILD_LAND_OBSTACLES,
+    ...YARD_DEBRIS.map(({ id, kind }): LandObstacle => ({ id, kind, ground: "cropfields" })),
     ...KITCHEN_GARDEN_WEEDS.map(({ id }): LandObstacle => ({ id, kind: "scrub", ground: "cropfields" })),
   ],
   empire: dealObstacles("empire"),

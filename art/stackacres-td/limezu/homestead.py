@@ -96,6 +96,18 @@ for (cx, cy, rx, ry) in [(20, 40, 1.4, 1), (44, 38, 1.8, 1.1), (7, 46, 1.6, 1), 
     dirt |= ellipse(cx, cy, rx, ry, .5)                                   # bare patches in the meadow
 dirt = tidy(dirt) & ~water
 
+# The original dirt and prop reservations seed the saved forest and acre deal.
+# Only keep the porch clearing and worn trails in the playable terrain.
+legacy_dirt = dirt
+dirt = np.zeros_like(dirt)
+dirt |= ellipse(21, 23, 6.8, 3.6, .55)
+dirt |= ellipse(16, 22, 4, 2.3)
+stroke(dirt, [(24, 24), (25, 17), (25, 11)], .82)
+stroke(dirt, [(-3, 38), (6, 37), (15, 32), (21, 26)], 1.1)
+stroke(dirt, [(60, 33), (66, 34)], 1.3)
+stroke(dirt, [(61, 6), (62, 0)], 1.2)
+dirt = tidy(dirt) & legacy_dirt
+clearing = dirt
 # ---- ground
 canvas = Image.new("RGBA", (W * 16, H * 16), (0, 0, 0, 255))
 terr = img(f"{MF}/1_Terrains_16x16.png")
@@ -139,6 +151,8 @@ for _ in range(500):
     if deep[y, x] and rng.random() < .12:
         canvas.alpha_composite(rng.choice(PWATER), (x * 16, y * 16))
 
+dirt = legacy_dirt
+grass_open = ~(water | dirt)
 occ = water | dirt | lawn
 objs = []
 def emit(t, kind="prop", tag=None, passable=False):
@@ -155,26 +169,23 @@ def put(sprite, cx, bottom, trim=True, block=True, pad=1, tag=None):
         occ[max(0, y0 - pad):min(H, y1 + pad + 1), max(0, x0 - pad):min(W, x1 + pad + 1)] = True
     return im
 
-# ---- buildings, grouped by function (houses face the yard, barn faces the yard, workshop has its own apron)
-put(prop("Farmer_House_2"), 16.5, 20.2, trim=False, pad=2, tag="farmhouse")                         # farmhouse
-put(prop("Doghouse"), 22.3, 21.6)
+# Keep the original forest exclusion zones so regeneration never plants a
+# permanent tree on a saved bed. Each rectangle is [left, top, right, bottom).
+for left, top, right, bottom in [
+    (41, 3, 43, 10), (53, 3, 56, 5), (40, 4, 43, 10), (50, 4, 59, 5), (38, 5, 43, 10),
+    (50, 5, 53, 6), (56, 5, 59, 6), (36, 6, 43, 10), (55, 7, 58, 9), (22, 8, 30, 9),
+    (34, 8, 43, 10), (51, 8, 54, 10), (58, 8, 61, 10), (6, 9, 16, 10), (22, 9, 27, 12),
+    (48, 9, 54, 10), (6, 10, 15, 12), (28, 10, 31, 33), (48, 10, 51, 11), (2, 11, 15, 12),
+    (2, 12, 12, 16), (26, 12, 38, 30), (12, 13, 63, 25), (1, 20, 8, 24), (9, 20, 63, 23),
+    (13, 25, 18, 26), (3, 27, 16, 39), (16, 28, 42, 29), (2, 29, 39, 30), (2, 30, 31, 31),
+    (34, 30, 39, 31), (2, 31, 20, 35), (1, 32, 20, 35), (20, 33, 29, 36), (17, 35, 29, 36),
+    (16, 36, 25, 41), (4, 39, 8, 41), (14, 39, 25, 41), (14, 41, 21, 42), (14, 42, 18, 43),
+]:
+    occ[top:bottom, left:right] = True
+
+put(prop("Farmer_House_2"), 16.5, 20.2, trim=False, pad=2, tag="farmhouse")
 put(prop("Well_Stone"), 15.6, 24.4, tag="well")
-put(prop("Crate_Brown_Apples"), 25.6, 20.6)
-put(prop("Barn_Small"), 9.6, 34.2, trim=False, pad=2, tag="workshop")                              # workshop
-for n, cx, by in [("Woodwork_Crafting_Table", 15.8, 34.8), ("Crate_Dark_Brown_Empty", 4.6, 31.4), ("Crate_Brown_Empty", 18.4, 40.6),
-                  ("Raw_Bale_Small", 15.6, 41.4), ("Tools_Woodwork_Crafting_Table", 4.4, 33.8)]:
-    put(prop(n), cx, by)
-barn = Image.new("RGBA", (240, 208), (0, 0, 0, 0)); barn.alpha_composite(prop("Roof_Hayloft_Top"), (0, 0)); barn.alpha_composite(prop("Front_Hayloft_Red"), (0, 96))
-put(barn, 42.0, 22.4, trim=False, pad=2, tag="barn")                                           # barn
-put(prop("Silos_1"), 31.6, 21.0, trim=False, pad=2)                                # silo + shed
-put(prop("Tractor_Left_Side"), 37.6, 27.4)
-for n, cx, by in [("Hay_Fresh_Pile", 46.8, 26.4), ("Raw_Bale_Big", 48.2, 24.8), ("Raw_Bale_Small", 49.4, 25.2),
-                  ("Drinking_Trough_Horizontal_Full", 55.2, 25.4), ("Hay_Manger_Horizontal_Full", 57.8, 20.4),
-                  ("Chicken_Coop", 23.8, 29.4), ("Henhouse", 27.6, 30.2), ("Scarecrow", 24.4, 33.2),
-                  ("Sign_1", 5.6, 38.6), ("Sign_2", 60.4, 34.4), ("Sign_1", 29.6, 22.3),
-                  ("Stone_Oven_1", 6.2, 14.0)]:
-    put(prop(n), cx, by, block=not n.startswith(("Sign", "Raw", "Hay_F")), tag={("Sign_1", 29.6, 22.3): "signpost", ("Hay_Manger_Horizontal_Full", 57.8, 20.4): "paddock",
-                                                                                                   ("Chicken_Coop", 23.8, 29.4): "old-coop", ("Henhouse", 27.6, 30.2): "old-coop"}.get((n, cx, by)))
+put(prop("Sign_1"), 29.6, 22.3, block=False, tag="signpost")
 put(ext("11_Camping_Singles_16x16", "Camping_16x16_Sign_7"), 63.0, 3.0, block=False, tag="trail")
 
 # dock: one tagged picture, the planks running north out over the lake
@@ -191,25 +202,6 @@ rng = random.Random(11)
 rng.getrandbits(17327 * 32)
 
 TUFT_FLOWERS = [img(f"{SF}/Props_and_Buildings_16x16/Grass_Tufts_Flowers_{i}.png") for i in (1, 2, 3, 5, 7, 9)]
-# ---- yard life, orchard, more animals
-for n, cx, by in [("Canopy_Tools_Big", 16.6, 31.2), ("Trunk_Load_Vertical", 3.6, 31.6), ("Wood_Board_Load", 15.2, 37.6), ("Trunk_Big_1", 6.0, 39.6),
-                  ("Milk_Can_1", 49.6, 22.8), ("Milk_Can_2", 50.4, 23.1), ("Bucket_Load", 47.2, 23.4), ("Milk_Basket_Full_1", 34.8, 23.4),
-                  ("Egg_Stack_Box", 29.0, 31.0), ("Pumpkin_Medium", 20.6, 34.6), ("Pumpkin_Small", 21.4, 35.4), ("Basket_Empty", 19.7, 35.2),
-                  ("Market_Stand_Yellow_Example", 21.0, 39.4), ("Wooden_Table", 4.4, 22.0), ("Stool_Wood_1", 3.0, 22.2), ("Stool_Wood_2", 5.9, 22.2),
-                  ("Canopy_Big", 59.2, 16.8), ("Hay_Dry_Pile_Rake_Red", 60.0, 26.6), ("Box_Load", 36.2, 29.4)]:
-    try: put(prop(n), cx, by, block=n not in ("Milk_Can_1", "Milk_Can_2", "Bucket_Load", "Basket_Empty", "Pumpkin_Small"))
-    except FileNotFoundError: pass
-for i, (x, y) in enumerate([(51.5, 5.5), (54.5, 4.8), (57.5, 5.8), (52.8, 9.0), (56.0, 8.6), (59.2, 9.6), (49.6, 10.4)]):
-    n = ["Fruit_Tree_Apple_Ripe_Big", "Fruit_Tree_Peach_Ripe_Big", "Fruit_Tree_Orange_Ripe_Big", "Fruit_Tree_Lemon_Ripe_Big", "Fruit_Tree_Apple_Unripe_Big", "Fruit_Tree_Peach_Unripe_Big", "Fruit_Tree_Apple_Ripe_Big"][i]
-    t = prop(n); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
-# ---- farm landmarks: the pump windmill by the lake and two more fruit trees
-mill = img(f"{ME}/24_Additional_Houses_Singles_16x16/24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_No_Propeller_16x16.png")   # anims.py turns the blades
-put(mill, 39.0, 8.6, trim=False, pad=1, tag="windmill")
-occ[9:12, 5:15] = True  # reserve the open north lawn where the grape rows stood
-for n, x, y in [("Banana_Ripe_Big", 29.0, 11.6), ("Lemon_Ripe_Big", 35.4, 9.0)]:
-    t = prop(f"Fruit_Tree_{n}"); emit((y * 16, t, int(x * 16 - t.width / 2), int(y * 16 - t.height + 6)), "tree"); occ[int(y) - 1:int(y) + 1, int(x) - 1:int(x) + 2] = True
-for n, cx, by in [("Fruit_Sign_Banana", 27.4, 13.4), ("Crate_Dark_Brown_Lemons", 28.4, 16.4), ("Basket_Peach", 31.0, 14.0)]:
-    put(prop(n), cx, by, block=False)
 for x in range(12, 22, 1):
     if rng.random() < .7: emit((20.4 * 16, rng.choice(TUFT_FLOWERS), x * 16 + rng.randint(-3, 3), int(20.4 * 16) - 6), "decor")
 
@@ -285,7 +277,7 @@ for (cx, cy) in centers:
 # boulders that grow back (lib/stackacres/stone-nodes.ts)
 for (n, x, y, i) in [("Rock_Medium", 19.5, 40.2, 4), ("Rock_Big", 38.5, 44.4, 5), ("Rock_Small", 47, 36, 3), ("Rock_Medium", 20.6, 32.9, 1), ("Rock_Small", 49, 31.2, 2)]:
     put(prop(n), x, y, tag=f"stone:mine-{i}")
-put(prop("Rock_Medium"), 6.4, 29.5)  # walled in behind the workshop, so scenery only
+
 # fruit trees by the farmhouse
 for (x, y, n) in [(5.0, 24.0, "Fruit_Tree_Apple_Ripe_Big"), (8.2, 25.6, "Fruit_Tree_Apple_Unripe_Big"), (2.6, 27.4, "Fruit_Tree_Apple_Ripe_Big")]:
     add_tree(x, y, n, 2.0)
@@ -352,6 +344,18 @@ def footprint(rec):
         return {((lx + w // 2) // T, (bottom - 1) // T)}
     return set()
 
+# The counters are single clickable sprites, including the items on top.
+def counter(items, cx, tag):
+    im = Image.new("RGBA", (32, 36))
+    for name, x, foot in [("Wooden_Table", 16, 36), *items]:
+        sprite = prop(name)
+        sprite = sprite.crop(sprite.getbbox())
+        im.alpha_composite(sprite, (x - sprite.width // 2, foot - sprite.height))
+    put(im, cx, 21, tag=tag)
+
+counter([("Brush_Hammer_DIY_Crafting_Table", 14, 21), ("Pencils_Can_DIY_Crafting_Table", 27, 20)], 23.5, "workshop")
+counter([("Crate_Brown_Apples", 16, 22)], 27.5, "barn")
+grass_open = ~(water | clearing)
 kept = []
 for rec in objs:
     base_tile = (min(W - 1, max(0, int((rec["lx"] + rec["im"].width / 2) // T))), min(H - 1, max(0, int((rec["ty"] + rec["im"].height - 4) // T))))
@@ -395,6 +399,10 @@ _bush = [f for f in sorted(glob.glob(f"{ME}/17_Garden_Singles_16x16/ME_Singles_G
 for index, path in enumerate(_rocks[:4]): uniq.append((f"land-boulder-{index}", img(path)))
 for index, path in enumerate(_bush[:6]): uniq.append((f"land-scrub-{index}", img(path)))
 uniq.extend(debris_sprites().items())
+for frame, name in [("yard-log", "Trunk_Big_1"), ("yard-wood", "Wood_Piece_1_Woodwork_Crafting_Table"),
+                    ("yard-rock", "Rock_Medium"), ("yard-stone", "Rock_Small")]:
+    sprite = prop(name)
+    uniq.append((frame, sprite.crop(sprite.getbbox())))
 SHEET_W, PAD = 2048, 2
 cx_, cy_, row_h, atlas = 0, 0, 0, {}
 for name, im in sorted(uniq, key=lambda u: -u[1].height):
@@ -462,7 +470,7 @@ for rec in kept:
     blockers.update(map(tuple, p["blocks"]))
     props.append(p)
 
-blocked_mask = water | (ring & ~dirt)
+blocked_mask = water | (ring & ~legacy_dirt)
 blocked_mask[dock_y:dock_y + dock_length, dock_x:dock_x + pier.width // T] = False
 blocked = [[int(x), int(y)] for y, x in zip(*np.where(blocked_mask))]
 
@@ -475,28 +483,17 @@ for rec in kept:
         hidden[max(0, rec["ty"] // T):min(H, (rec["ty"] + rec["im"].height - 1) // T + 1), max(0, rec["lx"] // T):min(W, (rec["lx"] + rec["im"].width - 1) // T + 1)] = True
 for (fx_, fy_) in forage_tiles: hidden[fy_, fx_] = True
 hoe = grass_open & walk & ~ring & (lawn | (~stand & (crown == 0) & ~hidden))
-wild = hoe & wild_zone & ~lawn
-# acres: 6 x 6 squares over the wild land, numbered across then down
-def grid_cells(oy, ox):
-    out = []
-    for cy0 in range(oy, H, 6):
-        for cx0 in range(ox, W, 6):
-            n = int(wild[cy0:cy0 + 6, cx0:cx0 + 6].sum())
-            if n >= 20: out.append((cx0, cy0))
-    return out
-best = max(((oy, ox) for oy in range(6) for ox in range(6)), key=lambda o: len(grid_cells(*o)))
-cells = []
+wild = hoe & wild_zone & ~lawn & ~legacy_dirt
+# Saved acre IDs are permanent. Recomputing the best tiling after removing
+# buildings would change the server's deterministic obstacle deal.
+import re
 keep = np.zeros((H, W), bool)
-for n_, (cx0, cy0) in enumerate(grid_cells(*best), 1):
-    cells.append(f'  acre("S{n_:02d}", {cx0}, {cy0}, 6, 6),'); keep[cy0:cy0 + 6, cx0:cx0 + 6] = True
-wild &= keep          # wild ground that fits no acre is left as open yard
-ap = f"{REPO}/lib/stackacres/acres.ts"
-src_ = open(ap).read()
-a0 = src_.index("/** The wild land's acres"); a1 = src_.index("export type AcreId")
-src_ = src_[:a0] + "/** The wild land's acres: 6 x 6 squares over it, numbered across then down. Written by art/stackacres-td/limezu/homestead.py. */\nexport const ACRES: readonly Acre[] = [\n" + "\n".join(cells) + "\n];\n\n/** Wild tiles that belong to no acre. */\nexport const LOOSE_WILD_TILES: readonly { readonly tx: number; readonly ty: number }[] = [];\n\n" + src_[a1:]
-open(ap, "w").write(src_)
-print(len(cells), "acres")
-
+with open(f"{REPO}/lib/stackacres/acres.ts") as source:
+    for x, y, w, h in re.findall(r'acre\("S\d+", (\d+), (\d+), (\d+), (\d+)\)', source.read()):
+        keep[int(y):int(y)+int(h), int(x):int(x)+int(w)] = True
+assert keep.any()
+wild &= keep
+wild[41, 15] = False  # old hay stack, outside the saved deal
 
 def rows(m): return ["".join("1" if m[y, x] else "0" for x in range(W)) for y in range(H)]
 body = lambda m: ",\n".join(f'  "{r}"' for r in rows(m))
@@ -547,18 +544,16 @@ def door(tag, dx, wide):
     step = ((bottom - 1) // T + 1) * T
     return {"x": x - wide // 2, "y": step, "w": wide, "h": 12}, {"x": x, "y": step + 24}
 fh, fh_out = door("farmhouse", 121, 16)
-bn, bn_out = door("barn", 120, 40)
-ws, ws_out = door("workshop", 40, 16)
-SPAWN = {"x": 472, "y": 408}
+bn, bn_out = door("barn", tagged("barn")["im"].width // 2, 20)
+ws, ws_out = door("workshop", tagged("workshop")["im"].width // 2, 16)
+SPAWN = {"x": 344, "y": 376}
 exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}), dict(bn, to="barn", spawn={"x": 208, "y": 182}), dict(ws, to="workshop", spawn={"x": 48, "y": 166}),
          {"to": "empire", "x": 1014, "y": 520, "w": 10, "h": 40, "spawn": {"x": 48, "y": 240}},
          {"to": "roadside", "x": 0, "y": 584, "w": 10, "h": 40, "spawn": {"x": 536, "y": 152}},
          {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 430}}]
-fhr, bnr = tagged("farmhouse"), tagged("barn")
-lights = [{"kind": "window", "x": fhr["lx"] + 62, "y": fhr["ty"] + 104}, {"kind": "window", "x": fhr["lx"] + 104, "y": fhr["ty"] + 104},
-          {"kind": "window", "x": bnr["lx"] + 26, "y": bnr["ty"] + 177}, {"kind": "window", "x": bnr["lx"] + 55, "y": bnr["ty"] + 177},
-          {"kind": "window", "x": bnr["lx"] + 188, "y": bnr["ty"] + 177}, {"kind": "window", "x": bnr["lx"] + 215, "y": bnr["ty"] + 177},
-          {"kind": "lamp", "x": fh_out["x"] + 14, "y": fh_out["y"] - 18}, {"kind": "lamp", "x": bn_out["x"] + 36, "y": bn_out["y"] - 18}]
+fhr = tagged("farmhouse")
+lights = [{"kind": "window", "x": fhr["lx"] + dx, "y": fhr["ty"] + 104} for dx in (62, 104)]
+lights.append({"kind": "lamp", "x": fh_out["x"] + 14, "y": fh_out["y"] - 18})
 meadow = [[int(x), int(y)] for y, x in zip(*np.where(grass_open & ~stand & (crown == 0) & ~ring & (N3 > .5)))]
 pond_tiles = [[int(x), int(y)] for y, x in zip(*np.where(water))]
 area = {"name": "homestead", "width": W, "height": H, "tile": T, "frames": 1, "spawn": SPAWN, "props": props,

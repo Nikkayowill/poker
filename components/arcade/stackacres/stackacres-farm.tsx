@@ -357,6 +357,7 @@ import {
 } from "@/lib/stackacres/optimistic-actions";
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
+import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
 import { builtSquares, type FarmGround } from "@/lib/stackacres/building-ground";
 import { useEmpireBuild } from "./empire-build";
 import { useGreenhousePlace } from "./greenhouse-place";
@@ -2680,8 +2681,9 @@ function StackAcresFarmScreen({
       fences: new Set(fences.map((piece) => greenhouseSiteKey(piece.tx, piece.ty))),
       animals: new Set([...herdSquares(liveUnits), ...dogSquares(guardDogs)]),
       buildings: built,
+      debris: cropFieldObstacleKeys(buildingGround.cleared),
     }),
-    [soilTiles, fences, liveUnits, guardDogs, built],
+    [soilTiles, fences, liveUnits, guardDogs, built, buildingGround.cleared],
   );
   const greenhousePlace = useGreenhousePlace({
     active: onHomesteadMap,

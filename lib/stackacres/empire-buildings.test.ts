@@ -6,6 +6,7 @@ import {
   coopFencesLeft,
   layoutFingerprint,
   isSoldIn,
+  yardCounterAt,
   placementProblem,
   placementProblemForArea,
   type EmpireBuilding,
@@ -129,9 +130,9 @@ describe("Homestead ground", () => {
 });
 
 describe("what's for sale", () => {
-  it("sells no building that shares its name with one the Workshop makes", () => {
+  it("offers the decorative Yard Barn only at home and keeps the greenhouse in the Workshop", () => {
     for (const area of ["homestead", "empire"] as const) {
-      expect(isSoldIn("barn", area)).toBe(false);
+      expect(isSoldIn("barn", area)).toBe(area === "homestead");
       expect(isSoldIn("greenhouse", area)).toBe(false);
       expect(isSoldIn("coop", area)).toBe(true);
     }
@@ -180,4 +181,12 @@ describe("the coop's fence", () => {
     const bare: PlacedEmpireBuilding = { id: "bare", kind: "coop", area: "homestead", tx: 50, ty: 34 };
     expect(coopFencesLeft([bare, coop], beside.map(([tx, ty]) => ({ tx, ty })))).toBe(0);
   });
+});
+
+it.each(["barn", "woodshed", "stall"] as const)("moves the %s counter with its building", (kind) => {
+  const piece = { kind, id: "one", area: "homestead", tx: 30, ty: 10 } as const;
+  expect(yardCounterAt([piece], 31, 11)?.door).toEqual(doorTile(kind, 30, 10));
+  const moved = { ...piece, tx: 45 };
+  expect(yardCounterAt([moved], 31, 11)).toBeNull();
+  expect(yardCounterAt([moved], 45, 10)?.door).toEqual(doorTile(kind, 45, 10));
 });

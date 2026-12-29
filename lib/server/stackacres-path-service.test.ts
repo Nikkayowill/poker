@@ -1,3 +1,4 @@
+import { cropFieldObstacleOnMapTile } from "@/lib/stackacres/crop-field-obstacles";
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PATH_CAP, PATH_NEEDS_STONE, PATH_NOT_HERE, PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
@@ -138,7 +139,7 @@ describe("cobblestone paths the player lays", () => {
     const pieces: { tx: number; ty: number }[] = [];
     for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT && pieces.length < PATH_CAP + 1; ty++) {
       for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH && pieces.length < PATH_CAP + 1; tx++) {
-        if (isHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty)) pieces.push({ tx, ty });
+        if (isHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty) && !cropFieldObstacleOnMapTile(tx, ty)) pieces.push({ tx, ty });
       }
     }
     if (pieces.length < PATH_CAP + 1) return;

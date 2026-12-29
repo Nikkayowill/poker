@@ -342,3 +342,27 @@ describe("beds on the Far Field", () => {
     expect(await purse(token, id)).toEqual(before);
   });
 });
+
+describe("building out the starter clearing", () => {
+  it("charges once, keeps the original on a failed move and stores and replaces it for free", async () => {
+    const { token, id } = await player();
+    const before = await purse(token, id);
+    const first = { tx: 40, ty: 12 };
+    const rubble = { tx: 40, ty: 18 };
+    const piece = { kind: "scarecrow", area: "homestead" } as const;
+    await expect(buyEmpireBuilding(token, { ...piece, ...rubble }, T0)).rejects.toThrow("Clear it first");
+    expect(await purse(token, id)).toEqual(before);
+    const bought = await buyEmpireBuilding(token, { ...piece, ...first }, T0);
+    const building = bought.empire.buildings[0];
+    expect(building).toMatchObject({ ...piece, ...first });
+    const paid = { wood: before.wood - 10, gold: before.gold - 100 };
+    expect(await purse(token, id)).toEqual(paid);
+    await expect(placeOwnedEmpireBuilding(token, { id: building.id, ...rubble }, T0)).rejects.toThrow("Clear it first");
+    expect(await listEmpireBuildings(id)).toEqual([building]);
+    await pickUpOwnedEmpireBuilding(token, { id: building.id }, T0);
+    expect((await listEmpireBuildings(id))[0].tx).toBeNull();
+    await placeOwnedEmpireBuilding(token, { id: building.id, tx: 44, ty: 12 }, T0);
+    expect(await listEmpireBuildings(id)).toEqual([{ ...building, tx: 44 }]);
+    expect(await purse(token, id)).toEqual(paid);
+  });
+});

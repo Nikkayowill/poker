@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, openSave, standAt } from "./farm";
+import { admitGuest, exitOf, openSave, standAt } from "./farm";
+
+const EAST_GATE = exitOf("homestead", "empire");
+const GATE_Y = EAST_GATE.y + EAST_GATE.h / 2;
+const WAY_BACK = exitOf("empire", "homestead").spawn;
 
 interface TopdownHandle {
   scene: {
@@ -39,8 +43,8 @@ test("the Homestead's east gate leads to the Far Field, and its west edge leads 
   await openSave(page, { hour: 11 });
   expect(await farFieldLoaded(page)).toBe(false);
 
-  await standAt(page, "homestead", { x: 976, y: 538 });
-  await tapMap(page, 1020, 538);
+  await standAt(page, "homestead", { x: EAST_GATE.x - 42, y: GATE_Y });
+  await tapMap(page, EAST_GATE.x + 4, GATE_Y);
   await arrived(page, "empire");
   await expect(page.locator(".sa-empire-hud")).toBeVisible();
   expect(await farFieldLoaded(page)).toBe(true);
@@ -49,8 +53,8 @@ test("the Homestead's east gate leads to the Far Field, and its west edge leads 
   await arrived(page, "homestead");
   await expect(page.locator(".sa-empire-hud")).toBeHidden();
   const pos = await page.evaluate(() => ({ ...(window as unknown as Handle).__stackacres.scene.pos }));
-  expect(Math.abs(pos.x - 1000)).toBeLessThan(32);
-  expect(Math.abs(pos.y - 538)).toBeLessThan(32);
+  expect(Math.abs(pos.x - WAY_BACK.x)).toBeLessThan(32);
+  expect(Math.abs(pos.y - WAY_BACK.y)).toBeLessThan(32);
   await standAt(page, "homestead", { x: 176, y: 480 });
   await expect.poll(() => farFieldLoaded(page)).toBe(false);
 });

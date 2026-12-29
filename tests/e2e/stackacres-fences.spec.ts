@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, grassRun, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, grassRun, roadSquare, unlockAdmin } from "./farm";
 
 type Square = { tx: number; ty: number };
 
@@ -7,7 +7,7 @@ test.use({ viewport: { width: 932, height: 430 } });
 
 const T = 16;
 const [GRASS, , BELT_GRASS] = grassRun(3, { tx: 29, ty: 31 }) as [Square, Square, Square];
-const ROAD = { tx: 31, ty: 36 };
+const ROAD = roadSquare();
 
 interface Scene {
   clientPointFor: (x: number, y: number) => { x: number; y: number };

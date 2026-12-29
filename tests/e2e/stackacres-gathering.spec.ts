@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { admitGuest, enterFarm, grantAccess, openSave, standAt, tapSettledWorld as tapWorld, unlockAdmin } from "./farm";
+import { admitGuest, enterFarm, grantAccess, openSave, standAt, tapSettledWorld as tapWorld, unlockAdmin, yardTree } from "./farm";
 
 interface Handle {
   scene: {
@@ -63,7 +63,7 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
   expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(false);
 });
 
-const YARD_TREE = { x: 566, y: 144, id: "homestead-tree-566-144" };
+const YARD_TREE = yardTree();
 
 test("any tree in the yard can be felled, and nothing blocks its spot", async ({ context, page }) => {
   await admitGuest(context);

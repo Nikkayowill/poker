@@ -68,15 +68,6 @@ export function seatAnglesDeg(count: number = SEAT_COUNT): number[] {
 
 const SEAT_ANGLES_DEG: readonly number[] = seatAnglesDeg(SEAT_COUNT);
 
-const SEAT_LABELS: readonly string[] = [
-  "seat0 · you (camera)",
-  "seat1 · far left",
-  "seat2 · left of dealer",
-  "seat3 · dealer's left",
-  "seat4 · dealer's right",
-  "seat5 · far right",
-];
-
 /** The local player's slot. Drawn as a HUD along the bottom of the frame,
  * never as a figure at the table, since the camera sits in this chair. */
 export const HERO_SLOT = 0;
@@ -441,27 +432,3 @@ export function fitCamera(frame: Frame): Camera {
 }
 
 export const DESKTOP_LANDSCAPE_FRAME: Frame = { width: 1600, height: 900, hudFraction: 0.2 };
-export const MOBILE_LANDSCAPE_FRAME: Frame = { width: 844, height: 390, hudFraction: 0.24 };
-
-interface DebugMarker {
-  id: string;
-  label: string;
-  position: Vec3;
-  kind: "seat" | "dealer" | "felt" | "button";
-}
-
-export function debugMarkers(): DebugMarker[] {
-  const seats: DebugMarker[] = SEAT_LABELS.map((label, slot) => ({
-    id: `seat${slot}`,
-    label,
-    position: seatHead(slot),
-    kind: "seat",
-  }));
-  return [
-    ...seats,
-    { id: "dealerAnchor", label: "dealer", position: dealerHead(), kind: "dealer" },
-    { id: "communityCards", label: "board", position: communityCardsAnchor(), kind: "felt" },
-    { id: "pot", label: "pot", position: potAnchor(), kind: "felt" },
-    { id: "button", label: "button", position: dealerButtonAnchor(1), kind: "button" },
-  ];
-}

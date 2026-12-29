@@ -11,6 +11,7 @@ import {
 } from "./resource-guide";
 import { machineItemIcon } from "./machine-items";
 import { RECIPE_CATALOGUE, RECIPE_IDS } from "./recipes";
+import { FISH_SPECIES } from "./fishing";
 import { DISH_IDS } from "./restaurant-menu";
 
 const AREAS_DIR = join(process.cwd(), "public/stackacres-td/areas");
@@ -30,6 +31,18 @@ it("locates both machines and gives the recipe amounts even before the first bag
   const { description } = resourceGuideEntry("flour");
   expect(description).toContain(`${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat at the Feed Grinder in the Workshop`);
   expect(description).toContain(`${RECIPE_CATALOGUE.bread.inputs[0].quantity} Flour to the Oven in the House`);
+});
+
+it("sends every fish to the counter south of the square and left of the Grain Elevator", () => {
+  const city = JSON.parse(readFileSync(join(AREAS_DIR, "city/area.json"), "utf8"));
+  const door = (name: string) => city.exits.find((exit: { to: string }) => exit.to === name);
+  expect(door("generalstore").x).toBeLessThan(door("elevator").x);
+  expect(door("generalstore").y).toBeGreaterThan(city.height * city.tile / 2);
+  expect(mapTags()).toContain("generalstore-counter");
+  for (const fish of FISH_SPECIES) {
+    const sale = resourceUses(fish).find((use) => use.kind === "sell");
+    expect(sale?.detail, fish).toMatch(/counter.*General Store.*left of the Grain Elevator/);
+  }
 });
 
 describe("nothing is sellable but useless", () => {

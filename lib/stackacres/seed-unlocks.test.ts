@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { type MachineKind } from "./machines";
-import { isSeedUnlocked, seedLockLine, seedsOpenedBy } from "./seed-unlocks";
+import { isSeedUnlocked, seedLockLine, seedsOpenedBy, seedsOpenedLine } from "./seed-unlocks";
 
 const built = (...kinds: MachineKind[]) => new Set<MachineKind>(kinds);
 
@@ -18,6 +18,16 @@ describe("seed locks", () => {
     expect(isSeedUnlocked("tomato", built("stew_pot", "counter"))).toBe(true);
     expect(isSeedUnlocked("corn", built("mill"))).toBe(true);
     expect(isSeedUnlocked("eggplant", built("oven"))).toBe(true);
+  });
+
+  it("distinguishes the first kitchen purchase from completing the pair", () => {
+    for (const [first, second] of [["counter", "stew_pot"], ["stew_pot", "counter"]] as const) {
+      const preview = seedsOpenedLine(first, built());
+      expect(preview?.split(".")[0]).not.toContain("Tomato");
+      expect(preview).toContain("Tomato");
+      expect(preview).toContain(first === "counter" ? "Stew Pot" : "Kitchen Counter");
+      expect(seedsOpenedLine(second, built(first))).toBe(seedsOpenedBy([second], built(first, second)));
+    }
   });
 
   it("names only the buildings still missing", () => {

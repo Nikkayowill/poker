@@ -1,4 +1,4 @@
-/** Which building opens each crop's seeds in Ray's shop, so a seed never appears before the reason to grow it. */
+/** Which building opens each crop's seeds at Cora’s stall, so a seed never appears before the reason to grow it. */
 
 import { STACKACRES_CATALOGUE, type StackAcresCrop } from "./catalogue";
 import { MACHINE_CATALOGUE, type MachineKind } from "./machines";
@@ -53,10 +53,14 @@ export function seedsOpenedBy(kinds: readonly MachineKind[], built: ReadonlySet<
   return `Opens ${list} seeds`;
 }
 
-export function seedsOpenedLine(kind: MachineKind): string | null {
-  const crops = (Object.keys(SEED_UNLOCKS) as StackAcresCrop[]).filter((crop) => SEED_UNLOCKS[crop].includes(kind));
-  if (crops.length === 0) return null;
-  const labels = crops.map((crop) => STACKACRES_CATALOGUE[crop].label);
-  const list = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
-  return `Opens ${list} seeds`;
+export function seedsOpenedLine(kind: MachineKind, built: ReadonlySet<MachineKind> = new Set()): string | null {
+  const after = new Set([...built, kind]);
+  const immediate = seedsOpenedBy([kind], after);
+  const joint = (Object.keys(SEED_UNLOCKS) as StackAcresCrop[]).filter(
+    (crop) => SEED_UNLOCKS[crop].includes(kind) && !isSeedUnlocked(crop, after),
+  );
+  if (!joint.length) return immediate;
+  const other = missingForSeed(joint[0], after).map((key) => MACHINE_CATALOGUE[key].label).join(" and ");
+  const labels = joint.map((crop) => STACKACRES_CATALOGUE[crop].label).join(", ");
+  return `${immediate}. Also needs the ${other} for ${labels}`;
 }

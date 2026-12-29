@@ -1,6 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { Action } from "@/lib/stackacres/farm-actions";
+import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
 import {
   firstDaysMark,
   firstDaysStorageKey,
@@ -77,9 +79,16 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     }
   }, [state, profileId]);
 
-  const noteAction = useCallback((action: string) => {
-    const task = firstDaysTaskFor(action);
-    if (task) setState((now) => (now ? firstDaysMark(now, task) : now));
+  const noteAction = useCallback((action: Action, harvest: readonly { item: string; quantity: number }[]) => {
+    const task = firstDaysTaskFor(action, harvest);
+    if (!task) return;
+    setState((now) => {
+      if (!now) return now;
+      const next = firstDaysMark(now, task);
+      return action.action === "sell" && action.buyer === "general-store" && isStackAcresCrop(action.item)
+        ? { ...next, soldVegetable: true }
+        : next;
+    });
   }, []);
 
   const openLetter = useCallback(() => {

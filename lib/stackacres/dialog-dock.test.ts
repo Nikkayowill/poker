@@ -11,6 +11,16 @@ const dock = (cards: DockCard[], waiting?: string) =>
   );
 
 describe("the dialog dock", () => {
+  it("shows the eligible hand action on Ray alone, even without a gift choice", () => {
+    const cards: DockCard[] = [{ ...card("Ray"), who: "ray" }, card("Gus")];
+    const html = renderToStaticMarkup(createElement(StackAcresDialogDock, {
+      cards, rayChoice: { label: "Hire Earl", pick: vi.fn() },
+    }));
+    expect(html.match(/Hire Earl/g)).toHaveLength(1);
+    expect(html.indexOf("Hire Earl")).toBeLessThan(html.indexOf("Gus"));
+    expect(dock(cards)).not.toContain("Hire Earl");
+  });
+
   it("keeps only the two newest", () => {
     const html = dock([card("Mabel"), card("Gus"), card("Hank")]);
     expect(html).not.toContain("Mabel");

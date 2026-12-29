@@ -236,6 +236,18 @@ describe("the one line", () => {
     expect(cue.line).toContain("well");
   });
 
+  it("shows community supply even before the first delivery", () => {
+    const community = { shelter: 0, grocery: 0 };
+    expect(journalView(farm({ community })).community).toEqual(community);
+  });
+
+  it("explains the silo to farms without livestock and keeps the cost hint for hen owners", () => {
+    const built = new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]);
+    const made = new Set(["bread", "stew"] as const);
+    expect(journalView(farm({ built, made })).milestoneStep).toContain("Livestock");
+    expect(journalView(farm({ built, made, units: [unit("working", "hen")] })).milestoneStep).toContain("Stone");
+  });
+
   it("puts a waiting traveler ahead of the player's own next building", () => {
     const story = {
       level: 1,
@@ -253,9 +265,10 @@ describe("the one line", () => {
     expect(cueFor({ story, built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) })).toBe("caller");
     const met = {
       ...story,
-      travelers: { ...story.travelers, ivy: { ...story.travelers.ivy, met: true, quest: { index: 0, total: 2, title: "Real Roots", objectives: [] } } },
+      travelers: { ...story.travelers, ivy: { ...story.travelers.ivy, met: true, quest: { index: 0, total: 2, title: "Real Roots", objectives: [{ label: "Harvest 12 crops", have: 4, need: 12 }] } } },
     } as unknown as StackAcresStoryView;
     expect(cueFor({ story: met })).toBe("gather");
+    expect(journalView(farm({ story: met })).callers[0].detail).toBe("Real Roots · Harvest 12 crops (4/12)");
     expect(journalView(farm({ story })).callers).toEqual([
       { traveler: "ivy", name: "Beara", state: "waiting", detail: null },
     ]);

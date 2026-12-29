@@ -1,6 +1,9 @@
 /** A new farm's first days: no cutscene and no guided walk. */
 
 import type { Point } from "@/lib/stackacres-td/movement";
+import type { Action } from "./farm-actions";
+import { STARTER_SEED_COUNT } from "./starter-seeds";
+import { GENERAL_STORE_LOCATION } from "./town-buyers";
 import type { RayMood } from "./ray-portrait";
 import { isStackAcresCrop } from "./catalogue";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -14,8 +17,8 @@ export const RAY_LETTER: readonly string[] = [
   "Some folks in town have no home and not much to eat. They get by on food sent in from other places. I'd like it to come from here again.",
   "The buildings need repairing, but the ground is better than it looks. I need somebody to lead and get this farm growing again. I think you can do it.",
   "I sold the livestock a while back, so the barn and the doghouse are yours to fill.",
-  "My old kitchen garden is beside the house. It's dry and a little weedy, but the soil's still good. Pull the weeds, dig a couple of beds with the hoe, put the radish seed in and water it from the well. Radishes come up by the next morning.",
-  "I left a few carrots from my cellar in the barn. The general store in Town Square, down the west road, buys vegetables, if you want some money in your pocket.",
+  `I left you ${STARTER_SEED_COUNT} radish seeds. The number on your pouch shows how many are left. Pull the weeds beside the house, dig beds with the hoe and plant one seed in each. Water them from the well and they'll be up tomorrow.`,
+  `I left a few carrots in the barn too. Take the west road to town. The General Store ${GENERAL_STORE_LOCATION} buys vegetables and fish. Tap the counter inside.`,
   "Most mornings I'm by the well. Come say hello.",
 ];
 
@@ -31,15 +34,16 @@ export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
   { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door." },
   { id: "clear", label: "Pull the weeds", hint: "Tap a weed in the grass west of the house." },
   { id: "dig", label: "Dig a bed", hint: "Walk to open grass in the yard, then tap the square in front of you." },
-  { id: "plant", label: "Plant some seed", hint: "Tap the bed. The seed goes in on its own." },
+  { id: "plant", label: "Plant some seed", hint: "Tap a bed to use one seed. Check the pouch for how many are left." },
   { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it." },
   { id: "pick", label: "Pick a crop", hint: "Crops grow overnight. Sleep from 6 PM, then tap what's ripe." },
-  { id: "sell", label: "Sell something in town", hint: "The General Store in town buys vegetables. Take the west road. It's marked on the Map." },
+  { id: "sell", label: "Sell something in town", hint: `Take the west road. Sell vegetables and fish at the General Store ${GENERAL_STORE_LOCATION}. Tap the counter inside.` },
 ];
 
 export interface FirstDaysState {
   readonly done: readonly FirstDaysTask[];
   readonly hidden: boolean;
+  readonly soldVegetable?: true;
 }
 
 export function firstDaysStart(newFarm: boolean): FirstDaysState {
@@ -87,19 +91,19 @@ export function firstDaysTip(state: FirstDaysState): string | null {
   return next && ["letter", "clear", "dig", "plant"].includes(next.id) ? `${next.label}. ${next.hint}` : null;
 }
 
-export function firstDaysTaskFor(action: string): FirstDaysTask | null {
-  switch (action) {
+export function firstDaysTaskFor(action: Action, harvest: readonly { item: string; quantity: number }[]): FirstDaysTask | null {
+  switch (action.action) {
     case "work-land":
       return "clear";
     case "place-soil-tile":
       return "dig";
     case "stock":
-      return "plant";
+      return isStackAcresCrop(action.stock) ? "plant" : null;
     case "water":
       return "water";
     case "collect":
     case "replant":
-      return "pick";
+      return harvest.some(({ item, quantity }) => quantity > 0 && isStackAcresCrop(item)) ? "pick" : null;
     case "sell":
       return "sell";
     default:
@@ -135,7 +139,7 @@ export function parseFirstDays(raw: string | null): FirstDaysState | null {
     const { done, hidden } = value as Record<string, unknown>;
     if (!Array.isArray(done) || typeof hidden !== "boolean") return null;
     const tasks = done.filter((task): task is FirstDaysTask => typeof task === "string" && TASKS.has(task));
-    return { done: [...new Set(tasks)], hidden };
+    return { done: [...new Set(tasks)], hidden, ...("soldVegetable" in value && value.soldVegetable === true && { soldVegetable: true }) };
   } catch {
     return null;
   }

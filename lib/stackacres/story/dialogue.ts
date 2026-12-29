@@ -53,15 +53,15 @@ const SCRIPTS: Readonly<Record<TravelerId, TravelerScript>> = {
   ivy: {
     locked: "Not yet! My nursery grid's not initialised and neither is your farm.",
     hello:
-      "Ivy. I programmed a nursery where every seed was a tidy square and every plant was a lookup table. Ray's crops don't follow ANY table. I need to see how they really grow.",
+      "I'm Beara. I programmed a nursery where every seed was a tidy square. Ray's crops don't follow ANY table. Will you harvest 12 crops so I can see how they grow?",
     quests: [
       {
         progress: "Bring in twelve crops. Any kind. I just want to see an outcome I didn't write.",
-        done: "That's not in my table. That's not in ANY table. This is the best day of my career.",
+        done: "That's not in my table. That's not in ANY table. This is the best day of my career. Now water 20 crops for me.",
       },
       {
         progress: "Now water twenty of them. I'm building a new table from scratch and I need the data.",
-        done: "Table's done and it's beautiful and it's wrong in six places. Take these seeds. Perfect squares. Don't ask me how.",
+        done: "Table's done and it's beautiful and it's wrong in six places. These Hyperdense Square Seeds are a keepsake. They won't grow in a bed.",
       },
     ],
     home: "I'm going home to delete my old nursery. Everything in it was too tidy.",

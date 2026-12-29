@@ -59,22 +59,22 @@ export function StackAcresToolbelt({
   const bagHeld = isBagTool(held);
   return (
     <div className="sa-toolbelt" role="radiogroup" aria-label="Tool belt">
-      {QUICK_TOOLS.filter((tool) => live.has(tool) || held === tool || tool === "hand").map((tool) => {
+      {QUICK_TOOLS.filter((tool) => live.has(tool) || held === tool || tool === "hand" || tool === "seeds").map((tool) => {
         const def = BELT_TOOL_DEFS[tool];
         const isHeld = held === tool;
         const pouch = tool === "seeds";
         const lifting = tool === "hoe" && isHeld && hoeLifts;
         const cropIcon = pouch && seedIcon ? seedIcon : null;
-        const count = pouch ? (seed ? seedsHeld : null) : tool === "can" ? water : null;
+        const count = pouch ? seedsHeld : tool === "can" ? water : null;
         const bar = tool === "can";
-        const label = pouch && seed ? `Seed pouch: ${seed.replace(/_/g, " ")}` : lifting ? "Hoe, set to lift beds" : def.label;
+        const label = pouch ? (seed ? `Seed pouch: ${seedsHeld} ${seed.replace(/_/g, " ")} seeds` : "Seed pouch: empty") : lifting ? "Hoe, set to lift beds" : def.label;
         return (
           <button
             key={tool}
             type="button"
             role="radio"
             aria-checked={isHeld}
-            className={clsx("sa-belt-slot", { "is-held": isHeld, "is-spent": count === 0, "is-lifting": lifting, "is-mouse-only": !isHeld && !live.has(tool) })}
+            className={clsx("sa-belt-slot", { "is-held": isHeld, "is-spent": count === 0, "is-lifting": lifting, "is-mouse-only": !pouch && !isHeld && !live.has(tool) })}
             data-tool={tool}
             aria-label={label}
             title={def.hint}
@@ -101,7 +101,7 @@ export function StackAcresToolbelt({
                 style={{ "--fill": waterMax > 0 ? Math.min(1, water / waterMax) : 0 } as CSSProperties}
               />
             )}
-            {!bar && <span className="sa-belt-word">{lifting ? "Lift" : SLOT_WORD[tool]}</span>}
+            {!bar && <span className="sa-belt-word">{lifting ? "Lift" : pouch && !seedsHeld ? "Empty" : SLOT_WORD[tool]}</span>}
             {count !== null && !bar && <span className="sa-belt-count">{count}</span>}
           </button>
         );

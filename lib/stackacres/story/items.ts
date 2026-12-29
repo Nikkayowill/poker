@@ -17,7 +17,7 @@ interface StoryItemDef {
 export const STORY_ITEM_CATALOGUE: Readonly<Record<StoryItemId, StoryItemDef>> = {
   hyperdense_square_seeds: {
     label: "Hyperdense Square Seeds",
-    blurb: "Ivy's proudest cross. Each one is a perfect square and refuses to explain how.",
+    blurb: "Beara's keepsake. These can't be planted. Each one is a perfect square and refuses to explain how.",
     icon: "🌱",
   },
 };

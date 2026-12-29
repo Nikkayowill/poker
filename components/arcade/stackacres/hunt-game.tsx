@@ -3,14 +3,14 @@
 import { useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
-import type { ShotParams } from "@/lib/stackacres/hunt-shot";
+import type { HuntPick, ShotParams } from "@/lib/stackacres/hunt-shot";
 import { readHuntBook, recordHunt, type HuntBook } from "@/lib/stackacres/hunt-review";
 import { MISS_WORDS, type Miss } from "@/lib/stackacres/hunt-words";
 import type { HuntStarted, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
-import { FieldJournal, ShotReview, type Verdict } from "./hunt-review";
+import { EmptyClearing, FieldJournal, ShotReview, type Verdict } from "./hunt-review";
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
-import { breathSound, bowShotSound, bulletSound, goldSound, journalSound, loadRifleSamples, rifleShotSound, stalkSound } from "@/lib/audio/stackacres-sfx";
+import { breathSound, bowShotSound, bulletSound, goldSound, journalSound, loadRifleSamples, rifleShotSound, stalkSound, whistleSound } from "@/lib/audio/stackacres-sfx";
 import type { FarmActionResult } from "./farm-action-result";
 import type { HuntCue, StackAcresWorldApi } from "./world-contract";
 
@@ -67,6 +67,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
   /** Read out, not shown: the scope draws it. */
   const [heard, setHeard] = useState("");
   const [verdict, setVerdict] = useState<Verdict | null>(null);
+  const [escape, setEscape] = useState<{ params: ShotParams; called: boolean } | null>(null);
   const [journal, setJournal] = useState<HuntBook | null>(null);
   const [practising, setPractising] = useState(false);
   const notes = useRef<{ key: string; book: HuntBook } | null>(null);
@@ -78,13 +79,19 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
   const pending = useRef<{ id: string; weapon: HuntingWeapon; save: string } | null>(null);
   const play = (hunt: Omit<HuntStarted, "attemptId"> & {
     attemptId: string | null;
-    practiceSetup?: { stalk: number; antlers: boolean };
+    practiceSetup?: Omit<HuntPick, "young">;
   }) => {
     const { attemptId, ...rest } = hunt;
     const free = attemptId === null;
+    const paramsFor = (pick: HuntPick): ShotParams => ({
+      species: hunt.species, seed: hunt.seed, weapon: hunt.weapon, level: hunt.level, assist: hunt.assist, ...pick,
+    });
+    let watching: HuntPick | null = null;
+    let called = false;
     let fired = false;
     let clean = false;
     setVerdict(null);
+    setEscape(null);
     setPractising(free);
     setJournal(null);
     setStage("stalk");
@@ -94,35 +101,42 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
       ...rest,
       practice: free,
       onCue: (_cue: HuntCue, miss: Miss | null) => setHeard(miss ? MISS_WORDS[miss] : ""),
-      onAim: () => setStage("shot"),
-      onBack: () => setStage("stalk"),
+      onAim: (pick) => { watching = pick; setStage("shot"); },
+      onBack: () => { watching = null; setStage("stalk"); },
       onSound: (sound) => {
-        if (sound === "draw") breathSound();
+        if (sound === "whistle") {
+          called = true;
+          setHeard("Whistle. A short pause, then it bolts.");
+          whistleSound();
+        } else if (sound === "draw") breathSound();
         else if (sound === "loose") (hunt.weapon === "bow" ? bowShotSound : rifleShotSound)();
         else if (sound === "hit" || sound === "miss") bulletSound(sound === "hit");
         else stalkSound(sound);
       },
-      onShot: ({ stalk, young, antlers, arrows, result }) => {
+      onShot: ({ arrows, result, ...pick }) => {
         fired = true;
-        const params = { species: hunt.species, seed: hunt.seed, weapon: hunt.weapon, level: hunt.level, assist: hunt.assist, stalk, young, antlers };
+        const params = paramsFor(pick);
         clean = result.zone !== "miss" && !result.foul;
         // The scene itself decides when to uncover the review. A second
         // timer used to let the map take input between the two views.
         setVerdict({ practice: free, params, arrows, result, haul: null, record: null });
         if (attemptId !== null) {
           pending.current = { id: attemptId, weapon: hunt.weapon, save: save.current };
-          void act({ action: "take-shot", attemptId, stalk, young, antlers, arrows });
+          void act({ action: "take-shot", attemptId, ...pick, arrows });
         }
       },
       onLost: (why) => {
-        if (free) {
+        if (free && why === "left") {
           clean = false;
           setVerdict(null);
           return;
         }
         if (fired) return;
-        void act({ action: "abandon-hunt", attemptId });
-        toast(LOST[why]);
+        if (attemptId !== null) void act({ action: "abandon-hunt", attemptId });
+        if (why === "gone" && watching) {
+          stalkSound("fled");
+          setEscape({ params: paramsFor(watching), called });
+        } else if (!free) toast(LOST[why]);
       },
       onClosed: () => {
         if (clean) goldSound();
@@ -133,11 +147,11 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
 
   const practiseOn = (species: QuarrySpecies) =>
     play({ species, weapon, level, assist, seed: Math.floor(Math.random() * 2 ** 31), attemptId: null });
-  const retry = ({ species, weapon, level, seed, assist, stalk, antlers }: ShotParams) =>
-    play({ species, weapon, level, seed, assist, attemptId: null, practiceSetup: { stalk, antlers: !!antlers } });
+  const retry = ({ species, weapon, level, seed, assist, stalk, antlers, approach }: ShotParams) =>
+    play({ species, weapon, level, seed, assist, attemptId: null, practiceSetup: { stalk, antlers: !!antlers, approach } });
 
   return {
-    active: stage !== "none" || !!journal || !!verdict,
+    active: stage !== "none" || !!journal || !!verdict || !!escape,
     openJournal: () => { journalSound(); setJournal(records().book); },
     begin: (started) => play(started),
     settle: (attemptId, shot) => {
@@ -180,6 +194,9 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
         )}
         {verdict && stage === "none" && (
           <ShotReview verdict={verdict} practice={practiseOn} retry={retry} close={() => setVerdict(null)} />
+        )}
+        {escape && stage === "none" && (
+          <EmptyClearing {...escape} retry={() => escape.params.young ? practiseOn(escape.params.species) : retry(escape.params)} close={() => setEscape(null)} />
         )}
         {journal && <FieldJournal book={journal} weapon={weapon} practice={practiseOn} close={() => setJournal(null)} />}
       </>

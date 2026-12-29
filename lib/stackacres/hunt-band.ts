@@ -31,6 +31,7 @@
  */
 
 import { clearance, inTheWay, lookToward, stepRound, type Body } from "./body-room";
+import { bearingOf, trailWind } from "./hunt-wind";
 import type { HuntingWeapon, QuarrySpecies } from "./hunting";
 import { clamp } from "./maths";
 
@@ -225,7 +226,19 @@ export function tracksAlong(path: readonly BandPoint[], random: () => number, ra
   return tracks;
 }
 
+export interface HuntApproach {
+  readonly bearing: number;
+  readonly facing: 1 | -1;
+  readonly opening: "graze" | "walk" | "look";
+}
+
+export function approachOf(animal: BandAnimal, farmer: BandPoint): HuntApproach {
+  const { act, facing } = animal;
+  return { bearing: bearingOf(farmer, animal), facing, opening: act === "walk" || act === "look" ? act : "graze" };
+}
+
 interface NewBand {
+  readonly seed?: number;
   readonly species: QuarrySpecies;
   /** One place to feed, and one or none to run to. */
   readonly spots: readonly BandPoint[];
@@ -245,7 +258,7 @@ function scatter(at: BandPoint, i: number, species: QuarrySpecies, open: NewBand
   return { ...at };
 }
 
-export function newBand({ species, spots, tracks, now, open }: NewBand, random: () => number): Band {
+export function newBand({ seed, species, spots, tracks, now, open }: NewBand, random: () => number): Band {
   const angle = random() * Math.PI * 2;
   return {
     species,
@@ -269,7 +282,7 @@ export function newBand({ species, spots, tracks, now, open }: NewBand, random: 
         body: { ...at, facing: { x: facing, y: 0 }, shape: { side: [long * 0.46, long * 0.22], end: [long * 0.27, long * 0.42] } },
       };
     }),
-    wind: { x: Math.cos(angle), y: Math.sin(angle), force: 0.35 + random() * 0.65 },
+    wind: seed !== undefined ? trailWind(seed) : { x: Math.cos(angle), y: Math.sin(angle), force: 0.35 + random() * 0.65 },
     spots,
     moved: 0,
     phase: "feeding",

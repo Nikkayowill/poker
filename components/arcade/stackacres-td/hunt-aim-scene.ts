@@ -3,12 +3,14 @@ import {
   AIM_REACH,
   AIM_WINDOW_MS,
   BOLT_MS,
+  CALL_REACTION_MS,
   DRAW_MS,
   HOLD_MARKS,
   MAX_ARROWS,
   RAISE_MS,
   SECOND_CHANCE_MS,
   STARTLE_MS,
+  aimDeadline,
   breathAt,
   clearingHalfWidth,
   driftAt,
@@ -65,6 +67,7 @@ export interface HuntAimOptions extends ShotParams {
 }
 
 export interface HuntAimCallbacks {
+  onCall?: () => void;
   onCue?: (cue: AimCue, miss: Miss | null) => void;
   /** He takes a breath and holds it. */
   onDraw?: () => void;
@@ -236,6 +239,8 @@ export class HuntAimScene extends Phaser.Scene {
   private scopeButton!: Button;
   private fireButton!: Button;
   private breathButton!: Button;
+  private callMs?: number;
+  private callButton!: Button;
   private lowerButton!: Button;
   private flash!: Phaser.GameObjects.Rectangle;
 
@@ -275,16 +280,17 @@ export class HuntAimScene extends Phaser.Scene {
     this.cameras.main.ignore(this.view);
     this.eyes.ignore(this.world);
 
-    const shift = (event: KeyboardEvent) => {
+    const keys = (event: KeyboardEvent) => {
+      if (event.code === "KeyC" && event.type === "keydown" && !event.repeat && !event.ctrlKey && !event.metaKey && !event.altKey) this.whistle();
       if (event.key !== "Shift") return;
       if (event.type === "keydown") this.startBreath();
       else this.endBreath();
     };
-    window.addEventListener("keydown", shift);
-    window.addEventListener("keyup", shift);
+    window.addEventListener("keydown", keys);
+    window.addEventListener("keyup", keys);
     const unbind = () => {
-      window.removeEventListener("keydown", shift);
-      window.removeEventListener("keyup", shift);
+      window.removeEventListener("keydown", keys);
+      window.removeEventListener("keyup", keys);
     };
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, unbind);
     this.events.once(Phaser.Scenes.Events.DESTROY, unbind);
@@ -496,6 +502,7 @@ export class HuntAimScene extends Phaser.Scene {
     this.scopeButton = this.button(w - margin - 40 * dpr, foot - 40 * dpr, 40 * dpr, "SCOPE");
     this.fireButton = this.button(w - margin - 40 * dpr, foot - 40 * dpr, 42 * dpr, "FIRE");
     this.breathButton = this.button(margin + 40 * dpr, foot - 40 * dpr, 40 * dpr, "HOLD\nBREATH");
+    this.callButton = this.button(margin + 22 * dpr, this.bow ? h * 0.4 : Math.min(h * 0.53, foot - 128 * dpr), 28 * dpr, "CALL");
     this.lowerButton = this.button(w - margin - 24 * dpr, h * 0.4, 24 * dpr, "LOWER");
 
     this.flash = this.add.rectangle(0, 0, w, h, 0xfff1c4, 0).setOrigin(0).setDepth(90);
@@ -548,6 +555,10 @@ export class HuntAimScene extends Phaser.Scene {
     const { dpr } = this.options;
     const [x, y] = [cssX * dpr, cssY * dpr];
     if (mouse) this.mouseAt = { x: cssX, y: cssY };
+    if (button === 0 && this.arrows.length === 0 && this.on(this.callButton, x, y)) {
+      this.whistle();
+      return;
+    }
     if (this.bow) {
       if (this.drawId === null && this.canGoBack() && (this.on(this.lowerButton, x, y) || (mouse && button === 2))) this.goBack();
       else if (mouse && button === 2) this.slacken();
@@ -632,9 +643,20 @@ export class HuntAimScene extends Phaser.Scene {
     if (at) this.setAim((at.x - this.scale.width / 2) / this.unit, (this.groundY - at.y) / this.unit);
   }
 
-  /** Nothing fired yet, on a real stalk: the rifle can simply come down. */
+  private canCall(): boolean {
+    return this.phase === "live" && !this.leaving && this.arrows.length === 0 && this.callMs === undefined &&
+      this.clock >= (this.options.holdMs ?? 0) && Math.round(this.clock) + CALL_REACTION_MS < AIM_WINDOW_MS;
+  }
+
+  private whistle(): void {
+    if (!this.canCall()) return;
+    this.callMs = Math.round(this.clock);
+    this.callbacks.onCall?.();
+  }
+
+  /** A whistle gives away the position even if the weapon comes down. */
   private canGoBack(): boolean {
-    return this.phase === "live" && !this.options.practice && this.arrows.length === 0;
+    return this.phase === "live" && !this.options.practice && this.arrows.length === 0 && this.callMs === undefined;
   }
 
   private goBack(): void {
@@ -703,9 +725,12 @@ export class HuntAimScene extends Phaser.Scene {
 
   private shoot(pressMs: number): void {
     const releaseMs = Math.round(this.clock);
-    const arrow: Arrow = { pressMs, releaseMs, x: round2(this.aim.x), y: round2(this.aim.y) };
+    const arrow: Arrow = {
+      pressMs, releaseMs, x: round2(this.aim.x), y: round2(this.aim.y),
+      ...(this.arrows.length === 0 && this.callMs !== undefined ? { callMs: this.callMs } : {}),
+    };
     this.arrows.push(arrow);
-    this.flying = resolveArrow(this.options, this.beats, arrow, this.startledMs);
+    this.flying = resolveArrow(this.options, this.beats, arrow, this.startledMs, this.callMs);
     this.phase = "flight";
     this.readyAt = releaseMs + BOLT_MS;
     this.words = null;
@@ -747,7 +772,7 @@ export class HuntAimScene extends Phaser.Scene {
     }
     if (this.phase === "flight" && this.flying && this.clock >= this.flying.arriveMs) this.land(this.flying);
     if (this.phase === "live") {
-      const over = this.startledMs === null ? this.clock > AIM_WINDOW_MS + 600 : this.clock > this.startledMs + STARTLE_MS + SECOND_CHANCE_MS + 300;
+      const over = this.startledMs === null ? this.clock > aimDeadline(this.options, this.callMs) + 600 : this.clock > this.startledMs + STARTLE_MS + SECOND_CHANCE_MS + 300;
       if (over) this.finish(this.arrows.length > 0 ? resolveArrows(this.options, this.arrows) : { zone: "miss", score: 0, miss: null, foul: null, part: null, spot: null });
     }
     if (this.phase === "done" && !this.leaving) {
@@ -772,7 +797,7 @@ export class HuntAimScene extends Phaser.Scene {
     if (hit) {
       // One hit badly does not go down. It gets away from him.
       if (result.zone === "bad") {
-        const was = quarryAt(this.options, this.beats, result.arriveMs, this.startledMs);
+        const was = quarryAt(this.options, this.beats, result.arriveMs, this.startledMs, this.callMs);
         this.bolting = { x: was.x, away: was.x > 0 ? -1 : 1 };
       } else this.hit = true;
       this.finish(resolveArrows(this.options, this.arrows));
@@ -790,7 +815,7 @@ export class HuntAimScene extends Phaser.Scene {
       this.callbacks.onCue?.("second", result.miss);
       return;
     }
-    const was = quarryAt(this.options, this.beats, result.arriveMs, this.startledMs);
+    const was = quarryAt(this.options, this.beats, result.arriveMs, this.startledMs, this.callMs);
     this.bolting = { x: was.x, away: was.facing };
     this.finish(resolveArrows(this.options, this.arrows));
   }
@@ -830,7 +855,7 @@ export class HuntAimScene extends Phaser.Scene {
   private pose(at: ReturnType<typeof quarryAt>): { frame: string; lift: number } {
     const still = this.options.reducedMotion;
     if (this.hit && this.phase === "done") return { frame: this.clock - this.doneAt < 420 ? "flee2" : "flee3", lift: 0 };
-    const bounding = this.bolting !== null || at.act === "startle" || (at.act === "gone" && this.startledMs !== null);
+    const bounding = this.bolting !== null || at.act === "startle" || (at.act === "gone" && (this.startledMs !== null || this.callMs !== undefined));
     if (bounding) {
       const step = Math.floor(this.clock / 150) % 2;
       return { frame: `flee${step}`, lift: still ? 0 : Math.abs(Math.sin((this.clock / 300) * Math.PI)) * 9 };
@@ -849,14 +874,14 @@ export class HuntAimScene extends Phaser.Scene {
   private drawAll(dt: number): void {
     const { width: w, height: h } = this.scale;
     const still = this.options.reducedMotion;
-    const wind = windFor(this.options.seed, Math.round(this.clock));
+    const wind = windFor(this.options.seed, Math.round(this.clock), this.options.approach?.bearing);
     this.eye = still ? (this.scoped ? 1 : 0) : Math.max(0, Math.min(1, this.eye + (this.scoped ? dt : -dt) / SCOPE_MS));
     const eye = smoothstep(this.eye);
     const settle = Math.exp(-dt / 110);
     this.kick = { x: this.kick.x * settle, y: this.kick.y * settle };
 
     // The animal.
-    const stood = quarryAt(this.options, this.beats, Math.round(this.hit && this.phase === "done" ? this.doneAt : this.clock), this.startledMs);
+    const stood = quarryAt(this.options, this.beats, Math.round(this.hit && this.phase === "done" ? this.doneAt : this.clock), this.startledMs, this.callMs);
     const since = this.clock - this.doneAt;
     const at = this.bolting ? { ...stood, facing: this.bolting.away, x: this.bolting.x + this.bolting.away * since * 0.17 } : stood;
     const { frame, lift } = this.pose(at);
@@ -1066,6 +1091,12 @@ export class HuntAimScene extends Phaser.Scene {
     const at = eye > 0.5 ? { x: side - 34 * dpr, y: h * 0.34 } : { x: w / 2 - 34 * dpr, y: 26 * dpr };
     const top = at.y;
     this.yards.setPosition(at.x, top);
+    if (wind === 0) {
+      const x = at.x + 62 * dpr;
+      g.lineStyle(6 * dpr, 0x2b1d33, 0.7).lineBetween(x - 6 * dpr, top, x + 6 * dpr, top);
+      g.lineStyle(2.6 * dpr, 0xfff4d6, 1).lineBetween(x - 6 * dpr, top, x + 6 * dpr, top);
+      return;
+    }
     const count = Math.abs(wind) > 0.74 ? 3 : Math.abs(wind) > 0.42 ? 2 : 1;
     const way = wind > 0 ? 1 : -1;
     for (let i = 0; i < count; i++) {
@@ -1086,6 +1117,19 @@ export class HuntAimScene extends Phaser.Scene {
       g.fillStyle(fill, ready ? 0.82 : 0.45).fillCircle(button.x, button.y, button.r);
       g.lineStyle(2.5 * dpr, 0xfff4d6, ready ? 0.9 : 0.35).strokeCircle(button.x, button.y, button.r);
     };
+    // The ring counts down to departure. Calling twice must never release a shot.
+    const calling = playing && this.arrows.length === 0;
+    const call = this.callButton;
+    show(call, calling, this.callMs !== undefined || this.canCall(), this.callMs === undefined ? 0x2b1d33 : 0x643c24);
+    if (calling && this.callMs !== undefined) {
+      const end = aimDeadline(this.options, this.callMs);
+      const left = Math.max(0, (end - this.clock) / (end - this.callMs));
+      call.label.setText("ALERT");
+      g.lineStyle(3 * dpr, left > 0.3 ? 0xffcd65 : 0xff7957, 1);
+      g.beginPath();
+      g.arc(call.x, call.y, call.r + 4 * dpr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left, false, 0.02);
+      g.strokePath();
+    }
     if (this.bow) {
       for (const button of [this.scopeButton, this.fireButton, this.breathButton]) show(button, false, false, 0);
       show(this.lowerButton, playing && (this.drawId !== null || this.canGoBack()), true, 0x2b1d33);

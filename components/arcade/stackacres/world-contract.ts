@@ -2,7 +2,7 @@ import type { CastSide } from "@/lib/stackacres-td/fishing-cast";
 import type { Angler, FeedingSpot, FishingBank } from "@/lib/stackacres/fishing-trips";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
-import type { Arrow, ShotResult } from "@/lib/stackacres/hunt-shot";
+import type { Arrow, HuntPick, ShotResult } from "@/lib/stackacres/hunt-shot";
 import type { Miss } from "@/lib/stackacres/hunt-words";
 import type { AimCue } from "../stackacres-td/hunt-aim-scene";
 import type { StalkSound } from "../stackacres-td/hunt-ground";
@@ -155,15 +155,15 @@ export interface HuntRequest {
   readonly seed: number;
   /** A free round at the shot alone, with no stalk and nothing hunted. */
   readonly practice?: boolean;
-  readonly practiceSetup?: { stalk: number; antlers: boolean };
+  readonly practiceSetup?: Omit<HuntPick, "young">;
   readonly onCue?: (cue: HuntCue, miss: Miss | null) => void;
   /** He settled to aim: the map has given way to the shot. */
-  readonly onAim?: () => void;
-  readonly onSound?: (sound: "draw" | "loose" | "hit" | "miss" | StalkSound) => void;
+  readonly onAim?: (pick: HuntPick) => void;
+  readonly onSound?: (sound: "whistle" | "draw" | "loose" | "hit" | "miss" | StalkSound) => void;
   /** He lowered the rifle without firing and is back on the stalk. */
   readonly onBack?: () => void;
   /** The arrows are spent, or one landed. */
-  readonly onShot?: (shot: { stalk: number; young: boolean; antlers: boolean; arrows: Arrow[]; result: ShotResult }) => void;
+  readonly onShot?: (shot: HuntPick & { arrows: Arrow[]; result: ShotResult }) => void;
   /** They got away before an arrow was loosed, or he gave up. */
   readonly onLost?: (why: "gone" | "charged" | "left" | "nowhere") => void;
   /** It is all off the screen. */

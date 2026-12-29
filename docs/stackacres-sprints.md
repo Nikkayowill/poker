@@ -104,6 +104,7 @@ Kayo asked for big upgrades to both, so they are an exception to the no new game
 | [Depth sprint 5](stackacres-depth.md#5-animals-and-hunting--test-whether-the-world-is-readable) · A named stray and a hunt | `codex/acres-field-signs` | Pip’s return and care streak survived reopening. The shot result explains late arrivals. Checked locally. Independent play and a real phone still needed. |
 | [Sprint 5 follow-up](stackacres-depth.md#leaving-a-hunt-after-firing) · Keep fired shots and limit Leave to the right hunt | `codex/acres-hunt-exit` | Leave and Escape now settle released shots. Verified retries, delayed exits and practice on the local server. |
 | [Hunting](stackacres-hunting-design.md#after-the-shot) · Read the animal and wind, rewind each shot, retry for free and keep a field journal | #1034 · `codex/hunt-depth` | Stalk, shot, journal and server tests pass. Checked isolated Chromium at 667 × 375, 360 × 680 and 1280 × 720, including touch, both shots, retry and reopening. Journal also checked at 320 × 568. Unaided play on a real phone still to check. |
+| [Hunting follow-up](stackacres-hunting-design.md#from-the-trail-to-the-shot) · Carry the animal’s movement and wind through the stalk, whistle once, review the timing or retry a missed opportunity | `codex/hunt-whistle` | Tested all 11 species, server replay and tag handling. Checked the isolated scene in Chromium at 568 × 320, 667 × 375, 360 × 680 and 1280 × 720. Physical phone and full farm playthrough still open. |
 
 ## Homecoming · art/acres-homecoming-sound
 

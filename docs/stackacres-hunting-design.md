@@ -55,12 +55,29 @@ floats over the animals and nothing is written on the screen.
 
 **Raising it** is up to you, at any moment of the stalk: the weapon's key on a phone, the Use key on desktop, or a tap or
 click on the animal you want. The key selects the nearest visible adult in range and dims when none is available. A direct tap can still select a young one.
-Nearer and calmer is an easier shot. Below 45 on the approach, the animal starts with its head up and takes a few
-steps before feeding. A careful hunter gets a longer first look at a feeding animal. Close bow shots leave enough
-room at the sides for the animal to walk across the clearing.
+## From the trail to the shot
+
+The animal keeps its direction and what it was doing when you raised the weapon. Pick one in mid-stride and
+it keeps walking. A lookout watches, then moves. A grazing animal gives you a longer opening after a quiet
+stalk. Below 45 on the approach it starts lifting its head after just 0.6 seconds.
+
+Read the leaves before you pick a spot. The same wind carries your scent and pushes the shot. A headwind keeps
+scent behind you and eliminates sideways drift. A tailwind also eliminates drift but can give you away. Moving
+around the animal changes the crosswind. A dash beside the range means no sideways drift. Reduced motion
+shows a short trail of fading leaves beside the farmer.
+
+**Call** or **C** whistles once before the first shot. Line up first. The animal reacts after 280 ms, stops
+where it is and listens. A fox gives you 1.65 seconds once it stops, a deer 2.15 and a bear 2.45. The amber
+ring runs down until it bolts. Allow for travel time, especially with the bow. Calling commits you to this
+clearing. You can still lower the weapon, let a young animal pass or leave without firing.
+
+![The brief stop after a whistle, captured in Chromium at 667 × 375](screenshots/stackacres-hunt/whistle.png)
+
+When the animal gets away before a shot, the game offers a free practice retry. After a shot, rewind to
+see the whistle and the animal's response. Retrying keeps the original approach and gives you the whistle back.
 
 **The wide view.** The clearing as he sees it, rifle low. Range and wind sit at the top. **Lower** steps back out: off
-the scope first, then back to the stalk. Until a shot is fired, backing out costs nothing.
+the scope first, then back to the stalk. You can return to the stalk until you whistle or fire.
 
 **The scope.** Raise it and the picture narrows to the glass.
 
@@ -167,10 +184,12 @@ does, so an average hunt with no tag is worth about a tenth more than before. No
 - `buy-hunting-weapon`: the server charges once and records it on `homestead_hunt`.
 - `start-hunt`: names the weapon, which has to be owned. The server picks the animal and a seed, and spends the energy.
   The weapon is kept with the attempt, so the shot is replayed with it.
-- `lib/stackacres/hunt-band.ts` moves the band in the browser. It only decides how near and how calm the animal is.
+- `lib/stackacres/hunt-band.ts` moves the band in the browser. It reports the animal’s opening pose and facing
+  and one of 16 approach bearings. The server checks those inputs and derives wind from the attempt seed.
+  It does not independently simulate the map walk.
 - `lib/stackacres/hunt-shot.ts` is the whole shot as arithmetic on the seed. The browser plays it. `take-shot` sends when
   breath was held, when the trigger went, where the rifle pointed and whether it was a young one, and **the server plays
-  the same shot again**.
+  the same shot again**. Only the first shot can include a whistle time, up to its release.
 - The stalk score comes from the browser, so it is held between 0 and 100 and affects range, movement and sway.
 - Before firing, **Leave** cancels that trail by its attempt ID. After firing, **Leave** or Escape gives up any unused
   shot and submits the shots already released, including one still in flight. Practice remains free.
@@ -181,7 +200,7 @@ does, so an average hunt with no tag is worth about a tenth more than before. No
 
 Eighteen kinds of animal drawing, the trees, undergrowth, rifle and bow were generated with Higgsfield and cut into pixel sprites by
 `art/stackacres-td/hunting/pack.py`. The map and the scope use the same animals. The shots and the bolt are StackDead's
-CC0 samples.
+CC0 samples. The whistle is a short pitch sweep through the farm sound effects mixer.
 
 On the map an animal going up or down is drawn from the front or the back. Those come from one standing drawing of each,
 and `pack.py` makes the steps by drawing up one side's legs and then the other's. The scope stays side on, since the
@@ -194,7 +213,7 @@ None of these is built.
 - Animals known by sight: a buck with a torn ear that comes back.
 - Animal size and cross-device history in the field journal.
 - Woods that grow wary when hunted too often.
-- Calls, scent and blinds bought or crafted on the farm.
+- Scent lures and blinds bought or crafted on the farm.
 
 The first three are in the [roadmap](stackacres-living-world-roadmap.md).
 

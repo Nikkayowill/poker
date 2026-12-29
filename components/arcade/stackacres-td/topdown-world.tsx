@@ -16,7 +16,7 @@ import type { Point } from "@/lib/stackacres-td/movement";
 // bundle: both are loaded at runtime by the effect below.
 import type * as PhaserNS from "phaser";
 import type { HuntAimScene } from "./hunt-aim-scene";
-import { HUNT_MIN_STALK_MS } from "@/lib/stackacres/hunt-shot";
+import { HUNT_MIN_STALK_MS, type HuntPick } from "@/lib/stackacres/hunt-shot";
 import { WEAPON_LABELS, type HuntingWeapon } from "@/lib/stackacres/hunting";
 import type { CastOut, HuntRequest, StackAcresSceneUnit } from "../stackacres/world-contract";
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
@@ -164,12 +164,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, []);
 
   /** He settles to aim: the map sleeps and the shot takes the canvas (hunt-aim-scene.ts). */
-  const openShot = useCallback(async ({ antlers, young, stalk }: { antlers: boolean; young: boolean; stalk: number }) => {
+  const openShot = useCallback(async (pick: HuntPick) => {
     const request = huntRef.current;
     if (!request || aimRef.current) return;
     sceneRef.current?.setStick(null);
     setAiming(true);
-    request.onAim?.();
+    request.onAim?.(pick);
     // Imported here, not at the top: the scene imports Phaser, and this file keeps Phaser out of the page bundle.
     const { launchHuntAim } = await import("./hunt-aim-scene");
     const game = gameRef.current;
@@ -184,9 +184,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         level: request.level,
         assist: request.assist,
         seed: request.seed,
-        stalk,
-        antlers,
-        young,
+        ...pick,
         hour: scene.huntHour(),
         raining: scene.isRaining,
         dpr: hostRef.current?.clientWidth ? game.canvas.width / hostRef.current.clientWidth : canvasDpr(),
@@ -196,13 +194,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       },
       {
         onCue: (cue, miss) => request.onCue?.(cue, miss),
+        onCall: () => request.onSound?.("whistle"),
         onDraw: () => request.onSound?.("draw"),
         onLoose: () => request.onSound?.("loose"),
         onLanded: (hit) => request.onSound?.(hit ? "hit" : "miss"),
         onResult: (arrows, result) => {
           if (arrows.length === 0) return;
           shot = true;
-          request.onShot?.({ stalk, young, antlers, arrows, result });
+          request.onShot?.({ ...pick, arrows, result });
         },
         onDone: () => endHunt(shot ? null : "gone"),
         onBack: () => {
@@ -538,6 +537,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           return;
         }
         const started = scene.startHunt({
+          seed: request.seed,
           species: request.species,
           weapon: request.weapon,
           raining: scene.isRaining,

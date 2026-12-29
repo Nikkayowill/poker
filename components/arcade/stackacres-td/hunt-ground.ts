@@ -34,6 +34,7 @@ import { QUARRY_MAP, quarryFrame, quarryKind, type QuarryLook } from "./quarry-f
 export type StalkSound = "looked" | "fled" | "charge";
 
 export interface HuntGroundOptions {
+  readonly seed: number;
   readonly species: QuarrySpecies;
   readonly weapon: HuntingWeapon;
   readonly raining: boolean;
@@ -165,7 +166,7 @@ export class HuntGround {
     const tracks = tracksAlong([farmer, ...first.path], random, options.raining).filter(
       (t) => Math.hypot(t.x - farmer.x, t.y - farmer.y) > 20 && Math.hypot(t.x - first.at.x, t.y - first.at.y) > 44,
     );
-    const band = newBand({ species: options.species, spots: second ? [first.at, second.at] : [first.at], tracks, now: scene.time.now, open }, random);
+    const band = newBand({ seed: options.seed, species: options.species, spots: second ? [first.at, second.at] : [first.at], tracks, now: scene.time.now, open }, random);
     return new HuntGround(scene, grid, keep, options, band, second ? tracksAlong([first.at, ...second.path], random, false) : []);
   }
 
@@ -300,11 +301,17 @@ export class HuntGround {
     const { wind } = this.band;
     const pace = (22 + 46 * wind.force) * (Math.min(delta, 100) / 1_000);
     this.leaves.forEach((leaf, i) => {
-      leaf.spin += delta * 0.004;
-      if (!reducedMotion) {
-        leaf.x += wind.x * pace;
-        leaf.y += wind.y * pace;
+      if (reducedMotion) {
+        // A still, tapered trail of leaves shows where scent travels.
+        leaf.image.setVisible(i < 3).setAlpha(0.95 - 0.24 * Math.min(i, 3))
+          .setPosition(farmer.x + wind.x * (15 + 6 * i), farmer.y - 9 + wind.y * (15 + 6 * i))
+          .setRotation(Math.atan2(wind.y, wind.x));
+        return;
       }
+      leaf.image.setVisible(true).setAlpha(0.85);
+      leaf.spin += delta * 0.004;
+      leaf.x += wind.x * pace;
+      leaf.y += wind.y * pace;
       if (leaf.x < view.x - 12 || leaf.x > view.right + 12 || leaf.y < view.y - 12 || leaf.y > view.bottom + 12) {
         // Back in on the side the wind comes from, some of it past him, where he is looking.
         const across = (Math.random() - 0.5) * (i % 3 === 0 ? 60 : Math.max(view.width, view.height));

@@ -58,6 +58,7 @@ import {
   buyStackAcresHuntingWeapon,
   startStackAcresHunt,
   takeStackAcresShot,
+  biteStackAcresFish,
   catchStackAcresFish,
   eatStackAcresFoodAction,
   buyStackAcresLounge,
@@ -75,7 +76,7 @@ import { HITS_TO_BREAK, REGROW_MS } from "@/lib/stackacres/stone-nodes";
 import { BERRY_ENERGY, FORAGE_BERRIES_PER_PICK, FORAGE_REGROW_MS } from "@/lib/stackacres/forage";
 import { planServings } from "@/lib/stackacres/feeding";
 import { INFLUENCE_TIERS, applyInfluenceDiscount } from "@/lib/stackacres/influence-tiers";
-import { __resetStackAcresHuntForTest } from "./stackacres-hunt-store";
+import { __resetStackAcresHuntForTest, readStackAcresHunt } from "./stackacres-hunt-store";
 import { __resetStackAcresLoungeForTest } from "./stackacres-lounge-store";
 import { LOUNGE_PRICE, LOUNGE_SNACKS_A_DAY } from "@/lib/stackacres/lounge";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
@@ -198,6 +199,9 @@ import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
+import { gameHourAt } from "@/lib/stackacres/clock";
+import { isFishingNight } from "@/lib/stackacres/fishing";
+import { readStackAcresClockOffset } from "./stackacres-clock-store";
 
 // These tests assert exact payouts, so the Trowel's luck is off here; it has its own tests below.
 __setTrowelCritChanceForTest(0);
@@ -3361,6 +3365,68 @@ describe("Chapter 1: the bread basket", () => {
     expect(await readStackAcresInventory(id)).toEqual(shelfBefore);
   });
 
+  it("takes the cast's energy when the fish is shown, once, however often that cast is asked about", async () => {
+    const { token, id } = await funded();
+    const castId = randomUUID();
+    const cast = { castId, water: "lake", bait: false, cast: 0.5 } as const;
+    const shown = await biteStackAcresFish(token, cast, T0);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+
+    // Asked again, and with a better story: the same fish, and nothing more spent.
+    const again = await biteStackAcresFish(token, { ...cast, water: "harbour", cast: 1 }, new Date(T0.getTime() + 30_000));
+    expect(again).toEqual(shown);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+
+    // Looking at a second cast costs a second cast, landed or not.
+    await biteStackAcresFish(token, { ...cast, castId: randomUUID() }, T0);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - 2 * FISHING_CAST_ENERGY);
+    expect((await readStackAcresInventory(id))[shown.bite.species] ?? 0).toBe(0);
+  });
+
+  it("lands the fish that was shown for no more energy, held to the cast that was paid for", async () => {
+    const { token, id } = await funded();
+    const castId = randomUUID();
+    const shown = await biteStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0);
+
+    // The landing claims another water, bait it never used and a perfect throw. None of it counts.
+    await adjustStackAcresInventory(id, "radish", 1);
+    const landed = await catchStackAcresFish(token, { castId, water: "harbour", bait: true, cast: 1 }, new Date(T0.getTime() + 20_000));
+    expect(landed.fishCaught).toMatchObject(shown.bite);
+    expect(landed.inventory.radish).toBe(1);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+
+    // And only once.
+    await expect(catchStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0)).rejects.toThrow("already in the bag");
+    expect((await readStackAcresInventory(id))[shown.bite.species]).toBe(1);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+  });
+
+  it("pays at the landing when the bite never reached the server, and still only once", async () => {
+    const { token, id } = await funded();
+    const castId = randomUUID();
+    const landed = await catchStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0);
+    expect(landed.energy.level).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+    // The bite turns up late: nothing more to pay.
+    await biteStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - FISHING_CAST_ENERGY);
+  });
+
+  it("shows no fish to a farmer too tired to cast, and takes nothing", async () => {
+    const { token, id } = await funded();
+    await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, { level: FISHING_CAST_ENERGY - 1, updatedAt: T0.toISOString() });
+    const castId = randomUUID();
+    await expect(biteStackAcresFish(token, { castId, water: "lake", bait: false, cast: 0.5 }, T0)).rejects.toThrow(TOO_TIRED_TO_FISH);
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(FISHING_CAST_ENERGY - 1);
+  });
+
+  it("goes by the farm's clock for day or night, not the browser's", async () => {
+    const { token, id } = await funded();
+    const midnight = new Date("2026-12-12T00:30:00.000Z");
+    const hour = gameHourAt(midnight.getTime(), await readStackAcresClockOffset(id));
+    const shown = await biteStackAcresFish(token, { castId: randomUUID(), water: "lake", bait: false, cast: 0.5 }, midnight);
+    expect(shown.bite).toEqual(biteFor(id, 0, { water: "lake", bait: false, cast: 0.5, night: isFishingNight(hour) }, midnight.getTime()));
+  });
+
   it("keeps a sale whose payment fails, and pays it when the same key comes again", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "eggs", 5);
@@ -3490,8 +3556,9 @@ describe("Chapter 3: greens for the table and the coop", () => {
     await adjustStackAcresInventory(id, "radish", 2);
     const report = { ...CAST, bait: true };
     const caught = await catchStackAcresFish(token, report, T0);
-    // The one the browser was shown at the bite, not a fresh roll.
-    const bite = biteFor(id, 0, report, T0.getTime());
+    // The one the browser was shown at the bite, not a fresh roll. Day or night is the farm's own clock's.
+    const night = isFishingNight(gameHourAt(T0.getTime(), await readStackAcresClockOffset(id)));
+    const bite = biteFor(id, 0, { ...report, night }, T0.getTime());
     expect(caught.fishCaught).toEqual({ ...bite, news: "new" });
     expect(caught.inventory[bite.species]).toBe(1);
     expect(caught.fishLog[bite.species]).toEqual({ caught: 1, best: bite.length });
@@ -4478,8 +4545,10 @@ describe("hunting", () => {
       level: HUNTING_STALK_ENERGY - 1,
       updatedAt: T0.toISOString(),
     });
+    // The first trail is left and the woods given their minute, so only tiredness stands in the way.
+    await abandonStackAcresHunt(token, started.huntStarted!.attemptId, T0);
     woodsRoll("rabbit");
-    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, T0)).rejects.toThrow(TOO_TIRED_TO_HUNT);
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(T0.getTime() + 61_000))).rejects.toThrow(TOO_TIRED_TO_HUNT);
   });
 
   it("trails only small game with no tag in the pack", async () => {
@@ -4616,12 +4685,33 @@ describe("hunting", () => {
     expect(await hasTags(id)).toBe(1);
   });
 
-  it("lets a stalk be given up for free", async () => {
+  it("gives up a stalk for its energy and the wait a miss costs, and keeps the tag", async () => {
     const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, later } = await deerInSight(token);
     await abandonStackAcresHunt(token, shot.attemptId, later);
     await expect(takeStackAcresShot(token, shot, later)).rejects.toMatchObject({ status: 409 });
+    expect(await hasTags(id)).toBe(1);
+
+    // The woods are quiet for a minute, as after a miss: a shot seen to go wrong cannot be dropped and tried again.
+    const spent = energyAt(await readStackAcresEnergy(id), later);
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 59_000))).rejects.toThrow("The woods are still");
+    expect(energyAt(await readStackAcresEnergy(id), later)).toBe(spent);
+    woodsRoll("deer");
+    const again = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 61_000));
+    randomSpy?.mockRestore();
+    expect(again.huntStarted).toBeDefined();
+  });
+
+  it("will not start a trail over one still open, and counts the open one as walked away from", async () => {
+    const { token, id } = await hunter();
+    await buyStackAcresHuntingTag(token, T0);
+    const first = await deerInSight(token);
+    const soon = new Date(T0.getTime() + 5_000);
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, soon)).rejects.toThrow("The woods are still");
+    // Only the first stalk was paid for, its shot is gone, and the tag is still in the pack.
+    expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX - HUNTING_STALK_ENERGY);
+    await expect(takeStackAcresShot(token, first.shot, first.later)).rejects.toMatchObject({ status: 409 });
     expect(await hasTags(id)).toBe(1);
   });
 
@@ -4629,13 +4719,18 @@ describe("hunting", () => {
     const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const first = await deerInSight(token);
-    const second = await deerInSight(token);
-    await abandonStackAcresHunt(token, first.shot.attemptId, first.later);
-    await abandonStackAcresHunt(token, undefined, first.later);
-    const result = await takeStackAcresShot(token, second.shot, second.later);
-    expect(result.shot?.zone).toBe("prime");
-    expect(await hasTags(id)).toBe(0);
-    expect(result.energy.level).toBe(ENERGY_MAX - 2 * HUNTING_STALK_ENERGY);
+    await abandonStackAcresHunt(token, first.shot.attemptId, T0);
+    // A minute on the woods have settled, and he picks up a second trail.
+    woodsRoll("deer");
+    const startedAt = new Date(T0.getTime() + 61_000);
+    const started = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, startedAt);
+    randomSpy?.mockRestore();
+    const secondId = started.huntStarted!.attemptId;
+    // The first trail's Leave arrives again, and one from a page that never knew of attempt ids.
+    await abandonStackAcresHunt(token, first.shot.attemptId, startedAt);
+    await abandonStackAcresHunt(token, undefined, startedAt);
+    expect((await readStackAcresHunt(id)).attempt?.id).toBe(secondId);
+    expect(await hasTags(id)).toBe(1);
   });
 });
 

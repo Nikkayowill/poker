@@ -12,11 +12,28 @@ export function cityResolution(dpr: number, zoom: number, maxZoom: number) {
   return { dpr: Math.min(2, (dpr * scaled) / zoom), zoom: scaled };
 }
 
+/** Skips drawing `image` while it is off screen. Asked for every piece of scenery on every frame, so the drawn size
+ *  is worked out once and again only when the frame or the scale changes; Phaser's own getters redo it each call. */
 export function cullScenery(image: Phaser.GameObjects.Image): void {
   const willRender = image.willRender;
+  let frame = image.frame;
+  let scaleX = image.scaleX;
+  let scaleY = image.scaleY;
+  let width = image.displayWidth;
+  let height = image.displayHeight;
   image.willRender = function (camera) {
-    return inView(camera.worldView, image.x, image.y, image.displayWidth, image.displayHeight)
-      && willRender.call(image, camera);
+    if (image.frame !== frame || image.scaleX !== scaleX || image.scaleY !== scaleY) {
+      frame = image.frame;
+      scaleX = image.scaleX;
+      scaleY = image.scaleY;
+      width = image.displayWidth;
+      height = image.displayHeight;
+    }
+    // From the image's own corner: a swaying crown is anchored at its trunk, not its top left, and by `x`,`y` alone
+    // it was skipped while its trunk was below the screen and the crown above it was in view.
+    const left = image.x - image.originX * width;
+    const top = image.y - image.originY * height;
+    return inView(camera.worldView, left, top, width, height) && willRender.call(image, camera);
   };
 }
 

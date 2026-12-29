@@ -8,12 +8,15 @@ import { castTier, rollBite, type Bite, type FishingDepth, type FishingWater } f
  *
  * The browser has to know at the BITE, because the fight draws that fish and is as hard as that fish is.
  * But a landed fish is only paid out later, by `catch-fish`. Rolling at the bite and trusting the browser to
- * say what it was would let it name a marlin; rolling fresh each time would let a player drop every fish
- * until a legendary one came up, because losing a fish costs nothing.
+ * say what it was would let it name a marlin.
  *
- * So nothing is rolled or stored. The fish is a function of the farmer's Fishing XP, the couple of minutes the
- * bite fell in, and the cast itself, under a server-only key. Landing a fish moves the XP and so moves on to
- * the next one. Losing it does not: throw the same cast again and the same fish is still down there.
+ * So the fish is a function of the farmer's Fishing XP, the couple of minutes the bite fell in, and the cast
+ * itself, under a server-only key. Landing a fish moves the XP and so moves on to the next one. Losing it does
+ * not: throw the same cast again and the same fish is still down there.
+ *
+ * Seeing the fish is what costs the energy (`payForCast` in ./stackacres/fishing-and-food.ts), and the cast is
+ * held to the water, depth, bait, power and minute it was paid for. Asking was once free, and a script could ask
+ * until a rare fish came up and land only that.
  *
  * The cast is left out of the key on purpose. One roll is read against that cast's odds, so asking about every
  * kind of cast in turn only ever says what throwing far with bait already does: it never buys extra rolls.
@@ -48,13 +51,4 @@ export function biteFor(profileId: string, fishingXp: number, report: CastReport
   const window = Math.floor(hookedAt / BITE_WINDOW_MS);
   const random = keyedRandom([profileId, fishingXp, window].join(":"));
   return rollBite(random, { water: report.water, depth: report.depth, night: report.night, bait: report.bait, cast: tier });
-}
-
-/**
- * The bite time a landing may claim: this window or the one before it, which leaves at least two minutes to land a
- * fish. Any older and a script could save up bites and land only the best.
- */
-export function settledHookedAt(claimed: number | undefined, now: number): number {
-  return claimed !== undefined && claimed <= now
-    && Math.floor(now / BITE_WINDOW_MS) - Math.floor(claimed / BITE_WINDOW_MS) <= 1 ? claimed : now;
 }

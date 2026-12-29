@@ -66,7 +66,7 @@ export type Action =
   // A landed fish: how it was cast and when it bit. Which fish that was is the
   // server's to work out, same posture as `collect`'s Gold.
   // `bait` spends one Radish on the hook for better odds.
-  | { action: "catch-fish"; bait: boolean; cast: number; water: FishingWater; depth?: FishingDepth; night: boolean; hookedAt?: number }
+  | { action: "catch-fish"; bait: boolean; cast: number; water: FishingWater; depth?: FishingDepth; castId?: string }
   | { action: "eat"; item: FoodItem }
   | { action: "buy-lounge-refreshment"; item: LoungeSnack }
   | { action: "lounge-buy" }

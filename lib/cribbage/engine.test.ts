@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { seededRandomInt } from "@/lib/pvp/secure-random";
 import {
   applyCribbageMove,
-  CRIBBAGE_GAME,
   CRIBBAGE_TURN_MS,
   createCribbageState,
   cribbagePayouts,

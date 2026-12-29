@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
+import { listenForSignals } from "@/lib/realtime/listen-for-signals";
 import { browserSupabase } from "@/lib/supabase/browser-client";
 import {
   PLAYER_REACTION,
@@ -46,20 +46,16 @@ export function useTableReactions(gameId: string | null, mySeatId: string | null
   useEffect(() => {
     const supabase = browserSupabase();
     if (!gameId || !supabase) return;
-    let disposed = false;
-    const channel: RealtimeChannel = supabase
-      .channel(reactionChannelName(gameId))
-      .on("broadcast", { event: PLAYER_REACTION }, (message) => {
-        const event = parsePlayerReaction(message.payload);
-        if (!event || disposed) return;
-        if (event.seatId === mySeatId) return;
+    return listenForSignals({
+      supabase,
+      channelName: reactionChannelName(gameId),
+      event: PLAYER_REACTION,
+      onSignal: (payload) => {
+        const event = parsePlayerReaction(payload);
+        if (!event || event.seatId === mySeatId) return;
         showReaction(event.seatId, event.reactionId);
-      })
-      .subscribe();
-    return () => {
-      disposed = true;
-      void supabase.removeChannel(channel);
-    };
+      },
+    });
   }, [gameId, mySeatId, showReaction]);
 
   useEffect(() => () => {

@@ -4,7 +4,7 @@
 
 import { type Dispatch, type SetStateAction, useEffect } from "react";
 import { browserSupabase } from "@/lib/supabase/browser-client";
-import { type RealtimeChannel } from "@supabase/supabase-js";
+import { listenForSignals } from "@/lib/realtime/listen-for-signals";
 import { FARM_CHANGED, farmChannelName, farmSignalIsAhead, parseFarmChanged } from "@/lib/stackacres/farm-channel";
 import { type PlayerProfile } from "@/lib/profile/types";
 import type { RefObject } from "react";
@@ -66,30 +66,32 @@ export function useFarmRefresh({
     let disposed = false;
     let dropped = false;
     let timer: number | null = null;
-    const channel: RealtimeChannel = supabase
-      .channel(farmChannelName(farmProfileId))
-      .on("broadcast", { event: FARM_CHANGED }, (message) => {
-        const event = parseFarmChanged(message.payload);
+    const stopListening = listenForSignals({
+      supabase,
+      channelName: farmChannelName(farmProfileId),
+      event: FARM_CHANGED,
+      onSignal: (payload) => {
+        const event = parseFarmChanged(payload);
         if (!event || !farmSignalIsAhead(event, revisionRef.current)) return;
         if (timer !== null) window.clearTimeout(timer);
         timer = window.setTimeout(() => {
           timer = null;
           if (!disposed && farmSignalIsAhead(event, revisionRef.current)) void refresh();
         }, 500);
-      })
-      .subscribe((status) => {
-        if (disposed) return;
+      },
+      onStatus: (status) => {
         if (status === "SUBSCRIBED") {
           if (dropped) void refresh();
           dropped = false;
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
           dropped = true;
         }
-      });
+      },
+    });
     return () => {
       disposed = true;
       if (timer !== null) window.clearTimeout(timer);
-      void supabase.removeChannel(channel);
+      stopListening();
     };
   }, [farmProfileId, hasStarted, refresh, revisionRef]);
 

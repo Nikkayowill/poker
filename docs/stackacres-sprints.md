@@ -135,6 +135,8 @@ Measured first, with the opt-in probe `tests/e2e/stackacres-perf-probe.spec.ts` 
 
 The city and the Far Field were measured the same way. Off-screen scenery is now skipped on the Far Field too, the check is cheaper, and it no longer skips tree crowns that are still in view (a bug on main: crowns are anchored at the trunk). Standing still, the city's load fell about a third and the Far Field's about a quarter. The new town square (#1025) was measured read-only and not touched; it shares this code and gets the same fixes when both are on main.
 
+A read-only security review of the farm's server (2026-12-29) found no way into another player's farm, no double spend and no database object open to the browser. One gap was patched: a suspended account could still open and delete farm saves, and opening one pays what the farm is owed. Three findings change how a mini game plays, so they wait for Kayo: the fishing preview can be asked for free until a rare fish shows, the hunt takes the stalk score from the browser, and the six paid kitchen orders a day are counted per farm and a new farm starts at nought.
+
 Left alone on purpose: the four unused tables (story, museum, wheat plots, vat manifests). Dropping them would save about 0.4 ms of a 5 ms read, and `record_stackacres_payout` still names the vat table, so it is not worth touching a payments function for.
 
 Types, lint, unit tests and 25 browser specs pass (16 of them city, Far Field and map). Not played by hand. No migration.

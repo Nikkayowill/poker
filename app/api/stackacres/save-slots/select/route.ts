@@ -1,11 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { ensurePlayerAndFarmSave, selectFarmSave } from "@/lib/server/profile-store";
-import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { settlePendingStackAcresPayouts } from "@/lib/server/stackacres-payout-store";
 import { settlePendingStackAcresSales } from "@/lib/server/stackacres-sale-store";
-import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
-import { readSessionToken } from "@/lib/server/session";
+import { farmWriteGate } from "../../write-gate";
 
 export const runtime = "nodejs";
 
@@ -14,10 +12,10 @@ const farmNameSchema = z.string().trim().min(1).max(24).regex(/^[\p{L}\p{N} '.-]
 const bodySchema = z.object({ generation: z.uuid(), slot: z.number().int().min(1).max(3), name: farmNameSchema.optional() });
 
 export async function POST(request: NextRequest) {
-  const limited = await enforceRateLimit(request, "stackacres:saves:select", 12, 60_000);
-  if (limited) return limited;
-  const token = readSessionToken(request);
-  if (!token || !(await tokenHasStackAcresAccess(token))) return stackacresLocked();
+  // A suspended account is refused here too: this route writes, and opening a farm pays what it is owed.
+  const gate = await farmWriteGate(request, { key: "stackacres:saves:select", perMinute: 12 });
+  if ("refusal" in gate) return gate.refusal;
+  const { token } = gate;
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Pick one of the three saves. A farm name is 1 to 24 letters, numbers or spaces." }, { status: 400 });
 

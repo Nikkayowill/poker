@@ -22,7 +22,9 @@ function routeFiles(dir: string): string[] {
 
 const gatedRoutes = routeFiles(API_DIR);
 
-const GATE_CALLS = ["tokenHasStackAcresAccess(", "stackAcresActionGate("];
+// `farmWriteGate` (app/api/stackacres/write-gate.ts) limits, then gates, then refuses a suspended account.
+const WRITE_GATE = "farmWriteGate(";
+const GATE_CALLS = ["tokenHasStackAcresAccess(", "stackAcresActionGate(", WRITE_GATE];
 
 function gateCallIndex(source: string): number {
   const found = GATE_CALLS.map((name) => source.indexOf(name)).filter((i) => i >= 0);
@@ -49,7 +51,8 @@ describe("the StackAcres's access gate", () => {
     (_label, path) => {
       const source = readFileSync(path, "utf8");
       expect(gateCallIndex(source), `${path} must call the gate`).toBeGreaterThanOrEqual(0);
-      expect(source).toContain("stackacresLocked");
+      // The locked answer comes from the route, or from the shared write gate when that is its only gate.
+      expect(source.includes("stackacresLocked") || source.includes(WRITE_GATE), `${path} must answer locked`).toBe(true);
     },
   );
 
@@ -64,10 +67,22 @@ describe("the StackAcres's access gate", () => {
       const source = handlerBody(path);
       const limiter = source.indexOf("enforceRateLimit(");
       const gate = gateCallIndex(source);
-      expect(limiter, `${path} must rate limit`).toBeGreaterThanOrEqual(0);
       expect(gate, `${path} must call the gate`).toBeGreaterThanOrEqual(0);
+      // A handler whose first check is the shared write gate gets its limit from there.
+      if (source.indexOf(WRITE_GATE) === gate && (limiter < 0 || gate < limiter)) continue;
+      expect(limiter, `${path} must rate limit`).toBeGreaterThanOrEqual(0);
       expect(limiter).toBeLessThan(gate);
     }
+  });
+
+  it("limits before it gates inside the shared write gate, and refuses a suspended account", () => {
+    const source = readFileSync("app/api/stackacres/write-gate.ts", "utf8");
+    const limiter = source.indexOf("enforceRateLimit(");
+    const gate = source.indexOf("stackAcresActionGate(");
+    expect(limiter).toBeGreaterThanOrEqual(0);
+    expect(limiter).toBeLessThan(gate);
+    expect(source.indexOf("gate.banned")).toBeGreaterThan(gate);
+    expect(source).toContain("stackacresLocked()");
   });
 
   it("never mints a session on any route", () => {

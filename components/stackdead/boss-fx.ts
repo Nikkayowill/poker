@@ -19,8 +19,9 @@ import {
   type Pose,
   type Ring,
   type Speck,
+  chargeLength,
 } from "@/lib/stackdead/bossfx";
-import { FEET, LOOKS, PEOPLE_SCALE } from "@/lib/stackdead/people";
+import { feetOf, scaleOf } from "@/lib/stackdead/people";
 import type { EnemyDefinition, EnemyState, Vec } from "@/lib/stackdead/types";
 import type { FxOptions } from "./person-fx";
 
@@ -167,7 +168,7 @@ export class BossFx {
     const traits = def.boss;
     const act = enemy.act;
     if (!traits || !act) return;
-    const length = traits.chargeSpeed * (act.pounce ? (act.landIn ?? traits.chargeSeconds) : traits.chargeSeconds);
+    const length = chargeLength(traits, act);
     const dx = Math.cos(act.heading);
     const dy = Math.sin(act.heading);
     const wing = (def.radius + 4) * 0.6;
@@ -184,7 +185,7 @@ export class BossFx {
   }
 
   private drawDizzy(fx: Phaser.GameObjects.Graphics, enemy: EnemyState, def: EnemyDefinition): void {
-    const scale = LOOKS[def.id]?.scale ?? PEOPLE_SCALE;
+    const scale = scaleOf(def.id);
     const top = enemy.pos.y - 18 * scale - 14;
     for (const dot of dizzyDots(this.clock, 4, def.radius * 0.9)) {
       const size = dot.front ? 4.5 : 3.2;
@@ -223,8 +224,7 @@ export class BossFx {
     this.puffs.set(enemy.id, owed - count);
     if (count <= 0) return;
     const heading = enemy.act?.heading ?? enemy.facing;
-    const def = LOOKS[enemy.defId];
-    this.throw(enemy.pos, dustBehind(heading, count, 90, Math.random), 0.45, FEET * ((def?.scale ?? PEOPLE_SCALE) / PEOPLE_SCALE));
+    this.throw(enemy.pos, dustBehind(heading, count, 90, Math.random), 0.45, feetOf(enemy.defId));
   }
 
   private embersOff(enemy: EnemyState, def: EnemyDefinition, dt: number): void {
@@ -247,7 +247,7 @@ export class BossFx {
   }
 
   private feetOf(def: EnemyDefinition): number {
-    return FEET * ((LOOKS[def.id]?.scale ?? PEOPLE_SCALE) / PEOPLE_SCALE);
+    return feetOf(def.id);
   }
 
   private low(): boolean {

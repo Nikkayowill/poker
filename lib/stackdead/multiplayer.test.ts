@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, BARRELS, BOSS, BOX, ENEMIES, GRENADES, LOCKDOWN, POINTS, REVIVE } from "./content";
+import { BARRELS, BOSS, BOX, ENEMIES, GRENADES, LOCKDOWN, POINTS, REVIVE } from "./content";
+import { ARENA } from "./farm";
 import { createState, interactionFor, isDown, livePlayers, MAX_PLAYERS, nearestPlayer, NO_INPUT, step, STEP_SECONDS } from "./sim";
 import { roundHealth } from "./waves";
 import type { Arena, EnemyState, PlayerInput, SimState } from "./types";

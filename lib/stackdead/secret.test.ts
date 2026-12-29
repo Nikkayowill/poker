@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ARENA, BOX, ENEMIES, WEAPONS } from "./content";
+import { BOX, ENEMIES, WEAPONS } from "./content";
+import { ARENA } from "./farm";
 import { createState, gunSlots, interactionFor, NO_INPUT, step, STEP_SECONDS } from "./sim";
 import type { Arena, EnemyState, PlayerInput, SimState } from "./types";
 

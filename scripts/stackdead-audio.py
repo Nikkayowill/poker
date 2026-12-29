@@ -12,15 +12,14 @@ sharp is a snarl, the rest are pain and death. The planks, round stings and the 
 code (numpy only) so there is nothing to credit. The night ambience is wind only: the crickets were taken out. Deterministic. Edits manifest.json in place.
 """
 import argparse
-import json
 import os
 import subprocess
-import wave
 
 import numpy as np
-from scipy.signal import butter, resample_poly, sosfilt
+from scipy.signal import resample_poly
 
-SR = 44100
+from stackdead_dsp import SR, t_axis, decode, sos, smooth_filter, peak_to, write_wav, add_to_manifest
+
 VOICE_SR = 22050
 rng = np.random.default_rng(11)
 
@@ -40,33 +39,10 @@ MUSIC = {
 }
 
 
-def decode(path, sr):
-    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-f", "f32le", "-ac", "1", "-ar", str(sr), "-"], capture_output=True, check=True).stdout
-    return np.frombuffer(raw, dtype=np.float32).astype(np.float64)
-
-
-def sos(kind, hz, x, sr, order=2):
-    return sosfilt(butter(order, hz, kind, fs=sr, output="sos"), x)
-
-
-def peak_to(x, db):
-    p = np.abs(x).max()
-    return x * (10 ** (db / 20) / p) if p > 0 else x
-
-
-def write(path, x, sr):
-    pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
-    with wave.open(path, "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(sr)
-        w.writeframes(pcm.tobytes())
-
-
 def voice(path):
     """One zombie voice: trimmed to where the sound is, rumble taken off, levelled, and a short fade at the end."""
     x = decode(path, VOICE_SR)
-    x = sos("highpass", 70, x, VOICE_SR)
+    x = sos("highpass", 70, x, sr=VOICE_SR)
     x = peak_to(x, -3)
     loud = np.abs(x) > 0.02
     first, last = np.argmax(loud), len(x) - np.argmax(loud[::-1])
@@ -82,27 +58,12 @@ def build_voices(src, out):
     for group, files in (("zombie-groan", GROAN), ("zombie-snarl", SNARL), ("zombie-pain", PAIN), ("zombie-die", DIE)):
         for i, rel in enumerate(files, 1):
             name = f"{group}-{i}"
-            write(os.path.join(out, f"{name}.wav"), voice(os.path.join(src, rel)), VOICE_SR)
+            write_wav(os.path.join(out, f"{name}.wav"), voice(os.path.join(src, rel)), VOICE_SR)
             names.append(name)
     return names
 
 
 # ------------------------------------------------------------------ foley
-
-def t_axis(seconds):
-    return np.arange(int(seconds * SR)) / SR
-
-
-def smooth_filter(x, lo=None, hi=None):
-    spec = np.fft.rfft(x)
-    f = np.fft.rfftfreq(len(x), 1 / SR)
-    gain = np.ones_like(f)
-    if hi is not None:
-        gain *= 1 / (1 + (f / hi) ** 4)
-    if lo is not None:
-        gain *= 1 - 1 / (1 + (f / lo) ** 4)
-    return np.fft.irfft(spec * gain, len(x))
-
 
 def knock(take):
     """A board hammered home: a dull wooden thud with a short nail click."""
@@ -160,14 +121,14 @@ def ambient_night(seconds=16):
 def build_foley(out):
     names = []
     for i in range(3):
-        write(os.path.join(out, f"plank-knock-{i + 1}.wav"), knock(i), SR)
-        write(os.path.join(out, f"plank-crack-{i + 1}.wav"), crack(i), SR)
+        write_wav(os.path.join(out, f"plank-knock-{i + 1}.wav"), knock(i), SR)
+        write_wav(os.path.join(out, f"plank-crack-{i + 1}.wav"), crack(i), SR)
         names += [f"plank-knock-{i + 1}", f"plank-crack-{i + 1}"]
     for name, x in (("round-start", round_start()), ("round-end", round_end())):
-        write(os.path.join(out, f"{name}.wav"), x, SR)
+        write_wav(os.path.join(out, f"{name}.wav"), x, SR)
         names.append(name)
     # The wind has nothing above 8 kHz, so half the sample rate costs nothing.
-    write(os.path.join(out, "ambient-night.wav"), resample_poly(ambient_night(), 1, 2), SR // 2)
+    write_wav(os.path.join(out, "ambient-night.wav"), resample_poly(ambient_night(), 1, 2), SR // 2)
     names.append("ambient-night")
     return names
 
@@ -190,14 +151,9 @@ def main():
     args = ap.parse_args()
     sfx = (build_voices(args.src, args.out) if args.only in (None, "voices") else []) + (build_foley(args.out) if args.only in (None, "foley") else [])
     music = build_music(args.src, args.out) if args.only in (None, "music") else []
-    manifest_path = os.path.join(args.out, "manifest.json")
-    manifest = json.load(open(manifest_path))
-    manifest["sfx"] = sorted(set(manifest["sfx"]) | set(sfx))
-    if music:
-        manifest["music"] = sorted(music)
-    with open(manifest_path, "w") as f:
-        json.dump(manifest, f, indent=2)
+    add_to_manifest(args.out, sfx, music)
     print(f"{len(sfx)} new sounds, {len(music)} tracks")
 
 
-main()
+if __name__ == "__main__":
+    main()

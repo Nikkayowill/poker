@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARENA } from "./content";
+import { ARENA } from "./farm";
 import { buildFlow } from "./flow";
 import { cellOf, navGridFor } from "./pathfinding";
 import type { Vec, Wall } from "./types";

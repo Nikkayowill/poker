@@ -19,13 +19,14 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## City exteriors · `feat/city-uplift`
 
-- Town Square now spans 156 × 128 tiles. Four avenues connect to two perimeter roads and three shorter streets. The middle one crosses the canal next to the footbridge. The pier and fishing casts stay in place.
-- The hotel has a six-tile forecourt on the north promenade. The farmers’ market occupies its own block across the avenue. The shopping centre by Country Road opens Ray’s Shop. The police motor court overlooks the quay. The Sale Barn sits with Supply and Grain.
-- Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks all 17 homes, including four Cedar Court condos, two Food Street flats and eleven houses on Garden Way. Hank and Priya keep their property IDs. The Bake Shop shares the bakery service. Ice Cream is closed.
-- The exterior uses LimeZu’s door, bus, clothesline, signal and fountain frames. The Southbank bus is scenery. The supply truck follows the main avenue to the farmers’ market.
-- City tests trace the street network from Country Road, sample the exported asphalt under both lanes and check the truck route. Separate tests cover the forecourt, return steps, bridges and paths to every open tile.
+- The 124 × 116 town follows a waterfall, river bend and fishing inlet. Four footbridges connect the hotel terrace, garden, market, hillside and orchard trails. The pier and fishing casts stay in place. Country Road leads into the retail street, with branches to the shopping centre garage, the planted roundabout and the fire station.
+- The hotel has a clear six-tile forecourt. The farmers’ market sits below it on a separate cobbled green. The bakery, grocery, restaurant and gym are all within ten seconds of arrival at normal walking speed. The Sale Barn takes about 15 seconds.
+- Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks 17 homes. Both shopping centre doors open Ray’s Shop. There is one bakery. Ice Cream is closed. The Southbank coach is scenery. The supply truck stops in a bay opposite the grocery.
+- LimeZu frames animate the waterfall, fountains, doors, traffic, signals, laundry and street life. The river uses a cropped native-resolution mask and reflection surface. Scenery and walkers outside the viewport are culled.
+- City tests trace both lanes on the exported asphalt, check the truck route, compare facade pixels and check steps, four bridges, the forecourt and paths to every open tile.
 - Apply `20261229022500_stackacres_southbank_homes.sql` before deploying the new housing list. The existing price, shelter requirement and hourly rent still apply. The migration has been checked on disposable PostgreSQL only.
-- For the city art export, run `city_districts.py` after `waterfront.mjs`, then `anims.py <packs> <repo> city` and `overview.py <repo> city` in `art/stackacres-td/limezu`. Use a fresh waterfront export for each rebuild. The city ground now ships at one pixel per world unit.
+- For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
+- In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
 
 ## Verification for StackAcres
 

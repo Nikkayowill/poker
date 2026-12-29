@@ -17,10 +17,10 @@ OUTDOOR = ["city", "roadside", "homestead", "empire", "thicket"]
 # prop tag -> the name written on the map. Houses and stalls are left off: there are too many to read.
 NAMES = {
     "farmhouse": "Your House", "barn": "Barn & Ray's Shop", "workshop": "Workshop", "dock": "Dock", "well": "Well",
-    "grocery": "Market", "bakery": "Bakery", "tailor": "Tailor", "inn": "Lantern Lounge", "markethall": "Market Hall",
+    "grocery": "Market", "bakery": "Bakery", "tailor": "Tailor", "inn": "Lantern Lounge", "markethall": "Clock Tower",
     "chapel": "Chapel", "mill": "Mill", "generalstore": "General Store", "elevator": "Grain Elevator",
     "salebarn": "Sale Barn", "restaurant": "Restaurant", "postoffice": "Post Office", "gym": "Gym", "firestation": "Fire Station",
-    "policestation": "Police", "mall": "Shopping Centre", "bakeshop": "Bake Shop", "icecream": "Ice Cream",
+    "policestation": "Police", "mall": "Shopping Centre", "icecream": "Ice Cream",
 }
 os.makedirs(OUT, exist_ok=True)
 
@@ -66,14 +66,12 @@ def render(area):
                 labels[-1]["door"] = p["tag"]
     if area == "city":
         labels.extend([
-            {"text": "Farmers’ Market", "x": 53, "y": 38},
+            {"text": "Farmers’ Market", "x": 55, "y": 42},
             {"text": "Fishing pier", "x": 50, "y": 59},
-            {"text": "Southbank", "x": 87, "y": 65},
-            {"text": "Fountain Garden", "x": 90, "y": 78},
-            {"text": "Cedar Court", "x": 19, "y": 76},
-            {"text": "Allotments", "x": 19, "y": 60},
-            {"text": "Garden Way", "x": 75, "y": 108},
-            {"text": "Playground", "x": 139, "y": 61},
+            {"text": "Fountain Garden", "x": 16, "y": 14},
+            {"text": "Cedar Court", "x": 18, "y": 46},
+            {"text": "Allotments", "x": 53, "y": 70},
+            {"text": "Orchard Lane", "x": 23, "y": 82},
         ])
     for z in spec["zones"]:
         name = NAMES.get(z.get("tag", ""))

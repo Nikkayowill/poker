@@ -12,6 +12,8 @@ const FILM_DRIFT_MS = 333;
 const FOAM_SWAP_MS = 1000;
 
 export interface WaterSpec {
+  /** Mask and reflection texels per world unit. Legacy sheets use two. */
+  scale?: 1 | 2;
   x: number;
   y: number;
   w: number;

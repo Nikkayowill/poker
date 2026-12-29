@@ -35,7 +35,6 @@ const LAKE_SOFTEN = 0.8;
 const RIVER_SOFTEN = 0.35;
 const REFLECT_TINT = 0x8fb4d6;
 const REFLECT_ALPHA = 0.9;
-const REFLECT_PX = 2;
 
 interface KeptFilm {
   shader: Phaser.GameObjects.Shader;
@@ -92,7 +91,7 @@ export class WaterFilm {
       drift: { type: "1f", value: 0 },
       foamMix: { type: "1f", value: 0 },
       soften: { type: "1f", value: maskKey === KEPT_MASK ? LAKE_SOFTEN : RIVER_SOFTEN },
-      // UVs are computed in mask pixels (2 per world unit), including on
+      // Compute UVs at two samples per world unit, including on
       // the city ground, which ships at one texel per world unit.
       groundSize: { type: "2f", value: { x: ground.x * 2 / groundScale, y: ground.y * 2 / groundScale } },
       clock: { type: "1f", value: 0 },
@@ -111,8 +110,9 @@ export class WaterFilm {
 
   private reflect(water: WaterSpec, maskKey: string, standing: readonly ReflectSource[]): void {
     const key = `${maskKey}:reflect`;
-    const width = water.w * REFLECT_PX;
-    const height = water.h * REFLECT_PX;
+    const scale = water.scale ?? 2;
+    const width = water.w * scale;
+    const height = water.h * scale;
     let target = this.scene.textures.exists(key) ? (this.scene.textures.get(key) as Phaser.Textures.DynamicTexture) : null;
     if (!target) target = this.scene.textures.addDynamicTexture(key, width, height);
     if (!target) return;
@@ -123,11 +123,11 @@ export class WaterFilm {
       if (!REFLECT_PROBES.some((dy) => wet(item.x + 0, item.foot + dy, item))) continue;
       const frame = this.scene.textures.getFrame(item.texture, item.frame);
       if (!frame) continue;
-      target.stamp(item.texture, item.frame, (item.x - water.x) * REFLECT_PX, (mirrorAnchorY(item.y, item.foot) - water.y) * REFLECT_PX, {
+      target.stamp(item.texture, item.frame, (item.x - water.x) * scale, (mirrorAnchorY(item.y, item.foot) - water.y) * scale, {
         originX: 0,
         originY: 0,
-        scaleX: item.scale * REFLECT_PX,
-        scaleY: -item.scale * REFLECT_PX,
+        scaleX: item.scale * scale,
+        scaleY: -item.scale * scale,
         alpha: REFLECT_ALPHA,
         tint: REFLECT_TINT,
       });
@@ -137,6 +137,7 @@ export class WaterFilm {
   private waterProbe(maskKey: string, water: WaterSpec): ((x: number, y: number, item: ReflectSource) => boolean) | null {
     if (!this.scene.textures.exists(maskKey)) return null;
     const image = this.scene.textures.get(maskKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const scale = water.scale ?? 2;
     const canvas = document.createElement("canvas");
     canvas.width = image.width;
     canvas.height = image.height;
@@ -147,8 +148,8 @@ export class WaterFilm {
     return (x, y, item) => {
       const frame = this.scene.textures.getFrame(item.texture, item.frame);
       const middle = x + ((frame?.width ?? 0) * item.scale) / 2;
-      const px = Math.floor((middle - water.x) * REFLECT_PX);
-      const py = Math.floor((y - water.y) * REFLECT_PX);
+      const px = Math.floor((middle - water.x) * scale);
+      const py = Math.floor((y - water.y) * scale);
       if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) return false;
       return data[(py * canvas.width + px) * 4] > 127;
     };

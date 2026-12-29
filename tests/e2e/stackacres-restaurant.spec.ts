@@ -59,9 +59,9 @@ test("buy the restaurant, furnish it, and serve a hand-cooked lunch order", asyn
   await context.addCookies(admin.filter((cookie) => cookie.path === "/api/admin").map((cookie) => ({ ...cookie, path: "/api/dev" })));
   test.skip(!(await context.request.get("/api/dev/chrono-delorean")).ok(), "Start the server with CHRONO_DELOREAN_MODE=1 to move its clock");
   await openFarm(page);
-  await place(page, "city", { x: 1120, y: 292 });
+  await place(page, "city", { x: 1272, y: 624 });
   await page.waitForTimeout(800);
-  await tap(page, { x: 1120, y: 208 });
+  await tap(page, { x: 1272, y: 560 });
   const sale = page.getByRole("dialog", { name: "The restaurant is for sale" });
   await expect(sale).toContainText("60,000");
   await sale.getByRole("button", { name: /^Swipe to buy for/ }).press("Enter");
@@ -150,8 +150,8 @@ test("work the bakery before buying it and keep its till separate", async ({ con
   await page.setViewportSize({ width: 812, height: 375 });
   await prepareFarm(context, page);
   await openFarm(page);
-  await place(page, "city", { x: 1704, y: 280 });
-  await tap(page, { x: 1704, y: 224 });
+  await place(page, "city", { x: 1728, y: 680 });
+  await tap(page, { x: 1728, y: 624 });
   const board = page.getByRole("dialog", { name: "The bakery is for sale" });
   await board.getByRole("button", { name: "Work a shift" }).click();
   await expect(page.getByText("Paid shift", { exact: true })).toBeVisible();

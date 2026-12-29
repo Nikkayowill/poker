@@ -7,7 +7,7 @@ interface AmbientAnim {
   traffic?: number;
   bus?: boolean;
   signal?: boolean;
-  door?: "mall" | "bakery" | "bakeshop" | "gym" | "restaurant" | "postoffice" | "grocery" | "generalstore" | "elevator";
+  door?: "mall" | "bakery" | "gym" | "restaurant" | "postoffice" | "grocery" | "generalstore" | "elevator";
   clock?: "hours" | "minutes";
   x: number;
   y: number;
@@ -55,23 +55,26 @@ function civicCar(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: num
     if (sprite.visible) sprite.setVisible(false);
     return;
   }
+  // Brake before the zebra crossing. Follow the planted roundabout
+  // from the north lane to the south lane before leaving town.
   let x: number;
-  let y = 388;
+  let y = 756;
   let frame = 0;
-  // Enter from Country Road, brake before the crossing at 1832,
-  // turn at the bridge junction and leave in the opposite lane.
   if (t < 9) {
-    x = t < 6 ? 2540 - 100 * t : 1890 + 50 * Math.max(0, 7 - t) ** 2;
-  } else if (t < 16.5) {
-    x = t < 10 ? 1890 - 50 * (t - 9) ** 2 : 1840 - 100 * (t - 10);
-  } else if (t < 18) {
-    const angle = (t - 16.5) * Math.PI / 1.5;
-    x = 1190 - 38 * Math.sin(angle);
-    y = 408 - 20 * Math.cos(angle);
-    frame = Math.round(6 * angle / Math.PI);
+    x = t < 6 ? 2050 - 40 * t : 1790 + 20 * Math.max(0, 7 - t) ** 2;
+  } else if (t < 15.5) {
+    x = t < 10 ? 1790 - 45 * (t - 9) ** 2 : 1745 - (454 / 5.5) * (t - 10);
+  } else if (t < 21.5) {
+    const phase = (t - 15.5) / 6;
+    const angle = -0.237 - phase * (Math.PI * 2 - 0.474);
+    const radius = 85;
+    x = 1208 + radius * Math.cos(angle);
+    y = 776 + radius * Math.sin(angle);
+    // The tangent turns through north, west, south and east.
+    frame = (Math.round(3 - angle * 6 / Math.PI) + 6) % 12;
   } else {
-    x = 1190 + (t - 18) * 100;
-    y = 428;
+    x = 1291 + (t - 21.5) * 90;
+    y = 796;
     frame = 6;
   }
   const left = Math.round(x - sprite.width / 2);
@@ -85,22 +88,17 @@ function civicCar(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: num
   if (sprite.depth !== depth) sprite.setDepth(depth);
 }
 
-// The coach takes one second to brake or pull away. Hold the middle
-// door frame while parked, then close before moving back into traffic.
+// The coach waits in the inset bay, clear of circulating traffic.
 function southbankBus(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: number, hour: number,
                       reduced: boolean, view?: CityView) {
-  const seconds = (time % VISIT_MS) / 1000;
-  const away = Math.max(0, 16 - seconds, seconds - 21);
-  const travel = (away < 1 ? away * away / 2 : away - .5) * 108;
-  const x = Math.round(spec.x - spec.ax + (seconds < 16 ? travel : -travel));
-  const y = spec.y - spec.ay + Math.round(Math.min(1, away / 1.5) * 10);
-  const visible = !reduced && hour >= 6 && hour < 22 && (!view || inView(view, x, y, sprite.width, sprite.height));
+  const x = spec.x - spec.ax;
+  const y = spec.y - spec.ay;
+  const visible = hour >= 6 && hour < 22 && (!view || inView(view, x, y, sprite.width, sprite.height));
   if (sprite.visible !== visible) sprite.setVisible(visible);
   if (!visible) return;
-  const elapsed = Math.max(0, Math.min(seconds - 16.25, 20.75 - seconds));
+  const elapsed = reduced ? 0 : Math.max(0, 3 - Math.abs((time % 12000) / 1000 - 6));
   const frame = Math.min(Math.floor(spec.frames.length / 2), Math.floor(elapsed * 1000 / spec.ms));
   if (sprite.frame.name !== spec.frames[frame]) sprite.setFrame(spec.frames[frame]);
-  if (sprite.x !== x || sprite.y !== y) sprite.setPosition(x, y).setDepth(y + spec.ay);
 }
 
 const SHAKE_FRAME_MS = 70;

@@ -769,7 +769,6 @@ export class TopdownScene extends Phaser.Scene {
   private speech!: SpeechBubbles;
   private choices!: TownChoices;
   private citySigns = new CitySigns<PropSpec>();
-  private bakeryFront: "bakery" | "bakeshop" = "bakery";
   private landmarks!: LandmarkLabel;
   private hoverAt = 0;
   private busRig!: SupplyBusRig;
@@ -1020,7 +1019,7 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
     const cityView = this.areaName === "city" ? this.cityView : undefined;
     this.smoke.update(time, this.reducedMotion, cityView);
-    this.loops.update(time, this.daylight.hour(), this.reducedMotion, cityView, this.pos, tag => tag === "mall" || tag === "bakery" || tag === "bakeshop" || this.canEnter(tag));
+    this.loops.update(time, this.daylight.hour(), this.reducedMotion, cityView, this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion, cityView);
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
@@ -1204,10 +1203,10 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   // Resolve city coordinates after loading the destination. Indoor maps
-  // only own the room side of a doorway, even when two fronts share it.
+  // only own the room side of a doorway.
   private arrivalPoint(to: TopdownArea, fallback: Point): Point {
     if (to !== "city") return fallback;
-    const from = this.area.ground === "bakery" ? this.bakeryFront : this.areaName;
+    const from = this.area.ground === "bakery" ? "bakery" : this.areaName;
     return this.specs.get(to)?.arrivals?.[from] ?? fallback;
   }
 
@@ -2737,8 +2736,7 @@ export class TopdownScene extends Phaser.Scene {
       this.callbacks.onBarnTap();
       return;
     }
-    if (target.kind === "tag" && (target.tag === "bakery" || target.tag === "bakeshop") && this.areaName === "city") {
-      this.bakeryFront = target.tag;
+    if (target.kind === "tag" && target.tag === "bakery" && this.areaName === "city") {
       this.callbacks.onRestaurantTap("bakery");
       return;
     }

@@ -272,71 +272,79 @@ def city(a):
     replace("c168_0", "Boat_1_right_1", 64, 210)
     replace("c170_0", "Fishing_Boat_left", 80, 225)
     replace("c166_0", "Buoy_1", 16, 185)
-    for n, frame in enumerate(("c39_0", "c42_0", "c43_0"), 1):
-        replace(frame, f"Clothes_Hanging_{n}", 64, 200)
+    # These three effects ship on opaque teal backgrounds. Preserve
+    # the moving pixels over the actual river, including its reflections.
+    def river_frames(name,width):
+        result = []
+        for pic in strip(f"{EA}{name}.png",width):
+            pixels = np.array(pic)
+            pixels[(pixels[:,:,:3]==[60,163,178]).all(axis=2),3] = 0
+            result.append(Image.fromarray(pixels))
+        return result
 
-    # The illuminated sheet includes the light pool left of the pole. Align
-    # the pole to the daytime lamp's foot instead of centering the glow.
+    fall = next(p for p in a.area["props"] if p["frame"]=="district-falls")
+    falling = river_frames("Waterfall_16x16",48)
+    left,top,_,_ = union_box(falling)
+    a.add(falling,fall["x"]-fall["ax"]+left,fall["y"]-fall["ay"]+top,fall["y"],125,replaces=fall["frame"])
     lamps = strip(f"{EA}Street_Lamp_2_16x16.png", 80)
-    for p in a.area["props"]:
-        if p["frame"] in ("c84_0", "n3_0"):
-            a.add(lamps, p["x"] - 38, p["y"] - 73, p["y"] + .5, 190, hours=NIGHT)
 
     def spots(sheet, width, ms, coords, **kw):
-        frames = strip(f"{EA}{sheet}.png", width)
+        frames = river_frames(sheet,width) if sheet.startswith(("Fishes_","Bubbles_")) else strip(f"{EA}{sheet}.png",width)
         for x, y in coords:
             a.at(frames, x, y, ms, **kw)
 
-    # Both clock faces use the same pair of hands. Sheets begin at one
+    # The clock tower overlooks the market. Sheets begin at one
     # o'clock, and the pivot is pixel (32, 24) before trimming.
     for hand in ("Hours", "Minutes"):
         frames = strip(f"{EA}School_Clock_Tower_Hand_{hand}_16x16.png", 64)
         frames = frames[-1:] + frames[:-1]
         left, top, _, _ = union_box(frames)
-        for x, y, base in [(1301, 1715, 1856), (205, 579, 720)]:
-            a.add(frames, x-32+left, y-24+top, base, 1000, clock=hand.lower())
+        a.add(frames, 1112-32+left, 424-24+top, 560, 1000, clock=hand.lower())
 
     # The school plinth is wider than the fire station's pavement.
-    for n, x in [(2, 2074), (1, 2322)]:
+    for n, x in [(2, 1636), (1, 1874)]:
         flags = strip(f"{EA}School_Flag_{n}_16x16.png", 48)
-        a.at([f.crop((0, 0, 48, 102)) for f in flags], x, 704, 165)
-    spots("Drinking_Fountain_2_loop_3-6", 32, 170, [(1042, 719)])
+        a.at([f.crop((0, 0, 48, 102)) for f in flags], x, 1440, 165)
+    spots("Drinking_Fountain_2_loop_3-6", 32, 170, [(1040, 739)])
     spots("Beach_Floating_Rock_Moss_3_16x16", 16, 220,
-          [(659, 988), (975, 988), (1094, 933), (1517, 978), (1588, 936)])
+          [(680, 982), (941, 987), (580, 331), (566, 1146), (850, 1750)])
 
     # Performers play on the two pedestrian plazas, clear of traffic.
-    spots("Pigeon_16x16",16,160,[(801,600),(875,612),(748,876),(1398,742)],hours=[6,19])
-    spots("Pigeon_2_16x16",16,180,[(778,609),(762,878),(890,620)],hours=[6,19])
-    spots("Crow_idle_Left_16x16",32,210,[(1620,138),(247,221),(1024,880)])
-    spots("Subway_Busker_1_16x16",32,140,[(913,590)],hours=[9,19])
-    spots("Graveyard_Candle_1_16x16",16,135,[(240,224),(280,228),(217,278)],hours=NIGHT)
-    spots("Billboard_1",80,245,[(2060,1140)])
-    spots("Park_Swing_1",48,180,[(2280,981)])
-    spots("Spring_Swing_1",32,165,[(2160,960)])
-    spots("Spring_Swing_2",32,195,[(2356,254)])
-    spots("Garden_Fountain_1_16x16",32,150,[(1600,752)])
-    spots("Bubbles_16x16", 16, 180, [(681, 965), (840, 975), (1025, 947), (1440, 968)], flat=True)
-    spots("Fishes_1_16x16", 32, 195, [(753, 986), (1062, 960)], drift={"x": 30, "y": 5, "ms": 9200}, flat=True)
-    spots("Fishes_2_16x16", 32, 160, [(987, 956), (1515, 951)], drift={"x": 22, "y": 6, "ms": 7300}, flat=True)
-    spots("Beach_Water_Buoy_1_16x16", 32, 195, [(1085, 958), (1332, 958), (1563, 958)])
-    spots("Fishing_Boat_left_2_16x16", 80, 235, [(1592, 960)], drift={"x": 10, "y": 1, "ms": 11400})
+    spots("Pigeon_16x16",16,160,[(848,616),(923,628),(754,850),(1694,1077)],hours=[6,19])
+    spots("Pigeon_2_16x16",16,180,[(826,625),(762,851),(938,636)],hours=[6,19])
+    spots("Crow_idle_Left_16x16",32,210,[(1636,143),(1247,237),(961,866)])
+    spots("Subway_Busker_1_16x16",32,140,[(960,590)],hours=[9,19])
+    spots("Graveyard_Candle_1_16x16",16,135,[(1240,240),(1280,244),(1217,294)],hours=NIGHT)
+    spots("Billboard_1",80,245,[(1488,1188)])
+    spots("Park_Swing_1",48,180,[(1500,1218)])
+    spots("Spring_Swing_1",32,165,[(1432,1210)])
+    spots("Spring_Swing_2",32,195,[(1500,420)])
+    spots("Garden_Fountain_1_16x16",32,150,[(1642,1108)])
+    spots("Bubbles_16x16", 16, 180, [(681, 965), (840, 975), (600, 244), (552, 1266)], flat=True)
+    spots("Fishes_1_16x16", 32, 195, [(730, 986), (650, 569)], drift={"x": 30, "y": 5, "ms": 9200}, flat=True)
+    spots("Fishes_2_16x16", 32, 160, [(903, 936), (740, 1430)], drift={"x": 22, "y": 6, "ms": 7300}, flat=True)
+    spots("Beach_Water_Buoy_1_16x16", 32, 195, [(670, 923), (958, 970)])
+    spots("Fishing_Boat_left_2_16x16", 80, 235, [(852, 1792)], drift={"x": 10, "y": 1, "ms": 11400})
 
     # A single traffic clock controls the pedestrian lights and the car's stop.
     lights = [single("3_City_Props_Singles_16x16", f"City_Props_16x16_Traffic_Light_{n}") for n in (4, 3, 2)]
-    for x in (1678, 1858):
-        a.at(lights, x, 457, 1000, signal=True)
+    for x in (1322, 1714):
+        a.at(lights, x, 826, 1000, signal=True)
     for index, colour in enumerate(("blue", "red", "grey")):
         car = Image.open(f"{EA}../Vehicles_16x16/Cars_16x16/Car_classic_{colour}_complete_.png").convert("RGBA")
-        # Side views, two diagonals and nose-on, aligned on the wheelbase.
+        # Twelve headings, starting west and turning through south.
         frames = []
-        for left, right in [(0, 64), (64, 128), (128, 176), (208, 240)]:
-            pic = car.crop((left, 465, right, 528))
+        for left, right, top in [(0,64,465),(64,128,465),(128,176,465),(208,240,465),
+                                 (160,224,400),(96,160,400),(0,48,400)]:
+            pic = car.crop((left, top, right, top+63))
             pic = pic.crop(pic.getbbox())
             canvas = Image.new("RGBA", (64, 64))
             canvas.paste(pic, ((64-pic.width)//2, (64-pic.height)//2))
             frames.append(canvas)
-        frames += [f.transpose(Image.FLIP_LEFT_RIGHT) for f in frames[2::-1]]
-        a.at(frames, 2480, 388, 100, traffic=index)
+        down, up = frames[:4], frames[4:]
+        frames = down + [f.transpose(Image.FLIP_LEFT_RIGHT) for f in down[2::-1]]
+        frames += [f.transpose(Image.FLIP_LEFT_RIGHT) for f in up[:2]] + up[::-1]
+        a.at(frames, 1968, 756, 100, traffic=index)
 
     # The pack numbers the terracotta coach 5 and its matching door 1.
     # Mirror the assembled coach so passengers board from the north curb.
@@ -346,26 +354,25 @@ def city(a):
         pic = coach.copy()
         pic.alpha_composite(door,(48,16))
         frames.append(pic.transpose(Image.FLIP_LEFT_RIGHT))
-    a.at(frames,984,1476,85,bus=True)
+    a.at(frames,1620,763,85,bus=True)
 
     gulls = strip(f"{EA}Beach_Seagull_Idle_Left_16x16.png", 32)
-    for (x, y) in [(50.2, 57.2), (51.6, 61.0), (39.0, 55.4)]:                            # gulls on the pier and quay
+    for (x, y) in [(50.2, 57.2), (51.6, 61.0), (46.0, 53.0)]:                            # gulls on the pier and quay
         a.at(gulls, x * T, y * T, 240)
 
     # Native opening strips use their first half for opening, second for
     # closing. Drive the first half in both directions from the farmer's feet.
     for tag, name, width, left, top, base in [
-        ("mall","Shopping_Center_Door_2_Left",64,1968,192,240),
-        ("mall","Shopping_Center_Door_2",64,2064,192,240),
-        ("bakeshop","Floor_Modular_Buildings_1_Door_Bakery_16x16",48,1024,1296,1328),
-        ("bakery","Floor_Modular_Buildings_1_Door_Bakery_16x16",48,1712,224,256),
-        ("grocery","Market_Door_1",16,1520,224,256),
-        ("gym","Floor_Modular_Buildings_1_Door_Gym_16x16",48,1944,640,672),
-        ("restaurant","Floor_Modular_Buildings_1_Door_2_16x16",32,1120,208,240),
-        ("generalstore","Floor_Modular_Buildings_1_Door_3_16x16",48,1880,1280,1312),
-        ("elevator","Floor_Modular_Buildings_1_Door_3_16x16",48,2184,1280,1312),
-        ("postoffice","Post_Office_Door_1_16x16",32,357,225,256),
-        ("postoffice","Post_Office_Door_1_16x16",32,395,225,256),
+        ("mall","Shopping_Center_Door_2_Left",64,1664,256,304),
+        ("mall","Shopping_Center_Door_2",64,1760,256,304),
+        ("bakery","Floor_Modular_Buildings_1_Door_Bakery_16x16",48,1736,624,656),
+        ("grocery","Market_Door_1",16,1560,608,640),
+        ("gym","Floor_Modular_Buildings_1_Door_Gym_16x16",48,1576,992,1024),
+        ("restaurant","Floor_Modular_Buildings_1_Door_2_16x16",32,1256,560,592),
+        ("generalstore","Floor_Modular_Buildings_1_Door_3_16x16",48,1160,1360,1392),
+        ("elevator","Floor_Modular_Buildings_1_Door_3_16x16",48,1320,1344,1376),
+        ("postoffice","Post_Office_Door_1_16x16",32,1325,289,320),
+        ("postoffice","Post_Office_Door_1_16x16",32,1363,289,320),
     ]:
         frames = strip(f"{EA}{name}.png", width, take=(0,7))
         dx,dy,_,_ = union_box(frames)
@@ -373,19 +380,17 @@ def city(a):
 
     for n,width in [(1,32),(4,48),(5,64)]:
         replace(f"district-fountain-{n}",f"Garden_Fountain_{n}",width,145)
-    spots("Garden_Fountain_2_16x16",32,155,[(2352,200)])
-    spots("Park_Swing_2",48,165,[(2210,976)])
-    spots("Spring_Swing_2",32,180,[(2390,237)])
-    spots("Subway_Busker_2_16x16",32,135,[(1966,303)],hours=[7,20])
-    spots("Pigeon_2_16x16",16,190,[(1982,316),(1352,888),(1280,355),(880,1432),(410,1334)])
+    spots("Garden_Fountain_2_16x16",32,155,[(722,445)])
+    spots("Park_Swing_2",48,165,[(1472,1216)])
+    spots("Spring_Swing_2",32,180,[(1480,1252)])
+    spots("Subway_Busker_2_16x16",32,135,[(1662,367)],hours=[7,20])
+    spots("Pigeon_2_16x16",16,190,[(1678,380),(1312,674),(998,536),(1512,1116),(322,704)])
     # Rooftop washing must paint after its host facade.
     washing = strip(f"{EA}Clothes_Hanging_1_16x16.png",64)
-    for x,y in [(624,1172),(624,1212),(936,1280)]:
-        a.at(washing,x,y,180,depth=1376.25)
-    spots("Beach_Seagull_Idle_Right_16x16",32,205,[(1280,1008),(1090,1004)])
-    spots("Billboard_1",80,315,[(2312,160),(2192,152)])
-    for x in (418,1090):
-        a.at(lights,x,1436,1000,signal=True)
+    for x,y in [(1168,932),(1168,972)]:
+        a.at(washing,x,y,180,depth=1136.25)
+    spots("Beach_Seagull_Idle_Right_16x16",32,205,[(965,1008),(660,1014)])
+    spots("Billboard_1",80,315,[(1908,181),(1496,864)])
     for p in a.area["props"]:
         if p["frame"]=="district-Street_Lamp_2":
             x,y=p["x"],p["y"]

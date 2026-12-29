@@ -2,18 +2,20 @@ import { readFileSync } from "node:fs";
 import sharp from "sharp";
 import { expect, it } from "vitest";
 import { CITY_HOMES } from "@/lib/stackacres/housing";
+import { NPC_STATIONS } from "./npc-schedules";
 import { depthStrips, hitsCityFacade } from "./building-depth";
 import { findPath, footClear, preparePaths, steer, tileKey } from "./movement";
 import { areaMapOf, type AreaSpecForRoutines } from "./npc-routine";
 import { TRUCK_DRIVE_HOURS, TRUCK_ROUTES, truckPoseAt } from "./supply-truck";
 
 interface City extends AreaSpecForRoutines {
-  roads: [number, number, number, number][];
+  roads: [number, number][][];
   arrivals: Record<string, { x: number; y: number }>;
   spawn: { x: number; y: number };
   zones: { tag: string; x: number; y: number; w: number; h: number }[];
   ambient: { pond: [number, number][] };
   props: {
+    revival?: { institution: string };
     frame: string; tag?: string; x: number; y: number; ax: number; ay: number;
     w: number; h: number; blocks: [number, number][];
   }[];
@@ -30,78 +32,101 @@ it("uses only the pond for terrain collisions", () => {
   expect(city.blocked).toEqual(city.ambient.pond);
 });
 
-// Walkability alone can't catch a road ending in a pavement. Check the
-// shipped pixels under both traffic lanes as well as the road graph.
-it("joins both lanes of every street to Country Road, including the canal crossing", async () => {
+// Trace the asphalt on the shipped PNG. A pedestrian can cross a grass
+// seam even if the road compiler forgot to join two stretches of street.
+it("connects the roundabout, garage and fire station to the arrival road", async () => {
   const { data, info } = await sharp("public/stackacres-td/areas/city/ground-0.png")
     .removeAlpha().raw().toBuffer({ resolveWithObject: true });
   expect([info.width, info.height]).toEqual([grid.width * tile, grid.height * tile]);
-  function asphaltPixels(cx: number, cy: number) {
-    let asphalt = 0;
-    for (let i = cy - tile / 2; i < cy + tile / 2; i++) {
-      for (let j = cx - tile / 2; j < cx + tile / 2; j++) {
-        const p = (i * info.width + j) * info.channels;
-        const red = data[p];
-        if (red > 50 && red < 106 && Math.abs(red - data[p + 1]) < 16 && Math.abs(red - data[p + 2]) < 19) asphalt++;
+  const surface = new Set<string>();
+  for (let y = 0; y < grid.height; y++) {
+    for (let x = 0; x < grid.width; x++) {
+      const key = tileKey(x, y);
+      if (grid.blocked.has(key)) continue;
+      let asphalt = 0;
+      for (let i = y * tile; i < (y + 1) * tile; i++) {
+        for (let j = x * tile; j < (x + 1) * tile; j++) {
+          const p = (i * info.width + j) * info.channels;
+          const red = data[p];
+          if (red > 50 && red < 106 && Math.abs(red - data[p + 1]) < 16 && Math.abs(red - data[p + 2]) < 19) asphalt++;
+        }
       }
+      // Zebra stripes and centre markings can cover half a tile.
+      if (asphalt > tile * tile / 3) surface.add(key);
     }
-    return asphalt;
   }
-  const streets = new Set<string>();
-  const lanes = new Set<string>();
-  for (const [left, top, right, bottom] of city.roads) {
-    expect((left === right) !== (top === bottom)).toBe(true);
-    for (let x = left; x <= right; x += tile) {
-      for (let y = top; y <= bottom; y += tile) {
-        streets.add(keyAt(x, y));
-        for (const offset of [-tile, 0, tile]) {
-          const cx = x + (left === right ? offset : 0);
-          const cy = y + (top === bottom ? offset : 0);
-          const key = keyAt(cx, cy);
-          expect(grid.blocked.has(key), key).toBe(false);
-          lanes.add(key);
-          // Zebra stripes and centre markings can cover half a tile.
-          expect(asphaltPixels(cx, cy), key).toBeGreaterThan(tile * tile / 3);
+  const reached = new Set([keyAt(city.spawn.x, city.spawn.y)]);
+  for (const key of reached) {
+    const [x, y] = key.split(",").map(Number);
+    for (const k of [tileKey(x - 1, y), tileKey(x + 1, y), tileKey(x, y - 1), tileKey(x, y + 1)]) {
+      if (surface.has(k)) reached.add(k);
+    }
+  }
+  for (const [x, y] of [[75, 43], [118, 26], [109, 92], [123, 48]]) {
+    expect(reached.has(tileKey(x, y))).toBe(true);
+  }
+  for (const road of city.roads) {
+    for (let i = 1; i < road.length; i++) {
+      const [x, y] = road[i - 1];
+      const dx = road[i][0] - x, dy = road[i][1] - y;
+      const length = Math.hypot(dx, dy);
+      for (let d = 0; d < length; d += 0.25) {
+        for (const lane of [-1, 0, 1]) {
+          const key = tileKey(Math.floor(x + (dx * d + lane * dy) / length), Math.floor(y + (dy * d - lane * dx) / length));
+          if (key.startsWith(grid.width + ",")) continue;
+          expect(reached.has(key), key).toBe(true);
         }
       }
     }
   }
-
-  const start = keyAt(city.spawn.x, city.spawn.y);
-  const reached = new Set([start]);
-  const ends = [];
-  for (const key of reached) {
-    const [x, y] = key.split(",").map(Number);
-    const next = [tileKey(x - 1, y), tileKey(x + 1, y), tileKey(x, y - 1), tileKey(x, y + 1)].filter(k => streets.has(k));
-    if (next.length === 1) ends.push(centre(x, y));
-    for (const neighbour of next) reached.add(neighbour);
-  }
-  expect(reached).toEqual(streets);
-  // Only the garage ramp may end away from the boundary.
-  expect(ends.filter(p => p.x > 40 && p.x < info.width - 40)).toEqual([{ x: 2200, y: 344 }]);
-  const samples = 200;
-  for (let i = 0; i <= samples; i++) {
-    const hour = 8 + TRUCK_DRIVE_HOURS * i / samples;
-    const { x, y } = truckPoseAt(TRUCK_ROUTES.city, hour, 8, 12)!.at;
-    if (x < info.width) expect(lanes.has(keyAt(x, y)), `${x},${y}`).toBe(true);
+  for (let i = 0; i <= 200; i++) {
+    const { x, y } = truckPoseAt(TRUCK_ROUTES.city, 8 + TRUCK_DRIVE_HOURS * i / 200, 8, 12)!.at;
+    if (x < info.width) expect(reached.has(keyAt(x, y)), `${x},${y}`).toBe(true);
   }
 });
 
-it("keeps the hotel forecourt open to the avenue and the market across it", () => {
+it("uses different facade art for each building and only one bakery", async () => {
+  const dir = "public/stackacres-td/areas/city";
+  const { frames } = JSON.parse(readFileSync(dir + "/props.json", "utf8"));
+  const sheet = sharp(dir + "/props.png");
+  const buildings = city.props.filter(p => p.tag && p.h >= 8 * tile);
+  const seen = new Map<string, string>();
+  for (const p of buildings) {
+    const { x, y, w, h } = frames[p.frame].frame;
+    const pixels = await sheet.clone().extract({ left: x, top: y, width: w, height: h }).raw().toBuffer();
+    const key = pixels.toString("base64");
+    expect(seen.get(key), p.tag).toBeUndefined();
+    seen.set(key, p.tag!);
+  }
+  expect(buildings.filter(p => p.tag?.startsWith("bake")).map(p => p.tag)).toEqual(["bakery"]);
+});
+
+it("keeps civic upgrade props beside the buildings they restore", () => {
+  const fronts = city.props.filter(p => p.tag === "policestation" || p.tag === "firestation");
+  const safety = city.props.filter(p => p.revival?.institution === "safety");
+  expect(safety.length).toBeGreaterThan(0);
+  for (const p of safety) {
+    expect(fronts.some(f => Math.abs(p.x - f.x) <= f.w / 2 && Math.abs(p.y - f.y) <= tile), p.frame).toBe(true);
+  }
+});
+
+it("keeps the hotel terrace clear and daily stops within a short walk of arrival", () => {
   const inn = city.props.find(p => p.tag === "inn")!;
-  const avenue = city.roads.find(([l, t, r, b]) => t === b && t > inn.y && l < inn.x && r > inn.x)!;
-  expect(avenue[1] - 40 - inn.y).toBeGreaterThanOrEqual(6 * tile);
   for (const stall of city.props.filter(p => p.tag?.startsWith("stall:"))) {
-    expect(stall.y - stall.ay).toBeGreaterThan(avenue[1] + 40);
+    expect(stall.y - stall.ay - inn.y).toBeGreaterThanOrEqual(8 * tile);
   }
   for (let dx = -3; dx < 3; dx++) {
-    for (let dy = 0; dy < 4; dy++) {
+    for (let dy = 0; dy < 6; dy++) {
       expect(footClear(grid, centre(inn.x / tile + dx, inn.y / tile + dy))).toBe(true);
     }
   }
-  const step = city.arrivals.lounge;
-  const crossing = { x: inn.x, y: avenue[1] };
-  expect(findPath(grid, step, crossing)).toEqual([crossing]);
+  const { grocery, bakery, restaurant, postoffice, gym } = city.arrivals;
+  for (const point of Object.values(city.arrivals)) {
+    const path = [city.spawn, ...pathFromSpawn(city.spawn, point)];
+    const distance = path.slice(1).reduce((sum, p, i) => sum + Math.hypot(p.x - path[i].x, p.y - path[i].y), 0);
+    const limit = [grocery, bakery, restaurant, postoffice, gym].includes(point) ? 45 : 72;
+    expect(distance).toBeLessThan(limit * tile);
+  }
 });
 
 it("returns visitors to reachable steps outside their original doors", () => {
@@ -115,7 +140,7 @@ it("returns visitors to reachable steps outside their original doors", () => {
   }
 });
 
-// Check every destination from the same spawn. Split the 128-row map
+// Check every destination from the same spawn. Split the map
 // into bands so a slow CI worker can report which section timed out.
 const bands = Array.from({ length: Math.ceil(grid.height / 16) }, (_, i) => [16 * i, Math.min(grid.height, 16 * (i + 1)) - 1]);
 it.each(bands)("reaches all open tiles and neighbours in city rows %i to %i", { timeout: 20_000 }, (first, last) => {
@@ -139,7 +164,7 @@ it.each(bands)("reaches all open tiles and neighbours in city rows %i to %i", { 
 
 it("leaves all upper floors walkable and tappable, with an uninterrupted lane behind each facade", () => {
   const buildings = city.props.filter(p => p.tag && p.h >= 8 * tile);
-  expect(buildings).toHaveLength(19 + CITY_HOMES.length);
+  expect(buildings).toHaveLength(17 + CITY_HOMES.length);
   for (const p of buildings) {
     const left = Math.min(...p.blocks.map(([x]) => x));
     const right = Math.max(...p.blocks.map(([x]) => x));
@@ -163,7 +188,7 @@ it("leaves all upper floors walkable and tappable, with an uninterrupted lane be
 });
 
 it("keeps the inn, gym upgrade and grocery entrance tappable", () => {
-  for (const [tag, x, y] of [["inn", 784, 250], ["gym", 1968, 640], ["grocery", 1528, 240]] as const) {
+  for (const [tag, x, y] of [["inn", 896, 346], ["gym", 1600, 992], ["grocery", 1568, 624]] as const) {
     const building = city.props.find(p => p.tag === tag)!;
     expect(hitsCityFacade(building, { x, y }, tile), tag).toBe(true);
   }
@@ -177,6 +202,12 @@ it("has a reachable front step for each purchasable home", () => {
     const door = city.zones.find(z => z.tag === house.tag!.replace("home:", "door:"))!;
     const step = { x: door.x + door.w / 2, y: door.y + door.h + 12 };
     expect(path(city.spawn, step).at(-1), house.tag).toEqual(step);
+    const resident = house.tag!.slice(5);
+    if (resident !== "manager") {
+      expect(NPC_STATIONS[resident + "-home"].spots[0], resident).toMatchObject({
+        x: step.x, y: door.y + door.h + 24, indoors: true,
+      });
+    }
   }
 });
 
@@ -194,8 +225,8 @@ it("marks every home and room on the city map once", () => {
 it("aligns animated storefronts with reachable steps and garden water with solid basins", () => {
   type Loop = { door?: string; replaces?: string; x: number; y: number; frames: string[] };
   const { anims }: { anims: Loop[] } = JSON.parse(readFileSync("public/stackacres-td/areas/city/anims.json", "utf8"));
-  const shops = anims.filter(a => a.door === "mall" || a.door === "bakeshop" || a.door === "bakery");
-  expect(shops.map(a => a.door).sort()).toEqual(["bakery", "bakeshop", "mall", "mall"]);
+  const shops = anims.filter(a => a.door === "mall" || a.door === "bakery");
+  expect(shops.map(a => a.door).sort()).toEqual(["bakery", "mall", "mall"]);
   for (const loop of shops) {
     const shop = city.props.find(p => p.tag === loop.door)!;
     expect(hitsCityFacade(shop, { x: loop.x, y: loop.y - 12 }, tile), loop.door).toBe(true);
@@ -208,5 +239,22 @@ it("aligns animated storefronts with reachable steps and garden water with solid
     const water = anims.find(a => a.replaces === basin.frame && a.x === basin.x && a.y === basin.y);
     expect(new Set(water?.frames).size).toBeGreaterThan(1);
     expect(basin.blocks.length).toBeGreaterThan(0);
+  }
+});
+
+it("keeps drifting fish and boats in the river at both ends of their motion", async () => {
+  const dir = "public/stackacres-td/areas/city";
+  const { data, info } = await sharp(dir + "/water.png").extractChannel("red").raw().toBuffer({ resolveWithObject: true });
+  type Loop = { x: number; y: number; ax: number; ay: number; drift?: { x: number; y: number } };
+  const { anims }: { anims: Loop[] } = JSON.parse(readFileSync(dir + "/anims.json", "utf8"));
+  const loops = anims.filter(a => a.drift);
+  expect(loops.length).toBeGreaterThan(0);
+  for (const { x, y, ay, drift } of loops) {
+    for (let i = 0; i < 64; i++) {
+      const angle = Math.PI * i / 32;
+      const px = Math.round(x + Math.sin(angle) * drift!.x);
+      const py = Math.round(y - ay / 2 + Math.sin(2 * angle) * drift!.y);
+      expect(data[py * info.width + px], px + "," + py).toBe(255);
+    }
   }
 });

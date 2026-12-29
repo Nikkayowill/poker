@@ -1,22 +1,15 @@
 "use client";
 
-import NextError from "next/error";
-import { useEffect } from "react";
-import { reportFatalError } from "@/lib/monitoring/monitor";
+import "./globals.css";
+import { CrashPage } from "@/components/shell/crash-page";
 
-export default function GlobalError({
-  error,
-}: {
-  error: Error & { digest?: string };
-}) {
-  useEffect(() => {
-    reportFatalError(error);
-  }, [error]);
-
+/** Replaces the root layout when the layout itself throws, so it brings its own document and styles. */
+export default function GlobalError(props: { error: unknown; retry: () => void }) {
   return (
     <html lang="en">
       <body>
-        <NextError statusCode={0} />
+        <title>Something went wrong</title>
+        <CrashPage {...props} />
       </body>
     </html>
   );

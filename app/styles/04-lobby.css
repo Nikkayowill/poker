@@ -682,6 +682,7 @@ button:disabled { cursor: wait; opacity: .62; }
 .entry-remember-copy { display: grid; gap: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
 .entry-remember-copy strong { color: #dde3ec; font-size: 13px; font-weight: 650; }
 .entry-remember-copy small { color: var(--muted-slate); font-size: 11px; }
+.entry-remember-copy a { color: var(--brand-gold-light); }
 
 /* Turnstile renders its own iframe at a fixed ~300px width; centering it
    keeps the widget tidy on the narrower end of the form's own width range. */
@@ -1269,6 +1270,8 @@ button:disabled { cursor: wait; opacity: .62; }
 .missions-group { display: flex; flex-direction: column; gap: 8px; }
 
 .missions-list {
+  margin: 0;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 10px;

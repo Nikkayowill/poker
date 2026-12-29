@@ -729,7 +729,7 @@ export function AnteUpNonogram() {
                   ? "Drag to move the board. Switch back to Fill or Cross to mark it."
                   : tool === "cross"
                     ? "Drag to cross off a run. Crosses cost nothing — drag back over one to rub it out."
-                    : "Drag along a row or column to fill a whole run. Right-click, or the Cross tool, to cross off."}
+                    : "Drag along a row or column to fill a whole run. Use the Cross tool, or a right-click, to cross off."}
               </p>
 
               <GiveUp disabled={busy} onClick={() => solo.resign()} />

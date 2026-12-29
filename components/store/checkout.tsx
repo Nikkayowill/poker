@@ -159,7 +159,7 @@ export function LegalGate({
               checked={Boolean(checked[doc.slug])}
               onChange={(event) => setChecked((current) => ({ ...current, [doc.slug]: event.target.checked }))}
             />
-            <span>I have read and agree to the {doc.title}.</span>
+            <span>I have read and agree to “{doc.title}”.</span>
           </label>
         </div>
       ))}

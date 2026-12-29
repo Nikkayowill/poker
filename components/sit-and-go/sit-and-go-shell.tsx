@@ -8,6 +8,7 @@ import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { useArcadeSound } from "@/components/arcade/use-arcade-sound";
 import { OpenTableList, spendableGold, TableShellFrame, TierPicker, useTableRequests } from "@/components/pvp/table-kit";
 import { useAppShell } from "@/components/shell/app-shell";
+import { AccountGate } from "@/components/shared/account-gate";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import { isStakesTier, STAKES_TIERS, TIER_CONFIG, type StakesTier } from "@/lib/game/tiers";
 import { watchInvalidations } from "@/lib/realtime/watch-invalidations";
@@ -81,7 +82,7 @@ export function SitAndGoShell() {
           <div className="duel-lobby">
             <div className="floor-head">
               <h1>Dealing you in…</h1>
-              <p>The table filled -- taking you to your seat.</p>
+              <p>The table filled — taking you to your seat.</p>
             </div>
           </div>
         )
@@ -138,10 +139,12 @@ function SitAndGoLobby({
           Every seat pays {entryFee.toLocaleString()} Gold. The winner takes all 6:{" "}
           {(entryFee * MAX_SEATS).toLocaleString()} Gold.
         </p>
-        <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onOpen}>
-          {!loaded ? "…" : !canAfford ? "Not enough Gold" : `Open a ${entryFee.toLocaleString()} Gold table`}
-        </button>
-        {loaded && !canAfford && <GoldShortfallHint needed={entryFee} />}
+        <AccountGate>
+          <button type="button" className="floor-play duel-open" disabled={busy || !loaded || !canAfford} onClick={onOpen}>
+            {!loaded ? "…" : !canAfford ? "Not enough Gold" : `Open a ${entryFee.toLocaleString()} Gold table`}
+          </button>
+          {loaded && !canAfford && <GoldShortfallHint needed={entryFee} />}
+        </AccountGate>
       </section>
 
       <OpenTableList
@@ -174,7 +177,7 @@ function SitAndGoWaitingRoom({
           {(table.entryFee * table.maxSeats).toLocaleString()}
         </div>
         <h1>Waiting for players</h1>
-        <p>{table.seatedCount} of {table.maxSeats} seated -- the table deals the instant it fills.</p>
+        <p>{table.seatedCount} of {table.maxSeats} seated — the table deals the instant it fills.</p>
       </div>
 
       <ol className="crib-seats" aria-label="Registered players">

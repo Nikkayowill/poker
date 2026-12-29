@@ -118,6 +118,8 @@
 }
 .duel-challenge-note strong { color: var(--brand-gold); }
 
+.account-gate { display: grid; justify-items: start; gap: 12px; margin-top: 8px; }
+
 .duel-pot-note,
 .duel-empty,
 .duel-footnote {

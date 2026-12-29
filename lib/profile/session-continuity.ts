@@ -125,6 +125,18 @@ export function markEntryOpened(storage: PreferenceStorage | null): void {
   }
 }
 
+/** Shows the sign-in card on the next visit to "/". The guest's own profile and Gold stay as they are. */
+export function reopenEntry(storage: PreferenceStorage | null): void {
+  if (!storage) return;
+  try {
+    storage.removeItem(SESSION_ENTRY_OPENED_KEY);
+  } catch {
+    // Private-mode Safari throws.
+  } finally {
+    emitSessionCacheChange();
+  }
+}
+
 export function shouldAnnounceAccountLink(
   storage: PreferenceStorage | null,
   accountId: string,

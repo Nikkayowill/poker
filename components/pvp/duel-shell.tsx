@@ -7,6 +7,7 @@ import { FloorBackLink } from "@/components/arcade/floor-back-link";
 import { useArcadeSound } from "@/components/arcade/use-arcade-sound";
 import { useAppShell } from "@/components/shell/app-shell";
 import { WinCelebration } from "@/components/celebration/win-celebration";
+import { AccountGate } from "@/components/shared/account-gate";
 import { GoldShortfallHint } from "@/components/shared/gold-shortfall-hint";
 import type { SoundEffect } from "@/lib/audio/sound-effects";
 import { MIN_DUEL_STAKE, type DuelSeat } from "@/lib/pvp/match-contract";
@@ -236,22 +237,24 @@ function DuelLobby({
             </button>
           </div>
         ) : (
-          <button
-            type="button"
-            className="floor-play duel-open"
-            disabled={busy || !loaded || !canAfford}
-            onClick={onOpen}
-          >
-            {!loaded
-              ? "…"
-              : !canAfford
-                ? "Not enough Gold"
-                : challengeName
-                  ? `Challenge ${challengeName}`
-                  : `Open a ${stake.toLocaleString()} Gold challenge`}
-          </button>
+          <AccountGate>
+            <button
+              type="button"
+              className="floor-play duel-open"
+              disabled={busy || !loaded || !canAfford}
+              onClick={onOpen}
+            >
+              {!loaded
+                ? "…"
+                : !canAfford
+                  ? "Not enough Gold"
+                  : challengeName
+                    ? `Challenge ${challengeName}`
+                    : `Open a ${stake.toLocaleString()} Gold challenge`}
+            </button>
+            {loaded && stake >= MIN_DUEL_STAKE && balance < stake && <GoldShortfallHint needed={stake} />}
+          </AccountGate>
         )}
-        {!mine && loaded && stake >= MIN_DUEL_STAKE && balance < stake && <GoldShortfallHint needed={stake} />}
       </section>
 
       <section className="duel-panel">

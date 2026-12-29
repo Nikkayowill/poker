@@ -116,6 +116,18 @@ describe("Ray's first days on the farm", () => {
 });
 
 describe("the one line", () => {
+  it("shows community supply even before the first delivery", () => {
+    const community = { shelter: 0, grocery: 0 };
+    expect(journalView(farm({ community })).community).toEqual(community);
+  });
+
+  it("explains the silo to farms without livestock and keeps the cost hint for hen owners", () => {
+    const built = new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]);
+    const made = new Set(["bread", "stew"] as const);
+    expect(journalView(farm({ built, made })).milestoneStep).toContain("Livestock");
+    expect(journalView(farm({ built, made, units: [unit("working", "hen")] })).milestoneStep).toContain("Stone");
+  });
+
   it("tells a farm with seed and nothing planted to sow first, before any building", () => {
     const cue = journalView(farm({ units: [], seedStock: { wheat: 12 } })).now;
     expect(cue.kind).toBe("sow");

@@ -42,7 +42,7 @@ export const CHAPTERS: readonly Chapter[] = [
     blurb: "Cook garden crops into a hearty stew.",
     steps: ["stew_pot"],
     makes: "stew",
-    doneLine: "Now that smells like supper. Stew fills you up a lot more than bread does.",
+    doneLine: "Now that smells like supper. Stew fills you right up. If the Supply Board asks for Stew, deliver it there to help Ada’s shelter.",
   },
   {
     number: 3,

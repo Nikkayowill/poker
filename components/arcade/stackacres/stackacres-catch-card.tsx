@@ -7,6 +7,7 @@ import { derbyLine, type Derby } from "@/lib/stackacres/fishing-trips";
 import { isTrophy } from "@/lib/stackacres/fish-log";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import { RotateCw, Trophy } from "lucide-react";
+import { GENERAL_STORE_LOCATION } from "@/lib/stackacres/town-buyers";
 import { MACHINE_ITEM_CATALOGUE } from "@/lib/stackacres/machine-items";
 
 /** A landed fish as the server settled it, and whether it goes down as a first or a best. */
@@ -89,7 +90,10 @@ export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastA
         <span>{run.catches} in a row · {run.score} total</span>
       </div>
       {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
-      {tip && <p className="sa-catch-tip" role="status">{tip}</p>}
+      <p className="sa-catch-tip" role="status">
+        Farm menu → Items. Sell at the General Store {GENERAL_STORE_LOCATION}.
+      </p>
+      {tip && <p className="sa-catch-tip">{tip}</p>}
       <CastButtons {...actions} />
     </section>
   );

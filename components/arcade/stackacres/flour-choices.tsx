@@ -55,7 +55,7 @@ export function FlourDestinations({ choices }: { choices: FlourChoices }) {
         </div>
         {order && (
           <div>
-            <strong><ScrollText aria-hidden size={18} /> Town board</strong>
+            <strong><ScrollText aria-hidden size={18} /> Supply Board</strong>
             <span>Deliver {order.quantity} Flour</span>
             <span>{order.goldReward.toLocaleString()} Gold · {order.influenceReward} Influence</span>
             {held >= order.quantity

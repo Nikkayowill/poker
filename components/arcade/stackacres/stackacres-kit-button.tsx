@@ -10,6 +10,8 @@ const LONG_PRESS_MS = 420;
 
 export function StackAcresKitButton({
   seedIcon,
+  seedsHeld,
+  seedLabel,
   canCycle,
   open,
   away,
@@ -17,12 +19,16 @@ export function StackAcresKitButton({
   onToggle,
 }: {
   seedIcon: PainterName | null;
+  seedsHeld: number | null;
+  seedLabel: string | null;
   canCycle: boolean;
   open: boolean;
   away: boolean;
   onCycle: () => void;
   onToggle: () => void;
 }) {
+  const contents = seedLabel ? `${seedLabel} seeds left: ${seedsHeld}` : "No seeds left. Visit Cora in town.";
+  const action = canCycle ? "Next seed. Hold for the kit." : "Kit";
   const timer = useRef<number | null>(null);
   const long = useRef(false);
 
@@ -36,7 +42,8 @@ export function StackAcresKitButton({
       type="button"
       className={clsx("sa-kit-key", { "is-open": open, "is-away": away })}
       data-tour="sa-kit-key"
-      aria-label={canCycle ? "Next seed. Hold for the kit." : "Kit"}
+      aria-label={seedsHeld === null ? action : `${action} · ${contents}`}
+      title={seedsHeld === null ? action : contents}
       aria-haspopup="true"
       aria-expanded={open}
       tabIndex={away ? -1 : 0}
@@ -62,10 +69,11 @@ export function StackAcresKitButton({
         else onToggle();
       }}
     >
-      {seedIcon ? (
+      {seedsHeld !== null ? (
         <>
           <StackAcresMuiIcon name="pouch" />
-          <StackAcresIcon name={seedIcon} size={14} className="sa-belt-crop" />
+          {seedIcon && <StackAcresIcon name={seedIcon} size={14} className="sa-belt-crop" />}
+          <span className="sa-belt-count" aria-hidden="true">{seedsHeld}</span>
         </>
       ) : (
         <StackAcresMuiIcon name="bag" />

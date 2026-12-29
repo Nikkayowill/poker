@@ -135,7 +135,7 @@ export function StackAcresKitchen({
 
   const buildCard = (kind: MachineKind, pitch: string) => {
     const def = MACHINE_CATALOGUE[kind];
-    const opens = seedsOpenedLine(kind);
+    const opens = seedsOpenedLine(kind, new Set(machines.map((machine) => machine.kind)));
     const lesson = recipesForMachine(kind).find(isDish);
     // A null balance means "not loaded yet" and does not block the button.
     const cost = buildCost(kind, goldBalance ?? Number.POSITIVE_INFINITY, inventory);

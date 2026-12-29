@@ -425,13 +425,14 @@ export function WorkshopModal({
                 if (!machine) {
                   const cost = buildCost(kind, unlimitedGold ? Number.POSITIVE_INFINITY : goldBalance, inventory);
                   const short = buildShortfall(cost);
+                  const opens = seedsOpenedLine(kind, new Set(machines.map((built) => built.kind)));
                   return (
                     <article key={kind} className="sa-stock-card sa-workshop-machine is-unbuilt">
                       <h3>{def.label}</h3>
                       {job && <p className="sa-workshop-job">{job}</p>}
                       {kind !== "feed_silo" &&
                         recipes.map((recipe) => <RecipeLine key={recipe} recipe={recipe} inventory={inventory} />)}
-                      {seedsOpenedLine(kind) && <p className="sa-stock-wanted">{seedsOpenedLine(kind)}</p>}
+                      {opens && <p className="sa-stock-wanted">{opens}</p>}
                       <BuildCostLines cost={cost} />
                       {short && <p className="sa-build-short">{short}</p>}
                       <button

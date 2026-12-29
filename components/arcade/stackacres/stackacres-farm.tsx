@@ -162,6 +162,7 @@ import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
+import { STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
@@ -527,7 +528,7 @@ function StackAcresFarmScreen({
   const seed =
     pickedSeed && (seedStock[pickedSeed] ?? 0) > 0
       ? pickedSeed
-      : STACKACRES_CROPS.find((crop) => (seedStock[crop] ?? 0) > 0) ?? pickedSeed;
+      : STACKACRES_CROPS.find((crop) => (seedStock[crop] ?? 0) > 0) ?? null;
   const [seedWheelOpen, setSeedWheelOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [armedLift, setArmedLift] = useState<{ tx: number; ty: number } | null>(null);
@@ -1352,7 +1353,10 @@ function StackAcresFarmScreen({
     const groups = new Map<string, string[]>();
     for (const crop of active) {
       const line = seedLockLine(crop, builtKinds);
-      if (line) groups.set(line, [...(groups.get(line) ?? []), STACKACRES_CATALOGUE[crop].label]);
+      if (!line) continue;
+      const label = STACKACRES_CATALOGUE[crop].label;
+      const note = crop === STARTER_SEED_CROP ? `${label} (Ray gave you the first seeds)` : label;
+      groups.set(line, [...(groups.get(line) ?? []), note]);
     }
     return {
       openSeeds: active.filter((crop) => isSeedUnlocked(crop, builtKinds)),
@@ -1779,6 +1783,18 @@ function StackAcresFarmScreen({
     }, Math.max(0, Math.min(...ends) - Date.now()) + 50);
     return () => window.clearTimeout(timer);
   }, [townTalk, rayLine, townChoices]);
+
+  const handAvailable = hand !== null || (soilTiles.length >= HIRED_HAND_BEDS_TO_HIRE && gold >= HIRED_HAND_DAILY_WAGE);
+  const handBusy = pendingByPrefix("hire-hand") || pendingByPrefix("dismiss-hand");
+  const hireHand = () => {
+    buySound();
+    setGiftDialogue(null);
+    ask({ action: "hire-hand" });
+  };
+  const dismissHand = () => {
+    setGiftDialogue(null);
+    ask({ action: "dismiss-hand" });
+  };
 
   const dockCards = useMemo(() => {
     const cards: { at: number; card: DockCard }[] = [];
@@ -2708,6 +2724,8 @@ function StackAcresFarmScreen({
           )}
 
           <StackAcresKitButton
+            seedLabel={seed ? STACKACRES_CATALOGUE[seed].label : null}
+            seedsHeld={seed ? seedStock[seed] ?? 0 : starterClaimed ? 0 : null}
             seedIcon={seed ? STOCK_ICON[seed] : null}
             canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
             open={kitOpen && front !== null && !arranging}
@@ -2823,7 +2841,13 @@ function StackAcresFarmScreen({
             />
           )}
 
-          <StackAcresDialogDock cards={dockCards}>
+          <StackAcresDialogDock
+            cards={dockCards}
+            rayChoice={handAvailable && !handBusy ? {
+              label: hand ? `Let ${HIRED_HAND_NAME} go` : `Hire ${HIRED_HAND_NAME} · ${HIRED_HAND_DAILY_WAGE} G/day`,
+              pick: hand ? dismissHand : hireHand,
+            } : undefined}
+          >
             {giftDialogue && (
               <StackAcresFriendshipDialogue
                 npc={giftDialogue.npc}
@@ -2832,25 +2856,14 @@ function StackAcresFarmScreen({
                 friendship={friendship[giftDialogue.npc]}
                 result={giftDialogue}
                 busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`)}
-                hand={
-                  giftDialogue.npc === "ray" && (hand || (soilTiles.length >= HIRED_HAND_BEDS_TO_HIRE && gold >= HIRED_HAND_DAILY_WAGE))
-                    ? {
-                        hired: hand !== null,
-                        name: HIRED_HAND_NAME,
-                        wage: HIRED_HAND_DAILY_WAGE,
-                        busy: pendingByPrefix("hire-hand") || pendingByPrefix("dismiss-hand"),
-                        onHire: () => {
-                          buySound();
-                          setGiftDialogue(null);
-                          ask({ action: "hire-hand" });
-                        },
-                        onDismiss: () => {
-                          setGiftDialogue(null);
-                          ask({ action: "dismiss-hand" });
-                        },
-                      }
-                    : undefined
-                }
+                hand={giftDialogue.npc === "ray" && handAvailable ? {
+                  hired: hand !== null,
+                  name: HIRED_HAND_NAME,
+                  wage: HIRED_HAND_DAILY_WAGE,
+                  busy: handBusy,
+                  onHire: hireHand,
+                  onDismiss: dismissHand,
+                } : undefined}
                 onGift={(item) => onGiveGift(giftDialogue.npc, item)}
                 onClose={() => setGiftDialogue(null)}
               />
@@ -2890,6 +2903,7 @@ function StackAcresFarmScreen({
           flour={flour}
           market={{ profile: profile?.id ?? "", day: growDay }}
           buyer={townBuyer}
+          soldVegetable={firstDays.state?.soldVegetable}
           inventory={processing.inventory}
           isPending={isPending}
           onSell={onSell}

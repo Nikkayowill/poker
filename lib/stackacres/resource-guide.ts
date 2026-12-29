@@ -18,7 +18,7 @@ import {
   machineItemSellPrice,
   type MachineItemId,
 } from "./machine-items";
-import { TOWN_BUYERS, townBuyerFor } from "./town-buyers";
+import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
 import { SOIL_ENRICH_USE_LABEL, isSoilEnrichingItem } from "./soil-enrich";
 import { isHerdStock } from "./herd";
@@ -251,7 +251,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   const rungs = CONTRACT_RUNGS.filter((rung) => rung.item === item);
   if (rungs.length > 0) {
-    uses.push({ kind: "contract", label: "Town orders", detail: "The town posts orders for it" });
+    uses.push({ kind: "contract", label: "Town orders", detail: "Deliver it when requested on the Supply Board at the Homestead sign or Post Office counter." });
   }
 
   if (isFoodItem(item)) {
@@ -285,7 +285,9 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
     uses.push({
       kind: "sell",
       label: `Sell for ${price.toLocaleString()} Gold each`,
-      detail: `${buyer.name} buys it at ${buyer.place} in town.`,
+      detail: buyerId === "general-store"
+        ? `Take the west road from the farm. Tap the counter in the General Store ${GENERAL_STORE_LOCATION}.`
+        : `${buyer.name} buys it at ${buyer.place} in town.`,
     });
   }
 

@@ -240,6 +240,15 @@
   opacity: 1;
   touch-action: manipulation;
 }
+.sa-shell .sa-kit-key .sa-belt-count {
+  top: auto;
+  bottom: -5px;
+  right: -5px;
+  padding: 2px 4px;
+  background: var(--kit-ink);
+  border-radius: 4px;
+  font-size: 14px;
+}
 .sa-shell .sa-kit-key.is-away { opacity: 0; pointer-events: none; }
 /* "There is another seed to swap to": the pack's own orange, ringed in its ink. */
 .sa-shell .sa-kit-key-pip {

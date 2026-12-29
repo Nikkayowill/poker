@@ -4,6 +4,8 @@
 
 import type { MachineItemId } from "./machine-items";
 
+export const GENERAL_STORE_LOCATION = "on the south side of Town Square, just left of the Grain Elevator";
+
 export const TOWN_BUYER_IDS = ["grain-elevator", "general-store", "sale-barn"] as const;
 export type TownBuyerId = (typeof TOWN_BUYER_IDS)[number];
 

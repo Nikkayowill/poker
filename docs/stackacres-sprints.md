@@ -10,6 +10,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Town Square interiors · `codex/premium-rooms`
+
+- Nine interiors refreshed. The restaurant and bakery share an area ID but have separate floors, counters and furniture. The inn opens the Lantern Lounge. The gym, grocery, post office, grain elevator, general store and sale barn complete the set. Existing saves keep their fixture locations.
+- Rebuild from the paid packs in `art/stackacres-td/limezu` with `python3 -I interiors.py <packs> <repo>/public/stackacres-td/areas lounge grocery gym postoffice elevator generalstore salebarn restaurant`, then `python3 -I anims.py <packs> <repo> postoffice salebarn`.
+- For the next interior, design around its service flow. Give it a distinct floor plan and focal point, keep movable objects off the background, and check the entrance, service positions and exit in `lib/stackacres-td/town-interiors.test.ts`. Preview the starter furniture and animation frames together.
+
 ## Where it stands, 28 December
 
 - Rows 8 to 37 are merged, through #997. Row 38 is waiting for Kayo.

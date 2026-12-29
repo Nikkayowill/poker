@@ -1,4 +1,4 @@
-"""Build the StackAcres interiors (farmhouse, barn, workshop, lounge) from LimeZu Modern Interiors and Modern Farm.
+"""Build the StackAcres farm and Town Square interiors from the paid LimeZu packs.
 
 Reads the extracted packs from the first argument (mint/ and mfarm/). Writes each room's ground, props and
 area files under <out root>/<room>/, where <out root> is the second argument (the repo's
@@ -348,6 +348,8 @@ def export(b, exits, spawn, lights, zones=(), npcs=(), variant=None, extra=None)
     ground-<variant>.png, <variant>-props.* and <variant>.json, its props drawn from the atlas "<variant>-props:<room>"."""
     out = f"{OUTROOT}/{b.name}"; os.makedirs(out, exist_ok=True)
     sheet_name, area_name, ground_name = (f"{variant}-props", variant, f"ground-{variant}") if variant else ("props", "area", "ground-0")
+    if any(door["to"] == "city" for door in exits):
+        shade_room(b)
     b.canvas.resize((b.W * T * 2, b.H * T * 2), Image.NEAREST).save(f"{out}/{ground_name}.png", optimize=True)
     frames, uniq = {}, []
     def frame_of(im):
@@ -551,6 +553,62 @@ def run(b, sprites, tx, ty, **kw):
         out.append(b.put(sp, x, ty, **{k: (v(i) if callable(v) else v) for k, v in kw.items()})); x += w / T
     return out
 
+# Native-resolution trim and lettering. Floor details stay flat so a saved layout
+# can always place a fixture over them. Only furniture owns a collision footprint.
+def shade_room(b):
+    """Soft edge falloff in pixel steps. Only fixed furniture casts a baked shadow."""
+    shade = Image.new("RGBA", b.canvas.size)
+    pen = ImageDraw.Draw(shade)
+    top = 3 if b.name == "grocery" else 2
+    for x in range(1, b.W - 1):
+        for d, alpha in ((8, 18), (5, 29), (2, 43)):
+            pen.rectangle((x*T, top*T, (x+1)*T-1, top*T+d-1), fill=(48, 29, 54, alpha))
+    for y in range(top, b.H - 1):
+        for d, alpha in ((6, 14), (3, 26), (1, 38)):
+            for x in (T, (b.W-1)*T-d):
+                pen.rectangle((x, y*T, x+d-1, (y+1)*T-1), fill=(48, 29, 54, alpha))
+    for rec in b.objs:
+        if not rec["blocks"]: continue
+        x, y, w = rec["lx"], rec["base"], rec["im"].width
+        pen.rounded_rectangle((x-1, y-5, x+w+1, y+2), radius=3, fill=(42, 24, 44, 52))
+    b.canvas.alpha_composite(shade)
+
+def inlay(b, box, dark, light):
+    x, y, r, bottom = (int(i * T) for i in box)
+    pen = ImageDraw.Draw(b.canvas)
+    for inset, color in ((0, dark), (1, light), (3, dark)):
+        pen.rectangle((x + inset, y + inset, r - 1 - inset, bottom - 1 - inset), outline=color)
+    for cx in (x + 5, r - 6):
+        for cy in (y + 5, bottom - 6):
+            pen.polygon([(cx, cy - 3), (cx + 3, cy), (cx, cy + 3), (cx - 3, cy)], fill=light, outline=dark)
+
+def plaque(b, label, cx, y, face, edge="#efc47d"):
+    """Enamel signs, centred on a tile boundary at pixel height y."""
+    glyphs = {"A":"25755", "B":"65656", "C":"34443", "D":"65556", "E":"74647",
+              "F":"74644", "G":"34553", "H":"55755", "I":"72227", "J":"11152",
+              "K":"55655", "L":"44447", "M":"57755", "N":"57555", "O":"25552",
+              "P":"65644", "R":"65655", "S":"34216", "T":"72222", "U":"55557",
+              "V":"55552", "W":"55775", "Y":"55222", " ":"00000"}
+    x = int(cx * T) - len(label) * 2
+    end = x + len(label) * 4
+    pen = ImageDraw.Draw(b.canvas)
+    pen.rectangle((x - 6, y, end + 4, y + 13), fill="#413040")
+    pen.rectangle((x - 5, y + 1, end + 3, y + 11), fill=face, outline=edge)
+    for i, letter in enumerate(label):
+        for row, bits in enumerate(glyphs[letter]):
+            for col in range(3):
+                if int(bits) & (4 >> col): pen.point((x + 4 * i + col, y + 4 + row), "#fff1ce")
+
+def carpet(b, box, face, edge, braid):
+    """A woven border with a diamond chain that fits the room without clipping a repeat."""
+    x, y, r, bottom = (int(i * T) for i in box)
+    pen = ImageDraw.Draw(b.canvas)
+    pen.rectangle((x, y, r-1, bottom-1), fill=face)
+    inlay(b, box, edge, braid)
+    for i in range(x + 12, r - 9, 8):
+        for j in (y + 6, bottom - 7):
+            pen.line((i-2, j, i, j-2, i+2, j, i, j+2, i-2, j), braid)
+
 def lounge():
     """The Lantern Lounge, in three bays of 8 tiles with an axis each. Left, the bar: bottle shelving and a snack
     counter on the back wall, the bar counter with stools in front, two tables below. Middle, on the front door's
@@ -561,8 +619,17 @@ def lounge():
     b.room((0, 0, 25, 15), floor_tile(128, 160), wall_kit(256, 448))
     b.door([(12, 15), (13, 15)])                            # the front door, tiles 12-13
     b.build()
-    for (tx, ty) in [(x, y) for x in range(1, 9) for y in range(2, 7)]:                  # dark boards behind and at the bar
-        b.canvas.alpha_composite(floor_tile(192, 416).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
+    laid(b, floor_tile(192, 416), 1, 2, 8, 6)
+    laid(b, floor_tile(64, 192), 9, 2, 16, 14)
+    laid(b, floor_tile(0, 160), 17, 2, 24, 5)
+    inlay(b, (17, 2, 25, 6), "#63344a", "#ffcd74")
+    inlay(b, (9, 2, 17, 15), "#4f3349", "#ca885f")
+    plaque(b, "LIVE", 21, 6, "#723147")
+    for x in (1, 3, 5, 7): b.decal(obj("lamp_hang_a"), x + 0.7, 0.5)
+    for x in (17, 24): stood(b, obj("plant_palm"), x, 5)
+    for x in (2, 18):
+        for y in (8, 12):
+            b.decal(nine_slice(obj("rug_greenborder"), 96, 46), x, y + 2)
     k = lambda n: single("kitchen", n)
     at = lambda *a, **kw: centred(b, *a, **kw)
     wall = dict(block=False, wall=True)
@@ -584,8 +651,7 @@ def lounge():
     low = at(topped(single("living", 33), (obj("vase_c"), 0, 9)), MID, 6, rows=1)
     flanked(b, low, obj("arm_red3"), 6, gap=2)
     # ---- the card table on its rug, two chairs either side
-    rug = obj("rug_ornate")                                 # two rugs joined into one long one, centred
-    for left in (MID - rug.width + 4, MID - 4): b.decal(rug, left / T, 12)
+    b.decal(nine_slice(obj("rug_ornate"), 104, 66, 13), 9.75, 12)
     card = at(obj("card_table"), MID, 11, tag="lounge-card-table", rows=2)
     for foot in (10, 11): flanked(b, card, k(282), foot)
     # ---- the piano on its rug between two lamps, under a pair of curtained windows
@@ -597,6 +663,7 @@ def lounge():
     # ---- two booths in each side bay, one above the other on the bay's axis: a bench either side of a round table
     bench_l, bench_r = obj("booth_r"), obj("booth_l")
     for axis in (BAR, PIANO):
+        if axis == PIANO: bench_l, bench_r = obj("booth_r2"), obj("booth_l2")
         for foot in (10, 14):
             table = at(topped(k(307), (obj("plates_b"), 0, 14), (obj("plates_b"), 0, 32)), axis, foot)
             b.put(bench_l, (table["lx"] - 1 - bench_l.width) / T, foot, rows=2)
@@ -623,31 +690,36 @@ def grocery():
     b.room((0, 1, 27, 17), floor_tile(128, 512), wall_kit(128, 224))     # back wall rows 1-2: fixtures stand against it on row 3
     b.door([(12, 17), (13, 17), (14, 17), (15, 17)])
     b.build()
-    for (tx, ty) in [(x, y) for x in range(14, 22) for y in range(6, 12)]:        # the produce corner: green tiles
-        b.canvas.alpha_composite(floor_tile(128, 384).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
-    for (tx, ty) in [(x, y) for x in range(21, 28) for y in range(15, 17)]:       # the manager's corner: boards
-        b.canvas.alpha_composite(floor_tile(0, 192).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
+    # Mint market tiles, separate oak office, and a blue receiving strip.
+    laid(b, floor_tile(128, 384), 14, 6, 21, 11)
+    inlay(b, (14, 6, 22, 12), "#497576", "#f6eab9")
+    laid(b, floor_tile(0, 160), 21, 15, 26, 16)
+    laid(b, floor_tile(192, 448), 12, 3, 18, 4)
+    inlay(b, (12, 3, 19, 5), "#61718a", "#d9e6e2")
+    carpet(b, (12, 15, 16, 17), "#42676d", "#2f424c", "#f0d78d")
+    for x, name in ((3, "DAIRY"), (8.5, "PANTRY"), (23, "FRESH")):
+        plaque(b, name, x, 16, "#315d59")
     g = lambda n: single("grocery", n)
     def over(sp, cell, **kw):
         """a sprite whose bottom-left stands on a fixture square (cell), so the fixture claims it"""
         return b.put(sp, cell[0], cell[1], **kw)
     # fixed: the stockroom door at the back, the seed shelf, the Help Wanted board, the manager's desk
-    b.put(g(265), 15, 2, block=False, wall=True)                                 # back door to the stockroom
+    b.put(obj("door_b"), 14.5, 2, block=False, wall=True)                                 # back door to the stockroom
     over(g(398), (19, 3), tag="seeds"); over(g(398), (19, 4), tag="seeds", block=False)
     over(farm("Sign_1_Market_Stand"), (13, 4), tag="jobboard", block=False)               # Help Wanted board
     over(single("bedroom", 393), (24, 16), tag="desk")
     # fixtures on their default squares
     for x in (1, 3): over(g(57 if x == 1 else 63), (x, 3))                        # dairy fridges
-    for x in range(5, 12, 2): over(g(98 + (x % 4)), (x, 3))                       # wall shelving
-    for x in (20, 22, 24): over(g(421 + (x // 2) % 4), (x, 3))                    # pantry bins
+    for x in range(5, 12): over(g(98 + (x % 6)).crop((0, 15, 16, 48)), (x, 3))                       # wall shelving
+    for x in (20, 22, 24): over(g(427 + (x // 2) % 3), (x, 3))                    # pantry bins
     for row_y in (7, 10):                                                         # two aisles of shelving
-        for x in range(2, 11): over(g(113 + (x % 4)), (x, row_y))
+        for x in range(2, 11): over(g(98 + (x + row_y) % 6), (x, row_y))
     for row_y in (7, 10):                                                         # the produce island
-        for x in (15, 17, 19): over(g(357 + ((x + row_y) % 5)), (x, row_y))
+        for x in (15, 17, 19): over(g(427 + ((x + row_y) % 3)), (x, row_y))
     for y in range(6, 11): over(g(129 + (y % 8)), (26, y))                        # bulk bins
-    for x in (22, 24): over(g(249 + (x // 2) % 2), (22 + (x - 22), 14))          # bakery counter
+    for x in (22, 24): over(g(250 if x == 22 else 259), (22 + (x - 22), 14))          # bakery counter
     for tx in (1, 4, 7, 10):                                                      # checkout lanes
-        over(g(186), (tx + 1, 14)); over(g(174), (tx + 2, 13))
+        over(g(159 + tx % 4), (tx + 1, 14), lift=1)
     over(g(5), (17, 16)); over(g(6), (18, 16), block=False)                       # carts
     over(obj("plant_c"), (26, 12))                                                # the fig
     # dressing that never blocks (the store's walking rules only know the room's walls and the fixtures)
@@ -656,11 +728,11 @@ def grocery():
     for i, x in enumerate((19.5, 20.5)): b.put(g(3 + i * 2), x, 16, **soft)                     # more carts
     for i, x in enumerate((16.2, 17.0, 17.8)): b.put(g(476 + i * 2), x, 15, **soft)                   # flower buckets at the door
     b.put(g(2), 11.2, 15, **soft)                                                               # the OPEN sign
-    b.put(g(149), 11.5, 4, **soft); b.put(g(256), 22.5, 4.2, **soft)                            # a deli case by the aisles, a bakery oven on the right
-    b.put(single("basement", 44), 17, 3, **soft); b.put(single("kitchen", 282), 18, 5, **soft)  # staff lockers, the break chair
-    b.put(farm("Crate_Dark_Brown_Empty"), 13.6, 3, **soft); b.put(farm("Crate_Brown_Empty"), 14.4, 3, **soft); b.put(farm("Box_Load"), 16.4, 3, **soft)    # stock in from the back door
+    b.put(single("basement", 44), 17, 3, **soft)
+    b.put(farm("Crate_Dark_Brown_Empty"), 12, 3, **soft)
+    b.put(farm("Box_Load"), 16, 3, **soft)
     b.decal(obj("rug_beige"), 21.5, 16)                                                         # the manager's corner
-    b.put(obj("drawers_b"), 26.4, 15, **soft); b.put(obj("plant_f"), 21, 15, **soft); b.put(single("kitchen", 283), 25.4, 16, **soft)
+    b.put(obj("drawers_b"), 26.4, 15, **soft); b.put(obj("plant_f"), 22, 16, **soft); b.put(single("kitchen", 283), 25.4, 16, **soft)
     # walking is the old room's exactly: its walls plus the default fixtures' squares (grocery-layout.ts reads it)
     for rec in b.objs: rec["blocks"] = []
     b.walk[:, :] = True
@@ -829,19 +901,50 @@ def kitchen_rules():
             "use": [{"tx": x, "ty": y} for x, y in (FRIDGE_USE, DESK_USE)]}
 
 def restaurant():
-    """The restaurant on the City plaza: green panelled walls with curtained windows, golden boards, a brick herringbone lounge, a
-    stone garden corner edged with flower boxes, and a red panelled counter round a checked kitchen. The rest of the furniture is the
+    """The restaurant on the City plaza has parquet dining, a herringbone lounge, a tiled garden
+    corner and a checked kitchen. The rest of the furniture is the
     owner's (restaurant_pieces below)."""
     k = lambda n: single("kitchen", n)
     g = lambda n: single("grocery", n)
-    b = kitchen_shell("restaurant", (0, 112), {"dining": (0, 192), "lounge": (128, 160), "corner": (192, 32), "kitchen": (192, 64)})
+    b = kitchen_shell("restaurant", (0, 112), {"dining": (64, 160), "lounge": (128, 160), "corner": (128, 384), "kitchen": (192, 64)})
+    # Marquetry dance floor, brass edging and a tiled garden room. The centre
+    # motifs are parquet, not objects: all the dining squares remain placeable.
+    laid(b, floor_tile(0, 160), 2, 4, 19, 10)
+    for box in ((2, 4, 20, 11), (1, 13, 11, 21), (23, 13, 33, 21), (22, 2, 33, 9)):
+        inlay(b, box, "#653c42", "#eac278")
+    for cx, cy, dark, mid, light in ((6, 17, "#652c3d", "#a45348", "#efbd75"),
+                                     (28, 17, "#21545d", "#4d9281", "#ffedb7")):
+        pen = ImageDraw.Draw(b.canvas)
+        x, y = cx * T, cy * T
+        for radius, color in ((47, dark), (45, light), (42, mid), (38, dark), (36, mid)):
+            pen.ellipse((x-radius, y-radius, x+radius, y+radius), fill=color)
+        if cx == 28:
+            # A water lily mosaic in the conservatory.
+            for dx, dy in ((0,-19), (14,-14), (19,0), (14,14), (0,19), (-14,14), (-19,0), (-14,-14)):
+                pen.ellipse((x+dx-11, y+dy-11, x+dx+11, y+dy+11), fill=light, outline=dark)
+            pen.ellipse((x-12, y-12, x+12, y+12), fill="#e99362", outline=dark)
+            pen.ellipse((x-8, y-8, x+8, y+8), fill="#ffce70")
+            continue
+        for dx, dy in ((1, 0), (0, 1), (-1, 0), (0, -1)):
+            for a, c, color in ((26, 26, dark), (36, 0, light)):
+                points = [(x + dx*u - dy*v, y + dy*u + dx*v) for u,v in ((0,0), (10,-10), (a,c), (10,10))]
+                pen.polygon(points, fill=color, outline=dark)
+        pen.ellipse((x-6, y-6, x+6, y+6), fill=light, outline=dark)
+    carpet(b, (15.5, 11, 18.5, 21), "#963446", "#663241", "#eab969")
+    for dy in range(0, 32, 4):
+        shaft = Image.new("RGBA", (2 * T, 4), (255, 231, 163, 60 - dy * 2))
+        for tx in KITCHEN_WINDOWS:
+            b.canvas.alpha_composite(shaft, (tx * T + dy // 2, 2 * T + dy))
     tops = [(k(382), 8), (obj("jar_a"), 7), (g(478), 6), (g(478), 6), (k(397), 8), (k(382), 8)]
     kitchen_fixed(b, {
-        "window": obj("curtain_red"), "rack": (k(376), k(377)), "upright": k(304),
+        "window": obj("swag_red"), "rack": (k(376), k(377)), "upright": k(304),
         "counter": lambda end, i: topped(k(313), (tops[i][0], 0, tops[i][1])),
         "worktop": k(313), "side_goods": (k(382), obj("jar_a"), g(478)),
         "fridge": g(256), "sink": k(142), "edge": (g(423), g(424)), "door_plant": g(449), "corner_plant": single("living", 13), "mat": "mat_red"})
     for tx in KITCHEN_HANGINGS: hung(b, g(394), tx)
+    for tx in KITCHEN_WINDOWS:
+        b.decal(g(478), tx + 0.5, 1.25)
+    plaque(b, "SERVICE", 26, 4, "#632e40")
     exits, spawn, lights = kitchen_exits()
     return b, exits, spawn, lights, (), ()
 
@@ -857,7 +960,13 @@ def bakery():
     laid(b, wood, 1, 7, 18, 12)
     laid(b, floor_tile(64, 32), 1, 2, 18, 6)
     laid(b, floor_tile(128, 128), 1, 8, 6, 12)
-    for tx in (3, 15): hung(b, obj("curtain_brown"), tx)
+    laid(b, floor_tile(128, 32), 14, 8, 18, 12)
+    inlay(b, (1, 8, 7, 13), "#a24a4c", "#ffe59d")
+    inlay(b, (14, 8, 19, 13), "#a24a4c", "#ffe59d")
+    for tx in (3, 15): hung(b, obj("swag_brown"), tx)
+    # The berry-red queue carpet fans out toward both collection points.
+    carpet(b, (8.75, 9, 11.25, 13), "#ac4e57", "#6d3342", "#f3c889")
+    carpet(b, (8, 7, 13, 9.5), "#ac4e57", "#6d3342", "#f3c889")
     # Striped scalloped valance over the bread shelves.
     pen = ImageDraw.Draw(b.canvas)
     for i in range(12):
@@ -867,6 +976,7 @@ def bakery():
         pen.rectangle((x, 10, x + 7, 12), fill=hem)
         pen.rectangle((x + 1, 12, x + 6, 13), fill=hem)
         pen.rectangle((x + 1, 11, x + 6, 12), fill=face)
+    plaque(b, "BREAD", 4, 5, "#853747")
     hung(b, k(376), 11)
     stood(b, topped(abreast(k(316)), (k(141), 0, 11)), 7, 2, w=2)
     stood(b, g(256), 17, 2, w=2, tag="restaurant-fridge")
@@ -876,9 +986,19 @@ def bakery():
 
     # Leave room for the movable register and pass. Cases flank the hand-off ledge.
     for tx, bake in zip((4, 5, 6, 15, 16, 17, 18), ("bread_b", "bread_c", "bread_a", "pie_a", "cake", "pie_b", "cake")):
-        case = k(407 + tx % 2)
-        case = case.crop(case.getbbox()).crop((8, 0, 24, 17))
-        stood(b, topped(k(316), (topped(case, (obj(bake), 0, 4)), 0, 9)), tx, 6)
+        # A glass canopy and brass rails, with a separate pastry per tray.
+        case = Image.new("RGBA", (16, 23), "#614157")
+        pen = ImageDraw.Draw(case)
+        pen.rectangle((0, 1, 15, 19), fill="#b4d3d7")
+        pen.rectangle((0, 11, 15, 18), fill="#966352")
+        pen.line((0, 20, 15, 20), "#ffd382")
+        pastry = obj(bake)
+        case.alpha_composite(pastry, ((16 - pastry.width) // 2, 15 - pastry.height))
+        pen.line((1, 9, 7, 3), "#e7f5ea")
+        pen.line((5, 8, 10, 3), "#e7f5ea")
+        if tx in (4, 15): pen.line((0, 0, 0, 20), "#643949")
+        if tx in (6, 18): pen.line((15, 0, 15, 20), "#643949")
+        stood(b, topped(k(316), (case, 0, 9)), tx, 6)
     ledge = topped(abreast(k(316), 5), (g(478), -20, 8), (obj("bread_b"), 0, 8), (g(478), 20, 8))
     # Cream lettering on a dark cherry enamel sign, in the native 16px tile grid.
     pen = ImageDraw.Draw(ledge)
@@ -890,7 +1010,9 @@ def bakery():
                 if bits & (4 >> col): pen.point((26 + 4 * i + col, y + 3 + row), "#ffefc6")
     stood(b, ledge, 8, 6, w=5)
     pickup = (8, 12)
-    for tx in pickup: b.decal(obj("mat_red"), tx - 0.25, 7)
+    for tx in pickup:
+        cx = tx * T + 8
+        ImageDraw.Draw(b.canvas).polygon([(cx-5,134), (cx,129), (cx+5,134), (cx,139)], fill="#ffe7a9")
     stood(b, single("living", 54), 15, 11, w=3, tag="restaurant-desk")
     for tx in (1, 18): stood(b, single("living", 18), tx, 12)
     for tx in (8, 11): stood(b, g(478), tx, 12)
@@ -987,6 +1109,19 @@ def gym():
     pixels = np.array(furniture)
     pixels[mask] = 0
     b.canvas.alpha_composite(img(f"{D}/Gym_layer_1.png")); b.canvas.alpha_composite(Image.fromarray(pixels))
+    plaque(b, "CARDIO", 5, 135, "#284a65", "#88ddd4")
+    plaque(b, "POWER", 15, 6, "#863945")
+    pen = ImageDraw.Draw(b.canvas)
+    for inset, color in ((0, "#f8deab"), (2, "#af4850")):
+        pen.rectangle((50+inset, 51+inset, 125-inset, 92-inset), outline=color)
+    for x in (61, 113):
+        pen.line((x, 60, x, 82), "#f4cb91", 2)
+    for y in (67, 75): pen.line((81, y, 94, y), "#f4cb91", 2)
+    # Warm-up lane from the door and a blue towel mat in the rest alcove.
+    for x in (180, 218):
+        pen.line((x, 161, x, 236), "#397679", 3)
+        for y in range(165, 235, 8): pen.line((x-1, y, x+1, y), "#ffdea0")
+    b.decal(obj("mat_blue"), 15.4, 12)
     b.walk[1:13, 1:18] = True
     b.walk[13:15, 11:14] = True
     shut = [(0, 0, 18, 1), (0, 0, 0, 13), (18, 0, 18, 13), (10, 0, 10, 4), (11, 0, 12, 3),              # the back wall, sides, the notch
@@ -1012,39 +1147,40 @@ def gym():
     return b, exits, spawn, lights, zones
 
 def postoffice():
-    """The City post office: a counter across the room with the postman behind it, post boxes and parcels along the back
-    wall, a bench and a rug on the customers' side. The counter is the Town Board's: orders and deliveries are taken there."""
+    """The postman takes Town Board orders at a central hatch between mailboxes and a writing desk."""
     PO = f"{ME}/22_Post_Office_Singles_16x16"
     def po(n): return img(f"{PO}/22_Post_Office_16x16_{n}.png")
     b = Building("postoffice", 20, 12)
     b.room((0, 0, 19, 11), floor_tile(128, 512), wall_kit(128, 224))
     b.door([(9, 11), (10, 11)])
     b.build()
-    at = lambda *a, **kw: centred(b, *a, **kw)
-    wall = dict(block=False, wall=True)
-    # ---- the back wall: a window either side of the clock, the notice board, the post boxes and the parcel shelves
-    at(obj("win_a"), 4 * T, 1, **wall); at(obj("win_a"), 15 * T, 1, **wall); at(obj("clock"), 10 * T, 1, **wall)
-    at(obj("corkboard"), 7 * T, 1, **wall); at(obj("map"), 13 * T, 1, **wall)
-    for i, n in enumerate(("Blue_Mailbox_1_Front", "Red_Mailbox_1_Front", "Black_Mailbox_1_Front", "Blue_Mailbox_2_Front")):
-        at(po(n), (1.5 + i) * T + 8, 3)
-    at(obj("lockers_a"), 17 * T, 3); at(obj("lockers_b"), 18 * T + 4, 3)
-    # ---- behind the counter: the parcels waiting, a desk lamp, the postman's floor
-    at(po("Multiple_Packages_1"), 7 * T, 4); at(po("Single_Package_2"), 8.5 * T, 4); at(po("Big_Single_Package_1"), 13 * T, 4)
-    at(po("Single_Package_4"), 12 * T, 4)
-    # ---- the counter, tiles 3 to 16, with the lamp at one end and the phone at the other; the piece in front of the postman is the one to tap
-    long_, short = obj("counter_long_b"), obj("counter_long_a")
-    x = 3 * T
-    for piece in (long_, long_, short, long_, long_):
-        rec = b.put(piece, x / T, 6, tag="postoffice-counter"); x += rec["im"].width
-    b.put(obj("desk_lamp"), 3.2, 6, block=False); b.put(obj("phone"), 15.4, 6, block=False)
-    # the counter's ends are shut by tall cabinets so nobody walks round to the postman
-    for tx in (1, 2, 17, 18):
-        b.put(obj("cabinet_small"), tx, 6)
-    # ---- customers' side
-    runner = obj("rug_redtall"); b.decal(runner, (10 * T - runner.getbbox()[2] / 2) / T, 10)
-    at(obj("bench_a"), 3.5 * T, 9); at(obj("bench_a"), 16.5 * T, 9, flip=True)
-    at(obj("plant_c"), 1.5 * T, 9); at(obj("plant_c"), 18.5 * T - 8, 9)
-    mat = obj("mat_red"); b.decal(mat, (10 * T - mat.getbbox()[2] / 2) / T, 11)
+    # Parcel lockers on the west, a sorting room behind the hatch, writing nook to the east.
+    laid(b, floor_tile(0, 160), 6, 2, 13, 6)
+    laid(b, floor_tile(192, 448), 1, 2, 4, 10)
+    laid(b, floor_tile(64, 32), 15, 2, 18, 10)
+    for x in (5, 14):
+        stood(b, drawn_out(single("kitchen", 304), 5 * T), x, 6, block=False)
+        b.walk[2:7, x] = False
+    for x in (1, 3): stood(b, obj("lockers_c"), x, 3, w=2)
+    for x, color in enumerate(("Red", "Blue", "Black", "Blue"), 1):
+        stood(b, po(color + "_Mailbox_1_Front"), x, 6)
+    plaque(b, "MAIL", 3, 6, "#374e75")
+    for x, name in ((6, "corkboard"), (9, "win_panes"), (12, "map"), (16, "swag_blue")):
+        hung(b, obj(name), x)
+    plaque(b, "POST", 10, 5, "#98374a")
+    for x, name in ((6, "Multiple_Packages_1"), (7.5, "Single_Package_2"), (11.5, "Big_Single_Package_1"), (12.5, "Multiple_Packages_2")):
+        b.put(po(name), x, 3)
+    for x in (5, 14): b.decal(obj("tablelamp_b"), x + 0.2, 5.5)
+    for x, item in ((6, po("Single_Package_4")), (8, po("Letter_1")), (10, po("Letter_2")), (12, obj("phone"))):
+        stood(b, topped(obj("counter_long_a"), (item, 0, 7)), x, 6, w=2, tag="postoffice-counter")
+    stood(b, topped(obj("counter_long_b"), (obj("bookpile_a"), -7, 6), (obj("tablelamp_a"), 12, 6)), 15, 4, w=3)
+    stood(b, obj("chair_a"), 16, 5)
+    stood(b, obj("plant_palm"), 18, 4)
+    carpet(b, (8, 7, 12, 11), "#485c8e", "#363957", "#e5bb6c")
+    stood(b, obj("bench_b"), 2, 9, w=2)
+    stood(b, obj("sofa_grey"), 15, 9, w=3)
+    stood(b, obj("plant_c"), 18, 9)
+    b.decal(obj("mat_blue"), 9.25, 11)
     # the postman stands behind the middle of the counter: a sprite and a label, nothing written for him
     npcs = [{"name": "postman", "x": 10 * T, "y": 4 * T + 10}]
     city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
@@ -1061,28 +1197,32 @@ def elevator():
     b.room((0, 0, 19, 12), floor_tile(64, 192), wall_kit(0, 448))
     b.door([(9, 12), (10, 12)])
     b.build()
-    at = lambda *a, **kw: centred(b, *a, **kw)
-    wall = dict(block=False, wall=True); on = dict(block=False, lift=11, z=3)
-    # ---- the back wall: windows, the price board, the clock, and the miller's tools on their hooks
-    at(obj("win_small"), 4 * T, 1, **wall); at(obj("win_small"), 15 * T, 1, **wall)
-    at(obj("chalkboard"), 7 * T + 8, 1, **wall); at(obj("clock"), 10 * T, 1, **wall); at(obj("hook_row"), 13 * T, 1, **wall)
-    # ---- the bins and sacks stacked along the back, each kind of grain in its own place
-    for i, n in enumerate(("Grain_2", "Grain_3", "Grain_4", "Grain_2")):
-        b.put(farm(n), 1.2 + i * 1.1, 3, block=False)
-    g = lambda n: single("grocery", n)
-    for i in range(5): b.put(g(129 + i), 6 + i * 1.7, 3)                                   # the bulk bins: flour, corn, feed, meal
-    b.put(farm("Bucket_Load"), 17.5, 3)
-    # ---- the counter, tiles 4 to 15, with the scale and the till on it; the piece in front of the scale is the one to tap
-    x = 4 * T
-    for piece in (obj("counter_long_b"), obj("counter_long_a"), obj("counter_long_b"), obj("counter_long_a")):
-        rec = b.put(piece, x / T, 6, tag="elevator-counter"); x += rec["im"].width
-    b.put(farm("Scale_Market_Stand"), 8.6, 6, **on); b.put(farm("Register_Market_Stand"), 11.4, 6, **on); b.put(obj("desk_lamp"), 5, 6, **on)
-    for tx in (2, 3, 16, 17): b.put(farm("Crate_Brown_Empty"), tx, 6)                          # crates shut the ends
-    # ---- the farmers' side: loads waiting to be weighed, a bench, a mat at the door
-    b.put(farm("Box_Load"), 2, 10); b.put(farm("Box_Load"), 3.6, 10); b.put(farm("Box_Load"), 16, 10); b.put(farm("Bucket_Load"), 17.6, 10)
-    b.put(farm("Sign_2_Market_Stand"), 6, 9, block=False)
-    at(obj("bench_a"), 5 * T, 9); at(obj("plant_c"), 1.6 * T, 8)
-    mat = obj("mat_green"); b.decal(mat, (10 * T - mat.getbbox()[2] / 2) / T, 11)
+    # Loading rails and weighbridge lead up to the sample bench. Keep the mill
+    # cat, the lantern and the animated cup clear at their existing anchors.
+    laid(b, floor_tile(192, 352), 1, 2, 18, 6)
+    laid(b, floor_tile(192, 384), 7, 7, 12, 11)
+    pen = ImageDraw.Draw(b.canvas)
+    for x in (7 * T, 13 * T - 6):
+        pen.rectangle((x, 112, x + 5, 191), fill="#838392", outline="#443b49")
+        for y in range(114, 190, 8): pen.line((x + 1, y, x + 4, y + 3), "#f8bd56", 2)
+    for x in (1, 17): hung(b, obj("win_small"), x)
+    hung(b, obj("tool_a"), 7, 1)
+    for i, label in enumerate(("WHEAT", "CORN", "FEED")):
+        x = 4 + i * 4
+        plaque(b, label, x + 1.5, 6, "#66453c")
+        for j in range(3):
+            stood(b, single("grocery", 130 + 3 * i + j), x + j, 3)
+            stood(b, farm("Grain_" + str(2 + i)), x + j, 2)
+    for x in (1, 16):
+        for y in (3, 6): b.put(farm("Sack_Jute_Load_1"), x, y)
+    for x in (3, 14): b.put(farm("Raw_Bale_Small"), x, 6)
+    for x, goods in ((5, [(obj("bookpile_b"), 10, 6)]), (8, [(farm("Scale_Market_Stand"), -6, 7)]),
+                     (11, [(farm("Register_Market_Stand"), -11, 7)])):
+        stood(b, topped(obj("counter_long_b"), *goods), x, 6, w=3, tag="elevator-counter")
+    for x, y in ((1, 9), (2.6, 9), (1, 11), (3, 11), (4.6, 11)): b.put(farm("Box_Load"), x, y)
+    for x in (15, 17): b.put(farm("Bucket_Load"), x, 10)
+    b.put(farm("Sign_2_Market_Stand"), 14, 9)
+    b.decal(obj("mat_green"), 9.25, 11)
     city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
     door = next(e for e in city["exits"] if e["to"] == "elevator")
     exits = [{"to": "city", "x": 9 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 24}}]
@@ -1095,31 +1235,37 @@ def generalstore():
     eggs, milk cans and cheese on the floor, and a counter with the scale and till. The farm sells its eggs, milk and garden goods here;
     a cook buys what a kitchen needs. The counter is the shop's."""
     b = Building("generalstore", 20, 13)
-    b.room((0, 0, 19, 12), floor_tile(128, 512), wall_kit(128, 224))
+    b.room((0, 0, 19, 12), floor_tile(0, 160), wall_kit(0, 112))
     b.door([(9, 12), (10, 12)])
     b.build()
-    at = lambda *a, **kw: centred(b, *a, **kw)
-    wall = dict(block=False, wall=True); on = dict(block=False, lift=11, z=3)
-    at(obj("win_a"), 4 * T, 1, **wall); at(obj("win_a"), 15 * T, 1, **wall); at(obj("clock"), 10 * T, 1, **wall)
-    at(obj("rack_pans"), 7 * T + 4, 1, **wall); at(obj("rack_utensils"), 13 * T - 4, 1, **wall)
-    # ---- the shelves along the back: jars, spices, plates, bread, and the cold case at the end
+    laid(b, floor_tile(64, 32), 11, 2, 18, 6)
+    laid(b, floor_tile(128, 32), 1, 2, 6, 10)
+    inlay(b, (1, 2, 7, 11), "#834450", "#fbde9a")
     g = lambda n: single("grocery", n)
-    for x in (1, 3): b.put(g(57 if x == 1 else 63), x, 3)                                  # the cold cases
-    for i, x in enumerate(range(5, 12, 2)): b.put(g(98 + i % 4), x, 3)                     # shelves of jars and tins
-    for i, x in enumerate((13, 15, 17)): b.put(g(421 + i % 4), x, 3)                       # pantry bins
-    # ---- the counter with the scale and till; the middle piece is the one to tap
-    x = 5 * T
-    for piece in (obj("counter_long_b"), obj("counter_long_a"), obj("counter_long_b")):
-        rec = b.put(piece, x / T, 6, tag="generalstore-counter"); x += rec["im"].width
-    b.put(farm("Scale_Market_Stand"), 8.8, 6, **on); b.put(farm("Register_Market_Stand"), 11.2, 6, **on); b.put(obj("desk_lamp"), 6, 6, **on)
-    for tx in (3, 4, 15, 16): b.put(farm("Crate_Brown_Empty"), tx, 6)
-    # ---- the shop floor: eggs, milk and garden goods on stands, a cart, a sign by the door
-    b.put(farm("Market_Stand_Yellow_Small"), 3, 9); b.put(farm("Market_Stand_Green_Small"), 6, 9); b.put(farm("Market_Stand_Pink_Small"), 14, 9)
-    b.put(farm("Milk_Can_1"), 12, 9); b.put(farm("Milk_Can_2"), 12.8, 9); b.put(farm("Egg_Box"), 11, 9, block=False)
-    b.put(farm("Basket_Empty"), 17, 9); b.put(farm("Sign_1_Market_Stand"), 8, 9, block=False)
-    at(obj("plant_c"), 1.5 * T, 9); at(obj("plant_c"), 18.4 * T, 9)
-    rug = obj("rug_redtall"); b.decal(rug, (10 * T - rug.getbbox()[2] / 2) / T, 10)
-    mat = obj("mat_red"); b.decal(mat, (10 * T - mat.getbbox()[2] / 2) / T, 11)
+    for x in (1, 3): stood(b, g(57 if x == 1 else 63), x, 3, w=2)
+    for x in range(5, 11): stood(b, g(98 + (x % 6)).crop((0, 15, 16, 48)), x, 3)
+    hung(b, obj("rack_pans"), 11)
+    hung(b, obj("rack_utensils"), 14)
+    hung(b, obj("swag_brown"), 16)
+    for x in (11, 13, 15, 17): stood(b, g(357 + (x // 2) % 2), x, 3, w=2)
+    plaque(b, "PROVISIONS", 4, 4, "#30594b")
+    # L-shaped till and two independent tasting stands.
+    for y in (4, 5): stood(b, single("kitchen", 316), 11, y, tag="generalstore-counter")
+    for x, item in ((11, farm("Scale_Market_Stand")), (14, farm("Register_Market_Stand"))):
+        stood(b, topped(obj("counter_long_b"), (item, -5, 7)), x, 6, w=3, tag="generalstore-counter")
+    stood(b, g(452), 17, 6, w=2)
+    for y, color, goods in ((7, "Yellow", ("fruit_a", "fruit_b", "fruit_c")), (11, "Green", ("bread_a", "bread_b", "bread_c"))):
+        stall = farm("Market_Stand_" + color + "_Small")
+        if color == "Green":
+            # Only the yellow file includes the counter beneath the canopy.
+            stall = topped(farm("Market_Stand_Yellow_Small"), (stall, 0, 32))
+        stood(b, topped(stall, *((obj(n), dx, 47) for n, dx in zip(goods, (-14, 0, 14)))), 2, y, w=3)
+        stood(b, g(433 if y == 7 else 431), 5, y)
+    for x, name in ((14, "Egg_Stack_Box"), (15, "Milk_Can_1"), (16, "Milk_Can_2")):
+        stood(b, farm(name), x, 10)
+    stood(b, g(462), 17, 10, w=2)
+    b.decal(nine_slice(obj("rug_greenborder"), 62, 42), 13.5, 10)
+    b.decal(obj("mat_green"), 9.25, 11)
     city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
     door = next(e for e in city["exits"] if e["to"] == "generalstore")
     exits = [{"to": "city", "x": 9 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 28}}]
@@ -1136,23 +1282,33 @@ def salebarn():
     b.build()
     for (tx, ty) in [(x, y) for x in range(1, 13) for y in range(2, 8)]:
         b.canvas.alpha_composite(floor_tile(0, 224).crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
-    wall = dict(block=False, wall=True); on = dict(block=False, lift=11, z=3)
+    wall = dict(block=False, wall=True)
+    laid(b, floor_tile(0, 160), 16, 2, 24, 6)
+    laid(b, floor_tile(192, 416), 16, 8, 24, 11)
+    inlay(b, (16, 8, 25, 12), "#573541", "#eec27a")
     for x in (4, 8): fence_v(b, x, 2, 6)
     fence(b, 1, 12, 7, gaps={2, 3, 6, 7, 10, 11}); fence_v(b, 12, 2, 6)
     for x0, sign in ((1, "Pig_Sign"), (5, "Cow_Sign"), (9, "Pig_Sign")):
         b.put(farm("Hay_Manger_Small_Full_1"), x0, 2); b.put(farm("Drinking_Trough_Small_Full"), x0 + 2, 2)
-        b.put(farm("Hay_Fresh_Bits_1"), x0 + 1, 5, block=False); b.put(farm(sign), x0 + 1, 1, **wall)
+        b.decal(farm("Hay_Fresh_Pile_Small"), x0 + 0.3, 5)
+        b.decal(farm("Hay_Dry_Bits_1"), x0 + 1.5, 6)
+        b.put(farm(sign), x0 + 1, 1, **wall)
+        # The animated animals from anims.py stand in these pens.
+        b.walk[4:6, x0:x0+3] = False
     b.put(farm("Raw_Bale_Big"), 1, 10); b.put(farm("Raw_Bale_Big"), 1, 11); b.put(farm("Raw_Bale_Small"), 3, 11)
-    b.put(farm("Sack_Jute_Load_1"), 7, 11); b.put(farm("Sack_Jute_Load_2"), 8, 11); b.put(farm("Hay_Dry_Pile_Rake_Red"), 4, 10)
+    b.put(farm("Sack_Jute_Load_1"), 7, 11); b.put(farm("Sack_Jute_Load_2"), 9, 11); b.put(farm("Hay_Dry_Pile_Rake_Red"), 4, 10)
     b.put(farm("Bucket_1_Single"), 10, 9, block=False)
     for i, n in enumerate(("tool_a", "tool_b", "tool_c", "tool_d")): b.put(obj(n), 13 + i * 0.7, 1, **wall)
-    run(b, [obj("counter_long_a"), obj("counter_long_b")], 17, 6, tag="salebarn-counter")
-    b.put(farm("Scale_Market_Stand"), 17.6, 6, **on); b.put(farm("Register_Market_Stand"), 20.4, 6, **on); b.put(obj("board"), 21.8, 6, **on)
-    b.put(obj("chalkboard"), 19, 1, **wall)
-    for x in (16.4, 23.2): b.put(farm("Crate_Brown_Empty"), x, 6)
-    b.put(farm("Sign_2_Market_Stand"), 15.4, 8, block=False)
-    for x in (17, 21): b.put(farm("Box_Load"), x, 10)
-    b.put(obj("plant_e"), 24, 10)
+    for x in (16, 22): hung(b, obj("win_small"), x)
+    for x in (16, 23): stood(b, farm("Raw_Bale_Big"), x, 3, w=2)
+    stood(b, topped(obj("table_long_b"), (obj("bookpile_a"), -7, 7), (obj("tablelamp_b"), 13, 7)), 19, 3, w=3)
+    plaque(b, "AUCTION", 20, 7, "#763d35")
+    stood(b, topped(obj("counter_long_b"), (farm("Scale_Market_Stand"), -8, 7)), 17, 6, w=3, tag="salebarn-counter")
+    stood(b, topped(obj("counter_long_b"), (farm("Register_Market_Stand"), -8, 6), (obj("board"), 10, 6)), 20, 6, w=3, tag="salebarn-counter")
+    for x in (17, 22):
+        for y in (9, 11): stood(b, obj("bench_b"), x, y, w=2)
+    b.put(farm("Sign_2_Market_Stand"), 15, 8)
+    b.decal(obj("mat_green"), 12.25, 11)
     city = json.load(open(os.path.join(REPO, "public/stackacres-td/areas/city/area.json")))
     door = next(e for e in city["exits"] if e["to"] == "salebarn")
     exits = [{"to": "city", "x": 12 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 30}}]

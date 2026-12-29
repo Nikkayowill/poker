@@ -237,6 +237,13 @@ def generalstore(a):
 
 
 def salebarn(a):
+    # Idle bands from Modern Farm, one animal in each sale pen.
+    for x, breed, size, direction, speed in ((2.5, "Pigs/Pig_Pink", 32, 0, 235),
+                                             (6.5, "Cows/Cow_Caramel", 48, 3, 280),
+                                             (10.5, "Pigs/Pig_Spotted_Pink", 32, 2, 210)):
+        first = 6 * direction
+        frames = strip(f"{BASE}/mfarm/16x16/Animals_16x16/{breed}_16x16.png", size, size, 1, (first, first + 6))
+        a.at([frame for frame in frames if frame.getbbox()], int(x * T), 5 * T + 5, speed)
     a.at(cat(), 15 * T + 8, 6 * T - 2, 260)                               # the barn cat in the aisle
     a.at(lantern(), 19 * T + 4, 7 * T - 1, 160, lift=11, z=3, hours=NIGHT)  # a lantern on the dealer's counter after dark
 
@@ -381,7 +388,7 @@ def gym(a):
 
 
 def postoffice(a):
-    pass
+    a.at(strip(f"{MI}cuckoo_clock.png", 16), 15 * T + 5, 2 * T, 285)
 
 
 def critters():

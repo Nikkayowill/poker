@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { DEFAULT_GROCERY_LAYOUT, itemVariants, layoutProblem, OWNER_SQUARES } from "@/lib/stackacres/grocery-layout";
-import { restaurantBlocked, restaurantLayoutProblem, STARTING_BAKERY_LAYOUT, STARTING_RESTAURANT_LAYOUT } from "@/lib/stackacres/restaurant-layout";
+import { composeGroceryRoom, DEFAULT_GROCERY_LAYOUT, GROCERY_ITEMS, GROCERY_SHELL, itemVariants, layoutProblem, OWNER_SQUARES } from "@/lib/stackacres/grocery-layout";
+import { restaurantPieces, restaurantBlocked, restaurantLayoutProblem, STARTING_BAKERY_LAYOUT, STARTING_RESTAURANT_LAYOUT } from "@/lib/stackacres/restaurant-layout";
 import { tileKey, tilePath } from "./movement";
 
 type Cell = [number, number];
@@ -91,6 +91,33 @@ describe("Town Square interiors", () => {
       const layout = venue === "bakery" ? STARTING_BAKERY_LAYOUT : STARTING_RESTAURANT_LAYOUT;
       const [tx, ty] = outlines[venue].inside[0];
       expect(restaurantLayoutProblem([...layout, { id: "wing", kind: "ivy", tx, ty }], [], venue)).toBe("edge");
+    }
+  });
+
+  it("numbers the six till housings in queue order even after the player rearranges them", () => {
+    const frames = itemVariants("lane").map(([piece]) => piece.frame);
+    expect(new Set(frames).size).toBe(GROCERY_ITEMS.lane.max);
+    const atlas = JSON.parse(readFileSync("public/stackacres-td/areas/grocery/props.json", "utf8"));
+    const lanes = [16, 10, 13, 1, 7, 4].map(tx => ({ id: String(tx), kind: "lane" as const, tx, ty: 12 }));
+    const room = composeGroceryRoom(GROCERY_SHELL, lanes);
+    for (const [n, frame] of frames.entries()) {
+      const sign = room.props.find(p => p.frame === frame)!;
+      const queue = room.zones.find(z => z.tag === `till:${n}:pay`)!;
+      expect(atlas.frames[frame].frame).toMatchObject({ w: sign.w, h: sign.h });
+      expect(sign.x - sign.ax).toBe(queue.x + room.tile);
+      expect(sign.y).toBe(queue.y + room.tile - 1);
+    }
+  });
+
+  it("keeps the dressed tables and both host stands within their movable widths", () => {
+    for (const kind of ["table-wood", "table-check", "table-rose", "table-wine", "table-linen", "host-stand"] as const) {
+      for (const venue of ["restaurant", "bakery"] as const) {
+        const [piece] = restaurantPieces(kind, "r", venue);
+        const left = piece.x - piece.ax;
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(left + piece.w).toBeLessThanOrEqual(kind === "host-stand" ? 16 : 32);
+        expect(piece.y).toBe(15);
+      }
     }
   });
 

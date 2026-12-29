@@ -60,7 +60,12 @@ interface Wanderer {
   target: Tile | null;
   restUntil: number;
   seed: number;
+  /** Set while no tile near the view will have it: when to look for one again. */
+  recallAfter?: number;
 }
+
+/** How long a critter with nowhere near the view waits before looking again. It is off screen the whole time. */
+const RECALL_RETRY_MS = 250;
 
 interface Wildlife {
   image: Phaser.GameObjects.Image;
@@ -141,20 +146,37 @@ export class AmbientLife {
     return { image, x, y, target: null, restUntil: 0, seed };
   }
 
+  /** The centre of a random tile in view (or, `offscreen`, in the 40px ring just outside it); any tile when none is.
+   *  Counts first and then picks, with no lists made: a critter with nowhere near the view asks every frame. */
   private tileNear(tiles: Tile[], view: Phaser.Geom.Rectangle, offscreen: boolean): [number, number] {
-    const centre = (t: Tile): [number, number] => [t[0] * TILE + 8, t[1] * TILE + 8];
     const inside = (x: number, y: number, pad: number) =>
       x >= view.x - pad && x <= view.right + pad && y >= view.y - pad && y <= view.bottom + pad;
-    const pool = tiles.map(centre).filter(([x, y]) => (offscreen ? inside(x, y, 40) && !inside(x, y, 0) : inside(x, y, 0)));
-    const from = pool.length > 0 ? pool : tiles.map(centre);
-    return from[Math.floor(Math.random() * from.length)];
+    const fits = (t: Tile) => {
+      const x = t[0] * TILE + 8;
+      const y = t[1] * TILE + 8;
+      return offscreen ? inside(x, y, 40) && !inside(x, y, 0) : inside(x, y, 0);
+    };
+    let fitting = 0;
+    for (const tile of tiles) if (fits(tile)) fitting += 1;
+    let pick = Math.floor(Math.random() * (fitting > 0 ? fitting : tiles.length));
+    for (const tile of tiles) {
+      if (fitting > 0 && !fits(tile)) continue;
+      if (pick === 0) return [tile[0] * TILE + 8, tile[1] * TILE + 8];
+      pick -= 1;
+    }
+    const last = tiles[tiles.length - 1];
+    return [last[0] * TILE + 8, last[1] * TILE + 8];
   }
 
   private recall(w: Wanderer, tiles: Tile[], view: Phaser.Geom.Rectangle): void {
-    const far = w.x < view.x - 96 || w.x > view.right + 96 || w.y < view.y - 96 || w.y > view.bottom + 96;
-    if (!far) return;
+    const far = () => w.x < view.x - 96 || w.x > view.right + 96 || w.y < view.y - 96 || w.y > view.bottom + 96;
+    if (!far()) return;
+    // Nowhere near the view to come back to: it is out of sight wherever it is, so look again in a moment and not
+    // on every frame. Measured at 4 butterflies x 30 frames a second, each scanning every meadow tile.
+    if (this.lastTime < (w.recallAfter ?? 0)) return;
     [w.x, w.y] = this.tileNear(tiles, view, true);
     w.target = null;
+    w.recallAfter = far() ? this.lastTime + RECALL_RETRY_MS : 0;
   }
 
   private stepToward(w: Wanderer, allowed: ReadonlySet<string>, reach: number, speed: number, delta: number): boolean {

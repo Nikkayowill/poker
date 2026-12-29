@@ -73,3 +73,18 @@ export function overgrownSoilTile(tx: number, ty: number, cleared: ReadonlySet<s
 }
 
 export const OVERGROWN_SQUARE = "Clear that first.";
+
+let byId: ReadonlyMap<string, LandObstaclePlacement> | null = null;
+
+/** The kitchen-garden weed or Crop Field obstacle with this id. The garden's weeds win a shared id, as in a search
+ *  of the garden first. Indexed once: the map asks for every land prop each time it redraws its gates. */
+export function landObstaclePlacementById(id: string): LandObstaclePlacement | undefined {
+  if (!byId) {
+    const index = new Map<string, LandObstaclePlacement>();
+    for (const placement of cropFieldObstaclePlacements()) index.set(placement.id, placement);
+    // Later sets win, so the garden goes last. Reversed to keep the first of two garden weeds with one id.
+    for (const placement of [...kitchenGardenWeedPlacements].reverse()) index.set(placement.id, placement);
+    byId = index;
+  }
+  return byId.get(id);
+}

@@ -122,6 +122,24 @@ In a cloud sandbox with no graphics card, browser tests that wait on game time a
 time out; run those at plain density. A few unit tests read the service's source text to pin rules such as "Gold
 is only credited as a refund"; they read every module in `lib/server/stackacres/`.
 
+## Making it faster
+
+Measure before and after; do not guess.
+
+- **The map and the screen.** `tests/e2e/stackacres-perf-probe.spec.ts` only runs when `PERF_OUT` names a file:
+  `STACKACRES_BROWSER=1 PERF_OUT=/tmp/perf.json pnpm exec playwright test stackacres-perf-probe --trace off`.
+  It writes what the farm downloads, a CPU profile standing still and walking, and how often each farm function
+  and component runs a second. Compare two runs; the numbers are from the dev build.
+- **The database.** `pg_stat_statements` on the live project says what is slow. On 2026-12-29 nothing was: the
+  whole-farm read (`stackacres_read_batch`) took about 5 ms inside the database and the rest 1 to 2 ms.
+- **What the first measurement found (2026-12-29).** The farm's own code is a small part of a frame; most of the
+  time is Phaser drawing. Walking re-renders the farm screen about five times a second, once for each new square
+  in front of the farmer; that is by design. The one real hotspot was butterflies with no meadow near the view
+  rescanning every meadow tile on every frame, now fixed in `ambient-life.ts`.
+- **The lever left for a busy day.** A farm view is one batch call plus about fifteen separate table reads for
+  tables newer than the batch. Folding them into `stackacres_read_batch` would cut requests, not time, so it was
+  left until traffic asks for it.
+
 ## Names that mean something else
 
 | Name | What it really is |

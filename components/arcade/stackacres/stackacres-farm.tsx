@@ -9,7 +9,6 @@ import {
   STACKACRES_OFFLINE_CACHE_PREFIX,
 } from "@/lib/stackacres/save-visit";
 import { FARM_CHANGED, farmChannelName, farmSignalIsAhead, parseFarmChanged } from "@/lib/stackacres/farm-channel";
-import { STARTER_SEED_CROP, starterSeedHint } from "@/lib/stackacres/starter-seeds";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import { fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
 import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
@@ -215,6 +214,7 @@ import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
+import { STARTER_SEED_CROP, starterSeedHint } from "@/lib/stackacres/starter-seeds";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
@@ -2568,7 +2568,10 @@ function StackAcresFarmScreen({
     const groups = new Map<string, string[]>();
     for (const crop of active) {
       const line = seedLockLine(crop, builtKinds);
-      if (line) groups.set(line, [...(groups.get(line) ?? []), STACKACRES_CATALOGUE[crop].label]);
+      if (!line) continue;
+      const label = STACKACRES_CATALOGUE[crop].label;
+      const note = crop === STARTER_SEED_CROP ? `${label} (Ray gave you the first seeds)` : label;
+      groups.set(line, [...(groups.get(line) ?? []), note]);
     }
     return {
       openSeeds: active.filter((crop) => isSeedUnlocked(crop, builtKinds)),
@@ -4689,9 +4692,6 @@ function StackAcresFarmScreen({
               );
             })}
           </div>
-          {!isSeedUnlocked(STARTER_SEED_CROP, builtKinds) && (
-            <p className="sa-lock-hint">Ray’s starter radishes were a gift. Build the Kitchen Counter to buy more radish seeds here.</p>
-          )}
           {lockedSeedGroups.map((group) => (
             <p key={group.line} className="sa-lock-hint">
               <Lock size={13} aria-hidden="true" />

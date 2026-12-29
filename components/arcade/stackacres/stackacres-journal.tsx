@@ -69,12 +69,12 @@ function CommunityCard({ community }: { community: CommunitySupply }) {
   return (
     <section className="sa-journal-card sa-journal-market" aria-label="Community supply">
       <h3>Community supply</h3>
-      {community.shelter + community.grocery === 0 && (
-        <p>Request an order at the Post Office counter or the Homestead sign. Deliver it on the Supply Board to count goods toward repairs.</p>
-      )}
       <p className="sa-journal-market-count">
         {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter} · {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}
       </p>
+      {community.shelter + community.grocery === 0 && (
+        <p>Request an order at the Post Office counter or the Homestead sign. Deliver it on the Supply Board to count goods toward repairs.</p>
+      )}
     </section>
   );
 }

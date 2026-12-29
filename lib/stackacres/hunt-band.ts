@@ -19,7 +19,12 @@
  * PRESENTATION, NOT RULES. The server chose what the woods hold and when the
  * hunt ends (`startStackAcresHunt`, `finishStackAcresHunt`), and it settles the
  * shot itself (./hunt-shot.ts). This sim only decides how near and how calm the
- * animal is when he draws, and the server clamps that to what a stalk can be.
+ * animal is when he draws. The server takes that score on the browser's word,
+ * within 0 to 100: it cannot replay a stalk, which is every frame of a walk on
+ * the map against dice thrown in the browser. A bound by time was worked out on
+ * 2026-12-29 and buys nothing: a band may stand 62 px from him at the start, so
+ * the best score is honestly reachable in under a second. What limits a
+ * dishonest hunter is what limits an honest one: the energy and the tag.
  *
  * Pure: no Phaser, no clock, the RNG handed in. It mutates the band it is given,
  * because it runs every frame on a phone.

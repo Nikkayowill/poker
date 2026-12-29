@@ -178,8 +178,11 @@ export async function startStackAcresHunt(
 }
 
 /**
- * The browser reports only its timings; the shot is replayed from the attempt's own seed, so a client cannot claim
- * a clean shot it did not make.
+ * The browser reports its timings and the shot is replayed from the attempt's own seed, so a client cannot claim a
+ * clean shot it did not make. Two things are still its word: `stalk`, which sets how near and calm the animal is
+ * (see lib/stackacres/hunt-band.ts for why it cannot be checked), and which of the band he raised on. And because
+ * the browser must hold the seed to draw the animal, a program can work out a perfect shot. None of that pays more
+ * than a perfect hunter earns: each hunt costs its energy and big game its tag.
  */
 export async function takeStackAcresShot(
   token: string,

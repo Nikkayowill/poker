@@ -35,8 +35,8 @@ const SHIFTS: Readonly<Record<ShiftId, { label: string; opens: number; closes: n
 };
 
 const BAKERY_SHIFTS: typeof SHIFTS = {
-  lunch: { label: "Breakfast", opens: 6, closes: 10, guests: 12 },
-  dinner: { label: "Tea", opens: 12, closes: 16, guests: 14 },
+  lunch: { label: "Breakfast", opens: 6, closes: 10, guests: 6 },
+  dinner: { label: "Tea", opens: 12, closes: 16, guests: 7 },
 };
 
 export const hoursFor = (venue?: Venue) => venue === "bakery" ? BAKERY_SHIFTS : SHIFTS;
@@ -44,6 +44,8 @@ export const hoursFor = (venue?: Venue) => venue === "bakery" ? BAKERY_SHIFTS : 
 const STARTING_SEATS = 4;
 
 export function guestsFor(shift: ShiftId, seats: number, venue?: Venue): number {
+  // Extra café chairs do not turn the bakery into continuous restaurant service.
+  if (venue === "bakery") return hoursFor(venue)[shift].guests;
   return hoursFor(venue)[shift].guests + Math.max(0, Math.min(seats, MAX_SEATS) - STARTING_SEATS);
 }
 
@@ -199,7 +201,7 @@ export function arrivalsOn(seed: number, day: number, seats: number, venue?: Ven
     const coming: Arrival[] = [];
     for (let i = 0; i < count; i++) {
       const jitter = random();
-      const into = i < base ? ((i + jitter * 0.8) / base) * span : (((i - base + 1) * GOLDEN) % 1) * span;
+      const into = venue === "bakery" ? ((i + jitter * 0.25) / count) * span : i < base ? ((i + jitter * 0.8) / base) * span : (((i - base + 1) * GOLDEN) % 1) * span;
       coming.push({
         id: `${day}-${shift}-${i}`,
         guest: guests[(first + i) % guests.length],

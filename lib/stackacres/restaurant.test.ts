@@ -117,7 +117,7 @@ describe("shifts", () => {
   it("brings one more guest to each shift for every seat past the first four, up to the seat limit", () => {
     expect([4, 8, 32, 40].map((seats) => [guestsFor("lunch", seats), guestsFor("dinner", seats)])).toEqual([[10, 18], [14, 22], [38, 46], [38, 46]]);
     expect(guestsFor("lunch", 2)).toBe(10);
-    expect(guestsFor("lunch", 8, "bakery")).toBe(16);
+    expect(guestsFor("lunch", 8, "bakery")).toBe(6);
     expect(arrivalsOn(7, D, 8)).toHaveLength(14 + 22);
   });
 
@@ -271,3 +271,16 @@ describe("the cooking games", () => {
   });
 });
 
+
+
+it("spaces bakery visits out without growing a queue when café chairs are added", () => {
+  for (const seed of [1, 7, 99]) {
+    const visits = arrivalsOn(seed, D, 4, "bakery");
+    expect(arrivalsOn(seed, D, 32, "bakery")).toEqual(visits);
+    expect(visits).toHaveLength(13);
+    for (const shift of ["lunch", "dinner"]) {
+      const times = visits.filter(v => v.shift === shift).map(v => v.at);
+      for (let i = 1; i < times.length; i++) expect(times[i] - times[i - 1]).toBeGreaterThan(14_000);
+    }
+  }
+});

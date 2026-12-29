@@ -338,3 +338,45 @@
   .progress { font-size: 14px; padding: 4px 8px; }
   .shop .receiptActions button { padding-inline: 3px; font-size: 16px; }
 }
+
+.recipeCard { width: min(100%, 340px); display: grid; gap: 5px; padding: 12px; border: 2px dashed #b4693f; border-radius: 12px; background: #fff9e4; }
+.recipeCard span { display: flex; justify-content: space-between; gap: 12px; font-size: 16px; }
+.recipeCard b { color: var(--green); }
+.pantry { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.bench:has(.recipeCard) { gap: 8px; justify-content: flex-start; overflow: auto; }
+.pantry button { display: grid; grid-template-columns: 28px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 6px; row-gap: 0; min-height: 56px; font-size: 15px; }
+.pantry button > :first-child { grid-column: 1; grid-row: 1/3; }
+.pantry b { grid-column: 2; color: var(--green); font-size: 12px; }
+
+@media (max-height: 520px) and (orientation: landscape) {
+  .bench:has(.recipeCard) { display: grid; grid-template-columns: minmax(110px, .8fr) minmax(0, 1.4fr); grid-template-rows: auto minmax(0, 1fr) auto auto; gap: 6px; }
+  .bench:has(.recipeCard) > p, .bench:has(.recipeCard) > .actions { grid-column: 1/-1; }
+  .bench:has(.recipeCard) > p { font-size: 13px; max-height: 32px; overflow: auto; }
+  .recipeCard { padding: 6px; gap: 3px; align-self: stretch; align-content: center; font-size: 14px; }
+  .recipeCard span { font-size: 13px; }
+  .pantry { gap: 5px; align-self: center; }
+  .pantry button { display: grid; grid-template-columns: 22px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 3px; row-gap: 0; padding: 3px; font-size: 12px; line-height: 1.05; min-height: 44px; }
+  .pantry button > :first-child { grid-column: 1; grid-row: 1/3; width: 22px !important; height: 22px !important; --sa-ico-size: 22px !important; }
+  .pantry b { grid-column: 2; }
+}
+
+.doughStation { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 9px; }
+.doughHeading { width: 100%; display: flex; align-items: center; justify-content: space-between; color: var(--green); }
+.doughHeading span { border-radius: 20px; background: #e0ead0; padding: 4px 10px; font-variant-numeric: tabular-nums; }
+.doughBoard { flex: 1; min-height: 90px; width: 100%; touch-action: none; cursor: crosshair; }
+.doughActions { display: flex; width: 100%; gap: 8px; }
+.doughActions button { flex: 1; font-size: 15px; }
+@media (max-height: 435px) and (orientation: landscape) {
+  .doughStation { gap: 5px; }
+  .doughStation p { font-size: 13px; }
+  .doughHeading { font-size: 15px; }
+  .doughActions button { font-size: 13px; }
+}
+
+.shop .personalButton { font-size: 12px; max-width: 36%; }
+
+.page button .signature { width: 96px; height: 58px; max-width: 100%; flex: none; }
+
+.finishingArt { position: relative; }
+.glazePicker { position: absolute; top: 0; left: 0; z-index: 1; display: flex; align-items: center; gap: 5px; font-size: 12px; padding: 4px; background: #fff5d7; border-radius: 8px; }
+.glazePicker select { min-height: 32px; max-width: 95px; font: inherit; color: var(--ink); background: #fff9e8; border: 1px solid #a36b39; border-radius: 5px; }

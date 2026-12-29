@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { STORE_SHOPPERS } from "@/lib/stackacres-td/store-cast";
-import { bakeryOrder, bakeryResult, caseSize, pourTime, recordBakeryVisit } from "./bakery";
+import { POUR_MS, BAKERY_PANTRY, bakeryAssembly, matchesBakeryRecipe, bakeryOrder, bakeryResult, caseSize, pourTime, recordBakeryVisit } from "./bakery";
 import { bakeryReaction, mixPrompt } from "./bakery-dialogue";
 import { STACKACRES_HOUR_MS } from "./clock";
 import { newRestaurant, restaurantTillPay, settleRestaurant } from "./restaurant";
@@ -137,5 +137,21 @@ describe("bakery regulars", () => {
     expect(ask({ finish: (finish + 1) % 3 }, { prep: 1, cook: 1, plate: .65 })).toContain("topping next time");
     expect(ask({}, { prep: 1, cook: 1, plate: .6 })).toContain("toppings");
     expect(bakeryReaction(order, { scores: {} })).toContain("Thanks");
+  });
+});
+
+
+describe("the bakery recipe bench", () => {
+  it.each(BAKED_DISHES)("requires exact ingredients and quantities for %s, in any order", dish => {
+    const scoops = bakeryAssembly(dish);
+    expect(scoops.every(i => i >= 0 && i < BAKERY_PANTRY.length)).toBe(true);
+    expect(matchesBakeryRecipe(dish, [...scoops].reverse())).toBe(true);
+    expect(matchesBakeryRecipe(dish, scoops.slice(1))).toBe(false);
+    expect(matchesBakeryRecipe(dish, [...scoops, 0])).toBe(false);
+    const order = bakeryOrder(12, { id: "bench", guest: "rhea", dish });
+    const pour = [order.mix, pourTime(order)];
+    expect(bakeryResult(order, "prep", [...pour, ...scoops], POUR_MS)?.score).toBe(1);
+    expect(bakeryResult(order, "prep", [...pour, ...scoops, 0], POUR_MS)).toBeNull();
+    expect(bakeryResult(order, "prep", [...pour, 99], POUR_MS)).toBeNull();
   });
 });

@@ -1,9 +1,9 @@
 import { BookOpen, Check, LockKeyhole } from "lucide-react";
-import { caseSize, flavoursFor, upgrades, type Recipe } from "@/lib/stackacres/bakery";
+import { bakeryOrder, bakeryStars, caseSize, flavoursFor, upgrades, type Recipe } from "@/lib/stackacres/bakery";
 import { machineItemPlural } from "@/lib/stackacres/machine-items";
 import { BAKED_DISHES, dishInputs, dishLabel, dishPrice, onMenu, takeIngredients } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantState } from "@/lib/stackacres/restaurant";
-import { IngredientIcon } from "./bakery-art";
+import { IngredientIcon, Pastry } from "./bakery-art";
 import styles from "./bakery-game.module.css";
 
 export function BakeryBook({ state, stock, busy, open = false }: {
@@ -42,12 +42,18 @@ export function BakeryBook({ state, stock, busy, open = false }: {
         <strong>{dishLabel(dish)}</strong>
         {flavoursFor(dish).mixes.map((flavour, mix) => {
           const matches = (recipe: Recipe) => recipe.dish === dish && recipe.mix === mix;
-          const learned = recipes.some(matches);
+          const recipe = recipes.find(matches);
+          const learned = !!recipe;
           const count = display.filter(matches).length;
           return <button key={mix} data-earned={learned}
             disabled={!stock || busy || !learned || !listed || !after || full}
             onClick={() => stock?.({ dish, mix })}>
-            <IngredientIcon flavour={flavour}/>{flavour}{count > 0 && ` ×${count}`}
+            {recipe?.signature ? <svg className={styles.signature} viewBox="0 0 300 180" aria-label={`Your best ${flavour} ${dishLabel(dish)}`}>
+              <Pastry order={bakeryOrder(state.seed, { dish, guest: "maya", id: `book-${mix}` })} bake={recipe.signature}/>
+            </svg> : <IngredientIcon flavour={flavour}/>}{flavour}{count > 0 && ` ×${count}`}
+            {recipe?.bakes ? <small aria-label={`${bakeryStars(recipe.best)} mastery stars, ${recipe.bakes} bakes`}>
+              {"★".repeat(bakeryStars(recipe.best))}{"☆".repeat(3 - bakeryStars(recipe.best))} · Best {Math.round((recipe.best ?? 0) * 100)}% · {recipe.bakes} baked
+            </small> : null}
             <small>{!learned ? "Undiscovered" : !stock ? "Learned" : !listed ? "Off menu" :
               full ? "Case full" : !after ? "Refill fridge" : "Stock one"}</small>
           </button>;

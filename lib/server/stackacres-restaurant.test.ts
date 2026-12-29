@@ -476,7 +476,7 @@ describe("working before purchase", () => {
     }
     if (venue === "bakery") {
       expect(bought.state?.shift.regulars).toEqual([{ guest: order.guest, dish: "bread", mix, visits: 1 }]);
-      expect(bought.state?.shift.recipes).toEqual([{ dish: "bread", mix }]);
+      expect(bought.state?.shift.recipes).toMatchObject([{ dish: "bread", mix, bakes: 1 }]);
       await expect(stockStackAcresDisplay(token, { dish: "bread", mix }, later(25000))).rejects.toThrow(/fridge/);
       await stockStackAcresRestaurant(token, { item: "flour", quantity: 5, from: "market" }, later(25000), venue);
       await expect(stockStackAcresDisplay(token, { dish: "bread", mix: (mix + 1) % 3 }, later(25000))).rejects.toThrow(/recipe/);

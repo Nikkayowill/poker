@@ -5,7 +5,7 @@ import { YOU, carriedPlate, stationsFor, type RestaurantHire, type Shift, type T
 import { platePicture } from "@/lib/stackacres/restaurant-menu";
 import type { CookStep } from "@/lib/stackacres/restaurant-cooking";
 import type { Dir } from "./npc-routine";
-import { Crowd, makeWay, sameTile, standingAt, stepWalk, walkAmong, type Act, type Router, type Tile, type Walker, type WalkerView } from "./work-board";
+import { Crowd, makeWay, sameTile, standingAt, walkAmong, type Act, type Router, type Tile, type Walker, type WalkerView } from "./work-board";
 
 const MS_PER_TILE = 130;
 const SEATED_RAISE = 10;
@@ -53,6 +53,7 @@ export class RestaurantFloor {
   private pieces: FloorPiece[] = [];
   deliverySeat: Seat | undefined;
   private started = false;
+  /** The restaurant seats its guests; the bakery serves over the counter, and each has its own way of walking. */
   private readonly dining: boolean;
   private readonly reachable = new Map<string, boolean>();
 
@@ -74,7 +75,7 @@ export class RestaurantFloor {
     const host = plan.host;
     if (host && pickup.length) {
       const at = { tx: host.at.tx, ty: host.at.ty + 1 };
-      const reserved = new Set([...taken, cellKey(plan.door), ...pickup.map((seat) => cellKey(seat.at))]);
+      const reserved = new Set([...taken, cellKey(plan.door), cellKey(at), ...pickup.map((seat) => cellKey(seat.at))]);
       this.queue = this.near(at, 24, reserved).filter((tile) => tile.ty >= at.ty)
         .sort((a, b) => Math.abs(a.tx - at.tx) - Math.abs(b.tx - at.tx)).slice(0, 8);
     } else {
@@ -280,19 +281,29 @@ export class RestaurantFloor {
     actor.key = `seat:${seat.id}`;
     actor.seat = seat;
     const sit: Stop = { at: seat.at, face: seat.facing, act: seat.pickup ? "idle" : "sit", ms: 0, hop: !seat.pickup };
-    if (!this.started) {
+    if (!this.started && this.dining) {
       actor.walker = standingAt(seat.at, seat.facing);
       actor.stops = [sit];
       actor.routed = true;
       return;
     }
     const approach = seat.pickup ? null : this.approach(seat);
-    if (this.dining && !approach) sit.hop = false;
-    this.send(actor, approach ? [{ at: approach, face: seat.facing, act: "idle", ms: 0 }, sit] : [sit]);
+    if (this.dining) {
+      if (!approach) sit.hop = false;
+      this.send(actor, approach ? [{ at: approach, face: seat.facing, act: "idle", ms: 0 }, sit] : [sit]);
+      return;
+    }
+    if (!seat.pickup && !approach) return;
+    const { host } = this.plan;
+    // Customers order on the public side, then walk to pickup or approach the chair.
+    // A chair itself is solid: the final adjacent hop is the only furniture traversal.
+    const stops: Stop[] = host ? [{ at: { tx: host.at.tx, ty: host.at.ty + 1 }, face: "up", act: "idle", ms: 650 }] : [];
+    if (approach) stops.push({ at: approach, face: seat.facing, act: "idle", ms: 0 });
+    this.send(actor, [...stops, sit]);
   }
 
   step(ms: number): never[] {
-    const crowd = this.dining ? new Crowd([...this.staff, ...this.guests.values()].map(a => a.walker)) : null;
+    const crowd = new Crowd([...this.staff, ...this.guests.values()].map((actor) => actor.walker));
     for (const actor of this.staff) this.walk(actor, ms, crowd);
     for (const [id, actor] of this.guests) {
       this.walk(actor, ms, crowd);
@@ -301,31 +312,43 @@ export class RestaurantFloor {
     return [];
   }
 
-  private walk(actor: Actor, ms: number, crowd: Crowd | null): void {
+  /** Squares to the actor's next stop, or null while there is no way there. A failed route is not an arrival. */
+  private pathTo({ walker }: Actor, stop: Stop, crowd: Crowd): Tile[] | null {
+    if (sameTile(walker.tile, stop.at)) return [];
+    if (this.dining) return stop.hop ? [stop.at] : this.route(walker.tile, stop.at, crowd.taken(walker)) ?? this.route(walker.tile, stop.at);
+    if (!stop.hop) return this.route(walker.tile, stop.at);
+    return Math.abs(walker.tile.tx - stop.at.tx) + Math.abs(walker.tile.ty - stop.at.ty) === 1 ? [stop.at] : null;
+  }
+
+  private walk(actor: Actor, ms: number, crowd: Crowd): void {
     const { walker } = actor;
     const stop = actor.stops[0];
     if (!actor.routed) {
-      const path = sameTile(walker.tile, stop.at) ? [] : stop.hop ? [stop.at]
-        : this.route(walker.tile, stop.at, crowd?.taken(walker)) ?? (crowd && this.route(walker.tile, stop.at));
+      if (!this.dining) {
+        actor.stayed += ms;
+        if (actor.stayed < 500) return;
+        actor.stayed = 0;
+      }
+      const path = this.pathTo(actor, stop, crowd);
       if (!path) return;
       walker.path = path;
       actor.routed = true;
     }
-    if (crowd) {
-      // Idle workers and the waiting line yield to deliveries and departing diners.
-      if (stop.act === "idle" && !stop.hop && !actor.leaving && makeWay(walker, crowd, this.route)) {
-        actor.stayed = 0;
-      }
-      if (!walkAmong(walker, stop.at, ms, MS_PER_TILE, crowd, this.route)) return;
-      if (!sameTile(walker.tile, stop.at)) {
-        actor.stayed += ms;
-        if (actor.stayed >= 800 && !crowd.isTaken(stop.at, walker) && !crowd.waitingOn(stop.at, walker).length) {
-          actor.routed = false;
-          actor.stayed = 0;
-        }
+    // Idle workers and the waiting line yield to deliveries and departing diners.
+    if (this.dining && stop.act === "idle" && !stop.hop && !actor.leaving && makeWay(walker, crowd, this.route)) actor.stayed = 0;
+    if (!walkAmong(walker, stop.at, ms, MS_PER_TILE, crowd, this.route)) return;
+    if (!sameTile(walker.tile, stop.at)) {
+      if (!this.dining) {
+        actor.routed = false;
         return;
       }
-    } else if (!stepWalk(walker, ms, MS_PER_TILE)) return;
+      actor.stayed += ms;
+      if (actor.stayed >= 800 && !crowd.isTaken(stop.at, walker) && !crowd.waitingOn(stop.at, walker).length) {
+        actor.routed = false;
+        actor.stayed = 0;
+      }
+      return;
+    }
     walker.facing = stop.face;
     actor.stayed += ms;
     if (actor.stops.length > 1 && actor.stayed >= stop.ms) {
@@ -352,7 +375,7 @@ function tileOf(key: string): Tile {
 function viewOf(actor: Actor): WalkerView {
   const { walker, stops } = actor;
   const moving = walker.stepLeft > 0 || walker.path.length > 0;
-  const doing: Act = moving ? (stops[0].carrying ? "carry" : "walk") : actor.routed ? stops[0].act : "idle";
+  const doing: Act = moving ? (stops[0].carrying ? "carry" : "walk") : sameTile(walker.tile, stops[0].at) ? stops[0].act : "idle";
   return {
     id: actor.id,
     sprite: actor.sprite,

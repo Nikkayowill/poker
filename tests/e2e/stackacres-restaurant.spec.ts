@@ -177,6 +177,13 @@ test(`work the bakery before buying it and keep its till separate (${viewport.wi
   const instruction = await round.getByText("Build the recipe, one scoop at a time.").boundingBox();
   const pantry = await ingredients.boundingBox();
   const status = await round.getByRole("status").boundingBox();
+  const bench = await ingredients.evaluate(el => {
+    const { y, height } = el.parentElement!.getBoundingClientRect();
+    return { y, height };
+  });
+  const mixButton = await round.getByRole("button", { name: "Mix this batch" }).boundingBox();
+  expect(instruction!.y).toBeGreaterThanOrEqual(bench.y);
+  expect(mixButton!.y + mixButton!.height).toBeLessThanOrEqual(bench.y + bench.height);
   expect(pantry!.y).toBeGreaterThanOrEqual(instruction!.y + instruction!.height - 1);
   expect(status!.y).toBeGreaterThanOrEqual(pantry!.y + pantry!.height - 1);
   await page.screenshot({ path: test.info().outputPath("recipe-bench.png") });

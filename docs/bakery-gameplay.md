@@ -27,7 +27,7 @@ Shared integration files for the cooking agent: `restaurant-shift.ts`, `restaura
 
 ## Verification
 
-- 75 focused unit tests pass across bakery rules, floor movement, shift rules and server actions.
+- 75 focused unit tests pass across bakery rules, floor movement, shift rules and server actions; all 64 save/access/payment checks in `pnpm test:acres` pass after rebasing onto current main.
 - TypeScript and focused ESLint checks pass.
 - The full paid bakery browser flow passes at phone landscape size; final phone and desktop checks also assert that recipe controls fit on screen and save screenshots.
 - Production build remains unverified: Turbopack's instrumentation loader cannot bind a local port in this environment. The supported webpack fallback fails processing unchanged `app/icon.svg` with `unsupported file type`. Neither failure concerns a changed bakery source file; both need build-environment follow-up before release.

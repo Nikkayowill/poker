@@ -38,6 +38,7 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
 - Styling: `app/globals.css`; numbered imports are cascade order.
 - Ops/docs: `next.config.ts`, `vercel.json`, `docs/`. Sentry runs in the browser only (`instrumentation-client.ts`);
   server errors go to the Vercel logs through `console.error`
+- Password changes: `app/api/auth/password/route.ts` also gives the player a new session token, which signs out other devices
 - Work after a response: `lib/server/after-response.ts`, never an un-awaited promise, which Vercel can freeze
 
 ## Guardrails

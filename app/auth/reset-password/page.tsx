@@ -9,6 +9,22 @@ import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 
 type Status = "checking" | "ready" | "no-session" | "saved";
 
+/** Null once saved, otherwise what to tell the player. */
+async function savePassword(password: string): Promise<string | null> {
+  try {
+    const response = await fetch("/api/auth/password", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ password }),
+    });
+    if (response.ok) return null;
+    const data = await response.json().catch(() => null);
+    return data?.error ?? "Could not save that password. Please try again.";
+  } catch {
+    return "Could not save that password. Check your connection.";
+  }
+}
+
 export default function ResetPasswordPage() {
   const router = useRouter();
   const [status, setStatus] = useState<Status>("checking");
@@ -46,14 +62,12 @@ export default function ResetPasswordPage() {
       setError("Those two passwords don't match.");
       return;
     }
-    const client = authClient();
-    if (!client) return;
     selectSound();
     setSaving(true);
-    void client.auth.updateUser({ password }).then(({ error: updateError }) => {
+    void savePassword(password).then((problem) => {
       setSaving(false);
-      if (updateError) {
-        setError(updateError.message);
+      if (problem) {
+        setError(problem);
         return;
       }
       setStatus("saved");
@@ -77,7 +91,7 @@ export default function ResetPasswordPage() {
               <p>Choose a new password for your StackChips account.</p>
             )}
             {status === "saved" && (
-              <p>Password updated. Taking you back in…</p>
+              <p>Password updated, and your other devices are signed out. Taking you back in…</p>
             )}
           </header>
 

@@ -122,3 +122,17 @@ need the owner:
   purchases are now taken back on a refund or lost dispute, not just StackAcres.
 - [ ] **Read `admin_audit_log` now and then.** Every admin action and sign-in
   attempt lands there. The app can add rows but not change or delete them.
+
+## 2026-12-29 OWASP audit follow-ups
+
+Two-step sign-in and leaked-password checks in Supabase are left out: they are not available on the free plan in use.
+
+- [ ] **Set up custom SMTP in Supabase, then turn on "Confirm email".** The project uses Supabase's built-in mailer,
+  limited to 2 emails an hour. Until "Confirm email" is on, anyone can register someone else's address with a
+  password they choose. If the real owner later signs in with Google, Supabase can join both to one account, and the
+  stranger's password still opens it. Set up SMTP first, or new players will wait for an email that never comes.
+- [ ] **Take `http://localhost:3000/auth/callback` out of the production redirect list** (Authentication, URL
+  Configuration), unless local sign-in against production is needed.
+- [ ] **Realtime channels accept messages from anyone who knows a table's id.** The channels carry no cards or
+  Gold, but a player could fake emoji reactions or make an opponent's screen refetch until it is rate limited. The
+  fix is private channels with a receive-only policy, tried on a separate project first.

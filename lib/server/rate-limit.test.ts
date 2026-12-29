@@ -27,6 +27,15 @@ describe("rate-limit caller identity", () => {
     expect((await enforceRateLimit(request("cookie-two", ip), route, 1, 60_000))?.status).toBe(429);
   });
 
+  it("counts a whole IPv6 /64 as one caller, and leaves IPv4 alone", () => {
+    const key = (ip: string) => callerKey(request("cookie", ip));
+    expect(key("2001:db8:1:2:aaaa::1")).toBe(key("2001:0db8:0001:0002:bbbb:cccc:dddd:eeee"));
+    expect(key("2001:db8::1")).toBe(key("2001:db8:0:0:9::"));
+    expect(key("2001:db8:1:2::1")).not.toBe(key("2001:db8:1:3::1"));
+    expect(key("::ffff:203.0.113.7")).toBe(key("203.0.113.7"));
+    expect(key("203.0.113.7")).not.toBe(key("203.0.113.8"));
+  });
+
   it("prefers Vercel's overwritten forwarding header", () => {
     const edgeRequest = new NextRequest("https://stackchips.test/api/ai/chat", {
       headers: {
@@ -102,5 +111,30 @@ describe("rate-limit with Upstash configured", () => {
     const result = await enforceWithRedis(request("cookie", "192.0.2.21"), `redis-test:${randomUUID()}`, 5, 30_000);
 
     expect(result?.status).toBe(429);
+  });
+
+  it.each([
+    ["errors", () => Promise.reject(new Error("quota exceeded"))],
+    ["times out", () => Promise.resolve({ success: true, reset: 0, reason: "timeout" })],
+  ])("keeps limiting from memory when Upstash %s", async (_name, limit) => {
+    process.env.UPSTASH_REDIS_REST_URL = "https://example.upstash.io";
+    process.env.UPSTASH_REDIS_REST_TOKEN = "test-token";
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.doMock("@upstash/redis", () => ({ Redis: vi.fn() }));
+    vi.doMock("@upstash/ratelimit", () => {
+      function Ratelimit() {
+        return { limit };
+      }
+      Ratelimit.slidingWindow = vi.fn();
+      return { Ratelimit };
+    });
+
+    vi.resetModules();
+    const { enforceRateLimit: enforceWithRedis } = await import("./rate-limit");
+    const route = `redis-down:${randomUUID()}`;
+    expect(await enforceWithRedis(request("cookie", "192.0.2.22"), route, 1, 30_000)).toBeNull();
+    expect((await enforceWithRedis(request("cookie", "192.0.2.22"), route, 1, 30_000))?.status).toBe(429);
+    expect(logged).toHaveBeenCalledTimes(1);
+    logged.mockRestore();
   });
 });

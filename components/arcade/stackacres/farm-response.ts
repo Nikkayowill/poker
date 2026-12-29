@@ -39,7 +39,7 @@ import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { FencePiece } from "@/lib/stackacres/fences";
 import type { Sprinkler } from "@/lib/stackacres/sprinklers";
-import type { PathPiece } from "@/lib/stackacres/cobblestone";
+import { withPathKinds, type PathPiece } from "@/lib/stackacres/cobblestone";
 import type { StackAcresAcresView } from "@/lib/stackacres/acres";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
@@ -215,7 +215,7 @@ export function farmFieldsOf(data: Partial<StackAcresResponse>): Partial<FarmFie
   if (data.stoneNodes) fields.stoneNodes = data.stoneNodes;
   if (data.fences) fields.fences = data.fences;
   if (data.sprinklers) fields.sprinklers = data.sprinklers;
-  if (data.paths) fields.paths = data.paths;
+  if (data.paths) fields.paths = withPathKinds(data.paths);
   if (data.guardDogs) fields.guardDogs = data.guardDogs;
   if (typeof data.ownsCat === "boolean") fields.ownsCat = data.ownsCat;
   if (data.made) fields.made = data.made;

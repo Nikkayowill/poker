@@ -95,6 +95,8 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     woodNodes: [],
     stoneNodes: [],
     fences: [],
+    paths: [],
+    sprinklers: [],
     inventory: {},
     machines: [],
     nowMs: NOW.getTime(),
@@ -945,6 +947,35 @@ describe("predictStackAcresAction: fences", () => {
     const patch = predictStackAcresAction({ action: "remove-fence", ...grass }, ctx({ fences: [grass], inventory: { wood: 0 } }));
     expect(patch?.fences).toEqual([]);
     expect(patch?.inventory?.wood).toBe(2);
+  });
+});
+
+describe("predictStackAcresAction: paths", () => {
+  const grass = (() => {
+    for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty++) {
+      for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx++) {
+        if (isFenceableMapTile(tx, ty) && !isWildMapTile(tx, ty)) return { tx, ty };
+      }
+    }
+    throw new Error("no yard grass on the Homestead");
+  })();
+
+  it("lays cobblestone and takes its Stone under the finger", () => {
+    const patch = predictStackAcresAction({ action: "place-path", ...grass }, ctx({ inventory: { stone: 3 } }));
+    expect(patch?.paths).toEqual([{ ...grass, kind: "cobble" }]);
+    expect(patch?.inventory?.stone).toBe(2);
+  });
+
+  it("lays a free tile without touching the inventory", () => {
+    const patch = predictStackAcresAction({ action: "place-path", ...grass, kind: "planks" }, ctx());
+    expect(patch).toEqual({ paths: [{ ...grass, kind: "planks" }] });
+  });
+
+  it("gives Stone back for cobblestone only", () => {
+    const body = { action: "remove-path" as const, ...grass };
+    const cobble = predictStackAcresAction(body, ctx({ paths: [{ ...grass, kind: "cobble" }] }));
+    expect(cobble?.inventory?.stone).toBe(1);
+    expect(predictStackAcresAction(body, ctx({ paths: [{ ...grass, kind: "sand" }] }))).toEqual({ paths: [] });
   });
 });
 

@@ -169,10 +169,20 @@ describe("wild ground the farm has not bought", () => {
 
 describe("the Cobblestone", () => {
   it("lays a piece on open ground for Stone, and asks twice before picking one up", () => {
-    expect(resolveBeltAction("path", bareGround, ctx({ stone: 3 }))).toEqual({ kind: "path", tx: 4, ty: 7 });
+    expect(resolveBeltAction("path", bareGround, ctx({ stone: 3 }))).toEqual({ kind: "path", tx: 4, ty: 7, pathKind: "cobble" });
     const laid: BeltTarget = { ...bareGround, pathed: true };
     expect(resolveBeltAction("path", laid, ctx({ stone: 0 }))).toMatchObject({ kind: "arm-unpath" });
     expect(resolveBeltAction("path", { ...laid, armed: true }, ctx())).toEqual({ kind: "unpath", tx: 4, ty: 7 });
+  });
+
+  it("lays the other tiles without any Stone", () => {
+    expect(resolveBeltAction("path", bareGround, ctx({ stone: 0, pathKind: "sand" }))).toMatchObject({ kind: "path", pathKind: "sand" });
+  });
+
+  it("keeps clear of buildings and of anything still standing", () => {
+    for (const target of [{ ...bareGround, built: true }, { ...bareGround, overgrown: true }]) {
+      expect(resolveBeltAction("path", target, ctx({ stone: 3 }))).toMatchObject({ kind: "nothing", why: "blocked" });
+    }
   });
 
   it("says so when there is no Stone, and refuses beds, fences and off the ground", () => {

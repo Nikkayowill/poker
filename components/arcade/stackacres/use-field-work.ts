@@ -13,7 +13,11 @@ import { acreGateAtSoilTile, locksClicks, type Replay, soilSquareFenceKey } from
 import { type Sprinkler, sprinklerKey } from "@/lib/stackacres/sprinklers";
 import { cropWaitReason, liveTools, NO_PLAN, resolveSmartAction, walksWithoutDigging } from "@/lib/stackacres/smart-action";
 import { canRowLength, type Facing, hoeRowLength, tilesAhead, workableRun } from "@/lib/stackacres/hoes";
-import { type FrontProbe, type StackAcresWorldApi, type TapPoint, type UseSquare } from "./world-contract";
+import { greenhouseCovers, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
+import { overgrownSoilTile } from "@/lib/stackacres/crop-field-obstacles";
+import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
+import type { PathKind } from "@/lib/stackacres/cobblestone";
+import { type FrontProbe, type PlacementPreview, type StackAcresWorldApi, type TapPoint, type UseSquare } from "./world-contract";
 import { HOE_STRIKE_MS } from "@/lib/stackacres-td/hoe";
 import { type Action, unitsBeingCollected } from "@/lib/stackacres/farm-actions";
 import { comboLabel, type ComboState, nextCombo } from "@/lib/stackacres/combo";
@@ -36,6 +40,10 @@ interface UseFieldWorkInput {
   fencedSquares: Set<string>;
   sprinklerAt: Map<string, Sprinkler>;
   pathAt: Set<string>;
+  pathKind: PathKind;
+  built: ReadonlySet<string>;
+  greenhouse: GreenhouseSite | null;
+  landObstacles: readonly LandObstacleSnapshot[];
   ownedAcres: Set<string>;
   water: number;
   feed: number;
@@ -76,6 +84,10 @@ export function useFieldWork({
   fencedSquares,
   sprinklerAt,
   pathAt,
+  pathKind,
+  built,
+  greenhouse,
+  landObstacles,
   ownedAcres,
   water,
   feed,
@@ -194,7 +206,13 @@ export function useFieldWork({
     [ask, flushSowRun, pendingSoilPlacementsRef],
   );
 
+  const clearedIds = useMemo(
+    () => new Set(landObstacles.filter((obstacle) => obstacle.cleared).map((obstacle) => obstacle.id)),
+    [landObstacles],
+  );
+
   const beltView = useCallback(() => {
+    const isBuilt = ({ mx, my }: { mx: number; my: number }) => built.has(`${mx},${my}`) || greenhouseCovers(greenhouse, mx, my);
     const targetFor = (tile: { tx: number; ty: number } | null, on: StackAcresUnitSnapshot | null): BeltTarget => ({
       unit: on,
       tile,
@@ -203,6 +221,8 @@ export function useFieldWork({
       fenced: tile ? fencedSquares.has(soilSquareFenceKey(tile)) : false,
       sprinkler: tile ? sprinklerAt.get(sprinklerKey(tile.tx, tile.ty)) ?? null : null,
       pathed: tile ? pathAt.has(soilSquareFenceKey(tile)) : false,
+      built: tile ? isBuilt(soilToMapTile(tile.tx, tile.ty)) : false,
+      overgrown: tile ? overgrownSoilTile(tile.tx, tile.ty, clearedIds) : false,
       gate: tile ? acreGateAtSoilTile(tile, ownedAcres) : undefined,
     });
     const beltContext: BeltContext = {
@@ -216,11 +236,12 @@ export function useFieldWork({
       wood: processing.inventory.wood ?? 0,
       stone: processing.inventory.stone ?? 0,
       sprinklerKind,
+      pathKind,
       hoeLifts,
       careDay: barnToday,
     };
     return { targetFor, beltContext };
-  }, [armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday]);
+  }, [armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, clearedIds, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday]);
 
   const { smart, live } = useMemo(() => {
     if (!front) return { smart: NO_PLAN, live: new Set<BeltTool>() as ReadonlySet<BeltTool> };
@@ -233,6 +254,18 @@ export function useFieldWork({
     };
   }, [front, beltView, liveUnits, pinned, nearWater]);
   const belt: BeltTool = smart.tool ?? pinned;
+
+  const placement = useMemo<PlacementPreview | null>(() => {
+    if (pinned !== "path") return null;
+    const { targetFor, beltContext } = beltView();
+    return {
+      kind: pathKind,
+      judge: (tile) => {
+        const { kind } = resolveBeltAction("path", targetFor(tile, null), beltContext);
+        return kind === "path" ? "place" : kind === "arm-unpath" || kind === "unpath" ? "pickup" : "no";
+      },
+    };
+  }, [pinned, pathKind, beltView]);
 
   const rowRunFor = useCallback(
     (tile: { tx: number; ty: number } | null, facing: Facing | undefined, tool: BeltTool = belt) => {
@@ -313,7 +346,8 @@ export function useFieldWork({
         setArmedLift(null);
       }
       if (action.kind === "idle" || action.kind === "nothing") {
-        const reason = square.stroke ? null : animal && action.kind === "nothing" ? action.reason : cropWaitReason(soil, beltContext);
+        const says = animal || (tool === "path" && !unit && soil.tile !== null);
+        const reason = square.stroke ? null : says && action.kind === "nothing" ? action.reason : cropWaitReason(soil, beltContext);
         if (reason) worldRef.current?.floatAt(square.at, reason, "deny");
         return;
       }
@@ -422,7 +456,7 @@ export function useFieldWork({
         case "path": {
           if (voice) buySound();
           const { mx, my } = soilToMapTile(action.tx, action.ty);
-          ask({ action: "place-path", tx: mx, ty: my });
+          ask({ action: "place-path", tx: mx, ty: my, kind: action.pathKind });
           return;
         }
         case "unpath": {
@@ -436,5 +470,5 @@ export function useFieldWork({
     [liveUnits, beltView, pinned, nearWater, rowRunFor, armedLift, worldRef, tapAnchorRef, setArmedLift, seed, soilMapForTiles, act, onPlaceSoilRow, onSowRow, acreDeed, tapBatched, onTendAnimal, ask, onPlaceSoilTile, onRemoveSoilTile, onSowTile, inFlightRef, pickComboRef, triggerCascade, lastHarvestsRef, setError, feedPen, queueSow],
   );
 
-  return { onUseCharge, smart, belt, workPreview, onUseSquare, live };
+  return { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live };
 }

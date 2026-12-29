@@ -6,7 +6,9 @@ import type { StackAcresUnitSnapshot } from "./units";
 import type { StackAcresInventory } from "./inventory";
 import { FENCE_NEEDS_WOOD, FENCE_NOT_HERE, FENCE_WOOD_COST } from "./fences";
 import { acreGateMessage, type AcreGate } from "./acres";
-import { PATH_NEEDS_STONE, PATH_NOT_HERE, PATH_STONE_COST } from "./cobblestone";
+import { PATH_KIND_DEFS, PATH_NEEDS_STONE, PATH_NOT_HERE, type PathKind } from "./cobblestone";
+import { BUILDING_IN_THE_WAY } from "./building-ground";
+import { OVERGROWN_SQUARE } from "./crop-field-obstacles";
 import { SPRINKLER_DEFS, SPRINKLER_NOT_HERE, sprinklerNeeds, type Sprinkler, type SprinklerKind } from "./sprinklers";
 
 export const BELT_TOOLS = ["hand", "hoe", "can", "seeds", "fence", "sprinkler", "path"] as const;
@@ -71,8 +73,8 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
     icon: "ico-fence",
   },
   path: {
-    label: "Cobblestone",
-    hint: `Lay a cobblestone path piece on open ground for ${PATH_STONE_COST} Stone. Use it on a piece to pick it up and get the Stone back.`,
+    label: "Paths",
+    hint: "Lay a path or floor tile on open ground. Use it on a piece to pick it up.",
     icon: "ico-fence",
   },
   rod: {
@@ -95,6 +97,10 @@ export interface BeltTarget {
   fenced: boolean;
   sprinkler?: Sprinkler | null;
   pathed?: boolean;
+  /** A building or the greenhouse stands here. */
+  built?: boolean;
+  /** A tree, brush or rock still stands here. */
+  overgrown?: boolean;
   gate?: AcreGate;
 }
 
@@ -109,6 +115,7 @@ export interface BeltContext {
   wood: number;
   stone?: number;
   sprinklerKind?: SprinklerKind;
+  pathKind?: PathKind;
   /** Off, the hoe only ever digs, so a quick run of presses after digging never lifts a bed. */
   hoeLifts?: boolean;
   /** Today, as a care day (./barn.ts), so a hand on an animal nobody has looked in on yet has something to do. */
@@ -135,7 +142,7 @@ export type BeltAction =
   | { kind: "sprinkler"; tx: number; ty: number; sprinklerKind: SprinklerKind }
   | { kind: "arm-unsprinkler"; tx: number; ty: number; reason: string }
   | { kind: "unsprinkler"; tx: number; ty: number }
-  | { kind: "path"; tx: number; ty: number }
+  | { kind: "path"; tx: number; ty: number; pathKind: PathKind }
   | { kind: "arm-unpath"; tx: number; ty: number; reason: string }
   | { kind: "unpath"; tx: number; ty: number }
   | { kind: "nothing"; reason: string; why: "blocked" | "waiting" };
@@ -221,10 +228,13 @@ function pathAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (target.bedded) return blocked("There's a bed here.");
   if (target.fenced) return blocked("There's a fence there.");
   if (target.sprinkler) return blocked("There's a sprinkler there.");
+  if (target.built) return blocked(BUILDING_IN_THE_WAY);
+  if (target.overgrown) return blocked(OVERGROWN_SQUARE);
   const unowned = unownedGround(target);
   if (unowned) return unowned;
-  if ((ctx.stone ?? 0) < PATH_STONE_COST) return blocked(PATH_NEEDS_STONE);
-  return { kind: "path", tx, ty };
+  const pathKind = ctx.pathKind ?? "cobble";
+  if ((ctx.stone ?? 0) < PATH_KIND_DEFS[pathKind].stone) return blocked(PATH_NEEDS_STONE);
+  return { kind: "path", tx, ty, pathKind };
 }
 
 function sprinklerAction(target: BeltTarget, ctx: BeltContext): BeltAction {

@@ -86,6 +86,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 48 | A softer first town order. A farm that had never delivered could be asked for sixteen Bluegill or a rare Catfish, because the Supply Board takes no starter crops and drew any size at random. A farm's first order is now the smallest size of something within easy reach: a crop in the barn the town takes, else one it can grow, else the commonest fish, which for a new farm is 4 Bluegill. A pass brings something else small. Sizes and pay are unchanged (`drawFirstContract`) | this PR | Built and unit tested, including through the service on fresh farms |
 | 49 | The Supply Board says when today's pass is spent. After a pass the button still read "Pass on this one" and only a tap got the refusal. It now reads "Passed once today. Pass again tomorrow." and is switched off, for the order the pass brought in, through a reload. The server still decides | this PR | Built, unit tested and tried by hand on a small phone screen |
 | 50 | The Supply Board says where an order's goods come from. A new farm asked for 4 Bluegill was not told fishing exists. A short order now reads "Need 4 more Bluegill. Fish off the dock at the Homestead lake.", with a line for every good the town asks for (`whereToGet`) | this PR | Built, unit tested and seen by hand on a small phone screen |
+| 51 | Placing things, step 1 of 3. A row of tiles (cobblestone, dirt, red clay, sand, planks, flagstone, herringbone, decking) with a green, amber or red square showing what a tap will do. The new tiles are free until Kayo prices them. Cobblestone still takes 1 Stone. Single cobblestone pieces used to draw as a corner; fixed. Next: moving furniture in the house, then decor trees and yard pieces | `feat/stackacres-place-items` | Built, unit tested and played with a mouse and with emulated touch. Migration `20261229042338` applied. Not tried on a real phone |
 
 Keep invitations and public release separate from the playtest.
 
@@ -175,7 +176,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - Cleanup: shared browser test setup, unused code removed, no double charge for the cat (#947, #948).
 - Repository cleanup: dead code, duplicate tests and comments removed, and materials or Gold returned when a save fails. (#967)
 - Where the code lives: [the architecture guide](stackacres-architecture.md).
-- Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942) and [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951).
+- Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942), [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951) and placing and moving things (row 49, asked for by Kayo on 28 December).
 
 ## Background
 

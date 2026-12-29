@@ -60,6 +60,11 @@ describe("resolveSmartAction priority", () => {
     }
   });
 
+  it("a path tile that can't go down never digs a bed instead", () => {
+    expect(plan({ pinned: "path", ctx: ctx({ stone: 0 }) })).toMatchObject({ kind: "none", tool: null });
+    expect(plan({ pinned: "path", ctx: ctx({ stone: 0, pathKind: "sand" }) })).toMatchObject({ kind: "pinned", tool: "path" });
+  });
+
   it("forage beats a tool that fits", () => {
     const result = plan({ world: { kind: "forage" }, soil: grass });
     expect(result).toMatchObject({ kind: "forage", tier: 2, world: true, word: "Pick" });

@@ -2,7 +2,7 @@ import "server-only";
 import { randomUUID } from "crypto";
 import { adminClient } from "./supabase-admin";
 
-export type DailyPuzzleStatus = "active" | "complete";
+type DailyPuzzleStatus = "active" | "complete";
 
 export interface StoredPuzzleRound<TRound> {
   id: string;

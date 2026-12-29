@@ -911,55 +911,6 @@ export async function adjustGold(profileId: string, delta: number): Promise<Play
   return publicProfile(fromRow(data));
 }
 
-/** Null when the balance will not cover it. */
-export async function spendGoldByProfile(
-  profileId: string,
-  amount: number,
-): Promise<PlayerProfile | null> {
-  profileId = goldOwnerProfileId(profileId);
-  if (!(await debitGoldByProfile(profileId, amount))) return null;
-  const supabase = adminClient();
-  if (!supabase) {
-    const stored = [...memoryProfiles.values()].find((candidate) => candidate.id === profileId);
-    return stored ? publicProfile(stored) : null;
-  }
-
-  const { data: row, error: readError } = await supabase
-    .from("profiles")
-    .select("*")
-    .eq("id", profileId)
-    .single();
-  if (readError) throw new Error(`Could not load profile: ${readError.message}`);
-  return publicProfile(fromRow(row));
-}
-
-/**
- * The debit alone. Use this when a refund must happen exactly when Gold moved: spendGoldByProfile's later profile
- * read can fail with the Gold already gone.
- */
-export async function debitGoldByProfile(profileId: string, amount: number): Promise<boolean> {
-  profileId = goldOwnerProfileId(profileId);
-  if (!Number.isInteger(amount) || amount <= 0) throw new Error("Invalid Gold amount.");
-  const supabase = adminClient();
-  if (!supabase) {
-    const entry = [...memoryProfiles.entries()].find(([, stored]) => stored.id === profileId);
-    if (!entry) return false;
-    const [token, current] = entry;
-    if (!current.unlimitedGold && current.goldBalance < amount) return false;
-    memoryProfiles.set(token, {
-      ...current,
-      goldBalance: current.unlimitedGold ? current.goldBalance : current.goldBalance - amount,
-      updatedAt: new Date().toISOString(),
-    });
-    return true;
-  }
-  const { data, error } = await supabase
-    .rpc("spend_gold_by_profile", { p_profile_id: profileId, p_amount: amount })
-    .single();
-  if (error) throw new Error(`Could not spend Gold: ${error.message}`);
-  return Boolean((data as { success: boolean } | null)?.success);
-}
-
 export async function creditGoldByProfile(
   profileId: string,
   amount: number,

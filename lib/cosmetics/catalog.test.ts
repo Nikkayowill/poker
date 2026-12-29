@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { avatarCosmetics, botAvatarCosmetics, characterAvatarCosmetics, cosmetics, DEFAULT_AVATAR_COSMETIC, defaultEquipped, isPurchasable, normalizeEquipped } from "./catalog";
+import { botAvatarCosmetics, characterAvatarCosmetics, cosmetics, DEFAULT_AVATAR_COSMETIC, defaultEquipped, isPurchasable, normalizeEquipped } from "./catalog";
 
 describe("cosmetic catalog", () => {
   it("has no duplicate ids", () => {
@@ -28,7 +28,7 @@ describe("cosmetic catalog", () => {
   });
 
   it("never puts a Gold price on a progress-unlocked avatar", () => {
-    for (const item of avatarCosmetics.filter((entry) => entry.unlock)) {
+    for (const item of characterAvatarCosmetics.filter((entry) => entry.unlock)) {
       expect(item.price).toBeNull();
     }
   });

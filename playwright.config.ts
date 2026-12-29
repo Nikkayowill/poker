@@ -81,6 +81,8 @@ export default defineConfig({
       // tested (lib/server/rate-limit.test.ts) and the flag cannot take
       // effect in a production build -- see limitsLifted in rate-limit.ts.
       RIVER_DISABLE_RATE_LIMITS: "1",
+      // Accounts need Supabase, which this suite runs without, and several specs seat guests together.
+      RIVER_GUESTS_SHARE_TABLES: "1",
       STACKACRES_E2E: acresBrowser ? "1" : "0",
       E2E_NO_DEV_INDICATORS: "1",
       // A fresh farm would open "make your farmer" (and the intro, once it has panels) over the map.

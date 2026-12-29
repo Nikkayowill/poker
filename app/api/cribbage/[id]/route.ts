@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   joinCribbageTable,
@@ -10,8 +10,8 @@ import {
   toCribbageErrorResponse,
 } from "@/lib/server/cribbage-service";
 import { isBanned } from "@/lib/server/profile-store";
-import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { refuseStakedEntry } from "@/lib/server/staked-entry";
+import { SUSPENDED, refuse, sessionRoute } from "@/lib/server/session-route";
 
 export const runtime = "nodejs";
 
@@ -35,52 +35,32 @@ const bodySchema = z.discriminatedUnion("action", [
   resignSchema,
 ]);
 
-export async function GET(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
-  const limited = await enforceRateLimit(request, "cribbage:table:read", 180, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+export const GET = sessionRoute<{ params: Promise<{ id: string }> }>(
+  "cribbage:table:read",
+  180,
+  toCribbageErrorResponse,
+  async (request, token, context) => {
     const { id } = await context.params;
-    return withRequestSessionCookie(
-      request,
-      NextResponse.json(await readCribbageTableById(token, id)),
-      token,
-    );
-  } catch (error) {
-    return withRequestSessionCookie(request, toCribbageErrorResponse(error), token);
-  }
-}
+    return NextResponse.json(await readCribbageTableById(token, id));
+  },
+);
 
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
-  const limited = await enforceRateLimit(request, "cribbage:act", 600, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+export const POST = sessionRoute<{ params: Promise<{ id: string }> }>(
+  "cribbage:act",
+  600,
+  toCribbageErrorResponse,
+  async (request, token, context) => {
     const { id } = await context.params;
     const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Send an action." }, { status: 400 }),
-        token,
-      );
+      return refuse("Send an action.", 400);
     }
 
-    const gated = parsed.data.action === "join" || parsed.data.action === "start" || parsed.data.action === "move";
-    if (gated && (await isBanned(token))) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
+    const { action } = parsed.data;
+    const refused = action === "join" ? await refuseStakedEntry(token) : null;
+    if (refused) return refused;
+    if ((action === "start" || action === "move") && (await isBanned(token))) {
+      return refuse(SUSPENDED, 403);
     }
 
     const result = await (async () => {
@@ -97,8 +77,6 @@ export async function POST(
           return resignCribbageTable(token, id);
       }
     })();
-    return withRequestSessionCookie(request, NextResponse.json(result), token);
-  } catch (error) {
-    return withRequestSessionCookie(request, toCribbageErrorResponse(error), token);
-  }
-}
+    return NextResponse.json(result);
+  },
+);

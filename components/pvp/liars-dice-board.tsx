@@ -10,6 +10,7 @@ import {
   type LiarsDiceReveal,
   type LiarsDiceSnapshot,
 } from "@/lib/pvp/liars-dice";
+import { formatCountdown } from "@/lib/ui/countdown";
 
 const FACES = [1, 2, 3, 4, 5, 6] as const;
 
@@ -24,12 +25,6 @@ const PIPS: Record<number, readonly number[]> = {
   5: [0, 2, 4, 6, 8],
   6: [0, 2, 3, 5, 6, 8],
 };
-
-/** mm:ss, rounded up so "0:00" only ever means the flag fell. */
-function clockLabel(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 function bidWords(bid: LiarsDiceBid): string {
   return `${bid.count} ${bid.count === 1 ? FACE_WORD_SINGLE[bid.faceValue] : FACE_WORDS[bid.faceValue]}`;
@@ -82,7 +77,7 @@ function Hand({
       <div className="ld-hand-head">
         <span className="ld-side">{label}</span>
         <span className="ld-count">
-          {count} {count === 1 ? "die" : "dice"} · {clockLabel(clockMs)}
+          {count} {count === 1 ? "die" : "dice"} · {formatCountdown(clockMs)}
         </span>
       </div>
       <div

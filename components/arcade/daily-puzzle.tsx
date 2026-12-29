@@ -144,7 +144,7 @@ function DailyLobby({ daily, noun, staked, rules }: { daily: Daily; noun: string
   }
   return (
     <section className="puzzle-summary ante-lobby-card">
-      <p className="puzzle-verdict">Wager Gold on today&apos;s {noun}, or play free.</p>
+      <p className="puzzle-verdict">Play today&apos;s shared {noun} free, or wager Gold on one dealt only to you.</p>
       <WagerPicker wager={wager} onWager={setWager} />
       <p className="puzzle-verdict">{wagerLine(wager, "Free daily play — no Gold at stake.", staked)}</p>
       <StakePressureNote wager={wager} rules={rules} />

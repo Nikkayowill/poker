@@ -13,7 +13,7 @@ framing/keying contract.
 
 One id space serves two jobs now, deliberately not two separate systems: this
 bucket dresses the five opponent seats on the racetrack table AND is the
-`avatarCosmetics` catalog's own artwork (`lib/cosmetics/catalog.ts`'s
+avatar catalog's own artwork (`lib/cosmetics/catalog.ts`'s
 `characterAvatarCosmetics`, sold and equipped through `/collection`). Buying
 a character in the store and being drawn as that character at your own seat
 are the same claim — see `lib/scene/seat-art.ts` and `avatarFigure`/

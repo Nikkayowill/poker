@@ -30,7 +30,6 @@ import {
 import { applyMissionEvent } from "./mission-store";
 import {
   confirmGoldDebitLedgered,
-  creditGoldByProfile,
   creditGoldByProfileLedgered,
   ensureProfile,
   findStakeToRefund,
@@ -160,10 +159,18 @@ async function payOutTable(table: StoredCribbageTable, seats: CribbageSeatRow[])
   await Promise.all(seats.map(async (seat) => {
     const amount = payouts[seat.seat] ?? 0;
     if (amount <= 0) return;
+    const correlationId = `cribbage_payout:${table.id}:${seat.seat}`;
     try {
-      await creditGoldByProfile(seat.playerId, amount);
+      const credited = await creditGoldByProfileLedgered(seat.playerId, amount, correlationId, "cribbage_payout");
+      if (!credited.success) throw new Error("No such profile.");
     } catch (error) {
-      console.error("cribbage.payout_credit_failed", { tableId: table.id, profileId: seat.playerId, amount, error });
+      console.error("cribbage.payout_credit_failed", {
+        tableId: table.id,
+        profileId: seat.playerId,
+        amount,
+        correlationId,
+        error,
+      });
     }
   }));
 
@@ -224,6 +231,7 @@ async function dealTableIfReady(
   const dealt = await dealCribbageTable({ tableId, actorId, requireHost, expectedSeats: seats.length, state });
   if (!dealt) return null;
 
+  await confirmStakesInPlay(tableId, seats);
   await Promise.all(seats.map((seat) => awardWager(seat.playerId, null, dealt.stake)));
 
   return dealt;
@@ -231,6 +239,21 @@ async function dealTableIfReady(
 
 /** Names the table, because a cribbage seat row has nowhere to keep its stake's ledger id. */
 const stakePrefix = (tableId: string) => `cribbage_stake:${tableId}:`;
+
+/**
+ * Confirms every dealt stake again, so a confirm that failed at open or join can't let the reconcile cron refund
+ * Gold that is now in the pot. Never throws: the table is already dealt.
+ */
+async function confirmStakesInPlay(tableId: string, seats: CribbageSeatRow[]): Promise<void> {
+  await Promise.all(seats.map(async (seat) => {
+    try {
+      const stakeId = await findStakeToRefund(seat.playerId, stakePrefix(tableId));
+      if (stakeId) await confirmGoldDebitLedgered(stakeId);
+    } catch (error) {
+      console.error("cribbage.deal_confirm_failed", { tableId, profileId: seat.playerId, error });
+    }
+  }));
+}
 
 /**
  * The ledger id of the stake behind a seat just left, so this app and the reconcile cron can never both refund it.

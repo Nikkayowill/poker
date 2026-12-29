@@ -40,7 +40,7 @@ export function wordGuessMissCap(ladder: readonly WordGuessRung[]): number {
   return ladder[ladder.length - 1].maxMisses + 1;
 }
 
-export type BrainWordGuessStatus = "active" | "won" | "lost";
+type BrainWordGuessStatus = "active" | "won" | "lost";
 
 export interface BrainWordGuessAttempt {
   wager: number;

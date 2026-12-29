@@ -10,6 +10,7 @@ import {
   type MancalaLastMove,
   type MancalaSnapshot,
 } from "@/lib/pvp/mancala";
+import { formatCountdown } from "@/lib/ui/countdown";
 
 const MAX_DOTS = 12;
 
@@ -22,12 +23,6 @@ function Seeds({ count }: { count: number }) {
       ))}
     </span>
   );
-}
-
-/** mm:ss, rounded up so "0:00" only ever means the flag fell. */
-function clockLabel(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 function seedWord(count: number): string {
@@ -147,7 +142,7 @@ export function MancalaBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<M
       <div className={clsx("mc-side", theirTurn && "mc-side-active")}>
         <span>Opponent</span>
         <span className="mc-side-turn">
-          {theirTurn ? "to move · " : ""}{clockLabel(state.clocks[theirSeat])}
+          {theirTurn ? "to move · " : ""}{formatCountdown(state.clocks[theirSeat])}
         </span>
       </div>
 
@@ -161,7 +156,7 @@ export function MancalaBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<M
       <div className={clsx("mc-side", yourTurn && "mc-side-active")}>
         <span>You</span>
         <span className="mc-side-turn">
-          {yourTurn ? "to move · " : ""}{clockLabel(state.clocks[yourSeat])}
+          {yourTurn ? "to move · " : ""}{formatCountdown(state.clocks[yourSeat])}
         </span>
       </div>
 

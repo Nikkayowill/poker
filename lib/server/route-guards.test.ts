@@ -8,7 +8,7 @@ const routes = readdirSync(API, { recursive: true, encoding: "utf8" })
   .map((file) => ({ file: file.split(path.sep).join("/"), source: readFileSync(path.join(API, file), "utf8") }));
 
 /** Handlers that apply the rate limit themselves. Add one here only once it calls enforceRateLimit first. */
-const LIMITED = /\b(enforceRateLimit|checkRateLimit|adminRoute|adminPost|sessionRoute|solo(Action|Lobby)Routes?|brainStreak(Action|Lobby)Routes?|daily\w*Routes?)\(/;
+const LIMITED = /\bsessionRoute[<(]|\b(enforceRateLimit|checkRateLimit|adminRoute|adminPost|solo(Action|Lobby)Routes?|brainStreak(Action|Lobby)Routes?|daily\w*Routes?)\(/;
 
 describe("every API route", () => {
   it("is found", () => {

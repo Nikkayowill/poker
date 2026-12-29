@@ -3,7 +3,7 @@
 
   Neon Marquee direction, replacing the old sweep-and-card mark. The Bungee
   "S" from the wordmark, outlined rather than font-family text (see
-  public/brand/concepts/neon-marquee/README.md for how), on a rounded
+  art/brand/neon-marquee/README.md for how), on a rounded
   purple-black badge with a single yellow baseline rule. Same reasoning the
   old mark documented here: a full wordmark collapses into a smudge at the
   16-32px a favicon actually renders, so the small mark stays one

@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { createGame, toSnapshot } from "@/lib/game/engine";
+import { guestsMayShareTables, toSnapshot } from "@/lib/game/engine";
 import { CHEAPEST_TIER, STAKES_TIERS, type StakesTier } from "@/lib/game/tiers";
-import { createStoredGame, persistenceMode } from "@/lib/server/game-store";
-import { creditGold, spendGold } from "@/lib/server/profile-store";
+import { persistenceMode } from "@/lib/server/game-store";
+import { openTable } from "@/lib/server/paid-seat";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { withRequestSessionCookie } from "@/lib/server/session";
 import { resolvePlayerForTableEntry } from "@/lib/server/table-entry";
@@ -32,7 +32,10 @@ export async function POST(request: NextRequest) {
     const resolved = await resolvePlayerForTableEntry(request, parsed.data.name);
     if (resolved instanceof NextResponse) return resolved;
     const { token: hostToken } = resolved;
-    let profile = resolved.profile;
+    const { profile } = resolved;
+    if (parsed.data.isPrivate && !profile.isRegistered && !guestsMayShareTables()) {
+      return NextResponse.json({ error: "Create an account to host a private table." }, { status: 403 });
+    }
     const tierEntry = resolveTierEntry(
       request,
       hostToken,
@@ -44,23 +47,16 @@ export async function POST(request: NextRequest) {
     if (tierEntry instanceof NextResponse) return tierEntry;
     const { buyIn } = tierEntry;
 
-    profile = await spendGold(hostToken, buyIn);
-    let game;
-    try {
-      game = createGame(hostToken, profile.displayName, profile, { isPrivate: parsed.data.isPrivate, tier, buyIn });
-      await createStoredGame(game);
-    } catch (createError) {
-      profile = await creditGold(hostToken, buyIn).catch((error) => {
-        console.error("games.create_refund_failed", { profileId: profile.id, buyIn, error });
-        return profile;
-      });
-      throw createError;
-    }
+    const opened = await openTable(
+      hostToken,
+      { isPrivate: parsed.data.isPrivate, tier, buyIn },
+      "games.create_refund_failed",
+    );
 
     const response = NextResponse.json({
-      game: toSnapshot(game, hostToken),
+      game: toSnapshot(opened.state, hostToken),
       persistence: persistenceMode(),
-      profile,
+      profile: opened.profile,
     });
     return withRequestSessionCookie(request, response, hostToken);
   } catch (error) {

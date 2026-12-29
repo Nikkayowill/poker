@@ -45,3 +45,9 @@ it("a walk from the porch to the kitchen garden brushes the front door, which is
   expect(inDoorway(door, goal, width)).toBe(false);
   expect(inDoorway(door, { x: door.x + door.w / 2, y: door.y + door.h / 2 }, width)).toBe(true);
 });
+
+it("keeps feet out of the whole well, not only its front edge", () => {
+  const well = yard.props.find(prop => prop.tag === "well")!;
+  const middle = well.x - well.ax + well.w / 2;
+  for (let y = well.y - 20; y < well.y; y++) expect(blocked.has(tileKey(Math.floor(middle / yard.tile), Math.floor(y / yard.tile)))).toBe(true);
+});

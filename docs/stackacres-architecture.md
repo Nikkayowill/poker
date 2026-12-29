@@ -136,6 +136,14 @@ Measure before and after; do not guess.
   time is Phaser drawing. Walking re-renders the farm screen about five times a second, once for each new square
   in front of the farmer; that is by design. The one real hotspot was butterflies with no meadow near the view
   rescanning every meadow tile on every frame, now fixed in `ambient-life.ts`.
+- **The city and the Far Field (2026-12-29).** `PERF_AREAS=city,empire` measures them too. Scenery that is off
+  screen is skipped (`cullScenery` in `city-view.ts`), now on the Far Field as well as in the city, where about
+  one prop in seven is near the screen. The check works out an image's size once, not on every frame, and goes
+  by where the image is drawn: tree crowns are anchored at the trunk, and by their anchor alone they were being
+  skipped while still in view. The probe's `wrongly-skipped-*` list should stay empty.
+- **Measured and left.** Rain re-sorts every object each frame, because each splash is drawn in front of or
+  behind things by where it lands. Wildlife on the Far Field does the same while it walks. Rounding its depth
+  was tried and measured: no gain, so it was put back.
 - **The lever left for a busy day.** A farm view is one batch call plus about fifteen separate table reads for
   tables newer than the batch. Folding them into `stackacres_read_batch` would cut requests, not time, so it was
   left until traffic asks for it.

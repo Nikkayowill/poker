@@ -1213,7 +1213,8 @@ export class TopdownScene extends Phaser.Scene {
       } else if (spec.passable && !spec.flat) {
         this.wind.add(image, spec.x, spec.y, 0, true);
       }
-      if (name === "city") {
+      // The two places with over a thousand props. On the Far Field about one prop in seven is near the screen.
+      if (name === "city" || name === "empire") {
         cullScenery(image);
         if (canopy) cullScenery(canopy);
         for (const strip of cut?.extras ?? []) cullScenery(strip);

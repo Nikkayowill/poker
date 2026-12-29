@@ -117,8 +117,6 @@ test("measure the farm", async ({ context, page }) => {
     };
   };
 
-  await profileFor("idle-homestead", 12_000);
-
   const countCalls = async (label: string, ms: number, during?: () => Promise<void>) => {
     await cdp.send("Profiler.startPreciseCoverage", { callCount: true, detailed: false });
     await cdp.send("Profiler.takePreciseCoverage");
@@ -140,14 +138,100 @@ test("measure the farm", async ({ context, page }) => {
     out[label] = rows.sort((a, b) => b[0] - a[0]).slice(0, 60).map(([c, n]) => `${Math.round(c / (ms / 1000))}/s ${n}`);
     out[`${label}-components`] = rows.filter(([, n]) => /^[A-Z][A-Za-z]+ @/.test(n)).sort((a, b) => b[0] - a[0]).slice(0, 40).map(([c, n]) => `${(c / (ms / 1000)).toFixed(1)}/s ${n}`);
   };
-  await countCalls("calls-idle", 5_000);
-  await countCalls("calls-walking", 5_000, () => page.keyboard.down("ArrowRight"));
-  await page.keyboard.up("ArrowRight");
-
-  // Walking: hold a direction key.
-  await page.keyboard.down("ArrowRight");
-  await profileFor("walking-homestead", 6_000);
-  await page.keyboard.up("ArrowRight");
+  // PERF_AREAS="city,empire" measures other places too: the farmer is put in the middle of each.
+  for (const area of (process.env.PERF_AREAS ?? "homestead").split(",")) {
+    if (area !== "homestead") {
+      const at = await page.evaluate(async (name) => {
+        const scene = (window as unknown as { __stackacres: { scene: {
+          placeFarmer: (area: string, at: { x: number; y: number }) => Promise<void>;
+          travelling: boolean;
+          farmerPoint: () => { x: number; y: number };
+        } } }).__stackacres.scene;
+        const file = (await (await fetch(`/stackacres-td/areas/${name}/area.json`)).json()) as {
+          width: number; height: number; tile: number; spawn?: { x: number; y: number };
+        };
+        const spot = file.spawn ?? { x: (file.width * file.tile) / 2, y: (file.height * file.tile) / 2 };
+        await scene.placeFarmer(name, spot);
+        return spot;
+      }, area);
+      void at;
+      await page.waitForTimeout(6000);
+    }
+    await profileFor(`idle-${area}`, 12_000);
+    await countCalls(`calls-idle-${area}`, 5_000);
+    for (const key of ["ArrowRight", "ArrowDown", "ArrowLeft"]) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(700);
+      await page.keyboard.up(key);
+    }
+    await page.keyboard.down("ArrowRight");
+    await profileFor(`walking-${area}`, 6_000);
+    await countCalls(`calls-walking-${area}`, 4_000);
+    await page.keyboard.up("ArrowRight");
+    // Who asks the engine to re-sort everything by depth, and how often the sort really runs.
+    out[`depth-sorts-${area}`] = await page.evaluate(async () => {
+      const scene = (window as unknown as { __stackacres: { scene: {
+        children: { queueDepthSort: () => void; depthSort: () => void; sortChildrenFlag: boolean };
+      } } }).__stackacres.scene;
+      const list = scene.children;
+      const askers = new Map<string, number>();
+      let sorts = 0;
+      const queue = list.queueDepthSort;
+      const sort = list.depthSort;
+      list.queueDepthSort = function patched(this: unknown) {
+        const stack = (new Error().stack ?? "").split("\n").slice(2);
+        const own = stack.find((line) => !/phaser|sortAt/.test(line)) ?? stack[0] ?? "?";
+        const key = own.trim().replace(/\(?https?:\/\/[^)]*\/chunks\//, "(").slice(0, 90);
+        askers.set(key, (askers.get(key) ?? 0) + 1);
+        return queue.call(this);
+      };
+      list.depthSort = function patched(this: { sortChildrenFlag: boolean }) {
+        if (this.sortChildrenFlag) sorts += 1;
+        return sort.call(this);
+      };
+      await new Promise((done) => setTimeout(done, 4000));
+      list.queueDepthSort = queue;
+      list.depthSort = sort;
+      return { sortsPerSecond: sorts / 4, askers: [...askers].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([k, n]) => `${(n / 4).toFixed(0)}/s ${k}`) };
+    });
+    // Anything skipped as off screen whose real outline (origin and rotation counted) is on screen. Should be none.
+    out[`wrongly-skipped-${area}`] = await page.evaluate(() => {
+      const scene = (window as unknown as { __stackacres: { scene: {
+        children: { list: { visible: boolean; alpha: number; willRender?: (camera: unknown) => boolean; getBounds?: () => { x: number; y: number; right: number; bottom: number }; frame?: { name: string } }[] };
+        cameras: { main: { worldView: { x: number; y: number; right: number; bottom: number } } };
+      } } }).__stackacres.scene;
+      const camera = scene.cameras.main;
+      const view = camera.worldView;
+      let skipped = 0;
+      const wrong: string[] = [];
+      for (const o of scene.children.list) {
+        if (!o.visible || o.alpha === 0 || !o.willRender || !o.getBounds) continue;
+        if (o.willRender(camera)) continue;
+        const b = o.getBounds();
+        const onScreen = b.x < view.right && b.right > view.x && b.y < view.bottom && b.bottom > view.y;
+        if (!onScreen) skipped += 1;
+        else {
+          const deep = Math.min(b.right - view.x, view.right - b.x, b.bottom - view.y, view.bottom - b.y);
+          const extra = o as unknown as { rotation?: number; originX?: number; originY?: number; x?: number; y?: number; displayWidth?: number };
+          wrong.push(`${o.frame?.name ?? "?"} overlaps ${deep.toFixed(1)}px rot ${(extra.rotation ?? 0).toFixed(3)} origin ${extra.originX},${extra.originY} x ${Math.round(extra.x ?? 0)} w ${Math.round(extra.displayWidth ?? 0)} view ${Math.round(view.x)}..${Math.round(view.right)}`);
+        }
+      }
+      return { skippedOffScreen: skipped, wronglySkipped: wrong.slice(0, 10), wrongCount: wrong.length };
+    });
+    out[`objects-${area}`] = await page.evaluate(() => {
+      const scene = (window as unknown as { __stackacres: { scene: {
+        children: { list: { visible: boolean; type: string; x: number; y: number }[] };
+        cameras: { main: { worldView: { x: number; y: number; right: number; bottom: number } } };
+      } } }).__stackacres.scene;
+      const view = scene.cameras.main.worldView;
+      const list = scene.children.list;
+      const shown = list.filter((o) => o.visible);
+      const inView = shown.filter((o) => o.x >= view.x - 64 && o.x <= view.right + 64 && o.y >= view.y - 64 && o.y <= view.bottom + 64);
+      const kinds: Record<string, number> = {};
+      for (const o of shown) kinds[o.type] = (kinds[o.type] ?? 0) + 1;
+      return { all: list.length, visible: shown.length, nearView: inView.length, kinds };
+    });
+  }
 
   writeFileSync(process.env.PERF_OUT ?? "perf.json", JSON.stringify(out, null, 1));
 });

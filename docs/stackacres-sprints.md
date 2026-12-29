@@ -133,9 +133,11 @@ Types, lint, 5,000 unit tests, a build and `pnpm test:acres:integrity` pass. Not
 
 Measured first, with the opt-in probe `tests/e2e/stackacres-perf-probe.spec.ts` and the live database's own statistics; `docs/stackacres-architecture.md` ("Making it faster") says how to repeat it. One real hotspot was found and fixed: butterflies with no meadow near the view rescanned every meadow tile on every frame. The database had nothing slow, so the server is unchanged.
 
+The city and the Far Field were measured the same way. Off-screen scenery is now skipped on the Far Field too, the check is cheaper, and it no longer skips tree crowns that are still in view (a bug on main: crowns are anchored at the trunk). Standing still, the city's load fell about a third and the Far Field's about a quarter. The new town square (#1025) was measured read-only and not touched; it shares this code and gets the same fixes when both are on main.
+
 Left alone on purpose: the four unused tables (story, museum, wheat plots, vat manifests). Dropping them would save about 0.4 ms of a 5 ms read, and `record_stackacres_payout` still names the vat table, so it is not worth touching a payments function for.
 
-Types, lint, StackAcres unit tests and 9 browser specs pass. Not played by hand. No migration.
+Types, lint, unit tests and 25 browser specs pass (16 of them city, Far Field and map). Not played by hand. No migration.
 
 ## Own site at `farm.stackchips.app` · claude/stackacres-own-site
 

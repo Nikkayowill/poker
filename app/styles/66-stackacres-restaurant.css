@@ -537,3 +537,90 @@
   48% { transform: translate(-6%, -21%) rotateX(180deg) rotate(-20deg); opacity: 1; }
   82% { transform: rotateX(360deg); opacity: 1; }
 }
+
+/* Guest requests and the chef’s book */
+.sa-chef-slip, .sa-chef-marks {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  font: 800 14px/1.2 var(--sa-font);
+  font-variant-numeric: tabular-nums;
+}
+.sa-chef-slip { background: #1c1326; color: #ffebc1; border-bottom: 2px dashed #87634b; }
+.sa-chef-slip .is-focus { color: #ffd454; }
+.sa-kitchen-cues .is-late { background: #962f39; }
+.sa-cook-part.is-clue { opacity: 1; box-shadow: inset 0 0 0 4px #609f71; }
+.sa-cook-service .sa-chef-finish { background: #783242; height: 32px; }
+.sa-finish-gold { position: absolute; inset-block: 0; background: #ffcc44; box-shadow: inset 0 3px #fff193, inset 0 -4px #cb781b; }
+.sa-finish-call { font-size: 15px; color: #ffde87; }
+.sa-chef-book {
+  padding: 10px;
+  background: #fff5d8;
+  border: 2px solid var(--sa-trim-2);
+  color: var(--sa-ink);
+  font: 700 14px/1.35 var(--sa-font);
+}
+.sa-chef-book summary { cursor: pointer; padding-block: 4px; }
+.sa-chef-book ul {
+  padding: 0;
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(134px, 1fr));
+  gap: 6px;
+}
+.sa-chef-book li { display: flex; align-items: center; gap: 6px; background: #ffe6b4; padding: 4px; }
+.sa-chef-book img, .sa-chef-grade img { image-rendering: pixelated; }
+.sa-chef-stars { display: block; color: #c66c0a; font: bold 16px/1.2 system-ui, sans-serif; letter-spacing: 2px; }
+.sa-chef-stars i { font-style: normal; opacity: .65; }
+.sa-chef-review { width: min(450px, calc(100vw - 24px)); }
+.sa-chef-review .sa-store-panel { display: grid; gap: 6px; }
+.sa-chef-grade {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 14px;
+  background: #302034;
+  color: #ffedc6;
+  font: 700 14px/1.4 var(--sa-font);
+}
+.sa-chef-grade img { width: 24%; height: auto; filter: drop-shadow(0 4px 0 #1c1326); }
+.sa-chef-grade strong { display: block; font-size: 17px; }
+.sa-chef-grade .sa-chef-stars { color: #ffcf50; font-size: 28px; }
+.sa-chef-marks { background: #fff4d2; color: var(--sa-ink); }
+.sa-chef-review .sa-cta { min-height: 44px; margin-top: 0; }
+@media (max-height: 460px) {
+  .sa-cook-service .sa-prep-board { height: clamp(54px, 100dvh - 275px, 138px); }
+  .sa-cook-service .sa-kitchen-scene { height: clamp(70px, 100dvh - 255px, 150px); }
+  .sa-cook-service .sa-cook-round { min-height: 0; }
+  .sa-cook-service .sa-cook-pictures { height: 38px; }
+  .sa-cook-service .sa-cook-pictures .sa-dish-art { width: 38px; height: 38px; }
+  .sa-chef-grade img { width: 64px; }
+  .sa-chef-grade { padding-block: 4px; }
+  .sa-chef-grade .sa-chef-stars { font-size: 19px; }
+}
+@media (max-width: 440px) {
+  .sa-chef-slip, .sa-chef-marks { padding-inline: 4px; font-size: 12px; }
+  .sa-cook-service .sa-kitchen-keys .sa-cook-key { font-size: 16px; }
+}
+.sa-restaurant-tickets button {
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border: 2px solid var(--sa-trim-2);
+  background: #fff5d8;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.sa-restaurant-tickets button[aria-pressed="true"] { background: #ffcf59; border-color: var(--sa-ember-ink); }
+.sa-heat-run {
+  position: absolute;
+  left: 4%;
+  padding: 4px 8px;
+  background: #2c1c26e0;
+  color: #cdf864;
+  font: 800 16px/1.25 var(--sa-font);
+  font-variant-numeric: tabular-nums;
+}

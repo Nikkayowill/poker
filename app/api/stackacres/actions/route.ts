@@ -17,7 +17,7 @@ import { MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
-import { MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
+import { COOK_STEPS, MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
 import { RESTAURANT_ITEM_KINDS } from "@/lib/stackacres/restaurant-layout";
 import { DISH_IDS, MENU_RULES, SHIFT_IDS } from "@/lib/stackacres/restaurant-menu";
 import { STAFF_ROLES } from "@/lib/stackacres/restaurant-shift";
@@ -182,6 +182,7 @@ const roomTile = { tx: z.number().int().min(0).max(63), ty: z.number().int().min
 const intentKeySchema = z.string().min(8).max(100).optional();
 
 const venue = z.enum(["restaurant", "bakery"]).optional();
+const cookingRound = z.number().int().min(0).max(0xffffffff).optional();
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("expand-capacity"), stock: stockSchema }),
   z.object({ action: z.literal("work-land"), obstacleId: z.string().min(3).max(40) }),
@@ -307,16 +308,16 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("restaurant-display"), venue: z.enum(["bakery"]), dish: z.enum(DISH_IDS), mix: z.number().int().min(0).max(2) }),
   z.object({ action: z.literal("restaurant-attend"), venue }),
-  z.object({ action: z.literal("restaurant-cook"), venue, ticket: shortName }),
+  z.object({ action: z.literal("restaurant-cook"), venue, ticket: shortName, step: z.enum(COOK_STEPS).optional() }),
   // What was pressed, never a score: the server works that out.
   z.object({
-    action: z.literal("restaurant-dish-up"), venue,
+    action: z.literal("restaurant-dish-up"), venue, round: cookingRound,
     ticket: shortName,
     presses: z.array(z.number().int().min(0).max(20_000)).max(MAX_PRESSES),
   }),
   z.object({ action: z.literal("restaurant-pick-up"), venue, ticket: shortName }),
   z.object({ action: z.literal("restaurant-serve"), venue, ticket: shortName, seat: z.string().min(1).max(48) }),
-  z.object({ action: z.literal("restaurant-drop"), venue }),
+  z.object({ action: z.literal("restaurant-drop"), venue, ticket: shortName.optional(), round: cookingRound }),
   z.object({ action: z.literal("restaurant-collect"), venue }),
   z.object({ action: z.literal("sleep") }),
   z.object({ action: z.literal("begin-day") }),
@@ -501,15 +502,15 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "restaurant-attend":
       return attendStackAcresRestaurant(token, now, action.venue);
     case "restaurant-cook":
-      return startStackAcresCooking(token, { ticket: action.ticket }, now, action.venue);
+      return startStackAcresCooking(token, action, now, action.venue);
     case "restaurant-dish-up":
-      return finishStackAcresCooking(token, { ticket: action.ticket, presses: action.presses }, now, action.venue);
+      return finishStackAcresCooking(token, action, now, action.venue);
     case "restaurant-pick-up":
       return pickUpStackAcresRestaurantPlate(token, { ticket: action.ticket }, now, action.venue);
     case "restaurant-serve":
       return serveStackAcresRestaurantPlate(token, { ticket: action.ticket, seat: action.seat }, now, action.venue);
     case "restaurant-drop":
-      return dropStackAcresCooking(token, now, action.venue);
+      return dropStackAcresCooking(token, now, action.venue, action);
     case "restaurant-collect":
       return collectStackAcresRestaurantTill(token, now, action.venue);
     case "sleep":

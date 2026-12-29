@@ -38,18 +38,25 @@ export function chopScore(seed: number, presses: readonly number[]): number {
 
 export const HEAT = { lengthMs: 7_000, stepMs: 50, band: 0.24, rise: 0.75, fall: 0.6, warmUpMs: 700 } as const;
 
-export function heatTarget(seed: number, ms: number): number {
+export function heatTarget(seed: number, ms: number, dish?: DishId): number {
   const random = mulberry32(seed);
   const phase = random() * Math.PI * 2;
   const pace = 0.9 + random() * 0.5;
-  return 0.55 + 0.2 * Math.sin(phase + (ms / 1_000) * pace);
+  const t = ms / 1_000;
+  const wave = Math.sin(phase + t * pace);
+  switch (dish && cookingStyle(dish)) {
+    case "oven": return 0.4 + 0.04 * t + 0.09 * wave; // Build heat gradually.
+    case "pot": return 0.42 + 0.23 * Math.max(0, 1 - t / 3) + 0.1 * wave; // Boil, then simmer.
+    case "bowl": return 0.47 + 0.18 * Math.sin(phase + t * 1.65);
+    default: return 0.55 + 0.2 * wave;
+  }
 }
 
 export function heatStep(level: number, held: boolean): number {
   return clamp01(level + (held ? HEAT.rise : -HEAT.fall) * (HEAT.stepMs / 1_000));
 }
 
-export function heatScore(seed: number, presses: readonly number[]): number {
+export function heatScore(seed: number, presses: readonly number[], dish?: DishId): number {
   let level = 0.3;
   let held = false;
   let next = 0;
@@ -63,7 +70,7 @@ export function heatScore(seed: number, presses: readonly number[]): number {
     level = heatStep(level, held);
     if (ms < HEAT.warmUpMs) continue;
     counted += 1;
-    if (Math.abs(level - heatTarget(seed, ms)) <= HEAT.band / 2) inside += 1;
+    if (Math.abs(level - heatTarget(seed, ms, dish)) <= HEAT.band / 2) inside += 1;
   }
   return clamp01(inside / counted);
 }
@@ -87,6 +94,29 @@ export function plateScore(seed: number, presses: readonly number[]): number {
   return clamp01(order.filter((part, i) => presses[i] === part).length / PLATE.parts);
 }
 
+// After recall, bank the plate or risk a quick finishing touch. A bullseye
+// can rescue a swapped pair. The fifth input is elapsed time since recall.
+export const FINISH = { lengthMs: 2600, passMs: 1100, radius: 0.14, center: 0.065 } as const;
+
+export function finishTarget(seed: number): number {
+  return 0.25 + mulberry32(seed)() * 0.5;
+}
+
+export function finishPosition(ms: number): number {
+  return 1 - Math.abs(1 - (ms / FINISH.passMs) % 2);
+}
+
+export function platingScore(seed: number, presses: readonly number[]): number {
+  const parts = presses.slice(0, PLATE.parts);
+  if (new Set(parts).size !== parts.length || parts.some(part => !Number.isInteger(part) || part < 0 || part >= PLATE.parts)) return 0;
+  const base = plateScore(seed, parts) * 0.8;
+  if (presses.length <= PLATE.parts) return base;
+  const ms = presses[PLATE.parts];
+  if (presses.length !== PLATE.parts + 1 || !Number.isInteger(ms) || ms < 0 || ms > FINISH.lengthMs) return 0;
+  const off = Math.abs(finishPosition(ms) - finishTarget(seed));
+  return clamp01(base + (off <= FINISH.center ? 0.6 : off <= FINISH.radius ? 0.25 : -0.2));
+}
+
 export const SECONDARY = 10_000;
 export const TURN_WINDOW = 530;
 
@@ -106,8 +136,8 @@ export function cookingStyle(dish: DishId) {
   return dish === "fish_fry" ? "pan" : "pot";
 }
 
-export function cookScore(step: CookStep, seed: number, presses: readonly number[], dish?: DishId): number {
-  if (step === "plate") return plateScore(seed, presses);
+export function cookScore(step: CookStep, seed: number, presses: readonly number[], dish?: DishId, service = false): number {
+  if (step === "plate") return service ? platingScore(seed, presses) : plateScore(seed, presses);
   if (step === "prep") {
     if (!dish || cookingStyle(dish) !== "oven") return chopScore(seed, presses);
     const beats = chopBeats(seed);
@@ -119,7 +149,7 @@ export function cookScore(step: CookStep, seed: number, presses: readonly number
     });
     return chopScore(seed, times);
   }
-  const heat = heatScore(seed, presses.filter((ms) => ms < SECONDARY));
+  const heat = heatScore(seed, presses.filter((ms) => ms < SECONDARY), service ? dish : undefined);
   const turns = presses.filter((ms) => ms >= SECONDARY).map((ms) => ms - SECONDARY);
   const targets = turnTimes(seed);
   const hits = targets.filter((target) => turns.some((ms) => Math.abs(ms - target) <= TURN_WINDOW)).length;

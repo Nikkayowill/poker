@@ -47,17 +47,23 @@ export function newRestaurant(profileId: string, farmNow: number, venue: Venue =
   };
 }
 
+// Alternate two house menus. Each shift teaches more than one cooking style.
+const HOUSE_MENUS = [
+  ["salad", "bread", "fish_fry", "stew", "cake", "venison_stew"],
+  ["coleslaw", "biscuits", "fish_chowder", "pot_pie", "catfish_stew", "meat_pie"],
+] as const;
+
 /** A preview consumes nothing. Only the server starts the ticket and chooses a seat. */
-export function nextPaidOrder({ seed, shift, menu }: Pick<RestaurantState, "seed" | "shift" | "menu">, farmNow: number) {
+export function nextPaidOrder({ seed, shift }: Pick<RestaurantState, "seed" | "shift" | "menu">, farmNow: number) {
   const day = Math.floor(farmNow / STACKACRES_DAY_MS);
   const index = shift.employee?.day === day ? shift.employee.orders : 0;
   if (index >= MAX_PAID_ORDERS) return null;
-  const dishes = shift.venue === "bakery" ? BAKED_DISHES : [...menu.lunch, ...menu.dinner];
+  const dishes = shift.venue === "bakery" ? BAKED_DISHES : HOUSE_MENUS[Math.abs(day % 2)];
   return {
     day, index,
     id: `work-${day}-${index}`,
     dish: dishes[index % dishes.length],
-    guest: STORE_SHOPPERS[(seed + index) % STORE_SHOPPERS.length],
+    guest: STORE_SHOPPERS[(seed + index + (shift.venue === "bakery" ? 0 : Math.abs(day) * MAX_PAID_ORDERS)) % STORE_SHOPPERS.length],
   };
 }
 

@@ -78,7 +78,6 @@ function makeState(seats: Seat[]): GameState {
     isPrivate: true,
     roomCode: null,
     tier: "1k",
-    rake: 0,
     version: 1,
     status: "playing",
     street: "preflop",

@@ -117,7 +117,7 @@ export function HowToPlayPage() {
             <li><strong>Flop</strong> — three shared community cards are dealt face up, then another round of betting.</li>
             <li><strong>Turn</strong> — a fourth community card, then betting.</li>
             <li><strong>River</strong> — the fifth and final community card, then a last round of betting.</li>
-            <li><strong>Showdown</strong> — anyone still in makes their best five-card hand from their two hole cards and the five on the board; the best hand takes the pot.</li>
+            <li><strong>Showdown</strong> — anyone still in makes their best five-card hand from their two hole cards and the five on the board; the best hand takes the whole pot. The house never takes a cut.</li>
           </ol>
           <p>
             A hand can also end early — everyone but one player folds, and the

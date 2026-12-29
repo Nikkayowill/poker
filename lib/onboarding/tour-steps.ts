@@ -45,7 +45,7 @@ export const TABLE_TOUR_STEPS: DriveStep[] = [
     element: '[data-tour="turn-timer"]',
     popover: {
       title: "The clock is real",
-      description: "You get 15 seconds to act. Let it run out and you're auto-folded — nobody holds up the table.",
+      description: "You get 15 seconds to act. Let it run out and you check if that's free, or fold — nobody holds up the table.",
     },
   },
 ];

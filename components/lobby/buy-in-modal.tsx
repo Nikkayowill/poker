@@ -114,7 +114,7 @@ export function BuyInModal({
 
           {format === "cash" && (
             <div className="buyin-amount">
-              <div className="range-row">
+              <div className="buyin-amount-row">
                 <span>Buy in for</span>
                 <strong>{buyIn.toLocaleString()} chips</strong>
               </div>

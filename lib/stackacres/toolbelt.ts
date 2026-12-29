@@ -69,7 +69,7 @@ export const BELT_TOOL_DEFS: Readonly<Record<BeltTool, BeltToolDef>> = {
   },
   sprinkler: {
     label: "Sprinkler",
-    hint: "Put up a sprinkler on open grass. It waters the beds round it all day. Use it on a sprinkler to pick it up and get the materials back. Tap the slot again to change the kind.",
+    hint: "Put up a sprinkler on clear ground. It waters the beds round it all day. Use it on a sprinkler to pick it up and get the materials back. Tap the slot again to change the kind.",
     icon: "ico-fence",
   },
   path: {
@@ -201,7 +201,7 @@ export function isLiveAction(action: BeltAction): boolean {
   return action.kind !== "idle" && action.kind !== "nothing";
 }
 
-/** The Fence puts a piece up on open grass and takes one down. */
+/** The Fence puts a piece up on clear ground and takes one down. */
 function fenceAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (!target.tile) return blocked(FENCE_NOT_HERE);
   const { tx, ty } = target.tile;
@@ -278,7 +278,7 @@ function canAction(target: BeltTarget, ctx: BeltContext): BeltAction {
 
 /** Digging is what it does. */
 function hoeAction(target: BeltTarget, ctx: BeltContext): BeltAction {
-  if (!target.tile) return blocked("Can't dig here. Beds go on open grass by the house, or in the Crop Fields.");
+  if (!target.tile) return blocked("Can't dig here. Beds go on clear ground on the Homestead or in the Crop Fields.");
   if (target.fenced) return blocked("There's a fence there.");
   if (target.sprinkler) return blocked("There's a sprinkler there.");
   if (target.pathed) return blocked("There's a path there. Pick it up first.");

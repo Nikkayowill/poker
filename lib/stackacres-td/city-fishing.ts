@@ -1,4 +1,4 @@
-/** Where the City's harbour basin can be fished from: the pier in the south-east. */
+/** Casting positions along the pier below the farmers’ market. */
 
 import { CAST_MIN_REACH, type CastSide } from "./fishing-cast";
 

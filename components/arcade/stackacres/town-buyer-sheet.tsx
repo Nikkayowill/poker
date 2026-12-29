@@ -43,6 +43,7 @@ interface SaleBarnProps {
 export function TownBuyerSheet({
   market,
   buyer,
+  soldVegetable,
   inventory,
   flour,
   isPending,
@@ -52,6 +53,7 @@ export function TownBuyerSheet({
 }: {
   market: { profile: string; day: number };
   buyer: TownBuyerId;
+  soldVegetable?: boolean;
   inventory: StackAcresInventory;
   flour: FlourChoices;
   isPending: (intent: string) => boolean;
@@ -75,6 +77,9 @@ export function TownBuyerSheet({
           `Sold ${machineItemLabel(result.sold.item, result.sold.quantity)} for ${result.sold.gold.toLocaleString()} Gold.` +
           (result.sold.net < result.sold.gold
             ? ` ${(result.sold.gold - result.sold.net).toLocaleString()} went to land upkeep.`
+            : "") +
+          (!soldVegetable && buyer === "general-store" && isStackAcresCrop(result.sold.item)
+            ? " Want to supply the town? Ask for an order at the Post Office counter."
             : ""),
       });
   };

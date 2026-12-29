@@ -1,5 +1,6 @@
 /** The map scene's settings and small types: reaches, timings, art keys and helper shapes. Kept apart so scene.ts is the scene itself. */
 
+import type { Timber } from "@/lib/stackacres-td/land-obstacles";
 import { HOMESTEAD_DOCK, HOMESTEAD_DOCK_END, type TopdownArea } from "@/lib/stackacres-td/field";
 import { WORKSITE_TUNING } from "@/lib/stackacres-td/worksite";
 import { STAFF_SPRITES, STORE_SHOPPERS } from "@/lib/stackacres-td/store-cast";
@@ -292,6 +293,7 @@ export interface PropSpec {
 }
 
 export interface AreaSpec {
+  arrivals?: Record<string, Point>;
   name: TopdownArea;
   width: number;
   height: number;
@@ -300,6 +302,7 @@ export interface AreaSpec {
   ground?: string;
   spawn: Point;
   props: PropSpec[];
+  timber?: Timber<PropSpec>;
   npcs: { name: string; x: number; y: number }[];
   blocked: [number, number][];
   zones: { tag: string; x: number; y: number; w: number; h: number }[];

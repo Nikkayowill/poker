@@ -8,11 +8,11 @@ interface TruckRoute {
 }
 
 export const TRUCK_ROUTES: Readonly<Record<"homestead" | "city", TruckRoute>> = {
-  // Parked where the road is widest, so it covers road and not grass a player might plant or keep animals on.
-  homestead: { path: [{ x: 1140, y: 546 }, { x: 938, y: 546 }], stand: { x: 938, y: 568 } },
+  // In by the west gate and parked on the road just inside it, where no tree stands and clear of where the farmer arrives.
+  homestead: { path: [{ x: -70, y: 598 }, { x: 96, y: 590 }], stand: { x: 96, y: 612 } },
   city: {
-    path: [{ x: 1800, y: 396 }, { x: 872, y: 396 }, { x: 872, y: 648 }, { x: 744, y: 648 }],
-    stand: { x: 744, y: 672 },
+    path: [{ x: 2060, y: 756 }, { x: 1570, y: 756 }, { x: 1520, y: 729 }, { x: 1450, y: 729 }],
+    stand: { x: 1450, y: 695 },
   },
 };
 

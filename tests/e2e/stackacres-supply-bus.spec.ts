@@ -42,7 +42,7 @@ async function inTownOn(page: Page, day: number, hour: number) {
     },
     { day, hour },
   );
-  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("city", { x: 744, y: 596 }));
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("city", { x: 1450, y: 695 }));
   await expect.poll(() => page.evaluate(() => (window as unknown as Handle).__stackacres.scene.travelling), { timeout: 10_000 }).toBe(false);
   await page.waitForTimeout(600);
 }
@@ -73,7 +73,7 @@ test("the bus is at the market square on a bus day and tapping it opens the load
 test("no bus on the days in between", async ({ context, page }) => {
   await openFarm(context, page);
   await inTownOn(page, 4, 10);
-  const at = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(744, 626));
+  const at = await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.clientPointFor(1450, 710));
   await page.mouse.click(at.x, at.y);
   await expect(page.getByRole("dialog", { name: "The supply bus" })).toHaveCount(0);
 });

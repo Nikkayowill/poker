@@ -106,7 +106,7 @@ import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib
 import { HousingSheet } from "./HousingSheet";
 import type { CityHome } from "@/lib/stackacres/housing";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
-import { hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
+import { GYM_STATIONS, hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
 import { type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM } from "@/lib/stackacres/fishing";
@@ -162,6 +162,7 @@ import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
+import { STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
@@ -257,6 +258,7 @@ import {
   type FarmPredictContext,
 } from "@/lib/stackacres/optimistic-actions";
 import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
+import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
 import { builtSquares, type FarmGround } from "@/lib/stackacres/building-ground";
 import { useEmpireBuild } from "./empire-build";
 import { useGreenhousePlace } from "./greenhouse-place";
@@ -527,7 +529,7 @@ function StackAcresFarmScreen({
   const seed =
     pickedSeed && (seedStock[pickedSeed] ?? 0) > 0
       ? pickedSeed
-      : STACKACRES_CROPS.find((crop) => (seedStock[crop] ?? 0) > 0) ?? pickedSeed;
+      : STACKACRES_CROPS.find((crop) => (seedStock[crop] ?? 0) > 0) ?? null;
   const [seedWheelOpen, setSeedWheelOpen] = useState(false);
   const [bagOpen, setBagOpen] = useState(false);
   const [armedLift, setArmedLift] = useState<{ tx: number; ty: number } | null>(null);
@@ -963,7 +965,11 @@ function StackAcresFarmScreen({
     }
     const nextCommunity = data.community;
     if (nextCommunity) {
-      setCommunity((now) => (now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery ? now : nextCommunity));
+      setCommunity((now) => (
+        now.shelter === nextCommunity.shelter && now.grocery === nextCommunity.grocery &&
+        now.lastDelivery?.item === nextCommunity.lastDelivery?.item &&
+        now.lastDelivery?.quantity === nextCommunity.lastDelivery?.quantity ? now : nextCommunity
+      ));
     }
     const nextRainyDays = data.rainyDays;
     if (Array.isArray(nextRainyDays)) setRainyDays((days) => (days.join(",") === nextRainyDays.join(",") ? days : nextRainyDays));
@@ -1348,7 +1354,10 @@ function StackAcresFarmScreen({
     const groups = new Map<string, string[]>();
     for (const crop of active) {
       const line = seedLockLine(crop, builtKinds);
-      if (line) groups.set(line, [...(groups.get(line) ?? []), STACKACRES_CATALOGUE[crop].label]);
+      if (!line) continue;
+      const label = STACKACRES_CATALOGUE[crop].label;
+      const note = crop === STARTER_SEED_CROP ? `${label} (Ray gave you the first seeds)` : label;
+      groups.set(line, [...(groups.get(line) ?? []), note]);
     }
     return {
       openSeeds: active.filter((crop) => isSeedUnlocked(crop, builtKinds)),
@@ -1461,8 +1470,9 @@ function StackAcresFarmScreen({
       fences: new Set(fences.map((piece) => greenhouseSiteKey(piece.tx, piece.ty))),
       animals: new Set([...herdSquares(liveUnits), ...dogSquares(guardDogs)]),
       buildings: built,
+      debris: cropFieldObstacleKeys(buildingGround.cleared),
     }),
-    [soilTiles, fences, liveUnits, guardDogs, built],
+    [soilTiles, fences, liveUnits, guardDogs, built, buildingGround.cleared],
   );
   const greenhousePlace = useGreenhousePlace({
     active: onHomesteadMap,
@@ -1506,7 +1516,7 @@ function StackAcresFarmScreen({
     [groceryLayout, groceryStaff],
   );
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
-  const onStoreDeskTap = useCallback(() => setDesk({ tab: "till", focus: null }), []);
+  const onStoreDeskTap = useCallback((tab: "till" | "stock") => setDesk({ tab, focus: null }), []);
   const selectedKitchen = venue === "bakery" ? bakeryView : restaurantView;
   useEffect(() => {
     if (!enteringKitchen || !selectedKitchen?.state) return;
@@ -1775,6 +1785,18 @@ function StackAcresFarmScreen({
     }, Math.max(0, Math.min(...ends) - Date.now()) + 50);
     return () => window.clearTimeout(timer);
   }, [townTalk, rayLine, townChoices]);
+
+  const handAvailable = hand !== null || (soilTiles.length >= HIRED_HAND_BEDS_TO_HIRE && gold >= HIRED_HAND_DAILY_WAGE);
+  const handBusy = pendingByPrefix("hire-hand") || pendingByPrefix("dismiss-hand");
+  const hireHand = () => {
+    buySound();
+    setGiftDialogue(null);
+    ask({ action: "hire-hand" });
+  };
+  const dismissHand = () => {
+    setGiftDialogue(null);
+    ask({ action: "dismiss-hand" });
+  };
 
   const dockCards = useMemo(() => {
     const cards: { at: number; card: DockCard }[] = [];
@@ -2631,6 +2653,7 @@ function StackAcresFarmScreen({
               onGiftTo={onWorldGiftTo}
               talkSituation={talkSituation}
               onHomeTap={setHomeOpen}
+              cityHomes={cityHomes}
               onRevivalTap={onWorldRevivalTap}
               onGymTap={onWorldGymTap}
               onSupplyBusTap={onWorldSupplyBusTap}
@@ -2704,6 +2727,8 @@ function StackAcresFarmScreen({
           )}
 
           <StackAcresKitButton
+            seedLabel={seed ? STACKACRES_CATALOGUE[seed].label : null}
+            seedsHeld={seed ? seedStock[seed] ?? 0 : starterClaimed ? 0 : null}
             seedIcon={seed ? STOCK_ICON[seed] : null}
             canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
             open={kitOpen && front !== null && !arranging}
@@ -2819,7 +2844,13 @@ function StackAcresFarmScreen({
             />
           )}
 
-          <StackAcresDialogDock cards={dockCards}>
+          <StackAcresDialogDock
+            cards={dockCards}
+            rayChoice={handAvailable && !handBusy ? {
+              label: hand ? `Let ${HIRED_HAND_NAME} go` : `Hire ${HIRED_HAND_NAME} · ${HIRED_HAND_DAILY_WAGE} G/day`,
+              pick: hand ? dismissHand : hireHand,
+            } : undefined}
+          >
             {giftDialogue && (
               <StackAcresFriendshipDialogue
                 npc={giftDialogue.npc}
@@ -2828,25 +2859,14 @@ function StackAcresFarmScreen({
                 friendship={friendship[giftDialogue.npc]}
                 result={giftDialogue}
                 busy={pendingByPrefix(`give-gift:${giftDialogue.npc}`)}
-                hand={
-                  giftDialogue.npc === "ray" && (hand || (soilTiles.length >= HIRED_HAND_BEDS_TO_HIRE && gold >= HIRED_HAND_DAILY_WAGE))
-                    ? {
-                        hired: hand !== null,
-                        name: HIRED_HAND_NAME,
-                        wage: HIRED_HAND_DAILY_WAGE,
-                        busy: pendingByPrefix("hire-hand") || pendingByPrefix("dismiss-hand"),
-                        onHire: () => {
-                          buySound();
-                          setGiftDialogue(null);
-                          ask({ action: "hire-hand" });
-                        },
-                        onDismiss: () => {
-                          setGiftDialogue(null);
-                          ask({ action: "dismiss-hand" });
-                        },
-                      }
-                    : undefined
-                }
+                hand={giftDialogue.npc === "ray" && handAvailable ? {
+                  hired: hand !== null,
+                  name: HIRED_HAND_NAME,
+                  wage: HIRED_HAND_DAILY_WAGE,
+                  busy: handBusy,
+                  onHire: hireHand,
+                  onDismiss: dismissHand,
+                } : undefined}
                 onGift={(item) => onGiveGift(giftDialogue.npc, item)}
                 onClose={() => setGiftDialogue(null)}
               />
@@ -2886,6 +2906,7 @@ function StackAcresFarmScreen({
           flour={flour}
           market={{ profile: profile?.id ?? "", day: growDay }}
           buyer={townBuyer}
+          soldVegetable={firstDays.state?.soldVegetable}
           inventory={processing.inventory}
           isPending={isPending}
           onSell={onSell}
@@ -3029,6 +3050,9 @@ function StackAcresFarmScreen({
 
       {showMap && (
         <StackAcresMapSheet
+          gymOpen={revival.gym >= GYM_STATIONS.bag.stage}
+          restaurantOpen={Boolean(restaurantView?.owned)}
+          owned={cityHomes}
           readPin={readMapPin}
           onClose={() => { mapSound(); setShowMap(false); }}
         />
@@ -3091,6 +3115,7 @@ function StackAcresFarmScreen({
       {showContracts && (
         <TownContractsModal
           inventory={processing.inventory}
+          revival={revival}
           contract={processing.contract}
           community={community}
           influence={influence}

@@ -20,6 +20,7 @@ import { machineItemLabel } from "@/lib/stackacres/machine-items";
 import { stackacresToolTierDef } from "@/lib/stackacres/equipment";
 import { stackacresCutterDef } from "@/lib/stackacres/cutters";
 import { HIRED_HAND_NAME, HIRED_HAND_QUIT } from "@/lib/stackacres/hired-hand";
+import { STARTER_SEED_CROP, starterSeedHint } from "@/lib/stackacres/starter-seeds";
 import { STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import { COAT_WORDS, coatOf, isKeptAnimal, KIND_WORDS } from "@/lib/stackacres/bloodlines";
 import { WEAPON_LABELS } from "@/lib/stackacres/hunting";
@@ -61,7 +62,7 @@ interface UseFarmActionsInput {
   confirmedFarmRef: RefObject<Partial<Required<FarmStatePatch>>>;
   slotRef: RefObject<string | null>;
   daySummaryRef: RefObject<StackAcresDaySummaryData>;
-  noteFirstDaysActionRef: RefObject<(action: string) => void>;
+  noteFirstDaysActionRef: RefObject<(action: Action, harvest: readonly { item: string; quantity: number }[]) => void>;
   daySummaryOpenRef: RefObject<boolean>;
   setDaySummary: Dispatch<SetStateAction<StackAcresDaySummaryData | null>>;
   lastHarvestsRef: RefObject<Map<string, { crit: boolean; units: StackAcresUnitSnapshot[]; }>>;
@@ -368,13 +369,19 @@ export function useFarmActions({
         const levelUps = data.skills && skillXpSeenRef.current ? levelUpsBetween(skillXpSeenRef.current, data.skills) : [];
         const confirmedBefore = confirmedFarmRef.current.units ?? [];
         const goldBefore = confirmedFarmRef.current.profile?.goldBalance;
+        const seedsBefore = confirmedFarmRef.current.seedStock;
         if (applyResponse(data, ownClaims)) {
           if (slotRef.current !== null) cacheStackAcresView(data, slotRef.current);
+          const planting = (body.action === "stock" && body.stock === STARTER_SEED_CROP) || data.replanted;
+          if (planting && seedsBefore && data.seedStock && !guessedFrom.machines.some((machine) => machine.kind === "counter")) {
+            const hint = starterSeedHint(seedsBefore, data.seedStock);
+            if (hint) setLastCollect({ text: hint, nonce: Date.now(), hint: true });
+          }
           const moved = data.profile && goldBefore !== undefined ? data.profile.goldBalance - goldBefore : 0;
           if (moved > 0) daySummaryRef.current.earned += moved;
           else daySummaryRef.current.spent -= moved;
         }
-        noteFirstDaysActionRef.current(body.action);
+        noteFirstDaysActionRef.current(body, data.harvest?.tally ?? []);
         if (body.action === "water") {
           const beforeById = new Map(confirmedBefore.map((unit) => [unit.id, unit]));
           const actuallyWatered = (data.units ?? []).filter(
@@ -461,13 +468,8 @@ export function useFarmActions({
             nonce: Date.now(),
           });
         }
-        if (body.action === "fulfill-contract" && data.contractReward) {
-          goldSound();
-          setLastCollect({
-            text: `Order filled · +${data.contractReward.gold.toLocaleString()} Gold`,
-            nonce: Date.now(),
-          });
-        }
+        // The board shows the item, destination and reward together. A second toast covers it on phones.
+        if (body.action === "fulfill-contract" && data.contractReward) goldSound();
         if ((body.action === "feed" || body.action === "feed-pen") && data.fed) {
           toast(data.fed.toast);
         }

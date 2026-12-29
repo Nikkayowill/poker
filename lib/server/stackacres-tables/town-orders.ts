@@ -77,6 +77,8 @@ export async function readStackAcresOpenContract(profileId: string): Promise<Sto
   return stackAcresOpenContractFromBatchRow(data as ContractDbRow | null);
 }
 
+/** Oldest first, so the board can recall the latest delivery without a second query.
+ * Memory preserves posting order and a farm can only have one open order at a time. */
 export async function listStackAcresFilledSupply(profileId: string): Promise<{ item: MachineItemId; quantity: number }[]> {
   const supabase = adminClient();
   if (!supabase) {
@@ -93,6 +95,8 @@ export async function listStackAcresFilledSupply(profileId: string): Promise<{ i
       .select("item, quantity")
       .eq("profile_id", profileId)
       .eq("status", "fulfilled")
+      .order("resolved_at", { ascending: true, nullsFirst: true })
+      .order("created_at")
       .order("id")
       .range(from, from + PAGE - 1);
     if (error) throw new Error(`Could not read filled supply orders: ${error.message}`);

@@ -156,7 +156,7 @@ import { PATH_KIND_DEFS, floorFrame, pathKey, type PathPiece } from "@/lib/stack
 import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
-import { cropFieldObstaclePlacements, kitchenGardenWeedPlacements, landObstaclePlacementById } from "@/lib/stackacres/crop-field-obstacles";
+import { cropFieldObstaclePlacements, yardObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 import { farFieldObstaclePlacements } from "@/lib/stackacres/far-field-obstacles";
 import { FAR_FIELD_TIMBER } from "@/lib/stackacres/far-field-timber";
 import type { HuntPick } from "@/lib/stackacres/hunt-shot";
@@ -202,7 +202,7 @@ import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-p
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
-import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
+import { EMPIRE_BUILDINGS, buildingTiles, doorTile, yardCounterAt, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { Acre } from "@/lib/stackacres/acres";
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, PlacementPreview, PlacementVerdict, RestaurantGhost } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
@@ -239,6 +239,7 @@ import { gridRouter } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
 import { CityFrameBudget, cullScenery } from "./city-view";
 import { WindSway } from "./wind-sway";
+import { CitySigns } from "./city-signs";
 import { LandmarkLabel } from "./landmark-label";
 import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import { HandRig, type HandJobKind } from "./hand-rig";
@@ -246,7 +247,7 @@ import { depthStrips, hitsCityFacade, type DepthStrip } from "@/lib/stackacres-t
 import { SeeThrough } from "./see-through";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
-import { LAND_ART_SCALE, landArt, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
+import { LAND_ART_SCALE, landArt, treeForSite, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
 import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
@@ -397,6 +398,7 @@ export class TopdownScene extends Phaser.Scene {
   private walkers!: NpcWalkers;
   private speech!: SpeechBubbles;
   private choices!: TownChoices;
+  private citySigns = new CitySigns<PropSpec>();
   private landmarks!: LandmarkLabel;
   private hoverAt = 0;
   private busRig!: SupplyBusRig;
@@ -434,6 +436,7 @@ export class TopdownScene extends Phaser.Scene {
   private empireBuildings: PlacedEmpireBuilding[] = [];
   private buildingImages: Phaser.GameObjects.Image[] = [];
   private buildMode = false;
+  private carriedPiece: Phaser.GameObjects.Image | null = null;
   private buildGhost: BuildGhost | null = null;
   private ghostObjects: Phaser.GameObjects.GameObject[] = [];
   private grocery: GroceryScene | null = null;
@@ -583,6 +586,7 @@ export class TopdownScene extends Phaser.Scene {
       this.speech.clear();
       this.choices.close();
       this.gates.clear();
+      this.citySigns.clear();
       this.landmarks.hide();
       // The cast meter is a DOM node on the React-owned host, which outlives the canvas.
       this.cast?.meter?.root.remove();
@@ -648,7 +652,8 @@ export class TopdownScene extends Phaser.Scene {
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
     const cityView = this.areaName === "city" ? this.cityView : undefined;
     this.smoke.update(time, this.reducedMotion, cityView);
-    this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView);
+    this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
+      this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion, cityView);
     this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
@@ -684,6 +689,11 @@ export class TopdownScene extends Phaser.Scene {
     this.anglers.update(time, this.walkers.anglers(), this.reducedMotion);
     this.speech.update(time);
     this.landmarks.update(time);
+    if (cityView) this.citySigns.update(
+      p => this.mapToCss(p), this.hostSize?.width ?? this.host.clientWidth,
+      this.hostSize?.height ?? this.host.clientHeight, this.canEnter("gym"), this.canEnter("restaurant"),
+      this.ownedHomes, this.revival.shelter >= 1,
+    );
     this.updateTownChoices(time);
     this.updateSupplyBus();
     this.updateGatePointers();
@@ -711,6 +721,12 @@ export class TopdownScene extends Phaser.Scene {
     this.revival = stages;
     this.walkers?.setRevival(stages);
     if (this.booted && this.areaName === "city") this.applyGates();
+  }
+
+  private ownedHomes = new Set<string>();
+
+  setCityHomes(homes: readonly string[] | undefined): void {
+    this.ownedHomes = new Set(homes);
   }
 
   private revival: RevivalStages = FRESH_REVIVAL;
@@ -815,7 +831,15 @@ export class TopdownScene extends Phaser.Scene {
     this.facing = this.headingFor(stick.x, stick.y);
     if (Math.hypot(at.x - this.pos.x, at.y - this.pos.y) > 0.001) {
       this.playWalk(speed);
+      const before = this.buildGhost ? this.farmerTile() : null;
       this.setPlayerAt(at);
+      if (this.buildGhost && before) {
+        const now = this.farmerTile()!;
+        if (now.tx !== before.tx || now.ty !== before.ty) {
+          const { h } = EMPIRE_BUILDINGS[this.buildGhost.kind];
+          this.callbacks.onBuildTap({ tx: now.tx, ty: now.ty - Math.ceil(h / 2) - 1 });
+        }
+      }
       this.stickWalking = true;
       this.takeExit(at);
       return;
@@ -845,7 +869,7 @@ export class TopdownScene extends Phaser.Scene {
 
   /** `goal` is where he is headed. A walk that only brushes past a door doesn't go in. */
   private takeExit(at: Point, goal = at): boolean {
-    if (this.travelling) return false;
+    if (this.travelling || this.buildGhost) return false;
     const mapW = this.area.width * this.area.tile;
     const through = (door: AreaExit) => inDoorway(door, at, mapW) && inDoorway(door, goal, mapW);
     this.checkSaleDoor(through);
@@ -855,6 +879,14 @@ export class TopdownScene extends Phaser.Scene {
     this.pending = null;
     this.travelTo(exit.to, exit.spawn);
     return true;
+  }
+
+  // Resolve city coordinates after loading the destination. Indoor maps
+  // only own the room side of a doorway.
+  private arrivalPoint(to: TopdownArea, fallback: Point): Point {
+    if (to !== "city") return fallback;
+    const from = this.area.ground === "bakery" ? "bakery" : this.areaName;
+    return this.specs.get(to)?.arrivals?.[from] ?? fallback;
   }
 
   private warmPlaces(now: number): void {
@@ -890,7 +922,7 @@ export class TopdownScene extends Phaser.Scene {
         return;
       }
       if (ok) {
-        this.crossTo(to, spawn);
+        this.crossTo(to, this.arrivalPoint(to, spawn));
         return;
       }
       this.path = [];
@@ -992,6 +1024,7 @@ export class TopdownScene extends Phaser.Scene {
     const x = this.snap(at.x);
     const y = this.snap(at.y);
     this.player.setPosition(x, y);
+    this.carriedPiece?.setPosition(x, y - 33);
     if (this.player.depth !== y) this.player.setDepth(y);
     this.playerShadow.setPosition(x + 1, y + 1);
   }
@@ -1122,6 +1155,7 @@ export class TopdownScene extends Phaser.Scene {
     this.speech.clear();
     this.choices.close();
     this.gates.clear();
+    this.citySigns.clear();
     this.landmarks.hide();
     this.anglers.reset();
     if (name === "city" || name === "empire") this.gates.markSeen(name);
@@ -1141,6 +1175,7 @@ export class TopdownScene extends Phaser.Scene {
     this.buildingImages = [];
     for (const object of this.ghostObjects) object.destroy();
     this.ghostObjects = [];
+    this.carriedPiece = null;
     for (const object of this.greenhouseGhostObjects) object.destroy();
     this.greenhouseGhostObjects = [];
     this.acreOutline?.destroy();
@@ -1214,6 +1249,7 @@ export class TopdownScene extends Phaser.Scene {
       } else if (spec.passable && !spec.flat) {
         this.wind.add(image, spec.x, spec.y, 0, true);
       }
+      if (name === "city") this.citySigns.add(this.host, spec, this.area.exits, () => image.visible && image.alpha > 0.9);
       // The two places with over a thousand props. On the Far Field about one prop in seven is near the screen.
       if (name === "city" || name === "empire") {
         cullScenery(image);
@@ -1287,7 +1323,7 @@ export class TopdownScene extends Phaser.Scene {
     this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
     this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages);
     this.life.build(this.area.ambient);
-    this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
+    this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable(), name === "city" ? 1 : 2);
 
     if (name !== "city") this.applyGates();
     this.drawSoil();
@@ -1413,7 +1449,7 @@ export class TopdownScene extends Phaser.Scene {
   private buildLandObstacles(): void {
     if (this.areaName === "homestead") {
       for (const placement of cropFieldObstaclePlacements()) this.buildLandObstacle(placement);
-      for (const placement of kitchenGardenWeedPlacements) this.buildLandObstacle(placement);
+      for (const placement of yardObstaclePlacements) this.buildLandObstacle(placement);
     }
     if (this.areaName === "empire") {
       for (const placement of farFieldObstaclePlacements()) this.buildLandObstacle(placement);
@@ -1435,7 +1471,7 @@ export class TopdownScene extends Phaser.Scene {
           .setFlipX(flip)
           .setDepth(placement.y),
       );
-      if (placement.kind === "scrub") this.wind.add(image, placement.x, placement.y, 0, true);
+      if (placement.kind === "scrub" && !texture.startsWith("yard-") && texture !== "land-branch") this.wind.add(image, placement.x, placement.y, 0, true);
       const spec: PropSpec = {
         frame: texture,
         frames: [],
@@ -1475,6 +1511,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private landTemplate(placement: LandObstaclePlacement): PropSpec | null {
+    if (this.area.timber) return treeForSite(this.area.timber, placement);
     const candidates = this.area.props.filter((spec) => spec.tag === undefined && spec.sway !== undefined && spec.h >= 30);
     if (candidates.length === 0) return null;
     let hash = 0;
@@ -1498,7 +1535,11 @@ export class TopdownScene extends Phaser.Scene {
     for (const { spec, image, canopy, treeShade, extras, stump } of this.propImages) {
       const [kind, detail] = (spec.tag ?? "").split(":") as [string, ZoneId | undefined];
       const isSpent = spec.tag !== undefined && gatherKindOfTag(spec.tag) !== null && this.spent.has(spec.tag);
-      const down = kind === "land" && detail !== undefined && (this.landDown.has(detail) || this.bedOverObstacle(detail));
+      const down = kind === "land" && detail !== undefined && (this.landDown.has(detail) ||
+        (this.areaName === "homestead" && spec.blocks.some(([x, y]) => {
+          const { tx, ty } = mapToSoilTile(x, y);
+          return this.hasBed(tx, ty);
+        })));
       const held = spec.tag !== undefined && this.holding.has(spec.tag);
       const covered = spec.tag?.startsWith("tree:far-") && spec.blocks.some(([x,y]) => cultivated.has(tileKey(x,y)));
       const staged = spec.revival ? revivalGateShows(spec.revival, this.revival) : true;
@@ -1574,13 +1615,6 @@ export class TopdownScene extends Phaser.Scene {
   private soilWorldAt(map: { x: number; y: number }): WorldPoint | null {
     const area = this.bedArea();
     return area ? mapToSoilWorld(map, area) : null;
-  }
-
-  private bedOverObstacle(id: string): boolean {
-    const placement = landObstaclePlacementById(id);
-    if (!placement) return false;
-    const { tx, ty } = mapToSoilTile(placement.tx, placement.ty);
-    return this.hasBed(tx, ty);
   }
 
   private hasBed(tx: number, ty: number): boolean {
@@ -2095,6 +2129,7 @@ export class TopdownScene extends Phaser.Scene {
       const earl = this.hand.position;
       if (Math.abs(map.x - earl.x) <= 9 && map.y >= earl.y - 30 && map.y <= earl.y + 2) return nameOfPerson("earl");
     }
+    if (this.areaName === "city" && this.citySigns.hit(this.mapToCss(map))) return null;
     return this.nameOfTarget(this.targetAt(map));
   }
 
@@ -2184,6 +2219,8 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private followZoom(): number {
+    // Frame a whole block on desktop. Phones already budget for a smaller viewport.
+    if (this.areaName === "city" && !this.touch) return Math.max(1, Math.round(this.fitZoom * 0.8));
     if (!this.area.indoor) return this.fitZoom;
     const cam = this.cameras.main;
     return roomZoom(cam.width, cam.height, this.area.width * this.area.tile, this.area.height * this.area.tile, this.fitZoom, this.area.ground === "bakery" ? 0.5 : 1);
@@ -2360,7 +2397,14 @@ export class TopdownScene extends Phaser.Scene {
       this.callbacks.onStaffTap(worker.name, this.mapToCss({ x: worker.x, y: worker.y - 26 }));
       return;
     }
-    const target = this.targetAt(map);
+    const sign = this.areaName === "city" ? this.citySigns.hit(this.mapToCss(map)) : undefined;
+    const target: Target = sign
+      ? { kind: "tag", tag: sign.tag, ...this.propApproach(sign.front) }
+      : this.targetAt(map);
+    if (target.kind === "tag" && target.tag === "mall" && this.areaName === "city") {
+      this.callbacks.onBarnTap();
+      return;
+    }
     if (target.kind === "tag" && target.tag === "bakery" && this.areaName === "city") {
       this.callbacks.onRestaurantTap("bakery");
       return;
@@ -2369,7 +2413,11 @@ export class TopdownScene extends Phaser.Scene {
       this.travelTo("lounge", this.specs.get("lounge")!.spawn);
       return;
     }
-    const named = this.nameOfTarget(target);
+    if (target.kind === "tag" && this.areaName === "city" && this.citySigns.closed(target.tag)) {
+      this.floatAt(this.mapToCss(map), "Closed · Look for a green Enter sign", "deny");
+      return;
+    }
+    const named = sign ? null : this.nameOfTarget(target);
     if (named) this.landmarks.show(named, map, this.time.now, TAP_LABEL_MS);
     else this.landmarks.hide();
     if (this.stick) {
@@ -2379,7 +2427,7 @@ export class TopdownScene extends Phaser.Scene {
     const forSale = target.kind === "tag" && target.tag === "restaurant" && this.restaurant === null;
     const door =
       target.kind === "tag" && !forSale ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag) : undefined;
-    if (door?.to === "gym" && (!this.canEnter("gym") || map.y < door.y - 40)) {
+    if (door?.to === "gym" && (!this.canEnter("gym") || (map.y < door.y - 40 && !sign))) {
       this.path = [];
       this.pending = null;
       this.clearMarker();
@@ -2640,6 +2688,14 @@ export class TopdownScene extends Phaser.Scene {
     const laying = this.placesAt(map);
     const standsHere = (spec: PropSpec) =>
       Math.floor(spec.x / SOIL_TILE) === Math.floor(map.x / SOIL_TILE) && Math.floor((spec.y - 1) / SOIL_TILE) === Math.floor(map.y / SOIL_TILE);
+    if (this.areaName === "homestead") {
+      const { tile } = this.area;
+      const counter = yardCounterAt(this.empireBuildings, Math.floor(map.x / tile), Math.floor(map.y / tile));
+      if (counter) {
+        const anchor = { x: (counter.door.tx + 0.5) * tile, y: (counter.door.ty + 0.5) * tile };
+        consider({ kind: "tag", tag: counter.tag, anchor, face: { x: anchor.x, y: anchor.y - tile } }, anchor.y - tile / 2);
+      }
+    }
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
     // of whichever overlapping prop happens to have the greater draw depth.
@@ -3348,8 +3404,10 @@ export class TopdownScene extends Phaser.Scene {
       case "restaurant-seat":
         if (detail) return cb.onRestaurantTap({ seat: detail });
         return;
+      case "customer-service":
+        return cb.onStoreDeskTap("stock");
       case "desk":
-        return cb.onStoreDeskTap();
+        return cb.onStoreDeskTap("till");
       case "mirror":
         return cb.onMirrorTap();
       case "pen":
@@ -4925,8 +4983,10 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   setBuildGhost(ghost: BuildGhost | null): void {
+    const changed = this.buildGhost?.movingId !== ghost?.movingId;
     this.buildGhost = ghost;
     if (!this.booted) return;
+    if (changed) this.drawBuildings();
     this.drawGhost();
     if (ghost) this.showSpot(ghost.tx, ghost.ty, EMPIRE_BUILDINGS[ghost.kind].w, EMPIRE_BUILDINGS[ghost.kind].h);
   }
@@ -4961,6 +5021,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName !== "empire" && this.areaName !== "homestead") return;
     for (const building of this.empireBuildings) {
       if ((building.area ?? "empire") !== this.areaName) continue;
+      if (building.id === this.buildGhost?.movingId) continue;
       if (building.kind === "fence") {
         const image = this.add.image(building.tx * this.area.tile, (building.ty + 1) * this.area.tile - FENCE_FRAME.height, "fence", 0).setOrigin(0).setDepth((building.ty + 1) * this.area.tile);
         this.buildingImages.push(image);
@@ -5106,6 +5167,7 @@ export class TopdownScene extends Phaser.Scene {
   private drawGhost(): void {
     for (const object of this.ghostObjects) object.destroy();
     this.ghostObjects = [];
+    this.carriedPiece = null;
     const ghost = this.buildGhost;
     if (!ghost || (this.areaName !== "empire" && this.areaName !== "homestead")) return;
     const { tile } = this.area;
@@ -5128,6 +5190,13 @@ export class TopdownScene extends Phaser.Scene {
         .setStrokeStyle(1, 0xf2cd5a, 0.9)
         .setDepth(top),
     );
+    // Carry a miniature while the full footprint previews the destination.
+    const piece = ghost.kind === "fence"
+      ? this.add.image(0, 0, "fence", 0)
+      : this.add.image(0, 0, "buildings", ghost.kind);
+    this.carriedPiece = piece.setPosition(this.player.x, this.player.y - 33)
+      .setOrigin(0.5, 1).setScale(24 / Math.max(piece.width, piece.height)).setDepth(top + 2);
+    this.ghostObjects.push(piece);
     const base = this.buildingBase(ghost.kind, ghost.tx, ghost.ty);
     if (ghost.kind === "fence") {
       this.ghostObjects.push(
@@ -5377,7 +5446,7 @@ export class TopdownScene extends Phaser.Scene {
       const door = this.specs.get(area)?.exits[0];
       if (!door) break;
       area = door.to;
-      at = door.spawn;
+      at = this.arrivalPoint(door.to, door.spawn);
     }
     if (!(area in MAP_AREA_NAMES)) return null;
     const tile = this.specs.get(area)?.tile ?? 16;

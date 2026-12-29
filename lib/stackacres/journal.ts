@@ -20,7 +20,7 @@ import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
 import { canSleepAt, clockLabel } from "./clock";
 import { firstDaysComplete, firstDaysDone, firstDaysTip, type FirstDaysState } from "./first-days";
-import { TOWN_BUYERS, townBuyerFor } from "./town-buyers";
+import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
 import { buildingCues, finishedRunCount, roomHasMachines } from "./building-cues";
@@ -185,7 +185,7 @@ function journalMarket(input: JournalInput): JournalMarket | null {
     target: MARKET_PRICE,
     fill: Math.min(1, Math.max(0, input.gold / MARKET_PRICE)),
     steps: [
-      { text: "Grow crops and sell them at the grain elevator, general store and sale barn in town.", done: enough },
+      { text: "Sell vegetables and fish at the General Store, grain at the Grain Elevator, or hogs and steers at the Sale Barn.", done: enough },
       { text: `Save ${goldLabel(MARKET_PRICE)}, or enough to put something down on a loan.`, done: enough },
       {
         text: visit.here
@@ -237,7 +237,7 @@ function journalChapters(input: JournalInput): JournalChapter[] {
     const steps = chapter.steps.map((kind) => ({
       ...buildCost(kind, input.gold, input.inventory),
       built: input.built.has(kind),
-      opens: seedsOpenedLine(kind),
+      opens: seedsOpenedLine(kind, input.built),
     }));
     const done = isChapterDone(chapter, input.built, input.made);
     const goal = !done && chapter.makes && steps.every((step) => step.built) ? chapterGoalCue(chapter.makes, input.inventory, input.machines) : null;
@@ -401,6 +401,9 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
 
   const step = nextBuilding(chapters);
   if (!step) return null;
+  if (step.kind === "feed_silo" && !input.units.some((unit) => isLivestock(unit.stock))) {
+    return cue("build", "The Feed Silo feeds hens while you're away. Find hens in the Barn under Ray’s Shop → Livestock.");
+  }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);
   const short = step.lines.find((line, index) => index > 0 && !line.met && line.source !== null);
@@ -432,7 +435,8 @@ function firstDaysCue(input: JournalInput, milestone: JournalCue | null): Journa
   const buyer = crop && townBuyerFor(crop);
   if (!crop || !buyer) return null;
   const held = machineItemLabel(crop, inventoryQuantity(input.inventory, crop));
-  return cue("sell", `You've got ${held}. For a little Gold, take the west road to the ${TOWN_BUYERS[buyer].title} in Town Square.`);
+  const place = buyer === "general-store" ? GENERAL_STORE_LOCATION : "in Town Square";
+  return cue("sell", `You've got ${held}. Take the west road to the ${TOWN_BUYERS[buyer].title} ${place}. Tap the counter inside.`);
 }
 
 function candidateCues(input: JournalInput, milestone: JournalCue | null): JournalCue[] {
@@ -553,7 +557,7 @@ export function journalView(input: JournalInput): JournalView {
     bus: input.bus ?? null,
     market: journalMarket(input),
     skills: SKILL_IDS.map((id) => skillProgress(id, input.skills?.[id] ?? 0)),
-    community: input.community && input.community.shelter + input.community.grocery > 0 ? input.community : null,
+    community: input.community ?? null,
     revival:
       input.revival && ((input.community && input.community.shelter + input.community.grocery > 0) || Object.values(input.revival).some((stage) => stage > 0))
         ? input.revival

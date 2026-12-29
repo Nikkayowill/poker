@@ -8,7 +8,7 @@ import type { MaterialCost } from "./machine-items";
 
 // The grocery is not here on purpose: it stands in the city, already running, and is bought through its manager
 // (docs/stackacres-second-map-direction.md).
-export const EMPIRE_BUILDING_KINDS = ["coop", "barn", "pen", "greenhouse", "fence", "doghouse"] as const;
+export const EMPIRE_BUILDING_KINDS = ["coop", "barn", "pen", "greenhouse", "fence", "doghouse", "stall", "woodshed", "scarecrow", "tractor", "silo"] as const;
 export type EmpireBuildingKind = (typeof EMPIRE_BUILDING_KINDS)[number];
 export const BUILDING_AREAS = ["homestead", "empire"] as const;
 export type BuildingArea = (typeof BUILDING_AREAS)[number];
@@ -48,7 +48,22 @@ export function coopFencesLeft(placed: readonly PlacedEmpireBuilding[], beltFenc
   }));
 }
 
+function yardPiece(label: string, blurb: string, w: number, h: number, wood: number, gold: number, doorDx: number | null = null): EmpireBuildingDef {
+  return {
+    label, blurb, w, h, gold,
+    materials: [{ item: "wood", quantity: wood }],
+    doorDx,
+    areas: ["homestead"],
+    soldIn: ["homestead"],
+  };
+}
+
 export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildingDef>> = {
+  scarecrow: yardPiece("Scarecrow", "Field decoration in a straw hat.", 3, 2, 10, 100),
+  woodshed: yardPiece("Log Shelter", "Use the Workshop from your timber pile.", 4, 3, 24, 500, 2),
+  stall: yardPiece("Market Stall", "Buy seeds here between plantings.", 5, 4, 30, 750, 2),
+  tractor: yardPiece("Parked Tractor", "A vintage tractor for display.", 5, 3, 40, 1800),
+  silo: yardPiece("Yard Silo", "Decorative tower. Build a working feed silo at the Workshop.", 7, 6, 80, 3500),
   coop: {
     label: "Chicken Coop",
     blurb: COOP_FENCE_HINT,
@@ -61,15 +76,15 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     soldIn: ["homestead", "empire"],
   },
   barn: {
-    label: "Barn",
-    blurb: "For looks.",
+    label: "Yard Barn",
+    blurb: "Visit Ray’s shop here. Animal care equipment is built at the Workshop.",
     gold: 6000,
     materials: [{ item: "wood", quantity: 60 }],
     w: 7,
     h: 6,
     doorDx: 3,
     areas: ["homestead", "empire"],
-    soldIn: [],
+    soldIn: ["homestead"],
   },
   pen: {
     label: "Livestock Pen",
@@ -173,6 +188,20 @@ export function doorTile(kind: EmpireBuildingKind, tx: number, ty: number): Tile
   return def.doorDx === null ? null : { tx: tx + def.doorDx, ty: ty + def.h };
 }
 
+/** Keep the interaction at the new door when a building moves. */
+export function yardCounterAt(buildings: readonly PlacedEmpireBuilding[], tx: number, ty: number) {
+  for (const building of buildings) {
+    if (building.area !== "homestead") continue;
+    const { kind } = building;
+    if (kind !== "barn" && kind !== "woodshed" && kind !== "stall") continue;
+    const { w, h } = EMPIRE_BUILDINGS[kind];
+    if (tx < building.tx || ty < building.ty || tx >= building.tx + w || ty >= building.ty + h) continue;
+    const door = doorTile(kind, building.tx, building.ty);
+    if (door) return { tag: kind === "barn" ? "barn:yard" : kind === "woodshed" ? "workshop:yard" : "seeds:yard", door };
+  }
+  return null;
+}
+
 type PlacementMap = {
   width: number;
   height: number;
@@ -262,7 +291,7 @@ export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   overlap: "Another building is there.",
   door: "Leave room in front of the door.",
   path: "That would block a door or you in.",
-  grass: "Homestead buildings go on open grass.",
+  grass: "Homestead buildings go on clear ground.",
   unowned: "This ground isn't yours yet.",
 };
 
@@ -299,7 +328,7 @@ export function placementProblemForArea(
   if (tiles.some((t) => offLimits.has(key(t.tx, t.ty)))) return "unowned";
   if (tiles.some((t) => beds.has(key(t.tx, t.ty)))) return "bed";
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
-  if (door && (blocked.has(key(door.tx, door.ty)) || covered.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty)))) return "door";
+  if (door && (beds.has(key(door.tx, door.ty)) || blocked.has(key(door.tx, door.ty)) || covered.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty)))) return "door";
 
   for (const t of tiles) taken.add(key(t.tx, t.ty));
   const reached = new Set<string>([key(spawn.tx, spawn.ty)]);

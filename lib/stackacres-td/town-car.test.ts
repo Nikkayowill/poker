@@ -25,11 +25,11 @@ describe("a car in town", () => {
   });
 
   it.each([
-    ["the near lane", { x: 1400, y: 390 }],
-    ["the near lane, at its stop", { x: 1500, y: 396 }],
-    ["the turn", { x: 1134, y: 412 }],
-    ["the far lane", { x: 1300, y: 430 }],
-    ["the kerb by the gate", { x: 1640, y: 404 }],
+    ["the near lane", { x: 1500, y: 758 }],
+    ["the near lane, at its stop", { x: 1700, y: 764 }],
+    ["the roundabout", { x: 1123, y: 780 }],
+    ["the far lane", { x: 1500, y: 800 }],
+    ["the kerb by the gate", { x: 1900, y: 772 }],
   ])("stops short of somebody standing in %s, and goes on once they have gone", (_name, p) => {
     const held = drive(off, 60_000, () => [p]);
     expect(held.hit).toBe(false);
@@ -39,17 +39,17 @@ describe("a car in town", () => {
   });
 
   it("drives on past somebody on the pavement", () => {
-    expect(drive(off, DRIVE_MS + 500, () => [{ x: 1400, y: 360 }]).car.ms).toBeGreaterThanOrEqual(DRIVE_MS);
+    expect(drive(off, DRIVE_MS + 500, () => [{ x: 1400, y: 720 }]).car.ms).toBeGreaterThanOrEqual(DRIVE_MS);
   });
 
   it("does not wait for somebody behind it", () => {
-    const passed = drive({ ms: 8500, pace: 1 }, 1000, () => [{ x: carAt(8500).x + 40, y: 392 }]);
-    expect(passed.car.ms).toBeGreaterThan(9400);
+    const passed = drive({ ms: 12_000, pace: 1 }, 1000, () => [{ x: carAt(12_000).x + 40, y: 760 }]);
+    expect(passed.car.ms).toBeGreaterThan(12_900);
   });
 
   it("has time to stop for somebody walking out in front of it", () => {
     // He sets off from the kerb a car's length and a half ahead and walks straight across.
-    const { hit } = drive({ ms: 7000, pace: 1 }, 6000, (_car, t) => [{ x: carAt(7000).x - 95, y: Math.min(400, 362 + (t / 1000) * 72) }]);
+    const { hit } = drive({ ms: 12_000, pace: 1 }, 6000, (_car, t) => [{ x: carAt(12_000).x - 95, y: Math.min(764, 726 + (t / 1000) * 72) }]);
     expect(hit).toBe(false);
   });
 });

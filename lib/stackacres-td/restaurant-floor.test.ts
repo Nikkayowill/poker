@@ -123,7 +123,9 @@ describe("bakery pickup", () => {
   const blocked = restaurantBlocked(state.layout, "bakery");
 
   it("fits a small shop, with a clear doorway and both sides of the pickup counter protected", () => {
-    expect(room.width * room.height).toBeLessThan(RESTAURANT_ROOM.width * RESTAURANT_ROOM.height / 2);
+    // The void between wings is inside the image bounds but outside the shop.
+    const floorArea = (spec: ReturnType<typeof roomFor>) => spec.width * spec.height - spec.blocked.length;
+    expect(floorArea(room)).toBeLessThan(floorArea(roomFor("restaurant")) / 2);
     expect(room.spawn.x).toBe(room.door.tx * room.tile);
     expect(room.exits[0].y).toBe((room.door.ty + 1) * room.tile);
     expect(restaurantLayoutProblem(state.layout, [], "bakery")).toBeNull();

@@ -10,6 +10,26 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Town Square interiors · `codex/premium-rooms`
+
+- Nine interiors refreshed. The restaurant and bakery share an area ID but have separate floors, counters and furniture. The inn opens the Lantern Lounge. The gym, grocery, post office, grain elevator, general store and sale barn complete the set. Existing saves keep their fixture locations.
+- Rebuild from the paid packs in `art/stackacres-td/limezu` with `python3 -I interiors.py <packs> <repo>/public/stackacres-td/areas lounge grocery gym postoffice elevator generalstore salebarn restaurant`, then `python3 -I anims.py <packs> <repo> grocery restaurant postoffice salebarn`. Include the Modern Interiors character generator’s premade 16×16 sheets for the service clerk.
+- Draw small props on the native 16-pixel tile grid in `interior_details.py` and pack them with their furniture in `interiors.py`. Keep plate centres clear for food and group tools within reach of the person using them. The market numbers all six checkout variants in the same spatial order as the cashier and queue zones.
+- The bakery and restaurant each have one flat entry runner. Keep it separate from the ground so the room composer can hide it whenever a player rug intersects it. Test both seat orientations and keep movable decor inside its allotted columns.
+- The market has a staffed customer service hall beside the street doors. Tapping the counter gives visitors directions and takes owners to Stock. The animated clerk and dispenser are scenery. The original manager’s desk still opens Till.
+- Use `wing` to connect additional rooms across a shared wall, or `setback` to narrow a frontage. The market and kitchens keep their original `mainFloor` limits for player furniture. Walking uses the whole expanded map. Measure usable room area by excluding blocked tiles, including the void between wings.
+- For the next interior, design around its service flow. Give it a distinct floor plan and focal point, keep movable objects off the background, and check the entrance, service positions and exit in `lib/stackacres-td/town-interiors.test.ts`. Preview the starter furniture and animation frames together.
+
+## Player-built Homestead · `feature/farm-clearing`
+
+The 112×84 Homestead starts at a small porch clearing. Clear trees, brush and rubble for materials, then open **Bag → Build & arrange**. New pieces cost Wood and Gold. Carrying, moving and storing owned pieces are free. The generator uses seeded Reldens layers at export time. See `art/stackacres-td/limezu/homestead.py` for the recipe.
+
+The Standard layout has a golden field, green banks and flowering oaks. Both grass and soil accept beds and buildings on clear, owned tiles. The creek stays near the eastern edge so a 73×36 rectangle south of the pond can be cleared for a single field or subdivided by the player. Existing obstacle IDs and acre boundaries stay in place.
+
+The layout test checks day-one access across the creek, the saved Crop Fields deal and over 7,000 cultivable tiles outside paid acres. Five different pieces fit independently on 20 test sites after clearing, giving 1,860,480 layouts. These sites impose no in-game restrictions.
+
+Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stackacres_woodland_greenhouse.sql` are applied to production. The second lets greenhouse coordinates use the expanded map.
+
 ## Where it stands, 28 December
 
 - Rows 8 to 48 are merged, through #1007, except those marked with an open branch.
@@ -17,6 +37,17 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - Sunlight on the trees is drawn on the trees (#1010). Every swaying tree used to leave a pale copy of its top on the grass beside it. Unit tested, and looked at from morning to night at phone and desktop size.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
+
+## City exteriors · `feat/city-uplift`
+
+- The 124 × 116 town follows a waterfall, river bend and fishing inlet. Four footbridges connect the hotel terrace, garden, market, hillside and orchard trails. The pier and fishing casts stay in place. Country Road leads into the retail street, with branches to the shopping centre garage, the planted roundabout and the fire station.
+- The hotel has a clear six-tile forecourt. The farmers’ market sits below it on a separate cobbled green. The bakery, grocery, restaurant and gym are all within ten seconds of arrival at normal walking speed. The Sale Barn takes about 15 seconds.
+- Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks 17 homes. Both shopping centre doors open Ray’s Shop. There is one bakery. Ice Cream is closed. The Southbank coach is scenery. The supply truck stops in a bay opposite the grocery.
+- LimeZu frames animate the waterfall, fountains, doors, traffic, signals, laundry and street life. The river uses a cropped native-resolution mask and reflection surface. Scenery and walkers outside the viewport are culled.
+- City tests trace both lanes on the exported asphalt, check the truck route, compare facade pixels and check steps, four bridges, the forecourt and paths to every open tile.
+- Migration `20261229151705_stackacres_southbank_homes.sql`, for the new housing list, is applied to production. The existing price, shelter requirement and hourly rent still apply.
+- For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
+- In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
 
 ## Verification for StackAcres
 
@@ -69,8 +100,10 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 32 | [Depth plan and bakery feedback](stackacres-depth.md) | #987 | Merged. Verified both receipt choices in Chromium. [Player comparison and workbook](stackacres-choice-test.md) await independent sessions. |
 | 33 | Stone could run out for good. A farm's wild boulders hold 456 Stone and never come back, while the town repairs alone take 420. Five boulders in the yard now grow back in 18 minutes, saved per farm in the table the wild ones use, and cost energy like them. The Farm Board's "Go to Ray's Porch" job could not be finished, so it is now "Talk to Ray". Bread and stew jobs name the House, the Supply Board has one name, and each town repair says what it gives | `claude/practical-heisenberg-gonjyg` | Mined, talked and read in a browser at phone size, with unit tests. No migration. Not on a real phone |
 | 34 | [Depth sprint 2](stackacres-depth.md#2-farm--find-the-first-independent-goal) · From a fresh farm to a goal of your own | `codex/acres-first-choice` | Ready for review. Verified the first harvest, sale, seed purchase and reload in Chromium with mouse and emulated touch. Baked bread on a separate prepared farm. Independent play and a physical phone remain open. |
+| 34a | First-day guidance from Ray’s pouch to the General Store and Supply Board. Show fish in inventory, explain the kitchen seed unlocks and connect Earl and the chapter prompts to existing progress. | `codex/acres-connective-impl` | Unit and type checks passed. Measured catch and seed controls in Chromium from 568 × 320 to 1280 × 720. Physical phone and unaided play still to check. |
 | 35 | [Depth sprint 3](stackacres-depth.md#3-farm-to-town--let-one-harvest-lead-to-a-decision) · Flour for the House, town order or bakery fridge | `codex/acres-flour-choice` | Ready for review. Verified baking, delivery, fridge stock, a changed order and reload in local Chromium. Independent choices and real phones still to check. |
 | 35a | [Depth sprint 6](stackacres-depth.md#6-ownership--see-what-the-business-did-while-away) · Bakery stock and till | #1005 · `codex/acres-bakery-ownership` | Ready for review. Checked staffed, unstaffed and off-menu sales through reloads on desktop and touch emulation. Physical phone and player review remain open. |
+| 35b | [Depth sprint 7](stackacres-depth.md#7-community--show-who-the-farm-supports) · Town delivery receipts | `codex/acres-town-receipt` | Ready for review. Checked Market deliveries, repair progress and recall after reload in Chromium. Shelter and retry coverage in tests. Physical phone and player recall still open. |
 | 36 | What the game tells the player. Ray's Shop has one name everywhere and is marked on the Map and the Barn; it was "Supply Store" on signs and "StackAcres Supply Co." at the counter, and nothing said it was in the Barn. Townspeople stop asking for a repair once it is done, and no longer say more goods are needed when enough have come in. Quinn asks for what the Supply Board takes. Repairs count goods, not "deliveries". The berry job says the bushes only help a tired farmer | `claude/practical-heisenberg-gonjyg` | Map, Barn and shop looked at in a browser at phone size. Unit tests talk to all 30 people before and after the repairs. No migration |
 | 37 | When the farm page breaks. A fault anywhere on it, or a page left open across a release, showed the app's bare white error page with no way back. It now shows the farm's own screen, says the farm is saved, and offers to open it again or reload (`app/(lobby)/games/stackacres/error.tsx`). Also: the kitchen lists what you can cook first, a talking neighbour's name shows on short cards, gifts say you give one, and the town's current order is listed first | #992, #993, this PR | Built, unit tested and tried in a phone-size browser by forcing both kinds of fault |
 | 38 | Building a coop, played through. Build & arrange sold an 8,000 Gold "Greenhouse" and a 6,000 Gold "Barn" that did nothing and shared their names with the real ones from the Workshop. They are no longer sold, the Gold fence is sold only on the Far Field, and the pen and doghouse say they are for looks. Homestead buildings go on open grass the farm owns, not on the yard, the path or the dock. The coop's footprint covers its bucket and woodpile, which used to hide the fence it needs. On the Far Field the preview had cleared and uncleared brush the wrong way round. The view moves to keep a building being placed in sight. The Bag offers fence, sprinklers and paths only on the Homestead. Speech bubbles in town no longer cover each other | #998 | Built, unit tested, browser tested, and played at phone size from an empty farm to a hen in its coop. Not tried on a real phone |

@@ -39,10 +39,11 @@ export function greenhousePoint(site: GreenhouseSite, dx: number, dy: number, ti
   return { x: site.tx * tile + dx, y: site.ty * tile + dy };
 }
 
-type GreenhouseProblem = "ground" | "building" | "bed" | "fence" | "animal" | "farmer" | "door";
+type GreenhouseProblem = "debris" | "ground" | "building" | "bed" | "fence" | "animal" | "farmer" | "door";
 
 export const GREENHOUSE_PROBLEM_MESSAGES: Readonly<Record<GreenhouseProblem, string>> = {
-  ground: "The Greenhouse goes on open grass in the yard.",
+  debris: "Clear that ground first.",
+  ground: "The Greenhouse goes on clear ground in the yard.",
   building: "A building is in the way.",
   bed: "There's a bed in the way.",
   fence: "There's a fence in the way.",
@@ -52,6 +53,7 @@ export const GREENHOUSE_PROBLEM_MESSAGES: Readonly<Record<GreenhouseProblem, str
 };
 
 export interface GreenhouseGround {
+  readonly debris?: ReadonlySet<string>;
   readonly beds: ReadonlySet<string>;
   readonly fences: ReadonlySet<string>;
   readonly animals: ReadonlySet<string>;
@@ -71,12 +73,14 @@ export function greenhousePlacementProblem(
   const squares = greenhouseSquares(site);
   if (squares.some(({ tx, ty }) => !isYardGrass(tx, ty))) return "ground";
   const keys = squares.map(({ tx, ty }) => greenhouseSiteKey(tx, ty));
+  if (keys.some((key) => ground.debris?.has(key))) return "debris";
   if (keys.some((key) => ground.buildings.has(key))) return "building";
   if (keys.some((key) => ground.beds.has(key))) return "bed";
   if (keys.some((key) => ground.fences.has(key))) return "fence";
   if (keys.some((key) => ground.animals.has(key))) return "animal";
   if (standing.some(({ tx, ty }) => greenhouseCovers(site, tx, ty))) return "farmer";
   const door = greenhouseDoor(site);
+  if (ground.debris?.has(greenhouseSiteKey(door.tx, door.ty))) return "debris";
   if (!isYardGrass(door.tx, door.ty) || ground.fences.has(greenhouseSiteKey(door.tx, door.ty))) return "door";
   return null;
 }

@@ -241,6 +241,7 @@ export interface StackAcresWorldApi {
 }
 
 export interface BuildGhost {
+  movingId: string | null;
   kind: EmpireBuildingKind;
   tx: number;
   ty: number;
@@ -288,7 +289,7 @@ export interface TownTalkChoices {
 export interface StackAcresWorldCallbacks {
   onBuildTap: (tile: Tile) => void;
   onJobBoardTap: () => void;
-  onStoreDeskTap: () => void;
+  onStoreDeskTap: (tab: "till" | "stock") => void;
   onStaffTap: (name: string, at: TapPoint) => void;
   onRestaurantTap: (what: RestaurantTap) => void;
   onLoungeDoorTap: () => void;
@@ -393,6 +394,7 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   sprinklerPreview: SprinklerKind | null;
   placement: PlacementPreview | null;
   revival: RevivalStages;
+  cityHomes?: readonly import("@/lib/stackacres/housing").CityHome[];
   clockHour: () => number;
   clockDay: () => number;
   farmNow: () => number;

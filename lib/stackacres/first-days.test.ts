@@ -11,9 +11,15 @@ import {
   firstDaysNext,
   firstDaysStart,
   firstDaysTip,
+  firstDaysTaskFor,
   initialFirstDays,
   parseFirstDays,
 } from "./first-days";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { StackAcresKitButton } from "@/components/arcade/stackacres/stackacres-kit-button";
+import { STOCK_ICON } from "@/components/arcade/stackacres/stock-icon";
+import { starterSeedHint } from "./starter-seeds";
 import { openingStep } from "./intro";
 
 const spec = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/area.json", "utf8")) as AreaSpecForRoutines;
@@ -36,6 +42,37 @@ describe("the first-days list", () => {
     for (const item of FIRST_DAYS_ITEMS) state = firstDaysMark(state, item.id);
     expect(firstDaysComplete(state)).toBe(true);
     expect(firstDaysNext(state)).toBeNull();
+  });
+
+  it("counts planting and positive crop yields, including a mixed harvest, but skips animal chores", () => {
+    expect(firstDaysTaskFor({ action: "stock", stock: "hen" }, [])).toBeNull();
+    expect(firstDaysTaskFor({ action: "stock", stock: "radish" }, [])).toBe("plant");
+    const eggs = { item: "eggs", quantity: 2 };
+    const crop = { item: "wheat", quantity: 1 };
+    expect(firstDaysTaskFor({ action: "collect" }, [eggs, { ...crop, quantity: 0 }])).toBeNull();
+    expect(firstDaysTaskFor({ action: "collect" }, [eggs, crop])).toBe("pick");
+    expect(firstDaysTaskFor({ action: "replant", unitId: "a" }, [crop])).toBe("pick");
+  });
+
+  it("keeps a vegetable receipt separate from the first sale tick across reloads", () => {
+    const sold = firstDaysMark(firstDaysStart(true), "sell");
+    expect(parseFirstDays(JSON.stringify(sold))?.soldVegetable).toBeUndefined();
+    expect(parseFirstDays(JSON.stringify({ ...sold, soldVegetable: true }))?.soldVegetable).toBe(true);
+  });
+
+  it("shows remaining seeds on the closed kit, including zero", () => {
+    for (const seedsHeld of [3, 2, 1, 0]) {
+      const html = renderToStaticMarkup(createElement(StackAcresKitButton, {
+        seedsHeld, seedIcon: seedsHeld ? STOCK_ICON.radish : null, seedLabel: seedsHeld ? "Radish" : null,
+        canCycle: false, open: false, away: false, onCycle() {}, onToggle() {},
+      }));
+      expect(html).toContain(`>${seedsHeld}</span>`);
+      expect(html).toContain(seedsHeld ? "Radish seeds left" : "No seeds left");
+    }
+    expect(starterSeedHint({ radish: 2 }, { radish: 1 })).toContain("1 radish seed left");
+    expect(starterSeedHint({ radish: 1 }, {})).toContain("Cora");
+    expect(starterSeedHint({ radish: 3 }, { wheat: 1 })).toContain("another crop");
+    expect(starterSeedHint({}, { radish: 3 })).toBeNull();
   });
 
   it("shows automatic watering without saving a tick until harvest", () => {

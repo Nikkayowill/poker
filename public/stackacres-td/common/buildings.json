@@ -160,9 +160,209 @@
     "h": 28
    }
   },
-  "doghouse": {
+  "stall": {
    "frame": {
     "x": 1926,
+    "y": 2,
+    "w": 136,
+    "h": 140
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 136,
+    "h": 140
+   },
+   "sourceSize": {
+    "w": 136,
+    "h": 140
+   }
+  },
+  "stall-shadow": {
+   "frame": {
+    "x": 2064,
+    "y": 2,
+    "w": 176,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 176,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 176,
+    "h": 28
+   }
+  },
+  "woodshed": {
+   "frame": {
+    "x": 2242,
+    "y": 2,
+    "w": 126,
+    "h": 116
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 126,
+    "h": 116
+   },
+   "sourceSize": {
+    "w": 126,
+    "h": 116
+   }
+  },
+  "woodshed-shadow": {
+   "frame": {
+    "x": 2370,
+    "y": 2,
+    "w": 166,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 166,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 166,
+    "h": 28
+   }
+  },
+  "scarecrow": {
+   "frame": {
+    "x": 2538,
+    "y": 2,
+    "w": 84,
+    "h": 78
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 84,
+    "h": 78
+   },
+   "sourceSize": {
+    "w": 84,
+    "h": 78
+   }
+  },
+  "scarecrow-shadow": {
+   "frame": {
+    "x": 2624,
+    "y": 2,
+    "w": 124,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 124,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 124,
+    "h": 28
+   }
+  },
+  "tractor": {
+   "frame": {
+    "x": 2750,
+    "y": 2,
+    "w": 160,
+    "h": 114
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 160,
+    "h": 114
+   },
+   "sourceSize": {
+    "w": 160,
+    "h": 114
+   }
+  },
+  "tractor-shadow": {
+   "frame": {
+    "x": 2912,
+    "y": 2,
+    "w": 200,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 200,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 200,
+    "h": 28
+   }
+  },
+  "silo": {
+   "frame": {
+    "x": 3114,
+    "y": 2,
+    "w": 216,
+    "h": 448
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 216,
+    "h": 448
+   },
+   "sourceSize": {
+    "w": 216,
+    "h": 448
+   }
+  },
+  "silo-shadow": {
+   "frame": {
+    "x": 3332,
+    "y": 2,
+    "w": 256,
+    "h": 28
+   },
+   "rotated": false,
+   "trimmed": false,
+   "spriteSourceSize": {
+    "x": 0,
+    "y": 0,
+    "w": 256,
+    "h": 28
+   },
+   "sourceSize": {
+    "w": 256,
+    "h": 28
+   }
+  },
+  "doghouse": {
+   "frame": {
+    "x": 3590,
     "y": 2,
     "w": 64,
     "h": 86
@@ -182,7 +382,7 @@
   },
   "doghouse-shadow": {
    "frame": {
-    "x": 1992,
+    "x": 3656,
     "y": 2,
     "w": 104,
     "h": 28
@@ -204,8 +404,8 @@
  "meta": {
   "image": "buildings.png",
   "size": {
-   "w": 2098,
-   "h": 324
+   "w": 3762,
+   "h": 452
   },
   "scale": "1"
  }

@@ -46,7 +46,7 @@ test("the Country Road's west end leads to the City, and the road east leads bac
   await expect(page.locator(".sa-place-tag")).toHaveText("Town Square");
   expect(await cityLoaded(page)).toBe(true);
 
-  await tapMap(page, 1690, 392);
+  await tapMap(page, 1978, 776);
   await arrived(page, "roadside");
   expect(await cityLoaded(page)).toBe(true);
   await standAt(page, "homestead", { x: 752, y: 464 });
@@ -57,15 +57,15 @@ test("the grocery's front doors lead in from the square and back out onto it", a
   await admitGuest(context);
   await openSave(page, { hour: 11 });
 
-  await standAt(page, "city", { x: 560, y: 432 });
-  await tapMap(page, 560, 384);
+  await standAt(page, "city", { x: 1568, y: 672 });
+  await tapMap(page, 1568, 624);
   await arrived(page, "grocery");
 
   await tapMap(page, 224, 284);
   await arrived(page, "city");
   const pos = await page.evaluate(() => ({ ...(window as unknown as Handle).__stackacres.scene.pos }));
-  expect(Math.abs(pos.x - 560)).toBeLessThan(32);
-  expect(Math.abs(pos.y - 420)).toBeLessThan(32);
+  expect(Math.abs(pos.x - 1568)).toBeLessThan(32);
+  expect(Math.abs(pos.y - 664)).toBeLessThan(32);
 });
 
 test.describe("mobile city rendering", () => {
@@ -77,7 +77,7 @@ test.describe("mobile city rendering", () => {
     const canvas = page.locator(".sa-world-topdown canvas");
     const size = () => canvas.evaluate((c: HTMLCanvasElement) => [c.width, c.height]);
     const farm = await size();
-    await standAt(page, "city", { x: 494, y: 384 });
+    await standAt(page, "city", { x: 874, y: 648 });
     expect((await size())[0]).toBeLessThanOrEqual(farm[0] * 2 / 3);
     const result = await page.evaluate(() => {
       type Sprite = { active: boolean; visible: boolean; cameraFilter: number; x: number; y: number; depth: number };
@@ -116,4 +116,86 @@ test.describe("mobile city rendering", () => {
     await standAt(page, "homestead", { x: 512, y: 464 });
     expect(await size()).toEqual(farm);
   });
+});
+
+test.describe("city wayfinding", () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  test("the two shopping centre doors serve one shop and Food Street marks closed fronts", async ({ context, page }) => {
+    await admitGuest(context);
+    await openSave(page, { hour: 11 });
+    await standAt(page, "city", { x: 1696, y: 328 });
+    const sign = (tag: string) => page.locator(`[data-city-sign="${tag}"]`);
+    await expect(sign("mall")).toHaveText("Shopping CentreShop");
+    await tapMap(page, 1696, 286);
+    const store = page.getByRole("dialog", { name: "Ray's Shop" });
+    await expect(store).toBeVisible();
+    await store.getByRole("button", { name: "Close" }).click();
+    await tapMap(page, 1792, 286);
+    await expect(store).toBeVisible();
+    await store.getByRole("button", { name: "Close" }).click();
+    await standAt(page, "city", { x: 1416, y: 1136 });
+    await expect(sign("icecream")).toHaveText("Ice CreamClosed");
+    await standAt(page, "city", { x: 1760, y: 688 });
+    await expect(sign("bakery")).toHaveText("BakeryShop");
+    await tapMap(page, 1760, 640);
+    const board = page.getByRole("dialog", { name: "The bakery is for sale" });
+    await expect(board).toBeVisible();
+    await board.getByRole("button", { name: "Work a shift" }).click();
+    await arrived(page, "restaurant");
+    const pin = await page.evaluate(() => {
+      const scene = (window as unknown as Handle).__stackacres.scene as TopdownHandle["scene"] & {
+        mapPin: () => { area: string; x: number; y: number };
+      };
+      return scene.mapPin();
+    });
+    expect(pin).toEqual({ area: "city", x: 1760 / 16, y: 680 / 16 });
+  });
+
+  test("the sign opens the market and Cedar Court homes show their purchase status", async ({ context, page }) => {
+    await admitGuest(context);
+    await openSave(page, { hour: 11 });
+    const sign = (tag: string) => page.locator(`[data-city-sign="${tag}"]`);
+    const tapSign = async (tag: string) => {
+      const bounds = await sign(tag).boundingBox();
+      if (!bounds) throw new Error(`No visible sign for ${tag}`);
+      await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    };
+    await standAt(page, "city", { x: 1568, y: 672 });
+    await expect(sign("grocery")).toHaveText("MarketEnter");
+    await expect(sign("bakery")).toHaveText("BakeryShop");
+    await expect(sign("tailor")).toHaveText("TailorClosed");
+    await tapSign("grocery");
+    await arrived(page, "grocery");
+    await expect(sign("grocery")).toHaveCount(0);
+    await standAt(page, "city", { x: 176, y: 648 });
+    await expect(sign("home:iris")).toHaveText("Iris's HouseLocked");
+    await tapSign("home:iris");
+    await expect(page.getByRole("dialog", { name: "Iris's House" })).toBeVisible();
+  });
+});
+
+test("the city plays the market door and fountain and keeps reduced motion still", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
+  await standAt(page, "city", { x: 1568, y: 672 });
+  const read = () => page.evaluate(() => {
+    type Loop = { spec: { door?: string; replaces?: string; frames: string[] }; sprite: { visible: boolean; frame: { name: string } } };
+    const scene = (window as unknown as Handle).__stackacres.scene as TopdownHandle["scene"] & { loops: { playing: Loop[] } };
+    const door = scene.loops.playing.find(p => p.spec.door === "grocery")!;
+    const fountain = scene.loops.playing.find(p => p.spec.replaces === "c108_0")!;
+    return {
+      open: door.sprite.visible && door.sprite.frame.name !== door.spec.frames[0],
+      fountain: fountain.sprite.frame.name,
+      first: fountain.spec.frames[0],
+    };
+  });
+  expect((await read()).open).toBe(true);
+  await standAt(page, "city", { x: 896, y: 652 });
+  const first = await read();
+  await expect.poll(async () => (await read()).fountain).not.toBe(first.fountain);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(read).toEqual({ open: false, fountain: first.first, first: first.first });
+  await standAt(page, "city", { x: 1568, y: 672 });
+  expect((await read()).open).toBe(false);
 });

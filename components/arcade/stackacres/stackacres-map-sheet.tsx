@@ -4,9 +4,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MapPin, X } from "lucide-react";
 import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import overview from "@/public/stackacres-td/map/overview.json";
 import { MAP_AREA_NAMES, layoutMap, mapExtent, pinNoteFits, pinPoint, type MapPin as FarmerPin } from "@/lib/stackacres/map-layout";
 
 interface StackAcresMapSheetProps {
+  gymOpen: boolean;
+  restaurantOpen: boolean;
+  owned: readonly string[];
   readPin: () => FarmerPin | null;
   onClose: () => void;
 }
@@ -16,7 +20,7 @@ const PIN_REFRESH_MS = 500;
 const MIN_SCALE = 3;
 const MAX_SCALE = 4;
 
-export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps) {
+export function StackAcresMapSheet({ readPin, onClose, gymOpen, restaurantOpen, owned }: StackAcresMapSheetProps) {
   const { closeButtonRef } = useModalDismiss(onClose);
   const [pin, setPin] = useState<FarmerPin | null>(() => readPin());
   const scroller = useRef<HTMLDivElement>(null);
@@ -51,6 +55,7 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
     box.scrollTop = Math.max(0, at.top - box.clientHeight / 2);
   }, [layout, scale]);
 
+  const open = (door?: string) => door === "gym" ? gymOpen : door === "restaurant" ? restaurantOpen : Boolean(door);
   const here = pin ? pinPoint(layout, pin, scale) : null;
 
   return (
@@ -85,8 +90,12 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
                 {/* eslint-disable-next-line @next/next/no-img-element -- a 4px-a-tile thumbnail the exporter wrote */}
                 <img src={`/stackacres-td/map/${area.id}.png`} width={area.width} height={area.height} alt="" draggable={false} />
                 <figcaption className="sa-map-area-name">{area.name}</figcaption>
+                {area.id === "city" && overview.areas.city.homes.map(home => (
+                  <span key={home.id} className={clsx("sa-map-home", { "is-owned": owned.includes(home.id) })}
+                    style={{ left: home.x * scale, top: home.y * scale }} />
+                ))}
                 {area.labels.map((label) => (
-                  <span key={`${label.text}-${label.left}-${label.top}`} className="sa-map-label" style={{ left: label.left, top: label.top }}>
+                  <span key={`${label.text}-${label.left}-${label.top}`} className={clsx("sa-map-label", { "is-open": open(label.door) })} style={{ left: label.left, top: label.top }}>
                     {label.text}
                   </span>
                 ))}
@@ -100,7 +109,7 @@ export function StackAcresMapSheet({ readPin, onClose }: StackAcresMapSheetProps
             )}
           </div>
         </div>
-        <p className="sa-map-hint">Walk out through the edge of an area to reach the next. Drag to look around.</p>
+        <p className="sa-map-hint">Green labels mark entrances. Gold dots mark homes and blue dots mark yours. Drag to look around.</p>
       </div>
     </div>
   );

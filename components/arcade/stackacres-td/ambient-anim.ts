@@ -8,7 +8,9 @@ interface AmbientAnim {
   frames: string[];
   replaces?: string;
   traffic?: number;
+  bus?: boolean;
   signal?: boolean;
+  door?: "mall" | "bakery" | "gym" | "restaurant" | "postoffice" | "grocery" | "generalstore" | "elevator";
   clock?: "hours" | "minutes";
   x: number;
   y: number;
@@ -67,6 +69,19 @@ function placeCar(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, drive: Dr
   if (sprite.depth !== depth) sprite.setDepth(depth);
 }
 
+// The coach waits in the inset bay, clear of circulating traffic.
+function southbankBus(sprite: Phaser.GameObjects.Image, spec: AmbientAnim, time: number, hour: number,
+                      reduced: boolean, view?: CityView) {
+  const x = spec.x - spec.ax;
+  const y = spec.y - spec.ay;
+  const visible = hour >= 6 && hour < 22 && (!view || inView(view, x, y, sprite.width, sprite.height));
+  if (sprite.visible !== visible) sprite.setVisible(visible);
+  if (!visible) return;
+  const elapsed = reduced ? 0 : Math.max(0, 3 - Math.abs((time % 12000) / 1000 - 6));
+  const frame = Math.min(Math.floor(spec.frames.length / 2), Math.floor(elapsed * 1000 / spec.ms));
+  if (sprite.frame.name !== spec.frames[frame]) sprite.setFrame(spec.frames[frame]);
+}
+
 const SHAKE_FRAME_MS = 70;
 
 export class AmbientAnims {
@@ -116,7 +131,7 @@ export class AmbientAnims {
           .setDepth(spec.flat ? -4 : (spec.depth ?? spec.y)),
       );
       if (area === "city") cullScenery(sprite);
-      if (spec.traffic !== undefined || spec.hours) sprite.setVisible(false);
+      if (spec.bus || spec.traffic !== undefined || spec.hours || spec.door) sprite.setVisible(false);
       this.playing.push({ spec, sprite, phase, startedAt: 0, until: 0 });
     }
   }
@@ -166,12 +181,29 @@ export class AmbientAnims {
     return taken ? null : { ms, pace: 1 };
   }
 
-  update(time: number, delta: number, hour: number, reducedMotion: boolean, onFoot: () => readonly Point[], view?: CityView): void {
+  update(time: number, delta: number, hour: number, reducedMotion: boolean, onFoot: () => readonly Point[], view?: CityView,
+    feet?: Point, canEnter?: (tag: NonNullable<AmbientAnim["door"]>) => boolean): void {
     for (const playing of this.playing) {
       const { spec, sprite, phase } = playing;
+      if (spec.bus) {
+        southbankBus(sprite, spec, time, hour, reducedMotion, view);
+        continue;
+      }
       if (spec.traffic !== undefined) {
         playing.drive = reducedMotion ? null : this.drive(playing, time, delta, hour, onFoot());
         placeCar(sprite, spec, playing.drive, view);
+        continue;
+      }
+      if (spec.door) {
+        // Show the original facade whenever the player leaves, goes behind
+        // the building, or turns on reduced motion.
+        const distance = feet && feet.y >= spec.y - 6 ? Math.hypot(feet.x - spec.x, feet.y - spec.y) : Infinity;
+        const open = !reducedMotion && distance < 54 && Boolean(canEnter?.(spec.door));
+        if (open !== sprite.visible) sprite.setVisible(open);
+        if (open) {
+          const frame = spec.frames[Math.min(spec.frames.length - 1, Math.floor((54 - distance) / 6))];
+          if (sprite.frame.name !== frame) sprite.setFrame(frame);
+        }
         continue;
       }
       const visible = spec.hours ? inHours(hour, spec.hours) : sprite.visible;
@@ -189,7 +221,7 @@ export class AmbientAnims {
           if (time < playing.until) index = frameAt(spec, time - playing.startedAt, 0);
         } else if (spec.signal) {
           const ms = time % VISIT_MS;
-          index = ms < 5000 || ms >= 20500 ? 0 : ms >= 19000 ? 1 : 2;
+          index = ms < 9000 || ms >= 30000 ? 0 : ms >= 28500 ? 1 : 2;
         } else {
           index = frameAt(spec, time, phase);
         }

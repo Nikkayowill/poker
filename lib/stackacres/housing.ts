@@ -1,5 +1,8 @@
 /** Stable resident ids from the City's home and door tags. */
-export const CITY_HOMES = ["manager", "gus", "mabel", "priya", "hank", "tomas", "lena"] as const;
+export const CITY_HOMES = [
+  "manager", "gus", "mabel", "priya", "hank", "tomas", "lena",
+  "iris", "felix", "sam", "olive", "rhea", "vince", "winnie", "tilly", "hugo", "ned",
+] as const;
 export type CityHome = (typeof CITY_HOMES)[number];
 export const HOME_PRICE = 20_000;
 

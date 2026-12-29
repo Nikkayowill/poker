@@ -1,4 +1,4 @@
-"""The five buildings a player places on the Far Field and the Homestead, drawn from the LimeZu packs.
+"""The buildings a player places on the Far Field and the Homestead, drawn from the LimeZu packs.
 
 Writes public/stackacres-td/common/buildings.png and buildings.json (a Phaser hash atlas) and a small picture
 of each for the build tray. Each building is a LimeZu drawing with a few farm props set at its foot, shown by
@@ -28,6 +28,11 @@ PLANS = {
     "coop": ("Chicken_Coop", [("Egg_Stack_Box", 62, -2), ("Basket_Empty", -14, -2)]),
     "pen": ("Stable_Example_Outside", [("Hay_Dry_Pile_Rake_Red", 138, -2)]),
     "greenhouse": ("Small_Greenhouse", [("Basket_Empty", 4, -2), ("Milk_Can_1", 54, -2)]),
+    "stall": ("Market_Stand_Yellow_Example", []),
+    "woodshed": ("Canopy_Big", [("Trunk_Load_Vertical", 6, -1)]),
+    "scarecrow": ("Scarecrow", []),
+    "tractor": ("Tractor_Left_Side", []),
+    "silo": ("Silos_1", []),
     "doghouse": ("Doghouse", []),
 }
 GREENHOUSE = f"{BASE}/mext/Modern_Exteriors_16x16/Modern_Exteriors_Complete_Singles_16x16/ME_Singles_Garden_16x16_Small_Greenhouse_Example.png"

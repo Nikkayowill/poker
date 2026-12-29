@@ -18,6 +18,7 @@ import { StackAcresFishLog } from "./stackacres-fish-log";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { FarmItems } from "./resource-guide-sheet";
 import { FirstDaysCard } from "./stackacres-first-days";
+import { deliveryLabel } from "./supply-receipt";
 
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   hungry: "sad",
@@ -68,9 +69,13 @@ function CommunityCard({ community }: { community: CommunitySupply }) {
   return (
     <section className="sa-journal-card sa-journal-market" aria-label="Community supply">
       <h3>Community supply</h3>
+      {community.lastDelivery && <p className="sa-journal-market-count">Last delivery · {deliveryLabel(community.lastDelivery)}</p>}
       <p className="sa-journal-market-count">
         {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter} · {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}
       </p>
+      {community.shelter + community.grocery === 0 && (
+        <p>Request an order at the Post Office counter or the Homestead sign. Deliver it on the Supply Board to count goods toward repairs.</p>
+      )}
     </section>
   );
 }
@@ -396,10 +401,13 @@ export function StackAcresJournalSheet({
 
           {tab === "board" && (
             <div role="tabpanel" id="sa-journal-panel-board" aria-labelledby="sa-journal-tab-board" className="sa-journal-panel">
+              <p className="sa-sheet-note">
+                Claim Farm Board jobs here for Gold and Influence. For town deliveries, open the Supply Board at the Homestead sign or Post Office counter.
+              </p>
               {view.bus && <SupplyBusCard bus={view.bus} />}
               {view.board.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">
-                  <h3 id="sa-journal-board">Today</h3>
+                  <h3 id="sa-journal-board">Farm Board · Today</h3>
                   <BoardLines lines={view.board} onClaim={onClaimBoard} />
                 </section>
               )}
@@ -415,7 +423,7 @@ export function StackAcresJournalSheet({
 
           {tab === "fish" && (
             <div role="tabpanel" id="sa-journal-panel-fish" aria-labelledby="sa-journal-tab-fish" className="sa-journal-panel">
-              <StackAcresFishLog angler={angler} />
+              <StackAcresFishLog angler={angler} inventory={inventory} />
             </div>
           )}
 
@@ -463,8 +471,8 @@ export function StackAcresJournalSheet({
                   ))}
                 </ul>
               </section>
-              {view.market && <MarketRoad market={view.market} />}
               {view.community && <CommunityCard community={view.community} />}
+              {view.market && <MarketRoad market={view.market} />}
               {view.revival && <RevivalCard revival={view.revival} />}
               <section className="sa-journal-block" aria-labelledby="sa-journal-reach">
                 <h3 id="sa-journal-reach">

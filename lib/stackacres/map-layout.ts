@@ -21,7 +21,7 @@ export const MAP_AREA_NAMES: Readonly<Record<MapAreaId, string>> = {
 interface AreaData {
   w: number;
   h: number;
-  labels: { text: string; x: number; y: number }[];
+  labels: { door?: string; text: string; x: number; y: number }[];
   gates: { to: string; x: number; y: number }[];
 }
 const DATA = overview.areas as Record<MapAreaId, AreaData>;
@@ -51,6 +51,7 @@ function gateOf(from: MapAreaId, to: MapAreaId): { x: number; y: number } {
 }
 
 interface Label {
+  door?: string;
   text: string;
   left: number;
   top: number;
@@ -119,7 +120,7 @@ export function layoutMap(px: number = overview.px): MapLayout {
     top: spot.top - minTop,
     width: size(id).w,
     height: size(id).h,
-    labels: spread(DATA[id].labels.map((l) => ({ text: l.text, left: l.x * px, top: l.y * px })), MAP_AREA_NAMES[id]),
+    labels: spread(DATA[id].labels.map((l) => ({ door: l.door, text: l.text, left: l.x * px, top: l.y * px })), MAP_AREA_NAMES[id]),
   }));
   return {
     width: Math.max(...areas.map((a) => a.left + a.width)),

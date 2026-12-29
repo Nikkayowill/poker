@@ -1,3 +1,9 @@
+import { cropFieldObstacleKeys, cropFieldObstaclePlacements, yardObstaclePlacements } from "../stackacres/crop-field-obstacles";
+import { placementProblemForArea, type PlacedEmpireBuilding } from "../stackacres/empire-buildings";
+import { offLimitsGround } from "../stackacres/building-ground";
+import { isWildMapTile } from "../stackacres/hoeable";
+import sharp from "sharp";
+import { isHomesteadGrass } from "../stackacres/homestead-grass";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { HOMESTEAD_WALKABLE_ROWS } from "../stackacres/homestead-ground";
@@ -11,6 +17,7 @@ const yard = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/area.
   spawn: { x: number; y: number };
   blocked: Tile[];
   ambient: { pond: Tile[] };
+  timber: Record<string, { frame: string }[]>;
   props: { tag?: string; frame: string; flat?: boolean; x: number; y: number; ax: number; ay: number; w: number; h: number; blocks: Tile[] }[];
   exits: { to: string; x: number; y: number; w: number; h: number }[];
 };
@@ -50,4 +57,88 @@ it("keeps feet out of the whole well, not only its front edge", () => {
   const well = yard.props.find(prop => prop.tag === "well")!;
   const middle = well.x - well.ax + well.w / 2;
   for (let y = well.y - 20; y < well.y; y++) expect(blocked.has(tileKey(Math.floor(middle / yard.tile), Math.floor(y / yard.tile)))).toBe(true);
+});
+it("starts with a house and two small counters and keeps every exit reachable before clearing", () => {
+  expect(yard.props.some(p => p.tag === "old-coop" || p.tag === "windmill")).toBe(false);
+  for (const service of ["barn", "workshop"]) {
+    expect(yard.props.find(p => p.tag === service)?.w).toBeLessThanOrEqual(3 * yard.tile);
+  }
+  const fresh = { ...grid, blocked: new Set([...blocked, ...cropFieldObstacleKeys(new Set())]) };
+  for (const exit of yard.exits) {
+    const goal = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
+    expect(findPath(fresh, yard.spawn, goal).at(-1)).toEqual(goal);
+  }
+  for (const piece of yardObstaclePlacements) {
+    expect(blocked.has(tileKey(piece.tx, piece.ty))).toBe(false);
+    expect(isHomesteadGrass(piece.tx, piece.ty)).toBe(true);
+  }
+});
+
+it("keeps the golden field and green banks usable after clearing, with over 7,000 tiles outside paid acres", async () => {
+  const { data, info } = await sharp("public/stackacres-td/areas/homestead/ground-0.png")
+    .removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  const size = yard.tile * 2;
+  expect([info.width, info.height]).toEqual([yard.width * size, yard.height * size]);
+  let owned = 0;
+  let field = 0;
+  let grass = 0;
+  for (let y = 0; y < yard.height; y++) for (let x = 0; x < yard.width; x++) {
+    if (!isHomesteadGrass(x, y) || isWildMapTile(x, y)) continue;
+    owned++;
+    const center = ((y + 0.5) * info.width + x + 0.5) * size * info.channels;
+    const [r, g, b] = data.subarray(center, center + 3);
+    if (r >= 210 && g > 150 && g < 205 && b <= 125) field++;
+    if (g > r + 25) grass++;
+  }
+  expect(owned).toBeGreaterThan(7000);
+  expect(field).toBeGreaterThan(owned * 0.55);
+  expect(grass).toBeGreaterThan(owned * 0.15);
+});
+
+it("leaves a continuous 73 by 36 field south of the pond without buying any acres", () => {
+  for (let y = 47; y < 83; y++) for (let x = 1; x < 74; x++) {
+    expect(isHomesteadGrass(x, y) && !isWildMapTile(x, y), `plot at ${x},${y}`).toBe(true);
+  }
+});
+
+it("exports axe shake animations for all woodland trees, including the flowering oaks", () => {
+  const { shakes } = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/anims.json", "utf8"));
+  for (const tree of Object.values(yard.timber).flat()) expect(shakes[tree.frame]).toBeDefined();
+});
+
+it("lets a fresh farmer approach every tree, rock and branch, including the far bank", () => {
+  const debris = [...yardObstaclePlacements, ...cropFieldObstaclePlacements()];
+  const closed = new Set([...blocked, ...cropFieldObstacleKeys(new Set())]);
+  const start: Tile = [Math.floor(yard.spawn.x / yard.tile), Math.floor(yard.spawn.y / yard.tile)];
+  const queue = [start];
+  const seen = new Set([tileKey(...start)]);
+  const neighbors = (x: number, y: number): Tile[] => [[x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]];
+  for (const [x, y] of queue) {
+    for (const [a, b] of neighbors(x, y)) {
+      const key = tileKey(a, b);
+      if (a < 0 || b < 0 || a >= yard.width || b >= yard.height || closed.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      queue.push([a, b]);
+    }
+  }
+  expect(closed.size).toBe(blocked.size + debris.length);
+  expect(debris.filter(p => !neighbors(p.tx, p.ty).some(t => seen.has(tileKey(...t))))).toEqual([]);
+  expect(seen.size + closed.size).toBe(yard.width * yard.height);
+  expect(debris.filter(p => p.kind === "tree").length).toBeGreaterThan(300);
+});
+
+it("supports over a million arrangements of five different pieces after clearing", () => {
+  // These are test coordinates only. Verify every piece with all other sites
+  // occupied by the largest footprint. Removing any of them only opens routes.
+  const sites: PlacedEmpireBuilding[] = [5, 19, 36, 48, 57].flatMap(ty =>
+    [64, 72, 80, 88].map(tx => ({ id: tileKey(tx, ty), area: "homestead", kind: "barn", tx, ty })),
+  );
+  const kinds = ["barn", "coop", "stall", "tractor", "woodshed"] as const;
+  const unowned = offLimitsGround("homestead", new Set());
+  for (const { tx, ty, id } of sites) {
+    for (const kind of kinds) {
+      expect(placementProblemForArea("homestead", kind, tx, ty, sites, id, [], new Set(), unowned), `${kind} at ${id}`).toBeNull();
+    }
+  }
+  expect(kinds.reduce((count, _, i) => count * (sites.length - i), 1)).toBeGreaterThan(1_000_000);
 });

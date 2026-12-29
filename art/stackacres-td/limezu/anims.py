@@ -14,6 +14,9 @@ import sys
 import numpy as np
 from PIL import Image
 
+sys.path.insert(0, os.path.dirname(__file__))
+from homestead_debris import spring_oak
+
 BASE, REPO = sys.argv[1], sys.argv[2]
 T = 16
 MI = f"{BASE}/mint/3_Animated_objects/16x16/spritesheets/animated_"
@@ -133,7 +136,8 @@ class Area:
         def cut(name):
             r = atlas[name]["frame"]; return sheet.crop((r["x"], r["y"], r["x"] + r["w"], r["y"] + r["h"]))
         pics = {}
-        for p in self.area["props"]:
+        timber = [p for zone in self.area.get("timber", {}).values() for p in zone]
+        for p in self.area["props"] + timber:
             if p.get("atlas") or p["frame"] in pics: continue
             whole = cut(p["frame"])
             if p.get("sway"):                                   # trunk and crown are drawn apart: put them back together
@@ -146,6 +150,9 @@ class Area:
             if not os.path.exists(path): continue
             static = Image.open(f"{folder}/Tree_{tree}_16x16.png").convert("RGBA")
             frames = strip(path, static.width, static.height)
+            if self.name == "homestead" and tree == "Oak_Brown_Big":
+                static = spring_oak(static)
+                frames = [spring_oak(frame) for frame in frames]
             for flip in (False, True):
                 st = static.transpose(Image.FLIP_LEFT_RIGHT) if flip else static
                 fr = [f.transpose(Image.FLIP_LEFT_RIGHT) for f in frames] if flip else frames
@@ -221,6 +228,10 @@ def lounge(a):
 
 
 def grocery(a):
+    # Ambient service clerk, independent of the owner's assignable workforce.
+    clerk = f"{BASE}/mint/2_Characters/Character_Generator/0_Premade_Characters/16x16/Premade_Character_15.png"
+    a.at(strip(clerk, 16, 32, 1, (18, 24)), 5*T, 21*T, 210)
+    a.at(strip(f"{MI}grocery_store_ticket_machine.png", 16), 10*T+8, 22*T, 330)
     a.at(coffee(), 25 * T, 17 * T - 1, 180, lift=11, z=3)                 # the manager's cup on the desk
 
 
@@ -237,11 +248,19 @@ def generalstore(a):
 
 
 def salebarn(a):
+    # Idle bands from Modern Farm, one animal in each sale pen.
+    for x, breed, size, direction, speed in ((2.5, "Pigs/Pig_Pink", 32, 0, 235),
+                                             (6.5, "Cows/Cow_Caramel", 48, 3, 280),
+                                             (10.5, "Pigs/Pig_Spotted_Pink", 32, 2, 210)):
+        first = 6 * direction
+        frames = strip(f"{BASE}/mfarm/16x16/Animals_16x16/{breed}_16x16.png", size, size, 1, (first, first + 6))
+        a.at([frame for frame in frames if frame.getbbox()], int(x * T), 5 * T + 5, speed)
     a.at(cat(), 15 * T + 8, 6 * T - 2, 260)                               # the barn cat in the aisle
     a.at(lantern(), 19 * T + 4, 7 * T - 1, 160, lift=11, z=3, hours=NIGHT)  # a lantern on the dealer's counter after dark
 
 
 def restaurant(a):
+    a.at(strip(f"{MI}fishmonger_fish_tank.png", 48), 38*T+8, 17*T, 240)
     a.at(coffee(), 21 * T, 20 * T - 1, 180, lift=11, z=3)                 # the owner's cup on the desk
 
 
@@ -251,10 +270,6 @@ def single(theme, name): return Image.open(f"{ME}/{theme}/ME_Singles_{name}.png"
 
 
 def homestead(a):
-    mill = Image.open(f"{ME}/24_Additional_Houses_Singles_16x16/24_Additional_Houses_Post_Apocalyptic_House_Wind_Mill_No_Propeller_16x16.png").convert("RGBA")
-    a.over(mill, strip(f"{EA}Additional_Houses_Wind_Mill_16x16.png", 64), 140)             # the windmill turning on its tower
-    oven = Image.open(f"{SF}/Props_and_Buildings_16x16/Stone_Oven_1_16x16.png").convert("RGBA")
-    a.over(oven, strip(f"{FA}Stone_Oven_Smoke_16x16.png", 48), 150)                      # smoke from the bread oven
     a.shakes_for_trees(f"{SF}/Trees_16x16", [f"{k}_{c}_{s}" for k in ("Oak", "Pine", "Birch") for c in ("Green", "Blue_Green", "Dark_Green", "Brown", "Yellow", "Blue")
                                              for s in ("Small", "Medium", "Big", "Huge")])
 
@@ -268,79 +283,133 @@ def city(a):
                 a.at(strip(f"{EA}{sheet}_16x16.png", width), p["x"], p["y"], ms, replaces=frame)
 
     replace("c108_0", "Garden_Fountain_4", 48, 145)
-    replace("c145_0", "Additional_Houses_Wind_Mill", 64, 155)
+    replace("district-mill", "Additional_Houses_Wind_Mill", 64, 155)
     replace("c168_0", "Boat_1_right_1", 64, 210)
     replace("c170_0", "Fishing_Boat_left", 80, 225)
     replace("c166_0", "Buoy_1", 16, 185)
-    for n, frame in enumerate(("c39_0", "c42_0", "c43_0"), 1):
-        replace(frame, f"Clothes_Hanging_{n}", 64, 200)
+    # These three effects ship on opaque teal backgrounds. Preserve
+    # the moving pixels over the actual river, including its reflections.
+    def river_frames(name,width):
+        result = []
+        for pic in strip(f"{EA}{name}.png",width):
+            pixels = np.array(pic)
+            pixels[(pixels[:,:,:3]==[60,163,178]).all(axis=2),3] = 0
+            result.append(Image.fromarray(pixels))
+        return result
 
-    # The illuminated sheet includes the light pool left of the pole. Align
-    # the pole to the daytime lamp's foot instead of centering the glow.
+    fall = next(p for p in a.area["props"] if p["frame"]=="district-falls")
+    falling = river_frames("Waterfall_16x16",48)
+    left,top,_,_ = union_box(falling)
+    a.add(falling,fall["x"]-fall["ax"]+left,fall["y"]-fall["ay"]+top,fall["y"],125,replaces=fall["frame"])
     lamps = strip(f"{EA}Street_Lamp_2_16x16.png", 80)
-    for p in a.area["props"]:
-        if p["frame"] in ("c84_0", "n3_0"):
-            a.add(lamps, p["x"] - 38, p["y"] - 73, p["y"] + .5, 190, hours=NIGHT)
 
     def spots(sheet, width, ms, coords, **kw):
-        frames = strip(f"{EA}{sheet}.png", width)
+        frames = river_frames(sheet,width) if sheet.startswith(("Fishes_","Bubbles_")) else strip(f"{EA}{sheet}.png",width)
         for x, y in coords:
             a.at(frames, x, y, ms, **kw)
 
-    # Both clock faces use the same pair of hands. Sheets begin at one
+    # The clock tower overlooks the market. Sheets begin at one
     # o'clock, and the pivot is pixel (32, 24) before trimming.
     for hand in ("Hours", "Minutes"):
         frames = strip(f"{EA}School_Clock_Tower_Hand_{hand}_16x16.png", 64)
         frames = frames[-1:] + frames[:-1]
         left, top, _, _ = union_box(frames)
-        for x, y, base in [(64, 141, 283), (333, 723, 862)]:
-            a.add(frames, x-32+left, y-24+top, base, 1000, clock=hand.lower())
+        a.add(frames, 1112-32+left, 424-24+top, 560, 1000, clock=hand.lower())
 
     # The school plinth is wider than the fire station's pavement.
-    for n, x in [(2, 1370), (1, 1618)]:
+    for n, x in [(2, 1636), (1, 1874)]:
         flags = strip(f"{EA}School_Flag_{n}_16x16.png", 48)
-        a.at([f.crop((0, 0, 48, 102)) for f in flags], x, 354, 165)
-    spots("Drinking_Fountain_2_loop_3-6", 32, 170, [(690, 607)])
+        a.at([f.crop((0, 0, 48, 102)) for f in flags], x, 1440, 165)
+    spots("Drinking_Fountain_2_loop_3-6", 32, 170, [(1040, 739)])
     spots("Beach_Floating_Rock_Moss_3_16x16", 16, 220,
-          [(659, 988), (975, 988), (1164, 933), (1517, 978), (1588, 936)])
+          [(680, 982), (941, 987), (580, 331), (566, 1146), (850, 1750)])
 
-    # Busy square during shop hours, quiet churchyard after dark.
-    spots("Pigeon_16x16", 16, 160, [(481, 504), (555, 516), (747, 867), (1415, 608)], hours=[6, 19])
-    spots("Pigeon_2_16x16", 16, 180, [(466, 515), (762, 861), (570, 524)], hours=[6, 19])
-    spots("Crow_idle_Left_16x16", 32, 210, [(680, 253), (199, 701), (1024, 859)])
-    spots("Subway_Busker_1_16x16", 32, 140, [(580, 494)], hours=[9, 19])
-    spots("Graveyard_Candle_1_16x16", 16, 135, [(192, 704), (232, 708), (169, 758)], hours=NIGHT)
-    spots("Billboard_1", 80, 245, [(775, 790)])
-    spots("Park_Swing_1", 48, 180, [(1550, 541)])
-    spots("Spring_Swing_1", 32, 165, [(1449, 548)])
-    spots("Spring_Swing_2", 32, 195, [(1508, 582)])
-    spots("Garden_Fountain_1_16x16", 32, 150, [(1440, 598)])
-    spots("Bubbles_16x16", 16, 180, [(681, 965), (840, 975), (1025, 947), (1440, 968)], flat=True)
-    spots("Fishes_1_16x16", 32, 195, [(753, 986), (1184, 960)], drift={"x": 30, "y": 5, "ms": 9200}, flat=True)
-    spots("Fishes_2_16x16", 32, 160, [(987, 956), (1515, 951)], drift={"x": 22, "y": 6, "ms": 7300}, flat=True)
-    spots("Beach_Water_Buoy_1_16x16", 32, 195, [(1085, 958), (1332, 958), (1563, 958)])
-    spots("Fishing_Boat_left_2_16x16", 80, 235, [(1246, 970)], drift={"x": 10, "y": 1, "ms": 11400})
+    # Performers play on the two pedestrian plazas, clear of traffic.
+    spots("Pigeon_16x16",16,160,[(848,616),(923,628),(754,850),(1694,1077)],hours=[6,19])
+    spots("Pigeon_2_16x16",16,180,[(826,625),(762,851),(938,636)],hours=[6,19])
+    spots("Crow_idle_Left_16x16",32,210,[(1636,143),(1247,237),(961,866)])
+    spots("Subway_Busker_1_16x16",32,140,[(960,590)],hours=[9,19])
+    spots("Graveyard_Candle_1_16x16",16,135,[(1240,240),(1280,244),(1217,294)],hours=NIGHT)
+    spots("Billboard_1",80,245,[(1488,1188)])
+    spots("Park_Swing_1",48,180,[(1500,1218)])
+    spots("Spring_Swing_1",32,165,[(1432,1210)])
+    spots("Spring_Swing_2",32,195,[(1500,420)])
+    spots("Garden_Fountain_1_16x16",32,150,[(1642,1108)])
+    spots("Bubbles_16x16", 16, 180, [(681, 965), (840, 975), (600, 244), (552, 1266)], flat=True)
+    spots("Fishes_1_16x16", 32, 195, [(730, 986), (650, 569)], drift={"x": 30, "y": 5, "ms": 9200}, flat=True)
+    spots("Fishes_2_16x16", 32, 160, [(903, 936), (740, 1430)], drift={"x": 22, "y": 6, "ms": 7300}, flat=True)
+    spots("Beach_Water_Buoy_1_16x16", 32, 195, [(670, 923), (958, 970)])
+    spots("Fishing_Boat_left_2_16x16", 80, 235, [(852, 1792)], drift={"x": 10, "y": 1, "ms": 11400})
 
     # A single traffic clock controls the pedestrian lights and the car's stop.
     lights = [single("3_City_Props_Singles_16x16", f"City_Props_16x16_Traffic_Light_{n}") for n in (4, 3, 2)]
-    for x in (1226, 1483):
-        a.at(lights, x, 457, 1000, signal=True)
+    for x in (1322, 1714):
+        a.at(lights, x, 826, 1000, signal=True)
     for index, colour in enumerate(("blue", "red", "grey")):
         car = Image.open(f"{EA}../Vehicles_16x16/Cars_16x16/Car_classic_{colour}_complete_.png").convert("RGBA")
-        # Side views, two diagonals and nose-on, aligned on the wheelbase.
+        # Twelve headings, starting west and turning through south.
         frames = []
-        for left, right in [(0, 64), (64, 128), (128, 176), (208, 240)]:
-            pic = car.crop((left, 465, right, 528))
+        for left, right, top in [(0,64,465),(64,128,465),(128,176,465),(208,240,465),
+                                 (160,224,400),(96,160,400),(0,48,400)]:
+            pic = car.crop((left, top, right, top+63))
             pic = pic.crop(pic.getbbox())
             canvas = Image.new("RGBA", (64, 64))
             canvas.paste(pic, ((64-pic.width)//2, (64-pic.height)//2))
             frames.append(canvas)
-        frames += [f.transpose(Image.FLIP_LEFT_RIGHT) for f in frames[2::-1]]
-        a.at(frames, 1660, 390, 100, traffic=index)
+        down, up = frames[:4], frames[4:]
+        frames = down + [f.transpose(Image.FLIP_LEFT_RIGHT) for f in down[2::-1]]
+        frames += [f.transpose(Image.FLIP_LEFT_RIGHT) for f in up[:2]] + up[::-1]
+        a.at(frames, 1968, 756, 100, traffic=index)
+
+    # The pack numbers the terracotta coach 5 and its matching door 1.
+    # Mirror the assembled coach so passengers board from the north curb.
+    coach = single("10_Vehicles_Singles_16x16","Vehicles_16x16_Bus_Right_5")
+    frames = []
+    for door in strip(f"{EA}Bus_Door_1.png",48):
+        pic = coach.copy()
+        pic.alpha_composite(door,(48,16))
+        frames.append(pic.transpose(Image.FLIP_LEFT_RIGHT))
+    a.at(frames,1620,763,85,bus=True)
 
     gulls = strip(f"{EA}Beach_Seagull_Idle_Left_16x16.png", 32)
-    for (x, y) in [(50.2, 57.2), (51.6, 61.0), (39.0, 55.4)]:                            # gulls on the pier and quay
+    for (x, y) in [(50.2, 57.2), (51.6, 61.0), (46.0, 53.0)]:                            # gulls on the pier and quay
         a.at(gulls, x * T, y * T, 240)
+
+    # Native opening strips use their first half for opening, second for
+    # closing. Drive the first half in both directions from the farmer's feet.
+    for tag, name, width, left, top, base in [
+        ("mall","Shopping_Center_Door_2_Left",64,1664,256,304),
+        ("mall","Shopping_Center_Door_2",64,1760,256,304),
+        ("bakery","Floor_Modular_Buildings_1_Door_Bakery_16x16",48,1736,624,656),
+        ("grocery","Market_Door_1",16,1560,608,640),
+        ("gym","Floor_Modular_Buildings_1_Door_Gym_16x16",48,1576,992,1024),
+        ("restaurant","Floor_Modular_Buildings_1_Door_2_16x16",32,1256,560,592),
+        ("generalstore","Floor_Modular_Buildings_1_Door_3_16x16",48,1160,1360,1392),
+        ("elevator","Floor_Modular_Buildings_1_Door_3_16x16",48,1320,1344,1376),
+        ("postoffice","Post_Office_Door_1_16x16",32,1325,289,320),
+        ("postoffice","Post_Office_Door_1_16x16",32,1363,289,320),
+    ]:
+        frames = strip(f"{EA}{name}.png", width, take=(0,7))
+        dx,dy,_,_ = union_box(frames)
+        a.add(frames,left+dx,top+dy,base,65,door=tag,depth=base+.1)
+
+    for n,width in [(1,32),(4,48),(5,64)]:
+        replace(f"district-fountain-{n}",f"Garden_Fountain_{n}",width,145)
+    spots("Garden_Fountain_2_16x16",32,155,[(722,445)])
+    spots("Park_Swing_2",48,165,[(1472,1216)])
+    spots("Spring_Swing_2",32,180,[(1480,1252)])
+    spots("Subway_Busker_2_16x16",32,135,[(1662,367)],hours=[7,20])
+    spots("Pigeon_2_16x16",16,190,[(1678,380),(1312,674),(998,536),(1512,1116),(322,704)])
+    # Rooftop washing must paint after its host facade.
+    washing = strip(f"{EA}Clothes_Hanging_1_16x16.png",64)
+    for x,y in [(1168,932),(1168,972)]:
+        a.at(washing,x,y,180,depth=1136.25)
+    spots("Beach_Seagull_Idle_Right_16x16",32,205,[(965,1008),(660,1014)])
+    spots("Billboard_1",80,315,[(1908,181),(1496,864)])
+    for p in a.area["props"]:
+        if p["frame"]=="district-Street_Lamp_2":
+            x,y=p["x"],p["y"]
+            a.add(lamps,x-38,y-73,y+.5,190,hours=NIGHT)
 
 
 def empire(a):
@@ -381,7 +450,7 @@ def gym(a):
 
 
 def postoffice(a):
-    pass
+    a.at(strip(f"{MI}cuckoo_clock.png", 16), 15 * T + 5, 2 * T, 285)
 
 
 def critters():

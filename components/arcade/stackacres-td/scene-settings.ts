@@ -33,7 +33,7 @@ export const AREAS: TopdownArea[] = [
 ];
 
 export const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
-  homestead: "homestead", barn: "homestead", workshop: "homestead", farmhouse: "homestead",
+  homestead: "homestead", barn: "homestead", workshop: "roadside", farmhouse: "homestead",
   empire: "empire",
   city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city", elevator: "city", generalstore: "city", salebarn: "city", restaurant: "city",
   roadside: "roadside",

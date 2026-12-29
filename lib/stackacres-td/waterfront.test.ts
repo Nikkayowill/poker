@@ -42,6 +42,19 @@ it("keeps flower beds, the sale barn, cliffs and water solid and connects the pa
   }
 });
 
+it("connects the Workshop to the farm gate on Country Road in both directions", () => {
+  const road = load("roadside");
+  const { grid } = areaMapOf(road);
+  const farmGate = road.exits.find(exit => exit.to === "homestead")!;
+  const shopDoor = road.exits.find(exit => exit.to === "workshop")!;
+  const roadEntrance = { x: shopDoor.x + shopDoor.w / 2, y: shopDoor.y + shopDoor.h / 2 };
+  expect(road.props.some(prop => prop.tag === "workshop")).toBe(true);
+  expect(findPath(grid, road.spawn, roadEntrance).at(-1)).toEqual(roadEntrance);
+  const returnDoor = load("workshop").exits.find(exit => exit.to === "roadside")!;
+  const gate = { x: farmGate.x + farmGate.w / 2, y: farmGate.y + farmGate.h / 2 };
+  expect(findPath(grid, returnDoor.spawn, gate).at(-1)).toEqual(gate);
+});
+
 it("keeps a route from the workshop door to the main work mat and back out", () => {
   const shop = load("workshop");
   const { grid } = areaMapOf(shop);

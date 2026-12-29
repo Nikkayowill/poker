@@ -549,7 +549,10 @@ def workshop():
     b.put(ws("Tool_Box_1"), 15.4, 7); b.put(ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_1"), 16, 10)
     b.put(ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_2"), 15, 10)
     b.put(obj("plant_g"), 6, 10); b.decal(obj("mat_red"), 2, 10)
-    exits = [{"to": "homestead", "x": 2 * T, "y": 11 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 130, "y": 567}}]
+    with open(f"{OUTROOT}/roadside/area.json") as source:
+        door = next(e for e in json.load(source)["exits"] if e["to"] == "workshop")
+    exits = [{"to": "roadside", "x": 2 * T, "y": 11 * T + 8, "w": 2 * T, "h": 8,
+              "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + door["h"]}}]
     spawn = {"x": 3 * T, "y": 10 * T + 6}
     lights = [{"kind": "lamp", "x": 7 * T, "y": 3 * T}, {"kind": "lamp", "x": 12 * T, "y": 3 * T}, {"kind": "lamp", "x": 10 * T, "y": 8 * T}]
     return b, exits, spawn, lights

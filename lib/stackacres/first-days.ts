@@ -15,7 +15,7 @@ export const RAY_LETTER_AT: Point = { x: 310, y: 358 };
 export const RAY_LETTER: readonly string[] = [
   "This farm used to feed the whole town. I had good people working it with me. Most of them have passed now, and I'm too old to run it on my own. That's why I'm glad you volunteered.",
   "Some folks in town have no home and not much to eat. They get by on food sent in from other places. I'd like it to come from here again.",
-  "I left my tools in the Workshop off the west road. My shop is east of the porch, under the striped awning. The Barn is just past it.",
+  "Take the west gate out of the farm to reach the Workshop on Country Road. My shop is east of the porch, under the striped awning. The Barn is just past it.",
   "Chop the trees and clear the brush for Wood. Open your bag and choose Build & arrange. You decide where everything goes, and you can move it for free.",
   `I left you ${STARTER_SEED_COUNT} radish seeds. The number on your pouch shows how many are left. Pull the weeds beside the house, dig beds with the hoe and plant one seed in each. Water them from the well and they'll be up tomorrow.`,
   `I left a few carrots in the barn too. Take the west road to town. The General Store ${GENERAL_STORE_LOCATION} buys vegetables and fish. Tap the counter inside.`,

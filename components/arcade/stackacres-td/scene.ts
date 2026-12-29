@@ -4998,10 +4998,11 @@ export class TopdownScene extends Phaser.Scene {
     return { tx: Math.floor(this.pos.x / tile), ty: Math.floor(this.pos.y / tile) };
   }
 
-  /** Out of the building and into the yard, for a plan drawn up indoors. Where he will stand, or null if he cannot go. */
+  /** Enter the Homestead to place a greenhouse planned indoors. */
   stepOutside(): Tile | null {
     if (!this.booted || this.travelling) return null;
-    const door = this.area.exits.find((exit) => exit.to === "homestead");
+    const outside = this.areaName === "workshop" ? this.specs.get("roadside") : this.area;
+    const door = outside?.exits.find((exit) => exit.to === "homestead");
     if (!door) return null;
     this.path = [];
     this.pending = null;
@@ -5551,7 +5552,7 @@ export class TopdownScene extends Phaser.Scene {
 
   currentPlace(): MapPlaceId {
     if (this.areaName === "city" || this.areaName === "grocery" || this.areaName === "lounge" || this.areaName === "gym" || this.areaName === "postoffice" || this.areaName === "elevator" || this.areaName === "generalstore" || this.areaName === "salebarn" || this.areaName === "restaurant") return "city";
-    if (this.areaName === "roadside") return "roadside";
+    if (this.areaName === "roadside" || this.areaName === "workshop") return "roadside";
     if (this.areaName === "thicket") return "thicket";
     if (this.areaName === "empire") return "farfield";
     return this.onCropField(this.pos) ? "cropfields" : "farmstead";

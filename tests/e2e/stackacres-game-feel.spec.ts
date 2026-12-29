@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext, type Browser, type BrowserContext
 import { doorOf, enterFarm, grantAccess, propCentre, unlockAdmin } from "./farm";
 
 const BARN_DOOR = doorOf("homestead", "barn");
-const WORKSHOP_DOOR = doorOf("homestead", "workshop");
+const WORKSHOP_DOOR = doorOf("roadside", "workshop");
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 
 interface TopdownHandle {
@@ -252,7 +252,7 @@ test("the barn and the workshop are walked into, and their menus open inside", a
 
     expect(Math.abs((await scene()).pos.x - BARN_DOOR.x)).toBeLessThan(24);
 
-    await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), { x: WORKSHOP_DOOR.x, y: WORKSHOP_DOOR.y + 80 });
+    await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("roadside", at), { x: WORKSHOP_DOOR.x + 24, y: WORKSHOP_DOOR.y + 4 });
     await page.waitForTimeout(1500);
     await tapMap(WORKSHOP_DOOR.x, WORKSHOP_DOOR.y);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("workshop");

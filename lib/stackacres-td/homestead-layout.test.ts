@@ -60,7 +60,7 @@ it("keeps feet out of the whole well, not only its front edge", () => {
 });
 it("gives each farm service a separate building and keeps its entrance accessible before clearing", () => {
   expect(yard.props.some(p => p.tag === "old-coop" || p.tag === "windmill")).toBe(false);
-  const landmarks = ["farmhouse", "barn", "workshop", "ray-shop"].map(tag =>
+  const landmarks = ["farmhouse", "barn", "ray-shop"].map(tag =>
     yard.props.find(p => p.tag === tag)!,
   );
   for (const [index, building] of landmarks.entries()) {
@@ -74,12 +74,10 @@ it("gives each farm service a separate building and keeps its entrance accessibl
     const goal = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
     expect(findPath(fresh, yard.spawn, goal).at(-1)).toEqual(goal);
   }
-  for (const room of ["barn", "workshop"]) {
-    const interior = JSON.parse(readFileSync(`public/stackacres-td/areas/${room}/area.json`, "utf8"));
-    const doorstep = interior.exits.find((exit: { to: string }) => exit.to === "homestead").spawn;
-    expect(findPath(fresh, yard.spawn, doorstep).at(-1)).toEqual(doorstep);
-  }
-  const shop = landmarks[3];
+  const barn = JSON.parse(readFileSync("public/stackacres-td/areas/barn/area.json", "utf8"));
+  const doorstep = barn.exits.find((exit: { to: string }) => exit.to === "homestead").spawn;
+  expect(findPath(fresh, yard.spawn, doorstep).at(-1)).toEqual(doorstep);
+  const shop = landmarks[2];
   const { anchor } = approachSpot(fresh, yard.spawn, shop, shop.w, shop.h);
   expect(findPath(fresh, yard.spawn, anchor).at(-1)).toEqual(anchor);
   for (const piece of yardObstaclePlacements) {
@@ -107,6 +105,13 @@ it("keeps the golden field and green banks usable after clearing, with over 7,00
   expect(owned).toBeGreaterThan(7000);
   expect(field).toBeGreaterThan(owned * 0.55);
   expect(grass).toBeGreaterThan(owned * 0.15);
+});
+
+it("leaves the former Workshop site free for players to build on", () => {
+  expect(yard.props.some(prop => prop.tag === "workshop")).toBe(false);
+  expect(yard.exits.some(exit => exit.to === "workshop")).toBe(false);
+  const unowned = offLimitsGround("homestead", new Set());
+  expect(placementProblemForArea("homestead", "woodshed", 5, 38, [], undefined, [], new Set(), unowned)).toBeNull();
 });
 
 it("leaves a continuous 73 by 36 field south of the pond without buying any acres", () => {

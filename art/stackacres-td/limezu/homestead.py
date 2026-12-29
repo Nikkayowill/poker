@@ -330,11 +330,10 @@ def footprint(rec):
         return {((lx + w // 2) // T, (bottom - 1) // T)}
     return set()
 
-OUTBUILDINGS = ("workshop", "barn", "ray-shop")
+OUTBUILDINGS = ("barn", "ray-shop")
 
-# Three separate frontages off the porch, west road and east farm track.
+# Ray’s Shop and the Barn stand along the east farm track.
 # Add the buildings after the legacy vegetation is dealt to keep tree IDs stable.
-put(prop("Farmer_House_1"), 7.5, 39, tag="workshop")
 put(prop("Barn_Small"), 43.5, 26, tag="barn")
 put(ext("9_Shopping_Center_and_Markets_Singles_16x16",
         "Shopping_Center_and_Markets_16x16_Market_Small_1"), 33.5, 25, tag="ray-shop")
@@ -513,7 +512,6 @@ wild = extend(wild)
 water, clearing = extend(water), extend(clearing)
 # Keep the new approaches out of the legacy acreage and vegetation masks.
 stroke(clearing, [(24, 25), (30, 25.5), (34, 25.5), (39, 27.5), (42, 26.5)], .7)
-stroke(clearing, [(12, 35.5), (12, 38), (10, 39.5), (8.5, 39.5)], .65)
 # The eastern stream opens into a broad bend below the orchard. The same
 # water / bridge masks drive the autotiles, movement, shimmer and hoe.
 stream = np.zeros_like(water)
@@ -628,9 +626,8 @@ def door(tag, dx, wide):
     return {"x": x - wide // 2, "y": step, "w": wide, "h": 12}, {"x": x, "y": step + 24}
 fh, fh_out = door("farmhouse", 121, 16)
 bn, bn_out = door("barn", 30, 18)
-ws, ws_out = door("workshop", 89, 16)
 SPAWN = {"x": 344, "y": 376}
-exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}), dict(bn, to="barn", spawn={"x": 208, "y": 182}), dict(ws, to="workshop", spawn={"x": 48, "y": 166}),
+exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}), dict(bn, to="barn", spawn={"x": 208, "y": 182}),
          {"to": "empire", "x": W*T-10, "y": 520, "w": 10, "h": 40, "spawn": {"x": 48, "y": 240}},
          {"to": "roadside", "x": 0, "y": 584, "w": 10, "h": 40, "spawn": {"x": 536, "y": 152}},
          {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 430}}]
@@ -653,12 +650,12 @@ def retarget(name, spawn):
     for e in spec["exits"]:
         if e["to"] == "homestead": e["spawn"] = spawn
     json.dump(spec, open(path, "w"), separators=(",", ":"))
-retarget("farmhouse", fh_out); retarget("barn", bn_out); retarget("workshop", ws_out)
+retarget("farmhouse", fh_out); retarget("barn", bn_out)
 retarget("empire", {"x": W*T-40, "y": 538}); retarget("thicket", {"x": 988, "y": 64})
 print("exported:", len(props), "props,", len(uniq), "frames, atlas", SHEET_W, "x", SHEET_H, "| hoeable", int(hoe.sum()), "wild", int(wild.sum()), "walkable", int(walk.sum()))
 print("forage", [(p["x"], p["y"]) for p in props if p.get("tag", "").startswith("forage")])
-print("spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]), "| doors", fh_out, bn_out, ws_out)
+print("spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]), "| doors", fh_out, bn_out)
 blocked_set = {tuple(b) for b in blocked} | {tuple(b) for b in blockers}
-for d, out in ((fh, fh_out), (bn, bn_out), (ws, ws_out)):
+for d, out in ((fh, fh_out), (bn, bn_out)):
     cells = {(x // T, d["y"] // T) for x in range(d["x"], d["x"] + d["w"])} | {(out["x"] // T, out["y"] // T)}
     assert not cells & blocked_set, f"door {d} or its way out {out} is on a blocked tile"

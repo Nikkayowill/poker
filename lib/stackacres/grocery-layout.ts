@@ -373,6 +373,9 @@ const CUT = (() => {
     });
     variants.set(item.kind, [...(variants.get(item.kind) ?? []), pieces]);
   }
+  // All numbered tills share the same base, including the two expansion slots.
+  const lane = variants.get("lane")![0][0];
+  variants.set("lane", room.checkoutFrames.map(frame => [{ ...lane, frame }]));
   for (const kind of GROCERY_ITEM_KINDS) {
     const fromDecorSheet = DECOR_SHEET[kind];
     if (fromDecorSheet) variants.set(kind, [fromDecorSheet.map((piece) => ({ ...piece, atlas: "decor" as const }))]);
@@ -463,7 +466,8 @@ export function composeGroceryRoom<T extends GroceryRoomSpec>(base: T, layout: r
   for (const item of drawOrder) {
     const def = GROCERY_ITEMS[item.kind];
     const looks = itemVariants(item.kind);
-    const look = seen.get(item.kind) ?? 0;
+    // The painted number follows the spatial order used for cashier and queue zones.
+    const look = item.kind === "lane" ? named.get(item.id)!.n : seen.get(item.kind) ?? 0;
     seen.set(item.kind, look + 1);
     for (const piece of looks[look % looks.length]) {
       props.push({
@@ -530,7 +534,8 @@ export function layoutProblem(layout: readonly GroceryPlacement[], alsoReach: re
   for (const item of placed) {
     const def = GROCERY_ITEMS[item.kind];
     const footprint = def.flat ? itemFootprint(item.kind, item.tx, item.ty) : claims(item);
-    if (footprint.some((c) => !inFloor(c))) return "edge";
+    // Keep the public service hall and its doorway outside the sales floor.
+    if (footprint.some((c) => !inFloor(c) || c.ty >= room.mainFloor.height - 1)) return "edge";
     if (def.backWall && item.ty !== BACK_ROW) return "wall";
     if (def.flat) {
       for (const c of footprint) {
@@ -687,4 +692,4 @@ export function layoutFingerprint(layout: readonly GroceryPlacement[]): string {
     .join(",");
 }
 
-export const GROCERY_ROOM_SIZE = { width: ROOM.width, height: ROOM.height, tile: TILE };
+export const GROCERY_ROOM_SIZE = { ...room.mainFloor, tile: TILE };

@@ -240,7 +240,8 @@ export function restaurantLayoutProblem(layout: readonly RestaurantPlacement[], 
   if (chairsOwned(layout) > MAX_SEATS) return "max";
   const placed = layout.filter(isPlacedPiece);
   const used: Record<RestaurantItemDef["on"], Set<string>> = { floor: new Set(), wall: new Set(), rug: new Set() };
-  const { door, kitchen, width, height, wallTaken, use } = roomFor(venue);
+  // The attached rooms are walkable but have their own fixed furnishings.
+  const { door, kitchen, mainFloor: { width, height }, wallTaken, use } = roomFor(venue);
   const inKitchen = (c: Cell) => c.tx >= kitchen.x && c.tx < kitchen.x + kitchen.w && c.ty >= kitchen.y && c.ty < kitchen.y + kitchen.h;
   for (const item of placed) {
     const def = RESTAURANT_ITEMS[item.kind];
@@ -311,7 +312,7 @@ export function pieceAt(layout: readonly RestaurantPlacement[], cell: Cell): Pla
 const PIECE_TAGS: Partial<Record<RestaurantRole, string>> = { stove: "restaurant-cook", prep: "restaurant-prep", pass: "restaurant-plate" };
 
 interface RoomSpec {
-  props: readonly unknown[];
+  props: readonly { flat?: boolean; x: number; y: number; ax: number; ay: number; w: number; h: number }[];
   blocked: readonly (readonly [number, number])[];
 }
 
@@ -337,7 +338,17 @@ export function composeRestaurantRoom<T extends RoomSpec>(base: T, layout: reado
     }));
   });
   const blocked = [...restaurantBlocked(layout, venue)].map((key) => key.split(",").map(Number) as [number, number]);
-  return { ...base, props: [...base.props, ...props], blocked };
+  // Roll up the house runner if the owner lays a rug across it. Compare
+  // actual sprite bounds so adjacent textiles can still share a seam.
+  const fixed = base.props.filter(p => {
+    if (!p.flat) return true;
+    const x = p.x - p.ax;
+    const y = p.y - p.ay;
+    return !props.some(q => q.flat &&
+      q.x - q.ax < x + p.w && q.x - q.ax + q.w > x &&
+      q.y - q.ay < y + p.h && q.y - q.ay + q.h > y);
+  });
+  return { ...base, props: [...fixed, ...props], blocked };
 }
 
 /** The same string for the same floor, whatever order it is stored in. */

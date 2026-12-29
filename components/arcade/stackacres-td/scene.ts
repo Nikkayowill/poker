@@ -3387,8 +3387,10 @@ export class TopdownScene extends Phaser.Scene {
       case "restaurant-seat":
         if (detail) return cb.onRestaurantTap({ seat: detail });
         return;
+      case "customer-service":
+        return cb.onStoreDeskTap("stock");
       case "desk":
-        return cb.onStoreDeskTap();
+        return cb.onStoreDeskTap("till");
       case "mirror":
         return cb.onMirrorTap();
       case "pen":

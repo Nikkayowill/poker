@@ -10,6 +10,16 @@ The one list of launch work. Claude and Codex both read it before starting and u
 2. Branch off `origin/main`. Write the branch name next to the item.
 3. When it works, commit, push and open a pull request. Work left only in a folder counts as not done.
 
+## Town Square interiors · `codex/premium-rooms`
+
+- Nine interiors refreshed. The restaurant and bakery share an area ID but have separate floors, counters and furniture. The inn opens the Lantern Lounge. The gym, grocery, post office, grain elevator, general store and sale barn complete the set. Existing saves keep their fixture locations.
+- Rebuild from the paid packs in `art/stackacres-td/limezu` with `python3 -I interiors.py <packs> <repo>/public/stackacres-td/areas lounge grocery gym postoffice elevator generalstore salebarn restaurant`, then `python3 -I anims.py <packs> <repo> grocery restaurant postoffice salebarn`. Include the Modern Interiors character generator’s premade 16×16 sheets for the service clerk.
+- Draw small props on the native 16-pixel tile grid in `interior_details.py` and pack them with their furniture in `interiors.py`. Keep plate centres clear for food and group tools within reach of the person using them. The market numbers all six checkout variants in the same spatial order as the cashier and queue zones.
+- The bakery and restaurant each have one flat entry runner. Keep it separate from the ground so the room composer can hide it whenever a player rug intersects it. Test both seat orientations and keep movable decor inside its allotted columns.
+- The market has a staffed customer service hall beside the street doors. Tapping the counter gives visitors directions and takes owners to Stock. The animated clerk and dispenser are scenery. The original manager’s desk still opens Till.
+- Use `wing` to connect additional rooms across a shared wall, or `setback` to narrow a frontage. The market and kitchens keep their original `mainFloor` limits for player furniture. Walking uses the whole expanded map. Measure usable room area by excluding blocked tiles, including the void between wings.
+- For the next interior, design around its service flow. Give it a distinct floor plan and focal point, keep movable objects off the background, and check the entrance, service positions and exit in `lib/stackacres-td/town-interiors.test.ts`. Preview the starter furniture and animation frames together.
+
 ## Where it stands, 28 December
 
 - Rows 8 to 48 are merged, through #1007, except those marked with an open branch.

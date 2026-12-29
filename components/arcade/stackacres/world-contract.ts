@@ -288,7 +288,7 @@ export interface TownTalkChoices {
 export interface StackAcresWorldCallbacks {
   onBuildTap: (tile: Tile) => void;
   onJobBoardTap: () => void;
-  onStoreDeskTap: () => void;
+  onStoreDeskTap: (tab: "till" | "stock") => void;
   onStaffTap: (name: string, at: TapPoint) => void;
   onRestaurantTap: (what: RestaurantTap) => void;
   onLoungeDoorTap: () => void;

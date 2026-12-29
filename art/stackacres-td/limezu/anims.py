@@ -221,6 +221,10 @@ def lounge(a):
 
 
 def grocery(a):
+    # Ambient service clerk, independent of the owner's assignable workforce.
+    clerk = f"{BASE}/mint/2_Characters/Character_Generator/0_Premade_Characters/16x16/Premade_Character_15.png"
+    a.at(strip(clerk, 16, 32, 1, (18, 24)), 5*T, 21*T, 210)
+    a.at(strip(f"{MI}grocery_store_ticket_machine.png", 16), 10*T+8, 22*T, 330)
     a.at(coffee(), 25 * T, 17 * T - 1, 180, lift=11, z=3)                 # the manager's cup on the desk
 
 
@@ -237,11 +241,19 @@ def generalstore(a):
 
 
 def salebarn(a):
+    # Idle bands from Modern Farm, one animal in each sale pen.
+    for x, breed, size, direction, speed in ((2.5, "Pigs/Pig_Pink", 32, 0, 235),
+                                             (6.5, "Cows/Cow_Caramel", 48, 3, 280),
+                                             (10.5, "Pigs/Pig_Spotted_Pink", 32, 2, 210)):
+        first = 6 * direction
+        frames = strip(f"{BASE}/mfarm/16x16/Animals_16x16/{breed}_16x16.png", size, size, 1, (first, first + 6))
+        a.at([frame for frame in frames if frame.getbbox()], int(x * T), 5 * T + 5, speed)
     a.at(cat(), 15 * T + 8, 6 * T - 2, 260)                               # the barn cat in the aisle
     a.at(lantern(), 19 * T + 4, 7 * T - 1, 160, lift=11, z=3, hours=NIGHT)  # a lantern on the dealer's counter after dark
 
 
 def restaurant(a):
+    a.at(strip(f"{MI}fishmonger_fish_tank.png", 48), 38*T+8, 17*T, 240)
     a.at(coffee(), 21 * T, 20 * T - 1, 180, lift=11, z=3)                 # the owner's cup on the desk
 
 
@@ -435,7 +447,7 @@ def gym(a):
 
 
 def postoffice(a):
-    pass
+    a.at(strip(f"{MI}cuckoo_clock.png", 16), 15 * T + 5, 2 * T, 285)
 
 
 def critters():

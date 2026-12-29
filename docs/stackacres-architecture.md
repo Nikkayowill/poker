@@ -173,18 +173,11 @@ Measure before and after; do not guess.
 
 These were left alone on purpose.
 
-- **Tables and functions nothing uses any more.** On 28 December 2026 these were removed from the code: the Lucky
-  Poker Dice, the hidden spots, the travelers' quest storyline, wheat plots, and the four retired machines
-  (Fermenting Vat, Preserves Cellar, Farm Kitchen, Smelter). The live database was checked first and no farm
-  held any of them. Their tables and columns are still there, unread: `homestead_museum_donations`,
-  `homestead_story`, `homestead_wheat_plots`, `homestead_vat_manifests`, the `standing_recipe` and
-  `kitchen_since` columns of `homestead_machines`, and dice rows in `homestead_secret_ledger` (which is still
-  used for other once-only flags). The farm's batch read still returns keys for some of them; the code ignores
-  them. Dropping all this is one migration, to ship only after the code that stopped reading it is live.
+- **Retired features** (the Lucky Poker Dice, hidden spots, travelers' quest storyline, wheat plots, Fermenting Vat,
+  Preserves Cellar, Farm Kitchen, Smelter) are gone from the code, and `drop_retired_tables` removes their tables. Dice
+  rows in `homestead_secret_ledger`, which other once-only flags still use, are ignored.
 - Beara (stored as `ivy`) is now an ordinary neighbour who is always on the Homestead.
 - **`homestead_harvests`** is written on every harvest and never read by the game. It is kept as a record.
-- The database functions nothing called any more are gone (`20261229174904_drop_uncalled_functions.sql`). The tables
-  above stay for now, because the farm's batch read and the payout function still name some of them.
 - Two files are still far too long. They were left whole because a split of screen or map code needs to be
   played by hand afterwards.
   - `stackacres-farm.tsx`, about 3,180 lines, down from 5,260. Lifted out so far, each as it was: Ray's Shop

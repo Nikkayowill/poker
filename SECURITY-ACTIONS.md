@@ -131,11 +131,9 @@ Two-step sign-in and leaked-password checks in Supabase are left out: they are n
   password they choose. If the real owner later signs in with Google, Supabase can join both to one account, and the
   stranger's password still opens it. Set up SMTP first, or new players will wait for an email that never comes.
 - [x] **Take `http://localhost:3000/auth/callback` out of the production redirect list.** Done 2026-12-29.
-- [ ] **Realtime channels accept messages from anyone who knows a table's id.** Fixed in code: signals now also go out
-  on private channels that browsers can listen to but not send on, and browsers use those first
-  (`lib/realtime/listen-for-signals.ts`, migration `private_signal_channels`). After it is live, open a table and look
-  in the browser console for "the private one refused". If it never appears, a later migration can drop the open send
-  in `send_signal`, and the reactions route can stop sending twice.
+- [x] **Realtime channels accepted messages from anyone who knew a table's id.** Done 2026-12-29: signals go out only on
+  private channels, which browsers can listen to but not send on (`lib/realtime/listen-for-signals.ts`, migration
+  `private_signals_only`). Checked with a visitor's connection to production.
 - [x] **Turn on "Secure password change" in Supabase.** Done 2026-12-29.
 
 ### Fixed game exploits

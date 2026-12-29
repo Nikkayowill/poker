@@ -13,7 +13,7 @@ export type GuessField = keyof FarmFields;
 
 export type ClaimKey = string;
 
-type EntityField = "units" | "soilTiles" | "forageNodes" | "landObstacles" | "woodNodes" | "stoneNodes" | "fences";
+type EntityField = "units" | "soilTiles" | "forageNodes" | "landObstacles" | "woodNodes" | "stoneNodes" | "fences" | "paths";
 type CountField = "seedStock" | "inventory" | "capacity";
 
 const ENTITY_ID: { [F in EntityField]: (entity: FarmFields[F][number]) => string } = {
@@ -24,6 +24,7 @@ const ENTITY_ID: { [F in EntityField]: (entity: FarmFields[F][number]) => string
   woodNodes: (node) => node.nodeId,
   stoneNodes: (node) => node.nodeId,
   fences: (piece) => `${piece.tx},${piece.ty}`,
+  paths: (piece) => `${piece.tx},${piece.ty}`,
 };
 
 const ENTITY_FIELDS = new Set<GuessField>(Object.keys(ENTITY_ID) as EntityField[]);

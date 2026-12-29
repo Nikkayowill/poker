@@ -66,7 +66,7 @@ The browser is never trusted with Gold, goods, clocks or outcomes. Time comes fr
 | `components/arcade/stackacres/` | The React screen: `stackacres-play-screen.tsx` (title and save slots), `stackacres-farm.tsx` (the farm), `farm-response.ts` (what the API answers), `use-farm-actions.ts` (sending an action and reacting to the answer), `use-field-work.ts`, `use-fishing-catch.ts`, `farm-action-result.ts` (what an action answers to the sheet that sent it), small shared parts (`sheet-scrim.tsx`, `action-note.tsx`, `use-server-now.ts`), and one file per sheet, panel and mini game, such as `ray-shop.tsx` and `seed-seller-sheet.tsx` |
 | `components/arcade/stackacres-td/` | The Phaser map: `scene.ts` is the scene, `scene-settings.ts` its reaches, timings and art keys, `topdown-world.tsx` mounts it for React |
 | `lib/audio/stackacres-*.ts` | Music, ambience and sound effects |
-| `app/styles/52-stackacres.css`, `63` to `72` | The farm's styles. The numbers are the cascade order |
+| `app/styles/52-stackacres.css`, `63` to `73` | The farm's styles. The numbers are the cascade order |
 | `public/stackacres-td/`, `public/audio/stackacres/` | Shipped art and sound. `art/stackacres-td/` holds the scripts that make the art |
 | `supabase/migrations/` | Schema history. Add a new file; never edit an applied one |
 | `tests/e2e/stackacres-*.spec.ts` | Browser tests, run only when asked (see below) |

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PATH_CAP, PATH_NEEDS_STONE, PATH_NOT_HERE, PATH_STONE_COST } from "@/lib/stackacres/cobblestone";
+import { overgrownSoilTile, OVERGROWN_SQUARE } from "@/lib/stackacres/crop-field-obstacles";
 import { EMPIRE_MAP, buildingTiles, placementProblem } from "@/lib/stackacres/empire-buildings";
 import { FAR_FIELD_MAP_X, isFarFieldHoeable } from "@/lib/stackacres/far-field-ground";
 import { farFieldObstacleKeys } from "@/lib/stackacres/far-field-obstacles";
@@ -63,7 +64,7 @@ describe("cobblestone paths the player lays", () => {
   it("takes a Stone a piece and gives it back when the piece comes up", async () => {
     const token = await farmWith(5);
     const up = await placeStackAcresPathPiece(token, GRASS, T0);
-    expect(up.paths).toEqual([GRASS]);
+    expect(up.paths).toEqual([{ ...GRASS, kind: "cobble" }]);
     expect(up.inventory.stone).toBe(5 - PATH_STONE_COST);
     const down = await removeStackAcresPathPiece(token, GRASS, T0);
     expect(down.paths).toEqual([]);
@@ -126,11 +127,33 @@ describe("cobblestone paths the player lays", () => {
     const [under] = buildingTiles("barn", at.tx, at.ty);
     const piece = { tx: FAR_FIELD_MAP_X + under.tx, ty: under.ty };
     const up = await placeStackAcresPathPiece(token, piece, T0);
-    expect(up.paths).toEqual([piece]);
+    expect(up.paths).toEqual([{ ...piece, kind: "cobble" }]);
     await expect(buyEmpireBuilding(token, { kind: "pen", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
     await removeStackAcresPathPiece(token, piece, T0);
     await expect(buyEmpireBuilding(token, { kind: "pen", ...at }, T0)).resolves.toBeDefined();
     await expect(placeStackAcresPathPiece(token, piece, T0)).rejects.toThrow("A building is in the way.");
+  });
+
+  it("lays the other tiles free, and picking one up mints no Stone", async () => {
+    const token = await farmWith(0);
+    const up = await placeStackAcresPathPiece(token, { ...GRASS, kind: "dirt" }, T0);
+    expect(up.paths).toEqual([{ ...GRASS, kind: "dirt" }]);
+    const down = await removeStackAcresPathPiece(token, GRASS, T0);
+    expect(down.paths).toEqual([]);
+    expect(down.inventory.stone ?? 0).toBe(0);
+  });
+
+  it("will not go under a tree or rock that is still standing", async () => {
+    const token = await farmWith(5);
+    let standing: { tx: number; ty: number } | null = null;
+    for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT && !standing; ty++) {
+      for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx++) {
+        const at = mapToSoilTile(tx, ty);
+        if (isHoeableMapTile(tx, ty) && overgrownSoilTile(at.tx, at.ty, new Set())) { standing = { tx, ty }; break; }
+      }
+    }
+    if (!standing) throw new Error("nothing standing on open grass");
+    await expect(placeStackAcresPathPiece(token, standing, T0)).rejects.toThrow(OVERGROWN_SQUARE);
   });
 
   it("stops at the cap", async () => {
@@ -138,7 +161,8 @@ describe("cobblestone paths the player lays", () => {
     const pieces: { tx: number; ty: number }[] = [];
     for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT && pieces.length < PATH_CAP + 1; ty++) {
       for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH && pieces.length < PATH_CAP + 1; tx++) {
-        if (isHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty)) pieces.push({ tx, ty });
+        const at = mapToSoilTile(tx, ty);
+        if (isHoeableMapTile(tx, ty) && !isWildMapTile(tx, ty) && !overgrownSoilTile(at.tx, at.ty, new Set())) pieces.push({ tx, ty });
       }
     }
     if (pieces.length < PATH_CAP + 1) return;

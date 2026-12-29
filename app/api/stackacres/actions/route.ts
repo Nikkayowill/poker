@@ -28,6 +28,7 @@ import { ALL_MACHINE_ITEM_IDS } from "@/lib/stackacres/machine-items";
 import { TOWN_BUYER_IDS } from "@/lib/stackacres/town-buyers";
 import { STACKACRES_BUYABLE_CUTTERS } from "@/lib/stackacres/cutters";
 import { SPRINKLER_KINDS } from "@/lib/stackacres/sprinklers";
+import { PATH_KINDS } from "@/lib/stackacres/cobblestone";
 import { STACKACRES_BUYABLE_EQUIPMENT, HOE_ROW_MAX, HOE_ROW_MIN } from "@/lib/stackacres/hoes";
 import { FRIENDSHIP_NPCS, GIFTABLE_ITEMS } from "@/lib/stackacres/friendship";
 import { QUEST_PLACE_IDS } from "@/lib/stackacres/farm-events";
@@ -334,7 +335,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("remove-fence"), ...mapTile }),
   z.object({ action: z.literal("place-sprinkler"), ...soilTile, kind: z.enum(SPRINKLER_KINDS) }),
   z.object({ action: z.literal("remove-sprinkler"), ...soilTile }),
-  z.object({ action: z.literal("place-path"), ...mapTile }),
+  z.object({ action: z.literal("place-path"), ...mapTile, kind: z.enum(PATH_KINDS).optional() }),
   z.object({ action: z.literal("remove-path"), ...mapTile }),
   z.object({
     action: z.literal("settle-herd"),
@@ -559,7 +560,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "remove-fence":
       return removeStackAcresFencePiece(token, { tx: action.tx, ty: action.ty }, now);
     case "place-path":
-      return placeStackAcresPathPiece(token, { tx: action.tx, ty: action.ty }, now);
+      return placeStackAcresPathPiece(token, { tx: action.tx, ty: action.ty, kind: action.kind }, now);
     case "remove-path":
       return removeStackAcresPathPiece(token, { tx: action.tx, ty: action.ty }, now);
     case "place-sprinkler":

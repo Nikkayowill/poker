@@ -64,7 +64,7 @@ import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from 
 import { herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "./herd";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { greenhouseCovers, type GreenhouseSite } from "./greenhouse-site";
-import type { PathPiece } from "./cobblestone";
+import { PATH_CAP, PATH_KIND_DEFS, isPathableMapTile, type PathPiece } from "./cobblestone";
 import type { Sprinkler } from "./sprinklers";
 import { FENCE_CAP, FENCE_WOOD_COST, isFenceableMapTile, type FencePiece } from "./fences";
 import type { GuardDog } from "./guard-dog";
@@ -130,6 +130,8 @@ export interface FarmPredictContext {
   woodNodes: readonly WoodNodeSnapshot[];
   stoneNodes: readonly StoneNodeSnapshot[];
   fences: readonly FencePiece[];
+  paths: readonly PathPiece[];
+  sprinklers: readonly Sprinkler[];
   ownedAcres?: readonly string[];
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
@@ -703,6 +705,32 @@ export function predictStackAcresAction(
         fences: ctx.fences.filter((piece) => piece.tx !== body.tx || piece.ty !== body.ty),
         ...processingPatch(ctx, { inventory: addToInventory(ctx.inventory, "wood", FENCE_WOOD_COST) }),
       };
+    }
+    case "place-path": {
+      if (!isPathableMapTile(body.tx, body.ty)) return null;
+      if (!ownsMapTile(ctx, { mx: body.tx, my: body.ty })) return null;
+      if (greenhouseCovers(ctx.greenhouse, body.tx, body.ty)) return null;
+      if (ctx.built?.has(`${body.tx},${body.ty}`)) return null;
+      if (ctx.paths.length >= PATH_CAP) return null;
+      const square = (piece: { tx: number; ty: number }) => piece.tx === body.tx && piece.ty === body.ty;
+      if (ctx.paths.some(square) || ctx.fences.some(square)) return null;
+      const soil = mapToSoilTile(body.tx, body.ty);
+      if (overgrownSoilTile(soil.tx, soil.ty, clearedLandIds(ctx.landObstacles))) return null;
+      const onSoil = (piece: { tx: number; ty: number }) => piece.tx === soil.tx && piece.ty === soil.ty;
+      if (ctx.soilTiles.some(onSoil) || ctx.sprinklers.some(onSoil)) return null;
+      const kind = body.kind ?? "cobble";
+      const paths = [...ctx.paths, { tx: body.tx, ty: body.ty, kind }];
+      const { stone } = PATH_KIND_DEFS[kind];
+      if (stone === 0) return { paths };
+      const inventory = removeFromInventory(ctx.inventory, "stone", stone);
+      return inventory ? { paths, ...processingPatch(ctx, { inventory }) } : null;
+    }
+    case "remove-path": {
+      const laid = ctx.paths.find((piece) => piece.tx === body.tx && piece.ty === body.ty);
+      if (!laid) return null;
+      const paths = ctx.paths.filter((piece) => piece !== laid);
+      const { stone } = PATH_KIND_DEFS[laid.kind];
+      return stone === 0 ? { paths } : { paths, ...processingPatch(ctx, { inventory: addToInventory(ctx.inventory, "stone", stone) }) };
     }
     case "place-animal": {
       const unit = ctx.units.find((u) => u.id === body.unitId);

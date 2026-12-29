@@ -3,7 +3,7 @@ import type { Point } from "./movement";
 export const CONTROL_LABELS = {
   up: "Move up", left: "Move left", down: "Move down", right: "Move right", use: "Use / interact",
   tool1: "Hand", tool2: "Hoe", tool3: "Watering can", tool4: "Seed pouch",
-  tool5: "Fence", tool6: "Sprinkler", tool7: "Cobblestone", tool8: "Rod", tool9: "Cast net",
+  tool5: "Fence", tool6: "Sprinkler", tool7: "Paths", tool8: "Rod", tool9: "Cast net",
 } as const;
 export type ControlAction = keyof typeof CONTROL_LABELS;
 type KeyBindings = Record<ControlAction, string>;

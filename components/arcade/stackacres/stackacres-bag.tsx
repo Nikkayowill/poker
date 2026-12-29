@@ -143,13 +143,13 @@ export function StackAcresBag({
             type="button"
             className={clsx("sa-bag-row", { "is-held": held === "path" })}
             aria-pressed={held === "path"}
-            title={`Lay a path. ${PATH_STONE_COST} Stone a piece, back when you pick it up.`}
+            title="Cobblestone, dirt, sand, planks and pavers."
             onClick={onPickPath}
           >
             <StackAcresMuiIcon name="cobble" />
             <span className="sa-bag-text">
-              <strong>Cobblestone</strong>
-              <span>Lay a path. {PATH_STONE_COST} Stone a piece, back when you pick it up.</span>
+              <strong>Paths and floors</strong>
+              <span>Lay them outside. Cobblestone takes {PATH_STONE_COST} Stone a piece.</span>
             </span>
           </button>
         </>

@@ -14,7 +14,7 @@ import type { NpcId } from "@/lib/stackacres/friendship";
 import type { GymStationId } from "@/lib/stackacres/fitness";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
-import type { PathPiece } from "@/lib/stackacres/cobblestone";
+import type { PathKind, PathPiece } from "@/lib/stackacres/cobblestone";
 import type { Sprinkler, SprinklerKind } from "@/lib/stackacres/sprinklers";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { SmartIcon, SmartWorldTarget } from "@/lib/stackacres/smart-action";
@@ -65,6 +65,14 @@ export interface StackAcresSceneUnit {
 export interface TapPoint {
   x: number;
   y: number;
+}
+
+export type PlacementVerdict = "place" | "pickup" | "no";
+
+/** A tile in hand. The world shows it on the square aimed at, green where it can go and red where it can't. */
+export interface PlacementPreview {
+  readonly kind: PathKind;
+  judge(tile: { tx: number; ty: number } | null): PlacementVerdict;
 }
 
 export interface UseSquare {
@@ -382,6 +390,7 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   hoeChargeable: boolean;
   workPreview: readonly { tx: number; ty: number }[];
   sprinklerPreview: SprinklerKind | null;
+  placement: PlacementPreview | null;
   revival: RevivalStages;
   clockHour: () => number;
   clockDay: () => number;

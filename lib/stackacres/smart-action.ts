@@ -181,6 +181,8 @@ export function resolveSmartAction({ world, soil, ctx, pinned, nearWater }: Smar
   if (plant.kind === "plant") return belt("seeds", "plant", 3, plant);
   if (world?.kind === "axe") return { kind: "axe", tier: 3, tool: null, world: true, word: "Chop", icon: "axe" };
   if (world?.kind === "pickaxe") return { kind: "pickaxe", tier: 3, tool: null, world: true, word: "Mine", icon: "pick" };
+  // A tile that can't go here says why. It never turns into digging a bed.
+  if (pinned === "path") return NO_PLAN;
   const dig = resolveBeltAction("hoe", soil, ctx);
   if (dig.kind === "till" || dig.kind === "deed") return belt("hoe", "dig", 3, dig);
 

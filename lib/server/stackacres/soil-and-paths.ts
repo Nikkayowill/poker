@@ -32,7 +32,7 @@ import {
 } from "../stackacres-path-store";
 import { listEmpireBuildings } from "../stackacres-empire-building-store";
 import { BUILDING_IN_THE_WAY, builtSquares } from "@/lib/stackacres/building-ground";
-import { isPathableMapTile, PATH_FULL, PATH_IN_THE_WAY, PATH_NEEDS_STONE, PATH_NOT_HERE } from "@/lib/stackacres/cobblestone";
+import { isPathableMapTile, PATH_FULL, PATH_IN_THE_WAY, PATH_NEEDS_STONE, PATH_NOT_HERE, type PathKind } from "@/lib/stackacres/cobblestone";
 import { greenhouseCovers, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { HOE_NEEDED, HOE_ROW_NOT_STRAIGHT, HOE_ROW_TOO_LONG, hoeRowLength, isStraightRow } from "@/lib/stackacres/hoes";
 import { readStackAcresEquipment } from "../stackacres-equipment-store";
@@ -146,7 +146,7 @@ export async function removeStackAcresSprinklerPiece(
 
 export async function placeStackAcresPathPiece(
   token: string,
-  input: { tx: number; ty: number },
+  input: { tx: number; ty: number; kind?: PathKind },
   now = new Date(),
 ): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
@@ -154,12 +154,13 @@ export async function placeStackAcresPathPiece(
   const ty = Math.trunc(input.ty);
   if (!isPathableMapTile(tx, ty)) throw new StackAcresRequestError(PATH_NOT_HERE, 400);
   await requireOwnedGround(profile.id, [{ mx: tx, my: ty }], now);
-  const [greenhouse, beds, fences, sprinklers, buildings] = await Promise.all([
+  const [greenhouse, beds, fences, sprinklers, buildings, obstacles] = await Promise.all([
     readStackAcresGreenhouse(profile.id),
     listStackAcresSoilTiles(profile.id),
     listStackAcresFences(profile.id),
     listStackAcresSprinklers(profile.id),
     listEmpireBuildings(profile.id),
+    listStackAcresLandObstacleStates(profile.id),
   ]);
   if (greenhouseCovers(greenhouse, tx, ty)) {
     throw await refusal(profile.id, now, GREENHOUSE_IN_THE_WAY);
@@ -168,11 +169,14 @@ export async function placeStackAcresPathPiece(
   if (builtSquares(buildings).has(`${tx},${ty}`)) {
     throw await refusal(profile.id, now, BUILDING_IN_THE_WAY);
   }
+  if (overgrownSoilTile(sx, sy, clearedObstacleIds(obstacles))) {
+    throw await refusal(profile.id, now, OVERGROWN_SQUARE);
+  }
   const memoryTaken =
     beds.some((bed) => bed.tx === sx && bed.ty === sy) ||
     sprinklers.some((sprinkler) => sprinkler.tx === sx && sprinkler.ty === sy) ||
     fences.some((piece) => piece.tx === tx && piece.ty === ty);
-  const outcome = await placePathRow(profile.id, tx, ty, memoryTaken);
+  const outcome = await placePathRow(profile.id, tx, ty, input.kind ?? "cobble", memoryTaken);
   if (outcome === "short") throw await refusal(profile.id, now, PATH_NEEDS_STONE, 400);
   if (outcome === "full") throw await refusal(profile.id, now, PATH_FULL);
   if (outcome === "taken") throw await refusal(profile.id, now, "Something is already there.");

@@ -152,7 +152,7 @@ import {
 } from "@/lib/stackacres-td/pull";
 import { besideSquare, isFarTap, facedTile, strokeWorks, tileCentre, workSpot, type MapTile } from "@/lib/stackacres-td/work-square";
 import { fenceFrame, fenceKey, type FencePiece } from "@/lib/stackacres/fences";
-import { pathFrame, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
+import { PATH_KIND_DEFS, floorFrame, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { SPRINKLER_DEFS, isSprinklerSoilTile, sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isWildMapTile, mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
@@ -203,7 +203,7 @@ import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { Acre } from "@/lib/stackacres/acres";
-import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, RestaurantGhost } from "../stackacres/world-contract";
+import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, PlacementPreview, PlacementVerdict, RestaurantGhost } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
@@ -315,6 +315,9 @@ export class TopdownScene extends Phaser.Scene {
   private sprinklerKind: SprinklerKind | null = null;
   private sprinklerPreview: Phaser.GameObjects.Container | null = null;
   private sprinklerPreviewKey = "";
+  private placement: PlacementPreview | null = null;
+  private placementMark: Phaser.GameObjects.Container | null = null;
+  private placementKey = "";
   private chargeable = false;
   private charging: number | null = null;
   private chargeShown = false;
@@ -423,7 +426,7 @@ export class TopdownScene extends Phaser.Scene {
   private sprinklerImages: Phaser.GameObjects.Image[] = [];
   private paths: PathPiece[] = [];
   private pathImages: Phaser.GameObjects.Image[] = [];
-  private pathSquares = new Set<string>();
+  private pathSquares = new Map<string, StepSurface>();
   private guardDogs: readonly GuardDog[] = [];
   private ownsCat = false;
   private guardDogImages: Phaser.GameObjects.Image[] = [];
@@ -486,7 +489,7 @@ export class TopdownScene extends Phaser.Scene {
     this.load.image("ray-letter", `${ASSETS}/common/ray-letter.png`);
     this.load.spritesheet("delivery-truck", `${ASSETS}/common/delivery-truck.png`, { frameWidth: 144, frameHeight: 144 });
     this.load.spritesheet("shopping-cart", `${ASSETS}/common/shopping-cart.png`, { frameWidth: 32, frameHeight: 32 });
-    this.load.spritesheet("cobble", `${ASSETS}/common/cobble.png`, { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet("floors", `${ASSETS}/common/floors.png`, { frameWidth: 32, frameHeight: 32 });
     this.load.image("sprinkler-wooden", `${ASSETS}/common/sprinkler-wooden.png`);
     this.load.image("sprinkler-stone", `${ASSETS}/common/sprinkler-stone.png`);
     this.load.spritesheet("fence", `${ASSETS}/common/fence.png`, { frameWidth: FENCE_FRAME.width, frameHeight: FENCE_FRAME.height });
@@ -620,6 +623,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName === "homestead") this.hand.update(time, delta, this.grid, this.pos, this.reducedMotion);
     if (this.charging !== null) this.updateCharge(time);
     if (this.sprinklerKind !== null) this.updateSprinklerPreview();
+    if (this.placement) this.updatePlacement();
     if (this.useDown && this.charging === null) {
       if (this.hover) this.strokeAimed();
       else if (this.isWalking()) this.useSquare(true);
@@ -1129,6 +1133,7 @@ export class TopdownScene extends Phaser.Scene {
     this.sprinklerImages = [];
     for (const image of this.pathImages) image.destroy();
     this.pathImages = [];
+    this.clearPlacement();
     for (const image of this.guardDogImages) image.destroy();
     this.guardDogImages = [];
     for (const image of this.buildingImages) image.destroy();
@@ -1383,7 +1388,8 @@ export class TopdownScene extends Phaser.Scene {
       if (DOCK_PLANKS.contains(x, y)) return "wood";
       if (hasSoilTile(this.soilMap, tx, ty)) return "dirt";
     }
-    if (this.pathSquares.has(pathKey(tx, ty))) return "stone";
+    const laid = this.pathSquares.get(pathKey(tx, ty));
+    if (laid) return laid;
     const key = tileKey(tx, ty);
     let surface = this.groundUnderfoot.get(key);
     if (!surface) {
@@ -2629,6 +2635,10 @@ export class TopdownScene extends Phaser.Scene {
     const awaySpot = this.awaySpotAt(map);
     if (awaySpot) return awaySpot;
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
+    // With a tile in hand, the open square wins over a picture that only hangs across it.
+    const laying = this.placesAt(map);
+    const standsHere = (spec: PropSpec) =>
+      Math.floor(spec.x / SOIL_TILE) === Math.floor(map.x / SOIL_TILE) && Math.floor((spec.y - 1) / SOIL_TILE) === Math.floor(map.y / SOIL_TILE);
     // Land art can overlap because the sprite is taller than the tile it
     // blocks. A tap on an obstacle's base should work that obstacle instead
     // of whichever overlapping prop happens to have the greater draw depth.
@@ -2637,7 +2647,7 @@ export class TopdownScene extends Phaser.Scene {
       .map(({ spec }) => ({ spec, distance: Math.hypot(map.x - spec.x, map.y - (spec.y - 6)) }))
       .filter(({ distance }) => distance <= 18)
       .sort((a, b) => a.distance - b.distance)[0];
-    if (landTarget) {
+    if (landTarget && !laying) {
       const { spec } = landTarget;
       const { anchor, face, reach } = this.propApproach(spec);
       return { kind: "tag", tag: spec.tag!, anchor, face, reach };
@@ -2647,7 +2657,7 @@ export class TopdownScene extends Phaser.Scene {
       .map(({ spec }) => ({ spec, distance: Math.hypot(map.x - spec.x, map.y - (spec.y - 4)) }))
       .filter(({ distance }) => distance <= 12)
       .sort((a, b) => a.distance - b.distance)[0];
-    if (emptySpot) {
+    if (emptySpot && !laying) {
       const { spec } = emptySpot;
       const { anchor, face, reach } = this.propApproach(spec);
       return { kind: "tag", tag: spec.tag!, anchor, face, reach };
@@ -2656,6 +2666,7 @@ export class TopdownScene extends Phaser.Scene {
     // tapped. Only when nothing is drawn under the finger does a near miss count, for the smallest thing there.
     const under = this.propImages.filter(({ spec, image }) =>
       spec.tag !== undefined && image.visible && image.getBounds().contains(map.x, map.y) &&
+      (!laying || standsHere(spec)) &&
       (this.areaName !== "city" || hitsCityFacade(spec, map, this.area.tile)) &&
       // Faded because he's behind it, so the tap is for what's behind.
       !this.seeThrough.passesTap(image, map));
@@ -3447,6 +3458,79 @@ export class TopdownScene extends Phaser.Scene {
     this.sprinklerPreview = group;
   }
 
+  setPlacement(placement: PlacementPreview | null): void {
+    if ((this.placement === null) !== (placement === null)) this.frontDirty = true;
+    this.placement = placement;
+    if (!placement) this.clearPlacement();
+  }
+
+  private clearPlacement(): void {
+    this.placementMark?.destroy();
+    this.placementMark = null;
+    this.placementKey = "";
+  }
+
+  /** Nothing goes on a square he can't stand on, such as the foot of a tree. */
+  private placementVerdict(square: MapTile): PlacementVerdict {
+    if (!this.placement || !this.isOpenTile(square.mx, square.my)) return "no";
+    return this.placement.judge(this.soilSquareAt(tileCentre(square, SOIL_TILE)));
+  }
+
+  /** Whether a tile in hand has something to do at this point. */
+  private placesAt(map: Point): boolean {
+    return this.placementVerdict({ mx: Math.floor(map.x / SOIL_TILE), my: Math.floor(map.y / SOIL_TILE) }) !== "no";
+  }
+
+  /** The square under the mouse, or the one the farmer faces on a touch screen. */
+  private updatePlacement(): void {
+    const preview = this.placement;
+    if (!preview) return;
+    if (!this.bedArea() || this.travelling || this.buildMode) {
+      this.clearPlacement();
+      return;
+    }
+    const aimed = this.aim();
+    const square = aimed?.square ?? facedTile(this.pos, this.facing, SOIL_TILE);
+    // A neighbour, a wild plant or a door there answers first, so no tile would go down.
+    const answered = aimed ? aimed.target.kind !== "field" && aimed.target.kind !== "nothing" : this.frontWorld() !== null;
+    const centre = tileCentre(square, SOIL_TILE);
+    const verdict = answered ? "no" : this.placementVerdict(square);
+    const key = `${this.areaName}:${square.mx},${square.my}:${preview.kind}:${verdict}`;
+    // Over the trees so it can always be seen, but never across the farmer.
+    const behindHim = Math.abs(centre.x - this.pos.x) < SOIL_TILE && centre.y < this.pos.y + SOIL_TILE / 2 && centre.y > this.pos.y - 2 * SOIL_TILE;
+    const depth = behindHim ? this.player.depth - 0.5 : 10_000;
+    if (key === this.placementKey) {
+      this.placementMark?.setDepth(depth);
+      return;
+    }
+    this.clearPlacement();
+    this.placementKey = key;
+    const group = this.keep(this.add.container(0, 0).setDepth(depth));
+    const x = centre.x - SOIL_TILE / 2;
+    const y = centre.y - SOIL_TILE / 2;
+    if (verdict === "place") {
+      // Server squares carry the Far Field offset, so the ghost joins its neighbours the way the laid piece will.
+      const tx = square.mx + (this.areaName === "empire" ? FAR_FIELD_MAP_X : 0);
+      const keys = new Set(this.paths.filter((piece) => piece.kind === preview.kind).map((piece) => pathKey(piece.tx, piece.ty)));
+      keys.add(pathKey(tx, square.my));
+      group.add(
+        this.add
+          .image(x, y, "floors", floorFrame(preview.kind, keys, tx, square.my))
+          .setOrigin(0, 0)
+          .setDisplaySize(SOIL_TILE, SOIL_TILE)
+          .setAlpha(0.75),
+      );
+    }
+    const tint = verdict === "place" ? 0x6fd35a : verdict === "pickup" ? 0xf0c24a : 0xd3543f;
+    group.add(
+      this.add
+        .rectangle(x, y, SOIL_TILE, SOIL_TILE, tint, verdict === "place" ? 0.32 : 0.55)
+        .setOrigin(0, 0)
+        .setStrokeStyle(1.5, verdict === "place" ? 0xdff7c8 : tint, 1),
+    );
+    this.placementMark = group;
+  }
+
   setWorkPreview(tiles: readonly { tx: number; ty: number }[]): void {
     this.workPreview?.destroy();
     this.workPreview = null;
@@ -3627,12 +3711,13 @@ export class TopdownScene extends Phaser.Scene {
     this.callbacks.onUseSquare({ ...square, row, picked: this.hover !== null });
   }
 
-  private aim(): { client: Point; map: Point; square: MapTile } | null {
+  private aim(): { client: Point; map: Point; square: MapTile; target: Target } | null {
     const client = this.hover;
     if (!client) return null;
     const rect = this.host.getBoundingClientRect();
     const map = this.cssToMap(client.x - rect.left, client.y - rect.top);
-    return { client, map, square: this.squareOf(this.targetAt(map), map) };
+    const target = this.targetAt(map);
+    return { client, map, square: this.squareOf(target, map), target };
   }
 
   private squareOf(target: Target, map: Point): MapTile {
@@ -3654,6 +3739,7 @@ export class TopdownScene extends Phaser.Scene {
   private strokeAimed(): void {
     const aimed = this.aim();
     if (!aimed || this.pending || !this.isNextTo(aimed.square)) return;
+    if (this.placement && !this.isOpenTile(aimed.square.mx, aimed.square.my)) return;
     const centre = tileCentre(aimed.square, SOIL_TILE);
     const tile = this.soilSquareAt(centre);
     const key = tile ? soilTileKey(tile.tx, tile.ty) : null;
@@ -3681,8 +3767,11 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private frontSquare(stroke: boolean): UseSquare {
-    const front = tileCentre(facedTile(this.pos, this.facing, SOIL_TILE), SOIL_TILE);
-    const tile = this.soilSquareAt(front);
+    const faced = facedTile(this.pos, this.facing, SOIL_TILE);
+    const front = tileCentre(faced, SOIL_TILE);
+    const found = this.soilSquareAt(front);
+    const solid = this.placement !== null && !this.isOpenTile(faced.mx, faced.my);
+    const tile = found && solid && !this.hasBed(found.tx, found.ty) ? null : found;
     const key = tile ? soilTileKey(tile.tx, tile.ty) : null;
     const animal = this.livestock.roundingUp ? null : this.livestock.nearest(front, ANIMAL_REACH);
     const unitId = animal ?? (key !== null ? this.unitTiles.get(key) ?? null : this.nearestUnit());
@@ -4760,12 +4849,17 @@ export class TopdownScene extends Phaser.Scene {
     const far = this.areaName === "empire";
     if (!far && this.areaName !== "homestead") return;
     const here = this.paths.filter((piece) => (piece.tx >= FAR_FIELD_MAP_X) === far);
-    const keys = new Set(here.map((piece) => pathKey(piece.tx, piece.ty)));
+    // A kind only joins its own kind.
+    const keys = new Map<string, Set<string>>();
+    for (const piece of here) {
+      const same = keys.get(piece.kind) ?? new Set<string>();
+      keys.set(piece.kind, same.add(pathKey(piece.tx, piece.ty)));
+    }
     for (const piece of here) {
       const x = piece.tx - (far ? FAR_FIELD_MAP_X : 0);
-      this.pathSquares.add(pathKey(x, piece.ty));
+      this.pathSquares.set(pathKey(x, piece.ty), PATH_KIND_DEFS[piece.kind].step);
       const image = this.add
-        .image(x * tile, piece.ty * tile, "cobble", pathFrame(keys, piece.tx, piece.ty))
+        .image(x * tile, piece.ty * tile, "floors", floorFrame(piece.kind, keys.get(piece.kind)!, piece.tx, piece.ty))
         .setOrigin(0, 0)
         .setDisplaySize(tile, tile)
         .setDepth(-6);

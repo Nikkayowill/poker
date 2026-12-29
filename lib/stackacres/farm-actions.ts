@@ -27,6 +27,7 @@ import type { FoodItem } from "./energy";
 import type { FishingDepth, FishingWater } from "./fishing";
 import type { LoungeSnack } from "./lounge";
 import type { ZoneId } from "./zones";
+import type { PathKind } from "./cobblestone";
 import type { QuestPlaceId } from "./farm-events";
 import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./empire-buildings";
 import type { GroceryItemKind } from "./grocery-layout";
@@ -125,7 +126,7 @@ export type Action =
   | { action: "remove-fence"; tx: number; ty: number }
   | { action: "place-sprinkler"; tx: number; ty: number; kind: SprinklerKind }
   | { action: "remove-sprinkler"; tx: number; ty: number }
-  | { action: "place-path"; tx: number; ty: number }
+  | { action: "place-path"; tx: number; ty: number; kind?: PathKind }
   | { action: "remove-path"; tx: number; ty: number }
   // Sheep and cattle stand where the player sets them (./herd.ts), by Homestead
   // map square. Neither spends or refunds anything.

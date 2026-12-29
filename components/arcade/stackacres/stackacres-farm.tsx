@@ -7,7 +7,7 @@ import {
 } from "@/lib/stackacres/save-visit";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
 import { fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
-import { pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
+import { PATH_KIND_DEFS, nextPathKind, pathKey, type PathKind, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { soilToMapTile } from "@/lib/stackacres/hoeable";
@@ -297,6 +297,7 @@ import { type FarmProcessing, type StackAcresResponse, cacheStackAcresView, farm
 import { useStoredPreference } from "@/components/use-stored-preference";
 import { type GiftDialogueState } from "./farm-screen-shared";
 import { useFieldWork } from "./use-field-work";
+import { StackAcresPlacingStrip } from "./stackacres-placing-strip";
 import { useFishingCatch } from "./use-fishing-catch";
 import { useFarmActions } from "./use-farm-actions";
 import { useFarmRefresh } from "./use-farm-refresh";
@@ -1028,6 +1029,8 @@ function StackAcresFarmScreen({
       woodNodes,
       stoneNodes,
       fences,
+      paths,
+      sprinklers,
       ownedAcres: acres.owned,
       inventory: processing.inventory,
       machines: processing.machines,
@@ -1051,6 +1054,8 @@ function StackAcresFarmScreen({
       woodNodes,
       stoneNodes,
       fences,
+      paths,
+      sprinklers,
       acres,
       toolTier,
       axe,
@@ -1646,6 +1651,7 @@ function StackAcresFarmScreen({
     setUseBait((on) => !on);
   }, []);
 
+  const [pathKind, setPathKind] = useState<PathKind>("cobble");
   const pickBeltTool = useCallback((next: BeltTool) => {
     toolSound();
     setError(null);
@@ -1675,10 +1681,16 @@ function StackAcresFarmScreen({
       const openWheel = next === "seeds" && (pinned === "seeds" || !seed);
       if (next !== pinned) pickBeltTool(next);
       else if (next === "hoe") return toggleHoeLift();
+      else if (next === "path") {
+        const tile = nextPathKind(pathKind);
+        setPathKind(tile);
+        setLastCollect({ text: PATH_KIND_DEFS[tile].label, nonce: Date.now() });
+        return;
+      }
       if (openWheel) setSeedWheelOpen(true);
       else setLastCollect({ text: BELT_TOOL_DEFS[next].label, nonce: Date.now() });
     },
-    [nearWater, pinned, seed, pickBeltTool, toggleHoeLift],
+    [nearWater, pinned, seed, pathKind, pickBeltTool, toggleHoeLift],
   );
 
   const pickCutter = useCallback((next: StackAcresCutter) => {
@@ -2007,7 +2019,7 @@ function StackAcresFarmScreen({
     sellSound();
     return act({ action: "ship-livestock" });
   }, [act]);
-  const { onUseCharge, smart, belt, workPreview, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
+  const { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, landObstacles, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
 
   const districtUnits = useMemo(
     () => liveUnits.filter((unit) => stockZone(unit.stock) === place),
@@ -2549,6 +2561,7 @@ function StackAcresFarmScreen({
               hoeChargeable={!smart.world && ((hoeRowLength(equipment) > 1 && ((belt === "hoe" && !hoeLifts) || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can"))}
               workPreview={workPreview}
               sprinklerPreview={belt === "sprinkler" ? sprinklerKind : null}
+              placement={placement}
               guardDogs={guardDogs}
               ownsCat={ownsCat}
               empireBuildings={build.shown}
@@ -2705,6 +2718,18 @@ function StackAcresFarmScreen({
               setKitOpen((open) => !open);
             }}
           />
+
+          {placement && !arranging && !bagOpen && !seedWheelOpen && (
+            <StackAcresPlacingStrip
+              held={pathKind}
+              stone={processing.inventory.stone ?? 0}
+              onPick={(kind) => {
+                toolSound();
+                setPathKind(kind);
+              }}
+              onDone={() => pickBeltTool("hand")}
+            />
+          )}
 
           <div className="sa-kit-stack">
             {kitOpen && front && (

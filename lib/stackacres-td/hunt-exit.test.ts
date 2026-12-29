@@ -81,3 +81,19 @@ describe("leaving a hunt", () => {
     expect(onResult.mock.calls[0][0]).toHaveLength(2);
   });
 });
+
+it("accepts a draw begun right away and still requires the whole draw and reload", () => {
+  const { scene, tick, options, onResult } = clearing();
+  scene.letDown(-1);
+  Object.assign(scene, { clock: 0 });
+  scene.hold();
+  tick(6);
+  scene.release();
+  tick(5);
+  scene.hold();
+  tick(6);
+  scene.release();
+  scene.finishOnExit();
+  const arrows = [{ x: 0, y: 180, pressMs: 0, releaseMs: 600 }];
+  expect(onResult).toHaveBeenCalledWith(arrows, resolveArrows(options, arrows));
+});

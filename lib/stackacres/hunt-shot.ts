@@ -192,6 +192,11 @@ const STATURE: Readonly<Record<QuarrySpecies, { span: number; range: number }>> 
   bear: { span: 0.9, range: 1 },
 };
 
+/** Include the full stride and a half sprite at the edge of a close bow shot. */
+export function clearingHalfWidth(p: ShotParams, spriteWidth: number): number {
+  return 170 * STATURE[p.species].span + spriteWidth / 2;
+}
+
 /** A surer hand has a little more room for error, and easy aim a lot. */
 const growOf = (p: ShotParams) => (p.assist ? 1.45 : 1) * (1 + 0.012 * clampLevel(p.level));
 export const spriteOf = (p: ShotParams): SpriteKind => kindFor(p.species, p);
@@ -234,6 +239,14 @@ export function quarryBeats(p: ShotParams): Beat[] {
     at += ms;
     x = to;
   };
+  // A noisy approach carries into the clearing. Let the wary animal look
+  // around and take a few steps before settling to its first feed.
+  if (calm < 0.45) {
+    const distance = habit.travel * (0.6 + random() * 0.4) * span;
+    if (Math.abs(x + facing * distance) > 170 * span) facing = facing === 1 ? -1 : 1;
+    add("look", 850 + habit.watch * random() * 700);
+    add("walk", distance / (habit.pace * span) * 1_000, x + facing * distance);
+  }
   while (at < AIM_WINDOW_MS) {
     const feed = habit.feed * (mix(1_500, 2_500, calm) + random() * 1_300);
     add("graze", at === 0 ? 1_500 + feed * 0.55 : feed);
@@ -286,7 +299,7 @@ export function quarryAt(p: ShotParams, beats: readonly Beat[], ms: number, star
     const through = clamp((ms - beat.from) / (beat.to - beat.from), 0, 1);
     const want = beat.act === "graze" ? 0 : beat.act === "look" ? 1 : 0.72;
     const before = beats[i - 1]?.act;
-    const had = before === undefined || before === "graze" ? 0 : before === "look" ? 1 : 0.72;
+    const had = before === undefined ? want : before === "graze" ? 0 : before === "look" ? 1 : 0.72;
     const head = mix(had, want, clamp((ms - beat.from) / HEAD_MS, 0, 1));
     // Hops start and stop sharply. A longer stride holds a steady pace.
     const travel = beat.act === "walk" && HABIT[p.species] === "dart" ? smoothstep(through) : through;

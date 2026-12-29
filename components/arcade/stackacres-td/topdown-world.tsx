@@ -188,7 +188,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         young,
         hour: scene.huntHour(),
         raining: scene.isRaining,
-        dpr: canvasDpr(),
+        dpr: hostRef.current?.clientWidth ? game.canvas.width / hostRef.current.clientWidth : canvasDpr(),
         reducedMotion: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
         practice: request.practice ?? false,
         holdMs: request.practice ? 0 : Math.max(0, HUNT_MIN_STALK_MS - (performance.now() - huntFrom.current)),
@@ -532,7 +532,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         huntFrom.current = performance.now();
         setHunting(request.weapon);
         if (request.practice) {
-          void openShot({ antlers: true, young: false, stalk: 60 });
+          void openShot({ antlers: true, stalk: 60, ...request.practiceSetup, young: false });
           return;
         }
         const started = scene.startHunt({

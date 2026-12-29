@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { HuntGround } from "@/components/arcade/stackacres-td/hunt-ground";
-import { practiceImpact } from "@/components/arcade/stackacres-td/hunt-aim-scene";
+import { bowScale, practiceImpact } from "@/components/arcade/stackacres-td/hunt-aim-scene";
 import { newBand } from "@/lib/stackacres/hunt-band";
-import { quarryBeats, rangeFor, resolveArrow, swayAt, windFor, type ShotParams } from "@/lib/stackacres/hunt-shot";
+import { quarryBeats, rangeFor, resolveArrow, swayAt, windFor, spriteOf, type ShotParams } from "@/lib/stackacres/hunt-shot";
+import { QUARRY_CATALOGUE, QUARRY_SPECIES } from "@/lib/stackacres/hunting";
+import { SPRITES } from "@/lib/stackacres/hunt-sprites";
 import { mulberry32 } from "@/lib/seeded-random";
 
 vi.mock("phaser", () => ({ Scene: class {} }));
@@ -41,4 +43,17 @@ describe("the gold practice ring", () => {
       }
     }
   });
+});
+
+it("keeps close bow encounters inside the screen across the whole walk", () => {
+  for (const species of QUARRY_SPECIES.filter((s) => !QUARRY_CATALOGUE[s].heavy)) {
+    for (let seed = 0; seed < 80; seed++) {
+      const params: ShotParams = { species, seed, weapon: "bow", stalk: 100, assist: false, level: 2, antlers: true };
+      const furthest = Math.max(...quarryBeats(params).map((beat) => Math.abs(beat.x1)));
+      const edge = furthest + SPRITES[spriteOf(params)].w / 2;
+      for (const [width, height] of [[667, 375], [375, 667], [1280, 720]]) {
+        expect(bowScale(params, width, height) * edge).toBeLessThan(width / 2);
+      }
+    }
+  }
 });

@@ -10,6 +10,7 @@ import {
   SECOND_CHANCE_MS,
   STARTLE_MS,
   breathAt,
+  clearingHalfWidth,
   driftAt,
   dropAt,
   markFor,
@@ -160,6 +161,13 @@ export function practiceImpact(origin: { x: number; y: number }, weapon: ShotPar
   };
 }
 
+/** Cap the magnification of close encounters so even a buck at the edge
+ * stays in view and the bow can reach it on a narrow phone. */
+export function bowScale(params: ShotParams, width: number, height: number): number {
+  const natural = Math.min(height, width * 0.62) * BOW_SCALE / rangeFor(params);
+  return Math.min(natural, width * 0.46 / clearingHalfWidth(params, SPRITES[spriteOf(params)].w));
+}
+
 export class HuntAimScene extends Phaser.Scene {
   private readonly beats: ReturnType<typeof quarryBeats>;
   private readonly range: number;
@@ -255,7 +263,7 @@ export class HuntAimScene extends Phaser.Scene {
     const { width: w, height: h } = this.scale;
     for (const key of [QUARRY, PROPS, TREES, this.bow ? BOW : RIFLE]) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
     // A scope zooms from `unit` to `scale2`. A bow stays on his own eyes, so the two are one.
-    this.scale2 = (Math.min(h, w * 0.62) * (this.bow ? BOW_SCALE : SCOPE_SCALE)) / this.range;
+    this.scale2 = this.bow ? bowScale(this.options, w, h) : Math.min(h, w * 0.62) * SCOPE_SCALE / this.range;
     this.unit = this.bow ? this.scale2 : this.scale2 / ZOOM;
     this.groundY = Math.round(h * 0.68);
     this.world = this.add.layer();
@@ -536,7 +544,7 @@ export class HuntAimScene extends Phaser.Scene {
 
   /** A finger or a mouse button went down, at CSS px. */
   press(cssX: number, cssY: number, mouse: boolean, id = 0, button = 0): void {
-    if (this.phase === "done") return;
+    if (this.phase === "done" || !this.lowerButton) return;
     const { dpr } = this.options;
     const [x, y] = [cssX * dpr, cssY * dpr];
     if (mouse) this.mouseAt = { x: cssX, y: cssY };
@@ -579,6 +587,7 @@ export class HuntAimScene extends Phaser.Scene {
   }
 
   move(cssX: number, cssY: number, mouse: boolean, id = 0): void {
+    if (!this.lowerButton) return;
     const held = this.pointers.get(id);
     const from = held?.role === "aim" ? held : mouse && !held ? this.mouseAt : null;
     if (mouse) this.mouseAt = { x: cssX, y: cssY };
@@ -666,7 +675,9 @@ export class HuntAimScene extends Phaser.Scene {
   }
 
   private startDraw(id: number): void {
-    if (this.phase !== "live" || this.drawId !== null || this.clock < this.readyAt || this.arrows.length >= MAX_ARROWS) return;
+    // Accept a held finger as soon as the bow appears. The release gate
+    // below still enforces both the draw and the interval between shots.
+    if (this.phase !== "live" || this.drawId !== null || this.arrows.length >= MAX_ARROWS) return;
     this.drawId = id;
     this.drawnFrom = { ...this.aim };
     this.breathSince = Math.round(this.clock);
@@ -682,8 +693,12 @@ export class HuntAimScene extends Phaser.Scene {
   private loose(): void {
     const since = this.breathSince;
     this.slacken();
-    if (since === null || this.phase !== "live" || this.clock - since < DRAW_MS || this.clock < (this.options.holdMs ?? 0)) return;
+    if (since === null || this.phase !== "live" || this.clock < this.fullDrawAt(since)) return;
     this.shoot(since);
+  }
+
+  private fullDrawAt(since: number): number {
+    return Math.max(since + DRAW_MS, this.readyAt, this.options.holdMs ?? 0);
   }
 
   private shoot(pressMs: number): void {
@@ -740,7 +755,8 @@ export class HuntAimScene extends Phaser.Scene {
       if (this.hit && this.clock - this.doneAt > 1_300) this.lower();
       // A wounded one is watched running, not through the glass.
       if (this.bolting && this.clock - this.doneAt > 350) this.lower();
-      if (this.clock - this.doneAt > (this.hit ? HIT_MS : GONE_MS)) {
+      const linger = this.options.practice ? 850 : this.hit ? HIT_MS : GONE_MS;
+      if (this.clock - this.doneAt > linger) {
         this.leaving = true;
         this.callbacks.onDone?.();
         return;
@@ -955,8 +971,9 @@ export class HuntAimScene extends Phaser.Scene {
     if (this.breathSince === null) return;
     // Filling while he draws, then running down as the arm tires.
     const held = this.clock - this.breathSince;
-    const left = held < DRAW_MS ? held / DRAW_MS : breathAt(held, level);
-    const colour = held < DRAW_MS ? 0xfff4d6 : left > 0.3 ? 0x9fd86a : left > 0 ? 0xf0a044 : 0xe5553f;
+    const ready = this.fullDrawAt(this.breathSince);
+    const left = this.clock < ready ? held / (ready - this.breathSince) : breathAt(held, level);
+    const colour = this.clock < ready ? 0xfff4d6 : left > 0.3 ? 0x9fd86a : left > 0 ? 0xf0a044 : 0xe5553f;
     g.lineStyle(3 * dpr, colour, 0.95);
     g.beginPath();
     g.arc(x, y, 16 * dpr, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.02, left), false, 0.02);

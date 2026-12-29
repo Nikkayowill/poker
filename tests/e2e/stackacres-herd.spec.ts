@@ -8,7 +8,7 @@ const T = 16;
 const GRASS_A = { tx: 40, ty: 32 };
 const GRASS_B = { tx: 41, ty: 32 };
 const GRASS_C = { tx: 42, ty: 32 };
-const ROAD = { tx: 31, ty: 36 };
+const ROAD = { tx: 100, ty: 33 };
 
 interface Scene {
   clientPointFor: (x: number, y: number) => { x: number; y: number };

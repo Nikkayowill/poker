@@ -215,7 +215,7 @@ test("the barn and the workshop are walked into, and their menus open inside", a
       await page.touchscreen.tap(at.x, at.y);
     };
 
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 672, y: 392 }));
+    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 440, y: 392 }));
     await page.waitForTimeout(300);
     await page.evaluate(() => {
       const w = window as unknown as { __veil: number[]; __stackacres: { scene: { children: { list: { texture?: { key: string }; alpha: number }[] } } } };
@@ -248,9 +248,9 @@ test("the barn and the workshop are walked into, and their menus open inside", a
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("homestead");
     expect((await scene()).pos.y).toBeGreaterThan(160);
 
-    expect(Math.abs((await scene()).pos.x - 672)).toBeLessThan(24);
+    expect(Math.abs((await scene()).pos.x - 440)).toBeLessThan(24);
 
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 130, y: 592 }));
+    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 376, y: 392 }));
     await page.waitForTimeout(1500);
     await tapMap(doorOf("homestead", "workshop").x, doorOf("homestead", "workshop").y);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("workshop");

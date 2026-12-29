@@ -2,7 +2,7 @@ import type { Bake, Recipe } from "@/lib/stackacres/bakery";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
 import { RESTAURANT_ROOM, restaurantPlan, type RestaurantPlacement } from "@/lib/stackacres/restaurant-layout";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, standAt as place, tapSettledWorld as tap, unlockAdmin } from "./farm";
+import { doorOf, enterFarm, grantAccess, standAt as place, tapSettledWorld as tap, unlockAdmin } from "./farm";
 
 test.use({ hasTouch: true, viewport: { width: 932, height: 430 } });
 
@@ -24,6 +24,7 @@ interface Farm {
   restaurant: { owned: boolean; state: { layout: RestaurantPlacement[]; shift: { tickets: Ticket[]; recipes?: Recipe[] } } | null };
 }
 
+const RESTAURANT_DOOR = doorOf("city", "restaurant");
 const KITCHEN = { x: 440, y: 90 };
 const PREP = { x: 432, y: 42 };
 const STOVE = { x: 472, y: 40 };
@@ -284,8 +285,8 @@ test("paid restaurant service chains stations, finishes a plate and earns a gues
   await page.setViewportSize({ width: 812, height: 375 });
   await prepareFarm(context, page);
   await openFarm(page);
-  await place(page, "city", { x: 786, y: 640 });
-  await tap(page, { x: 786, y: 540 });
+  await place(page, "city", { x: RESTAURANT_DOOR.x, y: RESTAURANT_DOOR.y + 64 });
+  await tap(page, RESTAURANT_DOOR);
   await page.getByRole("button", { name: "Work a shift" }).click();
   await expect.poll(() => areaName(page), { timeout: 15_000 }).toBe("restaurant");
   await page.getByRole("button", { name: "I'll get to work" }).click();

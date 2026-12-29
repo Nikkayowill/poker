@@ -15,6 +15,8 @@ interface TopdownHandle {
 
 type Handle = { __stackacres: TopdownHandle };
 
+// Bare road with nothing in reach, so the action button has nothing to offer.
+const CLEAR_ROAD = { x: 1608, y: 536 };
 const YARD_START = { x: 456, y: 496 };
 
 async function openFarm(context: BrowserContext, page: Page) {
@@ -46,7 +48,7 @@ test("the action button updates the facing tile corners on a touch screen", asyn
   await expect(page.locator(".sa-use-key")).not.toHaveClass(/is-away/);
   await expect.poll(() => markVisible(page)).toBe(true);
 
-  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 456, y: 496 }));
+  await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), CLEAR_ROAD);
   await expect(page.locator(".sa-use-key")).toHaveClass(/is-away/);
   await expect.poll(() => markVisible(page)).toBe(false);
 

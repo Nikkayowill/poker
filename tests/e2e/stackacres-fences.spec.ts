@@ -7,7 +7,7 @@ test.use({ viewport: { width: 932, height: 430 } });
 
 const T = 16;
 const [GRASS, , BELT_GRASS] = grassRun(3, { tx: 29, ty: 31 }) as [Square, Square, Square];
-const ROAD = { tx: 31, ty: 36 };
+const ROAD = { tx: 100, ty: 33 };
 
 interface Scene {
   clientPointFor: (x: number, y: number) => { x: number; y: number };

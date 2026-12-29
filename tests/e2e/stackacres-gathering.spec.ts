@@ -63,7 +63,7 @@ test("felling a tree in the game leaves nothing behind, and only that tree goes"
   expect(await sceneCall(page, "isBlockedAt", TREE_3)).toBe(false);
 });
 
-const YARD_TREE = { x: 566, y: 144, id: "homestead-tree-566-144" };
+const YARD_TREE = { x: 880, y: 160, id: "homestead-tree-880-160" };
 
 test("any tree in the yard can be felled, and nothing blocks its spot", async ({ context, page }) => {
   await admitGuest(context);

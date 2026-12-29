@@ -66,7 +66,7 @@ test("players can inspect any milestone first", async ({ context, page }) => {
 test("Fresh Greens can be earned before Bread without assigning a next milestone", async ({ context, page }) => {
   await openStackAcres(context, page);
   const house = await openHouse(page);
-  await house.locator(".sa-kitchen-card", { hasText: "Kitchen Counter" }).getByRole("button", { name: /Build/ }).click();
+  await house.locator(".sa-kitchen-card", { has: page.getByRole("heading", { name: "Kitchen Counter", exact: true }) }).getByRole("button", { name: /Build/ }).click();
 
   const card = page.getByRole("dialog", { name: "Fresh Greens" });
   await expect(card).toBeVisible({ timeout: 10_000 });

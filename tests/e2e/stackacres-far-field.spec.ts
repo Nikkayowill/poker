@@ -39,8 +39,8 @@ test("the Homestead's east gate leads to the Far Field, and its west edge leads 
   await openSave(page, { hour: 11 });
   expect(await farFieldLoaded(page)).toBe(false);
 
-  await standAt(page, "homestead", { x: 976, y: 538 });
-  await tapMap(page, 1020, 538);
+  await standAt(page, "homestead", { x: 1740, y: 538 });
+  await tapMap(page, 1786, 538);
   await arrived(page, "empire");
   await expect(page.locator(".sa-empire-hud")).toBeVisible();
   expect(await farFieldLoaded(page)).toBe(true);
@@ -49,7 +49,7 @@ test("the Homestead's east gate leads to the Far Field, and its west edge leads 
   await arrived(page, "homestead");
   await expect(page.locator(".sa-empire-hud")).toBeHidden();
   const pos = await page.evaluate(() => ({ ...(window as unknown as Handle).__stackacres.scene.pos }));
-  expect(Math.abs(pos.x - 1000)).toBeLessThan(32);
+  expect(Math.abs(pos.x - 1752)).toBeLessThan(32);
   expect(Math.abs(pos.y - 538)).toBeLessThan(32);
   await standAt(page, "homestead", { x: 176, y: 480 });
   await expect.poll(() => farFieldLoaded(page)).toBe(false);

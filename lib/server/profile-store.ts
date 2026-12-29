@@ -549,6 +549,15 @@ export async function findSessionByUserId(
   return { token: String(data.session_token), profile: await publicProfile(fromRow(data)) };
 }
 
+/** Seats at a waiting table hold the token from when they were taken, which a password change replaces. */
+export async function currentSessionToken(profileId: string): Promise<string | null> {
+  const supabase = adminClient();
+  if (!supabase) return [...memoryProfiles.entries()].find(([, stored]) => stored.id === profileId)?.[0] ?? null;
+  const { data, error } = await supabase.from("profiles").select("session_token").eq("id", profileId).maybeSingle();
+  if (error) throw new Error(`Could not load profile: ${error.message}`);
+  return data ? String(data.session_token) : null;
+}
+
 /**
  * Gives an account's player a new session token, so every cookie holding the old one stops working. Null when the
  * account has no player yet.

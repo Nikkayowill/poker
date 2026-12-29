@@ -29,6 +29,7 @@ import { recordDuelResult } from "./leaderboard-store";
 import { applyMissionEvent } from "./mission-store";
 import {
   creditGoldByProfileLedgered,
+  currentSessionToken,
   ensureProfile,
   getProfileById,
   getPublicProfilesByIds,
@@ -139,13 +140,16 @@ async function dealHeadsUpTableIfReady(tableId: string): Promise<StoredHeadsUpTa
     const [table, seats] = await Promise.all([getHeadsUpTableById(tableId), getHeadsUpSeats(tableId)]);
     if (!table || table.status !== "waiting" || seats.length < 2) return null;
 
-    const profiles = await Promise.all(seats.map((seat) => getProfileById(seat.playerId)));
-    if (profiles.some((profile) => !profile)) {
+    const [profiles, tokens] = await Promise.all([
+      Promise.all(seats.map((seat) => getProfileById(seat.playerId))),
+      Promise.all(seats.map((seat) => currentSessionToken(seat.playerId))),
+    ]);
+    if (profiles.some((profile) => !profile) || tokens.some((token) => !token)) {
       return null;
     }
 
-    const entrants = seats.map((seat, index) => ({
-      token: seat.token,
+    const entrants = tokens.map((token, index) => ({
+      token: token as string,
       profile: profiles[index] as PlayerProfile,
     }));
     const state: GameState = createHeadsUpGame(entrants, table.tier);

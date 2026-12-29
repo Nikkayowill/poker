@@ -73,10 +73,17 @@ test("six isolated players keep private cards, action order, layout, pot, and re
     expect(outsiderRead.status()).toBe(403);
 
     for (let index = 1; index < 6; index += 1) {
-      const joined = await contexts[index].request.post("/api/games/join", {
-        data: { code, name: `Player ${index + 1}` },
-      });
-      expect(joined.ok()).toBe(true);
+      // Everyone seated folds on their turn, so the hand moves on and a bot's seat comes free.
+      await expect.poll(async () => {
+        const joined = await contexts[index].request.post("/api/games/join", {
+          data: { code, name: `Player ${index + 1}` },
+        });
+        if (joined.ok()) return true;
+        for (const seated of contexts.slice(0, index)) {
+          await seated.request.post(`/api/games/${id}/actions`, { data: { type: "fold" } });
+        }
+        return false;
+      }, { timeout: 60_000, intervals: [2_000] }).toBe(true);
     }
 
     const fullTableAttempt = await contexts[6].request.post("/api/games/join", {
@@ -111,19 +118,22 @@ test("six isolated players keep private cards, action order, layout, pot, and re
     expect(afterRefresh.community).toEqual(beforeRefresh.community);
     expect(afterRefresh.street).toBe(beforeRefresh.street);
 
-    // Six 1,000 buy-ins, plus the blinds the bots posted before these players took their seats.
+    // Six 1,000 buy-ins, give or take a few blinds traded with bots before everyone had a seat.
     const chipsInPlay = stacks(beforeRefresh) + beforeRefresh.pot;
-    expect(chipsInPlay).toBe(6_015);
+    expect(Math.abs(chipsInPlay - 6_000)).toBeLessThanOrEqual(100);
     let raised = false;
     let called = false;
     let folded = false;
     let safety = 0;
     const boardSizes = new Set<number>();
+    // Each newcomer takes whichever seat was free, so find out who sits where.
+    const bySeat = new Map(await Promise.all(contexts.slice(0, 6).map(async (context) =>
+      [(await readGame(context, id)).seats.find((seat) => seat.isMine)!.position, context] as const)));
     let state = await readGame(contexts[0], id);
     while (state.status === "playing" && safety < 60) {
       expect(state.currentPlayer).not.toBeNull();
-      const actor = state.currentPlayer!;
-      const actorState = await readGame(contexts[actor], id);
+      const actor = bySeat.get(state.currentPlayer!)!;
+      const actorState = await readGame(actor, id);
       const legal = actorState.legalActions;
       expect(legal).not.toBeNull();
 
@@ -145,7 +155,7 @@ test("six isolated players keep private cards, action order, layout, pot, and re
         action = { type: "fold" };
       }
 
-      const response = await contexts[actor].request.post(`/api/games/${id}/actions`, { data: action });
+      const response = await actor.request.post(`/api/games/${id}/actions`, { data: action });
       expect(response.ok()).toBe(true);
       state = (await response.json()).game as Snapshot;
       boardSizes.add(state.community.length);

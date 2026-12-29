@@ -88,6 +88,8 @@ For StackAcres, use focused unit tests for changed rules and `pnpm test:acres` f
 
 ## Things that are not obvious
 
+- A newcomer never folds a live bot while someone else is playing (`openSeat` in `lib/game/engine.ts`): friends used
+  it to win pots for free. They take a folded seat, get a fresh deal if the lone player has not acted, or wait.
 - Bot lifecycle: `setupHand` releases busted seats and refills the table to
   `TABLE_FUNDED_FLOOR` (6). A healthy bot that leaves by choice is replaced
   after a delay, so the table is not always full. Override with

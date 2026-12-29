@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { ArcadeRequestError } from "@/lib/server/arcade-request";
 import { ensurePlayerAndFarmSave, selectFarmSave } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { settlePendingStackAcresPayouts } from "@/lib/server/stackacres-payout-store";
@@ -35,6 +36,7 @@ export async function POST(request: NextRequest) {
     }
     return NextResponse.json({ slot, generation });
   } catch (error) {
+    if (error instanceof ArcadeRequestError) return NextResponse.json({ error: error.message }, { status: error.status });
     console.error("stackacres.save_slot_select_failed", { slot: parsed.data.slot, error });
     return NextResponse.json({ error: "Could not open that farm save." }, { status: 500 });
   }

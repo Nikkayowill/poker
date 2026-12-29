@@ -21,8 +21,6 @@ import { castTier, rollBite, type Bite, type FishingDepth, type FishingWater } f
 
 /** A bite holds for this long before the water moves on. */
 export const BITE_WINDOW_MS = 2 * 60_000;
-/** The longest a fight may run from its bite. A later landing is rolled as if it bit now. */
-export const BITE_MAX_AGE_MS = 5 * 60_000;
 
 export interface CastReport {
   readonly water: FishingWater;
@@ -52,7 +50,11 @@ export function biteFor(profileId: string, fishingXp: number, report: CastReport
   return rollBite(random, { water: report.water, depth: report.depth, night: report.night, bait: report.bait, cast: tier });
 }
 
-/** The bite time a landing may claim: its own, unless it is in the future or too long ago. */
+/**
+ * The bite time a landing may claim: this window or the one before it, which leaves at least two minutes to land a
+ * fish. Any older and a script could save up bites and land only the best.
+ */
 export function settledHookedAt(claimed: number | undefined, now: number): number {
-  return claimed !== undefined && claimed <= now && now - claimed <= BITE_MAX_AGE_MS ? claimed : now;
+  return claimed !== undefined && claimed <= now
+    && Math.floor(now / BITE_WINDOW_MS) - Math.floor(claimed / BITE_WINDOW_MS) <= 1 ? claimed : now;
 }

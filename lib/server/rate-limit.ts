@@ -79,13 +79,12 @@ async function checkRateLimitRedis(
   return { ok: false, retryAfterSeconds: Math.max(1, Math.ceil((reset - Date.now()) / 1000)) };
 }
 
-const REDIS_FAILURE_LOG_MS = 60 * 1000;
-let redisFailureLoggedAt = Number.NEGATIVE_INFINITY;
+/** After a failure, long enough that a slow Upstash does not hold up every request. */
+const REDIS_PAUSE_MS = 20 * 1000;
+let redisPausedUntil = 0;
 
-function reportRedisFailure(error: unknown): void {
-  const now = Date.now();
-  if (now - redisFailureLoggedAt < REDIS_FAILURE_LOG_MS) return;
-  redisFailureLoggedAt = now;
+function pauseRedis(error: unknown): void {
+  redisPausedUntil = Date.now() + REDIS_PAUSE_MS;
   console.error("rate_limit.redis_failed", { message: error instanceof Error ? error.message : "unknown" });
 }
 
@@ -102,12 +101,12 @@ export async function checkRateLimit(
   windowMs: number,
 ): Promise<{ ok: true } | { ok: false; retryAfterSeconds: number }> {
   if (limitsLifted) return { ok: true };
-  if (redis) {
+  if (redis && Date.now() >= redisPausedUntil) {
     try {
       return await checkRateLimitRedis(key, limit, windowMs);
     } catch (error) {
       // An Upstash outage or a spent quota must not take the site down, or lift the limits.
-      reportRedisFailure(error);
+      pauseRedis(error);
     }
   }
   return checkRateLimitInMemory(key, limit, windowMs);

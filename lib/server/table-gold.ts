@@ -4,6 +4,7 @@ import type { PlayerProfile } from "@/lib/profile/types";
 import {
   creditGoldByProfileLedgered,
   findProfileBySessionToken,
+  getProfileById,
   spendConfirmedGoldByProfile,
 } from "./profile-store";
 import { withRetry } from "./with-retry";
@@ -56,13 +57,16 @@ export async function refundBuyIn({ id, amount, profile }: BuyIn): Promise<Playe
  * sit down at the same table again, so the table alone does not name one payout.
  */
 export async function creditCashOut(
-  ownerToken: string,
+  seat: { ownerToken: string; profileId: string | null },
   amount: number,
   game: { id: string; version: number },
 ): Promise<PlayerProfile | null> {
   if (amount <= 0) return null;
   return payOut({ gameId: game.id, version: game.version, amount }, async () => {
-    const owner = await withRetry(() => findProfileBySessionToken(ownerToken));
+    // An account's session can change between the seat's release and this payout; its profile cannot.
+    const { profileId, ownerToken } = seat;
+    const owner = await withRetry(() =>
+      profileId ? getProfileById(profileId) : findProfileBySessionToken(ownerToken));
     if (!owner) throw new Error("Profile not found.");
     return credit(owner, amount, `cashout:${game.id}:${game.version}:${owner.id}`, "cash_out");
   });

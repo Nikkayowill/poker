@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { displayNameSchema } from "@/lib/profile/display-name";
-import { seatingRefusal } from "@/lib/game/engine";
+import { SEATS_IN_PLAY, seatingRefusal } from "@/lib/game/engine";
 import { toSnapshot } from "@/lib/game/snapshot";
-import { findGameByRoomCode, getStoredGame, persistenceMode } from "@/lib/server/game-store";
+import { catchUpForNewcomer, findGameByRoomCode, getStoredGame, persistenceMode } from "@/lib/server/game-store";
 import { takeSeat } from "@/lib/server/paid-seat";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { withRequestSessionCookie } from "@/lib/server/session";
@@ -33,16 +33,20 @@ export async function POST(request: NextRequest) {
     }
     const gameId = await findGameByRoomCode(parsed.data.code);
     if (!gameId) return NextResponse.json({ error: "That room code doesn't match a table." }, { status: 404 });
-    const loaded = await getStoredGame(gameId);
-    if (!loaded) return NextResponse.json({ error: "That room code doesn't match a table." }, { status: 404 });
+    const stored = await getStoredGame(gameId);
+    if (!stored) return NextResponse.json({ error: "That room code doesn't match a table." }, { status: 404 });
 
     const resolved = await resolvePlayerForTableEntry(request, parsed.data.name);
     if (resolved instanceof NextResponse) return resolved;
     const { token } = resolved;
     const { profile } = resolved;
 
+    const loaded = await catchUpForNewcomer(stored, token, profile.isRegistered);
     const alreadySeated = loaded.seats.some((seat) => seat.ownerToken === token);
     const refusal = seatingRefusal(loaded, token, profile.isRegistered);
+    if (refusal === SEATS_IN_PLAY) {
+      return NextResponse.json({ error: refusal, handInPlay: true }, { status: 409 });
+    }
     if (refusal) return NextResponse.json({ error: refusal }, { status: 403 });
     const tierEntry = resolveTierEntry(
       request,

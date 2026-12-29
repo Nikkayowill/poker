@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FISH, FISH_RARITIES } from "@/lib/stackacres/fishing";
-import { BITE_MAX_AGE_MS, BITE_WINDOW_MS, biteFor, settledHookedAt } from "./stackacres-fishing";
+import { BITE_WINDOW_MS, biteFor, settledHookedAt } from "./stackacres-fishing";
 
 const CAST = { water: "lake", night: false, bait: false, cast: 0.5 } as const;
 const AT = 1_000 * BITE_WINDOW_MS;
@@ -45,6 +45,6 @@ describe("settledHookedAt", () => {
     expect(settledHookedAt(AT - 1_000, AT)).toBe(AT - 1_000);
     expect(settledHookedAt(undefined, AT)).toBe(AT);
     expect(settledHookedAt(AT + 1, AT)).toBe(AT);
-    expect(settledHookedAt(AT - BITE_MAX_AGE_MS - 1, AT)).toBe(AT);
+    expect(settledHookedAt(AT - BITE_WINDOW_MS - 1, AT)).toBe(AT);
   });
 });

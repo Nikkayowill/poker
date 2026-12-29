@@ -136,3 +136,23 @@ Two-step sign-in and leaked-password checks in Supabase are left out: they are n
 - [ ] **Realtime channels accept messages from anyone who knows a table's id.** The channels carry no cards or
   Gold, but a player could fake emoji reactions or make an opponent's screen refetch until it is rate limited. The
   fix is private channels with a receive-only policy, tried on a separate project first.
+- [ ] **Turn on "Secure password change" in Supabase** (Authentication, Email). It is free. Without it, someone with a
+  stolen sign-in can change the password directly through Supabase, which skips our own route.
+
+### Decisions for the owner
+
+- [ ] **Solo wagers have no ceiling, and a script can win them.** Sequence Recall shows the answer on screen, so a
+  test script turned 10,000 Gold into 70,858,800 in 8 runs. Lights Out, Quick Math, Sudoku, Nonogram and Minesweeper
+  look scriptable too. Capping the wager, or a player's solo winnings per day, would stop it. Harder puzzles would not.
+- [ ] **Cribbage: two friends can deny a third player a win.** When any player quits, the table ends and stakes go back,
+  so one of them can quit just before the third wins. The game could instead play on with the quitter's seat automated.
+- [ ] **Liar's Dice: free re-rolls.** The challenger sees their dice, and never moving refunds both stakes. Making them
+  forfeit instead would also punish someone who missed that their challenge was accepted.
+- [ ] **Trivia and Word Race: an absent challenger can lose** when a challenge is accepted minutes later. A ready check
+  would fix this and the dice.
+
+### Known and accepted for now
+
+- A banned player can still collect a timed solo run that was already open.
+- A fishing script can pick the best of a few bites. Energy and the daily farm limit cap the gain.
+- StackDead: someone with a room code can answer a guest before the host does. No Gold is involved.

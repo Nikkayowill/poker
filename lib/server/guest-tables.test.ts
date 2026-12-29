@@ -1,10 +1,10 @@
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { POST as createTable } from "@/app/api/games/route";
 import { POST as joinTable } from "@/app/api/games/join/route";
 import { POST as quickPlay } from "@/app/api/games/quick-play/route";
-import { createStoredGame } from "@/lib/server/game-store";
+import { createStoredGame, updateStoredGame } from "@/lib/server/game-store";
 import { claimSeat, createGame } from "@/lib/game/engine";
 import { ensureProfile, linkProfileToUser } from "./profile-store";
 
@@ -45,6 +45,32 @@ it("lets two accounts share a table", async () => {
   const game = await privateTable(true);
   const joiner = await player(true);
   expect((await joinTable(post(joiner.token, { code: game.roomCode }))).status).toBe(200);
+});
+
+it("moves a hand along for someone waiting to join when the host's browser is not", async () => {
+  const game = await privateTable(true);
+  game.seats[0].vpip = true;
+  game.version += 1;
+  await updateStoredGame(game, { type: "check" }, game.hostToken);
+  const joiner = await player(true);
+  const join = () => joinTable(post(joiner.token, { code: game.roomCode }));
+
+  const waiting = await join();
+  expect(waiting.status).toBe(409);
+  expect(await waiting.json()).toMatchObject({ handInPlay: true });
+  expect((await ensureProfile(joiner.token)).goldBalance).toBe(joiner.profile.goldBalance);
+
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    let status = 409;
+    for (let tries = 0; tries < 30 && status === 409; tries += 1) {
+      vi.setSystemTime(Date.now() + 60_000);
+      status = (await join()).status;
+    }
+    expect(status).toBe(200);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it("does not let a guest host a private table", async () => {

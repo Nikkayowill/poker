@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { seatingRefusal } from "@/lib/game/engine";
+import { SEATS_IN_PLAY, seatingRefusal } from "@/lib/game/engine";
 import { toSnapshot } from "@/lib/game/snapshot";
 import { clampBuyIn, TIER_CONFIG } from "@/lib/game/tiers";
 import { requireRegisteredProfile } from "@/lib/server/api-auth";
-import { getStoredGame, persistenceMode } from "@/lib/server/game-store";
+import { catchUpForNewcomer, getStoredGame, persistenceMode } from "@/lib/server/game-store";
 import { takeSeat } from "@/lib/server/paid-seat";
 import { isBanned } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -64,6 +64,12 @@ export async function POST(
     const wasSeated = preview.seats.some((seat) => seat.ownerToken === token);
     if (!wasSeated && !preview.seats.some((seat) => seat.ownerToken === null)) {
       return NextResponse.json({ error: "That table filled up." }, { status: 409 });
+    }
+    // Before the invite is used up, so it is still there to answer once the hand is over.
+    const { isRegistered } = auth.profile;
+    const ready = await catchUpForNewcomer(preview, token, isRegistered);
+    if (ready.status !== "playing" || seatingRefusal(ready, token, isRegistered) === SEATS_IN_PLAY) {
+      return NextResponse.json({ error: SEATS_IN_PLAY }, { status: 409 });
     }
 
     const config = TIER_CONFIG[preview.tier];

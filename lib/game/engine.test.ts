@@ -3,7 +3,9 @@ import {
   advanceTimedTurn,
   applyPlayerAction,
   archiveTable,
+  SEATS_IN_PLAY,
   claimSeat,
+  seatingRefusal,
   createGame,
   createTournamentGame,
   dealNextHandIfDue,
@@ -89,11 +91,17 @@ function advanceBotsUntilHuman(state: GameState): GameState {
   return game;
 }
 
+/** Seats someone where a bot has just folded, the only way in beside other people while a hand runs. */
+function sitWhereBotFolded(game: GameState, token: string, profile: ReturnType<typeof testProfile>, buyIn?: number) {
+  game.seats.find((seat) => seat.ownerToken === null)!.status = "folded";
+  return claimSeat(game, token, profile, buyIn);
+}
+
 function createHumanTable() {
   const tokens = Array.from({ length: 6 }, () => crypto.randomUUID());
   let game = createGame(tokens[0], "Player 1");
   for (let index = 1; index < tokens.length; index += 1) {
-    game = claimSeat(game, tokens[index], testProfile(`Player ${index + 1}`)).state;
+    game = sitWhereBotFolded(game, tokens[index], testProfile(`Player ${index + 1}`)).state;
   }
   return { game, tokens };
 }
@@ -169,7 +177,7 @@ describe("server game engine", () => {
       crypto.randomUUID(),
     ];
     ["Guest1", "Guest2", "Guest3", "Guest4", "Guest5"].forEach((name, index) => {
-      game = claimSeat(game, guestTokens[index], testProfile(name)).state;
+      game = sitWhereBotFolded(game, guestTokens[index], testProfile(name)).state;
     });
     expect(game.seats.every((seat) => seat.isHuman)).toBe(true);
 
@@ -955,7 +963,7 @@ describe("multi-human seating", () => {
     const game = createGame(crypto.randomUUID(), "Host");
     const othersBefore = game.seats.map((seat) => seat.stack + seat.committed);
 
-    const { state, seatIndex } = claimSeat(
+    const { state, seatIndex } = sitWhereBotFolded(
       game,
       crypto.randomUUID(),
       testProfile("Guest"),
@@ -1008,11 +1016,45 @@ describe("multi-human seating", () => {
     const hostToken = crypto.randomUUID();
     let game = createGame(hostToken, "Host");
     for (const name of ["Guest1", "Guest2", "Guest3", "Guest4", "Guest5"]) {
-      game = claimSeat(game, crypto.randomUUID(), testProfile(name)).state;
+      game = sitWhereBotFolded(game, crypto.randomUUID(), testProfile(name)).state;
     }
     expect(game.seats).toHaveLength(6);
     expect(game.seats.every((seat) => seat.isHuman)).toBe(true);
     expect(() => claimSeat(game, crypto.randomUUID(), testProfile("Guest6"))).toThrow(/full/i);
+  });
+
+  it("never folds a live bot for a newcomer once the only other player has acted", () => {
+    const hostToken = crypto.randomUUID();
+    const game = advanceBotsUntilHuman(createGame(hostToken, "Host"));
+    const seat = game.seats[0];
+    seat.vpip = true;
+    game.seats.slice(1).forEach((bot) => { bot.status = "active"; });
+    const before = structuredClone(game);
+    expect(seatingRefusal(game, "friend", true)).toBe(SEATS_IN_PLAY);
+    expect(() => claimSeat(game, "friend", testProfile("Friend"))).toThrow(SEATS_IN_PLAY);
+    expect(game).toEqual(before);
+
+    game.seats[4].status = "folded";
+    const { state, seatIndex } = claimSeat(game, "friend", testProfile("Friend"));
+    expect(seatIndex).toBe(4);
+    expect(state.pot).toBe(before.pot);
+    expect(state.seats.filter((other) => other.status === "active")).toHaveLength(5);
+    expect(state.currentPlayer).toBe(before.currentPlayer);
+  });
+
+  it("deals again, paying nobody, for a newcomer who arrives before the only player has acted", () => {
+    const hostToken = crypto.randomUUID();
+    const game = createGame(hostToken, "Host");
+    const chips = (state: GameState) => state.seats[0].stack + state.seats[0].committed;
+    const hostChips = chips(game);
+
+    const { state, seatIndex } = claimSeat(game, "friend", testProfile("Friend"));
+    expect(state.handNumber).toBe(2);
+    expect(state.status).toBe("playing");
+    expect(state.seats[seatIndex].holeCards).toHaveLength(2);
+    expect(chips(state)).toBe(hostChips);
+    expect(state.pot).toBe(state.seats.reduce((sum, seat) => sum + seat.committed, 0));
+    expect(() => claimSeat(state, "third", testProfile("Third"))).toThrow(SEATS_IN_PLAY);
   });
 
   it("rejects an action from a token that owns no seat", () => {
@@ -1027,7 +1069,7 @@ describe("multi-human seating", () => {
     let game = createGame(hostToken, "Host");
     expect(game.status).toBe("playing");
 
-    const claimed = claimSeat(game, guestToken, testProfile("Guest"));
+    const claimed = sitWhereBotFolded(game, guestToken, testProfile("Guest"));
     game = claimed.state;
     const guestSeatIndex = claimed.seatIndex;
 
@@ -1472,7 +1514,7 @@ describe("archiving a table", () => {
 
     const released = archiveTable(game);
 
-    expect(released).toEqual([{ ownerToken: token, name: human.name, cashedOut: stack }]);
+    expect(released).toEqual([{ ownerToken: token, profileId: null, name: human.name, cashedOut: stack }]);
     expect(human.stack).toBe(0);
     expect(game.status).toBe("archived");
     expect(game.version).toBe(version + 1);

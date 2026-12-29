@@ -46,7 +46,7 @@ it("changes the password, then the session, and hands this browser the new one",
 
 it("finishes signing others out when an earlier try had already saved the password", async () => {
   mocks.updateUser.mockResolvedValue({ error: { code: "same_password" } });
-  expect((await save()).status).toBe(200);
+  expect(await (await save()).json()).toEqual({ saved: true, samePassword: true });
   expect(mocks.rotate).toHaveBeenCalledWith("caller");
 });
 
@@ -63,6 +63,7 @@ it("does not claim success when other devices could not be signed out", async ()
 it("needs a signed-in account and a usable password", async () => {
   expect((await save("short")).status).toBe(400);
   expect((await save("x".repeat(73))).status).toBe(400);
+  expect((await save("я".repeat(40))).status).toBe(400);
   mocks.getUser.mockResolvedValue({ data: { user: null }, error: null });
   expect((await save()).status).toBe(401);
   expect(mocks.updateUser).not.toHaveBeenCalled();

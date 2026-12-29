@@ -86,9 +86,11 @@ export async function POST(
 
     // Read before applying, because vacateSeat clears the seat. Never for a tournament seat: leaving there is a
     // forfeit, and crediting its stack would mint Gold on top of the escrowed pot.
-    const cashOutAmount = action.type === "leave-seat" && !game.tournament
-      ? game.seats.find((seat) => seat.ownerToken === ownerToken)?.stack ?? 0
-      : 0;
+    const leavingSeat = action.type === "leave-seat" && !game.tournament
+      ? game.seats.find((seat) => seat.ownerToken === ownerToken)
+      : undefined;
+    const cashOutAmount = leavingSeat?.stack ?? 0;
+    const cashOutOwner = { ownerToken, profileId: leavingSeat?.profileId ?? null };
 
     if (action.type === "rebuy") {
       if (game.tournament) {
@@ -123,7 +125,7 @@ export async function POST(
       await updateStoredGame(updated, action, ownerToken);
       // Only after the departure is durably persisted -- crediting first
       // would pay out a player whose seat never actually got released.
-      profile = (await creditCashOut(ownerToken, cashOutAmount, updated)) ?? profile;
+      profile = (await creditCashOut(cashOutOwner, cashOutAmount, updated)) ?? profile;
       if (updated.tournament?.winnerProfileId && !wasAlreadyDecided) {
         const settledProfile = await settleTournamentIfDecided(updated, ownerToken);
         if (settledProfile) profile = settledProfile;

@@ -245,12 +245,20 @@ export function PokerApp() {
   }, [game]);
 
   const joinByCode = useCallback(async (code: string, name?: string) => {
-    const response = await fetch("/api/games/join", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ code, name }),
-    });
-    const data = await response.json();
+    const ask = async () => {
+      const response = await fetch("/api/games/join", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, name }),
+      });
+      return { response, data: await response.json() };
+    };
+    let { response, data } = await ask();
+    // Every open seat can be in the current hand for a few seconds.
+    for (let tries = 0; data.handInPlay && tries < 10; tries += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 4_000));
+      ({ response, data } = await ask());
+    }
     if (!response.ok) throw new Error(data.error ?? "Could not join that table.");
     ingest(data);
     window.history.replaceState({}, "", keepStackAcresReturn(`/?table=${data.game.id}`, window.location.search));

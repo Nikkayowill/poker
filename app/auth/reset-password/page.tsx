@@ -17,8 +17,11 @@ async function savePassword(password: string): Promise<string | null> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ password }),
     });
-    if (response.ok) return null;
     const data = await response.json().catch(() => null);
+    if (response.ok && data?.samePassword) {
+      return "That is already your password. Your other devices are signed out, but pick a new one if someone else knows it.";
+    }
+    if (response.ok) return null;
     return data?.error ?? "Could not save that password. Please try again.";
   } catch {
     return "Could not save that password. Check your connection.";

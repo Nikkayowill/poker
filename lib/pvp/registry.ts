@@ -23,9 +23,9 @@ export const DUEL_GAMES: Readonly<Record<string, AnyDuelGame>> = {
 };
 
 export function isDuelGameId(value: unknown): value is string {
-  return typeof value === "string" && value in DUEL_GAMES;
+  return typeof value === "string" && Object.hasOwn(DUEL_GAMES, value);
 }
 
 export function duelGame(id: string): AnyDuelGame | null {
-  return DUEL_GAMES[id] ?? null;
+  return isDuelGameId(id) ? DUEL_GAMES[id] : null;
 }

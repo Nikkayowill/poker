@@ -606,13 +606,35 @@ export function guestsMayShareTables(): boolean {
   return process.env.NODE_ENV !== "production" && process.env.RIVER_GUESTS_SHARE_TABLES === "1";
 }
 
+export const SEATS_IN_PLAY = "Every open seat is still in this hand. Try again in a moment.";
+
+/**
+ * The seat a newcomer gets, or null while they must wait. Taking a bot's seat folds its cards, so with someone else at
+ * the table a bot still in the hand keeps its seat: a friend could otherwise sit down to hand them the pot. If that
+ * someone is alone and has not acted yet, the hand is dealt again instead, which pays nobody.
+ */
+function openSeat(state: GameState): { index: number; dealAgain: boolean } | null {
+  const people = state.seats.filter((seat) => seat.ownerToken !== null);
+  const cardsMatter = state.status === "playing" && people.length > 0;
+  const index = state.seats.findIndex((seat) =>
+    seat.ownerToken === null && !(cardsMatter && (seat.status === "active" || seat.status === "all-in")));
+  if (index !== -1) return { index, dealAgain: false };
+
+  const [person] = people;
+  const untouched = people.length === 1 && state.street === "preflop"
+    && person.status !== "folded" && !person.acted && !person.vpip;
+  return untouched ? { index: state.seats.findIndex((seat) => seat.ownerToken === null), dealAgain: true } : null;
+}
+
 /**
  * Why this player may not sit at this table, or null. A guest only ever plays bots: every new guest starts with free
  * Gold, which could otherwise be lost on purpose to another account.
  */
 export function seatingRefusal(state: GameState, token: string, isRegistered: boolean): string | null {
   const people = state.seats.filter((seat) => seat.ownerToken !== null);
-  if (guestsMayShareTables() || people.length === 0 || people.some((seat) => seat.ownerToken === token)) return null;
+  if (people.length === 0 || people.some((seat) => seat.ownerToken === token)) return null;
+  if (people.length < state.seats.length && !openSeat(state)) return SEATS_IN_PLAY;
+  if (guestsMayShareTables()) return null;
   if (!isRegistered) return "Create an account to sit with other players.";
   if (people.some((seat) => seat.profileId === null)) return "That table's player needs an account before others can join.";
   return null;
@@ -631,16 +653,19 @@ export function claimSeat(
   const existing = state.seats.findIndex((seat) => seat.ownerToken === token);
   if (existing !== -1) return { state, seatIndex: existing };
 
-  const seatIndex = state.seats.findIndex((seat) => seat.ownerToken === null);
-  if (seatIndex === -1) throw new Error("This table is full.");
+  if (state.seats.every((seat) => seat.ownerToken !== null)) throw new Error("This table is full.");
   const refusal = seatingRefusal(state, token, profile.isRegistered);
   if (refusal) throw new Error(refusal);
+  const open = openSeat(state);
+  if (!open) throw new Error(SEATS_IN_PLAY);
+  const seatIndex = open.index;
+  if (open.dealAgain) voidHand(state);
 
   const seat = state.seats[seatIndex];
   const paidBuyIn = buyIn === undefined ? 1000 : clampBuyIn(state.tier, buyIn);
   // The bot here may be mid-hand. Without folding it out, the player would inherit live cards they were never
   // dealt.
-  const takingOverLiveHand = state.status === "playing" && seat.status !== "out";
+  const takingOverLiveHand = !open.dealAgain && state.status === "playing" && seat.status !== "out";
   const wasCurrentTurn = state.currentPlayer === seatIndex;
 
   seat.isHuman = true;
@@ -682,6 +707,7 @@ export function claimSeat(
       }
     }
   }
+  if (open.dealAgain) setupHand(state);
 
   state.version += 1;
   state.updatedAt = new Date().toISOString();
@@ -984,6 +1010,7 @@ interface TimedTurnAdvance {
 /** At most one due turn. Humans check when it is free and otherwise fold. */
 export interface ReleasedSeat {
   ownerToken: string;
+  profileId: string | null;
   name: string;
   /** Chips that left the table with them, to be credited as Gold. */
   cashedOut: number;
@@ -999,6 +1026,7 @@ export function releaseInactiveSeats(state: GameState): ReleasedSeat[] {
 
     const record: ReleasedSeat = {
       ownerToken: seat.ownerToken,
+      profileId: seat.profileId,
       name: seat.name,
       cashedOut: Math.max(0, seat.stack),
     };
@@ -1134,7 +1162,7 @@ export function archiveTable(state: GameState, now = Date.now()): ReleasedSeat[]
   if (!state.tournament) {
     state.seats.forEach((seat) => {
       if (!seat.isHuman || !seat.ownerToken || seat.stack <= 0) return;
-      released.push({ ownerToken: seat.ownerToken, name: seat.name, cashedOut: seat.stack });
+      released.push({ ownerToken: seat.ownerToken, profileId: seat.profileId, name: seat.name, cashedOut: seat.stack });
       seat.stack = 0;
     });
   }

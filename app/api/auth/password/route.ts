@@ -9,7 +9,10 @@ import { createServerSupabase } from "@/lib/supabase/server";
 export const runtime = "nodejs";
 
 // Supabase hashes with bcrypt, which reads no further than 72 bytes.
-const bodySchema = z.object({ password: z.string().min(MIN_PASSWORD_LENGTH).max(72) });
+const MAX_PASSWORD_BYTES = 72;
+const bodySchema = z.object({
+  password: z.string().min(MIN_PASSWORD_LENGTH).refine((value) => Buffer.byteLength(value) <= MAX_PASSWORD_BYTES),
+});
 
 /**
  * Saves a new password and signs out every other browser. The password goes first: a thief who still knew the old
@@ -33,11 +36,16 @@ export async function POST(request: NextRequest) {
     }
     const userId = data.user.id;
 
-    // "same_password" is also what a second try gets when the first one failed after this point, so carry on.
+    // "same_password" is also what a second try gets when the first one failed after this point, so carry on, but
+    // say so: whoever else knows this password can still sign in.
     const { error: passwordError } = await supabase.auth.updateUser({ password: parsed.data.password });
-    if (passwordError && passwordError.code !== "same_password") {
+    const samePassword = passwordError?.code === "same_password";
+    if (passwordError && !samePassword) {
       if (passwordError.code === "weak_password") {
-        return NextResponse.json({ error: "That password is too easy to guess. Try a longer one." }, { status: 400 });
+        return NextResponse.json({ error: passwordError.message }, { status: 400 });
+      }
+      if (passwordError.code === "reauthentication_needed") {
+        return NextResponse.json({ error: "Sign out, then use Forgot password to set a new one." }, { status: 403 });
       }
       throw passwordError;
     }
@@ -47,7 +55,7 @@ export async function POST(request: NextRequest) {
 
     const before = await findSessionByUserId(userId);
     const token = before ? await rotateSessionToken(userId) : null;
-    const response = NextResponse.json({ saved: true });
+    const response = NextResponse.json({ saved: true, samePassword });
     // A browser playing as a guest keeps its guest: that cookie is the only thing holding their progress.
     return token && readSessionToken(request) === before?.token
       ? withRequestSessionCookie(request, response, token)

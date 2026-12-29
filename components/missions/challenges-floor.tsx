@@ -4,12 +4,14 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import clsx from "clsx";
 import type { MissionView } from "@/lib/missions/types";
+import { useAppShell } from "@/components/shell/app-shell";
 import { tapSound } from "@/lib/audio/ui-sounds";
 import { MissionToast } from "./mission-toast";
 import { useMissions } from "./use-missions";
 
 export function ChallengesFloor() {
   const { data, justCompleted, clearCompleted } = useMissions();
+  const { profile, profileLoading } = useAppShell();
 
   return (
     <main className="floor-shell">
@@ -20,10 +22,16 @@ export function ChallengesFloor() {
       <div className="floor-head">
         <div className="lobby-kicker">Challenges</div>
         <h1>Daily and weekly objectives.</h1>
-        <p>Gold credits itself the moment one completes -- nothing here to claim.</p>
+        <p>Gold credits itself the moment one completes — nothing here to claim.</p>
       </div>
 
       <MissionToast queue={justCompleted} onQueued={clearCompleted} />
+
+      {!data && !profile && !profileLoading && (
+        <p className="floor-signed-out">
+          <Link href="/" onClick={tapSound}>Start playing</Link> to see your challenges. You can play as a guest.
+        </p>
+      )}
 
       {!data ? null : (
         <div className="challenges-groups">

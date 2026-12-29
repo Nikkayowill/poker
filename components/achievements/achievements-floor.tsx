@@ -5,12 +5,14 @@ import { Check } from "lucide-react";
 import clsx from "clsx";
 import { ACHIEVEMENT_CATEGORY_LABELS, type AchievementCategory, type AchievementView } from "@/lib/achievements/types";
 import { cosmeticById } from "@/lib/cosmetics/catalog";
+import { useAppShell } from "@/components/shell/app-shell";
 import { tapSound } from "@/lib/audio/ui-sounds";
 import { AchievementToast } from "./achievement-toast";
 import { useAchievements } from "./use-achievements";
 
 export function AchievementsFloor() {
   const { data, justUnlocked, clearUnlocked } = useAchievements();
+  const { profile, profileLoading } = useAppShell();
 
   const byCategory = data ? groupByCategory(data.achievements) : null;
 
@@ -28,10 +30,16 @@ export function AchievementsFloor() {
       <div className="floor-head">
         <div className="lobby-kicker">Achievements</div>
         <h1>Lifetime milestones.</h1>
-        <p>Permanent Gold and cosmetic rewards for hitting a threshold -- nothing here ever resets.</p>
+        <p>Permanent Gold and cosmetic rewards for hitting a threshold — nothing here ever resets.</p>
       </div>
 
       <AchievementToast queue={justUnlocked} onQueued={clearUnlocked} />
+
+      {!data && !profile && !profileLoading && (
+        <p className="floor-signed-out">
+          <Link href="/" onClick={tapSound}>Start playing</Link> to see your achievements. You can play as a guest.
+        </p>
+      )}
 
       {byCategory && (
         <div className="challenges-groups">

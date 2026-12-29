@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { PlayerProfile } from "@/lib/profile/types";
 import type { PreferenceStorage } from "@/lib/profile/stored-preference";
-import { PENDING_FRIEND_INVITE_KEY, SESSION_ENTRY_OPENED_KEY, SESSION_GREETED_KEY, SESSION_PROFILE_KEY, clearSessionContinuity, entryOpenedSnapshot, markAccountLinkAnnounced, markEntryOpened, readCachedProfile, serverProfileSnapshot, sessionProfileSnapshot, shouldAnnounceAccountLink, subscribeSessionCache, writeCachedProfile, writePendingFriendInvite } from "@/lib/profile/session-continuity";
+import { PENDING_FRIEND_INVITE_KEY, SESSION_ENTRY_OPENED_KEY, SESSION_GREETED_KEY, SESSION_PROFILE_KEY, clearSessionContinuity, entryOpenedSnapshot, markAccountLinkAnnounced, markEntryOpened, readCachedProfile, reopenEntry, serverProfileSnapshot, sessionProfileSnapshot, shouldAnnounceAccountLink, subscribeSessionCache, writeCachedProfile, writePendingFriendInvite } from "@/lib/profile/session-continuity";
 
 function memoryStorage(seed: Record<string, string> = {}): PreferenceStorage {
   const values = new Map(Object.entries(seed));
@@ -175,6 +175,19 @@ describe("the entry gate hint", () => {
     markEntryOpened(storage);
     clearSessionContinuity(storage);
     expect(entryOpenedSnapshot(storage)).toBe(false);
+  });
+});
+
+describe("a guest who wants an account", () => {
+  it("sees the sign-in card again and keeps everything else", () => {
+    const storage = memoryStorage();
+    markEntryOpened(storage);
+    writePendingFriendInvite(storage, "ABCD");
+
+    reopenEntry(storage);
+
+    expect(entryOpenedSnapshot(storage)).toBe(false);
+    expect(storage.getItem(PENDING_FRIEND_INVITE_KEY)).toBe("ABCD");
   });
 });
 

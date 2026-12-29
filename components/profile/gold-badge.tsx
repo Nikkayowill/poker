@@ -84,7 +84,7 @@ export function GoldBadge({
       {claimable && (
         <span
           className="gold-badge-dot"
-          title="Your daily Gold is ready -- claim it from the player menu"
+          title="Your daily Gold is ready — claim it from the player menu"
           aria-label="Daily Gold is ready to claim"
           role="status"
         />

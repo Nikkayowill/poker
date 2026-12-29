@@ -95,8 +95,8 @@ export function ActionBar({
           <span className="action-kicker">All in</span>
           <strong>
             {game.tournament
-              ? "Your last chips are in -- the hand plays out before you're eliminated or stay alive."
-              : "Your last chips are in -- the hand plays out before you can rebuy."}
+              ? "Your last chips are in — the hand plays out before you're eliminated or stay alive."
+              : "Your last chips are in — the hand plays out before you can rebuy."}
           </strong>
         </div>
       </div>
@@ -144,7 +144,7 @@ export function ActionBar({
           <strong>
             {backstop === "ready"
               ? "You’re sat out until you rebuy. Claim a top-up to get right back in."
-              : "You’re sat out until you rebuy. The table plays on without you -- take your time."}
+              : "You’re sat out until you rebuy. The table plays on without you — take your time."}
           </strong>
         </div>
         <div className="action-slot-controls">
@@ -229,7 +229,7 @@ export function ActionBar({
       <div className="action-bar">
         <div className="action-slot-status">
           <span className="action-kicker">Sat out</span>
-          <strong>You’re in for the next hand -- sit tight while this one finishes.</strong>
+          <strong>You’re in for the next hand — sit tight while this one finishes.</strong>
         </div>
       </div>
     );

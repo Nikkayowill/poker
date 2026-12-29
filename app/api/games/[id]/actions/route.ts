@@ -96,7 +96,7 @@ export async function POST(
           {
             error: game.tournament.format === "heads_up"
               ? "There are no rebuys in a heads-up match."
-              : "This is a Sit & Go -- there's no rebuy.",
+              : "This is a Sit & Go — there's no rebuy.",
           },
           { status: 409 },
         );

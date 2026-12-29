@@ -127,7 +127,9 @@ There is no backfill or cross-device sync. The journal grants no items, XP or un
 
 These are isolated Chromium renders with a sample harvest. Browser checks used emulated touch to miss twice, inspected
 each shot, and used scripted hits and a simulated server response to check retries and reopening. The actual server
-rules run separately in Vitest. An unaided hunt through the full farm on a physical phone remains to be checked.
+rules run separately in Vitest. `tests/e2e/stackacres-hunt.spec.ts` plays a bow hunt on
+the full farm against the real server, from the trail to the meat in the barn. It skips the walk along the prints. An
+unaided hunt on a physical phone remains to be checked.
 
 ## Good shots and bad ones
 

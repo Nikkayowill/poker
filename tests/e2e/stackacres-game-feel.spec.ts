@@ -1,6 +1,8 @@
 import { expect, test, type APIRequestContext, type Browser, type BrowserContext, type Page } from "./fixtures";
 import { doorOf, enterFarm, grantAccess, propCentre, unlockAdmin } from "./farm";
 
+const BARN_DOOR = doorOf("homestead", "barn");
+const WORKSHOP_DOOR = doorOf("homestead", "workshop");
 const LANDSCAPE_PHONE = { width: 844, height: 390 };
 
 interface TopdownHandle {
@@ -215,7 +217,7 @@ test("the barn and the workshop are walked into, and their menus open inside", a
       await page.touchscreen.tap(at.x, at.y);
     };
 
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 440, y: 392 }));
+    await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), { x: BARN_DOOR.x, y: BARN_DOOR.y + 80 });
     await page.waitForTimeout(300);
     await page.evaluate(() => {
       const w = window as unknown as { __veil: number[]; __stackacres: { scene: { children: { list: { texture?: { key: string }; alpha: number }[] } } } };
@@ -227,7 +229,7 @@ test("the barn and the workshop are walked into, and their menus open inside", a
       };
       requestAnimationFrame(sample);
     });
-    await tapMap(doorOf("homestead", "barn").x, doorOf("homestead", "barn").y);
+    await tapMap(BARN_DOOR.x, BARN_DOOR.y);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("barn");
     await expect(page.locator(".sa-place-tag")).toHaveText("Barn");
     await page.screenshot({ path: test.info().outputPath("barn-name-tag.png") });
@@ -248,11 +250,11 @@ test("the barn and the workshop are walked into, and their menus open inside", a
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("homestead");
     expect((await scene()).pos.y).toBeGreaterThan(160);
 
-    expect(Math.abs((await scene()).pos.x - 440)).toBeLessThan(24);
+    expect(Math.abs((await scene()).pos.x - BARN_DOOR.x)).toBeLessThan(24);
 
-    await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", { x: 376, y: 392 }));
+    await page.evaluate((at) => (window as unknown as Handle).__stackacres.scene.placeFarmer("homestead", at), { x: WORKSHOP_DOOR.x, y: WORKSHOP_DOOR.y + 80 });
     await page.waitForTimeout(1500);
-    await tapMap(doorOf("homestead", "workshop").x, doorOf("homestead", "workshop").y);
+    await tapMap(WORKSHOP_DOOR.x, WORKSHOP_DOOR.y);
     await expect.poll(async () => (await scene()).area, { timeout: 15_000 }).toBe("workshop");
     await page.waitForTimeout(600);
     await page.screenshot({ path: test.info().outputPath("inside-workshop.png") });

@@ -1,6 +1,6 @@
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, pickSaveOne, setGold, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, pickSaveOne, roadSquare, setGold, unlockAdmin } from "./farm";
 
 test.use({ viewport: { width: 932, height: 430 } });
 
@@ -8,7 +8,7 @@ const T = 16;
 const GRASS_A = { tx: 40, ty: 32 };
 const GRASS_B = { tx: 41, ty: 32 };
 const GRASS_C = { tx: 42, ty: 32 };
-const ROAD = { tx: 100, ty: 33 };
+const ROAD = roadSquare();
 
 interface Scene {
   clientPointFor: (x: number, y: number) => { x: number; y: number };

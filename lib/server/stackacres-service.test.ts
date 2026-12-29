@@ -3986,6 +3986,14 @@ describe("gatherStackAcresForage", () => {
 describe("the axe", () => {
   const TREE = "homestead-1";
 
+  it("refuses a tree that isn't there, and takes nothing for it", async () => {
+    const { token, id } = await funded();
+    const before = await readStackAcresInventory(id);
+    await expect(chopStackAcresWoodTree(token, "not-a-real-tree", T0)).rejects.toBeInstanceOf(StackAcresRequestError);
+    expect(await readStackAcresInventory(id)).toEqual(before);
+    expect((await readStackAcres(token, T0)).energy.level).toBe(ENERGY_MAX);
+  });
+
   it("pays more from a thick tree than from a thin one", async () => {
     const thin = WOOD_NODE_IDS.find((node) => treeThickness(node) === "thin");
     const thick = WOOD_NODE_IDS.find((node) => treeThickness(node) === "thick");

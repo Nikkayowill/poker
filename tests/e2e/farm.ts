@@ -4,9 +4,11 @@ import { isHomesteadHoeableMapTile, isWildMapTile } from "@/lib/stackacres/hoeab
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
 import { expect, type APIRequestContext, type BrowserContext, type Page } from "./fixtures";
 
-interface AreaProp { tag?: string; x: number; y: number; w: number; h: number }
-interface AreaExit { to: string; x: number; y: number; w: number }
-interface AreaFile { props: AreaProp[]; exits: AreaExit[] }
+type Point = { x: number; y: number };
+
+interface AreaProp { tag?: string; x: number; y: number; w: number; h: number; sway?: unknown; blocks?: [number, number][] }
+interface AreaExit { to: string; x: number; y: number; w: number; h: number; spawn: Point }
+interface AreaFile { props: AreaProp[]; exits: AreaExit[]; blocked: [number, number][] }
 
 interface Handle {
   __stackacres: {
@@ -19,8 +21,6 @@ interface Handle {
     };
   };
 }
-
-type Point = { x: number; y: number };
 
 export const ADMIN_SECRET = "playwright-admin-secret";
 
@@ -100,10 +100,51 @@ function areaFile(area: string): AreaFile {
   return JSON.parse(readFileSync(file, "utf8")) as AreaFile;
 }
 
-export function doorOf(area: string, to: string): Point {
+export function exitOf(area: string, to: string): AreaExit {
   const exit = areaFile(area).exits.find((e) => e.to === to);
   if (!exit) throw new Error(`${area} has no way to ${to}`);
+  return exit;
+}
+
+export function doorOf(area: string, to: string): Point {
+  const exit = exitOf(area, to);
   return { x: exit.x + exit.w / 2, y: exit.y - 24 };
+}
+
+/** Which Homestead squares are walked on, from the map itself, so moving a building does not leave a test behind. */
+function homesteadSquares() {
+  const { props, blocked } = areaFile("homestead");
+  const solid = new Set([...blocked, ...props.flatMap((prop) => prop.blocks ?? [])].map(([tx, ty]) => `${tx},${ty}`));
+  return { props, open: (tx: number, ty: number) => !solid.has(`${tx},${ty}`) };
+}
+
+/** A walkable square of road or path on the Homestead, where nothing may be built, as far as can be from anything to use. */
+export function roadSquare(): { tx: number; ty: number } {
+  const { props, open } = homesteadSquares();
+  const usable = props.filter((prop) => prop.tag || prop.sway);
+  let best = { tx: 0, ty: 0, room: -1 };
+  for (let ty = 1; ty < HOMESTEAD_MAP_HEIGHT - 1; ty++) {
+    for (let tx = 1; tx < HOMESTEAD_MAP_WIDTH - 1; tx++) {
+      const around = [-1, 0, 1].flatMap((dy) => [-1, 0, 1].map((dx) => [tx + dx, ty + dy] as const));
+      if (!around.every(([x, y]) => open(x, y) && !isHomesteadHoeableMapTile(x, y) && !isWildMapTile(x, y))) continue;
+      const room = Math.min(...usable.map((prop) => Math.hypot(prop.x - tx * 16, prop.y - ty * 16)));
+      if (room > best.room) best = { tx, ty, room };
+    }
+  }
+  if (best.room < 0) throw new Error("no open road on the Homestead");
+  return { tx: best.tx, ty: best.ty };
+}
+
+/** An ordinary yard tree with open ground in front of it to swing from. */
+export function yardTree(): Point & { id: string } {
+  const { props, open } = homesteadSquares();
+  const tree = props.find((prop) => {
+    const [tx, ty] = [Math.floor(prop.x / 16), Math.floor(prop.y / 16)];
+    return prop.sway !== undefined && prop.h >= 30 && !prop.tag && ty > 4 &&
+      [1, 2].every((dy) => [-1, 0, 1].every((dx) => open(tx + dx, ty + dy)));
+  });
+  if (!tree) throw new Error("no yard tree with room in front of it on the Homestead");
+  return { x: tree.x, y: tree.y, id: `homestead-tree-${tree.x}-${tree.y}` };
 }
 
 export function propCentre(area: string, tag: string): Point {

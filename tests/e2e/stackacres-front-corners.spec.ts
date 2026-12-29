@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { enterFarm, grantAccess, unlockAdmin } from "./farm";
+import { enterFarm, grantAccess, roadSquare, unlockAdmin } from "./farm";
 
 test.use({ hasTouch: true });
 
@@ -16,7 +16,8 @@ interface TopdownHandle {
 type Handle = { __stackacres: TopdownHandle };
 
 // Bare road with nothing in reach, so the action button has nothing to offer.
-const CLEAR_ROAD = { x: 1608, y: 536 };
+const ROAD = roadSquare();
+const CLEAR_ROAD = { x: ROAD.tx * 16 + 8, y: ROAD.ty * 16 + 8 };
 const YARD_START = { x: 456, y: 496 };
 
 async function openFarm(context: BrowserContext, page: Page) {

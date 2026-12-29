@@ -174,7 +174,7 @@ Measure before and after; do not guess.
 These were left alone on purpose.
 
 - **Retired features** (the Lucky Poker Dice, hidden spots, travelers' quest storyline, wheat plots, Fermenting Vat,
-  Preserves Cellar, Farm Kitchen, Smelter) are gone from the code, and `drop_retired_tables` removes their tables. Dice
+  Preserves Cellar, Farm Kitchen, Smelter) are gone from the code, and `drop_retired_tables` removed their tables. Dice
   rows in `homestead_secret_ledger`, which other once-only flags still use, are ignored.
 - Beara (stored as `ivy`) is now an ordinary neighbour who is always on the Homestead.
 - **`homestead_harvests`** is written on every harvest and never read by the game. It is kept as a record.

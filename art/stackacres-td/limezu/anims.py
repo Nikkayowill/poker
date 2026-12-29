@@ -342,6 +342,36 @@ def city(a):
     for (x, y) in [(50.2, 57.2), (51.6, 61.0), (39.0, 55.4)]:                            # gulls on the pier and quay
         a.at(gulls, x * T, y * T, 240)
 
+    # Native opening strips use their first half for opening, second for
+    # closing. Drive the first half in both directions from the farmer's feet.
+    for tag, name, width, left, top, base in [
+        ("grocery","Market_Door_1",16,552,368,400),
+        ("gym","Floor_Modular_Buildings_1_Door_Gym_16x16",48,1168,320,352),
+        ("restaurant","Floor_Modular_Buildings_1_Door_2_16x16",32,786,550,582),
+        ("generalstore","Floor_Modular_Buildings_1_Door_3_16x16",48,640,809,841),
+        ("elevator","Floor_Modular_Buildings_1_Door_3_16x16",48,896,806,838),
+        ("postoffice","Post_Office_Door_1_16x16",32,477,173,204),
+        ("postoffice","Post_Office_Door_1_16x16",32,515,173,204),
+    ]:
+        frames = strip(f"{EA}{name}.png", width, take=(0,7))
+        dx,dy,_,_ = union_box(frames)
+        a.add(frames,left+dx,top+dy,base,65,door=tag,depth=base+.1)
+
+    spots("Garden_Fountain_5_16x16",64,130,[(976,1224)])
+    spots("Garden_Fountain_2_16x16",32,155,[(1280,284)])
+    spots("Park_Swing_2",48,165,[(944,1550)])
+    spots("Spring_Swing_2",32,180,[(1012,1590)])
+    spots("Subway_Busker_2_16x16",32,135,[(934,1250)],hours=[7,20])
+    spots("Pigeon_2_16x16",16,190,[(988,1242),(1352,888),(1280,355),(880,1432),(410,1334)])
+    spots("Clothes_Hanging_2_16x16",64,195,[(850,1630),(325,1140)])
+    spots("Beach_Seagull_Idle_Right_16x16",32,205,[(1280,1008),(1090,1004)])
+    spots("Billboard_1",80,315,[(1280,225)])
+    for x in (1120,1248,1456,1552):
+        a.add(lamps,x-38,894-73,894.5,190,hours=NIGHT)
+    for x in (160,352,680,880,1056,1264,1616):
+        for y in (1436,1820):
+            a.add(lamps,x-38,y-73,y+.5,190,hours=NIGHT)
+
 
 def empire(a):
     a.over(single("11_Camping_Singles_16x16", "Camping_16x16_Campfire_1"), strip(f"{EA}Campfire_16x16.png", 16), 120, need=0)

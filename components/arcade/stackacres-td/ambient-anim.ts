@@ -6,6 +6,7 @@ interface AmbientAnim {
   replaces?: string;
   traffic?: number;
   signal?: boolean;
+  door?: "gym" | "restaurant" | "postoffice" | "grocery" | "generalstore" | "elevator";
   clock?: "hours" | "minutes";
   x: number;
   y: number;
@@ -128,7 +129,7 @@ export class AmbientAnims {
           .setDepth(spec.flat ? -4 : (spec.depth ?? spec.y)),
       );
       if (area === "city") cullScenery(sprite);
-      if (spec.traffic !== undefined || spec.hours) sprite.setVisible(false);
+      if (spec.traffic !== undefined || spec.hours || spec.door) sprite.setVisible(false);
       this.playing.push({ spec, sprite, phase, startedAt: 0, until: 0 });
     }
   }
@@ -158,11 +159,24 @@ export class AmbientAnims {
     }
   }
 
-  update(time: number, hour: number, reducedMotion: boolean, view?: CityView): void {
+  update(time: number, hour: number, reducedMotion: boolean, view?: CityView,
+    feet?: { x: number; y: number }, canEnter?: (tag: NonNullable<AmbientAnim["door"]>) => boolean): void {
     for (const playing of this.playing) {
       const { spec, sprite, phase } = playing;
       if (spec.traffic !== undefined) {
         civicCar(sprite, spec, time, hour, reducedMotion, view);
+        continue;
+      }
+      if (spec.door) {
+        // Show the original facade whenever the player leaves, goes behind
+        // the building, or turns on reduced motion.
+        const distance = feet && feet.y >= spec.y - 6 ? Math.hypot(feet.x - spec.x, feet.y - spec.y) : Infinity;
+        const open = !reducedMotion && distance < 54 && Boolean(canEnter?.(spec.door));
+        if (open !== sprite.visible) sprite.setVisible(open);
+        if (open) {
+          const frame = spec.frames[Math.min(spec.frames.length - 1, Math.floor((54 - distance) / 6))];
+          if (sprite.frame.name !== frame) sprite.setFrame(frame);
+        }
         continue;
       }
       const visible = spec.hours ? inHours(hour, spec.hours) : sprite.visible;

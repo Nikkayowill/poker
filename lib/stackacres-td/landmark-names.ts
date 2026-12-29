@@ -25,6 +25,7 @@ const TAG_NAMES: Readonly<Record<string, string>> = {
   markethall: "Market Hall",
   chapel: "Chapel",
   mill: "Mill",
+  millrow: "Mill Row",
   gym: "Gym",
   postoffice: "Post Office",
   elevator: "Grain Elevator",

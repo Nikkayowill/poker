@@ -348,6 +348,7 @@ export interface StackAcresWorldProps {
   onTownTalk: (talk: TownTalk) => void;
   onTownChoices: (open: TownTalkChoices | null) => void;
   revival: RevivalStages;
+  cityHomes?: readonly import("@/lib/stackacres/housing").CityHome[];
   onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
   onRevivalTap: (institution: InstitutionId) => void;
   onGymTap: (station: GymStationId, at: TapPoint) => void;

@@ -53,20 +53,35 @@ def render(area):
         if sway and sway["frame"] in atlas:
             canvas.alpha_composite(cut(sway["frame"]), at)
     thumb = canvas.resize((spec["width"] * PX, spec["height"] * PX), Image.LANCZOS)
-    thumb.save(f"{OUT}/{area}.png", optimize=True)
+    if len(sys.argv) == 2 or area in sys.argv[2:]:
+        thumb.save(f"{OUT}/{area}.png", optimize=True)
 
     labels = []
+    doors = {"inn", *(e["to"] for e in spec["exits"])}
     for p in spec["props"]:
         name = NAMES.get(p.get("tag", ""))
-        if name:
+        if name and p["frame"] != "rest_menu":
             labels.append({"text": name, "x": round(p["x"] / T + (3 if name.startswith("Barn") else 0), 1), "y": round((p["y"] - p["h"] * .55) / T, 1)})
+            if area == "city" and p["tag"] in doors:
+                labels[-1]["door"] = p["tag"]
+    if area == "city":
+        labels.extend([
+            {"text": "Fishing pier", "x": 50, "y": 59},
+            {"text": "Southbank", "x": 87, "y": 65},
+            {"text": "Fountain Garden", "x": 61, "y": 74},
+            {"text": "Playground", "x": 61, "y": 98},
+        ])
     for z in spec["zones"]:
         name = NAMES.get(z.get("tag", ""))
         if name:
             labels.append({"text": name, "x": round((z["x"] + z["w"] / 2) / T, 1), "y": round((z["y"] + z["h"] / 2) / T, 1)})
     # where each gate to another outdoor area sits, in tiles, so the map can line the areas up gate to gate
     gates = [{"to": e["to"], "x": round((e["x"] + e["w"] / 2) / T, 1), "y": round((e["y"] + e["h"] / 2) / T, 1)} for e in spec["exits"] if e["to"] in OUTDOOR]
-    return {"w": spec["width"], "h": spec["height"], "labels": labels, "gates": gates}
+    data = {"w": spec["width"], "h": spec["height"], "labels": labels, "gates": gates}
+    if area == "city":
+        data["homes"] = [{"id": p["tag"][5:], "x": p["x"]/T, "y": p["y"]/T}
+                         for p in spec["props"] if p.get("tag","").startswith("home:")]
+    return data
 
 
 overview = {"px": PX, "areas": {a: render(a) for a in OUTDOOR}}

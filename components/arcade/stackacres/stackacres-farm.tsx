@@ -4359,6 +4359,7 @@ function StackAcresFarmScreen({
               onGiftTo={onWorldGiftTo}
               talkSituation={talkSituation}
               onHomeTap={setHomeOpen}
+              cityHomes={cityHomes}
               onRevivalTap={onWorldRevivalTap}
               onGymTap={onWorldGymTap}
               onSupplyBusTap={onWorldSupplyBusTap}
@@ -5273,6 +5274,9 @@ function StackAcresFarmScreen({
 
       {showMap && (
         <StackAcresMapSheet
+          gymOpen={revival.gym >= GYM_STATIONS.bag.stage}
+          restaurantOpen={Boolean(restaurantView?.owned)}
+          owned={cityHomes}
           readPin={readMapPin}
           onClose={() => { mapSound(); setShowMap(false); }}
         />

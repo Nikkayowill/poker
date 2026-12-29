@@ -1,11 +1,13 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
+import { CITY_HOMES } from "@/lib/stackacres/housing";
 import { depthStrips, hitsCityFacade } from "./building-depth";
 import { findPath, footClear, preparePaths, steer, tileKey } from "./movement";
 import { areaMapOf, type AreaSpecForRoutines } from "./npc-routine";
 
 interface City extends AreaSpecForRoutines {
   spawn: { x: number; y: number };
+  zones: { tag: string; x: number; y: number; w: number; h: number }[];
   ambient: { pond: [number, number][] };
   props: {
     tag?: string; x: number; y: number; ax: number; ay: number;
@@ -41,7 +43,7 @@ it("can reach every open city tile from spawn and step between all open neighbou
 
 it("leaves all upper floors walkable and tappable, with an uninterrupted lane behind each facade", () => {
   const buildings = city.props.filter(p => p.tag && p.h >= 8 * tile);
-  expect(buildings).toHaveLength(23);
+  expect(buildings).toHaveLength(16 + CITY_HOMES.length);
   for (const p of buildings) {
     const left = Math.min(...p.blocks.map(([x]) => x));
     const right = Math.max(...p.blocks.map(([x]) => x));
@@ -69,4 +71,22 @@ it("keeps the inn, gym upgrade and grocery entrance tappable", () => {
     const building = city.props.find(p => p.tag === tag)!;
     expect(hitsCityFacade(building, { x, y }, tile), tag).toBe(true);
   }
+});
+
+it("has a reachable front step for each purchasable home", () => {
+  const houses = city.props.filter(p => p.tag?.startsWith("home:"));
+  expect(houses.map(p => p.tag).sort()).toEqual(CITY_HOMES.map(id => "home:" + id).sort());
+  const path = preparePaths(grid);
+  for (const house of houses) {
+    const door = city.zones.find(z => z.tag === house.tag!.replace("home:", "door:"))!;
+    const step = { x: door.x + door.w / 2, y: door.y + door.h + 12 };
+    expect(path(city.spawn, step).at(-1), house.tag).toEqual(step);
+  }
+});
+
+it("marks every home and room on the city map once", () => {
+  const overview = JSON.parse(readFileSync("public/stackacres-td/map/overview.json", "utf8")).areas.city;
+  expect(overview.homes.map((h: { id: string }) => h.id).sort()).toEqual([...CITY_HOMES].sort());
+  const doors = overview.labels.map((l: { door?: string }) => l.door).filter(Boolean);
+  expect(doors.sort()).toEqual(["inn", ...city.exits.map(e => e.to).filter(to => to !== "roadside")].sort());
 });

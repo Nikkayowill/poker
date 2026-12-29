@@ -115,6 +115,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     rainy,
     rainyDays,
     revival,
+    cityHomes,
     handHired,
     greenhouse,
     greenhouseGhost,
@@ -384,6 +385,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setRainy(now.rainy);
       scene.setRainyDays(now.rainyDays);
       scene.setRevival(now.revival);
+      scene.setCityHomes(now.cityHomes);
       scene.setHandHired(now.handHired);
       scene.setGreenhouse(now.greenhouse);
       scene.setGreenhouseGhost(now.greenhouseGhost);
@@ -678,6 +680,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setMillRunning", millRunning);
   useScenePush(sceneRef, "setRainy", rainy);
   useScenePush(sceneRef, "setRevival", revival);
+  useScenePush(sceneRef, "setCityHomes", cityHomes);
   const rainyKey = rainyDays.join(",");
   useLayoutEffect(() => {
     sceneRef.current?.setRainyDays(rainyKey ? rainyKey.split(",").map(Number) : []);

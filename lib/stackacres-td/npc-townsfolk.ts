@@ -34,7 +34,9 @@ const PLACES: Record<string, Spot[]> = {
   mill: [spot(1030, 866, "up"), spot(1044, 864, "right"), spot(1042, 864, "down", "idle", 12_000)],
   gym: [spot(1160, 362, "up", "idle", 10_000), spot(1240, 360, "left", "idle", 10_000)],
   firehall: [spot(1404, 362, "up", "idle", 10_000), spot(1500, 360, "up", "idle", 12_000), spot(1428, 360, "right", "idle", 10_000)],
-  precinct: [spot(1290, 362, "up", "idle", 10_000)],
+  southbank: [spot(972, 1256, "up", "idle", 14_000), spot(1020, 1236, "left", "idle", 10_000)],
+  playground: [spot(968, 1596, "up", "idle", 14_000), spot(928, 1580, "right", "idle", 12_000)],
+  precinct: [spot(1256, 776, "up", "idle", 10_000)],
   shelter: [spot(72, 748, "up", "idle", 10_000), spot(132, 748, "left", "idle", 10_000), spot(40, 728, "right", "idle", 12_000)],
 };
 
@@ -50,9 +52,9 @@ const HOMES: Spot[] = [
   spot(938, 856, "up", "idle", 60_000),
   spot(449, 413, "up", "idle", 60_000),
   spot(683, 429, "up", "idle", 60_000),
-  spot(65, 301, "up", "idle", 60_000),
+  spot(1520, 1320, "up", "idle", 60_000), // Rhea
   spot(92, 732, "up", "idle", 60_000),
-  spot(1044, 866, "up", "idle", 60_000),
+  spot(256, 1704, "up", "idle", 60_000), // Vince
   spot(233, 563, "up", "idle", 60_000),
 ];
 
@@ -82,7 +84,7 @@ const PEOPLE: Record<string, Person> = {
   },
   dev: {
     speed: 46,
-    day: [[7, "bridge"], [9, "stalls", ["cross"]], [11, "quay", ["green"]], [13.5, "bench", ["cross"]], [16, "allotments", ["beds"]], [19, "inn", ["cross"]], [21.5, "home"]],
+    day: [[7, "bridge"], [9, "stalls", ["cross"]], [11, "southbank", ["green"]], [13.5, "playground", ["cross"]], [16, "allotments", ["beds"]], [19, "inn", ["cross"]], [21.5, "home"]],
     temperament: { react: [180, 340], attention: [2500, 4800], fidget: [2000, 4800], chatty: 0.65, tempo: 1.1 },
   },
   elsie: {
@@ -102,7 +104,7 @@ const PEOPLE: Record<string, Person> = {
   },
   kiko: {
     speed: 46,
-    day: [[6.5, "green"], [9, "stalls", ["cross"]], [11.5, "bridge"], [14, "bakery", ["green"]], [16.5, "cross", ["bench"]], [19.5, "home"]],
+    day: [[6.5, "green"], [9, "stalls", ["cross"]], [11.5, "playground"], [14, "bakery", ["green"]], [16.5, "cross", ["bench"]], [19.5, "home"]],
     revived: [{ institution: "gym", atLeast: 1, day: [[6.5, "gym"], [9, "stalls", ["cross"]], [11.5, "gym"], [14, "bakery", ["green"]], [16.5, "gym"], [19.5, "home"]] }],
     temperament: { react: [180, 320], attention: [2500, 4500], fidget: [1800, 4200], chatty: 0.7, tempo: 1.12 },
   },
@@ -118,7 +120,7 @@ const PEOPLE: Record<string, Person> = {
   },
   pablo: {
     speed: 40,
-    day: [[7, "road"], [10, "tailor", ["board"]], [12.5, "inn"], [14.5, "road", ["green"]], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]],
+    day: [[7, "road"], [10, "tailor", ["board"]], [12.5, "inn"], [14.5, "southbank", ["green"]], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]],
     temperament: { react: [260, 480], attention: [3000, 5500], fidget: [3500, 7500], chatty: 0.5, tempo: 1 },
   },
   quinn: {

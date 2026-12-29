@@ -62,7 +62,7 @@ export class WaterFilm {
     this.webgl = scene.sys.game.renderer.type === Phaser.WEBGL;
   }
 
-  build(water: WaterSpec | null | undefined, maskKey: string, groundKey: string, standing: readonly ReflectSource[] = []): void {
+  build(water: WaterSpec | null | undefined, maskKey: string, groundKey: string, standing: readonly ReflectSource[] = [], groundScale = 2): void {
     this.kept?.shader.setVisible(false);
     this.kept?.reflection?.setVisible(false);
     this.shader = null;
@@ -92,7 +92,9 @@ export class WaterFilm {
       drift: { type: "1f", value: 0 },
       foamMix: { type: "1f", value: 0 },
       soften: { type: "1f", value: maskKey === KEPT_MASK ? LAKE_SOFTEN : RIVER_SOFTEN },
-      groundSize: { type: "2f", value: ground },
+      // UVs are computed in mask pixels (2 per world unit), including on
+      // the city ground, which ships at one texel per world unit.
+      groundSize: { type: "2f", value: { x: ground.x * 2 / groundScale, y: ground.y * 2 / groundScale } },
       clock: { type: "1f", value: 0 },
       still: { type: "1f", value: 0 },
     });

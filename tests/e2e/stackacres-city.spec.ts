@@ -117,3 +117,51 @@ test.describe("mobile city rendering", () => {
     expect(await size()).toEqual(farm);
   });
 });
+
+test.describe("city wayfinding", () => {
+  test.use({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
+
+  test("the sign opens the market and Southbank homes show their purchase status", async ({ context, page }) => {
+    await admitGuest(context);
+    await openSave(page, { hour: 11 });
+    const sign = (tag: string) => page.locator(`[data-city-sign="${tag}"]`);
+    const tapSign = async (tag: string) => {
+      const bounds = await sign(tag).boundingBox();
+      if (!bounds) throw new Error(`No visible sign for ${tag}`);
+      await page.touchscreen.tap(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+    };
+    await standAt(page, "city", { x: 560, y: 432 });
+    await expect(sign("grocery")).toHaveText("MarketEnter");
+    await expect(sign("bakery")).toHaveText("BakeryShop");
+    await expect(sign("tailor")).toHaveText("TailorClosed");
+    await tapSign("grocery");
+    await arrived(page, "grocery");
+    await expect(sign("grocery")).toHaveCount(0);
+    await standAt(page, "city", { x: 216, y: 1320 });
+    await expect(sign("home:iris")).toHaveText("Iris's HouseLocked");
+    await tapSign("home:iris");
+    await expect(page.getByRole("dialog", { name: "Iris's House" })).toBeVisible();
+  });
+});
+
+test("the city plays the market door and fountain and keeps reduced motion still", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
+  await standAt(page, "city", { x: 560, y: 432 });
+  const read = () => page.evaluate(() => {
+    type Loop = { spec: { door?: string; replaces?: string; frames: string[] }; sprite: { visible: boolean; frame: { name: string } } };
+    const scene = (window as unknown as Handle).__stackacres.scene as TopdownHandle["scene"] & { loops: { playing: Loop[] } };
+    const door = scene.loops.playing.find(p => p.spec.door === "grocery")!;
+    const fountain = scene.loops.playing.find(p => p.spec.replaces === "c108_0")!;
+    return {
+      open: door.sprite.visible && door.sprite.frame.name !== door.spec.frames[0],
+      fountain: fountain.sprite.frame.name,
+      first: fountain.spec.frames[0],
+    };
+  });
+  const first = await read();
+  expect(first.open).toBe(true);
+  await expect.poll(async () => (await read()).fountain).not.toBe(first.fountain);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(read).toEqual({ open: false, fountain: first.first, first: first.first });
+});

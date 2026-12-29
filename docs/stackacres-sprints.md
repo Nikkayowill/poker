@@ -17,6 +17,12 @@ The one list of launch work. Claude and Codex both read it before starting and u
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
 
+## City exteriors · `feat/city-uplift`
+
+- Entrance signs and the map distinguish usable doors, services, repairs and homes. The precinct moved to the quay. Southbank adds ten rental properties across the footbridge, bringing the total to 17.
+- Apply `20261229022500_stackacres_southbank_homes.sql` before deploying the new housing list. The existing price, shelter requirement and hourly rent still apply. The migration has been checked on disposable PostgreSQL only.
+- For the city art export, run `city_districts.py` after `waterfront.mjs`, then `anims.py <packs> <repo> city` and `overview.py <repo> city` in `art/stackacres-td/limezu`. Use a fresh waterfront export for each rebuild. The city ground now ships at one pixel per world unit.
+
 ## Verification for StackAcres
 
 - Keep routine local verification under five minutes. Run unit tests for the changed behavior. Use `pnpm test:acres` for saves, retries, access and payments. Cover deterministic rules in Vitest.

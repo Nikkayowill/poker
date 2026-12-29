@@ -7,7 +7,7 @@ This is the working release checklist for the Capacitor iOS and Android apps. Th
 | Area | Repo state |
 | --- | --- |
 | Native wrapper | Capacitor iOS and Android projects exist with app id `app.stackchips.mobile`. |
-| Web runtime | Capacitor points to `https://www.stackchips.app`. The app needs a network connection and uses the deployed Next.js routes and middleware. |
+| Web runtime | Capacitor points to `https://www.stackchips.app`. The app needs a network connection and uses the deployed Next.js routes and `proxy.ts`. |
 | StackAcres orientation | Native gameplay requests landscape and unlocks on exit through `@capacitor/screen-orientation`. The rotate prompt remains for unsupported browser contexts. |
 | Background saves | Native app background and web document hidden events flush queued tool and sow actions. |
 | Native plugin sync | `npx cap sync` completed for iOS and Android after adding the orientation plugin. |

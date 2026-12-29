@@ -32,11 +32,13 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
 - Lobby tables: `lib/server/seated-tables.ts`, shared by the heads-up, Sit & Go and cribbage stores;
   `lib/server/stake.ts` pays for the seats, and for every other wager
 - Persistence: `lib/server/game-store.ts`, `lib/server/profile-store.ts`, `lib/server/supabase-admin.ts`
-- Auth/session: `middleware.ts`, `lib/server/session.ts`, `lib/auth/client.ts`
+- Auth/session: `proxy.ts` (runs before every request), `lib/server/session.ts`, `lib/auth/client.ts`
 - Realtime: `lib/game/table-channel.ts`, `components/app/use-table-sync.ts`
 - Schema/config: `supabase/migrations/`, `supabase/config.toml`, `.env.example`
 - Styling: `app/globals.css`; numbered imports are cascade order.
-- Ops/docs: `next.config.ts`, `instrumentation*.ts`, `vercel.json`, `docs/`
+- Ops/docs: `next.config.ts`, `vercel.json`, `docs/`. Sentry runs in the browser only (`instrumentation-client.ts`);
+  server errors go to the Vercel logs through `console.error`
+- Work after a response: `lib/server/after-response.ts`, never an un-awaited promise, which Vercel can freeze
 
 ## Guardrails
 

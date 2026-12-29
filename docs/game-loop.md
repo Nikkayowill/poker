@@ -212,18 +212,9 @@ until the hand resolved, and nothing retried the request automatically.
 The fix made this document's "no window to miss" claim true, not merely a
 goal.
 
-**A persistent Node worker.** Code for a persistent Node worker used to
-exist under `lib/server/table-manager/`, together with a matching
-`cash_game_sessions` ledger in `lib/server/cash-game-session-store.ts`.
-Neither was ever reachable in production: the entry point had no caller,
-and `assertPersistentTableRuntime()` threw an error whenever
-`process.env.VERCEL` was set, so no part of this code could run live.
-
-The team deleted this code as dead weight. Recover it with
-`git checkout c372499 -- lib/server/table-manager lib/server/cash-game-session-store.ts`,
-if a worker is ever built for real. The `cash_game_sessions` table and its
-RPCs still remain in the database, because migrations here are
-append-only.
+**A persistent Node worker.** One was written, never ran in production, and
+was deleted. The `cash_game_sessions` table and its RPCs remain in the
+database, because migrations here are append-only.
 
 Keeping the loop in the browsers lets guest play stay first-class. A seated
 guest already holds the session cookie the route needs, with:

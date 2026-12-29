@@ -6,6 +6,7 @@ import { createNotification } from "./notifications-store";
 import { creditGoldByProfile } from "./profile-store";
 import { adminClient } from "./supabase-admin";
 import { createTtlCache } from "./ttl-cache";
+import { withRetry } from "./with-retry";
 
 // Memory-mode copy of the catalog seeded by the missions migrations; Postgres reads its own table.
 
@@ -214,13 +215,17 @@ async function grantOne(profileId: string, definition: MissionDefinition, now: D
     await creditGoldByProfile(profileId, definition.rewardGold);
     memoryGrants.add(key);
   } else {
-    const { error } = await supabase.rpc("grant_mission_reward", {
-      p_profile_id: profileId,
-      p_mission_code: definition.code,
-      p_period_start: period,
-      p_gold_amount: definition.rewardGold,
+    // A mission completes once, so nothing asks for this reward again. The RPC pays once per period however often
+    // it is called.
+    await withRetry(async () => {
+      const { error } = await supabase.rpc("grant_mission_reward", {
+        p_profile_id: profileId,
+        p_mission_code: definition.code,
+        p_period_start: period,
+        p_gold_amount: definition.rewardGold,
+      });
+      if (error) throw new Error(`Could not grant mission reward: ${error.message}`);
     });
-    if (error) throw new Error(`Could not grant mission reward: ${error.message}`);
   }
 
   await createNotification(profileId, "mission_completed", {

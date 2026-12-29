@@ -1,6 +1,6 @@
-/* The page shell Blackjack left behind. */
+/* The page frame the daily puzzles share. */
 
-.bj-shell {
+.arcade-page {
   /* svh, not vh: on mobile Safari vh is the *largest* viewport, so the bottom of the page sits under
      the URL bar until it collapses. */
   min-height: 100svh;
@@ -18,23 +18,23 @@
 
 /* ---- Header ---- */
 
-.bj-header {
+.arcade-page-header {
   display: flex;
   flex-wrap: wrap;
   gap: 14px;
   align-items: flex-start;
   justify-content: space-between;
 }
-.bj-header-copy h1 { margin: 6px 0 3px; font: 600 23px Georgia, serif; }
-.bj-header-copy p { margin: 0; color: var(--muted); font-size: 12.5px; }
+.arcade-page-header-copy h1 { margin: 6px 0 3px; font: 600 23px Georgia, serif; }
+.arcade-page-header-copy p { margin: 0; color: var(--muted); font-size: 12.5px; }
 
 /* ---- Hand row ---- */
 
 /* Name over caption, so the head stays two lines tall whether or not there
    is a caption. */
-.bj-hand-who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.arcade-page-hand-who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 /* Lifted type with a real drop shadow rather than a plate behind it. */
-.bj-hand-caption {
+.arcade-page-hand-caption {
   color: #cbdccf;
   font-size: 10.5px;
   font-style: italic;
@@ -44,7 +44,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.bj-hand-label {
+.arcade-page-hand-label {
   color: #e2ece4;
   font-size: 9px;
   font-weight: 750;
@@ -55,17 +55,16 @@
 
 /* ---- Phone ---- */
 @media (max-width: 640px) {
-  .bj-shell {
+  .arcade-page {
     gap: 12px;
     padding-top: max(16px, calc(var(--safe-top) + 8px));
     padding-left: max(12px, var(--safe-left));
     padding-right: max(12px, var(--safe-right));
     padding-bottom: calc(126px + var(--safe-bottom));
   }
-  .bj-header { gap: 10px; }
-  .bj-header-copy h1 { font-size: 19px; }
+  .arcade-page-header { gap: 10px; }
+  .arcade-page-header-copy h1 { font-size: 19px; }
 
-  /* The 126px above was clearance for Blackjack's docked action bar. */
   .puzzle-shell {
     gap: 10px;
     padding-bottom: calc(20px + var(--safe-bottom));

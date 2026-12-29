@@ -15,6 +15,9 @@ interface PushPayload {
   url: string;
 }
 
+/** Callers wait for the send, so a stalled push service must not hold up a friend request. */
+const SEND_TIMEOUT_MS = 5_000;
+
 let configured: boolean | undefined;
 
 function ensureConfigured(): boolean {
@@ -42,6 +45,7 @@ async function sendToSubscription(subscription: StoredPushSubscription, payload:
         keys: { p256dh: subscription.p256dh, auth: subscription.auth },
       },
       JSON.stringify(payload),
+      { timeout: SEND_TIMEOUT_MS },
     );
     return "sent";
   } catch (error) {

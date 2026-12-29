@@ -186,10 +186,10 @@ export function DailyPuzzle({
   const { game, round, meta, profile, notice, loaded, finished, isArchive } = daily;
   const result = anteUpResultLine(round?.wager ?? 0, round?.payout ?? 0);
   return (
-    <main className="bj-shell puzzle-shell">
-      <header className="bj-header">
-        <div className="bj-header-copy">
-          <div className="bj-back-row">
+    <main className="arcade-page puzzle-shell">
+      <header className="arcade-page-header">
+        <div className="arcade-page-header-copy">
+          <div className="arcade-page-back-row">
             {isArchive ? (
               <button type="button" className="puzzle-archive-back" onClick={() => { tapSound(); onExit?.(); }}>
                 <ArrowLeft size={13} aria-hidden="true" /> Archive
@@ -216,9 +216,9 @@ export function DailyPuzzle({
               <strong>{goldLabel(profile)}</strong>
             </span>
             <ProfileAvatar profile={{ ...profile, avatarCosmetic: profile.equipped.avatar2d }} />
-            <span className="bj-hand-who">
-              <span className="bj-hand-label">{profile.displayName}</span>
-              <span className="bj-hand-caption">{round ? progress : "—"}</span>
+            <span className="arcade-page-hand-who">
+              <span className="arcade-page-hand-label">{profile.displayName}</span>
+              <span className="arcade-page-hand-caption">{round ? progress : "—"}</span>
             </span>
           </div>
         )}

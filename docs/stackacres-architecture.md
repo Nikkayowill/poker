@@ -201,5 +201,5 @@ These were left alone on purpose.
 | How it works now | This page · [direction](stackacres-direction.md) (principles; some examples are old) · [fishing](stackacres-fishing.md) · [kitchens](stackacres-kitchen-expansion.md) · [own site](stackacres-own-site.md) · [launch checklist](launch-checklist.md#stackacres) · [regional agriculture](regional-agriculture.md) |
 | What is being done | [sprints](stackacres-sprints.md) · [depth plan](stackacres-depth.md) · [choice test](stackacres-choice-test.md) · [living world roadmap](stackacres-living-world-roadmap.md) |
 | Why a shipped feature is the way it is | [livestock](stackacres-livestock-design.md) · [bloodlines](stackacres-bloodlines-design.md) · [hunting](stackacres-hunting-design.md) · [fishing design](stackacres-fishing-design.md) · [barn routine](stackacres-barn-routine.md) · [interiors and sleep](stackacres-interiors-and-sleep.md) · [sprinklers](stackacres-sprinklers.md) · [premium life](stackacres-premium-life.md) |
-| Plans that shipped differently; read the note at the top of each | [herd plan](stackacres-herd-plan.md) · [second map](stackacres-second-map-direction.md) |
+| Plans that shipped differently; read the note at the top of each | [second map](stackacres-second-map-direction.md) |
 | Records from one date; not kept up | [balance, 26 Dec](stackacres-balance-2026-12-26.md) |

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { composeGroceryRoom, DEFAULT_GROCERY_LAYOUT, GROCERY_ITEMS, GROCERY_SHELL, itemVariants, layoutProblem, OWNER_SQUARES } from "@/lib/stackacres/grocery-layout";
-import { restaurantPieces, restaurantBlocked, restaurantLayoutProblem, STARTING_BAKERY_LAYOUT, STARTING_RESTAURANT_LAYOUT } from "@/lib/stackacres/restaurant-layout";
+import { composeGroceryRoom, DEFAULT_GROCERY_LAYOUT, GROCERY_ITEMS, GROCERY_ITEM_KINDS, GROCERY_SHELL, itemVariants, layoutProblem, OWNER_SQUARES } from "@/lib/stackacres/grocery-layout";
+import { composeRestaurantRoom, RESTAURANT_ITEMS, RESTAURANT_ITEM_KINDS, restaurantPieces, restaurantBlocked, restaurantLayoutProblem, STARTING_BAKERY_LAYOUT, STARTING_RESTAURANT_LAYOUT } from "@/lib/stackacres/restaurant-layout";
 import { tileKey, tilePath } from "./movement";
 
 type Cell = [number, number];
@@ -12,7 +12,7 @@ interface Room {
   spawn: { x: number; y: number };
   exits: { x: number; y: number; w: number; to: string }[];
   blocked: Cell[];
-  props: { blocks: Cell[]; tag?: string; x: number; y: number }[];
+  props: { blocks: Cell[]; tag?: string; flat?: boolean; x: number; y: number; w: number; h: number; ax: number; ay: number }[];
   zones: { tag: string; x: number; y: number; w: number; h: number }[];
 }
 
@@ -106,6 +106,44 @@ describe("Town Square interiors", () => {
       expect(atlas.frames[frame].frame).toMatchObject({ w: sign.w, h: sign.h });
       expect(sign.x - sign.ax).toBe(queue.x + room.tile);
       expect(sign.y).toBe(queue.y + room.tile - 1);
+    }
+  });
+
+  it.each(["bakery", "restaurant"] as const)("rolls up only the %s runner under a player rug", venue => {
+    const file = venue === "bakery" ? "bakery" : "area";
+    const base = JSON.parse(readFileSync(`public/stackacres-td/areas/restaurant/${file}.json`, "utf8")) as Room;
+    const layout = venue === "bakery" ? STARTING_BAKERY_LAYOUT : STARTING_RESTAURANT_LAYOUT;
+    const [runner] = base.props.filter(p => p.flat);
+    const compose = (tx: number) => composeRestaurantRoom(base, [
+      ...layout, { id: "custom", kind: "rug-green", tx, ty: venue === "bakery" ? 8 : 13 },
+    ], venue);
+    const door = base.exits[0];
+    expect(runner.x).toBe(door.x + door.w / 2);
+    expect(runner.w).toBeLessThan(door.w);
+    expect(composeRestaurantRoom(base, layout, venue).props).toContain(runner);
+    const edge = door.x / base.tile;
+    expect(compose(edge - 2).props).not.toContain(runner);
+    expect(compose(edge - 3).props).toContain(runner);
+    expect(compose(edge - 2).blocked).toEqual(compose(edge - 3).blocked);
+  });
+
+  it("fits movable decor and both seat directions inside their assigned columns", () => {
+    for (const kind of RESTAURANT_ITEM_KINDS) {
+      for (const face of ["l", "r"] as const) {
+        const [piece] = restaurantPieces(kind, face);
+        expect(piece.x - piece.ax, kind).toBeGreaterThanOrEqual(0);
+        expect(piece.x - piece.ax + piece.w, kind).toBeLessThanOrEqual(RESTAURANT_ITEMS[kind].w * 16);
+      }
+    }
+    for (const kind of GROCERY_ITEM_KINDS) {
+      const def = GROCERY_ITEMS[kind];
+      if (def.group !== "decor") continue;
+      for (const pieces of itemVariants(kind)) {
+        for (const piece of pieces) {
+          expect(piece.x - piece.ax, kind).toBeGreaterThanOrEqual(0);
+          expect(piece.x - piece.ax + piece.w, kind).toBeLessThanOrEqual(def.w * 16);
+        }
+      }
     }
   });
 

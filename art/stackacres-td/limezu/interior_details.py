@@ -77,6 +77,7 @@ def fitted(sprite, *items):
 def woven(w, h, style):
     """Draw the whole rug to size so the corner stitches and border repeats always meet."""
     field, border, thread, highlight = {
+        "bakery": ("#df906d", "#873b52", "#ffdc96", "#fff1c5"),
         "rug-red": ("#9e3c48", "#572f46", "#d98754", "#ffdb83"),
         "rug-gold": ("#335481", "#293358", "#cf9356", "#ffdc8a"),
         "rug-green": ("#387161", "#26424a", "#81b68b", "#f6d796"),
@@ -106,8 +107,8 @@ def woven(w, h, style):
     radius = min(9, (h-19)//2)
     cy = h//2
     for cx in ([w//2] if w < 80 else [w//4, w//2, 3*w//4]):
-        if style == "rug-green":
-            # Wheat ears for the market.
+        if style in ("rug-green", "bakery"):
+            # Wheat ears for the produce island and bakery.
             pen.line((cx, cy-radius, cx, cy+radius), highlight)
             for y in range(cy-radius+2, cy+radius-1, 4):
                 for side in (-1, 1):

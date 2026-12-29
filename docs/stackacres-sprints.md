@@ -28,7 +28,7 @@ The Standard layout has a golden field, green banks and flowering oaks. Both gra
 
 The layout test checks day-one access across the creek, the saved Crop Fields deal and over 7,000 cultivable tiles outside paid acres. Five different pieces fit independently on 20 test sites after clearing, giving 1,860,480 layouts. These sites impose no in-game restrictions.
 
-Apply `20261229021500_stackacres_yard_pieces.sql` and `20261229025837_stackacres_woodland_greenhouse.sql` before deploying. The second migration lets greenhouse coordinates use the expanded map.
+Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stackacres_woodland_greenhouse.sql` are applied to production. The second lets greenhouse coordinates use the expanded map.
 
 ## Where it stands, 28 December
 
@@ -45,7 +45,7 @@ Apply `20261229021500_stackacres_yard_pieces.sql` and `20261229025837_stackacres
 - Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks 17 homes. Both shopping centre doors open Ray’s Shop. There is one bakery. Ice Cream is closed. The Southbank coach is scenery. The supply truck stops in a bay opposite the grocery.
 - LimeZu frames animate the waterfall, fountains, doors, traffic, signals, laundry and street life. The river uses a cropped native-resolution mask and reflection surface. Scenery and walkers outside the viewport are culled.
 - City tests trace both lanes on the exported asphalt, check the truck route, compare facade pixels and check steps, four bridges, the forecourt and paths to every open tile.
-- Apply `20261229022500_stackacres_southbank_homes.sql` before deploying the new housing list. The existing price, shelter requirement and hourly rent still apply. The migration has been checked on disposable PostgreSQL only.
+- Migration `20261229151705_stackacres_southbank_homes.sql`, for the new housing list, is applied to production. The existing price, shelter requirement and hourly rent still apply.
 - For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
 - In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
 

@@ -14,7 +14,7 @@ interface Atlas {
 
 const atlases = new Map<string, Promise<Atlas>>();
 
-function loadAtlas(png: string, json: string): Promise<Atlas> {
+export function loadAtlas(png: string, json: string): Promise<Atlas> {
   const key = `${png}|${json}`;
   let pending = atlases.get(key);
   if (!pending) {
@@ -37,7 +37,7 @@ const ROOM = "/stackacres-td/areas/grocery";
 const roomAtlas = () => loadAtlas(`${ROOM}/props.png`, `${ROOM}/props.json`);
 const decorAtlas = () => loadAtlas(`${ROOM}/decor.png`, `${ROOM}/decor.json`);
 
-function useCanvas(draw: (canvas: HTMLCanvasElement) => Promise<void>, deps: readonly unknown[]) {
+export function useCanvas(draw: (canvas: HTMLCanvasElement) => Promise<void>, deps: readonly unknown[]) {
   const ref = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const canvas = ref.current;

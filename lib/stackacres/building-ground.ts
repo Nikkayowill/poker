@@ -1,6 +1,7 @@
 /** What a placed building covers, and what already stands where one is about to go. */
 
-import { buildingTiles, isPlaced, type BuildingArea, type EmpireBuilding } from "./empire-buildings";
+import { buildingTiles, isPlaced, type BuildingArea, type EmpireBuilding, type EmpireBuildingKind } from "./empire-buildings";
+import { isYardDecor } from "./yard-decor";
 import { unownedAcreKeys } from "./acres";
 import { cropFieldObstacleKeys } from "./crop-field-obstacles";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
@@ -14,7 +15,7 @@ interface Square {
   readonly ty: number;
 }
 
-export const BUILDING_IN_THE_WAY = "A building is in the way.";
+export const BUILDING_IN_THE_WAY = "Something you placed is in the way.";
 
 export function builtSquares(buildings: readonly EmpireBuilding[]): Set<string> {
   const squares = new Set<string>();
@@ -41,6 +42,11 @@ export interface FarmGround {
 /** Squares no building may stand on yet: unbought land, which only the Homestead has. */
 export function offLimitsGround(area: BuildingArea, acres: ReadonlySet<string>): Set<string> {
   return area === "empire" ? new Set() : unownedAcreKeys(acres);
+}
+
+/** What is in the way of this kind. Yard pieces may stand on a path, so a bench can go on a patio. */
+export function groundTakenFor(kind: EmpireBuildingKind, area: BuildingArea, ground: FarmGround): Set<string> {
+  return takenGround(area, isYardDecor(kind) ? { ...ground, paths: [] } : ground);
 }
 
 export function takenGround(area: BuildingArea, ground: FarmGround): Set<string> {

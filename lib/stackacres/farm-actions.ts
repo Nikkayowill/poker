@@ -35,6 +35,7 @@ import type { RestaurantItemKind } from "./restaurant-layout";
 import type { DishId, ShiftId, Venue } from "./restaurant-menu";
 import type { CookStep } from "./restaurant-cooking";
 import type { StaffRole } from "./restaurant-shift";
+import { isYardDecor } from "./yard-decor";
 
 export type Action =
   | { action: "expand-capacity"; stock: StackAcresStock }
@@ -258,7 +259,7 @@ export function purchaseCueText(body: Action): string | null {
     case "build-greenhouse":
       return "Greenhouse raised!";
     case "buy-building":
-      return `${EMPIRE_BUILDINGS[body.kind].label} built!`;
+      return isYardDecor(body.kind) ? null : `${EMPIRE_BUILDINGS[body.kind].label} built!`;
     case "buy-cat":
       return "Your cat is home.";
     case "buy-dog":

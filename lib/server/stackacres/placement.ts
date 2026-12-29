@@ -25,7 +25,7 @@ import {
   pickUpEmpireBuilding as pickUpEmpireBuildingRow,
   placeEmpireBuilding as placeEmpireBuildingRow,
 } from "../stackacres-empire-building-store";
-import { BUILDING_IN_THE_WAY, builtSquares, offLimitsGround, takenGround } from "@/lib/stackacres/building-ground";
+import { BUILDING_IN_THE_WAY, builtSquares, groundTakenFor, offLimitsGround } from "@/lib/stackacres/building-ground";
 import { greenhouseCovers, greenhouseSquares } from "@/lib/stackacres/greenhouse-site";
 import { mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import { PATH_IN_THE_WAY } from "@/lib/stackacres/cobblestone";
@@ -61,6 +61,7 @@ import {
   EMPIRE_BUILDINGS,
   type EmpireBuildingKind,
   isEmpireBuildingKind,
+  isFree,
   isPlaced,
   isSoldIn,
   layoutFingerprint,
@@ -475,7 +476,7 @@ export async function moveStackAcresGuardDog(
   return view(profile, now);
 }
 
-async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Promise<Set<string>> {
+async function occupiedBuildingKeys(profileId: string, kind: EmpireBuildingKind, area: BuildingArea): Promise<Set<string>> {
   const [beds, sprinklers, fences, paths, dogs, units, greenhouse, obstacles] = await Promise.all([
     listStackAcresSoilTiles(profileId),
     listStackAcresSprinklers(profileId),
@@ -486,7 +487,7 @@ async function occupiedBuildingKeys(profileId: string, area: BuildingArea): Prom
     readStackAcresGreenhouse(profileId),
     listStackAcresLandObstacleStates(profileId),
   ]);
-  return takenGround(area, { beds, sprinklers, fences, paths, dogs, units, greenhouse, cleared: clearedObstacleIds(obstacles) });
+  return groundTakenFor(kind, area, { beds, sprinklers, fences, paths, dogs, units, greenhouse, cleared: clearedObstacleIds(obstacles) });
 }
 
 async function offLimitsForFarm(profileId: string, area: BuildingArea): Promise<Set<string>> {
@@ -514,11 +515,13 @@ async function placeEmpireBuildingChecked(
   for (let attempt = 0; attempt < 4; attempt++) {
     const owned = await listEmpireBuildings(profileId);
     if (id !== null && !owned.some((b) => b.id === id)) return { status: 404, message: "That building isn't yours." };
-    const beds = await occupiedBuildingKeys(profileId, area);
+    // A free piece in storage goes out before a new one is made, so storage never piles up.
+    const use = id ?? (isFree(kind) ? owned.find((b) => b.kind === kind && b.area === area && !isPlaced(b))?.id : undefined) ?? null;
+    const beds = await occupiedBuildingKeys(profileId, kind, area);
     const offLimits = await offLimitsForFarm(profileId, area);
-    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), id, [], beds, offLimits);
+    const problem = placementProblemForArea(area, kind, tx, ty, owned.filter(isPlaced), use, [], beds, offLimits);
     if (problem) return { status: 409, message: PLACEMENT_MESSAGES[problem] };
-    const outcome = await placeEmpireBuildingRow(profileId, id, kind, area, tx, ty, layoutFingerprint(owned));
+    const outcome = await placeEmpireBuildingRow(profileId, use, kind, area, tx, ty, layoutFingerprint(owned));
     if (typeof outcome === "object") return outcome;
     if (outcome === "overlap") return { status: 409, message: PLACEMENT_MESSAGES.overlap };
     if (outcome === "missing") return { status: 404, message: "That building isn't yours." };
@@ -526,7 +529,7 @@ async function placeEmpireBuildingChecked(
   return { status: 409, message: "Something else moved. Try again." };
 }
 
-/** Materials leave first, then Gold, then the building is written. */
+/** Materials leave first, then Gold, then the building is written. A free piece only has the last of those. */
 export async function buyEmpireBuilding(
   token: string,
   input: { kind: string; area?: BuildingArea; tx: number; ty: number },
@@ -540,8 +543,13 @@ export async function buyEmpireBuilding(
   if (!isSoldIn(kind, area)) throw await refusal(profile.id, now, `The ${def.label} isn't for sale here.`);
   const tx = Math.trunc(input.tx);
   const ty = Math.trunc(input.ty);
+  if (isFree(kind)) {
+    const outcome = await placeEmpireBuildingChecked(profile.id, null, kind, area, tx, ty);
+    if (!("placed" in outcome)) throw await refusal(profile.id, now, outcome.message, outcome.status);
+    return view(profile, now);
+  }
   const before = await listEmpireBuildings(profile.id);
-  const beds = await occupiedBuildingKeys(profile.id, area);
+  const beds = await occupiedBuildingKeys(profile.id, kind, area);
   const offLimits = await offLimitsForFarm(profile.id, area);
   const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds, offLimits);
   if (problem) throw await refusal(profile.id, now, PLACEMENT_MESSAGES[problem]);

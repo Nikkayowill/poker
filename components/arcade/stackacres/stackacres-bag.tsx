@@ -96,11 +96,11 @@ export function StackAcresBag({
         </>
       )}
       {canBuild && (
-        <button type="button" ref={nearWater ? undefined : firstRef} className="sa-bag-row sa-bag-action" title="Place a building or move one already on the farm." onClick={onOpenBuild}>
+        <button type="button" ref={nearWater ? undefined : firstRef} className="sa-bag-row sa-bag-action" title="Place buildings, trees and yard pieces, or move them." onClick={onOpenBuild}>
           <StackAcresMuiIcon name="build" />
           <span className="sa-bag-text">
             <strong>Build &amp; arrange</strong>
-            <span>Place a building or move one already on the farm.</span>
+            <span>Place buildings, trees and yard pieces, or move them.</span>
           </span>
         </button>
       )}

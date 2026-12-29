@@ -508,7 +508,7 @@ export function WorkshopModal({
                         const output = RECIPE_CATALOGUE[recipe].output;
                         const batches = Math.max(1, batchesAvailable(recipe, (item) => inventoryQuantity(inventory, item)));
                         const sources = [
-                          ...new Set(missing.map((entry) => ITEM_SOURCE[entry.item]).filter((v): v is string => !!v)),
+                          ...new Set(missing.map((entry) => ITEM_SOURCE[entry.item]).filter((v): v is string => !!v && v !== `the ${def.label}`)),
                         ];
                         return (
                           <div key={recipe} className="sa-workshop-recipe-block">

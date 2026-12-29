@@ -18,16 +18,6 @@
   --sa-roof: #f05c42;
   --sa-carrot-side: #e1741f;
   --sa-grass: #6dbf50;
-  --sa-hungry: var(--sa-carrot-side);
-  --sa-zone-farmstead: var(--sa-grass);
-  --sa-zone-henhaven: #e0c96a;
-  --sa-zone-meadow: #8fce66;
-  --sa-zone-oxfields: #7a5a34;
-  --sa-zone-wallow: #54402c;
-  --sa-zone-townsquare: #a3a199;
-  --sa-zone-mine: #5c5851;
-  --sa-zone-coast: #3fa6cc;
-  --sa-zone-oak: #439f57;
 
   /* ---- barn paint ---------------------------------------------------- */
 

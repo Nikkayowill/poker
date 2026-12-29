@@ -19,6 +19,8 @@ import { machineItemIcon, machineItemNoun } from "@/lib/stackacres/machine-items
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import { StaffPortrait } from "./grocery-art";
+import { BakeryDough } from "./bakery-dough";
+import { GLAZE_PROTOCOL, GLAZES, HANDS_PROTOCOL, MAX_PERSONAL_TOPPINGS, onPastry, type DoughPoint } from "@/lib/stackacres/bakery-hands";
 import { IngredientIcon, MixingBowl, Oven, Pastry } from "./bakery-art";
 import styles from "./bakery-game.module.css";
 
@@ -124,6 +126,7 @@ function Mix({ order, previous, done }: StationProps) {
   const [scoops, setScoops] = useState<number[]>([]);
   const [assembled, setAssembled] = useState(false);
   const [mix, choose] = useState<number>();
+  const [poured, setPoured] = useState<number>();
   const timer = useTimer(POUR_MS, release);
   function release() {
     const ms = timer.elapsed();
@@ -131,9 +134,14 @@ function Mix({ order, previous, done }: StationProps) {
     const delta = ms - pourTime(order);
     const exact = Math.abs(delta) <= order.pourWindow;
     kitchenPrepSound(true, exact);
-    done([mix, ms, ...scoops], mix !== order.mix ? `They asked for ${order.mixes[order.mix]}.` :
-      exact ? "Just the right amount!" : `${percent(ms / POUR_MS)} poured · ${delta < 0 ? "Hold longer" : "Release sooner"} next time.`);
+    setPoured(ms);
+    timer.cancel();
   }
+  if (poured !== undefined && mix !== undefined) return <BakeryDough dish={order.dish} onDone={(dough: DoughPoint[]) => {
+    const exact = Math.abs(poured - pourTime(order)) <= order.pourWindow;
+    done([mix, poured, HANDS_PROTOCOL, scoops.length, ...scoops, ...dough.flatMap(p => [p.x, p.y])],
+      mix !== order.mix ? `They asked for ${order.mixes[order.mix]}.` : exact ? "Measured and worked by hand!" : "Dough worked. Watch the pour target next time.");
+  }}/>;
   if (!assembled) return <>
     <p>Build the recipe, one scoop at a time.</p>
     <div className={styles.recipeCard}>
@@ -213,21 +221,55 @@ function BakeTray({ order, bake, done }: StationProps) {
 function Decorate({ order, bake, done }: StationProps) {
   const [finish, choose] = useState<number>();
   const [marks, setMarks] = useState<Mark[]>([]);
+  const [extras, setExtras] = useState<NonNullable<Bake["extras"]>>([]);
+  const [personal, setPersonal] = useState(false);
+  const [orderedFinish, setOrderedFinish] = useState<number>();
+  const [glaze, setGlaze] = useState<number>(GLAZES.length);
+  const [cursor, setCursor] = useState(order.dish === "biscuits" ? order.marks[0] : { x: 150, y: 82 });
   const full = marks.length === order.marks.length;
   function stamp({ x, y }: Mark) {
-    if (full || finish === undefined || x < 0 || x > 300 || y < 0 || y > 180) return;
+    if (finish === undefined || x < 0 || x > 300 || y < 0 || y > 180) return;
+    if (full) {
+      if (personal && extras.length < MAX_PERSONAL_TOPPINGS && onPastry({ x, y }, order.dish)) {
+        setExtras([...extras, { x: Math.round(x), y: Math.round(y), finish }]);
+        kitchenPlateSound(extras.length % 4, true);
+      }
+      return;
+    }
     kitchenPlateSound(marks.length % 4, false);
     setMarks([...marks, { x: Math.round(x), y: Math.round(y) }]);
   }
   return <>
-    <p>{finish === undefined ? "Choose the topping on the slip." : full ? "Happy with the placement?" : "Tap the centre of each ring."}</p>
-    <div className={styles.art}>
-      <svg viewBox="0 0 300 180" className={styles.decorate} aria-label="Topping guides"
+    <p>{finish === undefined ? "Choose the topping on the slip." : full ? personal ? "Add your own finishing touches. The customer's decorations are already complete." : "Order complete. Box it, or add your own finishing touches." : "Tap the centre of each ring."}</p>
+    <div className={`${styles.art} ${styles.finishingArt}`}>
+      {personal && <label className={styles.glazePicker}>Glaze
+        <select aria-label="Glaze colour" value={glaze} onChange={event => setGlaze(Number(event.target.value))}>
+          <option value={GLAZES.length}>Natural</option>
+          {GLAZES.map(({name},i) => <option key={name} value={i}>{name}</option>)}
+        </select>
+      </label>}
+      <svg viewBox="0 0 300 180" className={styles.decorate} aria-label={personal ? "Personal decorating canvas. Arrow keys move, Enter places a topping. Home switches biscuits." : "Topping guides"}
+        tabIndex={personal ? 0 : undefined} role="group"
+        onKeyDown={event => {
+          if (!personal) return;
+          const movement: Record<string, [number, number]> = { ArrowLeft: [-5, 0], ArrowRight: [5, 0], ArrowUp: [0, -5], ArrowDown: [0, 5] };
+          if (movement[event.key]) {
+            event.preventDefault();
+            const [dx, dy] = movement[event.key];
+            const next = { x: cursor.x + dx, y: cursor.y + dy };
+            if (onPastry(next, order.dish)) setCursor(next);
+          } else if (event.key === "Home" && order.dish === "biscuits") {
+            event.preventDefault();
+            const current = order.marks.findIndex(point => Math.hypot(point.x - cursor.x, point.y - cursor.y) < 45);
+            setCursor(order.marks[(current + 1) % order.marks.length]);
+          } else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); stamp(cursor); }
+        }}
         onClick={e => {
           const matrix = e.currentTarget.getScreenCTM();
           if (matrix) stamp(new DOMPoint(e.clientX, e.clientY).matrixTransform(matrix.inverse()));
         }}>
-        <Pastry order={order} bake={{...bake, marks, finish}}/>
+        <Pastry order={order} bake={{...bake, marks, finish: personal ? orderedFinish : finish, extras, glaze: glaze < GLAZES.length ? glaze : undefined}}/>
+        {personal && <circle cx={cursor.x} cy={cursor.y} r="9" fill="none" stroke="#23725c" strokeWidth="2" strokeDasharray="3 2"/>}
         {order.marks.map(({x,y},i) => full || marks.some(m => Math.hypot(x-m.x,y-m.y) <= MARK_RADIUS) ? null :
           <circle key={i} cx={x} cy={y} r={MARK_RADIUS} role="button" aria-label={`Spot ${i+1}`}
             aria-disabled={finish === undefined} tabIndex={finish === undefined ? -1 : 0}
@@ -240,10 +282,19 @@ function Decorate({ order, bake, done }: StationProps) {
     </div>
     <Choices options={order.finishes} selected={finish} choose={choose}/>
     <div className={styles.actions}>
-      <button aria-label="Undo topping" disabled={!marks.length} onClick={() => setMarks(marks.slice(0,-1))}><Undo2/></button>
+    {full && <button className={styles.personalButton} aria-pressed={personal} onClick={() => {
+      if (!personal) setOrderedFinish(finish);
+      else if (orderedFinish !== undefined) choose(orderedFinish);
+      setPersonal(!personal);
+    }}>{personal ? `Personal touches · ${extras.length}/${MAX_PERSONAL_TOPPINGS}` : "Add a personal touch"}</button>}
+      <button aria-label="Undo topping" disabled={!marks.length} onClick={() => {
+        if (extras.length) setExtras(extras.slice(0, -1));
+        else { setMarks(marks.slice(0, -1)); setPersonal(false); }
+      }}><Undo2/></button>
       <button className={styles.action} disabled={!full} onClick={() => {
         if (finish === undefined) return;
-        done([finish, ...marks.flatMap(m => [m.x, m.y])], finish !== order.finish ? `They wanted ${order.finishes[order.finish]}.` :
+        const customerFinish = personal ? orderedFinish ?? finish : finish;
+        done([customerFinish, ...marks.flatMap(m => [m.x, m.y]), ...(extras.length || glaze < GLAZES.length ? [GLAZE_PROTOCOL, glaze, ...extras.flatMap(m => [m.finish, m.x, m.y])] : [])], customerFinish !== order.finish ? `They wanted ${order.finishes[order.finish]}.` :
           order.marks.every(t => marks.some(m => Math.hypot(t.x-m.x,t.y-m.y) <= MARK_RADIUS)) ? "Every topping in its place!" : "Aim for the middle of the rings.");
       }}>Box it · {marks.length}/{order.marks.length}</button>
     </div>

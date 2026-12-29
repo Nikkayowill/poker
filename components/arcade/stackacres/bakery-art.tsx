@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { GLAZES } from "@/lib/stackacres/bakery-hands";
 import { BAKE_MS, POUR_MS, type Bake, type BakeryOrder, type Flavour } from "@/lib/stackacres/bakery";
 
 const ink = "#572e29";
@@ -115,7 +116,13 @@ export function Pastry({ order, bake }: { order: BakeryOrder; bake: Bake }) {
       <ellipse cx="150" cy="80" rx="99" ry="53" fill={`url(#${id})`}/>
       {[-1,0,1].map(i=><path key={i} transform={`translate(${135+i*31} 75) rotate(${i*24})`} fill={filling} d="M8 0q7-28 14 0q-7 24-14 0"/>)}
     </>}
+    {bake.glaze !== undefined && GLAZES[bake.glaze] && (dish === "biscuits" ? order.marks.map(({x,y},i) =>
+      <ellipse key={`glaze-${i}`} cx={x} cy={y-2} rx="31" ry="21" fill={GLAZES[bake.glaze!].colour} stroke="#fff3db" strokeWidth="2"/>) :
+      <ellipse cx="150" cy={dish === "bread" ? 73 : 78} rx={dish === "bread" ? 101 : 100} ry={dish === "bread" ? 34 : 51} fill={GLAZES[bake.glaze].colour} stroke="#fff3db" strokeWidth="2"/>)}
     {Array.from({length:16},(_,i)=> <ellipse key={i} {...atAngle(i,16,i%3===0?44:82,i%3===0?30:40)} rx="3" ry="2.4" fill={filling} stroke="none"/>)}
+    {bake.extras?.map(({x,y,finish: topping},i) => <g key={`extra-${i}`} transform={`translate(${x - 14} ${y - 14}) scale(.85)`}>
+      <Stamp flavour={order.finishes[topping]}/>
+    </g>)}
     {bake.marks?.map(({x,y},i) => <g key={i} transform={`translate(${x - 17} ${y - 17}) scale(1.07)`}>
       <ellipse cx="17" cy="25" rx="13" ry="6" fill="#683128" stroke="none" opacity=".28"/>
       <Stamp flavour={finish}/>

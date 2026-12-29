@@ -198,3 +198,5 @@ The audit and research describe the code before #928.
 ## Bakery recipe bench and service movement · codex/bakery-gameplay
 
 Requested gameplay exception to the launch freeze; baking only. [Research, behavior and economy](bakery-gameplay.md). Adds an ingredient assembly bench before pouring, slower bakery arrivals independent of café chair count, customer ordering waypoints, crowd-aware bakery movement, route failure recovery and protected ordering access. Cooking remains separate. Validation results are recorded in the pull request.
+
+Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work with server scoring, seven cosmetic glazes, freely placed finishing touches, and recipe mastery with a saved best-bake portrait. These replace the earlier assumption that recipe selection and routing alone were enough. Prices and reward rates remain unchanged.

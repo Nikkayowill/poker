@@ -1,3 +1,4 @@
+import type { Bake, Recipe } from "@/lib/stackacres/bakery";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt } from "@/lib/stackacres/clock";
 import { RESTAURANT_ROOM, restaurantPlan, type RestaurantPlacement } from "@/lib/stackacres/restaurant-layout";
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
@@ -15,11 +16,12 @@ interface Ticket {
   seat: string;
   by: string | null;
   scores: Record<string, number>;
+  bake?: Bake;
 }
 interface Farm {
   clock: { serverNowMs: number; offsetMs: number };
   bakery: Farm["restaurant"];
-  restaurant: { owned: boolean; state: { layout: RestaurantPlacement[]; shift: { tickets: Ticket[] } } | null };
+  restaurant: { owned: boolean; state: { layout: RestaurantPlacement[]; shift: { tickets: Ticket[]; recipes?: Recipe[] } } | null };
 }
 
 const KITCHEN = { x: 440, y: 90 };
@@ -201,6 +203,25 @@ test(`work the bakery before buying it and keep its till separate (${viewport.wi
   await page.keyboard.down("Space");
   await page.waitForTimeout(Number(mix.match(/(\d+)%/)![1]) * 36);
   await page.keyboard.up("Space");
+  await page.screenshot({ path: test.info().outputPath("dough-work.png") });
+  if (viewport.width < 1000) {
+    const board = round.getByRole("img", { name: /^Roll the loaf:/ });
+    const trail = await board.evaluate(el => {
+      const matrix = (el as SVGSVGElement).getScreenCTM()!;
+      return [60, 90, 120].flatMap(y => [85, 215].map(x => {
+        const point = new DOMPoint(x, y).matrixTransform(matrix);
+        return { x: point.x, y: point.y };
+      }));
+    });
+    await page.mouse.move(trail[0].x, trail[0].y);
+    await page.mouse.down();
+    for (const point of trail.slice(1)) await page.mouse.move(point.x, point.y, { steps: 12 });
+    await page.mouse.up();
+  } else {
+    const workMark = round.getByRole("button", { name: "Work next mark" });
+    for (let i = 0; i < 6; i++) await workMark.press("Enter");
+  }
+  await round.getByRole("button", { name: "Dough ready · finish mixing" }).tap();
   await round.getByRole("button", { name: "Go to oven" }).tap();
   await round.getByRole("button", { name: "Start oven" }).tap();
   await page.waitForTimeout(3000);
@@ -215,6 +236,13 @@ test(`work the bakery before buying it and keep its till separate (${viewport.wi
   await round.getByRole("button", { name: "Undo topping" }).tap();
   await expect(spots).toHaveCount(3);
   for (let i = 0; i < 3; i++) await spots.first().tap();
+  await round.getByRole("button", { name: "Add a personal touch" }).tap();
+  await round.getByRole("combobox", { name: "Glaze colour" }).selectOption("2");
+  await round.getByRole("group", { name: /^Personal decorating canvas/ }).focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("Enter");
+  await expect(round.getByRole("button", { name: /Personal touches · 1\/8/ })).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath("personal-pastry.png") });
   await round.getByRole("button", { name: /Box it/ }).tap();
   await round.getByRole("button", { name: /Take to/ }).tap();
   await expect(page.getByText(/Carrying .* marked pickup spot/)).toBeVisible();
@@ -222,6 +250,10 @@ test(`work the bakery before buying it and keep its till separate (${viewport.wi
   expect(restaurant.state).toBeNull();
   expect(bakery.owned).toBe(false);
   const state = bakery.state!;
+  expect(state.shift.tickets[0].bake?.dough).toHaveLength(6);
+  expect(state.shift.tickets[0].bake?.extras).toHaveLength(1);
+  expect(state.shift.tickets[0].bake?.glaze).toBe(2);
+  expect(state.shift.recipes?.[0]).toMatchObject({ bakes: 1 });
   const { serveFrom } = restaurantPlan(state.layout, "bakery").seats.find((seat) => seat.id === state.shift.tickets[0].seat)!;
   const destination = { x: (serveFrom.tx + 0.5) * RESTAURANT_ROOM.tile, y: (serveFrom.ty + 0.5) * RESTAURANT_ROOM.tile };
   const marker = await page.evaluate(({ x, y }) => (window as unknown as { __stackacres: { scene: Scene } }).__stackacres.scene.clientPointFor(x, y), destination);

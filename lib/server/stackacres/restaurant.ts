@@ -60,7 +60,7 @@ import {
   withPiece,
 } from "@/lib/stackacres/restaurant-layout";
 import { randomUUID } from "node:crypto";
-import { BAKERY_LOCK_MS, bakeryOrder, bakeryResult, caseSize, type Recipe, recordBakeryVisit } from "@/lib/stackacres/bakery";
+import { BAKERY_LOCK_MS, recordBakeryRecipe, bakeryOrder, bakeryResult, caseSize, type Recipe, recordBakeryVisit } from "@/lib/stackacres/bakery";
 import { COOK_MIN_MS, cookScore, MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import {
@@ -407,7 +407,7 @@ export async function finishStackAcresCooking(token: string, input: { ticket: st
     if (venue === "bakery" && step === "plate" && done.bake?.mix !== undefined && done.bake.pull !== undefined) {
       const mix = done.bake.mix;
       const recipes = shift.recipes ?? [];
-      if (!recipes.some(r => r.dish === done.dish && r.mix === mix)) shift.recipes = [...recipes, { dish: done.dish, mix }];
+      shift.recipes = recordBakeryRecipe(recipes, done.dish, mix, done.scores, done.bake);
     }
     advanceTicket(done, farmNow);
     return { shift: { ...shift, tickets: current.shift.tickets.map((other) => (other === ticket ? done : other)) } };

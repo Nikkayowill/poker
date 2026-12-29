@@ -1,4 +1,5 @@
 /** One recipe card for the whole order, including after putting it down or reloading. */
+import { BISCUIT_CENTRES, GLAZE_PROTOCOL, GLAZES, HANDS_PROTOCOL, MAX_PERSONAL_TOPPINGS, doughWork, doughScore, validDoughPoints, onPastry } from "./bakery-hands";
 import { hashString, mulberry32 } from "@/lib/seeded-random";
 import type { CookStep } from "./restaurant-cooking";
 import { dishInputs, type DishId } from "./restaurant-menu";
@@ -31,9 +32,22 @@ export type Bake = {
   pull?: number;
   finish?: number;
   marks?: Mark[];
+  dough?: Mark[];
+  glaze?: number;
+  extras?: { x: number; y: number; finish: number }[];
 };
 
-export type Recipe = { dish: DishId; mix: number };
+export type Recipe = { dish: DishId; mix: number; bakes?: number; best?: number; signature?: Bake };
+
+/** Repeated practice records personal mastery without changing prices or wages. */
+export function recordBakeryRecipe(recipes: readonly Recipe[], dish: DishId, mix: number, scores: Partial<Record<CookStep, number>>, bake?: Bake): Recipe[] {
+  const prior = recipes.find(recipe => recipe.dish === dish && recipe.mix === mix);
+  const quality = ((scores.prep ?? 0) + (scores.cook ?? 0) + (scores.plate ?? 0)) / 3;
+  const signature = bake && (!prior?.signature || quality > (prior.best ?? 0)) ? structuredClone(bake) : prior?.signature;
+  const next = { dish, mix, bakes: (prior?.bakes ?? 0) + 1, best: Math.max(prior?.best ?? 0, quality), ...(signature ? { signature } : {}) };
+  return prior ? recipes.map(recipe => recipe === prior ? next : recipe) : [...recipes, next];
+}
+export const bakeryStars = (best = 0) => best >= .95 ? 3 : best >= .75 ? 2 : best >= .5 ? 1 : 0;
 export const flavoursFor = (dish: DishId) => dish === "pot_pie" || dish === "meat_pie" ? SAVOURY : SWEET;
 export const upgrades = [
   { at: 2, name: "Steady mixer", effect: "Wider pour target" },
@@ -60,7 +74,7 @@ export function bakeryOrder(seed: number, ticket: { id: string; guest: string; d
     const slope = rand() > 0.5 ? 1 : -1;
     for (const n of [-1, 0, 1]) marks.push({ x: 150 + n * 60, y: 84 + n * slope * 12 });
   } else if (dish === "biscuits") {
-    for (const y of [54, 117]) for (const x of [105, 195]) marks.push({ x, y });
+    marks.push(...BISCUIT_CENTRES.map(point => ({ ...point })));
   } else {
     const count = dish === "cake" ? 5 : 4;
     const offset = rand() * Math.PI;
@@ -102,13 +116,23 @@ export function bakeryResult(order: BakeryOrder, step: CookStep, inputs: readonl
   if (!inputs.every((n) => Number.isSafeInteger(n) && n >= 0)) return null;
   const [first, second] = inputs;
   if (step === "prep") {
-    // Mix index and held milliseconds.
-    // Two values remain valid for an already-open older client. New clients append the recipe scoops.
-    if (inputs.length !== 2 && !matchesBakeryRecipe(order.dish, inputs.slice(2))) return null;
-    if (inputs.length < 2 || first > 2 || !second || second > POUR_MS || second > elapsed) return null;
+    if (first > 2 || !second || second > POUR_MS || second > elapsed) return null;
     const measure = accuracy(second - pourTime(order), order.pourWindow);
-    return { score: (first === order.mix ? 0.4 : 0) + 0.6 * measure, bake: { mix: first, pour: second } };
+    if (inputs[2] === HANDS_PROTOCOL) {
+      const count = inputs[3];
+      if (!count || count > 8 || !matchesBakeryRecipe(order.dish, inputs.slice(4, 4 + count))) return null;
+      const raw = inputs.slice(4 + count);
+      if (raw.length % 2 || raw.length > doughWork(order.dish).points.length * 2) return null;
+      const dough = Array.from({ length: raw.length / 2 }, (_, i) => ({ x: raw[i * 2], y: raw[i * 2 + 1] }));
+      if (!validDoughPoints(dough)) return null;
+      return { score: (first === order.mix ? .25 : 0) + .35 * measure + .4 * doughScore(order.dish, dough),
+        bake: { mix: first, pour: second, dough } };
+    }
+    // Old clients can finish their existing round during deployment.
+    if (inputs.length !== 2 && !matchesBakeryRecipe(order.dish, inputs.slice(2))) return null;
+    return { score: (first === order.mix ? .4 : 0) + .6 * measure, bake: { mix: first, pour: second } };
   }
+
   if (step === "cook") {
     // Both times run from sliding the tray in. A missed turn has time zero.
     if (inputs.length !== 2 || !second || first > second || second > BAKE_MS || second > elapsed) return null;
@@ -116,11 +140,29 @@ export function bakeryResult(order: BakeryOrder, step: CookStep, inputs: readonl
     return { score, bake: { turn: first, pull: second } };
   }
   // Topping index followed by x,y pairs. Bound the count before matching.
-  if (inputs.length !== 1 + 2 * order.marks.length || first > 2) return null;
+  const base = 1 + 2 * order.marks.length;
+  if (inputs.length < base || first > 2) return null;
+  const extras: NonNullable<Bake["extras"]> = [];
+  let glaze: number | undefined;
+  if (inputs.length > base) {
+    const glazed = inputs[base] === GLAZE_PROTOCOL;
+    const offset = base + (glazed ? 2 : 1);
+    if (!glazed && inputs[base] !== HANDS_PROTOCOL) return null;
+    if (glazed) {
+      if (inputs[base + 1] === undefined || inputs[base + 1] > GLAZES.length) return null;
+      if (inputs[base + 1] < GLAZES.length) glaze = inputs[base + 1];
+    }
+    if ((inputs.length - offset) % 3 || inputs.length - offset > MAX_PERSONAL_TOPPINGS * 3) return null;
+    for (let i = offset; i < inputs.length; i += 3) {
+      const [finish, x, y] = inputs.slice(i, i + 3);
+      if (finish > 2 || !validDoughPoints([{ x, y }]) || !onPastry({ x, y }, order.dish)) return null;
+      extras.push({ finish, x, y });
+    }
+  }
   const marks = order.marks.map((_, i) => ({ x: inputs[1 + 2 * i], y: inputs[2 + 2 * i] }));
   if (marks.some(({ x, y }) => x > 300 || y > 180)) return null;
   const precision = placementScore(marks, order.marks) / marks.length;
-  return { score: (first === order.finish ? 0.35 : 0) + 0.65 * precision, bake: { finish: first, marks } };
+  return { score: (first === order.finish ? 0.35 : 0) + 0.65 * precision, bake: { finish: first, marks, ...(extras.length ? { extras } : {}), ...(glaze !== undefined ? { glaze } : {}) } };
 }
 
 /** One memory per shop guest, updated only on a successful hand delivery. */

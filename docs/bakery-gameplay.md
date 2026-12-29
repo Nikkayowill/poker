@@ -33,3 +33,21 @@ Shared integration files for the cooking agent: `restaurant-shift.ts`, `restaura
 - Production build remains unverified: Turbopack's instrumentation loader cannot bind a local port in this environment. The supported webpack fallback fails processing unchanged `app/icon.svg` with `unsupported file type`. Neither failure concerns a changed bakery source file; both need build-environment follow-up before release.
 
 Recipe bench screenshots: [phone landscape](screenshots/stackacres-kitchen/recipe-bench-812.png) · [desktop](screenshots/stackacres-kitchen/recipe-bench-1280.png).
+
+## Hands-on baking and player authorship
+
+The recipe bench and path fixes were not a sufficient quality bar. The follow-up adds product-specific work after pouring: drag three flour trails to roll bread, cut four biscuits, whisk clockwise through cake batter, or seal eight points around a pie rim. The board changes as the work is completed. Pointer strokes are sampled so fast drags do not skip guides; a keyboard alternative performs the same work. Players can finish early with a lower dough grade. Touch has a forgiving target radius.
+
+New prep reports contain ingredient IDs and worked coordinates. The server validates the recipe, bounds and number of coordinates, then scores flavour (25%), portion (35%) and dough work (40%). Already-open older clients retain their existing protocol. Customer feedback identifies unfinished dough when the mix and pour were correct.
+
+Once the requested toppings are placed, players can choose one of seven glaze colours and up to eight freely placed finishing touches. Arrow keys and Enter also place touches. Colour is cosmetic; the requested topping flavour remains independently graded. Extra decorations must stay on the pastry surface and cannot increase the score. The server validates and saves the design; the actual served pastry and receipt render it.
+
+The recipe book now records bakes, personal-best quality and zero to three mastery stars per flavour. A saved portrait of the best bake preserves its own dough and decoration details. A worse attempt increases the practice count without overwriting the best design. This supplies a reason to repeat a learned recipe beyond the existing tool unlocks.
+
+Gold still enters through the existing sales/wage settlement and leaves through the existing ingredients and investments. No additional charge, reward multiplier, sale price or inventory debit is introduced by shaping, glazing or mastery.
+
+Benchmark references: [Cake Off on Roblox](https://www.roblox.com/games/17670743999/Cake-Off) and its [decorating guide](https://robloxdatabase.com/games/cake-off/) illustrate the appeal of player-created designs and showing finished work. This bakery does not claim equivalent scope: it has no player judging, multiplayer baking contest or comparable decoration catalogue. Passing automated checks is not evidence that it matches the best games in enjoyment; that needs hands-on player assessment.
+
+Follow-up verification: 54 focused bakery/server tests and all 64 save/access/payment checks pass, along with TypeScript and focused ESLint. The desktop flow passes with keyboard dough work; the phone flow passes with pointer dragging. Both check persisted dough, a custom glaze, an extra topping and mastery after serving. One phone attempt reported offline before entering the shift and passed when repeated.
+
+[Hands-on dough board](screenshots/stackacres-kitchen/dough-work-812.png) · [Personalised pastry](screenshots/stackacres-kitchen/personal-pastry-812.png).

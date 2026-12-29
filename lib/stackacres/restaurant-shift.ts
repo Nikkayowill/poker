@@ -8,6 +8,7 @@ import { STORE_SHOPPERS, storePerson } from "@/lib/stackacres-td/store-cast";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS } from "./clock";
 import { hourlyWage, workRate } from "./grocery-crew";
 import type { Bake, BakeryVisit, Recipe } from "./bakery";
+import type { ChefBook } from "./restaurant-chef";
 import type { CookStep } from "./restaurant-cooking";
 import { MAX_SEATS, missingToOpen, type RestaurantPlan } from "./restaurant-layout";
 import { dishPrice, platesLeft, takeIngredients, type DishId, type Fridge, type RestaurantMenu, type ShiftId, type Venue } from "./restaurant-menu";
@@ -34,8 +35,8 @@ const SHIFTS: Readonly<Record<ShiftId, { label: string; opens: number; closes: n
 };
 
 const BAKERY_SHIFTS: typeof SHIFTS = {
-  lunch: { label: "Breakfast", opens: 6, closes: 10, guests: 12 },
-  dinner: { label: "Tea", opens: 12, closes: 16, guests: 14 },
+  lunch: { label: "Breakfast", opens: 6, closes: 10, guests: 6 },
+  dinner: { label: "Tea", opens: 12, closes: 16, guests: 7 },
 };
 
 export const hoursFor = (venue?: Venue) => venue === "bakery" ? BAKERY_SHIFTS : SHIFTS;
@@ -43,6 +44,8 @@ export const hoursFor = (venue?: Venue) => venue === "bakery" ? BAKERY_SHIFTS : 
 const STARTING_SEATS = 4;
 
 export function guestsFor(shift: ShiftId, seats: number, venue?: Venue): number {
+  // Extra café chairs do not turn the bakery into continuous restaurant service.
+  if (venue === "bakery") return hoursFor(venue)[shift].guests;
   return hoursFor(venue)[shift].guests + Math.max(0, Math.min(seats, MAX_SEATS) - STARTING_SEATS);
 }
 
@@ -113,6 +116,7 @@ interface WaitingGuest {
 }
 
 export interface Shift {
+  chef?: ChefBook;
   venue?: Venue;
   recipes?: Recipe[];
   display?: Recipe[];
@@ -197,7 +201,7 @@ export function arrivalsOn(seed: number, day: number, seats: number, venue?: Ven
     const coming: Arrival[] = [];
     for (let i = 0; i < count; i++) {
       const jitter = random();
-      const into = i < base ? ((i + jitter * 0.8) / base) * span : (((i - base + 1) * GOLDEN) % 1) * span;
+      const into = venue === "bakery" ? ((i + jitter * 0.25) / count) * span : i < base ? ((i + jitter * 0.8) / base) * span : (((i - base + 1) * GOLDEN) % 1) * span;
       coming.push({
         id: `${day}-${shift}-${i}`,
         guest: guests[(first + i) % guests.length],
@@ -544,8 +548,10 @@ export function stationFree(tickets: readonly Ticket[], step: CookStep, plan: Re
   return tickets.filter((ticket) => ticket.by !== null && (steps as readonly TicketStep[]).includes(ticket.step)).length < stations.length;
 }
 
-export function ticketFor(tickets: readonly Ticket[], step: CookStep, plan: RestaurantPlan): Ticket | null {
+export function ticketFor(tickets: readonly Ticket[], step: CookStep, plan: RestaurantPlan, preferred?: string | null): Ticket | null {
   const here = tickets.filter((ticket) => ticket.step === step && ticket.by !== YOU);
+  const pinned = here.find(ticket => ticket.id === preferred);
+  if (pinned && (pinned.by !== null || stationFree(tickets, step, plan))) return pinned;
   const open = here.find((ticket) => ticket.by === null);
   if (open && stationFree(tickets, step, plan)) return open;
   return here.find((ticket) => ticket.by !== null) ?? null;

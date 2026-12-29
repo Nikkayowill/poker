@@ -1877,7 +1877,7 @@ function StackAcresFarmScreen({
     },
     [ask, water, canCapacity],
   );
-  const { onWorldFishHooked, onWorldCastOut } = useFishingCatch({ tapAnchorRef: tapAnchor, fishLog, worldRef: world, setFighting, skills, updateBook, energy, mountedRef: mounted, rainy, landedFishRef: landedFish, act, setFishingRun, fishingRun, setCatchCard, anglerSaveRef: anglerSave, baitOnHookRef: baitOnHook, farmFetch });
+  const { onWorldFishHooked, onWorldCastOut } = useFishingCatch({ tapAnchorRef: tapAnchor, fishLog, worldRef: world, setFighting, skills, updateBook, energy, mountedRef: mounted, rainy, landedFishRef: landedFish, act, setFishingRun, fishingRun, setCatchCard, anglerSaveRef: anglerSave, baitOnHookRef: baitOnHook, farmFetch, refresh });
 
   const onWorldGreenhouseTap = useCallback(() => {
     panelSound();
@@ -2421,7 +2421,7 @@ function StackAcresFarmScreen({
                 <strong>On the trail</strong>
                 <button className="sa-field-hunt" type="button" onClick={() => { setHuntGuide(false); huntGame.openJournal(); }}>Field journal</button>
               </div>
-              <span>Follow the tracks. Keep the wind in your face and freeze when a head comes up. In the clearing, watch for a step or a lull in the wind. In practice, the gold ring shows where your shot will land.</span>
+              <span>Follow the tracks against the wind. Freeze when a head comes up. Aim first, then tap Call or press C to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
               <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from Ray" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
                 <span>You need a bow or a rifle. Ray sells both in the Barn, under Hunting.</span>

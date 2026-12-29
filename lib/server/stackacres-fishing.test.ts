@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FISH, FISH_RARITIES } from "@/lib/stackacres/fishing";
-import { BITE_MAX_AGE_MS, BITE_WINDOW_MS, biteFor, settledHookedAt } from "./stackacres-fishing";
+import { BITE_WINDOW_MS, biteFor } from "./stackacres-fishing";
 
 const CAST = { water: "lake", night: false, bait: false, cast: 0.5 } as const;
 const AT = 1_000 * BITE_WINDOW_MS;
@@ -37,14 +37,5 @@ describe("biteFor", () => {
       const best = rank(1, true, xp);
       for (const cast of [0.1, 0.5, 0.8, 1]) for (const bait of [false, true]) expect(rank(cast, bait, xp)).toBeLessThanOrEqual(best);
     }
-  });
-});
-
-describe("settledHookedAt", () => {
-  it("takes a recent bite and nothing from the future or long ago", () => {
-    expect(settledHookedAt(AT - 1_000, AT)).toBe(AT - 1_000);
-    expect(settledHookedAt(undefined, AT)).toBe(AT);
-    expect(settledHookedAt(AT + 1, AT)).toBe(AT);
-    expect(settledHookedAt(AT - BITE_MAX_AGE_MS - 1, AT)).toBe(AT);
   });
 });

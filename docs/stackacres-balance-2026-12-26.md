@@ -1,6 +1,6 @@
 # StackAcres balance notes, 26 December 2026
 
-Answers the four economy questions in the [24 December audit](stackacres-launch-audit-2026-12-24.md). Real farm
+Answers the four economy questions in the 24 December launch audit. Real farm
 figures can't be copied straight into a game (a carrot acre grosses about forty times a wheat acre), so each
 change takes the direction and order from real data and keeps the game's own scale.
 

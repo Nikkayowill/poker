@@ -4,19 +4,17 @@ import { ArcadeRequestError } from "@/lib/server/arcade-request";
 import { deleteFarmSave, ensurePlayerAndFarmSave } from "@/lib/server/profile-store";
 import { settlePendingStackAcresPayouts } from "@/lib/server/stackacres-payout-store";
 import { settlePendingStackAcresSales } from "@/lib/server/stackacres-sale-store";
-import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { stackacresLocked, tokenHasStackAcresAccess } from "@/lib/server/stackacres-access";
-import { readSessionToken } from "@/lib/server/session";
+import { farmWriteGate } from "../../write-gate";
 
 export const runtime = "nodejs";
 
 const bodySchema = z.object({ generation: z.uuid(), slot: z.number().int().min(1).max(3), expectedRevision: z.number().int().min(0) });
 
 export async function POST(request: NextRequest) {
-  const limited = await enforceRateLimit(request, "stackacres:saves:delete", 6, 60_000);
-  if (limited) return limited;
-  const token = readSessionToken(request);
-  if (!token || !(await tokenHasStackAcresAccess(token))) return stackacresLocked();
+  // A suspended account is refused here too: this route writes, and opening a farm pays what it is owed.
+  const gate = await farmWriteGate(request, { key: "stackacres:saves:delete", perMinute: 6 });
+  if ("refusal" in gate) return gate.refusal;
+  const { token } = gate;
   const parsed = bodySchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: "Choose one of the three farm saves." }, { status: 400 });
 

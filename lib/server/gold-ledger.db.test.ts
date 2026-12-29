@@ -47,8 +47,8 @@ describe.skipIf(!local)("the Gold ledger on Postgres", () => {
     await late.expectExplained(["table_buy_in", "table_buy_in_refund"]);
     expect((await late.profile()).goldBalance).toBe(50_000);
 
-    await creditCashOut(host.token, 700, { id: state.id, version: 9 });
-    await creditCashOut(host.token, 700, { id: state.id, version: 9 });
+    await creditCashOut({ ownerToken: host.token, profileId: null }, 700, { id: state.id, version: 9 });
+    await creditCashOut({ ownerToken: host.token, profileId: null }, 700, { id: state.id, version: 9 });
     await host.expectExplained(["table_buy_in", "cash_out"]);
   });
 

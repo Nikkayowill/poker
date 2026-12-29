@@ -30,10 +30,8 @@
  * (./hunt-anatomy.ts).
  *
  * PURE AND DETERMINISTIC, like the kitchen's rounds (./restaurant-cooking.ts).
- * Where the animal stands at any moment, the sway, the range and the wind all
- * come from the hunt's seed, so the server replays the reported shots and
- * reaches the answer the player saw. The browser reports what the hands did,
- * never what was hit.
+ * The server replays the approach, whistle and shots against the hunt seed.
+ * The browser reports what the hands did, never what was hit.
  *
  * `Arrow` and `arrows` are what the action has always called a shot on the
  * wire. For a rifle, `pressMs` is when he began holding his breath (the same
@@ -47,6 +45,8 @@
 
 import { mulberry32 } from "@/lib/seeded-random";
 import { heartOf, kindFor, lungsOf, partAt, solid, within, type Organ, type Part } from "./hunt-anatomy";
+import type { HuntApproach } from "./hunt-band";
+import { DIRECTIONS, windFor } from "./hunt-wind";
 import type { SpriteKind } from "./hunt-sprites";
 import type { Miss, ShotFoul } from "./hunt-words";
 import type { HuntingWeapon, QuarrySpecies, ShotQuality } from "./hunting";
@@ -87,6 +87,13 @@ export const HOLD_MARKS: Readonly<Record<HuntingWeapon, readonly number[]>> = { 
 /** How far the hand wanders before breath and skill, in art px. A rifle's grows with range; a bow's arm is its arm. */
 const BOW_WANDER = 14;
 
+export interface HuntPick {
+  readonly stalk: number;
+  readonly young: boolean;
+  readonly antlers: boolean;
+  readonly approach?: HuntApproach;
+}
+
 export interface ShotParams {
   readonly species: QuarrySpecies;
   readonly weapon: HuntingWeapon;
@@ -99,12 +106,15 @@ export interface ShotParams {
   readonly stalk: number;
   /** A fawn, calf or cub and the like: smaller, and never one to shoot. */
   readonly young?: boolean;
+  readonly approach?: HuntApproach;
   /** A buck or a bull, whose outline differs from a doe's or a cow's. */
   readonly antlers?: boolean;
 }
 
 /** One shot, as the hands fired it. */
 export interface Arrow {
+  /** A single whistle, timed from opening the view. Only the first shot carries it. */
+  readonly callMs?: number;
   /** Ms after the view opened that he began holding his breath, and that he fired. */
   readonly pressMs: number;
   readonly releaseMs: number;
@@ -223,7 +233,16 @@ const HABIT: Record<QuarrySpecies, keyof typeof HABITS> = {
   raccoon: "root", boar: "root", bear: "root",
 };
 
-/** A raised head always precedes a move. Sometimes it just listens and feeds
+export const CALL_REACTION_MS = 280;
+
+/** A whistle trades the rest of the wait for one brief, predictable stop. */
+export function aimDeadline(p: ShotParams, callMs?: number): number {
+  if (callMs === undefined) return AIM_WINDOW_MS;
+  const pause = HABITS[HABIT[p.species]].pause;
+  return Math.min(AIM_WINDOW_MS, callMs + CALL_REACTION_MS + 1_000 + pause / 2);
+}
+
+/** A raised head normally precedes a move. Sometimes it just listens and feeds
  * again. It turns during the look so a player can see which way to lead. */
 export function quarryBeats(p: ShotParams): Beat[] {
   const random = mulberry32((Math.trunc(p.seed) ^ 0x51ab1e) >>> 0);
@@ -234,22 +253,26 @@ export function quarryBeats(p: ShotParams): Beat[] {
   let at = 0;
   let x = (random() - 0.5) * 240 * span;
   let facing: 1 | -1 = random() < 0.5 ? 1 : -1;
+  facing = p.approach?.facing ?? facing;
   const add = (act: Beat["act"], ms: number, to = x) => {
     beats.push({ act, from: at, to: at + ms, x0: x, x1: to, facing });
     at += ms;
     x = to;
   };
-  // A noisy approach carries into the clearing. Let the wary animal look
-  // around and take a few steps before settling to its first feed.
-  if (calm < 0.45) {
+  // Keep a stride or raised head across the cut. Frame the shot with
+  // room ahead of a moving animal instead of making it turn at the edge.
+  const opening = p.approach?.opening ?? (calm < 0.45 ? "look" : "graze");
+  if (opening !== "graze") {
     const distance = habit.travel * (0.6 + random() * 0.4) * span;
-    if (Math.abs(x + facing * distance) > 170 * span) facing = facing === 1 ? -1 : 1;
-    add("look", 850 + habit.watch * random() * 700);
+    if (p.approach) x = clamp(x + facing * distance, -170 * span, 170 * span) - facing * distance;
+    else if (Math.abs(x + facing * distance) > 170 * span) facing = facing === 1 ? -1 : 1;
+    if (opening === "look") add("look", 850 + habit.watch * random() * 700);
     add("walk", distance / (habit.pace * span) * 1_000, x + facing * distance);
   }
   while (at < AIM_WINDOW_MS) {
     const feed = habit.feed * (mix(1_500, 2_500, calm) + random() * 1_300);
-    add("graze", at === 0 ? 1_500 + feed * 0.55 : feed);
+    const firstFeed = calm < 0.45 ? 600 : 1_500 + feed * 0.55;
+    add("graze", at === 0 ? firstFeed : feed);
     if (at >= AIM_WINDOW_MS) break;
     const move = random() < habit.move - 0.18 * calm;
     const far = habit.travel * (0.65 + random() * 0.7) * span;
@@ -267,9 +290,9 @@ const HEAD_MS = 320;
  * The animal at `ms`. `startledMs` is when an arrow went past it, or null.
  * `beats` is `quarryBeats(p)`, passed in so a frame does not work it out again.
  */
-export function quarryAt(p: ShotParams, beats: readonly Beat[], ms: number, startledMs: number | null): QuarryAt {
+export function quarryAt(p: ShotParams, beats: readonly Beat[], ms: number, startledMs: number | null, callMs?: number): QuarryAt {
   if (startledMs !== null && ms >= startledMs) {
-    const was = quarryAt(p, beats, startledMs, null);
+    const was = quarryAt(p, beats, startledMs, null, callMs);
     const away = was.x > 0 ? -1 : 1;
     const span = STATURE[p.species].span;
     const since = ms - startledMs;
@@ -286,6 +309,16 @@ export function quarryAt(p: ShotParams, beats: readonly Beat[], ms: number, star
       return { act: "walk", x: landed + away * 34 * span * smoothstep(t), facing: away, through: t, head: 1 };
     }
     return { act: "gone", x: landed + away * (34 + (listening - SECOND_CHANCE_MS) * 0.22) * span, facing: away, through: ((listening - SECOND_CHANCE_MS) / 480) % 1, head: 1 };
+  }
+  if (callMs !== undefined && ms >= callMs + CALL_REACTION_MS && callMs + CALL_REACTION_MS < AIM_WINDOW_MS) {
+    const stop = callMs + CALL_REACTION_MS;
+    const was = quarryAt(p, beats, stop, null);
+    const deadline = aimDeadline(p, callMs);
+    const elapsed = ms - deadline;
+    if (elapsed > 0) {
+      return { act: "gone", x: was.x + was.facing * elapsed * 0.22 * STATURE[p.species].span, facing: was.facing, through: (elapsed / 480) % 1, head: 1 };
+    }
+    return { act: "listen", x: was.x, facing: was.facing, through: (ms - stop) / (deadline - stop), head: mix(was.head, 1, smoothstep(clamp((ms - stop) / 180, 0, 1))) };
   }
   if (ms > AIM_WINDOW_MS) {
     // Leave from where it actually was, even halfway through a stride.
@@ -343,16 +376,7 @@ export function swayAt(p: ShotParams, ms: number, heldMs: number): { x: number; 
   };
 }
 
-/** A steady direction with slow gusts and sheltered lulls. The leaves,
- * chevrons and server all sample the same wind at release. */
-export function windFor(seed: number, ms: number): number {
-  const random = mulberry32((Math.trunc(seed) ^ 0x71d) >>> 0);
-  const peak = 0.55 + random() * 0.45;
-  const direction = random() < 0.5 ? -1 : 1;
-  const period = 5_200 + random() * 3_000;
-  const wave = Math.cos(2 * Math.PI * (ms / period + random()));
-  return direction * mix(0.2, peak, smoothstep((1 + wave) / 2));
-}
+export { windFor };
 
 /** How far off the animal stands. A good stalk is a nearer one, and a rabbit is shot closer than a deer. */
 export function rangeFor(p: ShotParams): number {
@@ -379,24 +403,24 @@ export function driftAt(weapon: HuntingWeapon, wind: number, yards: number): num
 
 /** How far the wind carries a bullet by the time it arrives. */
 export function driftFor(p: ShotParams, releaseMs: number): number {
-  return driftAt(p.weapon, windFor(p.seed, releaseMs), rangeFor(p));
+  return driftAt(p.weapon, windFor(p.seed, releaseMs, p.approach?.bearing), rangeFor(p));
 }
 
 /** The drawing that shows what it is doing, for every moment it can be hit. */
 export function frameFor(at: QuarryAt, ms: number): string {
   if (at.act === "walk" || at.act === "gone") return `walk${Math.floor(ms / 190) % 4}`;
-  if (at.act === "listen" || at.head >= 0.65) return "graze0";
+  if (at.head >= 0.65) return "graze0";
   if (at.head >= 0.3) return "graze1";
   return Math.floor(ms / 520) % 2 === 0 ? "graze2" : "graze3";
 }
 
-export function resolveArrow(p: ShotParams, beats: readonly Beat[], arrow: Arrow, startledMs: number | null): ArrowResult {
+export function resolveArrow(p: ShotParams, beats: readonly Beat[], arrow: Arrow, startledMs: number | null, callMs = arrow.callMs): ArrowResult {
   const held = arrow.releaseMs - arrow.pressMs;
   const sway = swayAt(p, arrow.releaseMs, held);
   const arriveMs = arrow.releaseMs + flightMsFor(p);
   const x = arrow.x + sway.x + driftFor(p, arrow.releaseMs);
   const y = arrow.y + sway.y - dropAt(p.weapon, rangeFor(p));
-  const at = quarryAt(p, beats, arriveMs, startledMs);
+  const at = quarryAt(p, beats, arriveMs, startledMs, callMs);
   // Once it leaves, even a perfectly placed shot misses. A direction would
   // tell the player to change their aim when only an earlier shot could land.
   if (at.act === "gone") return { x, y, arriveMs, zone: "miss", accuracy: 0, miss: "late", part: null, spot: null };
@@ -441,8 +465,12 @@ export const HUNT_MIN_STALK_MS = 2_000;
 /** Why these shots are not ones a pair of hands fired, or null. */
 export function arrowsProblem(p: ShotParams, arrows: readonly Arrow[]): string | null {
   if (arrows.length === 0 || arrows.length > MAX_ARROWS) return "That shot doesn't add up.";
+  const a = p.approach;
+  if (a && (!Number.isInteger(a.bearing) || a.bearing < 0 || a.bearing >= DIRECTIONS ||
+      (a.facing !== -1 && a.facing !== 1) || !["walk", "look", "graze"].includes(a.opening))) return "That approach doesn't add up.";
   let earliest = RAISE_MS;
-  for (const { pressMs, releaseMs, x, y } of arrows) {
+  for (const [index, { pressMs, releaseMs, x, y, callMs }] of arrows.entries()) {
+    if (callMs !== undefined && (index !== 0 || !Number.isInteger(callMs) || callMs < 0 || callMs > releaseMs || callMs + CALL_REACTION_MS >= AIM_WINDOW_MS)) return "That whistle doesn't add up.";
     if (![pressMs, releaseMs, x, y].every(Number.isFinite)) return "That shot doesn't add up.";
     if (pressMs < 0 || pressMs > releaseMs || releaseMs < earliest) return "That shot came too fast.";
     if (p.weapon === "bow" && releaseMs - pressMs < DRAW_MS) return "That shot came too fast.";
@@ -459,7 +487,7 @@ export function resolveArrows(p: ShotParams, arrows: readonly Arrow[]): ShotResu
   let startled: number | null = null;
   let last: ArrowResult | null = null;
   for (const [i, arrow] of arrows.entries()) {
-    last = resolveArrow(p, beats, arrow, startled);
+    last = resolveArrow(p, beats, arrow, startled, arrows[0].callMs);
     if (last.zone !== "miss") {
       const foul: ShotFoul | null = p.young ? "young" : last.zone === "bad" ? "wounded" : null;
       const { zone, part, spot } = last;

@@ -38,6 +38,7 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
 - Styling: `app/globals.css`; numbered imports are cascade order.
 - Ops/docs: `next.config.ts`, `vercel.json`, `docs/`. Sentry runs in the browser only (`instrumentation-client.ts`);
   server errors go to the Vercel logs through `console.error`
+- Password changes: `app/api/auth/password/route.ts` also gives the player a new session token, which signs out other devices
 - Work after a response: `lib/server/after-response.ts`, never an un-awaited promise, which Vercel can freeze
 
 ## Guardrails
@@ -87,6 +88,8 @@ For StackAcres, use focused unit tests for changed rules and `pnpm test:acres` f
 
 ## Things that are not obvious
 
+- A newcomer never folds a live bot while someone else is playing (`openSeat` in `lib/game/engine.ts`): friends used
+  it to win pots for free. They take a folded seat, get a fresh deal if the lone player has not acted, or wait.
 - Bot lifecycle: `setupHand` releases busted seats and refills the table to
   `TABLE_FUNDED_FLOOR` (6). A healthy bot that leaves by choice is replaced
   after a delay, so the table is not always full. Override with
@@ -104,8 +107,8 @@ For StackAcres, use focused unit tests for changed rules and `pnpm test:acres` f
   `--fuse-duration`/`--fuse-delay` once per turn and CSS animates them.
 - Eight-max is not supported: `SEAT_COUNT` is 6 and the database constrains
   `cash_game_sessions.seat_number` to 1–6. The geometry already handles eight.
-- Built on the server with no UI yet: hand history (`/api/history`) and
-  blocking a player (`/api/friends/blocks`).
+- Completed hands are archived (`lib/server/hand-archive-store.ts`) but nothing reads them back. Blocking a player
+  (`/api/friends/blocks`) is built on the server with no UI yet.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

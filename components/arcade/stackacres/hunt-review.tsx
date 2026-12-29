@@ -5,7 +5,7 @@ import { journalSound } from "@/lib/audio/stackacres-sfx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { kindFor } from "@/lib/stackacres/hunt-anatomy";
 import { reviewArrow, type HuntBook, type HuntReview } from "@/lib/stackacres/hunt-review";
-import { rangeFor, type ShotParams, type ShotResult } from "@/lib/stackacres/hunt-shot";
+import { CALL_REACTION_MS, rangeFor, spriteOf, type ShotParams, type ShotResult } from "@/lib/stackacres/hunt-shot";
 import { SPRITES, SPRITE_SHEET, type SpriteKind } from "@/lib/stackacres/hunt-sprites";
 import { huntScore, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
 import { QUARRY_CATALOGUE, QUARRY_SPECIES, WEAPON_LABELS, type HuntingWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
@@ -81,6 +81,36 @@ function ReviewFrame({ review, ms }: { review: ReturnType<typeof reviewArrow>; m
   );
 }
 
+export function EmptyClearing({ params, called, retry, close }: {
+  params: ShotParams; called: boolean; retry: () => void; close: () => void;
+}) {
+  const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(close);
+  const kind = spriteOf(params);
+  const { w, h } = SPRITES[kind];
+  const scale = Math.min(3, 105 / h, 155 / w);
+  return (
+    <div className="sa-hunt-overlay" onMouseDown={onBackdropMouseDown}>
+      <section className="sa-hunt-verdict" role="dialog" aria-modal="true" aria-label="No shot taken">
+        <svg className="sa-hunt-landscape" viewBox="0 0 320 150" aria-hidden="true">
+          <Clearing />
+          <g transform={`translate(202 118) scale(${scale})`}><Animal kind={kind} frame="flee1" /></g>
+        </svg>
+        <div className="sa-hunt-summary">
+          <small>{QUARRY_CATALOGUE[params.species].label} · No shot taken</small>
+          <h2>{params.young ? "Safe passage" : called ? "It bolted" : "It moved on"}</h2>
+          <p>{params.young ? "You let the young one pass. Look for an adult." : called ?
+            "The whistle only buys a moment. Line up first and leave time for the shot to travel." :
+            "Watch for a pause between steps. A whistle can stop a moving animal briefly."}</p>
+          <div className="sa-hunt-keys">
+            <button type="button" className="sa-cta" onClick={retry}>{params.young ? "Practice on adult" : "Retry free"}</button>
+            <button type="button" className="sa-sheet-close" ref={closeButtonRef} onClick={close}>Done</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 export function ShotReview({ verdict, retry, practice, close }: {
   verdict: Verdict;
   retry: (params: ShotParams) => void;
@@ -93,13 +123,14 @@ export function ShotReview({ verdict, retry, practice, close }: {
   const [target, setTarget] = useState(params.species);
   const [offset, setOffset] = useState<number | null>(null);
   const review = useMemo(() => reviewArrow(verdict, index), [verdict, index]);
-  const { impact, flight, start, tip } = review;
+  const { impact, flight, start, tip, whistle } = review;
   const ms = offset ?? flight;
   const score = verdict.practice ? result.score : huntScore(params.stalk, result.score);
   const title = result.foul ? (result.foul === "young" ? "Young animal" : "Wounded") :
     result.miss === "late" ? "Too late" : result.zone === "miss" ? "It got away" :
     result.zone === "prime" ? "Heart shot" : "Clean shot";
-  const time = ms < 0 ? `${-ms} ms before release` : ms === 0 ? "Release" : ms === flight ? `Arrival · ${flight} ms` : `In flight · ${ms} ms`;
+  const cue = whistle !== null && ms >= whistle && ms < 0 ? (ms < whistle + CALL_REACTION_MS ? "Whistle" : "Alert") : null;
+  const time = cue ? `${cue} · ${-ms} ms before release` : ms < 0 ? `${-ms} ms before release` : ms === 0 ? "Release" : ms === flight ? `Arrival · ${flight} ms` : `In flight · ${ms} ms`;
   const outcome = impact.miss ? MISS_WORDS[impact.miss] : impact.part ? PART_WORDS[impact.part] : "";
   const last = index === arrows.length - 1;
   const serverNote = haul?.startsWith(outcome) ? haul.slice(outcome.length).trim() : haul;
@@ -115,7 +146,11 @@ export function ShotReview({ verdict, retry, practice, close }: {
           </div>
           <input aria-label="Review shot" type="range" min={start} max={flight} value={ms} aria-valuetext={time}
             onChange={(e) => setOffset(e.target.valueAsNumber)} />
-          <div className="sa-hunt-legend"><span>＋ Aim at release</span><span>● Arrival</span></div>
+          <div className="sa-hunt-legend">
+            <span>{whistle === null ? "＋ Aim at release" : "＋ Aim"}</span>
+            {whistle !== null && <span>Call {whistle} ms</span>}
+            <span>● Arrival</span>
+          </div>
         </div>
         <div className="sa-hunt-summary">
           <small>{verdict.practice ? "Practice · " : ""}{QUARRY_CATALOGUE[params.species].label} · {WEAPON_LABELS[params.weapon]} · {rangeFor(params)} yd</small>

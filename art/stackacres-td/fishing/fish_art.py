@@ -12,8 +12,7 @@ a pattern, and fins. The same description is drawn:
 Shapes are worked out at 4x and cut to whole pixels, and every colour comes off the fish's own short ramp, so
 nothing is blurred or blended. The outline is the fish's own darkest tone, which is how the characters are drawn.
 
-The order of FISH is the order of FISH_SPECIES in lib/stackacres/fishing.ts (lib/stackacres-td/fish-catch.test.ts
-checks it).
+The order of FISH is the order of FISH_SPECIES in lib/stackacres/fishing.ts.
 
     python3 fish_art.py                  # write every file
     python3 fish_art.py --preview x.png  # and a contact sheet

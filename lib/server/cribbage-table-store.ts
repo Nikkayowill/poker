@@ -109,6 +109,8 @@ export function dealCribbageTable(input: {
     (table, seated) => {
       if (table.status !== "waiting" || seated.length !== input.expectedSeats) return null;
       if (input.requireHost && table.hostId !== input.actorId) return null;
+      // Someone leaving while another player joined can leave a gap, and the hand is dealt for seats 0 upward.
+      seated.forEach((player, index) => { player.seat = index as CribbageSeat; });
       return { status: "active", state: input.state, startedAt: new Date().toISOString() };
     },
   );

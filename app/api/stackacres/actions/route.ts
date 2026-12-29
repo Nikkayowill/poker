@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { DIRECTIONS } from "@/lib/stackacres/hunt-wind";
 import { MAX_ARROWS } from "@/lib/stackacres/hunt-shot";
 import { SETTLE_MAX } from "@/lib/stackacres/herd-settle";
 import { CITY_HOMES } from "@/lib/stackacres/housing";
@@ -16,7 +17,7 @@ import { MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacres/recipes";
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
-import { MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
+import { COOK_STEPS, MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
 import { RESTAURANT_ITEM_KINDS } from "@/lib/stackacres/restaurant-layout";
 import { DISH_IDS, MENU_RULES, SHIFT_IDS } from "@/lib/stackacres/restaurant-menu";
 import { STAFF_ROLES } from "@/lib/stackacres/restaurant-shift";
@@ -181,6 +182,7 @@ const roomTile = { tx: z.number().int().min(0).max(63), ty: z.number().int().min
 const intentKeySchema = z.string().min(8).max(100).optional();
 
 const venue = z.enum(["restaurant", "bakery"]).optional();
+const cookingRound = z.number().int().min(0).max(0xffffffff).optional();
 const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("expand-capacity"), stock: stockSchema }),
   z.object({ action: z.literal("work-land"), obstacleId: z.string().min(3).max(40) }),
@@ -230,8 +232,11 @@ const bodySchema = z.discriminatedUnion("action", [
     // Left out by a page opened before there were two waters.
     depth: z.enum(FISHING_DEPTHS).optional(),
     water: z.enum(FISHING_WATERS).default("lake"),
-    night: z.boolean().default(false),
-    hookedAt: z.number().int().positive().optional(),
+    // Sent by pages opened before the farm's own clock decided these. Read and ignored.
+    night: z.boolean().optional(),
+    hookedAt: z.number().optional(),
+    // The cast the bite was paid for under. Left out by an older page, which pays at the landing.
+    castId: uuid.optional(),
   }),
   z.object({ action: z.literal("buy-hunting-tag") }),
   z.object({ action: z.literal("buy-hunting-weapon"), weapon: weapon }),
@@ -242,9 +247,15 @@ const bodySchema = z.discriminatedUnion("action", [
     stalk: z.number().int().min(0).max(100),
     young: z.boolean().optional(),
     antlers: z.boolean().optional(),
+    approach: z.object({
+      bearing: z.number().int().min(0).lt(DIRECTIONS),
+      facing: z.union([z.literal(-1), z.literal(1)]),
+      opening: z.enum(["walk", "look", "graze"]),
+    }).optional(),
     arrows: z
       .array(
         z.object({
+          callMs: z.number().int().min(0).max(60_000).optional(),
           pressMs: z.number().int().min(0).max(60_000),
           releaseMs: z.number().int().min(0).max(60_000),
           x: z.number().min(-1_000).max(1_000),
@@ -297,16 +308,16 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("restaurant-display"), venue: z.enum(["bakery"]), dish: z.enum(DISH_IDS), mix: z.number().int().min(0).max(2) }),
   z.object({ action: z.literal("restaurant-attend"), venue }),
-  z.object({ action: z.literal("restaurant-cook"), venue, ticket: shortName }),
+  z.object({ action: z.literal("restaurant-cook"), venue, ticket: shortName, step: z.enum(COOK_STEPS).optional() }),
   // What was pressed, never a score: the server works that out.
   z.object({
-    action: z.literal("restaurant-dish-up"), venue,
+    action: z.literal("restaurant-dish-up"), venue, round: cookingRound,
     ticket: shortName,
     presses: z.array(z.number().int().min(0).max(20_000)).max(MAX_PRESSES),
   }),
   z.object({ action: z.literal("restaurant-pick-up"), venue, ticket: shortName }),
   z.object({ action: z.literal("restaurant-serve"), venue, ticket: shortName, seat: z.string().min(1).max(48) }),
-  z.object({ action: z.literal("restaurant-drop"), venue }),
+  z.object({ action: z.literal("restaurant-drop"), venue, ticket: shortName.optional(), round: cookingRound }),
   z.object({ action: z.literal("restaurant-collect"), venue }),
   z.object({ action: z.literal("sleep") }),
   z.object({ action: z.literal("begin-day") }),
@@ -453,7 +464,11 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "pay-upkeep":
       return payStackAcresUpkeep(token, now);
     case "catch-fish":
-      return catchStackAcresFish(token, action, now);
+      return catchStackAcresFish(
+        token,
+        { castId: action.castId, water: action.water, depth: action.depth, bait: action.bait, cast: action.cast },
+        now,
+      );
     case "eat":
       return eatStackAcresFoodAction(token, action.item, now);
     case "buy-lounge-refreshment":
@@ -487,15 +502,15 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "restaurant-attend":
       return attendStackAcresRestaurant(token, now, action.venue);
     case "restaurant-cook":
-      return startStackAcresCooking(token, { ticket: action.ticket }, now, action.venue);
+      return startStackAcresCooking(token, action, now, action.venue);
     case "restaurant-dish-up":
-      return finishStackAcresCooking(token, { ticket: action.ticket, presses: action.presses }, now, action.venue);
+      return finishStackAcresCooking(token, action, now, action.venue);
     case "restaurant-pick-up":
       return pickUpStackAcresRestaurantPlate(token, { ticket: action.ticket }, now, action.venue);
     case "restaurant-serve":
       return serveStackAcresRestaurantPlate(token, { ticket: action.ticket, seat: action.seat }, now, action.venue);
     case "restaurant-drop":
-      return dropStackAcresCooking(token, now, action.venue);
+      return dropStackAcresCooking(token, now, action.venue, action);
     case "restaurant-collect":
       return collectStackAcresRestaurantTill(token, now, action.venue);
     case "sleep":
@@ -511,7 +526,7 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "buy-hunting-weapon":
       return buyStackAcresHuntingWeapon(token, { weapon: action.weapon }, now);
     case "take-shot":
-      return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, young: action.young, antlers: action.antlers, arrows: action.arrows }, now);
+      return takeStackAcresShot(token, { attemptId: action.attemptId, stalk: action.stalk, young: action.young, antlers: action.antlers, approach: action.approach, arrows: action.arrows }, now);
     case "abandon-hunt":
       return abandonStackAcresHunt(token, action.attemptId, now);
     case "chop-tree":

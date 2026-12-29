@@ -1,6 +1,7 @@
 import "server-only";
 import { heldMemory } from "./stackacres-memory";
 import { randomUUID } from "node:crypto";
+import { ArcadeRequestError } from "./arcade-request";
 import { adminClient } from "./supabase-admin";
 import { STACKACRES_SAVE_SLOT_COUNT } from "./stackacres-save-slot-context";
 import { readStackAcresRevision } from "./stackacres-revision-store";
@@ -90,6 +91,9 @@ export async function activateStackAcresSaveSlot(ownerProfileId: string, slot: n
     p_slot_number: slot,
     p_farm_name: name ?? null,
   });
+  if (error?.code === "P0001") {
+    throw new ArcadeRequestError("You have started as many new farms as you can today. Try again tomorrow.", 429);
+  }
   if (error) throw new Error(`Could not open farm save: ${error.message}`);
   if (data === null) return null;
   if (typeof data !== "string") throw new Error("Could not open farm save.");

@@ -136,6 +136,14 @@ Measure before and after; do not guess.
   time is Phaser drawing. Walking re-renders the farm screen about five times a second, once for each new square
   in front of the farmer; that is by design. The one real hotspot was butterflies with no meadow near the view
   rescanning every meadow tile on every frame, now fixed in `ambient-life.ts`.
+- **The city and the Far Field (2026-12-29).** `PERF_AREAS=city,empire` measures them too. Scenery that is off
+  screen is skipped (`cullScenery` in `city-view.ts`), now on the Far Field as well as in the city, where about
+  one prop in seven is near the screen. The check works out an image's size once, not on every frame, and goes
+  by where the image is drawn: tree crowns are anchored at the trunk, and by their anchor alone they were being
+  skipped while still in view. The probe's `wrongly-skipped-*` list should stay empty.
+- **Measured and left.** Rain re-sorts every object each frame, because each splash is drawn in front of or
+  behind things by where it lands. Wildlife on the Far Field does the same while it walks. Rounding its depth
+  was tried and measured: no gain, so it was put back.
 - **The lever left for a busy day.** A farm view is one batch call plus about fifteen separate table reads for
   tables newer than the batch. Folding them into `stackacres_read_batch` would cut requests, not time, so it was
   left until traffic asks for it.
@@ -201,5 +209,5 @@ These were left alone on purpose.
 | How it works now | This page · [direction](stackacres-direction.md) (principles; some examples are old) · [fishing](stackacres-fishing.md) · [kitchens](stackacres-kitchen-expansion.md) · [own site](stackacres-own-site.md) · [launch checklist](launch-checklist.md#stackacres) · [regional agriculture](regional-agriculture.md) |
 | What is being done | [sprints](stackacres-sprints.md) · [depth plan](stackacres-depth.md) · [choice test](stackacres-choice-test.md) · [living world roadmap](stackacres-living-world-roadmap.md) |
 | Why a shipped feature is the way it is | [livestock](stackacres-livestock-design.md) · [bloodlines](stackacres-bloodlines-design.md) · [hunting](stackacres-hunting-design.md) · [fishing design](stackacres-fishing-design.md) · [barn routine](stackacres-barn-routine.md) · [interiors and sleep](stackacres-interiors-and-sleep.md) · [sprinklers](stackacres-sprinklers.md) · [premium life](stackacres-premium-life.md) |
-| Plans that shipped differently; read the note at the top of each | [herd plan](stackacres-herd-plan.md) · [second map](stackacres-second-map-direction.md) · [early crop economy](stackacres-early-crop-economy.md) |
-| Records from one date; not kept up | [balance, 26 Dec](stackacres-balance-2026-12-26.md) · [playtest, 27 Dec](stackacres-playtest-2026-12-27.md) · [sprint review, 26 Dec](stackacres-sprint-review-2026-12-26.md) · [launch audit, 24 Dec](stackacres-launch-audit-2026-12-24.md) · [phase 1 research](stackacres-phase-1-research.md) |
+| Plans that shipped differently; read the note at the top of each | [second map](stackacres-second-map-direction.md) |
+| Records from one date; not kept up | [balance, 26 Dec](stackacres-balance-2026-12-26.md) |

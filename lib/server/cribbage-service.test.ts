@@ -14,7 +14,7 @@ import {
   resignCribbageTable,
   startCribbageTableAsHost,
 } from "./cribbage-service";
-import { __resetCribbageTablesForTest } from "./cribbage-table-store";
+import { __resetCribbageTablesForTest, claimCribbageSeat, leaveCribbageTable as leaveSeat } from "./cribbage-table-store";
 import { __leaderboardStatsForTest, __resetLeaderboardMemory } from "./leaderboard-store";
 import { adjustGold, creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 
@@ -118,6 +118,20 @@ describe("opening and joining", () => {
 });
 
 describe("the host-start-at-3 escape hatch", () => {
+  it("closes the gap when a player left while another was joining, so nobody pays for a seat not in the hand", async () => {
+    const { players } = await group(4);
+    const { table: opened } = await openCribbageTable(players[0].token, STAKE);
+    await joinCribbageTable(players[1].token, opened.id);
+    await joinCribbageTable(players[2].token, opened.id);
+    const [third, fourth] = await Promise.all(players.slice(2).map(({ token }) => ensureProfile(token)));
+    await claimCribbageSeat(opened.id, fourth.id);
+    await leaveSeat(opened.id, third.id);
+
+    const { table } = await startCribbageTableAsHost(players[0].token, opened.id);
+    expect(table.players.map((player) => player.seat)).toEqual([0, 1, 2]);
+    expect(table.players.map((player) => player.profileId)).toContain(fourth.id);
+  });
+
   it("lets the host start early once 3 are seated, and refuses anyone else", async () => {
     const { players } = await group(3);
     const { table: opened } = await openCribbageTable(players[0].token, STAKE);

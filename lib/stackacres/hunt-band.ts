@@ -19,13 +19,19 @@
  * PRESENTATION, NOT RULES. The server chose what the woods hold and when the
  * hunt ends (`startStackAcresHunt`, `finishStackAcresHunt`), and it settles the
  * shot itself (./hunt-shot.ts). This sim only decides how near and how calm the
- * animal is when he draws, and the server clamps that to what a stalk can be.
+ * animal is when he draws. The server takes that score on the browser's word,
+ * within 0 to 100: it cannot replay a stalk, which is every frame of a walk on
+ * the map against dice thrown in the browser. A bound by time was worked out on
+ * 2026-12-29 and buys nothing: a band may stand 62 px from him at the start, so
+ * the best score is honestly reachable in under a second. What limits a
+ * dishonest hunter is what limits an honest one: the energy and the tag.
  *
  * Pure: no Phaser, no clock, the RNG handed in. It mutates the band it is given,
  * because it runs every frame on a phone.
  */
 
 import { clearance, inTheWay, lookToward, stepRound, type Body } from "./body-room";
+import { bearingOf, trailWind } from "./hunt-wind";
 import type { HuntingWeapon, QuarrySpecies } from "./hunting";
 import { clamp } from "./maths";
 
@@ -220,7 +226,19 @@ export function tracksAlong(path: readonly BandPoint[], random: () => number, ra
   return tracks;
 }
 
+export interface HuntApproach {
+  readonly bearing: number;
+  readonly facing: 1 | -1;
+  readonly opening: "graze" | "walk" | "look";
+}
+
+export function approachOf(animal: BandAnimal, farmer: BandPoint): HuntApproach {
+  const { act, facing } = animal;
+  return { bearing: bearingOf(farmer, animal), facing, opening: act === "walk" || act === "look" ? act : "graze" };
+}
+
 interface NewBand {
+  readonly seed?: number;
   readonly species: QuarrySpecies;
   /** One place to feed, and one or none to run to. */
   readonly spots: readonly BandPoint[];
@@ -240,7 +258,7 @@ function scatter(at: BandPoint, i: number, species: QuarrySpecies, open: NewBand
   return { ...at };
 }
 
-export function newBand({ species, spots, tracks, now, open }: NewBand, random: () => number): Band {
+export function newBand({ seed, species, spots, tracks, now, open }: NewBand, random: () => number): Band {
   const angle = random() * Math.PI * 2;
   return {
     species,
@@ -264,7 +282,7 @@ export function newBand({ species, spots, tracks, now, open }: NewBand, random: 
         body: { ...at, facing: { x: facing, y: 0 }, shape: { side: [long * 0.46, long * 0.22], end: [long * 0.27, long * 0.42] } },
       };
     }),
-    wind: { x: Math.cos(angle), y: Math.sin(angle), force: 0.35 + random() * 0.65 },
+    wind: seed !== undefined ? trailWind(seed) : { x: Math.cos(angle), y: Math.sin(angle), force: 0.35 + random() * 0.65 },
     spots,
     moved: 0,
     phase: "feeding",

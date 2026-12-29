@@ -15,6 +15,8 @@ import { EMPLOYEE_PATIENCE, SERVICE, YOU, carriedPlate, cookSeed, plateToPickUp,
 import { RestaurantPicture } from "./grocery-art";
 import { useRestaurantArrange } from "./restaurant-arrange";
 import { BakeryGame, BakeryReceipt } from "./bakery-game";
+import { guestName, guestRequest, platingHints, STATIONS } from "@/lib/stackacres/restaurant-chef";
+import { RestaurantReview } from "./restaurant-review";
 import { RestaurantCookGame } from "./restaurant-cook-game";
 import { RestaurantDesk, type RestaurantDeskProps, type RestaurantTab } from "./restaurant-desk";
 import { RestaurantManagerDialogue } from "./restaurant-manager-dialogue";
@@ -122,6 +124,7 @@ export function useRestaurant({
   const [desk, setDesk] = useState<{ tab: RestaurantTab; focus: string | null } | null>(null);
   const [cooking, setCooking] = useState<Cooking | null>(null);
   const [receipt, setReceipt] = useState<Ticket | null>(null);
+  const [pinned, setPinned] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [managerTalk, setManagerTalk] = useState<keyof typeof MANAGER_LINES | null>(null);
   const [checkedIn, setCheckedIn] = useState(false);
@@ -203,11 +206,18 @@ export function useRestaurant({
   const serving = live !== null && inService(live, now);
   const arrange = useRestaurantArrange({ active: active && !!view?.owned, serving, state, gold, unlimitedGold, act, farmerTile });
 
+  const handingIn = useRef<Promise<unknown>>(Promise.resolve());
   const walkAway = useCallback(
     (from: Cooking) => {
       if (from.over) return;
       from.over = true;
-      void from.taken.then((taken) => (taken.ok ? act({ action: "restaurant-drop" }) : null));
+      const saved = stateRef.current;
+      const mine = saved?.shift.tickets.find(t => t.id === from.ticket && t.step === from.step && t.by === YOU);
+      const round = saved && mine ? cookSeed(saved.seed, mine) : undefined;
+      // A quick return to the station must wait for the earlier claim to clear.
+      handingIn.current = from.taken.then(taken => taken.ok
+        ? act({ action: "restaurant-drop", ticket: from.ticket, round })
+        : null);
     },
     [act],
   );
@@ -224,7 +234,6 @@ export function useRestaurant({
     return () => window.clearTimeout(timer);
   }, [here, walkAway]);
 
-  const handingIn = useRef<Promise<unknown>>(Promise.resolve());
   const startCooking = useCallback(
     (step: CookStep, continuing?: string) => {
       const saved = stateRef.current;
@@ -238,7 +247,7 @@ export function useRestaurant({
       setManagerTalk(null);
       const at = farmNow();
       const { shift } = settleRestaurant(saved, at);
-      const ticket = ticketFor(shift.tickets, step, restaurantPlan(saved.layout, saved.shift.venue));
+      const ticket = ticketFor(shift.tickets, step, restaurantPlan(saved.layout, saved.shift.venue), pinned);
       if (!ticket || (continuing && continuing !== ticket.id)) {
         if (continuing) setCooking(null);
         setNotice(saved.shift.venue === "bakery" ? BAKERY_EMPTY[step] : NOTHING_TO[step]);
@@ -246,7 +255,7 @@ export function useRestaurant({
       }
       const round: Cooking = {
         ticket: ticket.id, step, order: ticket, recipes: shift.recipes ?? [], over: false, takenAt: 0,
-        taken: handingIn.current.then(() => act({ action: "restaurant-cook", ticket: ticket.id })),
+        taken: handingIn.current.then(() => act({ action: "restaurant-cook", ticket: ticket.id, step })),
       };
       setCooking(round);
       void round.taken.then((taken) => {
@@ -257,13 +266,13 @@ export function useRestaurant({
         setNotice(taken.message);
       });
     },
-    [act, farmNow, managerApproved],
+    [act, farmNow, managerApproved, pinned],
   );
-  const handIn = (round: Cooking, presses: number[]) => {
+  const handIn = (round: Cooking, presses: number[], seed?: number) => {
     round.over = true;
     const wait = Math.max(0, COOK_MIN_MS[round.step] + HAND_IN_MARGIN_MS - (performance.now() - round.takenAt));
     const saving = new Promise((resolve) => window.setTimeout(resolve, wait))
-      .then(() => act({ action: "restaurant-dish-up", ticket: round.ticket, presses }))
+      .then(() => act({ action: "restaurant-dish-up", ticket: round.ticket, presses, round: seed }))
       .then((result) => {
         if (!result.ok) {
           setNotice(result.message);
@@ -295,7 +304,7 @@ export function useRestaurant({
           if (typeof what === "object") {
             if (!carried) return;
             const result = await act({ action: "restaurant-serve", ticket: carried.id, seat: what.seat });
-            if (result.ok && current.shift.venue === "bakery") {
+            if (result.ok && (current.shift.venue === "bakery" || current.shift.employee)) {
               setReceipt(carried);
               setNotice(null);
             } else setNotice(result.ok ? "Order served." : result.message);
@@ -342,6 +351,15 @@ export function useRestaurant({
     if (!here) onDismissSale();
   }, [here, onDismissSale]);
 
+  const nextStation = cooking && state?.shift.employee ? () => {
+    if (cooking.step !== "plate") {
+      startCooking(cooking.step === "prep" ? "cook" : "plate", cooking.ticket);
+      return;
+    }
+    closeCooking();
+    void act({ action: "restaurant-pick-up", ticket: cooking.ticket }).then((result) => setNotice(result.ok ? null : result.message));
+  } : undefined;
+
   const ui = (
     <>
       {!managerLine && controls}
@@ -350,7 +368,8 @@ export function useRestaurant({
           {state.till.takings ? `Collect ${state.till.takings} Gold` : "Shift board"}
         </button>
       )}
-      {active && live && !arrange.buildMode && <RoomStrip state={live} now={now} notice={notice} working={managerApproved} />}
+      {active && live && !arrange.buildMode && <RoomStrip state={live} now={now} notice={notice} working={managerApproved}
+        pinned={pinned} onPin={id => setPinned(id === pinned ? null : id)} />}
       {managerLine && active && (
         <div className="sa-dock">
           <RestaurantManagerDialogue
@@ -397,7 +416,21 @@ export function useRestaurant({
           onClose={closeDesk}
         />
       )}
-      {receipt && active && live && (
+      {receipt && active && live && venue === "restaurant" && state.shift.chef?.last.id === receipt.id && (
+        <RestaurantReview
+          state={live}
+          ticket={receipt}
+          servedAt={state.shift.chef.last.servedAt}
+          now={now}
+          onClose={() => setReceipt(null)}
+          onNext={async () => {
+            const result = await act({ action: "restaurant-work" });
+            setReceipt(null);
+            if (!result.ok) setNotice(result.message);
+          }}
+        />
+      )}
+      {receipt && active && live && venue === "bakery" && (
         <BakeryReceipt
           state={live}
           now={now}
@@ -422,14 +455,7 @@ export function useRestaurant({
           seconds={mine?.until ? Math.max(0, Math.ceil((mine.until - now) / 1000)) : null}
           onDone={(inputs) => handIn(cooking, inputs)}
           onClose={closeCooking}
-          onNext={state.shift.employee ? () => {
-            if (cooking.step !== "plate") {
-              startCooking(cooking.step === "prep" ? "cook" : "plate", cooking.ticket);
-              return;
-            }
-            closeCooking();
-            void act({ action: "restaurant-pick-up", ticket: cooking.ticket }).then((result) => setNotice(result.ok ? null : result.message));
-          } : undefined}
+          onNext={nextStation}
         />
       )}
       {cooking && state && venue !== "bakery" && (
@@ -437,8 +463,10 @@ export function useRestaurant({
           key={`${cooking.ticket}:${cooking.step}`}
           step={cooking.step}
           dish={cooking.order.dish}
+          service={{ ticket: cooking.order, hints: platingHints(state.shift.chef, cooking.order.dish), now }}
+          onNext={nextStation}
           seed={mine ? cookSeed(state.seed, mine) : null}
-          onDone={(presses) => handIn(cooking, presses)}
+          onDone={(presses, seed) => handIn(cooking, presses, seed)}
           onClose={closeCooking}
         />
       )}
@@ -448,7 +476,10 @@ export function useRestaurant({
   return { scene, ghost: arrange.ghost, buildMode: arrange.buildMode, onBuildTap: arrange.onBuildTap, cancel: arrange.cancel, onTap, onStaffTap, ui };
 }
 
-function RoomStrip({ state, now, notice, working }: { state: RestaurantState; now: number; notice: string | null; working: boolean }) {
+function RoomStrip({ state, now, notice, working, pinned, onPin }: {
+  state: RestaurantState; now: number; notice: string | null; working: boolean;
+  pinned: string | null; onPin: (id: string) => void;
+}) {
   const { employee, venue } = state.shift;
   const bakery = venue === "bakery";
   const { title, fix, where }: RestaurantStatus = employee
@@ -458,11 +489,14 @@ function RoomStrip({ state, now, notice, working }: { state: RestaurantState; no
   const open = tickets.filter((ticket) => ticket.step !== "eat" && ticket.step !== "clear");
   const carried = carriedPlate(tickets);
   const ready = plateToPickUp(tickets);
+  const selected = open.find(t => t.id === pinned && t.step !== "serve");
+  const featured = carried ?? ready ?? selected ?? open[0];
   let hint = open.length > 0 ? null : working && where === "hiring" ? "You have the kitchen. Orders show up here." : fix;
   if (employee && open[0]) {
     const station = open[0].step === "prep" ? "prep board" : open[0].step === "cook" ? (bakery ? "oven" : "stove") : (bakery ? "bakery counter" : "pass-through counter");
     hint = `${dishLabel(open[0].dish)} · Use the ${station}.`;
   }
+  if (selected) hint = `${dishLabel(selected.dish)} first at the ${selected.step === "prep" ? "prep board" : selected.step === "cook" ? "stove" : "counter"}.`;
   if (ready) hint = bakery ? "Pick up the box at the counter." : "Pick up the order at the pass-through counter.";
   if (carried) {
     const pickup = restaurantPlan(state.layout, state.shift.venue).seats.find((seat) => seat.id === carried.seat)?.pickup;
@@ -473,13 +507,21 @@ function RoomStrip({ state, now, notice, working }: { state: RestaurantState; no
     <section className="sa-restaurant-strip" aria-label={state.shift.venue === "bakery" ? "The bakery" : "The restaurant"}>
       <div className="sa-restaurant-strip-head">
         <strong>{title}</strong>
+        {!bakery && featured && <span>{guestName(featured.guest)} · ★ {STATIONS[guestRequest(featured.guest)]} 85%</span>}
+        {!bakery && !employee && state.shift.chef && <span>Last ★ {state.shift.chef.last.stars}/3 · {state.shift.chef.streak} in a row</span>}
         {waiting.length > 0 && <span>{waiting.length} at the door</span>}
       </div>
       {open.length > 0 && (
         <ul className="sa-restaurant-tickets" aria-label="Orders">
           {open.slice(0, SHOWN_TICKETS).map((ticket) => (
             <li key={ticket.id} className={clsx(ticket.by === null && "is-waiting")} title={dishLabel(ticket.dish)}>
-              <RestaurantPicture name={platePicture(ticket.dish)} width={32} height={28} />
+              {!employee && !bakery && working && ticket.step !== "serve" ? (
+                <button type="button" aria-pressed={ticket === selected}
+                  aria-label={`Prioritize ${guestName(ticket.guest)}’s ${dishLabel(ticket.dish)}`}
+                  onClick={() => onPin(ticket.id)}>
+                  <RestaurantPicture name={platePicture(ticket.dish)} width={32} height={28} />
+                </button>
+              ) : <RestaurantPicture name={platePicture(ticket.dish)} width={32} height={28} />}
               <span>{ticket === carried ? "Carrying" : ticketLabel(ticket, bakery)}</span>
               <span>{Math.max(0, Math.ceil(((ticket === carried && ticket.until !== null ? ticket.until : ticket.orderedAt + (employee ? EMPLOYEE_PATIENCE : SERVICE.foodPatience)) - now) / 1000))}s</span>
             </li>

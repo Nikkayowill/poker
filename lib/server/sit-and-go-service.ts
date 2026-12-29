@@ -12,6 +12,7 @@ import { recordMultiWayResult } from "./leaderboard-store";
 import { applyMissionEvent } from "./mission-store";
 import {
   creditGoldByProfileLedgered,
+  currentSessionToken,
   ensureProfile,
   getProfileById,
   getPublicProfilesByIds,
@@ -208,11 +209,12 @@ async function startSitAndGoGame(
   dealt: StoredSitAndGoTable,
   seats: SitAndGoSeatRow[],
 ): Promise<StoredSitAndGoTable> {
-  const profiles = await Promise.all(seats.map((seat) => ensureProfile(seat.token)));
-  const game = createTournamentGame(
-    seats.map((seat, index) => ({ token: seat.token, profile: profiles[index] })),
-    dealt.tier,
-  );
+  const entrants = await Promise.all(seats.map(async (seat) => {
+    const [token, profile] = await Promise.all([currentSessionToken(seat.playerId), getProfileById(seat.playerId)]);
+    if (!token || !profile) throw new Error("A player's profile is gone.");
+    return { token, profile };
+  }));
+  const game = createTournamentGame(entrants, dealt.tier);
   await createStoredGame(game);
 
   let linked: StoredSitAndGoTable | null;

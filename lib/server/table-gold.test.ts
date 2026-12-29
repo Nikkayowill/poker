@@ -15,6 +15,12 @@ async function player() {
 }
 
 describe("table Gold", () => {
+  it("pays an account whose session changed after it left the seat", async () => {
+    const { profile, balance } = await player();
+    await creditCashOut({ ownerToken: randomUUID(), profileId: profile.id }, 300, { id: randomUUID(), version: 2 });
+    expect(await balance()).toBe(2_300);
+  });
+
   afterEach(() => vi.restoreAllMocks());
 
   it("charges a buy-in once and gives it back once", async () => {
@@ -41,17 +47,17 @@ describe("table Gold", () => {
     await setUnlimitedGold(profile.id, true);
     const unlimited = await ensureProfile(token);
     expect((await chargeBuyIn(unlimited, 40_000)).profile.goldBalance).toBe(2_000);
-    await creditCashOut(token, 40_000, { id: randomUUID(), version: 2 });
+    await creditCashOut({ ownerToken: token, profileId: null }, 40_000, { id: randomUUID(), version: 2 });
     expect(await balance()).toBe(2_000);
   });
 
   it("pays a cash-out once per release, and again for a later one at the same table", async () => {
     const { token, balance } = await player();
     const id = randomUUID();
-    await creditCashOut(token, 300, { id, version: 4 });
-    await creditCashOut(token, 300, { id, version: 4 });
+    await creditCashOut({ ownerToken: token, profileId: null }, 300, { id, version: 4 });
+    await creditCashOut({ ownerToken: token, profileId: null }, 300, { id, version: 4 });
     expect(await balance()).toBe(2_300);
-    await creditCashOut(token, 300, { id, version: 9 });
+    await creditCashOut({ ownerToken: token, profileId: null }, 300, { id, version: 9 });
     expect(await balance()).toBe(2_600);
   });
 
@@ -59,8 +65,8 @@ describe("table Gold", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { token, balance } = await player();
     vi.mocked(creditGoldByProfileLedgered).mockRejectedValueOnce(new Error("wallet down"));
-    expect(await creditCashOut(token, 300, { id: randomUUID(), version: 2 })).toBeNull();
+    expect(await creditCashOut({ ownerToken: token, profileId: null }, 300, { id: randomUUID(), version: 2 })).toBeNull();
     expect(await balance()).toBe(2_000);
-    expect(await creditCashOut(randomUUID(), 300, { id: randomUUID(), version: 2 })).toBeNull();
+    expect(await creditCashOut({ ownerToken: randomUUID(), profileId: null }, 300, { id: randomUUID(), version: 2 })).toBeNull();
   });
 });

@@ -3,7 +3,7 @@
 import { isHerdStock } from "./herd";
 import type { HerdMove } from "./herd-settle";
 import type { GymStationId } from "./fitness";
-import type { Arrow } from "./hunt-shot";
+import type { Arrow, HuntPick } from "./hunt-shot";
 import type { HuntingWeapon } from "./hunting";
 import type { InstitutionId } from "./institutions";
 import type { AxePayment } from "./axe";
@@ -33,6 +33,7 @@ import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./
 import type { GroceryItemKind } from "./grocery-layout";
 import type { RestaurantItemKind } from "./restaurant-layout";
 import type { DishId, ShiftId, Venue } from "./restaurant-menu";
+import type { CookStep } from "./restaurant-cooking";
 import type { StaffRole } from "./restaurant-shift";
 
 export type Action =
@@ -66,7 +67,7 @@ export type Action =
   // A landed fish: how it was cast and when it bit. Which fish that was is the
   // server's to work out, same posture as `collect`'s Gold.
   // `bait` spends one Radish on the hook for better odds.
-  | { action: "catch-fish"; bait: boolean; cast: number; water: FishingWater; depth?: FishingDepth; night: boolean; hookedAt?: number }
+  | { action: "catch-fish"; bait: boolean; cast: number; water: FishingWater; depth?: FishingDepth; castId?: string }
   | { action: "eat"; item: FoodItem }
   | { action: "buy-lounge-refreshment"; item: LoungeSnack }
   | { action: "lounge-buy" }
@@ -83,17 +84,17 @@ export type Action =
     | { action: "restaurant-furnish"; kind: RestaurantItemKind; tx: number; ty: number }
     | { action: "restaurant-place"; id: string; to: { tx: number; ty: number } | null }
     | { action: "restaurant-attend" }
-    | { action: "restaurant-cook"; ticket: string }
-    | { action: "restaurant-dish-up"; ticket: string; presses: number[] }
+    | { action: "restaurant-cook"; ticket: string; step?: CookStep }
+    | { action: "restaurant-dish-up"; ticket: string; presses: number[]; round?: number }
     | { action: "restaurant-pick-up"; ticket: string }
     | { action: "restaurant-serve"; ticket: string; seat: string }
-    | { action: "restaurant-drop" }
+    | { action: "restaurant-drop"; ticket?: string; round?: number }
     | { action: "restaurant-collect" }
   ))
   | { action: "buy-hunting-tag" }
   | { action: "buy-hunting-weapon"; weapon: HuntingWeapon }
   | { action: "start-hunt"; assist: boolean; weapon: HuntingWeapon }
-  | { action: "take-shot"; attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: Arrow[] }
+  | { action: "take-shot"; attemptId: string; stalk: number; young?: boolean; antlers?: boolean; approach?: HuntPick["approach"]; arrows: Arrow[] }
   | { action: "abandon-hunt"; attemptId: string }
   | { action: "bag-quarry" }
   | { action: "chop-tree"; nodeId: string }

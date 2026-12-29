@@ -140,6 +140,12 @@ export async function startStackAcresHunt(
   if (hunt.quietUntilMs > now.getTime()) {
     throw await refusal(profile.id, now, WOODS_ARE_STILL);
   }
+  // A trail still open was walked away from without a word: the same as leaving it, below. Without this a browser
+  // could drop a bad shot unreported and start again at once.
+  if (hunt.attempt && now.getTime() - hunt.attempt.startedAtMs <= HUNT_ATTEMPT_LIFETIME_MS) {
+    await writeStackAcresHunt(profile.id, hunt.version, walkedAwayFrom(hunt, now), now).catch(() => false);
+    throw await refusal(profile.id, now, WOODS_ARE_STILL);
+  }
 
   const [skills, inventory, clockOffset] = await Promise.all([
     readStackAcresSkillXp(profile.id),
@@ -178,12 +184,15 @@ export async function startStackAcresHunt(
 }
 
 /**
- * The browser reports only its timings; the shot is replayed from the attempt's own seed, so a client cannot claim
- * a clean shot it did not make.
+ * The browser reports its timings and the shot is replayed from the attempt's own seed, so a client cannot claim a
+ * clean shot it did not make. Two things are still its word: `stalk`, which sets how near and calm the animal is
+ * (see lib/stackacres/hunt-band.ts for why it cannot be checked), and which of the band he raised on. And because
+ * the browser must hold the seed to draw the animal, a program can work out a perfect shot. None of that pays more
+ * than a perfect hunter earns: each hunt costs its energy and big game its tag.
  */
 export async function takeStackAcresShot(
   token: string,
-  input: { attemptId: string; stalk: number; young?: boolean; antlers?: boolean; arrows: readonly Arrow[] },
+  input: { attemptId: string; stalk: number; young?: boolean; antlers?: boolean; approach?: ShotParams["approach"]; arrows: readonly Arrow[] },
   now = new Date(),
 ): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
@@ -206,6 +215,7 @@ export async function takeStackAcresShot(
     assist: attempt.assist,
     seed: attempt.seed,
     stalk: input.stalk,
+    approach: input.approach,
     // Only the browser knows which of the band he raised on. Claiming a grown one gains nothing a grown one would not.
     young: input.young ?? false,
     antlers: input.antlers ?? false,
@@ -284,11 +294,20 @@ export async function takeStackAcresShot(
   return { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
 }
 
+/** The hunt with its open trail closed and the woods quiet for as long as a miss leaves them. */
+function walkedAwayFrom<T extends { attempt: unknown; quietUntilMs: number }>(hunt: T, now: Date): T {
+  return { ...hunt, attempt: null, quietUntilMs: Math.max(hunt.quietUntilMs, now.getTime() + HUNT_SPOOKED_QUIET_MS) };
+}
+
+/**
+ * Leaving a trail, or losing the animals. It costs the stalk's energy, already spent, and the wait a miss costs:
+ * the server cannot tell a hunter who let them be from a browser that saw its shot go wrong and did not say so.
+ */
 export async function abandonStackAcresHunt(token: string, attemptId: string | undefined, now = new Date()): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
   const hunt = await readStackAcresHunt(profile.id);
   if (hunt.attempt && hunt.attempt.id === attemptId) {
-    await writeStackAcresHunt(profile.id, hunt.version, { ...hunt, attempt: null }, now).catch(() => false);
+    await writeStackAcresHunt(profile.id, hunt.version, walkedAwayFrom(hunt, now), now).catch(() => false);
   }
   return view(profile, now);
 }

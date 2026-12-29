@@ -1,4 +1,4 @@
-import { ENEMIES } from "../content";
+import { ENEMIES, WEAPONS } from "../content";
 import { wallsWithDoors } from "../sim";
 import { TOWN_ARENA } from "../town";
 import type { Arena, EnemyState, GrenadeState, ProjectileState, SimEvent, SimState, SpitState, Vec, Wall } from "../types";
@@ -94,14 +94,34 @@ function isVec(value: unknown): value is Vec {
   return typeof value === "object" && value !== null && Number.isFinite((value as Vec).x) && Number.isFinite((value as Vec).y);
 }
 
+const EXTRA_KINDS: Record<keyof ExtraEnemy, "number" | "string" | "object"> = {
+  frozen: "number", burning: "number", pace: "number", spitWind: "number", haste: "number",
+  guard: "string", breaching: "string", act: "object", move: "object",
+};
+
+/** Only the fields a host may add, so none can replace the kind or place already checked. */
+function knownExtras(extra: ExtraEnemy): ExtraEnemy {
+  return Object.fromEntries(Object.entries(EXTRA_KINDS).flatMap(([key, kind]) => {
+    const value = Object.hasOwn(extra, key) ? extra[key as keyof ExtraEnemy] : null;
+    return value !== null && typeof value === kind ? [[key, value]] : [];
+  }));
+}
+
+/** The scene looks up a zombie's kind and draws at its place, and throws on one it does not know. */
+function isDrawable(event: unknown): event is SimEvent {
+  const { type, defId, pos } = (event ?? {}) as { type?: unknown; defId?: unknown; pos?: unknown };
+  return typeof type === "string"
+    && (defId === undefined || (typeof defId === "string" && Object.hasOwn(ENEMIES, defId)))
+    && (pos === undefined || isVec(pos));
+}
+
 function enemyFromRow(row: EnemyRow): EnemyState {
   if (!Array.isArray(row) || row.length < 11) fail("enemy row");
   const [id, defId, x, y, facing, health, maxHealth, hurt, stagger, strike, extra] = row;
   // Drawing looks the kind up and throws on one it does not know.
   if (typeof id !== "number" || !Object.hasOwn(ENEMIES, defId) || !Number.isFinite(x) || !Number.isFinite(y)) fail("enemy");
   const enemy: EnemyState = { id, defId, pos: { x, y }, facing, health, maxHealth, cooldown: 0, hurt, stagger, strike };
-  if (extra) Object.assign(enemy, extra);
-  return enemy;
+  return extra ? { ...enemy, ...knownExtras(extra) } : enemy;
 }
 
 function bulletFromRow(row: BulletRow): ProjectileState {
@@ -119,7 +139,7 @@ export function snapshotDecoder(farm: Arena): (body: unknown, events: readonly u
     if (!body || !body.rest || !body.wave || !Array.isArray(body.enemies) || !Array.isArray(body.projectiles) || !Array.isArray(body.grenades) || !Array.isArray(body.spits)) fail("shape");
     if (!Array.isArray(body.rest.players) || body.rest.players.length === 0 || !body.rest.players.every((p) => isVec(p.pos))) fail("players");
     // The frame loop reads these every frame, so a hole in one would stop the guest's game.
-    if (!body.rest.players.every((p) => Array.isArray(p.weaponIds) && Array.isArray(p.ammo))) fail("player guns");
+    if (!body.rest.players.every((p) => Array.isArray(p.weaponIds) && p.weaponIds.every((id) => Object.hasOwn(WEAPONS, id)) && Array.isArray(p.ammo))) fail("player guns");
     if (![...body.grenades, ...body.spits].every((thrown) => isVec(thrown?.pos))) fail("thrown");
     const wanted = body.chapter === 2 ? TOWN_ARENA : farm;
     const key = (body.rest.doorsOpen ?? []).join("|");
@@ -137,7 +157,7 @@ export function snapshotDecoder(farm: Arena): (body: unknown, events: readonly u
       projectiles: body.projectiles.map(bulletFromRow),
       grenades: body.grenades,
       spits: body.spits,
-      events: events.filter((event): event is SimEvent => typeof (event as SimEvent | null)?.type === "string"),
+      events: events.filter(isDrawable),
       rng: 0,
       nextId: 0,
     };

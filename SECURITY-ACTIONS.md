@@ -104,8 +104,7 @@ has already been billed. Only these dashboard settings put a ceiling on spend.
 
 ## 2026-12-11 audit follow-ups
 
-Code-side fixes from this audit are on `fix/security-audit-hardening`. These
-need the owner:
+The code-side fixes from this audit are done. These need the owner:
 
 - [ ] **Rotate `ADMIN_SECRET`.** The copy in a local `.env.local` was 12
   characters. Use `openssl rand -hex 32` in Vercel, redeploy, sign in again.
@@ -122,3 +121,34 @@ need the owner:
   purchases are now taken back on a refund or lost dispute, not just StackAcres.
 - [ ] **Read `admin_audit_log` now and then.** Every admin action and sign-in
   attempt lands there. The app can add rows but not change or delete them.
+
+## 2026-12-29 OWASP audit follow-ups
+
+Two-step sign-in and leaked-password checks in Supabase are left out: they are not available on the free plan in use.
+
+- [ ] **Set up custom SMTP in Supabase, then turn on "Confirm email".** The project uses Supabase's built-in mailer,
+  limited to 2 emails an hour. Until "Confirm email" is on, anyone can register someone else's address with a
+  password they choose. If the real owner later signs in with Google, Supabase can join both to one account, and the
+  stranger's password still opens it. Set up SMTP first, or new players will wait for an email that never comes.
+- [ ] **Take `http://localhost:3000/auth/callback` out of the production redirect list** (Authentication, URL
+  Configuration), unless local sign-in against production is needed.
+- [ ] **Realtime channels accept messages from anyone who knows a table's id.** The channels carry no cards or
+  Gold, but a player could fake emoji reactions or make an opponent's screen refetch until it is rate limited. The
+  fix is private channels with a receive-only policy, tried on a separate project first.
+- [ ] **Turn on "Secure password change" in Supabase** (Authentication, Email). It is free. Without it, someone with a
+  stolen sign-in can change the password directly through Supabase, which skips our own route.
+
+### Decisions for the owner
+
+- [ ] **Cribbage: two friends can deny a third player a win.** When any player quits, the table ends and stakes go back,
+  so one of them can quit just before the third wins. The game could instead play on with the quitter's seat automated.
+- [ ] **Liar's Dice: free re-rolls.** The challenger sees their dice, and never moving refunds both stakes. Making them
+  forfeit instead would also punish someone who missed that their challenge was accepted.
+- [ ] **Trivia and Word Race: an absent challenger can lose** when a challenge is accepted minutes later. A ready check
+  would fix this and the dice.
+
+### Known and accepted for now
+
+- A banned player can still collect a timed solo run that was already open.
+- Solo wagers have no ceiling, and a script can win them: 10,000 Gold became 70,858,800 in 8 runs of Sequence Recall.
+  Kayo chose on 2026-12-29 to leave it. Gold can't be cashed out, and nobody else loses any.

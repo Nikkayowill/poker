@@ -8,7 +8,7 @@
 
 A player grows wheat. They can use their flour for their first loaf, save it for the bakery they own, or fill a posted flour order for the community. On the next visit the player can see what the decision changed. **The bet is that the same harvest having several meaningful uses is worth coming back for.** Ray's reason for restoring the farm gives those decisions a human consequence.
 
-This is a hypothesis. The earlier 7/10 was a design opinion. We have no independent preference result. The [December farm check](stackacres-playtest-2026-12-27.md) exercised the API. The new bakery checks exercise a browser. Neither tells us what a stranger would pick with ten free minutes.
+This is a hypothesis. The earlier 7/10 was a design opinion. We have no independent preference result. The December farm check exercised the API. The new bakery checks exercise a browser. Neither tells us what a stranger would pick with ten free minutes.
 
 Test three things separately.
 

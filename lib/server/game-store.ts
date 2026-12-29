@@ -1,10 +1,12 @@
 import "server-only";
 import {
+  SEATS_IN_PLAY,
   SEAT_COUNT,
   advanceTimedTurn,
   archiveTable,
   dealNextHandIfDue,
   normalizeGameState,
+  seatingRefusal,
   type ReleasedSeat,
 } from "@/lib/game/engine";
 import type { GameState, PlayerAction } from "@/lib/game/types";
@@ -52,64 +54,9 @@ export async function createStoredGame(state: GameState): Promise<void> {
     return;
   }
 
-  const host = state.seats.find((seat) => seat.ownerToken === state.hostToken)!;
-  const { error: sessionError } = await supabase.from("player_sessions").upsert({
-    token: state.hostToken,
-    display_name: host.name,
-    last_seen_at: new Date().toISOString(),
-  });
-  if (sessionError) throw new Error(`Could not create player session: ${sessionError.message}`);
-
-  const { error: gameError } = await supabase.from("games").insert({
-    id: state.id,
-    owner_token: state.hostToken,
-    status: state.status,
-    is_private: state.isPrivate,
-    room_code: state.roomCode,
-    small_blind: state.smallBlind,
-    big_blind: state.bigBlind,
-    current_hand_number: state.handNumber,
-  });
-  if (gameError) throw new Error(`Could not create table: ${gameError.message}`);
-
-  const { error: stateError } = await supabase.from("game_state_private").insert({
-    game_id: state.id,
-    version: state.version,
-    state,
-  });
-  if (stateError) throw new Error(`Could not save game state: ${stateError.message}`);
-
-  const { data: profileRecord, error: profileError } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("session_token", state.hostToken)
-    .maybeSingle();
-  if (profileError) throw new Error(`Could not link player profile: ${profileError.message}`);
-
-  const { error: seatsError } = await supabase.from("game_seats").insert(
-    state.seats.map((seat) => ({
-      id: seat.id,
-      game_id: state.id,
-      profile_id: seat.isHuman ? profileRecord?.id ?? null : null,
-      owner_token: seat.ownerToken,
-      personality: seat.personality,
-      seat_number: seat.position,
-      display_name: seat.name,
-      initials: seat.initials,
-      avatar_preset: seat.avatarPreset,
-      avatar_url: seat.avatarUrl,
-      accent: seat.accent,
-      is_bot: !seat.isHuman,
-      stack: seat.stack,
-      status: seat.status,
-    })),
-  );
-  if (seatsError) throw new Error(`Could not seat players: ${seatsError.message}`);
-
-  await supabase.from("game_signals").insert({
-    game_id: state.id,
-    version: state.version,
-  });
+  // One transaction: a table saved halfway could pay out chips whose buy-in was refunded.
+  const { error } = await supabase.rpc("create_stored_game", { p_state: state });
+  if (error) throw new Error(`Could not create table: ${error.message}`);
 }
 
 const MATCHMAKING_CANDIDATES = 20;
@@ -215,7 +162,7 @@ async function archiveStoredGame(state: GameState): Promise<ReleasedSeat[] | nul
 
 /** Credits each archived cash seat, only after the archive write landed. */
 async function creditArchivedSeats(game: GameState, cashOuts: ReleasedSeat[]): Promise<void> {
-  for (const seat of cashOuts) await creditCashOut(seat.ownerToken, seat.cashedOut, game);
+  for (const seat of cashOuts) await creditCashOut(seat, seat.cashedOut, game);
 }
 
 type TournamentVerdict =
@@ -542,6 +489,14 @@ export async function advanceStoredGameWithTimeouts(state: GameState): Promise<G
   }
 }
 
+/**
+ * The table as a newcomer should see it. Only a seated player's browser moves the clock, so a host who switched apps
+ * would leave the hand, and anyone waiting for a seat in it, stuck.
+ */
+export async function catchUpForNewcomer(state: GameState, token: string, isRegistered: boolean): Promise<GameState> {
+  return seatingRefusal(state, token, isRegistered) === SEATS_IN_PLAY ? advanceStoredGameWithTimeouts(state) : state;
+}
+
 /** A bound, not a target. */
 const MAX_ADVANCE_STEPS = 12;
 
@@ -561,7 +516,7 @@ async function resolveTimedAdvance(state: GameState): Promise<GameState> {
     // Credit only after the release is stored, or a lost race pays a player who still has the seat. Awaited
     // because it is somebody's balance.
     for (const seat of opening.released) {
-      if (await creditCashOut(seat.ownerToken, seat.cashedOut, current)) {
+      if (await creditCashOut(seat, seat.cashedOut, current)) {
         logAdvance(current, 0, `released ${seat.name} and returned ${seat.cashedOut}`);
       }
     }

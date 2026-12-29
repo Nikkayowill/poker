@@ -30,9 +30,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | # | Work | Branch | State |
 |---|---|---|---|
 | 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Restart, Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie, even if the pouch is unclaimed. Then carry on into the farm | | Full run into gameplay and real phones not tested |
-| 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. See the [playtest](stackacres-playtest-2026-12-27.md). By hand, the Feed Grinder is the first machine on the Workshop bench and was built for 200 Gold and 15 Wood. Still to do: a full run to the first loaf by hand |
+| 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. By hand, the Feed Grinder is the first machine on the Workshop bench and was built for 200 Gold and 15 Wood. Still to do: a full run to the first loaf by hand |
 | 3 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests, all merged |
-| 4 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | #979 | Done 27 December in a browser at phone size. Bushes let the farmer through. A paid order was cooked, served and paid 59 Gold; what got in the way is fixed in row 24 |
+| 4 | Check bush movement and restaurant service by hand. Their browser checks timed out on 26 December | #979 | Done 27 December in a browser at phone size. Bushes let the farmer through. A paid order was cooked, served and paid 59 Gold; what got in the way is fixed in row 24 |
 | 5 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include item 1 |
 | 6 | Check that the live rate limit actually stops repeated requests | | Done 27 December. 45 requests on one connection to `/api/stackacres/save-slots` on the live site gave 30 answers, then 429s |
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server. The entries on hungry animals and storage limits now match the game. Not done on the live site |
@@ -104,6 +104,7 @@ Kayo asked for big upgrades to both, so they are an exception to the no new game
 | [Depth sprint 5](stackacres-depth.md#5-animals-and-hunting--test-whether-the-world-is-readable) · A named stray and a hunt | `codex/acres-field-signs` | Pip’s return and care streak survived reopening. The shot result explains late arrivals. Checked locally. Independent play and a real phone still needed. |
 | [Sprint 5 follow-up](stackacres-depth.md#leaving-a-hunt-after-firing) · Keep fired shots and limit Leave to the right hunt | `codex/acres-hunt-exit` | Leave and Escape now settle released shots. Verified retries, delayed exits and practice on the local server. |
 | [Hunting](stackacres-hunting-design.md#after-the-shot) · Read the animal and wind, rewind each shot, retry for free and keep a field journal | #1034 · `codex/hunt-depth` | Stalk, shot, journal and server tests pass. Checked isolated Chromium at 667 × 375, 360 × 680 and 1280 × 720, including touch, both shots, retry and reopening. Journal also checked at 320 × 568. Unaided play on a real phone still to check. |
+| [Hunting follow-up](stackacres-hunting-design.md#from-the-trail-to-the-shot) · Carry the animal’s movement and wind through the stalk, whistle once, review the timing or retry a missed opportunity | `codex/hunt-whistle` | Tested all 11 species, server replay and tag handling. Checked the isolated scene in Chromium at 568 × 320, 667 × 375, 360 × 680 and 1280 × 720. Physical phone and full farm playthrough still open. |
 
 ## Homecoming · art/acres-homecoming-sound
 
@@ -133,9 +134,13 @@ Types, lint, 5,000 unit tests, a build and `pnpm test:acres:integrity` pass. Not
 
 Measured first, with the opt-in probe `tests/e2e/stackacres-perf-probe.spec.ts` and the live database's own statistics; `docs/stackacres-architecture.md` ("Making it faster") says how to repeat it. One real hotspot was found and fixed: butterflies with no meadow near the view rescanned every meadow tile on every frame. The database had nothing slow, so the server is unchanged.
 
+The city and the Far Field were measured the same way. Off-screen scenery is now skipped on the Far Field too, the check is cheaper, and it no longer skips tree crowns that are still in view (a bug on main: crowns are anchored at the trunk). Standing still, the city's load fell about a third and the Far Field's about a quarter. The new town square (#1025) was measured read-only and not touched; it shares this code and gets the same fixes when both are on main.
+
+A read-only security review of the farm's server (2026-12-29) found no way into another player's farm, no double spend and no database object open to the browser. One gap was patched: a suspended account could still open and delete farm saves, and opening one pays what the farm is owed. Kayo then had the fishing one closed: asking what is on the line was free, so a script could ask until a rare fish showed and land only that. The cast's energy is now taken when the fish is shown, once per cast, and the landing is held to the cast that was paid for (`docs/stackacres-fishing.md`). A fish that gets away has cost its cast. The hunt was then studied end to end and left as it is. It takes the stalk score from the browser, and that cannot be checked: a stalk is every frame of a walk against dice thrown in the browser, and a bound by time buys nothing, because a band may honestly stand 62 px away at the start. The shot can also be worked out by a program, since the browser holds the seed it is drawn from. Neither pays more than a perfect hunter earns, because each hunt costs 10 energy and big game a tag. One gap was real and Kayo had it closed: a browser could see its shot go wrong, not report it, and start again at once with its tag. Leaving a trail, or starting one over a trail still open, now quiets the woods for a minute as a miss does. An honest hunter feels that when the animals get away. An unreported foul still keeps its tag, because the server cannot tell it from a hunt that was left. One finding still waits for Kayo: the six paid kitchen orders a day are counted per farm, so a new farm starts at nought.
+
 Left alone on purpose: the four unused tables (story, museum, wheat plots, vat manifests). Dropping them would save about 0.4 ms of a 5 ms read, and `record_stackacres_payout` still names the vat table, so it is not worth touching a payments function for.
 
-Types, lint, StackAcres unit tests and 9 browser specs pass. Not played by hand. No migration.
+Types, lint, unit tests and 25 browser specs pass (16 of them city, Far Field and map). Not played by hand. No migration.
 
 ## Own site at `farm.stackchips.app` · claude/stackacres-own-site
 
@@ -166,6 +171,16 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - [x] Require manager check-in before taking a prep, cook or plate station, serving an order, or receiving automatic shift attendance.
 - [ ] Manually play the manager conversation and cooking loop on desktop and phone; tune dialogue after the first video pass.
 
+## Restaurant service · #1035 · feat/restaurant-service
+
+- Kayo requested deeper restaurant play on 29 December. [Delixia’s order service](https://github.com/TriForMine/Delixia/blob/053256f/src/server/services/OrderService.ts) provided a reference for timed tickets and seat reservations. The dining room uses StackAcres’ own crowd routing.
+- Guests enter single file. Staff and customers route around one another, idle staff yield and cooks choose nearby free stations. Owners can tap a dish to prioritize it at the next matching station.
+- Paid shifts rotate two six-dish menus. Chain the three stations, bank the plate or time the finishing touch, then deliver to the marked seat. Start the next ticket while the last guest eats.
+- The chef’s book awards stars for delivery within 60 seconds, 65% average quality and 85% at the guest’s preferred station. Two consecutive deliveries with two or more stars reveal one plating clue. Mastering a dish reveals two. Personal records stay with the kitchen after collection and purchase.
+- The server records reviews with the delivery in the existing shift data. Gold limits and the daily ticket cap stay the same.
+- Second pass on #1035. Late taps cannot claim the wrong station. Submissions and cancellations from a previous round no longer affect a retry. Stars use the whole percentages shown on screen. The server also checks that there was time for the plating sequence and finish.
+- Verified with a 16-seat floor and two servers, then two paid menus with simultaneous delivery attempts for all 12 dishes. Each delivery paid once and the chef’s book survived collection. Physical phones and live database persistence remain unchecked.
+
 ## Not in a pull request
 
 - `feat/farm-journal`: uncommitted. Milestones shipped in #940 instead, so this looks replaced.
@@ -187,10 +202,8 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - Where the code lives: [the architecture guide](stackacres-architecture.md).
 - Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942), [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951) and placing and moving things (row 49, asked for by Kayo on 28 December).
 
-## Background
+## Bakery recipe bench and service movement · codex/bakery-gameplay
 
-- [Sprint review, 26 December](stackacres-sprint-review-2026-12-26.md)
-- [Launch audit, 24 December](stackacres-launch-audit-2026-12-24.md)
-- [Phase 1 research](stackacres-phase-1-research.md)
+Requested gameplay exception to the launch freeze; baking only. [Research, behavior and economy](bakery-gameplay.md). Adds an ingredient assembly bench before pouring, slower bakery arrivals independent of café chair count, customer ordering waypoints, crowd-aware bakery movement, route failure recovery and protected ordering access. Cooking remains separate. Validation results are recorded in the pull request.
 
-The audit and research describe the code before #928.
+Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work with server scoring, seven cosmetic glazes, freely placed finishing touches, and recipe mastery with a saved best-bake portrait. These replace the earlier assumption that recipe selection and routing alone were enough. Prices and reward rates remain unchanged.

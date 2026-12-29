@@ -1,4 +1,5 @@
 import { flavoursFor, pourTime, SHADES, type Bake, type BakeryOrder, type BakeryVisit } from "./bakery";
+import { doughScore, doughWork } from "./bakery-hands";
 import type { CookStep } from "./restaurant-cooking";
 
 // The same people who work in town. Keep sprite IDs here and use displayName in the shop.
@@ -53,6 +54,9 @@ export function bakeryReaction(order: BakeryOrder, { bake, scores }: { bake?: Ba
   if (lowest < 1) {
     if (lowest === prep && bake?.mix !== undefined && bake.pour !== undefined) {
       if (bake.mix !== order.mix) return `I was hoping for the ${mix} mix.`;
+      if (bake.dough && doughScore(order.dish, bake.dough) < 1 && Math.abs(bake.pour - pourTime(order)) <= order.pourWindow) {
+        return `A little more care with the dough next time. ${doughWork(order.dish).verb}.`;
+      }
       return bake.pour < pourTime(order) ? `A little more ${mix} next time, please.` : `A little less ${mix} next time, please.`;
     }
     if (lowest === cook && bake?.pull !== undefined) {

@@ -9,6 +9,7 @@ import type { NetTransport } from "./transport";
 import { createMemoryHub } from "./memory-transport";
 import { GUEST_SILENCE_MS, HOST_LOADING_MS, HOST_SILENCE_MS, inputTopic, MAIN_TOPIC, parseGuestMessage, parseHostMessage, parseInputMessage, sanitizeInput } from "./protocol";
 import { inviteUrl, makeRoomCode, parseRoomCode, roomCodeFromSearch } from "./room";
+import { ENEMIES } from "../content";
 import { encodeEvents, encodeSnapshot, snapshotDecoder } from "./snapshot";
 
 function counter(seed = 1): () => number {
@@ -204,6 +205,20 @@ describe("snapshots", () => {
     const body = JSON.parse(JSON.stringify(encodeSnapshot(state))) as { chapter?: number };
     delete body.chapter;
     expect(snapshotDecoder(ARENA)(body, []).arena).toBe(ARENA);
+  });
+
+  it("does not let a host slip in anything the scene would throw on", () => {
+    const decode = snapshotDecoder(ARENA);
+    const state = createState(11, ARENA, undefined, 2);
+    const body = JSON.parse(JSON.stringify(encodeSnapshot(state)));
+    const row = [1, Object.keys(ENEMIES)[0], 5, 6, 0, 1, 1, 0, 0, 0, { defId: "nope", pos: null, frozen: 2, act: "x" }];
+    const [enemy] = decode({ ...body, enemies: [row] }, []).enemies;
+    expect(enemy).toMatchObject({ defId: row[1], pos: { x: 5, y: 6 }, frozen: 2 });
+    expect(enemy.act).toBeUndefined();
+
+    expect(decode(body, [{ type: "kill", defId: "nope", pos: { x: 0, y: 0 } }, { type: "blast", pos: null }]).events).toEqual([]);
+    const players = body.rest.players.map((player: object) => ({ ...player, weaponIds: ["nope"] }));
+    expect(() => decode({ ...body, rest: { ...body.rest, players } }, [])).toThrow();
   });
 
   it("does not trust a queue size or a zombie kind", () => {

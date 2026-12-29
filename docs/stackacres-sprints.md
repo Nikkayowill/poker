@@ -127,6 +127,14 @@ The 7,500-line server file is now 22 modules by feature in `lib/server/stackacre
 
 Types, lint, 5,000 unit tests, a build and `pnpm test:acres:integrity` pass. Not played by hand. No migration.
 
+## Speed, measured · claude/peaceful-archimedes-v4xxuw
+
+Measured first, with the opt-in probe `tests/e2e/stackacres-perf-probe.spec.ts` and the live database's own statistics; `docs/stackacres-architecture.md` ("Making it faster") says how to repeat it. One real hotspot was found and fixed: butterflies with no meadow near the view rescanned every meadow tile on every frame. The database had nothing slow, so the server is unchanged.
+
+Left alone on purpose: the four unused tables (story, museum, wheat plots, vat manifests). Dropping them would save about 0.4 ms of a 5 ms read, and `record_stackacres_payout` still names the vat table, so it is not worth touching a payments function for.
+
+Types, lint, StackAcres unit tests and 9 browser specs pass. Not played by hand. No migration.
+
 ## Own site at `farm.stackchips.app` · claude/stackacres-own-site
 
 StackAcres opens as its own site on the same server, database and domain, with its own title, icon, link preview,

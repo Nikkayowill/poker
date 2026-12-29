@@ -7,6 +7,10 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { goldSound, kitchenHeatSound, kitchenPlateSound, kitchenPrepSound, kitchenTurnSound } from "@/lib/audio/stackacres-sfx";
 import {
   CHOP,
+  FINISH,
+  finishPosition,
+  finishTarget,
+  platingScore,
   SECONDARY,
   TURN_WINDOW,
   turnTimes,
@@ -24,6 +28,8 @@ import {
   verdictWord,
   type CookStep,
 } from "@/lib/stackacres/restaurant-cooking";
+import { EXPRESS_MS, STATIONS, guestName, guestRequest } from "@/lib/stackacres/restaurant-chef";
+import type { Ticket } from "@/lib/stackacres/restaurant-shift";
 import { dishInputs, dishLabel, type DishId } from "@/lib/stackacres/restaurant-menu";
 import { machineItemIcon, machineItemLabel } from "@/lib/stackacres/machine-items";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -110,6 +116,8 @@ const isPressKey = (key: string) => key === " " || key === "Enter";
 interface RoundProps {
   dish: DishId;
   seed: number;
+  service?: { ticket: Ticket; now: number; hints: number };
+  onFinishStart?: () => void;
   onEnd: (presses: number[]) => void;
 }
 
@@ -213,19 +221,21 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
   );
 }
 
-function HeatRound({ seed, dish, onEnd }: RoundProps) {
+function HeatRound({ seed, dish, onEnd, service }: RoundProps) {
   const style = cookingStyle(dish);
   const move = MOVES[style];
   const [targets] = useState(() => turnTimes(seed));
   const turns = useRef<number[]>([]);
   const [turned, setTurned] = useState<number[]>([]);
+  const [run, setRun] = useState(0);
+  const [expired, setExpired] = useState(0);
   const [cue, setCue] = useState(-1);
   const surface = useRef<HTMLDivElement | null>(null);
   const presses = useRef<number[]>([]);
   const held = useRef(false);
   const [down, setDown] = useState(false);
   const lastHiss = useRef(-Infinity);
-  const sim = useRef({ ms: 0, level: 0.3, next: 0, held: false });
+  const sim = useRef({ ms: 0, level: 0.3, next: 0, held: false, consecutive: 0 });
   const band = useRef<HTMLSpanElement | null>(null);
   const needle = useRef<HTMLSpanElement | null>(null);
   const clock = useRound(
@@ -239,12 +249,18 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
           s.next += 1;
         }
         s.level = heatStep(s.level, s.held);
+        if (service && s.ms >= HEAT.warmUpMs) {
+          const inside = Math.abs(s.level - heatTarget(seed, s.ms, dish)) <= HEAT.band / 2;
+          s.consecutive = inside ? s.consecutive + HEAT.stepMs : 0;
+          setRun(Math.floor(s.consecutive / 100));
+        }
       }
-      const target = heatTarget(seed, Math.max(0, now));
+      const target = heatTarget(seed, Math.max(0, now), service ? dish : undefined);
       if (s.held && now - lastHiss.current >= 360 - 140 * s.level) {
         kitchenHeatSound(style, s.level);
         lastHiss.current = now;
       }
+      if (service) setExpired(targets.filter(at => now > at + TURN_WINDOW).length);
       setCue(targets.findIndex((at) => Math.abs(now - at) <= TURN_WINDOW &&
         !turns.current.some((ms) => Math.abs(ms - at) <= TURN_WINDOW)));
       if (surface.current) {
@@ -294,10 +310,11 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
         {(style === "pan" || style === "pot") && <span className="sa-burner"><i /><i /><i /></span>}
         {style === "oven" && <span className="sa-oven-embers"><i /><i /><i /></span>}
         {style !== "bowl" && <div className="sa-kitchen-steam"><i /><i /><i /></div>}
+        {service && <div className="sa-heat-run">{run ? `${(run / 10).toFixed(1)}s` : move.power}</div>}
         <div className="sa-kitchen-cues">
           {targets.map((target, i) => {
             const hit = turned.some((ms) => Math.abs(ms - target) <= TURN_WINDOW);
-            return <b key={target} className={hit ? "is-done" : cue === i ? "is-now" : ""}>{hit ? "✓" : i + 1}</b>;
+            return <b key={target} className={hit ? "is-done" : cue === i ? "is-now" : i < expired ? "is-late" : ""}>{hit ? "✓" : i < expired ? "×" : i + 1}</b>;
           })}
         </div>
       </div>
@@ -339,7 +356,54 @@ function HeatRound({ seed, dish, onEnd }: RoundProps) {
   );
 }
 
-function PlateRound({ seed, onEnd, dish }: RoundProps) {
+function FinishRound({ dish, seed, parts, onEnd }: RoundProps & { parts: number[] }) {
+  const needle = useRef<HTMLSpanElement>(null);
+  const started = useRef(0);
+  const ended = useRef(false);
+  const target = finishTarget(seed);
+  const safe = Math.round(platingScore(seed, parts) * 100);
+  const finish = (risk: boolean) => {
+    if (ended.current) return;
+    ended.current = true;
+    const ms = Math.round(performance.now() - started.current);
+    const inputs = risk && ms <= FINISH.lengthMs ? [...parts, ms] : parts;
+    kitchenPlateSound(3, platingScore(seed, inputs) > safe / 100);
+    onEnd(inputs);
+  };
+  const latest = useRef(finish);
+  useEffect(() => { latest.current = finish; });
+  useEffect(() => {
+    started.current = performance.now();
+    let raf = 0;
+    const tick = () => {
+      const ms = performance.now() - started.current;
+      if (ms >= FINISH.lengthMs) return latest.current(false);
+      if (needle.current) needle.current.style.left = `${finishPosition(ms) * 100}%`;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  const action = { pot: "Swirl", bowl: "Dress", pan: "Sauce", oven: "Glaze" }[cookingStyle(dish)];
+  return (
+    <>
+      <strong className="sa-finish-call">Green +25 · Gold +60 · Miss −20</strong>
+      <div className="sa-cook-heat sa-chef-finish" aria-hidden="true">
+        <span className="sa-cook-band" style={{ left: `${(target - FINISH.radius) * 100}%`, width: `${FINISH.radius * 200}%` }} />
+        <span className="sa-finish-gold" style={{ left: `${(target - FINISH.center) * 100}%`, width: `${FINISH.center * 200}%` }} />
+        <span ref={needle} className="sa-cook-needle" />
+      </div>
+      <div className="sa-kitchen-keys">
+        <button type="button" className="sa-cta sa-cook-key" onClick={() => finish(false)}>Keep {safe}%</button>
+        <button type="button" autoFocus className="sa-cta sa-cook-key is-cued"
+          onPointerDown={event => { event.preventDefault(); finish(true); }}
+          onClick={() => finish(true)}>{action} now</button>
+      </div>
+    </>
+  );
+}
+
+function PlateRound({ seed, onEnd, dish, service, onFinishStart }: RoundProps) {
   const parts = [
     <span key="base" className="sa-empty-plate" />,
     <DishArt key="main" dish={dish} />,
@@ -364,7 +428,7 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
       const next = ms < 0 ? null : ms >= PLATE.showMs ? -1 : Math.floor(ms / (PLATE.showMs / PLATE.parts));
       setShowing(next);
     },
-    () => finish(picked),
+    () => { if (picked.length < PLATE.parts) finish(picked); },
   );
   const yours = showing === -1;
   const lit = showing !== null && showing >= 0 ? order[showing] : null;
@@ -376,16 +440,21 @@ function PlateRound({ seed, onEnd, dish }: RoundProps) {
     kitchenPlateSound(part, false);
     const next = [...picked, part];
     setPicked(next);
-    if (next.length === PLATE.parts) finish(next);
+    if (next.length === PLATE.parts) {
+      if (service) onFinishStart?.();
+      else finish(next);
+    }
   };
+  if (service && picked.length === PLATE.parts) return <FinishRound dish={dish} seed={seed} parts={picked} onEnd={finish} />;
   return (
     <div className="sa-cook-parts" role="group" aria-label={yours ? "Tap the order back" : "Watch the order"}>
       {PLATE_PARTS.map((label, part) => {
         const place = picked.indexOf(part);
+        const clue = yours && place < 0 && order.indexOf(part) < (service?.hints ?? 0);
         return (
-          <button key={label} type="button" className={clsx("sa-cook-part", lit === part && "is-lit", place >= 0 && "is-picked")} disabled={!yours || place >= 0} onClick={() => pick(part)}>
+          <button key={label} type="button" className={clsx("sa-cook-part", lit === part && "is-lit", clue && "is-clue", place >= 0 && "is-picked")} disabled={!yours || place >= 0} onClick={() => pick(part)}>
             <span className="sa-plate-piece">{parts[part]}</span>
-            <strong>{lit === part ? (showing ?? 0) + 1 : place >= 0 ? place + 1 : ""}</strong>
+            <strong>{lit === part ? (showing ?? 0) + 1 : place >= 0 ? place + 1 : clue ? order.indexOf(part) + 1 : ""}</strong>
             {label}
           </button>
         );
@@ -399,37 +468,48 @@ const ROUNDS: Readonly<Record<CookStep, (props: RoundProps) => ReactNode>> = { p
 export function RestaurantCookGame({
   step,
   dish,
+  service,
   seed,
+  onNext,
   onDone,
   onClose,
 }: {
   step: CookStep;
   dish: DishId;
+  service?: RoundProps["service"];
   seed: number | null;
-  onDone: (presses: number[]) => void;
+  onNext?: () => void;
+  onDone: (presses: number[]) => Promise<boolean> | void;
   onClose: () => void;
 }) {
+  const guest = service?.ticket.guest ?? "";
+  const focus = guestRequest(guest);
+  const express = service ? Math.max(0, Math.ceil((service.ticket.orderedAt + EXPRESS_MS - service.now) / 1000)) : 0;
+  const [saved, setSaved] = useState(false);
+  const [finishing, setFinishing] = useState(false);
+  const [empty, setEmpty] = useState(false);
   // The close button isn't given the focus: Space and Enter play the round, and must not put the ticket back.
   const { onBackdropMouseDown } = useModalDismiss(onClose);
   const [score, setScore] = useState<number | null>(null);
+  const hasNext = !!onNext;
   const close = useRef(onClose);
   useEffect(() => {
     close.current = onClose;
   });
   useEffect(() => {
-    if (score === null) return;
+    if (score === null || (hasNext && !empty)) return;
     const timer = window.setTimeout(() => close.current(), RESULT_MS);
     return () => window.clearTimeout(timer);
-  }, [score]);
+  }, [score, hasNext, empty]);
   const [round, setRound] = useState(seed);
   if (round === null && seed !== null) setRound(seed);
   const Round = ROUNDS[step];
   const title = step === "prep" ? (cookingStyle(dish) === "oven" ? "Fold" : "Chop") : step === "cook" ? "Cook" : "Plate";
-  const how = instructions(dish, step);
+  const how = finishing ? "Keep your score or stop the marker on gold." : instructions(dish, step);
 
   return (
     <div className="sa-store-scrim" role="presentation" onMouseDown={onBackdropMouseDown}>
-      <section className="sa-store-card sa-cook" role="dialog" aria-modal="true" aria-label={`${title}: ${dishLabel(dish)}`}>
+      <section className={clsx("sa-store-card sa-cook", service && "sa-cook-service")} role="dialog" aria-modal="true" aria-label={`${title}: ${dishLabel(dish)}`}>
         <header className="sa-store-head">
           <h2>
             {title}: {dishLabel(dish)}
@@ -439,6 +519,11 @@ export function RestaurantCookGame({
           </button>
         </header>
         <div className="sa-store-panel sa-cook-panel">
+          {service && <div className="sa-chef-slip">
+            <span>{guestName(guest)}</span>
+            <b className={focus === step ? "is-focus" : ""}>★ {STATIONS[focus]} 85%</b>
+            <span>{express ? `Express · ${express}s` : "Express ended"}</span>
+          </div>}
           {(step === "plate" || score !== null) && (
             <div className={clsx("sa-cook-pictures", score !== null && "is-served")}>
               {score !== null && score >= .65 && <KitchenBurst kind="star" />}
@@ -451,19 +536,29 @@ export function RestaurantCookGame({
             </div>
           )}
           <p className="sa-grocery-intro" role="status">
-            {score === null ? how : `${verdictWord(score)}: ${Math.round(score * 100)}%`}
+            {empty ? "No moves yet. Try this station again." : score === null ? how : `${verdictWord(score)}: ${Math.round(score * 100)}%`}
           </p>
+          {score !== null && onNext && !empty && (
+            <div className="sa-kitchen-keys">
+              <button type="button" className="sa-cta sa-cook-key" disabled={!saved} onClick={onNext}>
+                {!saved ? "Saving…" : step === "prep" ? "Go to stove" : step === "cook" ? "Plate the dish" : "Pick up order"}
+              </button>
+            </div>
+          )}
           {score === null && <div className="sa-cook-round">
             {round !== null && (
               <Round
                 dish={dish}
                 seed={round}
+                service={service}
+                onFinishStart={() => setFinishing(true)}
                 onEnd={(presses) => {
                   markCooked(roundKey(dish, step));
-                  const got = cookScore(step, round, presses, dish);
+                  const got = cookScore(step, round, presses, dish, !!service);
                   if (got >= 0.65) goldSound();
                   setScore(got);
-                  onDone(presses);
+                  setEmpty(Boolean(onNext && !presses.length));
+                  void onDone(presses)?.then(setSaved);
                 }}
               />
             )}

@@ -20,6 +20,40 @@ describe("the restaurant floor", () => {
   const open = (t: { tx: number; ty: number }) => !blocked.has(cellKey(t)) && t.tx >= 0 && t.ty >= 0 && t.tx < RESTAURANT_ROOM.width && t.ty < RESTAURANT_ROOM.height;
   const floor = () => new RestaurantFloor(plan, state.staff, open, gridRouter({ ...RESTAURANT_ROOM, blocked }));
 
+  it("admits simultaneous arrivals single file and routes staff around diners", () => {
+    const room = floor();
+    room.sync(state.shift);
+    const tickets = plan.seats.map((seat, i) => ({
+      id: seat.id, guest: "mabel", seat: seat.id, step: "serve" as const, dish: "salad" as const,
+      by: i === 0 ? "rosa" : null, orderedAt: 0, from: 0, until: null, scores: {},
+    }));
+    let carried = false;
+    let delivered = false;
+    for (let i = 0; i < 160; i++) {
+      room.sync({ ...state.shift, tickets });
+      if (!i) expect(room.view().customers).toHaveLength(1);
+      room.step(50);
+      const { workers, customers } = room.view();
+      const tiles = [...workers, ...customers].map(person => cellKey(person.tile));
+      expect(new Set(tiles).size).toBe(tiles.length);
+      carried ||= workers[2].doing === "carry";
+      delivered ||= workers[2].doing === "give" && cellKey(workers[2].tile) === cellKey(plan.seats[0].serveFrom);
+    }
+    expect(carried && delivered).toBe(true);
+    expect(room.view().customers.filter(c => c.doing === "sit")).toHaveLength(plan.seats.length);
+  });
+
+  it("never jumps from the door to an unreachable chair", () => {
+    const room = new RestaurantFloor(plan, [], open, () => null);
+    room.sync(state.shift);
+    room.sync({ ...state.shift, tickets: [{
+      id: "lost", guest: "ada", seat: plan.seats[0].id, step: "prep", dish: "salad",
+      by: null, orderedAt: 0, from: 0, until: null, scores: {},
+    }] });
+    for (let i = 0; i < 40; i++) room.step(50);
+    expect(room.view().customers[0]).toMatchObject({ tile: plan.door, doing: "idle" });
+  });
+
   it("works a whole day: guests sit, eat and leave, and nobody stands in the furniture", () => {
     const room = floor();
     const chairs = new Set(plan.seats.map((seat) => cellKey(seat.at)));
@@ -31,6 +65,8 @@ describe("the restaurant floor", () => {
       room.step(100);
       const { workers, customers } = room.view();
       expect(workers).toHaveLength(3);
+      const people = [...workers, ...customers];
+      expect(new Set(people.map(person => cellKey(person.tile))).size).toBe(people.length);
       most = Math.max(most, customers.length);
       const seated = customers.filter((c) => c.doing === "sit");
       expect(new Set(seated.map((c) => cellKey(c.tile))).size).toBe(seated.length);

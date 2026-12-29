@@ -8,6 +8,7 @@ import { MAX_PAID_ORDERS, ORDER_WAGE, QUALITY_TIP } from "@/lib/stackacres/resta
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
+import { ChefBookPanel } from "./restaurant-review";
 import { BakeryBook } from "./bakery-book";
 import { SwipeToPay } from "./swipe-to-pay";
 import type { FarmActionResult } from "./farm-action-result";
@@ -39,8 +40,8 @@ export function RestaurantSaleSheet({
 
   const bakery = venue === "bakery";
   const wages = state?.till.takings ?? 0;
-  const order = state?.shift.tickets[0];
-  const done = bakery && state?.shift.employee && !order && !nextPaidOrder(state, state.shift.at);
+  const order = state?.shift.tickets.find(t => bakery || t.step !== "eat");
+  const done = state?.shift.employee && !order && !nextPaidOrder(state, state.shift.at);
   const choose = async (action: "restaurant-work" | "restaurant-buy" | "restaurant-collect") => {
     if (busy) return;
     setBusy(true);
@@ -99,6 +100,7 @@ export function RestaurantSaleSheet({
               <SwipeToPay label={`Swipe to buy for ${price.toLocaleString()}`} busy={busy} onConfirm={() => void choose("restaurant-buy")} />
             )}
           </div>
+          {!bakery && <ChefBookPanel book={state?.shift.chef} />}
           {bakery && state && <BakeryBook state={state} busy={busy}/>}
         </div>
       </section>

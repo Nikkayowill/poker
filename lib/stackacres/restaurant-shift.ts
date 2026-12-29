@@ -8,6 +8,7 @@ import { STORE_SHOPPERS, storePerson } from "@/lib/stackacres-td/store-cast";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS } from "./clock";
 import { hourlyWage, workRate } from "./grocery-crew";
 import type { Bake, BakeryVisit, Recipe } from "./bakery";
+import type { ChefBook } from "./restaurant-chef";
 import type { CookStep } from "./restaurant-cooking";
 import { MAX_SEATS, missingToOpen, type RestaurantPlan } from "./restaurant-layout";
 import { dishPrice, platesLeft, takeIngredients, type DishId, type Fridge, type RestaurantMenu, type ShiftId, type Venue } from "./restaurant-menu";
@@ -113,6 +114,7 @@ interface WaitingGuest {
 }
 
 export interface Shift {
+  chef?: ChefBook;
   venue?: Venue;
   recipes?: Recipe[];
   display?: Recipe[];
@@ -544,8 +546,10 @@ export function stationFree(tickets: readonly Ticket[], step: CookStep, plan: Re
   return tickets.filter((ticket) => ticket.by !== null && (steps as readonly TicketStep[]).includes(ticket.step)).length < stations.length;
 }
 
-export function ticketFor(tickets: readonly Ticket[], step: CookStep, plan: RestaurantPlan): Ticket | null {
+export function ticketFor(tickets: readonly Ticket[], step: CookStep, plan: RestaurantPlan, preferred?: string | null): Ticket | null {
   const here = tickets.filter((ticket) => ticket.step === step && ticket.by !== YOU);
+  const pinned = here.find(ticket => ticket.id === preferred);
+  if (pinned && (pinned.by !== null || stationFree(tickets, step, plan))) return pinned;
   const open = here.find((ticket) => ticket.by === null);
   if (open && stationFree(tickets, step, plan)) return open;
   return here.find((ticket) => ticket.by !== null) ?? null;

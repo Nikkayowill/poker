@@ -383,12 +383,25 @@ describe("working before purchase", () => {
     }
     await expect(serveStackAcresRestaurantPlate(token, { ticket, seat }, later(21000), venue)).rejects.toMatchObject({ status: 409 });
     await expect(buyStackAcresRestaurant(token, later(22000), venue)).rejects.toMatchObject({ status: 409 });
+    if (venue === "restaurant") {
+      const next = (await workStackAcresKitchen(token, later(22500), venue)).restaurant.state!;
+      const [active, eating] = next.shift.tickets;
+      expect(active.step).toBe("prep");
+      expect(active.seat).not.toBe(eating.seat);
+      expect(eating).toMatchObject({ id: ticket, step: "eat" });
+      expect(next.shift.chef?.best).toHaveProperty(eating.dish);
+      expect(next.till.takings).toBe(wage);
+      expect((await workStackAcresKitchen(token, later(22600), venue)).restaurant.state!.shift.employee?.orders).toBe(2);
+    } else expect(paid.bakery.state!.shift.chef).toBeUndefined();
     await collectStackAcresRestaurantTill(token, later(23000), venue);
     await expect(collectStackAcresRestaurantTill(token, later(24000), venue)).rejects.toMatchObject({ status: 409 });
     expect(await balance(token)).toBe(before + wage);
     const bought = (await buyStackAcresRestaurant(token, later(25000), venue))[venue];
     expect(bought.owned).toBe(true);
-    if (venue === "restaurant") expect(bought.state?.shift.regulars).toBeUndefined();
+    if (venue === "restaurant") {
+      expect(bought.state?.shift.regulars).toBeUndefined();
+      expect(bought.state?.shift.chef).toEqual(paid.restaurant.state!.shift.chef);
+    }
     if (venue === "bakery") {
       expect(bought.state?.shift.regulars).toEqual([{ guest: order.guest, dish: "bread", mix, visits: 1 }]);
       expect(bought.state?.shift.recipes).toEqual([{ dish: "bread", mix }]);

@@ -591,3 +591,76 @@
     content: none;
   }
 }
+
+/* Phones held sideways, of any width: everything here has to clear the player's two cards, which sit in the middle of
+   the bottom edge. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-content:has(.scene-room-racetrack) .action-layer .action-bar:not(:has(.action-slot-status)) {
+    max-width: none;
+    padding: 0;
+    border: none;
+    background: none;
+    box-shadow: none;
+  }
+  .game-content:has(.scene-room-racetrack) .action-layer .action-slot-controls button:not(.action-slot-wide) {
+    width: min(106px, calc((50vw - 78px) / 3));
+    min-height: 46px;
+    padding: 0 4px;
+  }
+  .game-content:has(.scene-room-racetrack) .action-layer .action-bar:has(.action-slot-wide) { max-width: min(400px, calc(100vw - 12px)); }
+  /* The drawer takes the bar's place instead of standing on it, or it would cover the board. */
+  .game-content:has(.scene-room-racetrack) .action-layer .action-bar:has(.raise-drawer) .action-slot-controls {
+    visibility: hidden;
+  }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer {
+    left: auto;
+    right: 0;
+    bottom: 6px;
+    width: min(360px, calc(50vw - 62px));
+    padding: 8px;
+    gap: 6px;
+  }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer-row { flex-wrap: nowrap; gap: 8px; }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer-amount { min-width: 48px; }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer-row input { min-width: 0; }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer-presets {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    gap: 6px 5px;
+  }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer-presets button {
+    grid-column: span 2;
+    min-height: 34px;
+    padding: 0 2px;
+    white-space: nowrap;
+  }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer .raise-drawer-cancel {
+    display: block;
+    grid-column: span 3;
+    min-height: 40px;
+  }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer .raise-drawer-confirm {
+    grid-column: span 7;
+    min-height: 40px;
+    font-size: 13px;
+  }
+  /* It lands on the last seat's name here, and the feed and the action bar both carry the result already. */
+  .table-hud .hand-result { display: none; }
+}
+
+/* Narrower phones have no height left for the amount row, and the confirm button says the amount already. */
+@media (max-width: 800px) and (max-height: 500px) and (orientation: landscape) {
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer:has(input) {
+    display: grid;
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+    align-items: center;
+    gap: 6px 5px;
+  }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer:has(input) .raise-drawer-row,
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer:has(input) .raise-drawer-presets { display: contents; }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer:has(input) .raise-drawer-row span,
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer:has(input) .raise-drawer-amount { display: none; }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer:has(input) input { grid-column: span 4; order: 2; width: 100%; }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer:has(input) .raise-drawer-cancel { grid-column: span 2; order: 1; font-size: 10.5px; }
+  .game-content:has(.scene-room-racetrack) .action-layer .raise-drawer:has(input) .raise-drawer-confirm { grid-column: span 4; order: 3; font-size: 11.5px; }
+}

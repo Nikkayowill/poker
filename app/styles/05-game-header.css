@@ -67,6 +67,8 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* `hidden` can still be scrolled by a focus or a tap, which pushed the header off the top. */
+  overflow: clip;
   position: relative;
   isolation: isolate;
   background:

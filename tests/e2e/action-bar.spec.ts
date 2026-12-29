@@ -30,5 +30,5 @@ test("the three decisions keep their slots whatever is legal", async ({ page }) 
   const labels = await controls(page).allTextContents();
   expect(labels[0]).toContain("Fold");
   expect(labels[1]).toMatch(/Check|Call/);
-  expect(labels[2]).toMatch(/Bet \/ Raise|All in/);
+  expect(labels[2]).toMatch(/^(Bet|Raise|All in)$/);
 });

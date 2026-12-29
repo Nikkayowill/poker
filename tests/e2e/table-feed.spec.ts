@@ -2,6 +2,8 @@ import { expect, test } from "./fixtures";
 
 for (const viewport of [
   { name: "desktop", width: 1440, height: 900, minFontPx: 12 },
+  // Narrower than 1440 the feed used to run under the first seat's cards.
+  { name: "laptop", width: 1280, height: 720, minFontPx: 12 },
   // The short-viewport breakpoint used to drop the feed entirely. With the
   // seat pills gone that left a landscape phone with nowhere at all to read
   // what just happened, so it is back as a corner overlay and has to stay.
@@ -31,7 +33,7 @@ for (const viewport of [
         const element = document.querySelector(".table-feed");
         if (!element) return null;
         const box = element.getBoundingClientRect();
-        const seats = [...document.querySelectorAll(".player-seat")]
+        const seats = [...document.querySelectorAll(".player-seat, .player-seat .seat-cards")]
           .map((seat) => seat.getBoundingClientRect());
         return {
           fontPx: Number.parseFloat(getComputedStyle(element).fontSize),

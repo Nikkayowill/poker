@@ -43,6 +43,7 @@
   line-height: 1.5;
 }
 .orientation-gate small { font-size: 12px; }
+.orientation-gate .leave-button { min-height: 44px; margin-top: 10px; padding: 0 20px; color: var(--ink); font-size: 13px; }
 
 .scene-room-racetrack .poker-rail,
 .scene-room-racetrack .poker-felt {

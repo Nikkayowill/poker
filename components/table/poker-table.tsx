@@ -119,7 +119,6 @@ export function PokerTable({
   stackInBigBlinds,
   onToggleStackInBigBlinds,
   landscape,
-  tightLandscape,
   onSignIn,
   onSignOut,
   reactions,
@@ -148,7 +147,6 @@ export function PokerTable({
   onToggleStackInBigBlinds: () => void;
   /** Is the viewport wider than it is tall? The 2.5D table is landscape-only. */
   landscape: boolean;
-  tightLandscape: boolean;
   onSignIn: () => void;
   onSignOut: () => void;
   reactions: Record<string, SeatReaction>;
@@ -158,7 +156,6 @@ export function PokerTable({
   const [historyOpen, setHistoryOpen] = useState(false);
   const [friendsOpen, setFriendsOpen] = useState(false);
   const [pendingLeave, setPendingLeave] = useState<(() => void) | null>(null);
-  useOnboardingTour(profile, TABLE_TOUR_STEPS, game.isSeated && game.status !== "complete");
   const isDesktopViewport = useDesktopViewport();
   const historyButtonRef = useRef<HTMLButtonElement | null>(null);
   const closeHistory = useCallback(() => {
@@ -442,6 +439,7 @@ export function PokerTable({
   /** False until the scene has a drawing context; until then the DOM felt and rail keep painting themselves. */
   const [canvas2DMounted, setCanvas2DMounted] = useState(false);
   const sceneReady = canvas2DMounted;
+  useOnboardingTour(profile, TABLE_TOUR_STEPS, landscape && sceneReady && game.isSeated && game.status !== "complete");
 
   const slotOf = useMemo(() => {
     const slots = new Map<string, number>();
@@ -621,6 +619,24 @@ export function PokerTable({
     onSignOut, onLeaveSeat, requestLeave, hidePurchases,
   ]);
 
+  const leaveModal = pendingLeave && (
+    <LeaveGameConfirmModal
+      body={
+        game.tournament
+          ? `Leaving now forfeits your seat${
+            game.tournament.format === "heads_up" ? " and the match" : ""
+          } — there's no cashing out mid-tournament.`
+          : `You have ${committedThisHand.toLocaleString()} chips already in this hand's pot. Leaving now cashes out your remaining stack, but those chips stay in the pot — you won't get them back.`
+      }
+      onCancel={() => setPendingLeave(null)}
+      onConfirm={() => {
+        const action = pendingLeave;
+        setPendingLeave(null);
+        action();
+      }}
+    />
+  );
+
   if (!landscape) {
     return (
       <main className="game-shell orientation-gate-shell">
@@ -628,8 +644,10 @@ export function PokerTable({
           <span className="orientation-gate-mark"><StackChipsMark size={44} /></span>
           <h1>Turn your phone sideways</h1>
           <p>StackChips tables are available in landscape mode.</p>
-          <small>Rotate your device to continue playing.</small>
+          <small>If the picture stays upright, turn off your phone&rsquo;s rotation lock.</small>
+          <button className="leave-button" onClick={() => { tapSound(); requestLeave(onLeave); }}>Leave table</button>
         </div>
+        {leaveModal}
       </main>
     );
   }
@@ -640,13 +658,11 @@ export function PokerTable({
         <button className="wordmark wordmark-mark-only" onClick={() => { tapSound(); requestLeave(onLeave); }} aria-label="Leave table">
           <span className="wordmark-mark"><StackChipsMark size={32} /></span>
         </button>
-        {tightLandscape && (
-          <ul className="table-feed game-header-feed" aria-live="polite">
-            {game.log.slice(0, 3).map((entry) => (
-              <li key={entry.id} className={`table-feed-${entry.kind}`}>{entry.text}</li>
-            ))}
-          </ul>
-        )}
+        <ul className="table-feed game-header-feed" aria-live="polite">
+          {game.log.slice(0, 3).map((entry) => (
+            <li key={entry.id} className={`table-feed-${entry.kind}`}>{entry.text}</li>
+          ))}
+        </ul>
         <div className="game-header-actions">
           <button className="leave-button" onClick={() => { tapSound(); requestLeave(onLeave); }}>Leave table</button>
           <DonateButton gameId={game.id} />
@@ -700,15 +716,6 @@ export function PokerTable({
             />
           )}
           <div className="table-hud">
-            <div className="table-hud-left">
-              {!tightLandscape && (
-                <ul className="table-feed" aria-live="polite">
-                  {game.log.slice(0, 3).map((entry) => (
-                    <li key={entry.id} className={`table-feed-${entry.kind}`}>{entry.text}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
             {showFunnel && (
               <div className="hand-result" key={game.handNumber} role="status" aria-live="polite">
                 {game.winners.map((winner) => (
@@ -940,23 +947,7 @@ export function PokerTable({
         />
       )}
 
-      {pendingLeave && (
-        <LeaveGameConfirmModal
-          body={
-            game.tournament
-              ? `Leaving now forfeits your seat${
-                game.tournament.format === "heads_up" ? " and the match" : ""
-              } — there's no cashing out mid-tournament.`
-              : `You have ${committedThisHand.toLocaleString()} chips already in this hand's pot. Leaving now cashes out your remaining stack, but those chips stay in the pot — you won't get them back.`
-          }
-          onCancel={() => setPendingLeave(null)}
-          onConfirm={() => {
-            const action = pendingLeave;
-            setPendingLeave(null);
-            action();
-          }}
-        />
-      )}
+      {leaveModal}
     </main>
   );
 }

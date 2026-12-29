@@ -59,7 +59,6 @@ function game(overrides: Partial<GameSnapshot> = {}): GameSnapshot {
     isPrivate: false,
     roomCode: null,
     tier: "1k",
-    rake: 0,
     version: 5,
     status: "playing",
     street: "flop",

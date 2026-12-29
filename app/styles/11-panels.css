@@ -414,8 +414,8 @@
   box-shadow: var(--accent-edge), var(--accent-glow);
 }
 .tier-card.selected strong { color: var(--gold-light); }
-.tier-card.unaffordable { opacity: .45; cursor: not-allowed; }
-.tier-card.unaffordable small { color: var(--brand-red); }
+.tier-card.unaffordable { opacity: .65; cursor: not-allowed; }
+.tier-card.unaffordable small { color: #ff9c8a; }
 
 @media (max-width: 360px) {
   .tier-grid { grid-template-columns: repeat(2, 1fr); }
@@ -428,6 +428,13 @@
   margin-bottom: 14px;
   accent-color: var(--gold);
   cursor: pointer;
+}
+.buyin-amount-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
 }
 .buyin-gold-row {
   display: flex;

@@ -166,7 +166,8 @@
   pointer-events: none;
 }
 
-/* The left margin of the band, and now the table's primary running account of itself. */
+/* The table's running account of itself. It sits in the header, the one band no seat or card reaches at any size
+   (.game-header-feed in 05-game-header.css). */
 .table-feed {
   display: flex;
   flex-direction: column-reverse;
@@ -179,11 +180,6 @@
   line-height: 1.4;
   font-weight: 500;
   color: rgba(233,241,234,.86);
-  /* Its own plate. At this size the text crosses both the felt's rail and the
-     black beside it, and unbacked it was legible over exactly one of them. */
-  border-radius: 10px;
-  background: linear-gradient(180deg, rgba(9,16,12,.58), rgba(9,16,12,.34));
-  backdrop-filter: blur(3px);
   text-shadow: 0 1px 2px rgba(0,0,0,.6);
   pointer-events: none;
 }
@@ -305,6 +301,7 @@
 /* The result, in the black space above the table rather than at the far end of the action bar from
    the cards it is about. */
 .hand-result {
+  margin-left: auto;
   display: flex;
   flex-direction: column;
   gap: 2px;

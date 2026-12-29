@@ -26,18 +26,20 @@
   grid-column: 3;
   justify-self: end;
 }
-.game-header-feed {
+.game-header .game-header-feed {
   grid-column: 2;
   align-self: center;
   justify-self: start;
-  background: none;
-  backdrop-filter: none;
+  gap: 0;
   padding: 0;
-  margin: 0;
   max-width: 100%;
-  font-size: 11px;
+  font-size: 13px;
 }
-.game-header-feed li:nth-child(n + 2) { display: none; }
+/* A phone's header only has room for the latest line. */
+@media (max-height: 500px), (max-width: 760px) {
+  .game-header .game-header-feed { font-size: 11px; }
+  .game-header .game-header-feed li:nth-child(n + 2) { display: none; }
+}
 
 .leave-button {
   border: 1px solid var(--line);

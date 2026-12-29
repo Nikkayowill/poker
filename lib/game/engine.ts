@@ -332,7 +332,6 @@ export function setupHand(state: GameState, firstHand = false, now: number = Dat
   state.currentBet = 0;
   state.minRaise = state.bigBlind;
   state.pot = 0;
-  state.rake = 0;
   state.message = "Cards are in the air";
 
   // Reads are about someone still seated; without this the map grows forever on a long-lived cash table.
@@ -423,7 +422,6 @@ function freshTable(
     currentBet: 0,
     minRaise: config.bigBlind,
     pot: 0,
-    rake: 0,
     deck: [],
     community: [],
     winners: [],
@@ -714,55 +712,11 @@ function bettingComplete(state: GameState) {
   );
 }
 
-/** The house's cut of each pot: bot-funded tables would otherwise create Gold without limit. */
-const RAKE_RATE = 0.04;
-const RAKE_CAP_BB = 3;
-const RAKE_MIN_POT_BB = 10;
-
-function rakeFor(pot: number, bigBlind: number): number {
-  if (pot < bigBlind * RAKE_MIN_POT_BB) return 0;
-  return Math.min(Math.floor(pot * RAKE_RATE), bigBlind * RAKE_CAP_BB);
-}
-
-/** Mutates winnings in place and returns the amount taken. */
-function deductRake(state: GameState, winnings: Map<string, number>): number {
-  // Tournaments are never raked: their settlement pays the whole escrow.
-  if (state.tournament || state.community.length === 0) return 0;
-  const total = [...winnings.values()].reduce((sum, amount) => sum + amount, 0);
-  const rake = rakeFor(total, state.bigBlind);
-  if (rake <= 0) return 0;
-
-  const ordered = [...winnings.entries()].sort((a, b) => b[1] - a[1]);
-  let outstanding = rake;
-  ordered.forEach(([seatId, amount], index) => {
-    const isLast = index === ordered.length - 1;
-    const share = isLast
-      ? Math.min(outstanding, amount)
-      : Math.min(outstanding, Math.floor((rake * amount) / total));
-    outstanding -= share;
-    winnings.set(seatId, amount - share);
-  });
-  return rake - outstanding;
-}
-
-/** Handed back rather than won, so it must never count toward the raked pot. */
-function uncalledExcess(state: GameState, seat: Seat): number {
-  const bestOther = state.seats.reduce(
-    (best, candidate) => (candidate.id === seat.id ? best : Math.max(best, candidate.committed)),
-    0,
-  );
-  return Math.max(0, seat.committed - bestOther);
-}
-
 function awardUncontested(state: GameState, seat: Seat) {
-  const potTotal = state.seats.reduce((sum, candidate) => sum + candidate.committed, 0);
-  const returned = uncalledExcess(state, seat);
-  const winnings = new Map([[seat.id, potTotal - returned]]);
-  state.rake = deductRake(state, winnings);
-  const amount = winnings.get(seat.id)! + returned;
+  const amount = state.seats.reduce((sum, candidate) => sum + candidate.committed, 0);
 
   seat.stack += amount;
-  state.pot = potTotal;
+  state.pot = amount;
   state.winners = [{ seatId: seat.id, name: seat.name, amount, hand: "Uncontested", bestFive: null }];
   state.street = "showdown";
   state.status = "complete";
@@ -807,37 +761,30 @@ function showdown(state: GameState) {
   const levels = [...new Set(state.seats.map((seat) => seat.committed).filter(Boolean))].sort((a, b) => a - b);
   let previous = 0;
   const winnings = new Map<string, number>();
-  // A level only one seat reached is that seat's own uncalled bet coming
-  // back, kept out of the raked winnings and added back after the rake.
-  const returned = new Map<string, number>();
 
+  // Every chip bet is paid out. The top of a bet can belong to someone who has since left the hand; it goes to
+  // whoever wins the pot beneath it.
+  let eligible: Seat[] = contenders;
   levels.forEach((level) => {
     const contributors = state.seats.filter((seat) => seat.committed >= level);
     const potAmount = (level - previous) * contributors.length;
-    const eligible = contributors.filter((seat) => seat.status !== "folded" && seat.status !== "out");
-    if (contributors.length === 1 && eligible.length === 1) {
-      const seat = eligible[0];
-      returned.set(seat.id, (returned.get(seat.id) ?? 0) + potAmount);
-    } else if (eligible.length > 0) {
-      const winners = sidePotWinners(eligible, scores);
-      const share = Math.floor(potAmount / winners.length);
-      let remainder = potAmount - share * winners.length;
-      const ordered = [...winners].sort(
-        (a, b) =>
-          ((a.position - state.buttonPosition - 1 + state.seats.length) % state.seats.length) -
-          ((b.position - state.buttonPosition - 1 + state.seats.length) % state.seats.length),
-      );
-      ordered.forEach((winner) => {
-        const extra = remainder > 0 ? 1 : 0;
-        remainder -= extra;
-        winnings.set(winner.id, (winnings.get(winner.id) ?? 0) + share + extra);
-      });
-    }
+    const live = contenders.filter((seat) => seat.committed >= level);
+    if (live.length > 0) eligible = live;
+    const winners = sidePotWinners(eligible, scores);
+    const share = Math.floor(potAmount / winners.length);
+    let remainder = potAmount - share * winners.length;
+    const ordered = [...winners].sort(
+      (a, b) =>
+        ((a.position - state.buttonPosition - 1 + state.seats.length) % state.seats.length) -
+        ((b.position - state.buttonPosition - 1 + state.seats.length) % state.seats.length),
+    );
+    ordered.forEach((winner) => {
+      const extra = remainder > 0 ? 1 : 0;
+      remainder -= extra;
+      winnings.set(winner.id, (winnings.get(winner.id) ?? 0) + share + extra);
+    });
     previous = level;
   });
-
-  state.rake = deductRake(state, winnings);
-  returned.forEach((amount, seatId) => winnings.set(seatId, (winnings.get(seatId) ?? 0) + amount));
 
   const winners: Winner[] = [...winnings.entries()].map(([seatId, amount]) => {
     const seat = state.seats.find((candidate) => candidate.id === seatId)!;

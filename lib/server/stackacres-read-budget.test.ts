@@ -1,10 +1,12 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 /** Pins how many reads one farm view costs, since every load and nearly every tap pays it. */
 describe("the StackAcres read budget", () => {
-  const SERVICE = readFileSync(join(process.cwd(), "lib/server/stackacres-service.ts"), "utf8");
+  // The service is one module per feature; `view` lives in core.ts and every module calls it.
+  const MODULES = join(process.cwd(), "lib/server/stackacres");
+  const SERVICE = readdirSync(MODULES).sort().map((file) => readFileSync(join(MODULES, file), "utf8")).join("\n");
   // The newest migration that redefines the batch: point this at the new file whenever one does.
   const MIGRATION = readFileSync(
     join(process.cwd(), "supabase/migrations/20261003030350_stackacres_cut_fantasy_systems.sql"),
@@ -14,7 +16,7 @@ describe("the StackAcres read budget", () => {
   const fanOut = () => {
     const start = SERVICE.indexOf("async function view(");
     expect(start).toBeGreaterThan(-1);
-    const end = SERVICE.indexOf("const secretDonations = secretItemDonations", start);
+    const end = SERVICE.indexOf("const irrigatedUnitIds = irrigatedUnitIdsOf(", start);
     expect(end).toBeGreaterThan(start);
     return SERVICE.slice(start, end);
   };
@@ -28,8 +30,8 @@ describe("the StackAcres read budget", () => {
     return body.slice(start, end);
   };
 
-  it("the memory-mode fallback still reads a player's farm in 34 per-profile round trips", () => {
-    expect(fallbackArray().split("(profile.id").length - 1).toBe(34);
+  it("the memory-mode fallback still reads a player's farm in 29 per-profile round trips", () => {
+    expect(fallbackArray().split("(profile.id").length - 1).toBe(29);
   });
 
   it("the live-Supabase branch reads the same farm in one batch call ", () => {

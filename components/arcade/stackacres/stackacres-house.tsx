@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Archive, CookingPot, House, Utensils, Trophy, X, type LucideIcon } from "lucide-react";
+import { useState } from "react";
+import { CookingPot, House, Utensils, Trophy, X, type LucideIcon } from "lucide-react";
 import clsx from "clsx";
 import type { Angler } from "@/lib/stackacres/fishing-trips";
 import { TrophyRoom } from "./trophy-room";
@@ -11,12 +11,12 @@ import { COOK_STEPS, cookScore } from "@/lib/stackacres/restaurant-cooking";
 import type { DishId } from "@/lib/stackacres/restaurant-menu";
 import { RestaurantCookGame } from "./restaurant-cook-game";
 import { makeNote, StackAcresKitchen, type KitchenTab, type StackAcresKitchenProps } from "./stackacres-kitchen";
+import { useEscape } from "./use-escape";
 
 type Room = KitchenTab | "trophies";
 const HOUSE_TABS: { id: Room; label: string; icon: LucideIcon }[] = [
   { id: "cook", label: "Cook", icon: CookingPot },
   { id: "eat", label: "Eat", icon: Utensils },
-  { id: "cellar", label: "Cellar", icon: Archive },
   { id: "trophies", label: "Trophies", icon: Trophy },
 ];
 
@@ -32,14 +32,7 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
   const [note, setNote] = useState<string | null>(null);
   const [scores, setScores] = useState<number[]>([]);
 
-  useEffect(() => {
-    if (lesson) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, lesson]);
+  useEscape(onClose, !lesson);
 
   if (lesson) {
     const { dish, seed, stage, practice } = lesson;
@@ -97,7 +90,7 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
         </header>
 
         <div className="sa-store-tabs" role="tablist" aria-label="House room">
-          {HOUSE_TABS.filter(({ id }) => id !== "cellar" || Boolean(kitchen.cellar?.manifest)).map(({ id, label, icon: Icon }) => (
+          {HOUSE_TABS.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"

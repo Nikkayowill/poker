@@ -7,7 +7,7 @@ import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "@/lib/s
 const payFor = (tree: string) => 3 * WOOD_PER_HIT_BY_THICKNESS[treeThickness(tree)] + WOOD_FELL_BONUS_BY_THICKNESS[treeThickness(tree)];
 const TREE_PAYS = payFor("homestead-1");
 import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
-import { readFileSync } from "fs";
+import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addStackAcresSkillXp, readStackAcresSkillXp } from "./stackacres-skill-store";
@@ -26,8 +26,6 @@ import {
   pickUpStackAcresAnimal,
   workStackAcresLand,
   clearStackAcresUnit,
-  consumeStackAcresSecretItem,
-  donateStackAcresSecretItem,
   expandStackAcresCapacity,
   feedStackAcres,
   feedStackAcresPen,
@@ -39,8 +37,6 @@ import {
   stockStackAcres,
   placeStackAcresSoilTile,
   stockStackAcresGroup,
-  tapStackAcresSecretZone,
-  tradeStackAcresSecretItemToRay,
   upgradeStackAcresTool,
   buyStackAcresCutter,
   waterStackAcres,
@@ -69,7 +65,6 @@ import {
   collectStackAcresLoungeTill,
   stockStackAcresLounge,
   processStackAcresRecipeAction,
-  collectStackAcresCellar,
   mineStackAcresStoneNode,
   chopStackAcresWoodTree,
   upgradeStackAcresAxe,
@@ -88,25 +83,19 @@ import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
 import {
   __stackacresHarvestsForTest,
   __resetStackAcresForTest,
-  adjustStackAcresSecretLedger,
   adjustStackAcresFeed,
   createStackAcresUnit,
-  __seedStackAcresVatManifestForTest,
-  __seedStackAcresWheatPlotForTest,
   collectStackAcresUnit,
   feedStackAcresUnit,
   getStackAcresUnit,
   abandonStackAcresUnit,
   listStackAcresUnits,
   retireStackAcresUnit,
-  markStackAcresDonated,
   raiseStackAcresUpkeep,
   takeStackAcresUpkeep,
-  readStackAcresSecretLedgerQty,
   readStackAcresFeed,
   readStackAcresWater,
   adjustStackAcresWater,
-  readStackAcresMuseum,
   readStackAcresSectors,
   readStackAcresToolTier,
   readStackAcresCutters,
@@ -207,18 +196,8 @@ import {
 } from "@/lib/stackacres/items";
 import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
-import {
-  WHEAT_DURATION_MS,
-  WHEAT_YIELD_QUANTITY,
-} from "@/lib/stackacres/wheat-plot";
-import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine } from "@/lib/stackacres/machines";
+import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
-import {
-  HIDDEN_ZONES,
-  STACKACRES_DICE_BOOST_ARMED_KEY,
-  STACKACRES_DICE_CRIT_BONUS,
-  secretZoneAttemptKey,
-} from "@/lib/stackacres/secrets";
 
 // These tests assert exact payouts, so the Trowel's luck is off here; it has its own tests below.
 __setTrowelCritChanceForTest(0);
@@ -238,7 +217,6 @@ vi.mock("./stackacres-store", async (importOriginal) => {
     createStackAcresUnit: vi.fn(actual.createStackAcresUnit),
     getStackAcresUnit: vi.fn(actual.getStackAcresUnit),
     listStackAcresUnits: vi.fn(actual.listStackAcresUnits),
-    markStackAcresDonated: vi.fn(actual.markStackAcresDonated),
     raiseStackAcresUpkeep: vi.fn(actual.raiseStackAcresUpkeep),
     takeStackAcresUpkeep: vi.fn(actual.takeStackAcresUpkeep),
     adjustStackAcresInventory: vi.fn(actual.adjustStackAcresInventory),
@@ -354,7 +332,6 @@ const REAL = {
   createStackAcresUnit: vi.mocked(createStackAcresUnit).getMockImplementation()!,
   getStackAcresUnit: vi.mocked(getStackAcresUnit).getMockImplementation()!,
   listStackAcresUnits: vi.mocked(listStackAcresUnits).getMockImplementation()!,
-  markStackAcresDonated: vi.mocked(markStackAcresDonated).getMockImplementation()!,
   raiseStackAcresUpkeep: vi.mocked(raiseStackAcresUpkeep).getMockImplementation()!,
   adjustStackAcresInventory: vi.mocked(adjustStackAcresInventory).getMockImplementation()!,
 };
@@ -369,7 +346,6 @@ beforeEach(() => {
   vi.mocked(createStackAcresUnit).mockImplementation(REAL.createStackAcresUnit);
   vi.mocked(getStackAcresUnit).mockImplementation(REAL.getStackAcresUnit);
   vi.mocked(listStackAcresUnits).mockImplementation(REAL.listStackAcresUnits);
-  vi.mocked(markStackAcresDonated).mockImplementation(REAL.markStackAcresDonated);
   vi.mocked(raiseStackAcresUpkeep).mockImplementation(REAL.raiseStackAcresUpkeep);
   vi.mocked(adjustStackAcresInventory).mockImplementation(REAL.adjustStackAcresInventory);
 });
@@ -1823,7 +1799,9 @@ describe("the equipment ladder", () => {
 });
 
 describe("the currency wall", () => {
-  const SERVICE = readFileSync(join(process.cwd(), "lib/server/stackacres-service.ts"), "utf8");
+  // Every module of the service, read as one text.
+  const MODULES = join(process.cwd(), "lib/server/stackacres");
+  const SERVICE = readdirSync(MODULES).sort().map((file) => readFileSync(join(MODULES, file), "utf8")).join("\n");
   const ROUTE = readFileSync(join(process.cwd(), "app/api/stackacres/actions/route.ts"), "utf8");
 
   const calls = (source: string, fn: string) => source.split(`${fn}(`).length - 1;
@@ -1835,7 +1813,7 @@ describe("the currency wall", () => {
     return SERVICE.slice(start, end === -1 ? undefined : end);
   };
 
-  it("credits Gold from this file only as a refund", () => {
+  it("credits Gold from the service only as a refund", () => {
     // Every payout is paid from a receipt written in the same step that emptied its source, so a new direct
     // credit here is a faucet, and a new faucet is the change to stop over.
     expect(calls(SERVICE, "creditGoldByProfile")).toBe(0);
@@ -1897,11 +1875,7 @@ describe("the currency wall", () => {
       "claim-starter-seeds",
       "clear",
       "collect",
-      "collect-cellar",
-      "collect-vat",
-      "consume-secret-item",
       "dismiss-hand",
-      "donate-secret-item",
       "draw-water",
       "eat",
       "expand-capacity",
@@ -1929,7 +1903,6 @@ describe("the currency wall", () => {
       "market-pay-loan",
       "mine-stone",
       "move-dog",
-      "move-soil-tile-group",
       // Moves no Gold either way: a name is only words.
       "name-animal",
       // SPENDS Gold: two animals paired to have young, refunded if it can't be written.
@@ -1986,11 +1959,7 @@ describe("the currency wall", () => {
       "sleep",
       "start-hunt",
       "stock",
-      "story-meet",
-      "story-turn-in",
       "take-shot",
-      "tap-secret-zone",
-      "trade-secret-item",
       "upgrade-axe",
       "upgrade-tool",
       "water",
@@ -2001,12 +1970,10 @@ describe("the currency wall", () => {
       "work-out",
     ]);
 
-    const paysGold = ["sell", "fulfill-contract", "collect-vat", "collect-cellar"];
+    const paysGold = ["sell", "fulfill-contract"];
     expect(actions).toEqual(expect.arrayContaining(paysGold));
     expect(ROUTE).toContain("sellStackAcresItem(token, { item: action.item, quantity: action.quantity, buyer: action.buyer, key: action.key! }, now)");
     expect(ROUTE).toContain("fulfillStackAcresTownContract(token, now, action.contractId)");
-    expect(ROUTE).toContain("collectStackAcresVat(token, now)");
-    expect(ROUTE).toContain("collectStackAcresCellar(token, now)");
   });
 
   it("hands back no Gold at all for spending Gold", async () => {
@@ -2558,7 +2525,7 @@ describe("wheat and machines", () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "stone", -((await readStackAcresInventory(id)).stone ?? 0));
     const goldBefore = await balance(token);
-    await expect(placeStackAcresMachine(token, "smelter", T0)).rejects.toBeInstanceOf(
+    await expect(placeStackAcresMachine(token, "feed_silo", T0)).rejects.toBeInstanceOf(
       StackAcresRequestError,
     );
     expect(await balance(token)).toBe(goldBefore);
@@ -2566,10 +2533,9 @@ describe("wheat and machines", () => {
   });
 
   it("refuses and refunds once the machine cap is reached", async () => {
-    const { token, id } = await funded();
+    const { token } = await funded();
     for (const kind of MACHINE_KINDS) {
-      if (isRetiredMachine(kind)) await createStackAcresMachine(id, kind, T0);
-      else await placeStackAcresMachine(token, kind, T0);
+      await placeStackAcresMachine(token, kind, T0);
     }
     expect(MACHINE_KINDS).toHaveLength(MACHINE_CAP);
     const before = await balance(token);
@@ -2579,33 +2545,27 @@ describe("wheat and machines", () => {
     expect(await balance(token)).toBe(before);
   });
 
-  it("runs the whole loop: ripe wheat into inventory, an idle mill starting, then finishing into flour", async () => {
+  it("runs the whole loop: wheat in the barn, an idle mill starting, then finishing into flour", async () => {
     const { token, id } = await funded();
-    __seedStackAcresWheatPlotForTest(id, T0, new Date(T0.getTime() + WHEAT_DURATION_MS));
     await placeStackAcresMachine(token, "mill", T0);
 
-    const early = await workStackAcres(token, new Date(T0.getTime() + 1));
-    expect(early.work).toEqual({ wheatCollected: 0, machinesStarted: 0, machinesCollected: 0, siloServings: 0 });
-    expect(early.inventory.wheat ?? 0).toBe(0);
+    const empty = await workStackAcres(token, new Date(T0.getTime() + 1));
+    expect(empty.work).toEqual({ machinesStarted: 0, machinesCollected: 0, siloServings: 0 });
 
-    const ripenedAt = new Date(T0.getTime() + WHEAT_DURATION_MS);
-    const ripe = await workStackAcres(token, ripenedAt);
-    expect(ripe.work).toEqual({ wheatCollected: 1, machinesStarted: 1, machinesCollected: 0, siloServings: 0 });
-    expect(ripe.inventory.wheat).toBe(WHEAT_YIELD_QUANTITY - RECIPE_CATALOGUE.flour.inputs[0].quantity);
-    expect(ripe.inventory.straw).toBe(1003);
-    expect(ripe.machines[0].status).toBe("working");
-    expect(ripe.wheatPlots).toHaveLength(0);
+    const wheat = RECIPE_CATALOGUE.flour.inputs[0].quantity;
+    await adjustStackAcresInventory(id, "wheat", wheat);
+    const startedAt = new Date(T0.getTime() + 2);
+    const started = await workStackAcres(token, startedAt);
+    expect(started.work).toEqual({ machinesStarted: 1, machinesCollected: 0, siloServings: 0 });
+    expect(started.inventory.wheat ?? 0).toBe(0);
+    expect(started.machines[0].status).toBe("working");
 
-    const midRun = await workStackAcres(
-      token,
-      new Date(ripenedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs - 1),
-    );
+    const midRun = await workStackAcres(token, new Date(startedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs - 1));
     expect(midRun.work.machinesCollected).toBe(0);
     expect(midRun.inventory.flour ?? 0).toBe(0);
 
-    const finishedAt = new Date(ripenedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs);
-    const done = await workStackAcres(token, finishedAt);
-    expect(done.work).toEqual({ wheatCollected: 0, machinesStarted: 0, machinesCollected: 1, siloServings: 0 });
+    const done = await workStackAcres(token, new Date(startedAt.getTime() + RECIPE_CATALOGUE.flour.processingMs));
+    expect(done.work).toEqual({ machinesStarted: 0, machinesCollected: 1, siloServings: 0 });
     expect(done.inventory.flour).toBe(RECIPE_CATALOGUE.flour.output.quantity);
     expect(done.machines[0].status).toBe("idle");
   });
@@ -3034,253 +2994,6 @@ describe("recipes", () => {
       const result = await fulfillStackAcresTownContract(token, T0);
       expect(await balance(token)).toBe(before + contract.goldReward);
       expect(result.contract).toBeNull();
-    });
-  });
-});
-
-describe("hidden secrets", () => {
-  const ZONE = HIDDEN_ZONES[0];
-  const DICE = "lucky_poker_dice";
-
-  it("moves no Gold at all, whatever it rolls", async () => {
-    const { token, id } = await funded();
-    const before = await balance(token);
-    const roll = vi.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await tapStackAcresSecretZone(token, ZONE.id, T0);
-    } finally {
-      roll.mockRestore();
-    }
-    expect(await balance(token)).toBe(before);
-    await adjustStackAcresSecretLedger(id, DICE, 1);
-    await donateStackAcresSecretItem(token, DICE, T0);
-    expect(await balance(token)).toBe(before);
-  });
-
-  describe("tapStackAcresSecretZone", () => {
-    it("refuses a name that is not a real zone", async () => {
-      const { token } = await funded();
-      await expect(tapStackAcresSecretZone(token, "not-a-zone", T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-    });
-
-    it("finds the item on a hit and credits it once", async () => {
-      const { token, id } = await funded();
-      const roll = vi.spyOn(Math, "random").mockReturnValue(0);
-      let result;
-      try {
-        result = await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        roll.mockRestore();
-      }
-      expect(result.discovery).toBe(DICE);
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-
-    it("rolls once a day however many taps arrive at the same moment", async () => {
-      const { token, id } = await funded();
-      const roll = vi.spyOn(Math, "random").mockReturnValue(0);
-      try {
-        await Promise.all(Array.from({ length: 10 }, () => tapStackAcresSecretZone(token, ZONE.id, T0)));
-      } finally {
-        roll.mockRestore();
-      }
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-
-    it("finds nothing on a miss", async () => {
-      const { token, id } = await funded();
-      const roll = vi.spyOn(Math, "random").mockReturnValue(0.999);
-      let result;
-      try {
-        result = await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        roll.mockRestore();
-      }
-      expect(result.discovery).toBeNull();
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-    });
-
-    it("marks the attempt before rolling, refusing a second roll the same UTC day even at guaranteed odds", async () => {
-      const { token, id } = await funded();
-      const miss = vi.spyOn(Math, "random").mockReturnValue(0.999);
-      try {
-        await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        miss.mockRestore();
-      }
-      const day = stackacresExchangeDay(T0);
-      expect(await readStackAcresSecretLedgerQty(id, secretZoneAttemptKey(ZONE.id, day))).toBe(1);
-
-      const guaranteed = vi.spyOn(Math, "random").mockReturnValue(0);
-      let second;
-      try {
-        second = await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        guaranteed.mockRestore();
-      }
-      expect(second.discovery).toBeNull();
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-    });
-
-    it("rolls again on the next UTC day", async () => {
-      const { token, id } = await funded();
-      const miss = vi.spyOn(Math, "random").mockReturnValue(0.999);
-      try {
-        await tapStackAcresSecretZone(token, ZONE.id, T0);
-      } finally {
-        miss.mockRestore();
-      }
-      const tomorrow = new Date(T0.getTime() + 24 * 60 * 60 * 1000);
-      const hit = vi.spyOn(Math, "random").mockReturnValue(0);
-      let result;
-      try {
-        result = await tapStackAcresSecretZone(token, ZONE.id, tomorrow);
-      } finally {
-        hit.mockRestore();
-      }
-      expect(result.discovery).toBe(DICE);
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-  });
-
-  describe("donateStackAcresSecretItem", () => {
-    it("refuses with nothing held", async () => {
-      const { token } = await funded();
-      await expect(donateStackAcresSecretItem(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-    });
-
-    it("spends the item and marks it donated", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      await donateStackAcresSecretItem(token, DICE, T0);
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-      expect(await readStackAcresMuseum(id)).toContain(DICE);
-    });
-
-    it("refunds the item if recording the donation throws", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      vi.mocked(markStackAcresDonated).mockRejectedValueOnce(new Error("db down"));
-      await expect(donateStackAcresSecretItem(token, DICE, T0)).rejects.toThrow("db down");
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-  });
-
-  describe("consumeStackAcresSecretItem", () => {
-    it("refuses with nothing held", async () => {
-      const { token } = await funded();
-      await expect(consumeStackAcresSecretItem(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-    });
-
-    it("arms a boost and spends the item", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      const result = await consumeStackAcresSecretItem(token, DICE, T0);
-      expect(result.secrets.boostArmed).toBe(true);
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-    });
-
-    it("refuses a second dice while one is already armed, spending nothing", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 2);
-      await consumeStackAcresSecretItem(token, DICE, T0);
-      await expect(consumeStackAcresSecretItem(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-      expect(await readStackAcresSecretLedgerQty(id, STACKACRES_DICE_BOOST_ARMED_KEY)).toBe(1);
-    });
-  });
-
-  describe("tradeStackAcresSecretItemToRay", () => {
-    it("refuses with nothing held", async () => {
-      const { token } = await funded();
-      await expect(tradeStackAcresSecretItemToRay(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-    });
-
-    it("refuses when there is nothing owed today (the default fixture pre-pays it), spending nothing", async () => {
-      const { token, id } = await funded();
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      await expect(tradeStackAcresSecretItemToRay(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-
-    it("wipes today's owed Land Maintenance and spends the item", async () => {
-      const { token, id } = await funded(500_000, {
-        settled: false,
-        cropFieldsUnlocked: true,
-      });
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      const day = stackacresExchangeDay(T0);
-      const before = await readStackAcres(token, T0);
-      expect(before.upkeep.due).toBeGreaterThan(0);
-
-      await tradeStackAcresSecretItemToRay(token, DICE, T0);
-
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(0);
-      const after = await readStackAcres(token, T0);
-      expect(after.upkeep.due).toBe(0);
-      expect(await readStackAcresUpkeep(id, day)).toBe(before.upkeep.fee);
-    });
-
-    it("refunds the item on a lost race against another tab settling the same bill", async () => {
-      const { token, id } = await funded(500_000, { settled: false });
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      vi.mocked(raiseStackAcresUpkeep).mockResolvedValueOnce(false);
-
-      await expect(tradeStackAcresSecretItemToRay(token, DICE, T0)).rejects.toBeInstanceOf(
-        StackAcresRequestError,
-      );
-      expect(await readStackAcresSecretLedgerQty(id, DICE)).toBe(1);
-    });
-  });
-
-  describe("the equipment ladder reads the armed dice boost", () => {
-    it("crits at the Trowel's own base chance (0) plus the dice bonus, once armed", async () => {
-      const { token, id } = await funded(5_000_000);
-      const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-      const unitId = unitOf(bought, "hen").id;
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      await consumeStackAcresSecretItem(token, DICE, T0);
-
-      const roll = vi.spyOn(Math, "random").mockReturnValue(STACKACRES_DICE_CRIT_BONUS - 0.001);
-      let result;
-      try {
-        result = await collectOne(token, unitId, HEN_READY);
-      } finally {
-        roll.mockRestore();
-      }
-
-      expect(result.harvest.crit).toBe(true);
-    });
-
-    it("disarms after the harvest whether or not it actually crit", async () => {
-      const { token, id } = await funded(5_000_000);
-      const bought = await buyStackAcresStock(token, { stock: "hen" }, T0);
-      const unitId = unitOf(bought, "hen").id;
-      await adjustStackAcresSecretLedger(id, DICE, 1);
-      await consumeStackAcresSecretItem(token, DICE, T0);
-
-      const roll = vi.spyOn(Math, "random").mockReturnValue(0.999);
-      let result;
-      try {
-        result = await collectOne(token, unitId, HEN_READY);
-      } finally {
-        roll.mockRestore();
-      }
-
-      expect(result.harvest.crit).toBe(false);
-      expect(await readStackAcresSecretLedgerQty(id, STACKACRES_DICE_BOOST_ARMED_KEY)).toBe(0);
     });
   });
 });
@@ -4003,64 +3716,6 @@ describe("beans feed the soil", () => {
     expect((await bedAt(id, tile.order))?.enriched).toBe(false);
     const view = await stockStackAcres(token, { stock: "carrot" }, T0);
     expect(unitOf(view, "carrot").growDays).toBe(STACKACRES_CATALOGUE.carrot.growDays);
-  });
-});
-
-describe("Chapter 5: the town kitchen", () => {
-  const hours = (n: number) => new Date(T0.getTime() + n * 60 * 60 * 1000);
-
-  it("no longer builds a Vat, a Preserves Cellar or a Farm Kitchen, and spends nothing trying", async () => {
-    const { token, id } = await funded();
-    await adjustStackAcresInventory(id, "stone", 60);
-    const before = await balance(token);
-    const stone = (await readStackAcresInventory(id)).stone;
-    for (const kind of ["vat", "cellar", "farm_kitchen"] as const) {
-      await expect(placeStackAcresMachine(token, kind, T0)).rejects.toMatchObject({ status: 409 });
-    }
-    expect(await balance(token)).toBe(before);
-    expect((await readStackAcresInventory(id)).stone).toBe(stone);
-    expect((await readStackAcres(token, T0)).machines).toEqual([]);
-  });
-
-  it("still opens jars sealed in the cellar before it was retired, and pays once", async () => {
-    const { token, id } = await funded();
-    const cellar = (await createStackAcresMachine(id, "cellar", T0))!;
-    __seedStackAcresVatManifestForTest(id, cellar.id, { item: "cheese", quantity: 12, baseGoldValue: 12 * 60 }, T0, hours(1));
-
-    await expect(collectStackAcresCellar(token, hours(0.5))).rejects.toBeInstanceOf(StackAcresRequestError);
-
-    const before = await balance(token);
-    const opened = await collectStackAcresCellar(token, hours(4));
-    expect(opened.vatCollected).toMatchObject({ quantity: 12, tier: 2, gold: 12 * 60 * 2 });
-    expect(await balance(token)).toBe(before + 12 * 60 * 2);
-    expect(opened.cellar).toMatchObject({ status: "empty", manifest: null });
-    await expect(collectStackAcresCellar(token, hours(4))).rejects.toBeInstanceOf(StackAcresRequestError);
-    expect(await balance(token)).toBe(before + 12 * 60 * 2);
-  });
-
-  it("keeps an old Vat batch and old Cellar jars apart", async () => {
-    const { token, id } = await funded();
-    const vat = (await createStackAcresMachine(id, "vat", T0))!;
-    const cellar = (await createStackAcresMachine(id, "cellar", T0))!;
-    __seedStackAcresVatManifestForTest(id, vat.id, { item: "cheese", quantity: 2, baseGoldValue: 2 * 360 }, T0, hours(1));
-    __seedStackAcresVatManifestForTest(id, cellar.id, { item: "flour", quantity: 3, baseGoldValue: 3 * 15 }, T0, hours(1));
-
-    const opened = await collectStackAcresCellar(token, hours(12));
-    expect(opened.vatCollected?.gold).toBe(3 * 15 * 3);
-    expect(opened.cellar?.status).toBe("empty");
-    expect(opened.vat?.manifest?.item).toBe("cheese");
-  });
-});
-
-describe("Chapter 6: feasts", () => {
-  const halfHours = (n: number) => new Date(T0.getTime() + n * 30 * 60 * 1000);
-
-  it("cooks nothing in the work pass, even for a Farm Kitchen built before it was retired", async () => {
-    const { token, id } = await funded();
-    await createStackAcresMachine(id, "farm_kitchen", T0);
-    await adjustStackAcresInventory(id, "celery", 20);
-    const worked = await workStackAcres(token, halfHours(6));
-    expect(worked.inventory.celery).toBe(20);
   });
 });
 

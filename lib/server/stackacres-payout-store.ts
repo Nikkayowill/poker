@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 import { ArcadeRequestError } from "./arcade-request";
@@ -20,13 +21,11 @@ import {
   adjustStackAcresInfluence,
   adjustStackAcresInventory,
   collectStackAcresUnit,
-  collectStackAcresVatManifest,
   fulfillStackAcresContract,
   takeStackAcresUpkeep,
   type StoredContract,
   type StoredStackAcresUnit,
-  type StoredVatManifest,
-} from "./stackacres-store";
+  } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -48,7 +47,6 @@ export type PayoutSource =
   | { type: "grocery"; version: number; next: Omit<GroceryState, "version"> }
   | { type: "restaurant"; version: number; next: Omit<RestaurantState, "version"> }
   | { type: "livestock"; units: StoredStackAcresUnit[] }
-  | { type: "aging"; manifest: StoredVatManifest }
   | { type: "contract"; contract: StoredContract }
   | { type: "bus"; cycle: number; version: number; status: "full" | "short"; influence: number }
   | {
@@ -75,15 +73,8 @@ type PayoutRecord =
   | { kind: "recorded"; receipt: PayoutReceipt }
   | { kind: "moved" | "short" | "stale" };
 
-declare global {
-  var __riverStackAcresPayouts: Map<string, PayoutReceipt> | undefined;
-  var __riverStackAcresPayoutQueues: Map<string, Promise<unknown>> | undefined;
-}
-
-const receipts = globalThis.__riverStackAcresPayouts ?? new Map<string, PayoutReceipt>();
-globalThis.__riverStackAcresPayouts = receipts;
-const queues = globalThis.__riverStackAcresPayoutQueues ?? new Map<string, Promise<unknown>>();
-globalThis.__riverStackAcresPayoutQueues = queues;
+const receipts = heldMemory("Payouts", () => new Map<string, PayoutReceipt>());
+const queues = heldMemory("PayoutQueues", () => new Map<string, Promise<unknown>>());
 
 async function settleInMemory(
   { farmProfileId: farm, source, gross, now }: PayoutRequest,
@@ -101,8 +92,6 @@ async function settleInMemory(
       for (const unit of source.units) if (await collectStackAcresUnit(unit, now, null, null)) gone += 1;
       return done(gone > 0 && gone === source.units.length);
     }
-    case "aging":
-      return done((await collectStackAcresVatManifest(source.manifest, now)) !== null);
     case "contract": {
       const { item, quantity, influenceReward } = source.contract;
       if ((await adjustStackAcresInventory(farm, item, -quantity)) === null) return "short";
@@ -153,8 +142,6 @@ function sourceParam(source: PayoutSource, now: Date) {
       };
     case "livestock":
       return { type: source.type, now: now.toISOString(), units: source.units.map(({ id, version }) => ({ id, version })) };
-    case "aging":
-      return { type: source.type, now: now.toISOString(), id: source.manifest.id, version: source.manifest.version };
     case "contract":
       return { type: source.type, id: source.contract.id };
     case "bus":

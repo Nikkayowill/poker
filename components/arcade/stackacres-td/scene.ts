@@ -6,13 +6,13 @@ import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
-import type { TalkSituation, Topic } from "@/lib/stackacres/talk/types";
+import type { Topic } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
 import { type NpcId } from "@/lib/stackacres/friendship";
 import { isCityHome } from "@/lib/stackacres/housing";
 import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacres/fitness";
-import { INSTITUTION_IDS, type InstitutionId } from "@/lib/stackacres/institutions";
-import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalGate, type RevivalStages } from "@/lib/stackacres/revival";
+import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
+import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalStages } from "@/lib/stackacres/revival";
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { PERSON, type Body } from "@/lib/stackacres-td/elbow-room";
 import { WalkRound } from "@/lib/stackacres-td/walk-round";
@@ -32,8 +32,6 @@ import {
   type ZoomRange,
 } from "@/lib/stackacres-td/camera";
 import {
-  HOMESTEAD_DOCK,
-  HOMESTEAD_DOCK_END,
   isBedSquare,
   mapToSoilWorld,
   soilTileOnArea,
@@ -67,14 +65,13 @@ import {
   isCancellable,
   rodOutFrame,
   rollNibbleMs,
-  type CastPhase,
   type CastSide,
 } from "@/lib/stackacres-td/fishing-cast";
 import type { FishingDepth } from "@/lib/stackacres/fishing";
 import { northRodPixels, northRodPose } from "@/lib/stackacres-td/north-rod";
 import { castNetTexture } from "./cast-net";
 import type { FishingGear } from "@/lib/stackacres/toolbelt";
-import { castFrame, castLane, castOptions, castToward, directions, fishingWater, landingAt, type CastOptions, type Landing } from "@/lib/stackacres-td/cast-water";
+import { castFrame, castLane, castOptions, castToward, directions, fishingWater, landingAt, type Landing } from "@/lib/stackacres-td/cast-water";
 import { CITY_BANKS, type FishingBank } from "@/lib/stackacres-td/city-fishing";
 import { nearestShoreSpot, shoreAt, type Shore } from "@/lib/stackacres-td/shore-casting";
 import {
@@ -97,9 +94,8 @@ import {
   distance,
   stepRope,
   twitchRope,
-  type Rope,
 } from "@/lib/stackacres-td/fishing-line";
-import { PERFECT_CAST, type FishingWater } from "@/lib/stackacres/fishing";
+import { PERFECT_CAST } from "@/lib/stackacres/fishing";
 import { SOIL_TILE, createSoilMap, hasSoilTile, soilNeighborMask, soilTileAt, soilTileKey, type SoilTile } from "@/lib/stackacres/soil";
 import { surfaceOfColour, type StepSurface } from "@/lib/stackacres-td/step-surface";
 import { isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
@@ -127,7 +123,7 @@ import {
 } from "@/lib/audio/stackacres-sfx";
 import { bedIsWet, showsSeeds, soilTint } from "@/lib/stackacres/soil-moisture";
 import { cropFrame, witheredFrame } from "@/lib/stackacres-td/crop-frames";
-import type { ReflectSource, WaterSpec } from "@/lib/stackacres-td/water";
+import type { ReflectSource } from "@/lib/stackacres-td/water";
 import { BED_DROP_FROM, BED_DROP_MS, HOE_STRIKE_MS } from "@/lib/stackacres-td/hoe";
 import { CRIT_BUZZ, TOOL_BUZZ, buzz } from "@/lib/stackacres/haptics";
 import { CRIT_SHAKE_DURATION_MS, critFlashLabel } from "@/lib/stackacres/juice";
@@ -170,8 +166,6 @@ import { farFieldBedKeys } from "@/lib/stackacres/hoeable";
 import { farFieldPathKeys } from "@/lib/stackacres/cobblestone";
 import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
-import type { HiddenZoneId } from "@/lib/stackacres/secrets";
-import { isTravelerId, type TravelerId } from "@/lib/stackacres/story/travelers";
 import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackacres/world";
 import { isLivestock } from "@/lib/stackacres/catalogue";
 import { herdKey, isHerdMapTile, isHerdStock } from "@/lib/stackacres/herd";
@@ -180,12 +174,12 @@ import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import type { MapPlaceId } from "@/lib/stackacres/map-places";
 import { MAP_AREA_NAMES, type MapAreaId, type MapPin } from "@/lib/stackacres/map-layout";
 import type { ZoneId } from "@/lib/stackacres/zones";
-import type { FrontProbe, StackAcresSceneUnit, TapPoint, TravelerUnlocks, UseSquare } from "../stackacres/world-contract";
+import type { StackAcresSceneUnit, TapPoint, UseSquare } from "../stackacres/world-contract";
 import { interactWordForTag, type SmartWorldTarget } from "@/lib/stackacres/smart-action";
 import type { CastOut, EmoteKind, EmoteTarget, FarmerAction, RevealedFish } from "../stackacres/world-contract";
-import { AmbientLife, type AmbientSpec } from "./ambient-life";
+import { AmbientLife } from "./ambient-life";
 import { AmbientAnims } from "./ambient-anim";
-import { ChimneySmoke, type Emitter } from "./chimney-smoke";
+import { ChimneySmoke } from "./chimney-smoke";
 import { AnglerRig } from "./angler-rig";
 import { DaylightLayer, type LightPoint } from "./daylight-layer";
 import { SunlightLayer } from "./sunlight-layer";
@@ -193,7 +187,7 @@ import { guardWorldTaps } from "@/lib/stackacres-td/world-tap-guard";
 import { WaterFilm } from "./water-film";
 import { PeopleLife, greeting } from "./people-life";
 import { RainLayer } from "./rain-layer";
-import { LIVESTOCK_TEXTURE, Livestock, breedForStock, type AreaAnimal, type ResidentFacts, type Roam } from "./livestock";
+import { LIVESTOCK_TEXTURE, Livestock, breedForStock, type AreaAnimal, type Roam } from "./livestock";
 import { NpcWalkers, keepsRoutine } from "./npc-walkers";
 import { GatePointers, type GateTarget } from "./gate-pointers";
 import { HUD_STRIP, SpeechBubbles } from "./npc-speech";
@@ -209,12 +203,11 @@ import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
 import { GREENHOUSE_TILES_DEEP, GREENHOUSE_TILES_WIDE, greenhouseDoor, greenhouseFront, greenhouseSquares, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { EMPIRE_BUILDINGS, buildingTiles, doorTile, isPlaced, type PlacedEmpireBuilding, type Tile } from "@/lib/stackacres/empire-buildings";
 import type { Acre } from "@/lib/stackacres/acres";
-import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, RestaurantGhost, RestaurantTap, TownTalk, TownTalkChoices } from "../stackacres/world-contract";
+import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, RestaurantGhost } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
-import { STAFF_SPRITES, STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
+import { STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
-import type { TownBuyerId } from "@/lib/stackacres/town-buyers";
-import { MARKET_OWNER, ownerIsInTown } from "@/lib/stackacres/market-deal";
+import { ownerIsInTown } from "@/lib/stackacres/market-deal";
 import {
   DEFAULT_GROCERY_LAYOUT,
   GROCERY_ITEMS,
@@ -258,375 +251,7 @@ import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
-
-const ASSETS = "/stackacres-td";
-const AREAS: TopdownArea[] = [
-  "homestead", "barn", "workshop", "farmhouse",
-  "empire",
-  "city", "grocery", "lounge", "gym", "postoffice", "elevator", "generalstore", "salebarn", "restaurant",
-  "roadside",
-  "thicket",
-];
-const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
-  homestead: "homestead", barn: "homestead", workshop: "homestead", farmhouse: "homestead",
-  empire: "empire",
-  city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city", elevator: "city", generalstore: "city", salebarn: "city", restaurant: "city",
-  roadside: "roadside",
-  thicket: "thicket",
-};
-/** Atlases an area draws from beyond its own props sheet. */
-const AREA_ATLASES: Partial<Record<TopdownArea, readonly string[]>> = { homestead: ["decor"], city: ["decor"], grocery: ["decor"], restaurant: ["pieces", "bakery-props"] };
-/** The bakery has its own floor plan but shares the restaurant asset bundle. */
-const AREA_GROUNDS: Partial<Record<TopdownArea, readonly string[]>> = { restaurant: ["bakery"] };
-
-function areaArt(area: TopdownArea, spec: AreaSpec): { key: string; file: string; atlas: boolean }[] {
-  const dir = `${ASSETS}/areas/${area}`;
-  const art = Array.from({ length: spec.frames }, (_, f) => ({ key: `ground:${area}:${f}`, file: `${dir}/ground-${f}`, atlas: false }));
-  for (const look of AREA_GROUNDS[area] ?? []) art.push({ key: `ground:${area}:${look}`, file: `${dir}/ground-${look}`, atlas: false });
-  if (spec.water) art.push({ key: `water:${area}`, file: `${dir}/water`, atlas: false });
-  for (const sheet of ["props", "anims", ...(AREA_ATLASES[area] ?? [])]) art.push({ key: `${sheet}:${area}`, file: `${dir}/${sheet}`, atlas: true });
-  return art;
-}
-function shrunk(image: HTMLImageElement | HTMLCanvasElement, width: number, height: number): HTMLCanvasElement {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("No 2D canvas to shrink a picture on.");
-  ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(image, 0, 0, width, height);
-  return canvas;
-}
-
-const AREA_NAMES: Record<TopdownArea, string> = {
-  homestead: "The Homestead",
-  barn: "Barn",
-  workshop: "Workshop",
-  farmhouse: "Your House",
-  empire: "The Far Field",
-  grocery: "The Market",
-  lounge: "The Lantern Lounge",
-  gym: "The Gym",
-  postoffice: "The Post Office",
-  elevator: "Grain Elevator",
-  generalstore: "General Store",
-  salebarn: "Sale Barn",
-  restaurant: "The Restaurant",
-  city: "Town Square",
-  roadside: "Country Road",
-  thicket: "The Deep Woods",
-};
-const STALL_CLOSED = "Closed for now. Opens in the morning";
-const STALL_AWAY = "Stepped away. Back soon";
-const STALL_REACH = 90;
-const TRAVEL_MS = 320;
-/** How near a gate he comes before that place's pictures start loading, and how far off before they are let go. */
-const WARM_GATE_REACH = 360;
-const WARM_RELEASE_REACH = 720;
-const WARM_RETRY_MS = 15_000;
-const PA_CHECK_MS = 1000;
-const PA_GAP_MS = [45_000, 100_000] as const;
-const PA_FIRST_MS = [20_000, 45_000] as const;
-const GROCERY_SETTLE_MS = 90_000;
-const RESTAURANT_SYNC_MS = 200;
-const MARKET_TUNING = { ...WORKSITE_TUNING, maxCustomers: Math.min(WORKSITE_TUNING.maxCustomers, STORE_SHOPPERS.length) };
-const CHOICES_REACH = 90;
-const CHOICES_IDLE_MS = 12_000;
-const PA_WORDS_AFTER_MS = 1100;
-const BEEP_GAP_MS = 350;
-const NPC_STEP_HEARD_PX = 140;
-const NPC_STEP_LOUDNESS = 0.4;
-const FENCE_FRAME = { width: 16, height: 32, foot: 12 } as const;
-const BEYOND = 1600;
-const FOREST_SCALE = 0.5;
-const FOREST_SHRINK = 16;
-const FALL_SPEED = 40;
-const GREENHOUSE = {
-  tag: "greenhouse",
-  art: "/stackacres-td/common/building-greenhouse.png",
-  source: "greenhouse-source",
-  texture: "greenhouse",
-  width: 100,
-  scale: 0.5,
-  front: { x: 0.49, y: 0.87 },
-} as const;
-
-const TRAVEL_DEPTH = 20_000;
-/** Over a building held above ground it cannot stand on: the red squares under it are mostly hidden by the building. */
-const GHOST_BLOCKED_TINT = 0xff7a66;
-const SLEEP_BEAT_MS = 450;
-const SLEEP_FADE_MS = 900;
-const SLEEP_FADE_REDUCED_MS = 150;
-const SLEEP_DARK_MS = 700;
-const CHARACTERS = ["farmer", "ray", "pierre", "ivy", "earl"];
-/** The map can't stand without these. Anything else missing leaves a gap in the picture, not a dead farm. */
-const CORE_ART = ["common", "buildings", "farmer"];
-const POSTMAN = "postman";
-const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {
-  city: [...STAFF_SPRITES, ...STORE_SHOPPERS, MARKET_OWNER.id, ...MARKET_OWNER.guards, POSTMAN],
-};
-const MARKET_OWNER_SPOTS: Record<string, Point> = { marlowe: { x: 232, y: 216 }, rocco: { x: 204, y: 224 }, dutch: { x: 260, y: 224 } };
-const MARKET_OWNER_NAMES: readonly string[] = [MARKET_OWNER.id, ...MARKET_OWNER.guards];
-const TRAVELERS_ON_MAP: readonly TravelerId[] = ["ivy"];
-
-const PINNED_CLOCK_MS_PER_HOUR = 3_600_000;
-
-const EMPIRE_ENABLED: boolean = true;
-
-/** Where a cast is thrown from: beside open water, because the farmer can only throw left or right. */
-const DOCK_CAST_SPOT: Point = HOMESTEAD_DOCK_END;
-const DOCK_PLANKS = new Phaser.Geom.Rectangle(HOMESTEAD_DOCK.x, HOMESTEAD_DOCK.y, HOMESTEAD_DOCK.width, HOMESTEAD_DOCK.height);
-const NEAR_WATER = 64;
-const BANK_TAP_REACH = 24;
-const NEAR_SHORE = 36;
-const WALK_SPEED = 72;
-const WALK_TIMED_FOR = 72;
-const WATER_FRAME_MS = 170;
-const CHARGE_MS = 350;
-const ROW_RIPPLE_MS = 55;
-const HEALTH_BAR_MS = 2600;
-const HEALTH_BAR_DEPTH = 1_000_000;
-const GYM_SESSION_MS = 2400;
-const REACH = 26;
-const TAP_SLOP = 14;
-const CAMERA_RETURN_RATE = 0.18;
-const HOVER_LOOK_MS = 70;
-const TAP_LABEL_MS = 2200;
-const ZOOM_SETTLE_RATE = 0.3;
-const CAMERA_HOME_EPSILON = 0.5;
-/** How close to the side of the screen a building being placed may sit. */
-const SPOT_EDGE_CSS = 24;
-const ZOOM_SETTLE_EPSILON = 0.01;
-
-/** What an animal gives up, as it hops into his hands (./livestock.ts draws the animal itself). */
-const PRODUCE_ART = { "produce-hen": "food-egg-16", "produce-pig": "product-wool-16", "produce-cattle": "tool-milk-16" } as const;
-/** How near a spot in front of him an animal has to stand to be the one he means. */
-const ANIMAL_REACH = 20;
-/** How long he waits for an animal he walked over to, while it comes to the near side of its pen. */
-const ANIMAL_WAIT_MS = 1600;
-/** An animal over a fence is close enough at this distance, in map px. */
-const ANIMAL_ARMS_LENGTH = 34;
-/** How long the bell rings in their ears, and how long before it can be rung again. */
-const BELL_MS = 4200;
-
-type Dir = "down" | "up" | "left" | "right";
-
-const STANDING: Record<Dir, string> = { down: "1", up: "5", left: "9", right: "13" };
-
-const ACTIONS: Record<FarmerAction, { anim: string; repeat: number }> = {
-  water: { anim: "water", repeat: 1 },
-  harvest: { anim: "harvest", repeat: 0 },
-  hoe: { anim: "hoe", repeat: 0 },
-  plant: { anim: "chop", repeat: 0 },
-  fence: { anim: "chop", repeat: 0 },
-};
-const SEED_COLOURS = [0x5a3a1e, 0x8a5a2a, 0x3d2a14] as const;
-
-const CHIP_PIECES = 2;
-const CHIP_COLOURS: Readonly<Record<SwingTool, readonly number[]>> = {
-  axe: [0xae6b33, 0x7f3c26, 0xc9b58a],
-  pick: [0x9b96a7, 0x514e5c, 0x3f3d47],
-  hoe: [0xc58a55, 0x9b653d],
-};
-const LEAF_COLOURS = [0x1f6c1f, 0x449328, 0x74b437] as const;
-const RECENT_SWING_MS = 5000;
-const PIECES_LAND_ABOVE_FEET = 14;
-
-/** How far a walk may lean off his facing before he turns, so a 45° diagonal doesn't flip him every frame. */
-const TURN_LEAN = 0.6;
-
-const EXIT_TAP_GRACE = 8;
-
-interface PropSpec {
-  frame: string;
-  frames: string[];
-  x: number;
-  y: number;
-  ax: number;
-  ay: number;
-  w: number;
-  h: number;
-  /** Drawn scale: 1 for one-pixel-per-unit art, 0.5 for the large tree sheets. Positions and sizes are map units
-   *  either way. */
-  scale: number;
-  tag?: string;
-  blocks: [number, number][];
-  sway?: { frame: string; amp: number; rustle: boolean };
-  passable?: boolean;
-  falls?: { top: number; height: number };
-  atlas?: string;
-  flat?: boolean;
-  revival?: RevivalGate;
-}
-
-interface AreaSpec {
-  name: TopdownArea;
-  width: number;
-  height: number;
-  tile: number;
-  frames: number;
-  ground?: string;
-  spawn: Point;
-  props: PropSpec[];
-  npcs: { name: string; x: number; y: number }[];
-  blocked: [number, number][];
-  zones: { tag: string; x: number; y: number; w: number; h: number }[];
-  exits: { to: TopdownArea; x: number; y: number; w: number; h: number; spawn: Point }[];
-  indoor: boolean;
-  lights: LightPoint[];
-  emitters: Emitter[];
-  ambient: AmbientSpec;
-  water?: WaterSpec | null;
-  animals?: AreaAnimal[];
-}
-
-interface TopdownCallbacks {
-  onCityScale: (maxZoom: number | null) => number;
-  onReady: () => void;
-  onLoadFailed: () => void;
-  onUseSquare: (square: UseSquare) => void;
-  onCancel: () => void;
-  onFront: (probe: FrontProbe | null) => void;
-  onUseCharge: (square: UseSquare | null) => void;
-  onGroundTap: (zone: ZoneId, at: TapPoint, world: WorldPoint) => void;
-  onBarnTap: () => void;
-  onSeedSellerTap: () => void;
-  onTownBuyerTap: (buyer: TownBuyerId) => void;
-  onMarketOwnerTap: () => void;
-  onTownTalk: (talk: TownTalk) => void;
-  onTownChoices: (open: TownTalkChoices | null) => void;
-  onGiftTo: (npc: NpcId) => void;
-  talkSituation: (npc: string) => TalkSituation;
-  onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
-  onRevivalTap: (institution: InstitutionId) => void;
-  onGymTap: (station: GymStationId, at: TapPoint) => void;
-  onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
-  onSignpostTap: () => void;
-  onRayLetterTap: () => void;
-  onWorkshopTap: () => void;
-  onWellTap: (at: TapPoint) => void;
-  onOldCoopTap: (at: TapPoint) => void;
-  /** The spot of an animal that ran off in the night. */
-  onAwaySpotTap: (unitId: string) => void;
-  /** Something bit, on this cast. */
-  onDockTap: (at: TapPoint, cast: CastOut) => void;
-  /** The float is in the water and nothing has bitten yet. */
-  onCastOut: (cast: CastOut) => void;
-  onThicketTap: (at: TapPoint) => void;
-  /** He walked off the map with a hunt still going. */
-  onHuntLeft: () => void;
-  /** A finger landed on one of the Homestead's own choppable trees (see
-   *  lib/stackacres/tree-nodes.ts's `WOOD_NODE_IDS` and area.json's own
-   *  `tag: "tree:<id>"` props). `nodeId` is that id, unvalidated here --
-   *  the shell is what knows the real catalogue. */
-  onTreeTap: (nodeId: string, at: TapPoint) => void;
-  maySwing: (at: TapPoint) => boolean;
-  onStoneTap: (nodeId: string, at: TapPoint) => void;
-  onForageTap: (nodeId: string, at: TapPoint) => void;
-  onLandTap: (obstacleId: string, at: TapPoint) => void;
-  onGreenhouseTap: () => void;
-  onRayTap: (at: TapPoint) => void;
-  onHouseTap: (at: TapPoint) => void;
-  onBedTap: (at: TapPoint) => void;
-  onMirrorTap: () => void;
-  onTravelerTap: (traveler: TravelerId, at: TapPoint) => void;
-  onSecretZoneTap: (zoneId: HiddenZoneId, at: TapPoint) => void;
-  onViewMoved: () => void;
-  onPlaceEntered: (name: string) => void;
-  onInputLocked: (locked: boolean) => void;
-  onChoosingGear: (choosing: CastOut | null) => void;
-  onNearWater: (near: boolean) => void;
-  onBuildTap: (tile: Tile) => void;
-  onJobBoardTap: () => void;
-  onStoreDeskTap: () => void;
-  onStaffTap: (name: string, at: TapPoint) => void;
-  onRestaurantTap: (what: RestaurantTap) => void;
-  onLoungeDoorTap: () => void;
-  onLoungeCardTableTap: () => void;
-}
-
-type Target =
-  | { kind: "unit"; id: string; anchor: Point; face: Point }
-  | { kind: "npc"; name: string; anchor: Point; face: Point }
-  | { kind: "tag"; tag: string; anchor: Point; face: Point | null; reach?: Footprint }
-  | { kind: "field"; anchor: Point; face: Point; world: WorldPoint }
-  | { kind: "nothing" };
-
-interface UnitNode {
-  sprite: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
-  signature: string;
-}
-
-interface CastRun {
-  bank: CastOut["bank"];
-  spot: CastOut["spot"];
-  day: number;
-  rain: boolean;
-  legend: boolean;
-  hour: number;
-  depth: FishingDepth;
-  gear: FishingGear;
-  phase: CastPhase;
-  side: CastSide;
-  options: CastOptions;
-  at: TapPoint;
-  power: number;
-  chargeFrom: number | null;
-  meter: { mark: HTMLDivElement; root: HTMLDivElement; fill: HTMLDivElement; hint: HTMLDivElement } | null;
-  /** The float or net in flight and on the water. */
-  bobber: Phaser.GameObjects.Image;
-  /** Fishing line or the net’s handline. */
-  line: Rope | null;
-  slack: number;
-  lineGfx: Phaser.GameObjects.Graphics;
-  timer: Phaser.Time.TimerEvent | null;
-  fish: Phaser.GameObjects.Image | null;
-  drips: Phaser.Time.TimerEvent | null;
-  /** The dark shape nosing round the float while he waits. */
-  shadow: Phaser.GameObjects.Image | null;
-  /** What to tell the shell when he puts the fish away. */
-  onDone: (() => void) | null;
-}
-
-/** Which water a cast from this map goes into: the farm's lake, or the City's river and harbour. */
-function waterOf(area: TopdownArea): FishingWater {
-  return area === "homestead" ? "lake" : "harbour";
-}
-
-/** The float, drawn once: a red top, a white band, a red foot and the stick through it. */
-const FLOAT_ART = [
-  "..k..",
-  "..k..",
-  ".krk.",
-  "krork",
-  "krrrk",
-  "kwwwk",
-  "kwwwk",
-  ".krk.",
-] as const;
-const FLOAT_INK: Readonly<Record<string, string>> = { k: "#2a1420", r: "#e2483c", o: "#ff9a80", w: "#fff6e6" };
-
-function floatTexture(scene: Phaser.Scene): string {
-  const key = "cast-float";
-  if (scene.textures.exists(key)) return key;
-  const texture = scene.textures.createCanvas(key, FLOAT_ART[0].length, FLOAT_ART.length);
-  if (!texture) return key;
-  FLOAT_ART.forEach((row, y) =>
-    [...row].forEach((cell, x) => {
-      if (cell === ".") return;
-      texture.context.fillStyle = FLOAT_INK[cell];
-      texture.context.fillRect(x, y, 1, 1);
-    }),
-  );
-  texture.refresh();
-  return key;
-}
-
-/** What the farm knows of an animal that changes how it looks or behaves on the map. */
-function factsOf(unit: StackAcresSceneUnit): ResidentFacts {
-  return { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0, grown: unit.grown ?? 1, coat: unit.coat ?? "plain" };
-}
-
+import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
 
 
 export class TopdownScene extends Phaser.Scene {
@@ -784,7 +409,6 @@ export class TopdownScene extends Phaser.Scene {
   private units: StackAcresSceneUnit[] = [];
   private soil: SoilTile[] = [];
   private soilMap = createSoilMap([]);
-  private travelerUnlocks: Partial<Record<TravelerId, boolean>> = {};
   private spent = new Map<string, number>();
   private growing = new Map<string, Phaser.Tweens.Tween>();
   private landDown = new Set<string>();
@@ -956,6 +580,8 @@ export class TopdownScene extends Phaser.Scene {
       this.choices.close();
       this.gates.clear();
       this.landmarks.hide();
+      // The cast meter is a DOM node on the React-owned host, which outlives the canvas.
+      this.cast?.meter?.root.remove();
     });
     this.drops = new ChunkDrops(
       this,
@@ -1038,7 +664,6 @@ export class TopdownScene extends Phaser.Scene {
       this.areaName,
       { x: this.pos.x, y: this.pos.y, walking: this.isWalking() },
       this.npcSprites,
-      (name) => this.npcVisible(name),
       this.reducedMotion,
       this.pending?.kind === "npc" ? this.pending.name : null,
       (name) => {
@@ -1451,6 +1076,8 @@ export class TopdownScene extends Phaser.Scene {
       this.cast.timer?.remove();
       this.cast.drips?.remove();
       this.cast.meter?.root.remove();
+      // The float bobs on a tween that repeats for ever; the layer's destroy does not stop it.
+      this.tweens.killTweensOf(this.cast.bobber);
       this.callbacks.onChoosingGear(null);
       this.cast = null;
       this.host.classList.remove("is-casting");
@@ -1656,7 +1283,6 @@ export class TopdownScene extends Phaser.Scene {
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable());
 
     if (name !== "city") this.applyGates();
-    this.applyNpcs();
     this.drawSoil();
     this.drawFences();
     this.drawSprinklers();
@@ -1924,20 +1550,6 @@ export class TopdownScene extends Phaser.Scene {
       paint.fillRect(tx * tile, ty * tile, tile, tile);
     }
     this.wallsImage = paint;
-  }
-
-  private npcVisible(name: string): boolean {
-    if ((TRAVELERS_ON_MAP as readonly string[]).includes(name)) return this.travelerUnlocks[name as TravelerId] === true;
-    return true;
-  }
-
-  private applyNpcs(): void {
-    for (const [name, node] of this.npcSprites) {
-      if (keepsRoutine(name)) continue;
-      const visible = this.npcVisible(name);
-      node.sprite.setVisible(visible);
-      node.shadow.setVisible(visible);
-    }
   }
 
   private bedArea(): "homestead" | "empire" | null {
@@ -3637,7 +3249,6 @@ export class TopdownScene extends Phaser.Scene {
       if (target.name === POSTMAN) return;
       if (target.name === "ray") cb.onRayTap(at);
       else if (MARKET_OWNER_NAMES.includes(target.name)) cb.onMarketOwnerTap();
-      else if (isTravelerId(target.name)) cb.onTravelerTap(target.name, at);
       else this.openTownChoices(target.name);
       return;
     }
@@ -3729,8 +3340,6 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onStoreDeskTap();
       case "mirror":
         return cb.onMirrorTap();
-      case "secret":
-        return cb.onSecretZoneTap(detail as HiddenZoneId, at);
       case "pen":
         return cb.onGroundTap(detail as ZoneId, at, penFeedSpot(detail as ZoneId));
     }
@@ -5445,13 +5054,6 @@ export class TopdownScene extends Phaser.Scene {
     this.applyGates();
     if (this.reducedMotion) return;
     for (const id of fell) this.cameDown(`land:${id}`);
-  }
-
-  setTravelerUnlocks(unlocked: TravelerUnlocks): void {
-    this.travelerUnlocks = unlocked;
-    if (!this.booted) return;
-    this.applyNpcs();
-    this.applyGates();
   }
 
   /** Called before the request goes out. The sprite leaves `unitNodes`, so the optimistic removal finds nothing and a

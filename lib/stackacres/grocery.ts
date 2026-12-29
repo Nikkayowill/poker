@@ -7,10 +7,6 @@ import { applicantsFor } from "./grocery-crew";
 import { freshTill, groceryRates, groceryStockQuantity, groceryStockRetailValue, GROCERY_STOCK_BINS, type GroceryRates, type GroceryStock, type GroceryStockBin, type GroceryTill } from "./grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity, type GroceryPlacement } from "./grocery-layout";
 
-export function groceryOwnershipEnabled(): boolean {
-  return true;
-}
-
 export function groceryFreeTakeOverEnabled(): boolean {
   return process.env.NODE_ENV !== "production";
 }

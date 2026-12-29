@@ -9,7 +9,7 @@ import { SHELF_FEED_ORDERS } from "./feeding";
 import { FISH, FISHING_BAIT_ITEM, isFishSpecies, FISH_SPECIES, type FishSpecies } from "./fishing";
 import { GIFTABLE_ITEMS, NPC_GIFT_CATALOGUE, FRIENDSHIP_NPCS } from "./friendship";
 import { STACKACRES_YIELDS, STACKACRES_ITEMS } from "./items";
-import { MACHINE_CATALOGUE, MACHINE_KINDS, isRetiredMachine, type MachineKind } from "./machines";
+import { MACHINE_CATALOGUE, MACHINE_KINDS, type MachineKind } from "./machines";
 import {
   ALL_MACHINE_ITEM_IDS,
   MACHINE_ITEM_CATALOGUE,
@@ -21,8 +21,6 @@ import {
 import { TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
 import { SOIL_ENRICH_USE_LABEL, isSoilEnrichingItem } from "./soil-enrich";
-import { TRAVELER_QUESTS, questFlatObjectives } from "./story/quests";
-import { TRAVELER_IDS } from "./story/travelers";
 import { isHerdStock } from "./herd";
 import { HOME_SECTORS } from "./sectors";
 import { stockZone } from "./world";
@@ -37,10 +35,7 @@ type ResourceUseKind =
   | "axe"
   | "empire"
   | "contract"
-  | "vat"
-  | "cellar"
   | "eat"
-  | "quest"
   | "gift"
   | "feed"
   | "bait"
@@ -146,7 +141,7 @@ export const GATHER_SOURCES: Readonly<Record<"fishing" | "harbour" | "hunting" |
 };
 
 function isMachineBuildable(kind: MachineKind): boolean {
-  return MACHINE_KINDS.includes(kind) && !isRetiredMachine(kind);
+  return MACHINE_KINDS.includes(kind);
 }
 
 function stockIsOpen(stock: StackAcresStock): boolean {
@@ -224,7 +219,6 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
   }
 
   for (const kind of MACHINE_KINDS) {
-    if (isRetiredMachine(kind)) continue;
     const cost = MACHINE_CATALOGUE[kind].materials?.find((entry) => entry.item === item);
     if (!cost) continue;
     uses.push({
@@ -254,14 +248,6 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   if (isFoodItem(item)) {
     uses.push({ kind: "eat", label: `Eat it for ${FOOD_ENERGY[item]} energy` });
-  }
-
-  for (const id of TRAVELER_IDS) {
-    for (const quest of TRAVELER_QUESTS[id]) {
-      if (questFlatObjectives(quest).some((objective) => objective.kind === "deliver" && objective.item === item)) {
-        uses.push({ kind: "quest", label: `Quest: ${quest.title}` });
-      }
-    }
   }
 
   if ((GIFTABLE_ITEMS as readonly string[]).includes(item)) {

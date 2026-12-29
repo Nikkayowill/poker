@@ -3,7 +3,7 @@
 .sa-theme {
   display: contents;
 
-  /* ---- materials, straight off art-palette.ts's ramps ---------------- */
+  /* ---- materials ----------------------------------------------------- */
 
   --sa-cream: #f8f1dc;
   --sa-choc-rim: #3c2817;
@@ -841,9 +841,6 @@
   cursor: not-allowed;
 }
 
-.sa-gel-token.is-lifted {
-  visibility: hidden;
-}
 @keyframes sa-gel-in {
   0% { opacity: 0; transform: translateY(var(--sa-gel-rise)) scale(.82, .68); filter: blur(6px); }
   65% { opacity: 1; transform: translateY(0) scale(1.04, 1.05); filter: blur(0); }
@@ -1297,7 +1294,7 @@
 /* ---- the Supply Store: a centered popup, one shelf at a time ---------- */
 
 /* Replaces .sa-sheet-scrim/.sa-sheet for the barn's own popup only -- every other sheet in here
-   (the Vat, Town Contracts) still slides up from the bottom edge and is unaffected. */
+   (Town Contracts, the Workshop) still slides up from the bottom edge and is unaffected. */
 .sa-store-scrim {
   position: fixed;
   inset: 0;
@@ -2068,8 +2065,6 @@
 /* The door when StackAcres is for sale: the pitch, the price, then the buy button. */
 .sa-gate-card-offer { width: min(100%, 440px); }
 .sa-gate-title-logo { display: block; width: min(100%, 300px); height: auto; margin: 0 auto; }
-
-.sa-gate-card .sa-gate-lede { margin-top: 6px; }
 
 .sa-gate-price {
   display: flex;
@@ -3094,143 +3089,11 @@
 
 .sa-contracts-ask { margin-top: 12px; }
 
-/* ---- the Fermenting Vat ------------------------------------------------ */
-
 /* The chamber: what is sealed inside right now, or the empty state. */
-.sa-vat-chamber {
-  margin: 12px 0 0;
-  padding: 14px;
-  border: 2px solid var(--sa-paint-line-soft);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-quiet);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
-  text-align: center;
-}
-
-.sa-vat-chamber.is-sealed {
-  background: var(--sa-tint-corn);
-  box-shadow: inset 0 0 0 1px var(--sa-corn), inset 0 1px 0 rgba(255, 255, 255, .3);
-}
-
-.sa-vat-status {
-  margin: 0;
-  color: var(--sa-ink-soft);
-  font-size: 14px;
-  font-weight: 700;
-}
-
-.sa-vat-status strong { color: var(--sa-ink); font-weight: 800; }
-
-.sa-vat-empty { font-style: italic; }
-
-.sa-vat-stars {
-  display: flex;
-  justify-content: center;
-  gap: 4px;
-  margin-top: 8px;
-  color: var(--sa-ink-soft);
-}
-
-.sa-vat-star { color: rgba(247, 241, 230, .3); }
-
-.sa-vat-countdown {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 2px;
-  margin: 10px 0 0;
-}
-
-.sa-vat-countdown-time {
-  font-size: 22px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-  color: var(--sa-ink);
-}
-
-.sa-vat-countdown-label {
-  font-size: 11.5px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: .04em;
-  color: var(--sa-ink-soft);
-}
-
-.sa-vat-value {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 10px 0 0;
-  padding: 4px 10px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-tint-corn);
-  color: var(--sa-lit-corn);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.sa-vat-value strong { font-weight: 800; font-variant-numeric: tabular-nums; }
 
 /* The ladder: every tier, always shown, the same "board draws three rungs, only one is live"
    posture .sa-contracts-board takes -- a player sees the whole payoff curve, not just the rung
    they are currently on. */
-.sa-vat-ladder {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin: 12px 0 0;
-  padding: 0;
-  list-style: none;
-}
-
-.sa-vat-rung {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border: 2px solid var(--sa-paint-line-soft);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-quiet);
-  color: var(--sa-ink-soft);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.sa-vat-rung.is-reached {
-  background: var(--sa-tint-leaf);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
-  color: var(--sa-lit-leaf);
-}
-
-.sa-vat-rung.is-current-target {
-  background: var(--sa-tint-corn);
-  box-shadow: inset 0 0 0 1px var(--sa-corn);
-  color: var(--sa-ink);
-}
-
-.sa-vat-rung-stars {
-  display: inline-flex;
-  gap: 1px;
-  flex: none;
-}
-
-.sa-vat-rung-label { flex: 1; }
-
-.sa-vat-rung-multiplier {
-  flex: none;
-  font-variant-numeric: tabular-nums;
-}
-
-.sa-vat-rung-gold {
-  flex: none;
-  color: var(--sa-ink);
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.sa-vat-actions { margin-top: 12px; }
-.sa-vat-actions .sa-cta { width: 100%; }
 
 /* the Workshop sheet (WorkshopModal.tsx)  The processing track in one sheet: the shelf and the
    machine cards. */
@@ -3595,11 +3458,6 @@
 .sa-kitchen-card.is-empty h3 > svg,
 .sa-kitchen-card.is-empty h3 > img { filter: grayscale(1); opacity: .6; }
 
-/* The Cellar and the Farm Kitchen are one card each, capped so they do not stretch across a desktop. */
-.sa-kitchen-wide {
-  max-width: 560px;
-}
-
 .sa-kitchen-energy {
   display: flex;
   align-items: center;
@@ -3663,11 +3521,6 @@
   color: var(--sa-leaf-rim);
   font-size: 12px;
   font-weight: 700;
-}
-
-.sa-kitchen-cellar-line {
-  margin: 0;
-  font-size: 13px;
 }
 
 /* A kitchen building's card names the seeds it opens. */
@@ -4066,8 +3919,6 @@
 .sa-journal-reach > li.is-done { opacity: 1; }
 .sa-journal-tick { display: grid; place-items: center; height: 16px; color: var(--sa-ink); }
 .sa-journal-foot { margin: 6px 0 0; font-size: 11px; color: var(--sa-ink-soft); }
-.sa-journal-callers { display: grid; gap: 3px; margin: 8px 0 0; padding: 0; list-style: none; font-size: 12px; }
-.sa-journal-callers > li.is-ready { color: var(--sa-ink); font-weight: 700; }
 /* The board. */
 .sa-journal-board { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; font-size: 12px; }
 .sa-journal-board > li { display: grid; grid-template-columns: 16px 1fr; gap: 6px; opacity: 0.78; }
@@ -4311,9 +4162,7 @@
 
 /* Yellow text doesn't read on whitewash; stars and marks use the dark gold. */
 .sa-rung-up strong { color: var(--sa-lit-corn); }
-.sa-rung-up svg,
-.sa-vat-star.is-lit,
-.sa-vat-rung-stars { color: var(--sa-harvest-2); }
+.sa-rung-up svg { color: var(--sa-harvest-2); }
 
 /* Walking into a place hangs its name on a nailed sign, under the top bar. */
 .sa-place-tag {

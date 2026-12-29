@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { PATH_CAP, PATH_STONE_COST, pathKey, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
@@ -7,12 +8,7 @@ import { adminClient } from "./supabase-admin";
 
 /** The Stone moves in the same transaction as the piece, in `place_homestead_path` and `remove_homestead_path`. */
 
-declare global {
-  var __riverRoomStackAcresPaths: Map<string, Map<string, PathPiece>> | undefined;
-}
-
-const memoryPaths = globalThis.__riverRoomStackAcresPaths ?? new Map<string, Map<string, PathPiece>>();
-globalThis.__riverRoomStackAcresPaths = memoryPaths;
+const memoryPaths = heldMemory("Paths", () => new Map<string, Map<string, PathPiece>>());
 
 export function __resetStackAcresPathsForTest(): void {
   memoryPaths.clear();

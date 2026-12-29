@@ -18,7 +18,6 @@ import {
 import type { StackAcresBuyableCutter } from "./cutters";
 import type { StackAcresBuyableEquipment } from "./hoes";
 import type { SprinklerKind } from "./sprinklers";
-import type { HiddenZoneId, SecretItemId } from "./secrets";
 import type { NpcId } from "./friendship";
 import type { MachineItemId } from "./machine-items";
 import type { TownBuyerId } from "./town-buyers";
@@ -28,8 +27,7 @@ import type { FoodItem } from "./energy";
 import type { FishingDepth, FishingWater } from "./fishing";
 import type { LoungeSnack } from "./lounge";
 import type { ZoneId } from "./zones";
-import type { QuestPlaceId } from "./story/places";
-import type { TravelerId } from "./story/travelers";
+import type { QuestPlaceId } from "./farm-events";
 import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./empire-buildings";
 import type { GroceryItemKind } from "./grocery-layout";
 import type { RestaurantItemKind } from "./restaurant-layout";
@@ -114,8 +112,6 @@ export type Action =
   | { action: "hand-chores" }
   | { action: "place-machine"; kind: MachineKind }
   | { action: "process"; recipe: RecipeId; batches?: number }
-  | { action: "collect-vat" }
-  | { action: "collect-cellar" }
   | { action: "work" }
   | { action: "request-contract" }
   | { action: "pass-contract"; contractId?: string }
@@ -123,10 +119,6 @@ export type Action =
   | { action: "claim-farm-board"; code: string }
   | { action: "load-supply-bus"; item: MachineItemId; quantity: number }
   | { action: "settle-supply-bus" }
-  | { action: "tap-secret-zone"; zoneId: HiddenZoneId }
-  | { action: "donate-secret-item"; itemId: SecretItemId }
-  | { action: "consume-secret-item"; itemId: SecretItemId }
-  | { action: "trade-secret-item"; itemId: SecretItemId }
   | { action: "place-soil-tile"; tx: number; ty: number; tiles?: { tx: number; ty: number }[] }
   | { action: "remove-soil-tile"; tx: number; ty: number }
   | { action: "place-fence"; tx: number; ty: number }
@@ -165,17 +157,12 @@ export type Action =
   | { action: "grocery-buy"; kind: GroceryItemKind; tx: number; ty: number }
   | { action: "grocery-place"; id: string; tx: number; ty: number }
   | { action: "grocery-store"; id: string }
-  | { action: "move-soil-tile-group"; tx: number; ty: number; toTx: number; toTy: number }
   | { action: "buy-seed"; crop: StackAcresCrop; quantity: number }
   | { action: "sleep" }
   | { action: "begin-day" }
   | { action: "settle-rain" }
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }
-  | { action: "story-meet"; traveler: TravelerId }
-  | { action: "story-turn-in"; traveler: TravelerId }
-  | { action: "reach-quest-place"; placeId: QuestPlaceId }
-  | { action: "deploy-drone" }
-  | { action: "collect-drone-forage"; droneId: string };
+  | { action: "reach-quest-place"; placeId: QuestPlaceId };
 
 const COLLECT_INTENT_PREFIX = "collect:";
 
@@ -235,7 +222,6 @@ export function intentOf(body: Action): string {
   if (body.action === "eat" || body.action === "buy-lounge-refreshment") return `${body.action}:${body.item}`;
   if ("item" in body) return `${body.action}:${body.item}:${body.quantity}`;
   if ("itemId" in body) return `${body.action}:${body.itemId}`;
-  if ("droneId" in body) return `${body.action}:${body.droneId}`;
   if ("zone" in body) return `${body.action}:${body.zone}`;
   if ("tx" in body) return `${body.action}:${body.tx},${body.ty}`;
   if ("recipe" in body) return `${body.action}:${body.recipe}`;
@@ -269,8 +255,6 @@ export function purchaseCueText(body: Action): string | null {
       return "New tool in hand!";
     case "build-greenhouse":
       return "Greenhouse raised!";
-    case "deploy-drone":
-      return "Drone deployed!";
     case "buy-building":
       return `${EMPIRE_BUILDINGS[body.kind].label} built!`;
     case "buy-cat":

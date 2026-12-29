@@ -40,17 +40,11 @@ ASSETS = {
     "seed-tomato": ("Seed_Bags", "Tomato"),
     "seed-pepper": ("Seed_Bags", "Chili_Pepper"),
     "seed-wheat": ("Seed_Bags", "Grain"),
-    "seed-empty": ("Seed_Bags", "Empty"),
-    "food-bread": ("Food", "Baguette"),
     "food-cheese": ("Food", "Cheese"),
     "food-egg": ("Food", "Egg"),
     "food-grain": ("Food", "Grain_Bag"),
     "food-meat": ("Food", "Raw_Steak"),
-    "food-cooked-meat": ("Food", "Steak"),
     "product-wool": ("Resources", "Wool_White"),
-    "tool-bag": ("Tools", "Bag"),
-    "tool-can": ("Tools", "Watering_Can"),
-    "tool-rod": ("Tools", "Fishing_Rod"),
     "tool-milk": ("Tools", "Bucket_Milk"),
 }
 

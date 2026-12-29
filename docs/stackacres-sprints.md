@@ -12,7 +12,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 
 ## Where it stands, 28 December
 
-- Rows 8 to 37 are merged, through #997. Row 38 is waiting for Kayo.
+- Rows 8 to 48 are merged, through #1007, except those marked with an open branch.
 - Every migration on main is applied to production, through `20261228013432`. Both sides hold 274. Do not reapply them.
 - Kayo has not yet played the herds, the hunt, breeding or fishing on a real phone.
 - CI runs types, lint, unit tests and a build. It skips the browser and database tests.
@@ -43,7 +43,7 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | 8e | Aim on the water, use Smart Action to cast on phones and open the fishing kit for gear, depth and trips. Keep the desktop view clear for mouse and keyboard | #976 | Direction tests and isolated phone and desktop layouts checked. Needs a hands-on playtest |
 | 8f | [Depth sprint 4](stackacres-depth.md#4-fishing--teach-a-recovery-the-player-can-use) · Fishing feedback for the next cast | `codex/acres-fishing-recovery` | Ready for review. Rod, net, depth and interruption messages checked with mouse, keyboard and emulated touch. Physical phones and unaided players still to check. |
 | 9 | First days polish: a three step tour, Ray and the checklist say why each step matters, Cora's stall puts price, days and Buy first, a readable farmer creator with two darker skin tones | #971, #974 | Live. Seen in a browser at phone size, not on a real phone |
-| 10 | One path for every farm purchase that costs Gold (`payForChange` in `stackacres-service.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | #975 | Built and unit tested. No migration |
+| 10 | One path for every farm purchase that costs Gold (`payForChange` in `lib/server/stackacres/payments.ts`), always on the Gold ledger. A failed purchase refunds once, and one cut off part way is refunded by the nightly sweep | #975 | Built and unit tested. No migration |
 | 11 | A farm purchase that was saved is never refunded when only its answer was lost: the Lounge, Market, restaurant and 11 more, and the Market loan. Goods stocked in those three, a hunting tag and lucky dice aren't doubled that way either | #975 | Built and unit tested. No migration |
 | 12 | Farm API routes run in Oregon (`pdx1` in `vercel.json`), next to the database. From Virginia each query took about 100 ms and a fishing cast took 2.7 seconds | #975 | Live. The site answers from `pdx1`. Still to do: time a cast |
 | 13 | An action that worked is never run again because the farm couldn't be read back after it. Before, the player was told it failed and pressing again bought it twice | #975 | Built and unit tested. No migration |
@@ -94,6 +94,7 @@ Kayo asked for big upgrades to both, so they are an exception to the no new game
 |---|---|---|
 | Animals that behave like animals, and rounding them up on foot. [Design](stackacres-livestock-design.md) | #964 | Merged, waiting for Kayo to play it |
 | The hunt as a full mini game: trail, stalk, shot and score. [Design](stackacres-hunting-design.md) | #965 | Merged, waiting for Kayo to play it |
+| Animals that look right. Resting ones were drawn with their legs cut off, so they seemed to sink into the ground: they now have a lying down pose and kneel on the way. A herd at the bell, or a band running off in the woods, walked through itself and turned on the spot many times a second: every animal now keeps to its own ground (`body-room.ts`), goes round or waits, and turns once it means to. Dogs and cats have a shadow, like everybody else. In a test herd of 16 at the bell, turns fell from 735 to 19 in 12 seconds. No price, yield or save changes | this PR | Unit tested, and filmed frame by frame at the bell, resting, breeding and in the woods. Kayo has not played it |
 | The hunt again: a bow and a rifle that have to be bought, a scope, eleven animals, hits tested against the drawing, no prompts over the game. [Design](stackacres-hunting-design.md) | `feat/stackacres-hunt-organic` | Built. Played start to finish in a phone-size browser with touches and on desktop with mouse and keyboard. Not on a real phone. Migration applied |
 | Names, life spans, breeding seasons and bloodlines. [Design](stackacres-bloodlines-design.md) | #966 | Merged. Its migration, `20261227173828`, is applied. Kayo chose that old animals rest and pairing costs 40% of buying |
 | [Depth sprint 5](stackacres-depth.md#5-animals-and-hunting--test-whether-the-world-is-readable) · A named stray and a hunt | `codex/acres-field-signs` | Pip’s return and care streak survived reopening. The shot result explains late arrivals. Checked locally. Independent play and a real phone still needed. |
@@ -117,6 +118,12 @@ The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `li
 - The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
 - Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
 
+## Cleanup for the next engineer · claude/peaceful-archimedes-v4xxuw
+
+The 7,500-line server file is now 22 modules by feature in `lib/server/stackacres/`, moved by a script with no logic changed. The 2,800-line store file is 11 modules by table in `lib/server/stackacres-tables/` the same way, and Ray's Shop, Cora's seed stall and the response types came out of the farm screen, and so did the action sender, field work and the fishing catch as hooks; the farm screen went from 5,260 to 3,270 lines. Every store keeps its in-memory table through one helper, give-backs that fail are logged, and the actions route names its repeated rules once. A purchase whose change failed and could not be read back was refunded; the Gold now stays spent, as the rule says. Failures in the save-slot routes, the key sweep and the herd book are logged. Leaving an area mid-cast no longer leaves the float's animation running. Removed, at Kayo's call: the Lucky Poker Dice, which could be found but never used; the hidden spots, which no map had; and the travelers' quest storyline (Beara's two quests, her keepsake and the visitors list in the journal), so Beara is now an ordinary neighbour who is always about. Wheat plots and the four retired machines (Fermenting Vat, Preserves Cellar, Farm Kitchen, Smelter) went too, after a check that no live farm holds one. Also removed: bed moving, which lost its control with the old renderer; 38 images nothing loads; an always-on Market flag; duplicate sheet, Escape and map-callback code. New [architecture guide](stackacres-architecture.md); two documents about the deleted isometric farm are gone and five stale plans say what shipped. Branch pushes no longer use a Vercel build (`vercel.json`).
+
+Types, lint, 5,000 unit tests, a build and `pnpm test:acres:integrity` pass. Not played by hand. No migration.
+
 ## Own site at `farm.stackchips.app` · claude/stackacres-own-site
 
 StackAcres opens as its own site on the same server, database and domain, with its own title, icon, link preview,
@@ -131,12 +138,12 @@ Not needed for the web launch. Check landscape, background and resume on a physi
 
 | PR | What | Next step |
 |---|---|---|
-| Row 35 | Ray's Shop named and marked, and townspeople who keep up with the repairs | Waiting for Kayo |
 | This PR, `claude/farm-solid-people` | Nobody walks through anybody. Townspeople give each other and the farmer room and wait or step round (`elbow-room.ts`), the farmer goes round people, pets and cars and can always squeeze by (`walk-round.ts`), the town's cars and the Supply Truck stop for whoever is in front (`town-car.ts`, `supply-truck.ts`), and the cat and dog need room for their whole body (`pet-ground.ts`). In a simulated town from 11:30 to 14:30, overlaps fell from 48 seconds to 5. No price, yield or save changes | Unit tested, and filmed frame by frame in town and by the well at phone and desktop sizes. Waiting for Kayo |
+| Cleanup | [Repository cleanup and the engineer's guide](#cleanup-for-the-next-engineer--claudepeaceful-archimedes-v4xxuw) | Open, not merged. Waiting for Kayo |
 
 ## Proposed art edits, not scheduled
 
-- Reuse the amber leaf on `public/stackacres-td/ui/title.png` as a small visual cue before the opening, and check the contrast at phone size. Not started: that picture has no amber leaf in it, so this needs a new drawing or a different source.
+- A small amber leaf as a visual cue before the opening, checked for contrast at phone size. Not started, and it needs a new drawing: the title picture it was to come from had no leaf in it and has been removed, since the game never showed it.
 
 The other three edits on this list (seed pouch, shed trim and Ray's portrait) shipped in #961.
 
@@ -164,6 +171,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - Native app preparation (#916, #920).
 - Cleanup: shared browser test setup, unused code removed, no double charge for the cat (#947, #948).
 - Repository cleanup: dead code, duplicate tests and comments removed, and materials or Gold returned when a save fails. (#967)
+- Where the code lives: [the architecture guide](stackacres-architecture.md).
 - Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942) and [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951).
 
 ## Background

@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import { staffConflict } from "./stackacres-staff";
 
 import { z } from "zod";
@@ -10,12 +11,7 @@ import { adminClient } from "./supabase-admin";
 
 /** Every write lands only if the row is still at the version it was read at. Paying is the service's job. */
 
-declare global {
-  var __riverRoomStackAcresGrocery: Map<string, GroceryState> | undefined;
-}
-
-const memoryGrocery = globalThis.__riverRoomStackAcresGrocery ?? new Map<string, GroceryState>();
-globalThis.__riverRoomStackAcresGrocery = memoryGrocery;
+const memoryGrocery = heldMemory("Grocery", () => new Map<string, GroceryState>());
 
 export function __resetStackAcresGroceryForTest(): void {
   memoryGrocery.clear();

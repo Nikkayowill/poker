@@ -1,6 +1,7 @@
 /** Fitness: the skill the Community Gym trains, and what it does for the farmer. */
 
-import { MAX_SKILL_LEVEL } from "./skills";
+import { energyAt, type StackAcresEnergyAnchor } from "./energy";
+import { MAX_SKILL_LEVEL, levelForXp } from "./skills";
 
 export const GYM_STATION_IDS = ["bag", "treadmill", "weights"] as const;
 export type GymStationId = (typeof GYM_STATION_IDS)[number];
@@ -61,4 +62,9 @@ const FITNESS_DRAIN_PER_LEVEL = 0.05;
 export function drainedEnergy(base: number, fitnessLevel: number): number {
   const level = Math.max(0, Math.min(MAX_SKILL_LEVEL, Math.trunc(Number.isFinite(fitnessLevel) ? fitnessLevel : 0)));
   return Math.max(1, Math.round(base * (1 - FITNESS_DRAIN_PER_LEVEL * level)));
+}
+
+/** Whether the farmer has the energy for something that costs `base` before Fitness is counted. */
+export function hasEnergyFor(energy: StackAcresEnergyAnchor | null, base: number, fitnessXp: number, nowMs: number): boolean {
+  return energyAt(energy, new Date(nowMs)) >= drainedEnergy(base, levelForXp(fitnessXp));
 }

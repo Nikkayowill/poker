@@ -2,6 +2,7 @@
 
 import { ChevronsRight } from "lucide-react";
 import { useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from "react";
+import { clamp01 } from "@/lib/stackacres/maths";
 
 const COMMIT_AT = 0.85;
 
@@ -80,9 +81,6 @@ export function SwipeToPay({
   );
 }
 
-function clamp01(value: number): number {
-  return Math.min(1, Math.max(0, value));
-}
 
 function thumbInset(track: HTMLElement): number {
   return Number.parseFloat(getComputedStyle(track).getPropertyValue("--sa-swipe-inset")) || 0;

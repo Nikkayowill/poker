@@ -16,7 +16,7 @@ import {
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { Tile } from "@/lib/stackacres/empire-buildings";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import type { GreenhouseGhost } from "./world-contract";
 
 interface GreenhousePlaceProps {
@@ -26,7 +26,7 @@ interface GreenhousePlaceProps {
   gold: number;
   unlimitedGold: boolean;
   inventory: StackAcresInventory;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   farmerTile: () => Tile | null;
   /** Walks him out into the yard from the Workshop, and says where he will stand. */
   stepOutside: () => Tile | null;

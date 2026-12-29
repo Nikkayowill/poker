@@ -27,7 +27,6 @@ import {
 import { stackacresStockOwnableOutright, stackacresStockPrice } from "./market";
 import type { StackAcresContractRow } from "./contracts";
 import type { SectorId } from "./sectors";
-import { decrementHeldSecret, nextUpkeepPaidAfterDiceTrade, type SecretItemId } from "./secrets";
 import { nextToolTier, toolUpgradePrice, type StackAcresToolTier } from "./equipment";
 import { ownedStackAcresCutters, stackacresCutterDef, type StackAcresCutter } from "./cutters";
 import { applyInfluenceDiscount } from "./influence-tiers";
@@ -35,14 +34,11 @@ import type { StackAcresUpkeepState } from "./upkeep";
 import { forageEnergyGain, type ForageNodeSnapshot } from "./forage";
 import {
   createSoilMap,
-  moveSoilTileGroup,
   nextFreeSoilSlot,
-  planSoilGroupRelocation,
   plantSoilTile,
   soilSlotForTile,
   soilSlotOnTile,
   soilSlotTile,
-  soilTileKey,
   type SoilTile,
 } from "./soil";
 import { enrichesSoil, isSoilTileEnriched } from "./soil-enrich";
@@ -104,7 +100,6 @@ import {
   type StackAcresMachineSnapshot,
 } from "./machines";
 import { RECIPE_CATALOGUE, isInstantRecipe } from "./recipes";
-import type { StackAcresWheatPlotSnapshot } from "./wheat-plot";
 
 export type MachineView = StackAcresMachineSnapshot & { canStart: boolean };
 
@@ -126,8 +121,6 @@ export interface FarmPredictContext {
   upkeep: StackAcresUpkeepState;
   influence: number;
   contract: StackAcresContractRow | null;
-  secrets: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
-  secretDonations: Record<SecretItemId, boolean>;
   greenhouse: GreenhouseSite | null;
   built?: ReadonlySet<string>;
   cropFieldsUnlocked: boolean;
@@ -139,7 +132,6 @@ export interface FarmPredictContext {
   fences: readonly FencePiece[];
   ownedAcres?: readonly string[];
   inventory: StackAcresInventory;
-  wheatPlots: readonly StackAcresWheatPlotSnapshot[];
   machines: readonly MachineView[];
   nowMs: number;
   skills?: SkillXp;
@@ -174,10 +166,7 @@ export interface FarmStatePatch {
   made?: ChapterGoal[];
   contract?: StackAcresContractRow | null;
   inventory?: StackAcresInventory;
-  wheatPlots?: StackAcresWheatPlotSnapshot[];
   machines?: MachineView[];
-  secrets?: { held: Partial<Record<SecretItemId, number>>; boostArmed: boolean };
-  secretDonations?: Record<SecretItemId, boolean>;
 }
 
 function comfortOf(ctx: FarmPredictContext): number {
@@ -283,14 +272,13 @@ export function withResolvedUnitIds(
 
 function processingPatch(
   ctx: FarmPredictContext,
-  next: { inventory?: StackAcresInventory; wheatPlots?: StackAcresWheatPlotSnapshot[]; machines?: MachineView[] },
-): Pick<FarmStatePatch, "contract" | "inventory" | "wheatPlots" | "machines"> {
+  next: { inventory?: StackAcresInventory; machines?: MachineView[] },
+): Pick<FarmStatePatch, "contract" | "inventory" | "machines"> {
   const inventory = next.inventory ?? ctx.inventory;
   const machines = next.machines ?? [...ctx.machines];
   return {
     contract: ctx.contract,
     inventory,
-    wheatPlots: next.wheatPlots ?? [...ctx.wheatPlots],
     machines: machines.map((machine) => ({ ...machine, canStart: canStartMachine(inventory, machine.kind) })),
   };
 }
@@ -606,28 +594,6 @@ export function predictStackAcresAction(
       if (!profile) return null;
       return { cutters: ownedStackAcresCutters([...ctx.cutters, body.cutter]), profile };
     }
-    case "donate-secret-item": {
-      if ((ctx.secrets.held[body.itemId] ?? 0) < 1) return null;
-      return {
-        secrets: { held: decrementHeldSecret(ctx.secrets.held, body.itemId), boostArmed: ctx.secrets.boostArmed },
-        secretDonations: { ...ctx.secretDonations, [body.itemId]: true },
-      };
-    }
-    case "consume-secret-item": {
-      if (ctx.secrets.boostArmed || (ctx.secrets.held[body.itemId] ?? 0) < 1) return null;
-      return {
-        secrets: { held: decrementHeldSecret(ctx.secrets.held, body.itemId), boostArmed: true },
-      };
-    }
-    case "trade-secret-item": {
-      if ((ctx.secrets.held[body.itemId] ?? 0) < 1) return null;
-      const target = nextUpkeepPaidAfterDiceTrade(ctx.upkeep.paidToday, ctx.upkeep.fee);
-      if (target <= ctx.upkeep.paidToday) return null;
-      return {
-        secrets: { held: decrementHeldSecret(ctx.secrets.held, body.itemId), boostArmed: ctx.secrets.boostArmed },
-        upkeep: { ...ctx.upkeep, paidToday: target, due: ctx.upkeep.fee - target },
-      };
-    }
     case "build-greenhouse": {
       if (ctx.greenhouse) return null;
       return { greenhouse: { tx: body.tx, ty: body.ty } };
@@ -655,27 +621,6 @@ export function predictStackAcresAction(
       if (!occupant) return { soilTiles };
       return { soilTiles, units: withoutStackAcresUnit(ctx.units, occupant.id) };
     }
-    case "move-soil-tile-group": {
-      // Same pure planner the server runs (stackacres-service.ts's `moveStackAcresSoilTileGroup`) against this
-      // same layout, so the guess and the real answer only disagree when this read is stale.
-      const soil = createSoilMap(ctx.soilTiles);
-      const plan = planSoilGroupRelocation(
-        soil,
-        body.tx,
-        body.ty,
-        body.toTx,
-        body.toTy,
-        isHoeableSoilTile,
-      );
-      if (plan.kind !== "ok") return null;
-      const cleared = clearedLandIds(ctx.landObstacles);
-      const holding = new Set(plan.moves.map((move) => soilTileKey(move.from.tx, move.from.ty)));
-      if (plan.moves.some(({ to }) => !holding.has(soilTileKey(to.tx, to.ty)) && overgrownSoilTile(to.tx, to.ty, cleared))) {
-        return null;
-      }
-      if (!moveSoilTileGroup(soil, plan.moves)) return null;
-      return { soilTiles: [...soil.values()] };
-    }
     case "place-machine": {
       if (ctx.machines.some((machine) => machine.kind === body.kind)) return null;
       if (ctx.machines.length >= MACHINE_CAP) return null;
@@ -692,8 +637,6 @@ export function predictStackAcresAction(
         done: false,
         progress: null,
         autoFeedsLeft: body.kind === "feed_silo" ? FEED_SILO_DAILY_FEEDS : null,
-        standingRecipe: null,
-        kitchenSince: null,
         canStart: false,
       };
       return { profile, ...processingPatch(ctx, { machines: [...ctx.machines, machine] }) };

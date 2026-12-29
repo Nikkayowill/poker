@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type SyntheticEvent } from "react";
+import { useMemo } from "react";
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import {
@@ -17,6 +17,7 @@ import {
 } from "@/lib/stackacres/greenhouse";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import { contain } from "./sheet-scrim";
 
 type GreenhouseSlotView =
   | { readonly kind: "empty" }
@@ -78,14 +79,6 @@ export interface GreenhousePanelProps {
   onWater: (unitId: string) => void;
   onCollect: (unitId: string) => void;
   onClose: () => void;
-}
-
-/** Stops a press from reaching the map underneath. */
-function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
-  return (event: E) => {
-    event.stopPropagation();
-    handler?.(event);
-  };
 }
 
 function SlotCard({

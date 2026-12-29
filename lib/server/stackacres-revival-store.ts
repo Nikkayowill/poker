@@ -1,14 +1,10 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, REVIVAL_MAX_STAGE, revivalFromRows, type RevivalStages } from "@/lib/stackacres/revival";
 import { adminClient } from "./supabase-admin";
 
-declare global {
-  var __riverRoomStackAcresRevival: Map<string, Record<InstitutionId, number>> | undefined;
-}
-
-const memoryRevival = globalThis.__riverRoomStackAcresRevival ?? new Map<string, Record<InstitutionId, number>>();
-globalThis.__riverRoomStackAcresRevival = memoryRevival;
+const memoryRevival = heldMemory("Revival", () => new Map<string, Record<InstitutionId, number>>());
 
 export async function readStackAcresRevival(profileId: string): Promise<RevivalStages> {
   const supabase = adminClient();

@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { HUNTING_WEAPONS, NO_WEAPONS, QUARRY_SPECIES, type HuntingWeapon, type OwnedWeapons, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { NO_TAGS_BOUGHT, type TagWeek } from "@/lib/stackacres/hunting-tags";
@@ -29,12 +30,7 @@ export interface StoredHunt {
 
 const NO_HUNT: StoredHunt = { tags: NO_TAGS_BOUGHT, attempt: null, quietUntilMs: 0, owned: NO_WEAPONS, version: 0 };
 
-declare global {
-  var __riverRoomStackAcresHunt: Map<string, StoredHunt> | undefined;
-}
-
-const memoryHunt = globalThis.__riverRoomStackAcresHunt ?? new Map<string, StoredHunt>();
-globalThis.__riverRoomStackAcresHunt = memoryHunt;
+const memoryHunt = heldMemory("Hunt", () => new Map<string, StoredHunt>());
 
 export function __resetStackAcresHuntForTest(): void {
   memoryHunt.clear();

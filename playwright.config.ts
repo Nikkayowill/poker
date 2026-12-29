@@ -1,9 +1,16 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 // E2E_PORT lets a second worktree run the suite while another one holds 3107.
 const port = Number(process.env.E2E_PORT ?? 3107);
 
 const acresBrowser = process.env.STACKACRES_BROWSER === "1";
+
+// Headless Chromium draws in software unless told otherwise, and the farm then runs so slowly that timed tests fail
+// for no reason. A Linux machine with a graphics card uses it; others are left alone.
+const gpuArgs = process.platform === "linux" && existsSync("/dev/dri")
+  ? ["--use-angle=gl-egl", "--enable-gpu", "--ignore-gpu-blocklist"]
+  : [];
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -37,6 +44,7 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL: `http://127.0.0.1:${port}`,
+    launchOptions: { args: gpuArgs },
     screenshot: "only-on-failure",
     // Avoid continuous canvas capture during farm checks.
     trace: acresBrowser ? { mode: "retain-on-failure", screenshots: false } : "retain-on-failure",

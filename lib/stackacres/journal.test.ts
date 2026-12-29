@@ -11,10 +11,7 @@ import type { MachineKind } from "./machines";
 import type { StackAcresUnitSnapshot } from "./units";
 import { STACKACRES_CATALOGUE, type StackAcresStock } from "./catalogue";
 import type { StackAcresUnitState } from "./units";
-import type { VatContainer } from "./aging";
 import type { StackAcresContractRow } from "./contracts";
-import type { StackAcresStoryView } from "./story/state";
-import { TRAVELER_IDS } from "./story/travelers";
 
 const FRESH: JournalInput = {
   gold: 0,
@@ -23,9 +20,6 @@ const FRESH: JournalInput = {
   made: new Set(),
   units: [],
   contract: null,
-  vat: null,
-  cellar: null,
-  story: null,
   farmBoard: null,
   progress: { sectors: [], influence: 0, greenhouseBuilt: false, cropFieldsUnlocked: false },
   machines: [],
@@ -55,17 +49,6 @@ const unit = (state: StackAcresUnitState, stock: StackAcresStock = "wheat"): Sta
   muckFee: null,
   permanent: false,
   housedIn: null,
-});
-
-const container = (status: VatContainer["status"]): VatContainer => ({
-  machineId: "m1",
-  status,
-  manifest: null,
-  currentTier: null,
-  nextTier: null,
-  msUntilNextTier: null,
-  collectibleGoldValue: 0,
-  maxGoldValue: 0,
 });
 
 const order = (item: StackAcresContractRow["item"], quantity: number): StackAcresContractRow => ({
@@ -187,7 +170,6 @@ describe("the one line", () => {
     expect(
       cueFor({
         units: [unit("hungry", "hen"), unit("ready")],
-        cellar: container("collectible"),
         gold: 200,
         inventory: holding("wood", 15),
       }),
@@ -206,18 +188,10 @@ describe("the one line", () => {
       done: true,
       progress: 1,
       autoFeedsLeft: null,
-      standingRecipe: null,
-      kitchenSince: null,
     };
     const view = journalView(farm({ machines: [mill] }));
     expect(view.now.kind).toBe("collect");
     expect(view.now.where).toBe("Workshop");
-  });
-
-  it("puts a finished cellar above a fillable order", () => {
-    expect(
-      cueFor({ cellar: container("collectible"), contract: order("flour", 2), inventory: holding("flour", 4) }),
-    ).toBe("collect");
   });
 
   it("puts a fillable order above a ready harvest", () => {
@@ -234,31 +208,6 @@ describe("the one line", () => {
     const cue = journalView(farm({ units: [unit("dry")], water: 0 })).now;
     expect(cue.kind).toBe("water");
     expect(cue.line).toContain("well");
-  });
-
-  it("puts a waiting traveler ahead of the player's own next building", () => {
-    const story = {
-      level: 1,
-      items: [],
-      finale: { travelersHome: 0, travelersNeeded: 10, leoUnlocked: false },
-      travelers: Object.fromEntries(
-        TRAVELER_IDS.map((id) => [
-          id,
-          { unlocked: id === "ivy", hint: null, met: false, done: false, quest: null, ready: false },
-        ]),
-      ),
-    } as unknown as StackAcresStoryView;
-    expect(cueFor({ story })).toBe("caller");
-    expect(cueFor({ story, gold: 200, inventory: holding("wood", 15) })).toBe("caller");
-    expect(cueFor({ story, built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) })).toBe("caller");
-    const met = {
-      ...story,
-      travelers: { ...story.travelers, ivy: { ...story.travelers.ivy, met: true, quest: { index: 0, total: 2, title: "Real Roots", objectives: [] } } },
-    } as unknown as StackAcresStoryView;
-    expect(cueFor({ story: met })).toBe("gather");
-    expect(journalView(farm({ story })).callers).toEqual([
-      { traveler: "ivy", name: "Beara", state: "waiting", detail: null },
-    ]);
   });
 
   it("has nothing to say on a finished farm", () => {
@@ -306,8 +255,6 @@ describe("what filled up while you were away", () => {
       done: true,
       progress: 1,
       autoFeedsLeft: null,
-      standingRecipe: null,
-      kitchenSince: null,
     };
     const [finished] = journalView(farm({ machines: [mill] })).waiting;
     expect(finished).toMatchObject({ label: "The Workshop", detail: "1 finished, waiting to be taken", ready: true });

@@ -3,6 +3,8 @@
  * windows and lamps glow.
  */
 
+import { smoothstep } from "../stackacres/maths";
+
 export interface Daylight {
   r: number;
   g: number;
@@ -29,7 +31,7 @@ const KEYS: readonly Key[] = [
   { hour: 24, ...NIGHT },
 ];
 
-const ease = (t: number) => t * t * (3 - 2 * t);
+const ease = smoothstep;
 
 export function daylightAt(hour: number): Daylight {
   const h = ((hour % 24) + 24) % 24;

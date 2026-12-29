@@ -12,7 +12,7 @@ import { QUARRY_CATALOGUE, isBigGame, type HuntingWeapon, type QuarrySpecies } f
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
 import { verdictWord } from "@/lib/stackacres/restaurant-cooking";
 import { breathSound, bowShotSound, bulletSound, goldSound, loadRifleSamples, rifleShotSound, stalkSound } from "@/lib/audio/stackacres-sfx";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import type { HuntCue, StackAcresWorldApi } from "./world-contract";
 
 /**
@@ -51,7 +51,7 @@ interface Verdict {
 
 interface HuntGameProps {
   readonly world: RefObject<StackAcresWorldApi | null>;
-  readonly act: (action: Action) => Promise<ContractActionResult>;
+  readonly act: (action: Action) => Promise<FarmActionResult>;
   readonly weapon: HuntingWeapon;
   readonly level: number;
   readonly assist: boolean;

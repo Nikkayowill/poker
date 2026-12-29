@@ -29,6 +29,7 @@ import { fishRarity, rarityStars, type FishSpecies } from "./fishing";
 import type { FishingGear } from "./toolbelt";
 import { fishingBarBonus } from "./skills";
 import { clampFrameMs } from "./world";
+import { clamp } from "./maths";
 
 /** Length of the fish marker as a fraction of the track. Shared by every
  *  species: the fish is what the eye tracks, so it keeps one size
@@ -54,7 +55,7 @@ const BAR_SINK = 1;
  * - sink: keeps to the bottom. float: keeps to the top.
  * - runner: from one end of the water to the other and back.
  */
-export type FishStyle = "steady" | "dart" | "sink" | "float" | "runner";
+type FishStyle = "steady" | "dart" | "sink" | "float" | "runner";
 
 export interface FishGaugeProfile {
   /** Capture bar length as a fraction of the track. */
@@ -149,10 +150,6 @@ export interface FishingGaugeState {
   readonly progress: number;
   readonly elapsedMs: number;
   readonly overlapMs: number;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
 }
 
 function maxPos(span: number): number {

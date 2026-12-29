@@ -4,6 +4,7 @@ import {
   LOOK_AT, SHOT_REACH, gaveAwayBy, huntingPace, inSight, newBand, noticing, showing, stalkScore, stepBand, tracksAlong,
   type Band, type BandEvent, type BandPoint, type BandSurroundings,
 } from "./hunt-band";
+import { clearance } from "./body-room";
 import { QUARRY_SPECIES, type QuarrySpecies } from "./hunting";
 
 const straight = (from: BandPoint, to: BandPoint) => [{ ...to }];
@@ -131,6 +132,56 @@ describe("the stalk", () => {
     expect(seen.filter((e) => e === "fled")).toHaveLength(2);
     expect(seen).toContain("settled");
     expect(seen.at(-1)).toBe("gone");
+  });
+
+  it.each(["deer", "elk", "coyote", "boar"] as const)("runs a %s band off together, and not through one another", (species) => {
+    let nearest = Number.POSITIVE_INFINITY;
+    let settled = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const b = band(species, seed, [{ x: 0, y: 0 }, { x: 200, y: -160 }]);
+      // Every one of them takes the same way through the trees.
+      const route = (_: BandPoint, to: BandPoint) => [{ x: 40, y: -60 }, { x: 120, y: -90 }, { ...to }];
+      const around = scene({ farmer: { x: 90, y: 110 }, route });
+      const random = mulberry32(seed + 5);
+      for (const a of b.animals) a.alarm = 1;
+      around.speed = 72;
+      for (let t = 0; t < 8_000; t += 33) {
+        around.now = t;
+        const events = stepBand(b, around, 33, random);
+        around.speed = 0;
+        for (const one of b.animals) for (const two of b.animals) if (two.id > one.id && b.phase === "running") nearest = Math.min(nearest, clearance(one.body, two.body));
+        if (events.includes("settled")) { settled += 1; break; }
+      }
+    }
+    expect(settled).toBe(12);
+    expect(nearest).toBeGreaterThan(0.6);
+  });
+
+  it("gets them all through a gap between two trees, without a jam", () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const b = band("deer", seed, [{ x: 0, y: 0 }, { x: 260, y: 0 }]);
+      // Room for one at a time between x 80 and 140.
+      const open = (x: number, y: number) => x < 80 || x > 140 || Math.abs(y) < 4;
+      const route = (_: BandPoint, to: BandPoint) => [{ x: 76, y: 0 }, { x: 144, y: 0 }, { ...to }];
+      const around = scene({ farmer: { x: -90, y: 60 }, speed: 72, route, open });
+      const random = mulberry32(seed + 5);
+      for (const a of b.animals) a.alarm = 1;
+      let longest = 0;
+      const stood = b.animals.map(() => 0);
+      for (let t = 0; t < 9_000; t += 33) {
+        around.now = t;
+        const was = b.animals.map((a) => a.x + a.y);
+        const events = stepBand(b, around, 33, random);
+        around.speed = 0;
+        if (events.includes("settled")) break;
+        b.animals.forEach((a, i) => {
+          stood[i] = a.path.length > 0 && a.x + a.y === was[i] ? stood[i] + 33 : 0;
+          longest = Math.max(longest, stood[i]);
+        });
+      }
+      expect(b.moved).toBe(1);
+      expect(longest).toBeLessThan(500);
+    }
   });
 
   it("has a boar come at him when he is too close", () => {

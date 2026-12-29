@@ -8,6 +8,7 @@ import { SPRINKLER_DEFS, SPRINKLER_KINDS, type SprinklerKind } from "@/lib/stack
 import { BELT_TOOL_DEFS, WATER_TOOLS, type BeltTool, type FishingGear } from "@/lib/stackacres/toolbelt";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresMuiIcon } from "./stackacres-mui-icon";
+import { useEscape } from "./use-escape";
 
 interface StackAcresBagProps {
   held: BeltTool;
@@ -51,12 +52,8 @@ export function StackAcresBag({
 
   useEffect(() => {
     firstRef.current?.focus();
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, []);
+  useEscape(onClose);
 
   return (
     <div className="sa-bag" role="group" aria-label="Bag">

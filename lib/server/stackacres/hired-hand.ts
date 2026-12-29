@@ -1,0 +1,213 @@
+import "server-only";
+
+/**
+ * Earl, the hired hand: hiring, dismissing, and the chores he does while the farm is open.
+ */
+
+import { ensureProfile, spendGoldByProfileLedgered } from "../profile-store";
+import {
+  deleteStackAcresHiredHand,
+  insertStackAcresHiredHand,
+  readStackAcresHiredHand,
+  type StoredHiredHand,
+  updateStackAcresHiredHand,
+} from "../stackacres-hired-hand-store";
+import {
+  HIRED_HAND_ALREADY,
+  HIRED_HAND_BEDS_TO_HIRE,
+  HIRED_HAND_CANT_PAY,
+  HIRED_HAND_DAILY_WAGE,
+  HIRED_HAND_NAME,
+  HIRED_HAND_NOT_ENOUGH_BEDS,
+  type HiredHandChores,
+  hiredHandChoresDue,
+  hiredHandWageDue,
+  NO_HAND_CHORES,
+  pickHiredHandChores,
+} from "@/lib/stackacres/hired-hand";
+import { listStackAcresSoilTiles } from "../stackacres-soil-store";
+import { listStackAcresUnits, type StoredStackAcresUnit, waterStackAcresUnit } from "../stackacres-store";
+import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
+import { soilSlotTile } from "@/lib/stackacres/soil";
+import { readStackAcresSeedStock } from "../stackacres-seed-store";
+import { isUnwateredSeedRow } from "@/lib/stackacres/units";
+import {
+  farmGameDay,
+  farmGrowDay,
+  irrigatedUnitIdsFor,
+  recordFarmEvents,
+  refusal,
+  soilMapFor,
+  StackAcresRequestError,
+  type StackAcresView,
+  view,
+  viewAfresh,
+  waterClockFor,
+} from "./core";
+import { harvestStackAcres } from "./harvest";
+import { confirmGoldSpent, payForChange, refundGoldLedgered, sideBySide } from "./payments";
+import { sowStackAcresBed } from "./sowing";
+
+export async function hireStackAcresHand(
+  token: string,
+  now = new Date(),
+): Promise<StackAcresView & { hiredHand: true }> {
+  const profile = await ensureProfile(token);
+  if (await readStackAcresHiredHand(profile.id)) {
+    throw await refusal(profile.id, now, HIRED_HAND_ALREADY);
+  }
+  if ((await listStackAcresSoilTiles(profile.id)).length < HIRED_HAND_BEDS_TO_HIRE) {
+    throw await refusal(profile.id, now, HIRED_HAND_NOT_ENOUGH_BEDS);
+  }
+  const today = await farmGameDay(profile.id, now);
+  await payForChange(profile.id, now, {
+    gold: HIRED_HAND_DAILY_WAGE,
+    reason: "stackacres_hired_hand",
+    short: HIRED_HAND_CANT_PAY,
+    change: async () => {
+      if (!(await insertStackAcresHiredHand(profile.id, HIRED_HAND_NAME, today, now))) {
+        throw new StackAcresRequestError(HIRED_HAND_ALREADY, 409);
+      }
+    },
+    landed: async () => (await readStackAcresHiredHand(profile.id)) !== null,
+  });
+  return { ...(await viewAfresh(token, now)), hiredHand: true };
+}
+
+/**
+ * Sows each bed the hand picked with the same crop, from the player's own seed, and waters it. Owned crops regrow
+ * by themselves and are skipped.
+ */
+async function resowHarvestedBeds(
+  token: string,
+  profileId: string,
+  rows: readonly StoredStackAcresUnit[],
+  harvested: readonly string[],
+  now: Date,
+): Promise<number> {
+  const soil = soilMapFor(await listStackAcresSoilTiles(profileId));
+  const sownSlots = new Set<number>();
+  let sown = 0;
+  for (const id of harvested) {
+    const row = rows.find((candidate) => candidate.id === id);
+    if (!row || row.permanent || row.soilSlot === null || !isStackAcresCrop(row.stock)) continue;
+    const bed = soilSlotTile(soil, row.soilSlot);
+    if (!bed) continue;
+    if (((await readStackAcresSeedStock(profileId))[row.stock] ?? 0) < 1) continue;
+    try {
+      // Exact: if the player sowed this bed first, Earl leaves it rather than spend a seed on another one.
+      await sowStackAcresBed(token, { stock: row.stock, tile: { tx: bed.tx, ty: bed.ty }, exactTile: true }, now);
+      sownSlots.add(row.soilSlot);
+      sown += 1;
+    } catch (error) {
+      if (!(error instanceof StackAcresRequestError)) throw error;
+    }
+  }
+  if (sownSlots.size > 0) {
+    const day = await farmGrowDay(profileId, now);
+    for (const seed of await listStackAcresUnits(profileId)) {
+      if (seed.status !== "working" || seed.soilSlot === null || !sownSlots.has(seed.soilSlot) || !isUnwateredSeedRow(seed)) continue;
+      // A miss means something else stamped it first. The next pass waters it.
+      await waterStackAcresUnit(seed, now, waterClockFor(seed, day));
+    }
+  }
+  return sown;
+}
+
+export async function dismissStackAcresHand(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await deleteStackAcresHiredHand(profile.id);
+  return view(profile, now);
+}
+
+/**
+ * Pays today's wage if owed, then takes one pass at the beds. The wage debit is keyed by game day, so a second tab
+ * finds it made. If moving `paid_through_day` loses a race, a row already paid through today keeps the Gold;
+ * anything else gets it back. The pass is claimed by moving `chores_at`, so two tabs can't both take one.
+ */
+export async function runStackAcresHiredHand(
+  token: string,
+  now = new Date(),
+): Promise<StackAcresView & { handChores: HiredHandChores }> {
+  const profile = await ensureProfile(token);
+  let hand = await readStackAcresHiredHand(profile.id);
+  if (!hand) return { ...(await view(profile, now)), handChores: NO_HAND_CHORES };
+
+  let wagePaid = 0;
+  const today = await farmGameDay(profile.id, now);
+  if (hiredHandWageDue(hand.paidThroughDay, today)) {
+    const correlation = `hired-hand:${profile.id}:${hand.hiredAt}:${today}`;
+    const paid = await spendGoldByProfileLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation, "stackacres_hired_hand");
+    if (!paid.success) {
+      const left = await deleteStackAcresHiredHand(profile.id, hand.version);
+      return { ...(await viewAfresh(token, now)), handChores: { ...NO_HAND_CHORES, quit: left } };
+    }
+    const giveBack = async () => {
+      if (!paid.alreadyApplied) await refundGoldLedgered(profile.id, HIRED_HAND_DAILY_WAGE, correlation);
+    };
+    let moved: StoredHiredHand | null;
+    try {
+      moved = await updateStackAcresHiredHand(hand, { paidThroughDay: today });
+      if (!moved) {
+        const fresh = await readStackAcresHiredHand(profile.id);
+        if (fresh && fresh.hiredAt === hand.hiredAt) {
+          moved = fresh.paidThroughDay >= today ? fresh : await updateStackAcresHiredHand(fresh, { paidThroughDay: today });
+        }
+      }
+    } catch (error) {
+      moved = await readStackAcresHiredHand(profile.id).catch(() => null);
+      if (moved?.hiredAt !== hand.hiredAt || moved.paidThroughDay < today) {
+        await giveBack();
+        throw error;
+      }
+    }
+    if (!moved) {
+      await giveBack();
+      return { ...(await viewAfresh(token, now)), handChores: NO_HAND_CHORES };
+    }
+    hand = moved;
+    await confirmGoldSpent(correlation);
+    if (!paid.alreadyApplied) wagePaid = HIRED_HAND_DAILY_WAGE;
+  }
+
+  const idle = async () => ({
+    ...(await viewAfresh(token, now)),
+    handChores: { ...NO_HAND_CHORES, wagePaid },
+  });
+  if (!hiredHandChoresDue(Date.parse(hand.choresAt), now.getTime())) return idle();
+  if (!(await updateStackAcresHiredHand(hand, { choresAt: now }))) return idle();
+
+  const rows = await listStackAcresUnits(profile.id);
+  const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
+  const day = await farmGrowDay(profile.id, now);
+  const picked = pickHiredHandChores(rows, day, irrigated);
+
+  const thirsty = new Set(picked.water);
+  const waterings = await sideBySide(
+    rows.filter((row) => thirsty.has(row.id)),
+    (unit) => waterStackAcresUnit(unit, now, waterClockFor(unit, day)),
+    (row) => row !== null,
+    (unit, error) => console.error("stackacres.hand_water_failed", { profileId: profile.id, unitId: unit.id, error }),
+  );
+  const watered = waterings.filter(({ result }) => result !== null).map(({ entry }) => entry.id);
+  if (watered.length > 0) await recordFarmEvents(profile.id, [{ kind: "watered", count: watered.length }], now);
+
+  if (picked.harvest.length > 0) {
+    let done: Awaited<ReturnType<typeof harvestStackAcres>> | null = null;
+    try {
+      done = await harvestStackAcres(token, { unitIds: picked.harvest }, now);
+    } catch (error) {
+      // The player picked them first, or they moved on. The pass still counts.
+      if (!(error instanceof StackAcresRequestError)) throw error;
+    }
+    if (done) {
+      const sown = await resowHarvestedBeds(token, profile.id, rows, picked.harvest, now);
+      const final = sown > 0 ? { ...done, ...(await viewAfresh(token, now)) } : done;
+      return { ...final, handChores: { watered, harvested: picked.harvest, wagePaid, quit: false } };
+    }
+  }
+  return {
+    ...(await viewAfresh(token, now)),
+    handChores: { watered, harvested: [], wagePaid, quit: false },
+  };
+}

@@ -7,7 +7,6 @@ import type { Cell } from "./grocery-layout";
 import type { Venue } from "./restaurant-menu";
 
 export const RESTAURANT_ROOM = { width: room.width, height: room.height, tile: room.tile } as const;
-export const RESTAURANT_DOOR: Cell = room.door;
 export const roomFor = (venue?: Venue) => venue === "bakery" ? bakery : room;
 const WALL_ROW = 1;
 export const MAX_SEATS = 32;

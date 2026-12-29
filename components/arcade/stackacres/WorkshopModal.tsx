@@ -1,6 +1,5 @@
 "use client";
 
-import { serverNow } from "@/lib/stackacres/server-clock";
 import {
   AXE_LEVEL_DEFS,
   AXE_SWING_ENERGY,
@@ -10,16 +9,15 @@ import {
   type AxePayment,
 } from "@/lib/stackacres/axe";
 import { WOOD_HITS_TO_FELL } from "@/lib/stackacres/wood";
-import { useCallback, useEffect, useRef, useState, type SyntheticEvent } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Cog, Coins, Lock } from "lucide-react";
+import { Cog, Lock } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { BuildCostLines } from "./build-cost-lines";
 import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-cost";
 import { GREENHOUSE_SLOT_CAP, greenhouseBuildCheck } from "@/lib/stackacres/greenhouse";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { GREENHOUSE_FASTER_PERCENT } from "./stackacres-greenhouse-panel";
-import type { VatContainer } from "@/lib/stackacres/aging";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   machineItemIcon,
@@ -33,7 +31,6 @@ import {
   MACHINE_CATALOGUE,
   MACHINE_KINDS,
   isMachineDone,
-  isRetiredMachine,
   machineProgress,
   type MachineKind,
 } from "@/lib/stackacres/machines";
@@ -43,14 +40,16 @@ import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recip
 import { FEED_SILO_DAILY_FEEDS } from "@/lib/stackacres/feed-silo";
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_WORKSHOP_SHELF_ITEMS, isActiveMachine } from "@/lib/stackacres/scope";
-import { WHEAT_YIELD_QUANTITY } from "@/lib/stackacres/wheat-plot";
 import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
 import { whoBuysLine } from "@/lib/stackacres/town-buyers";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
+import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
+import { type WorkshopActionResult } from "./workshop-action-result";
+import { useServerNow } from "./use-server-now";
+import { ActionNote, type ActionNoteText } from "./action-note";
 
 export interface WorkSummary {
-  readonly wheatCollected: number;
   readonly machinesStarted: number;
   readonly machinesCollected: number;
   readonly siloServings: number;
@@ -60,26 +59,15 @@ export interface ProcessedBatch {
   readonly produced: { readonly item: MachineProcessedItem; readonly quantity: number } | null;
 }
 
-export type WorkshopActionResult =
-  | {
-      readonly ok: true;
-      readonly work?: WorkSummary;
-      readonly processed?: ProcessedBatch;
-      readonly sold?: { readonly item: MachineItemId; readonly quantity: number; readonly gold: number; readonly net: number };
-    }
-  | { readonly ok: false; readonly message: string };
-
 interface WorkshopModalProps {
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
-  vat: VatContainer | null;
   goldBalance: number;
   unlimitedGold: boolean;
   isPending: (intent: string) => boolean;
   onPlaceMachine: (kind: MachineKind) => Promise<WorkshopActionResult>;
   onProcess: (recipe: RecipeId, batches?: number) => Promise<WorkshopActionResult>;
   onWork: () => Promise<WorkshopActionResult>;
-  onOpenVat: () => void;
   axe: AxeLevel;
   onUpgradeAxe: (pay: AxePayment) => Promise<WorkshopActionResult>;
   greenhouse: GreenhouseSite | null;
@@ -196,23 +184,7 @@ function GreenhouseCard({
   );
 }
 
-type Note = { readonly tone: "paid" | "refused" | "pending"; readonly text: string };
-
 const AUTO_WORK_BACKOFF_MS = 20 * 1000;
-
-function contain<E extends SyntheticEvent>(handler?: (event: E) => void) {
-  return (event: E) => {
-    event.stopPropagation();
-    handler?.(event);
-  };
-}
-
-function formatCountdown(ms: number): string {
-  const totalSeconds = Math.max(0, Math.ceil(ms / 1000));
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, "0")}`;
-}
 
 function icon(item: MachineItemId): PainterName {
   return machineItemIcon(item) as PainterName;
@@ -224,8 +196,6 @@ const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
   dairy: "Skims your Milk to make Cheese.",
   loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
-  smelter: "It takes no new batches.",
-  vat: "It takes no new batches. Open it to collect what is inside.",
   feed_silo: SILO_LINE,
   barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals.`,
 };
@@ -276,9 +246,6 @@ function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory: StackA
 
 function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>["work"]>): string | null {
   const parts: string[] = [];
-  if (work.wheatCollected > 0) {
-    parts.push(`brought in ${machineItemLabel("wheat", work.wheatCollected * WHEAT_YIELD_QUANTITY)}`);
-  }
   if (work.machinesCollected > 0) parts.push("took what the machines made");
   if (work.machinesStarted > 0) parts.push(`started the ${MACHINE_CATALOGUE.mill.label}`);
   if (work.siloServings > 0) parts.push(`the Feed Silo fed ${work.siloServings} time${work.siloServings === 1 ? "" : "s"}`);
@@ -290,29 +257,26 @@ function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>[
 export function WorkshopModal({
   inventory,
   machines,
-  vat,
   goldBalance,
   unlimitedGold,
   isPending,
   onPlaceMachine,
   onProcess,
   onWork,
-  onOpenVat,
   axe,
   onUpgradeAxe,
   greenhouse,
   onRaiseGreenhouse,
   onClose,
 }: WorkshopModalProps) {
-  const [now, setNow] = useState(serverNow);
-  const [note, setNote] = useState<Note | null>(null);
+  const now = useServerNow(machines.some((machine) => machine.status === "working"));
+  const [note, setNote] = useState<ActionNoteText | null>(null);
   const [showMoreMachines, setShowMoreMachines] = useState(false);
   const workshopKinds = MACHINE_KINDS.filter(
     (kind) =>
       kind !== "oven" &&
       kind !== "stew_pot" &&
-      kind !== "counter" &&
-      (!isRetiredMachine(kind) || (kind === "vat" && Boolean(vat?.manifest))),
+      kind !== "counter",
   );
   const visibleMachineKinds = workshopKinds.filter(
     (kind) => showMoreMachines || isActiveMachine(kind) || machineOfKind(machines, kind) !== null,
@@ -321,13 +285,6 @@ export function WorkshopModal({
 
   const closeAll = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(closeAll);
-
-  const anythingTimed = machines.some((machine) => machine.status === "working") || vat?.status === "aging";
-  useEffect(() => {
-    if (!anythingTimed) return;
-    const id = window.setInterval(() => setNow(serverNow()), 1000);
-    return () => window.clearInterval(id);
-  }, [anythingTimed]);
 
   const nowDate = new Date(now);
   const due = workDue(machines, now);
@@ -391,18 +348,7 @@ export function WorkshopModal({
   }, [due, now, handleWork]);
 
   return (
-    <div
-      className="sa-sheet-scrim"
-      role="presentation"
-      onMouseDown={contain(onBackdropMouseDown)}
-      onPointerDown={contain()}
-      onPointerUp={contain()}
-      onPointerMove={contain()}
-      onTouchStart={contain()}
-      onTouchMove={contain()}
-      onClick={contain()}
-      onWheel={contain()}
-    >
+    <SheetScrim onBackdropMouseDown={onBackdropMouseDown}>
       <section
         className="sa-sheet sa-workshop"
         role="dialog"
@@ -429,11 +375,7 @@ export function WorkshopModal({
           buys it.
         </p>
 
-        {note && (
-          <p className={clsx("sa-contracts-note", `is-${note.tone}`)} role={note.tone === "refused" ? "alert" : "status"}>
-            {note.text}
-          </p>
-        )}
+        <ActionNote note={note} />
 
         <div className="sa-workshop-body">
           <div className="sa-workshop-col">
@@ -487,7 +429,7 @@ export function WorkshopModal({
                     <article key={kind} className="sa-stock-card sa-workshop-machine is-unbuilt">
                       <h3>{def.label}</h3>
                       {job && <p className="sa-workshop-job">{job}</p>}
-                      {kind !== "vat" && kind !== "feed_silo" &&
+                      {kind !== "feed_silo" &&
                         recipes.map((recipe) => <RecipeLine key={recipe} recipe={recipe} inventory={inventory} />)}
                       {seedsOpenedLine(kind) && <p className="sa-stock-wanted">{seedsOpenedLine(kind)}</p>}
                       <BuildCostLines cost={cost} />
@@ -519,39 +461,6 @@ export function WorkshopModal({
                       <p className="sa-stock-yield">
                         {left} of {FEED_SILO_DAILY_FEEDS} auto-feeds left today
                       </p>
-                    </article>
-                  );
-                }
-
-                if (kind === "vat") {
-                  const status =
-                    !vat || vat.status === "empty"
-                      ? "Empty"
-                      : vat.status === "aging"
-                        ? vat.nextTier && vat.msUntilNextTier !== null
-                          ? `Aging · ${formatCountdown(Math.max(0, Date.parse(vat.manifest!.sealedAt) + vat.nextTier.durationMs - now))} until ${vat.nextTier.label}`
-                          : "Aging"
-                        : `${vat.currentTier?.label ?? "Aged"} · ${vat.collectibleGoldValue.toLocaleString()} Gold`;
-                  return (
-                    <article
-                      key={kind}
-                      className={clsx("sa-stock-card sa-workshop-machine", {
-                        "is-working": vat?.status === "aging",
-                        "is-done": vat?.status === "collectible",
-                      })}
-                    >
-                      <h3>{def.label}</h3>
-                      {job && <p className="sa-workshop-job">{job}</p>}
-                      <p className="sa-stock-yield">{status}</p>
-                      <button type="button" className="sa-cta" onClick={contain(onOpenVat)}>
-                        {vat?.status === "collectible" ? (
-                          <>
-                            <Coins size={16} aria-hidden="true" /> Open the vat
-                          </>
-                        ) : (
-                          "Open the vat"
-                        )}
-                      </button>
                     </article>
                   );
                 }
@@ -656,6 +565,6 @@ export function WorkshopModal({
           </div>
         </div>
       </section>
-    </div>
+    </SheetScrim>
   );
 }

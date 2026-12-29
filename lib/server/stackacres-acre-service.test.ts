@@ -4,9 +4,7 @@ import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacl
 import {
   ACRES,
   ACRE_NOT_YOURS,
-  ACRE_TREELINE,
   ACRE_UPKEEP_GOLD,
-  LOOSE_WILD_TILES,
   acreAtMapTile,
   acrePrice,
   type Acre,
@@ -24,7 +22,6 @@ import { __resetStackAcresSoilTilesForTest } from "./stackacres-soil-store";
 import {
   StackAcresRequestError,
   buyStackAcresAcre,
-  moveStackAcresSoilTileGroup,
   placeStackAcresFencePiece,
   placeStackAcresSoilTile,
   readStackAcres,
@@ -294,14 +291,6 @@ describe("building on wild ground", () => {
     expect((await placeStackAcresFencePiece(token, tile, T0)).fences).toContainEqual(tile);
   });
 
-  it.skipIf(LOOSE_WILD_TILES.length === 0)("calls a wild tile in no acre the treeline, even to a farm that owns every acre", async () => {
-    const { token, id } = await player();
-    for (const acre of ACRES) __grantStackAcresAcreForTest(id, acre.id, "bought");
-    const loose = LOOSE_WILD_TILES[0];
-    await expect(placeStackAcresSoilTile(token, mapToSoilTile(loose.tx, loose.ty), T0)).rejects.toThrow(ACRE_TREELINE);
-    await expect(placeStackAcresFencePiece(token, loose, T0)).rejects.toThrow(ACRE_TREELINE);
-  });
-
   it("lets a grandfathered acre be built on without a purchase", async () => {
     const { token, id } = await player();
     const tile = clearTile(FIRST);
@@ -309,18 +298,6 @@ describe("building on wild ground", () => {
     const view = await placeStackAcresSoilTile(token, mapToSoilTile(tile.tx, tile.ty), T0);
     expect(view.soilTiles).toHaveLength(1);
     expect(view.acres.owned).toEqual([FIRST.id]);
-  });
-
-  it("refuses to carry a bed group onto an acre they do not own", async () => {
-    const { token } = await player();
-    const home = mapToSoilTile(YARD.tx, YARD.ty);
-    await placeStackAcresSoilTile(token, home, T0);
-    const away = clearTile(FIRST);
-    const target = mapToSoilTile(away.tx, away.ty);
-    await expect(
-      moveStackAcresSoilTileGroup(token, { tx: home.tx, ty: home.ty, toTx: target.tx, toTy: target.ty }, T0),
-    ).rejects.toThrow(ACRE_NOT_YOURS);
-    expect((await readStackAcres(token, T0)).soilTiles.map((tile) => `${tile.tx},${tile.ty}`)).toEqual([`${home.tx},${home.ty}`]);
   });
 });
 

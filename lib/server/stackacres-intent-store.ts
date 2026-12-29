@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import { SAVE_GONE_REASON } from "@/lib/stackacres/save-visit";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { ArcadeRequestError } from "./arcade-request";
@@ -25,12 +26,7 @@ interface StoredIntent {
   createdAt: number;
 }
 
-declare global {
-  var __riverRoomStackAcresIntents: Map<string, StoredIntent> | undefined;
-}
-
-const memoryIntents = globalThis.__riverRoomStackAcresIntents ?? new Map<string, StoredIntent>();
-globalThis.__riverRoomStackAcresIntents = memoryIntents;
+const memoryIntents = heldMemory("Intents", () => new Map<string, StoredIntent>());
 
 export function __resetStackAcresIntentsForTest(): void {
   memoryIntents.clear();
@@ -60,14 +56,23 @@ async function sweepExpired(now: number): Promise<void> {
     .select("profile_id, key")
     .lt("created_at", cutoff)
     .limit(SWEEP_LIMIT);
-  if (error || !data || data.length === 0) return;
+  // Tidying only: a key left behind is swept on a later pass, so a failure is logged and never thrown.
+  if (error) {
+    console.error("stackacres.intent_sweep_failed", { error: error.message });
+    return;
+  }
+  if (!data || data.length === 0) return;
   for (const row of data as { profile_id: string; key: string }[]) {
-    await supabase
+    const { error: deleteError } = await supabase
       .from("homestead_action_keys")
       .delete()
       .eq("profile_id", row.profile_id)
       .eq("key", row.key)
       .lt("created_at", cutoff);
+    if (deleteError) {
+      console.error("stackacres.intent_sweep_failed", { error: deleteError.message });
+      return;
+    }
   }
 }
 

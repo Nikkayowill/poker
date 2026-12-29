@@ -21,17 +21,19 @@
  * ends by asking the server to settle animals on squares, and it checks each one.
  *
  * Mutates the animals it is given: this runs every frame on a phone, so it
- * allocates nothing per step beyond the few cues it returns.
+ * allocates next to nothing per step beyond the few cues it returns.
  */
 
+import { clearance, inTheWay, lookToward, stepRound, type Body, type BodyShape } from "./body-room";
 import type { StackAcresLivestock } from "./catalogue";
+import { clamp } from "./maths";
 
-export interface HerdPoint {
+interface HerdPoint {
   x: number;
   y: number;
 }
 
-export interface HerdBox {
+interface HerdBox {
   x: number;
   y: number;
   w: number;
@@ -80,21 +82,30 @@ interface HerdKindProfile {
   readonly room: number;
   /** How hard a frightened one bunches with its own kind. Sheep most, hogs barely. */
   readonly bunching: number;
+  /** The ground its body takes up, which nobody else walks through. */
+  readonly shape: BodyShape;
 }
 
+const HEN: BodyShape = { side: [7, 4], end: [6, 5] };
+const SMALL: BodyShape = { side: [13, 7], end: [8, 11] };
+const COW: BodyShape = { side: [21, 10], end: [10, 18] };
+/** The farmer, as the herd walks round him. */
+const FARMER: BodyShape = { side: [8, 9], end: [8, 9] };
+const DOG: BodyShape = { side: [9, 5], end: [6, 7] };
+
 export const HERD_KINDS: Readonly<Record<StackAcresLivestock, HerdKindProfile>> = {
-  hen: { amble: 16, run: 46, flightZone: 34, room: 11, bunching: 0.25 },
-  pig: { amble: 14, run: 58, flightZone: 54, room: 17, bunching: 1 },
-  cattle: { amble: 11, run: 46, flightZone: 46, room: 25, bunching: 0.6 },
-  hog: { amble: 13, run: 52, flightZone: 42, room: 18, bunching: 0.3 },
-  steer: { amble: 11, run: 48, flightZone: 48, room: 25, bunching: 0.6 },
+  hen: { amble: 16, run: 46, flightZone: 34, room: 11, bunching: 0.25, shape: HEN },
+  pig: { amble: 14, run: 58, flightZone: 54, room: 17, bunching: 1, shape: SMALL },
+  cattle: { amble: 11, run: 46, flightZone: 46, room: 25, bunching: 0.6, shape: COW },
+  hog: { amble: 13, run: 52, flightZone: 42, room: 18, bunching: 0.3, shape: SMALL },
+  steer: { amble: 11, run: 48, flightZone: 48, room: 25, bunching: 0.6, shape: COW },
 };
 
 /* ------------------------------------------------------------------ */
 /* The animal                                                          */
 /* ------------------------------------------------------------------ */
 
-export type HerdAct = "stand" | "graze" | "amble" | "rest" | "sleep" | "beg" | "greet" | "drive";
+type HerdAct = "stand" | "graze" | "amble" | "rest" | "sleep" | "beg" | "greet" | "drive";
 
 /** What an animal's bubble says. The scene owns the pictures. */
 export type HerdCue = "hungry" | "ready" | "love" | "asleep" | "startled" | "settled";
@@ -103,6 +114,7 @@ export interface HerdAnimal {
   readonly id: string;
   readonly kind: StackAcresLivestock;
   readonly temper: HerdTemper;
+  readonly shape: BodyShape;
   x: number;
   y: number;
   vx: number;
@@ -127,6 +139,10 @@ export interface HerdAnimal {
   greetAfter: number;
   /** Before this it shows no new bubble. */
   cueAfter: number;
+  /** Walked up to somebody's back in a round-up: it stands until then rather than shuffle against them. */
+  waitUntil: number;
+  /** How hard it is being driven, 0 to 1. The one in front of it feels that too, which is how a herd moves as one. */
+  pressed: number;
 }
 
 interface NewHerdAnimal {
@@ -141,6 +157,7 @@ export function newHerdAnimal({ id, kind, at, roam }: NewHerdAnimal): HerdAnimal
     id,
     kind,
     temper: temperOf(id),
+    shape: HERD_KINDS[kind].shape,
     x: at.x,
     y: at.y,
     vx: 0,
@@ -157,6 +174,8 @@ export function newHerdAnimal({ id, kind, at, roam }: NewHerdAnimal): HerdAnimal
     trust: 0,
     greetAfter: 0,
     cueAfter: 0,
+    waitUntil: 0,
+    pressed: 0,
   };
 }
 
@@ -222,10 +241,6 @@ function isNight(hour: number): boolean {
   return hour >= 21 || hour < 5.5;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
 function face(a: HerdAnimal, dx: number, dy: number): void {
   const d = Math.hypot(dx, dy);
   if (d < 0.01) return;
@@ -253,14 +268,13 @@ function inside(box: HerdBox, x: number, y: number): boolean {
 }
 
 function crowdedAt(herd: readonly HerdAnimal[], self: HerdAnimal, x: number, y: number): boolean {
-  const own = HERD_KINDS[self.kind].room;
+  const [w, d] = self.shape.side;
   for (const other of herd) {
     if (other === self) continue;
-    const room = Math.max(own, HERD_KINDS[other.kind].room);
     const ox = other.target?.x ?? other.x;
     const oy = other.target?.y ?? other.y;
-    // Side by side needs the full room. One behind another needs less: bodies are wider than they are deep.
-    if (Math.abs(ox - x) < room && Math.abs(oy - y) < room * 0.6) return true;
+    // Side by side needs the full width of both. One behind another needs less: bodies are wider than they are deep.
+    if (Math.abs(ox - x) < (w + other.shape.side[0]) * 0.95 && Math.abs(oy - y) < d + other.shape.side[1]) return true;
   }
   return false;
 }
@@ -319,39 +333,41 @@ function cue(a: HerdAnimal, what: HerdCue, now: number, out: HerdCueEvent[]): vo
   out.push({ id: a.id, cue: what });
 }
 
-/** Walks it toward its target; true once it is there or stopped by something. */
-function walk(a: HerdAnimal, speed: number, dt: number, open: HerdSurroundings["open"]): boolean {
+/** The way round it takes past somebody: its own, so two that meet do not mirror each other for ever. */
+function sideOf(id: string): 1 | -1 {
+  return id.charCodeAt(id.length - 1) % 2 === 0 ? 1 : -1;
+}
+
+/** Walks it toward its target, round whoever is in the way; true once it is there or stopped by something. One that
+ *  `squeezes` goes past them when there is no way round, because he is stood there waiting for it. */
+function walk(a: HerdAnimal, bodies: readonly Body[], speed: number, dt: number, open: HerdSurroundings["open"], squeezes = false): boolean {
   const target = a.target;
   if (!target) return true;
   const dx = target.x - a.x;
   const dy = target.y - a.y;
   const left = Math.hypot(dx, dy);
-  const step = speed * dt;
-  if (left <= step || left < 0.5) {
-    a.x = target.x;
-    a.y = target.y;
+  const step = Math.min(left, speed * dt);
+  const stop = () => {
     a.vx = 0;
     a.vy = 0;
     a.target = null;
     return true;
-  }
-  const x = a.x + (dx / left) * step;
-  const y = a.y + (dy / left) * step;
-  if (!open(x, y)) {
-    a.vx = 0;
-    a.vy = 0;
-    a.target = null;
-    return true;
-  }
-  a.x = x;
-  a.y = y;
-  a.vx = (dx / left) * speed;
-  a.vy = (dy / left) * speed;
-  face(a, dx, dy);
+  };
+  if (left < 0.5) return stop();
+  const wx = (dx / left) * step;
+  const wy = (dy / left) * step;
+  const taken = stepRound(a, bodies, wx, wy, open, sideOf(a.id)) ?? (squeezes ? stepRound(a, [], wx, wy, open, sideOf(a.id), 1) : null);
+  if (!taken) return stop();
+  a.x += taken.x;
+  a.y += taken.y;
+  if (left <= speed * dt && taken.x === wx && taken.y === wy) return stop();
+  a.vx = taken.x / dt;
+  a.vy = taken.y / dt;
+  lookToward(a.facing, taken.x, taken.y, dt);
   return false;
 }
 
-function live(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundings, dt: number, random: () => number, out: HerdCueEvent[]): void {
+function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[], around: HerdSurroundings, dt: number, random: () => number, out: HerdCueEvent[]): void {
   const { now, farmer } = around;
   const kind = HERD_KINDS[a.kind];
   const dx = farmer.x - a.x;
@@ -363,7 +379,7 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundin
     if (!a.target) a.target = nearSideOf(a, farmer, around.open, 20);
     a.act = "greet";
     a.until = now + 1500;
-    if (walk(a, kind.run * 0.5, dt, around.open)) face(a, dx, dy);
+    if (walk(a, bodies, kind.run * 0.5, dt, around.open, true)) lookToward(a.facing, dx, dy, dt);
     return;
   }
 
@@ -373,7 +389,7 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundin
   if (near < STAND_REACH && !quietNight) {
     a.vx = 0;
     a.vy = 0;
-    face(a, dx, dy);
+    lookToward(a.facing, dx, dy, dt);
     begin(a, "stand", now + 1200);
     if (a.hungry) cue(a, "hungry", now, out);
     else if (a.ready) cue(a, "ready", now, out);
@@ -395,9 +411,9 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundin
   }
 
   if (a.act === "beg" || a.act === "greet") {
-    const arrived = walk(a, a.act === "greet" ? kind.run * 0.62 : kind.amble * 1.9, dt, around.open);
+    const arrived = walk(a, bodies, a.act === "greet" ? kind.run * 0.62 : kind.amble * 1.9, dt, around.open);
     if (arrived) {
-      face(a, dx, dy);
+      lookToward(a.facing, dx, dy, dt);
       cue(a, a.act === "beg" ? "hungry" : "love", now, out);
     }
     if (now >= a.until) begin(a, "stand", now + 500 + random() * 900);
@@ -405,12 +421,25 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundin
   }
 
   if (a.act === "amble") {
-    if (walk(a, kind.amble * (a.temper === "lazy" ? 0.8 : 1), dt, around.open)) begin(a, "stand", now + 700 + random() * 2200);
+    if (walk(a, bodies, kind.amble * (a.temper === "lazy" ? 0.8 : 1), dt, around.open)) begin(a, "stand", now + 700 + random() * 2200);
     return;
   }
 
   a.vx = 0;
   a.vy = 0;
+  // Stood in another one's space, as two set down on squares side by side are: one of them wanders off.
+  if (a.act === "stand" || a.act === "graze") {
+    for (const other of herd) {
+      if (other.id <= a.id || other.vx !== 0 || other.vy !== 0 || clearance(a, other) > 0.75) continue;
+      const spot = pickSpot(a, herd, around, random, 30);
+      if (spot) {
+        a.target = spot;
+        begin(a, "amble", Number.POSITIVE_INFINITY);
+        return;
+      }
+      break;
+    }
+  }
   if (now < a.until) return;
 
   // Done with what it was doing. Bed at night, cover in the rain, otherwise whatever suits its temper.
@@ -432,7 +461,6 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundin
     if (spot) {
       a.target = spot;
       begin(a, "amble", Number.POSITIVE_INFINITY);
-      face(a, spot.x - a.x, spot.y - a.y);
     } else begin(a, "graze", now + 1_500 + random() * 2_000);
   } else {
     const turn = random() * Math.PI * 2;
@@ -452,6 +480,12 @@ const PUSH_SPEED = 60;
 const FLOCK_REACH = 120;
 /** How fast a velocity comes round to what the animal wants: weight, more or less. */
 const TURN_RATE = 5.5;
+/** Come this near the bell, it has arrived. */
+const BELL_RING = 32;
+/** Bodies this many times their own room apart leave each other alone. */
+const ELBOW_ROOM = 1.4;
+/** How long one that has walked up against somebody stands before it tries again. */
+const WAITS_MS = 300;
 const DOG_ZONE = 40;
 const DOG_SPEED = 92;
 
@@ -462,9 +496,28 @@ export function pressureAt(d: number, zone: number): number {
   return t * (2 - t);
 }
 
-function drive(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundings, up: RoundUp, dt: number): void {
+/** It has come up behind somebody who is stood nearer the bell: there is no more getting to him. */
+function waitingBehind(a: HerdAnimal, herd: readonly HerdAnimal[], bell: HerdPoint): boolean {
+  const mine = Math.hypot(bell.x - a.x, bell.y - a.y);
+  // Once it has stopped it takes more of a gap to bring it on again.
+  const reach = a.vx === 0 && a.vy === 0 ? 1.5 : 1.12;
+  for (const other of herd) {
+    if (other === a || other.vx !== 0 || other.vy !== 0) continue;
+    if (Math.hypot(bell.x - other.x, bell.y - other.y) >= mine) continue;
+    if ((other.x - a.x) * (bell.x - a.x) + (other.y - a.y) * (bell.y - a.y) <= 0) continue;
+    if (clearance(a, other) < reach) return true;
+  }
+  return false;
+}
+
+function drive(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[], around: HerdSurroundings, up: RoundUp, dt: number): void {
   const kind = HERD_KINDS[a.kind];
   const zone = kind.flightZone * (a.temper === "shy" ? 1.3 : a.temper === "bold" ? 0.78 : a.temper === "lazy" ? 0.88 : 1);
+  if (around.now < a.waitUntil) {
+    a.act = "drive";
+    a.target = null;
+    return;
+  }
   let wx = 0;
   let wy = 0;
   let fear = 0;
@@ -485,10 +538,20 @@ function drive(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundi
     const dx = up.bell.x - a.x;
     const dy = up.bell.y - a.y;
     const d = Math.hypot(dx, dy) || 0.01;
-    const pull = d < 30 ? 0 : bellPull(a);
+    const pull = d < (a.vx === 0 && a.vy === 0 ? BELL_RING + 10 : BELL_RING) || waitingBehind(a, herd, up.bell) ? 0 : bellPull(a);
     wx += (dx / d) * pull;
     wy += (dy / d) * pull;
     fear = Math.max(fear, pull * 0.8);
+    // Come to him, it stops and looks at him.
+    if (pull === 0) {
+      a.pressed = 0;
+      a.vx = 0;
+      a.vy = 0;
+      a.act = "drive";
+      a.target = null;
+      lookToward(a.facing, dx, dy, dt);
+      return;
+    }
   } else {
     // The bell means come: while it rings, the farmer is not something to run from.
     push(around.farmer.x, around.farmer.y, zone, STILL_PRESSURE + (1 - STILL_PRESSURE) * clamp(around.farmerSpeed / PUSH_SPEED, 0, 1));
@@ -502,15 +565,18 @@ function drive(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundi
   let mates = 0;
   let sx = 0;
   let sy = 0;
+  let leaned = 0;
   for (const other of herd) {
     if (other === a) continue;
     const dx = other.x - a.x;
     const dy = other.y - a.y;
     const d = Math.hypot(dx, dy) || 0.01;
-    const room = (kind.room + HERD_KINDS[other.kind].room) / 2;
-    if (d < room) {
-      sx -= (dx / d) * (1 - d / room);
-      sy -= (dy / d) * (1 - d / room);
+    const near = clearance(a, other) / ELBOW_ROOM;
+    if (near < 1) {
+      const shove = (1 - near) * (1 + 2 * other.pressed);
+      sx -= (dx / d) * shove;
+      sy -= (dy / d) * shove;
+      leaned = Math.max(leaned, other.pressed);
     }
     if (other.kind !== a.kind || d > FLOCK_REACH || !up.ids.has(other.id)) continue;
     cx += dx;
@@ -533,22 +599,48 @@ function drive(a: HerdAnimal, herd: readonly HerdAnimal[], around: HerdSurroundi
       wy += (ay / v) * 0.22 * fear * kind.bunching;
     }
   }
-  wx += sx * 0.9;
-  wy += sy * 0.9;
+  wx += sx * 1.1;
+  wy += sy * 1.1;
+
+  // Fades as it passes from one to the next, so the far side of a big herd is moved less than the near side.
+  a.pressed = called ? 0 : Math.max(fear, leaned * 0.85);
 
   const want = Math.hypot(wx, wy);
-  const speed = want < 0.08 ? 0 : kind.run * clamp(0.25 + want * 0.85, 0, 1);
+  // It takes more to set one off than to keep it going, or it would shuffle on the spot.
+  const speed = want < (a.vx === 0 && a.vy === 0 ? 0.2 : 0.1) ? 0 : kind.run * clamp(0.25 + want * 0.85, 0, 1);
   const tx = want > 0 ? (wx / want) * speed : 0;
   const ty = want > 0 ? (wy / want) * speed : 0;
   const blend = Math.min(1, TURN_RATE * dt);
   a.vx += (tx - a.vx) * blend;
   a.vy += (ty - a.vy) * blend;
-  if (Math.hypot(a.vx, a.vy) < 2) {
+  if (speed === 0 && Math.hypot(a.vx, a.vy) < 5) {
     a.vx = 0;
     a.vy = 0;
   }
-  slide(a, dt, around.open);
-  if (a.vx !== 0 || a.vy !== 0) face(a, a.vx, a.vy);
+  if (a.vx !== 0 || a.vy !== 0) {
+    const fromX = a.x;
+    const fromY = a.y;
+    const taken = stepRound(a, bodies, a.vx * dt, a.vy * dt, around.open, sideOf(a.id));
+    if (taken) {
+      a.x += taken.x;
+      a.y += taken.y;
+    } else {
+      // A fence, or a corner: along it, unless that is through somebody.
+      slide(a, dt, around.open);
+      const { x, y } = a;
+      a.x = fromX;
+      a.y = fromY;
+      if (inTheWay(a, bodies, x, y)) {
+        a.vx = 0;
+        a.vy = 0;
+        a.waitUntil = around.now + WAITS_MS;
+      } else {
+        a.x = x;
+        a.y = y;
+      }
+    }
+    lookToward(a.facing, a.x - fromX, a.y - fromY, dt);
+  }
   a.act = "drive";
   a.target = null;
 }
@@ -593,7 +685,7 @@ function slide(body: { x: number; y: number; vx: number; vy: number }, dt: numbe
  * bunch together the dog holds the far side from the farmer, so the herd is
  * between the two of them and comes on toward him.
  */
-function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], around: HerdSurroundings, up: RoundUp, dt: number): void {
+function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], bodies: readonly Body[], around: HerdSurroundings, up: RoundUp, dt: number): void {
   let mx = 0;
   let my = 0;
   let count = 0;
@@ -658,7 +750,13 @@ function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], aroun
     dog.vx = 0;
     dog.vy = 0;
   }
-  slide(dog, dt, around.open);
+  // Round them, not through them.
+  const facing = { x: dog.vx / (Math.hypot(dog.vx, dog.vy) || 1), y: dog.vy / (Math.hypot(dog.vx, dog.vy) || 1) };
+  const taken = stepRound({ x: dog.x, y: dog.y, facing, shape: DOG }, bodies, dog.vx * dt, dog.vy * dt, around.open, index % 2 === 0 ? 1 : -1);
+  if (taken) {
+    dog.x += taken.x;
+    dog.y += taken.y;
+  } else slide(dog, dt, around.open);
 }
 
 /* ------------------------------------------------------------------ */
@@ -674,20 +772,22 @@ export function stepHerd(herd: readonly HerdAnimal[], around: HerdSurroundings, 
   const out: HerdCueEvent[] = [];
   if (dt === 0) return out;
   const up = around.roundUp;
-  if (up) up.dogs.forEach((dog, i) => stepDog(dog, i, herd, around, up, dt));
+  const bodies: Body[] = [...herd, { x: around.farmer.x, y: around.farmer.y, facing: { x: 0, y: 1 }, shape: FARMER }];
+  if (up) up.dogs.forEach((dog, i) => stepDog(dog, i, herd, bodies, around, up, dt));
   for (const a of herd) {
     if (up?.ids.has(a.id)) {
       if (a.act !== "drive") cue(a, "startled", around.now, out);
-      drive(a, herd, around, up, dt);
+      drive(a, herd, bodies, around, up, dt);
       continue;
     }
     // Let go of after a round-up: stand a moment, then carry on living.
     if (a.act === "drive") {
+      a.pressed = 0;
       a.vx = 0;
       a.vy = 0;
       begin(a, "stand", around.now + 600 + random() * 1200);
     }
-    live(a, herd, around, dt, random, out);
+    live(a, herd, bodies, around, dt, random, out);
   }
   return out;
 }

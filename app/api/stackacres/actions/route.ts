@@ -20,7 +20,6 @@ import { MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
 import { RESTAURANT_ITEM_KINDS } from "@/lib/stackacres/restaurant-layout";
 import { DISH_IDS, MENU_RULES, SHIFT_IDS } from "@/lib/stackacres/restaurant-menu";
 import { STAFF_ROLES } from "@/lib/stackacres/restaurant-shift";
-import { HIDDEN_ZONE_IDS, SECRET_ITEM_IDS } from "@/lib/stackacres/secrets";
 import { GYM_STATION_IDS } from "@/lib/stackacres/fitness";
 import { WOOD_NODE_IDS } from "@/lib/stackacres/tree-nodes";
 import { STONE_NODE_IDS } from "@/lib/stackacres/stone-nodes";
@@ -31,17 +30,13 @@ import { STACKACRES_BUYABLE_CUTTERS } from "@/lib/stackacres/cutters";
 import { SPRINKLER_KINDS } from "@/lib/stackacres/sprinklers";
 import { STACKACRES_BUYABLE_EQUIPMENT, HOE_ROW_MAX, HOE_ROW_MIN } from "@/lib/stackacres/hoes";
 import { FRIENDSHIP_NPCS, GIFTABLE_ITEMS } from "@/lib/stackacres/friendship";
-import { STORY_ITEM_IDS } from "@/lib/stackacres/story/items";
-import { QUEST_PLACE_IDS } from "@/lib/stackacres/story/places";
-import { TRAVELER_IDS } from "@/lib/stackacres/story/travelers";
+import { QUEST_PLACE_IDS } from "@/lib/stackacres/farm-events";
 import {
   buildStackAcresGreenhouse,
   buyStackAcresFeed,
   buyStackAcresStock,
   workStackAcresLand,
   clearStackAcresUnit,
-  consumeStackAcresSecretItem,
-  donateStackAcresSecretItem,
   expandStackAcresCapacity,
   feedStackAcres,
   feedStackAcresPen,
@@ -81,9 +76,7 @@ import {
   runStackAcresAction,
   stockStackAcres,
   stockStackAcresGroup,
-  tapStackAcresSecretZone,
   toStackAcresErrorResponse,
-  tradeStackAcresSecretItemToRay,
   upgradeStackAcresTool,
   upgradeStackAcresAxe,
   buyStackAcresCutter,
@@ -118,7 +111,6 @@ import {
   sellStackAcresItem,
   shipStackAcresLivestock,
   processStackAcresRecipeAction,
-  collectStackAcresCellar,
   placeStackAcresSoilTile,
   placeStackAcresSoilRow,
   placeStackAcresAnimal,
@@ -151,13 +143,9 @@ import {
   placeStackAcresGroceryItem,
   storeStackAcresGroceryItem,
   removeStackAcresSoilTile,
-  moveStackAcresSoilTileGroup,
   buyStackAcresSeed,
   giveStackAcresGift,
-  collectStackAcresVat,
-  meetStackAcresTraveler,
   reachStackAcresQuestPlace,
-  turnInStackAcresTravelerQuest,
 } from "@/lib/server/stackacres-service";
 import { stackAcresActionGate } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
@@ -170,16 +158,24 @@ import { farmTarget, withStackAcresSaveSlot } from "@/lib/server/stackacres-save
 export const runtime = "nodejs";
 
 /** Checked here so a bad id is a clean 400, not Postgres' "invalid input syntax for type uuid". */
-const unitIdSchema = z.string().uuid();
+const uuid = z.string().uuid();
+const unitIdSchema = uuid;
+const weapon = z.enum(["bow", "rifle"]);
+const farmArea = z.enum(["homestead", "empire"]).optional();
+/** A hired worker's name, or a kitchen ticket's id. */
+const shortName = z.string().min(1).max(24);
+/** The most of one good a single request may move. */
+const quantity = z.number().int().min(1).max(100_000);
+const soilCoord = z.number().int().min(-512).max(512);
 const stockSchema = z.enum(STACKACRES_STOCK);
 /** A square on the soil grid, on the map, and inside a shop or restaurant. */
-const soilTile = { tx: z.number().int().min(-512).max(512), ty: z.number().int().min(-512).max(512) };
+const soilTile = { tx: soilCoord, ty: soilCoord };
 const mapTile = { tx: z.number().int().min(0).max(255), ty: z.number().int().min(0).max(255) };
 const roomTile = { tx: z.number().int().min(0).max(63), ty: z.number().int().min(0).max(63) };
 
 /**
- * The client's name for one intent, which is what tells a duplicate from a second deliberate request. Optional, so
- * older clients keep working. Never trusted as identity.
+ * The client's name for one intent, which is what tells a duplicate from a second deliberate request. Optional: a
+ * request without one is given a fresh key, so it is never mistaken for a repeat. Never trusted as identity.
  */
 const intentKeySchema = z.string().min(8).max(100).optional();
 
@@ -200,8 +196,8 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("stock"),
     stock: stockSchema,
     inGreenhouse: z.boolean().optional(),
-    tx: z.number().int().min(-512).max(512).optional(),
-    ty: z.number().int().min(-512).max(512).optional(),
+    tx: soilCoord.optional(),
+    ty: soilCoord.optional(),
     tiles: z.array(z.object(soilTile)).min(2).max(64).optional(),
   }),
   z.object({ action: z.literal("buy-stock"), stock: stockSchema }),
@@ -237,11 +233,11 @@ const bodySchema = z.discriminatedUnion("action", [
     hookedAt: z.number().int().positive().optional(),
   }),
   z.object({ action: z.literal("buy-hunting-tag") }),
-  z.object({ action: z.literal("buy-hunting-weapon"), weapon: z.enum(["bow", "rifle"]) }),
-  z.object({ action: z.literal("start-hunt"), assist: z.boolean(), weapon: z.enum(["bow", "rifle"]) }),
+  z.object({ action: z.literal("buy-hunting-weapon"), weapon: weapon }),
+  z.object({ action: z.literal("start-hunt"), assist: z.boolean(), weapon: weapon }),
   z.object({
     action: z.literal("take-shot"),
-    attemptId: z.string().uuid(),
+    attemptId: uuid,
     stalk: z.number().int().min(0).max(100),
     young: z.boolean().optional(),
     antlers: z.boolean().optional(),
@@ -258,7 +254,7 @@ const bodySchema = z.discriminatedUnion("action", [
       .max(MAX_ARROWS),
   }),
   // Older pages sent Leave without an ID. Acknowledge it without clearing a newer trail.
-  z.object({ action: z.literal("abandon-hunt"), attemptId: z.string().uuid().optional() }),
+  z.object({ action: z.literal("abandon-hunt"), attemptId: uuid.optional() }),
   z.object({ action: z.literal("chop-tree"), nodeId: z.enum(WOOD_NODE_IDS) }),
   z.object({ action: z.literal("mine-stone"), nodeId: z.enum(STONE_NODE_IDS) }),
   z.object({ action: z.literal("gather-forage"), nodeId: z.enum(FORAGE_NODE_IDS) }),
@@ -278,13 +274,13 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("eat"), item: z.enum(FOOD_ITEMS) }),
   z.object({ action: z.literal("buy-lounge-refreshment"), item: z.enum(LOUNGE_SNACK_ITEMS) }),
   z.object({ action: z.literal("lounge-buy") }),
-  z.object({ action: z.literal("lounge-stock"), item: z.string().max(32), quantity: z.number().int().min(1).max(100000) }),
+  z.object({ action: z.literal("lounge-stock"), item: z.string().max(32), quantity }),
   z.object({ action: z.literal("lounge-collect") }),
   z.object({ action: z.literal("restaurant-work"), venue }),
   z.object({ action: z.literal("restaurant-buy"), venue }),
-  z.object({ action: z.literal("restaurant-hire"), venue, name: z.string().min(1).max(24), role: z.enum(STAFF_ROLES) }),
-  z.object({ action: z.literal("restaurant-assign"), venue, name: z.string().min(1).max(24), role: z.enum(STAFF_ROLES) }),
-  z.object({ action: z.literal("restaurant-fire"), venue, name: z.string().min(1).max(24) }),
+  z.object({ action: z.literal("restaurant-hire"), venue, name: shortName, role: z.enum(STAFF_ROLES) }),
+  z.object({ action: z.literal("restaurant-assign"), venue, name: shortName, role: z.enum(STAFF_ROLES) }),
+  z.object({ action: z.literal("restaurant-fire"), venue, name: shortName }),
   z.object({ action: z.literal("restaurant-menu"), venue, shift: z.enum(SHIFT_IDS), dishes: z.array(z.enum(DISH_IDS)).max(MENU_RULES.dishesPerMenu) }),
   z.object({
     action: z.literal("restaurant-stock"), venue,
@@ -300,15 +296,15 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("restaurant-display"), venue: z.enum(["bakery"]), dish: z.enum(DISH_IDS), mix: z.number().int().min(0).max(2) }),
   z.object({ action: z.literal("restaurant-attend"), venue }),
-  z.object({ action: z.literal("restaurant-cook"), venue, ticket: z.string().min(1).max(24) }),
+  z.object({ action: z.literal("restaurant-cook"), venue, ticket: shortName }),
   // What was pressed, never a score: the server works that out.
   z.object({
     action: z.literal("restaurant-dish-up"), venue,
-    ticket: z.string().min(1).max(24),
+    ticket: shortName,
     presses: z.array(z.number().int().min(0).max(20_000)).max(MAX_PRESSES),
   }),
-  z.object({ action: z.literal("restaurant-pick-up"), venue, ticket: z.string().min(1).max(24) }),
-  z.object({ action: z.literal("restaurant-serve"), venue, ticket: z.string().min(1).max(24), seat: z.string().min(1).max(48) }),
+  z.object({ action: z.literal("restaurant-pick-up"), venue, ticket: shortName }),
+  z.object({ action: z.literal("restaurant-serve"), venue, ticket: shortName, seat: z.string().min(1).max(48) }),
   z.object({ action: z.literal("restaurant-drop"), venue }),
   z.object({ action: z.literal("restaurant-collect"), venue }),
   z.object({ action: z.literal("sleep") }),
@@ -324,18 +320,10 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("request-contract") }),
   z.object({ action: z.literal("fulfill-contract"), contractId: z.string().min(1).max(128).optional() }),
   z.object({ action: z.literal("claim-farm-board"), code: z.string().min(1).max(64) }),
-  z.object({ action: z.literal("load-supply-bus"), item: z.string().min(1).max(40), quantity: z.number().int().min(1).max(100_000) }),
+  z.object({ action: z.literal("load-supply-bus"), item: z.string().min(1).max(40), quantity }),
   z.object({ action: z.literal("settle-rent") }),
   z.object({ action: z.literal("settle-supply-bus") }),
   z.object({ action: z.literal("pass-contract"), contractId: z.string().min(1).max(128).optional() }),
-  // The Vat and the Cellar take no new batches (RETIRED_MACHINE_KINDS), but one sealed earlier still collects and
-  // pays.
-  z.object({ action: z.literal("collect-vat") }),
-  z.object({ action: z.literal("collect-cellar") }),
-  z.object({ action: z.literal("tap-secret-zone"), zoneId: z.enum(HIDDEN_ZONE_IDS) }),
-  z.object({ action: z.literal("donate-secret-item"), itemId: z.enum(SECRET_ITEM_IDS) }),
-  z.object({ action: z.literal("consume-secret-item"), itemId: z.enum(SECRET_ITEM_IDS) }),
-  z.object({ action: z.literal("trade-secret-item"), itemId: z.enum(SECRET_ITEM_IDS) }),
   z.object({
     action: z.literal("place-soil-tile"),
     ...soilTile,
@@ -350,22 +338,22 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("remove-path"), ...mapTile }),
   z.object({
     action: z.literal("settle-herd"),
-    moves: z.array(z.object({ unitId: z.string().uuid(), ...mapTile })).min(1).max(SETTLE_MAX),
-    area: z.enum(["homestead", "empire"]).optional(),
+    moves: z.array(z.object({ unitId: uuid, ...mapTile })).min(1).max(SETTLE_MAX),
+    area: farmArea,
   }),
-  z.object({ action: z.literal("place-animal"), unitId: z.string().uuid(), ...mapTile, area: z.enum(["homestead", "empire"]).optional() }),
-  z.object({ action: z.literal("pick-up-animal"), unitId: z.string().uuid() }),
+  z.object({ action: z.literal("place-animal"), unitId: uuid, ...mapTile, area: farmArea }),
+  z.object({ action: z.literal("pick-up-animal"), unitId: uuid }),
   z.object({ action: z.literal("buy-cat") }),
   z.object({ action: z.literal("buy-dog"), ...mapTile }),
-  z.object({ action: z.literal("move-dog"), id: z.string().uuid(), ...mapTile }),
+  z.object({ action: z.literal("move-dog"), id: uuid, ...mapTile }),
   z.object({
     action: z.literal("buy-building"),
-    area: z.enum(["homestead", "empire"]).optional(),
+    area: farmArea,
     kind: z.string().max(32),
     ...mapTile,
   }),
-  z.object({ action: z.literal("place-building"), id: z.string().uuid(), ...mapTile }),
-  z.object({ action: z.literal("pick-up-building"), id: z.string().uuid() }),
+  z.object({ action: z.literal("place-building"), id: uuid, ...mapTile }),
+  z.object({ action: z.literal("pick-up-building"), id: uuid }),
   z.object({ action: z.literal("buy-acre"), acreId: z.string().min(1).max(8) }),
   z.object({ action: z.literal("buy-home"), home: z.enum(CITY_HOMES) }),
   z.object({ action: z.literal("repair-institution"), institution: z.enum(INSTITUTION_IDS) }),
@@ -373,37 +361,25 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("grocery-take-over") }),
   z.object({ action: z.literal("market-buy"), payment: z.enum(["cash", "loan"]), down: z.number().int().min(0).max(100_000).optional() }),
   z.object({ action: z.literal("market-pay-loan"), amount: z.number().int().min(1).max(100_000_000) }),
-  z.object({ action: z.literal("grocery-hire"), name: z.string().min(1).max(24) }),
-  z.object({ action: z.literal("grocery-fire"), name: z.string().min(1).max(24) }),
+  z.object({ action: z.literal("grocery-hire"), name: shortName }),
+  z.object({ action: z.literal("grocery-fire"), name: shortName }),
   z.object({ action: z.literal("grocery-collect") }),
   z.object({
     action: z.literal("grocery-order"), crop: z.enum(STACKACRES_CROPS),
     region: z.enum(["valley", "coast", "hills"]), quantity: z.number().int().min(1).max(18),
     mode: z.enum(["once", "auto", "stop"]), version: z.number().int().nonnegative(), day: z.number().int(),
   }),
-  z.object({ action: z.literal("grocery-deposit"), item: z.string().max(32), quantity: z.number().int().min(1).max(100000) }),
-  z.object({ action: z.literal("ship-to-grocery"), item: z.string().max(32), quantity: z.number().int().min(1).max(100000) }),
+  z.object({ action: z.literal("grocery-deposit"), item: z.string().max(32), quantity }),
+  z.object({ action: z.literal("ship-to-grocery"), item: z.string().max(32), quantity }),
   z.object({ action: z.literal("grocery-buy"), kind: z.string().max(32), ...roomTile }),
   z.object({ action: z.literal("grocery-place"), id: z.string().min(1).max(48), ...roomTile }),
   z.object({ action: z.literal("grocery-store"), id: z.string().min(1).max(48) }),
-  z.object({
-    action: z.literal("move-soil-tile-group"),
-    ...soilTile,
-    toTx: z.number().int().min(-512).max(512),
-    toTy: z.number().int().min(-512).max(512),
-  }),
   z.object({
     action: z.literal("buy-seed"),
     crop: z.enum(STACKACRES_CROPS),
     quantity: z.number().int().min(1).max(STACKACRES_SEED_BAGS_PER_PURCHASE),
   }),
   z.object({ action: z.literal("give-gift"), npc: z.enum(FRIENDSHIP_NPCS), item: z.enum(GIFTABLE_ITEMS) }),
-  z.object({ action: z.literal("story-meet"), traveler: z.enum(TRAVELER_IDS) }),
-  z.object({
-    action: z.literal("story-turn-in"),
-    traveler: z.enum(TRAVELER_IDS),
-    reward: z.enum(STORY_ITEM_IDS).optional(),
-  }),
   z.object({ action: z.literal("reach-quest-place"), placeId: z.enum(QUEST_PLACE_IDS) }),
 ]);
 
@@ -572,18 +548,6 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return settleStackAcresSupplyBuses(token, now);
     case "pass-contract":
       return passStackAcresContract(token, now, action.contractId);
-    case "collect-vat":
-      return collectStackAcresVat(token, now);
-    case "collect-cellar":
-      return collectStackAcresCellar(token, now);
-    case "tap-secret-zone":
-      return tapStackAcresSecretZone(token, action.zoneId, now);
-    case "donate-secret-item":
-      return donateStackAcresSecretItem(token, action.itemId, now);
-    case "consume-secret-item":
-      return consumeStackAcresSecretItem(token, action.itemId, now);
-    case "trade-secret-item":
-      return tradeStackAcresSecretItemToRay(token, action.itemId, now);
     case "place-soil-tile":
       return action.tiles
         ? placeStackAcresSoilRow(token, { tiles: action.tiles }, now)
@@ -652,20 +616,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return placeStackAcresGroceryItem(token, { id: action.id, tx: action.tx, ty: action.ty }, now);
     case "grocery-store":
       return storeStackAcresGroceryItem(token, { id: action.id }, now);
-    case "move-soil-tile-group":
-      return moveStackAcresSoilTileGroup(
-        token,
-        { tx: action.tx, ty: action.ty, toTx: action.toTx, toTy: action.toTy },
-        now,
-      );
     case "buy-seed":
       return buyStackAcresSeed(token, { crop: action.crop, quantity: action.quantity }, now);
     case "give-gift":
       return giveStackAcresGift(token, action.npc, action.item, now);
-    case "story-meet":
-      return meetStackAcresTraveler(token, action.traveler, now);
-    case "story-turn-in":
-      return turnInStackAcresTravelerQuest(token, action.traveler, action.reward, now);
     case "reach-quest-place":
       return reachStackAcresQuestPlace(token, action.placeId, now);
   }
@@ -711,7 +665,9 @@ export async function POST(request: NextRequest) {
     const now = await resolveChronoNow(token);
     // A sale is replayed from its receipt, which outlives the short duplicate guard below.
     const sale = action.action === "sell";
-    if (sale && !action.key) return NextResponse.json({ error: "Try that sale again." }, { status: 400 });
+    if (sale && !action.key) {
+      return withRequestSessionCookie(request, NextResponse.json({ error: "Try that sale again." }, { status: 400 }), token);
+    }
     const slot = farmTarget(request);
     const result = await withStackAcresSaveSlot(slot, () => runStackAcresAction(
       token,

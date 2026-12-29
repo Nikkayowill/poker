@@ -1,13 +1,9 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { adminClient } from "./supabase-admin";
 
-declare global {
-  var __riverRoomStackAcresClock: Map<string, number> | undefined;
-}
-
-const memoryClock = globalThis.__riverRoomStackAcresClock ?? new Map<string, number>();
-globalThis.__riverRoomStackAcresClock = memoryClock;
+const memoryClock = heldMemory("Clock", () => new Map<string, number>());
 
 export function __resetStackAcresClockForTest(): void {
   memoryClock.clear();

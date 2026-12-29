@@ -19,7 +19,7 @@ import {
   type LoungeSnack,
   type LoungeView,
 } from "@/lib/stackacres/lounge";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import { SwipeToPay } from "./swipe-to-pay";
 
 type LoungeProps = {
@@ -27,7 +27,7 @@ type LoungeProps = {
   energy: number;
   inventory: StackAcresInventory;
   lounge: LoungeView | null;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   onClose: () => void;
   compact?: boolean;
 };

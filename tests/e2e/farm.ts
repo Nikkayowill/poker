@@ -169,3 +169,11 @@ export async function farmFixture(context: BrowserContext, fixture: "flour-contr
   const response = await context.request.post("/api/dev/stackacres-fixture", { data: { fixture } });
   expect(response.ok(), `fixture ${fixture}: ${response.status()} ${await response.text()}`).toBe(true);
 }
+
+/** Turns the farmer without walking him. A timed stick nudge carries him a different distance on every machine. */
+export async function faceDown(page: Page) {
+  await page.evaluate(() => {
+    (window as unknown as { __stackacres: { scene: { facing: string } } }).__stackacres.scene.facing = "down";
+  });
+  await page.waitForTimeout(200);
+}

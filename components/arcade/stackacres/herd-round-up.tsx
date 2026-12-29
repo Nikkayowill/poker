@@ -6,7 +6,7 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { isHerdStock, isPlaced, type HerdUnit } from "@/lib/stackacres/herd";
 import { herdBellSound, refusedSound, sowSound } from "@/lib/audio/stackacres-sfx";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 import type { StackAcresWorldApi } from "./world-contract";
 
 /**
@@ -36,7 +36,7 @@ interface HerdRoundUpProps {
   units: readonly (HerdUnit & { id: string })[];
   dogs: number;
   world: RefObject<StackAcresWorldApi | null>;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
 }
 
 interface HerdRoundUp {

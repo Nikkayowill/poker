@@ -1,5 +1,10 @@
 # StackAcres sprinklers: design
 
+> **Checked 28 December 2026.** Only the status paragraph below describes the game. The proposal after it names
+> functions, actions and a stock table that were never built. The real ones are `sprinklerCoverage`,
+> `sprinklerWateredSquares` and `sprinkledUnitIds` in `lib/stackacres/sprinklers.ts`, and the `place-sprinkler`
+> and `remove-sprinkler` actions.
+
 Status: built 2026-12-12, in a smaller form than this proposal. What shipped: two kinds (wooden
 3x3, stone 5x5; both started smaller and were widened after play-testing, since a plus and a 3x3
 watered too few beds), built straight from Wood and Stone on the spot and returned in full when picked

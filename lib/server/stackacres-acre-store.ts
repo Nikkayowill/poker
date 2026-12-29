@@ -1,14 +1,10 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { isAcreId, type AcreId, type AcreSource, type OwnedAcre } from "@/lib/stackacres/acres";
 import { adminClient } from "./supabase-admin";
 
-declare global {
-  var __riverRoomStackAcresAcres: Map<string, Map<AcreId, AcreSource>> | undefined;
-}
-
-const memoryAcres = globalThis.__riverRoomStackAcresAcres ?? new Map<string, Map<AcreId, AcreSource>>();
-globalThis.__riverRoomStackAcresAcres = memoryAcres;
+const memoryAcres = heldMemory("Acres", () => new Map<string, Map<AcreId, AcreSource>>());
 
 export function __resetStackAcresAcresForTest(): void {
   memoryAcres.clear();

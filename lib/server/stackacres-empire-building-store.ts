@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { randomUUID } from "node:crypto";
 import {
@@ -17,12 +18,7 @@ interface StoredBuilding extends EmpireBuilding {
   h: number;
 }
 
-declare global {
-  var __riverRoomStackAcresEmpireBuildings: Map<string, StoredBuilding[]> | undefined;
-}
-
-const memoryBuildings = globalThis.__riverRoomStackAcresEmpireBuildings ?? new Map<string, StoredBuilding[]>();
-globalThis.__riverRoomStackAcresEmpireBuildings = memoryBuildings;
+const memoryBuildings = heldMemory("EmpireBuildings", () => new Map<string, StoredBuilding[]>());
 
 export function __resetStackAcresEmpireBuildingsForTest(): void {
   memoryBuildings.clear();

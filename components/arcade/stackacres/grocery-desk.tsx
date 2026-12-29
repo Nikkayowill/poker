@@ -18,7 +18,9 @@ import { tillShareLabel } from "@/lib/stackacres/market-deal";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { StaffPortrait } from "./grocery-art";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
+import { useEscape } from "./use-escape";
+import { wholeNumber } from "@/lib/stackacres/maths";
 
 export type DeskTab = "till" | "stock" | "staff" | "hiring";
 
@@ -37,14 +39,14 @@ interface GroceryDeskProps {
   gold: number;
   inventory: StackAcresInventory;
   unlimitedGold: boolean;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
   serverNowMs: () => number;
   onArrange: () => void;
   onClose: () => void;
 }
 
 export const firstName = (person: StorePerson) => person.label.split(",")[0];
-const gold = (n: number) => Math.round(n).toLocaleString();
+const gold = wholeNumber;
 
 function Stars({ count, label }: { count: number; label: string }) {
   return (
@@ -530,13 +532,7 @@ function LoanCard({
 export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose }: GroceryDeskProps) {
   const [taking, setTaking] = useState(false);
   const [refused, setRefused] = useState<string | null>(null);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  useEscape(onClose);
 
   const takeOver = async () => {
     setTaking(true);

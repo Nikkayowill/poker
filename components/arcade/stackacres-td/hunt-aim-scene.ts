@@ -29,6 +29,7 @@ import {
 } from "@/lib/stackacres/hunt-shot";
 import { MISS_WORDS, type Miss } from "@/lib/stackacres/hunt-words";
 import { SPRITES } from "@/lib/stackacres/hunt-sprites";
+import { smoothstep } from "@/lib/stackacres/maths";
 
 /*
  * The shot, through a scope (lib/stackacres/hunt-shot.ts).
@@ -46,7 +47,7 @@ import { SPRITES } from "@/lib/stackacres/hunt-sprites";
  * drag the pins, let go to loose.
  */
 
-export const HUNT_AIM_KEY = "stackacres-hunt-aim";
+const HUNT_AIM_KEY = "stackacres-hunt-aim";
 
 export type AimCue = "second" | "over";
 
@@ -820,7 +821,7 @@ export class HuntAimScene extends Phaser.Scene {
     const still = this.options.reducedMotion;
     const wind = windFor(this.options.seed);
     this.eye = still ? (this.scoped ? 1 : 0) : Math.max(0, Math.min(1, this.eye + (this.scoped ? dt : -dt) / SCOPE_MS));
-    const eye = this.eye * this.eye * (3 - 2 * this.eye);
+    const eye = smoothstep(this.eye);
     const settle = Math.exp(-dt / 110);
     this.kick = { x: this.kick.x * settle, y: this.kick.y * settle };
 
@@ -866,7 +867,7 @@ export class HuntAimScene extends Phaser.Scene {
     if (!this.bow) for (const mark of this.marks) mark.setAlpha(eye);
     this.shade.setAlpha(1 - eye);
     const breathe = still ? 0 : Math.sin(this.seconds * 1.7) * 3 * this.options.dpr;
-    if (this.bow) this.drawBow(cross, wind, breathe, dt);
+    if (this.bow) this.drawBow(cross, breathe, dt);
     else this.held.setAlpha(1 - eye).setPosition(w - 44 * this.options.dpr - eye * w * 0.16, h * 1.09 + breathe - eye * h * 0.19);
 
     this.drawReadout(wind, eye);
@@ -878,12 +879,12 @@ export class HuntAimScene extends Phaser.Scene {
   }
 
   /** The bow coming up, its pins where the crosshair would be, how the arm is holding, and the arrow on its way. */
-  private drawBow(cross: { x: number; y: number }, wind: number, breathe: number, dt: number): void {
+  private drawBow(cross: { x: number; y: number }, breathe: number, dt: number): void {
     const { width: w, height: h } = this.scale;
     const { dpr, level, reducedMotion } = this.options;
     const drawn = this.drawId !== null;
     this.pull = reducedMotion ? (drawn ? 1 : 0) : Math.max(0, Math.min(1, this.pull + (drawn ? dt / DRAW_MS : -dt / 140)));
-    const up = this.pull * this.pull * (3 - 2 * this.pull);
+    const up = smoothstep(this.pull);
     this.held.setPosition(w - 8 * dpr - up * w * 0.09, h * 1.16 + breathe - up * h * 0.13);
 
     const g = this.pins;

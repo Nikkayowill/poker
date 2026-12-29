@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 import { adminClient } from "./supabase-admin";
 
 /**
@@ -6,12 +7,7 @@ import { adminClient } from "./supabase-admin";
  * answers arriving out of order cannot undo newer state.
  */
 
-declare global {
-  var __riverRoomStackAcresRevisions: Map<string, number> | undefined;
-}
-
-const memoryRevisions = globalThis.__riverRoomStackAcresRevisions ?? new Map<string, number>();
-globalThis.__riverRoomStackAcresRevisions = memoryRevisions;
+const memoryRevisions = heldMemory("Revisions", () => new Map<string, number>());
 
 export function __resetStackAcresRevisionsForTest(): void {
   memoryRevisions.clear();

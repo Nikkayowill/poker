@@ -36,16 +36,7 @@ describe("RECIPE_CATALOGUE", () => {
 
   it("gives every recipe-driven machine kind at least one recipe, and every recipe one machine", () => {
     for (const kind of MACHINE_KINDS) {
-      if (
-        kind === "vat" ||
-        kind === "feed_silo" ||
-        kind === "cellar" ||
-        kind === "farm_kitchen" ||
-        kind === "smelter" ||
-        kind === "barn"
-      ) {
-        continue;
-      }
+      if (kind === "feed_silo" || kind === "barn") continue;
       expect(recipesForMachine(kind).length).toBeGreaterThan(0);
     }
     expect(recipesForMachine("dairy")).toEqual(["cheese"]);

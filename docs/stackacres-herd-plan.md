@@ -1,5 +1,10 @@
 # StackAcres herd: staged plan
 
+> **Checked 28 December 2026.** This plan shipped, with different numbers. Placing animals, herd risk, the guard dog and
+> buying acres are all on main (`herd-risk.ts`, `guard-dog.ts`, `acres.ts`). There are 8 acres, not 31, and no
+> stray wild tile. Clearing an acre's upkeep and Stone costs are in `acres.ts`. Animals have names now
+> ([bloodlines](stackacres-bloodlines-design.md)). Read the rest as the reasoning, not the current rules.
+
 Written 2026-09-29 for the Oct 5 launch. Nothing here is built yet. Decisions come from Kayo's
 2026-09-29 answers: animals go where the player puts them, no fence is required, bad layout is
 penalised, a wandered-off animal returns the next day, land is rectangular acres with one flat

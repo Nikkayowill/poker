@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { randomUUID } from "node:crypto";
 import type { CoatPair, Traits } from "@/lib/stackacres/bloodlines";
@@ -51,12 +52,7 @@ interface MemoryHerd {
   book: Map<string, StoredHerdAnimal>;
 }
 
-declare global {
-  var __riverRoomStackAcresHerds: Map<string, MemoryHerd> | undefined;
-}
-
-const memoryHerds = globalThis.__riverRoomStackAcresHerds ?? new Map<string, MemoryHerd>();
-globalThis.__riverRoomStackAcresHerds = memoryHerds;
+const memoryHerds = heldMemory("Herds", () => new Map<string, MemoryHerd>());
 
 /** Test seam only. */
 export function __resetStackAcresHerdsForTest(): void {
@@ -69,9 +65,14 @@ export function __ageStackAcresHerdForTest(profileId: string, days: number): voi
   if (herd) herd.days += days;
 }
 
-/** PostgREST could not find the function or table: the migration is not applied here yet. */
-function isMissing(error: { code?: string }): boolean {
-  return error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42883" || error.code === "42P01";
+/**
+ * PostgREST could not find the function or table: the migration is not applied here yet. The farm then runs with
+ * no herd book. Logged, because on production the migration is applied and this would mean a function went missing.
+ */
+function isMissing(error: { code?: string; message?: string }): boolean {
+  const missing = error.code === "PGRST202" || error.code === "PGRST205" || error.code === "42883" || error.code === "42P01";
+  if (missing) console.error("stackacres.herd_book_missing", { code: error.code, message: error.message });
+  return missing;
 }
 
 type Raw = Record<string, unknown>;

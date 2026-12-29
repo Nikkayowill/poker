@@ -1,6 +1,6 @@
 /** What a soil bed is made of. Only one tier exists; the `homestead_soil_tiles` column stays. */
 
-export const SOIL_TIERS = ["dirt"] as const;
+const SOIL_TIERS = ["dirt"] as const;
 
 export type SoilTier = (typeof SOIL_TIERS)[number];
 

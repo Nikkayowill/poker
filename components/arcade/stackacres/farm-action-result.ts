@@ -1,0 +1,14 @@
+/** What a farm action answers to the code that sent it. Every sheet, panel and hook that sends an action reads this. */
+
+import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
+
+export type FarmActionResult =
+  | {
+      readonly ok: true;
+      readonly reward?: { readonly gold: number; readonly influence: number };
+      readonly groceryPaid?: number;
+      readonly groceryToLoan?: number;
+      readonly restaurantPaid?: number;
+      readonly shipped?: StackAcresShipment;
+    }
+  | { readonly ok: false; readonly message: string; /** The farm refused it and nothing on screen says why yet. */ readonly unsaid?: boolean };

@@ -6,8 +6,8 @@
 import { hashString } from "@/lib/seeded-random";
 import type { MachineKind } from "./machines";
 import { RECIPE_CATALOGUE, type RecipeId } from "./recipes";
-import type { StoryEvent } from "./story/events";
-import { objectiveAdvance, objectiveLabel, type StoryObjective } from "./story/quests";
+import type { FarmEvent } from "./farm-events";
+import { objectiveAdvance, objectiveLabel, type FarmObjective } from "./farm-objectives";
 
 type FarmBoardSlot = "easy" | "steady" | "long";
 
@@ -23,7 +23,7 @@ export interface FarmBoardEntry {
   /** Stored, and the reward ledger's key is built from it, so renaming one is a migration, not an edit. */
   readonly code: string;
   readonly slot: FarmBoardSlot;
-  readonly objective: StoryObjective;
+  readonly objective: FarmObjective;
   readonly goldReward: number;
   readonly influenceReward: number;
   readonly needs: FarmBoardRequirement;
@@ -157,7 +157,7 @@ function farmBoardComplete(entry: FarmBoardEntry, count: number): boolean {
 
 export function advanceFarmBoard(
   board: StoredFarmBoard,
-  events: readonly StoryEvent[],
+  events: readonly FarmEvent[],
 ): StoredFarmBoard {
   if (events.length === 0) return board;
 

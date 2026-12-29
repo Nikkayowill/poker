@@ -68,7 +68,8 @@ This applies to every sub-agent and every Codex CLI run, with no exceptions and 
 ## Launch sprints
 
 StackAcres launch work is tracked in `docs/stackacres-sprints.md`. Read it first and update it in the
-same PR as the work.
+same PR as the work. `docs/stackacres-architecture.md` says where the farm's code lives; keep it true when
+files move.
 
 For StackAcres, use focused unit tests for changed rules and `pnpm test:acres` for saves, access and payments. Budget five minutes for routine local checks. Kayo tests gameplay and layout manually. Do not run the full browser suite or make it a PR requirement. Use focused browser or disposable database tests when changes risk data loss, privacy, payments or similarly serious failures. See the sprint tracker for commands.
 

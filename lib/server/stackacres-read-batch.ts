@@ -24,9 +24,7 @@ interface StackAcresReadBatch {
   capacity: RowOf<typeof store.stackAcresCapacityFromBatchRows>;
   sectors: RowOf<typeof store.stackAcresSectorsFromBatchRows>;
   upkeep: RowOf<typeof store.stackAcresUpkeepFromBatchRow>;
-  museum: RowOf<typeof store.stackAcresMuseumFromBatchRows>;
   tool: RowOf<typeof store.stackAcresToolTierFromBatchRow>;
-  wheat_plots: store.WheatPlotDbRow[];
   machines: store.MachineDbRow[];
   inventory: RowOf<typeof store.stackAcresInventoryFromBatchRows>;
   contract: RowOf<typeof store.stackAcresOpenContractFromBatchRow>;
@@ -37,9 +35,7 @@ interface StackAcresReadBatch {
   soil_tiles: SoilTileDbRow[];
   seed_stock: RowOf<typeof stackAcresSeedStockFromBatchRows>;
   friendship: RowOf<typeof store.stackAcresFriendshipFromBatchRows>;
-  aging_manifests: store.VatManifestDbRow[];
   cutters: RowOf<typeof store.stackAcresCuttersFromBatchRows>;
-  story: RowOf<typeof store.stackAcresStoryFromBatchRow>;
   farm_board_daily: RowOf<typeof farmBoardFromBatchRow>;
   farm_board_weekly: RowOf<typeof farmBoardFromBatchRow>;
   energy?: RowOf<typeof store.stackAcresEnergyFromBatchRow>;

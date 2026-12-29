@@ -3,7 +3,7 @@
  * any name: it has read as wind every time.
  */
 
-import { clamp01 } from "./world";
+import { clamp01 } from "./maths";
 
 export type AmbienceTimeOfDay = "day" | "dusk" | "night";
 

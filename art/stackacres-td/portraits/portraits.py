@@ -23,7 +23,6 @@ CROP_X, CROP_Y = 13, 12  # where the 64 x 64 square sits inside each 96 x 96 fra
 FRAMES, ROWS = 10, 3
 
 RAY_MOODS = ["neutral", "happy", "sad", "surprised", "angry", "tired"]  # lib/stackacres/ray-portrait.ts
-STORY_MOODS = ["neutral", "happy", "sad", "surprised", "thinking", "love"]  # lib/stackacres/story/travelers.ts
 
 # name: (skin, eyes, hairstyle "style colour", accessories, still moods). Hair colours run 1 ginger, 2 light brown,
 # 3 brown, 4 dark brown, 5 grey, 6 dark grey, 7 slate.
@@ -31,8 +30,8 @@ CAST = {
     "ray": (4, 5, "14 5", ["12 Mustache 4"], RAY_MOODS),  # grey, thinning on top, grey moustache
     "cora": (7, 3, "10 5", [], []),  # the same parts as her sprite
     "marlowe": (2, 6, "02 7", [], []),  # slicked up, slate
-    "ivy": (3, 2, "15 2", [], STORY_MOODS),  # long light brown
-    "pierre": (3, 5, "20 5", [], STORY_MOODS),
+    "ivy": (3, 2, "15 2", [], []),  # long light brown
+    "pierre": (3, 5, "20 5", [], []),
 }
 
 for name, (skin, eyes, hair, accessories, moods) in CAST.items():

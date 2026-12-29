@@ -7,7 +7,7 @@ import { herdKey, isHerdStock, isPlaced, unplacedHerd, type HerdUnit } from "@/l
 import { FAR_FIELD_MAP_X } from "@/lib/stackacres/far-field-ground";
 import { GUARD_DOG_CAP, GUARD_DOG_GOLD, GUARD_DOG_RANGE, type GuardDog } from "@/lib/stackacres/guard-dog";
 import type { Tile } from "@/lib/stackacres/empire-buildings";
-import type { ContractActionResult } from "./TownContractsModal";
+import type { FarmActionResult } from "./farm-action-result";
 
 type Mode = "closed" | "open";
 
@@ -17,7 +17,7 @@ interface HerdPlaceProps {
   units: readonly (HerdUnit & { id: string })[];
   dogs: readonly GuardDog[];
   gold: number;
-  act: (action: Action) => Promise<ContractActionResult>;
+  act: (action: Action) => Promise<FarmActionResult>;
 }
 
 interface HerdPlace {

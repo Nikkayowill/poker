@@ -34,7 +34,6 @@ const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   loaf: "happy",
   sow: "happy",
   seeds: "neutral",
-  caller: "surprised",
   make: "happy",
   build: "happy",
   gather: "neutral",
@@ -480,26 +479,11 @@ export function StackAcresJournalSheet({
                       <span>
                         {step.label}
                         {step.cost && !step.done && <span className="sa-journal-opens">{step.cost}</span>}
-                        {step.brings.length > 0 && <span className="sa-journal-opens">Brings {step.brings.join(" and ")}</span>}
                       </span>
                     </li>
                   ))}
                 </ul>
                 {view.nextMilestoneOpens.length > 0 && <p className="sa-journal-foot">Any one more opens {view.nextMilestoneOpens.join(", ")}.</p>}
-                {view.callers.length > 0 && (
-                  <ul className="sa-journal-callers">
-                    {view.callers.map((caller) => (
-                      <li key={caller.traveler} className={caller.state === "ready" ? "is-ready" : undefined}>
-                        <strong>{caller.name}</strong>{" "}
-                        {caller.state === "waiting"
-                          ? "is about, and you've not spoken yet"
-                          : caller.state === "ready"
-                            ? `is ready for: ${caller.detail}`
-                            : caller.detail}
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </section>
             </div>
           )}

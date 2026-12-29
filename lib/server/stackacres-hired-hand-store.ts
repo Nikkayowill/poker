@@ -1,4 +1,5 @@
 import "server-only";
+import { heldMemory } from "./stackacres-memory";
 
 import { adminClient } from "./supabase-admin";
 
@@ -38,12 +39,7 @@ function fromRow(row: HiredHandDbRow): StoredHiredHand {
   };
 }
 
-declare global {
-  var __riverRoomStackAcresHiredHand: Map<string, StoredHiredHand> | undefined;
-}
-
-const memoryHands = globalThis.__riverRoomStackAcresHiredHand ?? new Map<string, StoredHiredHand>();
-globalThis.__riverRoomStackAcresHiredHand = memoryHands;
+const memoryHands = heldMemory("HiredHand", () => new Map<string, StoredHiredHand>());
 
 export function __resetStackAcresHiredHandForTest(): void {
   memoryHands.clear();

@@ -62,7 +62,7 @@ import {
 import { randomUUID } from "node:crypto";
 import { BAKERY_LOCK_MS, bakeryOrder, bakeryResult, caseSize, type Recipe, recordBakeryVisit } from "@/lib/stackacres/bakery";
 import { recordDelivery } from "@/lib/stackacres/restaurant-chef";
-import { COOK_MIN_MS, cookScore, MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
+import { COOK_MIN_MS, cookScore, MAX_PRESSES, PLATE, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import {
   refusal,
@@ -370,12 +370,15 @@ export async function attendStackAcresRestaurant(token: string, now = new Date()
   return view(profile, now);
 }
 
-export async function startStackAcresCooking(token: string, input: { ticket: string }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
+export async function startStackAcresCooking(token: string, input: { ticket: string; step?: CookStep }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   await changeRestaurant(profile.id, now, (current, farmNow) => {
     const { tickets } = current.shift;
     const ticket = tickets.find((other) => other.id === input.ticket);
-    if (!ticket || (ticket.step !== "prep" && ticket.step !== "cook" && ticket.step !== "plate")) throw new StackAcresRequestError("That plate has moved on.", 409);
+    if (!ticket || (input.step !== undefined && ticket.step !== input.step) ||
+      (ticket.step !== "prep" && ticket.step !== "cook" && ticket.step !== "plate")) {
+      throw new StackAcresRequestError("That plate has moved on.", 409);
+    }
     if (tickets.some((other) => other.by === YOU)) throw new StackAcresRequestError("Finish the order you have in hand first.", 409);
     if (ticket.by === null && !stationFree(tickets, ticket.step, shiftInput(current).plan)) throw new StackAcresRequestError("Somebody's using that.", 409);
     const mine = { ...ticket, by: YOU, from: farmNow, until: farmNow + (venue === "bakery" ? BAKERY_LOCK_MS : SERVICE.lockMs) };
@@ -385,7 +388,7 @@ export async function startStackAcresCooking(token: string, input: { ticket: str
 }
 
 /** Hands a cooking game in. The browser sends what was pressed; the score is worked out here. */
-export async function finishStackAcresCooking(token: string, input: { ticket: string; presses: readonly number[] }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresActionResult> {
+export async function finishStackAcresCooking(token: string, input: { ticket: string; presses: readonly number[]; round?: number }, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);
   let score = 0;
   await changeRestaurant(profile.id, now, (current, farmNow) => {
@@ -393,8 +396,14 @@ export async function finishStackAcresCooking(token: string, input: { ticket: st
     if (!ticket || ticket.by !== YOU || (ticket.step !== "prep" && ticket.step !== "cook" && ticket.step !== "plate")) {
       throw new StackAcresRequestError("The kitchen took that one back.", 409);
     }
-    if (farmNow - ticket.from < COOK_MIN_MS[ticket.step]) throw new StackAcresRequestError("That was too quick.", 409);
+    // Older clients only sent the ticket ID. Current rounds also identify the
+    // station claim, so a late retry cannot complete someone’s newer round.
+    const seed = cookSeed(current.seed, ticket);
+    if (input.round !== undefined && input.round !== seed) throw new StackAcresRequestError("That cooking round has ended.", 409);
     const { step } = ticket;
+    const finishMs = step === "plate" && venue === "restaurant" ? input.presses[PLATE.parts] : undefined;
+    const minimum = finishMs === undefined ? COOK_MIN_MS[step] : Math.max(COOK_MIN_MS[step], PLATE.showMs + finishMs);
+    if (farmNow - ticket.from < minimum) throw new StackAcresRequestError("That was too quick.", 409);
     if (current.shift.employee && !input.presses.length) {
       return { shift: putDownWork(current, YOU, farmNow) };
     }
@@ -405,7 +414,7 @@ export async function finishStackAcresCooking(token: string, input: { ticket: st
       score = result.score;
       done.bake = { ...ticket.bake, ...result.bake };
     } else {
-      score = cookScore(step, cookSeed(current.seed, ticket), input.presses.slice(0, MAX_PRESSES), ticket.dish, true);
+      score = cookScore(step, seed, input.presses.slice(0, MAX_PRESSES), ticket.dish, true);
     }
     done.scores[step] = score;
     const shift = presentUntil(current, farmNow);
@@ -451,9 +460,18 @@ export async function serveStackAcresRestaurantPlate(token: string, input: { tic
   return view(profile, now);
 }
 
-export async function dropStackAcresCooking(token: string, now = new Date(), venue: Venue = "restaurant"): Promise<StackAcresView> {
+export async function dropStackAcresCooking(
+  token: string, now = new Date(), venue: Venue = "restaurant", input: { ticket?: string; round?: number } = {},
+): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
-  await changeRestaurant(profile.id, now, (current, farmNow) => ({ shift: putDownWork(current, YOU, farmNow) }), venue, true);
+  await changeRestaurant(profile.id, now, (current, farmNow) => {
+    const active = current.shift.tickets.find(t => t.by === YOU && t.step !== "serve");
+    if ((input.ticket !== undefined && active?.id !== input.ticket) ||
+      (input.round !== undefined && (!active || cookSeed(current.seed, active) !== input.round))) {
+      throw new StackAcresRequestError("That cooking round has ended.", 409);
+    }
+    return { shift: putDownWork(current, YOU, farmNow) };
+  }, venue, true);
   return view(profile, now);
 }
 

@@ -25,9 +25,12 @@ export function guestName(guest: string) {
 
 export function review(ticket: Ticket, servedAt: number) {
   const focus = guestRequest(ticket.guest);
-  const quality = COOK_STEPS.reduce((sum, step) => sum + (ticket.scores[step] ?? 0), 0) / COOK_STEPS.length;
+  // Award stars at the same precision as the displayed marks. Wages still
+  // use the original scores.
+  const average = COOK_STEPS.reduce((sum, step) => sum + (ticket.scores[step] ?? 0), 0) / COOK_STEPS.length;
+  const quality = Math.round(average * 100) / 100;
   const quick = servedAt - ticket.orderedAt <= EXPRESS_MS;
-  const request = (ticket.scores[focus] ?? 0) >= REQUEST_MARK;
+  const request = Math.round((ticket.scores[focus] ?? 0) * 100) / 100 >= REQUEST_MARK;
   const stars = Number(quick) + Number(request) + Number(quality >= QUALITY_MARK);
   return { quality, quick, request, stars, focus };
 }

@@ -33,6 +33,7 @@ import { EMPIRE_BUILDINGS, type BuildingArea, type EmpireBuildingKind } from "./
 import type { GroceryItemKind } from "./grocery-layout";
 import type { RestaurantItemKind } from "./restaurant-layout";
 import type { DishId, ShiftId, Venue } from "./restaurant-menu";
+import type { CookStep } from "./restaurant-cooking";
 import type { StaffRole } from "./restaurant-shift";
 
 export type Action =
@@ -83,11 +84,11 @@ export type Action =
     | { action: "restaurant-furnish"; kind: RestaurantItemKind; tx: number; ty: number }
     | { action: "restaurant-place"; id: string; to: { tx: number; ty: number } | null }
     | { action: "restaurant-attend" }
-    | { action: "restaurant-cook"; ticket: string }
-    | { action: "restaurant-dish-up"; ticket: string; presses: number[] }
+    | { action: "restaurant-cook"; ticket: string; step?: CookStep }
+    | { action: "restaurant-dish-up"; ticket: string; presses: number[]; round?: number }
     | { action: "restaurant-pick-up"; ticket: string }
     | { action: "restaurant-serve"; ticket: string; seat: string }
-    | { action: "restaurant-drop" }
+    | { action: "restaurant-drop"; ticket?: string; round?: number }
     | { action: "restaurant-collect" }
   ))
   | { action: "buy-hunting-tag" }

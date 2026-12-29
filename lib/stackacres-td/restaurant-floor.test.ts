@@ -54,6 +54,40 @@ describe("the restaurant floor", () => {
     expect(room.view().customers[0]).toMatchObject({ tile: plan.door, doing: "idle" });
   });
 
+  it("empties a crowded dining room with narrow aisles and two servers on duty", () => {
+    const layout = [...state.layout];
+    for (const ty of [11, 13, 15]) for (const tx of [7, 13]) {
+      const id = `${tx}-${ty}`;
+      layout.push(
+        { id, kind: "table-wood", tx, ty },
+        { id: id + "L", kind: "chair-oak", tx: tx - 1, ty },
+        { id: id + "R", kind: "chair-oak", tx: tx + 2, ty },
+      );
+    }
+    expect(restaurantLayoutProblem(layout)).toBeNull();
+    const busyPlan = restaurantPlan(layout);
+    const grid = { ...RESTAURANT_ROOM, blocked: restaurantBlocked(layout) };
+    const crew = [...state.staff, { name: "dale", role: "server" as const }];
+    const room = new RestaurantFloor(busyPlan, crew, t => open(t) && !grid.blocked.has(cellKey(t)), gridRouter(grid));
+    room.sync(state.shift);
+    const tickets = busyPlan.seats.map((seat, i) => ({
+      id: seat.id, guest: "ada", seat: seat.id, step: "serve" as const, dish: "salad" as const,
+      by: ["rosa", "dale"][i] ?? null, orderedAt: 0, from: 0, until: null, scores: {},
+    }));
+    const deliveries = new Set<string>();
+    for (let i = 0; i < 800; i++) {
+      if (i % 4 === 0) room.sync(i < 400 ? { ...state.shift, tickets } : state.shift);
+      room.step(50);
+      const { customers, workers } = room.view();
+      for (const worker of workers) if (worker.doing === "give") deliveries.add(worker.id);
+      const tiles = [...workers, ...customers].map(person => cellKey(person.tile));
+      expect(new Set(tiles).size).toBe(tiles.length);
+      if (i === 399) expect(customers.filter(c => c.doing === "sit")).toHaveLength(16);
+    }
+    expect(deliveries.size).toBe(2);
+    expect(room.view().customers).toEqual([]);
+  });
+
   it("works a whole day: guests sit, eat and leave, and nobody stands in the furniture", () => {
     const room = floor();
     const chairs = new Set(plan.seats.map((seat) => cellKey(seat.at)));

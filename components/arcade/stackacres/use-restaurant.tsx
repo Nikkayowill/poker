@@ -206,11 +206,18 @@ export function useRestaurant({
   const serving = live !== null && inService(live, now);
   const arrange = useRestaurantArrange({ active: active && !!view?.owned, serving, state, gold, unlimitedGold, act, farmerTile });
 
+  const handingIn = useRef<Promise<unknown>>(Promise.resolve());
   const walkAway = useCallback(
     (from: Cooking) => {
       if (from.over) return;
       from.over = true;
-      void from.taken.then((taken) => (taken.ok ? act({ action: "restaurant-drop" }) : null));
+      const saved = stateRef.current;
+      const mine = saved?.shift.tickets.find(t => t.id === from.ticket && t.step === from.step && t.by === YOU);
+      const round = saved && mine ? cookSeed(saved.seed, mine) : undefined;
+      // A quick return to the station must wait for the earlier claim to clear.
+      handingIn.current = from.taken.then(taken => taken.ok
+        ? act({ action: "restaurant-drop", ticket: from.ticket, round })
+        : null);
     },
     [act],
   );
@@ -227,7 +234,6 @@ export function useRestaurant({
     return () => window.clearTimeout(timer);
   }, [here, walkAway]);
 
-  const handingIn = useRef<Promise<unknown>>(Promise.resolve());
   const startCooking = useCallback(
     (step: CookStep, continuing?: string) => {
       const saved = stateRef.current;
@@ -249,7 +255,7 @@ export function useRestaurant({
       }
       const round: Cooking = {
         ticket: ticket.id, step, order: ticket, recipes: shift.recipes ?? [], over: false, takenAt: 0,
-        taken: handingIn.current.then(() => act({ action: "restaurant-cook", ticket: ticket.id })),
+        taken: handingIn.current.then(() => act({ action: "restaurant-cook", ticket: ticket.id, step })),
       };
       setCooking(round);
       void round.taken.then((taken) => {
@@ -262,11 +268,11 @@ export function useRestaurant({
     },
     [act, farmNow, managerApproved, pinned],
   );
-  const handIn = (round: Cooking, presses: number[]) => {
+  const handIn = (round: Cooking, presses: number[], seed?: number) => {
     round.over = true;
     const wait = Math.max(0, COOK_MIN_MS[round.step] + HAND_IN_MARGIN_MS - (performance.now() - round.takenAt));
     const saving = new Promise((resolve) => window.setTimeout(resolve, wait))
-      .then(() => act({ action: "restaurant-dish-up", ticket: round.ticket, presses }))
+      .then(() => act({ action: "restaurant-dish-up", ticket: round.ticket, presses, round: seed }))
       .then((result) => {
         if (!result.ok) {
           setNotice(result.message);
@@ -460,7 +466,7 @@ export function useRestaurant({
           service={{ ticket: cooking.order, hints: platingHints(state.shift.chef, cooking.order.dish), now }}
           onNext={nextStation}
           seed={mine ? cookSeed(state.seed, mine) : null}
-          onDone={(presses) => handIn(cooking, presses)}
+          onDone={(presses, seed) => handIn(cooking, presses, seed)}
           onClose={closeCooking}
         />
       )}

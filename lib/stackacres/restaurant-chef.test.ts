@@ -50,6 +50,12 @@ describe("restaurant reviews", () => {
     expect(platingHints(broken, "stew")).toBe(2);
   });
 
+  it("matches the percentages the diner sees at both star thresholds", () => {
+    const scores = { prep: .55, cook: .55, plate: .55, [guestRequest(order.guest)]: .849 };
+    expect(review({ ...order, scores }, EXPRESS_MS).stars).toBe(3);
+    expect(review({ ...order, scores: { ...scores, [guestRequest(order.guest)]: .83 } }, EXPRESS_MS).stars).toBe(1);
+  });
+
   it("allows banking the plate or recovering two misplaced pieces with a perfect finish", () => {
     for (let seed = 0; seed < 40; seed++) {
       const correct = plateOrder(seed);

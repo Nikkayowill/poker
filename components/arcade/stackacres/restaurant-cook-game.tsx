@@ -415,20 +415,22 @@ function PlateRound({ seed, onEnd, dish, service, onFinishStart }: RoundProps) {
   const [order] = useState(() => plateOrder(seed));
   const [showing, setShowing] = useState<number | null>(null);
   const [picked, setPicked] = useState<number[]>([]);
+  const picks = useRef<number[]>([]);
   const ended = useRef(false);
   const finish = (presses: number[]) => {
     if (ended.current) return;
     ended.current = true;
     onEnd(presses);
   };
-  useRound(
+  const clock = useRound(
     roundKey(dish, "plate"),
     PLATE.lengthMs,
     (ms) => {
       const next = ms < 0 ? null : ms >= PLATE.showMs ? -1 : Math.floor(ms / (PLATE.showMs / PLATE.parts));
       setShowing(next);
     },
-    () => { if (picked.length < PLATE.parts) finish(picked); },
+    // The timeout can fire before React commits the fourth tap.
+    () => { if (picks.current.length < PLATE.parts) finish(picks.current); },
   );
   const yours = showing === -1;
   const lit = showing !== null && showing >= 0 ? order[showing] : null;
@@ -436,9 +438,10 @@ function PlateRound({ seed, onEnd, dish, service, onFinishStart }: RoundProps) {
     if (lit !== null) kitchenPlateSound(lit, true);
   }, [lit]);
   const pick = (part: number) => {
-    if (!yours || picked.includes(part)) return;
+    if (!yours || ended.current || clock() > PLATE.lengthMs || picks.current.includes(part)) return;
     kitchenPlateSound(part, false);
-    const next = [...picked, part];
+    const next = [...picks.current, part];
+    picks.current = next;
     setPicked(next);
     if (next.length === PLATE.parts) {
       if (service) onFinishStart?.();
@@ -479,7 +482,7 @@ export function RestaurantCookGame({
   service?: RoundProps["service"];
   seed: number | null;
   onNext?: () => void;
-  onDone: (presses: number[]) => Promise<boolean> | void;
+  onDone: (presses: number[], seed: number) => Promise<boolean> | void;
   onClose: () => void;
 }) {
   const guest = service?.ticket.guest ?? "";
@@ -558,7 +561,7 @@ export function RestaurantCookGame({
                   if (got >= 0.65) goldSound();
                   setScore(got);
                   setEmpty(Boolean(onNext && !presses.length));
-                  void onDone(presses)?.then(setSaved);
+                  void onDone(presses, round)?.then(setSaved);
                 }}
               />
             )}

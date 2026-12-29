@@ -434,6 +434,7 @@ export class TopdownScene extends Phaser.Scene {
   private ownsCat = false;
   private guardDogImages: Phaser.GameObjects.Image[] = [];
   private empireBuildings: PlacedEmpireBuilding[] = [];
+  private workshopId: string | null = null;
   private buildingImages: Phaser.GameObjects.Image[] = [];
   private buildMode = false;
   private carriedPiece: Phaser.GameObjects.Image | null = null;
@@ -884,6 +885,12 @@ export class TopdownScene extends Phaser.Scene {
   // Resolve city coordinates after loading the destination. Indoor maps
   // only own the room side of a doorway.
   private arrivalPoint(to: TopdownArea, fallback: Point): Point {
+    if (this.areaName === "workshop" && to === "homestead") {
+      const building = this.empireBuildings.find(b => b.id === this.workshopId && b.kind === "woodshed");
+      const door = building && doorTile(building.kind, building.tx, building.ty);
+      if (!door) return this.specs.get("homestead")!.spawn;
+      return tileCentre({ mx: door.tx, my: door.ty }, SOIL_TILE);
+    }
     if (to !== "city") return fallback;
     const from = this.area.ground === "bakery" ? "bakery" : this.areaName;
     return this.specs.get(to)?.arrivals?.[from] ?? fallback;
@@ -2402,7 +2409,7 @@ export class TopdownScene extends Phaser.Scene {
       ? { kind: "tag", tag: sign.tag, ...this.propApproach(sign.front) }
       : this.targetAt(map);
     if (target.kind === "tag" && target.tag === "mall" && this.areaName === "city") {
-      this.callbacks.onBarnTap();
+      this.callbacks.onRayShopTap();
       return;
     }
     if (target.kind === "tag" && target.tag === "bakery" && this.areaName === "city") {
@@ -2564,7 +2571,7 @@ export class TopdownScene extends Phaser.Scene {
     return false;
   }
 
-  private static readonly GATE_LABELS: Readonly<Record<string, string>> = { city: "Town Square", empire: "The Far Field", thicket: "Deep Woods" };
+  private static readonly GATE_LABELS: Readonly<Record<string, string>> = { roadside: "Country Road", city: "Town Square", empire: "The Far Field", thicket: "Deep Woods" };
 
   private updateGatePointers(): void {
     const free = this.booted && this.areaName === "homestead" && !this.travelling && !this.buildMode;
@@ -2693,7 +2700,7 @@ export class TopdownScene extends Phaser.Scene {
       const counter = yardCounterAt(this.empireBuildings, Math.floor(map.x / tile), Math.floor(map.y / tile));
       if (counter) {
         const anchor = { x: (counter.door.tx + 0.5) * tile, y: (counter.door.ty + 0.5) * tile };
-        consider({ kind: "tag", tag: counter.tag, anchor, face: { x: anchor.x, y: anchor.y - tile } }, anchor.y - tile / 2);
+        consider({ kind: "tag", tag: counter.tag, buildingId: counter.id, anchor, face: { x: anchor.x, y: anchor.y - tile } }, anchor.y - tile / 2);
       }
     }
     // Land art can overlap because the sprite is taller than the tile it
@@ -3332,8 +3339,7 @@ export class TopdownScene extends Phaser.Scene {
       case "supply-bus":
         return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city", at);
       case "barn":
-      case "ray-shop":
-        return cb.onBarnTap();
+        return detail === "yard" ? cb.onBarnTap() : cb.onRayShopTap();
       case "inn":
         return cb.onLoungeDoorTap();
       case "lounge-barkeep":
@@ -3351,8 +3357,12 @@ export class TopdownScene extends Phaser.Scene {
         return cb.onTownBuyerTap("sale-barn");
       case "ray-letter":
         return cb.onRayLetterTap();
-      case "workshop":
-        return cb.onWorkshopTap();
+      case "workshop": {
+        if (detail !== "yard") return cb.onWorkshopTap();
+        if (!target.buildingId || !this.empireBuildings.some(b => b.id === target.buildingId)) return;
+        this.workshopId = target.buildingId;
+        return this.travelTo("workshop", this.specs.get("workshop")!.spawn);
+      }
       case "well":
         return cb.onWellTap(at);
       case "away":
@@ -5001,14 +5011,14 @@ export class TopdownScene extends Phaser.Scene {
   /** Enter the Homestead to place a greenhouse planned indoors. */
   stepOutside(): Tile | null {
     if (!this.booted || this.travelling) return null;
-    const outside = this.areaName === "workshop" ? this.specs.get("roadside") : this.area;
-    const door = outside?.exits.find((exit) => exit.to === "homestead");
+    const door = this.area.exits.find((exit) => exit.to === "homestead");
     if (!door) return null;
     this.path = [];
     this.pending = null;
-    this.travelTo(door.to, door.spawn);
+    const spawn = this.arrivalPoint(door.to, door.spawn);
+    this.travelTo(door.to, spawn);
     const { tile } = this.specs.get("homestead")!;
-    return { tx: Math.floor(door.spawn.x / tile), ty: Math.floor(door.spawn.y / tile) };
+    return { tx: Math.floor(spawn.x / tile), ty: Math.floor(spawn.y / tile) };
   }
 
   private buildingBase(kind: PlacedEmpireBuilding["kind"], tx: number, ty: number): { x: number; y: number } {
@@ -5552,7 +5562,7 @@ export class TopdownScene extends Phaser.Scene {
 
   currentPlace(): MapPlaceId {
     if (this.areaName === "city" || this.areaName === "grocery" || this.areaName === "lounge" || this.areaName === "gym" || this.areaName === "postoffice" || this.areaName === "elevator" || this.areaName === "generalstore" || this.areaName === "salebarn" || this.areaName === "restaurant") return "city";
-    if (this.areaName === "roadside" || this.areaName === "workshop") return "roadside";
+    if (this.areaName === "roadside" || this.areaName === "barn") return "roadside";
     if (this.areaName === "thicket") return "thicket";
     if (this.areaName === "empire") return "farfield";
     return this.onCropField(this.pos) ? "cropfields" : "farmstead";

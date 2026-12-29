@@ -304,6 +304,7 @@ export interface StackAcresWorldCallbacks {
   onUseCharge: (square: UseSquare | null) => void;
   onGroundTap: (zone: ZoneId, at: TapPoint, world: WorldPoint) => void;
   onBarnTap: () => void;
+  onRayShopTap: () => void;
   onSeedSellerTap: () => void;
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   onMarketOwnerTap: () => void;

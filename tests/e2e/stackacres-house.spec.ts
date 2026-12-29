@@ -11,7 +11,7 @@ interface TopdownHandle {
 }
 
 const HOUSE = { door: doorOf("homestead", "farmhouse"), counter: propCentre("farmhouse", "farmhouse") };
-const BARN = { door: doorOf("homestead", "barn"), counter: propCentre("barn", "barn") };
+const BARN = { door: doorOf("roadside", "barn"), counter: propCentre("barn", "barn") };
 const BED = propCentre("farmhouse", "bed");
 const WALK_MS = 4_000;
 
@@ -66,11 +66,11 @@ test("Ray never opens the kitchen, and the counter inside the house does", async
   await expect(house).toBeHidden();
 });
 
-test("the barn's Livestock tab sells sheep and cattle pens with no land to clear", async ({ context, page }) => {
+test("the roadside shop's Livestock tab sells sheep and cattle pens with no land to clear", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page);
 
-  await standAt(page, "homestead", { x: BARN.door.x, y: BARN.door.y + 56 });
+  await standAt(page, "roadside", { x: BARN.door.x + 32, y: BARN.door.y + 44 });
   await page.waitForTimeout(800);
   await enter(page, BARN);
   const store = page.getByRole("dialog", { name: "Ray's Shop" });

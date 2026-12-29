@@ -152,6 +152,14 @@ describe("the one line", () => {
     expect(cue.where).toBe("Town Square");
   });
 
+  it("guides a farmer through gathering, building and reusing the Workshop before the Feed Grinder", () => {
+    const ready = { gold: 500, inventory: { wood: 24, stone: 12 } };
+    expect(journalView(farm({ workshop: "unbuilt", gold: 500, inventory: { wood: 24 } })).now.line).toContain("12 more Stone");
+    expect(journalView(farm({ workshop: "unbuilt", ...ready })).now.line).toContain("Build & arrange");
+    expect(journalView(farm({ workshop: "stored" })).now.line).toContain("for free");
+    expect(journalView(farm({ workshop: "placed", ...ready })).now.line).toContain("Feed Grinder");
+  });
+
   it("points a farm with a crop planted at its first building, and says where the Wood comes from", () => {
     const cue = journalView(farm()).now;
     expect(cue.kind).toBe("gather");
@@ -238,7 +246,7 @@ describe("the one line", () => {
 
   it("gives the chip the first sentence and the sheet the whole line", () => {
     const gather = journalView(farm()).now;
-    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood. Chop the trees by the workshop and the house. It grinds your wheat into flour, and flour makes bread.");
+    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood. Chop the trees on the Homestead. It grinds your wheat into flour, and flour makes bread.");
     expect(gather.short).toBe("The Feed Grinder still wants 15 more Wood.");
     const build = journalView(farm({ gold: 200, inventory: holding("wood", 15) })).now;
     expect(build.short).toBe("You can put up the Feed Grinder now.");

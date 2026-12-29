@@ -130,7 +130,7 @@ describe("Homestead ground", () => {
 });
 
 describe("what's for sale", () => {
-  it("offers the decorative Yard Barn only at home and keeps the greenhouse in the Workshop", () => {
+  it("offers the Barn only at home and keeps the greenhouse in the Workshop", () => {
     for (const area of ["homestead", "empire"] as const) {
       expect(isSoldIn("barn", area)).toBe(area === "homestead");
       expect(isSoldIn("greenhouse", area)).toBe(false);

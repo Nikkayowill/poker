@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { admitWithGold, doorOf, enterFarm, propCentre, standAt, unlockAdmin } from "./farm";
 
-const BARN_DOOR = doorOf("homestead", "barn");
+const BARN_DOOR = doorOf("roadside", "barn");
 const BARN_COUNTER = propCentre("barn", "barn");
 const WALK_MS = 4_000;
 
@@ -101,7 +101,7 @@ test("the farm screen keeps one purse, hides the Harvest key until something is 
 
     await expect(page.locator(".sa-theme .gold-balance").first()).toBeVisible();
 
-    await standAt(page, "homestead", { x: BARN_DOOR.x, y: BARN_DOOR.y + 56 });
+    await standAt(page, "roadside", { x: BARN_DOOR.x + 32, y: BARN_DOOR.y + 44 });
     await page.waitForTimeout(800);
     await tapWorld(page, BARN_DOOR);
     await page.waitForTimeout(WALK_MS);

@@ -2,10 +2,9 @@ import { displayName } from "@/lib/stackacres/display-names";
 import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
 
 const TAG_NAMES: Readonly<Record<string, string>> = {
-  barn: "Barn",
-  "ray-shop": "Ray's Shop",
+  barn: "Ray's Shop",
   workshop: "Workshop",
-  "barn:yard": "Ray's Shop",
+  "barn:yard": "Barn",
   "workshop:yard": "Workshop",
   "seeds:yard": "Seed Stall",
   farmhouse: "Farmhouse",

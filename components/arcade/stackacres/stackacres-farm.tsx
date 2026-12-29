@@ -257,7 +257,7 @@ import {
   isOptimisticUnitId,
   type FarmPredictContext,
 } from "@/lib/stackacres/optimistic-actions";
-import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
+import { EMPTY_EMPIRE, isPlaced, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
 import { builtSquares, type FarmGround } from "@/lib/stackacres/building-ground";
 import { useEmpireBuild } from "./empire-build";
@@ -1424,7 +1424,7 @@ function StackAcresFarmScreen({
     setOnRestaurantMap(kitchen);
     setEnteringKitchen(false);
     setVenue(name === "The Bakery" ? "bakery" : "restaurant");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Market" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
+    setInside(name === "Ray's Shop" || name === "Workshop" || name === "Your House" || name === "The Market" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
     if (name !== "The Market") setDesk(null);
   }, []);
   const onPlaceEntered = useCallback((name: string) => {
@@ -1450,6 +1450,7 @@ function StackAcresFarmScreen({
     active: onEmpireMap || onHomesteadMap,
     area: onEmpireMap ? "empire" : "homestead",
     empire,
+    inventory: processing.inventory,
     gold: profile?.goldBalance ?? 0,
     unlimitedGold: profile?.unlimitedGold ?? false,
     act,
@@ -1719,7 +1720,7 @@ function StackAcresFarmScreen({
     [openPenFeed],
   );
 
-  const onWorldBarnTap = useCallback(() => {
+  const onWorldRayShopTap = useCallback(() => {
     panelSound();
     setShowStore(true);
   }, []);
@@ -2126,10 +2127,13 @@ function StackAcresFarmScreen({
       }, RAIN_RETRY_MS);
     });
   }, [rainy, growDay, liveUnits, hasStarted, offline, act]);
+  const workshops = empire.buildings.filter(building => building.kind === "woodshed");
+  const workshop = workshops.some(isPlaced) ? "placed" : workshops.length ? "stored" : "unbuilt";
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,
       inventory: processing.inventory,
+      workshop,
       built: builtKinds,
       made,
       units: liveUnits,
@@ -2159,7 +2163,7 @@ function StackAcresFarmScreen({
       processing.inventory,
       processing.contract,
       processing.machines,
-      builtKinds, made,
+      workshop, builtKinds, made,
       liveUnits,
       farmBoard,
       shopProgress,
@@ -2644,7 +2648,8 @@ function StackAcresFarmScreen({
               celebrate={celebrate}
               onReady={onWorldReady}
               onGroundTap={onWorldGroundTap}
-              onBarnTap={onWorldBarnTap}
+              onBarnTap={() => { panelSound(); setShowBarn(true); }}
+              onRayShopTap={onWorldRayShopTap}
               onSeedSellerTap={onWorldSeedSellerTap}
               onTownBuyerTap={onWorldTownBuyerTap}
               onMarketOwnerTap={onWorldMarketOwnerTap}

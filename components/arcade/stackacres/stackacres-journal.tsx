@@ -74,7 +74,7 @@ function CommunityCard({ community }: { community: CommunitySupply }) {
         {community.shelter.toLocaleString()} to the {INSTITUTION_LABELS.shelter} · {community.grocery.toLocaleString()} to the {INSTITUTION_LABELS.grocery}
       </p>
       {community.shelter + community.grocery === 0 && (
-        <p>Request an order at the Post Office counter or the Homestead sign. Deliver it on the Supply Board to count goods toward repairs.</p>
+        <p>Request an order at the Post Office counter or the sign at Ray’s Shop on Country Road. Deliver it on the Supply Board to count goods toward repairs.</p>
       )}
     </section>
   );
@@ -402,7 +402,7 @@ export function StackAcresJournalSheet({
           {tab === "board" && (
             <div role="tabpanel" id="sa-journal-panel-board" aria-labelledby="sa-journal-tab-board" className="sa-journal-panel">
               <p className="sa-sheet-note">
-                Claim Farm Board jobs here for Gold and Influence. For town deliveries, open the Supply Board at the Homestead sign or Post Office counter.
+                Claim Farm Board jobs here for Gold and Influence. For town deliveries, open the Supply Board at the sign at Ray’s Shop on Country Road or Post Office counter.
               </p>
               {view.bus && <SupplyBusCard bus={view.bus} />}
               {view.board.length > 0 && (

@@ -518,7 +518,10 @@ def barn():
     b.put(farm("Sign_1_Market_Stand"), 15.4, 8, block=False)
     for (x, y) in [(17, 9), (19, 9), (21, 9)]: b.put(g(357 + (x % 5)), x, y)                # produce out front
     b.put(obj("plant_e"), 24, 10)
-    exits = [{"to": "homestead", "x": 12 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 672, "y": 378}}]
+    with open(f"{OUTROOT}/roadside/area.json") as source:
+        door = next(e for e in json.load(source)["exits"] if e["to"] == "barn")
+    exits = [{"to": "roadside", "x": 12 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8,
+              "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + 24}}]
     spawn = {"x": 13 * T, "y": 11 * T + 6}
     lights = [{"kind": "lamp", "x": 20 * T, "y": 4 * T}, {"kind": "lamp", "x": 6 * T, "y": 4 * T}, {"kind": "lamp", "x": 13 * T, "y": 8 * T},
               {"kind": "lantern", "x": 6 * T, "y": T}, {"kind": "lantern", "x": 20 * T, "y": T}]
@@ -549,10 +552,8 @@ def workshop():
     b.put(ws("Tool_Box_1"), 15.4, 7); b.put(ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_1"), 16, 10)
     b.put(ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_2"), 15, 10)
     b.put(obj("plant_g"), 6, 10); b.decal(obj("mat_red"), 2, 10)
-    with open(f"{OUTROOT}/roadside/area.json") as source:
-        door = next(e for e in json.load(source)["exits"] if e["to"] == "workshop")
-    exits = [{"to": "roadside", "x": 2 * T, "y": 11 * T + 8, "w": 2 * T, "h": 8,
-              "spawn": {"x": door["x"] + door["w"] // 2, "y": door["y"] + door["h"]}}]
+    # The scene resolves the exit against the player's placed Workshop.
+    exits = [{"to": "homestead", "x": 2 * T, "y": 11 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 344, "y": 376}}]
     spawn = {"x": 3 * T, "y": 10 * T + 6}
     lights = [{"kind": "lamp", "x": 7 * T, "y": 3 * T}, {"kind": "lamp", "x": 12 * T, "y": 3 * T}, {"kind": "lamp", "x": 10 * T, "y": 8 * T}]
     return b, exits, spawn, lights

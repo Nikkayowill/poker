@@ -32,7 +32,9 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 ## Homestead outbuildings · `codex/acres-outbuildings`
 
-- The Workshop is on Country Road outside the west farm gate. Its former footprint is available for player layouts. Ray’s storefront and the Barn have separate frontages east of the porch. The map and Ray’s letter give directions. Choosing a greenhouse site at the Workshop takes the player back to the Homestead.
+- The Homestead starts with the farmhouse, well and space for players to clear. Ray’s Shop and the Supply Board are on Country Road outside the west gate. The shop uses the existing `barn` room and Ray’s counter.
+- Bag → Build & arrange offers the Workshop for 24 Wood, 12 Stone and 500 Gold, and the Barn for 60 Wood and 6,000 Gold. The existing Log Shelter (`woodshed`) becomes a working Workshop. Placed and stored buildings retain their IDs and footprints. Moving, storing and placing owned buildings are free.
+- The Workshop opens its workbench room and returns the farmer to the placed door. The Barn opens animal care. The Bigger Barn machine continues to provide the capacity upgrade.
 - The export uses the original town detail sprites for the flowers and pier planter. Extract `public/stackacres-td/areas/city/props.json` and `props.png` from `8827d842` into a temporary directory and pass it as the third argument to `farmyard.py`.
 
 ## Where it stands, 28 December

@@ -344,6 +344,23 @@ describe("beds on the Far Field", () => {
 });
 
 describe("building out the starter clearing", () => {
+  it("requires gathered Stone and Wood once for a Workshop, even after storage and relocation", async () => {
+    const { token, id } = await player({ wood: 24, gold: 500 });
+    const site = { area: "homestead", kind: "woodshed", tx: 40, ty: 12 } as const;
+    await expect(buyEmpireBuilding(token, site, T0)).rejects.toThrow(/Stone/);
+    expect(await purse(token, id)).toEqual({ wood: 24, gold: 500 });
+    await adjustStackAcresInventory(id, "stone", 12);
+    const built = await buyEmpireBuilding(token, site, T0);
+    expect(await purse(token, id)).toEqual({ wood: 0, gold: 0 });
+    expect((await readStackAcresInventory(id)).stone ?? 0).toBe(0);
+    const building = built.empire.buildings[0];
+    await pickUpOwnedEmpireBuilding(token, { id: building.id }, T0);
+    await placeOwnedEmpireBuilding(token, { id: building.id, tx: 44, ty: 12 }, T0);
+    expect(await listEmpireBuildings(id)).toEqual([{ ...building, tx: 44 }]);
+    expect(await purse(token, id)).toEqual({ wood: 0, gold: 0 });
+  });
+
+
   it("charges once, keeps the original on a failed move and stores and replaces it for free", async () => {
     const { token, id } = await player();
     const before = await purse(token, id);

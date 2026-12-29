@@ -33,7 +33,7 @@ export const AREAS: TopdownArea[] = [
 ];
 
 export const LOADS_WITH: Record<TopdownArea, TopdownArea> = {
-  homestead: "homestead", barn: "homestead", workshop: "roadside", farmhouse: "homestead",
+  homestead: "homestead", barn: "roadside", workshop: "homestead", farmhouse: "homestead",
   empire: "empire",
   city: "city", grocery: "city", lounge: "city", gym: "city", postoffice: "city", elevator: "city", generalstore: "city", salebarn: "city", restaurant: "city",
   roadside: "roadside",
@@ -68,7 +68,7 @@ export function shrunk(image: HTMLImageElement | HTMLCanvasElement, width: numbe
 
 export const AREA_NAMES: Record<TopdownArea, string> = {
   homestead: "The Homestead",
-  barn: "Barn",
+  barn: "Ray's Shop",
   workshop: "Workshop",
   farmhouse: "Your House",
   empire: "The Far Field",
@@ -326,7 +326,7 @@ export interface TopdownCallbacks extends StackAcresWorldCallbacks {
 export type Target =
   | { kind: "unit"; id: string; anchor: Point; face: Point }
   | { kind: "npc"; name: string; anchor: Point; face: Point }
-  | { kind: "tag"; tag: string; anchor: Point; face: Point | null; reach?: Footprint }
+  | { kind: "tag"; tag: string; buildingId?: string; anchor: Point; face: Point | null; reach?: Footprint }
   | { kind: "field"; anchor: Point; face: Point; world: WorldPoint }
   | { kind: "nothing" };
 

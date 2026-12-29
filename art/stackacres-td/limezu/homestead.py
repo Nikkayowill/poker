@@ -169,7 +169,6 @@ for left, top, right, bottom in [
 
 put(prop("Farmer_House_2"), 16.5, 20.2, trim=False, pad=2, tag="farmhouse")
 put(prop("Well_Stone"), 15.6, 24.4, tag="well")
-put(prop("Sign_1"), 29.6, 22.3, block=False, tag="signpost")
 put(ext("11_Camping_Singles_16x16", "Camping_16x16_Sign_7"), 63.0, 3.0, block=False, tag="trail")
 
 # dock: one tagged picture, the planks running north out over the lake
@@ -330,13 +329,6 @@ def footprint(rec):
         return {((lx + w // 2) // T, (bottom - 1) // T)}
     return set()
 
-OUTBUILDINGS = ("barn", "ray-shop")
-
-# Ray’s Shop and the Barn stand along the east farm track.
-# Add the buildings after the legacy vegetation is dealt to keep tree IDs stable.
-put(prop("Barn_Small"), 43.5, 26, tag="barn")
-put(ext("9_Shopping_Center_and_Markets_Singles_16x16",
-        "Shopping_Center_and_Markets_16x16_Market_Small_1"), 33.5, 25, tag="ray-shop")
 grass_open = ~(water | clearing)
 kept = []
 for rec in objs:
@@ -482,7 +474,7 @@ walk = ~blocked_mask
 for tx, ty in blockers: walk[ty, tx] = False
 hidden = np.zeros((H, W), bool)       # ground a building's picture covers: no bed under a roof
 for rec in kept:
-    if rec["kind"] == "prop" and rec["tag"] not in OUTBUILDINGS and (rec["im"].width >= 48 or rec["im"].height >= 48):
+    if rec["kind"] == "prop" and (rec["im"].width >= 48 or rec["im"].height >= 48):
         hidden[max(0, rec["ty"] // T):min(H, (rec["ty"] + rec["im"].height - 1) // T + 1), max(0, rec["lx"] // T):min(W, (rec["lx"] + rec["im"].width - 1) // T + 1)] = True
 for (fx_, fy_) in forage_tiles: hidden[fy_, fx_] = True
 hoe = grass_open & walk & ~ring & (lawn | (~stand & (crown == 0) & ~hidden))
@@ -510,8 +502,6 @@ props = [p for p in props if p.get("tag") or not p.get("sway") or
          (p["y"] < 47*T and (p["x"] < 60*T or p["y"] < 6*T))]
 wild = extend(wild)
 water, clearing = extend(water), extend(clearing)
-# Keep the new approaches out of the legacy acreage and vegetation masks.
-stroke(clearing, [(24, 25), (30, 25.5), (34, 25.5), (39, 27.5), (42, 26.5)], .7)
 # The eastern stream opens into a broad bend below the orchard. The same
 # water / bridge masks drive the autotiles, movement, shimmer and hoe.
 stream = np.zeros_like(water)
@@ -625,9 +615,8 @@ def door(tag, dx, wide):
     step = ((bottom - 1) // T + 1) * T
     return {"x": x - wide // 2, "y": step, "w": wide, "h": 12}, {"x": x, "y": step + 24}
 fh, fh_out = door("farmhouse", 121, 16)
-bn, bn_out = door("barn", 30, 18)
 SPAWN = {"x": 344, "y": 376}
-exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}), dict(bn, to="barn", spawn={"x": 208, "y": 182}),
+exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}),
          {"to": "empire", "x": W*T-10, "y": 520, "w": 10, "h": 40, "spawn": {"x": 48, "y": 240}},
          {"to": "roadside", "x": 0, "y": 584, "w": 10, "h": 40, "spawn": {"x": 536, "y": 152}},
          {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 430}}]
@@ -650,12 +639,12 @@ def retarget(name, spawn):
     for e in spec["exits"]:
         if e["to"] == "homestead": e["spawn"] = spawn
     json.dump(spec, open(path, "w"), separators=(",", ":"))
-retarget("farmhouse", fh_out); retarget("barn", bn_out)
+retarget("farmhouse", fh_out)
 retarget("empire", {"x": W*T-40, "y": 538}); retarget("thicket", {"x": 988, "y": 64})
 print("exported:", len(props), "props,", len(uniq), "frames, atlas", SHEET_W, "x", SHEET_H, "| hoeable", int(hoe.sum()), "wild", int(wild.sum()), "walkable", int(walk.sum()))
 print("forage", [(p["x"], p["y"]) for p in props if p.get("tag", "").startswith("forage")])
-print("spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]), "| doors", fh_out, bn_out)
+print("spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]), "| doors", fh_out)
 blocked_set = {tuple(b) for b in blocked} | {tuple(b) for b in blockers}
-for d, out in ((fh, fh_out), (bn, bn_out)):
+for d, out in ((fh, fh_out),):
     cells = {(x // T, d["y"] // T) for x in range(d["x"], d["x"] + d["w"])} | {(out["x"] // T, out["y"] // T)}
     assert not cells & blocked_set, f"door {d} or its way out {out} is on a blocked tile"

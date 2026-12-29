@@ -251,7 +251,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   const rungs = CONTRACT_RUNGS.filter((rung) => rung.item === item);
   if (rungs.length > 0) {
-    uses.push({ kind: "contract", label: "Town orders", detail: "Deliver it when requested on the Supply Board at the Homestead sign or Post Office counter." });
+    uses.push({ kind: "contract", label: "Town orders", detail: "Deliver it when requested on the Supply Board at the sign at Ray’s Shop on Country Road or Post Office counter." });
   }
 
   if (isFoodItem(item)) {

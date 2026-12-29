@@ -29,7 +29,7 @@ PLANS = {
     "pen": ("Stable_Example_Outside", [("Hay_Dry_Pile_Rake_Red", 138, -2)]),
     "greenhouse": ("Small_Greenhouse", [("Basket_Empty", 4, -2), ("Milk_Can_1", 54, -2)]),
     "stall": ("Market_Stand_Yellow_Example", []),
-    "woodshed": ("Canopy_Big", [("Trunk_Load_Vertical", 6, -1)]),
+    "woodshed": ("Canopy_Tools_Big", []),
     "scarecrow": ("Scarecrow", []),
     "tractor": ("Tractor_Left_Side", []),
     "silo": ("Silos_1", []),

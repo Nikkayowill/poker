@@ -92,9 +92,9 @@ road[GATE_ROWS[0]:GATE_ROWS[1] + 1, [0, W - 1]] = True
 tarmac = road & (XS < 6)                      # the last few tiles are the town's asphalt
 pad = np.zeros((H, W), bool); pad[STOP_PAD[1]:STOP_PAD[3], STOP_PAD[0]:STOP_PAD[2]] = True
 pad &= ~road
-workshop_path = np.zeros((H, W), bool)
-workshop_path[9:17, 33:35] = True
-workshop_path[16, 29:34] = True
+shop_path = np.zeros((H, W), bool)
+shop_path[9:17, 33:35] = True
+shop_path[15:17, 27:34] = True
 # a paddock fenced off the north verge by the Homestead end, a field gate onto the road
 paddock = (XS >= 26) & (XS <= 34) & (YS >= 3) & (YS <= 6)
 
@@ -105,7 +105,7 @@ grass = tcell(3, 2); gvar = [tcell(8, 8), tcell(10, 8), tcell(8, 12), tcell(10, 
 for y in range(H):
     for x in range(W):
         canvas.alpha_composite(rng.choice(gvar) if (N3[y, x] > .55 and rng.random() < .25) else grass, (x * 16, y * 16))
-paint_padded((road & ~tarmac) | workshop_path, Block(AUTO, 0), canvas)
+paint_padded((road & ~tarmac) | shop_path, Block(AUTO, 0), canvas)
 ASPHALT = img(f"{ME}/2_City_Terrains_16x16.png").crop((0, 5 * 16, 16, 6 * 16))
 for (y, x) in zip(*np.where(tarmac)): canvas.alpha_composite(ASPHALT, (x * 16, y * 16))
 paint_padded(pad, Block(EAUTO, 18), canvas)                                   # the bus stop's cream paving, kerbed
@@ -115,7 +115,7 @@ PGRASS = [i for i in (img(f) for f in sorted(glob.glob(TERR + "Props_Grass_[0-9]
 PDIRT = [i for i in (img(f) for f in sorted(glob.glob(TERR + "Props_Dirt_*.png"))) if cover(i) < .6]
 for _ in range(700):
     x, y = rng.randrange(1, W), rng.randrange(1, H)
-    if not (road | pad | workshop_path)[y, x] and rng.random() < (.6 if N3[y, x] > .35 else .25):
+    if not (road | pad | shop_path)[y, x] and rng.random() < (.6 if N3[y, x] > .35 else .25):
         canvas.alpha_composite(rng.choice(PGRASS), (x * 16 + rng.randint(-4, 4), y * 16 + rng.randint(-4, 4)))
 road_in = erode(road & ~tarmac, 1)
 for _ in range(260):
@@ -154,7 +154,10 @@ for (n, x, y, b) in [("Scarecrow", 30.0, 5.4, True), ("Raw_Bale_Big", 32.6, 5.2,
 # the Homestead end: a letterbox on the verge and a signpost where the track leaves the yard
 tryput(lambda: postbox("Red_Mailbox_1_Front"), 33.0, 7.0, pad_=0)
 tryput(lambda: prop("Sign_2"), 31.6, 7.0, pad_=0)
-workshop = put(prop("Farmer_House_1"), 29, 16, tag="workshop")
+# The original barn room holds Ray's staffed feed and livestock counter.
+shop = put(ext("9_Shopping_Center_and_Markets_Singles_16x16",
+               "Shopping_Center_and_Markets_16x16_Market_Small_1"), 29, 15, tag="barn")
+put(prop("Sign_1"), 32.4, 14.8, tag="signpost")
 # the bus stop: sign, bench, bin and lamp on the paved pad, the west half left bare for the shelter to come
 tryput(lambda: prop("Sign_1"), 15.2, 7.4, pad_=0)
 tryput(lambda: cityprop("Bench_1"), 16.8, 7.4, block=False)
@@ -174,7 +177,7 @@ for (n, x, y) in [("Fruit_Tree_Apple_Ripe_Big", 11.6, 6.0), ("Fruit_Tree_Peach_R
 # ---- trees: dense bands north and south, the road's own corridor left open
 exclude = occ | grow(road, 2) | grow(pad, 1)
 exclude[STOP_SLOT[1]:STOP_SLOT[3] + 1, STOP_SLOT[0] - 1:STOP_SLOT[2] + 1] = True
-exclude |= paddock | workshop_path
+exclude |= paddock | shop_path
 exclude[6:17, 25:35] = True
 placed = []
 def free(x, y, r, gap=.4):
@@ -282,11 +285,11 @@ CITY_LANDING = {"x": city_gate["x"] - 24, "y": city_gate["y"] + city_gate["h"] /
 mid_row = (GATE_ROWS[0] + GATE_ROWS[1] + 1) / 2 * T
 exits = [{"to": "homestead", "x": W * T - 10, "y": GATE_ROWS[0] * T, "w": 10, "h": (GATE_ROWS[1] - GATE_ROWS[0] + 1) * T, "spawn": HOME_LANDING},
          {"to": "city", "x": 0, "y": GATE_ROWS[0] * T, "w": 10, "h": (GATE_ROWS[1] - GATE_ROWS[0] + 1) * T, "spawn": CITY_LANDING},
-         {"to": "workshop", "x": workshop["lx"] + 81, "y": 16 * T, "w": 16, "h": 12, "spawn": {"x": 48, "y": 166}}]
+         {"to": "barn", "x": shop["lx"] + 15, "y": 15 * T, "w": 16, "h": 12, "spawn": {"x": 208, "y": 182}}]
 SPAWN = {"x": W * T - 40, "y": int(mid_row)}
 zones = [{"tag": "bus-stop", "x": STOP_SLOT[0] * T, "y": STOP_SLOT[1] * T, "w": (STOP_SLOT[2] - STOP_SLOT[0]) * T, "h": (STOP_SLOT[3] - STOP_SLOT[1]) * T}]
 lights = [{"kind": "lamp", "x": r["lx"] + r["im"].width // 2, "y": r["ty"] + 6} for r in [lamp, *town_lamps] if r]
-meadow = [[int(x), int(y)] for y, x in zip(*np.where(~road & ~pad & ~workshop_path & ~ring & (crown == 0) & (N3 > .5)))]
+meadow = [[int(x), int(y)] for y, x in zip(*np.where(~road & ~pad & ~shop_path & ~ring & (crown == 0) & (N3 > .5)))]
 area = {"name": "roadside", "width": W, "height": H, "tile": T, "frames": 1, "spawn": SPAWN, "props": props, "npcs": [],
         "blocked": blocked, "indoor": False, "zones": zones, "exits": exits, "lights": lights, "emitters": [],
         "ambient": {"meadow": meadow, "pond": [], "canopies": []}, "water": None}
@@ -302,11 +305,11 @@ def retarget(name, old_to, spawn):
     json.dump(spec, open(path, "w"), separators=(",", ":"))
 retarget("homestead", "city", {"x": SPAWN["x"], "y": SPAWN["y"]})
 retarget("city", "homestead", {"x": 40, "y": int(mid_row)})
-workshop_file = f"{AREAS}/workshop/area.json"
-with open(workshop_file) as source:
+shop_file = f"{AREAS}/barn/area.json"
+with open(shop_file) as source:
     interior = json.load(source)
-interior["exits"][0].update(to="roadside", spawn={"x": workshop["lx"] + 89, "y": 16 * T + 12})
-with open(workshop_file, "w") as output:
+interior["exits"][0].update(to="roadside", spawn={"x": shop["lx"] + 23, "y": 16 * T + 8})
+with open(shop_file, "w") as output:
     json.dump(interior, output, separators=(",", ":"))
 walk = ~(blocked_mask | np.isin(np.arange(W * H).reshape(H, W), [y * W + x for x, y in blockers]))
 print("exported:", len(props), "props,", len(uniq), "frames, atlas", SHEET_W, "x", SHEET_H, "| spawn", SPAWN, "walkable", bool(walk[SPAWN["y"] // T, SPAWN["x"] // T]),

@@ -16,7 +16,7 @@ PX = 4                                       # map pixels per tile
 OUTDOOR = ["city", "roadside", "homestead", "empire", "thicket"]
 # prop tag -> the name written on the map. Houses and stalls are left off: there are too many to read.
 NAMES = {
-    "farmhouse": "Your House", "barn": "Barn", "ray-shop": "Ray’s Shop", "workshop": "Workshop", "dock": "Dock", "well": "Well",
+    "farmhouse": "Your House", "barn": "Ray’s Shop", "dock": "Dock", "well": "Well",
     "grocery": "Market", "bakery": "Bakery", "tailor": "Tailor", "inn": "Lantern Lounge", "markethall": "Clock Tower",
     "chapel": "Chapel", "mill": "Mill", "generalstore": "General Store", "elevator": "Grain Elevator",
     "salebarn": "Sale Barn", "restaurant": "Restaurant", "postoffice": "Post Office", "gym": "Gym", "firestation": "Fire Station",

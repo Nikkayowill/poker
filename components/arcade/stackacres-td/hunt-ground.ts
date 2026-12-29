@@ -58,10 +58,15 @@ interface Drawn {
   /** 0 while the woods hide it, 1 once he can make it out. */
   shown: number;
   covered: number;
+  /** How long it has not moved, in ms. */
+  stood: number;
   readonly heading: Heading;
   wasX: number;
   wasY: number;
 }
+
+/** How far along its stride one drawn tail on or head on has all its feet down, in map px. */
+const STOOD = 5;
 
 export class HuntGround {
   readonly band: Band;
@@ -87,7 +92,7 @@ export class HuntGround {
       const width = SPRITES[quarryKind(animal.species, look)].w * 0.18;
       const shadow = keep(scene.add.ellipse(animal.x, animal.y, width, width * 0.28, 0x140c1c, 0.3).setSmoothness(SHADOW_SMOOTHNESS));
       sprite.setAlpha(0);
-      return { animal, sprite, shadow, shown: 0, covered: 0, heading: newHeading(), wasX: animal.x, wasY: animal.y };
+      return { animal, sprite, shadow, shown: 0, covered: 0, stood: 0, heading: newHeading(), wasX: animal.x, wasY: animal.y };
     });
     const view = scene.cameras.main.worldView;
     for (let i = 0; i < LEAVES; i++) {
@@ -243,6 +248,7 @@ export class HuntGround {
       const { animal: a, sprite } = d;
       const moved = Math.hypot(a.x - d.wasX, a.y - d.wasY);
       d.covered += Math.min(moved, 20);
+      d.stood = moved > 0.05 ? 0 : d.stood + delta;
       const view = turned(d.heading, a.x - d.wasX, a.y - d.wasY, delta);
       d.wasX = a.x;
       d.wasY = a.y;
@@ -257,9 +263,12 @@ export class HuntGround {
       sprite.setAlpha(d.shown);
       d.shadow.setAlpha(0.3 * d.shown);
       if (d.shown === 0) continue;
-      const anim = a.act === "run" ? "run" : a.act === "walk" ? "walk" : a.act === "look" ? (a.alarm > LOOK_AT ? "alert" : "look") : "graze";
+      // One waiting for the others on the way stands facing the way it was going, not hung in mid leap or turned
+      // across them: only side on is there a drawing of it with its head up, so tail on it is one of the walking ones.
+      const waiting = a.act === "run" && d.stood > 90;
+      const anim = waiting ? (view === "side" ? "alert" : "walk") : a.act === "run" ? "run" : a.act === "walk" ? "walk" : a.act === "look" ? (a.alarm > LOOK_AT ? "alert" : "look") : "graze";
       const look: QuarryLook = a.young ? "young" : a.antlers ? "antlers" : "plain";
-      sprite.setFrame(quarryFrame(quarryKind(a.species, look), anim, time + a.id * 170, d.covered, view));
+      sprite.setFrame(quarryFrame(quarryKind(a.species, look), anim, time + a.id * 170, waiting ? STOOD : d.covered, view));
       sprite.setFlipX(a.facing < 0);
       const x = Math.round(a.x);
       const y = Math.round(a.y);

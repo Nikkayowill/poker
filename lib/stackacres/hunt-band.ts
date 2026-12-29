@@ -25,6 +25,7 @@
  * because it runs every frame on a phone.
  */
 
+import { clearance, inTheWay, lookToward, stepRound, type Body } from "./body-room";
 import type { HuntingWeapon, QuarrySpecies } from "./hunting";
 
 export interface BandPoint {
@@ -81,6 +82,11 @@ const BANDS: Readonly<Record<QuarrySpecies, readonly { young?: boolean; antlers?
   bear: [{}, { young: true }],
 };
 
+/** How long a grown one is on the map, nose to tail in px. A young one is about two thirds of it. */
+const LENGTH: Readonly<Record<QuarrySpecies, number>> = {
+  rabbit: 10, squirrel: 7, turkey: 12, pheasant: 11, raccoon: 10, fox: 15, coyote: 16, deer: 28, boar: 19, elk: 30, bear: 23,
+};
+
 /** These keep closer together. */
 const SMALL: ReadonlySet<QuarrySpecies> = new Set(["rabbit", "squirrel", "pheasant", "raccoon"]);
 /** These come at him if he puts them up from too close. */
@@ -103,6 +109,10 @@ export interface BandAnimal {
   /** 0 calm, 1 off. */
   alarm: number;
   path: BandPoint[];
+  /** The ground it takes up, which the rest go round. */
+  readonly body: Body & { readonly facing: BandPoint };
+  /** How long somebody has been stood in its way, in ms. */
+  held: number;
 }
 
 export interface Track extends BandPoint {
@@ -230,19 +240,26 @@ export function newBand({ species, spots, tracks, now, open }: NewBand, random: 
   const angle = random() * Math.PI * 2;
   return {
     species,
-    animals: BANDS[species].map(({ young = false, antlers = false }, id) => ({
-      id,
-      species,
-      young,
-      antlers,
-      ...scatter(spots[0], id, species, open, random),
-      facing: random() < 0.5 ? 1 : -1,
-      act: "graze",
-      since: now,
-      until: now + random() * 2_600,
-      alarm: 0,
-      path: [],
-    })),
+    animals: BANDS[species].map(({ young = false, antlers = false }, id) => {
+      const at = scatter(spots[0], id, species, open, random);
+      const facing = random() < 0.5 ? 1 : -1;
+      const long = LENGTH[species] * (young ? 0.66 : 1);
+      return {
+        id,
+        species,
+        young,
+        antlers,
+        ...at,
+        facing,
+        act: "graze",
+        since: now,
+        until: now + random() * 2_600,
+        alarm: 0,
+        path: [],
+        held: 0,
+        body: { ...at, facing: { x: facing, y: 0 }, shape: { side: [long * 0.46, long * 0.22], end: [long * 0.27, long * 0.42] } },
+      };
+    }),
     wind: { x: Math.cos(angle), y: Math.sin(angle), force: 0.35 + random() * 0.65 },
     spots,
     moved: 0,
@@ -318,26 +335,62 @@ function turn(a: BandAnimal, dx: number): void {
   if (Math.abs(dx) > 0.4) a.facing = dx > 0 ? 1 : -1;
 }
 
-/** Follows its path; true once it has no more to walk. */
-function follow(a: BandAnimal, step: number): boolean {
-  let left = step;
-  while (a.path.length > 0 && left > 0) {
-    const to = a.path[0];
-    const dx = to.x - a.x;
-    const dy = to.y - a.y;
-    const d = Math.hypot(dx, dy);
-    turn(a, dx);
-    if (d <= left) {
-      a.x = to.x;
-      a.y = to.y;
-      a.path.shift();
-      left -= d;
-    } else {
-      a.x += (dx / d) * left;
-      a.y += (dy / d) * left;
-      left = 0;
+/** Near enough to a corner of its path to make for the next one. */
+const CORNER = 7;
+/** Somebody is stood on the corner: this near will do. */
+const CROWDED_CORNER = 26;
+/** Held up this long, it pushes past: between two trees there may be no way round, and it is running for its life. */
+const PATIENCE_MS = 350;
+
+/**
+ * The ones it gives way to on the run. Making for the same corner, that is whoever is nearer it, so the first of them
+ * gives way to nobody and they never all stop. On the last stretch each has a spot of its own, and minds everybody.
+ */
+function aheadOf(a: BandAnimal, animals: readonly BandAnimal[]): Body[] {
+  const corner = a.path[0];
+  return animals.flatMap((other) => {
+    if (other === a) return [];
+    if (a.path.length > 1 && other.path.length > a.path.length) return [];
+    if (a.path.length > 1 && other.path.length === a.path.length) {
+      const mine = dist(a, corner);
+      const theirs = dist(other, corner);
+      if (theirs > mine || (theirs === mine && other.id > a.id)) return [];
     }
+    return [other.body];
+  });
+}
+
+/** Follows its path, round the others and never through them; true once it has no more to walk. */
+function follow(a: BandAnimal, bodies: readonly Body[], speed: number, dt: number, open: BandSurroundings["open"]): boolean {
+  const step = speed * dt;
+  const { body } = a;
+  while (a.path.length > 1 && dist(a, a.path[0]) < CORNER) a.path.shift();
+  if (a.path.length === 0) return true;
+  const to = a.path[0];
+  const dx = to.x - a.x;
+  const dy = to.y - a.y;
+  const d = Math.hypot(dx, dy);
+  const last = d <= step;
+  const go = last ? 1 : step / d;
+  const straight = { x: dx * go, y: dy * go };
+  // Its path is known to be clear of the trees, so on that line only the others can stop it.
+  const taken = a.held < PATIENCE_MS && inTheWay(body, bodies, a.x + straight.x, a.y + straight.y)
+    ? stepRound(body, bodies, straight.x, straight.y, open, a.id % 2 === 0 ? 1 : -1)
+    : straight;
+  if (!taken) {
+    a.held += dt * 1_000;
+    if (d < CROWDED_CORNER) a.path.shift();
+    return a.path.length === 0;
   }
+  a.x += taken.x;
+  a.y += taken.y;
+  body.x = a.x;
+  body.y = a.y;
+  // Pushing past, it is clear of them before it minds them again.
+  if (a.held < PATIENCE_MS || bodies.every((other) => other === body || clearance(body, other) >= 1)) a.held = 0;
+  turn(a, dx);
+  lookToward(body.facing, taken.x, taken.y, dt);
+  if (last && taken === straight) a.path.shift();
   return a.path.length === 0;
 }
 
@@ -379,6 +432,7 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
   if (band.phase === "gone") return events;
   const dt = clamp(dtMs, 0, 100) / 1_000;
   const { now, farmer } = around;
+  const bodies = band.animals.map((a) => Object.assign(a.body, { x: a.x, y: a.y }));
 
   for (let i = band.tracks.length - 1; i >= 0; i--) {
     if (dist(band.tracks[i], farmer) > 40) continue;
@@ -389,7 +443,7 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
   if (band.phase === "running") {
     let still = true;
     for (const a of band.animals) {
-      if (!follow(a, SENSES[a.species].run * (a.young ? 0.92 : 1) * dt)) still = false;
+      if (!follow(a, aheadOf(a, band.animals), SENSES[a.species].run * (a.young ? 0.92 : 1), dt, around.open)) still = false;
     }
     if (!still && now < band.runUntil) return events;
     const next = band.spots[band.moved + 1];
@@ -445,7 +499,7 @@ export function stepBand(band: Band, around: BandSurroundings, dtMs: number, ran
       events.push("looked");
       continue;
     }
-    if (a.act === "walk" && !follow(a, SENSES[a.species].walk * dt)) continue;
+    if (a.act === "walk" && !follow(a, bodies, SENSES[a.species].walk, dt, around.open)) continue;
     if (now < a.until) continue;
     // It is still looking at him while the alarm is up. Then back to its own business.
     if (a.act === "look" && a.alarm > LOOK_AT * 0.7) {

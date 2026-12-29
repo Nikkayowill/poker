@@ -12,6 +12,7 @@ import {
   type HerdSurroundings,
   type RoundUp,
 } from "@/lib/stackacres/herd-mind";
+import { fourWay, type FourWay } from "@/lib/stackacres/body-room";
 import { bubbleArt, bubbleFor } from "./animal-cues";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 
@@ -36,9 +37,11 @@ interface BreedMeta {
   idle: number;
   walk: number;
   eat: number;
+  /** Frames of it lying down, side on only. None for a breed that never does. */
+  rest?: number;
 }
 
-type Dir = "right" | "up" | "left" | "down";
+type Dir = FourWay;
 type State = "idle" | "eat" | "walk";
 const DIRS: readonly Dir[] = ["right", "up", "left", "down"];
 
@@ -67,7 +70,7 @@ const DEFAULT_PACE = { speed: 14, shy: 0 };
 const SPACING = 14;
 const SPACING_PER_WIDTH = 0.45;
 
-/** Rows of leg under each breed's body, side on. Lying down is the body set on the grass with these tucked away. */
+/** How much lower each breed's back is lying down, in map px, for the bubble over it. */
 const LEGS: Readonly<Record<string, number>> = { cow: 8, cow_caramel: 8, steer: 7, sheep: 4, sheep_yellow: 4, pig: 4, hog: 4, hen: 3, hen_white: 3 };
 /** Where the feet end in a side-on frame and one facing him, for the breeds whose cell is taller than that pose. The rest end at
  *  `BreedMeta.foot`. Without it, one of these floats off its shadow and drops as it turns to face him. */
@@ -75,7 +78,7 @@ const SIDE_FOOT: Readonly<Record<string, number>> = { cow: 37, sheep: 26, sheep_
 const FRONT_FOOT: Readonly<Record<string, number>> = { sheep: 29, sheep_yellow: 29, hog: 29, pig: 29 };
 /** Ground shadow, by breed: width and depth in map px. */
 const SHADOWS: Readonly<Record<string, readonly [number, number]>> = {
-  cow: [32, 8], cow_caramel: [32, 8], steer: [34, 8], sheep: [20, 6], sheep_yellow: [20, 6], pig: [20, 6], hog: [20, 6], hen: [10, 4], hen_white: [10, 4],
+  cow: [32, 8], cow_caramel: [32, 8], steer: [34, 8], sheep: [20, 6], sheep_yellow: [20, 6], pig: [20, 6], hog: [20, 6], hen: [10, 4], hen_white: [10, 4], dog: [16, 5], cat: [12, 4],
 };
 /** Bubbles are UI: above the daylight tint, like people's emotes. */
 const BUBBLE_DEPTH = 10_001;
@@ -87,6 +90,8 @@ const NEWBORN = 0.55;
 /** Coats are laid over the breed's own drawing, so a cow keeps her patches. */
 const COAT_TINT: Readonly<Record<Coat, number>> = { plain: 0xffffff, russet: 0xe39a6b, slate: 0xa7a4bd, honey: 0xffd873 };
 const HOP_MS = 320;
+/** How long it is on its knees, getting down or up. */
+const KNEEL_MS = 170;
 /** Further than this from its new square, in map px, an animal is put there instead of walking. */
 const WALK_HOME_REACH = 96;
 
@@ -98,8 +103,10 @@ interface Resident {
   sprite: Phaser.GameObjects.Sprite;
   shadow: Phaser.GameObjects.Ellipse;
   dir: Dir;
-  anim: "idle" | "walk" | "eat";
+  anim: "idle" | "walk" | "eat" | "rest";
   lying: boolean;
+  /** When it last lay down or got up. */
+  kneltAt: number;
   /** Its size beside a grown one of its breed. */
   size: number;
   /** When its last hop began, or 0. */
@@ -132,6 +139,8 @@ interface Animal {
   breed: string;
   meta: BreedMeta;
   sprite: Phaser.GameObjects.Sprite;
+  /** None for one on the water. */
+  shadow: Phaser.GameObjects.Ellipse | null;
   roam: Roam;
   water: boolean;
   x: number;
@@ -178,6 +187,12 @@ export class Livestock {
           this.scene.anims.create({ key, frames, frameRate: anim === "walk" ? 8 : anim === "eat" ? 5 : 4, repeat: -1 });
         }
       }
+      for (const dir of ["left", "right"] as const) {
+        const key = animKey(breed, "rest", dir);
+        if (!meta.rest || this.scene.anims.exists(key)) continue;
+        const frames = Array.from({ length: meta.rest }, (_, i) => ({ key: LIVESTOCK_TEXTURE, frame: `${breed}_rest_${dir}_${i}` }));
+        this.scene.anims.create({ key, frames, frameRate: 2, repeat: -1 });
+      }
     }
     this.breeds = breeds;
     return breeds;
@@ -195,6 +210,7 @@ export class Livestock {
     for (const [key, animal] of this.animals) {
       if (!key.startsWith("area:")) continue;
       animal.sprite.destroy();
+      animal.shadow?.destroy();
       this.animals.delete(key);
     }
     if (list.length === 0) return;
@@ -226,15 +242,14 @@ export class Livestock {
     const meta = this.ensureAnims()[breed];
     if (!meta) return;
     this.drop(id);
-    const [w, h] = SHADOWS[breed] ?? [16, 5];
-    const shadow = this.keep(this.scene.add.ellipse(sprite.x, sprite.y, w, h, 0x140c1c, 0.26).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
+    const shadow = this.groundShadow(breed, sprite);
     const mind = newHerdAnimal({ id, kind, at: { x: sprite.x, y: sprite.y }, roam });
     // Everyone starts part way through something, facing their own way, so a pen never moves in step.
     const turn = Math.random() * Math.PI * 2;
     mind.facing = { x: Math.cos(turn), y: Math.sin(turn) };
     mind.until = this.scene.time.now + Math.random() * 3500;
     mind.greetAfter = this.scene.time.now + 1500;
-    const resident: Resident = { mind, breed, meta, sprite, shadow, dir: faceOf(mind.facing.x, mind.facing.y), anim: "idle", lying: false, size: 1, hopAt: 0, bubble: null };
+    const resident: Resident = { mind, breed, meta, sprite, shadow, dir: fourWay(mind.facing.x, mind.facing.y, null), anim: "idle", lying: false, kneltAt: Number.NEGATIVE_INFINITY, size: 1, hopAt: 0, bubble: null };
     this.residents.set(id, resident);
     this.herd = [...this.residents.values()].map((r) => r.mind);
     sprite.play({ key: animKey(breed, "idle", resident.dir), repeat: -1 }, true);
@@ -455,7 +470,7 @@ export class Livestock {
             this.setState(a, "idle", time + 800, a.dir);
           }
         }
-        sortAt(a.sprite.setPosition(Math.round(a.x), Math.round(a.y)), a.y);
+        this.place(a);
         continue;
       }
       if (time < a.until) continue;
@@ -518,14 +533,20 @@ export class Livestock {
   private drawResident(r: Resident, time: number, reducedMotion: boolean): void {
     const { mind, sprite, meta } = r;
     const speed = Math.hypot(mind.vx, mind.vy);
-    const lying = !reducedMotion && (mind.act === "rest" || mind.act === "sleep");
-    let dir = faceOf(mind.facing.x, mind.facing.y);
-    // The pack has no lying pose, and only a side-on body reads as one.
-    if (lying && (dir === "up" || dir === "down")) dir = mind.id.charCodeAt(0) % 2 ? "left" : "right";
-    const anim = speed > 1 ? "walk" : mind.act === "graze" && meta.eat > 0 ? "eat" : "idle";
-    if (reducedMotion) {
+    const lying = !reducedMotion && (mind.act === "rest" || mind.act === "sleep") && (meta.rest ?? 0) > 0;
+    let dir = fourWay(mind.facing.x, mind.facing.y, r.dir);
+    // It only lies side on. One that was coming or going lies whichever way is its own.
+    if (lying && (dir === "up" || dir === "down")) dir = r.lying ? r.dir : mind.id.charCodeAt(0) % 2 ? "left" : "right";
+    const anim = lying ? "rest" : speed > 1 ? "walk" : mind.act === "graze" && meta.eat > 0 ? "eat" : "idle";
+    if (lying !== r.lying) {
+      r.lying = lying;
+      r.kneltAt = time;
+    }
+    const kneeling = !reducedMotion && speed <= 1 && time - r.kneltAt < KNEEL_MS;
+    if (kneeling && (dir === "up" || dir === "down")) dir = r.dir;
+    if (reducedMotion || kneeling) {
       if (sprite.anims.isPlaying) sprite.anims.stop();
-      sprite.setFrame(`${r.breed}_idle_${dir}_0`);
+      sprite.setFrame(kneeling && (dir === "left" || dir === "right") ? `${r.breed}_kneel_${dir}_0` : `${r.breed}_idle_${dir}_0`);
     } else if (anim !== r.anim || dir !== r.dir || !sprite.anims.isPlaying) {
       sprite.play({ key: animKey(r.breed, anim, dir), repeat: -1 }, true);
     }
@@ -533,16 +554,12 @@ export class Livestock {
     r.dir = dir;
     if (!reducedMotion) {
       // Its feet keep up with the ground: an amble is the sheet's own pace, a run is quicker.
-      sprite.anims.timeScale = anim === "walk" ? Math.max(0.7, Math.min(2.8, speed / HERD_KINDS[mind.kind].amble)) : lying ? 0.5 : 1;
+      sprite.anims.timeScale = anim === "walk" ? Math.max(0.7, Math.min(2.8, speed / HERD_KINDS[mind.kind].amble)) : 1;
     }
 
-    const legs = lying ? LEGS[r.breed] ?? 0 : 0;
-    const foot = dir === "left" || dir === "right" ? SIDE_FOOT[r.breed] ?? meta.foot : dir === "down" ? FRONT_FOOT[r.breed] ?? meta.foot : meta.foot;
-    if (lying !== r.lying) {
-      r.lying = lying;
-      if (lying) sprite.setCrop(0, 0, meta.w, foot - legs);
-      else sprite.setCrop();
-    }
+    // Lying and kneeling frames are drawn standing on the breed's own foot line.
+    const foot = lying || kneeling ? meta.foot : dir === "left" || dir === "right" ? SIDE_FOOT[r.breed] ?? meta.foot : dir === "down" ? FRONT_FOOT[r.breed] ?? meta.foot : meta.foot;
+    const lower = lying ? LEGS[r.breed] ?? 0 : 0;
 
     let lift = 0;
     let sx = 1;
@@ -564,7 +581,7 @@ export class Livestock {
 
     const x = Math.round(mind.x);
     const y = Math.round(mind.y);
-    sortAt(sprite.setPosition(x, y + Math.round((meta.foot - foot + legs) * r.size) - Math.round(lift)), mind.y);
+    sortAt(sprite.setPosition(x, y + Math.round((meta.foot - foot) * r.size) - Math.round(lift)), mind.y);
     r.shadow.setPosition(x, y - 1).setVisible(sprite.visible);
 
     if (r.bubble) {
@@ -575,7 +592,7 @@ export class Livestock {
       } else {
         const rise = reducedMotion ? 0 : age < 60 ? 2 : age < 120 ? 1 : 0;
         const head = meta.w >= 48 ? 34 : meta.w >= 32 ? 24 : 17;
-        r.bubble.image.setPosition(x - 5, y + legs - Math.round(head * r.size) - 12 + rise).setAlpha(age > BUBBLE_MS - 180 ? 0.5 : 1);
+        r.bubble.image.setPosition(x - 5, y + lower - Math.round(head * r.size) - 12 + rise).setAlpha(age > BUBBLE_MS - 180 ? 0.5 : 1);
       }
     }
   }
@@ -593,22 +610,37 @@ export class Livestock {
     a.y = dog.y;
     a.target = null;
     const speed = Math.hypot(dog.vx, dog.vy);
-    if (speed > 4) this.setState(a, "walk", time, faceOf(dog.vx, dog.vy));
+    if (speed > 4) this.setState(a, "walk", time, fourWay(dog.vx, dog.vy, a.dir));
     else this.setState(a, "idle", time, a.dir);
     a.sprite.anims.timeScale = speed > 4 ? Math.max(1, Math.min(2.4, speed / 38)) : 1;
-    sortAt(a.sprite.setPosition(Math.round(a.x), Math.round(a.y)), a.y);
+    this.place(a);
   }
 
   private add(key: string, breed: string, meta: BreedMeta, sprite: Phaser.GameObjects.Sprite, roam: Roam, water: boolean): void {
     sprite.setOrigin(0.5, meta.foot / meta.h).setDepth(sprite.y);
     const dir = DIRS[Math.floor(Math.random() * 4)];
+    const shadow = water ? null : this.groundShadow(breed, sprite);
     const animal: Animal = {
-      breed, meta, sprite, roam, water, dir,
+      breed, meta, sprite, shadow, roam, water, dir,
       x: sprite.x, y: sprite.y, state: "idle", until: 0, target: null, speed: 0,
     };
     this.animals.set(key, animal);
+    this.place(animal);
     this.setState(animal, "idle", this.scene.time.now + Math.random() * 4000, dir);
     sprite.anims.setProgress(Math.random());
+  }
+
+  private groundShadow(breed: string, at: { x: number; y: number }): Phaser.GameObjects.Ellipse {
+    const [w, h] = SHADOWS[breed] ?? [16, 5];
+    return this.keep(this.scene.add.ellipse(at.x, at.y - 1, w, h, 0x140c1c, 0.26).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
+  }
+
+  /** Draws one of the pets, and its shadow, where it stands. */
+  private place(a: Animal): void {
+    const x = Math.round(a.x);
+    const y = Math.round(a.y);
+    sortAt(a.sprite.setPosition(x, y), a.y);
+    a.shadow?.setPosition(x, y - 1);
   }
 
   private setState(a: Animal, state: State, until: number, dir: Dir): void {

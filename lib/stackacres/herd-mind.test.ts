@@ -13,6 +13,7 @@ import {
   type HerdTemper,
   type RoundUp,
 } from "./herd-mind";
+import { clearance, fourWay, type FourWay } from "./body-room";
 import type { StackAcresLivestock } from "./catalogue";
 
 function seeded(seed: number): () => number {
@@ -108,6 +109,22 @@ describe("living", () => {
     expect(stranger.act).not.toBe("greet");
   });
 
+  it("gets out of another one's space when the two are set down side by side", () => {
+    const herd = [animal({}, "cattle", "bold"), animal({ x: 216 }, "cattle", "bold", 1)];
+    expect(clearance(herd[0], herd[1])).toBeLessThan(0.75);
+    run(herd, around(), 12_000, seeded(8));
+    expect(clearance(herd[0], herd[1])).toBeGreaterThan(0.9);
+  });
+
+  it("still gets to him with another one stood in the way", () => {
+    const a = animal();
+    const b = animal({ x: 226 }, "pig", "bold", 1);
+    b.act = "rest";
+    b.until = Number.POSITIVE_INFINITY;
+    run([a, b], around({ farmer: { x: 270, y: 200 }, heldId: a.id }), 4000);
+    expect(Math.hypot(a.x - 270, a.y - 200)).toBeLessThan(34);
+  });
+
   it("meets him when he is on his way to it", () => {
     const a = animal();
     const scene = around({ farmer: { x: 250, y: 200 }, heldId: a.id });
@@ -177,6 +194,30 @@ describe("rounding up", () => {
     run(herd, around({ farmer: { x: 100, y: 205 }, roundUp: up }), 6000, seeded(9));
     const near = Math.min(...herd.slice(0, 3).map((a) => Math.hypot(a.x - herd[3].x, a.y - herd[3].y)));
     expect(near).toBeLessThan(before * 0.6);
+  });
+
+  it("brings a whole farm to the bell without one walking through another, or dithering", () => {
+    const from = [[-150, -40], [150, -60], [-125, 150], [135, 170], [-170, 60], [168, 45], [40, -215], [-70, -205], [60, 215], [-45, 212], [185, 120], [-180, 130]];
+    const bell = { x: 500, y: 500 };
+    const herd = from.map(([x, y], i) => animal({ x: 500 + x, y: 500 + y, trust: 6 }, i % 2 ? "cattle" : "pig", "bold", i));
+    const shown = new Map<string, FourWay>();
+    let turns = 0;
+    let nearest = Number.POSITIVE_INFINITY;
+    run(herd, around({ farmer: bell, roundUp: roundUp(herd, { bell, bellUntil: 20_000 }) }), 12_000, seeded(6), () => {
+      for (const a of herd) {
+        const way = fourWay(a.facing.x, a.facing.y, shown.get(a.id) ?? null);
+        if (shown.has(a.id) && shown.get(a.id) !== way) turns += 1;
+        shown.set(a.id, way);
+        for (const b of herd) if (b.id > a.id) nearest = Math.min(nearest, clearance(a, b));
+      }
+    });
+    expect(nearest).toBeGreaterThan(0.75);
+    // It was over sixty each when they pushed and turned on the spot.
+    expect(turns / herd.length).toBeLessThan(4);
+    for (const a of herd) {
+      expect(Math.hypot(a.vx, a.vy)).toBe(0);
+      expect(Math.hypot(a.x - bell.x, a.y - bell.y)).toBeLessThan(120);
+    }
   });
 
   it("keeps up with a full farm inside a phone's frame", () => {

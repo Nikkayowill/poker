@@ -26,10 +26,10 @@ export type ArcadeGameId =
   | "mancala-duel";
 
 /** `duel` stakes Gold against another player; `wager` is solo, free to open, with the amount picked on its page. */
-export type ArcadeGameKind = "duel" | "wager" | "puzzle";
+type ArcadeGameKind = "duel" | "wager" | "puzzle";
 
 /** `unlisted` is built and reachable by its link, just not advertised. */
-export type ArcadeGameStatus = "coming-soon" | "live" | "retired" | "unlisted";
+type ArcadeGameStatus = "coming-soon" | "live" | "retired" | "unlisted";
 
 export interface ArcadeGame {
   id: ArcadeGameId;

@@ -13,8 +13,7 @@ export function createMemoryHub(): MemoryHub {
   interface Peer {
     transport: NetTransport;
     joined: Set<string>;
-    handlers: Map<string, Set<(message: unknown) => void>>;
-    links: Set<(up: boolean) => void>;
+    handlers: Map<string, Set<(message: unknown, from: string) => void>>;
     cut: boolean;
     closed: boolean;
   }
@@ -28,8 +27,10 @@ export function createMemoryHub(): MemoryHub {
     },
     log: hub.log,
     connect() {
-      const peer: Peer = { transport: null as unknown as NetTransport, joined: new Set(), handlers: new Map(), links: new Set(), cut: false, closed: false };
+      const peer: Peer = { transport: null as unknown as NetTransport, joined: new Set(), handlers: new Map(), cut: false, closed: false };
+      const id = `peer-${peers.length + 1}`;
       peer.transport = {
+        id,
         async join(topics) {
           for (const topic of topics) peer.joined.add(topic);
         },
@@ -42,7 +43,7 @@ export function createMemoryHub(): MemoryHub {
           for (const other of peers) {
             if (other === peer || other.closed || other.cut || !other.joined.has(topic)) continue;
             hub.events += 1;
-            for (const handler of other.handlers.get(topic) ?? []) handler(JSON.parse(JSON.stringify(copy)));
+            for (const handler of other.handlers.get(topic) ?? []) handler(JSON.parse(JSON.stringify(copy)), id);
           }
         },
         on(topic, handler) {
@@ -50,10 +51,6 @@ export function createMemoryHub(): MemoryHub {
           set.add(handler);
           peer.handlers.set(topic, set);
           return () => set.delete(handler);
-        },
-        onLink(handler) {
-          peer.links.add(handler);
-          return () => peer.links.delete(handler);
         },
         close() {
           peer.closed = true;
@@ -64,15 +61,11 @@ export function createMemoryHub(): MemoryHub {
     },
     cut(connection) {
       const peer = peerOf(connection);
-      if (!peer) return;
-      peer.cut = true;
-      for (const link of peer.links) link(false);
+      if (peer) peer.cut = true;
     },
     heal(connection) {
       const peer = peerOf(connection);
-      if (!peer) return;
-      peer.cut = false;
-      for (const link of peer.links) link(true);
+      if (peer) peer.cut = false;
     },
   };
 }

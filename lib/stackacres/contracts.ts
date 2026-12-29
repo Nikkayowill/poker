@@ -76,6 +76,34 @@ export function contractPassSpent(lastPassDay: string | null, today: string): bo
 }
 
 /**
+ * What the browser keeps after a pass: the day it was spent, and the order that came in its place. The server is
+ * what refuses a second pass. This only lets the board say so before the tap, for the order the pass brought in.
+ */
+export interface ContractPassMark {
+  day: string;
+  order: string;
+}
+
+export const CONTRACT_PASS_MARK_KEY = "sa-contract-pass:v1";
+
+export function parseContractPassMark(raw: string | null): ContractPassMark | null {
+  if (!raw) return null;
+  try {
+    const mark: unknown = JSON.parse(raw);
+    if (typeof mark !== "object" || mark === null) return null;
+    const { day, order } = mark as Record<string, unknown>;
+    return typeof day === "string" && typeof order === "string" && day && order ? { day, order } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** True when this order is the one today's pass brought in, so another pass today would be refused. */
+export function passSpentOnOrder(mark: ContractPassMark | null, orderId: string, today: string): boolean {
+  return mark !== null && mark.day === today && mark.order === orderId;
+}
+
+/**
  * The goods this farm can really supply right now. A made good counts when there is a machine for its recipe AND
  * every input within reach; a raw good counts when it is within reach.
  */

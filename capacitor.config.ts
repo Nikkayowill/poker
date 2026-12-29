@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
-// This app is fully server-rendered (81 API routes, middleware.ts doing
+// This app is fully server-rendered (API routes, middleware.ts doing
 // per-request auth-cookie refresh, per-request CSP headers) -- it cannot be
 // statically exported into a bundled native build. The native shell instead
 // runs in Capacitor's *remote* mode: `server.url` points the WebView at the

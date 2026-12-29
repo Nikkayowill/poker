@@ -16,9 +16,9 @@ export interface ConnectionsPuzzle {
   groups: ConnectionsGroup[];
 }
 
-export type ConnectionsVerdict = "correct" | "one-away" | "wrong";
+type ConnectionsVerdict = "correct" | "one-away" | "wrong";
 
-export type ConnectionsStatus = "active" | "won" | "lost";
+type ConnectionsStatus = "active" | "won" | "lost";
 
 export interface ConnectionsRound {
   groups: ConnectionsGroup[];
@@ -168,7 +168,7 @@ export function connectionsGuessRows(round: ConnectionsRound): ConnectionsLevel[
   );
 }
 
-export interface ConnectionsGroupView extends ConnectionsGroup {
+interface ConnectionsGroupView extends ConnectionsGroup {
   solved: boolean;
 }
 

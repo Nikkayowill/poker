@@ -83,7 +83,13 @@ export function WordStackBoard({ day, onExit }: { day?: string; onExit?: () => v
           {round?.wordTier && <span className="word-stack-hard-badge">{WORD_STACK_TIER_LABELS[round.wordTier]}</span>}
         </>
       }
-      tagline={round?.wordTier ? "Six guesses · A harder word for big stakes" : "Six guesses · One word a day for everyone"}
+      tagline={
+        round?.wordTier
+          ? "Six guesses · A harder word for big stakes"
+          : round?.wager
+            ? "Six guesses · A word dealt only to you"
+            : "Six guesses · One word a day for everyone"
+      }
       progress={`${round?.guesses.length}/${round?.maxGuesses} guesses`}
       leaveMessage="Your wager is still in play on today's word. Leaving won't give it up — come back and finish your guesses."
       helpTitle="Word Stack"
@@ -95,15 +101,15 @@ export function WordStackBoard({ day, onExit }: { day?: string; onExit?: () => v
             in the wrong spot. Solve it before your guesses run out and you win.
           </p>
           <p>
-            It&apos;s one shared word a day for everyone, so there&apos;s exactly one wagered
-            attempt allowed — choose your wager, or play free, before it opens. Fewer guesses
+            You get one board a day: play today&apos;s shared word free, or wager on a word dealt
+            only to you. Choose before it opens. Fewer guesses
             pays more; scraping the answer on your last guess pays back less than you staked, and
             missing all six loses the wager outright. Whatever you wager, the payout it can earn
             is locked in the moment the round opens.
           </p>
           <p>
-            Wagers of 10,000 Gold or more play a harder word instead of the daily one, and the
-            bigger the stake, the harder the word. You can still guess any word you like.
+            From 10,000 Gold the word is a harder one, and the bigger the stake, the harder it gets.
+            You can still guess any word you like.
           </p>
         </>
       }

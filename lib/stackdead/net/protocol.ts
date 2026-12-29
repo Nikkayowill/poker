@@ -3,17 +3,20 @@ import type { PlayerInput } from "../types";
 
 /**
  * The host's browser runs the game; a guest only sends its input, so it cannot give itself points or health.
- * The channels are public and nothing signs a message: the room code is the only lock, and anyone in the room
- * can pose as anyone else. Realtime's message limit counts every copy delivered, so each guest sends input on a
+ * The channels are public, so every message is signed (signed-transport.ts) and nobody in the room can pose as
+ * someone else. What that does not cover: the room code is the only lock on joining, a guest trusts whichever
+ * host answers its first hello, and the host's own browser can cheat. Realtime's message limit counts every copy delivered, so each guest sends input on a
  * channel only the host hears (about 150 messages a second for four players instead of 240).
  */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 export const SNAPSHOT_HZ = 15;
 export const INPUT_HZ = 15;
 export const INPUT_KEEPALIVE_MS = 500;
 export const HOST_SILENCE_MS = 6000;
+/** A host sends one snapshot at the start, then nothing until its game has loaded, which a slow phone takes a while over. */
+export const HOST_LOADING_MS = 30_000;
 export const GUEST_SILENCE_MS = 3000;
 
 export const MAIN_TOPIC = "main";
@@ -21,6 +24,9 @@ export function inputTopic(seat: number): string {
   return `in:${seat}`;
 }
 export const GUEST_SEATS: readonly number[] = Array.from({ length: MAX_PLAYERS - 1 }, (_, i) => i + 1);
+
+/** Long enough for a transport id, which is a public key. */
+const MAX_ID = 128;
 
 export type Phase = "lobby" | "playing" | "ended";
 export type RejectReason = "full" | "started" | "version";
@@ -47,12 +53,11 @@ export type HostMessage =
   | { t: "bye"; reason: ByeReason };
 
 type GuestMessage =
-  | { t: "hello"; v: number; clientId: string; name: string }
-  | { t: "leave"; clientId: string };
+  | { t: "hello"; v: number; name: string }
+  | { t: "leave" };
 
 export interface InputMessage {
   t: "input";
-  clientId: string;
   seq: number;
   input: PlayerInput;
 }
@@ -65,6 +70,11 @@ function finite(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
 
+/** A player number, or a seat in the room: 0 (the host) up to the last guest seat. */
+function place(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value >= 0 && value < MAX_PLAYERS ? value : null;
+}
+
 function text(value: unknown, max: number): string | null {
   return typeof value === "string" && value.length > 0 && value.length <= max ? value : null;
 }
@@ -73,6 +83,22 @@ export function cleanName(raw: unknown, fallback: string): string {
   if (typeof raw !== "string") return fallback;
   const name = raw.replace(/[^\p{L}\p{N} _'.-]/gu, "").trim().slice(0, 16);
   return name.length > 0 ? name : fallback;
+}
+
+/** The same input with the one-press buttons let go, so a repeat does not press them again. */
+export function releasePresses(input: PlayerInput): PlayerInput {
+  return { ...input, reload: false, melee: false, grenade: false, selectWeapon: null };
+}
+
+/** `next`, still carrying any one-press button from `unseen` that nothing has acted on yet. */
+export function keepPresses(next: PlayerInput, unseen: PlayerInput): PlayerInput {
+  return {
+    ...next,
+    reload: next.reload || unseen.reload,
+    melee: next.melee || unseen.melee,
+    grenade: next.grenade || unseen.grenade,
+    selectWeapon: next.selectWeapon ?? unseen.selectWeapon,
+  };
 }
 
 /** Untrusted network input, made safe for the sim. Null when it is not an input at all. */
@@ -99,24 +125,21 @@ export function sanitizeInput(raw: unknown): PlayerInput | null {
 
 export function parseGuestMessage(raw: unknown): GuestMessage | null {
   if (!isRecord(raw)) return null;
-  const clientId = text(raw.clientId, 64);
-  if (!clientId) return null;
   if (raw.t === "hello") {
     const v = finite(raw.v);
     if (v === null) return null;
-    return { t: "hello", v, clientId, name: cleanName(raw.name, "Player") };
+    return { t: "hello", v, name: cleanName(raw.name, "Player") };
   }
-  if (raw.t === "leave") return { t: "leave", clientId };
+  if (raw.t === "leave") return { t: "leave" };
   return null;
 }
 
 export function parseInputMessage(raw: unknown): InputMessage | null {
   if (!isRecord(raw) || raw.t !== "input") return null;
-  const clientId = text(raw.clientId, 64);
   const seq = finite(raw.seq);
   const input = sanitizeInput(raw.input);
-  if (!clientId || seq === null || !input) return null;
-  return { t: "input", clientId, seq, input };
+  if (seq === null || !input) return null;
+  return { t: "input", seq, input };
 }
 
 const PHASES: readonly string[] = ["lobby", "playing", "ended"];
@@ -128,10 +151,9 @@ function parseRoster(raw: unknown): RosterEntry[] | null {
   for (const entry of raw) {
     if (!isRecord(entry)) return null;
     const pid = text(entry.pid, 32);
-    const seat = finite(entry.seat);
-    const name = text(entry.name, 32);
-    if (!pid || seat === null || !name) return null;
-    players.push({ pid, seat, name });
+    const seat = place(entry.seat);
+    if (!pid || seat === null) return null;
+    players.push({ pid, seat, name: cleanName(entry.name, "Player") });
   }
   return players;
 }
@@ -145,14 +167,15 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       return { t: "roster", phase: raw.phase as Phase, players };
     }
     case "welcome": {
-      const to = text(raw.to, 64);
+      const to = text(raw.to, MAX_ID);
       const pid = text(raw.pid, 32);
-      const seat = finite(raw.seat);
-      if (!to || !pid || seat === null) return null;
+      // The seat names the channel the guest then joins, so it must be one a guest can have.
+      const seat = place(raw.seat);
+      if (!to || !pid || seat === null || !GUEST_SEATS.includes(seat)) return null;
       return { t: "welcome", to, pid, seat };
     }
     case "reject": {
-      const to = text(raw.to, 64);
+      const to = text(raw.to, MAX_ID);
       if (!to || typeof raw.reason !== "string" || !REJECTS.includes(raw.reason)) return null;
       return { t: "reject", to, reason: raw.reason as RejectReason };
     }
@@ -163,7 +186,7 @@ export function parseHostMessage(raw: unknown): HostMessage | null {
       for (const entry of raw.seating) {
         if (!isRecord(entry)) return null;
         const pid = text(entry.pid, 32);
-        const playerId = finite(entry.playerId);
+        const playerId = place(entry.playerId);
         if (!pid || playerId === null) return null;
         seating.push({ pid, playerId });
       }

@@ -29,7 +29,7 @@ function isRed(card: Card): boolean {
   return card.suit === "hearts" || card.suit === "diamonds";
 }
 
-export type MemoryStatus = "playing" | "solved";
+type MemoryStatus = "playing" | "solved";
 
 export interface MemoryRound {
   tiles: Card[];

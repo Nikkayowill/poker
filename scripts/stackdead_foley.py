@@ -7,30 +7,13 @@ were byte-identical) and the gold case was a shrill sine arpeggio with white-noi
 energy above 4 kHz). These are lower and rounder: a footfall is a soft thump with a little scuff on top, a
 pickup is a warm bell with a quiet coin clink. Deterministic.
 """
-import os
-import wave
 
 import numpy as np
 
-SR = 44100
+from stackdead_dsp import SR, t_axis, smooth_filter, write_sound
+
 OUT = "public/stackdead/audio"
 STEP_TAKES = 4
-
-
-def t_axis(seconds):
-    return np.arange(int(seconds * SR)) / SR
-
-
-def smooth_filter(x, lo=None, hi=None):
-    """Band-limits with a gentle FFT slope: `lo` high-passes, `hi` low-passes, either may be None."""
-    spec = np.fft.rfft(x)
-    f = np.fft.rfftfreq(len(x), 1 / SR)
-    gain = np.ones_like(f)
-    if hi is not None:
-        gain *= 1 / (1 + (f / hi) ** 4)
-    if lo is not None:
-        gain *= 1 - 1 / (1 + (f / lo) ** 4)
-    return np.fft.irfft(spec * gain, len(x))
 
 
 def env(n, attack, tau):
@@ -132,25 +115,16 @@ def pickup_main(rng):
     return finish(x, -4, 0.2)
 
 
-def write_wav(name, x, out=OUT):
-    pcm = (np.clip(x, -1, 1) * 32767).astype(np.int16)
-    with wave.open(os.path.join(out, f"{name}.wav"), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes(pcm.tobytes())
-
-
 def build(out=OUT):
     """Writes the files and returns their names."""
     rng = np.random.default_rng(11)
     names = []
     for i in range(STEP_TAKES):
-        write_wav(f"step-soft-{i + 1}", step_soft(rng, i), out)
-        write_wav(f"step-boot-{i + 1}", step_boot(rng, i), out)
+        write_sound(out, f"step-soft-{i + 1}", step_soft(rng, i))
+        write_sound(out, f"step-boot-{i + 1}", step_boot(rng, i))
         names += [f"step-soft-{i + 1}", f"step-boot-{i + 1}"]
-    write_wav("pickup-small", pickup_small(rng), out)
-    write_wav("pickup-main", pickup_main(rng), out)
+    write_sound(out, "pickup-small", pickup_small(rng))
+    write_sound(out, "pickup-main", pickup_main(rng))
     return names + ["pickup-small", "pickup-main"]
 
 

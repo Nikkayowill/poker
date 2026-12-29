@@ -30,7 +30,7 @@ Three games share one codebase, one login and one Gold balance.
 
 | | Rules and server logic | UI and art |
 | --- | --- | --- |
-| StackChips | `lib/game/`, `lib/pvp/`, `lib/cribbage/`, `lib/arcade/` | `components/lobby/`, `components/table/` |
+| StackChips | `lib/game/`, `lib/pvp/`, `lib/cribbage/`, `lib/arcade/`, `lib/server/` | `components/lobby/`, `components/table/`, `components/pvp/`, `components/cribbage/`, `components/arcade/` |
 | StackAcres | `lib/stackacres/`, `lib/server/stackacres/`, `lib/server/stackacres-*`, `app/api/stackacres/` | `components/arcade/stackacres/`, `components/arcade/stackacres-td/`, `lib/stackacres-td/` |
 | StackDead | `lib/stackdead/` | `components/stackdead/` |
 
@@ -50,15 +50,17 @@ Three games share one codebase, one login and one Gold balance.
 - **Texas Hold'em** — six-max cash tables, Heads-Up 1v1 duels, and Sit & Go
   tournaments (6-max, human-only, winner-take-all, escalating blinds).
 - **Cribbage** — a 3-4 player free-for-all table, human-only.
-- **PvP duels** — Chess, Checkers, Trivia Showdown, and Word Race. Winner
-  takes the pot, no rake; either player can wager any amount at or above the
-  duel floor.
-- **Ante Up** — Word Stack and Connections (a shared daily puzzle, one gated
-  attempt/day), plus Sudoku, Memory Match, and Minesweeper (unlimited
-  wager-or-free replay). More brain games are still being added.
+- **PvP duels** — Chess, Checkers, Othello, Mancala, Liar's Dice, Trivia
+  Showdown and Word Race. Winner takes the pot, no rake; either player can
+  wager any amount at or above the duel floor. `lib/pvp/registry.ts` is the list.
+- **Ante Up** — Word Stack and Connections (one board a day: the shared puzzle
+  free, or a private one for a wager), plus solo puzzles such as Sudoku, Memory Match, Minesweeper
+  and Nonogram (unlimited wager-or-free replay).
+- **Brain games** — Sequence Recall, Quick Math, Pattern Predictor, Trivia
+  Blitz, Lights Out and Word Guess. `lib/arcade/games.ts` lists every game.
 
-Every staked game moves Gold, StackChips' only currency — never real money
-directly, and no game here is decided by house odds; it's always skill,
+Every staked game moves Gold, StackChips' only currency. Gold can be bought but
+never cashed out, and no game is decided by house odds: it is skill,
 performance against a challenge, or another player.
 
 ## Progression and identity
@@ -68,8 +70,8 @@ or unlocked by rank) that double as their avatar everywhere — profile photo,
 store, and how they're drawn at a seated opponent's own seat. Missions and
 achievements credit Gold automatically as you play; most PvP games (and
 poker separately) keep a leaderboard and a per-friend head-to-head record.
-Gold can be topped up for free (a daily grant with a streak multiplier,
-rewarded ads, a one-time backstop claim) or purchased with real money;
+Gold can be topped up for free (a daily grant with a streak multiplier and a
+one-time backstop claim) or purchased with real money;
 voluntary one-time/monthly support payments are also available and grant no
 gameplay advantage.
 
@@ -99,11 +101,13 @@ one hour is four farm days.
 For persistent Supabase mode:
 
 1. Create a Supabase project.
-2. Run every SQL file in `supabase/migrations` in filename order.
+2. Apply `supabase/migrations` with the Supabase CLI: `supabase link`, then
+   `supabase db push`. Merging code never applies a migration by itself.
 3. Copy `.env.example` to `.env.local` and provide the project URL,
    publishable/anon key, and service-role key. Other values there (Stripe,
-   Web Push, Turnstile, Adsterra, admin/cron secrets) are optional — each
-   feature they gate simply stays off until its keys are present.
+   Web Push, Turnstile, admin/cron secrets) are optional — each feature they gate
+   stays off until its keys are present. Set `SESSION_SECRET` anywhere real
+   people can reach: without it, session cookies are unsigned.
 4. Restart the Next.js server.
 
 Never expose `SUPABASE_SERVICE_ROLE_KEY` (or any other server-only secret in

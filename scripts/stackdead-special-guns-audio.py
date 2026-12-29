@@ -9,40 +9,13 @@ It writes into public/stackdead/audio and adds the names to manifest.json:
   flame-fire-1..3   a gust with crackle, long enough to overlap the next one
   tank-refill       the old tank comes off and the new one clunks on
 """
-import json
 import os
-import wave
 
 import numpy as np
-from scipy.signal import butter, sosfilt
 
-SR = 44100
+from stackdead_dsp import SR, t_axis, low, band, write_sound, add_to_manifest
+
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "public", "stackdead", "audio")
-
-
-def t_axis(seconds):
-    return np.arange(int(seconds * SR)) / SR
-
-
-def write(name, x, peak=0.8):
-    x = x / max(1e-9, np.abs(x).max()) * peak
-    with wave.open(os.path.join(OUT, f"{name}.wav"), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
-
-
-def band(x, lo, hi, order=2):
-    return sosfilt(butter(order, [lo, hi], "band", fs=SR, output="sos"), x)
-
-
-def low(x, hz, order=2):
-    return sosfilt(butter(order, hz, "low", fs=SR, output="sos"), x)
-
-
-def high(x, hz, order=2):
-    return sosfilt(butter(order, hz, "high", fs=SR, output="sos"), x)
 
 
 def sweep(t, start, end, rate):
@@ -136,20 +109,16 @@ def tank():
 def main():
     names = []
     for take in range(3):
-        write(f"beam-fire-{take + 1}", beam(take), peak=0.7)
-        write(f"ice-fire-{take + 1}", ice(take), peak=0.7)
-        write(f"flame-fire-{take + 1}", flame(take), peak=0.75)
+        write_sound(OUT, f"beam-fire-{take + 1}", beam(take), peak=0.7)
+        write_sound(OUT, f"ice-fire-{take + 1}", ice(take), peak=0.7)
+        write_sound(OUT, f"flame-fire-{take + 1}", flame(take), peak=0.75)
         names += [f"beam-fire-{take + 1}", f"ice-fire-{take + 1}", f"flame-fire-{take + 1}"]
-    write("beam-overheat", overheat(), peak=0.75)
-    write("tank-refill", tank(), peak=0.75)
+    write_sound(OUT, "beam-overheat", overheat(), peak=0.75)
+    write_sound(OUT, "tank-refill", tank(), peak=0.75)
     names += ["beam-overheat", "tank-refill"]
-    path = os.path.join(OUT, "manifest.json")
-    with open(path) as f:
-        manifest = json.load(f)
-    manifest["sfx"] = sorted(set(manifest["sfx"]) | set(names))
-    with open(path, "w") as f:
-        json.dump(manifest, f, indent=2)
+    add_to_manifest(OUT, names)
     print("wrote", ", ".join(names))
 
 
-main()
+if __name__ == "__main__":
+    main()

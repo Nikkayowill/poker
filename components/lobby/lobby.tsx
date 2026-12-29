@@ -180,6 +180,29 @@ export function Lobby({
     );
   }
 
+  const buyInDialog = buyInMode && (
+    <BuyInModal
+      title={buyInMode === "host" ? "Host a private table" : "Join a table"}
+      description={
+        buyInMode === "host"
+          ? "Pick your stakes and buy-in, then share the room code with friends."
+          : "Pick a stakes tier and how much of your Gold to buy in for."
+      }
+      goldBalance={profile?.goldBalance ?? 0}
+      unlimitedGold={profile?.unlimitedGold ?? false}
+      confirmLabel={buyInMode === "host" ? "Host table" : "Join table"}
+      pending={loading}
+      onClose={() => setBuyInMode(null)}
+      playerName={name}
+      onPlayerNameChange={setNameOverride}
+      allowFormats={buyInMode === "join"}
+      onConfirm={(tier, buyIn) => {
+        if (buyInMode === "host") onHostPrivate(name.trim() || "You", tier, buyIn);
+        else onQuickPlay(name.trim() || "You", tier, buyIn);
+      }}
+    />
+  );
+
   if (phone) {
     return (
       <main className="lobby lobby-hub lobby-shell">
@@ -220,28 +243,7 @@ export function Lobby({
         </section>
 
         {friendsOpen && <FriendsDrawer onClose={() => setFriendsOpen(false)} />}
-        {buyInMode && (
-          <BuyInModal
-            title={buyInMode === "host" ? "Host a private table" : "Join a table"}
-            description={
-              buyInMode === "host"
-                ? "Pick your stakes and buy-in, then share the room code with friends."
-                : "Pick a stakes tier and how much of your Gold to buy in for."
-            }
-            goldBalance={profile.goldBalance}
-            unlimitedGold={profile.unlimitedGold}
-            confirmLabel={buyInMode === "host" ? "Host table" : "Join table"}
-            pending={loading}
-            onClose={() => setBuyInMode(null)}
-            playerName={name}
-            onPlayerNameChange={setNameOverride}
-            allowFormats={buyInMode === "join"}
-            onConfirm={(tier, buyIn) => {
-              if (buyInMode === "host") onHostPrivate(name.trim() || "You", tier, buyIn);
-              else onQuickPlay(name.trim() || "You", tier, buyIn);
-            }}
-          />
-        )}
+        {buyInDialog}
       </main>
     );
   }
@@ -325,14 +327,14 @@ export function Lobby({
           )}
 
           <Link
-            className="hub-tile hub-tile-strike"
+            className="hub-tile hub-tile-stackdead"
             href="/stackdead"
             style={tileIndexStyle(2)}
             onClick={tapSound}
             prefetch={false}
           >
             <span className="hub-tile-body">
-              <StackDeadLogo className="hub-tile-strike-logo" />
+              <StackDeadLogo className="hub-tile-stackdead-logo" />
               <small>Zombie survival</small>
             </span>
           </Link>
@@ -415,28 +417,7 @@ export function Lobby({
       <SiteFooter />
 
       {friendsOpen && <FriendsDrawer onClose={() => setFriendsOpen(false)} />}
-      {buyInMode && (
-        <BuyInModal
-          title={buyInMode === "host" ? "Host a private table" : "Join a table"}
-          description={
-            buyInMode === "host"
-              ? "Pick your stakes and buy-in, then share the room code with friends."
-              : "Pick a stakes tier and how much of your Gold to buy in for."
-          }
-          goldBalance={profile?.goldBalance ?? 0}
-          unlimitedGold={profile?.unlimitedGold ?? false}
-          confirmLabel={buyInMode === "host" ? "Host table" : "Join table"}
-          pending={loading}
-          onClose={() => setBuyInMode(null)}
-          playerName={name}
-          onPlayerNameChange={setNameOverride}
-          allowFormats={buyInMode === "join"}
-          onConfirm={(tier, buyIn) => {
-            if (buyInMode === "host") onHostPrivate(name.trim() || "You", tier, buyIn);
-            else onQuickPlay(name.trim() || "You", tier, buyIn);
-          }}
-        />
-      )}
+      {buyInDialog}
     </main>
   );
 }

@@ -1,15 +1,14 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import { MIN_DUEL_STAKE } from "@/lib/pvp/match-contract";
-import { isBanned } from "@/lib/server/profile-store";
 import {
   listOpenCribbageTables,
   openCribbageTable,
   readMyCribbageTable,
   toCribbageErrorResponse,
 } from "@/lib/server/cribbage-service";
-import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { refuseStakedEntry } from "@/lib/server/staked-entry";
+import { refuse, sessionRoute } from "@/lib/server/session-route";
 
 export const runtime = "nodejs";
 
@@ -17,61 +16,35 @@ const openSchema = z.object({
   stake: z.number().int().min(MIN_DUEL_STAKE),
 });
 
-export async function GET(request: NextRequest) {
-  const limited = await enforceRateLimit(request, "cribbage:read", 120, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+export const GET = sessionRoute(
+  "cribbage:read",
+  120,
+  toCribbageErrorResponse,
+  async (request, token) => {
     const mine = await readMyCribbageTable(token);
     if (mine.table) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ table: mine.table, tables: [], profile: mine.profile }),
-        token,
-      );
+      return NextResponse.json({ table: mine.table, tables: [], profile: mine.profile });
     }
 
     const open = await listOpenCribbageTables(token);
-    return withRequestSessionCookie(
-      request,
-      NextResponse.json({ table: null, tables: open.tables, profile: open.profile }),
-      token,
-    );
-  } catch (error) {
-    return withRequestSessionCookie(request, toCribbageErrorResponse(error), token);
-  }
-}
+    return NextResponse.json({ table: null, tables: open.tables, profile: open.profile });
+  },
+);
 
-export async function POST(request: NextRequest) {
-  // Every accepted call here escrows Gold, same posture as pvp:challenge.
-  const limited = await enforceRateLimit(request, "cribbage:open", 30, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+// Every accepted call here escrows Gold, same posture as pvp:challenge.
+export const POST = sessionRoute(
+  "cribbage:open",
+  30,
+  toCribbageErrorResponse,
+  async (request, token) => {
     const parsed = openSchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json(
-          { error: `Wager at least ${MIN_DUEL_STAKE.toLocaleString()} Gold to open a table.` },
-          { status: 400 },
-        ),
-        token,
-      );
+      return refuse(`Wager at least ${MIN_DUEL_STAKE.toLocaleString()} Gold to open a table.`, 400);
     }
-    if (await isBanned(token)) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
-    }
+    const refused = await refuseStakedEntry(token);
+    if (refused) return refused;
 
     const result = await openCribbageTable(token, parsed.data.stake);
-    return withRequestSessionCookie(request, NextResponse.json(result), token);
-  } catch (error) {
-    return withRequestSessionCookie(request, toCribbageErrorResponse(error), token);
-  }
-}
+    return NextResponse.json(result);
+  },
+);

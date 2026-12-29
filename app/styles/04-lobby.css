@@ -1452,7 +1452,7 @@ button:disabled { cursor: wait; opacity: .62; }
 }
 /* Sized so the art clears the label above it rather than being scrimmed out from under it. */
 .hub-tile-private { --tile-art: url("/chips/cluster-three.webp"); background-size: auto, auto, 82px, auto; background-position: center, center, right 14px bottom 12px, center; }
-.hub-tile-strike { --tile-art: url("/stackdead/card.png"); background-size: auto, auto, 72px, auto; background-position: center, center, right 14px bottom 12px, center; }
+.hub-tile-stackdead { --tile-art: url("/stackdead/card.png"); background-size: auto, auto, 72px, auto; background-position: center, center, right 14px bottom 12px, center; }
 .hub-tile-gold { --tile-art: url("/chips/stack-three.webp"); background-size: auto, auto, 92px, auto; background-position: center, center, right 12px bottom 10px, center; }
 .hub-tile-collection { --tile-art: url("/table2d5/seats/character16/0.webp"); background-size: auto, auto, 78px, auto; background-position: center, center, right 12px bottom -4px, center; }
 .hub-tile-leaderboard { --tile-art: url("/chips/chip-royal-spade.webp"); background-size: auto, auto, 78px, auto; background-position: center, center, right 16px bottom 12px, center; }
@@ -1464,7 +1464,7 @@ button:disabled { cursor: wait; opacity: .62; }
   image-rendering: pixelated;
 }
 .hub-tile-stackacres-logo { width: 200px; max-width: 100%; height: auto; margin-bottom: 1px; }
-.hub-tile-strike-logo { width: 150px; max-width: 100%; height: auto; margin-bottom: 1px; }
+.hub-tile-stackdead-logo { width: 150px; max-width: 100%; height: auto; margin-bottom: 1px; }
 /* Same 10px kicker voice the hero's category line uses (.hub-tile-kicker),
    standing in for the blurb on a tile nobody can open yet. */
 .hub-tile-soon { color: #9d93b8 !important; font-weight: 650; letter-spacing: .2em; text-transform: uppercase; }
@@ -1523,13 +1523,13 @@ button:disabled { cursor: wait; opacity: .62; }
   .hub-tile-arcade,
   .hub-tile-friends { grid-column: 1 / -1; }
   /* No StackAcres tile ahead of it: take the row. */
-  .hub-tile-play + .hub-tile-strike { grid-column: 1 / -1; }
+  .hub-tile-play + .hub-tile-stackdead { grid-column: 1 / -1; }
 }
 @media (min-width: 1024px) {
   .hub-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hub-tile-stackacres,
-  .hub-tile-strike { grid-column: span 2; }
-  .hub-tile-play + .hub-tile-strike { grid-column: 1 / -1; }
+  .hub-tile-stackdead { grid-column: span 2; }
+  .hub-tile-play + .hub-tile-stackdead { grid-column: 1 / -1; }
   .hub-tile-arcade,
   .hub-tile-friends { grid-column: span 2; }
 }

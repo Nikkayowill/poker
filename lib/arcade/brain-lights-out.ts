@@ -83,7 +83,7 @@ function moveCap(ladder: readonly LightsOutRung[]): number {
   return ladder[ladder.length - 1].maxMoves;
 }
 
-export type BrainLightsOutStatus = "active" | "won" | "lost";
+type BrainLightsOutStatus = "active" | "won" | "lost";
 
 export interface BrainLightsOutAttempt {
   wager: number;

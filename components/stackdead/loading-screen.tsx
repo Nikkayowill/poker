@@ -9,7 +9,7 @@ const TIPS = [
   "A power-up only sits for a short while. Grab it before it blinks out.",
   "Your health comes back if you stay out of reach for a few seconds. Run first, shoot later.",
   "The knife is free and never runs dry. Use it when a gun is empty and one zombie is close.",
-  "Two guns is the limit. Pick the ones you can afford to feed.",
+  "Two guns, or three with Mule Kick. Pick the ones you can afford to feed.",
   "The upgraded guns, the Chop Shop ones, hit much harder and hold more. Save for it.",
   "Gates cost a lot but open new rooms, and new rooms have new guns and perks.",
 ];
@@ -49,10 +49,10 @@ export function LoadingScreen() {
         font: "500 15px/1.45 system-ui, sans-serif",
       }}
     >
-      <style>{`@keyframes ss-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } } @media (prefers-reduced-motion: reduce) { .ss-load-bar { animation: none !important; } }`}</style>
+      <style>{`@keyframes sd-load { from { transform: translateX(-100%); } to { transform: translateX(260%); } } @media (prefers-reduced-motion: reduce) { .sd-load-bar { animation: none !important; } }`}</style>
       <div style={{ font: "800 13px system-ui, sans-serif", letterSpacing: 4, color: "#7dff3c" }}>LOADING</div>
       <div style={{ width: 180, height: 4, background: "#1b2029", borderRadius: 2, overflow: "hidden" }}>
-        <div className="ss-load-bar" style={{ width: "40%", height: "100%", background: "#7dff3c", animation: "ss-load 1.1s ease-in-out infinite" }} />
+        <div className="sd-load-bar" style={{ width: "40%", height: "100%", background: "#7dff3c", animation: "sd-load 1.1s ease-in-out infinite" }} />
       </div>
       <div style={{ maxWidth: 520 }}>
         <div style={{ font: "700 11px system-ui, sans-serif", letterSpacing: 2, color: "#d9a441", marginBottom: 4 }}>TIP</div>

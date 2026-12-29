@@ -6,6 +6,9 @@ import {
   type DuelOutcome,
   type DuelSeat,
 } from "./match-contract";
+import { BOARD_SIDE, colOf, onBoard, rowOf, squareAt } from "./square-board";
+
+export { BOARD_SIDE, colOf, rowOf };
 
 export type OthelloCell = "." | "b" | "w";
 
@@ -40,7 +43,6 @@ export interface OthelloSnapshot {
   outcome: DuelOutcome | null;
 }
 
-export const BOARD_SIDE = 8;
 export const BOARD_SQUARES = BOARD_SIDE * BOARD_SIDE;
 
 export const OTHELLO_CLOCK_MS = 5 * 60 * 1000;
@@ -55,22 +57,6 @@ const RAYS: ReadonlyArray<readonly [number, number]> = [
   [0, -1], [0, 1],
   [1, -1], [1, 0], [1, 1],
 ];
-
-export function rowOf(square: number): number {
-  return Math.floor(square / BOARD_SIDE);
-}
-
-export function colOf(square: number): number {
-  return square % BOARD_SIDE;
-}
-
-function squareAt(row: number, col: number): number {
-  return row * BOARD_SIDE + col;
-}
-
-function onBoard(row: number, col: number): boolean {
-  return row >= 0 && row < BOARD_SIDE && col >= 0 && col < BOARD_SIDE;
-}
 
 /** Which seat owns a cell, or null for an empty square. */
 export function cellOwner(cell: OthelloCell): DuelSeat | null {

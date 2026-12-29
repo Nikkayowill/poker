@@ -16,7 +16,6 @@ import { applyAchievementEvent } from "./achievement-store";
 import { applyMissionEvent } from "./mission-store";
 import {
   confirmGoldDebitLedgered,
-  creditGoldByProfile,
   creditGoldByProfileLedgered,
   ensureProfile,
   spendStakeLedgered,
@@ -84,12 +83,19 @@ export function createSoloWagerService<
   }
 
   /** Runs only for the write that won. A failed credit is logged, never thrown: the settled row stands either way. */
-  async function payOut(profileId: string, state: TState): Promise<PlayerProfile | null> {
+  async function payOut(profile: PlayerProfile, attemptId: string, state: TState): Promise<PlayerProfile | null> {
+    const profileId = profile.id;
     const payout = config.payout(state);
     if (payout <= 0) return null;
     let credited: PlayerProfile | null = null;
     try {
-      credited = await creditGoldByProfile(profileId, payout);
+      const result = await creditGoldByProfileLedgered(
+        profileId,
+        payout,
+        `${ledgerReason}_payout:${attemptId}`,
+        `${ledgerReason}_payout`,
+      );
+      if (result.success) credited = { ...profile, goldBalance: result.goldBalance };
     } catch (error) {
       console.error(`${config.payoutLog}.payout_credit_failed`, { profileId, payout, error });
     }
@@ -99,10 +105,10 @@ export function createSoloWagerService<
   }
 
   /** Writes a finished state. Losing the race returns the winner's row and pays nothing. */
-  async function finish(current: Stored, next: TState): Promise<{ stored: Stored; paid: PlayerProfile | null }> {
+  async function finish(profile: PlayerProfile, current: Stored, next: TState): Promise<{ stored: Stored; paid: PlayerProfile | null }> {
     const advanced = await advance(current, next);
     if (!advanced) return { stored: (await getAnteUpAttemptById<TState>(current.id)) ?? current, paid: null };
-    return { stored: advanced, paid: await payOut(current.profileId, advanced.state) };
+    return { stored: advanced, paid: await payOut(profile, advanced.id, advanced.state) };
   }
 
   async function read(token: string, now = new Date()): Promise<MaybeResult> {
@@ -111,7 +117,7 @@ export function createSoloWagerService<
     if (!current) return { attempt: null, profile };
     const expired = config.tick?.(current.state, now) ?? null;
     if (expired === null) return { attempt: snapshot(current, now), profile };
-    const { stored, paid } = await finish(current, expired);
+    const { stored, paid } = await finish(profile, current, expired);
     return { attempt: snapshot(stored, now), profile: paid ?? profile };
   }
 
@@ -206,7 +212,7 @@ export function createSoloWagerService<
 
     const expired = config.tick?.(current.state, now) ?? null;
     if (expired !== null) {
-      const { stored, paid } = await finish(current, expired);
+      const { stored, paid } = await finish(profile, current, expired);
       if (!config.expiryPays) throw conflict("Time's up.", stored);
       if (stored.state.status === "active") throw conflict(config.movedOn, stored);
       return { attempt: snapshot(stored, now), profile: paid ?? profile };
@@ -221,7 +227,7 @@ export function createSoloWagerService<
     if (!stored) {
       throw conflict(config.movedOn, (await getAnteUpAttemptById<TState>(current.id)) ?? current);
     }
-    const paid = await payOut(profile.id, stored.state);
+    const paid = await payOut(profile, stored.id, stored.state);
     return { attempt: snapshot(stored, now), profile: paid ?? profile };
   }
 
@@ -229,7 +235,7 @@ export function createSoloWagerService<
     const profile = await ensureProfile(token);
     const current = await getActiveAnteUpAttempt<TState>(profile.id, game);
     if (!current) return { attempt: null, profile };
-    const { stored, paid } = await finish(current, config.resign(current.state, now));
+    const { stored, paid } = await finish(profile, current, config.resign(current.state, now));
     return { attempt: snapshot(stored, now), profile: paid ?? profile };
   }
 

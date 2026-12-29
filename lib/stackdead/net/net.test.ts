@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARENA } from "../content";
+import { ARENA } from "../farm";
 import { createState, NO_INPUT, step, STEP_SECONDS, wallsWithDoors } from "../sim";
 import { TOWN_ARENA } from "../town";
 import type { PlayerInput, SimState } from "../types";
@@ -7,7 +7,7 @@ import { createGuest, type GuestSession } from "./client";
 import { createHost, type HostSession } from "./host";
 import type { NetTransport } from "./transport";
 import { createMemoryHub } from "./memory-transport";
-import { GUEST_SILENCE_MS, HOST_SILENCE_MS, inputTopic, MAIN_TOPIC, parseGuestMessage, parseHostMessage, parseInputMessage, sanitizeInput } from "./protocol";
+import { GUEST_SILENCE_MS, HOST_LOADING_MS, HOST_SILENCE_MS, inputTopic, MAIN_TOPIC, parseGuestMessage, parseHostMessage, parseInputMessage, sanitizeInput } from "./protocol";
 import { inviteUrl, makeRoomCode, parseRoomCode, roomCodeFromSearch } from "./room";
 import { encodeEvents, encodeSnapshot, snapshotDecoder } from "./snapshot";
 
@@ -24,6 +24,7 @@ interface Room {
   clock: { ms: number };
   host: HostSession;
   guests: GuestSession[];
+  hostLink: NetTransport;
   /** Each guest's own connection, so a test can cut it. */
   links: NetTransport[];
 }
@@ -32,18 +33,19 @@ async function room(guestCount: number): Promise<Room> {
   const hub = createMemoryHub();
   const clock = { ms: 1000 };
   const now = () => clock.ms;
-  const host = createHost({ transport: hub.connect(), now, random: counter(7) });
+  const hostLink = hub.connect();
+  const host = createHost({ transport: hostLink, now, random: counter(7) });
   await host.open();
   const guests: GuestSession[] = [];
   const links: NetTransport[] = [];
   for (let i = 0; i < guestCount; i += 1) {
     const link = hub.connect();
     links.push(link);
-    const guest = createGuest({ transport: link, name: `Guest ${i + 1}`, now, random: counter(100 + i) });
+    const guest = createGuest({ transport: link, name: `Guest ${i + 1}`, now });
     await guest.join();
     guests.push(guest);
   }
-  return { hub, clock, host, guests, links };
+  return { hub, clock, host, guests, hostLink, links };
 }
 
 /** Plays `seconds` of game: every frame the host and each guest read their input, and time moves on. */
@@ -110,16 +112,23 @@ describe("messages from the network", () => {
 
   it("drops what is not a message", () => {
     expect(parseGuestMessage({ t: "hello" })).toBeNull();
-    expect(parseGuestMessage({ t: "dance", clientId: "x" })).toBeNull();
-    expect(parseInputMessage({ t: "input", clientId: "x", seq: "1", input: {} })).toBeNull();
+    expect(parseGuestMessage({ t: "dance" })).toBeNull();
+    expect(parseInputMessage({ t: "input", seq: "1", input: {} })).toBeNull();
     expect(parseHostMessage({ t: "roster", phase: "party", players: [] })).toBeNull();
     expect(parseHostMessage({ t: "roster", phase: "lobby", players: new Array(9).fill({ pid: "a", seat: 0, name: "a" }) })).toBeNull();
     expect(parseHostMessage("hi")).toBeNull();
   });
 
+  it("refuses a seat or player number nobody can have", () => {
+    expect(parseHostMessage({ t: "welcome", to: "c1", pid: "p1", seat: 1 })).not.toBeNull();
+    for (const seat of [0, 4, 1.5, -1, 1e9]) expect(parseHostMessage({ t: "welcome", to: "c1", pid: "p1", seat })).toBeNull();
+    expect(parseHostMessage({ t: "start", seed: 1, seating: [{ pid: "p1", playerId: 9 }] })).toBeNull();
+    expect(parseHostMessage({ t: "roster", phase: "lobby", players: [{ pid: "p1", seat: 1, name: "<i>Bo</i>" }] })).toMatchObject({ players: [{ name: "iBoi" }] });
+  });
+
   it("cleans a name", () => {
-    expect(parseGuestMessage({ t: "hello", v: 1, clientId: "x", name: "  <b>Ann</b>  " })).toMatchObject({ name: "bAnnb" });
-    expect(parseGuestMessage({ t: "hello", v: 1, clientId: "x", name: "" })).toMatchObject({ name: "Player" });
+    expect(parseGuestMessage({ t: "hello", v: 1, name: "  <b>Ann</b>  " })).toMatchObject({ name: "bAnnb" });
+    expect(parseGuestMessage({ t: "hello", v: 1, name: "" })).toMatchObject({ name: "Player" });
   });
 });
 
@@ -197,6 +206,17 @@ describe("snapshots", () => {
     expect(snapshotDecoder(ARENA)(body, []).arena).toBe(ARENA);
   });
 
+  it("does not trust a queue size or a zombie kind", () => {
+    const decode = snapshotDecoder(ARENA);
+    const state = createState(11, ARENA, undefined, 2);
+    const body = encodeSnapshot(state);
+    expect(decode({ ...body, wave: { ...body.wave, left: 1e12 } }, []).wave.queue.length).toBeLessThanOrEqual(5000);
+    expect(decode(body, [null, 7, { type: "nuke", pos: { x: 0, y: 0 } }]).events).toHaveLength(1);
+    expect(() => decode({ ...body, grenades: [null] }, [])).toThrow();
+    expect(() => decode({ ...body, rest: { ...body.rest, players: [{ pos: { x: 0, y: 0 } }] } }, [])).toThrow();
+    expect(() => decode({ ...body, enemies: [[1, "dragon", 0, 0, 0, 1, 1, 0, 0, 0, 0]] }, [])).toThrow();
+  });
+
   it("refuses a body that is not a snapshot", () => {
     const decode = snapshotDecoder(ARENA);
     expect(() => decode({}, [])).toThrow();
@@ -214,7 +234,7 @@ describe("a room", () => {
 
   it("turns away a fourth guest", async () => {
     const r = await room(3);
-    const late = createGuest({ transport: r.hub.connect(), name: "Late", now: () => r.clock.ms, random: counter(999) });
+    const late = createGuest({ transport: r.hub.connect(), name: "Late", now: () => r.clock.ms });
     await expect(late.join()).rejects.toThrow("full");
     expect(late.closeReason).toBe("full");
     expect(r.host.roster).toHaveLength(4);
@@ -223,14 +243,14 @@ describe("a room", () => {
   it("turns away someone once the run has started", async () => {
     const r = await room(1);
     r.host.start();
-    const late = createGuest({ transport: r.hub.connect(), now: () => r.clock.ms, random: counter(999) });
+    const late = createGuest({ transport: r.hub.connect(), now: () => r.clock.ms });
     await expect(late.join()).rejects.toThrow("started");
   });
 
   it("gives up when nobody is hosting", async () => {
     const hub = createMemoryHub();
     let ms = 0;
-    const lone = createGuest({ transport: hub.connect(), now: () => ms, random: counter(5) });
+    const lone = createGuest({ transport: hub.connect(), now: () => ms });
     const joined = lone.join();
     joined.catch(() => undefined);
     await new Promise((resolve) => setTimeout(resolve, 0));
@@ -239,6 +259,21 @@ describe("a room", () => {
     await new Promise((resolve) => setTimeout(resolve, 1100));
     await expect(joined).rejects.toThrow("no-room");
     expect(lone.closeReason).toBe("no-room");
+  });
+
+  it("settles a join that is abandoned", async () => {
+    const hub = createMemoryHub();
+    const early = createGuest({ transport: hub.connect() });
+    const beforeConnected = early.join();
+    early.leave();
+    await expect(beforeConnected).rejects.toThrow("left");
+
+    const late = createGuest({ transport: hub.connect() });
+    const waiting = late.join();
+    waiting.catch(() => undefined);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    late.leave();
+    await expect(waiting).rejects.toThrow("left");
   });
 
   it("drops a guest who leaves the lobby", async () => {
@@ -296,16 +331,16 @@ describe("a run", () => {
     }
   });
 
-  it("does not let one seat's line steer another's player", async () => {
+  it("moves a player only for the device that joined as them", async () => {
     const r = await room(2);
     const state = r.host.start();
     const before = state.players[2].pos.x;
-    const spoof = r.hub.connect();
-    await spoof.join([inputTopic(2)]);
-    // Seat 1's guest learns nothing from this, and the host ignores a client id that does not own the seat.
-    const seatOne = r.hub.log.find((entry) => entry.topic === MAIN_TOPIC && (entry.message as { t?: string }).t === "hello");
-    const clientId = (seatOne?.message as { clientId: string }).clientId;
-    for (let seq = 1; seq < 30; seq += 1) spoof.send(inputTopic(2), { t: "input", clientId, seq, input: walkRight });
+    const stranger = r.hub.connect();
+    await stranger.join([inputTopic(2)]);
+    for (let seq = 1; seq < 30; seq += 1) {
+      stranger.send(inputTopic(2), { t: "input", seq, input: walkRight });
+      r.links[0].send(inputTopic(2), { t: "input", seq, input: walkRight });
+    }
     play(r, 0.5, [null, null, null]);
     expect(state.players[2].pos.x).toBeCloseTo(before, 5);
   });
@@ -313,15 +348,37 @@ describe("a run", () => {
   it("ignores an input that is older than one it has seen", async () => {
     const r = await room(1);
     const state = r.host.start();
-    const hello = r.hub.log.find((entry) => (entry.message as { t?: string }).t === "hello");
-    const clientId = (hello?.message as { clientId: string }).clientId;
-    const wire = r.hub.connect();
-    await wire.join([inputTopic(1)]);
-    wire.send(inputTopic(1), { t: "input", clientId, seq: 50, input: NO_INPUT });
+    r.links[0].send(inputTopic(1), { t: "input", seq: 50, input: NO_INPUT });
     const before = state.players[1].pos.x;
-    wire.send(inputTopic(1), { t: "input", clientId, seq: 10, input: walkRight });
+    r.links[0].send(inputTopic(1), { t: "input", seq: 10, input: walkRight });
     r.host.advance(0.2);
     expect(state.players[1].pos.x).toBeCloseTo(before, 5);
+  });
+
+  it("does not let anyone but the host speak for the host", async () => {
+    const r = await room(2);
+    r.host.start();
+    play(r, 0.5);
+    const real = r.hub.log.findLast((entry) => (entry.message as { t?: string }).t === "snap");
+    const seen = r.guests[0].state?.time ?? 0;
+    const stranger = r.hub.connect();
+    await stranger.join([MAIN_TOPIC]);
+    for (const poser of [stranger, r.links[1]]) {
+      poser.send(MAIN_TOPIC, { ...(real?.message as object), n: 1e15 });
+      poser.send(MAIN_TOPIC, { t: "roster", phase: "lobby", players: [] });
+      poser.send(MAIN_TOPIC, { t: "bye", reason: "host-left" });
+    }
+    expect(r.guests[0].status).toBe("playing");
+    play(r, 0.5);
+    expect(r.guests[0].state?.time ?? 0).toBeGreaterThan(seen);
+  });
+
+  it("does not let a stranger make a guest leave", async () => {
+    const r = await room(1);
+    const stranger = r.hub.connect();
+    await stranger.join([MAIN_TOPIC]);
+    stranger.send(MAIN_TOPIC, { t: "leave" });
+    expect(r.host.roster).toHaveLength(2);
   });
 
   it("stops reading a guest who has gone quiet", async () => {
@@ -384,16 +441,24 @@ describe("a run", () => {
     expect(r.guests[0].closeReason).toBe("host-silent");
   });
 
+  it("waits longer for a host whose game is still loading", async () => {
+    const r = await room(1);
+    r.host.start();
+    r.clock.ms += HOST_SILENCE_MS + 500;
+    r.guests[0].tick();
+    expect(r.guests[0].status).toBe("playing");
+    r.clock.ms += HOST_LOADING_MS;
+    r.guests[0].tick();
+    expect(r.guests[0].closeReason).toBe("host-silent");
+  });
+
   it("ignores snapshots that arrive late", async () => {
     const r = await room(1);
     r.host.start();
     play(r, 1);
     const seen = r.guests[0].state?.time ?? 0;
     const old = r.hub.log.find((entry) => (entry.message as { t?: string; n?: number }).t === "snap");
-    const late = r.hub.connect();
-    await late.join([MAIN_TOPIC]);
-    // A snapshot from the start of the run, replayed.
-    late.send(MAIN_TOPIC, old?.message);
+    r.hostLink.send(MAIN_TOPIC, old?.message);
     expect(r.guests[0].state?.time ?? 0).toBeGreaterThanOrEqual(seen);
   });
 

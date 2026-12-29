@@ -153,7 +153,7 @@ export interface LegalActions {
   maxRaiseTo: number;
 }
 
-export interface PublicSeat extends Omit<Seat, "holeCards" | "ownerToken"> {
+export interface PublicSeat extends Omit<Seat, "holeCards" | "ownerToken" | "personality" | "bluffStreak"> {
   holeCards: Array<Card | null>;
   /** Beginner-facing made-hand label, populated only for the requesting player's seat. */
   handLabel: string | null;

@@ -2,7 +2,15 @@
 
 Everything here is CC0 (public domain). Credit is not required; it is listed so anyone can check where a
 sound came from. Licenses were read from each page's license field on 2026-11-18.
-`scripts/stackdead-core-audio.py` turns these downloads into the files in this folder.
+Which script builds what:
+
+| Script | Builds |
+| --- | --- |
+| `scripts/stackdead-core-audio.py` | reloads, hits, kills, ricochets, heartbeats, alarm, menu clicks, footsteps, pickups |
+| `scripts/stackdead-sound-revamp.py` | gun shots, knife, gore |
+| `scripts/stackdead-gun-foley.py` | shell casings, shot echoes, draw sounds (run after the shots exist) |
+| `scripts/stackdead-special-guns-audio.py` | laser, Mr. Freeze, Flamethrower |
+| `scripts/stackdead-audio.py` | zombie voices, music, planks, round stings, wind |
 
 ## Guns
 

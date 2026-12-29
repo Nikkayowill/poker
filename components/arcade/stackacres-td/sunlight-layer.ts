@@ -2,7 +2,7 @@ import Phaser from "phaser";
 import { sunlightAt, type Sunlight } from "@/lib/stackacres-td/daylight";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { cullScenery } from "./city-view";
-import type { WindSway } from "./wind-sway";
+import { standWhere, type WindSway } from "./wind-sway";
 
 const CLOUD_DEPTH = 8_900;
 const RAY_DEPTH = DAYLIGHT_DEPTH + 2;
@@ -34,6 +34,8 @@ const CLOUD_DRIFT_Y = 0.18;
 const RAY_ALPHA = 0.62;
 const CLOUD_ALPHA = 0.5;
 const CANOPY_ALPHA = 0.3;
+/** How far down a treetop the sun reaches. It fades out over that, so there is no line across the tree. */
+const CANOPY_LIT = 0.7;
 const CANOPY_TINT = 0xffd27a;
 const RAY_TINT = 0xffe2a0;
 const SAMPLE_MS = 1000;
@@ -112,16 +114,13 @@ export class SunlightLayer {
   lightCanopy(canopy: Phaser.GameObjects.Image, x: number, y: number, amp: number, rustle: boolean, cull = false): void {
     if (this.indoor) return;
     const lit = this.keep(
-      this.scene.add
-        .image(canopy.x, canopy.y, canopy.texture.key, canopy.frame.name)
-        .setOrigin(0, 0)
-        .setScale(canopy.scaleX, canopy.scaleY)
+      standWhere(this.scene.add.image(0, 0, canopy.texture.key, canopy.frame.name), canopy)
         .setDepth(canopy.depth + 0.1)
         .setBlendMode(Phaser.BlendModes.ADD)
         .setTint(CANOPY_TINT)
         .setAlpha(0),
     );
-    lit.setCrop(0, 0, canopy.frame.width, Math.round(canopy.frame.height * 0.55));
+    lit.setCrop(0, 0, canopy.frame.width, Math.round(canopy.frame.height * CANOPY_LIT));
     if (cull) cullScenery(lit);
     this.wind.add(lit, x, y, amp, rustle);
     this.canopies.push({ lit, canopy });
@@ -136,7 +135,9 @@ export class SunlightLayer {
       this.sun = sunlightAt(hour);
     }
     for (const { lit, canopy } of this.canopies) {
-      lit.setVisible(canopy.visible).setAlpha(CANOPY_ALPHA * this.sun.canopy * canopy.alpha).setScale(canopy.scaleX, canopy.scaleY);
+      const glow = CANOPY_ALPHA * this.sun.canopy * canopy.alpha;
+      // The first sets whether it is drawn at all, the second its corners.
+      lit.setVisible(canopy.visible).setAlpha(glow).setAlpha(glow, glow, 0, 0).setScale(canopy.scaleX, canopy.scaleY);
     }
     const camera = this.scene.cameras.main;
     const zoom = camera.zoom || 1;

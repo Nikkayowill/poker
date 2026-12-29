@@ -1,7 +1,7 @@
-import { ARENA } from "../content";
+import { ARENA } from "../farm";
 import { NO_INPUT } from "../sim";
 import type { Arena, PlayerInput, SimState } from "../types";
-import { cleanName, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
+import { cleanName, HOST_LOADING_MS, HOST_SILENCE_MS, INPUT_HZ, INPUT_KEEPALIVE_MS, inputTopic, keepPresses, MAIN_TOPIC, parseHostMessage, PROTOCOL_VERSION, releasePresses, type ByeReason, type InputMessage, type Phase, type RejectReason, type RosterEntry } from "./protocol";
 import { snapshotDecoder } from "./snapshot";
 import type { NetTransport } from "./transport";
 
@@ -16,7 +16,6 @@ interface GuestOptions {
   name?: string;
   arena?: Arena;
   now?: () => number;
-  random?: () => number;
 }
 
 export interface GuestSession {
@@ -44,9 +43,7 @@ function sameInput(a: PlayerInput, b: PlayerInput): boolean {
 export function createGuest(options: GuestOptions): GuestSession {
   const { transport, arena = ARENA } = options;
   const now = options.now ?? Date.now;
-  const random = options.random ?? Math.random;
   const name = cleanName(options.name, "Player");
-  const clientId = `c${Math.floor(random() * 36 ** 8).toString(36).padStart(8, "0")}${Math.floor(random() * 36 ** 8).toString(36).padStart(8, "0")}`;
   const decode = snapshotDecoder(arena);
   const stateHandlers = new Set<(state: SimState) => void>();
   const rosterHandlers = new Set<(roster: RosterEntry[], phase: Phase) => void>();
@@ -56,12 +53,16 @@ export function createGuest(options: GuestOptions): GuestSession {
   let status: GuestStatus = "joining";
   let closeReason: CloseReason | null = null;
   let roster: RosterEntry[] = [];
+  /** Whoever welcomed us. Nobody else is listened to after that. */
+  let hostId: string | null = null;
   let pid: string | null = null;
   let seat = 0;
   let playerId: number | null = null;
   let seed: number | null = null;
   let state: SimState | null = null;
   let lastTick = 0;
+  /** Snapshots seen this run. Until the second one, the host may still be loading. */
+  let snapshots = 0;
   let lastHeardHost = now();
   let lastHello = 0;
   let seq = 0;
@@ -85,21 +86,28 @@ export function createGuest(options: GuestOptions): GuestSession {
     stopRetry();
     for (const stop of stops) stop();
     transport.close();
+    // Settles a join still waiting, whatever ended it. Does nothing once it has resolved.
+    settleJoin?.reject(new Error(reason));
     for (const handler of closeHandlers) handler(reason);
   }
 
   function hello() {
     lastHello = now();
-    transport.send(MAIN_TOPIC, { t: "hello", v: PROTOCOL_VERSION, clientId, name });
+    transport.send(MAIN_TOPIC, { t: "hello", v: PROTOCOL_VERSION, name });
   }
 
-  function onHost(raw: unknown) {
+  function onHost(raw: unknown, from: string) {
     const message = parseHostMessage(raw);
     if (!message || status === "closed") return;
+    if (hostId === null) {
+      const answersUs = (message.t === "welcome" || message.t === "reject") && message.to === transport.id;
+      if (!answersUs) return;
+      hostId = from;
+    } else if (from !== hostId) return;
     lastHeardHost = now();
     switch (message.t) {
       case "welcome":
-        if (message.to !== clientId) return;
+        if (message.to !== transport.id) return;
         pid = message.pid;
         seat = message.seat;
         if (status === "joining") {
@@ -109,8 +117,7 @@ export function createGuest(options: GuestOptions): GuestSession {
         }
         return;
       case "reject":
-        if (message.to !== clientId) return;
-        settleJoin?.reject(new Error(message.reason));
+        if (message.to !== transport.id) return;
         close(message.reason);
         return;
       case "roster":
@@ -119,6 +126,7 @@ export function createGuest(options: GuestOptions): GuestSession {
           status = "lobby";
           playerId = null;
           state = null;
+          snapshots = 0;
           lastSent = null;
           wanted = NO_INPUT;
         }
@@ -136,6 +144,7 @@ export function createGuest(options: GuestOptions): GuestSession {
         if (status === "ended" && message.seed !== seed) {
           state = null;
           lastTick = 0;
+          snapshots = 0;
           lastSent = null;
           wanted = NO_INPUT;
           status = "lobby";
@@ -154,6 +163,7 @@ export function createGuest(options: GuestOptions): GuestSession {
           return;
         }
         lastTick = message.n;
+        snapshots += 1;
         state = decoded;
         if (decoded.status !== "playing") status = "ended";
         for (const handler of stateHandlers) handler(decoded);
@@ -172,13 +182,13 @@ export function createGuest(options: GuestOptions): GuestSession {
     if (!force && time - lastSentAt < 1000 / INPUT_HZ) return;
     if (!changed && time - lastSentAt < INPUT_KEEPALIVE_MS) return;
     seq += 1;
-    const message: InputMessage = { t: "input", clientId, seq, input: wanted };
+    const message: InputMessage = { t: "input", seq, input: wanted };
     transport.send(inputTopic(seat), message);
     lastSentAt = time;
     // The one-press buttons went out with this message; they must not go out again.
     firedSince = false;
     usedSince = false;
-    wanted = { ...wanted, reload: false, melee: false, grenade: false, selectWeapon: null };
+    wanted = releasePresses(wanted);
     lastSent = wanted;
   }
 
@@ -200,6 +210,8 @@ export function createGuest(options: GuestOptions): GuestSession {
     },
     async join() {
       await transport.join([MAIN_TOPIC]);
+      // Left while the channel was still connecting.
+      if (closeReason) throw new Error(closeReason);
       stops.push(transport.on(MAIN_TOPIC, onHost));
       const joined = new Promise<void>((resolve, reject) => {
         settleJoin = { resolve, reject };
@@ -214,7 +226,6 @@ export function createGuest(options: GuestOptions): GuestSession {
           return;
         }
         if (now() - started > JOIN_GIVE_UP_MS) {
-          settleJoin?.reject(new Error("no-room"));
           close("no-room");
           return;
         }
@@ -226,7 +237,7 @@ export function createGuest(options: GuestOptions): GuestSession {
       // Keep a press made since the last send, so a frame that skips the send does not lose it.
       firedSince ||= input.fire;
       usedSince ||= input.interact;
-      wanted = { ...input, fire: input.fire || firedSince, interact: input.interact || usedSince, reload: input.reload || wanted.reload, melee: input.melee || wanted.melee, grenade: input.grenade || !!wanted.grenade, selectWeapon: input.selectWeapon ?? wanted.selectWeapon };
+      wanted = keepPresses({ ...input, fire: input.fire || firedSince, interact: input.interact || usedSince }, wanted);
       sendInput(false);
     },
     tick() {
@@ -234,7 +245,8 @@ export function createGuest(options: GuestOptions): GuestSession {
       const time = now();
       if ((status === "lobby" || status === "ended") && time - lastHello >= HELLO_EVERY_MS * 2) hello();
       if (status === "playing") sendInput(false);
-      if ((status === "lobby" || status === "playing" || status === "ended") && time - lastHeardHost > HOST_SILENCE_MS) close("host-silent");
+      const patience = status === "playing" && snapshots < 2 ? HOST_LOADING_MS : HOST_SILENCE_MS;
+      if ((status === "lobby" || status === "playing" || status === "ended") && time - lastHeardHost > patience) close("host-silent");
     },
     onState(handler) {
       stateHandlers.add(handler);
@@ -250,7 +262,7 @@ export function createGuest(options: GuestOptions): GuestSession {
     },
     leave() {
       if (status === "closed") return;
-      if (status !== "joining") transport.send(MAIN_TOPIC, { t: "leave", clientId });
+      if (status !== "joining") transport.send(MAIN_TOPIC, { t: "leave" });
       close("left");
     },
   };

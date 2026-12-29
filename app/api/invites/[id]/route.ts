@@ -1,12 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { claimSeat, toSnapshot } from "@/lib/game/engine";
+import { seatingRefusal } from "@/lib/game/engine";
+import { toSnapshot } from "@/lib/game/snapshot";
 import { clampBuyIn, TIER_CONFIG } from "@/lib/game/tiers";
 import { requireRegisteredProfile } from "@/lib/server/api-auth";
-import { getStoredGame, persistenceMode, persistSeatClaim } from "@/lib/server/game-store";
-import { creditGold, spendGold } from "@/lib/server/profile-store";
+import { getStoredGame, persistenceMode } from "@/lib/server/game-store";
+import { takeSeat } from "@/lib/server/paid-seat";
+import { isBanned } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { readSessionToken } from "@/lib/server/session";
+import { SUSPENDED } from "@/lib/server/session-route";
 import { findPendingTableInvite, respondToTableInvite } from "@/lib/server/table-invite-store";
 import { publicErrorMessage } from "@/lib/server/public-error";
 
@@ -48,6 +51,8 @@ export async function POST(
       return NextResponse.json(declined);
     }
 
+    if (await isBanned(token)) return NextResponse.json({ error: SUSPENDED }, { status: 403 });
+
     const pending = await findPendingTableInvite(auth.profile.id, parsedParams.data.id);
     if (!pending) {
       return NextResponse.json({ error: "That invite is no longer open." }, { status: 404 });
@@ -84,36 +89,23 @@ export async function POST(
       return NextResponse.json({ error: "That table has finished." }, { status: 410 });
     }
 
-    // Judged on the copy being written. The player may have left or sat down since the first read, and a stale
-    // answer here hands out a free stack or charges for nothing.
-    const alreadySeated = game.seats.some((seat) => seat.ownerToken === token);
-    let profile = auth.profile;
-    if (!alreadySeated) profile = await spendGold(token, buyIn);
-
-    let state;
-    let seatIndex;
+    const refusal = seatingRefusal(game, token, auth.profile.isRegistered);
+    if (refusal) return NextResponse.json({ error: refusal }, { status: 403 });
+    // takeSeat judges "already seated" on this copy. The player may have left or sat down since the first read, and
+    // a stale answer would hand out a free stack or charge for nothing.
+    let seated;
     try {
-      const beforeVersion = game.version;
-      ({ state, seatIndex } = claimSeat(game, token, profile, buyIn));
-      if (state.version !== beforeVersion) {
-        await persistSeatClaim(state, state.seats[seatIndex].id);
-      }
+      seated = await takeSeat(game, token, auth.profile, buyIn, "invites.accept_refund_failed");
     } catch (claimError) {
-      if (!alreadySeated) {
-        profile = await creditGold(token, buyIn).catch((error) => {
-          console.error("invites.accept_refund_failed", { gameId: game.id, profileId: profile.id, buyIn, error });
-          return profile;
-        });
-      }
       const message = publicErrorMessage(claimError, "Could not take that seat.");
       return NextResponse.json({ error: message }, { status: 409 });
     }
 
     return NextResponse.json({
       status: "accepted",
-      game: toSnapshot(state, token),
+      game: toSnapshot(seated.state, token),
       persistence: persistenceMode(),
-      profile,
+      profile: seated.profile,
     });
   } catch (error) {
     const message = publicErrorMessage(error, "Could not answer that invite.");

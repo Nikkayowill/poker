@@ -1,9 +1,9 @@
 import "server-only";
-import { avatarCosmetics } from "@/lib/cosmetics/catalog";
+import { characterAvatarCosmetics } from "@/lib/cosmetics/catalog";
 import { awardCosmetic, listOwnedCosmetics } from "./cosmetics-store";
 import { getLifetimeStats } from "./stats-store";
 
-const unlockable = avatarCosmetics.filter((item) => item.unlock);
+const unlockable = characterAvatarCosmetics.filter((item) => item.unlock);
 
 export async function checkAvatarUnlocks(profileIds: string[]): Promise<void> {
   if (unlockable.length === 0) return;

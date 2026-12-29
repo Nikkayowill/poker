@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { ARENA } from "../../lib/stackdead/content";
+import { ARENA } from "../../lib/stackdead/farm";
 
 // Seven of these are timed against software drawing and fail when the graphics card draws them.
 test.use({ launchOptions: { args: [] } });
@@ -55,7 +55,12 @@ interface Handle {
   interaction: () => { kind: string; id: string; label: string; cost: number; affordable: boolean } | null;
 }
 
-type Win = { __stackdead?: Handle };
+declare global {
+  interface Window {
+    /** The running scene's test hook, there from the moment the game has loaded. */
+    __stackdead?: Handle;
+  }
+}
 
 const WINDOW_1 = (() => {
   const w = ARENA.barricades![0];
@@ -71,21 +76,22 @@ const BUS_SPOT = ARENA.egg!.exit!.pos;
 const EMPTY_SPOT = { x: 3300, y: 1000 };
 const MID_SPOT = { x: 1750, y: 1550 };
 
-const read = (page: Page) => page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.state());
+const read = (page: Page) => page.evaluate(() => window.__stackdead!.state());
+const interaction = (page: Page) => page.evaluate(() => window.__stackdead!.interaction());
 const centre = (page: Page, kind: "button" | "pad", name: string) =>
   page.evaluate(
     ([k, n]) => {
-      const { scene } = (window as unknown as { __stackdead: Handle }).__stackdead;
+      const { scene } = window.__stackdead!;
       return k === "button" ? scene.buttonCentre(n as "reload" | "swap" | "use") : scene.moveStickCentre();
     },
     [kind, name] as const,
   );
 
 async function readyToPlay(page: Page) {
-  await page.waitForFunction(() => Boolean((window as unknown as Win).__stackdead));
+  await page.waitForFunction(() => Boolean(window.__stackdead));
   await expect(page.getByTestId("stackdead-loading")).toBeHidden({ timeout: 15_000 });
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.players[0].health = state.players[0].maxHealth = 1e9;
   });
 }
@@ -97,14 +103,18 @@ async function openOnPhone(page: Page) {
   await readyToPlay(page);
 }
 
-const PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true };
-
-test("desktop: start screen, then boots into a quiet first moment, then a wave, and moves and shoots", async ({ page }) => {
+async function openOnDesktop(page: Page) {
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto("/stackdead");
   await expect(page.getByTestId("stackdead-gate")).toBeVisible();
   await page.getByTestId("stackdead-play").click();
   await readyToPlay(page);
+}
+
+const PHONE = { viewport: { width: 844, height: 390 }, deviceScaleFactor: 1, hasTouch: true, isMobile: true };
+
+test("desktop: start screen, then boots into a quiet first moment, then a wave, and moves and shoots", async ({ page }) => {
+  await openOnDesktop(page);
 
   expect((await read(page)).wave.number).toBe(0);
   await expect.poll(async () => (await read(page)).enemies.filter((enemy) => !enemy.guard).length, { timeout: 60_000 }).toBeGreaterThan(0);
@@ -124,10 +134,7 @@ test("desktop: start screen, then boots into a quiet first moment, then a wave, 
 });
 
 test("desktop: P pauses the fight and a click carries on", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
+  await openOnDesktop(page);
   await expect.poll(async () => (await read(page)).time, { timeout: 20_000 }).toBeGreaterThan(0.5);
 
   await page.keyboard.press("p");
@@ -141,18 +148,15 @@ test("desktop: P pauses the fight and a click carries on", async ({ page }) => {
 });
 
 test("desktop: holding E at a window puts the boards back, and a zombie outside tears them off", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
+  await openOnDesktop(page);
   await page.evaluate((spot) => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.wave.breakLeft = 1e9;
     state.barricades[0].boards = 2;
     state.players[0].pos.x = spot.x;
     state.players[0].pos.y = spot.y;
   }, WINDOW_1);
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
+  await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("repair");
   await page.keyboard.down("e");
   await expect.poll(async () => (await read(page)).barricades[0].boards, { timeout: 30_000 }).toBe(6);
   await page.keyboard.up("e");
@@ -160,25 +164,22 @@ test("desktop: holding E at a window puts the boards back, and a zombie outside 
 });
 
 test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
+  await openOnDesktop(page);
   await page.evaluate((spot) => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.wave.breakLeft = 1e9;
     state.players[0].points = 300;
     state.players[0].pos.x = spot.x;
     state.players[0].pos.y = spot.y;
   }, SMG_SPOT);
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
+  await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("gun");
   await page.keyboard.press("e");
   await page.waitForTimeout(400);
   expect((await read(page)).players[0].weaponIds).toEqual(["pistol"]);
   expect((await read(page)).players[0].points).toBe(300);
 
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.players[0].points = 1000;
   });
   await page.keyboard.press("e");
@@ -187,12 +188,9 @@ test("desktop: pressing E at a wall gun buys it, and a pauper is turned away", a
 });
 
 test("desktop: the Chop Shop machine upgrades the gun in hand for 5000, once", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
+  await openOnDesktop(page);
   await page.evaluate((spot) => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.wave.breakLeft = 1e9;
     state.doorsOpen = ["d1"];
     (state as unknown as { power: boolean }).power = true;
@@ -200,14 +198,14 @@ test("desktop: the Chop Shop machine upgrades the gun in hand for 5000, once", a
     state.players[0].pos.x = spot.x;
     state.players[0].pos.y = spot.y;
   }, PACK_SPOT);
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction()))?.kind, { timeout: 20_000 }).toBe("pack");
+  await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("pack");
   await page.keyboard.press("e");
   await page.waitForTimeout(400);
   expect((await read(page)).players[0].tiers).toEqual([0]);
   expect((await read(page)).players[0].points).toBe(4000);
 
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.players[0].points = 5200;
   });
   await page.keyboard.press("e");
@@ -216,18 +214,15 @@ test("desktop: the Chop Shop machine upgrades the gun in hand for 5000, once", a
   expect(after.players[0].points).toBe(200);
   expect(after.players[0].ammo[0]).toBe(16);
   expect(after.players[0].reserve[0]).toBe(160);
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction()))?.kind ?? null, { timeout: 20_000 }).toBeNull();
+  await expect.poll(async () => (await interaction(page))?.kind ?? null, { timeout: 20_000 }).toBeNull();
 });
 
 test("desktop: the machines are dead until the generator runs on all three fuses, then a perk can be bought", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
+  await openOnDesktop(page);
   const teleport = (x: number, y: number, points: number) =>
     page.evaluate(
       ([px, py, pts]) => {
-        const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+        const state = window.__stackdead!.state();
         state.wave.breakLeft = 1e9;
         state.doorsOpen = ["d1", "d2"];
         state.enemies = state.enemies.filter((enemy) => !enemy.guard);
@@ -238,7 +233,7 @@ test("desktop: the machines are dead until the generator runs on all three fuses
       },
       [x, y, points] as const,
     );
-  const kind = () => page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction());
+  const kind = () => interaction(page);
 
   await teleport(TAP_SPOT.x, TAP_SPOT.y, 2500);
   await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toBe("Needs power");
@@ -281,14 +276,11 @@ test("desktop: the machines are dead until the generator runs on all three fuses
 });
 
 test("desktop: a note can be read, fuses picked up, and a full generator starts the lockdown", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
+  await openOnDesktop(page);
   const teleport = (x: number, y: number) =>
     page.evaluate(
       ([px, py]) => {
-        const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+        const state = window.__stackdead!.state();
         state.wave.breakLeft = 1e9;
         state.doorsOpen = ["d1"];
         state.players[0].pos.x = px;
@@ -296,7 +288,7 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
       },
       [x, y] as const,
     );
-  const kind = () => page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction());
+  const kind = () => interaction(page);
 
   await teleport(MEMO_SPOT.x, MEMO_SPOT.y);
   await expect.poll(async () => (await kind())?.kind, { timeout: 20_000 }).toBe("log");
@@ -315,7 +307,7 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
   expect((await read(page)).egg.stage).toBe("hunting");
 
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.egg.fuses = ["fuse-1", "fuse-2", "fuse-3"];
   });
   await expect.poll(async () => (await kind())?.label, { timeout: 20_000 }).toContain("Install the fuses");
@@ -326,14 +318,10 @@ test("desktop: a note can be read, fuses picked up, and a full generator starts 
 test("desktop: the Foreman rises after the lockdown, and once it is down the bus takes you to the Town Square", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
-  const interaction = () => page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction());
+  await openOnDesktop(page);
 
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.wave.breakLeft = 1e9;
     state.egg.stage = "lockdown";
     state.egg.left = 0.05;
@@ -350,33 +338,33 @@ test("desktop: the Foreman rises after the lockdown, and once it is down the bus
   expect(asleep.health).toBe(boss.maxHealth);
 
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.doorsOpen = ["d1", "d2", "d3"];
   });
   await expect.poll(async () => (await read(page)).enemies.find((enemy) => enemy.defId === "foreman")?.act?.mode, { timeout: 20_000 }).not.toBe("dormant");
 
   await page.evaluate((spot) => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.players[0].health = state.players[0].maxHealth = 1e9;
     state.players[0].pos.x = spot.x;
     state.players[0].pos.y = spot.y;
   }, BUS_SPOT);
   await page.waitForTimeout(500);
-  expect((await interaction())?.kind ?? null).toBeNull();
+  expect((await interaction(page))?.kind ?? null).toBeNull();
 
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const state = window.__stackdead!.state();
     state.enemies.length = 0;
     state.egg.stage = "done";
   });
-  await expect.poll(async () => (await interaction())?.kind, { timeout: 20_000 }).toBe("exit");
+  await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("exit");
   await page.keyboard.press("e");
   await expect.poll(async () => (await read(page)).arena.chapter, { timeout: 30_000 }).toBe(2);
   expect((await read(page)).status).toBe("playing");
   expect(errors).toEqual([]);
 
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state() as unknown as { players: { health: number; maxHealth: number }[]; wave: { breakLeft: number } };
+    const state = window.__stackdead!.state() as unknown as { players: { health: number; maxHealth: number }[]; wave: { breakLeft: number } };
     state.wave.breakLeft = 0.1;
     state.players[0].maxHealth = 100;
     state.players[0].health = 0.0001;
@@ -390,12 +378,9 @@ test("desktop: the Foreman rises after the lockdown, and once it is down the bus
 });
 
 test("desktop: V swings the knife and kills a zombie that is right up against you", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
+  await openOnDesktop(page);
   await page.evaluate(() => {
-    const state = (window as unknown as { __stackdead: Handle }).__stackdead.state() as unknown as {
+    const state = window.__stackdead!.state() as unknown as {
       wave: { breakLeft: number };
       enemies: unknown[];
       nextId: number;
@@ -418,14 +403,14 @@ test("desktop: the mouse aims at the right place on a high-density screen", asyn
   await readyToPlay(page);
 
   await page.evaluate((spot) => {
-    const s = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const s = window.__stackdead!.state();
     s.players[0].pos.x = spot.x;
     s.players[0].pos.y = spot.y;
   }, MID_SPOT);
   await page.mouse.move(640, 360 - 100);
   await expect
     .poll(
-      async () => page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.scene.readInput().aim),
+      async () => page.evaluate(() => window.__stackdead!.scene.readInput().aim),
       { timeout: 20_000 },
     )
     .toBeCloseTo(-Math.PI / 2, 1);
@@ -472,11 +457,11 @@ test("phone landscape: the controls sit where the thumbs are, and the run is onl
   await context.close();
 });
 
-const playerAt = (page: Page) => page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.scene.playerScreenCentre());
+const playerAt = (page: Page) => page.evaluate(() => window.__stackdead!.scene.playerScreenCentre());
 
 const carry = (page: Page, gun: string) =>
   page.evaluate((id) => {
-    const player = (window as unknown as { __stackdead: Handle }).__stackdead.state().players[0];
+    const player = window.__stackdead!.state().players[0];
     player.weaponIds = [id];
     player.ammo = [999];
     player.reserve = [999];
@@ -579,7 +564,7 @@ test("phone landscape: a thumb that lands on a zombie shoots the zombie, not the
   const cdp = await context.newCDPSession(page);
 
   const at = await page.evaluate(() => {
-    const { scene, state } = (window as unknown as { __stackdead: Handle }).__stackdead;
+    const { scene, state } = window.__stackdead!;
     const sim = state();
     sim.walls = [];
     sim.wave.breakLeft = 1e9;
@@ -609,7 +594,7 @@ test("a new run starts with just the pistol and no points, and a restart starts 
   expect((await read(page)).players[0].points).toBe(0);
 
   await page.evaluate(() => {
-    const s = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const s = window.__stackdead!.state();
     s.score = 1234;
     s.players[0].health = 0;
     s.status = "dead";
@@ -660,24 +645,24 @@ test("phone landscape: holding the USE button at a window rebuilds it, and tappi
   const use = await centre(page, "button", "use");
 
   await page.evaluate((spot) => {
-    const s = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const s = window.__stackdead!.state();
     s.wave.breakLeft = 1e9;
     s.barricades[0].boards = 4;
     s.players[0].pos.x = spot.x;
     s.players[0].pos.y = spot.y;
   }, WINDOW_1);
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction()))?.kind, { timeout: 20_000 }).toBe("repair");
+  await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("repair");
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: use.x, y: use.y, id: 3 }] });
   await expect.poll(async () => (await read(page)).barricades[0].boards, { timeout: 30_000 }).toBe(6);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
 
   await page.evaluate((spot) => {
-    const s = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const s = window.__stackdead!.state();
     s.players[0].points = 1000;
     s.players[0].pos.x = spot.x;
     s.players[0].pos.y = spot.y;
   }, SMG_SPOT);
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.interaction()))?.kind, { timeout: 20_000 }).toBe("gun");
+  await expect.poll(async () => (await interaction(page))?.kind, { timeout: 20_000 }).toBe("gun");
   await page.touchscreen.tap(use.x, use.y);
   await expect.poll(async () => (await read(page)).players[0].weaponIds, { timeout: 20_000 }).toEqual(["pistol", "smg"]);
   expect((await read(page)).players[0].points).toBe(0);
@@ -689,7 +674,7 @@ test("phone landscape: zombies queue outside a boarded window instead of walking
   const page = await context.newPage();
   await openOnPhone(page);
   await page.evaluate(() => {
-    const s = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const s = window.__stackdead!.state();
     s.wave.breakLeft = 0.1;
   });
   await expect.poll(async () => (await read(page)).enemies.filter((enemy) => !enemy.guard).length, { timeout: 60_000 }).toBeGreaterThan(0);
@@ -703,7 +688,7 @@ test("phone landscape: the next wave walks in when the rest is over", async ({ b
   const page = await context.newPage();
   await openOnPhone(page);
   await page.evaluate(() => {
-    const s = (window as unknown as { __stackdead: Handle }).__stackdead.state();
+    const s = window.__stackdead!.state();
     s.wave.breakLeft = 0.1;
   });
   await expect.poll(async () => (await read(page)).wave.number, { timeout: 30_000 }).toBe(1);
@@ -763,14 +748,11 @@ test("sound: your shots and footsteps are heard, a fight brings the fight music,
   page.on("response", (response) => {
     if (response.url().includes("/stackdead/audio/") && response.status() >= 400) missing.push(response.url());
   });
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto("/stackdead");
-  await page.getByTestId("stackdead-play").click();
-  await readyToPlay(page);
-  const heard = () => page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.heard());
+  await openOnDesktop(page);
+  const heard = () => page.evaluate(() => window.__stackdead!.heard());
   const sound = (key: string) =>
     page.evaluate((k) => {
-      const found = (window as unknown as { __stackdead: Handle }).__stackdead.scene.sound.get(k);
+      const found = window.__stackdead!.scene.sound.get(k);
       return found ? { volume: found.volume, playing: found.isPlaying } : null;
     }, key);
 
@@ -785,23 +767,23 @@ test("sound: your shots and footsteps are heard, a fight brings the fight music,
   await expect.poll(async () => (await heard()).some((name) => name.startsWith("shot-pistol")), { timeout: 10_000 }).toBe(true);
   await page.mouse.up();
 
-  await expect.poll(async () => (await sound("ss-music-calm"))?.volume ?? 0, { timeout: 30_000 }).toBeGreaterThan(0.1);
-  expect((await sound("ss-music-fight"))?.volume ?? 0).toBeLessThan(0.05);
+  await expect.poll(async () => (await sound("sd-music-calm"))?.volume ?? 0, { timeout: 30_000 }).toBeGreaterThan(0.1);
+  expect((await sound("sd-music-fight"))?.volume ?? 0).toBeLessThan(0.05);
 
   await page.evaluate(() => {
-    const { scene } = (window as unknown as { __stackdead: Handle }).__stackdead;
+    const { scene } = window.__stackdead!;
     for (let i = 0; i < 40; i += 1) scene.audio.update(0.1, { hunted: true, strain: 0.2, ending: "none" });
   });
-  expect((await sound("ss-music-fight"))?.volume ?? 0).toBeGreaterThan(0.3);
-  expect((await sound("ss-music-calm"))?.volume ?? 1).toBeLessThan(0.1);
+  expect((await sound("sd-music-fight"))?.volume ?? 0).toBeGreaterThan(0.3);
+  expect((await sound("sd-music-calm"))?.volume ?? 1).toBeLessThan(0.1);
 
   const toggle = page.getByTestId("stackdead-sound");
   await expect(toggle).toHaveText("Sound on");
   await toggle.click();
   await expect(toggle).toHaveText("Sound off");
-  expect(await page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.scene.sound.mute)).toBe(true);
+  expect(await page.evaluate(() => window.__stackdead!.scene.sound.mute)).toBe(true);
   await toggle.click();
-  expect(await page.evaluate(() => (window as unknown as { __stackdead: Handle }).__stackdead.scene.sound.mute)).toBe(false);
+  expect(await page.evaluate(() => window.__stackdead!.scene.sound.mute)).toBe(false);
 
   expect(missing).toEqual([]);
   expect(errors).toEqual([]);

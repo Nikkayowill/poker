@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { z } from "zod";
 import {
   playDuelMove,
@@ -7,8 +7,7 @@ import {
   toDuelErrorResponse,
 } from "@/lib/server/pvp-match-service";
 import { isBanned } from "@/lib/server/profile-store";
-import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { readOrCreateSessionToken, withRequestSessionCookie } from "@/lib/server/session";
+import { SUSPENDED, refuse, sessionRoute } from "@/lib/server/session-route";
 
 export const runtime = "nodejs";
 
@@ -28,51 +27,29 @@ const resignSchema = z.object({
 
 const bodySchema = z.discriminatedUnion("action", [moveSchema, resignSchema]);
 
-export async function GET(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
-  const limited = await enforceRateLimit(request, "pvp:match:read", 180, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+export const GET = sessionRoute<{ params: Promise<{ id: string }> }>(
+  "pvp:match:read",
+  180,
+  toDuelErrorResponse,
+  async (request, token, context) => {
     const { id } = await context.params;
-    return withRequestSessionCookie(
-      request,
-      NextResponse.json(await readDuelMatchById(token, id)),
-      token,
-    );
-  } catch (error) {
-    return withRequestSessionCookie(request, toDuelErrorResponse(error), token);
-  }
-}
+    return NextResponse.json(await readDuelMatchById(token, id));
+  },
+);
 
-export async function POST(
-  request: NextRequest,
-  context: { params: Promise<{ id: string }> },
-) {
-  const limited = await enforceRateLimit(request, "pvp:match:act", 600, 60 * 1000);
-  if (limited) return limited;
-
-  const token = readOrCreateSessionToken(request);
-  try {
+export const POST = sessionRoute<{ params: Promise<{ id: string }> }>(
+  "pvp:match:act",
+  600,
+  toDuelErrorResponse,
+  async (request, token, context) => {
     const { id } = await context.params;
     const parsed = bodySchema.safeParse(await request.json().catch(() => ({})));
     if (!parsed.success) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Send a move." }, { status: 400 }),
-        token,
-      );
+      return refuse("Send a move.", 400);
     }
 
     if (parsed.data.action === "move" && (await isBanned(token))) {
-      return withRequestSessionCookie(
-        request,
-        NextResponse.json({ error: "Your account has been suspended." }, { status: 403 }),
-        token,
-      );
+      return refuse(SUSPENDED, 403);
     }
 
     const result = parsed.data.action === "resign"
@@ -82,8 +59,6 @@ export async function POST(
         version: parsed.data.version,
         move: parsed.data.move,
       });
-    return withRequestSessionCookie(request, NextResponse.json(result), token);
-  } catch (error) {
-    return withRequestSessionCookie(request, toDuelErrorResponse(error), token);
-  }
-}
+    return NextResponse.json(result);
+  },
+);

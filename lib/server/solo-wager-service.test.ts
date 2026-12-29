@@ -246,6 +246,10 @@ describe.each(GAMES)("$game", ({ game, service, tier, win, multiple }) => {
     const { attempt } = await win(player);
     expect(attempt.status).toBe("won");
     expect(attempt.payout).toBe(Math.round(1_000 * multiple));
+    const paid = [...(globalThis.__riverGoldLedger ?? new Map())].filter(
+      ([key, row]) => row.profileId === player.id && /_payout:.+:credit$/.test(key),
+    );
+    expect(paid.map(([, row]) => row.amount)).toEqual([attempt.payout]);
 
     const after = await balance(player);
     expect(after).toBeGreaterThanOrEqual(9_000 + attempt.payout);

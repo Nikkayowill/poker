@@ -1,16 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { toSnapshot } from "@/lib/game/engine";
+import { toSnapshot } from "@/lib/game/snapshot";
 import {
   advanceStoredGameWithTimeouts,
   getStoredGame,
   persistenceMode,
 } from "@/lib/server/game-store";
-import { settleHeadsUpIfFinished } from "@/lib/server/heads-up-service";
 import { isBanned } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
-import { settleSitAndGoIfFinished } from "@/lib/server/sit-and-go-service";
 import { readSessionToken } from "@/lib/server/session";
+import { settleTournamentIfDecided } from "@/lib/server/tournament-settlement";
 import { publicErrorMessage } from "@/lib/server/public-error";
 import type { PlayerProfile } from "@/lib/profile/types";
 
@@ -51,20 +50,8 @@ export async function POST(
     const wasAlreadyFinished = Boolean(game.tournament?.winnerProfileId);
     const advanced = await advanceStoredGameWithTimeouts(game);
     let profile: PlayerProfile | undefined;
-    if (advanced.tournament?.winnerProfileId && !wasAlreadyFinished) {
-      const settledProfile = advanced.tournament.format === "sit_and_go"
-        ? await settleSitAndGoIfFinished(advanced).catch((error) => {
-            console.error("sit_and_go.settle_failed", { gameId: advanced.id, error });
-            return null;
-          })
-        : await settleHeadsUpIfFinished(advanced).catch((error) => {
-            console.error("heads_up.settle_failed", { gameId: advanced.id, error });
-            return null;
-          });
-      const requesterProfileId = advanced.seats.find((seat) => seat.ownerToken === ownerToken)?.profileId;
-      if (settledProfile && requesterProfileId === advanced.tournament.winnerProfileId) {
-        profile = settledProfile;
-      }
+    if (!wasAlreadyFinished) {
+      profile = (await settleTournamentIfDecided(advanced, ownerToken)) ?? undefined;
     }
     const deadline = Date.parse(advanced.turnDeadlineAt ?? advanced.nextHandAt ?? "");
     const retryAfterMs = Number.isFinite(deadline)

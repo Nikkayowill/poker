@@ -10,20 +10,16 @@ It writes into public/stackdead/audio and adds the names to manifest.json:
                   dry shot itself taken out so it plays on top of the shot without doubling it
   draw-<gun>      the sound of bringing that gun up
 """
-import json
 import os
 import wave
 
 import numpy as np
-from scipy.signal import butter, fftconvolve, sosfilt
+from scipy.signal import fftconvolve
 
-SR = 44100
+from stackdead_dsp import SR, t_axis, low, band, write_sound, add_to_manifest
+
 OUT = "public/stackdead/audio"
 rng = np.random.default_rng(7)
-
-
-def t_axis(seconds):
-    return np.arange(int(seconds * SR)) / SR
 
 
 def read(name):
@@ -34,23 +30,6 @@ def read(name):
     if w.getframerate() != SR:
         raise SystemExit(f"{name} is not {SR} Hz")
     return x
-
-
-def write(name, x, peak=0.8):
-    x = x / max(1e-9, np.abs(x).max()) * peak
-    with wave.open(os.path.join(OUT, f"{name}.wav"), "wb") as w:
-        w.setnchannels(1)
-        w.setsampwidth(2)
-        w.setframerate(SR)
-        w.writeframes((np.clip(x, -1, 1) * 32767).astype("<i2").tobytes())
-
-
-def band(x, lo, hi, order=2):
-    return sosfilt(butter(order, [lo, hi], "band", fs=SR, output="sos"), x)
-
-
-def low(x, hz, order=2):
-    return sosfilt(butter(order, hz, "low", fs=SR, output="sos"), x)
 
 
 def ping(t, hz, decay):
@@ -121,18 +100,15 @@ def draw(gun):
 def main():
     names = []
     for take in range(3):
-        write(f"casing-{take + 1}", casing(take))
+        write_sound(OUT, f"casing-{take + 1}", casing(take), peak=0.8)
         names.append(f"casing-{take + 1}")
     for gun in ("pistol", "smg", "shotgun"):
-        write(f"tail-{gun}", tail(gun), peak=0.6)
-        write(f"draw-{gun}", draw(gun), peak=0.7)
+        write_sound(OUT, f"tail-{gun}", tail(gun), peak=0.6)
+        write_sound(OUT, f"draw-{gun}", draw(gun), peak=0.7)
         names += [f"tail-{gun}", f"draw-{gun}"]
-    path = os.path.join(OUT, "manifest.json")
-    manifest = json.load(open(path))
-    manifest["sfx"] = sorted((set(manifest["sfx"]) | set(names)) - {"reload-seat"})
-    with open(path, "w") as f:
-        json.dump(manifest, f, indent=2)
+    add_to_manifest(OUT, names)
     print("wrote", ", ".join(names))
 
 
-main()
+if __name__ == "__main__":
+    main()

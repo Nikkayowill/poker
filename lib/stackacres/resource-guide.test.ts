@@ -8,7 +8,9 @@ import {
   resourceGuideEntry,
   resourceSources,
   resourceUses,
+  whereToGet,
 } from "./resource-guide";
+import { CONTRACT_RUNGS } from "./contracts";
 import { machineItemIcon } from "./machine-items";
 import { RECIPE_CATALOGUE, RECIPE_IDS } from "./recipes";
 import { DISH_IDS } from "./restaurant-menu";
@@ -85,5 +87,19 @@ describe("dish icons", () => {
     for (const dish of DISH_IDS) {
       for (const size of [16, 24, 32]) expect(existsSync(`public/stackacres-td/icons/${machineItemIcon(dish).replace("ico-", "")}-${size}.png`), dish).toBe(true);
     }
+  });
+});
+
+describe("where a town order's goods come from", () => {
+  it("has a line for every good the town can ask for", () => {
+    for (const item of new Set(CONTRACT_RUNGS.map((rung) => rung.item))) {
+      expect(whereToGet(item), item).toMatch(/^[A-Z].+\.$/);
+    }
+  });
+
+  it("sends a new farmer to the dock for Bluegill, to a bed for a crop and to the machine for a made good", () => {
+    expect(whereToGet("bluegill")).toBe("Fish off the dock at the Homestead lake.");
+    expect(whereToGet("tomato")).toBe("Grow it in a bed.");
+    expect(whereToGet("stew")).toBe("Make it at the Stew Pot.");
   });
 });

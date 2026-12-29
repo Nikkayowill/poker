@@ -13,7 +13,6 @@ import {
   adjustGold,
   creditGoldByProfileLedgered,
   ensureProfile,
-  spendGoldByProfile,
   spendGoldByProfileLedgered,
 } from "./profile-store";
 
@@ -55,7 +54,7 @@ afterEach(() => {
 describe("cancelWaitingPvpTable", () => {
   it("refunds and removes a normal waiting table with a seated host", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
+    await adjustGold(host.id, -STAKE);
     const table = await createHeadsUpTableRow(host.id, "1k", STAKE, null);
     await claimHeadsUpSeat(table.id, host.id, host.token, `test_stake:${host.id}`);
 
@@ -69,7 +68,7 @@ describe("cancelWaitingPvpTable", () => {
 
   it("lists and cancels a seated cribbage table normally", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
+    await adjustGold(host.id, -STAKE);
     const table = await createCribbageTableRow(host.id, STAKE);
     await claimCribbageSeat(table.id, host.id);
 
@@ -86,7 +85,7 @@ describe("cancelWaitingPvpTable", () => {
 
   it("lists and cancels a seated Sit & Go table normally", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
+    await adjustGold(host.id, -STAKE);
     const table = await createSitAndGoTableRow(host.id, "1k", STAKE);
     await claimSitAndGoSeat(table.id, host.id, host.token, `test_stake:${host.id}`);
 
@@ -103,7 +102,7 @@ describe("cancelWaitingPvpTable", () => {
 
   it("throws instead of reporting a quiet no-op success when the table already changed", async () => {
     const host = await funded();
-    await spendGoldByProfile(host.id, STAKE);
+    await adjustGold(host.id, -STAKE);
     const table = await createHeadsUpTableRow(host.id, "1k", STAKE, null);
     await claimHeadsUpSeat(table.id, host.id, host.token, `test_stake:${host.id}`);
 

@@ -55,6 +55,7 @@ import {
   createPvpMatch,
   getPvpMatchByChallengeId,
 } from "./pvp-match-store";
+import * as profileStore from "./profile-store";
 import { adjustGold, creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 
 const STAKE = 1000;
@@ -117,6 +118,24 @@ describe("expired challenges swept by someone else", () => {
     await listDuelChallenges(c.token, "chess");
     expect(await balance(a.token)).toBe(START);
     expect(credits(`pvp_challenge_stake:${challenge.id}`)).toBe(1);
+  });
+});
+
+describe("an accepted duel", () => {
+  // A stake left unconfirmed is refunded by the reconcile cron, even while it sits in a live pot.
+  it("confirms both stakes, the challenger's included", async () => {
+    const a = await funded();
+    const b = await funded();
+    const { challenge } = await openDuelChallenge(a.token, "chess", STAKE, null);
+
+    const confirm = vi.spyOn(profileStore, "confirmGoldDebitLedgered");
+    const { match } = await acceptDuelChallenge(b.token, challenge.id);
+
+    expect(confirm.mock.calls.map(([id]) => id).sort()).toEqual([
+      `pvp_accept_stake:${match.id}`,
+      `pvp_challenge_stake:${challenge.id}`,
+    ]);
+    confirm.mockRestore();
   });
 });
 

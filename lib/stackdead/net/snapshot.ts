@@ -1,3 +1,4 @@
+import { ENEMIES } from "../content";
 import { wallsWithDoors } from "../sim";
 import { TOWN_ARENA } from "../town";
 import type { Arena, EnemyState, GrenadeState, ProjectileState, SimEvent, SimState, SpitState, Vec, Wall } from "../types";
@@ -11,9 +12,10 @@ type EnemyRow = [number, string, number, number, number, number, number, number,
 
 type BulletRow = Pick<ProjectileState, "id" | "owner" | "pos" | "vel" | "tint" | "travelled" | "maxRange"> & Partial<Pick<ProjectileState, "from" | "shape" | "precise">>;
 
-type Dropped = "arena" | "walls" | "enemies" | "projectiles" | "grenades" | "spits" | "wave" | "events" | "rng" | "nextId";
+/** Left out of `rest`: rebuilt by the guest, sent in a smaller form, or only needed to step the sim. */
+const NOT_SENT = ["arena", "walls", "enemies", "projectiles", "grenades", "spits", "wave", "events", "rng", "nextId"] as const;
 
-const NOT_SENT: readonly Dropped[] = ["arena", "walls", "enemies", "projectiles", "grenades", "spits", "wave", "events", "rng", "nextId"];
+type Dropped = (typeof NOT_SENT)[number];
 
 interface SnapshotBody {
   /** 2 is the Town Square. A host from before the town leaves it out. */
@@ -81,6 +83,9 @@ export function encodeEvents(events: readonly SimEvent[]): unknown[] {
   return events.map((event) => tidy(event));
 }
 
+/** More zombies than any round queues, so a forged count cannot ask for a huge array. */
+const MAX_QUEUED = 5000;
+
 function fail(what: string): never {
   throw new Error(`Bad snapshot: ${what}`);
 }
@@ -92,7 +97,8 @@ function isVec(value: unknown): value is Vec {
 function enemyFromRow(row: EnemyRow): EnemyState {
   if (!Array.isArray(row) || row.length < 11) fail("enemy row");
   const [id, defId, x, y, facing, health, maxHealth, hurt, stagger, strike, extra] = row;
-  if (typeof id !== "number" || typeof defId !== "string" || !Number.isFinite(x) || !Number.isFinite(y)) fail("enemy");
+  // Drawing looks the kind up and throws on one it does not know.
+  if (typeof id !== "number" || !Object.hasOwn(ENEMIES, defId) || !Number.isFinite(x) || !Number.isFinite(y)) fail("enemy");
   const enemy: EnemyState = { id, defId, pos: { x, y }, facing, health, maxHealth, cooldown: 0, hurt, stagger, strike };
   if (extra) Object.assign(enemy, extra);
   return enemy;
@@ -112,6 +118,9 @@ export function snapshotDecoder(farm: Arena): (body: unknown, events: readonly u
     const body = raw as SnapshotBody;
     if (!body || !body.rest || !body.wave || !Array.isArray(body.enemies) || !Array.isArray(body.projectiles) || !Array.isArray(body.grenades) || !Array.isArray(body.spits)) fail("shape");
     if (!Array.isArray(body.rest.players) || body.rest.players.length === 0 || !body.rest.players.every((p) => isVec(p.pos))) fail("players");
+    // The frame loop reads these every frame, so a hole in one would stop the guest's game.
+    if (!body.rest.players.every((p) => Array.isArray(p.weaponIds) && Array.isArray(p.ammo))) fail("player guns");
+    if (![...body.grenades, ...body.spits].every((thrown) => isVec(thrown?.pos))) fail("thrown");
     const wanted = body.chapter === 2 ? TOWN_ARENA : farm;
     const key = (body.rest.doorsOpen ?? []).join("|");
     if (wanted !== arena || key !== doorKey) {
@@ -123,12 +132,12 @@ export function snapshotDecoder(farm: Arena): (body: unknown, events: readonly u
       ...body.rest,
       arena,
       walls,
-      wave: { number: body.wave.number, queue: new Array<string>(Math.max(0, body.wave.left)).fill(""), spawnIn: body.wave.spawnIn, breakLeft: body.wave.breakLeft },
+      wave: { number: body.wave.number, queue: new Array<string>(Math.min(MAX_QUEUED, Math.max(0, Math.floor(body.wave.left) || 0))).fill(""), spawnIn: body.wave.spawnIn, breakLeft: body.wave.breakLeft },
       enemies: body.enemies.map(enemyFromRow),
       projectiles: body.projectiles.map(bulletFromRow),
       grenades: body.grenades,
       spits: body.spits,
-      events: events as SimEvent[],
+      events: events.filter((event): event is SimEvent => typeof (event as SimEvent | null)?.type === "string"),
       rng: 0,
       nextId: 0,
     };

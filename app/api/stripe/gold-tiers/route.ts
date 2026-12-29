@@ -10,7 +10,7 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 export const runtime = "nodejs";
 
 export async function GET(request: NextRequest) {
-  const limited = await enforceRateLimit(request, "stripe:tiers", 60, 60 * 1000);
+  const limited = await enforceRateLimit(request, "stripe:gold-tiers", 60, 60 * 1000);
   if (limited) return limited;
   try {
     // Rendering the panel must not create a player. Checkout is where a

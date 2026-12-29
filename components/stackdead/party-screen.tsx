@@ -6,6 +6,7 @@ import { createGuest, type CloseReason, type GuestSession } from "@/lib/stackdea
 import { createHost, type HostSession } from "@/lib/stackdead/net/host";
 import type { RosterEntry } from "@/lib/stackdead/net/protocol";
 import { realtimeTransport } from "@/lib/stackdead/net/realtime-transport";
+import { signedTransport } from "@/lib/stackdead/net/signed-transport";
 import { inviteUrl, makeRoomCode, parseRoomCode } from "@/lib/stackdead/net/room";
 import { HUD_FONT } from "./hud-style";
 import type { NetPlay } from "./stackdead-scene";
@@ -47,6 +48,8 @@ const PANEL: React.CSSProperties = {
   fontFamily: HUD_FONT,
 };
 
+const FIELD: React.CSSProperties = { padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.08)", color: "#fff", textAlign: "center" };
+
 const BIG: React.CSSProperties = {
   padding: "10px 34px",
   fontSize: 18,
@@ -69,9 +72,11 @@ interface Props {
   onBack: () => void;
   onStart: (play: NetPlay) => void;
   resume?: NetPlay | null;
+  /** The party was left or lost, so a resumed one must not be used again. */
+  onLeft: () => void;
 }
 
-export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = null }: Props) {
+export function PartyScreen({ initialCode, onGesture, onBack, onStart, onLeft, resume = null }: Props) {
   const [stage, setStage] = useState<Stage>(resume ? (resume.role.kind === "host" ? "hosting" : "joining") : "choose");
   const [code, setCode] = useState(initialCode ?? "");
   const [room, setRoom] = useState<string | null>(resume?.room ?? null);
@@ -112,6 +117,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
     guestRef.current?.leave();
     hostRef.current = null;
     guestRef.current = null;
+    onLeft();
     setRoster([]);
     setRoom(null);
     setStage("choose");
@@ -156,7 +162,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
     const supabase = connect();
     if (!supabase) return;
     const roomCode = makeRoomCode();
-    const session = createHost({ transport: realtimeTransport(supabase, roomCode), hostName: name || "Host" });
+    const session = createHost({ transport: signedTransport(realtimeTransport(supabase, roomCode), roomCode), hostName: name || "Host" });
     hostRef.current = session;
     offs.current.push(session.onRoster((list) => setRoster(list)));
     try {
@@ -178,7 +184,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
     }
     const supabase = connect();
     if (!supabase) return;
-    const session = createGuest({ transport: realtimeTransport(supabase, roomCode), name: name || "Player" });
+    const session = createGuest({ transport: signedTransport(realtimeTransport(supabase, roomCode), roomCode), name: name || "Player" });
     guestRef.current = session;
     followGuest(session, roomCode);
     try {
@@ -224,7 +230,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
             maxLength={16}
             value={name}
             onChange={(event) => setName(event.target.value)}
-            style={{ width: 220, padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.08)", color: "#fff", font: `700 14px ${HUD_FONT}`, textAlign: "center" }}
+            style={{ ...FIELD, width: 220, font: `700 14px ${HUD_FONT}` }}
           />
           <button type="button" data-testid="stackdead-host-game" disabled={busy} onClick={host} style={BIG}>
             HOST A GAME
@@ -241,7 +247,7 @@ export function PartyScreen({ initialCode, onGesture, onBack, onStart, resume = 
               autoCorrect="off"
               spellCheck={false}
               onChange={(event) => setCode(event.target.value.toUpperCase())}
-              style={{ width: 130, padding: "8px 12px", borderRadius: 10, border: "1px solid rgba(255,255,255,.25)", background: "rgba(255,255,255,.08)", color: "#fff", font: `900 20px ${HUD_FONT}`, letterSpacing: "0.2em", textAlign: "center" }}
+              style={{ ...FIELD, width: 130, font: `900 20px ${HUD_FONT}`, letterSpacing: "0.2em" }}
             />
             <button type="button" data-testid="stackdead-join" disabled={busy} onClick={join} style={{ ...BIG, padding: "8px 22px", fontSize: 16 }}>
               JOIN

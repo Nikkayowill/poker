@@ -100,7 +100,7 @@ export const MEMORY_PRESSURE_RULES = {
   ],
 } as const;
 
-export type AnteUpMemoryStatus = "active" | "won" | "lost";
+type AnteUpMemoryStatus = "active" | "won" | "lost";
 
 export interface AnteUpMemoryAttempt {
   wager: number;

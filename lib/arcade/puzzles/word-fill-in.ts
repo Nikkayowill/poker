@@ -5,7 +5,7 @@ export const GRID_SIZE = 9;
 
 export type WordFillInGridKind = "regular" | "large";
 
-export type WordFillInRoundStatus = "active" | "solved" | "abandoned";
+type WordFillInRoundStatus = "active" | "solved" | "abandoned";
 
 const RAW_WORDS: readonly string[] = [
   "CAT", "DOG", "SUN", "RUN", "BIG", "RED", "TOP", "BOX", "CUP", "MAP",

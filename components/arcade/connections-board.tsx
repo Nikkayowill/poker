@@ -89,8 +89,8 @@ export function ConnectionsBoard({ day, onExit }: { day?: string; onExit?: () =>
             before you run out of mistakes and you win.
           </p>
           <p>
-            It&apos;s one shared puzzle a day for everyone, so there&apos;s exactly one wagered
-            attempt allowed — choose your wager, or play free, before it opens. A clean solve
+            You get one board a day: play today&apos;s shared puzzle free, or wager on a board dealt
+            only to you. Choose before it opens. A clean solve
             with no mistakes pays the most, and running out of mistakes loses the wager
             outright. Whatever you wager, the payout it can earn is locked in the moment the
             round opens.

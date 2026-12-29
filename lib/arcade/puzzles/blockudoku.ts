@@ -1,6 +1,6 @@
 import { mulberry32Step } from "@/lib/seeded-random";
 
-export type BlockudokuRoundStatus = "active" | "over";
+type BlockudokuRoundStatus = "active" | "over";
 
 export type BlockudokuMoveProblem =
   | "finished"
@@ -9,7 +9,7 @@ export type BlockudokuMoveProblem =
   | "out-of-bounds"
   | "occupied";
 
-export type BlockudokuClearGroupKind = "row" | "column" | "box";
+type BlockudokuClearGroupKind = "row" | "column" | "box";
 
 export interface BlockudokuClearGroup {
   readonly kind: BlockudokuClearGroupKind;

@@ -6,6 +6,9 @@ import type { Card, GameState, PlayerAction } from "./types";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { cosmeticById, defaultEquipped } from "@/lib/cosmetics/catalog";
 
+// These fixtures seat several guests together; the rule that forbids it has its own tests.
+process.env.RIVER_GUESTS_SHARE_TABLES = "1";
+
 afterEach(() => {
   vi.unstubAllEnvs();
 });
@@ -1818,5 +1821,18 @@ describe("tournament mode", () => {
     expect(state.seats[seatIndex].isHuman).toBe(true);
     const lastLog = state.log[0]?.text ?? "";
     expect(lastLog).toMatch(/forfeits their seat/);
+  });
+});
+
+describe("toSnapshot", () => {
+  it("never tells a client how a bot plays or that it is bluffing", () => {
+    const state = createGame("host", "Host");
+    state.seats.forEach((seat) => {
+      seat.bluffStreak = 1;
+    });
+    for (const seat of toSnapshot(state, "host").seats) {
+      expect(seat).not.toHaveProperty("bluffStreak");
+      expect(seat).not.toHaveProperty("personality");
+    }
   });
 });

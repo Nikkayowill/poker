@@ -6,6 +6,9 @@ import {
   type DuelOutcome,
   type DuelSeat,
 } from "./match-contract";
+import { BOARD_SIDE, colOf, onBoard, rowOf, squareAt } from "./square-board";
+
+export { BOARD_SIDE, colOf, rowOf };
 
 export type CheckersCell = "." | "r" | "R" | "b" | "B";
 
@@ -42,7 +45,6 @@ export interface CheckersSnapshot {
   outcome: DuelOutcome | null;
 }
 
-export const BOARD_SIDE = 8;
 export const BOARD_SQUARES = BOARD_SIDE * BOARD_SIDE;
 
 export const CHECKERS_CLOCK_MS = 5 * 60 * 1000;
@@ -67,22 +69,6 @@ const REASON_TIMEOUT = "Timeout";
 const REASON_RESIGNED = "Resigned";
 const REASON_IDLE_DRAW = "40-move rule";
 const REASON_REPETITION = "Threefold repetition";
-
-export function rowOf(square: number): number {
-  return Math.floor(square / BOARD_SIDE);
-}
-
-export function colOf(square: number): number {
-  return square % BOARD_SIDE;
-}
-
-function squareAt(row: number, col: number): number {
-  return row * BOARD_SIDE + col;
-}
-
-function onBoard(row: number, col: number): boolean {
-  return row >= 0 && row < BOARD_SIDE && col >= 0 && col < BOARD_SIDE;
-}
 
 /** Play happens on the dark squares only; the light half is never occupied. */
 export function isPlayableSquare(square: number): boolean {

@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import clsx from "clsx";
 import { squareName, type ChessMove, type ChessSnapshot, type ChessSquare } from "@/lib/pvp/chess";
 import type { DuelBoardProps } from "./duel-shell";
+import { formatCountdown } from "@/lib/ui/countdown";
 
 const GLYPHS: Record<Exclude<ChessSquare, "">, string> = {
   K: "♚︎", Q: "♛︎", R: "♜︎", B: "♝︎", N: "♞︎", P: "♟︎",
@@ -15,12 +16,6 @@ const PIECE_NAMES: Record<string, string> = {
 };
 
 const PROMOTION_CHOICES = ["q", "r", "b", "n"] as const;
-
-/** A clock is worth reading at a glance, so it's mm:ss and rounds up: "0:00" must mean flagged. */
-function formatClock(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 function describeSquare(square: number, piece: ChessSquare): string {
   if (piece === "") return `${squareName(square)}, empty`;
@@ -197,7 +192,7 @@ function ChessClock({ ms, running, label }: { ms: number; running: boolean; labe
   return (
     <div className={clsx("chess-clock", running && "chess-clock-live", left <= 30_000 && "chess-clock-low")}>
       <small>{label}</small>
-      <strong>{formatClock(left)}</strong>
+      <strong>{formatCountdown(left)}</strong>
     </div>
   );
 }

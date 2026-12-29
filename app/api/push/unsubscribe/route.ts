@@ -6,7 +6,7 @@ import { publicErrorMessage } from "@/lib/server/public-error";
 
 export const runtime = "nodejs";
 
-/** By endpoint alone: a service worker calls this with no session, and an endpoint is unique to its device. */
+/** Needs a session, but removes by endpoint alone: an endpoint is unguessable and unique to its device. */
 export async function POST(request: NextRequest) {
   const limited = await enforceRateLimit(request, "push:unsubscribe", 20, 60 * 1000);
   if (limited) return limited;

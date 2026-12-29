@@ -46,6 +46,13 @@ function tomorrow(): string {
   return puzzleDay(new Date(Date.now() + 24 * 60 * 60 * 1000));
 }
 
+/** A wagered board has its own word, so a test reads it from the stored round. */
+async function answerOf(profileId: string): Promise<string> {
+  const stored = await getPuzzleRound<StoredWordStackRound>(profileId, WORD_STACK_GAME, today());
+  if (!stored) throw new Error("no round");
+  return stored.round.answer;
+}
+
 async function player() {
   const token = randomUUID();
   await ensureProfile(token);
@@ -374,7 +381,7 @@ describe("the wager ladder travels with the round", () => {
     const { token, id } = await fundedPlayer(50_000);
     await startWordStackPuzzle(token, 1000);
 
-    const wrong = wrongGuesses(todaysAnswer());
+    const wrong = wrongGuesses(await answerOf(id));
     await playWordStackGuess(token, { day: today(), version: 1, guess: wrong[0] });
     await playWordStackGuess(token, { day: today(), version: 2, guess: wrong[1] });
 
@@ -396,7 +403,7 @@ describe("the wager ladder travels with the round", () => {
     );
 
     const balanceBefore = (await ensureProfile(token)).goldBalance;
-    const view = await playWordStackGuess(token, { day: today(), version: 2, guess: todaysAnswer() });
+    const view = await playWordStackGuess(token, { day: today(), version: 2, guess: await answerOf(id) });
     const credited = (await ensureProfile(token)).goldBalance - balanceBefore;
 
     expect(view.round?.payout).toBe(8000);
@@ -438,37 +445,36 @@ describe("a big stake plays a harder word", () => {
     return { token, id: profile.id };
   }
 
-  it("keeps the daily word under 10k", async () => {
+  it("draws a wager under 10k from the everyday list, never the shared daily word", async () => {
     const { token, id } = await fundedPlayer(50_000);
     const view = await startWordStackPuzzle(token, 9_999);
     expect(view.round?.wordTier).toBeNull();
-    const stored = await getPuzzleRound<StoredWordStackRound>(id, WORD_STACK_GAME, today());
-    expect(stored?.round.answer).toBe(todaysAnswer());
+    expect(WORD_STACK_ANSWERS).toContain(await answerOf(id));
+    expect(await answerOf(id)).not.toBe(todaysAnswer());
   });
 
   it.each([
     [10_000, 1],
     [100_000, 2],
     [1_000_000, 3],
-  ] as const)("opens a %i wager on tier %i's word of the day, with that band's ladder", async (wager, tier) => {
+  ] as const)("opens a %i wager on a tier %i word, with that band's ladder", async (wager, tier) => {
     const { token, id } = await fundedPlayer(2_000_000);
     const view = await startWordStackPuzzle(token, wager);
     expect(view.round?.wordTier).toBe(tier);
 
     const stored = await getPuzzleRound<StoredWordStackRound>(id, WORD_STACK_GAME, today());
-    expect(stored?.round.answer).toBe(pickDaily(wordStackHardAnswers(tier), today(), `${WORD_STACK_GAME}:hard-${tier}`));
     expect(wordStackHardAnswers(tier)).toContain(stored?.round.answer);
     expect(stored?.round.wagerLadder).toEqual(WORD_STACK_LADDER_BY_PRESSURE[tier]);
   });
 
-  it("gives everyone on a band the same harder word", async () => {
-    const first = await fundedPlayer(50_000);
-    const second = await fundedPlayer(50_000);
-    await startWordStackPuzzle(first.token, 20_000);
-    await startWordStackPuzzle(second.token, 50_000);
-    const a = await getPuzzleRound<StoredWordStackRound>(first.id, WORD_STACK_GAME, today());
-    const b = await getPuzzleRound<StoredWordStackRound>(second.id, WORD_STACK_GAME, today());
-    expect(a?.round.answer).toBe(b?.round.answer);
+  it("draws each wagered board separately, so one player's word tells nothing about another's", async () => {
+    const answers = new Set<string>();
+    for (let i = 0; i < 8; i += 1) {
+      const { token, id } = await fundedPlayer(50_000);
+      await startWordStackPuzzle(token, 1000);
+      answers.add(await answerOf(id));
+    }
+    expect(answers.size).toBeGreaterThan(1);
   });
 
   it("keeps the daily word for free players who open after a big stake", async () => {
@@ -506,7 +512,7 @@ describe("the solo earnings tally", () => {
   it("records a wagered win as Gold earned", async () => {
     const { token, id } = await fundedPlayer(50_000);
     await startWordStackPuzzle(token, 1000);
-    const view = await playWordStackGuess(token, { day: today(), version: 1, guess: todaysAnswer() });
+    const view = await playWordStackGuess(token, { day: today(), version: 1, guess: await answerOf(id) });
 
     const { soloEarnings } = await getProgression(id);
     expect(soloEarnings).toMatchObject({ wins: 1, losses: 0, totalStaked: 1000, totalPaidOut: view.round?.payout });
@@ -515,7 +521,7 @@ describe("the solo earnings tally", () => {
   it("records a wagered loss, and rank does not rise", async () => {
     const { token, id } = await fundedPlayer(50_000);
     await startWordStackPuzzle(token, 1000);
-    const answer = todaysAnswer();
+    const answer = await answerOf(id);
     let version = 1;
     for (const guess of wrongGuesses(answer).slice(0, 6)) {
       const view = await playWordStackGuess(token, { day: today(), version, guess });

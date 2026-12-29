@@ -1,6 +1,6 @@
 export type NonogramDifficulty = "easy" | "medium" | "hard" | "expert" | "master";
 
-export type NonogramRoundStatus = "active" | "cleared" | "lost";
+type NonogramRoundStatus = "active" | "cleared" | "lost";
 
 export type NonogramMark = "fill" | "cross" | "clear";
 
@@ -213,7 +213,7 @@ export interface NonogramDeal {
 /** Bounded because the history is stored in the row on every stroke. */
 export const NONOGRAM_UNDO_DEPTH = 20;
 
-export interface NonogramUndoCell {
+interface NonogramUndoCell {
   index: number;
   was: string;
 }

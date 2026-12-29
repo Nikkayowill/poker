@@ -7,7 +7,7 @@
 
   Same two glyph groups as components/brand/stackchips-logo.tsx's horizontal
   wordmark (STACK in chalk, CHIPS in marquee yellow, outlined from
-  Bungee-Regular, see public/brand/concepts/neon-marquee/README.md for how),
+  Bungee-Regular, see art/brand/neon-marquee/README.md for how),
   re-laid-out as two centered rows instead of one wide line so the mark
   reads at home-screen icon proportions instead of collapsing into one wide
   sliver. Row bounding boxes were measured off the raw glyph paths (STACK
@@ -15,7 +15,7 @@
   one shared factor so cap-height stays identical between the two rows.
 
   Source of truth (with the maskable sibling and the render notes) lives at
-  public/brand/concepts/neon-marquee/wordmark-stacked.svg; this is a plain
+  art/brand/neon-marquee/wordmark-stacked.svg; this is a plain
   copy at a public path the manifest can point at directly. Keep the two in
   step. app/apple-icon.png and the public/icons/icon-*.png rasters are this
   file (and wordmark-stacked-maskable.svg) rendered to PNG at each size a

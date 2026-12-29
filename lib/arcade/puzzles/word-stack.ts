@@ -3,7 +3,7 @@ export const WORD_STACK_MAX_GUESSES = 6;
 
 export type WordStackTile = "correct" | "present" | "absent";
 
-export type WordStackStatus = "active" | "won" | "lost";
+type WordStackStatus = "active" | "won" | "lost";
 
 export type WordStackWordTier = 1 | 2 | 3;
 

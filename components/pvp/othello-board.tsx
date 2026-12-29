@@ -11,6 +11,7 @@ import {
   type OthelloCell,
   type OthelloSnapshot,
 } from "@/lib/pvp/othello";
+import { formatCountdown } from "@/lib/ui/countdown";
 
 const FILES = "abcdefgh";
 
@@ -22,11 +23,6 @@ function discName(cell: OthelloCell): string {
   const owner = cellOwner(cell);
   if (owner === null) return "empty";
   return owner === 0 ? "black" : "white";
-}
-
-function clockLabel(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
 export function OthelloBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<OthelloSnapshot>) {
@@ -60,7 +56,7 @@ export function OthelloBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<O
         <span className="ot-side">Opponent · {opponentColor}</span>
         <span className="ot-discs">{theirDiscs}</span>
         <span className={clsx("ot-clock", !yourTurn && "ot-clock-running")}>
-          {clockLabel(theirClock)}
+          {formatCountdown(theirClock)}
         </span>
       </div>
 
@@ -110,7 +106,7 @@ export function OthelloBoard({ state, yourSeat, busy, onMove }: DuelBoardProps<O
         <span className="ot-side">You · {yourColor}</span>
         <span className="ot-discs">{yourDiscs}</span>
         <span className={clsx("ot-clock", yourTurn && "ot-clock-running")}>
-          {clockLabel(yourClock)}
+          {formatCountdown(yourClock)}
         </span>
       </div>
 

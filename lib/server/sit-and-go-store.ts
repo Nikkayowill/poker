@@ -451,7 +451,8 @@ export async function setSitAndGoGameId(
     .rpc("set_sit_and_go_game_id", { p_table_id: tableId, p_game_id: gameId })
     .maybeSingle();
   if (error) throw new Error(`Could not record that Sit & Go table's game: ${error.message}`);
-  return data ? fromRow(data as TableRow) : null;
+  // A null composite can come back as a row of nulls rather than null.
+  return (data as TableRow | null)?.id ? fromRow(data as TableRow) : null;
 }
 
 export async function cancelEmptySitAndGoTable(tableId: string, hostId: string): Promise<boolean> {
@@ -559,5 +560,6 @@ export async function cancelStaleSitAndGoTable(
     .rpc("cancel_stale_sit_and_go_table", { p_table_id: tableId, p_expected_version: expectedVersion })
     .maybeSingle();
   if (error) throw new Error(`Could not cancel that Sit & Go table: ${error.message}`);
-  return data ? fromRow(data as TableRow) : null;
+  // A null composite can come back as a row of nulls rather than null.
+  return (data as TableRow | null)?.id ? fromRow(data as TableRow) : null;
 }

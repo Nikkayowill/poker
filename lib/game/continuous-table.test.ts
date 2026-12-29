@@ -13,6 +13,9 @@ import { DEADLINE_GRACE_MS, planTurnClock, type TurnClockInput } from "./turn-cl
 import type { GameState } from "./types";
 import { defaultEquipped } from "@/lib/cosmetics/catalog";
 
+// These fixtures seat several guests together; the rule that forbids it has its own tests.
+process.env.RIVER_GUESTS_SHARE_TABLES = "1";
+
 const profile = (name: string) => ({
   id: crypto.randomUUID(),
   isRegistered: true,

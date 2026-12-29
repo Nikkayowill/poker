@@ -6,6 +6,7 @@ import { PlayingCard } from "@/components/table/playing-card";
 import type { Card as PokerCard } from "@/lib/game/types";
 import type { Card as CribCard, CribbageHandEntry } from "@/lib/cribbage/types";
 import type { CribbageBoardProps } from "./cribbage-shell";
+import { formatCountdown } from "@/lib/ui/countdown";
 
 const SUITS: Record<CribCard["suit"], PokerCard["suit"]> = {
   S: "spades",
@@ -128,12 +129,6 @@ export function CribbageBoard({ state, yourSeat, players, busy, onMove }: Cribba
   );
 }
 
-/** mm:ss, rounded up so "0:00" only ever means time is up. */
-function formatClock(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
-
 function TurnClock({ ms }: { ms: number }) {
   const [anchor] = useState(() => Date.now());
   const [elapsed, setElapsed] = useState(0);
@@ -143,7 +138,7 @@ function TurnClock({ ms }: { ms: number }) {
     return () => window.clearInterval(timer);
   }, [anchor]);
 
-  return <> · {formatClock(ms - elapsed)} to play</>;
+  return <> · {formatCountdown(ms - elapsed)} to play</>;
 }
 
 function wouldFit(card: CribCard, count: number): boolean {

@@ -16,7 +16,6 @@ function makeSeat(overrides: Partial<PublicSeat> = {}): PublicSeat {
     isHuman: false,
     profileId: null,
     botIdentity: 0,
-    personality: "ROCK",
     stack: 1000,
     status: "active",
     holeCards: [],

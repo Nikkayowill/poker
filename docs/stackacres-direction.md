@@ -316,8 +316,8 @@ StackAcres more fun, more strategic, more economically interesting, or more itse
 
 ## 18. Keep the crop design rich
 
-The current direction, to preserve and build on (merged 2026-09-18 with the early-crop spec in
-`docs/stackacres-early-crop-economy.md`, which has the early numbers):
+The current direction, to preserve and build on (merged 2026-09-18 with the early-crop spec;
+current numbers are in [regional agriculture](regional-agriculture.md)):
 
 - Wheat → grain (hen feed) and straw (coop building, animal bedding), and flour → bread/cake/orders
 - Potato → stew/chowder, cooking quests

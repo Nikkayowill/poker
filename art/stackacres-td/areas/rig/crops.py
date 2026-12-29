@@ -1,7 +1,7 @@
 """The four early-game crops at three growth stages: sprout, growing, ready to harvest.
 
 Kayo's call (2026-09-16): only carrot, potato, radish and wheat for now (wheat added with
-the early crop economy brief, docs/stackacres-early-crop-economy.md); the rest of the
+the early crop economy brief); the rest of the
 catalogue gets drawn once the game is playable. The ready stage is the one that has to
 look good: the produce shows, in its own colour, and the plant is at its fullest.
 Outlined in P like the generic crop so they sit in the dark soil.

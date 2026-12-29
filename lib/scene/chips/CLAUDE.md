@@ -3,8 +3,8 @@
 Migrated from the root `CLAUDE.md` (2026-08-17) — loads only when working under this directory.
 
 The 2D chip system was deleted and rebuilt from scratch; `chip-layer.ts`, `chip-physics.ts`,
-`chip-spring.ts` and `paint.ts` no longer exist. Both 2D renderers (classic ellipse + racetrack)
-share it through `ChipSpace`/`SceneProjection`. The WebGL 3D room used to have its own separate,
+`chip-spring.ts` and `paint.ts` no longer exist. The racetrack table, the only renderer left, draws
+them through `ChipSpace`/`SceneProjection`. The WebGL 3D room used to have its own separate,
 untouched chip system (`components/game3d/chips/`) -- that room was deleted outright, so this is the
 only chip system left in the app.
 - **A chip is sized in pixels, not world units** (`chip-spec.ts`). The old system sized it in world
@@ -41,8 +41,5 @@ only chip system left in the app.
 - The denomination numeral only prints at radius ≥ 9px (racetrack, large desktop plates). Below that
   it is 2–3px of cap height and reads as dirt; colour carries the denomination, which is what casino
   chips are colour-coded for.
-- `app/dev/chips` is the bench: every denomination, stack height, pot silhouette and action's motion
-  at the classic room's own measured scales (desktop rail ≈ 44 px/unit, portrait phone rail ≈ 17,
-  large desktop ≈ 60). The racetrack has no fixed scale to bench against — its camera-derived
-  `scaleAt()` varies by viewport (`racetrack-scene.tsx`) rather than landing on one constant the way
-  the classic room's rail width does. Judge chip art there, at those scales, not zoomed.
+- There is no bench page. The racetrack has no fixed scale: its camera-derived `scaleAt()` varies by
+  viewport (`racetrack-scene.tsx`), so judge chip art at the table, not zoomed.

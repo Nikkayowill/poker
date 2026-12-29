@@ -30,9 +30,9 @@ The one list of launch work. Claude and Codex both read it before starting and u
 | # | Work | Branch | State |
 |---|---|---|---|
 | 1 | Check the opening movie on a fresh farm, or add `?intro=1` to replay it. Try Restart, Skip, Escape, the farm mute and Play intro when the browser blocks sound. An existing save should skip the movie, even if the pouch is unclaimed. Then carry on into the farm | | Full run into gameplay and real phones not tested |
-| 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. See the [playtest](stackacres-playtest-2026-12-27.md). By hand, the Feed Grinder is the first machine on the Workshop bench and was built for 200 Gold and 15 Wood. Still to do: a full run to the first loaf by hand |
+| 2 | On a fresh farm, follow the first-day check above. Find the Feed Grinder, make Flour and bake Bread. Record the first step that needs help and the Gold spent on equipment. Watch carrot income, bread sales and house rent, which changed in #953 | | Rules pass on a local server: 700 Gold on equipment, bread on farm day 6. By hand, the Feed Grinder is the first machine on the Workshop bench and was built for 200 Gold and 15 Wood. Still to do: a full run to the first loaf by hand |
 | 3 | Build a coop, add four fence sections against it and buy a hen outright. Feed it, reopen the farm the next day and check progress, Straw and Gold | #958, #959, #960 | Done on a local server. It turned up fence, feed and placement bugs, fixed in these pull requests, all merged |
-| 4 | Check bush movement and restaurant service by hand. Their browser checks timed out in the [26 December review](stackacres-sprint-review-2026-12-26.md) | #979 | Done 27 December in a browser at phone size. Bushes let the farmer through. A paid order was cooked, served and paid 59 Gold; what got in the way is fixed in row 24 |
+| 4 | Check bush movement and restaurant service by hand. Their browser checks timed out on 26 December | #979 | Done 27 December in a browser at phone size. Bushes let the farmer through. A paid order was cooked, served and paid 59 Gold; what got in the way is fixed in row 24 |
 | 5 | Check the farm on a real iPhone and Android, portrait and landscape, including Add to Home Screen. Do this before ads | | Not done. Needs real phones. Include item 1 |
 | 6 | Check that the live rate limit actually stops repeated requests | | Done 27 December. 45 requests on one connection to `/api/stackacres/save-slots` on the live site gave 30 answers, then 429s |
 | 7 | Run the StackAcres checks in [the launch checklist](launch-checklist.md#stackacres) on the live site before opening invitations | | The rules pass on a local server. The entries on hungry animals and storage limits now match the game. Not done on the live site |
@@ -186,11 +186,3 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - Repository cleanup: dead code, duplicate tests and comments removed, and materials or Gold returned when a save fails. (#967)
 - Where the code lives: [the architecture guide](stackacres-architecture.md).
 - Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942), [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951) and placing and moving things (row 49, asked for by Kayo on 28 December).
-
-## Background
-
-- [Sprint review, 26 December](stackacres-sprint-review-2026-12-26.md)
-- [Launch audit, 24 December](stackacres-launch-audit-2026-12-24.md)
-- [Phase 1 research](stackacres-phase-1-research.md)
-
-The audit and research describe the code before #928.

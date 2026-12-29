@@ -238,6 +238,11 @@ export function ActionBar({
   const myTurn = Boolean(legal);
   const passiveIsCall = Boolean(legal?.canCall);
   const canPreAct = game.isSeated;
+  // The first chips in on a street are a bet; only answering one is a raise.
+  const opening = game.currentBet === 0;
+  const cancelRaise = (
+    <button type="button" className="raise-drawer-cancel" onClick={() => setRaiseOpen(false)}>Cancel</button>
+  );
 
   return (
     <div className={clsx("action-bar", myTurn && "action-bar-your-turn")} data-tour="action-bar">
@@ -297,16 +302,17 @@ export function ActionBar({
           aria-expanded={raiseOpen}
           onClick={() => setRaiseOpen((open) => !open)}
         >
-          {raiseOpen ? "Cancel" : legal?.canRaise ? "Bet / Raise" : "All in"}
+          {raiseOpen ? "Cancel" : !legal?.canRaise ? "All in" : opening ? "Bet" : "Raise"}
         </button>
       </div>
 
       {raiseOpen && legal && (
-        <div className="raise-drawer" role="group" aria-label="Choose a raise amount">
+        <div className="raise-drawer" role="group" aria-label={opening ? "Choose a bet" : "Choose a raise amount"}>
           {!legal.canRaise && (
             <div className="raise-drawer-row">
               <span className="raise-drawer-label">All in for</span>
               <strong className="raise-drawer-amount">{legal.maxRaiseTo.toLocaleString()}</strong>
+              {cancelRaise}
               <button
                 type="button"
                 className="primary-action raise-drawer-confirm"
@@ -319,13 +325,13 @@ export function ActionBar({
           )}
           {legal.canRaise && (
           <div className="raise-drawer-row">
-            <span className="raise-drawer-label">Raise to</span>
+            <span className="raise-drawer-label">{opening ? "Bet" : "Raise to"}</span>
             <strong className="raise-drawer-amount">{raiseTo.toLocaleString()}</strong>
             <span className="raise-drawer-behind">
               Behind <b>{Math.max(0, (mySeat?.stack ?? 0) - (raiseTo - (mySeat?.streetBet ?? 0))).toLocaleString()}</b>
             </span>
             <input
-              aria-label="Raise amount"
+              aria-label={opening ? "Bet amount" : "Raise amount"}
               type="range"
               min={legal.minRaiseTo}
               max={legal.maxRaiseTo}
@@ -342,13 +348,14 @@ export function ActionBar({
             <button type="button" onClick={() => setRaiseTo(potPreset(0.75))}>¾ Pot</button>
             <button type="button" onClick={() => setRaiseTo(potPreset(1))}>Pot</button>
             <button type="button" className="allin-preset" onClick={() => setRaiseTo(legal.maxRaiseTo)}>All in</button>
+            {cancelRaise}
             <button
               type="button"
               className="primary-action raise-drawer-confirm"
               disabled={pending}
               onClick={() => dispatch({ type: "raise", amount: raiseTo })}
             >
-              Raise to {raiseTo.toLocaleString()}
+              {opening ? "Bet" : "Raise to"} {raiseTo.toLocaleString()}
             </button>
           </div>
           )}

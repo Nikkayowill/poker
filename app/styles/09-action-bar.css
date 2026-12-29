@@ -57,7 +57,8 @@
 }
 
 .action-bar:has(.action-slot-status) {
-  grid-template-columns: auto minmax(0, 1fr);
+  /* The words give way, never the button: Rebuy ran off the edge of some phones. */
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
 .action-bar-your-turn {
@@ -81,6 +82,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.action-bar:has(.action-slot-wide) .action-slot-status strong { white-space: normal; }
 
 /* Equal shares, so the three decisions sit in the same place on every turn
    regardless of which of them happens to be legal. */
@@ -123,7 +125,7 @@
 }
 /* A wider share for the one-button states, which have nothing to line up
    against and read better with some weight behind them. */
-.action-slot-wide { grid-column: span 2; }
+.action-slot-wide { grid-column: span 2; white-space: nowrap; }
 
 .action-slot-controls button:disabled { opacity: .4; cursor: not-allowed; box-shadow: none; }
 .action-slot-controls button:not(:disabled):hover { filter: brightness(1.14) saturate(1.08); }
@@ -236,6 +238,8 @@
 }
 .raise-drawer-presets button:hover { border-color: rgba(217,184,93,.32); color: #f0dfaa; }
 .raise-drawer-presets .allin-preset { color: #e9d88e; }
+/* Only on phones, where the drawer covers the button that opened it (42-racetrack-table.css). */
+.raise-drawer .raise-drawer-cancel { display: none; }
 .raise-drawer-confirm {
   grid-column: span 2;
   color: #12180f !important;

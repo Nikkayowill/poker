@@ -30,6 +30,11 @@ The layout test checks day-one access across the creek, the saved Crop Fields de
 
 Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stackacres_woodland_greenhouse.sql` are applied to production. The second lets greenhouse coordinates use the expanded map.
 
+## Homestead outbuildings · `codex/acres-outbuildings`
+
+- The Workshop stands off the west road. Ray’s storefront and the Barn have separate frontages to the east of the porch. The map and Ray’s letter show where to find them. The storefront opens the same shop panel as the Barn counter.
+- The export uses the original town detail sprites for the flowers and pier planter. Extract `public/stackacres-td/areas/city/props.json` and `props.png` from `8827d842` into a temporary directory and pass it as the third argument to `farmyard.py`.
+
 ## Where it stands, 28 December
 
 - Rows 8 to 48 are merged, through #1007, except those marked with an open branch.

@@ -402,7 +402,7 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   const step = nextBuilding(chapters);
   if (!step) return null;
   if (step.kind === "feed_silo" && !input.units.some((unit) => isLivestock(unit.stock))) {
-    return cue("build", "The Feed Silo feeds hens while you're away. Find hens in the Barn under Ray’s Shop → Livestock.");
+    return cue("build", "The Feed Silo feeds hens while you're away. Find hens under Ray’s Shop → Livestock.");
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);

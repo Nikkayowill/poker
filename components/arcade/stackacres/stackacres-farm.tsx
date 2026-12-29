@@ -1648,7 +1648,7 @@ function StackAcresFarmScreen({
       );
       if (feed < 1 && !canEatShelf) {
         refusedSound();
-        world.current?.floatAt(at, "Hungry, and you have no feed. Ray's Shop in the Barn sells it.", "deny");
+        world.current?.floatAt(at, "Hungry, and you have no feed. Ray's Shop sells it.", "deny");
         return;
       }
       feedPen(zone);
@@ -2446,7 +2446,7 @@ function StackAcresFarmScreen({
               <span>Follow the tracks against the wind. Freeze when a head comes up. Aim first, then tap Call or press C to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
               <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from Ray" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
-                <span>You need a bow or a rifle. Ray sells both in the Barn, under Hunting.</span>
+                <span>You need a bow or a rifle. Ray’s Shop sells both, under Hunting.</span>
               ) : weapon === "bow" ? (
                 <span>Bow: hold to draw, drag to aim, let go to loose. It needs you much closer than a rifle does.</span>
               ) : null}

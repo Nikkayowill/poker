@@ -3332,6 +3332,7 @@ export class TopdownScene extends Phaser.Scene {
       case "supply-bus":
         return cb.onSupplyBusTap(this.areaName === "homestead" ? "homestead" : "city", at);
       case "barn":
+      case "ray-shop":
         return cb.onBarnTap();
       case "inn":
         return cb.onLoungeDoorTap();

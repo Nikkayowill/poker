@@ -21,5 +21,5 @@ test("the trail sign beside the cave says where the Hunting Tags are sold", asyn
   await page.waitForTimeout(1500);
   const post = await inScene((scene) => scene.clientPointFor(1008, 26));
   await page.mouse.click(post.x, post.y);
-  await expect(page.locator("[data-landmark-label]")).toContainText("Hunting Tags are sold at Ray's Shop in the Barn", { timeout: 3_000 });
+  await expect(page.locator("[data-landmark-label]")).toContainText("Hunting Tags are sold at Ray's Shop", { timeout: 3_000 });
 });

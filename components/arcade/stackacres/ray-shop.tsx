@@ -1,6 +1,6 @@
 "use client";
 
-/** Ray's Shop in the Barn: livestock, feed, tools and hunting gear. Lifted out of the farm screen as it was. */
+/** Ray's Shop: livestock, feed, tools and hunting gear. Lifted out of the farm screen as it was. */
 
 import { buySound, panelSound } from "@/lib/audio/stackacres-sfx";
 import { rayPortrait } from "@/lib/stackacres/ray-portrait";

@@ -7,7 +7,7 @@ import { isHomesteadGrass } from "../stackacres/homestead-grass";
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { HOMESTEAD_WALKABLE_ROWS } from "../stackacres/homestead-ground";
-import { advance, findPath, inDoorway, tileKey } from "./movement";
+import { advance, approachSpot, findPath, inDoorway, tileKey } from "./movement";
 
 type Tile = [number, number];
 const yard = JSON.parse(readFileSync("public/stackacres-td/areas/homestead/area.json", "utf8")) as {
@@ -58,16 +58,30 @@ it("keeps feet out of the whole well, not only its front edge", () => {
   const middle = well.x - well.ax + well.w / 2;
   for (let y = well.y - 20; y < well.y; y++) expect(blocked.has(tileKey(Math.floor(middle / yard.tile), Math.floor(y / yard.tile)))).toBe(true);
 });
-it("starts with a house and two small counters and keeps every exit reachable before clearing", () => {
+it("gives each farm service a separate building and keeps its entrance accessible before clearing", () => {
   expect(yard.props.some(p => p.tag === "old-coop" || p.tag === "windmill")).toBe(false);
-  for (const service of ["barn", "workshop"]) {
-    expect(yard.props.find(p => p.tag === service)?.w).toBeLessThanOrEqual(3 * yard.tile);
+  const landmarks = ["farmhouse", "barn", "workshop", "ray-shop"].map(tag =>
+    yard.props.find(p => p.tag === tag)!,
+  );
+  for (const [index, building] of landmarks.entries()) {
+    expect(building.w).toBeGreaterThan(3 * yard.tile);
+    for (const neighbor of landmarks.slice(index + 1)) {
+      expect(Math.hypot(building.x - neighbor.x, building.y - neighbor.y)).toBeGreaterThan(8 * yard.tile);
+    }
   }
   const fresh = { ...grid, blocked: new Set([...blocked, ...cropFieldObstacleKeys(new Set())]) };
   for (const exit of yard.exits) {
     const goal = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
     expect(findPath(fresh, yard.spawn, goal).at(-1)).toEqual(goal);
   }
+  for (const room of ["barn", "workshop"]) {
+    const interior = JSON.parse(readFileSync(`public/stackacres-td/areas/${room}/area.json`, "utf8"));
+    const doorstep = interior.exits.find((exit: { to: string }) => exit.to === "homestead").spawn;
+    expect(findPath(fresh, yard.spawn, doorstep).at(-1)).toEqual(doorstep);
+  }
+  const shop = landmarks[3];
+  const { anchor } = approachSpot(fresh, yard.spawn, shop, shop.w, shop.h);
+  expect(findPath(fresh, yard.spawn, anchor).at(-1)).toEqual(anchor);
   for (const piece of yardObstaclePlacements) {
     expect(blocked.has(tileKey(piece.tx, piece.ty))).toBe(false);
     expect(isHomesteadGrass(piece.tx, piece.ty)).toBe(true);

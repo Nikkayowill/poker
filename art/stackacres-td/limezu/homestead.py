@@ -7,7 +7,7 @@ hoeable, wild and walkable grids and acre list under ``lib/stackacres/``. Run:
     # Set RELDENS_GENERATOR to an absolute checkout of damian-pastorini/tile-map-generator
     # (5bbd9fd, @reldens/tile-map-generator 0.69.0, npm install --ignore-scripts).
     python3 -I art/stackacres-td/limezu/homestead.py <packs dir> .
-    python3 -I art/stackacres-td/limezu/farmyard.py .
+    python3 -I art/stackacres-td/limezu/farmyard.py . . <legacy city atlas directory>
     python3 -I art/stackacres-td/limezu/anims.py <packs dir> . homestead
     node art/stackacres-td/limezu/waterfront.mjs homestead
     python3 -I art/stackacres-td/limezu/overview.py . homestead
@@ -330,17 +330,14 @@ def footprint(rec):
         return {((lx + w // 2) // T, (bottom - 1) // T)}
     return set()
 
-# The counters are single clickable sprites, including the items on top.
-def counter(items, cx, tag):
-    im = Image.new("RGBA", (32, 36))
-    for name, x, foot in [("Wooden_Table", 16, 36), *items]:
-        sprite = prop(name)
-        sprite = sprite.crop(sprite.getbbox())
-        im.alpha_composite(sprite, (x - sprite.width // 2, foot - sprite.height))
-    put(im, cx, 21, tag=tag)
+OUTBUILDINGS = ("workshop", "barn", "ray-shop")
 
-counter([("Brush_Hammer_DIY_Crafting_Table", 14, 21), ("Pencils_Can_DIY_Crafting_Table", 27, 20)], 23.5, "workshop")
-counter([("Crate_Brown_Apples", 16, 22)], 27.5, "barn")
+# Three separate frontages off the porch, west road and east farm track.
+# Add the buildings after the legacy vegetation is dealt to keep tree IDs stable.
+put(prop("Farmer_House_1"), 7.5, 39, tag="workshop")
+put(prop("Barn_Small"), 43.5, 26, tag="barn")
+put(ext("9_Shopping_Center_and_Markets_Singles_16x16",
+        "Shopping_Center_and_Markets_16x16_Market_Small_1"), 33.5, 25, tag="ray-shop")
 grass_open = ~(water | clearing)
 kept = []
 for rec in objs:
@@ -473,7 +470,7 @@ for rec in kept:
     if rec["passable"]: p["passable"] = True
     if rec["tag"]: p["tag"] = rec["tag"]
     if rec["tag"] == "dock": p["flat"] = True     # drawn under the farmer, who walks out along it
-    trim_footprint(p, im)
+    if rec["tag"] != "well": trim_footprint(p, im)
     blockers.update(map(tuple, p["blocks"]))
     props.append(p)
 
@@ -486,7 +483,7 @@ walk = ~blocked_mask
 for tx, ty in blockers: walk[ty, tx] = False
 hidden = np.zeros((H, W), bool)       # ground a building's picture covers: no bed under a roof
 for rec in kept:
-    if rec["kind"] == "prop" and (rec["im"].width >= 48 or rec["im"].height >= 48):
+    if rec["kind"] == "prop" and rec["tag"] not in OUTBUILDINGS and (rec["im"].width >= 48 or rec["im"].height >= 48):
         hidden[max(0, rec["ty"] // T):min(H, (rec["ty"] + rec["im"].height - 1) // T + 1), max(0, rec["lx"] // T):min(W, (rec["lx"] + rec["im"].width - 1) // T + 1)] = True
 for (fx_, fy_) in forage_tiles: hidden[fy_, fx_] = True
 hoe = grass_open & walk & ~ring & (lawn | (~stand & (crown == 0) & ~hidden))
@@ -514,6 +511,9 @@ props = [p for p in props if p.get("tag") or not p.get("sway") or
          (p["y"] < 47*T and (p["x"] < 60*T or p["y"] < 6*T))]
 wild = extend(wild)
 water, clearing = extend(water), extend(clearing)
+# Keep the new approaches out of the legacy acreage and vegetation masks.
+stroke(clearing, [(24, 25), (30, 25.5), (34, 25.5), (39, 27.5), (42, 26.5)], .7)
+stroke(clearing, [(12, 35.5), (12, 38), (10, 39.5), (8.5, 39.5)], .65)
 # The eastern stream opens into a broad bend below the orchard. The same
 # water / bridge masks drive the autotiles, movement, shimmer and hoe.
 stream = np.zeros_like(water)
@@ -627,8 +627,8 @@ def door(tag, dx, wide):
     step = ((bottom - 1) // T + 1) * T
     return {"x": x - wide // 2, "y": step, "w": wide, "h": 12}, {"x": x, "y": step + 24}
 fh, fh_out = door("farmhouse", 121, 16)
-bn, bn_out = door("barn", tagged("barn")["im"].width // 2, 20)
-ws, ws_out = door("workshop", tagged("workshop")["im"].width // 2, 16)
+bn, bn_out = door("barn", 30, 18)
+ws, ws_out = door("workshop", 89, 16)
 SPAWN = {"x": 344, "y": 376}
 exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}), dict(bn, to="barn", spawn={"x": 208, "y": 182}), dict(ws, to="workshop", spawn={"x": 48, "y": 166}),
          {"to": "empire", "x": W*T-10, "y": 520, "w": 10, "h": 40, "spawn": {"x": 48, "y": 240}},

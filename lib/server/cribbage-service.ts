@@ -23,20 +23,18 @@ import {
   getRecentlyCompletedCribbageTableFor,
   getSeatCountsForTables,
   leaveCribbageTable as leaveCribbageTableRow,
-  CribbageTableNotJoinable,
   type CribbageSeatRow,
   type StoredCribbageTable,
 } from "./cribbage-table-store";
 import { applyMissionEvent } from "./mission-store";
 import {
-  confirmGoldDebitLedgered,
   creditGoldByProfileLedgered,
   ensureProfile,
   findStakeToRefund,
   getPublicProfilesByIds,
-  spendGoldByProfileLedgered,
 } from "./profile-store";
 import { awardWager } from "./progression-store";
+import { confirmStake, takeStakedSeat } from "./stake";
 
 /**
  * Money rules, all of which conserve Gold. 1: a stake leaves the wallet before the seat it pays for exists, and
@@ -232,7 +230,7 @@ async function dealTableIfReady(
   if (!dealt) return null;
 
   await confirmStakesInPlay(tableId, seats);
-  await Promise.all(seats.map((seat) => awardWager(seat.playerId, null, dealt.stake)));
+  await Promise.all(seats.map((seat) => awardWager(seat.playerId, dealt.stake)));
 
   return dealt;
 }
@@ -247,8 +245,7 @@ const stakePrefix = (tableId: string) => `cribbage_stake:${tableId}:`;
 async function confirmStakesInPlay(tableId: string, seats: CribbageSeatRow[]): Promise<void> {
   await Promise.all(seats.map(async (seat) => {
     try {
-      const stakeId = await findStakeToRefund(seat.playerId, stakePrefix(tableId));
-      if (stakeId) await confirmGoldDebitLedgered(stakeId);
+      await confirmStake(await findStakeToRefund(seat.playerId, stakePrefix(tableId)));
     } catch (error) {
       console.error("cribbage.deal_confirm_failed", { tableId, profileId: seat.playerId, error });
     }
@@ -264,7 +261,29 @@ export async function cribbageSeatRefundId(tableId: string, seat: CribbageSeatRo
     ?? `cribbage_seat_refund:${tableId}:${seat.playerId}:${seat.joinedAt}`;
 }
 
-/** Rule 1: the stake leaves before the table row exists, and a failure after that refunds. */
+async function takeSeat(
+  profile: PlayerProfile,
+  stake: number,
+  tableId: string,
+  source: "open" | "join",
+  find: () => Promise<StoredCribbageTable>,
+) {
+  if (await getActiveCribbageTableFor(profile.id)) {
+    throw new CribbageRequestError("You are already at a cribbage table.", 409);
+  }
+  return takeStakedSeat({
+    profile,
+    amount: stake,
+    stakeId: `${stakePrefix(tableId)}${randomUUID()}`,
+    reason: `cribbage_${source}`,
+    purpose: source === "open" ? "stake this table" : "join this table",
+    table: async () => ({ table: await find(), opened: source === "open" }),
+    claim: (table) => claimCribbageSeat(table.id, profile.id),
+    seats: getCribbageSeats,
+    cancelEmpty: cancelEmptyCribbageTable,
+  });
+}
+
 export async function openCribbageTable(
   token: string,
   stake: number,
@@ -273,44 +292,12 @@ export async function openCribbageTable(
   if (!Number.isInteger(stake) || stake < MIN_DUEL_STAKE) {
     throw new CribbageRequestError(`Wager at least ${MIN_DUEL_STAKE.toLocaleString()} Gold to open a table.`, 400);
   }
-  if (await getActiveCribbageTableFor(profile.id)) {
-    throw new CribbageRequestError("You are already at a cribbage table.", 409);
-  }
 
-  // Ledgered: a table can wait for seats a while, and the reconcile cron can only refund a crash it has a ledger
-  // row for.
   const tableId = randomUUID();
-  const stakeCorrelationId = `${stakePrefix(tableId)}${randomUUID()}`;
-  const debited = await spendGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "cribbage_open");
-  if (!debited.success) {
-    throw new CribbageRequestError(`You need ${stake.toLocaleString()} Gold to stake this table.`, 400);
-  }
-
-  let table: StoredCribbageTable | null = null;
-  try {
-    table = await createCribbageTableRow(profile.id, stake, tableId);
-    await claimCribbageSeat(table.id, profile.id);
-  } catch (error) {
-    await creditGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "cribbage_open_refund").catch(
-      (refundError) => {
-        console.error("cribbage.open_refund_failed", { profileId: profile.id, stake, error: refundError });
-      },
-    );
-    // The table row may have persisted without its host. Nobody could ever start or leave it, so clear it.
-    if (table) await cancelEmptyCribbageTable(table.id, profile.id).catch(() => null);
-    if (error instanceof CribbageTableNotJoinable) throw new CribbageRequestError(error.message, 409);
-    throw error;
-  }
-
-  await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
-    console.error("cribbage.open_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
-  });
-
-  const seats = await getCribbageSeats(table.id);
-  return {
-    table: await tableView(table, seats, profile.id, Date.now()),
-    profile: { ...profile, goldBalance: debited.goldBalance },
-  };
+  const { table, profile: paid } = await takeSeat(profile, stake, tableId, "open", () =>
+    createCribbageTableRow(profile.id, stake, tableId));
+  const seats = await getCribbageSeats(tableId);
+  return { table: await tableView(table, seats, profile.id, Date.now()), profile: paid };
 }
 
 export async function listOpenCribbageTables(
@@ -382,38 +369,14 @@ export async function joinCribbageTable(
   const profile = await ensureProfile(token);
   const table = await getCribbageTableById(tableId);
   if (!table) throw new CribbageRequestError("No such table.", 404);
-  if (await getActiveCribbageTableFor(profile.id)) {
-    throw new CribbageRequestError("You are already at a cribbage table.", 409);
-  }
 
-  const stakeCorrelationId = `${stakePrefix(tableId)}${randomUUID()}`;
-  const debited = await spendGoldByProfileLedgered(profile.id, table.stake, stakeCorrelationId, "cribbage_join");
-  if (!debited.success) {
-    throw new CribbageRequestError(`You need ${table.stake.toLocaleString()} Gold to join this table.`, 400);
-  }
-
-  try {
-    await claimCribbageSeat(tableId, profile.id);
-  } catch (error) {
-    await creditGoldByProfileLedgered(profile.id, table.stake, stakeCorrelationId, "cribbage_join_refund").catch(
-      (refundError) => {
-        console.error("cribbage.join_refund_failed", { tableId, profileId: profile.id, stake: table.stake, error: refundError });
-      },
-    );
-    if (error instanceof CribbageTableNotJoinable) throw new CribbageRequestError(error.message, 409);
-    throw error;
-  }
-
-  await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
-    console.error("cribbage.join_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
-  });
-
+  const seated = await takeSeat(profile, table.stake, tableId, "join", async () => table);
   const dealt = await dealTableIfReady(tableId, profile.id, false, MAX_SEATS);
   const current = dealt ?? (await getCribbageTableById(tableId)) ?? table;
   const seats = await getCribbageSeats(tableId);
   return {
     table: await tableView(current, seats, profile.id, Date.now()),
-    profile: { ...profile, goldBalance: debited.goldBalance },
+    profile: seated.profile,
   };
 }
 

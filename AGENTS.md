@@ -27,8 +27,10 @@ Realtime is invalidation only: clients receive a version signal, then refetch a 
 - Game HTTP: `app/api/games/route.ts`, `app/api/games/join/route.ts`, `app/api/games/[id]/{route,actions/route,advance/route}.ts`
 - Rules/contracts: `lib/game/engine.ts` (dealing, betting, seating), `lib/game/bot-strategy.ts`,
   `lib/game/snapshot.ts` (what a client may see), `lib/game/types.ts`, `lib/game/evaluator.ts`
-- Gold flows: `lib/server/paid-seat.ts` (cash-table buy-ins), `lib/server/daily-wager-puzzle.ts` (Word Stack and
+- Gold flows: `lib/server/table-gold.ts` and `paid-seat.ts` (cash tables), `lib/server/daily-wager-puzzle.ts` (Word Stack and
   Connections), `lib/server/staked-entry.ts` (who may stake against players)
+- Lobby tables: `lib/server/seated-tables.ts`, shared by the heads-up, Sit & Go and cribbage stores;
+  `lib/server/stake.ts` pays for the seats, and for every other wager
 - Persistence: `lib/server/game-store.ts`, `lib/server/profile-store.ts`, `lib/server/supabase-admin.ts`
 - Auth/session: `middleware.ts`, `lib/server/session.ts`, `lib/auth/client.ts`
 - Realtime: `lib/game/table-channel.ts`, `components/app/use-table-sync.ts`
@@ -68,6 +70,10 @@ This applies to every sub-agent and every Codex CLI run, with no exceptions and 
 ## Commands
 
 `pnpm dev` · `pnpm test` · `pnpm test:e2e` · `pnpm lint` · `pnpm build`
+
+`npm run test:db` checks the table stores and the Gold ledger against real Postgres. Run `supabase start`, then set
+`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SERVICE_ROLE_KEY` from
+`supabase status`. It writes to that database, so never point it at production.
 
 ## Launch sprints
 

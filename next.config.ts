@@ -1,4 +1,4 @@
-import { withSentryConfig } from "@sentry/nextjs";
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 import { OLD_ADDRESS_REDIRECT } from "./lib/stackdead/old-name";
 import {

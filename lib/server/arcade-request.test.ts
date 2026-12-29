@@ -65,7 +65,7 @@ describe("toArcadeErrorResponse", () => {
     expect("round" in payload).toBe(false);
   });
 
-  it("maps spendGold's own refusal to a 400, not a 500", async () => {
+  it("maps a refused debit to a 400, not a 500", async () => {
     const response = toArcadeErrorResponse(new Error("Not enough Gold."), "fallback");
     expect(response.status).toBe(400);
     expect(await body(response)).toEqual({ error: "Not enough Gold." });

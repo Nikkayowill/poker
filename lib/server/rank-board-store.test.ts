@@ -20,7 +20,7 @@ async function befriend(a: string, b: string) {
 async function settle(player: { token: string; id: string }, wins: number) {
   const results = wins === 0 ? [0] : Array.from({ length: wins }, () => 2_000);
   for (const payout of results) {
-    await recordSoloResult(player.id, player.token, { game: "sudoku", correlationId: randomUUID(), wager: 1_000, payout });
+    await recordSoloResult(player.id, { game: "sudoku", correlationId: randomUUID(), wager: 1_000, payout });
   }
 }
 

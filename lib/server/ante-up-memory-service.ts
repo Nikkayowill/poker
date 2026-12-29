@@ -16,7 +16,6 @@ export const memoryService = createSoloWagerService<AnteUpMemoryAttempt, AnteUpM
   game: "memory-match",
   ledgerReason: "ante_up_memory_wager",
   payoutLog: "ante-up-memory",
-  openLog: "ante_up_memory",
   limitName: "Ante Up",
   notStarted: "Start an attempt first.",
   movedOn: "That board moved on.",

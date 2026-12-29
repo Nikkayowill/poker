@@ -15,7 +15,6 @@ export const lightsOutService = createSoloWagerService<BrainLightsOutAttempt, Br
   game: "lights-out",
   ledgerReason: "brain_lights_out_wager",
   payoutLog: "brain-lights-out",
-  openLog: "brain-lights-out",
   limitName: "Lights Out",
   notStarted: "Start a board first.",
   movedOn: "That board moved on.",

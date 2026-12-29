@@ -36,41 +36,36 @@ describe("reading progression", () => {
 
 describe("awarding XP for a wager", () => {
   it("records XP and lifetime volume, and never nets a loss out of either", async () => {
-    const { token, profileId } = await newPlayer("Grinder");
+    const { profileId } = await newPlayer("Grinder");
 
-    await awardWager(profileId, token, 1_000);
-    await awardWager(profileId, token, 500);
+    await awardWager(profileId, 1_000);
+    await awardWager(profileId, 500);
 
     const progress = await getProgression(profileId);
     expect(progress.lifetimeWagered).toBe(1_500);
   });
 
   it("does nothing for a stake too small to be worth a point", async () => {
-    const { token, profileId } = await newPlayer("Penny");
+    const { profileId } = await newPlayer("Penny");
 
-    expect(await awardWager(profileId, token, GOLD_PER_XP - 1)).toBeNull();
-    expect(await awardWager(profileId, token, 0)).toBeNull();
+    await awardWager(profileId, GOLD_PER_XP - 1);
+    await awardWager(profileId, 0);
     expect((await getProgression(profileId)).lifetimeWagered).toBe(0);
   });
 
   it("does not move rank or pay tier Gold: staking alone is not progress", async () => {
     const { token, profileId, startingGold } = await newPlayer("Volume");
 
-    const award = await awardWager(profileId, token, goldFor(5_000));
+    await awardWager(profileId, goldFor(5_000));
 
-    expect(award).not.toBeNull();
-    expect(award!.tierUps).toEqual([]);
-    expect(award!.goldAwarded).toBe(0);
-    expect(award!.profile).toBeNull();
-    expect(award!.progression.tier.id).toBe("bronze");
     expect((await getProgression(profileId)).tier.id).toBe("bronze");
     expect((await findProfileBySessionToken(token))?.goldBalance).toBe(startingGold);
   });
 
   it("keeps lifetime volume monotonic across many small wagers", async () => {
-    const { token, profileId } = await newPlayer("Steady");
+    const { profileId } = await newPlayer("Steady");
 
-    for (let round = 0; round < 40; round += 1) await awardWager(profileId, token, 250);
+    for (let round = 0; round < 40; round += 1) await awardWager(profileId, 250);
     expect((await getProgression(profileId)).lifetimeWagered).toBe(40 * 250);
   });
 });
@@ -111,11 +106,11 @@ describe("the daily streak", () => {
   });
 
   it("survives beside lifetime volume rather than overwriting it", async () => {
-    const { token, profileId } = await newPlayer("Both");
+    const { profileId } = await newPlayer("Both");
 
-    await awardWager(profileId, token, 10_000);
+    await awardWager(profileId, 10_000);
     await recordDailyClaim(profileId, day("2026-08-01"));
-    await awardWager(profileId, token, 10_000);
+    await awardWager(profileId, 10_000);
 
     const progress = await getProgression(profileId, day("2026-08-01"));
     expect(progress.lifetimeWagered).toBe(20_000);

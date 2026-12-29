@@ -171,7 +171,7 @@ describe("Gold ledger", () => {
     const late = await funded();
     const before = await balance(late.token);
 
-    await expect(joinSitAndGoTable(late.token, full.id)).rejects.toBeInstanceOf(SitAndGoRequestError);
+    await expect(joinSitAndGoTable(late.token, full.id)).rejects.toMatchObject({ status: 409 });
     expect(await balance(late.token)).toBe(before);
     const rows = ledgerRows(late.id);
     expect(rows.map((r) => r.kind).sort()).toEqual(["credit", "debit"]);

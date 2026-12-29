@@ -16,6 +16,7 @@ import {
   claimChallenge,
   createChallenge,
   expireStaleChallenges,
+  getChallengeById,
   listOpenChallenges,
   listStrandedClaims,
   OpenChallengeExists,
@@ -43,6 +44,7 @@ import {
   type LedgeredGoldResult,
 } from "./profile-store";
 import { awardWager } from "./progression-store";
+import { buyWithStake } from "./stake";
 
 /**
  * Money rules, which keep Gold conserved under retries and races. 1: a stake leaves the wallet before the row it
@@ -360,41 +362,26 @@ export async function openDuelChallenge(
   // Rule 1. Ledgered: a challenge can sit staked for a while, and the reconcile cron can only refund a crash it
   // has a ledger row for.
   const challengeId = randomUUID();
-  const stakeCorrelationId = challengeStakeKey(challengeId);
-  const debited = await spendGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "pvp_challenge_open");
-  if (!debited.success) {
-    throw new DuelRequestError(
-      `You need ${stake.toLocaleString()} Gold to stake this duel.`,
-      400,
-    );
-  }
-
-  let challenge: StoredPvpChallenge;
-  try {
-    challenge = await createChallenge({
-      id: challengeId,
-      game: game.id,
-      challengerId: profile.id,
-      opponentId,
-      tier: "custom",
-      stake,
-    });
-  } catch (error) {
-    // Same correlation id as the debit, so this and a reconcile sweep cannot both refund.
-    await creditGoldByProfileLedgered(profile.id, stake, stakeCorrelationId, "pvp_challenge_open_refund").catch(
-      (refundError) => {
-        console.error("pvp.challenge_refund_failed", { profileId: profile.id, stake, error: refundError });
-      },
-    );
-    if (error instanceof OpenChallengeExists) {
-      throw new DuelRequestError(error.message, 409);
-    }
-    throw error;
-  }
-
-  await confirmGoldDebitLedgered(stakeCorrelationId).catch((confirmError) => {
-    console.error("pvp.challenge_confirm_failed", { profileId: profile.id, stakeCorrelationId, error: confirmError });
+  const payment = {
+    profile,
+    amount: stake,
+    stakeId: challengeStakeKey(challengeId),
+    reason: "pvp_challenge_open",
+    purpose: "stake this duel",
+  };
+  const open = () => createChallenge({
+    id: challengeId,
+    game: game.id,
+    challengerId: profile.id,
+    opponentId,
+    tier: "custom",
+    stake,
   });
+  const { bought: challenge, profile: paid } = await buyWithStake(payment, open, () => getChallengeById(challengeId))
+    .catch((error: unknown) => {
+      if (error instanceof OpenChallengeExists) throw new DuelRequestError(error.message, 409);
+      throw error;
+    });
 
   const [challenger] = await playerViews([profile.id, profile.id]);
   return {
@@ -407,7 +394,7 @@ export async function openDuelChallenge(
       expiresAt: challenge.expiresAt,
       mine: true,
     },
-    profile: { ...profile, goldBalance: debited.goldBalance },
+    profile: paid,
   };
 }
 
@@ -628,8 +615,8 @@ export async function acceptDuelChallenge(
   });
 
   await Promise.all([
-    awardWager(claimed.challengerId, null, claimed.stake),
-    awardWager(profile.id, token, claimed.stake),
+    awardWager(claimed.challengerId, claimed.stake),
+    awardWager(profile.id, claimed.stake),
   ]);
 
   return {

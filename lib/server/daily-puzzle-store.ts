@@ -92,6 +92,8 @@ export async function getPuzzleRound<TRound>(
 }
 
 export async function createPuzzleRound<TRound>(input: {
+  /** Chosen by the caller, so an insert whose reply was lost can be looked up. */
+  id?: string;
   profileId: string;
   game: string;
   day: string;
@@ -105,7 +107,7 @@ export async function createPuzzleRound<TRound>(input: {
     const key = memoryKey(input.profileId, input.game, input.day);
     if (memoryRounds.has(key)) throw new DailyPuzzleAlreadyStarted(input.game, input.day);
     const stored: StoredPuzzleRound<TRound> = {
-      id: randomUUID(),
+      id: input.id ?? randomUUID(),
       profileId: input.profileId,
       game: input.game,
       day: input.day,
@@ -120,6 +122,7 @@ export async function createPuzzleRound<TRound>(input: {
   const { data, error } = await supabase
     .from("daily_puzzle_rounds")
     .insert({
+      id: input.id ?? randomUUID(),
       profile_id: input.profileId,
       game: input.game,
       puzzle_day: input.day,

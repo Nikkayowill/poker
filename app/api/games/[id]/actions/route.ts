@@ -5,9 +5,10 @@ import { toSnapshot } from "@/lib/game/snapshot";
 import { isSeatRebuyEligible } from "@/lib/game/rebuy";
 import { clampBuyIn } from "@/lib/game/tiers";
 import { loadGameWithTimeouts, logTurn, persistenceMode, updateStoredGame } from "@/lib/server/game-store";
-import { creditGold, creditGoldByProfileLedgered, ensureProfile, isBanned, spendGold } from "@/lib/server/profile-store";
+import { ensureProfile, isBanned } from "@/lib/server/profile-store";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { onHandCompleted } from "@/lib/server/hand-completion";
+import { chargeBuyIn, creditCashOut, refundBuyIn } from "@/lib/server/table-gold";
 import { settleTournamentIfDecided } from "@/lib/server/tournament-settlement";
 import { readSessionToken } from "@/lib/server/session";
 import type { PlayerProfile } from "@/lib/profile/types";
@@ -32,22 +33,6 @@ const bodySchema = z.object({
 });
 
 const paramsSchema = z.object({ id: z.string().uuid() });
-
-async function creditCashOut(ownerToken: string, amount: number, correlationId: string): Promise<PlayerProfile | null> {
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const owner = await ensureProfile(ownerToken);
-      const credited = await creditGoldByProfileLedgered(owner.id, amount, correlationId, "cash_out");
-      if (!credited.success) throw new Error("Profile not found.");
-      return await ensureProfile(ownerToken);
-    } catch (error) {
-      console.error("games.cash_out_credit_failed", { correlationId, amount, attempt, error });
-      if (attempt < 2) await new Promise((resolve) => setTimeout(resolve, 150 * 2 ** attempt));
-    }
-  }
-  console.error("games.cash_out_lost", { correlationId, amount });
-  return null;
-}
 
 export async function POST(
   request: NextRequest,
@@ -79,7 +64,6 @@ export async function POST(
       return NextResponse.json({ error: "You are not seated at this table." }, { status: 403 });
     }
     // Kept from before the action, because leaving clears the seat's owner.
-    const actorSeatId = actorSeat?.id;
 
     // A retried or double-tapped action carries the version its player saw. Applying it to a newer table would be
     // a second bet, so answer 409 with the current state.
@@ -98,7 +82,7 @@ export async function POST(
     }
 
     let action = parsed.data.action;
-    let goldSpent = 0;
+    let rebuy: Awaited<ReturnType<typeof chargeBuyIn>> | null = null;
 
     // Read before applying, because vacateSeat clears the seat. Never for a tournament seat: leaving there is a
     // forfeit, and crediting its stack would mint Gold on top of the escrowed pot.
@@ -126,8 +110,8 @@ export async function POST(
         return NextResponse.json({ error: "Wait for this hand to finish deciding your seat." }, { status: 409 });
       }
       const clamped = clampBuyIn(game.tier, action.amount);
-      profile = await spendGold(ownerToken, clamped);
-      goldSpent = clamped;
+      rebuy = await chargeBuyIn(await ensureProfile(ownerToken), clamped);
+      profile = rebuy.profile;
       action = { type: "rebuy", amount: clamped };
     }
 
@@ -139,12 +123,7 @@ export async function POST(
       await updateStoredGame(updated, action, ownerToken);
       // Only after the departure is durably persisted -- crediting first
       // would pay out a player whose seat never actually got released.
-      if (cashOutAmount > 0) {
-        // The seat is already released, so a failure here loses the player
-        // their chips. Retried under one id so a late retry cannot pay twice.
-        const correlationId = `cashout:${updated.id}:${updated.version}:${actorSeatId}`;
-        profile = (await creditCashOut(ownerToken, cashOutAmount, correlationId)) ?? profile;
-      }
+      profile = (await creditCashOut(ownerToken, cashOutAmount, updated)) ?? profile;
       if (updated.tournament?.winnerProfileId && !wasAlreadyDecided) {
         const settledProfile = await settleTournamentIfDecided(updated, ownerToken);
         if (settledProfile) profile = settledProfile;
@@ -161,12 +140,7 @@ export async function POST(
         ...(profile ? { profile } : {}),
       });
     } catch (applyError) {
-      if (goldSpent > 0) {
-        profile = await creditGold(ownerToken, goldSpent).catch((error) => {
-          console.error("games.rebuy_refund_failed", { gameId: game.id, amount: goldSpent, error });
-          return profile;
-        });
-      }
+      if (rebuy) await refundBuyIn(rebuy);
       throw applyError;
     }
   } catch (error) {

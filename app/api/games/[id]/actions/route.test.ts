@@ -13,7 +13,6 @@ vi.mock("@/lib/server/profile-store", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/server/profile-store")>();
   return {
     ...actual,
-    creditGold: vi.fn(actual.creditGold),
     creditGoldByProfileLedgered: vi.fn(actual.creditGoldByProfileLedgered),
   };
 });
@@ -94,13 +93,11 @@ afterEach(() => {
 });
 
 describe("POST /api/games/[id]/actions", () => {
-  it("retries a failed cash-out credit and pays the stack once", async () => {
-    const token = randomUUID();
+  it("logs enough to pay a cash-out by hand when the credit fails", async () => {
+    const { token } = await funded();
     const game = createGame(token, "Host", undefined, { isPrivate: true });
     await createStoredGame(game);
     const stack = game.seats.find((seat) => seat.ownerToken === token)?.stack ?? 0;
-    expect(stack).toBeGreaterThan(0);
-    const before = await balance(token);
 
     const failure = new Error("wallet down");
     vi.mocked(creditGoldByProfileLedgered).mockRejectedValueOnce(failure);
@@ -109,33 +106,9 @@ describe("POST /api/games/[id]/actions", () => {
     const response = await POST(leaveRequest(token, game.id), { params: Promise.resolve({ id: game.id }) });
 
     expect(response.status).toBe(200);
-    expect((await response.json()).cashedOut).toBe(stack);
     expect(logged).toHaveBeenCalledWith(
-      "games.cash_out_credit_failed",
-      expect.objectContaining({ amount: stack, attempt: 0, error: failure }),
-    );
-    expect(await balance(token)).toBe(before + stack);
-  });
-
-  it("logs enough to pay a cash-out by hand when every attempt fails", async () => {
-    const token = randomUUID();
-    const game = createGame(token, "Host", undefined, { isPrivate: true });
-    await createStoredGame(game);
-    const stack = game.seats.find((seat) => seat.ownerToken === token)?.stack ?? 0;
-
-    const failure = new Error("wallet down");
-    vi.mocked(creditGoldByProfileLedgered)
-      .mockRejectedValueOnce(failure)
-      .mockRejectedValueOnce(failure)
-      .mockRejectedValueOnce(failure);
-    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
-
-    const response = await POST(leaveRequest(token, game.id), { params: Promise.resolve({ id: game.id }) });
-
-    expect(response.status).toBe(200);
-    expect(logged).toHaveBeenCalledWith(
-      "games.cash_out_lost",
-      expect.objectContaining({ amount: stack, correlationId: expect.stringContaining(`cashout:${game.id}:`) }),
+      "table_gold.credit_lost",
+      expect.objectContaining({ amount: stack, gameId: game.id, version: expect.any(Number) }),
     );
   });
 

@@ -30,7 +30,7 @@ export function toArcadeErrorResponse(error: unknown, fallbackMessage: string): 
       { status: error.status },
     );
   }
-  // spendGold's guard is the authority on balance; any check before it is a stale read.
+  // The debit's own guard is the authority on balance; any check before it is a stale read.
   const message = publicErrorMessage(error, fallbackMessage);
   const status = message === "Not enough Gold." ? 400 : 500;
   return NextResponse.json({ error: message }, { status });

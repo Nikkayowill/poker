@@ -44,7 +44,7 @@ export async function onHandCompleted(state: GameState): Promise<void> {
       if (!seat.isHuman || !seat.ownerToken || seat.holeCards.length === 0) return;
       if (seat.committed <= 0) return;
       const profile = await ensureProfile(seat.ownerToken);
-      await awardWager(profile.id, seat.ownerToken, seat.committed);
+      await awardWager(profile.id, seat.committed);
       void applyMissionEvent(profile.id, { kind: "poker_hand_played", multiplayer });
     }));
   } catch (error) {

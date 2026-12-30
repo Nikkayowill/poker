@@ -169,3 +169,16 @@ export function smokeRate(sky: Sky, season: number): number {
   if (sky === "frost" || sky === "snow") return 1.8;
   return [1, 0.5, 1, 1.5][season] ?? 1;
 }
+
+/** The mark the farm clock wears. */
+export type SkyMark = "storm" | "rain" | "snow" | "moon" | "frost" | "heat" | "sun";
+
+/**
+ * Which mark that is. Anything falling shows by day and night alike. A dry sky is the sun or the moon, and frost and
+ * heat are marked by day, when they matter to the crops in front of the farmer.
+ */
+export function skyMark(sky: Sky, night: boolean): SkyMark {
+  if (sky === "storm" || sky === "rain" || sky === "snow") return sky;
+  if (night) return "moon";
+  return sky === "frost" || sky === "heat" ? sky : "sun";
+}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, gloomOf, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, gloomOf, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -150,5 +150,26 @@ describe("the chimneys", () => {
     expect(smokeRate("fair", 3)).toBeGreaterThan(smokeRate("fair", 0));
     expect(smokeRate("fair", 1)).toBeLessThan(smokeRate("fair", 0));
     expect(smokeRate("heat", 1)).toBe(0);
+  });
+});
+
+describe("the mark on the farm clock", () => {
+  it("is the sun by day and the moon by night when nothing is falling", () => {
+    expect(skyMark("fair", false)).toBe("sun");
+    expect(skyMark("fair", true)).toBe("moon");
+  });
+
+  it("shows what is falling at any hour", () => {
+    for (const sky of ["rain", "storm", "snow"] as const) {
+      expect(skyMark(sky, false)).toBe(sky);
+      expect(skyMark(sky, true)).toBe(sky);
+    }
+  });
+
+  it("marks frost and heat by day and gives way to the moon at night", () => {
+    expect(skyMark("frost", false)).toBe("frost");
+    expect(skyMark("heat", false)).toBe("heat");
+    expect(skyMark("frost", true)).toBe("moon");
+    expect(skyMark("heat", true)).toBe("moon");
   });
 });

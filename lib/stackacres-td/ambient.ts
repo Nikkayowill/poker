@@ -115,16 +115,20 @@ export function wispAlpha(age: number, life: number): number {
 
 /** One tile in this many collects a puddle when it rains. */
 const PUDDLE_ONE_IN = 15;
+/** Snow lies more widely than water stands. */
+const DRIFT_ONE_IN = 6;
 
 /**
- * Whether rain pools on this tile, and where in it. The same tile always answers the same, so a puddle is still there
- * when the farmer walks away and comes back. `null` for the tiles that stay dry.
+ * Whether rain pools on this tile, or snow gathers when `drift` is set, and where in it. The same tile always answers
+ * the same, so a puddle is still there when the farmer walks away and comes back. `null` for the tiles left bare.
+ * Every tile that holds a puddle holds a drift too, so rain turning to snow covers what was already wet.
  */
-export function puddleOn(tx: number, ty: number): { dx: number; dy: number; wide: boolean } | null {
+export function puddleOn(tx: number, ty: number, drift = false): { dx: number; dy: number; wide: boolean } | null {
   let h = (Math.imul(tx | 0, 374761393) + Math.imul(ty | 0, 668265263)) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
   h = (h ^ (h >>> 13)) >>> 0;
-  if (h % PUDDLE_ONE_IN !== 0) return null;
+  const puddle = h % PUDDLE_ONE_IN === 0;
+  if (!puddle && !(drift && (h >>> 4) % DRIFT_ONE_IN === 0)) return null;
   return { dx: (h >>> 8) % 3, dy: 4 + ((h >>> 12) % 5), wide: ((h >>> 16) & 1) === 1 };
 }
 

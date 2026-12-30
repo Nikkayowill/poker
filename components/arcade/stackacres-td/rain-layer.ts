@@ -239,7 +239,7 @@ export class RainLayer {
     }
     for (let ty = top; ty <= bottom; ty += 1) {
       for (let tx = left; tx <= right; tx += 1) {
-        const spot = puddleOn(tx, ty);
+        const spot = puddleOn(tx, ty, this.lying === "drift");
         const key = `${tx},${ty}`;
         if (!spot || this.puddles.has(key)) continue;
         this.puddles.set(

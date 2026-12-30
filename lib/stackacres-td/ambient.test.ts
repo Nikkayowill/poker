@@ -101,6 +101,25 @@ describe("sparks off a fire", () => {
   });
 });
 
+describe("snow drifts", () => {
+  it("lie on more tiles than puddles do, and on every tile a puddle would", () => {
+    let puddles = 0;
+    let drifts = 0;
+    for (let tx = 0; tx < 60; tx += 1) {
+      for (let ty = 0; ty < 60; ty += 1) {
+        const puddle = puddleOn(tx, ty);
+        const drift = puddleOn(tx, ty, true);
+        if (puddle) {
+          puddles += 1;
+          expect(drift).toEqual(puddle);
+        }
+        if (drift) drifts += 1;
+      }
+    }
+    expect(drifts).toBeGreaterThan(puddles * 2);
+  });
+});
+
 describe("puddles after the rain", () => {
   it("stand full while it rains", () => {
     expect(puddlesStanding(true, false, 14, 6)).toBe(1);

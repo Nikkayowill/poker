@@ -251,7 +251,7 @@ function Match({ record, book, units, growDay, today, gold, busy, penFull, onPai
   return (
     <section className="sa-animal-part">
       <h4>Have a {words.young}</h4>
-      {alone ? <p>{alone}</p> : others.length === 0 ? <p>It takes two. Bring home another {words.one}{stud ? `, or send for a ${SIRE_WORDS[record.stock]}` : ""}.</p> : (
+      {alone ? <p>{alone}</p> : others.length === 0 ? <p>It takes two. Bring home another {words.one}{stud && !noStud ? `, or send for a ${SIRE_WORDS[record.stock]}` : ""}.</p> : (
         <>
           {allKin && <p>Everyone here is family to {nameOf(record.unitId)}. A new line needs an unrelated {words.one}.</p>}
           <ul className="sa-animal-matches">

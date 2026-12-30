@@ -761,9 +761,12 @@ export class TopdownScene extends Phaser.Scene {
   setRainy(rainy: boolean): void {
     if (rainy === this.rainy) return;
     this.rainy = rainy;
-    this.daylight?.setRainy(rainy);
+    // Asleep, the night passes behind a dark screen: the farmer wakes to the day's weather, already there.
+    this.daylight?.setRainy(rainy, this.asleep);
     setAmbienceRain(rainy);
-    if (this.booted) this.rain.setRaining(rainy);
+    if (!this.booted) return;
+    if (this.asleep) this.buildRain();
+    else this.rain.setRaining(rainy);
   }
 
   setMillRunning(running: boolean): void {
@@ -6294,6 +6297,7 @@ export class TopdownScene extends Phaser.Scene {
     try {
       await this.wait(SLEEP_BEAT_MS);
       await this.fadeVeil(veil, 1, fadeMs);
+      this.asleep = true;
       const darkAt = performance.now();
       try {
         await whileDark();
@@ -6308,11 +6312,15 @@ export class TopdownScene extends Phaser.Scene {
         }
       }
     } finally {
+      this.asleep = false;
       if (!this.gone) veil.destroy();
       this.travelling = false;
       this.callbacks.onInputLocked(false);
     }
   }
+
+  /** While the screen is dark over a night's sleep. */
+  private asleep = false;
 
   /** Set once this map is thrown away: its timers and tweens never finish, so nothing may wait on them. */
   private gone = false;

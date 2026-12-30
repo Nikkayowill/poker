@@ -10,7 +10,8 @@ import { FIRST_DAYS_ITEMS, firstDaysChecklist, firstDaysComplete, firstDaysDone,
 import { farmBoardEntry, type FarmBoardLine } from "./farm-board";
 import { FISHING_BAIT_ITEM } from "./fishing";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
-import { machineItemNoun } from "./machine-items";
+import { STACKACRES_YIELDS } from "./items";
+import { machineItemNoun, machineItemSellPrice } from "./machine-items";
 import { RECIPE_CATALOGUE } from "./recipes";
 import type { JournalStep } from "./journal";
 import { outdoorDays } from "./regional";
@@ -56,6 +57,8 @@ export interface FarmGoalInput {
   readonly kitchen?: readonly JournalStep[];
   /** The seed Cora sells this farm. */
   readonly openSeeds?: readonly StackAcresCrop[];
+  /** Energy enough for a few casts off the dock. */
+  readonly canFish?: boolean;
   /** Beds dug with nothing in them. */
   readonly bareBeds?: number;
   /** The farm's day, for what will grow in this season. */
@@ -101,7 +104,9 @@ function jobPlace(job: FarmBoardLine): FarmGoal["place"] {
 
 /** Seed worth a trip to Cora: ripe before the wheat if it goes in today, and not once such a crop is growing. */
 function quickSeeds({ openSeeds = [], day = 0 }: FarmGoalInput, growing: readonly StackAcresStock[], mornings: number): readonly StackAcresCrop[] {
-  const quick = openSeeds.filter((crop) => crop !== "wheat" && inSeason(crop, day) && outdoorDays(crop, day) <= mornings);
+  const quick = openSeeds
+    .filter((crop) => crop !== "wheat" && inSeason(crop, day) && outdoorDays(crop, day) <= mornings && earnsPerDay(crop, day) > 0)
+    .sort((a, b) => earnsPerDay(b, day) - earnsPerDay(a, day));
   const opened = quick.filter(openedByBuilding);
   const others = STACKACRES_CROPS.filter((crop) => crop !== "wheat" && growing.includes(crop));
   // What a new building opened is worth one more trip, whatever else is in the ground.
@@ -109,15 +114,21 @@ function quickSeeds({ openSeeds = [], day = 0 }: FarmGoalInput, growing: readonl
   return others.length === 0 ? quick.slice(0, 2) : [];
 }
 
+/** What a bed of it brings in a day, at the usual price and after the seed. */
+function earnsPerDay(crop: StackAcresCrop, day: number): number {
+  const { item, quantity } = STACKACRES_YIELDS[crop];
+  return (machineItemSellPrice(item) * quantity - STACKACRES_CATALOGUE[crop].seedCost) / outdoorDays(crop, day);
+}
+
 /** The seed is a Gold or two, so filling a bed never sets the farm back. */
 const CHEAP_SEED_GOLD = 5;
 
-/** Beds left bare after a harvest, filled with whatever cheap seed ripens soonest, whether or not it beats the wheat. */
+/** Beds left bare after a harvest, filled with the cheap seed that earns most, whether or not it beats the wheat. */
 function fillBeds({ bareBeds = 0, openSeeds = [], day = 0 }: FarmGoalInput, ripe: string): FarmGoal | null {
   if (bareBeds < 1) return null;
   const seeds = openSeeds
-    .filter((crop) => crop !== "wheat" && inSeason(crop, day) && STACKACRES_CATALOGUE[crop].seedCost <= CHEAP_SEED_GOLD)
-    .sort((a, b) => outdoorDays(a, day) - outdoorDays(b, day));
+    .filter((crop) => crop !== "wheat" && inSeason(crop, day) && STACKACRES_CATALOGUE[crop].seedCost <= CHEAP_SEED_GOLD && earnsPerDay(crop, day) > 0)
+    .sort((a, b) => earnsPerDay(b, day) - earnsPerDay(a, day));
   if (seeds.length === 0) return null;
   const names = seeds.slice(0, 2).map((crop) => STACKACRES_CATALOGUE[crop].label).join(" and ");
   return { id: "bare-beds", label: bareBeds === 1 ? "Fill your bare bed" : "Fill your bare beds", hint: `Cora sells ${names} seed. What you grow earns the Gold for your kitchen. ${ripe}`, place: SEED_PLACE };
@@ -157,8 +168,8 @@ function whileWheatGrows(input: FarmGoalInput, crops: FarmGoalInput["units"], wh
   // The week's long job never fits in the wait.
   const job = jobs.find((line) => line.slot !== "long" && SAME_DAY_JOBS.has(farmBoardEntry(line.code)?.objective.kind ?? ""));
   if (!job) {
-    const piece = nextKitchenPiece(input.kitchen ?? [], ripe);
-    if (piece?.place) return piece;
+    const piece = nextKitchenPiece(input.kitchen ?? [], input.canFish ?? false, ripe);
+    if (piece?.place === HOUSE) return piece;
     return (settled && timeForTown(input.hour) && fillBeds(input, ripe)) || piece || { id: "wheat", label: "Your wheat is growing", hint: `${ripe} Until then the day is yours.` };
   }
   const place = jobPlace(job);
@@ -166,7 +177,7 @@ function whileWheatGrows(input: FarmGoalInput, crops: FarmGoalInput["units"], wh
 }
 
 /** The cheapest piece still to come, which the Gold from the day's jobs has often paid for by now. */
-function nextKitchenPiece(pieces: readonly JournalStep[], ripe: string): FarmGoal | null {
+function nextKitchenPiece(pieces: readonly JournalStep[], canFish: boolean, ripe: string): FarmGoal | null {
   const [piece] = [...pieces].sort((a, b) => a.lines[0].need - b.lines[0].need);
   if (!piece) return null;
   const id = `kitchen:${piece.kind}`;
@@ -175,7 +186,7 @@ function nextKitchenPiece(pieces: readonly JournalStep[], ripe: string): FarmGoa
   const gold = piece.lines[0];
   return piece.affordable
     ? { id, label: `Build the ${piece.name}`, hint: `${gold.need.toLocaleString("en-US")} Gold at the stove in your house. ${opens}${ripe}`, place: HOUSE }
-    : { id, label: `Save for the ${piece.name}`, hint: `${(gold.need - gold.have).toLocaleString("en-US")} Gold to go. Everything you grow sells in town. ${ripe}` };
+    : { id, label: `Save for the ${piece.name}`, hint: `${(gold.need - gold.have).toLocaleString("en-US")} Gold to go. ${canFish ? "Fish from the dock sell in town, and so does" : "Fish sell in town, and so does"} all you grow. ${ripe}`, ...(canFish && { place: { name: "Home", tag: DOCK_GOAL } }) };
 }
 
 /** A bed that is ripe or thirsty, ripe first. */

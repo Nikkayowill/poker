@@ -90,12 +90,14 @@
 }
 
 /* Market cards have one decision, not two competing purchase keys. */
+/* Side by side where a card has the room, and the Buy key on a line of its own where it has not. */
 .sa-store-card .sa-buy-qty-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
   gap: 8px;
 }
+.sa-store-card .sa-buy-qty-row .sa-qty-stepper { flex: 1 0 112px; }
 
 .sa-store-card .sa-qty-stepper {
   min-height: 44px;
@@ -128,9 +130,10 @@
 
 .sa-store-card .sa-buy-qty-row .sa-cta {
   flex-flow: row wrap;
+  flex: 99 0 auto;
   justify-content: space-evenly;
   gap: 2px 8px;
-  min-width: 0;
+  max-width: 100%;
   padding-inline: 8px;
   white-space: nowrap;
 }

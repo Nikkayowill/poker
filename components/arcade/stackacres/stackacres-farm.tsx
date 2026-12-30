@@ -196,6 +196,7 @@ import {
   ENERGY_START,
   HUNTING_STALK_ENERGY,
   TOO_TIRED_TO_HUNT,
+  FISHING_CAST_ENERGY,
   energyAt,
   type FoodItem,
   type StackAcresEnergyAnchor,
@@ -2200,10 +2201,11 @@ function StackAcresFarmScreen({
   // The first chapter's goal is at no building only while its kitchen is up and the wheat is still in the ground.
   const loafGrowing = journal.chapters[0]?.goal?.at === null;
   const kitchen = useMemo(() => journal.chapters.flatMap((chapter) => chapter.steps).filter((step) => !step.built && step.place === "House"), [journal.chapters]);
+  const canFish = energyAt(energy, new Date(nowMs)) >= 3 * FISHING_CAST_ENERGY;
   const bareBeds = Math.max(0, soilTiles.length - liveUnits.filter((unit) => unit.soilSlot !== null).length);
   const goal = useMemo(
-    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, openSeeds, bareBeds, day: growDay }),
-    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, openSeeds, bareBeds, growDay],
+    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, openSeeds, bareBeds, canFish, day: growDay }),
+    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, openSeeds, bareBeds, canFish, growDay],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {

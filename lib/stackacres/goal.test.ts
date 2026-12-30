@@ -94,8 +94,9 @@ describe("while the wheat grows", () => {
       id: "kitchen:counter", label: "Build the Kitchen Counter", hint: expect.stringMatching(/^800 Gold at the stove in your house\. Opens .*Lettuce.* seeds\. Your wheat/), place: { tag: HOUSE_GOAL },
     });
     const saving = at({ ...waiting, kitchen: kitchen(300) });
-    expect(saving).toMatchObject({ label: "Save for the Kitchen Counter", hint: expect.stringMatching(/^500 Gold to go\. Everything you grow sells in town\./) });
-    expect(saving?.place).toBeUndefined();
+    expect(saving).toMatchObject({ label: "Save for the Kitchen Counter", hint: expect.stringMatching(/^500 Gold to go\. Fish sell in town/) });
+    expect(saving?.place, "too tired to cast").toBeUndefined();
+    expect(at({ ...waiting, kitchen: kitchen(300), canFish: true })).toMatchObject({ hint: expect.stringContaining("Fish from the dock"), place: { tag: DOCK_GOAL } });
     expect(at({ ...waiting, kitchen: kitchen(1_040), jobs: [job()] })?.id, "a paid job comes first").toBe("job:easy_fish_1");
   });
 
@@ -106,7 +107,11 @@ describe("while the wheat grows", () => {
     const bare = { ...waiting, units: [tomorrow, lettuce], bareBeds: 3, openSeeds: ["corn", "potato", "carrot", "wheat"] as const, day: 0, kitchen: [stew] };
     expect(at(bare)).toMatchObject({ id: "bare-beds", label: "Fill your bare beds", hint: expect.stringMatching(/^Cora sells Carrot.* seed\. .*Your wheat is ripe tomorrow morning\.$/), place: { tag: "stall:2" } });
     expect(at(bare)?.hint, "corn costs more than a new farm can spare").not.toContain("Corn");
+    // A radish sells for what its seed costs.
+    expect(at({ ...bare, openSeeds: ["radish", "carrot", "wheat"] })?.hint).toMatch(/^Cora sells Carrot seed\./);
+    expect(at({ ...bare, openSeeds: ["radish", "wheat"] })?.id).toBe("kitchen:stew_pot");
     expect(at({ ...bare, bareBeds: 1 })?.label).toBe("Fill your bare bed");
+    expect(at({ ...bare, canFish: true })?.id, "planting comes before fishing").toBe("bare-beds");
     expect(at({ ...bare, bareBeds: 0 })?.id).toBe("kitchen:stew_pot");
     expect(at({ ...bare, hour: 17 })?.id, "too late for town").toBe("kitchen:stew_pot");
     expect(at({ ...bare, jobs: [job()] })?.id).toBe("job:easy_fish_1");

@@ -50,6 +50,9 @@ P0 stops a new farmer or loses something. P1 leaves them lost. P2 is friction. P
 | P2 | While the flour ground for two minutes the tag sent the farmer to stand at the bench, past ripe beds | Fixed: the beds come first until it is done |
 | P3 | The night summary forgot what was done before the page was reloaded, and added days together when the farmer stayed up all night | Fixed: the tally is kept by farm and farm day in that browser |
 | P3 | Ray's note lay over the stove and the workbench for eight seconds, and a tap on it did nothing | Fixed: a tap puts it away |
+| P1 | At Cora's stall the Buy key was 36 pixels wide, on phones and desktop alike, with its words over the next card | Fixed: it takes its own line when the card is narrow |
+| P2 | The seed Ray suggested was the quickest, which put Radish first. It sells for what its seed costs | Fixed: he names what earns most, and nothing that earns nothing |
+| P2 | "Save for the Stew Pot" left the rest of the day empty | Fixed: it points to the dock while there is energy to fish |
 | P2 | With beds bare after a harvest and no jobs left, the tag said to save up | Fixed: it sends the farmer to Cora for cheap seed first |
 | P3 | Deleting a named farm asks about "Farm 1" | Fixed: it uses the name |
 
@@ -117,10 +120,23 @@ The first five minutes are now full. The thin part comes after the town trip: a 
 | 1 | Weeds, three beds, the first sale, four Wheat, the early bedtime at noon | 2,003 |
 | 2 | First harvest, Workshop, Grinder and Oven by 1:20 PM, 240 Gold of job pay, Carrots planted | 1,040 |
 | 3 | Kitchen Counter, then the Lettuce it opened | 237 |
-| 4 | Carrots picked and sold for 60, Lettuce watered. Nothing more from 10 AM to 6 PM, about five real minutes. The bare-beds step, added since, fills part of that | 297 |
+| 4 | Carrots picked and sold for 60, Lettuce watered. Nothing more from 10 AM to 6 PM, about five real minutes. | 297 |
 | 5 | Wheat ripe at 6 AM as promised, six Flour ground, the first Bread | 297 |
 
 Bread came out at 5:10 PM rather than 12:50 PM last time: the script waited on the tag, which missed the finished flour and bread until the fix. The flour was done by about 10:30 AM. Without the Counter the farm would have held 1,097 Gold, against 983 last time.
+
+**Day four again, with the new steps.** A farm set up through the game's own actions to match that morning (237 Gold, three ripe Carrots, three dry Lettuce, both jobs paid), then played by script from the tag. Pages reloaded for the fixes cost about three farm hours, so the last column leaves those out.
+
+| Step the tag gave | Clock | Without the reloads |
+|---|---|---|
+| Pick the Carrots, water the Lettuce | 7:00 AM | 7:00 AM |
+| Sell the Carrots in town | 8:30 AM | 8:10 AM |
+| Fill your bare beds: three Carrot seeds from Cora | 12:40 PM | about 9:30 AM |
+| Plant and water them | 1:50 PM | about 10:40 AM |
+| Save for the Stew Pot: fish off the dock | to 6 PM | to 6 PM |
+| Sleep | 6 PM | 6 PM |
+
+Filling the beds uses about two farm hours, or a little over a minute. It earns, but it does not fill the afternoon. That is why the saving step now leads to the dock: one tap on the sign ended with the farmer ready to cast. A full bar is 20 casts and fish sell for 3 Gold and up, but no afternoon of fishing has been played through, so what it earns is not measured. The night summary counted the day correctly across the reloads.
 
 ## Checks
 

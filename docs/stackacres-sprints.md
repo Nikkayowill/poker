@@ -209,6 +209,8 @@ Cosmetic only: no rules, prices or saves change.
 
 Removed six false window glows from the mill blades, Olive’s siding and the Manager’s facade. The streetlamp behind the mill still shines. The Lantern Lounge uses the same quiet rain as the farmhouse. The ambience test checks every exported map’s indoor flag. The opt-in `stackacres-night-windows` browser check covers the three frontages, real panes and street lighting.
 
+Unmuting now starts a fresh sound schedule. After 30 seconds muted, indoor rain triggered eight drips in two seconds in the clock test. It now triggers one. The browser check also follows a moved lamp and counts lights and rain through two Lounge visits.
+
 ## Open pull requests
 
 | PR | What | Next step |

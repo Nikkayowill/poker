@@ -1,4 +1,5 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 
 /**
  * Caring for an animal, its care gifts, and the herd book: names, pairing and young.
@@ -21,6 +22,7 @@ import {
   hasCaredToday,
   isTendable,
   liveCareStreak,
+  newAnimalId,
   unitName,
 } from "@/lib/stackacres/barn";
 import { ensureProfile } from "../profile-store";
@@ -47,7 +49,7 @@ import {
   youngOf,
 } from "@/lib/stackacres/bloodlines";
 import { FAIR_ENTRY_FEE, fairPlace, fairProblem, fairScore, fairSeasonOf, studById, studPrice, studProblem, visitingStud } from "@/lib/stackacres/stud-and-fair";
-import { arrivalOf, keepHerd, readHerd, recordsOf } from "../stackacres-herd-book-service";
+import { arrivalOf, keepHerd, readHerd, recordsOf, withLives } from "../stackacres-herd-book-service";
 import { STACKACRES_CATALOGUE } from "@/lib/stackacres/catalogue";
 import { baseYieldQuantity } from "@/lib/stackacres/items";
 import { secureRandom } from "@/lib/secure-random";
@@ -258,6 +260,7 @@ export async function welcomeStackAcresYoungFor(token: string, input: { unitId: 
   const def = STACKACRES_CATALOGUE[row.stock];
   const words = KIND_WORDS[row.stock];
   const born = await welcomeStackAcresYoung(profile.id, row, await capacityFor(profile.id, row.stock), {
+    unitId: newAnimalId(row.stock, withLives(rows, herd), randomUUID),
     stake: def.seedCost,
     yieldQuantity: baseYieldQuantity(row.stock),
     startedAt: now,

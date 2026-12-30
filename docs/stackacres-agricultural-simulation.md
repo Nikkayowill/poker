@@ -39,7 +39,7 @@ Net Gold is money in minus money out since day 0, including animals and building
 
 | Five farm years of breeding (silo and barn, new blood each year) | Day 100 | 168 | 224 | 280 |
 |---|---|---|---|---|
-| Net Gold | -41,656 | 136,470 | 232,827 | 373,449 |
+| Net Gold | -41,656 | 136,470 | 232,707 | 369,969 |
 | Young born | 11 | 14 | 17 | 20 |
 | Deepest generation | 3 | 3 | 4 | 4 |
 

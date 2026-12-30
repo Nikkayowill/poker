@@ -1,4 +1,5 @@
 import "server-only";
+import { newAnimalId } from "@/lib/stackacres/barn";
 
 /**
  * Buying stock outright, sowing beds one at a time or in a row, retiring stock, and the starter seeds.
@@ -65,6 +66,7 @@ import {
   viewAfresh,
   waterIrrigatedCrops,
   lost,
+  rowsWithLives,
 } from "./core";
 import { payForChange } from "./payments";
 import { requireLivestockBuilding } from "./placement";
@@ -124,7 +126,7 @@ export async function buyStackAcresStock(
   }
 
   const baseYield = baseYieldQuantity(stock);
-  const id = randomUUID();
+  const id = isLivestock(stock) ? newAnimalId(stock, await rowsWithLives(profile.id), randomUUID) : randomUUID();
   const plant = async () => {
     // The slot was only read, so a racing sow can take it before this insert. Re-pick twice, then refuse.
     for (let attempt = 0; ; attempt += 1) {
@@ -246,7 +248,7 @@ export async function sowStackAcresBed(
     throw await refusal(profile.id, now, `${def.label} needs a bed to go into. Hoe a bed on clear ground by the house first.`);
   }
 
-  const id = randomUUID();
+  const id = isLivestock(stock) ? newAnimalId(stock, await rowsWithLives(profile.id), randomUUID) : randomUUID();
   const plant = async () => {
     // The slot was only read; the unique index on (profile_id, soil_slot) catches a race. Re-pick twice, then
     // refuse.

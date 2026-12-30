@@ -1393,9 +1393,9 @@
   },
   {
    "day": 224,
-   "goldNet": 232827,
+   "goldNet": 232707,
    "goldIn": {
-    "sell": 670427
+    "sell": 670307
    },
    "goldOut": {
     "build": 30000,
@@ -1433,7 +1433,7 @@
     "straw": 2997,
     "eggs": 3552,
     "wool": 3596,
-    "milk": 3905,
+    "milk": 3904,
     "carrot": 1515
    },
    "hungryLooks": 467,
@@ -1454,9 +1454,9 @@
   },
   {
    "day": 280,
-   "goldNet": 373449,
+   "goldNet": 369969,
    "goldIn": {
-    "sell": 877777
+    "sell": 874297
    },
    "goldOut": {
     "build": 30000,
@@ -1494,7 +1494,7 @@
     "straw": 3753,
     "eggs": 4480,
     "wool": 4591,
-    "milk": 5175,
+    "milk": 5146,
     "carrot": 1902
    },
    "hungryLooks": 580,

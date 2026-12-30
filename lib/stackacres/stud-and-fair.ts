@@ -13,7 +13,7 @@
  * Both are Gold sinks: nothing here pays anything. Pure, so the browser shows
  * what the server will say (lib/server/stackacres/animals.ts decides).
  *
- * KAYO'S NUMBERS: the two prices and the judging points below are proposals.
+ * KAYO'S NUMBERS: both prices are confirmed (2026-12-30). The judging points below are proposals.
  */
 
 import {

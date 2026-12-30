@@ -1,7 +1,6 @@
 import "server-only";
 import { heldMemory } from "./stackacres-memory";
 
-import { randomUUID } from "node:crypto";
 import type { CoatPair, Traits } from "@/lib/stackacres/bloodlines";
 import type { Ribbon } from "@/lib/stackacres/stud-and-fair";
 import { createStackAcresUnit, getStackAcresUnit, listStackAcresUnits, type StoredStackAcresUnit } from "./stackacres-store";
@@ -212,6 +211,7 @@ export async function pairStackAcresAnimals(profileId: string, carrierId: string
 }
 
 interface NewYoung {
+  unitId: string;
   stake: number;
   yieldQuantity: number;
   startedAt: Date;
@@ -237,7 +237,7 @@ export async function welcomeStackAcresYoung(
     const { withId } = parent.expecting;
     const other = herd.book.get(withId);
     const unit = await createStackAcresUnit(profileId, {
-      stock: carrier.stock, stake: young.stake, yieldQuantity: young.yieldQuantity, startedAt: young.startedAt, readyAt: young.readyAt, lastFedAt: young.startedAt, lastWateredAt: null, permanent: true,
+      id: young.unitId, stock: carrier.stock, stake: young.stake, yieldQuantity: young.yieldQuantity, startedAt: young.startedAt, readyAt: young.readyAt, lastFedAt: young.startedAt, lastWateredAt: null, permanent: true,
     });
     herd.book.set(unit.id, {
       unitId: unit.id, stock: unit.stock, name: null, bornOn: herd.days, traits: young.traits, coat: young.coat, parents: [carrier.id, withId],
@@ -248,11 +248,10 @@ export async function welcomeStackAcresYoung(
     if (other) other.young += 1;
     return { unitId: unit.id };
   }
-  const unitId = randomUUID();
   const { data, error } = await supabase.rpc("welcome_homestead_young", {
     p_profile_id: profileId,
     p_carrier: carrier.id,
-    p_unit_id: unitId,
+    p_unit_id: young.unitId,
     p_stake: young.stake,
     p_yield: young.yieldQuantity,
     p_started_at: young.startedAt.toISOString(),
@@ -266,7 +265,7 @@ export async function welcomeStackAcresYoung(
     if (error.code === "23514" && /cap reached/.test(error.message)) return "no-room";
     throw new Error(`Could not bring the young one home: ${error.message}`);
   }
-  return data === true ? { unitId } : "not-due";
+  return data === true ? { unitId: young.unitId } : "not-due";
 }
 
 /** Writes a pairing with the visiting sire that the caller has checked and been paid for. False when it can't be. */

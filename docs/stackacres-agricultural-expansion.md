@@ -24,7 +24,7 @@ Both new prices are sinks. Nothing here pays Gold.
 
 A sire's traits are rolled like a bought animal's (0 or 1), so he is never a short cut to a bigger batch.
 Fair places: condition (0, 12, 24, 36), 4 per trait point, 10 for being in its prime; first 70, second 52,
-third 34, otherwise commended. These numbers are proposals.
+third 34, otherwise commended. Kayo confirmed both prices on 2026-12-30; the judging points are proposals.
 
 ## Database
 

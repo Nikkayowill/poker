@@ -255,7 +255,7 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 Rented animals no longer breed or age, the herd stays inside fences, the Feed Silo runs when the player returns, three sowing problems are fixed and the barn sheet says why an animal can't eat. Approved on 2026-12-30 and built: name tags, a family tree, a visiting sire, a farm fair with ribbons, and a guard dog that learns. The sire and fair are Gold sinks and pay nothing.
 
 - [ ] Apply `20261230120000_stackacres_stud_fair_greenhouse.sql` with the deploy. Without it the sire and fair stay closed.
-- [ ] Kayo: confirm the sire price (the buy price), the 150 fair fee and the judging points.
+- [x] Kayo confirmed the sire at the buy price and the fair at 150 Gold (2026-12-30).
 - [ ] Play it on a real phone.
 
 [Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).

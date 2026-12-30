@@ -61,6 +61,8 @@ export interface StackAcresSceneUnit {
   /** Livestock: how much of its full size it has, 0 to 1, and its coat (lib/stackacres/bloodlines.ts). Absent is grown and plain. */
   grown?: number;
   coat?: Coat;
+  /** Livestock: the mother of one still growing up. */
+  mother?: string;
   /** Livestock: what it is called, shown over it when the farmer is beside it. */
   name?: string;
 }

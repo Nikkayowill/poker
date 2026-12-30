@@ -197,6 +197,10 @@ import {
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep, WAKE_HOUR } from "@/lib/stackacres/clock";
 import { cropsRainMissed, forecast } from "@/lib/stackacres/weather";
+import { atRisk } from "@/lib/stackacres/pen-trouble";
+import { actionForUnits } from "@/lib/stackacres/action-batch";
+import { herdNews } from "@/lib/stackacres/herd-news";
+import { plantingOutlook } from "@/lib/stackacres/planting-outlook";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
 import { StackAcresHouse } from "./stackacres-house";
@@ -268,7 +272,7 @@ import { acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
-import { unitName } from "@/lib/stackacres/barn";
+import { barnComfort, unitName } from "@/lib/stackacres/barn";
 import { calendar, regions } from "@/lib/stackacres/regional";
 import { skyKey, skyOf, sunHour } from "@/lib/stackacres-td/sky";
 import { SKY_WORDS, SkyIcon } from "./sky-icon";
@@ -308,9 +312,10 @@ import { useFarmRefresh } from "./use-farm-refresh";
 const NOTICE_MS = 3200;
 const RAIN_RETRY_MS = 20_000;
 const SILO_RETRY_MS = 30_000;
+const SILO_SAYS_AFTER_MS = 2_400;
 
-function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
-  return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
+function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number, hasBarn: boolean): StackAcresUnitSnapshot[] {
+  return units.map((unit) => withLocalClockUnit(unit, nowMs, day, barnComfort(hasBarn)));
 }
 
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
@@ -1016,14 +1021,17 @@ function StackAcresFarmScreen({
       fences,
       paths,
       sprinklers,
+      guardDogs,
       ownedAcres: acres.owned,
       inventory: processing.inventory,
       machines: processing.machines,
       nowMs: serverNow(),
       skills,
       day: growDayNow(),
+      rainy: rainyDays.includes(growDayNow()),
     }),
     [
+      rainyDays,
       skills,
       growDayNow,
       profile,
@@ -1041,6 +1049,7 @@ function StackAcresFarmScreen({
       fences,
       paths,
       sprinklers,
+      guardDogs,
       acres,
       toolTier,
       axe,
@@ -1156,9 +1165,10 @@ function StackAcresFarmScreen({
   }, []);
   useFarmRefresh({ setOffline, refresh, offline, profile, hasStarted, revisionRef });
 
+  const hasBarn = processing.machines.some((machine) => machine.kind === "barn");
   const liveUnits = useMemo(
-    () => withLocalClock(units, nowMs, growDay),
-    [units, nowMs, growDay],
+    () => withLocalClock(units, nowMs, growDay, hasBarn),
+    [units, nowMs, growDay, hasBarn],
   );
 
   const barnToday = useMemo(() => stackacresExchangeDay(new Date(nowMs)), [nowMs]);
@@ -1167,7 +1177,6 @@ function StackAcresFarmScreen({
     [liveUnits, nowMs, barnToday],
   );
   const barnWaiting = barnCards.filter((card) => card.canTend || card.status === "hungry").length;
-  const hasBarn = processing.machines.some((machine) => machine.kind === "barn");
 
   const soilMapForTiles = useMemo(() => createSoilMap(soilTiles), [soilTiles]);
 
@@ -1892,28 +1901,32 @@ function StackAcresFarmScreen({
   }, []);
 
   const onSowGreenhouse = useCallback(
-    (stock: StackAcresStock) => {
+    (stock: StackAcresStock, beds: number) => {
       sowSound();
-      ask({ action: "stock", stock, inGreenhouse: true });
+      ask({ action: "stock", stock, inGreenhouse: true, ...(beds > 1 ? { beds } : {}) });
     },
     [ask],
   );
 
   const onCollectGreenhouse = useCallback(
-    (unitId: string) => {
-      const unit = unitsRef.current.find((candidate) => candidate.id === unitId);
+    (unitIds: string[]) => {
+      const unit = unitsRef.current.find((candidate) => candidate.id === unitIds[0]);
       if (unit) collectSound(unit.stock);
-      tapBatched("collect", unitId);
+      const every = unitIds.length > 1 ? actionForUnits("collect", unitIds) : null;
+      if (every) ask(every);
+      else tapBatched("collect", unitIds[0]);
     },
-    [tapBatched],
+    [ask, tapBatched],
   );
 
   const onWaterGreenhouse = useCallback(
-    (unitId: string) => {
+    (unitIds: string[]) => {
       waterSound();
-      tapBatched("water", unitId);
+      const every = unitIds.length > 1 ? actionForUnits("water", unitIds) : null;
+      if (every) ask(every);
+      else tapBatched("water", unitIds[0]);
     },
-    [tapBatched],
+    [ask, tapBatched],
   );
 
   const onSettleContract = useCallback(
@@ -2094,13 +2107,17 @@ function StackAcresFarmScreen({
   /** Looked at once, as the farm opens: what the Feed Silo owes from the time away. Not for hunger that comes on
    *  during the visit, or it would get to every hen before a bonus crop could. */
   const siloLooked = useRef(false);
+  const [siloLine, setSiloLine] = useState<string | null>(null);
   useEffect(() => {
     if (siloLooked.current || !hasStarted || offline || liveUnits.length === 0) return;
     siloLooked.current = true;
     if (!processing.machines.some((machine) => machine.kind === "feed_silo")) return;
     if (!liveUnits.some((unit) => unit.state === "hungry" && !isOptimisticUnitId(unit.id))) return;
     void act({ action: "run-silo" }).then((result) => {
-      if (result.ok) return;
+      if (result.ok) {
+        if (result.siloLine) setSiloLine(result.siloLine);
+        return;
+      }
       // Looked at again later, not on the next clock tick: the units change every second.
       window.setTimeout(() => {
         siloLooked.current = false;
@@ -2124,6 +2141,10 @@ function StackAcresFarmScreen({
   }, [rainy, growDay, liveUnits, hasStarted, offline, act]);
   const workshops = empire.buildings.filter(building => building.kind === "woodshed");
   const workshop = workshops.some(isPlaced) ? "placed" : workshops.length ? "stored" : "unbuilt";
+  const unfenced = useMemo(
+    () => liveUnits.filter((unit) => atRisk(unit, fencedSquares, liveUnits, guardDogs)).length,
+    [liveUnits, fencedSquares, guardDogs],
+  );
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,
@@ -2150,6 +2171,9 @@ function StackAcresFarmScreen({
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
       community,
       revival,
+      herdNews: herdNews(herdBook, liveUnits, growDay, barnToday),
+      beds: soilTiles.length,
+      unfenced,
     }),
     [
       gold,
@@ -2160,6 +2184,11 @@ function StackAcresFarmScreen({
       processing.machines,
       workshop, builtKinds, made,
       liveUnits,
+      herdBook,
+      growDay,
+      barnToday,
+      soilTiles.length,
+      unfenced,
       farmBoard,
       shopProgress,
       woodNodes,
@@ -2224,8 +2253,9 @@ function StackAcresFarmScreen({
       label: STACKACRES_CATALOGUE[crop].label,
       icon: STOCK_ICON[crop],
       qty: seedStock[crop] ?? 0,
+      outlook: plantingOutlook(profile?.id ?? "", crop, growDay),
     }));
-  }, [seed, seedStock]);
+  }, [seed, seedStock, profile?.id, growDay]);
 
   const savingShot = pendingByPrefix("take-shot");
   const onWorldThicketTap = useCallback(
@@ -2361,6 +2391,16 @@ function StackAcresFarmScreen({
     const timer = window.setInterval(ask, HIRED_HAND_CHORES_EVERY_MS);
     return () => window.clearInterval(timer);
   }, [handWorking]);
+
+  // The answer often lands behind the loading screen, so it waits to be seen, and for Earl's payday to be read first.
+  useEffect(() => {
+    if (!siloLine || bootPhase !== "hidden") return;
+    const timer = window.setTimeout(() => {
+      setLastCollect({ text: siloLine, hint: true, nonce: Date.now() });
+      setSiloLine(null);
+    }, SILO_SAYS_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [siloLine, bootPhase]);
 
   const upkeepAskedFor = useRef<string | null>(null);
   const canPayUpkeep = hasStarted && !offline && bootPhase === "hidden" && upkeep.due > 0 && gold > 0;
@@ -3152,6 +3192,8 @@ function StackAcresFarmScreen({
               gold={gold} isPending={isPending} ask={ask} needGold={needGold} />
           }
           inventory={processing.inventory}
+          feed={feed}
+          units={liveUnits}
           machines={processing.machines}
           goldBalance={profile?.goldBalance ?? 0}
           unlimitedGold={profile?.unlimitedGold ?? false}
@@ -3187,13 +3229,16 @@ function StackAcresFarmScreen({
           onEnterFair={(unitId) => { ask({ action: "enter-fair", unitId }); }}
           onWelcome={(unitId) => { ask({ action: "welcome-young", unitId }); }}
           onGoodbye={(unitId) => { panelSound(); ask({ action: "retire", unitId }); }}
+          onMakeRoom={onExpand}
           now={new Date(nowMs)}
           today={barnToday}
-          busy={["care", "pair-animals", "visit-stud", "enter-fair", "welcome-young", "retire"].some(pendingByPrefix)}
+          busy={["care", "pair-animals", "visit-stud", "enter-fair", "welcome-young", "retire", "expand-capacity"].some(pendingByPrefix)}
           hasBarn={hasBarn}
           capacity={capacity}
           feed={feed}
           inventory={processing.inventory}
+          fences={fencedSquares}
+          dogs={guardDogs}
           onTend={onTendAnimal}
           onBuyCat={onHomesteadMap && !ownsCat ? () => { ask({ action: "buy-cat" }); } : null}
           catPurchaseDisabled={isPending("buy-cat")}

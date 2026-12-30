@@ -9,9 +9,11 @@ import {
   ageLabel, ageOf, animalNameFrom, betterChance, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeSpan, matchProblem, pairingPrice, seasonName, seasonsLeft, soloProblem, stageOf,
   type HerdBook, type HerdRecord, type MatchWhen,
 } from "@/lib/stackacres/bloodlines";
+import type { StackAcresStock } from "@/lib/stackacres/catalogue";
+import type { FullPen } from "@/lib/stackacres/pen-room";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import {
-  CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairProblem, fairSeasonOf, studPrice, studProblem, visitingStud,
+  CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairAdvice, fairMarks, fairPlace, fairProblem, fairSeasonOf, studPrice, studProblem, visitingStud,
 } from "@/lib/stackacres/stud-and-fair";
 import { nameIn } from "./herd-book-lists";
 
@@ -30,18 +32,19 @@ export interface AnimalPageProps {
   today: string;
   gold: number;
   busy: boolean;
-  /** No free place in the pen for one of its kind, so a young one would have to wait. */
-  penFull: boolean;
+  /** Null while the pen has a free place for one of its kind. Otherwise what could be done about it. */
+  pen: FullPen | null;
   onName: (unitId: string, name: string) => void;
   onPair: (unitId: string, withId: string) => void;
   onVisitStud: (unitId: string) => void;
   onEnterFair: (unitId: string) => void;
   onWelcome: (unitId: string) => void;
   onGoodbye: (unitId: string) => void;
+  onMakeRoom: (stock: StackAcresStock) => void;
   onBack: () => void;
 }
 
-export function AnimalPage({ unit, book, units, growDay, today, gold, busy, penFull, onName, onPair, onVisitStud, onEnterFair, onWelcome, onGoodbye, onBack }: AnimalPageProps) {
+export function AnimalPage({ unit, book, units, growDay, today, gold, busy, pen, onName, onPair, onVisitStud, onEnterFair, onWelcome, onGoodbye, onMakeRoom, onBack }: AnimalPageProps) {
   const [naming, setNaming] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const record = book.animals.find((animal) => animal.unitId === unit.id);
@@ -75,8 +78,9 @@ export function AnimalPage({ unit, book, units, growDay, today, gold, busy, penF
           <Show record={record} book={book} unit={unit} growDay={growDay} today={today} gold={gold} busy={busy} onEnter={() => onEnterFair(unit.id)} />
           <Family record={record} book={book} units={units} />
           <Match
-            record={record} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy} penFull={penFull}
+            record={record} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy} pen={pen}
             onPair={(withId) => onPair(unit.id, withId)} onVisitStud={() => onVisitStud(unit.id)} onWelcome={() => onWelcome(unit.id)}
+            onMakeRoom={() => onMakeRoom(unit.stock)}
           />
           {stageOf(record, book.days) === "resting" && (
             <section className="sa-animal-part">
@@ -89,6 +93,7 @@ export function AnimalPage({ unit, book, units, growDay, today, gold, busy, penF
               ) : (
                 <button type="button" className="sa-sheet-close" onClick={() => setLeaving(true)}>Send {name} to Ray&apos;s high meadow</button>
               )}
+              {leaving && record.expecting && kind && <p><strong>The {KIND_WORDS[kind].young} {name} is having would be lost.</strong> Meet the {KIND_WORDS[kind].young} first to keep it.</p>}
               {leaving && <p>{name} goes to live out in the meadow and frees a place in the pen. This can&apos;t be undone. The herd book remembers {name}.</p>}
             </section>
           )}
@@ -141,7 +146,7 @@ function Life({ record, days }: { record: HerdRecord; days: number }) {
       <p className="sa-animal-quiet">
         {stage === "young" && `Grown in ${LIVES[record.stock].growDays - age} farm days.`}
         {stage === "prime" && (left > 0 ? `About ${left} more ${seasonName(record.stock).toLowerCase()}${left === 1 ? "" : "s"} to have young in.` : "The last of its best days.")}
-        {stage === "old" && "Gives one less in every batch now."}
+        {stage === "old" && `Gives one less in every batch now, and rests in ${span - age} ${span - age === 1 ? "day" : "days"}.`}
         {" "}Only days you spend on the farm count.
       </p>
     </section>
@@ -203,6 +208,7 @@ function Show({ record, book, unit, growDay, today, gold, busy, onEnter }: {
   const next = daysToNextCondition(streak);
   const ribbons = book.ribbons?.filter((ribbon) => ribbon.unitId === record.unitId) ?? [];
   const problem = book.ribbons && fairProblem(record, book.ribbons, { days: book.days, growDay, rented: () => false, nameOf: () => unitName(unit) });
+  const marks = fairMarks(record, book.days, streak);
   const thisSeason = ribbons.find((ribbon) => ribbon.season === fairSeasonOf(growDay));
   return (
     <section className="sa-animal-part">
@@ -210,7 +216,11 @@ function Show({ record, book, unit, growDay, today, gold, busy, onEnter }: {
       {ribbons.length > 0 && <p>{ribbons.map((ribbon) => PLACE_WORDS[ribbon.place]).join(", ")} at the farm fair.</p>}
       {book.ribbons && (problem ? !thisSeason && <p className="sa-animal-quiet">{problem}</p> : (
         <>
-          <p className="sa-animal-quiet">The farm fair takes one of your {KIND_WORDS[record.stock].many.toLowerCase()} each season. Condition, blood and age are judged. The prize is a ribbon, not Gold.</p>
+          <p className="sa-animal-quiet">The farm fair takes one of your {KIND_WORDS[record.stock].many.toLowerCase()} each season. The prize is a ribbon, not Gold.</p>
+          <p>
+            <strong>{PLACE_WORDS[fairPlace(marks.care.got + marks.blood.got + marks.age.got)]} as it stands.</strong>
+            {" "}Care {marks.care.got} of {marks.care.of}, blood {marks.blood.got} of {marks.blood.of}, age {marks.age.got} of {marks.age.of}. {fairAdvice(marks)}
+          </p>
           <button type="button" className="sa-sheet-close" disabled={busy || gold < FAIR_ENTRY_FEE} onClick={onEnter}>Show at the fair, {FAIR_ENTRY_FEE} Gold</button>
         </>
       ))}
@@ -218,9 +228,23 @@ function Show({ record, book, unit, growDay, today, gold, busy, onEnter }: {
   );
 }
 
-function Match({ record, book, units, growDay, today, gold, busy, penFull, onPair, onVisitStud, onWelcome }: {
-  record: HerdRecord; book: HerdBook; units: readonly StackAcresUnitSnapshot[]; growDay: number; today: string; gold: number; busy: boolean; penFull: boolean;
-  onPair: (withId: string) => void; onVisitStud: () => void; onWelcome: () => void;
+function MakeRoom({ pen, young, one, gold, busy, onMakeRoom }: { pen: FullPen; young: string; one: string; gold: number; busy: boolean; onMakeRoom: () => void }) {
+  const { buy, others } = pen;
+  return (
+    <div className="sa-animal-room">
+      <p>The pen is full. The {young} will wait, and nothing is lost by waiting.{others.length > 0 && ` ${others.join(" ")}`}</p>
+      {buy && (
+        <button type="button" className="sa-sheet-close" disabled={busy || gold < buy.cost || buy.timber.have < buy.timber.need} onClick={onMakeRoom}>
+          Make room for one more {one}, {buy.cost.toLocaleString()} Gold{buy.timber.need > 0 && ` and ${buy.timber.need} Wood (you have ${buy.timber.have})`}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Match({ record, book, units, growDay, today, gold, busy, pen, onPair, onVisitStud, onWelcome, onMakeRoom }: {
+  record: HerdRecord; book: HerdBook; units: readonly StackAcresUnitSnapshot[]; growDay: number; today: string; gold: number; busy: boolean; pen: FullPen | null;
+  onPair: (withId: string) => void; onVisitStud: () => void; onWelcome: () => void; onMakeRoom: () => void;
 }) {
   const [chosen, setChosen] = useState<string | null>(null);
   if (!isKeptAnimal(record.stock)) return null;
@@ -236,8 +260,9 @@ function Match({ record, book, units, growDay, today, gold, busy, penFull, onPai
     return (
       <section className="sa-animal-part">
         <h4>{left > 0 ? "Expecting" : `A ${words.young} is here!`}</h4>
-        <p>With {nameOf(record.expecting.withId)}. {left > 0 ? `The ${words.young} comes in ${left} farm ${left === 1 ? "day" : "days"}.` : "It needs a place in the pen."}{penFull && " The pen is full, so make a space. Nothing is lost by waiting."}</p>
-        {left <= 0 && <button type="button" className="sa-cta" disabled={busy} onClick={onWelcome}>Meet the {words.young}</button>}
+        <p>With {nameOf(record.expecting.withId)}. {left > 0 ? `The ${words.young} comes in ${left} farm ${left === 1 ? "day" : "days"}.` : pen ? "" : "There's a place ready in the pen."}</p>
+        {pen && <MakeRoom pen={pen} young={words.young} one={words.one} gold={gold} busy={busy} onMakeRoom={onMakeRoom} />}
+        {left <= 0 && <button type="button" className="sa-cta" disabled={busy || pen !== null} onClick={onWelcome}>Meet the {words.young}</button>}
       </section>
     );
   }
@@ -269,7 +294,7 @@ function Match({ record, book, units, growDay, today, gold, busy, penFull, onPai
           </ul>
           {partner && (
             <>
-              {penFull && <p>The pen is full. The {words.young} will wait until you make a space.</p>}
+              {pen && <MakeRoom pen={pen} young={words.young} one={words.one} gold={gold} busy={busy} onMakeRoom={onMakeRoom} />}
               <p>Each trait follows one parent, with about a {Math.round(betterChance(record.traits, partner.traits, false) * 100)}% chance to come out better.</p>
               <button type="button" className="sa-cta" disabled={busy || gold < price} onClick={() => onPair(partner.unitId)}>
                 Pair them, {price.toLocaleString()} Gold

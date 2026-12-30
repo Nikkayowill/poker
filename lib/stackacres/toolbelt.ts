@@ -290,6 +290,7 @@ function hoeAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   const { tx, ty } = target.tile;
   if (!ctx.hoeLifts) {
     if (target.bedded) return waiting("This bed is dug.");
+    if (target.occupied) return blocked(ANIMAL_IN_THE_WAY);
     return unownedGround(target) ?? { kind: "till", tx, ty };
   }
   if (!target.bedded) return blocked(HOE_SET_TO_LIFT);

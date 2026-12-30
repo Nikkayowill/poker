@@ -9,6 +9,7 @@ import {
   herdNightRoll,
   herdShelter,
   penOf,
+  herdMoved,
 } from "./herd-risk";
 
 const DAY = 86_400_000;
@@ -127,6 +128,20 @@ describe("who is away", () => {
     const today = units.map((unit) => ({ ...unit, startedAt: new Date(now - 3_600_000).toISOString() }));
     expect(herdAway(today, new Set(), now).size).toBe(0);
     expect(herdAway(today, new Set(), now + DAY).size).toBeGreaterThan(0);
+  });
+
+  it("never takes one on the day it is moved, and moving a missing one never brings it home", () => {
+    const now = DAY * 100 + 12 * 3_600_000;
+    const missing = herdAway(units, new Set(), now);
+    const penned = units.map((unit) => ({ ...unit, ...herdMoved(unit, false, now) }));
+    expect(herdAway(penned, new Set(), now).size).toBe(0);
+    expect(herdAway(penned, new Set(), now + DAY)).toEqual(herdAway(units, new Set(), now + DAY));
+
+    const lifted = units.map((unit) => ({ ...unit, ...herdMoved(unit, missing.has(unit.id), now) }));
+    // Picked up, nobody is missing any more; set down again the same day, the same ones are.
+    const setDown = lifted.map((unit) => ({ ...unit, ...herdMoved(unit, false, now) }));
+    expect(missing.size).toBeGreaterThan(0);
+    expect(herdAway(setDown, new Set(), now)).toEqual(missing);
   });
 
   it("says how long the wait is in real hours", () => {

@@ -1,3 +1,4 @@
+import { adjustStackAcresSeedStock } from "./stackacres-seed-store";
 import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -19,6 +20,7 @@ import {
   placeStackAcresSoilTile,
   placeStackAcresSprinklerPiece,
   readStackAcres,
+  stockStackAcresGreenhouse,
 } from "./stackacres-service";
 import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacres-store";
 
@@ -131,5 +133,29 @@ describe("building the Greenhouse where the player chose", () => {
     await expect(
       placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(inside.tx, inside.ty), kind: "wooden" }, T0),
     ).rejects.toThrow("Greenhouse");
+  });
+});
+
+describe("sowing the Greenhouse in one go", () => {
+  it("fills what is empty, spends one seed a bed and never goes past the last", async () => {
+    const { token, id } = await farm();
+    await adjustStackAcresSeedStock(id, "lettuce", 9);
+    await expect(stockStackAcresGreenhouse(token, { stock: "lettuce", beds: 6 }, T0)).rejects.toThrow("Build the Greenhouse first");
+    await buildStackAcresGreenhouse(token, SITE, T0);
+    expect((await stockStackAcresGreenhouse(token, { stock: "lettuce", beds: 4 }, T0)).units.filter((unit) => unit.housedIn === "greenhouse")).toHaveLength(4);
+    const full = await stockStackAcresGreenhouse(token, { stock: "lettuce", beds: 6 }, T0);
+    expect(full.units.filter((unit) => unit.housedIn === "greenhouse")).toHaveLength(6);
+    expect(full.seedStock.lettuce).toBe(3);
+    await expect(stockStackAcresGreenhouse(token, { stock: "lettuce", beds: 2 }, T0)).rejects.toThrow(/full/i);
+    expect((await readStackAcres(token, T0)).seedStock.lettuce).toBe(3);
+  });
+
+  it("sows what there is seed for, and refuses when there is none or it is no crop", async () => {
+    const { token, id } = await farm();
+    await buildStackAcresGreenhouse(token, SITE, T0);
+    await adjustStackAcresSeedStock(id, "lettuce", 2);
+    expect((await stockStackAcresGreenhouse(token, { stock: "lettuce", beds: 6 }, T0)).units.filter((unit) => unit.housedIn === "greenhouse")).toHaveLength(2);
+    await expect(stockStackAcresGreenhouse(token, { stock: "lettuce", beds: 4 }, T0)).rejects.toThrow("no Lettuce seeds");
+    await expect(stockStackAcresGreenhouse(token, { stock: "hen", beds: 2 }, T0)).rejects.toThrow("only houses crops");
   });
 });

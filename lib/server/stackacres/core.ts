@@ -135,7 +135,8 @@ import {
   type StoredSoilTile,
 } from "../stackacres-soil-store";
 import { type CropDays, cropDaysOf, growsByDays, plantingDays, sownCrop, waterCrop, enrichmentHelps } from "@/lib/stackacres/crop-days";
-import { cropStress, isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
+import { isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
+import { weatherHurts } from "@/lib/stackacres/planting-outlook";
 import { animalRoom, barnComfort, unitName } from "@/lib/stackacres/barn";
 import { herdAway, type HerdAway } from "@/lib/stackacres/herd-risk";
 import { herdKey, isPlaced as isHerdPlaced, isHerdStock } from "@/lib/stackacres/herd";
@@ -913,7 +914,7 @@ export function cropStart(
     plantingDays(stock, day, multiplier * (inGreenhouse ? GREENHOUSE_GROWTH_MULTIPLIER : 1), inGreenhouse),
     day,
   );
-  const exposed = !permanent && isStackAcresCrop(stock) && !inGreenhouse && cropStress(profileId, stock, day, crop.growDays) >= 4;
+  const exposed = !permanent && isStackAcresCrop(stock) && !inGreenhouse && weatherHurts(profileId, stock, day, crop.growDays);
   return {
     readyAt: new Date(now.getTime() + crop.growDays * STACKACRES_DAY_MS), crop,
     ...(exposed ? { yieldQuantity: Math.max(1, baseYieldQuantity(stock) - 1) } : {}),

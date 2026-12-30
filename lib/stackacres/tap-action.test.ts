@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StackAcresStock } from "./catalogue";
+import { baseYieldQuantity } from "./items";
 import { tapActionFor, timeLeftLabel } from "./tap-action";
 import type { StackAcresUnitSnapshot, StackAcresUnitState } from "./units";
 
@@ -32,6 +33,18 @@ function unit(
 }
 
 describe("tapActionFor", () => {
+  it("says when bad weather has taken one from a bed, until care wins it back", () => {
+    const crop = { stock: "carrot" as const, growDays: 5, daysGrown: 2 };
+    const full = baseYieldQuantity("carrot");
+    const reason = (over: Partial<StackAcresUnitSnapshot>) => {
+      const action = tapActionFor(unit("working", { ...crop, ...over }), { feed: 0, gold: 0, nowMs: NOW });
+      return action.kind === "refused" ? action.reason : null;
+    };
+    expect(reason({ yieldQuantity: full })).toBe("No water needed today. Ready in 3 days");
+    expect(reason({ yieldQuantity: full - 1 })).toBe("No water needed today. Ready in 3 days. Bad weather took one from this bed");
+    expect(reason({ yieldQuantity: full - 1, careBonus: 1 })).toBe("No water needed today. Ready in 3 days");
+  });
+
   it("collects a ready unit", () => {
     expect(tapActionFor(unit("ready"), { feed: 0, gold: 0, nowMs: NOW })).toEqual({
       kind: "collect",

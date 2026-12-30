@@ -3,8 +3,9 @@
  * stale action.
  */
 
+import { baseYieldQuantity } from "./items";
 import { unitRowAction } from "./district-panel";
-import type { StackAcresUnitSnapshot } from "./units";
+import { batchFor, cropDaysLeft, dayCount, type StackAcresUnitSnapshot } from "./units";
 import type { StackAcresInventory } from "./inventory";
 
 type StackAcresTapAction =
@@ -14,10 +15,11 @@ type StackAcresTapAction =
   | { kind: "clear"; unitId: string }
   | { kind: "refused"; reason: string; why: "blocked" | "waiting" };
 
-function cropWaitLabel(unit: Pick<StackAcresUnitSnapshot, "state" | "growDays" | "daysGrown">): string {
-  const left = Math.max(1, (unit.growDays ?? 1) - (unit.daysGrown ?? 0));
-  const days = `${left} ${left === 1 ? "day" : "days"}`;
-  return unit.state === "dry" ? `Ready in ${days} if you water it` : `No water needed today. Ready in ${days}`;
+function cropWaitLabel(unit: StackAcresUnitSnapshot): string {
+  const days = dayCount(cropDaysLeft(unit));
+  // Watering by hand can win back what the weather took, and then there is nothing to say.
+  const hurt = batchFor(unit) < baseYieldQuantity(unit.stock) ? ". Bad weather took one from this bed" : "";
+  return `${unit.state === "dry" ? `Ready in ${days} if you water it` : `No water needed today. Ready in ${days}`}${hurt}`;
 }
 
 export function timeLeftLabel(readyAtIso: string, nowMs: number): string {

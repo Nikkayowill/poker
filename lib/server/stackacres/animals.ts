@@ -267,7 +267,7 @@ export async function welcomeStackAcresYoungFor(token: string, input: { unitId: 
     ...youngOf(parent, other, wellCared, secureRandom),
   });
   if (born === "no-room") {
-    throw await refusal(profile.id, now, `There's no room for a ${words.young} yet. Make a space and it will be here.`, 409);
+    throw await refusal(profile.id, now, `The pen is full, so there's no room for a ${words.young} yet. It will wait while you make room for one more.`, 409);
   }
   if (born === "not-due") {
     throw await refusal(profile.id, now, "That moved on.", 409);

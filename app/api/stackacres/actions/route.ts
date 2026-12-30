@@ -1,3 +1,4 @@
+import { GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
 import { NextRequest, NextResponse } from "next/server";
 import { DIRECTIONS } from "@/lib/stackacres/hunt-wind";
 import { MAX_ARROWS } from "@/lib/stackacres/hunt-shot";
@@ -84,6 +85,7 @@ import {
   replantStackAcres,
   runStackAcresAction,
   stockStackAcres,
+  stockStackAcresGreenhouse,
   stockStackAcresGroup,
   toStackAcresErrorResponse,
   upgradeStackAcresTool,
@@ -206,6 +208,8 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("stock"),
     stock: stockSchema,
     inGreenhouse: z.boolean().optional(),
+    // With `inGreenhouse`: how many of its beds to sow.
+    beds: z.number().int().min(1).max(GREENHOUSE_SLOT_CAP).optional(),
     tx: soilCoord.optional(),
     ty: soilCoord.optional(),
     tiles: z.array(z.object(soilTile)).min(2).max(64).optional(),
@@ -435,6 +439,9 @@ function run(token: string, action: StackAcresAction, now: Date) {
     case "build-greenhouse":
       return buildStackAcresGreenhouse(token, { tx: action.tx, ty: action.ty }, now);
     case "stock":
+      if (action.inGreenhouse && action.beds && action.beds > 1) {
+        return stockStackAcresGreenhouse(token, { stock: action.stock, beds: action.beds }, now);
+      }
       return action.tiles && action.tiles.length > 1
         ? stockStackAcresGroup(token, { stock: action.stock, tiles: action.tiles }, now)
         : stockStackAcres(

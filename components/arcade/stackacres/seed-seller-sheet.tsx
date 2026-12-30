@@ -3,12 +3,13 @@
 /** Cora's seed stall in Town Square. Lifted out of the farm screen as it was. */
 
 import { buySound, panelSound } from "@/lib/audio/stackacres-sfx";
-import { inSeason, SEED_SELLER, SEED_SELLER_NAME, seedSellerLine } from "@/lib/stackacres/seed-seller";
+import { SEED_SELLER, SEED_SELLER_NAME, seedSellerLine } from "@/lib/stackacres/seed-seller";
 import { Lock, X } from "lucide-react";
 import { StackAcresSpeech } from "./stackacres-speech";
 import { firstDaysComplete, type FirstDaysState } from "@/lib/stackacres/first-days";
-import { cropStress, forecast } from "@/lib/stackacres/weather";
-import { calendar, outdoorDays, plantingWindow, regions } from "@/lib/stackacres/regional";
+import { forecast } from "@/lib/stackacres/weather";
+import { plantingOutlook } from "@/lib/stackacres/planting-outlook";
+import { calendar, plantingWindow, regions } from "@/lib/stackacres/regional";
 import { cropPurpose, STACKACRES_CATALOGUE, STACKACRES_SEED_BAGS_PER_PURCHASE, type SeedStock, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { marketQuote, npcLine } from "@/lib/stackacres/regional-supply";
 import { STACKACRES_YIELDS } from "@/lib/stackacres/items";
@@ -85,10 +86,9 @@ export function SeedSellerSheet({
         {openSeeds.map((crop) => {
           const def = STACKACRES_CATALOGUE[crop];
           const held = seedStock[crop] ?? 0;
-          const days = outdoorDays(crop, growDay);
+          const { days, inSeason, losesOne: risk } = plantingOutlook(farmId, crop, growDay);
           const quote = marketQuote(farmId, crop, growDay);
           const future = marketQuote(farmId, crop, growDay + days);
-          const risk = STACKACRES_YIELDS[crop].quantity > 1 && cropStress(farmId, crop, growDay, days) >= 4;
           const expected = STACKACRES_YIELDS[crop].quantity - Number(risk);
           const { stock, next } = npcLine(farmId, crop, growDay);
           const pending = isPending(`buy-seed:${crop}`);
@@ -103,7 +103,7 @@ export function SeedSellerSheet({
                 <StoreCost amount={def.seedCost} />
               </div>
               <p className="sa-seed-facts">
-                Ready in {days} {days === 1 ? "day" : "days"} · {inSeason(crop, growDay) ? "In season" : "Out of season"} · {def.needsWater ? "Water daily" : "No watering"}
+                Ready in {days} {days === 1 ? "day" : "days"} · {inSeason ? "In season" : "Out of season"} · {def.needsWater ? "Water daily" : "No watering"}
               </p>
               <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold{expected > 1 ? ` (${expected} at ${future.price.toLocaleString()} each)` : ""}</p>
               <BuyQuantityControls

@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { PlayerProfile } from "@/lib/profile/types";
 import {
   GREENHOUSE_CAN_EMPTY,
+  greenhouseJobs,
   StackAcresGreenhousePanel,
   greenhouseSeedChoices,
   slotsFor,
@@ -44,6 +45,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     fences: [],
     paths: [],
     sprinklers: [],
+    guardDogs: [],
     inventory: {},
     machines: [],
     nowMs: NOW,
@@ -75,7 +77,7 @@ describe("a Greenhouse crop from sowing to picking, as the panel shows it", () =
     if (!seed) throw new Error("No seed was sown.");
     const watered = predictStackAcresAction({ action: "water", unitId: seed.id }, ctx({ units: [seed] }));
     expect(watered?.water).toBe(WATER_CAPACITY - 1);
-    expect(slotsFor(watered?.units ?? [])[0]).toMatchObject({ kind: "growing", thirsty: false, progress: 0 });
+    expect(slotsFor(watered?.units ?? [])[0]).toMatchObject({ kind: "growing", thirsty: false, daysLeft: 1 });
   });
 
   it("is ready to collect after the shortened cycle, which is a day for lettuce under glass", () => {
@@ -128,5 +130,25 @@ describe("the Greenhouse panel", () => {
     const html = panel({ units: [seed], water: 0 });
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Water<\/button>/);
     expect(html).toContain(GREENHOUSE_CAN_EMPTY);
+  });
+
+  it("fills as many beds as there is seed and room for, and no more", () => {
+    const fill = (beds: number, over: Partial<FarmPredictContext>) => predictStackAcresAction({ action: "stock", stock: "lettuce", inGreenhouse: true, beds }, ctx(over));
+    const full = fill(6, { units: [seed], seedStock: { lettuce: 9 } });
+    expect(full?.units).toHaveLength(6);
+    expect(full?.seedStock?.lettuce).toBe(4);
+    expect(new Set(full?.units?.map((unit) => unit.id)).size).toBe(6);
+    expect(fill(6, {})?.units).toHaveLength(2);
+    expect(fill(2, { units: full?.units ?? [], seedStock: { lettuce: 4 } })).toBeNull();
+    expect(panel({ units: [seed], seedStock: { lettuce: 9 } })).toContain('aria-label="Sow 5 Lettuce"');
+    expect(panel({ units: full?.units ?? [], seedStock: { lettuce: 9 } })).not.toContain("Sow 1");
+  });
+
+  it("offers one tap for all of them, as far as the can goes", () => {
+    const beds = Array.from({ length: 4 }, (_, i) => ({ ...seed, id: `bed-${i}`, state: i === 3 ? ("ready" as const) : seed.state }));
+    expect(greenhouseJobs(slotsFor(beds), 2)).toEqual({ ripe: ["bed-3"], thirsty: ["bed-0", "bed-1"], empty: 2 });
+    expect(buttons(panel({ units: beds })).join()).toContain("Water");
+    expect(panel({ units: beds })).toMatch(/Water (<!-- -->)?3/);
+    expect(panel({ units: beds })).not.toContain("Collect all");
   });
 });

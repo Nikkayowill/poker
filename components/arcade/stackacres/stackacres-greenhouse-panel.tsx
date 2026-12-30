@@ -16,7 +16,8 @@ import {
   greenhouseSlotLayouts,
 } from "@/lib/stackacres/greenhouse";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
-import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import { effectiveGrowDays } from "@/lib/stackacres/crop-days";
+import { cropDaysLeft, dayCount, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { contain } from "./sheet-scrim";
 
 type GreenhouseSlotView =
@@ -25,7 +26,7 @@ type GreenhouseSlotView =
       readonly kind: "growing";
       readonly unitId: string;
       readonly stock: StackAcresStock;
-      readonly progress: number;
+      readonly daysLeft: number;
       readonly thirsty: boolean;
     }
   | { readonly kind: "ready"; readonly unitId: string; readonly stock: StackAcresStock };
@@ -41,7 +42,7 @@ export function slotsFor(units: readonly StackAcresUnitSnapshot[]): GreenhouseSl
       kind: "growing",
       unitId: unit.id,
       stock: unit.stock,
-      progress: unit.progress ?? 0,
+      daysLeft: cropDaysLeft(unit),
       thirsty: unit.state === "dry",
     };
   });
@@ -65,9 +66,18 @@ export function greenhouseSeedChoices(seedStock: SeedStock): GreenhouseSeedChoic
   });
 }
 
-function greenhouseSowLabel(choice: GreenhouseSeedChoice): string {
-  const seeds = choice.held === 1 ? "seed" : "seeds";
-  return `Sow ${STACKACRES_CATALOGUE[choice.stock].label} (${choice.held.toLocaleString()} ${seeds})`;
+function seedLine(choice: GreenhouseSeedChoice): string {
+  const days = dayCount(effectiveGrowDays(choice.stock, GREENHOUSE_GROWTH_MULTIPLIER));
+  return `${days}, ${choice.held.toLocaleString()} ${choice.held === 1 ? "seed" : "seeds"}`;
+}
+
+/** What one tap could do for every bed at once. The can may not reach them all. */
+export function greenhouseJobs(slots: readonly GreenhouseSlotView[], water: number): { ripe: string[]; thirsty: string[]; empty: number } {
+  return {
+    ripe: slots.flatMap((slot) => (slot.kind === "ready" ? [slot.unitId] : [])),
+    thirsty: slots.flatMap((slot) => (slot.kind === "growing" && slot.thirsty ? [slot.unitId] : [])).slice(0, water),
+    empty: slots.filter((slot) => slot.kind === "empty").length,
+  };
 }
 
 export interface GreenhousePanelProps {
@@ -75,141 +85,95 @@ export interface GreenhousePanelProps {
   seedStock: SeedStock;
   water: number;
   busy: boolean;
-  onSow: (stock: StackAcresStock) => void;
-  onWater: (unitId: string) => void;
-  onCollect: (unitId: string) => void;
+  onSow: (stock: StackAcresStock, beds: number) => void;
+  onWater: (unitIds: string[]) => void;
+  onCollect: (unitIds: string[]) => void;
   onClose: () => void;
 }
 
-function SlotCard({
-  slot,
-  sowing,
-  choices,
-  water,
-  busy,
-  onSow,
-  onWater,
-  onCollect,
-}: {
-  slot: GreenhouseSlotView;
-  sowing: boolean;
-  choices: readonly GreenhouseSeedChoice[];
-  water: number;
-  busy: boolean;
-  onSow: (stock: StackAcresStock) => void;
-  onWater: (unitId: string) => void;
-  onCollect: (unitId: string) => void;
-}) {
-  if (slot.kind === "ready") {
-    const def = STACKACRES_CATALOGUE[slot.stock];
-    return (
-      <li className="sa-checklist-item is-found">
-        <span className="sa-checklist-item-name">{def.label}</span>
-        <span className="sa-checklist-item-status">Ready</span>
-        <button
-          type="button"
-          className="sa-cta"
-          disabled={busy}
-          onClick={contain(() => onCollect(slot.unitId))}
-          onPointerDown={contain()}
-        >
+function SlotCard({ slot, water, busy, onWater, onCollect }: { slot: Exclude<GreenhouseSlotView, { kind: "empty" }> } & Pick<GreenhousePanelProps, "water" | "busy" | "onWater" | "onCollect">) {
+  const ready = slot.kind === "ready";
+  return (
+    <li className="sa-checklist-item is-found">
+      <span className="sa-checklist-item-name">{STACKACRES_CATALOGUE[slot.stock].label}</span>
+      <span className="sa-checklist-item-status">
+        {ready ? "Ready" : slot.thirsty ? `Needs water. ${dayCount(slot.daysLeft)} to go` : `Ready in ${dayCount(slot.daysLeft)}`}
+      </span>
+      {ready && (
+        <button type="button" className="sa-cta" disabled={busy} onClick={contain(() => onCollect([slot.unitId]))} onPointerDown={contain()}>
           Collect
         </button>
-      </li>
-    );
-  }
-  if (slot.kind === "growing") {
-    const def = STACKACRES_CATALOGUE[slot.stock];
-    return (
-      <li className="sa-checklist-item is-found">
-        <span className="sa-checklist-item-name">{def.label}</span>
-        <span className="sa-checklist-item-status">
-          {slot.thirsty ? "Needs water" : `${Math.round(slot.progress * 100)}% grown`}
-        </span>
-        {slot.thirsty && (
-          <button
-            type="button"
-            className="sa-cta"
-            disabled={water < 1}
-            onClick={contain(() => onWater(slot.unitId))}
-            onPointerDown={contain()}
-          >
-            Water
-          </button>
-        )}
-      </li>
-    );
-  }
-  return (
-    <li className="sa-checklist-item is-unfound sa-greenhouse-empty-slot">
-      <span className="sa-checklist-item-status">Empty bed</span>
-      {sowing && choices.length === 0 && <span className="sa-greenhouse-empty-hint">{GREENHOUSE_NO_SEED}</span>}
-      {sowing && choices.length > 0 && (
-        <>
-          <span className="sa-greenhouse-empty-hint">Choose a crop to grow here</span>
-          {choices.map((choice) => (
-            <button
-              key={choice.stock}
-              type="button"
-              className="sa-cta sa-greenhouse-sow-btn"
-              disabled={busy}
-              onClick={contain(() => onSow(choice.stock))}
-              onPointerDown={contain()}
-            >
-              {greenhouseSowLabel(choice)}
-            </button>
-          ))}
-        </>
+      )}
+      {!ready && slot.thirsty && (
+        <button type="button" className="sa-cta" disabled={water < 1} onClick={contain(() => onWater([slot.unitId]))} onPointerDown={contain()}>
+          Water
+        </button>
       )}
     </li>
   );
 }
 
-function GrowScreen({
-  units,
-  seedStock,
-  water,
-  busy,
-  onSow,
-  onWater,
-  onCollect,
-}: {
-  units: readonly StackAcresUnitSnapshot[];
-  seedStock: SeedStock;
-  water: number;
-  busy: boolean;
-  onSow: (stock: StackAcresStock) => void;
-  onWater: (unitId: string) => void;
-  onCollect: (unitId: string) => void;
-}) {
+function SeedRow({ choice, empty, busy, onSow }: { choice: GreenhouseSeedChoice; empty: number } & Pick<GreenhousePanelProps, "busy" | "onSow">) {
+  const fill = Math.min(choice.held, empty);
+  const { label } = STACKACRES_CATALOGUE[choice.stock];
+  const sow = (beds: number, text: string, name: string) => (
+    <button type="button" className="sa-cta" aria-label={name} disabled={busy} onClick={contain(() => onSow(choice.stock, beds))} onPointerDown={contain()}>
+      {text}
+    </button>
+  );
+  return (
+    <li>
+      <span><strong>{label}</strong> {seedLine(choice)}</span>
+      {sow(1, "Sow 1", `Sow 1 ${label}`)}
+      {fill > 1 && sow(fill, `Sow ${fill}`, `Sow ${fill} ${label}`)}
+    </li>
+  );
+}
+
+function GrowScreen({ units, seedStock, water, busy, onSow, onWater, onCollect }: Omit<GreenhousePanelProps, "onClose">) {
   const slots = useMemo(() => slotsFor(units), [units]);
   const choices = useMemo(() => greenhouseSeedChoices(seedStock), [seedStock]);
-  const growing = slots.filter((slot) => slot.kind !== "empty").length;
-  const nextEmpty = slots.findIndex((slot) => slot.kind === "empty");
-  const thirsty = slots.some((slot) => slot.kind === "growing" && slot.thirsty);
+  const { ripe, thirsty, empty } = greenhouseJobs(slots, water);
+  const dry = slots.some((slot) => slot.kind === "growing" && slot.thirsty);
   return (
     <>
       <p className="sa-checklist-intro">
-        {growing} of {GREENHOUSE_SLOT_CAP} slots growing. Sealed from the weather outside, and
+        {GREENHOUSE_SLOT_CAP - empty} of {GREENHOUSE_SLOT_CAP} beds planted. Sealed from the weather outside, and
         {" "}
         {GREENHOUSE_FASTER_PERCENT}% faster than the open field.
       </p>
-      {thirsty && water < 1 && <p className="sa-checklist-intro">{GREENHOUSE_CAN_EMPTY}</p>}
-      <ul className="sa-checklist-items sa-greenhouse-slots">
-        {slots.map((slot, index) => (
-          <SlotCard
-            key={index}
-            slot={slot}
-            sowing={index === nextEmpty}
-            choices={choices}
-            water={water}
-            busy={busy}
-            onSow={onSow}
-            onWater={onWater}
-            onCollect={onCollect}
-          />
-        ))}
-      </ul>
+      {dry && water < 1 && <p className="sa-checklist-intro">{GREENHOUSE_CAN_EMPTY}</p>}
+      {(ripe.length > 1 || thirsty.length > 1) && (
+        <div className="sa-greenhouse-all">
+          {ripe.length > 1 && (
+            <button type="button" className="sa-cta" disabled={busy} onClick={contain(() => onCollect(ripe))} onPointerDown={contain()}>
+              Collect all {ripe.length}
+            </button>
+          )}
+          {thirsty.length > 1 && (
+            <button type="button" className="sa-cta" onClick={contain(() => onWater(thirsty))} onPointerDown={contain()}>
+              Water {thirsty.length} beds
+            </button>
+          )}
+        </div>
+      )}
+      {empty < GREENHOUSE_SLOT_CAP && (
+        <ul className="sa-checklist-items sa-greenhouse-slots">
+          {slots.map((slot) => slot.kind !== "empty" && (
+            <SlotCard key={slot.unitId} slot={slot} water={water} busy={busy} onWater={onWater} onCollect={onCollect} />
+          ))}
+        </ul>
+      )}
+      {empty > 0 && (
+        <section className="sa-greenhouse-sow">
+          <h3>{empty === 1 ? "Sow the empty bed" : `Sow the ${empty} empty beds`}</h3>
+          {choices.length === 0 ? <p>{GREENHOUSE_NO_SEED}</p> : (
+            <ul>
+              {choices.map((choice) => <SeedRow key={choice.stock} choice={choice} empty={empty} busy={busy} onSow={onSow} />)}
+            </ul>
+          )}
+        </section>
+      )}
     </>
   );
 }

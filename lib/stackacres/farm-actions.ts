@@ -45,6 +45,8 @@ export type Action =
       action: "stock";
       stock: StackAcresStock;
       inGreenhouse?: boolean;
+      /** With `inGreenhouse`: how many of its beds to sow. */
+      beds?: number;
       tx?: number;
       ty?: number;
       tiles?: { tx: number; ty: number }[];

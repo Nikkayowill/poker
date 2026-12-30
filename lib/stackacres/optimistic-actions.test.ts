@@ -13,7 +13,7 @@ import type { PlayerProfile } from "@/lib/profile/types";
 import { STACKACRES_CATALOGUE } from "./catalogue";
 import { stackacresStockPrice } from "./market";
 import { HOME_SECTOR } from "./sectors";
-import type { StackAcresUnitSnapshot } from "./units";
+import { withLocalClockUnit, type StackAcresUnitSnapshot } from "./units";
 import { WATER_CAPACITY } from "./water-can";
 import { MACHINE_CATALOGUE } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
@@ -55,9 +55,10 @@ function unit(overrides: Partial<StackAcresUnitSnapshot> = {}): StackAcresUnitSn
     stake: 25,
     yieldQuantity: 4,
     startedAt: new Date(NOW.getTime() - 20 * 60 * 1000).toISOString(),
-    readyAt: new Date(NOW.getTime() - 5 * 60 * 1000).toISOString(),
+    readyAt: new Date(NOW.getTime() + (overrides.state === "working" ? 5 : -5) * 60 * 1000).toISOString(),
     progress: 1,
-    hungryAt: new Date(NOW.getTime() - 60 * 1000).toISOString(),
+    // Only a hungry one is past its mealtime.
+    hungryAt: new Date(NOW.getTime() + (overrides.state === undefined || overrides.state === "hungry" ? -60 : 60) * 1000).toISOString(),
     thirstyAt: null,
     isWatered: true,
     seed: false,
@@ -97,6 +98,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     fences: [],
     paths: [],
     sprinklers: [],
+    guardDogs: [],
     inventory: {},
     machines: [],
     nowMs: NOW.getTime(),
@@ -293,7 +295,9 @@ describe("predictStackAcresAction: feed/water/clear", () => {
   });
 
   it("feeds a pen's hungry animals soonest-hungry first, one serving each", () => {
-    const early = unit({ id: "h1", stock: "hen", state: "hungry", hungryAt: new Date(NOW.getTime() - 10 * 60_000).toISOString() });
+    // Not due yet: one hungry past its batch has lost it and begun another.
+    const readyAt = new Date(NOW.getTime() + 5 * 60_000).toISOString();
+    const early = unit({ id: "h1", stock: "hen", state: "hungry", readyAt, hungryAt: new Date(NOW.getTime() - 10 * 60_000).toISOString() });
     const late = unit({ id: "h2", stock: "hen", state: "hungry", hungryAt: new Date(NOW.getTime() - 60_000).toISOString() });
     const fed = unit({ id: "h3", stock: "hen", state: "working" });
     const cow = unit({ id: "c1", stock: "cattle", state: "hungry" });
@@ -307,6 +311,15 @@ describe("predictStackAcresAction: feed/water/clear", () => {
     expect(byId.get("h2")).toBe(late);
     expect(byId.get("h3")).toBe(fed);
     expect(byId.get("c1")).toBe(cow);
+  });
+
+  it("asks for no meal for a hen whose lost batch has given way to a new one", () => {
+    // Hungry 13 minutes ago and due 6 minutes ago: the new batch is 6 minutes old, and she eats at 8.
+    const hen = unit({ hungryAt: new Date(NOW.getTime() - 13 * 60_000).toISOString(), readyAt: new Date(NOW.getTime() - 6 * 60_000).toISOString(), feedBonus: 1 });
+    expect(withLocalClockUnit(hen, NOW.getTime(), DAY)).toMatchObject({
+      state: "working", startedAt: hen.readyAt, readyAt: new Date(NOW.getTime() + 9 * 60_000).toISOString(), hungryAt: new Date(NOW.getTime() + 2 * 60_000).toISOString(), feedBonus: 0,
+    });
+    expect(predictStackAcresAction({ action: "feed-pen", zone: "henhaven" }, ctx({ units: [hen], feed: 5 }))).toBeNull();
   });
 
   it("feeds hens Wheat first, then the Feed Sack, the same as the server", () => {
@@ -701,7 +714,7 @@ describe("predictStackAcresAction: collect", () => {
   });
 
   it("removes a crop that ripened on this device's clock since the list last moved", () => {
-    const ripened = unit({ id: "c1", stock: "carrot", state: "working", progress: 0.9, hungryAt: null });
+    const ripened = unit({ id: "c1", stock: "carrot", state: "working", progress: 0.9, hungryAt: null, readyAt: new Date(NOW.getTime() - 60_000).toISOString() });
     const stillGrowing = unit({
       id: "c2",
       stock: "carrot",

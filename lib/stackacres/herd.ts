@@ -51,6 +51,10 @@ export interface HerdUnit {
   readonly mapTx?: number | null;
   readonly mapTy?: number | null;
   readonly startedAt?: string;
+  /** UTC day it was last picked up or set down. */
+  readonly movedOn?: string | null;
+  /** It was missing when it was, so the move does not bring it home. */
+  readonly movedLost?: boolean;
 }
 
 export function isPlaced(unit: HerdUnit): boolean {

@@ -5,7 +5,7 @@
 import clsx from "clsx";
 import { unitName } from "@/lib/stackacres/barn";
 import { COAT_WORDS, KIND_WORDS, coatsShown, isKeptAnimal, type HerdBook } from "@/lib/stackacres/bloodlines";
-import { PLACE_WORDS, SIRE_WORDS, studById } from "@/lib/stackacres/stud-and-fair";
+import { PLACE_WORDS, fairName, SIRE_WORDS, studById } from "@/lib/stackacres/stud-and-fair";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 
 /** What anyone in the book is called, here or gone. */
@@ -36,6 +36,25 @@ export function Remembered({ book }: { book: HerdBook }) {
             <strong>{rememberedName(book, animal.unitId)}</strong>, {isKeptAnimal(animal.stock) ? KIND_WORDS[animal.stock].one : ""}, {animal.years === 1 ? "1 farm year" : `${animal.years} farm years`}
             {animal.young > 0 && `, ${animal.young} young`}
             {(book.ribbons?.filter((ribbon) => ribbon.unitId === animal.unitId) ?? []).map((ribbon) => `, ${PLACE_WORDS[ribbon.place].toLowerCase()}`).join("")}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** Every ribbon the book still holds, newest fair first. */
+export function Ribbons({ book, growDay }: { book: HerdBook; growDay: number }) {
+  if (!book.ribbons?.length) return null;
+  const fairs = [...new Set(book.ribbons.map((ribbon) => ribbon.season))].sort((a, b) => b - a);
+  return (
+    <details className="sa-animal-gone">
+      <summary>Farm fair ribbons ({book.ribbons.length})</summary>
+      <ul>
+        {fairs.map((season) => (
+          <li key={season}>
+            <strong>{fairName(season, growDay)}</strong>:{" "}
+            {book.ribbons!.filter((ribbon) => ribbon.season === season).map((ribbon) => `${ribbon.name} the ${isKeptAnimal(ribbon.stock) ? KIND_WORDS[ribbon.stock].one : "animal"}, ${PLACE_WORDS[ribbon.place].toLowerCase()}`).join("; ")}
           </li>
         ))}
       </ul>

@@ -32,6 +32,7 @@ export {
 export {
   buyStackAcresStock,
   stockStackAcres,
+  stockStackAcresGreenhouse,
   stockStackAcresGroup,
   retireStackAcresStock,
   claimStackAcresStarterSeeds,

@@ -3,7 +3,8 @@
  * Dice rolls are never guessed, so Gold from a collect waits for the real number.
  */
 
-import { barnComfort } from "./barn";
+import { GREENHOUSE_SLOT_CAP } from "./greenhouse";
+import { animalRoom, barnComfort } from "./barn";
 import { animalNameFrom } from "./bloodlines";
 import type { ChapterGoal } from "./chapters";
 import { AXE_SWING_ENERGY, STARTING_AXE_LEVEL, type AxeLevel } from "./axe";
@@ -20,6 +21,8 @@ import {
   STACKACRES_FEED,
   isLivestock,
   isMarketLivestock,
+  STACKACRES_MAX_EXTRA_CAP,
+  stackacresCapacityMaterials,
   stackacresCapacityPrice,
   type SeedStock,
   type StackAcresStock,
@@ -61,14 +64,17 @@ import { stockZone } from "./world";
 import { addToInventory, removeFromInventory, type StackAcresInventory } from "./inventory";
 import { buyerTakes } from "./town-buyers";
 import { acreGate } from "./acres";
+import { herdAway, herdMoved, type HerdMoved } from "./herd-risk";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "./hoeable";
-import { herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "./herd";
+import { herdKey, herdSquares, isHerdStock } from "./herd";
+import { herdGroundCheck, herdLandings, type HerdGround } from "./herd-ground";
+import { SETTLE_MAX } from "./herd-settle";
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { greenhouseCovers, type GreenhouseSite } from "./greenhouse-site";
 import { PATH_CAP, PATH_KIND_DEFS, isPathableMapTile, type PathPiece } from "./cobblestone";
-import type { Sprinkler } from "./sprinklers";
+import { sprinklerKey, sprinklerWateredSquares, type Sprinkler } from "./sprinklers";
 import { FENCE_CAP, FENCE_WOOD_COST, isFenceableMapTile, type FencePiece } from "./fences";
-import type { GuardDog } from "./guard-dog";
+import { dogSquares, type GuardDog } from "./guard-dog";
 import { overgrownSoilTile } from "./crop-field-obstacles";
 import {
   LAND_SWING_ENERGY,
@@ -133,12 +139,15 @@ export interface FarmPredictContext {
   fences: readonly FencePiece[];
   paths: readonly PathPiece[];
   sprinklers: readonly Sprinkler[];
+  guardDogs: readonly GuardDog[];
   ownedAcres?: readonly string[];
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
   nowMs: number;
   skills?: SkillXp;
   day: number;
+  /** Raining today, so a seed goes into wet ground. */
+  rainy?: boolean;
 }
 
 export interface FarmStatePatch {
@@ -176,6 +185,37 @@ function comfortOf(ctx: FarmPredictContext): number {
   return barnComfort(ctx.machines.some((machine) => machine.kind === "barn"));
 }
 
+function herdGroundOf(ctx: FarmPredictContext): HerdGround {
+  return {
+    beds: ctx.soilTiles, sprinklers: ctx.sprinklers, fences: ctx.fences, greenhouse: ctx.greenhouse,
+    built: ctx.built ?? new Set(), cleared: clearedLandIds(ctx.landObstacles),
+  };
+}
+
+/** `units` with who is missing worked out afresh, as moving an animal or a fence changes it at once (./herd-risk.ts). */
+function withHerdAway(ctx: FarmPredictContext, units: readonly StackAcresUnitSnapshot[], fences = ctx.fences): StackAcresUnitSnapshot[] {
+  const away = herdAway(units, new Set(fences.map((piece) => herdKey(piece.tx, piece.ty))), ctx.nowMs, ctx.guardDogs);
+  return units.map((unit) => {
+    const now = away.get(unit.id) ?? null;
+    return now === (unit.away ?? null) ? unit : { ...unit, away: now };
+  });
+}
+
+function movedOf(ctx: FarmPredictContext, unit: StackAcresUnitSnapshot): HerdMoved {
+  return herdMoved(unit, unit.away != null, ctx.nowMs);
+}
+
+/** What a changed fence does to the herd, or nothing. */
+function fencedPatch(ctx: FarmPredictContext, fences: FencePiece[]): FarmStatePatch {
+  const units = withHerdAway(ctx, ctx.units, fences);
+  return units.some((unit, i) => unit !== ctx.units[i]) ? { fences, units } : { fences };
+}
+
+/** Whether an animal or a dog lives on this map square. */
+function animalLivesOn(ctx: FarmPredictContext, tx: number, ty: number): boolean {
+  return herdSquares(ctx.units).has(herdKey(tx, ty)) || dogSquares(ctx.guardDogs).has(herdKey(tx, ty));
+}
+
 function predictedBed(ctx: FarmPredictContext, tx: number, ty: number): SoilTile | null {
   if (!isHoeableSoilTile(tx, ty)) return null;
   if (overgrownSoilTile(tx, ty, clearedLandIds(ctx.landObstacles))) return null;
@@ -183,6 +223,9 @@ function predictedBed(ctx: FarmPredictContext, tx: number, ty: number): SoilTile
   const under = soilToMapTile(tx, ty);
   if (greenhouseCovers(ctx.greenhouse, under.mx, under.my)) return null;
   if (ctx.built?.has(`${under.mx},${under.my}`)) return null;
+  const onMap = (piece: { tx: number; ty: number }) => piece.tx === under.mx && piece.ty === under.my;
+  if (ctx.fences.some(onMap) || ctx.paths.some(onMap)) return null;
+  if (ctx.sprinklers.some((piece) => piece.tx === tx && piece.ty === ty) || animalLivesOn(ctx, under.mx, under.my)) return null;
   const claimed = ctx.units.map((unit) => unit.soilSlot).filter((slot): slot is number => slot !== null);
   const result = plantSoilTile(createSoilMap(ctx.soilTiles), { tx, ty }, SOIL_DEFAULT_TIER, claimed);
   return result.kind === "created" ? result.tile : null;
@@ -206,8 +249,24 @@ function fitnessLevelOf(ctx: { skills?: SkillXp }): number {
   return levelForXp(ctx.skills?.fitness ?? 0);
 }
 
-function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["state"], nowMs: number, day: number): boolean {
-  return unit.state === state || withLocalClockUnit(unit, nowMs, day).state === state;
+function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["state"], ctx: FarmPredictContext): boolean {
+  const now = withLocalClockUnit(unit, ctx.nowMs, ctx.day, comfortOf(ctx));
+  // What the server last said still stands, unless it has gone hungry since, or lost that batch and begun another.
+  return now.state === state || (unit.state === state && now.state !== "hungry" && now.startedAt === unit.startedAt);
+}
+
+/** Whether the pen has a place for one more, as the server counts it. */
+function hasRoom(ctx: FarmPredictContext, stock: StackAcresStock): boolean {
+  const hasBarn = ctx.machines.some((machine) => machine.kind === "barn");
+  return ctx.units.filter((unit) => unit.stock === stock).length < animalRoom(ctx.capacity[stock] ?? 0, hasBarn);
+}
+
+/** What waters a seed as it goes into `bed`. */
+function wateringOf(ctx: FarmPredictContext, bed: { tx: number; ty: number } | null): { irrigated: boolean; rainy: boolean } {
+  return {
+    irrigated: bed !== null && sprinklerWateredSquares(ctx.sprinklers).has(sprinklerKey(bed.tx, bed.ty)),
+    rainy: ctx.rainy === true,
+  };
 }
 
 const OPTIMISTIC_UNIT_PREFIX = "sa-optimistic-";
@@ -282,7 +341,7 @@ function processingPatch(
   return {
     contract: ctx.contract,
     inventory,
-    machines: machines.map((machine) => ({ ...machine, canStart: canStartMachine(inventory, machine.kind) })),
+    machines: machines.map((machine) => ({ ...machine, canStart: machine.status === "idle" && canStartMachine(inventory, machine.kind) })),
   };
 }
 
@@ -303,7 +362,7 @@ function openedSectorPatch(
 }
 
 function fattened(unit: StackAcresUnitSnapshot, source: ServingSource | undefined): StackAcresUnitSnapshot {
-  if (!source || !isMarketLivestock(unit.stock)) return unit;
+  if (!source) return unit;
   const added = servingBonus(unit.stock, source, unit.feedBonus ?? 0);
   return added > 0 ? { ...unit, feedBonus: (unit.feedBonus ?? 0) + added } : unit;
 }
@@ -359,8 +418,10 @@ export function predictStackAcresAction(
     }
     case "feed-pen": {
       const hungry = ctx.units
-        .filter((u) => isNow(u, "hungry", ctx.nowMs, ctx.day) && stockZone(u.stock) === body.zone)
-        .sort((a, b) => (a.hungryAt ?? "").localeCompare(b.hungryAt ?? ""));
+        .filter((u) => isNow(u, "hungry", ctx) && stockZone(u.stock) === body.zone)
+        .map((u) => ({ u, since: withLocalClockUnit(u, ctx.nowMs, ctx.day, comfortOf(ctx)).hungryAt ?? "" }))
+        .sort((a, b) => a.since.localeCompare(b.since))
+        .map(({ u }) => u);
       const plan = planServings(
         hungry.map((u) => u.stock),
         ctx.inventory,
@@ -408,7 +469,7 @@ export function predictStackAcresAction(
       const targets = ctx.units.filter(
         (u) =>
           !isMarketLivestock(u.stock) &&
-          isNow(u, "ready", ctx.nowMs, ctx.day) &&
+          isNow(u, "ready", ctx) &&
           (!body.unitIds || body.unitIds.includes(u.id)),
       );
       if (targets.length === 0) return null;
@@ -434,13 +495,15 @@ export function predictStackAcresAction(
         !old ||
         isLivestock(old.stock) ||
         old.soilSlot === null ||
-        !isNow(old, "ready", ctx.nowMs, ctx.day) ||
+        !isNow(old, "ready", ctx) ||
         (ctx.seedStock[old.stock] ?? 0) < 1
       ) {
         return null;
       }
       const bed = ctx.soilTiles.find((tile) => tile.order === old.soilSlot);
       if (!bed) return null;
+      // Beans feed the bed as they come out, in time for the seed that follows them.
+      const enriched = (isSoilTileEnriched(bed) || enrichesSoil(old.stock)) && enrichmentHelps(old.stock);
       const unit = optimisticallyStockedUnit({
         id: newOptimisticUnitId(),
         stock: old.stock,
@@ -449,18 +512,20 @@ export function predictStackAcresAction(
         nowMs: ctx.nowMs,
         day: ctx.day,
         soilSlot: old.soilSlot,
-        enriched: isSoilTileEnriched(bed) && enrichmentHelps(old.stock),
+        enriched,
+        ...wateringOf(ctx, bed),
       });
       return {
         units: [...ctx.units.filter((candidate) => candidate.id !== old.id), unit],
         seedStock: { ...ctx.seedStock, [old.stock]: (ctx.seedStock[old.stock] ?? 0) - 1 },
-        ...(isSoilTileEnriched(bed) && enrichmentHelps(old.stock)
+        ...(isSoilTileEnriched(bed) && enriched
           ? { soilTiles: withEnriched(ctx.soilTiles, new Set([old.soilSlot]), false) }
           : {}),
       };
     }
     case "stock": {
       if (isLivestock(body.stock)) {
+        if (!hasRoom(ctx, body.stock)) return null;
         const profile = debited(ctx, STACKACRES_CATALOGUE[body.stock].seedCost);
         if (!profile) return null;
         const unit = optimisticallyStockedUnit({
@@ -469,7 +534,8 @@ export function predictStackAcresAction(
           permanent: false,
           inGreenhouse: false,
           nowMs: ctx.nowMs,
-        day: ctx.day,
+          day: ctx.day,
+          comfort: comfortOf(ctx),
         });
         return { units: [...ctx.units, unit], profile };
       }
@@ -504,6 +570,7 @@ export function predictStackAcresAction(
               day: ctx.day,
               soilSlot: slot,
               enriched: bed !== null && isSoilTileEnriched(bed) && enrichmentHelps(body.stock),
+              ...wateringOf(ctx, bed),
             }),
           );
         }
@@ -515,6 +582,16 @@ export function predictStackAcresAction(
           seedStock: { ...ctx.seedStock, [body.stock]: held - planted.length },
           ...(spends ? { soilTiles: withEnriched(ctx.soilTiles, sownSlots, false) } : {}),
         };
+      }
+      const free = GREENHOUSE_SLOT_CAP - ctx.units.filter((u) => u.housedIn === "greenhouse").length;
+      if (body.inGreenhouse && free < 1) return null;
+      if (body.inGreenhouse && body.beds && body.beds > 1) {
+        const beds = Math.min(body.beds, held, free);
+        if (beds < 1) return null;
+        const planted = Array.from({ length: beds }, () =>
+          optimisticallyStockedUnit({ id: newOptimisticUnitId(), stock: body.stock, permanent: false, inGreenhouse: true, nowMs: ctx.nowMs, day: ctx.day }),
+        );
+        return { units: [...ctx.units, ...planted], seedStock: { ...ctx.seedStock, [body.stock]: held - beds } };
       }
       const taken = ctx.units
         .map((u) => u.soilSlot)
@@ -538,6 +615,7 @@ export function predictStackAcresAction(
         day: ctx.day,
         soilSlot,
         enriched,
+        ...wateringOf(ctx, bed),
       });
       return {
         units: [...ctx.units, unit],
@@ -555,6 +633,7 @@ export function predictStackAcresAction(
           .filter((slot): slot is number => slot !== null);
         if (nextFreeSoilSlot(createSoilMap(ctx.soilTiles), taken) === null) return null;
       }
+      if (isLivestock(body.stock) && !hasRoom(ctx, body.stock)) return null;
       const profile = debited(ctx, stackacresStockPrice(body.stock));
       if (!profile) return null;
       const unit = optimisticallyStockedUnit({
@@ -564,6 +643,7 @@ export function predictStackAcresAction(
         inGreenhouse: false,
         nowMs: ctx.nowMs,
         day: ctx.day,
+        comfort: comfortOf(ctx),
       });
       return { units: [...ctx.units, unit], profile };
     }
@@ -571,9 +651,13 @@ export function predictStackAcresAction(
       // Crops have no capacity to expand -- the server refuses it outright, so guess nothing rather than flash a
       // spend that never happens.
       if (!isLivestock(body.stock)) return null;
+      const extra = ctx.capacity[body.stock] ?? 0;
+      if (extra >= STACKACRES_MAX_EXTRA_CAP) return null;
+      let inventory: StackAcresInventory | null = ctx.inventory;
+      for (const { item, quantity } of stackacresCapacityMaterials(body.stock)) inventory = inventory && removeFromInventory(inventory, item, quantity);
       const profile = debited(ctx, stackacresCapacityPrice(body.stock));
-      if (!profile) return null;
-      return { capacity: { ...ctx.capacity, [body.stock]: (ctx.capacity[body.stock] ?? 0) + 1 }, profile };
+      if (!profile || !inventory) return null;
+      return { capacity: { ...ctx.capacity, [body.stock]: extra + 1 }, profile, ...processingPatch(ctx, { inventory }) };
     }
     case "buy-feed": {
       const item = STACKACRES_FEED[body.itemId];
@@ -694,17 +778,20 @@ export function predictStackAcresAction(
       if (ctx.built?.has(`${body.tx},${body.ty}`)) return null;
       if (ctx.fences.some((piece) => piece.tx === body.tx && piece.ty === body.ty)) return null;
       if (ctx.fences.length >= FENCE_CAP) return null;
-      if (herdSquares(ctx.units).has(herdKey(body.tx, body.ty))) return null;
-      const bed = mapToSoilTile(body.tx, body.ty);
-      if (ctx.soilTiles.some((tile) => tile.tx === bed.tx && tile.ty === bed.ty)) return null;
+      if (animalLivesOn(ctx, body.tx, body.ty)) return null;
+      if (ctx.paths.some((piece) => piece.tx === body.tx && piece.ty === body.ty)) return null;
+      const soil = mapToSoilTile(body.tx, body.ty);
+      if (overgrownSoilTile(soil.tx, soil.ty, clearedLandIds(ctx.landObstacles))) return null;
+      const onSoil = (piece: { tx: number; ty: number }) => piece.tx === soil.tx && piece.ty === soil.ty;
+      if (ctx.soilTiles.some(onSoil) || ctx.sprinklers.some(onSoil)) return null;
       const inventory = removeFromInventory(ctx.inventory, "wood", FENCE_WOOD_COST);
       if (!inventory) return null;
-      return { fences: [...ctx.fences, { tx: body.tx, ty: body.ty }], ...processingPatch(ctx, { inventory }) };
+      return { ...fencedPatch(ctx, [...ctx.fences, { tx: body.tx, ty: body.ty }]), ...processingPatch(ctx, { inventory }) };
     }
     case "remove-fence": {
       if (!ctx.fences.some((piece) => piece.tx === body.tx && piece.ty === body.ty)) return null;
       return {
-        fences: ctx.fences.filter((piece) => piece.tx !== body.tx || piece.ty !== body.ty),
+        ...fencedPatch(ctx, ctx.fences.filter((piece) => piece.tx !== body.tx || piece.ty !== body.ty)),
         ...processingPatch(ctx, { inventory: addToInventory(ctx.inventory, "wood", FENCE_WOOD_COST) }),
       };
     }
@@ -739,18 +826,9 @@ export function predictStackAcresAction(
       if (!unit || !isHerdStock(unit.stock)) return null;
       const area = body.area ?? "homestead";
       const mapTx = area === "empire" ? FAR_FIELD_MAP_X + body.tx : body.tx;
-      if (greenhouseCovers(ctx.greenhouse, mapTx, body.ty)) return null;
-      if (ctx.built?.has(`${mapTx},${body.ty}`)) return null;
-      const problem = herdPlacementProblem(mapTx, body.ty, {
-        beds: new Set(ctx.soilTiles.map((tile) => {
-          const { mx, my } = soilToMapTile(tile.tx, tile.ty);
-          return herdKey(mx, my);
-        })),
-        fences: new Set(ctx.fences.map((piece) => herdKey(piece.tx, piece.ty))),
-        animals: herdSquares(ctx.units, unit.id),
-      }, area);
-      if (problem) return null;
-      return { units: ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx, mapTy: body.ty } : u)) };
+      const problemAt = herdGroundCheck(herdGroundOf(ctx), area);
+      if (problemAt(mapTx, body.ty, new Set([...herdSquares(ctx.units, unit.id), ...dogSquares(ctx.guardDogs)]))) return null;
+      return { units: withHerdAway(ctx, ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx, mapTy: body.ty, ...movedOf(ctx, u) } : u))) };
     }
     case "settle-herd": {
       // Whoever fits is shown settled and looked after at once. The server checks each square again and skips
@@ -758,31 +836,29 @@ export function predictStackAcresAction(
       const area = body.area ?? "homestead";
       const offset = area === "empire" ? FAR_FIELD_MAP_X : 0;
       const today = stackacresExchangeDay(new Date(ctx.nowMs));
-      const moves = new Map(body.moves.map((move) => [move.unitId, move]));
-      const taken = {
-        beds: new Set(ctx.soilTiles.map((tile) => {
-          const { mx, my } = soilToMapTile(tile.tx, tile.ty);
-          return herdKey(mx, my);
-        })),
-        fences: new Set(ctx.fences.map((piece) => herdKey(piece.tx, piece.ty))),
-        animals: herdSquares(ctx.units.filter((u) => !moves.has(u.id))),
-      };
+      const moving = new Map<string, { unit: StackAcresUnitSnapshot; tx: number; ty: number }>();
+      for (const move of body.moves.slice(0, SETTLE_MAX)) {
+        const unit = ctx.units.find((u) => u.id === move.unitId);
+        if (unit && isHerdStock(unit.stock) && !moving.has(unit.id)) moving.set(unit.id, { unit, tx: offset + move.tx, ty: move.ty });
+      }
+      const standing = new Set([...herdSquares(ctx.units.filter((u) => !moving.has(u.id))), ...dogSquares(ctx.guardDogs)]);
+      const problemAt = herdGroundCheck(herdGroundOf(ctx), area);
+      const landed = new Map(
+        herdLandings([...moving.values()], standing, (tx, ty, held) => problemAt(tx, ty, held) === null).map((move) => [move.unit.id, move]),
+      );
       const units = ctx.units.map((unit) => {
-        const move = moves.get(unit.id);
-        if (!move || !isHerdStock(unit.stock)) return unit;
-        const mapTx = offset + move.tx;
-        if (greenhouseCovers(ctx.greenhouse, mapTx, move.ty) || ctx.built?.has(`${mapTx},${move.ty}`)) return unit;
-        if (herdPlacementProblem(mapTx, move.ty, taken, area)) return unit;
-        taken.animals.add(herdKey(mapTx, move.ty));
-        const here = { ...unit, mapTx, mapTy: move.ty };
+        const move = landed.get(unit.id);
+        if (!move) return unit;
+        const stayed = unit.mapTx === move.tx && unit.mapTy === move.ty;
+        const here = stayed ? unit : { ...unit, mapTx: move.tx, mapTy: move.ty, ...movedOf(ctx, unit) };
         return unit.state === "mucked" || unit.caredOn === today ? here : optimisticallyCaredUnit(here, today);
       });
-      return units.some((unit, i) => unit !== ctx.units[i]) ? { units } : null;
+      return landed.size > 0 ? { units: withHerdAway(ctx, units) } : null;
     }
     case "pick-up-animal": {
       const unit = ctx.units.find((u) => u.id === body.unitId);
       if (!unit || !isHerdStock(unit.stock)) return null;
-      return { units: ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx: null, mapTy: null } : u)) };
+      return { units: withHerdAway(ctx, ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx: null, mapTy: null, ...movedOf(ctx, u) } : u))) };
     }
     case "work-land": {
       const obstacle = landObstacle(body.obstacleId);
@@ -842,7 +918,7 @@ export function predictStackAcresAction(
     }
     case "ship-livestock": {
       const going = new Set(
-        ctx.units.filter((u) => isMarketLivestock(u.stock) && !u.away && isNow(u, "ready", ctx.nowMs, ctx.day)).map((u) => u.id),
+        ctx.units.filter((u) => isMarketLivestock(u.stock) && !u.away && isNow(u, "ready", ctx)).map((u) => u.id),
       );
       if (going.size === 0) return null;
       return { units: ctx.units.filter((u) => !going.has(u.id)) };

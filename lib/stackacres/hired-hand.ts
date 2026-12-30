@@ -3,7 +3,7 @@
  * never billed.
  */
 
-import { isStackAcresCrop } from "./catalogue";
+import { STACKACRES_CATALOGUE, isStackAcresCrop, type StackAcresCrop } from "./catalogue";
 import { isStackAcresUnitDry, isStackAcresUnitReady, type StackAcresUnitRow } from "./units";
 
 export const HIRED_HAND_NAME = "Earl";
@@ -32,9 +32,18 @@ export interface HiredHandChores {
   harvested: string[];
   wagePaid: number;
   quit: boolean;
+  /** Crops he picked and had no seed to sow again, so their beds lie bare. */
+  outOfSeed: StackAcresCrop[];
 }
 
-export const NO_HAND_CHORES: HiredHandChores = { watered: [], harvested: [], wagePaid: 0, quit: false };
+export const NO_HAND_CHORES: HiredHandChores = { watered: [], harvested: [], wagePaid: 0, quit: false, outOfSeed: [] };
+
+/** Said after a pass that left a bed bare, or null. */
+export function outOfSeedLine(crops: readonly StackAcresCrop[]): string | null {
+  if (crops.length === 0) return null;
+  const names = crops.map((crop) => STACKACRES_CATALOGUE[crop].label.toLowerCase());
+  return `${HIRED_HAND_NAME} has no ${names.length > 1 ? `${names.slice(0, -1).join(", ")} or ${names.at(-1)}` : names[0]} seed left to sow.`;
+}
 
 export function hiredHandWageDue(paidThroughDay: number, today: number): boolean {
   return today > paidThroughDay;

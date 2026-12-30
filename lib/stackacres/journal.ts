@@ -37,6 +37,8 @@ import {
   type StackAcresQuestFlag,
   type StackAcresShopProgress,
 } from "./shop-locks";
+import { fieldReports } from "./field-report";
+import type { HerdNews } from "./herd-news";
 import type { StackAcresUnitSnapshot } from "./units";
 import { SKILL_IDS, skillProgress, type SkillProgress, type SkillXp } from "./skills";
 import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
@@ -44,6 +46,10 @@ import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-de
 export type JournalCueKind =
   | "hungry"
   | "away"
+  | "young"
+  | "rest"
+  | "pairing"
+  | "fair"
   | "collect"
   | "contract"
   | "bus"
@@ -67,10 +73,14 @@ const CUE_ORDER: readonly JournalCueKind[] = [
   "away",
   "bus",
   "collect",
+  "young",
   "contract",
   "ship",
   "harvest",
   "water",
+  "rest",
+  "pairing",
+  "fair",
   "grow",
   "sell",
   "loaf",
@@ -231,6 +241,11 @@ export interface JournalInput {
   readonly acrePrice?: AcrePrice | null;
   readonly bus?: JournalBus | null;
   readonly skills?: SkillXp;
+  readonly herdNews?: readonly HerdNews[];
+  /** How many beds are dug outdoors. */
+  readonly beds?: number;
+  /** How many animals a night could take. */
+  readonly unfenced?: number;
 }
 
 function journalChapters(input: JournalInput): JournalChapter[] {
@@ -301,7 +316,13 @@ const readyCount = (nodes: readonly { readonly ready: boolean }[]) =>
   nodes.filter((node) => node.ready).length;
 
 function journalWaiting(input: JournalInput): JournalWaiting[] {
-  const rows: JournalWaiting[] = [];
+  const rows: JournalWaiting[] = fieldReports(input.units, input.beds).map(({ place, detail, ready }) => ({
+    key: place,
+    label: place === "beds" ? "The beds" : "The Greenhouse",
+    detail,
+    fill: null,
+    ready,
+  }));
 
   for (const [place, label] of [["Workshop", "The Workshop"], ["House", "The kitchen"]] as const) {
     if (!roomHasMachines(input.machines, place)) continue;
@@ -384,7 +405,7 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
               ? `${ready} ready to collect`
               : toSell > 0
                 ? `${toSell} ready to sell`
-                : `${animals.length} coming along`,
+                : `${animals.length} coming along${input.unfenced ? `, ${input.unfenced} not safe at night` : ""}`,
       fill: null,
       ready: away > 0 || hungry > 0 || ready > 0 || toSell > 0,
     });
@@ -414,7 +435,7 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   if (goal) return cue("make", goal.line, place ?? null);
   if (!step) return null;
   if (step.kind === "feed_silo" && !input.units.some((unit) => isLivestock(unit.stock))) {
-    return cue("build", "The Feed Silo feeds hens while you're away. Find hens under Sale Barn → Livestock.");
+    return cue("build", "The Feed Silo feeds hens, sheep and cows while you're away. Find some under Sale Barn → Livestock.");
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);
@@ -469,6 +490,8 @@ function candidateCues(input: JournalInput, milestone: JournalCue | null): Journ
   if (gone?.away) cues.push(cue("away", herdAwayLine(`Your ${stackacresStockNoun(gone.stock, 1)} ${unitName(gone)}`, gone.away, input.nowMs), "The pens"));
 
   for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
+
+  for (const { kind, line } of input.herdNews ?? []) cues.push(cue(kind, line));
 
   const bus = input.bus;
   if (bus && bus.phase.kind === "here" && !bus.view.full) {

@@ -72,8 +72,8 @@ because it took away feeding a bonus crop.
 2. **A line is slow but it arrives.** With a new animal of each kind every farm year, great-grandchildren
    (generation 4) appear in the fourth farm year, about 112 real days at 30 minutes a day.
 3. **A full pen is the normal state of a breeding farm.** Pens hold three of a kind, five with the Barn, and
-   the model was told there was no room for a young one 370 times. Letting an animal go is the only way to
-   make room; kept animals cannot be sold.
+   the model was told there was no room for a young one 370 times. Up to three more places can be bought for
+   each kind (this model buys none). After that an animal has to go: kept animals cannot be sold. The animal's page now says all of this.
 4. **Early crops barely pay.** See the table below.
 
 ## For the economy owner (Agent 5)

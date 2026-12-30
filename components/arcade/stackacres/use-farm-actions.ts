@@ -9,6 +9,7 @@ import { BATCH_FLUSH_ATTEMPTS, DEFAULT_RETRY_AFTER_SECONDS, REFUSAL_REPEAT_MS, t
 import type { FarmActionResult } from "./farm-action-result";
 import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, predictedStoneSwing, predictedTreeSwing, predictLandSwing, predictStackAcresAction, unitIdsIn, withResolvedUnitIds } from "@/lib/stackacres/optimistic-actions";
 import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-queue";
+import { enrichedLine } from "@/lib/stackacres/soil-enrich";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
 import { type ClaimKey, type FarmFields, guessClaims, GuessClaims, isClaimOnUnit, type LayMode } from "@/lib/stackacres/pending-guesses";
 import { actionToSend, canResend, type SentAction } from "@/lib/stackacres/sent-actions";
@@ -20,7 +21,7 @@ import { isLivestock, isStackAcresCrop, rentalsReturnedLine } from "@/lib/stacka
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
 import { stackacresToolTierDef } from "@/lib/stackacres/equipment";
 import { stackacresCutterDef } from "@/lib/stackacres/cutters";
-import { HIRED_HAND_NAME, HIRED_HAND_QUIT } from "@/lib/stackacres/hired-hand";
+import { HIRED_HAND_NAME, HIRED_HAND_QUIT, outOfSeedLine } from "@/lib/stackacres/hired-hand";
 import { STARTER_SEED_CROP, starterSeedHint } from "@/lib/stackacres/starter-seeds";
 import { STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import { COAT_WORDS, coatOf, isKeptAnimal, KIND_WORDS } from "@/lib/stackacres/bloodlines";
@@ -437,7 +438,9 @@ export function useFarmActions({
           const returned = taken ? guessedFrom.units.filter((unit) => taken.has(unit.id) && isLivestock(unit.stock) && !unit.permanent) : [];
           const goodbye = rentalsReturnedLine(returned.map((unit) => unit.stock));
           const cared = harvest.careBonus > 0 ? `Well cared for: +${harvest.careBonus} produce` : null;
-          if (cared || goodbye) toast([cared, goodbye].filter(Boolean).join(". "));
+          const fed = enrichedLine(taken ? guessedFrom.units.filter((unit) => taken.has(unit.id) && unit.soilSlot !== null).map((unit) => unit.stock) : []);
+          if (fed) setLastCollect({ text: [cared, goodbye, fed].filter(Boolean).join(". "), hint: true, nonce: Date.now() });
+          else if (cared || goodbye) toast([cared, goodbye].filter(Boolean).join(". "));
           if (body.action === "replant" && data.replanted === false) {
             setError(data.replantError ?? "Harvested, but the bed needs replanting.");
           }
@@ -468,8 +471,13 @@ export function useFarmActions({
           const chores = data.handChores;
           daySummaryRef.current.watered += chores.watered.length;
           if (chores.quit) toast(HIRED_HAND_QUIT);
-          else if (chores.wagePaid > 0) {
-            toast(`Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`);
+          else {
+            const bare = outOfSeedLine(chores.outOfSeed);
+            const said = [
+              bare,
+              chores.wagePaid > 0 ? `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day` : null,
+            ].filter((line) => line !== null);
+            if (said.length > 0) setLastCollect({ text: said.join(" "), hint: bare !== null, nonce: Date.now() });
           }
           worldRef.current?.handChores([
             ...chores.watered.map((unitId) => ({ unitId, kind: "water" as const })),
@@ -560,7 +568,7 @@ export function useFarmActions({
           }
         }
         if (levelUps.length > 0) toast(levelUpLine(levelUps[0]));
-        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
+        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped, siloLine: data.silo?.line ?? undefined };
       } catch {
         if (sent) uncertainActionsRef.current.set(intent, sent);
         window.setTimeout(() => void refresh(), 0);

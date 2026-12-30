@@ -4,6 +4,7 @@ import "server-only";
  * Sleeping to the next morning, starting a day, and settling rain.
  */
 
+import { siloReport } from "@/lib/stackacres/feed-silo";
 import { ensureProfile } from "../profile-store";
 import { runFeedSilo } from "./feeding";
 import { readStackAcresClockOffset, writeStackAcresClockOffset } from "../stackacres-clock-store";
@@ -55,10 +56,16 @@ export async function settleStackAcresRain(token: string, now = new Date()): Pro
  * away is fed as they arrive. Not before a meal by hand: the Silo never serves a bonus crop, and would take that
  * choice away.
  */
-export async function runStackAcresSiloFor(token: string, now = new Date()): Promise<StackAcresView> {
+export async function runStackAcresSiloFor(
+  token: string,
+  now = new Date(),
+): Promise<StackAcresView & { silo: { line: string | null } }> {
   const profile = await ensureProfile(token);
-  await runFeedSilo(profile.id, now);
-  return view(profile, now);
+  const served = await runFeedSilo(profile.id, now);
+  const farm = await view(profile, now);
+  const silo = farm.machines.find((machine) => machine.kind === "feed_silo");
+  const stores = { inventory: farm.inventory, feed: farm.feed, feedsLeft: silo?.autoFeedsLeft ?? 0 };
+  return { ...farm, silo: { line: silo ? siloReport(served, farm.units, stores) : null } };
 }
 
 /**

@@ -46,6 +46,8 @@ export interface StackAcresUnitRow {
   housedIn: "greenhouse" | null;
   mapTx?: number | null;
   mapTy?: number | null;
+  movedOn?: string | null;
+  movedLost?: boolean;
   caredOn?: string | null;
   careStreak?: number;
   careBonus?: number;
@@ -66,6 +68,8 @@ export interface UnitLife {
   /** Added to every batch. Below zero for an old one. */
   bonus: number;
   coat: Coat;
+  /** The mother of one still growing up, so it can keep by her. */
+  mother?: string;
 }
 
 /** What one batch comes to, all told. Old age never takes the last of it. */
@@ -104,6 +108,8 @@ export interface StackAcresUnitSnapshot {
   housedIn: "greenhouse" | null;
   mapTx?: number | null;
   mapTy?: number | null;
+  movedOn?: string | null;
+  movedLost?: boolean;
   caredOn?: string | null;
   careStreak?: number;
   careBonus?: number;
@@ -111,6 +117,15 @@ export interface StackAcresUnitSnapshot {
   feedBonus?: number;
   /** See `StackAcresUnitRow.life`. */
   life?: UnitLife;
+}
+
+export function dayCount(days: number): string {
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** Watered days a growing crop still needs, never less than one. */
+export function cropDaysLeft(unit: Pick<StackAcresUnitSnapshot, "growDays" | "daysGrown">): number {
+  return Math.max(1, (unit.growDays ?? 1) - (unit.daysGrown ?? 0));
 }
 
 function progressOf(startedAt: string, readyAt: string, atMs: number): number {
@@ -261,6 +276,8 @@ export function toStackAcresUnitSnapshots(
       soilSlot: row.soilSlot,
       mapTx: row.mapTx ?? null,
       mapTy: row.mapTy ?? null,
+      movedOn: row.movedOn ?? null,
+      movedLost: row.movedLost ?? false,
       thirstyAt: null,
     };
     if (row.status === "mucked") {
@@ -326,6 +343,8 @@ export function toStackAcresUnitSnapshots(
       hungryAt: row.life?.idle ? null : hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort),
       isWatered: true,
       seed: false,
+      // Eaten by a batch that spoiled, so it adds nothing to this one.
+      ...(effective.startedAt === row.startedAt ? {} : { feedBonus: 0 }),
       ...(row.life ? { life: row.life } : {}),
     };
   });
@@ -341,9 +360,23 @@ function cropOfSnapshot(unit: StackAcresUnitSnapshot, growDays: number, day: num
   };
 }
 
-export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, day: number): StackAcresUnitSnapshot {
+/**
+ * A hen left hungry past its batch has lost it and begun another (`effectiveStackAcresCycle`). The server works that
+ * out on every read, so a farm left open has to as well, or it asks for a meal the server says she doesn't want.
+ */
+function withSpoiledBatches(unit: StackAcresUnitSnapshot, nowMs: number, comfort: number): StackAcresUnitSnapshot {
+  if (!STACKACRES_CATALOGUE[unit.stock].spoils || unit.hungryAt === null || nowMs < Date.parse(unit.readyAt)) return unit;
+  const window = Date.parse(hungryAtFor({ stock: unit.stock, lastFedAt: new Date(0).toISOString() }, comfort) ?? "");
+  const lastFedAt = new Date(Date.parse(unit.hungryAt) - window).toISOString();
+  const { startedAt, readyAt, lastFedAt: fedAt } = effectiveStackAcresCycle({ ...unit, lastFedAt }, new Date(nowMs), comfort);
+  if (startedAt === unit.startedAt) return unit;
+  return { ...unit, startedAt, readyAt, hungryAt: hungryAtFor({ stock: unit.stock, lastFedAt: fedAt }, comfort), feedBonus: 0 };
+}
+
+export function withLocalClockUnit(stored: StackAcresUnitSnapshot, nowMs: number, day: number, comfort = 1): StackAcresUnitSnapshot {
   // One growing up or at rest has no clock of its own running.
-  if (unit.state === "mucked" || unit.life?.idle) return unit;
+  if (stored.state === "mucked" || stored.life?.idle) return stored;
+  const unit = withSpoiledBatches(stored, nowMs, comfort);
   if (unit.growDays != null) {
     const crop = cropOfSnapshot(unit, unit.growDays, day);
     const selfWatering = unit.selfWatering === true;
@@ -370,10 +403,11 @@ export function withLocalClockUnit(unit: StackAcresUnitSnapshot, nowMs: number, 
 }
 
 export function optimisticallyFedUnit(
-  unit: StackAcresUnitSnapshot,
+  stored: StackAcresUnitSnapshot,
   nowMs: number,
   comfort = 1,
 ): StackAcresUnitSnapshot {
+  const unit = withSpoiledBatches(stored, nowMs, comfort);
   const hungrySince = unit.hungryAt ? Date.parse(unit.hungryAt) : NaN;
   const starvedMs = Number.isFinite(hungrySince) ? Math.max(0, nowMs - hungrySince) : 0;
   const readyAt = Date.parse(unit.readyAt);
@@ -429,6 +463,10 @@ export function optimisticallyStockedUnit(input: {
   day: number;
   soilSlot?: number | null;
   enriched?: boolean;
+  /** Under a sprinkler. */
+  irrigated?: boolean;
+  rainy?: boolean;
+  comfort?: number;
 }): StackAcresUnitSnapshot {
   const def = STACKACRES_CATALOGUE[input.stock];
   const crop = growsByDays(input.stock)
@@ -441,6 +479,8 @@ export function optimisticallyStockedUnit(input: {
       )
     : null;
   const durationMs = crop ? crop.growDays * STACKACRES_DAY_MS : def.durationMs;
+  const selfWatering = crop !== null && isSelfWatering(input.stock, input.irrigated === true);
+  const rainedOn = def.needsWater && !selfWatering && input.rainy === true && !input.inGreenhouse;
   return {
     id: input.id,
     stock: input.stock,
@@ -449,18 +489,18 @@ export function optimisticallyStockedUnit(input: {
     startedAt: new Date(input.nowMs).toISOString(),
     readyAt: new Date(input.nowMs + durationMs).toISOString(),
     progress: 0,
-    hungryAt: def.hungerMs === null ? null : new Date(input.nowMs + def.hungerMs).toISOString(),
+    hungryAt: hungryAtFor({ stock: input.stock, lastFedAt: new Date(input.nowMs).toISOString() }, input.comfort),
     thirstyAt: null,
     ...(crop
       ? {
           growDays: crop.growDays,
           daysGrown: 0,
           settledDay: crop.settledDay,
-          wateredDay: null,
-          selfWatering: !def.needsWater,
+          wateredDay: rainedOn ? input.day : null,
+          selfWatering,
         }
       : {}),
-    ...(def.needsWater
+    ...(def.needsWater && !selfWatering && !rainedOn
       ? { state: "dry" as const, isWatered: false, seed: true }
       : { state: "working" as const, isWatered: true, seed: false }),
     muckFee: null,
@@ -492,6 +532,7 @@ export function optimisticallyRestartedUnit(
     progress: 0,
     muckFee: null,
     careBonus: 0,
+    feedBonus: 0,
   };
   if (!crop) return { ...base, state: "working" };
   const restarted = { ...base, daysGrown: 0, settledDay: day, wateredDay: null };

@@ -86,7 +86,14 @@ function lifeOf(record: HerdRecord, days: number, rented: boolean): UnitLife {
   // grow old here, and an old one could never be said goodbye to.
   if (rented) return { name: record.name, idle: null, grown: 1, bonus: 0, coat: "plain" };
   const stage = stageOf(record, days);
-  return { name: record.name, idle: stage === "young" || stage === "resting" ? stage : null, grown: grownShare(record, days), bonus: lineBonus(record, days), coat: coatOf(record.coat) };
+  return {
+    name: record.name,
+    idle: stage === "young" || stage === "resting" ? stage : null,
+    grown: grownShare(record, days),
+    bonus: lineBonus(record, days),
+    coat: coatOf(record.coat),
+    ...(stage === "young" && record.parents ? { mother: record.parents[0] } : {}),
+  };
 }
 
 /** The rows with what the book says of each laid over them. */

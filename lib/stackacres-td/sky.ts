@@ -45,8 +45,8 @@ export function lyingAfter(sky: Sky): Lying | null {
 }
 
 /** What falls from each sky, if anything. */
-/** What a wet sky leaves on the ground. */
-export type Lying = "puddle" | "drift";
+/** What the weather leaves on the ground: water in puddles, snow in drifts, or a rime of frost on the grass. */
+export type Lying = "puddle" | "drift" | "rime";
 
 export interface Fall {
   kind: "rain" | "snow";
@@ -60,17 +60,20 @@ export interface Fall {
   cloud: number;
   /** What it leaves lying on the ground: rain stands in puddles, snow gathers in small drifts. */
   lies: Lying;
+  /** How many streaks of wind cross the view at once. Only a storm has any. */
+  gusts: number;
 }
 
-export const RAIN_FALL: Fall = { kind: "rain", density: 1, speed: 230, slant: -0.165, cloud: 0.2, lies: "puddle" };
+export const RAIN_FALL: Fall = { kind: "rain", density: 1, speed: 230, slant: -0.165, cloud: 0.2, lies: "puddle", gusts: 0 };
+/** A storm drives harder and at more of a slant, under a darker sky. */
+const STORM_FALL: Fall = { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, lies: "puddle", gusts: 4 };
+/** Snow comes down slowly and nearly straight, under a pale sky. */
+const SNOW_FALL: Fall = { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, lies: "drift", gusts: 0 };
 
+/** What falls from a sky, or `null` from a dry one. The same sky always gives the same object, so two can be told
+ *  apart by asking whether they are the same one. */
 export function fallOf(sky: Sky): Fall | null {
-  if (sky === "rain") return RAIN_FALL;
-  // A storm drives harder and at more of a slant, under a darker sky.
-  if (sky === "storm") return { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, lies: "puddle" };
-  // Snow comes down slowly and nearly straight, under a pale sky.
-  if (sky === "snow") return { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, lies: "drift" };
-  return null;
+  return sky === "rain" ? RAIN_FALL : sky === "storm" ? STORM_FALL : sky === "snow" ? SNOW_FALL : null;
 }
 
 export type Grade = Pick<Daylight, "r" | "g" | "b">;
@@ -181,4 +184,42 @@ export function skyMark(sky: Sky, night: boolean): SkyMark {
   if (sky === "storm" || sky === "rain" || sky === "snow") return sky;
   if (night) return "moon";
   return sky === "frost" || sky === "heat" ? sky : "sun";
+}
+
+/** Whether a boot raises dust from bare earth: in a heatwave, when the ground has baked dry. */
+export function groundIsDusty(sky: Sky): boolean {
+  return sky === "heat";
+}
+
+/** How long the day is beside spring's: longer in summer, shorter in autumn, shortest in winter. */
+const DAY_LENGTH = [1, 1.08, 0.96, 0.86] as const;
+
+/**
+ * The hour the sun keeps in this season, for anything that follows the light and not the clock. Noon is noon all
+ * year; the hours either side are drawn in or let out about it, so a winter dusk comes more than an hour sooner and a
+ * summer one half an hour later. Midnight stays night. The farm's own clock, and everything that runs to it, is not
+ * touched: shops open and people rise at the same hours all year.
+ */
+export function sunHour(hour: number, season: number): number {
+  const h = ((hour % 24) + 24) % 24;
+  const warped = 12 + (h - 12) / (DAY_LENGTH[season] ?? 1);
+  return ((warped % 24) + 24) % 24;
+}
+
+/** How thick the morning mist lies beside spring's: thin in summer, heaviest in autumn. */
+export function mistiness(season: number): number {
+  return [1, 0.5, 1.35, 1.15][season] ?? 1;
+}
+
+/** How many butterflies and fireflies there are beside an ordinary count: butterflies crowd the spring, fireflies the
+ *  summer nights, and autumn thins both. Winter has neither. */
+export function insectsAbout(season: number): { butterflies: number; fireflies: number } {
+  return (
+    [
+      { butterflies: 1.5, fireflies: 0.7 },
+      { butterflies: 1, fireflies: 1.6 },
+      { butterflies: 0.5, fireflies: 0.5 },
+      { butterflies: 0, fireflies: 0 },
+    ][season] ?? { butterflies: 1, fireflies: 1 }
+  );
 }

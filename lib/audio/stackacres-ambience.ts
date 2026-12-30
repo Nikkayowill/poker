@@ -148,6 +148,7 @@ class Ambience {
   private room: SoundRoom = "outdoors";
   private riverUnlocked = false;
   private rainy: Falling = false;
+  private season = 0;
   private lastPlayed = new Map<string, number>();
   private herd: Partial<Record<SampleName, number>> = {};
   private muted = false;
@@ -393,9 +394,10 @@ class Ambience {
     if (ctx && this.riverBed) rampTo(this.riverBed.gain.gain, roomRiverGain(room, this.riverUnlocked), ctx.currentTime, ROOM_FADE_S);
   }
 
-  setRain(rainy: Falling): void {
-    if (rainy === this.rainy) return;
+  setRain(rainy: Falling, season = this.season): void {
+    if (rainy === this.rainy && season === this.season) return;
     this.rainy = rainy;
+    this.season = season;
     this.applyPlan();
   }
 
@@ -518,7 +520,7 @@ class Ambience {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    const mix = roomMix(this.room, this.tod, this.rainy);
+    const mix = roomMix(this.room, this.tod, this.rainy, this.season);
     for (const [name, bed] of this.beds) {
       // Four seconds by default: the day/night handover is gradual on purpose, never a
       // cut between rooms. Going through a door is quicker.
@@ -526,7 +528,7 @@ class Ambience {
     }
 
     const now = ctx.currentTime;
-    this.cues = roomCues(this.room, this.tod, this.rainy).map((cue) => ({
+    this.cues = roomCues(this.room, this.tod, this.rainy, this.season).map((cue) => ({
       cue,
       nextAt: now + rollGapMs(cue, Math.random) / 1000,
     }));
@@ -659,9 +661,10 @@ export function setAmbienceHerd(herd: { hen?: number; pig?: number; cattle?: num
   ambience.setHerd(herd);
 }
 
-/** What is falling outside, if anything: `true` or "rain", "storm" or "snow". */
-export function setAmbienceRain(rainy: Falling): void {
-  ambience.setRain(rainy);
+/** What is falling outside, if anything (`true` or "rain", "storm" or "snow"), and the season when it is known,
+ *  0 for spring to 3 for winter. */
+export function setAmbienceRain(rainy: Falling, season?: number): void {
+  ambience.setRain(rainy, season);
 }
 
 export function setAmbienceRoom(room: SoundRoom): void {

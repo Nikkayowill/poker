@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, gloomOf, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, gloomOf, groundIsDusty, insectsAbout, mistiness, sunHour, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -44,6 +44,11 @@ describe("the sky the forecast gives", () => {
 });
 
 describe("what falls", () => {
+  it("is the very same thing each time it is asked for, so a change can be seen", () => {
+    for (const sky of ["rain", "storm", "snow"] as const) expect(fallOf(sky)).toBe(fallOf(sky));
+    expect(fallOf("rain")).not.toBe(fallOf("storm"));
+  });
+
   it("is nothing from a dry sky", () => {
     for (const sky of ["fair", "frost", "heat"] as const) expect(fallOf(sky)).toBeNull();
   });
@@ -55,6 +60,8 @@ describe("what falls", () => {
     expect(storm.speed).toBeGreaterThan(rain.speed);
     expect(Math.abs(storm.slant)).toBeGreaterThan(Math.abs(rain.slant));
     expect(storm.cloud).toBeGreaterThan(rain.cloud);
+    expect(storm.gusts).toBeGreaterThan(0);
+    expect(rain.gusts).toBe(0);
   });
 
   it("leaves puddles after rain or a storm, drifts after snow and nothing after a dry day", () => {
@@ -171,5 +178,60 @@ describe("the mark on the farm clock", () => {
     expect(skyMark("heat", false)).toBe("heat");
     expect(skyMark("frost", true)).toBe("moon");
     expect(skyMark("heat", true)).toBe("moon");
+  });
+});
+
+describe("dust underfoot", () => {
+  it("rises only when the ground has baked in a heatwave", () => {
+    expect(groundIsDusty("heat")).toBe(true);
+    for (const sky of ["fair", "rain", "storm", "snow", "frost"] as const) expect(groundIsDusty(sky)).toBe(false);
+  });
+});
+
+describe("the length of the day", () => {
+  const lamps = (hour: number, season: number) => daylightAt(sunHour(hour, season)).lamps;
+
+  it("leaves spring exactly as the clock has it", () => {
+    for (const hour of [0, 5.5, 12, 18.4, 23.9]) expect(sunHour(hour, 0)).toBeCloseTo(hour);
+  });
+
+  it("keeps noon at noon and midnight dark in every season", () => {
+    for (const season of [0, 1, 2, 3]) {
+      expect(sunHour(12, season)).toBe(12);
+      expect(lamps(0, season)).toBe(1);
+      expect(lamps(23.99, season)).toBe(1);
+      expect(lamps(12, season)).toBe(0);
+    }
+  });
+
+  it("brings dusk on sooner in winter and holds it off in summer", () => {
+    expect(lamps(18, 3)).toBeGreaterThan(lamps(18, 0));
+    expect(lamps(19.5, 1)).toBeLessThan(lamps(19.5, 0));
+    expect(lamps(7, 3)).toBeGreaterThan(lamps(7, 0));
+  });
+
+  it("never jumps: a minute on the clock is a small step of light", () => {
+    for (const season of [1, 2, 3]) {
+      for (let hour = 0; hour < 24; hour += 1 / 60) {
+        expect(Math.abs(lamps(hour + 1 / 60, season) - lamps(hour, season))).toBeLessThan(0.05);
+      }
+    }
+  });
+});
+
+describe("morning mist through the year", () => {
+  it("is heaviest in autumn and thinnest in summer", () => {
+    expect(mistiness(2)).toBeGreaterThan(mistiness(0));
+    expect(mistiness(1)).toBeLessThan(mistiness(0));
+    expect(mistiness(0)).toBe(1);
+  });
+});
+
+describe("insects through the year", () => {
+  it("crowds the spring with butterflies and the summer nights with fireflies", () => {
+    expect(insectsAbout(0).butterflies).toBeGreaterThan(insectsAbout(1).butterflies);
+    expect(insectsAbout(1).fireflies).toBeGreaterThan(insectsAbout(0).fireflies);
+    expect(insectsAbout(2).butterflies).toBeLessThan(insectsAbout(1).butterflies);
+    expect(insectsAbout(3)).toEqual({ butterflies: 0, fireflies: 0 });
   });
 });

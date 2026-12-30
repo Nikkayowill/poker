@@ -120,6 +120,16 @@ describe("snow drifts", () => {
   });
 });
 
+describe("rime on a frosty morning", () => {
+  it("lies on about a third of the tiles, always the same ones", () => {
+    let rimed = 0;
+    for (let tx = 0; tx < 60; tx += 1) for (let ty = 0; ty < 60; ty += 1) if (puddleOn(tx, ty, "rime")) rimed += 1;
+    expect(rimed).toBeGreaterThan(1000);
+    expect(rimed).toBeLessThan(1400);
+    expect(puddleOn(11, 4, "rime")).toEqual(puddleOn(11, 4, "rime"));
+  });
+});
+
 describe("puddles after the rain", () => {
   it("stand full while it rains", () => {
     expect(puddlesStanding(true, false, 14, 6)).toBe(1);

@@ -78,3 +78,26 @@ describe("a storm and a snowfall", () => {
     expect(roomMix("outdoors", "night", "snow").insects).toBe(0);
   });
 });
+
+describe("winter outdoors", () => {
+  const names = (cues: ReturnType<typeof roomCues>) => cues.map((cue) => cue.cue);
+
+  it("has no crickets and no insect hum, by day or night", () => {
+    for (const tod of ["day", "dusk", "night"] as const) {
+      expect(names(roomCues("outdoors", tod, false, 3))).not.toContain("cricket");
+      expect(roomMix("outdoors", tod, false, 3).insects).toBe(0);
+    }
+    expect(names(roomCues("outdoors", "night", false, 1))).toContain("cricket");
+  });
+
+  it("keeps the songbirds, singing half as often", () => {
+    const high = (season: number) => roomCues("outdoors", "day", false, season).find((cue) => cue.cue === "bird-high")!;
+    expect(high(3).minGapMs).toBe(high(0).minGapMs * 2);
+    expect(high(3).gain).toBe(high(0).gain);
+  });
+
+  it("leaves the other seasons and every room as they were", () => {
+    for (const season of [0, 1, 2]) expect(roomCues("outdoors", "day", false, season)).toEqual(roomCues("outdoors", "day"));
+    expect(roomCues("house", "day", false, 3)).toEqual(roomCues("house", "day"));
+  });
+});

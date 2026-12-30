@@ -99,12 +99,18 @@ was already true (`lib/stackacres-td/sky.ts`).
 
 | The forecast says | The map now shows |
 |---|---|
-| Storm | Half again as many drops, faster and at twice the slant, under a darker sky: dark enough at midday that most windows and the street lamps come on. Drips come closer together |
+| Storm | Half again as many drops, faster and at twice the slant, under a darker sky: dark enough at midday that most windows and the street lamps come on. Four pale streaks of wind cross the view, and falling leaves are blown the same way. Drips come closer together |
 | Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, with no splashes and no dripping sound. It settles in small white drifts on paths, paving and grass, which lie through the next morning and melt as puddles dry |
-| Frost | Points of frost that glint on open grass from before dawn to mid-morning. The farmer's breath shows, and so does that of every townsperson in view, each in their own time (it is hard to see against pale paving). Chimneys smoke nearly twice as hard |
-| Heatwave | Harder sun shafts and a slightly warmer, harder light. No chimney smokes |
+| Frost | A rime of white specks lies on about a third of the open grass from before dawn and is gone by 10:00, with points that glint among it. The farmer's breath shows, and so does that of every townsperson in view, each in their own time (it is hard to see against pale paving). Chimneys smoke nearly twice as hard |
+| Heatwave | Harder sun shafts and a slightly warmer, harder light. No chimney smokes, and the farmer's boots raise a little dust from bare earth |
 | Any of them | The mark beside the farm clock, which was a sun by day and a moon by night whatever the weather, is the day's sky (`sky-icon.tsx`). Only the fair-weather sun was seen on screen; the others come from the same icon set |
-| Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. No butterflies, dragonflies or fireflies in winter |
+| The season | The length of the day. Noon stays noon and the clock is untouched, but the light draws in about it: in winter dusk comes more than an hour sooner and dawn later, in summer dusk holds off half an hour. Street lamps, lit windows, mist, frost and what flies all go by the light (`sunHour`). Shops and people keep the clock |
+| Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. Butterflies crowd the spring and fireflies the summer nights; autumn has half of each and winter none, nor dragonflies. Morning mist is heaviest in autumn and thin in summer |
+
+How often each comes up, counted over ten game years for three farms from the forecast as it stands: about four days
+in five are fair in spring and autumn; about one in eight is rain and one in fifteen a storm. In summer one day in
+five is a heatwave. In winter one day in three is frost and one in eleven is snow. So every sky above is something a
+player meets, most within their first year, which is about fourteen hours of play.
 
 I tried turning the trees with a seasonal tint and took it out: it turned the Deep Woods' pines brown, since a
 tint cannot tell an evergreen from an oak, and the town's trees are drawn another way and did not turn at all.
@@ -125,7 +131,7 @@ Each picture has `main` on top and this branch below, at 932×430.
 | Rain at night | ![rain at night](screenshots/stackacres-visual-polish/homestead-rain-night.png) |
 | Farmhouse at night | ![farmhouse](screenshots/stackacres-visual-polish/farmhouse-night.png) |
 | A wet day as it was, then a storm and snow | ![storm and snow](screenshots/stackacres-visual-polish/storm-and-snow.png) |
-| A frosty morning after snow | ![frost](screenshots/stackacres-visual-polish/frost-morning.png) |
+| A frosty morning | ![frost](screenshots/stackacres-visual-polish/frost-morning.png) |
 
 The town at night is the largest change. Sunset is slight.
 
@@ -149,8 +155,12 @@ machine and `main` both changed between the two sessions.)
 
 Falling weather, town at noon, same method, one run each (two for dry and storm): dry 39.9 and 36.8 fps, rain 33.1,
 snow 31.3, storm 28.3 and 31.9. Rain already cost about a sixth of the frame rate in this software renderer before
-this work; a storm costs up to a tenth more than rain, and snow about the same as rain. A real GPU draws a few
-hundred small sprites for much less, but this is the first thing to measure on a phone.
+this work; a storm cost up to a tenth more than rain, and snow about the same as rain.
+
+Everything falling was then moved onto one batched sheet (a Phaser blitter) in place of a separate picture for each
+drop. A rainy town went from about 1,780 display objects to 1,520, and against a dry scene in the same run rain now
+keeps 89% of the frame rate (83% before), a storm 87 to 89% (71 to 87%) and snow 86%. This is still the first thing
+to measure on a phone.
 
 The town at night costs about 380 more display objects (about 1,090 to 1,470) and 36 more textures, one small canvas
 per building with windows. Area entry time did not change (about 1.65 s for town). Leaving town and coming back

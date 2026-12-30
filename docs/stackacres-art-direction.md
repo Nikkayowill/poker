@@ -31,6 +31,8 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 - A sky is one of fair, rain, storm, snow, frost or heat (`sky.ts`). Each differs in something a player can name:
   how hard it falls, whether it lies, what the light does.
 - A season is a cast on the light of a few parts in a hundred, never a filter you would notice on its own.
+- Two hours exist: the clock's, which shops, people and rules keep, and the sun's (`sunHour`), which the season
+  stretches. Anything that follows the light asks for the sun's.
 
 ## Movement
 
@@ -65,6 +67,8 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 ## Performance
 
 - Build textures once per area, not per frame. Update only what is in view (`city-view.ts`).
+- Hundreds of the same small thing (rain, snow) go on one blitter, not one image each: every image is sorted and
+  drawn on its own.
 - Count objects before and after, and leave and re-enter an area to check nothing doubles.
 - A desktop frame rate is not a phone frame rate. Say which you measured.
 

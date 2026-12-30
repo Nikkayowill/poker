@@ -16,7 +16,8 @@ import {
   greenhouseSlotLayouts,
 } from "@/lib/stackacres/greenhouse";
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
-import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import { effectiveGrowDays } from "@/lib/stackacres/crop-days";
+import { cropDaysLeft, dayCount, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { contain } from "./sheet-scrim";
 
 type GreenhouseSlotView =
@@ -25,7 +26,7 @@ type GreenhouseSlotView =
       readonly kind: "growing";
       readonly unitId: string;
       readonly stock: StackAcresStock;
-      readonly progress: number;
+      readonly daysLeft: number;
       readonly thirsty: boolean;
     }
   | { readonly kind: "ready"; readonly unitId: string; readonly stock: StackAcresStock };
@@ -41,7 +42,7 @@ export function slotsFor(units: readonly StackAcresUnitSnapshot[]): GreenhouseSl
       kind: "growing",
       unitId: unit.id,
       stock: unit.stock,
-      progress: unit.progress ?? 0,
+      daysLeft: cropDaysLeft(unit),
       thirsty: unit.state === "dry",
     };
   });
@@ -67,7 +68,8 @@ export function greenhouseSeedChoices(seedStock: SeedStock): GreenhouseSeedChoic
 
 function greenhouseSowLabel(choice: GreenhouseSeedChoice): string {
   const seeds = choice.held === 1 ? "seed" : "seeds";
-  return `Sow ${STACKACRES_CATALOGUE[choice.stock].label} (${choice.held.toLocaleString()} ${seeds})`;
+  const days = effectiveGrowDays(choice.stock, GREENHOUSE_GROWTH_MULTIPLIER);
+  return `Sow ${STACKACRES_CATALOGUE[choice.stock].label}, ${dayCount(days)} (${choice.held.toLocaleString()} ${seeds})`;
 }
 
 export interface GreenhousePanelProps {
@@ -124,7 +126,7 @@ function SlotCard({
       <li className="sa-checklist-item is-found">
         <span className="sa-checklist-item-name">{def.label}</span>
         <span className="sa-checklist-item-status">
-          {slot.thirsty ? "Needs water" : `${Math.round(slot.progress * 100)}% grown`}
+          {slot.thirsty ? `Needs water. ${dayCount(slot.daysLeft)} to go` : `Ready in ${dayCount(slot.daysLeft)}`}
         </span>
         {slot.thirsty && (
           <button

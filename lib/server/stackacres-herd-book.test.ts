@@ -6,13 +6,14 @@ vi.mock("server-only", () => ({}));
 import { FARM_YEAR, LIVES, lifeSpan, pairingPrice } from "@/lib/stackacres/bloodlines";
 import { STACKACRES_DAY_MS, growDayAt } from "@/lib/stackacres/clock";
 import { __setTrowelCritChanceForTest } from "@/lib/stackacres/equipment";
+import { roomToBuy } from "@/lib/stackacres/pen-room";
 import { calendar } from "@/lib/stackacres/regional";
 import { FAIR_ENTRY_FEE, conditionOf, fairPlace, fairScore, studById, studPrice, studProblem, visitingStud } from "@/lib/stackacres/stud-and-fair";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { __ageStackAcresHerdForTest, __resetStackAcresHerdsForTest, readStackAcresHerd } from "./stackacres-herd-book-store";
 import {
   careForStackAcresAnimal, feedStackAcres, runStackAcresAction, harvestStackAcres, nameStackAcresAnimalFor, pairStackAcresAnimalsFor, readStackAcres, retireStackAcresStock,
-  welcomeStackAcresYoungFor, visitStackAcresStudFor, enterStackAcresFairFor,
+  welcomeStackAcresYoungFor, visitStackAcresStudFor, enterStackAcresFairFor, expandStackAcresCapacity,
 } from "./stackacres-service";
 import { adjustStackAcresInventory, createStackAcresUnit, listStackAcresUnits, recordStackAcresSectorCleared, setStackAcresUnitPosition } from "./stackacres-store";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
@@ -168,6 +169,20 @@ describe("having young", () => {
     ]);
     expect(both.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await gold()).toBe(before - pairingPrice("pig"));
+  });
+
+  it("comes in once one more place has been bought, and charges what the pen screen says", async () => {
+    const { token, id, gold, units: [a, b] } = await flock(3);
+    await pairStackAcresAnimalsFor(token, { unitId: a.id, withId: b.id }, AUTUMN);
+    __ageStackAcresHerdForTest(id, 40);
+    const shown = roomToBuy("pig", 0, 10);
+    await adjustStackAcresInventory(id, "wood", shown?.timber.need ?? 0);
+    const before = await gold();
+    const { capacity, inventory } = await expandStackAcresCapacity(token, "pig", AUTUMN);
+    expect(capacity.pig).toBe(1);
+    expect(inventory.wood ?? 0).toBe(0);
+    expect(await gold()).toBe(before - (shown?.cost ?? 0));
+    expect((await welcomeStackAcresYoungFor(token, { unitId: a.id }, AUTUMN)).born?.parentId).toBe(a.id);
   });
 
   it("waits, and loses nothing, while the pen is full", async () => {

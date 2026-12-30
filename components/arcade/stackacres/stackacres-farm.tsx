@@ -198,6 +198,7 @@ import {
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep, WAKE_HOUR } from "@/lib/stackacres/clock";
 import { cropsRainMissed, forecast } from "@/lib/stackacres/weather";
+import { plantingOutlook } from "@/lib/stackacres/planting-outlook";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
 import { StackAcresHouse } from "./stackacres-house";
@@ -2220,8 +2221,9 @@ function StackAcresFarmScreen({
       label: STACKACRES_CATALOGUE[crop].label,
       icon: STOCK_ICON[crop],
       qty: seedStock[crop] ?? 0,
+      outlook: plantingOutlook(profile?.id ?? "", crop, growDay),
     }));
-  }, [seed, seedStock]);
+  }, [seed, seedStock, profile?.id, growDay]);
 
   const savingShot = pendingByPrefix("take-shot");
   const onWorldThicketTap = useCallback(

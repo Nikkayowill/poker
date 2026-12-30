@@ -75,7 +75,7 @@ describe("a Greenhouse crop from sowing to picking, as the panel shows it", () =
     if (!seed) throw new Error("No seed was sown.");
     const watered = predictStackAcresAction({ action: "water", unitId: seed.id }, ctx({ units: [seed] }));
     expect(watered?.water).toBe(WATER_CAPACITY - 1);
-    expect(slotsFor(watered?.units ?? [])[0]).toMatchObject({ kind: "growing", thirsty: false, progress: 0 });
+    expect(slotsFor(watered?.units ?? [])[0]).toMatchObject({ kind: "growing", thirsty: false, daysLeft: 1 });
   });
 
   it("is ready to collect after the shortened cycle, which is a day for lettuce under glass", () => {

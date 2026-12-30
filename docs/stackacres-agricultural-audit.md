@@ -53,6 +53,9 @@ What holds it back:
 | The dog on a round-up ran at the fence behind the herd and turned back and forth 45 to 130 times a minute at 20 frames a second or more, and set the herd turning too | A shaking dog and a restless herd | It goes as near as the ground allows, turns its head over a few frames and waits when hemmed in. Under 2 a minute now |
 | Long frames made driven animals overshoot | More turning back on slow phones | A round-up is stepped in slices of 34 ms or less |
 | A full pen said "make a space" and not how | A young one waited and the player had no next step | The animal's page sells the extra place at the price it already had, and names the other ways |
+| The seed picker showed a name and a count, so the season and weather advice was only at Cora's stall | Seed planted out of season and slow, with no sign why | Days on every seed, in red as "slow" or "risky" (weather due to take one). The server, stall and picker read one rule |
+| A crop that weather had cost one from never said so | A short harvest looked like a fault | Tapping it says so, until hand watering has made it up |
+| Greenhouse beds showed "% grown" | Not something to plan by | Days left, and the days on each seed before sowing |
 | Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs once when the player comes back |
 | Enriched soil spent on a crop it could not speed up | The bonus was wasted on 1 and 2 day crops | Kept for a crop it helps |
 | A row that could not be sown gave one vague refusal | Player could not tell seed from bed | Three reasons |

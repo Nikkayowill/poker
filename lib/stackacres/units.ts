@@ -113,6 +113,15 @@ export interface StackAcresUnitSnapshot {
   life?: UnitLife;
 }
 
+export function dayCount(days: number): string {
+  return `${days} ${days === 1 ? "day" : "days"}`;
+}
+
+/** Watered days a growing crop still needs, never less than one. */
+export function cropDaysLeft(unit: Pick<StackAcresUnitSnapshot, "growDays" | "daysGrown">): number {
+  return Math.max(1, (unit.growDays ?? 1) - (unit.daysGrown ?? 0));
+}
+
 function progressOf(startedAt: string, readyAt: string, atMs: number): number {
   const started = Date.parse(startedAt);
   const ready = Date.parse(readyAt);

@@ -60,6 +60,8 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 The exporter now drops the glow whenever a lamp would block the space reserved for the bus shelter. `lamp-glow.test.ts` checks both shipped maps, including the town bulb hidden by the oak. Run `python3 -I -B art/stackacres-td/limezu/test_roadside.py` with Pillow and NumPy to test two lamp footprints without the paid packs.
 
+The same Vitest file checks that streetlamp and glow frames fit the shipped PNGs and that window lights move with town buildings and the farmhouse.
+
 ## Verification for StackAcres
 
 - Keep routine local verification under five minutes. Run unit tests for the changed behavior. Use `pnpm test:acres` for saves, retries, access and payments. Cover deterministic rules in Vitest.

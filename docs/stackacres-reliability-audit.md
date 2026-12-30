@@ -75,6 +75,7 @@ None of these was seen to lose Gold or goods. All come from reading the code and
 
 | Risk | Effect | Suggested owner |
 |---|---|---|
+| A harvest clears its beds and shelves the crop in separate writes. If the server dies between them, the crop is gone and nothing logs it | That harvest is lost. Closing it needs one database function for the whole harvest | Reliability |
 | What a remade farm should inherit from the deleted one has not been reviewed | An economy question, not a save fault | Economy |
 
 One browser test, "a confirmed refusal settles the queue", failed once waiting for its planting to be sent and

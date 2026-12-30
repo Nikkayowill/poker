@@ -28,7 +28,10 @@ export async function POST(request: NextRequest) {
     // Pays anything an earlier visit recorded but could not pay. Opening the farm never waits on it succeeding.
     try {
       const { farmProfileId } = await ensurePlayerAndFarmSave(token, { slot, generation });
-      for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts]) await settle(farmProfileId);
+      for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts]) {
+        // One kind failing must not leave the other unpaid.
+        await settle(farmProfileId).catch((error: unknown) => console.error("stackacres.pending_payments_failed", { slot, error }));
+      }
     } catch (error) {
       console.error("stackacres.pending_payments_failed", { slot, error });
     }

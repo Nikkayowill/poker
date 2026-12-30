@@ -31,9 +31,16 @@ export async function GET(request: NextRequest) {
     // late, never wrong.
     if (!duels) return NextResponse.json({ error: "Duel sweep failed; orphan pass skipped." }, { status: 500 });
     const result = await reconcileOrphanedGoldDebits(15);
-    const sales = await settlePendingStackAcresSales();
-    const payouts = await settlePendingStackAcresPayouts();
-    return NextResponse.json({ ...result, duels, sales, payouts });
+    // Each runs even if the other fails: a sale that can't be paid must not hold up every till and contract.
+    const [sales, payouts] = await Promise.allSettled([settlePendingStackAcresSales(), settlePendingStackAcresPayouts()]);
+    if (sales.status === "rejected" || payouts.status === "rejected") {
+      console.error("cron.reconcile.payments_waiting", {
+        sales: sales.status === "rejected" ? sales.reason : undefined,
+        payouts: payouts.status === "rejected" ? payouts.reason : undefined,
+      });
+      return NextResponse.json({ error: "Some farm payments are still waiting." }, { status: 500 });
+    }
+    return NextResponse.json({ ...result, duels, sales: sales.value, payouts: payouts.value });
   } catch (error) {
     const message = publicErrorMessage(error, "Could not run the stake reconciliation sweep.");
     return NextResponse.json({ error: message }, { status: 500 });

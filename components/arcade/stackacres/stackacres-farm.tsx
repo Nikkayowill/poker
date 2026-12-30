@@ -273,7 +273,7 @@ import { acresView, type StackAcresAcresView } from "@/lib/stackacres/acres";
 import { herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
-import { unitName } from "@/lib/stackacres/barn";
+import { barnComfort, unitName } from "@/lib/stackacres/barn";
 import { calendar, regions } from "@/lib/stackacres/regional";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
@@ -313,8 +313,8 @@ const RAIN_RETRY_MS = 20_000;
 const SILO_RETRY_MS = 30_000;
 const SILO_SAYS_AFTER_MS = 2_400;
 
-function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
-  return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
+function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number, hasBarn: boolean): StackAcresUnitSnapshot[] {
+  return units.map((unit) => withLocalClockUnit(unit, nowMs, day, barnComfort(hasBarn)));
 }
 
 const NO_CLAIMS: ReadonlySet<ClaimKey> = new Set();
@@ -1023,8 +1023,10 @@ function StackAcresFarmScreen({
       nowMs: serverNow(),
       skills,
       day: growDayNow(),
+      rainy: rainyDays.includes(growDayNow()),
     }),
     [
+      rainyDays,
       skills,
       growDayNow,
       profile,
@@ -1157,9 +1159,10 @@ function StackAcresFarmScreen({
   }, []);
   useFarmRefresh({ setOffline, refresh, offline, profile, hasStarted, revisionRef });
 
+  const hasBarn = processing.machines.some((machine) => machine.kind === "barn");
   const liveUnits = useMemo(
-    () => withLocalClock(units, nowMs, growDay),
-    [units, nowMs, growDay],
+    () => withLocalClock(units, nowMs, growDay, hasBarn),
+    [units, nowMs, growDay, hasBarn],
   );
 
   const barnToday = useMemo(() => stackacresExchangeDay(new Date(nowMs)), [nowMs]);
@@ -1168,7 +1171,6 @@ function StackAcresFarmScreen({
     [liveUnits, nowMs, barnToday],
   );
   const barnWaiting = barnCards.filter((card) => card.canTend || card.status === "hungry").length;
-  const hasBarn = processing.machines.some((machine) => machine.kind === "barn");
 
   const soilMapForTiles = useMemo(() => createSoilMap(soilTiles), [soilTiles]);
 

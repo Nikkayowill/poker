@@ -4,7 +4,7 @@
  */
 
 import { GREENHOUSE_SLOT_CAP } from "./greenhouse";
-import { barnComfort } from "./barn";
+import { animalRoom, barnComfort } from "./barn";
 import { animalNameFrom } from "./bloodlines";
 import type { ChapterGoal } from "./chapters";
 import { AXE_SWING_ENERGY, STARTING_AXE_LEVEL, type AxeLevel } from "./axe";
@@ -21,6 +21,8 @@ import {
   STACKACRES_FEED,
   isLivestock,
   isMarketLivestock,
+  STACKACRES_MAX_EXTRA_CAP,
+  stackacresCapacityMaterials,
   stackacresCapacityPrice,
   type SeedStock,
   type StackAcresStock,
@@ -67,7 +69,7 @@ import { herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "./herd"
 import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { greenhouseCovers, type GreenhouseSite } from "./greenhouse-site";
 import { PATH_CAP, PATH_KIND_DEFS, isPathableMapTile, type PathPiece } from "./cobblestone";
-import type { Sprinkler } from "./sprinklers";
+import { sprinklerKey, sprinklerWateredSquares, type Sprinkler } from "./sprinklers";
 import { FENCE_CAP, FENCE_WOOD_COST, isFenceableMapTile, type FencePiece } from "./fences";
 import type { GuardDog } from "./guard-dog";
 import { overgrownSoilTile } from "./crop-field-obstacles";
@@ -140,6 +142,8 @@ export interface FarmPredictContext {
   nowMs: number;
   skills?: SkillXp;
   day: number;
+  /** Raining today, so a seed goes into wet ground. */
+  rainy?: boolean;
 }
 
 export interface FarmStatePatch {
@@ -207,8 +211,24 @@ function fitnessLevelOf(ctx: { skills?: SkillXp }): number {
   return levelForXp(ctx.skills?.fitness ?? 0);
 }
 
-function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["state"], nowMs: number, day: number): boolean {
-  return unit.state === state || withLocalClockUnit(unit, nowMs, day).state === state;
+function isNow(unit: StackAcresUnitSnapshot, state: StackAcresUnitSnapshot["state"], ctx: FarmPredictContext): boolean {
+  const now = withLocalClockUnit(unit, ctx.nowMs, ctx.day, comfortOf(ctx));
+  // What the server last said still stands, unless it has gone hungry since, or lost that batch and begun another.
+  return now.state === state || (unit.state === state && now.state !== "hungry" && now.startedAt === unit.startedAt);
+}
+
+/** Whether the pen has a place for one more, as the server counts it. */
+function hasRoom(ctx: FarmPredictContext, stock: StackAcresStock): boolean {
+  const hasBarn = ctx.machines.some((machine) => machine.kind === "barn");
+  return ctx.units.filter((unit) => unit.stock === stock).length < animalRoom(ctx.capacity[stock] ?? 0, hasBarn);
+}
+
+/** What waters a seed as it goes into `bed`. */
+function wateringOf(ctx: FarmPredictContext, bed: { tx: number; ty: number } | null): { irrigated: boolean; rainy: boolean } {
+  return {
+    irrigated: bed !== null && sprinklerWateredSquares(ctx.sprinklers).has(sprinklerKey(bed.tx, bed.ty)),
+    rainy: ctx.rainy === true,
+  };
 }
 
 const OPTIMISTIC_UNIT_PREFIX = "sa-optimistic-";
@@ -304,7 +324,7 @@ function openedSectorPatch(
 }
 
 function fattened(unit: StackAcresUnitSnapshot, source: ServingSource | undefined): StackAcresUnitSnapshot {
-  if (!source || !isMarketLivestock(unit.stock)) return unit;
+  if (!source) return unit;
   const added = servingBonus(unit.stock, source, unit.feedBonus ?? 0);
   return added > 0 ? { ...unit, feedBonus: (unit.feedBonus ?? 0) + added } : unit;
 }
@@ -360,8 +380,10 @@ export function predictStackAcresAction(
     }
     case "feed-pen": {
       const hungry = ctx.units
-        .filter((u) => isNow(u, "hungry", ctx.nowMs, ctx.day) && stockZone(u.stock) === body.zone)
-        .sort((a, b) => (a.hungryAt ?? "").localeCompare(b.hungryAt ?? ""));
+        .filter((u) => isNow(u, "hungry", ctx) && stockZone(u.stock) === body.zone)
+        .map((u) => ({ u, since: withLocalClockUnit(u, ctx.nowMs, ctx.day, comfortOf(ctx)).hungryAt ?? "" }))
+        .sort((a, b) => a.since.localeCompare(b.since))
+        .map(({ u }) => u);
       const plan = planServings(
         hungry.map((u) => u.stock),
         ctx.inventory,
@@ -409,7 +431,7 @@ export function predictStackAcresAction(
       const targets = ctx.units.filter(
         (u) =>
           !isMarketLivestock(u.stock) &&
-          isNow(u, "ready", ctx.nowMs, ctx.day) &&
+          isNow(u, "ready", ctx) &&
           (!body.unitIds || body.unitIds.includes(u.id)),
       );
       if (targets.length === 0) return null;
@@ -435,13 +457,15 @@ export function predictStackAcresAction(
         !old ||
         isLivestock(old.stock) ||
         old.soilSlot === null ||
-        !isNow(old, "ready", ctx.nowMs, ctx.day) ||
+        !isNow(old, "ready", ctx) ||
         (ctx.seedStock[old.stock] ?? 0) < 1
       ) {
         return null;
       }
       const bed = ctx.soilTiles.find((tile) => tile.order === old.soilSlot);
       if (!bed) return null;
+      // Beans feed the bed as they come out, in time for the seed that follows them.
+      const enriched = (isSoilTileEnriched(bed) || enrichesSoil(old.stock)) && enrichmentHelps(old.stock);
       const unit = optimisticallyStockedUnit({
         id: newOptimisticUnitId(),
         stock: old.stock,
@@ -450,18 +474,20 @@ export function predictStackAcresAction(
         nowMs: ctx.nowMs,
         day: ctx.day,
         soilSlot: old.soilSlot,
-        enriched: isSoilTileEnriched(bed) && enrichmentHelps(old.stock),
+        enriched,
+        ...wateringOf(ctx, bed),
       });
       return {
         units: [...ctx.units.filter((candidate) => candidate.id !== old.id), unit],
         seedStock: { ...ctx.seedStock, [old.stock]: (ctx.seedStock[old.stock] ?? 0) - 1 },
-        ...(isSoilTileEnriched(bed) && enrichmentHelps(old.stock)
+        ...(isSoilTileEnriched(bed) && enriched
           ? { soilTiles: withEnriched(ctx.soilTiles, new Set([old.soilSlot]), false) }
           : {}),
       };
     }
     case "stock": {
       if (isLivestock(body.stock)) {
+        if (!hasRoom(ctx, body.stock)) return null;
         const profile = debited(ctx, STACKACRES_CATALOGUE[body.stock].seedCost);
         if (!profile) return null;
         const unit = optimisticallyStockedUnit({
@@ -470,7 +496,8 @@ export function predictStackAcresAction(
           permanent: false,
           inGreenhouse: false,
           nowMs: ctx.nowMs,
-        day: ctx.day,
+          day: ctx.day,
+          comfort: comfortOf(ctx),
         });
         return { units: [...ctx.units, unit], profile };
       }
@@ -505,6 +532,7 @@ export function predictStackAcresAction(
               day: ctx.day,
               soilSlot: slot,
               enriched: bed !== null && isSoilTileEnriched(bed) && enrichmentHelps(body.stock),
+              ...wateringOf(ctx, bed),
             }),
           );
         }
@@ -548,6 +576,7 @@ export function predictStackAcresAction(
         day: ctx.day,
         soilSlot,
         enriched,
+        ...wateringOf(ctx, bed),
       });
       return {
         units: [...ctx.units, unit],
@@ -565,6 +594,7 @@ export function predictStackAcresAction(
           .filter((slot): slot is number => slot !== null);
         if (nextFreeSoilSlot(createSoilMap(ctx.soilTiles), taken) === null) return null;
       }
+      if (isLivestock(body.stock) && !hasRoom(ctx, body.stock)) return null;
       const profile = debited(ctx, stackacresStockPrice(body.stock));
       if (!profile) return null;
       const unit = optimisticallyStockedUnit({
@@ -574,6 +604,7 @@ export function predictStackAcresAction(
         inGreenhouse: false,
         nowMs: ctx.nowMs,
         day: ctx.day,
+        comfort: comfortOf(ctx),
       });
       return { units: [...ctx.units, unit], profile };
     }
@@ -581,9 +612,13 @@ export function predictStackAcresAction(
       // Crops have no capacity to expand -- the server refuses it outright, so guess nothing rather than flash a
       // spend that never happens.
       if (!isLivestock(body.stock)) return null;
+      const extra = ctx.capacity[body.stock] ?? 0;
+      if (extra >= STACKACRES_MAX_EXTRA_CAP) return null;
+      let inventory: StackAcresInventory | null = ctx.inventory;
+      for (const { item, quantity } of stackacresCapacityMaterials(body.stock)) inventory = inventory && removeFromInventory(inventory, item, quantity);
       const profile = debited(ctx, stackacresCapacityPrice(body.stock));
-      if (!profile) return null;
-      return { capacity: { ...ctx.capacity, [body.stock]: (ctx.capacity[body.stock] ?? 0) + 1 }, profile };
+      if (!profile || !inventory) return null;
+      return { capacity: { ...ctx.capacity, [body.stock]: extra + 1 }, profile, ...processingPatch(ctx, { inventory }) };
     }
     case "buy-feed": {
       const item = STACKACRES_FEED[body.itemId];
@@ -852,7 +887,7 @@ export function predictStackAcresAction(
     }
     case "ship-livestock": {
       const going = new Set(
-        ctx.units.filter((u) => isMarketLivestock(u.stock) && !u.away && isNow(u, "ready", ctx.nowMs, ctx.day)).map((u) => u.id),
+        ctx.units.filter((u) => isMarketLivestock(u.stock) && !u.away && isNow(u, "ready", ctx)).map((u) => u.id),
       );
       if (going.size === 0) return null;
       return { units: ctx.units.filter((u) => !going.has(u.id)) };

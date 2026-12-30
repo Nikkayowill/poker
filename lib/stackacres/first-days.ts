@@ -33,7 +33,7 @@ interface FirstDaysItem {
 
 export const FIRST_DAYS_ITEMS: readonly FirstDaysItem[] = [
   { id: "letter", label: "Read Ray's letter", hint: "It's on the step by the front door." },
-  { id: "clear", label: "Pull the weeds", hint: "Tap a weed in the grass west of the house." },
+  { id: "clear", label: "Pull the weeds", hint: "They're the green tufts in the grass west of the house. Tap one." },
   { id: "dig", label: "Dig a bed", hint: "Find clear soil or grass in the yard, then tap the square in front of you." },
   { id: "plant", label: "Plant some seed", hint: "Tap a bed to use one seed. Check the pouch for how many are left." },
   { id: "water", label: "Water it", hint: "Tap the bed. The can comes out on its own. The well fills it." },

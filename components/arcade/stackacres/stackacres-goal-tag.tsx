@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { FarmGoal } from "@/lib/stackacres/goal";
+import { GOAL_NOTE_ID, type FarmGoal } from "@/lib/stackacres/goal";
 import { rayPortrait } from "@/lib/stackacres/ray-portrait";
 import styles from "./goal-tag.module.css";
 
@@ -51,7 +51,7 @@ export function StackAcresGoalTag({ goal, onSeeList }: { goal: FarmGoal; onSeeLi
         <span>{goal.label}</span>
       </button>
       {open && (
-        <div ref={note} className={styles.note}>
+        <div ref={note} id={GOAL_NOTE_ID} className={styles.note}>
           <span role="status">{goal.hint}</span>{" "}
           <button type="button" aria-label={goal.opens ? "Open the Farm Board" : "See the whole list"} onClick={() => { setOpen(false); onSeeList(); }}>{goal.opens ? "Farm Board" : "Full list"}</button>
         </div>

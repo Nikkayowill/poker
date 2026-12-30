@@ -27,6 +27,9 @@ export interface FarmGoal {
   readonly opens?: "board";
 }
 
+/** The tag's open note, which the signs on the map keep clear of. */
+export const GOAL_NOTE_ID = "sa-goal-note";
+
 export interface FarmGoalInput {
   readonly state: FirstDaysState | null;
   readonly units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state" | "isWatered" | "growDays" | "daysGrown">[];
@@ -51,6 +54,8 @@ const WORKSHOP = { name: "Workshop", tag: WORKSHOP_GOAL };
 /** Indoors at home. On the farm itself the sign still leads to the door. */
 export const HOUSE_GOAL = "farmhouse";
 const HOUSE = { name: "Home", tag: HOUSE_GOAL };
+/** The weeds beside the house are small, and off the screen from the front door. */
+export const WEED_GOAL = "garden-weed";
 /** A job on the farm that won't wait, for a farmer who is still in town. */
 const HOME = { name: "Home", tag: "home" };
 /** By the building's name in the Workshop and House build lists (build-cost.ts). */
@@ -120,7 +125,7 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   // Someone who planted without pulling a weed has moved past the weeds.
   const last = FIRST_DAYS_ITEMS.findLastIndex((item) => firstDaysDone(state, item.id));
   const next = FIRST_DAYS_ITEMS.slice(last + 1).find((item) => !firstDaysDone(state, item.id)) ?? firstDaysNext(state)!;
-  const listed: FarmGoal = { id: next.id, label: next.label, hint: next.hint };
+  const listed: FarmGoal = { id: next.id, label: next.label, hint: next.hint, ...(next.id === "clear" && { place: { name: "Home", tag: WEED_GOAL } }) };
   const picked = firstDaysDone(state, "pick");
   if (!firstDaysDone(state, "water") || (picked && firstDaysDone(state, "sell"))) return listed;
 

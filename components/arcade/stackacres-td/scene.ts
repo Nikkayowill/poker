@@ -210,7 +210,7 @@ import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, HouseGhos
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER, SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
-import { HOUSE_GOAL, WORKSHOP_GOAL } from "@/lib/stackacres/goal";
+import { HOUSE_GOAL, WEED_GOAL, WORKSHOP_GOAL } from "@/lib/stackacres/goal";
 import { ownerIsInTown } from "@/lib/stackacres/market-deal";
 import {
   DEFAULT_GROCERY_LAYOUT,
@@ -251,7 +251,7 @@ import { SeeThrough } from "./see-through";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
 import { LAND_ART_SCALE, landArt, treeForSite, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
-import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
+import { KITCHEN_GARDEN_WEEDS, isGardenWeed, type LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
@@ -2605,16 +2605,22 @@ export class TopdownScene extends Phaser.Scene {
 
   private static readonly GATE_LABELS: Readonly<Record<string, string>> = { roadside: "Country Road", city: "Town Square", empire: "The Far Field", thicket: "Deep Woods" };
 
+  /** The steps on the farm itself that get a sign of their own. */
+  private static readonly OWN_SIGNS: Readonly<Record<string, Pick<GateTarget, "label" | "out">>> = {
+    [WORKSHOP_GOAL]: { label: EMPIRE_BUILDINGS.woodshed.label, out: { x: 0, y: 1 } },
+    [HOUSE_GOAL]: { label: "Home", out: { x: 0, y: -1 } },
+    [WEED_GOAL]: { label: "Weeds", out: { x: 0, y: -1 } },
+  };
+
   private updateGatePointers(): void {
     const free = this.booted && !this.travelling && !this.buildMode;
     const targets: GateTarget[] = [];
-    // Home, or a building of the player's own standing there.
-    const atHome = this.townGoal === "home" || this.townGoal === HOUSE_GOAL || this.townGoal === WORKSHOP_GOAL;
-    const workshop = free && this.areaName === "homestead" && this.townGoal === WORKSHOP_GOAL ? this.workshopFront() : null;
-    if (workshop) targets.push({ to: WORKSHOP_GOAL, label: EMPIRE_BUILDINGS.woodshed.label, at: workshop.anchor, out: { x: 0, y: 1 } });
-    const house = free && this.areaName === "homestead" && this.townGoal === HOUSE_GOAL ? this.gateSpot(HOUSE_GOAL) : null;
-    if (house) targets.push({ to: HOUSE_GOAL, label: "Home", at: house, out: { x: 0, y: -1 } });
-    const goal = workshop ? WORKSHOP_GOAL : house ? HOUSE_GOAL : atHome
+    // Home, or a spot of the player's own on the farm there.
+    const ownSign = this.townGoal ? TopdownScene.OWN_SIGNS[this.townGoal] : undefined;
+    const atHome = this.townGoal === "home" || ownSign !== undefined;
+    const ownSpot = free && this.areaName === "homestead" && ownSign ? this.gateSpot(this.townGoal!) : null;
+    if (ownSpot && ownSign) targets.push({ to: this.townGoal!, at: ownSpot, ...ownSign });
+    const goal = ownSpot ? this.townGoal : atHome
       ? { roadside: "homestead", city: "roadside" }[this.areaName as string]
       : this.townGoal && { homestead: "roadside", roadside: "city", city: this.townGoal }[this.areaName as string];
     if (free && goal && this.areaName !== "homestead") {
@@ -2623,7 +2629,7 @@ export class TopdownScene extends Phaser.Scene {
       if (at && label) targets.push({ to: goal, label, at, out: goal in MAP_AREA_NAMES ? this.outwardOf(at) : { x: 0, y: 1 } });
     }
     // Two signs pointing the same way land on top of each other.
-    if (free && this.areaName === "homestead" && !workshop && !house) {
+    if (free && this.areaName === "homestead" && !ownSpot) {
       for (const exit of this.area.exits) {
         const label = TopdownScene.GATE_LABELS[exit.to];
         if (label && this.canEnter(exit.to as TopdownArea)) {
@@ -2639,7 +2645,19 @@ export class TopdownScene extends Phaser.Scene {
   private gateSpot(to: string): Point | null {
     const gate = this.area.exits.find((e) => e.to === to);
     if (gate) return { x: gate.x + gate.w / 2, y: gate.y + gate.h / 2 };
-    return (to === WORKSHOP_GOAL ? this.workshopFront() : this.stallFront(to))?.anchor ?? null;
+    return this.standingFront(to)?.anchor ?? null;
+  }
+
+  /** What there is to walk up to at a sign that is not a gate. */
+  private standingFront(to: string): Extract<Target, { kind: "tag" }> | null {
+    return to === WORKSHOP_GOAL ? this.workshopFront() : to === WEED_GOAL ? this.weedFront() : this.stallFront(to);
+  }
+
+  /** The garden weed by the house, or the next one over once that is pulled. */
+  private weedFront(): Extract<Target, { kind: "tag" }> | null {
+    const weed = KITCHEN_GARDEN_WEEDS.findLast(({ id }) => !this.landDown.has(id));
+    const drawn = weed && this.propImages.find(({ spec }) => spec.tag === `land:${weed.id}`);
+    return drawn?.spec.tag ? { kind: "tag", tag: drawn.spec.tag, ...this.propApproach(drawn.spec) } : null;
   }
 
   private workshopFront(): Extract<Target, { kind: "tag" }> | null {
@@ -2690,7 +2708,7 @@ export class TopdownScene extends Phaser.Scene {
     const inside = this.gateSpot(to);
     if (!inside) return;
     this.homeCamera();
-    this.pending = this.area.exits.some((e) => e.to === to) ? null : to === WORKSHOP_GOAL ? this.workshopFront() : this.stallFront(to);
+    this.pending = this.area.exits.some((e) => e.to === to) ? null : this.standingFront(to);
     this.path = findPath(this.grid, this.pos, inside);
     if (this.path.length === 0) {
       if (this.pending) this.arrive();
@@ -3932,8 +3950,8 @@ export class TopdownScene extends Phaser.Scene {
     if (kind === "tree") return { kind: "axe" };
     if (kind === "stone") return { kind: "pickaxe" };
     if (kind === "land") {
-      const landKind = this.landKinds.get(target.tag.split(":")[1] ?? "");
-      return swingToolFor(target.tag, landKind) === "pick" ? { kind: "pickaxe" } : { kind: "axe" };
+      const id = target.tag.split(":")[1] ?? "";
+      return swingToolFor(target.tag, this.landKinds.get(id)) === "pick" ? { kind: "pickaxe" } : { kind: "axe", weed: isGardenWeed(id) };
     }
     if (kind === "forage") return { kind: "forage" };
     const word = interactWordForTag(target.tag);

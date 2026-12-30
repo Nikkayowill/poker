@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_DAYS_ITEMS, firstDaysMark, firstDaysStart, type FirstDaysState } from "./first-days";
-import { HOUSE_GOAL, WORKSHOP_GOAL, farmGoal, type FarmGoalInput } from "./goal";
+import { HOUSE_GOAL, WEED_GOAL, WORKSHOP_GOAL, farmGoal, type FarmGoalInput } from "./goal";
 import { layoutMap } from "./map-layout";
 import city from "@/public/stackacres-td/areas/city/area.json";
 
@@ -71,6 +71,11 @@ describe("the next step", () => {
     expect(at({})?.id).toBe("letter");
     expect(at({ state: null })).toBeNull();
     expect(at({ state: { ...firstDaysStart(true), hidden: true } })).toBeNull();
+  });
+
+  it("points to the weeds, which are off the screen from the front door", () => {
+    expect(at({ state: after("letter") })).toMatchObject({ id: "clear", place: { tag: WEED_GOAL } });
+    expect(at({ state: after("letter", "clear") })?.place).toBeUndefined();
   });
 
   it("never sends anyone back to a job they walked past", () => {

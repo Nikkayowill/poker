@@ -2,6 +2,8 @@
 
 /** Working the ground: digging and removing beds, sowing one or a row, and what a tool does on the square in front of the farmer. Lifted out of the farm screen as it was. */
 
+import { herdKey, herdSquares } from "@/lib/stackacres/herd";
+import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buySound, collectSound, comboSound, feedSound, hoeSound, muckSound, sowSound, tendSound } from "@/lib/audio/stackacres-sfx";
 import { isLivestock, type StackAcresCrop, type StackAcresStock } from "@/lib/stackacres/catalogue";
@@ -57,6 +59,7 @@ interface UseFieldWorkInput {
   barnToday: string;
   front: FrontProbe | null;
   liveUnits: StackAcresUnitSnapshot[];
+  guardDogs: readonly GuardDog[];
   pinned: BeltTool;
   nearWater: boolean;
   equipment: ("steel_hoe" | "wide_hoe" | "copper_can" | "steel_can")[];
@@ -101,6 +104,7 @@ export function useFieldWork({
   barnToday,
   front,
   liveUnits,
+  guardDogs,
   pinned,
   nearWater,
   equipment,
@@ -212,6 +216,8 @@ export function useFieldWork({
   );
 
   const beltView = useCallback(() => {
+    const standing = new Set([...herdSquares(liveUnits), ...dogSquares(guardDogs)]);
+    const isOccupied = ({ mx, my }: { mx: number; my: number }) => standing.has(herdKey(mx, my));
     const isBuilt = ({ mx, my }: { mx: number; my: number }) => built.has(`${mx},${my}`) || greenhouseCovers(greenhouse, mx, my);
     const targetFor = (tile: { tx: number; ty: number } | null, on: StackAcresUnitSnapshot | null): BeltTarget => ({
       unit: on,
@@ -222,6 +228,7 @@ export function useFieldWork({
       sprinkler: tile ? sprinklerAt.get(sprinklerKey(tile.tx, tile.ty)) ?? null : null,
       pathed: tile ? pathAt.has(soilSquareFenceKey(tile)) : false,
       built: tile ? isBuilt(soilToMapTile(tile.tx, tile.ty)) : false,
+      occupied: tile ? isOccupied(soilToMapTile(tile.tx, tile.ty)) : false,
       overgrown: tile ? overgrownSoilTile(tile.tx, tile.ty, clearedIds) : false,
       gate: tile ? acreGateAtSoilTile(tile, ownedAcres) : undefined,
     });
@@ -241,7 +248,7 @@ export function useFieldWork({
       careDay: barnToday,
     };
     return { targetFor, beltContext };
-  }, [armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, clearedIds, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday]);
+  }, [armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, clearedIds, ownedAcres, soilMapForTiles, water, feed, processing.inventory, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, liveUnits, guardDogs]);
 
   const { smart, live } = useMemo(() => {
     if (!front) return { smart: NO_PLAN, live: new Set<BeltTool>() as ReadonlySet<BeltTool> };

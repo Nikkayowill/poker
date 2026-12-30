@@ -1767,10 +1767,16 @@ export class TopdownScene extends Phaser.Scene {
       const herd = this.units.filter((u) => stockZone(u.stock) === zone).map((u) => u.id).sort();
       const i = herd.indexOf(unit.id);
       const yard = this.henYard(coop);
-      return {
-        x: Math.round(yard.x + 8 + ((i * 0.618) % 1) * (yard.w - 16)),
-        y: Math.round(yard.y + 8 + ((i * 0.382 + 0.25) % 1) * (yard.h - 16)),
-      };
+      const spot = (n: number) => ({
+        x: Math.round(yard.x + 8 + ((n * 0.618) % 1) * (yard.w - 16)),
+        y: Math.round(yard.y + 8 + ((n * 0.382 + 0.25) % 1) * (yard.h - 16)),
+      });
+      // The coop's own fence can run through the yard, and a hen stood in it could never step out.
+      for (let n = i; n < i + 24 * herd.length; n += herd.length) {
+        const at = spot(n);
+        if (this.animalOpenAt(at.x, at.y, false)) return at;
+      }
+      return spot(i);
     }
     return null;
   }

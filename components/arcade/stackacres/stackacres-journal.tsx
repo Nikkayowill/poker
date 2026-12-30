@@ -19,6 +19,8 @@ import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { FarmItems } from "./resource-guide-sheet";
 import { FirstDaysCard } from "./stackacres-first-days";
 import { deliveryLabel } from "./supply-receipt";
+import type { PersonRow } from "@/lib/stackacres/people-page";
+import { StackAcresPeople } from "./stackacres-people";
 
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   hungry: "sad",
@@ -270,6 +272,7 @@ const TABS = [
   { id: "board", label: "Board", icon: "icons/coin" },
   { id: "items", label: "Items", icon: "mui/tool-bag" },
   { id: "fish", label: "Fish", icon: "../icons/fish-trout-32" },
+  { id: "people", label: "People", icon: "mui/glyph-talk" },
   { id: "progress", label: "Progress", icon: "mui/glyph-read" },
   { id: "settings", label: "Settings", icon: null },
 ] as const;
@@ -279,6 +282,7 @@ type JournalTab = (typeof TABS)[number]["id"];
 export function StackAcresJournalSheet({
   view,
   angler,
+  people,
   tools,
   inventory,
   settings,
@@ -288,6 +292,7 @@ export function StackAcresJournalSheet({
 }: {
   view: JournalView;
   angler: Angler;
+  people: readonly PersonRow[];
   tools: ReactNode;
   inventory: StackAcresInventory;
   settings: ReactNode;
@@ -302,6 +307,7 @@ export function StackAcresJournalSheet({
   const ready: Partial<Record<JournalTab, boolean>> = {
     today: view.waiting.some((row) => row.ready),
     board: view.board.some((line) => line.claimable),
+    people: people.some((row) => row.story?.waiting),
   };
   return (
     <div className="profile-overlay sa-menu-overlay" role="presentation" onMouseDown={onBackdropMouseDown}>
@@ -424,6 +430,12 @@ export function StackAcresJournalSheet({
           {tab === "fish" && (
             <div role="tabpanel" id="sa-journal-panel-fish" aria-labelledby="sa-journal-tab-fish" className="sa-journal-panel">
               <StackAcresFishLog angler={angler} inventory={inventory} />
+            </div>
+          )}
+
+          {tab === "people" && (
+            <div role="tabpanel" id="sa-journal-panel-people" aria-labelledby="sa-journal-tab-people" className="sa-journal-panel">
+              <StackAcresPeople rows={people} />
             </div>
           )}
 

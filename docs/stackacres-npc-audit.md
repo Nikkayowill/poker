@@ -90,6 +90,7 @@ How often you have talked is kept on the device, not on the server. Clearing the
 | 14 | Nobody noticed the later repairs. Not one line marked the Market's third stage or the station's second and third, each costing up to 20,000 Gold | Read, counted | Fixed |
 | 15 | You can buy sixteen townspeople's homes and collect their rent. Not one of them mentioned it | Read | Fixed |
 | 16 | Marlowe introduced himself on every visit to the restaurant and bakery, and asked their owner to "check in" like a new hire | Read | Fixed |
+| 17 | Nowhere in the game showed who your friends were, how close, or whose story had more to tell | Seen | Fixed |
 
 ## What changed
 
@@ -134,6 +135,10 @@ A gathering moves nobody on any other day. Building them turned up one bug worth
 ![Luis carrying a crate](screenshots/stackacres-living-community/carrying.webp)
 
 **The town knows your farm.** Hank asks after an animal by its name. Ray notices one born on his old ground, and one you named yourself. Mabel and Winnie say a word for one you have lost. Jonah has heard how long your biggest fish was. Elsie's cat knows about yours, Vince approves of your dog, and Dev can tell your farming has come on. Fourteen people have lines like these, and the animals, ribbons and catches go in Umar's book. Every name and number is read from the save: a line that needs something the farm doesn't have is never said, and a test holds each one to that.
+
+**There is a People page.** The farm menu had nowhere to see a friendship. It now lists all eighteen, closest first: where they stand with you, how far to the next step, where to find them, the last thing you brought that they loved, and how much of their story is told. A dot on the tab says someone has more to tell you.
+
+![The People page of the farm menu](screenshots/stackacres-living-community/people-page.webp)
 
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 

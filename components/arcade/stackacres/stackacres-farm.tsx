@@ -160,6 +160,7 @@ import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacre
 import { chapterReady, chaptersSettled, STORY_CHAPTERS } from "@/lib/stackacres/story-chapters";
 import { visitorOn, VISITORS } from "@/lib/stackacres/visitors";
 import { farmKnown } from "@/lib/stackacres/talk/farm-known";
+import { peoplePage } from "@/lib/stackacres/people-page";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
@@ -1731,6 +1732,7 @@ function StackAcresFarmScreen({
     () => farmKnown({ stock: units.map((unit) => unit.stock), herd: herdBook, fishLog, skills, cat: ownsCat, dogs: guardDogs.length }),
     [units, herdBook, fishLog, skills, ownsCat, guardDogs.length],
   );
+  const peopleRows = useMemo(() => peoplePage(friendship), [friendship]);
   const friendCount = useMemo(() => FRIENDSHIP_NPCS.filter((npc) => friendship[npc].points >= FRIEND_FROM).length, [friendship]);
   const friendsInTown = useMemo(() => VISITORS.filter((npc) => friendship[npc].points >= FRIEND_FROM), [friendship]);
   const visitorToday = useCallback((day: number) => visitorOn(day, friendsInTown), [friendsInTown]);
@@ -3072,6 +3074,7 @@ function StackAcresFarmScreen({
             musicOn={!farmSound.muted} onToggleMusic={farmSound.toggle} />}
           view={journal}
           angler={angler}
+          people={peopleRows}
           onClaimBoard={onClaimBoard}
           firstDays={{
             state: firstDays.state ? firstDaysChecklist(firstDays.state, liveUnits) : { done: [], hidden: true },

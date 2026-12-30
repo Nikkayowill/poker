@@ -252,10 +252,11 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 
 ## The first thirty minutes · feat/stackacres-first-30-minutes
 
-[Report, evidence and playtest plan](stackacres-first-30-minutes.md). No new gameplay, prices or saved fields.
+[Report, evidence and playtest plan](stackacres-first-30-minutes.md). No prices or tables changed. One gameplay exception, asked for by Kayo on 30 December: a new farm can sleep from noon once.
 
 - [x] Ray's tag beside the Map button names the next step until the first loaf, and the gate signs and map lead to it, including to a player-built Workshop.
 - [x] A double tap on Sell no longer sells the next item, the Supply Truck no longer holds the farmer at the west gate, and doormats work as doors.
 - [x] The letter turns its pages, and the Workshop is first in the build list.
+- [x] Iris marks the first sale, the tag offers the day's jobs while the Wheat grows, Ray speaks the morning after the first loaf, and the night summary names what was built.
 - [ ] Five first-time players on their own phones. Only emulated so far.
 - [ ] For the map: rows 45 and 46, columns 16 to 35, look bare but refuse beds and buildings.

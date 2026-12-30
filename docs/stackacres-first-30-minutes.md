@@ -32,8 +32,8 @@ P0 stops a new farmer or loses something. P1 leaves them lost. P2 is friction. P
 | P2 | Town signs drew over the top bar, and the Map button was clipped | Fixed |
 | P2 | A band of ground south of the yard looks bare but refuses buildings and beds (map rows 45 and 46, columns 16 to 35) | Open, for the map |
 | P2 | About four real minutes on day one with nothing that must be done | Softened, see Pacing |
-| P3 | The night summary counted 0 crops watered after a rainy first day on which three were. A dry day counted 3 | Open, seen once |
-| P3 | The night summary shows a day spent building the Workshop as a large red loss | Open |
+| P3 | The night summary counted 0 crops watered after a rainy first day on which three were. A dry day counted 3 | A 0 is no longer shown. Cause not confirmed |
+| P3 | The night summary shows a day spent building the Workshop as a large red loss | Fixed |
 | P3 | "Pull the weeds" puts CHOP on the button, and Influence is not explained in the farm menu | Open |
 | P3 | Slots called "Farm 1" and "Empty slot 2" | Open |
 
@@ -125,10 +125,14 @@ Five people who have never seen the game, each on their own phone, without help.
 - **Mobile controls (Agent 6).** Town signs share a layer with the top bar. They were moved beneath it here, so new overlays should start above 2. The portrait notice is the whole experience for anyone who holds the phone upright.
 - **Map and building.** See the band of ground above. When a tapped spot is refused, sliding the piece to the nearest spot that fits would save guessing: it already opens on one.
 
-## The five changes worth the most next
+## The five changes this report asked for
 
-1. A sale that feels like one. Fifteen Gold beside two thousand needs a moment of its own, from Ray or the shopkeeper.
-2. Something to look forward to between sowing Wheat and baking: a visitor, a small daytime event or a first animal in view.
-3. An earlier bedtime on the first day only, once Ray's list is as far as it can go.
-4. A line from Ray the morning after the first loaf, naming the next thing worth wanting.
-5. A night summary that calls building an investment, with what was built, in place of a red number.
+Kayo asked for these, so they are built. No prices, rewards or growth times changed.
+
+1. **A first sale that feels like one.** The first time a new farm sells at the General Store, Iris says something about Ray's old farm and the first Gold lands beside her.
+2. **Something to do while the Wheat grows.** Once the Feed Grinder and Oven are up, the tag offers one of the day's jobs from the Journal with its pay, sends the farmer for pay that is waiting, and counts the mornings until the Wheat is ripe. It uses the jobs that were already there. A visitor or a daytime event is still worth trying.
+3. **One early bedtime.** When every bed is sown that day and needs nothing more, a new farm can sleep from noon. The server allows it once per farm (`early-night.ts`), marked in the same ledger as Ray's seeds.
+4. **Ray, the morning after the first loaf.** He could smell it from his porch, and he names the Stew Pot next.
+5. **A kinder night summary.** Buildings are listed by name, with their Gold as "put into the farm" and not as spending. "Crops watered 0" no longer shows: the count is kept only while the farm is open, so a reload zeroes it. That is the likely cause of the wrong 0 seen once, but it was not reproduced.
+
+For the economy: the early bedtime comes at most six farm hours (under four minutes) sooner than the usual one, once per farm, and fills energy as any sleep does.

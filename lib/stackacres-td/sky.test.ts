@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, frostLying, gradedLight, leafFallRate, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -109,6 +109,15 @@ describe("the small signs of the season", () => {
   it("sheds leaves in autumn and few in winter", () => {
     expect(leafFallRate(2)).toBeGreaterThan(leafFallRate(0));
     expect(leafFallRate(3)).toBeLessThan(leafFallRate(0));
+  });
+
+  it("tears more leaves off in a storm, and turns them gold in autumn", () => {
+    expect(leafFallRate(0, "storm")).toBeGreaterThan(leafFallRate(0));
+    expect(leafFallRate(2, "storm")).toBeGreaterThan(leafFallRate(2));
+    expect(leafTint(0)).toBeNull();
+    expect(leafTint(1)).toBeNull();
+    expect(leafTint(2)).not.toBeNull();
+    expect(leafTint(3)).not.toBe(leafTint(2));
   });
 
   it("lays frost from before dawn to mid-morning on a cold day, and on no other", () => {

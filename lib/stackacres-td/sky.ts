@@ -131,9 +131,15 @@ export function sunStrength(sky: Sky, season: number): number {
   return (sky === "heat" ? 1.35 : 1) * (season === 3 ? 0.7 : 1);
 }
 
-/** How often leaves come down beside spring: autumn sheds, and in winter there are few left to fall. */
-export function leafFallRate(season: number): number {
-  return [1, 1, 3, 0.3][season] ?? 1;
+/** How often leaves come down beside a calm spring day: autumn sheds, in winter there are few left to fall, and a
+ *  storm tears them off in any season. */
+export function leafFallRate(season: number, sky: Sky = "fair"): number {
+  return ([1, 1, 3, 0.3][season] ?? 1) * (sky === "storm" ? 2.5 : 1);
+}
+
+/** What colour the falling leaves are turned, as a tint: gold in autumn, brown in winter, their own green otherwise. */
+export function leafTint(season: number): number | null {
+  return season === 2 ? 0xf0a040 : season === 3 ? 0xb08858 : null;
 }
 
 /** Whether frost lies on the grass at this hour: on a frosty or snowy day, from before dawn until mid-morning. */

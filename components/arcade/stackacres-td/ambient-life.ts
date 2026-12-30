@@ -20,7 +20,7 @@ import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres
 import { gustAt } from "@/lib/stackacres-td/wind";
 import { fishFrame as catchFrame } from "@/lib/stackacres-td/fish-catch";
 import { easedTowards } from "@/lib/stackacres-td/daylight";
-import { frostLying, leafFallRate, type Sky } from "@/lib/stackacres-td/sky";
+import { frostLying, leafFallRate, leafTint, type Sky } from "@/lib/stackacres-td/sky";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { newHeading, turned, type Heading } from "@/lib/stackacres/quarry-view";
@@ -122,6 +122,7 @@ export class AmbientLife {
   private frost: { image: Phaser.GameObjects.Rectangle; born: number; life: number }[] = [];
   /** How often leaves come down beside an ordinary day: more in autumn, few in winter. */
   private leafRate = 1;
+  private leafTint: number | null = null;
   private wildlifeShown = true;
   private lastTime = 0;
 
@@ -174,7 +175,8 @@ export class AmbientLife {
     this.lastTime = time;
     const { rainy, sky, season } = weather;
     const active = reducedMotion ? new Set() : activeCritters(hour, rainy, season);
-    this.leafRate = leafFallRate(season);
+    this.leafRate = leafFallRate(season, sky);
+    this.leafTint = leafTint(season);
 
     this.updateButterflies(time, delta, active.has("butterflies"), view);
     this.updateDragonfly(time, delta, active.has("dragonfly"), view);
@@ -564,6 +566,7 @@ export class AmbientLife {
     const x = canopy.x + Math.round((Math.random() - 0.5) * 20);
     const y = canopy.y + Math.round((Math.random() - 0.5) * 10);
     const image = this.keep(this.scene.add.image(x, y, CRITTERS, "leaf_0").setOrigin(0, 0).setDepth(canopy.y + 28));
+    if (this.leafTint !== null) image.setTint(this.leafTint);
     this.leaves.push({ image, x, y, drop: 16 + Math.round(Math.random() * 14), born: time });
     const gusty = gustAt(time, canopy.x) > 0.5;
     this.nextLeaf = time + (between(LEAF_EVERY, Math.random) * (gusty ? 0.35 : 1)) / this.leafRate;

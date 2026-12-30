@@ -2,6 +2,8 @@
 
 Kayo asked on 27 December 2026: "make sure u can name ur animals", "and that they have life spans, match it with breeding seasons". This is one system that does all three.
 
+Rented animals (the ones that go back with their batch) are not in the breeding system: they cannot pair and show no age, traits or family.
+
 ## Kayo's choices
 
 Kayo settled two of these on 27 December 2026: an old animal rests, and pairing costs 40% of buying. The life spans and seasons stand as proposed unless Kayo changes them. The numbers sit together at the top of `lib/stackacres/bloodlines.ts`, so changing one is a one-line edit.

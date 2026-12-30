@@ -1,0 +1,98 @@
+# StackAcres agricultural audit
+
+30 December 2026 (UTC), from `origin/main` at `f18bb260`. Scope: crops, livestock, herds, breeding, feeding,
+machines and automation. Companions: [simulation](stackacres-agricultural-simulation.md) and
+[expansion proposals](stackacres-agricultural-expansion.md).
+
+## How it was checked
+
+- Read the rule and service code for each system.
+- Wrote failing checks for the defects that were fixed, or reproduced them with a temporary probe.
+- Played many farm days through the real server actions (see the simulation).
+- Opened a fresh farm and a stocked practice farm in Chromium at phone landscape size, and compared the barn
+  sheet on `main` and on this branch.
+- **Not done:** a hand-played season, a real phone, or any test against Postgres. Animal movement was checked
+  by unit tests on the movement rules, not by watching a herd for a long time.
+
+## What is there
+
+- **Crops:** 16 crops over 1 to 8 farm days, daily watering (wheat needs none), rain, seasons, soil
+  enrichment, sprinklers in two sizes, a Greenhouse (6 beds, 30% faster), rows and group actions.
+- **Animals:** hens, sheep and cows to own or rent; hogs and steers raised for the sale barn. Meals on a
+  clock, tending with a streak bonus, temperament, open pens with a chance of wandering off, round-up.
+- **Breeding:** a herd book with names, ages, three traits, coats, seasonal pairing, young, kin rules, old age
+  and a remembered list. Animals only age on days the player acts.
+- **Machines:** Feed Grinder, Dairy, Loom, Oven, Stew Pot, Kitchen Counter, Feed Silo, Bigger Barn, coop,
+  sprinklers and Earl the hired hand.
+
+## Assessment
+
+Farming has more depth than it shows. The herd book is the strongest part: a named animal with parents, a
+coat and children is something a player can get attached to, and aging only on days played is kind. The Silo,
+sprinklers and Earl give a clear path out of chores.
+
+What holds it back:
+
+- Animals are hard to tell apart in the world. There are no name labels, temperament differences are subtle,
+  and "First to the trough" has no trough behind it.
+- The family tree stops after two generations without outside blood, and nothing says so.
+- Most crops differ only in numbers. Several have no recipe or feed use.
+- Early raw crops earn almost nothing.
+- The farm is mostly one player's loop; nothing farmed is shown off to anyone.
+
+## Fixed on this branch
+
+| Defect | Effect before | Fix |
+|---|---|---|
+| Rented animals could pair, and aged | Two cheap rentals produced young the player owned outright | No herd-book life for rentals; pairing refused |
+| Herd could wander off on the Far Field | "Away" rolls ran on a map with no open-pen rule to close | Far Field skipped |
+| Fence or sprinkler could be placed on an animal's square | Animal stuck inside the piece | Refused on client and server |
+| Animals walked through fence corners, or stayed stuck in a piece placed around them | Herd outside its pen | Diagonal corner check, step out to nearest open ground |
+| Hens could appear inside a fence | Same | Spawn spot checked |
+| Animals stranded after a round-up stopped with no clear way home | Animal left out | Fades back to its spot |
+| Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs when the farm is open and before hand feeding |
+| Enriched soil spent on a crop it could not speed up | The bonus was wasted on 1 and 2 day crops | Kept for a crop it helps |
+| A row that could not be sown gave one vague refusal | Player could not tell seed from bed | Three reasons |
+| Seed stall did not say which crops need water, and told wheat growers to water | Wrong advice | Stated per crop |
+| Barn sheet did not show feed, Straw, pen room, rentals or why a hungry animal could not eat | Guesswork | Shown |
+
+No price, yield, rate, timer, table or migration changed.
+
+### Before and after
+
+- Barn sheet: `main` lists animals only. This branch adds "0 feed and 200 straw in the stores. Hens 2 of 3 ·
+  Sheep 2 of 3 · Cows 2 of 3.", marks rentals, labels young and resting animals, and says what a hungry one
+  is missing.
+- Silo: see the hungry-look counts in the [simulation](stackacres-agricultural-simulation.md).
+
+### Save compatibility
+
+Nothing stored changes shape. Young already born from rented parents stay owned. A rented animal with a name
+or history keeps its name; its age, traits and family are no longer shown. A rented parent already expecting
+can still be welcomed, since the pairing was paid for.
+
+## Confirmed or likely defects left open
+
+| Item | Owner | Note |
+|---|---|---|
+| Greenhouse 6-bed cap is a check before insert, not atomic. Ten parallel sows made ten in memory, and the SQL trigger skips crops | Persistence (Agent 9) | Needs a migration and a database test |
+| A failed harvest credit is silent | Persistence | Read from the code; needs a database fault to show |
+| Sowing on a square with no bed uses the lowest free bed | Kayo | An existing test says this is intended. Should it refuse? |
+| Rain on days the farm was closed is not credited | Kayo | Design choice |
+| Permanent crops keep the grow time they were bought with | Economy | |
+| Feed Grinder starts flour from 3 Wheat on any Collect | Kayo | Deliberate and tested, with no setting; it can take wheat meant for hens |
+| "More machines" button does nothing | UI | |
+| Workshop PR #1050 may lock an existing farm out until the building is placed | Its author | From a partial read of the diff; please check |
+| Grandparent and grandchild may pair | Kayo | Only parent/child and siblings are barred |
+| A young animal is hungry the day it grows up | Kayo | |
+| Open-pen settle does not check sprinklers or acre ownership | Persistence | Only a hand-made request can reach it |
+| Round-up animals can flip direction at low frame rates; two-wide pens overlap | Art, performance | |
+| Weather yield warning is computed for the purchase day only | Economy | |
+
+## Recommendations
+
+For the economy work: see the simulation's table. The three questions are the price of early crops, the gap
+between animals and crops, and whether radish should return more than its seed.
+
+For professions: husbandry XP already comes from feeding, which the Silo takes over. Give it from tending,
+births and first-of-a-coat too, so automation does not end the skill.

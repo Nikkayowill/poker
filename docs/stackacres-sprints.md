@@ -249,3 +249,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 Requested gameplay exception to the launch freeze; baking only. [Research, behavior and economy](bakery-gameplay.md). Adds an ingredient assembly bench before pouring, slower bakery arrivals independent of café chair count, customer ordering waypoints, crowd-aware bakery movement, route failure recovery and protected ordering access. Cooking remains separate. Validation results are recorded in the pull request.
 
 Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work with server scoring, seven cosmetic glazes, freely placed finishing touches, and recipe mastery with a saved best-bake portrait. These replace the earlier assumption that recipe selection and routing alone were enough. Prices and reward rates remain unchanged.
+
+## Agricultural defects and audit · `feat/stackacres-agricultural-depth`
+
+Fixes only. Rented animals no longer breed or age, the herd stays inside fences, the Feed Silo runs when the player returns, three sowing problems are fixed and the barn sheet says why an animal can't eat. No prices, rates or migrations changed. [Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md) and [proposals](stackacres-agricultural-expansion.md). Still unplayed on a real phone. Open: the Greenhouse cap is not atomic.

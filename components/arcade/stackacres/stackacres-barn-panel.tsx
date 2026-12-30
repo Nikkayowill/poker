@@ -268,8 +268,9 @@ export function StackAcresBarnPanel({
                   {book ? (
                     <button type="button" className="sa-barn-name" onClick={contain(() => setOpenId(card.unitId))}>{card.name}</button>
                   ) : <strong>{card.name}</strong>}
-                  <span className="sa-barn-kind">{card.rented ? `${card.kindLabel} · Rented` : card.kindLabel}</span>
+                  <span className="sa-barn-kind">{card.kindLabel}</span>
                   <span className="sa-barn-kind">{card.temperLine}</span>
+                  {card.rented && <span className="sa-barn-kind">Rented</span>}
                 </div>
                 <div className="sa-barn-state">
                   <span className={`sa-barn-status is-${card.status}`}>

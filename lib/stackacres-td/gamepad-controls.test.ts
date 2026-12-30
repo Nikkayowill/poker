@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAD_NAMES, menuStep, nearestThatWay, padFamily, padHelp, readPad } from "./gamepad-controls";
+import { PAD_NAMES, menuStep, nearestThatWay, padFamily, padHelp, padNames, readPad } from "./gamepad-controls";
 
 const buttons = (...down: number[]) => Array.from({ length: 17 }, (_, index) => down.includes(index));
 const REST = buttons();
@@ -100,5 +100,24 @@ describe("whose buttons are on the controller", () => {
     expect(PAD_NAMES.nintendo.use).toBe("B");
     expect(PAD_NAMES.playstation.cancel).toBe("○");
     expect(padHelp("nintendo").find(([, does]) => does.startsWith("Cancel"))?.[0]).toBe("A");
+  });
+});
+
+describe("confirming with the right-hand button", () => {
+  it("changes the lower and right-hand buttons over, held and pressed alike", () => {
+    const right = readPad({ axes: [0, 0], buttons: buttons(1) }, REST, true);
+    expect(right.use).toBe(true);
+    expect(right.pressed).toEqual(["use"]);
+    const lower = readPad({ axes: [0, 0], buttons: buttons(0) }, REST, true);
+    expect(lower.use).toBe(false);
+    expect(lower.pressed).toEqual(["cancel"]);
+    // Still asked once however long it is held.
+    expect(readPad({ axes: [0, 0], buttons: buttons(1) }, buttons(1), true).pressed).toEqual([]);
+    expect(readPad({ axes: [0, 0], buttons: buttons(5) }, REST, true).pressed).toEqual(["toolNext"]);
+  });
+  it("names them the other way round too", () => {
+    expect(padNames("nintendo", true)).toMatchObject({ use: "A", cancel: "B" });
+    expect(padNames("xbox", false)).toMatchObject({ use: "A", cancel: "B" });
+    expect(padHelp("xbox", true).find(([, does]) => does.startsWith("Cancel"))?.[0]).toBe("A");
   });
 });

@@ -78,6 +78,7 @@ is chopped or kneaded.
 | Stick centre: Stays put / Follows your thumb | On a touch screen | Whether the stick comes to where the thumb lands |
 | Button size: Normal / Large | On a touch screen | Grows the keys, the stick and the drawer together |
 | Vibration: On / Off | Everywhere | A phone's buzz and a controller's rumble |
+| Confirm button | Under Controller | Which face button presses things: the lower one, or the right-hand one as Nintendo has it. The other cancels |
 | Keyboard controls | With a keyboard | Change any key. Reset puts them back |
 
 Each choice is kept on the browser it was made in.
@@ -92,7 +93,7 @@ Each choice is kept on the browser it was made in.
 | Keys | `desktop-controls.tsx`, `lib/stackacres-td/keyboard-controls.ts` |
 | Controller | `lib/stackacres-td/gamepad-controls.ts`, `gamepad-poll.ts`, `gamepad-controls.tsx`, `use-gamepad-menus.ts` |
 | Focus in menus | `focus-moves.ts`, `components/arcade/stackacres/use-dialog-focus.ts` |
-| Settings kept on the browser | `page-pref.ts`, `use-stick-side.ts`, drawn by `controls-settings.tsx` |
+| Settings kept on the browser | `page-pref.ts`, `control-prefs.ts`, drawn by `controls-settings.tsx` |
 | Full screen, turning the phone | `components/arcade/stackacres/use-fullscreen.ts` |
 | Phone keyboard | `components/arcade/stackacres/use-keyboard-room.ts` |
 | What stops the controls | `input-blocked.ts` |

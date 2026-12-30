@@ -198,6 +198,18 @@ test("a PlayStation controller is named by its own shapes", async ({ context }) 
   await press(page, A);
   await press(page, A);
   await expect(page.getByRole("button", { name: "Move up: Space" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // Confirm on the right-hand button, as Nintendo has it: the two buttons change places, and so do their names.
+  await page.getByRole("button", { name: "Confirm button: ✕" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-sa-pad-confirm", "right");
+  await expect(page.locator(".sa-pad-help")).toContainText("○Use");
+  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).focus();
+  // The lower button now cancels: it shuts the menu as B did.
+  await press(page, RIGHT_TRIGGER);
+  await press(page, A);
+  await expect.poll(() => dialogs(page)).toBe(0);
+  expect(await page.locator(".sa-use-key").evaluate((key) => getComputedStyle(key, "::before").content)).toBe('"○"');
 });
 
 test("the keyboard alone: keys for the kit, map and menu, arrows in a menu, and the focus kept and handed back", async ({ context, page }) => {

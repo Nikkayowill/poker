@@ -48,6 +48,13 @@ const BUTTONS: Readonly<Record<number, PadPress>> = {
 const USE_BUTTON = 0;
 const [PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT] = [12, 13, 14, 15];
 
+/** The lower and the right-hand face buttons, changed over. */
+function swapFace(buttons: readonly boolean[]): readonly boolean[] {
+  if (buttons.length < 2) return buttons;
+  const [lower, right, ...rest] = buttons;
+  return [right!, lower!, ...rest];
+}
+
 /** A worn stick rests a little off centre. Nothing inside this much of its travel counts. */
 const STICK_DEAD_ZONE = 0.3;
 /** `stickVector` ignores the thumb stick's share of whatever radius it is given, so this radius makes that share ours. */
@@ -67,7 +74,12 @@ function padDirection(buttons: readonly boolean[]): Point | null {
 /** A controller with nothing pushed and nothing down: what is read when one is unplugged, so whatever it held is let go. */
 export const PAD_AT_REST: PadRead = { stick: null, byPad: false, use: false, look: null, active: false, pressed: [], down: [] };
 
-export function readPad(now: PadState, before: readonly boolean[]): PadRead {
+/**
+ * `confirmOnRight` is the player's choice to press with the right-hand face button and cancel with the lower one,
+ * as Nintendo's own games do. The two buttons simply change places.
+ */
+export function readPad(now: PadState, before: readonly boolean[], confirmOnRight = false): PadRead {
+  if (confirmOnRight) return readPad({ axes: now.axes, buttons: swapFace(now.buttons) }, swapFace(before));
   const [x = 0, y = 0] = now.axes;
   const pushed = Number.isFinite(x) && Number.isFinite(y) ? stickVector(x, y, STICK_RADIUS) : null;
   const stick = pushed ?? padDirection(now.buttons);
@@ -111,9 +123,15 @@ export const PAD_NAMES: Readonly<Record<PadFamily, Readonly<Record<"use" | "canc
   nintendo: { use: "B", cancel: "A", kit: "Y", map: "X", menu: "+" },
 };
 
+/** The names as the player has them: with the right-hand button confirming, Use and Cancel change names. */
+export function padNames(family: PadFamily, confirmOnRight: boolean): (typeof PAD_NAMES)[PadFamily] {
+  const names = PAD_NAMES[family];
+  return confirmOnRight ? { ...names, use: names.cancel, cancel: names.use } : names;
+}
+
 /** The lines Settings shows, in the order a hand finds them. */
-export function padHelp(family: PadFamily): readonly (readonly [string, string])[] {
-  const name = PAD_NAMES[family];
+export function padHelp(family: PadFamily, confirmOnRight = false): readonly (readonly [string, string])[] {
+  const name = padNames(family, confirmOnRight);
   return [
     ["Left stick or direction pad", "Walk, and step through menus"],
     ["Direction pad", "With the kit, the bag or a placing bar open: choose from it"],

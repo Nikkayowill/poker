@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { stickVector, type Point } from "@/lib/stackacres-td/movement";
 import { watchForCover } from "./input-blocked";
-import { stickFloats } from "./use-stick-side";
+import { stickFloats } from "./control-prefs";
 
 const REACH = 32;
 /** How far from its resting place the stick's middle will come to meet a thumb. The stylesheet's catch area matches. */

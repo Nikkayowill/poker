@@ -73,7 +73,7 @@
   touch-action: pan-x pan-y;
 }
 
-/* The stick moved to the right thumb (use-stick-side.ts): the keys, and what opens from them, cross to the left. */
+/* The stick moved to the right thumb (control-prefs.ts): the keys, and what opens from them, cross to the left. */
 [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-joystick { left: auto; right: var(--hud-right); }
 [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-use-key { right: auto; left: var(--hud-left); }
 [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-kit-key { right: auto; left: calc(var(--hud-left) + var(--kit-key) + 8px); }
@@ -132,6 +132,10 @@
 [data-sa-pad="nintendo"] .sa-shell .sa-kit-key::before { content: "Y"; }
 [data-sa-pad="nintendo"] .sa-theme .htp-trigger::before { content: "X"; }
 [data-sa-pad="nintendo"] .sa-theme .sa-music-toggle::before { content: "+"; }
+/* Confirm on the right-hand button (control-prefs.ts): the action key carries that button's name instead. */
+[data-sa-pad-confirm="right"][data-sa-pad] .sa-shell .sa-use-key::before { content: "B"; }
+[data-sa-pad-confirm="right"][data-sa-pad="playstation"] .sa-shell .sa-use-key::before { content: "○"; }
+[data-sa-pad-confirm="right"][data-sa-pad="nintendo"] .sa-shell .sa-use-key::before { content: "A"; }
 /* Shapes have no pixel letters of their own. */
 [data-sa-pad="playstation"] .sa-shell :is(.sa-use-key, .sa-kit-key)::before,
 [data-sa-pad="playstation"] .sa-theme .htp-trigger::before { font-family: system-ui, sans-serif; font-size: 12px; }
@@ -152,7 +156,7 @@
 .sa-pad-help dt { font-weight: 700; }
 .sa-pad-help dd { margin: 0; text-align: right; }
 
-/* Button size: Large, for bigger hands or weaker eyes (use-stick-side.ts). Everything round the map is sized from
+/* Button size: Large, for bigger hands or weaker eyes (control-prefs.ts). Everything round the map is sized from
    these few lengths, so the keys, the stick, the drawer and the room they are given all grow together. */
 [data-sa-input="touch"][data-sa-keys="large"] .sa-shell {
   --hud-u: 52px;

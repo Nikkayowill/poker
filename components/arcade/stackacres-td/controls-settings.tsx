@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { saveBuzz, saveKeySize, saveStickSide, saveStickStyle, useBuzz, useKeySize, useStickSide, useStickStyle } from "./use-stick-side";
-import { TOUCH_HELP, padHelp } from "@/lib/stackacres-td/gamepad-controls";
+import { saveBuzz, saveKeySize, savePadConfirm, saveStickSide, saveStickStyle, useBuzz, useKeySize, usePadConfirm, useStickSide, useStickStyle } from "./control-prefs";
+import { PAD_NAMES, TOUCH_HELP, padHelp } from "@/lib/stackacres-td/gamepad-controls";
 import { usePadFamily } from "./gamepad-poll";
 import { assignKey, BINDINGS_CHANGED, BINDINGS_STORAGE_KEY, CONTROL_LABELS, DEFAULT_BINDINGS, isBindableKey, keyLabel, readBindings, type ControlAction } from "@/lib/stackacres-td/keyboard-controls";
 
@@ -103,12 +103,18 @@ export function StackAcresBuzzSetting() {
 /** What each controller button does, named as the controller in the hand names them. */
 function ControllerHelp() {
   const family = usePadFamily();
+  const confirm = usePadConfirm();
+  const names = PAD_NAMES[family];
   return (
     <section className="sa-controls-help" aria-label="Controller">
       <h3>Controller</h3>
       <p>Plug one in or pair it, then press any button on it.</p>
+      <button type="button" className="sa-settings-row" aria-label={`Confirm button: ${confirm === "lower" ? names.use : names.cancel}`} onClick={() => savePadConfirm(confirm === "lower" ? "right" : "lower")}>
+        <span className="sa-settings-row-label">Confirm button</span>
+        <span className="sa-settings-row-value">{confirm === "lower" ? `${names.use} (lower)` : `${names.cancel} (right)`}</span>
+      </button>
       <dl className="sa-pad-help">
-        {padHelp(family).map(([button, does]) => (
+        {padHelp(family, confirm === "right").map(([button, does]) => (
           <div key={does}><dt>{button}</dt><dd>{does}</dd></div>
         ))}
       </dl>

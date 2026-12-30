@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { notePadUse } from "@/lib/stackacres/haptics";
+import { confirmsOnRight } from "./control-prefs";
 import { PAD_AT_REST, padFamily, readPad, type PadFamily, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
 
 type Listener = (read: PadRead) => void;
@@ -42,7 +43,7 @@ function tick(): void {
   // A hidden tab is not being played, and a button held as it went must not fire when it comes back.
   if (document.hidden) return;
   const buttons = pad.buttons.map((button) => button.pressed);
-  const read = readPad({ axes: pad.axes, buttons }, before);
+  const read = readPad({ axes: pad.axes, buttons }, before, confirmsOnRight());
   before = buttons;
   if (read.active) {
     notePadUse(performance.now());

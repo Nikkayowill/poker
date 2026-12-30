@@ -28,7 +28,6 @@ import { StackAcresUseKey } from "./use-key";
 import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { useInputMode } from "./use-input-mode";
 import { useSecondFingerTap } from "./use-second-finger-tap";
-import { useBuzzOnPage, useKeySizeOnPage, useStickSideOnPage, useStickStyleOnPage } from "./use-stick-side";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
@@ -574,10 +573,6 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
 
   useInputMode();
   useSecondFingerTap();
-  useStickSideOnPage();
-  useKeySizeOnPage();
-  useStickStyleOnPage();
-  useBuzzOnPage();
   const cancel = useCallback(() => {
     if (retry) {
       setRetry(null);

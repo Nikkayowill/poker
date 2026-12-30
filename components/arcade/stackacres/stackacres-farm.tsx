@@ -159,6 +159,7 @@ import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { useDialogFocus } from "./use-dialog-focus";
 import { useKeyboardRoom } from "./use-keyboard-room";
 import { useGamepadMenus } from "./use-gamepad-menus";
+import { useControlPrefsOnPage } from "../stackacres-td/control-prefs";
 import { useWakeLock } from "./use-wake-lock";
 import { useKeyLabel, withKey } from "../stackacres-td/use-key-label";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
@@ -346,6 +347,7 @@ export function StackAcresFarm() {
   useDialogFocus();
   useKeyboardRoom();
   useGamepadMenus();
+  useControlPrefsOnPage();
   return (
     <>
       <HomeScreenHost />

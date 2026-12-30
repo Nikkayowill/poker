@@ -55,6 +55,7 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 25 | P3 | The buzz of a tool landing could not be turned off | Always on | "Vibration: On / Off" in Settings, for a phone's buzz and a controller's rumble |
 | 26 | P2, unproven | Waiting for a bite or watching the kitchen takes no touches, so a phone set to lock after half a minute would go dark mid-wait | By reasoning, not reproduced | The screen is held awake while the farm is showing and was pressed in the last three minutes (`use-wake-lock.ts`). A phone put down still sleeps. Needs a real phone |
 | 27 | P3 | After zooming or looking round, nothing put the view back until the area changed | No reset | A "Back to the farmer" key appears between the thumbs once the view is off him, and goes when it is back. Also 0 on the keyboard, and pressing a controller's right stick in |
+| 28 | P3 | The lower face button always confirmed, which is backwards to anyone raised on Nintendo's pads | Fixed | "Confirm button" under Controller in Settings changes the two over, names included |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),
 [restaurant](screenshots/stackacres-mobile-polish/restaurant.png), [gym](screenshots/stackacres-mobile-polish/gym.png),

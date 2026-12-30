@@ -30,7 +30,7 @@ function rumble(pattern: readonly number[]): void {
   }
 }
 
-/** Settings has a switch for this, kept as a mark on the page (components/arcade/stackacres-td/use-stick-side.ts). */
+/** Settings has a switch for this, kept as a mark on the page (components/arcade/stackacres-td/control-prefs.ts). */
 const switchedOff = (): boolean => typeof document !== "undefined" && document.documentElement.dataset.saBuzz === "off";
 
 export function buzz(pattern: readonly number[]): void {

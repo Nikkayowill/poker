@@ -205,6 +205,10 @@ Cosmetic only: no rules, prices or saves change.
 - [x] [Visual audit](stackacres-visual-audit.md), [art direction](stackacres-art-direction.md) and [audio audit](stackacres-audio-audit.md).
 - [ ] Play it by hand on a phone, with sound on. Nothing was listened to or run on a device.
 
+## Night windows and indoor rain · `codex/astra-night-lights`
+
+Removed six false window glows from the mill blades, Olive’s siding and the Manager’s facade. The streetlamp behind the mill still shines. The Lantern Lounge uses the same quiet rain as the farmhouse. The ambience test checks every exported map’s indoor flag. The opt-in `stackacres-night-windows` browser check covers the three frontages, real panes and street lighting.
+
 ## Open pull requests
 
 | PR | What | Next step |

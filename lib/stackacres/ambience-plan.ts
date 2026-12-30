@@ -132,6 +132,7 @@ const ROOMS: Readonly<Record<string, SoundRoom>> = {
   barn: "barn",
   workshop: "workshop",
   grocery: "grocery",
+  lounge: "house",
   gym: "house",
   restaurant: "house",
   postoffice: "house",

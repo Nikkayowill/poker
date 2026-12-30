@@ -6,10 +6,10 @@ import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
 import type { PropSpec } from "./scene-settings";
 
-type GlowKind = "window" | "lamp" | "lantern";
+type GlowKind = "lamp" | "lantern";
 
 export type LightPoint =
-  | { kind: GlowKind; x: number; y: number }
+  | { kind: "window" | GlowKind; x: number; y: number }
   | { kind: "sun"; x: number; y: number; frame: string; scale: number };
 
 export const DAYLIGHT_DEPTH = 9_000;
@@ -24,7 +24,6 @@ const POOL_WIDTH = { outdoors: 72, indoors: 80 };
 const INDOOR_LAMP_GLOW = 0.55;
 
 const GLOW: Record<GlowKind, { frame: string; alpha: number; flicker: number }> = {
-  window: { frame: "glow_window", alpha: 0.9, flicker: 0 },
   lamp: { frame: "glow_lamp", alpha: 1, flicker: 0.08 },
   lantern: { frame: "glow_lamp", alpha: 1, flicker: 0.12 },
 };
@@ -35,7 +34,7 @@ export class DaylightLayer {
   private overlay: Phaser.GameObjects.Rectangle | null = null;
   private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number }[] = [];
   /** Glows of lamps and fires the player set out, which come and go while the map stays up. */
-  private placed: { glow: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image | null }[] = [];
+  private placed: { glow: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image }[] = [];
   private sunbeams: Phaser.GameObjects.Image[] = [];
   private override: number | null = null;
   private source: () => number = () => gameHourAt(Date.now(), 0);
@@ -72,8 +71,9 @@ export class DaylightLayer {
     this.placed = [];
     this.sunbeams = [];
     const atlas = this.scene.textures.exists(propsKey) ? this.scene.textures.get(propsKey) : null;
-    const paned = this.windows.build(lights, props, propsKey, alphaOf);
+    this.windows.build(lights, props, propsKey, alphaOf);
     lights.forEach((light, i) => {
+      if (light.kind === "window") return;
       if (light.kind === "sun") {
         if (!atlas?.has(light.frame)) return;
         this.sunbeams.push(
@@ -89,11 +89,9 @@ export class DaylightLayer {
         );
         return;
       }
-      // A window lit pane by pane needs no glow of its own.
-      if (paned.has(light)) return;
       // Indoors a lamp's glow often has no lamp drawn under it, so it is left to the pool to say where the light is.
       this.addGlow(light.kind, light.x, light.y, i * 1.7, indoor && light.kind === "lamp" ? INDOOR_LAMP_GLOW : 1);
-      if (light.kind !== "window") this.addPool(light.x, light.y);
+      this.addPool(light.x, light.y);
     });
     this.resample();
   }
@@ -123,12 +121,12 @@ export class DaylightLayer {
     this.glows = this.glows.filter(({ image }) => !gone.has(image));
     for (const { glow, pool } of this.placed) {
       glow.destroy();
-      if (pool) this.windows.removePool(pool);
+      this.windows.removePool(pool);
     }
     // Seeded by where it stands, so moving one lamp leaves the others' flicker alone.
     this.placed = lights.map(({ kind, x, y, foot }) => ({
       glow: this.addGlow(kind, x, y, x * 0.13 + y * 0.29, 1, foot),
-      pool: kind === "window" ? null : this.addPool(x, y, foot),
+      pool: this.addPool(x, y, foot),
     }));
     this.resample();
   }

@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   AMBIENCE_BEDS,
@@ -5,6 +7,7 @@ import {
   riverBedGain,
   roomCues,
   roomMix,
+  roomOf,
 } from "./ambience-plan";
 
 describe("ambienceMix", () => {
@@ -30,6 +33,21 @@ describe("riverBedGain", () => {
   });
 });
 
+describe("map ambience", () => {
+  const areas = join(process.cwd(), "public/stackacres-td/areas");
+  const maps = readdirSync(areas, { withFileTypes: true }).filter((entry) => entry.isDirectory());
+
+  it.each(maps.map((entry) => entry.name))("matches the indoor flag of %s", (area) => {
+    const { indoor } = JSON.parse(readFileSync(join(areas, area, "area.json"), "utf8"));
+    expect(roomOf(area) !== "outdoors").toBe(indoor);
+  });
+
+  it("keeps outdoor sounds outside the Lantern Lounge in the rain", () => {
+    const room = roomOf("lounge");
+    expect(roomCues(room, "night", true)).toEqual(roomCues("house", "night", true));
+    expect(roomMix(room, "night", true)).toEqual({ grass: 0, water: 0, insects: 0 });
+  });
+});
 
 describe("a rainy day", () => {
   it("is heard as separate drops, with the birds and crickets gone", () => {

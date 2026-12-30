@@ -46,6 +46,10 @@ picture 112 by 84. The script shrinks a mask only as far as it loses nothing and
 detail. The map reads the mask's scale off the picture. `lib/stackacres-td/water-masks.test.ts` fails if a mask is
 left at full size.
 
+Run `python3 -I art/stackacres-td/limezu/repack_atlases.py .` after `buildings.py`, which lays the buildings in one
+row 3,762 pixels wide and mostly empty. The script moves the frames into a compact sheet without cutting any of them
+down. `lib/stackacres-td/buildings-sheet.test.ts` fails if the sheet is left wide.
+
 Run `python3 -I art/stackacres-td/limezu/farmyard.py .` once after a fresh
 `homestead.py` export with the town atlas in place, before `overview.py`.
 It finishes the yard, repairs the pier sprite and writes matching client

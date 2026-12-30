@@ -1,5 +1,6 @@
 "use client";
 
+import { openedAsApp } from "@/lib/pwa/installed";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Capacitor } from "@capacitor/core";
 import { Check, Copy, Ellipsis, EllipsisVertical, ExternalLink, Menu, PlusSquare, Share, X } from "lucide-react";
@@ -25,13 +26,6 @@ const ICONS = { more: Ellipsis, dots: EllipsisVertical, menu: Menu, share: Share
 function farmUrl(): string {
   const { host, origin } = window.location;
   return isStackAcresSiteHost(host) ? `${origin}/` : `${origin}/games/stackacres`;
-}
-
-function onHomeScreen(): boolean {
-  return (
-    window.matchMedia("(display-mode: standalone)").matches ||
-    (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-  );
 }
 
 function stored(key: string): boolean {
@@ -69,7 +63,7 @@ function usePhone(): PhoneEnvironment | null {
   const [phone, setPhone] = useState<PhoneEnvironment | null>(null);
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      if (Capacitor.isNativePlatform() || onHomeScreen()) return;
+      if (Capacitor.isNativePlatform() || openedAsApp()) return;
       setPhone(phoneEnvironment(window.navigator.userAgent, window.navigator.maxTouchPoints));
     }, 0);
     return () => window.clearTimeout(timer);

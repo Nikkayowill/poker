@@ -107,6 +107,11 @@ was already true (`lib/stackacres-td/sky.ts`).
 | The season | The length of the day. Noon stays noon and the clock is untouched, but the light draws in about it: in winter dusk comes more than an hour sooner and dawn later, in summer dusk holds off half an hour. Street lamps, lit windows, mist, frost and what flies all go by the light (`sunHour`). Shops and people keep the clock |
 | Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. Butterflies crowd the spring and fireflies the summer nights; autumn has half of each and winter none, nor dragonflies. Morning mist is heaviest in autumn and thin in summer |
 
+How often each comes up, counted over ten game years for three farms from the forecast as it stands: about four days
+in five are fair in spring and autumn; about one in eight is rain and one in fifteen a storm. In summer one day in
+five is a heatwave. In winter one day in three is frost and one in eleven is snow. So every sky above is something a
+player meets, most within their first year, which is about fourteen hours of play.
+
 I tried turning the trees with a seasonal tint and took it out: it turned the Deep Woods' pines brown, since a
 tint cannot tell an evergreen from an oak, and the town's trees are drawn another way and did not turn at all.
 

@@ -39,6 +39,13 @@ against the original. `farmer`, `ray` and `iris` stay as grids, because a styles
 cell of each by position. `lib/stackacres-td/character-sheets.test.ts` fails if a
 regenerated sheet is left unpacked.
 
+Run `python3 -I art/stackacres-td/limezu/shrink_water_masks.py .` after any export that writes a `water.png`
+(`homestead.py`, `farfield.py`, `waterfront.mjs`). The exports save the water mask doubled to match the ground,
+and the water itself is drawn a square at a time, so the Homestead's mask was 37 MB of memory for what fits in a
+picture 112 by 84. The script shrinks a mask only as far as it loses nothing and leaves the city's, which has real
+detail. The map reads the mask's scale off the picture. `lib/stackacres-td/water-masks.test.ts` fails if a mask is
+left at full size.
+
 Run `python3 -I art/stackacres-td/limezu/farmyard.py .` once after a fresh
 `homestead.py` export with the town atlas in place, before `overview.py`.
 It finishes the yard, repairs the pier sprite and writes matching client

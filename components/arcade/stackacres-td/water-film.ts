@@ -219,7 +219,9 @@ export class WaterFilm {
   private waterProbe(maskKey: string, water: WaterSpec): ((x: number, y: number, item: ReflectSource) => boolean) | null {
     if (!this.scene.textures.exists(maskKey)) return null;
     const image = this.scene.textures.get(maskKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-    const scale = water.scale ?? 2;
+    // The mask's own pixels to a map unit, read off the picture: it is stored at the size the water was drawn
+    // (shrink_water_masks.py), which is coarser than the two to a unit the reflections are drawn at.
+    const scale = image.width / water.w;
     const canvas = document.createElement("canvas");
     canvas.width = image.width;
     canvas.height = image.height;

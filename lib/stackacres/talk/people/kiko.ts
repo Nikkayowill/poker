@@ -58,5 +58,8 @@ export const KIKO: Persona = {
     loved: "My friend, I still speak of {gift}. With respect.",
     first: "You first came to me with {gift}. A strong beginning.",
   },
+  repairs: {
+    gym: "You paid for {round} at the gym, my friend. A strong town needs a strong room. I will make it worth it.",
+  },
   bye: ["Go well. Drink water.", "One rep, one day. See you, my friend.", "Shoulders back as you walk away. Good.", "Come train with us soon."],
 };

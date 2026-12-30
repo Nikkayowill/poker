@@ -53,5 +53,8 @@ export const LUIS: Persona = {
     loved: "I was thinking of {gift} while I watered. A good thought to water with.",
     first: "The first time, you brought me {gift}. Small seed. Look at it now.",
   },
+  repairs: {
+    grocery: "You paid for {round} on the Market. More shelf for the garden boxes. The beans send their regards.",
+  },
   bye: ["Go on. Your crops miss you.", "Back to the weeding.", "Grow something good today.", "Hasta luego, farmer."],
 };

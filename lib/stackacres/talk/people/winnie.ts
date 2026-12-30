@@ -1,4 +1,4 @@
-import { heard, rainy, type Persona } from "../types";
+import { heard, landlord, rainy, type Persona } from "../types";
 
 export const WINNIE: Persona = {
   asks: { general: "How's the churchyard?", story: "Tell me about the stones" },
@@ -9,6 +9,7 @@ export const WINNIE: Persona = {
     away: ["You've been away, dear. The lavender's grown.", "There you are. I was thinking of you."],
   },
   general: [
+    { say: "You own my cottage now. They're kind hands to be in. I told the bees.", when: landlord },
     { say: "Umar talks to his Miriam while he weeds. I talk to mine. We don't interrupt each other.", when: heard("uma", 2) },
     "It's always quiet in the churchyard. That's why I like it.",
     "The bees have found the lavender.",

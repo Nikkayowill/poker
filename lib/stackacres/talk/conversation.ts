@@ -1,6 +1,7 @@
 /** One conversation with someone in town. */
 
 import { CLOSE_FROM, FRIEND_FROM, visitsShown } from "../closeness";
+import type { InstitutionId } from "../institutions";
 import { TOWN_NEWS } from "./town";
 import { giftWords } from "./gift-words";
 import type { Line, Persona, Reply, Scene, TalkContext, Topic } from "./types";
@@ -32,6 +33,9 @@ const FRIENDLY = 0.6;
  *  it is old news, which also keeps a new phone from bringing up every gift there ever was. */
 const LOVED_DAYS = [1, 7] as const;
 const FIRST_DAYS = [7, 21] as const;
+/** How long a repair stays fresh enough to thank the farmer for. */
+const REPAIR_THANKS_DAYS = 7;
+const ROUNDS = ["the first repairs", "the second round of repairs", "the last of the repairs"] as const;
 const within = (days: number, [from, to]: readonly [number, number]) => days >= from && days <= to;
 
 const text = (line: Line) => (typeof line === "string" ? line : line.say);
@@ -62,6 +66,8 @@ export class Conversation {
 
   open(): Turn {
     if (this.scene) return { line: this.say(this.scene.opens), replies: ["scene", "bye"], done: false };
+    const thanks = this.repairThanks();
+    if (thanks) return { line: this.say(thanks), replies: this.replies(), done: false };
     const recalled = this.recall();
     if (recalled) return { line: this.say(recalled), replies: this.replies(), done: false };
     let line = this.pick(this.greeting()) ?? "";
@@ -92,6 +98,20 @@ export class Conversation {
     if (away >= AWAY_DAYS) return hello.away;
     if (!known || this.random() >= FRIENDLY) return hello.regular;
     return points >= CLOSE_FROM ? [...known.hello, ...known.close] : known.hello;
+  }
+
+  /** Each round of repairs reads differently, so the second is thanked for as well as the first. */
+  private repairThanks(): string | null {
+    const { repairs } = this.persona;
+    if (!repairs || this.visits === 0) return null;
+    for (const id of Object.keys(repairs) as InstitutionId[]) {
+      const days = this.ctx.repaired[id];
+      const round = ROUNDS[this.ctx.revival[id] - 1];
+      if (days === null || days > REPAIR_THANKS_DAYS || !round) continue;
+      const line = repairs[id]!.replace("{round}", round);
+      if (!this.seen.includes(line)) return line;
+    }
+    return null;
   }
 
   /** A gift is brought up once, on a later day. After that these words have been heard. */

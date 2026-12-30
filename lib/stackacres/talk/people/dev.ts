@@ -55,5 +55,8 @@ export const DEV: Persona = {
     loved: "About {gift}. Good work. I should have said so twice.",
     first: "First thing you ever handed me was {gift}. It's in my report.",
   },
+  repairs: {
+    safety: "You paid for {round} at the station. Good. A town should keep a watch. I sleep better for it.",
+  },
   bye: ["Dismissed. Go farm.", "Right. Back to the beds.", "Carry on, farmer.", "Good talk. Short. Like it should be."],
 };

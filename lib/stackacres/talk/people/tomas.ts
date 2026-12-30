@@ -1,4 +1,4 @@
-import { rainy, type Persona } from "../types";
+import { landlord, rainy, type Persona } from "../types";
 
 export const TOMAS: Persona = {
   asks: { general: "Quiet up your way?", story: "What do you do all day?" },
@@ -9,6 +9,7 @@ export const TOMAS: Persona = {
     away: ["Hm. You've been away. Thought maybe you'd moved.", "Oh. You. It's been days. Nice surprise."],
   },
   general: [
+    { say: "You own my house now. Nothing's changed. That's the highest praise I give.", when: landlord },
     "The clothesline's full again. There's always more laundry.",
     "Nothing happens up my end. Suits me.",
     "I like a quiet road. A bird, a cart, that's plenty.",

@@ -103,8 +103,8 @@ import {
 import { pleasedToSee } from "@/lib/stackacres/talk/gifts";
 import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { HousingSheet } from "./HousingSheet";
-import type { CityHome } from "@/lib/stackacres/housing";
-import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
+import { isCityHome, type CityHome } from "@/lib/stackacres/housing";
+import { FRESH_REVIVAL, NEVER_REPAIRED, type RepairedDaysAgo, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
 import { type MachineItemId } from "@/lib/stackacres/machine-items";
@@ -391,6 +391,7 @@ function StackAcresFarmScreen({
   }));
   const [community, setCommunity] = useState<CommunitySupply>({ shelter: 0, grocery: 0 });
   const [revival, setRevival] = useState<RevivalStages>(FRESH_REVIVAL);
+  const [repaired, setRepaired] = useState<RepairedDaysAgo>(NEVER_REPAIRED);
   const [rentDueMs, setRentDueMs] = useState<number | null>(null);
   const [cityHomes, setCityHomes] = useState<CityHome[]>([]);
   const [homeOpen, setHomeOpen] = useState<CityHome | null>(null);
@@ -934,6 +935,8 @@ function StackAcresFarmScreen({
     if (data.house) setHouse(data.house);
     if (data.rentDueMs !== undefined) setRentDueMs(data.rentDueMs);
     if (data.cityHomes) setCityHomes(data.cityHomes);
+    const nextRepaired = data.repairedDaysAgo;
+    if (nextRepaired) setRepaired((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRepaired[id]) ? now : nextRepaired));
     const nextRevival = data.revival;
     if (nextRevival) {
       setRevival((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRevival[id]) ? now : nextRevival));
@@ -1737,6 +1740,8 @@ function StackAcresFarmScreen({
       return {
         rainy,
         revival,
+        repaired,
+        landlord: isCityHome(npc) && cityHomes.includes(npc),
         fitness: levelForXp(skills.fitness),
         community,
         holding: processing.inventory,
@@ -1750,7 +1755,7 @@ function StackAcresFarmScreen({
         stories,
       };
     },
-    [friendship, stories, processing.inventory, rainy, revival, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
+    [friendship, stories, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {

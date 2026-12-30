@@ -53,5 +53,8 @@ export const RAY: Persona = {
     loved: "Had {gift} on my mind. That was decent of you.",
     first: "First thing you ever brought me was {gift}. Didn't say much at the time. Should have.",
   },
+  repairs: {
+    shelter: "You paid for {round} on the shelter. Mm. That's the farm doing what it was for. Proud of you.",
+  },
   bye: ["Mm. Back to it.", "Good talk. Don't be late for supper.", "Right. See you tomorrow.", "Mind the weather."],
 };

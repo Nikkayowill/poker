@@ -88,6 +88,7 @@ How often you have talked is kept on the device, not on the server. Clearing the
 | 12 | The Supply Board was "between your house and your barn", and players can now move the Barn | Read | Fixed |
 | 13 | With someone standing below the Market door, tapping the door did not let the farmer in. Five people stood there on ordinary days | Seen | Fixed |
 | 14 | Nobody noticed the later repairs. Not one line marked the Market's third stage or the station's second and third, each costing up to 20,000 Gold | Read, counted | Fixed |
+| 15 | You can buy sixteen townspeople's homes and collect their rent. Not one of them mentioned it | Read | Fixed |
 
 ## What changed
 
@@ -102,6 +103,10 @@ How often you have talked is kept on the device, not on the server. Clearing the
 **The shopkeepers are people.** Cora, Hank, Iris and Gus each have a voice, a past and opinions of each other. Cora's card still opens with **Buy seed**. Their lines name no building that players can move.
 
 **Every repair is noticed.** Each of the twelve repair stages now has at least two new things said about it, by the people it matters to. A test keeps it so.
+
+**They thank you for a repair.** In the week after you pay for one, the people it matters to say so, once each, and again for the next round. Sixteen people have their own words. It reads the date the game has always kept, so there is no database change.
+
+**Your tenants know you.** Buy someone's home and they have something to say about their new landlord, each in their own way.
 
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 
@@ -144,7 +149,8 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **A remembered gift can come up a second time** on a new phone, but only while it is recent: a week for a loved gift, three for the first.
 - **Elsie changes place at midnight UTC**, the day after her last scene, which can be mid-morning in the game.
 - **Small talk is remembered on the device.** Friendship, gifts and stories survive a new phone. Which everyday lines you have heard does not.
-- **Only gifts are remembered.** They know the shelter is repaired, but not the day you paid for it.
+- **Buying the Market, restaurant or bakery has no date kept**, so people know you own it but not when you bought it.
+- **Repair thanks and tenant lines** have passed their automated checks and have not been seen in a browser.
 - **Only Elsie's story changes where someone stands.** The other seventeen change what is said.
 - **The eleven neighbours and four shopkeepers have no story.**
 - **Seventeen friendships have no keepsake.** That is a design decision for Kayo.

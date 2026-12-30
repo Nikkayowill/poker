@@ -49,5 +49,9 @@ export const YUSUF: Persona = {
     loved: "I told my mother about {gift}. Now she asks after you.",
     first: "You gave me {gift} the first time. I went home in a better mood than I left.",
   },
+  repairs: {
+    shelter: "You paid for {round} on the shelter. A warm room prevents more than I can cure. Thank you, my friend.",
+    safety: "You paid for {round} at the station. My kit has a home now. So, I think, do I.",
+  },
   bye: ["Stay hydrated. I mean it.", "Off you go. Mind your fingers with that hoe.", "Grill's hot. Gotta go.", "Take care of yourself, friend."],
 };

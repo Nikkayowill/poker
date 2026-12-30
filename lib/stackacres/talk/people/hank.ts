@@ -1,4 +1,4 @@
-import { has, late, morning, rainy, stage, type Persona } from "../types";
+import { has, landlord, late, morning, rainy, stage, type Persona } from "../types";
 
 /** Hank buys and sells livestock. */
 export const HANK: Persona = {
@@ -10,6 +10,7 @@ export const HANK: Persona = {
     away: ["Been a while. I was about to sell your spot at the rail.", "There you are. Herd all right? You all right?"],
   },
   general: [
+    { say: "You're my landlord now? Ha! I've sold stock to tougher. Rent'll be on time. Usually.", when: landlord },
     "A calm animal is worth two loud ones.",
     "I talk fast. It's the trade. Ask me to slow down, I won't mind.",
     "Never name a steer on market day. Learned that one the hard way.",

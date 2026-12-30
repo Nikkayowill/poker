@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { adjustStackAcresInventory } from "./stackacres-store";
 import { giveStackAcresGift, hearStackAcresStory, readStackAcres } from "./stackacres-service";
 import { ensureProfile } from "./profile-store";
+import { advanceStackAcresRevival } from "./stackacres-revival-store";
 import { stackAcresFriendshipFromBatchRows } from "./stackacres-tables/friendship";
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n, 12));
@@ -55,5 +56,16 @@ describe("hearing a story", () => {
   it("offers no story while the database can't record one", () => {
     const old = { npc: "elsie", points: 80, last_gifted_day: null, last_greeted_day: null, claimed_rungs: [] };
     expect(stackAcresFriendshipFromBatchRows([old], "elsie")).toMatchObject({ points: 80, storyChapter: null, firstGift: null });
+  });
+});
+
+describe("when a repair was paid for", () => {
+  it("is null until it is, then counts whole days", async () => {
+    const token = randomUUID();
+    const { id } = await ensureProfile(token);
+    expect((await readStackAcres(token)).repairedDaysAgo).toEqual({ shelter: null, grocery: null, gym: null, safety: null });
+    await advanceStackAcresRevival(id, "shelter", 0);
+    expect((await readStackAcres(token)).repairedDaysAgo.shelter).toBe(0);
+    expect((await readStackAcres(token, new Date(Date.now() + 3.5 * 86_400_000))).repairedDaysAgo).toMatchObject({ shelter: 3, grocery: null });
   });
 });

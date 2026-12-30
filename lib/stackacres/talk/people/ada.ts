@@ -57,5 +57,9 @@ export const ADA: Persona = {
     loved: "I kept thinking about {gift}. Don't make it weird.",
     first: "First thing you ever gave me was {gift}. I thought you wanted something. You didn't.",
   },
+  repairs: {
+    shelter: "You paid for {round} on the shelter. I'm not going to make a thing of it. But I know it was you.",
+    gym: "Kito told me who paid for {round} at the gym. He would not shut up about it. So. Thanks.",
+  },
   bye: ["Okay. Bye.", "I'm done talking now.", "See you. Or not. Whatever.", "Thanks. For stopping."],
 };

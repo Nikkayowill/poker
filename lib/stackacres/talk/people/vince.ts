@@ -1,4 +1,4 @@
-import { below, has, heard, late, stage, type Persona } from "../types";
+import { below, has, heard, landlord, late, stage, type Persona } from "../types";
 
 export const VINCE: Persona = {
   asks: { general: "How's the station?", needs: "Anything need fixing?" },
@@ -9,6 +9,7 @@ export const VINCE: Persona = {
     away: ["Been a few days. Hope nothing's on fire.", "There you are. I was about to come check on you."],
   },
   general: [
+    { say: "So you're my landlord, kid. I checked the wiring before you bought it. You're welcome.", when: landlord },
     { say: "Second round's done at the station. Proper racks for the hoses. I may have teared up. Don't tell Dev.", when: stage("safety", 2) },
     { say: "Station's finished, kid. Top to bottom. First time in my life there's nothing on my repair list.", when: stage("safety", 3) },
     "Check your smoke alarms. Monthly. I'll know.",
@@ -51,6 +52,9 @@ export const VINCE: Persona = {
   recalls: {
     loved: "Still thinking about {gift}, kid. Best shift I ever worked.",
     first: "First thing you ever gave me was {gift}. I checked it for loose wires. Habit.",
+  },
+  repairs: {
+    safety: "You paid for {round} at the station, kid. I don't say thanks much. Thanks.",
   },
   bye: ["Alright. Go check your alarms.", "Back to work.", "Stay safe, kid.", "Get outta here. Kidding. Bye."],
 };

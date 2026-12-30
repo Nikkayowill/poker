@@ -1,4 +1,4 @@
-import { has, type Persona } from "../types";
+import { has, landlord, type Persona } from "../types";
 
 export const NED: Persona = {
   asks: { general: "How's the mending?", needs: "Need thread?" },
@@ -9,6 +9,7 @@ export const NED: Persona = {
     away: ["Hm. You've been away. Your coat misses me.", "Ah. A familiar face. And a worn-out collar."],
   },
   general: [
+    { say: "You own my house. I mended the curtains before you could see them. Professional pride.", when: landlord },
     "A good hem is an art. Nobody notices. That's the point.",
     "My needle's got a mind of its own.",
     "Coats don't mend themselves. Believe me, I've tried waiting.",

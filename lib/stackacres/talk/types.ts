@@ -6,7 +6,7 @@
 import type { CommunitySupply, InstitutionId, SupplyInstitution } from "../institutions";
 import type { NpcId, RememberedGift } from "../friendship";
 import type { MachineItemId } from "../machine-items";
-import { REVIVAL_STAGES, type RevivalStages } from "../revival";
+import { REVIVAL_STAGES, type RepairedDaysAgo, type RevivalStages } from "../revival";
 
 export type Business = "market" | "restaurant" | "bakery";
 
@@ -15,6 +15,9 @@ export interface TalkContext {
   day: number;
   rainy: boolean;
   revival: RevivalStages;
+  repaired: RepairedDaysAgo;
+  /** The farmer has bought the home this person lives in. */
+  landlord: boolean;
   fitness: number;
   community: CommunitySupply;
   holding: Readonly<Partial<Record<MachineItemId, number>>>;
@@ -80,6 +83,8 @@ export interface Persona {
     story: readonly Line[];
   };
   thanks?: { loved: readonly [string, string]; liked: readonly [string]; neutral: readonly [string]; already: string };
+  /** Said once in the week after the farmer pays for a repair. `{round}` is which one, such as "the first repairs". */
+  repairs?: Partial<Record<InstitutionId, string>>;
   /** Said once about a real gift, `{gift}` being what it was: one they loved, and the first of all, a week on. */
   recalls?: { loved: string; first: string };
   bye: readonly Line[];
@@ -137,6 +142,7 @@ export const heard =
   (npc: NpcId, chapter: number): When =>
   (c) =>
     (c.stories[npc] ?? 0) >= chapter;
+export const landlord: When = (c) => c.landlord;
 export const rainy: When = (c) => c.rainy;
 export const morning: When = (c) => c.hour >= 5 && c.hour < 11;
 export const evening: When = (c) => c.hour >= 17.5 && c.hour < 21.5;

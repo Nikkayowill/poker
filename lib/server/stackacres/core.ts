@@ -27,7 +27,7 @@ import { canStartMachine, type MachineKind, type StackAcresMachineSnapshot, toMa
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import type { StackAcresContractRow } from "@/lib/stackacres/contracts";
 import { type CommunitySupply, communitySupplyFrom } from "@/lib/stackacres/institutions";
-import type { RevivalStages } from "@/lib/stackacres/revival";
+import { repairedDaysAgo, type RepairedDaysAgo, type RevivalStages } from "@/lib/stackacres/revival";
 import type { CityHome } from "@/lib/stackacres/housing";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
 import { sprinkledUnitIds, type Sprinkler } from "@/lib/stackacres/sprinklers";
@@ -162,7 +162,7 @@ import { readLounge } from "../stackacres-lounge-store";
 import { readStackAcresHouse } from "../stackacres-house-store";
 import type { HousePlacement } from "@/lib/stackacres/house-layout";
 import { readRestaurant } from "../stackacres-restaurant-store";
-import { readStackAcresRevival } from "../stackacres-revival-store";
+import { readStackAcresRevivalTimes } from "../stackacres-revival-store";
 import { readCityHomes } from "../stackacres-housing-store";
 import { readRecentBuses } from "../stackacres-supply-bus-store";
 import { WOOD_NODE_IDS, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
@@ -221,6 +221,7 @@ export interface StackAcresView {
   contract: StackAcresContractRow | null;
   community: CommunitySupply;
   revival: RevivalStages;
+  repairedDaysAgo: RepairedDaysAgo;
   cityHomes: CityHome[];
   rentDueMs: number | null;
   influence: number;
@@ -496,7 +497,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   // Field migration, 20260928232207, says why). The `fallback` slot below is the per-table reads used when there is
   // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, storedHouse, recentBuses] = await Promise.all([
+  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revivalRead, housing, storedHerd, fishLog, storedHouse, recentBuses] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     supabase
       ? Promise.resolve(null)
@@ -541,7 +542,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     readRestaurant(profile.id),
     readRestaurant(profile.id, "bakery"),
     listStackAcresFilledSupply(profile.id),
-    readStackAcresRevival(profile.id),
+    readStackAcresRevivalTimes(profile.id),
     readCityHomes(profile.id),
     readHerd(profile.id),
     fishLogOrEmpty(profile.id),
@@ -709,7 +710,8 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     inventory,
     contract: contract ? toContractView(contract) : null,
     community: { ...communitySupplyFrom(filledSupply), lastDelivery: filledSupply.at(-1) },
-    revival,
+    revival: revivalRead.stages,
+    repairedDaysAgo: repairedDaysAgo(revivalRead.stages, revivalRead.repairedAt, now),
     ...housing,
     influence,
     greenhouse,

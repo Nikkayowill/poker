@@ -54,5 +54,8 @@ export const MAYA: Persona = {
     loved: "I dreamed about {gift}! I woke up smiling! At four, but smiling!",
     first: "Do you remember {gift}? The first thing you ever brought me! I tell everybody!",
   },
+  repairs: {
+    shelter: "You paid for {round} on the shelter! More tables, more breakfasts! I'm doubling the dough!",
+  },
   bye: ["The ovens are calling! Go, go!", "Back to the dough!", "I need a nap. Bye!", "Come by early. The first loaf is the best one."],
 };

@@ -51,5 +51,8 @@ export const GEMMA: Persona = {
     loved: "I told everyone at the inn about {gift}. Everyone. Twice.",
     first: "You turned up with {gift} that first time. I decided about you right there.",
   },
+  repairs: {
+    shelter: "You paid for {round} on the shelter. I've a coat waiting for every new bed. You keep me busy, love.",
+  },
   bye: ["Off you go. Shoulders back.", "Back to the machine.", "Bring me wool and we'll talk again.", "Stay warm, farmer."],
 };

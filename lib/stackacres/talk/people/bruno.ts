@@ -51,5 +51,8 @@ export const BRUNO: Persona = {
     loved: "Still thinking about {gift}. That was a good day.",
     first: "You know what you gave me first? {gift}. I remember, because I sat down for it.",
   },
+  repairs: {
+    grocery: "You paid for {round} on the Market, I hear. It's my favourite stop on the loop. Thanks for that.",
+  },
   bye: ["Alright, I'm off to the docks.", "Catch you later. No hurry.", "Good chat. Seriously.", "Bakery's calling. Later."],
 };

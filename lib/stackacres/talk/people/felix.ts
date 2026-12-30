@@ -1,4 +1,4 @@
-import { stage, type Persona } from "../types";
+import { landlord, stage, type Persona } from "../types";
 
 export const FELIX: Persona = {
   asks: { general: "Where to today?", story: "Why so fast?" },
@@ -9,6 +9,7 @@ export const FELIX: Persona = {
     away: ["You're back! I missed three races!", "Where were you?! I need a rival!"],
   },
   general: [
+    { say: "You own my house! I'm never in it! Good luck finding me for the rent! Kidding, it's under the mat!", when: landlord },
     "I've walked this square four times already. Today.",
     "I never could sit still. My legs just go.",
     "Ned says I'd wear out my boots by Friday. He's probably right.",

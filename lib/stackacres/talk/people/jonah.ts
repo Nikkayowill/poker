@@ -53,5 +53,8 @@ export const JONAH: Persona = {
     loved: "I told the fish about {gift}. They were jealous. Well. Nervous.",
     first: "First thing you ever gave me was {gift}. I'd had a rough week. You didn't know that.",
   },
+  repairs: {
+    shelter: "You paid for {round} on the shelter! Folks been talkin' about it all down the quay! I told 'em I know ya.",
+  },
   bye: ["Well, fish ain't gonna catch themselves!", "See ya 'round, partner!", "Gotta git. River's callin'.", "You come fishin' sometime, hear?"],
 };

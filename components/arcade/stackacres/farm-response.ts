@@ -25,7 +25,7 @@ import type { FishLog } from "@/lib/stackacres/fish-log";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import type { StackAcresMachineSnapshot } from "@/lib/stackacres/machines";
 import type { CommunitySupply } from "@/lib/stackacres/institutions";
-import type { RevivalStages } from "@/lib/stackacres/revival";
+import type { RepairedDaysAgo, RevivalStages } from "@/lib/stackacres/revival";
 import type { CityHome } from "@/lib/stackacres/housing";
 import type { ProcessedBatch, WorkSummary } from "./WorkshopModal";
 import type { ChapterGoal } from "@/lib/stackacres/chapters";
@@ -110,6 +110,7 @@ export interface StackAcresResponse {
   contract?: StackAcresContractRow | null;
   community?: CommunitySupply;
   revival?: RevivalStages;
+  repairedDaysAgo?: RepairedDaysAgo;
   cityHomes?: CityHome[];
   rentDueMs?: number | null;
   rentPaid?: number;

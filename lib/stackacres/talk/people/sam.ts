@@ -1,4 +1,4 @@
-import { evening, has, late, rainy, stage, type Persona } from "../types";
+import { evening, has, landlord, late, rainy, stage, type Persona } from "../types";
 
 export const SAM: Persona = {
   asks: { general: "How's business?", needs: "What's on the menu?" },
@@ -9,6 +9,7 @@ export const SAM: Persona = {
     away: ["Been a while. Your stool's still there.", "There you are. Pablo said you'd vanished."],
   },
   general: [
+    { say: "A landlord who sits at my bar. I'll never be short of things to say to you now.", when: landlord },
     "Nobody ever orders the soup. Then they try it and come back.",
     "Pablo's loud. Jonah's louder. Bruno's quiet. That's a good mix.",
     "Pierre critiqued my pot pie. I've never been prouder.",

@@ -1,4 +1,4 @@
-import { has, type Persona } from "../types";
+import { has, landlord, type Persona } from "../types";
 
 export const TILLY: Persona = {
   asks: { general: "How's the mill?", needs: "Need grain?" },
@@ -9,6 +9,7 @@ export const TILLY: Persona = {
     away: ["Where were you?! The wheel missed you.", "Oh, hi! Long time, no flour."],
   },
   general: [
+    { say: "You're my landlord! The house is always floury. That's not damage, that's character!", when: landlord },
     "I like the sound of the mill. It's like the town's heartbeat.",
     "Flour dust gets into everything. My hair. My tea. My dreams.",
     "Gus runs the quay. I say hi to every barge.",

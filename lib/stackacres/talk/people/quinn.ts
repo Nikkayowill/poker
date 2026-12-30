@@ -53,5 +53,8 @@ export const QUINN: Persona = {
     loved: "I noted {gift}. Under good. It's a short list.",
     first: "First delivery to me, personally, was {gift}. I keep records.",
   },
+  repairs: {
+    grocery: "You paid for {round} on the Market. I've logged it under 'things I didn't have to beg for'. Thank you.",
+  },
   bye: ["Right. Deliveries.", "Back to the counter.", "Bring me tomatoes. Bye.", "Shelves won't stock themselves."],
 };

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { FRESH_REVIVAL } from "../revival";
+import { FRESH_REVIVAL, NEVER_REPAIRED } from "../revival";
+import { CITY_HOMES } from "../housing";
 import { mulberry32 } from "@/lib/seeded-random";
 import { Conversation } from "./conversation";
 import { afterTalk, FRESH_MEMORY, recall, remember } from "./memory";
@@ -18,6 +19,8 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   day: 5,
   rainy: false,
   revival: FRESH_REVIVAL,
+  repaired: NEVER_REPAIRED,
+  landlord: false,
   fitness: 0,
   community: { shelter: 0, grocery: 0 },
   holding: {},
@@ -313,6 +316,35 @@ describe("a chapter of someone's own story", () => {
     expect(says("elsie", { elsie: 3 })).not.toMatch(/someday/);
     expect(says("ray", { vince: 2 })).not.toMatch(/carrying/);
     expect(says("ray", { vince: 3 })).toMatch(/carrying/);
+  });
+});
+
+describe("thanks for a repair", () => {
+  const paid = (stage: number, days: number | null, seen: string[] = []) =>
+    convo("vince", { talks: 2, lastDay: 4, revival: { ...FRESH_REVIVAL, safety: stage }, repaired: { ...NEVER_REPAIRED, safety: days } }, seen).open().line;
+
+  it("is said once in the week after, and again for the next round", () => {
+    const first = paid(1, 0);
+    expect(first).toBe("You paid for the first repairs at the station, kid. I don't say thanks much. Thanks.");
+    expect(paid(1, 0, [first])).not.toContain("You paid for");
+    expect(paid(1, 8)).not.toContain("You paid for");
+    expect(paid(0, null)).not.toContain("You paid for");
+    expect(paid(3, 2, [first])).toContain("the last of the repairs at the station");
+  });
+
+  it("waits until they have met", () => {
+    expect(convo("vince", { revival: { ...FRESH_REVIVAL, safety: 1 }, repaired: { ...NEVER_REPAIRED, safety: 0 } }).open().line).not.toContain("You paid for");
+  });
+});
+
+describe("a landlord", () => {
+  const says = (who: string, landlord: boolean) => PEOPLE[who].general.filter((line) => typeof line === "string" || !line.when || line.when(ctx({ landlord }))).map(text).join(" | ");
+
+  it("is known to everyone whose home can be bought, and only once it is", () => {
+    for (const home of CITY_HOMES.filter((id) => PEOPLE[id])) {
+      expect(says(home, true), home).toMatch(/landlord|You own my|You bought my/i);
+      expect(says(home, false), home).not.toMatch(/landlord|You own my|You bought my/i);
+    }
   });
 });
 

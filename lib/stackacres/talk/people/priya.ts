@@ -1,4 +1,4 @@
-import { has, type Persona } from "../types";
+import { has, landlord, type Persona } from "../types";
 
 export const PRIYA: Persona = {
   asks: { general: "What's on the menu?", needs: "Need ingredients?" },
@@ -9,6 +9,7 @@ export const PRIYA: Persona = {
     away: ["There you are! I've been cooking the same three dishes. Tell me you've got new ingredients.", "Welcome back! Wait, did you hear? I'm hosting a supper."],
   },
   general: [
+    { say: "You bought my house! I've a list of things that drip. It's a short list. Mostly it's lovely.", when: landlord },
     "I try every stall before I buy a thing. It's a rule.",
     "My list is longer than my arm. I measured.",
     "Lena keeps stealing my taste-tests. She says it's research.",

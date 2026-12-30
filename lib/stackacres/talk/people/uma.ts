@@ -54,5 +54,8 @@ export const UMA: Persona = {
     loved: "I was grateful for {gift} all over again this morning.",
     first: "The first thing you brought me was {gift}. I've told that story to a few people since.",
   },
+  repairs: {
+    shelter: "You paid for {round} on the shelter. I have written the date in my notebook, and your name beside it.",
+  },
   bye: ["Go gently.", "Off you go. Mind the steps.", "Come back for tea.", "I'll write this one in my book. A good chat."],
 };

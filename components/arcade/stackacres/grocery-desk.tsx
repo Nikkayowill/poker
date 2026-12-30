@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import clsx from "clsx";
 import { Coins, Store, UserPlus, Users, X, type LucideIcon } from "lucide-react";
 import { STACKACRES_CATALOGUE, STACKACRES_CROPS, type StackAcresCrop } from "@/lib/stackacres/catalogue";
@@ -21,6 +21,8 @@ import { StaffPortrait } from "./grocery-art";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { FarmActionResult } from "./farm-action-result";
 import { useEscape } from "./use-escape";
+import { useGoneSince } from "./use-gone-since";
+import { marketSeen } from "@/lib/stackacres/stock-gone";
 import { wholeNumber } from "@/lib/stackacres/maths";
 
 export type DeskTab = "till" | "stock" | "staff" | "hiring";
@@ -44,6 +46,8 @@ interface GroceryDeskProps {
   serverNowMs: () => number;
   onArrange: () => void;
   onClose: () => void;
+  /** Which farm this is, so what it sold is remembered for each. */
+  saveRef: RefObject<string>;
 }
 
 export const firstName = (person: StorePerson) => person.label.split(",")[0];
@@ -105,6 +109,7 @@ function useTill(grocery: GroceryView, serverNowMs: () => number) {
 
 function TillTab({
   grocery,
+  sold,
   act,
   serverNowMs,
   walletGold,
@@ -114,6 +119,7 @@ function TillTab({
   onArrange,
 }: {
   grocery: GroceryView;
+  sold: string | null;
   act: GroceryDeskProps["act"];
   serverNowMs: () => number;
   walletGold: number;
@@ -207,6 +213,7 @@ function TillTab({
         <p className="sa-grocery-till-split">
           Takings {gold(till.takings)} <span aria-hidden="true">·</span> Wages {gold(till.wages)}
         </p>
+        {sold && <p className="sa-grocery-note">Sold since you last looked: {sold}.</p>}
         <div className="sa-grocery-bar" role="progressbar" aria-label="How full the till is" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(filled * 100)}>
           <span style={{ width: `${filled * 100}%` }} />
         </div>
@@ -573,8 +580,14 @@ function LoanCard({
   );
 }
 
-export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose }: GroceryDeskProps) {
+export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose, saveRef }: GroceryDeskProps) {
   const [taking, setTaking] = useState(false);
+  const seen = useMemo(() => {
+    if (!grocery.owned) return null;
+    const { stock } = settleTill(grocery.till, grocery.stock, grocery.rates, new Date(serverNowMs()));
+    return marketSeen({ stock, supply: grocery.supply });
+  }, [grocery, serverNowMs]);
+  const sold = useGoneSince("market", saveRef, seen);
   const [refused, setRefused] = useState<string | null>(null);
   const visitorHelp = !grocery.owned && tab === "stock";
   useEscape(onClose);
@@ -649,7 +662,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
             </div>
             <div key={tab} className="sa-store-panel" role="tabpanel">
               {tab === "till" && (
-                <TillTab grocery={grocery} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onStock={() => onTab("stock")} onArrange={onArrange} />
+                <TillTab grocery={grocery} sold={sold} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onStock={() => onTab("stock")} onArrange={onArrange} />
               )}
               {tab === "stock" && <StockTab grocery={grocery} inventory={inventory} act={act} serverNowMs={serverNowMs} />}
               {tab === "staff" && <StaffTab grocery={grocery} focus={focus} act={act} />}

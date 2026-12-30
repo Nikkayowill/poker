@@ -2498,6 +2498,7 @@ function StackAcresFarmScreen({
           serverNowMs={serverNow}
           onArrange={onDeskArrange}
           onClose={() => setDesk(null)}
+          saveRef={anglerSave}
         />
       )}
       <header className="floor-bar">

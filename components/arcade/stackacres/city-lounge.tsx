@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
+import { useCallback, useState, type RefObject } from "react";
 import { X } from "lucide-react";
-import { readSeenStock, servedSince, writeSeenStock } from "@/lib/stackacres/lounge-served";
 import { useFarmSite } from "@/components/shell/use-farm-site";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
@@ -23,6 +22,7 @@ import {
 } from "@/lib/stackacres/lounge";
 import type { FarmActionResult } from "./farm-action-result";
 import { SwipeToPay } from "./swipe-to-pay";
+import { useGoneSince } from "./use-gone-since";
 
 type LoungeProps = {
   gold: number | null;
@@ -42,17 +42,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
   const [cardOpen, setCardOpen] = useState(compact);
   const [notice, setNotice] = useState("The room hums with low conversation.");
   const [busy, setBusy] = useState(false);
-  const [served, setServed] = useState<string | null>(null);
-  const looked = useRef(false);
-  const stockNow = lounge?.owned ? lounge.stock : null;
-  useEffect(() => {
-    if (!stockNow) return;
-    // Only the first look tells what went while the player was out.
-    const line = looked.current ? null : servedSince(readSeenStock(saveRef.current), stockNow);
-    looked.current = true;
-    writeSeenStock(saveRef.current, stockNow);
-    if (line) window.setTimeout(() => setServed(line), 0);
-  }, [saveRef, stockNow]);
+  const served = useGoneSince("lounge", saveRef, lounge?.owned ? lounge.stock : null);
   const back = useCallback(() => (cardOpen && !compact ? setCardOpen(false) : onClose()), [cardOpen, compact, onClose]);
   const { closeButtonRef } = useModalDismiss(back);
 
@@ -140,7 +130,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-muted">
                 It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings.
               </p>
-              {served && <p className="sa-lounge-muted">{served}</p>}
+              {served && <p className="sa-lounge-muted">Served since you last looked: {served}.</p>}
               {stopped && <p className="sa-lounge-muted" role="status"><strong>{stopped}</strong></p>}
               {lasts && <p className="sa-lounge-muted">{lasts}</p>}
               <p className="sa-lounge-muted">Meals put in the kitchen stay there.</p>

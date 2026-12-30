@@ -68,7 +68,7 @@ Before is on the left of each pair: [mixing](screenshots/stackacres-professions/
 | Bakery | 17 to 24 seconds, 22 to 31 presses | Pour, dough, two oven stripes, placing | 15 recipes, stars, a picture of the best | The dough and oven are the same length however good you are |
 | Restaurant | 23 to 31 seconds, no wait between orders | Beat, heat, memory, a gamble | Stars for 12 dishes, streak, clues | The same three rounds for every dish |
 | Home cooking | One tap, or three short rounds | Score earns a taste | None | The three rounds repeat |
-| Market, Lounge | A visit | Choosing what to stock | Totals, and what the Lounge served | The Market does not list what sold |
+| Market, Lounge | A visit | Choosing what to stock | Totals, and what each sold while you were out | Nothing found |
 
 Times are a script's. A person will be slower.
 
@@ -93,6 +93,6 @@ Times are a script's. A person will be slower.
 
 **Left alone on purpose.** An expired paid order still uses one of the day's six. In shop games a guest you miss is gone, and that is the pressure that makes serving one feel good. The game now says so when it happens.
 
-**Still open.** The Market counts produce by the unit and not by kind, so it cannot list what sold without a change to what is saved.
+**Corrected.** An earlier version said the Market could not list what sold without a change to what is saved. It keeps stock by kind, so the desk now compares it with your last look, as the Lounge does. A crop on automatic reorder is left out.
 
-The hunting journal is kept on the device while fishing is kept with the account. Changing phones loses it.
+**Still open.** The hunting journal is kept on the device while fishing is kept with the account. Changing phones loses it.

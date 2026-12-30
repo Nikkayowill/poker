@@ -28,11 +28,12 @@ all were reviewed again. With the patches below on top, the combined copy type-c
 | YELLOW | 1065 round-up dog, pens, seed timing | `1aa542c5` | Farming (3) | CHANGES_REQUIRED | patch 10; freeze OK |
 | YELLOW | 1056 first thirty minutes | `b8e57b12` | New player (1) | CHANGES_REQUIRED | patches 2, 8 |
 | YELLOW | 1061 profession feedback, cooking taste | `fdfbcb36` | Professions (7) | HOLD_FOR_OWNER_DECISION | patch 4; F13 |
-| YELLOW | 1058 phone, desktop and controller | `f3ac9c40` | Mobile (6) | CHANGES_REQUIRED | patches 6, 3; owner decision |
+| YELLOW | 1058 phone, desktop and controller | `703d8cab` | Mobile (6) | CHANGES_REQUIRED | patches 6, 3; owner decision |
 | RED | 1053 townspeople who know you | `28bf3c3d` | Living world (2) | CHANGES_REQUIRED | patch 7; F2, F7, F9, F14 |
 
 1054's last commit (`92001f25`, recipe sale prices) and 1058's last two (arrow keys, cooking by controller) arrived after
-their review. For 1058, patch 6 was rebased onto them and retested. 1054's was not reviewed.
+their review, and 1058 then added `703d8cab` (right stick, rumble, whistle). Patch 6 was rebased onto `703d8cab` and
+retested; none of those commits were otherwise reviewed.
 
 Departments are inferred from content. 1062 (password reset links) is not StackAcres and was not reviewed. It needs the
 Supabase email template changed **after** its deploy, as its description says.
@@ -110,7 +111,7 @@ Third pass, nine heads with conflicts resolved and patches 2 to 10:
 | Lint | 0 errors, 7 warnings |
 | Build | pass |
 | Browser: controller, desktop, mobile matrix, hunt, first morning, day turnover, harvest | 29 of 29 |
-| Patch 6 on 1058's newest head: controller and desktop | 5 of 5 |
+| Patch 6 on 1058 `703d8cab`: type check, controller and desktop | 5 of 5 |
 
 The full browser suite and the database suites were not rerun on these heads.
 

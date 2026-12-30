@@ -1,5 +1,5 @@
 diff --git a/components/arcade/stackacres-td/gamepad-controls.tsx b/components/arcade/stackacres-td/gamepad-controls.tsx
-index 1fdd4635..42ac8570 100644
+index cb00f548..6523bbfb 100644
 --- a/components/arcade/stackacres-td/gamepad-controls.tsx
 +++ b/components/arcade/stackacres-td/gamepad-controls.tsx
 @@ -1,9 +1,8 @@
@@ -13,9 +13,9 @@ index 1fdd4635..42ac8570 100644
  
  /** The keys round the map a controller presses for the player. */
  const KEYS = { kit: ".sa-kit-key", map: ".htp-trigger", menu: ".sa-music-toggle" } as const;
-@@ -30,6 +29,9 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onCa
-   /** Something else has the farmer: a cast in the air, a fish on the line. */
-   hidden: boolean;
+@@ -37,6 +36,9 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
+   /** A hunter is lining up a shot. The map key whistles then, as C does. */
+   aiming: boolean;
  }) {
 +  // A held down on a menu or a fight does not count on the farm until it has been let go.
 +  const waitRelease = useRef(false);
@@ -23,7 +23,7 @@ index 1fdd4635..42ac8570 100644
    useEffect(() => {
      let stick: Point | null = null;
      let using = false;
-@@ -46,11 +48,13 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onCa
+@@ -54,11 +56,13 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
        using = false;
      };
      const stop = watchPad((read) => {
@@ -36,9 +36,9 @@ index 1fdd4635..42ac8570 100644
        if (hidden) {
 +        waitRelease.current = read.use;
          letGo();
-         if (read.use !== spaceDown) sendSpace(read.use ? "keydown" : "keyup");
+         if (read.use !== spaceDown) sendKey(read.use ? "keydown" : "keyup", " ", "Space");
          spaceDown = read.use;
-@@ -60,8 +64,10 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onCa
+@@ -68,8 +72,10 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
        spaceDown = false;
        if (!same(stick, read.stick)) onStick(read.stick);
        stick = read.stick;
@@ -48,14 +48,15 @@ index 1fdd4635..42ac8570 100644
 +      const use = read.use && !waitRelease.current;
 +      if (using !== use) onUseHeld(use);
 +      using = use;
-       for (const button of read.pressed) {
-         if (button === "cancel") onCancel();
-         else if (button === "toolPrev") onToolStep(-1);
+       const now = performance.now();
+       // By the clock, so the view slides as fast on a slow phone as on a fast screen. A stall is not one long slide.
+       if (read.look) {
 diff --git a/components/arcade/stackacres-td/gamepad-poll.ts b/components/arcade/stackacres-td/gamepad-poll.ts
-index 916e8da0..e4f8af22 100644
+index 61571b67..2c13171a 100644
 --- a/components/arcade/stackacres-td/gamepad-poll.ts
 +++ b/components/arcade/stackacres-td/gamepad-poll.ts
-@@ -1,6 +1,9 @@
+@@ -1,7 +1,10 @@
+ import { notePadUse } from "@/lib/stackacres/haptics";
  import { readPad, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
 +import { inputBlocked, padCovering } from "./input-blocked";
  
@@ -66,24 +67,24 @@ index 916e8da0..e4f8af22 100644
  
  const listeners = new Set<Listener>();
  let frame = 0;
-@@ -21,6 +24,8 @@ function tick(): void {
+@@ -22,6 +25,8 @@ function tick(): void {
    frame = 0;
    const pad = firstPad();
    if (!pad || listeners.size === 0) {
 +    // Unplugged: one last reading with everything let go, or he walks on for good.
-+    if (before.length > 0) for (const listener of [...listeners]) listener({ stick: null, use: false, pressed: [], blocked: false });
++    if (before.length > 0) for (const listener of [...listeners]) listener({ stick: null, look: null, use: false, active: false, pressed: [], blocked: false });
      before = [];
      return;
    }
-@@ -28,7 +33,7 @@ function tick(): void {
+@@ -29,7 +34,7 @@ function tick(): void {
    // A hidden tab is not being played, and a button held as it went must not fire when it comes back.
    if (document.hidden) return;
    const buttons = pad.buttons.map((button) => button.pressed);
 -  const read = readPad({ axes: pad.axes, buttons }, before);
 +  const read = { ...readPad({ axes: pad.axes, buttons }, before), blocked: inputBlocked() || padCovering().length > 0 };
    before = buttons;
+   if (read.active) notePadUse(performance.now());
    for (const listener of [...listeners]) listener(read);
- }
 diff --git a/components/arcade/stackacres-td/input-blocked.ts b/components/arcade/stackacres-td/input-blocked.ts
 index d28b7a5c..00f82c8d 100644
 --- a/components/arcade/stackacres-td/input-blocked.ts

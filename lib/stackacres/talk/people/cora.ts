@@ -30,5 +30,6 @@ export const CORA: Persona = {
     { say: "Selling seed means you never see how it turns out. Unless somebody comes back and tells you.", minTalks: 3 },
     { say: "You come back and tell me. You've no idea how much I like that.", minTalks: 6 },
   ],
+  supper: "Every seed I sold this year is somebody's supper now. Look at it all!",
   bye: ["Go on, get it in the ground.", "Mind the frost. And yourself.", "Off you go, love. Grow me something.", "Come and tell me how it does."],
 };

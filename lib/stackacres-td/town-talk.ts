@@ -5,6 +5,7 @@ import type { Chat, Line } from "./npc-talk";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import { calendar } from "@/lib/stackacres/regional";
 import type { RevivalStages } from "@/lib/stackacres/revival";
+import { supperOn } from "@/lib/stackacres/festival";
 import { pairExchanges, pairStory } from "./town-pairs";
 
 type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
@@ -407,6 +408,8 @@ function aboutFarmer({ revival, delivered = 0 }: Moment): { open: readonly strin
   return { open: [...KNOWN_FARMER.open, ...(delivered > 0 ? FARMER_FED : []), ...mended], reply: KNOWN_FARMER.reply };
 }
 
+const SUPPER_OPEN = ["Whole town at one table.", "Pass that down, would you?", "Best supper of the year.", "Who made the pie?", "Save me a place by the bread.", "Look at all of us."];
+const SUPPER_REPLY = ["Same as every year. Thank goodness.", "There's more at the far end.", "I've eaten for three.", "I'm not saying. Have another slice.", "Sit. There's room.", "Good harvest, this one."];
 const MARKET_OPEN = ["Market day. The whole square's out.", "Never seen so many people on the stalls.", "Market day always fills the place."];
 const MARKET_REPLY = ["It does me good to see it.", "Takes me an hour to get through.", "Best day of the week."];
 
@@ -588,6 +591,11 @@ export class TownTalk {
         if (this.random() < 0.4) op(opener, this.pick(GENERIC_REPLY, opener));
         break;
       }
+      case "supper": {
+        op(opener, this.pick(SUPPER_OPEN, opener));
+        op(replier, this.pick(SUPPER_REPLY, replier));
+        break;
+      }
       case "market": {
         op(opener, this.pick(MARKET_OPEN, opener));
         op(replier, this.pick(MARKET_REPLY, replier));
@@ -654,6 +662,7 @@ export class TownTalk {
     if (pairStory(a, b)) kinds.push("pair", "pair", "pair", "pair", "pair");
     if (moment.place && PLACES[moment.place]) kinds.push("place", "place", "place");
     if (this.thirdParty(moment, [a, b])) kinds.push("gossip", "gossip", "gossip");
+    if (supperOn(moment.day, moment.hour, moment.rainy ?? false)) return ["supper", "supper", "supper", ...(pairStory(a, b) ? ["pair", "pair"] : []), "work"];
     if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) kinds.push("market", "market", "market", "market");
     if (moment.farmerNear) kinds.push("farmer", "farmer", "farmer", "farmer");
     if (moment.rainy && RAIN_OPEN.length > 0) kinds.push("weather", "weather", "weather");

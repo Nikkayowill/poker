@@ -117,6 +117,12 @@ How often you have talked is kept on the device, not on the server. Clearing the
 
 **Umar keeps the town's book.** Ask him and he reads it a page at a time: each repair and when he wrote it down, what your farm has sent the shelter and the Market, what you own, how many friends you have, how many people have told you their whole story. Every page is worked out from the save, so it cannot say a thing that did not happen, and it needs nothing new stored. It comes forward again when there is a new page.
 
+**The harvest supper.** On the last day of autumn, once a farm year, the whole town gathers in the square from five until nine. Ray, Beara and Pierre walk in from the farm for it. All thirty-three have something to say at the table, the news mentions it the day before and on the day, and rain puts it off until next year. Nothing is earned and nothing is lost by missing it.
+
+![Thirty-three people in the square at the harvest supper](screenshots/stackacres-living-community/harvest-supper.webp)
+
+Measured over two hours of the supper: 33 people in town, 1 rapid turn, 17 chats, and people hid each other for 11 seconds in all, against 17 over a whole ordinary morning.
+
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 
 **Friends show a heart** when you walk up. Before, only Ray did.
@@ -161,6 +167,7 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Buying the Market, restaurant or bakery has no date kept**, so people know you own it but not when you bought it.
 - **Repair thanks, tenant lines and the owner's welcome** have passed their automated checks and have not been seen in a browser. A visit was: Luis walked out, called from the gate and talked, with the visit forced for the check.
 - **The pairs' exchanges** have passed their automated checks and have not been listened to in a browser.
+- **The supper has no tables or decorations.** People gather and talk. Dressing the square needs art.
 - **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.
 - **Only Elsie's story changes where someone stands.** The other seventeen change what is said.
 - **The eleven neighbours and four shopkeepers have no story.**

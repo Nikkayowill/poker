@@ -1,5 +1,6 @@
 /** What anyone in town can bring up: news that is true in this farmer's game right now. */
 
+import { SUPPER_FROM, supperIn } from "../festival";
 import { busPhaseAt } from "../supply-bus";
 import { all, below, collecting, rainy, repairable, stage, type Line, type When } from "./types";
 
@@ -7,6 +8,9 @@ const truckDue: When = (c) => {
   const phase = busPhaseAt(c.day, c.hour);
   return phase.kind === "due" || phase.kind === "here";
 };
+const supperTomorrow: When = (c) => supperIn(c.day) === 1;
+const supperToday: When = (c) => supperIn(c.day) === 0 && !c.rainy && c.hour < SUPPER_FROM;
+const supperRainedOff: When = (c) => supperIn(c.day) === 0 && c.rainy;
 const marketDay: When = (c) => ((Math.floor(c.day) % 7) + 7) % 7 === 6;
 
 export const TOWN_NEWS: readonly Line[] = [
@@ -28,6 +32,9 @@ export const TOWN_NEWS: readonly Line[] = [
   { say: "The station's had more work done. The crew finally has room for their gear.", when: stage("safety", 2) },
   { say: "The Fire and Police station is fully restored. First time anyone remembers.", when: stage("safety", 3) },
   { say: "Supply Truck's due today. If it leaves short, the shelves go thin.", when: truckDue },
+  { say: "Harvest supper in the square tomorrow evening. The whole town sits down together.", when: supperTomorrow },
+  { say: "Harvest supper in the square tonight, from five. Bring nothing but yourself.", when: supperToday },
+  { say: "Rain's put off the harvest supper. It'll keep till next year.", when: supperRainedOff },
   { say: "Market day. The whole square's out.", when: marketDay },
   { say: "Rain keeps the square quiet. Good day to fill a few orders, though.", when: rainy },
   "Somebody's always at the well. Best spot in town for news.",

@@ -97,6 +97,44 @@ describe("the townsfolk's routines", () => {
     expect(never).toEqual([]);
   });
 
+  describe("on the day of the harvest supper", () => {
+    const SUPPER = 41;
+    const people = Object.keys(NPC_ROUTINES);
+    const plans = new Map(people.map((name) => [name, planDay(NPC_ROUTINES[name], OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, SUPPER), SUPPER)]));
+
+    it.each(people)("%s gets through the whole day without stepping onto anything, or jumping", (name) => {
+      const plan = plans.get(name)!;
+      let previous = poseAt(plan, 0);
+      for (let s = 0; s < 24 * 3600; s += 30) {
+        const pose = poseAt(plan, s / 3600);
+        const when = `${name} in ${pose.area} at ${(s / 3600).toFixed(3)}h`;
+        if (pose.area === previous.area) expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), when).toBeLessThanOrEqual((NPC_ROUTINES[name].speed * 1.2 * 30 * 3_600_000) / STACKACRES_HOUR_MS + 0.5);
+        expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), when).toBe(true);
+        previous = pose;
+      }
+    });
+
+    it("has the whole town in the middle of the square by seven, nobody standing inside anybody", () => {
+      const fused = new Set<string>();
+      const absent: string[] = [];
+      for (let hour = 19; hour < 20.75; hour += 0.25) {
+        const there = people.map((name) => ({ name, ...poseAt(plans.get(name)!, hour) }));
+        if (hour === 19) for (const pose of there) if (pose.area !== "city" || pose.x < 680 || pose.x > 1080 || pose.y < 540 || pose.y > 820) absent.push(`${pose.name} in ${pose.area} at ${Math.round(pose.x)},${Math.round(pose.y)}`);
+        const standing = there.filter((pose) => pose.doing !== "walk");
+        standing.forEach((a, i) => {
+          for (const b of standing.slice(i + 1)) if (a.area === b.area && Math.hypot(a.x - b.x, a.y - b.y) < 12) fused.add(`${a.name} and ${b.name}`);
+        });
+      }
+      expect(absent).toEqual([]);
+      expect([...fused]).toEqual([]);
+    });
+
+    it("sends everyone home to the bed they always sleep in", () => {
+      const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((a, b) => a.hour - b.hour).at(-1)!.station;
+      for (const name of people) expect(last(NPC_ROUTINES[name].supper!), name).toBe(last(NPC_ROUTINES[name].steps));
+    });
+  });
+
   it("ends every weekday variant at the station the everyday routine ends at", () => {
     const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((a, b) => a.hour - b.hour).at(-1)!.station;
     for (const [name, routine] of Object.entries(NPC_ROUTINES)) {

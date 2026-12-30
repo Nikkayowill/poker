@@ -37,5 +37,6 @@ export const MABEL: Persona = {
   repairs: {
     grocery: "You paid for {round} on the Market, dear. Forty years I've waited for somebody to. Thank you.",
   },
+  supper: "Forty harvest suppers I've sat down to, dear. They never get old. I do.",
   bye: ["Off you go, dear. Mind the cobbles.", "Lovely talking. Take your time.", "Goodbye, dear. Come by the stalls.", "I'll see you Saturday. And every other day."],
 };

@@ -60,5 +60,6 @@ export const LUIS: Persona = {
     call: "Hola! Luis, at your gate. I came to see how your ground is doing.",
     hello: ["Ah. Good soil. Dark. You've been feeding it. You can't hide that from me.", { say: "Those tomatoes are yours? Look at the colour. Somebody out here has patience.", when: has("tomato") }],
   },
+  supper: "Everything on this table came out of the ground near here. That is a good feeling. Eat.",
   bye: ["Go on. Your crops miss you.", "Back to the weeding.", "Grow something good today.", "Hasta luego, farmer."],
 };

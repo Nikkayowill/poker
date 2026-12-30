@@ -29,5 +29,6 @@ export const TOMAS: Persona = {
     { say: "Quiet isn't lonely, if you pick it yourself.", minTalks: 3 },
     { say: "I like you. You don't fill every silence.", minTalks: 6 },
   ],
+  supper: "A lot of people. I'll stay an hour. ...It's been two. Don't mention it.",
   bye: ["Right. Back to my washing.", "Mind the road.", "Hm. Good talk. Short.", "Bye, then. Don't be a stranger."],
 };

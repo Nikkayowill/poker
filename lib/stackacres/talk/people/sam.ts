@@ -31,5 +31,6 @@ export const SAM: Persona = {
     { say: "People tell an innkeeper things they wouldn't tell their families. I keep every one.", minTalks: 4 },
     { say: "You're welcome here any time. Not just for soup.", minTalks: 7 },
   ],
+  supper: "Once a year I sit down and somebody else pours. I could get used to it.",
   bye: ["Right. Soup won't stir itself.", "Come by the inn. Always a stool free.", "Take care. And eat something.", "See you around, farmer."],
 };

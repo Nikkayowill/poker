@@ -30,5 +30,6 @@ export const PRIYA: Persona = {
     { say: "I want to cook for the shelter one night. A big one. Maybe soon.", minTalks: 3 },
     { say: "You grow what I cook. We're basically a team.", minTalks: 6 },
   ],
+  supper: "I made three dishes! Four. It got away from me. Try the one on the left.",
   bye: ["Okay, off to the next stall!", "Bye! I'll save you a plate.", "Gotta shop. Gotta cook. Bye!", "See you at supper. Bring friends!"],
 };

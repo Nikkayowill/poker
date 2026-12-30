@@ -99,4 +99,12 @@ describe("a crowded town", () => {
   it("never leaves someone in a squeeze spinning on the spot", () => {
     expect(watchTown(0, 8, 11).spins).toBeLessThan(5);
   }, 60_000);
+
+  it("gets the whole town through the harvest supper without a pile-up", () => {
+    const supper = watchTown(41, 17.5, 19.5);
+    expect(supper.mostInTown).toBeGreaterThanOrEqual(30);
+    expect(supper.spins).toBeLessThan(10);
+    expect(supper.overlapMs).toBeLessThan(20_000);
+    expect(supper.chats).toBeGreaterThan(10);
+  });
 });

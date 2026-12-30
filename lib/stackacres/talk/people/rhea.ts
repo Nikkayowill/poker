@@ -62,5 +62,6 @@ export const RHEA: Persona = {
     call: "Rhea, at your gate. Nothing's wrong. I'm off duty. I wanted to see the place.",
     hello: ["It's peaceful out here. I can see why you don't cause me any trouble.", { say: "Bread from your own flour? I'd have brought some from the bakery. I'll leave that with you.", when: has("bread") }],
   },
+  supper: "Everyone's here, so my round is easy. One table. I've counted twice.",
   bye: ["Alright. Back on my rounds.", "Stay safe out there.", "Holler if you need me.", "Take care, farmer."],
 };

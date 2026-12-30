@@ -31,5 +31,6 @@ export const IRIS: Persona = {
     { say: "I used to think I'd leave. Then I realised I knew what everyone takes in their tea.", minTalks: 3 },
     { say: "I put things aside when I think you'd like them. Just to show you. Is that odd?", minTalks: 6 },
   ],
+  supper: "Oh, isn't it lovely? I know who brought every dish. Ask me. Go on.",
   bye: ["Bell's going! Bye!", "Come and tell me more later!", "Off you go. I've a shelf calling my name.", "Bye! Mind the step."],
 };

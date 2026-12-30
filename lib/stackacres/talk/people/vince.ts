@@ -60,5 +60,6 @@ export const VINCE: Persona = {
     call: "Kid! Vince, at your gate. Came to look at your chimney. And you. Mostly the chimney.",
     hello: ["Not bad. Woodpile's a sensible distance from the house. Somebody raised you right.", { say: "That your wood? Dry? Stacked off the ground? Good kid.", when: has("wood") }],
   },
+  supper: "Candles on every table. I checked each one. Twice. Enjoy your supper, kid.",
   bye: ["Alright. Go check your alarms.", "Back to work.", "Stay safe, kid.", "Get outta here. Kidding. Bye."],
 };

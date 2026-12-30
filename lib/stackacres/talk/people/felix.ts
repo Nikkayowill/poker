@@ -30,5 +30,6 @@ export const FELIX: Persona = {
     { say: "I get restless when it's quiet. Running makes my head calm.", minTalks: 3 },
     { say: "You never tell me to slow down. That's why I like you.", minTalks: 6 },
   ],
+  supper: "I carried nine dishes here! Running! Dropped none! Well. One. It was soup.",
   bye: ["Bye! Race you later!", "Gotta go gotta go gotta go!", "See you! I'll be faster next time!", "Bye bye bye!"],
 };

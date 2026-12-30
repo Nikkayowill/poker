@@ -51,5 +51,6 @@ export const PIERRE: Persona = {
     loved: "I have thought about {gift}. I found nothing to complain about. I looked.",
     first: "You came with {gift}, the first time. I thought, this one can be taught.",
   },
+  supper: "I did not cook this. I have opinions. I am keeping them, because it is a party.",
   bye: ["Go. The stove is calling.", "Until next time. Or whatever. Bye.", "Come hungry next time.", "Eat something real today."],
 };

@@ -56,5 +56,6 @@ export const RAY: Persona = {
   repairs: {
     shelter: "You paid for {round} on the shelter. Mm. That's the farm doing what it was for. Proud of you.",
   },
+  supper: "Mm. Whole town at one table. My father would have liked this. Sit.",
   bye: ["Mm. Back to it.", "Good talk. Don't be late for supper.", "Right. See you tomorrow.", "Mind the weather."],
 };

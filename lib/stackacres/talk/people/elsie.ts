@@ -60,5 +60,6 @@ export const ELSIE: Persona = {
     call: "Hello. It's Elsie. I'm at your gate. It was eleven hundred steps from the road. About.",
     hello: ["It's quiet here. A good quiet. I counted two birds and one of you.", { say: "You have flour. Made here? I'd like to see where. Not now. I've used up my new things for the day.", when: has("flour") }],
   },
+  supper: "It's loud, but it's happy loud. I'm at the end, where the noise can leave. There's room.",
   bye: ["Okay. I'm going to the bakery now.", "Bye. That was nice. Actually nice.", "I need a quiet minute. Bye.", "See you. I'll tell Biscuit you said hi."],
 };

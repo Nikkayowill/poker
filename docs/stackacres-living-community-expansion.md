@@ -137,6 +137,8 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 
 ## F. Seasonal celebrations
 
+**Built so far.** The harvest supper: a gathering, lines for all thirty-three, news and overheard talk. Not built: the other three evenings, tables and lanterns, a thing to do together, and a record of having been.
+
 **What the player gets.** Four evenings a farm year worth turning up for: planting supper, river day, harvest table, lantern night.
 
 **Already there.** Seasons, weekly days, weather, town chatter.
@@ -221,7 +223,7 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 6. Done in #1053: owner's welcome in the three businesses.
 7. Done in #1053: ten pairs of friends, and one new meeting (Dev and Elsie at the well). Not done: carrying things, which needs art.
 8. Done in #1053: the town book, read aloud by Umar.
-9. One celebration, measured on a phone before the other three.
+9. Done in #1053: the harvest supper, as a gathering with no new art. The other three celebrations, and dressing the square, are not built.
 
 ## Decisions for Kayo
 

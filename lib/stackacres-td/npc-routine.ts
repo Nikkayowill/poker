@@ -5,6 +5,7 @@ import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
 import { gapBetween } from "./elbow-room";
 import { findPath, tileKey, type Grid, type Point } from "./movement";
+import { supperIn } from "@/lib/stackacres/festival";
 
 export type Dir = "down" | "up" | "left" | "right";
 
@@ -35,6 +36,8 @@ export interface Routine {
   weekly?: Partial<Record<number, RoutineStep[]>>;
   rainy?: RoutineStep[];
   revived?: readonly { institution: InstitutionId; atLeast: number; steps: RoutineStep[] }[];
+  /** The day of the harvest supper. */
+  supper?: RoutineStep[];
   /** The day they walk out to see the farm. */
   visit?: RoutineStep[];
   /** Their ordinary day once this chapter of their own story has been heard. */
@@ -44,6 +47,7 @@ export interface Routine {
 export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages, chapters = 0, visiting = false): RoutineStep[] {
   if (day === undefined) return routine.steps;
   if (rainy && routine.rainy) return routine.rainy;
+  if (routine.supper && supperIn(day) === 0) return routine.supper;
   const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
   if (weekly) return weekly;
   if (visiting && routine.visit) return routine.visit;
@@ -399,7 +403,7 @@ interface Hours {
 /** When someone may be at each of their stations, on any kind of day. A step starts up to 20 minutes either side. */
 function stationHours(routine: Routine): Map<string, Hours[]> {
   const hours = new Map<string, Hours[]>();
-  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps), routine.settled?.steps, routine.visit];
+  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps), routine.settled?.steps, routine.visit, routine.supper];
   for (const day of days) {
     const steps = [...(day ?? [])].sort((a, b) => a.hour - b.hour);
     steps.forEach((step, i) => {

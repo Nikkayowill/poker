@@ -29,5 +29,6 @@ export const NED: Persona = {
     { say: "Every stitch I take is somebody's good day tomorrow.", minTalks: 3 },
     { say: "You wear your clothes like you mean it. I respect that.", minTalks: 6 },
   ],
+  supper: "Good cloth on the tables. I hemmed it. Nobody's noticed. You have, now.",
   bye: ["Hm. Back to the needle.", "Mind that sleeve.", "Good day. Tell me if anything tears.", "Right. See you around."],
 };

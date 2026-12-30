@@ -411,6 +411,26 @@ describe("the town's book", () => {
   });
 });
 
+describe("the harvest supper", () => {
+  it("is what people talk about while they are at it, once", () => {
+    const at = (over: Partial<TalkContext>, seen: string[] = []) => convo("hugo", { talks: 3, lastDay: 40, ...over }, seen).open().line;
+    const line = at({ day: 41, hour: 18 });
+    expect(line).toBe("Best seat's the one by the pie. I've held it since noon.");
+    expect(at({ day: 41, hour: 18 }, [line])).not.toBe(line);
+    expect(at({ day: 41, hour: 12 })).not.toBe(line);
+    expect(at({ day: 41, hour: 18, rainy: true })).not.toBe(line);
+  });
+
+  it("is in the news the day before and on the day, and rain is in the news instead", () => {
+    const news = (over: Partial<TalkContext>) => TOWN_NEWS.filter((entry) => typeof entry !== "string" && entry.when?.(ctx(over))).map(text).join(" | ");
+    expect(news({ day: 40 })).toContain("tomorrow evening");
+    expect(news({ day: 41, hour: 9 })).toContain("tonight, from five");
+    expect(news({ day: 41, hour: 18 })).not.toContain("tonight, from five");
+    expect(news({ day: 41, hour: 9, rainy: true })).toContain("put off the harvest supper");
+    expect(news({ day: 30 })).not.toContain("supper");
+  });
+});
+
 describe("a landlord", () => {
   const says = (who: string, landlord: boolean) => PEOPLE[who].general.filter((line) => typeof line === "string" || !line.when || line.when(ctx({ landlord }))).map(text).join(" | ");
 

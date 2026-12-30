@@ -60,5 +60,6 @@ export const JONAH: Persona = {
     call: "Hey! It's Jonah, at your gate! I come up the road to see ya! Took me a while. I looked at everything!",
     hello: ["Smells like a real farm out here. I ain't smelled that in... a good while. It's a good smell.", { say: "Them your eggs? Laid right here? Well, I'll be. Hens know a good place.", when: has("eggs") }],
   },
+  supper: "Whole town eatin' together! I brung fish! Well. I brung A fish. It's a big 'un!",
   bye: ["Well, fish ain't gonna catch themselves!", "See ya 'round, partner!", "Gotta git. River's callin'.", "You come fishin' sometime, hear?"],
 };

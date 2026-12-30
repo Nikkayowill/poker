@@ -30,5 +30,6 @@ export const GUS: Persona = {
     { say: "My brother ran the scale before me. I keep it the way he had it.", minTalks: 3 },
     { say: "You never ask me to smile. Most do. I appreciate that.", minTalks: 6 },
   ],
+  supper: "Good harvest. Good supper. That's my speech.",
   bye: ["Hm. Mind the ropes.", "Right.", "Go on. Work to do.", "Aye. Come by again. If you like."],
 };

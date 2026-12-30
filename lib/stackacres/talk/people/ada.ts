@@ -65,5 +65,6 @@ export const ADA: Persona = {
     call: "Hey. It's Ada. Your gate was open. I'm not snooping. I'm looking.",
     hello: ["So this is it. It's bigger than I thought. Quieter, too. I get why you like it.", { say: "You've got eggs on you. From here? Okay. That's actually cool.", when: has("eggs") }],
   },
+  supper: "It's fine. It's a lot of people. ...The food's good. I'm staying a bit.",
   bye: ["Okay. Bye.", "I'm done talking now.", "See you. Or not. Whatever.", "Thanks. For stopping."],
 };

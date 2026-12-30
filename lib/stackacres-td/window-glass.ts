@@ -22,6 +22,11 @@ export function isGlass(r: number, g: number, b: number, a: number): boolean {
   return hue >= 190 && hue <= 232;
 }
 
+/** A window marked by hand, in its picture's own pixels. `slate` is one glazed in dark slate, not the usual blue. */
+export interface MarkedPane extends PaneRect {
+  slate?: boolean;
+}
+
 /** Unlit slate glass: grey leaning blue and dark. Walls and roofs are painted in it too, so it is only looked for
  *  inside a window somebody marked. */
 export function isDarkGlass(r: number, g: number, b: number, a: number): boolean {
@@ -44,7 +49,7 @@ export function findPanes(
   data: Uint8ClampedArray,
   width: number,
   height: number,
-  known: readonly PaneRect[] = [],
+  known: readonly MarkedPane[] = [],
 ): { panes: PaneRect[]; mask: Uint8Array } {
   const glass = new Uint8Array(width * height);
   for (let i = 0; i < glass.length; i += 1) glass[i] = isGlass(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]) ? 1 : 0;
@@ -83,18 +88,19 @@ export function findPanes(
     for (const at of patch) mask[at] = 1;
     found.push({ x: left, y: top, w, h });
   }
-  // Windows a person pointed out, for a house whose glass is too like its walls to be told by colour alone.
-  for (const pane of known) {
+  // Windows a person pointed out: glass too like the walls to be told by colour, or panes too small to pass for one.
+  for (const { slate, ...pane } of known) {
+    const glassy = slate ? isDarkGlass : isGlass;
     let any = false;
     for (let y = Math.max(0, pane.y); y < Math.min(height, pane.y + pane.h); y += 1) {
       for (let x = Math.max(0, pane.x); x < Math.min(width, pane.x + pane.w); x += 1) {
         const p = (y * width + x) * 4;
-        if (!isDarkGlass(data[p], data[p + 1], data[p + 2], data[p + 3])) continue;
+        if (!glassy(data[p], data[p + 1], data[p + 2], data[p + 3])) continue;
         mask[y * width + x] = 1;
         any = true;
       }
     }
-    if (any) found.push({ ...pane });
+    if (any) found.push(pane);
   }
   return { panes: joinPanes(found), mask };
 }

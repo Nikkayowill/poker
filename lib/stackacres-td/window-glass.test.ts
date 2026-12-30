@@ -74,7 +74,7 @@ describe("a house whose glass is the colour of its walls", () => {
       { x: 10, y: 20, w: 12, h: 8, colour: SLATE },
       { x: 10, y: 23, w: 12, h: 1, colour: FRAME },
     ]);
-    const { panes, mask } = findPanes(data, 40, 40, [{ x: 10, y: 20, w: 12, h: 8 }]);
+    const { panes, mask } = findPanes(data, 40, 40, [{ x: 10, y: 20, w: 12, h: 8, slate: true }]);
     expect(panes).toEqual([{ x: 10, y: 20, w: 12, h: 8 }]);
     expect(mask[20 * 40 + 12]).toBe(1);
     expect(mask[23 * 40 + 12]).toBe(0);
@@ -83,7 +83,20 @@ describe("a house whose glass is the colour of its walls", () => {
 
   it("ignores a mark with no glass under it", () => {
     const data = picture(40, 40, [{ x: 10, y: 20, w: 12, h: 8, colour: FRAME }]);
-    expect(findPanes(data, 40, 40, [{ x: 10, y: 20, w: 12, h: 8 }]).panes).toEqual([]);
+    expect(findPanes(data, 40, 40, [{ x: 10, y: 20, w: 12, h: 8, slate: true }]).panes).toEqual([]);
+  });
+
+  it("lights a marked window too small to pass for one, and leaves the slate stone round it", () => {
+    const data = picture(40, 40, [
+      { x: 8, y: 18, w: 10, h: 10, colour: SLATE },
+      { x: 11, y: 21, w: 2, h: 2, colour: GLASS },
+      { x: 14, y: 21, w: 2, h: 2, colour: GLASS },
+    ]);
+    expect(findPanes(data, 40, 40).panes).toEqual([]);
+    const { panes, mask } = findPanes(data, 40, 40, [{ x: 10, y: 20, w: 7, h: 4 }]);
+    expect(panes).toEqual([{ x: 10, y: 20, w: 7, h: 4 }]);
+    expect(mask[21 * 40 + 11]).toBe(1);
+    expect(mask[20 * 40 + 10]).toBe(0);
   });
 });
 

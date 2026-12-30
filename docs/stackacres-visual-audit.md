@@ -54,7 +54,7 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | Orange slivers glowed on Lena's blue iron house and the mill barn, where glints were taken for glass | Anything under 3 px across is not a pane |
 | A room looked the same on a wet day as on a dry one | Indoors in rain is a shade dimmer with the lamps on low. Slight |
 | Every house in town was lit from dusk to dawn | Each room in a town house goes dark at its own bedtime, 22:30 to 01:30, and is lit again from 05:00 to 06:30. About one in six stays on all night. Shops, the inn, the stations and the farmhouse keep their lights (`bedtimeAt`) |
-| Olive's House stayed dark: its glass is the slate of its walls, so colour could not find it | Its windows are marked by hand (`MARKED_WINDOWS` in `night-windows.ts`), the one house that needs it |
+| Olive's House stayed dark: its glass is the slate of its walls, so colour could not find it | Its windows are marked by hand (`MARKED_WINDOWS` in `night-windows.ts`). The chapel's rose window, in panes too small to pass, is marked the same way |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and

@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { findPanes, groundCovered, paneShowing, paneStrips, type Cover, type PaneRect } from "@/lib/stackacres-td/window-glass";
+import { findPanes, groundCovered, paneShowing, paneStrips, type Cover, type MarkedPane, type PaneRect } from "@/lib/stackacres-td/window-glass";
 import { awakeAt, bedtimeAt, lightsAt, litLevel } from "@/lib/stackacres-td/daylight";
 import { inView, type CityView } from "./city-view";
 import type { PropSpec } from "./scene-settings";
@@ -16,16 +16,18 @@ const LAMP_POOL_ALPHA = 0.26;
 /** Only windows this near the ground throw light on it. */
 const SPILL_REACH = 44;
 
-/** Windows the finder cannot tell by colour, marked by hand in their picture's own pixels. Olive's house is slate
- *  glass in a slate wall: its four upstairs panes and the long window on the side. */
-const MARKED_WINDOWS: Readonly<Record<string, readonly PaneRect[]>> = {
+/** Windows the finder passes over, marked by hand in their picture's own pixels. Olive's house is slate glass in a
+ *  slate wall: its four upstairs panes and the long window on the side. The chapel's rose window is in panes too
+ *  small to pass for one. */
+const MARKED_WINDOWS: Readonly<Record<string, readonly MarkedPane[]>> = {
   "district-home-olive": [
-    { x: 62, y: 138, w: 20, h: 12 },
-    { x: 84, y: 138, w: 20, h: 12 },
-    { x: 142, y: 138, w: 20, h: 12 },
-    { x: 164, y: 138, w: 20, h: 12 },
-    { x: 153, y: 178, w: 50, h: 7 },
+    { x: 62, y: 138, w: 20, h: 12, slate: true },
+    { x: 84, y: 138, w: 20, h: 12, slate: true },
+    { x: 142, y: 138, w: 20, h: 12, slate: true },
+    { x: 164, y: 138, w: 20, h: 12, slate: true },
+    { x: 153, y: 178, w: 50, h: 7, slate: true },
   ],
+  "district-chapel": [{ x: 36, y: 83, w: 8, h: 6 }],
 };
 
 interface Lit {

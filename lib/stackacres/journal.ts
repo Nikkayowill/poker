@@ -9,7 +9,7 @@ import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
-import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, type SeedStock, type StackAcresCrop, stackacresStockNoun } from "./catalogue";
+import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_FEED, type SeedStock, type StackAcresCrop, stackacresStockNoun } from "./catalogue";
 import { unitName } from "./barn";
 import { STRAW_SHORT, requiresBedding } from "./feeding";
 import { herdAwayLine } from "./herd-risk";
@@ -404,19 +404,25 @@ function listOf(parts: readonly string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+const PIG_AND_ITS_FEED = STACKACRES_CATALOGUE.hog.seedCost + STACKACRES_FEED.feed_sack.cost;
+
 /** A silo is no use before there are hens, and hens will not come before there is a coop. */
-function firstHenCue({ coop, gold, inventory }: JournalInput): JournalCue {
+function firstHenCue({ coop, gold, inventory, units }: JournalInput): JournalCue {
   if (coop?.state === "stored") return cue("build", "Hens come next. Put your stored Chicken Coop back up from Bag → Build & arrange.", "The Homestead");
   if (coop?.state === "unbuilt") {
     const def = EMPIRE_BUILDINGS.coop;
     const lines = costLines(def.gold, def.materials, gold, inventory);
-    if (!lines[0].met) return cue("gather", `Hens come next, and they need a Chicken Coop. You're ${(def.gold - gold).toLocaleString("en-US")} Gold away.`);
+    if (!lines[0].met) {
+      const pig = gold >= PIG_AND_ITS_FEED && !units.some((unit) => unit.stock === "hog");
+      return cue("gather", `Hens come next, and they need a Chicken Coop. You're ${(def.gold - gold).toLocaleString("en-US")} Gold away.${pig ? " Raising a Feeder Pig from the Sale Barn earns well while you save." : ""}`);
+    }
     const short = lines.find((line) => !line.met);
     if (short) return cue("gather", `You need ${short.need - short.have} more ${short.label} for the Chicken Coop. ${short.source}.`);
     return cue("build", "You can put up a Chicken Coop now. Choose a spot in Bag → Build & arrange.", "The Homestead");
   }
   if (coop?.missing) return cue("build", coop.missing, "The Homestead");
-  return cue("build", `Your coop is ready for its first hen. A hen is ${STACKACRES_CATALOGUE.hen.seedCost} Gold under Sale Barn → Livestock.`, "Town Square");
+  // A hen on bought feed costs more than its four eggs sell for. One Spinach is cheaper and adds an egg.
+  return cue("build", `Your coop is ready. Rent a hen for ${STACKACRES_CATALOGUE.hen.seedCost} Gold under Sale Barn → Livestock, and feed it Spinach for an extra egg.`, "Town Square");
 }
 
 function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue | null {
@@ -435,7 +441,7 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   }
   if (goal) return cue("make", goal.line, place ?? null);
   if (!step) return null;
-  if (step.kind === "feed_silo" && !input.units.some((unit) => isLivestock(unit.stock))) {
+  if (step.kind === "feed_silo" && !input.units.some((unit) => unit.stock === "hen")) {
     return firstHenCue(input);
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";

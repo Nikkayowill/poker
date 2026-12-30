@@ -238,3 +238,28 @@ A new replay with those five in place found faults in this work, now fixed:
 | **First Bread** | **12:50 PM, day five** | **983** |
 
 The script stopped to look around, and some fixes went in while it ran, so compare the farm days and Gold, not the minutes. The early bedtime was not used in this run. The farm still reaches Bread on day five, with 180 Gold more from the job.
+
+## The morning after the first stew
+
+Played from 787 Gold, what the scripted farm had left: coop, fence, first hen, by touch at 844 × 390 in an emulated phone browser.
+
+| Before | Now |
+| --- | --- |
+| Ray's tip said to find hens at the Sale Barn, which refuses without a fenced Chicken Coop | The tip goes in order: Gold, materials, coop, fence, hen |
+| Nothing marked the morning after the first stew | Ray says one line, once, on a farm with no coop or animals |
+| With a fence in hand nothing showed which squares count. The coop is six squares wide and looks about four | The squares that count light up until the coop has its four pieces. It reuses the hoe's row highlight |
+| The Arrange key covered Ray while he talked indoors | It steps aside while anyone is talking |
+
+### For whoever owns prices: a rented hen on bought feed loses Gold
+
+Measured in the running game, one batch each. No value was changed.
+
+| | Paid out | Sold for | Result |
+| --- | --- | --- | --- |
+| Hen fed one serving from a Feed Sack | 35 rent + 16 feed | 4 eggs, 48 | loses 3 |
+| Hen fed one Spinach (sells for 2) | 35 rent + 2 | 5 eggs, 60 | earns 23 |
+| Feeder Pig, four sack servings, two hours | 250 + 64 | 600 | earns 286 |
+
+A new player buys a 2,500 Gold coop and the obvious way to run it loses money. Ray's tip now names Spinach and suggests a
+pig while saving, which works with today's prices. At about 180 Gold a farm day, 787 to 2,500 is nine or ten farm days
+from crops alone. The pig figures suggest that raising pigs would shorten that; the whole stretch has not been played.

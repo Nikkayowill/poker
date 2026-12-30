@@ -6,11 +6,11 @@ import {
   SAVE_GONE_REASON,
 } from "@/lib/stackacres/save-visit";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
-import { fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
+import { coopFenceSquares, fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
 import { PATH_KIND_DEFS, nextPathKind, pathKey, type PathKind, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
-import { soilToMapTile } from "@/lib/stackacres/hoeable";
+import { mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   useCallback,
   useEffect,
@@ -263,7 +263,7 @@ import {
 } from "@/lib/stackacres/optimistic-actions";
 import { EMPTY_EMPIRE, isPlaced, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
-import { builtSquares, type FarmGround } from "@/lib/stackacres/building-ground";
+import { builtSquares, offLimitsGround, takenGround, type FarmGround } from "@/lib/stackacres/building-ground";
 import { useEmpireBuild } from "./empire-build";
 import { useGreenhousePlace } from "./greenhouse-place";
 import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
@@ -1442,6 +1442,13 @@ function StackAcresFarmScreen({
     }),
     [soilTiles, sprinklers, fences, paths, guardDogs, liveUnits, greenhouse, landObstacles],
   );
+  /** With a fence in hand, the squares beside a coop where it would count. */
+  const coopFenceGuide = useMemo(() => {
+    if (pinned !== "fence" || !onHomesteadMap) return null;
+    const blocked = new Set([...takenGround("homestead", buildingGround), ...built, ...offLimitsGround("homestead", ownedAcres)]);
+    const squares = coopFenceSquares(empire.buildings, fences, blocked);
+    return squares.length > 0 ? squares.map(({ tx, ty }) => mapToSoilTile(tx, ty)) : null;
+  }, [pinned, onHomesteadMap, buildingGround, built, ownedAcres, empire.buildings, fences]);
   const build = useEmpireBuild({
     active: onEmpireMap || onHomesteadMap,
     area: onEmpireMap ? "empire" : "homestead",
@@ -2621,7 +2628,7 @@ function StackAcresFarmScreen({
               paths={paths}
               onUseCharge={onUseCharge}
               hoeChargeable={!smart.world && ((hoeRowLength(equipment) > 1 && ((belt === "hoe" && !hoeLifts) || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can"))}
-              workPreview={workPreview}
+              workPreview={coopFenceGuide ?? workPreview}
               sprinklerPreview={belt === "sprinkler" ? sprinklerKind : null}
               placement={placement}
               guardDogs={guardDogs}

@@ -359,12 +359,14 @@ describe("after the first stew", () => {
   const none = { state: "unbuilt", missing: "Hens need a Chicken Coop." } as const;
 
   it("leads to the first hen in the order the farm needs, never to a Sale Barn that will refuse", () => {
-    expect(says({ coop: none, gold: 787 })).toBe("Hens come next, and they need a Chicken Coop. You're 1,713 Gold away.");
+    expect(says({ coop: none, gold: 787 })).toBe("Hens come next, and they need a Chicken Coop. You're 1,713 Gold away. Raising a Feeder Pig from the Sale Barn earns well while you save.");
+    expect(says({ coop: none, gold: 345 }), "a pig it could not feed").toBe("Hens come next, and they need a Chicken Coop. You're 2,155 Gold away.");
+    expect(says({ coop: none, gold: 787, units: [unit("working"), unit("working", "hog")] }), "a pig is not a hen, and one is enough to suggest").toBe("Hens come next, and they need a Chicken Coop. You're 1,713 Gold away.");
     expect(says({ coop: none, gold: 2_500, inventory: { wood: 25 } })).toBe("You need 12 more Straw for the Chicken Coop. Pick Wheat to get some.");
     expect(says({ coop: none, gold: 2_500, inventory: { wood: 25, straw: 12 } })).toContain("Build & arrange");
     expect(says({ coop: { state: "stored", missing: "x" } })).toContain("stored Chicken Coop");
     expect(says({ coop: { state: "placed", missing: "Your Chicken Coop needs 4 pieces of fence." } })).toContain("4 pieces of fence");
-    expect(says({ coop: { state: "placed", missing: null } })).toContain("35 Gold under Sale Barn");
+    expect(says({ coop: { state: "placed", missing: null } })).toContain("Rent a hen for 35 Gold");
     expect(says({ coop: { state: "placed", missing: null }, units: [unit("working"), unit("working", "hen")] })).toContain("Feed Silo");
   });
 });

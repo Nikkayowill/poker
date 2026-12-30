@@ -88,7 +88,7 @@ import {
 
 import { flourChoices } from "@/lib/stackacres/flour-choice";
 import { emptyInventory } from "@/lib/stackacres/inventory";
-import type { MachineKind } from "@/lib/stackacres/machines";
+import { withMachineClock, type MachineKind } from "@/lib/stackacres/machines";
 import type { RecipeId } from "@/lib/stackacres/recipes";
 import {
   FRIENDSHIP_NPCS,
@@ -1177,6 +1177,7 @@ function StackAcresFarmScreen({
       unit.state === "dry" ||
       unit.state === "ready",
   ) ||
+    processing.machines.some((machine) => machine.status === "working") ||
     energy.level < ENERGY_REGEN_CAP;
   useEffect(() => {
     if (!anyWorking) return;
@@ -2122,7 +2123,7 @@ function StackAcresFarmScreen({
       contract: processing.contract,
       farmBoard,
       progress: shopProgress,
-      machines: processing.machines,
+      machines: withMachineClock(processing.machines, new Date(nowMs)),
       woodNodes,
       stoneNodes,
       forageNodes,
@@ -2172,9 +2173,10 @@ function StackAcresFarmScreen({
   const loafMaking = processing.machines.some((machine) => machine.status !== "idle" && (machine.recipeId === "flour" || machine.recipeId === "bread"));
   // The first chapter's goal is at no building only while its kitchen is up and the wheat is still in the ground.
   const loafGrowing = journal.chapters[0]?.goal?.at === null;
+  const kitchen = useMemo(() => journal.chapters.flatMap((chapter) => chapter.steps).filter((step) => !step.built && step.place === "House"), [journal.chapters]);
   const goal = useMemo(
-    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, jobs: farmBoard?.lines, openSeeds, day: growDay }),
-    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, farmBoard, openSeeds, growDay],
+    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, openSeeds, day: growDay }),
+    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, openSeeds, growDay],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {

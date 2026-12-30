@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { buildCost } from "./build-cost";
 import { FIRST_DAYS_ITEMS, firstDaysMark, firstDaysStart, type FirstDaysState } from "./first-days";
 import { DOCK_GOAL, HOUSE_GOAL, RAY_GOAL, WEED_GOAL, WORKSHOP_GOAL, farmGoal, type FarmGoalInput } from "./goal";
+import { seedsOpenedLine } from "./seed-unlocks";
 import { layoutMap } from "./map-layout";
 import city from "@/public/stackacres-td/areas/city/area.json";
 
@@ -27,6 +29,9 @@ describe("while the wheat grows", () => {
   it("sends the farmer for pay that is waiting, before the next job or bed", () => {
     const jobs = [job(), job({ code: "steady_mine_10", goldReward: 180, claimable: true })];
     expect(at({ ...waiting, hour: 20, jobs })).toMatchObject({ id: "paid:steady_mine_10", label: "Take your 180 Gold" });
+    // Everything on the board is one visit, the week's job with it.
+    const week = job({ code: "long_mine_45", slot: "long", goldReward: 900, claimable: true });
+    expect(at({ ...waiting, jobs: [...jobs, week] })).toMatchObject({ label: "Take your 1,080 Gold", hint: expect.stringMatching(/^Jobs done\./) });
   });
 
   it("goes quiet when the jobs are done, and leaves the week's long job out", () => {
@@ -39,6 +44,14 @@ describe("while the wheat grows", () => {
     expect(at({ ...waiting, units: ripe, jobs: [job()] })).toMatchObject({ id: "ripe", label: "Pick your Wheat" });
     // Enough is in the barn already: the grinder is the next step, not the rest of the field.
     expect(at({ ...waiting, units: ripe, loafGrowing: false })?.id).toBe("loaf");
+  });
+
+  it("goes to the beds while the flour grinds, and to the grinder when it is done", () => {
+    const grinding = { ...waiting, units: [bed("ready")], loafGrowing: false, loafMaking: true };
+    expect(at({ ...grinding, loafBusy: true })?.id).toBe("ripe");
+    expect(at({ ...grinding, units: [bed("dry")], loafBusy: true })?.id).toBe("dry");
+    expect(at({ ...grinding, units: [bed("working")], loafBusy: true })?.id).toBe("loaf");
+    expect(at({ ...grinding, loafBusy: false })?.id).toBe("loaf");
   });
 
   it("never offers a job the farm cannot do while it waits", () => {
@@ -64,6 +77,26 @@ describe("while the wheat grows", () => {
     jobInstead({ units: [{ ...wheat, daysGrown: 0 }] }, "just back from town");
     jobInstead({ units: [wheat, bed("working")] }, "a quick crop is in");
     jobInstead({ units: [{ ...wheat, daysGrown: 3 }] }, "the wheat is up first");
+  });
+
+  it("sends the farmer back once for the seed a new building opened", () => {
+    const lettuce = { ...bed("working"), stock: "lettuce" } as FarmGoalInput["units"][number];
+    const carrot = { ...bed("working"), stock: "carrot" } as FarmGoalInput["units"][number];
+    const stall = { ...waiting, openSeeds: ["lettuce", "spinach", "carrot", "wheat"] as const, day: 0 };
+    expect(at({ ...stall, units: [wheat, carrot] })?.hint).toContain("Cora sells Lettuce and Spinach seed.");
+    expect(at({ ...stall, units: [wheat, carrot, lettuce] })?.id).toBe("wheat");
+  });
+
+  it("names the next kitchen piece on a day with no jobs left", () => {
+    const piece = (kind: "counter" | "stew_pot", gold: number) => ({ ...buildCost(kind, gold, {}), built: false, opens: seedsOpenedLine(kind) });
+    const kitchen = (gold: number) => [piece("stew_pot", gold), piece("counter", gold)];
+    expect(at({ ...waiting, kitchen: kitchen(1_040) })).toMatchObject({
+      id: "kitchen:counter", label: "Build the Kitchen Counter", hint: expect.stringMatching(/^800 Gold at the stove in your house\. Opens .*Lettuce.* seeds\. Your wheat/), place: { tag: HOUSE_GOAL },
+    });
+    const saving = at({ ...waiting, kitchen: kitchen(300) });
+    expect(saving).toMatchObject({ label: "Save for the Kitchen Counter", hint: expect.stringMatching(/^500 Gold to go\. Everything you grow sells in town\./) });
+    expect(saving?.place).toBeUndefined();
+    expect(at({ ...waiting, kitchen: kitchen(1_040), jobs: [job()] })?.id, "a paid job comes first").toBe("job:easy_fish_1");
   });
 
   it("sells the fresh produce but keeps the bait and the bread", () => {

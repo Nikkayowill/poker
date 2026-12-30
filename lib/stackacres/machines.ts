@@ -90,6 +90,11 @@ export interface StackAcresMachineSnapshot {
   autoFeedsLeft: number | null;
 }
 
+/** Machines read against the page's own clock, since one can finish between two answers from the server. */
+export function withMachineClock<T extends Pick<StackAcresMachineRow, "status" | "startedAt" | "readyAt">>(machines: readonly T[], now: Date) {
+  return machines.map((machine) => ({ ...machine, done: isMachineDone(machine, now), progress: machineProgress(machine, now) }));
+}
+
 export function toMachineSnapshot(row: StackAcresMachineRow, now: Date): StackAcresMachineSnapshot {
   return {
     autoFeedsLeft: row.kind === "feed_silo" ? siloFeedsLeft(row, stackacresExchangeDay(now)) : null,

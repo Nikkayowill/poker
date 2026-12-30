@@ -84,6 +84,8 @@ export function chapterMadeBy(goal: ChapterGoal): Chapter | null {
 export interface GoalCue {
   line: string;
   at: MachineKind | null;
+  /** The machine is still at it, so there is nothing to do there yet. */
+  busy?: boolean;
 }
 
 export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory, machines: readonly StackAcresMachineSnapshot[]): GoalCue {
@@ -105,7 +107,7 @@ export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory
 
   const oven = running("oven");
   if (oven?.recipeId === "bread") {
-    return { line: oven.done ? "Collect your bread from the Oven." : "Your bread is baking. Collect it from the Oven when it's done.", at: "oven" };
+    return { line: oven.done ? "Collect your bread from the Oven." : "Your bread is baking. Collect it from the Oven when it's done.", at: "oven", busy: !oven.done };
   }
   if (short("bread").length === 0) {
     return { line: oven ? "Collect what's in the Oven, then bake bread." : "Bake bread at the Oven.", at: "oven" };
@@ -114,7 +116,7 @@ export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory
   const grinder = MACHINE_CATALOGUE.mill.label;
   const mill = running("mill");
   if (mill?.recipeId === "flour") {
-    return { line: mill.done ? `Collect your flour from the ${grinder}.` : `The ${grinder} is grinding your flour. Collect it when it's done.`, at: "mill" };
+    return { line: mill.done ? `Collect your flour from the ${grinder}.` : `The ${grinder} is grinding your flour. Collect it when it's done.`, at: "mill", busy: !mill.done };
   }
   const wheat = short("flour");
   return wheat.length === 0

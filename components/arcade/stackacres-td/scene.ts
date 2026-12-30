@@ -1192,7 +1192,7 @@ export class TopdownScene extends Phaser.Scene {
     this.citySigns.clear();
     this.landmarks.hide();
     this.anglers.reset();
-    if (name === "empire" || name === "thicket") this.gates.markSeen(name);
+    if (Object.hasOwn(TopdownScene.GATE_LABELS, name)) this.gates.markSeen(name);
     this.stopWorksiteDemo();
     this.closeRestaurant();
     this.soilImages.clear();

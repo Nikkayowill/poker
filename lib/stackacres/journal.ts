@@ -133,6 +133,8 @@ export interface JournalView {
   /** The current milestone's own next step, whatever else is more urgent. */
   readonly milestoneStep: string | null;
   readonly milestoneAt: string | null;
+  /** The milestone waits on a machine that is still running. */
+  readonly milestoneBusy: boolean;
   readonly waiting: readonly JournalWaiting[];
   readonly newFarm: boolean;
   readonly chapters: readonly JournalChapter[];
@@ -555,16 +557,21 @@ function journalCue(input: JournalInput, milestone: JournalCue | null): JournalC
   throw new Error("no journal cue matched the priority ladder");
 }
 
+/** What to walk up to there. The step is still on screen once the farmer is inside, where the place's own name is no help. */
+const BUILT_AT: Readonly<Record<string, string>> = { House: "stove in your house", Workshop: "workbench in your Workshop" };
+
 export function journalView(input: JournalInput): JournalView {
   const chapters = journalChapters(input);
   const step = milestoneCue(input, chapters);
   const milestone = stackacresMilestone(input.progress);
+  const busy = chapters.find((chapter) => chapter.current)?.goal?.busy ?? false;
   return {
     now: journalCue(input, step),
-    milestoneStep: step?.where && step.where !== "The Homestead" && (step.kind === "build" || step.kind === "make")
-      ? `Head to the ${step.where === "House" ? "stove in your house" : step.where}. ${step.line}`
+    milestoneStep: !busy && step?.where && step.where !== "The Homestead" && (step.kind === "build" || step.kind === "make")
+      ? `Head to the ${BUILT_AT[step.where] ?? step.where}. ${step.line}`
       : step?.line ?? null,
     milestoneAt: step?.where ?? null,
+    milestoneBusy: busy,
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,

@@ -263,8 +263,13 @@ describe("the one line", () => {
   it("keeps the milestone's own step to hand when something more urgent leads", () => {
     const view = journalView(farm({ units: [unit("ready")], gold: 200, inventory: holding("wood", 15) }));
     expect(view.now.kind).toBe("harvest");
-    expect(view.milestoneStep).toMatch(/Workshop.*Feed Grinder/);
-    // The kitchen is built and used at the stove, which "the House" does not say.
+    // Nobody needs to go and stand by a machine that is still running.
+    const grinder = { id: "m", kind: "mill" as const, status: "working" as const, startedAt: null, readyAt: null, recipeId: "flour" as const, unitsProcessing: 6, progress: 0.5, autoFeedsLeft: null };
+    const making = (done: boolean) => journalView(farm({ built: new Set(["mill", "oven"] as const), workshop: "placed", machines: [{ ...grinder, done }] }));
+    expect(making(false)).toMatchObject({ milestoneBusy: true, milestoneStep: expect.stringMatching(/^The Feed Grinder is grinding/) });
+    expect(making(true)).toMatchObject({ milestoneBusy: false, milestoneStep: expect.stringMatching(/^Head to the workbench in your Workshop\. Collect your flour/) });
+    // A place's own name is no help to a farmer already standing in it.
+    expect(view.milestoneStep).toMatch(/^Head to the workbench in your Workshop\. .*Feed Grinder/);
     const kitchen = farm({ built: new Set(["mill"] as const), gold: 500 });
     expect(journalView(kitchen).milestoneStep).toMatch(/^Head to the stove in your house\. .*Oven/);
     const finished = { built: new Set(CHAPTERS.flatMap((chapter) => chapter.steps)), made: new Set(["bread", "stew"] as const) };

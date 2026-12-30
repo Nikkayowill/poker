@@ -128,3 +128,16 @@ export function lightsAt(x: number, y: number, early: number, late: number): num
 export function litLevel(lamps: number, wake: number): number {
   return Math.max(0, Math.min(1, (lamps - wake) / LIGHTING_UP));
 }
+
+/** How far apart, in hours, the first and last of the night's fittings switch on, and off again in the morning. */
+const SWITCH_SPREAD = { on: 0.75, off: 0.5 };
+
+/**
+ * The hours one fitting keeps. Something that is only out by day keeps the hours it was given. Something lit through
+ * the night, a street lamp or a shop sign, switches on a little after its neighbours and off a little before, by where
+ * it stands, so a street does not come on at a stroke.
+ */
+export function ownHours([from, to]: readonly [number, number], x: number, y: number): [number, number] {
+  if (from <= to) return [from, to];
+  return [from + lightsAt(x, y, 0, SWITCH_SPREAD.on), to - lightsAt(y, x, 0, SWITCH_SPREAD.off)];
+}

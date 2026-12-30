@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brightness, daylightAt, indoorDaylightAt, lightsAt, litLevel, overcastAt } from "./daylight";
+import { brightness, daylightAt, indoorDaylightAt, lightsAt, litLevel, overcastAt, ownHours } from "./daylight";
 
 describe("the light through a day", () => {
   it("warms toward sunset and is at its coolest at night", () => {
@@ -60,5 +60,27 @@ describe("a town lighting up", () => {
     expect(litLevel(0.6, 0.4)).toBe(1);
     expect(litLevel(1, 0.6)).toBe(1);
     expect(litLevel(0, 0.12)).toBe(0);
+  });
+});
+
+describe("street lamps switching on", () => {
+  it("leaves alone what is only out by day", () => {
+    expect(ownHours([6, 19], 848, 616)).toEqual([6, 19]);
+  });
+
+  it("has each night fitting come on a little late and go off a little early, never all at once", () => {
+    const lamps = [
+      [1670, 657],
+      [1296, 640],
+      [320, 862],
+      [806, 1326],
+    ].map(([x, y]) => ownHours([18, 7], x, y));
+    for (const [on, off] of lamps) {
+      expect(on).toBeGreaterThanOrEqual(18);
+      expect(on).toBeLessThanOrEqual(18.75);
+      expect(off).toBeLessThanOrEqual(7);
+      expect(off).toBeGreaterThanOrEqual(6.5);
+    }
+    expect(new Set(lamps.map(([on]) => on.toFixed(2))).size).toBeGreaterThan(2);
   });
 });

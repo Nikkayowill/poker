@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { ownHours } from "@/lib/stackacres-td/daylight";
 import type { Body } from "@/lib/stackacres-td/elbow-room";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { DRIVE_MS, VISIT_MS, carAt, carBody, carEnds, driveOn, type Drive } from "@/lib/stackacres-td/town-car";
@@ -209,7 +210,7 @@ export class AmbientAnims {
         }
         continue;
       }
-      const visible = spec.hours ? inHours(hour, spec.hours) : sprite.visible;
+      const visible = spec.hours ? inHours(hour, ownHours(spec.hours, spec.x, spec.y)) : sprite.visible;
       if (sprite.visible !== visible) sprite.setVisible(visible);
       if (!visible) continue;
       const dx = spec.drift?.x ?? 0;

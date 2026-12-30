@@ -68,4 +68,15 @@ describe("walking round people", () => {
     const into = { x: 138, y: 80 };
     expect(round.step({ x: 137, y: 80 }, into, bodies, () => true, FRAME_MS)).toBe(into);
   });
+
+  it("goes out by the west gate while the Supply Truck waits in it for him to move", () => {
+    const truck: Body = { x: -25, y: 596, rx: 66, ry: 18 };
+    const [corner, gate] = [{ x: 24, y: 600 }, { x: 5, y: 604 }];
+    for (const at of [{ x: 27, y: 583 }, { x: 22, y: 581 }]) {
+      const round = new WalkRound();
+      round.onward(at, [corner, gate], [truck], true);
+      const into = { x: at.x, y: at.y + 1 };
+      expect(round.step(at, into, [truck], () => true, FRAME_MS)).toBe(into);
+    }
+  });
 });

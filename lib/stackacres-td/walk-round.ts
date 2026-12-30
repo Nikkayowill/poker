@@ -56,11 +56,14 @@ export class WalkRound {
    * the end of the walk is reached beside them, or he would circle them for ever. `intoDoor`: he does go on in.
    */
   onward(at: Point, path: Point[], bodies: readonly Body[], intoDoor: boolean): Point[] {
-    if (path.length === 0 || !nearEnough(at, path[0], bodies)) return path;
-    if (path.length === 1 && intoDoor) {
+    if (path.length === 0) return path;
+    // Not only on the last leg: the Supply Truck waits at the west gate for whoever is in front of it, and he was
+    // sent round and round its nose while it did.
+    if (intoDoor && nearEnough(at, path[path.length - 1], bodies)) {
       this.squeezing = true;
       return path;
     }
+    if (!nearEnough(at, path[0], bodies)) return path;
     return path.slice(1);
   }
 }

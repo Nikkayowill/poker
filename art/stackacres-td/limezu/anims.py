@@ -208,8 +208,9 @@ candle = lambda: strip(f"{MI}candle.png", 16)
 
 
 def farmhouse(a):
-    a.at(fire(), 10 * T, 2 * T + 13, 120, z=1)                            # the fire in the grate, on the door's axis
-    a.at(coffee(), 3 * T + 8, 3 * T - 1, 180, lift=11, z=3)               # a cup steaming on the kitchen counter
+    """Each loop belongs to a piece the player can move (`on`), so it is placed from that piece's top left square."""
+    a.at(fire(), T, 13, 120, z=1, on="fireplace")                         # the fire in the grate
+    a.at(coffee(), T + 8, T - 1, 180, lift=11, z=3, on="counter")         # a cup steaming on the kitchen counter
 
 
 def barn(a):

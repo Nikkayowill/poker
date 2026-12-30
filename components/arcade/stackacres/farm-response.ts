@@ -9,6 +9,7 @@ import type { StackAcresEnergyAnchor } from "@/lib/stackacres/energy";
 import type { EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { LoungeView } from "@/lib/stackacres/lounge";
+import type { HousePlacement } from "@/lib/stackacres/house-layout";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
 import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 import type { SeedStock, StackAcresStock } from "@/lib/stackacres/catalogue";
@@ -74,6 +75,7 @@ export interface StackAcresResponse {
   groceryToLoan?: number;
   restaurant?: RestaurantView;
   bakery?: RestaurantView;
+  house?: HousePlacement[];
   restaurantPaid?: number;
   shipped?: StackAcresShipment;
   capacity: Partial<Record<StackAcresStock, number>>;

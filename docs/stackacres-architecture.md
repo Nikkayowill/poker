@@ -92,6 +92,7 @@ All in `lib/server/stackacres/`. `core` imports no sibling; the rest import `cor
 | `town-life.ts` | Gifts, the gym, rent, homes, town repairs |
 | `grocery.ts`, `restaurant.ts`, `lounge.ts` | The three businesses a player can own |
 | `fishing-and-food.ts`, `hunting.ts` | The catch and eating; the hunt |
+| `house.ts` | The furniture in the player's house |
 | `hired-hand.ts`, `day.ts` | Earl; sleep and rain |
 
 ## Adding or changing an action

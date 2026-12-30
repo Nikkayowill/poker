@@ -1,3 +1,4 @@
+import { composeHouse, STARTING_HOUSE_LAYOUT } from "@/lib/stackacres/house-layout";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { isHomesteadHoeableMapTile, isWildMapTile } from "@/lib/stackacres/hoeable";
@@ -148,7 +149,9 @@ export function yardTree(): Point & { id: string } {
 }
 
 export function propCentre(area: string, tag: string): Point {
-  const prop = areaFile(area).props.find((p) => p.tag === tag);
+  const file = areaFile(area);
+  const { props } = area === "farmhouse" ? composeHouse(file as unknown as Parameters<typeof composeHouse>[0], STARTING_HOUSE_LAYOUT) as unknown as typeof file : file;
+  const prop = props.find((p) => p.tag === tag);
   if (!prop) throw new Error(`${area} has no ${tag}`);
   return { x: prop.x, y: Math.round(prop.y - prop.h / 2) };
 }

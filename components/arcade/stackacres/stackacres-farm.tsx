@@ -2153,6 +2153,7 @@ function StackAcresFarmScreen({
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,
+      feed,
       coop,
       inventory: processing.inventory,
       workshop,
@@ -2185,7 +2186,7 @@ function StackAcresFarmScreen({
       processing.inventory,
       processing.contract,
       processing.machines,
-      workshop, coop, builtKinds, made,
+      workshop, coop, feed, builtKinds, made,
       liveUnits,
       farmBoard,
       shopProgress,
@@ -3003,7 +3004,7 @@ function StackAcresFarmScreen({
           onClose={() => { panelSound(); setTownBuyer(null); }}
           saleBarn={
             townBuyer === "sale-barn"
-              ? { units: liveUnits, capacity, hasBarn, gold, onBuyFeeder, onShip: onShipLivestock }
+              ? { units: liveUnits, capacity, hasBarn, gold, feed, inventory: processing.inventory, onBuyFeeder, onShip: onShipLivestock }
               : undefined
           }
         />

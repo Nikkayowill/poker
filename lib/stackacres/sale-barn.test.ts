@@ -36,6 +36,7 @@ describe("what the sale barn pays", () => {
       ["Feeder Pig", 250],
       ["Calf", 1_000],
     ]);
+    expect(feederOffers()[0]!.eats, "a hungry pig stops growing, so say it before anyone pays").toBe("Eats 1 feed every 30 minutes, and stops while it's hungry.");
   });
 });
 

@@ -249,6 +249,8 @@ Played from 787 Gold, what the scripted farm had left: coop, fence, first hen, b
 | Nothing marked the morning after the first stew | Ray says one line, once, on a farm with no coop or animals |
 | With a fence in hand nothing showed which squares count. The coop is six squares wide and looks about four | The squares that count light up until the coop has its four pieces. It reuses the hoe's row highlight |
 | The Arrange key covered Ray while he talked indoors | It steps aside while anyone is talking |
+| A Feeder Pig's card said "Ready to sell in 2 hours" but not that it stops growing when hungry, every 30 minutes | It says so before you pay, as a hen's card does |
+| Ray said an animal was hungry, but not that the farm had no feed | He says so and where to buy it. So does the Sale Barn when you buy a pig with no feed at home |
 
 ### For whoever owns prices: a rented hen on bought feed loses Gold
 

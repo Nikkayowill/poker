@@ -25,6 +25,7 @@ import {
   type MarketAnimalRow,
   type StackAcresShipment,
 } from "@/lib/stackacres/sale-barn";
+import { FEED_SHORT, shelfFeedFor } from "@/lib/stackacres/feeding";
 import { shiftGuard } from "@/lib/stackacres/shift-guard";
 import { irisFirstSale } from "@/lib/stackacres/first-days";
 import { goldSound } from "@/lib/audio/stackacres-sfx";
@@ -41,6 +42,8 @@ interface SaleBarnProps {
   capacity: Readonly<Partial<Record<StackAcresStock, number>>>;
   hasBarn: boolean;
   gold: number;
+  feed: number;
+  inventory: StackAcresInventory;
   onBuyFeeder: (stock: StackAcresMarketLivestock) => Promise<{ ok: true } | { ok: false; message: string }>;
   onShip: () => Promise<{ ok: true; shipped?: StackAcresShipment } | { ok: false; message: string }>;
 }
@@ -209,6 +212,8 @@ function SaleBarnPanel({
   capacity,
   hasBarn,
   gold,
+  feed,
+  inventory,
   onBuyFeeder,
   onShip,
   isPending,
@@ -240,7 +245,7 @@ function SaleBarnPanel({
     const result = await onBuyFeeder(stock);
     onNote(
       result.ok
-        ? { tone: "paid", text: `Your ${label.toLowerCase()} is on its way home. Set it down in the yard.` }
+        ? { tone: "paid", text: `Your ${label.toLowerCase()} is on its way home. ${feed + shelfFeedFor(stock, inventory) < 1 ? FEED_SHORT : "Set it down in the yard."}` }
         : { tone: "refused", text: result.message },
     );
   };
@@ -284,7 +289,8 @@ function SaleBarnPanel({
                 </span>
               </p>
               <p className="sa-stock-terms">{offer.blurb}</p>
-              {pen && (
+              {offer.eats && <p className="sa-stock-terms">{offer.eats}</p>}
+              {pen && pen.owned > 0 && (
                 <p className="sa-stock-terms">
                   You have {pen.owned} of {pen.cap} {stackacresStockNoun(offer.stock, pen.cap)}.
                 </p>

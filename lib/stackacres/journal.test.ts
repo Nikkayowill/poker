@@ -353,6 +353,16 @@ describe("the road to the Market", () => {
   });
 });
 
+describe("a hungry animal", () => {
+  const line = (patch: Partial<JournalInput>) => journalView(farm({ units: [unit("hungry", "hog")], ...patch })).now.line;
+
+  it("says where feed is sold only when there is nothing it could eat", () => {
+    expect(line({ feed: 0 })).toBe("Your hog is hungry. Nothing more comes until you feed it. You have no feed. The General Store sells it.");
+    expect(line({ feed: 2 })).not.toContain("General Store");
+    expect(line({ feed: 0, inventory: { corn: 1 } })).not.toContain("General Store");
+  });
+});
+
 describe("after the first stew", () => {
   const cooked = { built: new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]), made: new Set(["bread", "stew"] as const) };
   const says = (patch: Partial<JournalInput>) => journalView(farm({ ...cooked, ...patch })).now.line;

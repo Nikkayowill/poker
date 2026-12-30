@@ -11,7 +11,7 @@ import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
 import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_FEED, type SeedStock, type StackAcresCrop, stackacresStockNoun } from "./catalogue";
 import { unitName } from "./barn";
-import { STRAW_SHORT, requiresBedding } from "./feeding";
+import { FEED_SHORT, STRAW_SHORT, requiresBedding, shelfFeedFor } from "./feeding";
 import { herdAwayLine } from "./herd-risk";
 import { SEED_SELLER_WHERE } from "./seed-seller";
 import { canFulfillContract, type StackAcresContractRow } from "./contracts";
@@ -214,6 +214,8 @@ export interface JournalBus {
 export interface JournalInput {
   readonly workshop?: "unbuilt" | "stored" | "placed";
   /** The Chicken Coop, and what hens still need before they can move in (`henHomeMissing`). */
+  /** Servings of bought feed left. */
+  readonly feed?: number;
   readonly coop?: { readonly state: "unbuilt" | "stored" | "placed"; readonly missing: string | null };
   readonly gold: number;
   readonly community?: CommunitySupply;
@@ -489,11 +491,12 @@ function candidateCues(input: JournalInput, milestone: JournalCue | null): Journ
   if (hungry.length > 0) {
     const kinds = [...new Set(hungry.map((unit) => unit.stock))].map((stock) => stackacresStockNoun(stock, hungry.filter((unit) => unit.stock === stock).length));
     const noStraw = hungry.every((unit) => requiresBedding(unit.stock)) && inventoryQuantity(input.inventory, "straw") < 1;
+    const noFeed = input.feed === 0 && hungry.every((unit) => shelfFeedFor(unit.stock, input.inventory) < 1);
     const [be, them] = hungry.length === 1 ? ["is", "it"] : ["are", "them"];
     // Done before it got hungry, so one meal is all that stands between the player and the goods.
     const holding = hungry.some((unit) => unit.hungryAt !== null && Date.parse(unit.hungryAt) >= Date.parse(unit.readyAt));
     const why = holding ? `There's something ready to collect once you feed ${them}.` : `Nothing more comes until you feed ${them}.`;
-    cues.push(cue("hungry", `Your ${listOf(kinds)} ${be} hungry. ${why}${noStraw ? ` ${STRAW_SHORT}` : ""}`, "The pens"));
+    cues.push(cue("hungry", `Your ${listOf(kinds)} ${be} hungry. ${why}${noFeed ? ` ${FEED_SHORT}` : noStraw ? ` ${STRAW_SHORT}` : ""}`, "The pens"));
   }
 
   const gone = input.units.find((unit) => unit.away);

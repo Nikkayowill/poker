@@ -11,6 +11,7 @@ import {
   type StackAcresMarketLivestock,
   type StackAcresStock,
 } from "./catalogue";
+import { mealsLine } from "./feeding";
 
 export const MARKET_ANIMAL_NOT_COLLECTED = "Hogs and steers aren't collected. Sell them at the sale barn in town.";
 
@@ -63,6 +64,7 @@ interface FeederOffer {
   label: string;
   price: number;
   blurb: string;
+  eats: string | null;
 }
 
 function hoursLabel(ms: number): string {
@@ -84,6 +86,7 @@ export function feederOffers(): FeederOffer[] {
       blurb:
         `Ready to sell in ${hoursLabel(catalogue.durationMs)}. Worth ${low.toLocaleString()} Gold, ` +
         `up to ${high.toLocaleString()} if you feed it ${food}.`,
+      eats: mealsLine(stock, 0),
     };
   });
 }

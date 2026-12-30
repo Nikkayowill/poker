@@ -1,6 +1,6 @@
 # A town that knows you: plan for approval
 
-30 December 2026. **Built: remembered gifts from A, and six stories from B.** Kayo asked for the next part on 30 December. The launch rule is no new gameplay, so everything else waits for a yes. What is built is in [the audit](stackacres-npc-audit.md).
+30 December 2026. **Built: remembered gifts from A, and ten stories from B.** Kayo asked for the next part on 30 December. The launch rule is no new gameplay, so everything else waits for a yes. What is built is in [the audit](stackacres-npc-audit.md).
 
 ## The aim
 
@@ -50,7 +50,7 @@ The first two matter most. Everything else is better once people can remember.
 
 ## B. Personal storylines
 
-**Built so far.** Ray, Beara, Pierre, Jonah, Elsie and Vince, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. All six were written from or checked against Kayo's persona list. **Play them before writing the other twelve.** What follows is the full plan.
+**Built so far.** Ray, Beara, Pierre, Jonah, Ada, Dev, Kito, Bruno, Elsie and Vince, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. All ten were written from or checked against Kayo's persona list. **Play them before writing the other eight.** What follows is the full plan.
 
 **What the player gets.** Four or five scenes per person that move their life forward, at friendship steps that already exist.
 
@@ -206,7 +206,7 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 Each is worth having without the next. Kayo prefers fewer, larger pull requests, so neighbours on this list can share one.
 
 1. Done in #1053: remembered gifts, with a line for everyone.
-2. Done in #1053: six stories. **Stop here and play them.**
+2. Done in #1053: ten stories. **Stop here and play them.**
 3. Remember repairs and purchases too.
 4. Shelter and Market: what each stage looks and sounds like.
 5. Farm visitors.

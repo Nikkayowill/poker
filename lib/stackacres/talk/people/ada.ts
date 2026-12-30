@@ -1,4 +1,4 @@
-import { below, collecting, has, rainy, repairable, stage, type Persona } from "../types";
+import { below, collecting, has, heard, rainy, repairable, stage, type Persona } from "../types";
 
 export const ADA: Persona = {
   asks: { general: "You alright?", story: "What's your deal?" },
@@ -9,6 +9,7 @@ export const ADA: Persona = {
     away: ["Thought you'd quit on this town. Everyone does.", "Oh. You're alive. Cool."],
   },
   general: [
+    { say: "Kito showed me his nieces' and nephews' drawings. One's a goat. He thinks it's him.", when: heard("kiko", 2) },
     { say: "The shelter's done. All of it. It doesn't feel like a place you end up any more. Whatever. It's nice.", when: stage("shelter", 3) },
     { say: "Kito put me on the treadmill. I hate it. I went back twice.", when: stage("gym", 2) },
     "I'm fine. Really. Stop looking at me like that.",

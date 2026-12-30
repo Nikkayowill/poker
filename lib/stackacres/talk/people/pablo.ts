@@ -1,4 +1,4 @@
-import { collecting, has, owns, rainy, stage, type Persona } from "../types";
+import { collecting, has, heard, owns, rainy, stage, type Persona } from "../types";
 
 export const PABLO: Persona = {
   asks: { general: "What's the word?", needs: "Any odds for me?" },
@@ -9,6 +9,7 @@ export const PABLO: Persona = {
     away: ["Haven't seen you in days. I put money on you being busy. I won.", "There you are. Missed you. Statistically."],
   },
   general: [
+    { say: "Bruno plays to a number and stops. I respect it. It's terrible for my income.", when: heard("bruno", 3) },
     "You hear things at the inn. Most of them true.",
     "Jonah tells a fish story like a pro.",
     "Beat Bruno at cards again. He takes it well.",

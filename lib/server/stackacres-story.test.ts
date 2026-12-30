@@ -48,7 +48,7 @@ describe("hearing a story", () => {
   });
 
   it("refuses a story nobody wrote", async () => {
-    await expect(hearStackAcresStory(randomUUID(), "ray", 1, day(1))).rejects.toThrow("no story");
+    await expect(hearStackAcresStory(randomUUID(), "gemma", 1, day(1))).rejects.toThrow("no story");
     await expect(hearStackAcresStory(randomUUID(), "elsie", 5, day(1))).rejects.toThrow("no story");
   });
 

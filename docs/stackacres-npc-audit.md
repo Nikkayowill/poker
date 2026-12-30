@@ -109,7 +109,7 @@ How often you have talked is kept on the device, not on the server. Clearing the
 
 **They remember what you gave them.** The server keeps the first gift and the latest one they loved. Each of the eighteen brings up a loved gift once, in the week after it, and the first one between one week and three. A friendship from before this has no first gift on record, so nobody mentions one.
 
-**Six people have a story:** Ray, Beara, Pierre, Jonah, Elsie and Vince. Four short scenes each, at 9, 24, 45 and 75 points, at most one a day. Ray hands over the one job he kept for himself. Beara builds her first real thing and decides where she belongs. Pierre cooks his way back. Jonah finds his way to Ray's gate. Elsie finds her own way to bake for the town. Vince says why he checks every smoke alarm. There is no keepsake, Gold or friendship for hearing one. The day after Elsie's last scene she works beside the bakery door, and Mateo, Dev and Lena talk about it. Ray, Rhea and Mabel notice the change in Vince, and eight more people have something to say about the other four.
+**Ten people have a story:** Ray, Beara, Pierre, Jonah, Ada, Dev, Kito, Bruno, Elsie and Vince. Four short scenes each, at 9, 24, 45 and 75 points, at most one a day. Ray hands over the one job he kept for himself. Beara builds her first real thing and decides where she belongs. Pierre cooks his way back. Jonah finds his way to Ray's gate. Ada unpacks the bag she keeps ready. Dev, on his clear days, hands on what he knows. Kito finds he can carry two lives. Bruno learns it was the room he couldn't stand, not the work. Elsie finds her own way to bake for the town. Vince says why he checks every smoke alarm. There is no keepsake, Gold or friendship for hearing one. The day after Elsie's last scene she works beside the bakery door, and Mateo, Dev and Lena talk about it. Ray, Rhea and Mabel notice the change in Vince, and sixteen more lines around town follow the other eight.
 
 ## Before and after
 
@@ -145,9 +145,9 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Elsie changes place at midnight UTC**, the day after her last scene, which can be mid-morning in the game.
 - **Small talk is remembered on the device.** Friendship, gifts and stories survive a new phone. Which everyday lines you have heard does not.
 - **Only gifts are remembered.** They know the shelter is repaired, but not the day you paid for it.
-- **Twelve people have no story yet.**
+- **Eight of the eighteen have no story yet:** Gemma, Rhea, Yusuf, Luis, Pablo, Quinn, Mateo and Umar.
 - **Seventeen friendships have no keepsake.** That is a design decision for Kayo.
 - **The eleven neighbours and four shopkeepers take no gifts.**
 - **Only Ray, Cora, Marlowe, Beara and Pierre have portraits.**
-- **Earned for real:** Elsie's whole story, over 75 days of gifts through the server, and the first-gift memory. **Set by hand for the check:** friend greetings, the repair stages, and the scenes of everyone but Elsie. Ray's, Pierre's and Beara's were opened and played through on the farm.
+- **Earned for real:** Elsie's whole story, over 75 days of gifts through the server, and the first-gift memory. **Set by hand for the check:** friend greetings, the repair stages, and the scenes of everyone but Elsie. Ray's, Pierre's and Beara's were opened and played through on the farm. Ada's, Dev's, Kito's and Bruno's have only been through the automated checks of their shape.
 - **Rain, crowds and night** were seen on desktop. Nobody has tried this on a real phone.

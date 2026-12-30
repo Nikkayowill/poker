@@ -174,7 +174,7 @@ No points, prices or rewards changed.
 - Cora, Hank, Iris and Gus can hold a conversation. Everyone answers at night.
 - Thanks, repairs and businesses are mentioned only when the save shows them.
 - The gift card's × works, and one person no longer talks from two cards.
-- They remember your first gift and the last one they loved. Ray, Beara, Pierre, Jonah, Elsie and Vince each have a four-scene story.
+- They remember your first gift and the last one they loved. Ten people each have a four-scene story.
 - **Needs a migration**, `*_stackacres_townspeople_remember.sql`. It only adds columns, and code and database work in either order: without it nobody has a story or remembers a gift.
 - People squeezed together no longer spin on the spot. The crowd test watches for it.
 

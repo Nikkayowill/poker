@@ -1,4 +1,4 @@
-import { below, has, stage, type Persona } from "../types";
+import { below, has, heard, stage, type Persona } from "../types";
 
 export const GEMMA: Persona = {
   asks: { needs: "What do you need?" },
@@ -9,6 +9,7 @@ export const GEMMA: Persona = {
     away: ["Where've you been? You look like you slept in a hedge.", "Gone a while. Your jacket missed me."],
   },
   general: [
+    { say: "Ada asked for more hangers. I gave her twelve and didn't say a word. I wanted to say several.", when: heard("ada", 3) },
     "Good wool beats fancy fabric every time.",
     "Pablo hauls the heavy bolts. Complains, but he hauls them.",
     "Ada let me fit her a coat. Big day.",

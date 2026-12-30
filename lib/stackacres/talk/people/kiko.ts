@@ -1,4 +1,4 @@
-import { all, below, fitness, has, not, stage, type Persona } from "../types";
+import { all, below, fitness, has, heard, not, stage, type Persona } from "../types";
 
 /** Kito (stored as `kiko`): trainer. */
 export const KIKO: Persona = {
@@ -10,6 +10,7 @@ export const KIKO: Persona = {
     away: ["A few days away! The body forgets. Let us start easy.", "My friend! Where have you been? Come, stretch."],
   },
   general: [
+    { say: "Ada is very good with the small ones. She says nothing and they follow her. This is a gift.", when: heard("ada", 4) },
     "Small steps every day. That is how a mountain moves.",
     "Bruno did ten push-ups today. Ten! I am proud.",
     "Rest is part of training. Sleep well tonight.",

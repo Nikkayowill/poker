@@ -9,6 +9,7 @@ export const RHEA: Persona = {
     away: ["Haven't seen you in a few days. Doing okay?", "There you are. Been wondering."],
   },
   general: [
+    { say: "Ada told me she's staying. She said it like a threat. Best news I've had in a long while.", when: heard("ada", 4) },
     { say: "The station's better kitted since the second repair. Less time fixing my radio, more time walking.", when: stage("safety", 2) },
     { say: "The station's fully restored. People knock on the door now. They used to cross the road.", when: stage("safety", 3) },
     { say: "Vince whistles on his rounds now. Eleven years I've known him. Never heard that.", when: heard("vince", 4) },

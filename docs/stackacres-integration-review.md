@@ -6,14 +6,15 @@ has not been reviewed.**
 
 ## Verdict
 
-**Ready for selected independent pull requests only.** 1057 and 1063 can merge now. The rest need a patch, a fix from
-their author, a migration or an owner decision. Order and checks are in the [release plan](stackacres-release-plan.md); the
+**1057 and 1063 are combined into this pull request**, at `b12314fc` and `d3854bf5`, so merging it ships them with the fixes
+below. Do not merge them separately first. The rest need a patch, a fix from their author, a migration or an owner
+decision. Order and checks are in the [release plan](stackacres-release-plan.md); the
 player's view is in the [game director review](stackacres-game-director-review.md), written on the first pass.
 
 | Colour | PR | Reviewed head | Decision | Before merging |
 |---|---|---|---|---|
-| GREEN | 1057 night windows, rain, lamps | `38791ddf` | READY_TO_MERGE | listen to the rain and splash |
-| GREEN | 1063 draw less, hold less, stop the leak | `4a1a3ec3` | READY_TO_MERGE | |
+| GREEN | 1057 night windows, rain, snow, storms | `b12314fc` | IN THIS PULL REQUEST | listen to the rain and splash |
+| GREEN | 1063 draw less, hold less, stop the leak | `d3854bf5` | IN THIS PULL REQUEST | check the cache header after deploy |
 | YELLOW | 1060 slow saves and payouts | `f7ecbcde` | CHANGES_REQUIRED | patch 9; three migrations first (F25) |
 | YELLOW | 1056 first thirty minutes | `f3a0c91c` | CHANGES_REQUIRED | patch 2; confirm the Stew Pot price (F22) |
 | YELLOW | 1054 economy model and money text | `8b3dfa6c` | CHANGES_REQUIRED | F26; migration first; confirm F12, F21 |
@@ -57,6 +58,17 @@ on 1053); the A press that closed a menu using the tool, and unplugging leaving 
 **wrong** and is withdrawn: the day tally is keyed by the save's generation, so a new farm cannot inherit it.
 
 F8 (P3, 1054): restaurant text says "real hour" while kitchens run on farm time.
+
+## The combined pull requests
+
+1057 and 1063 conflicted in one place in `scene.ts`: 1063 renamed `cityView` to `view`, 1057 added a smoke rate. Both are
+kept. No migration, price, timer or rule changes.
+
+- After the deploy, run the header check in the Network section of `docs/stackacres-performance-audit.md`; it has not
+  been run on Vercel.
+- **If a rollback ever follows an art change,** a browser can keep the newer art under the older address for a year. Change
+  the affected files again, or turn on Vercel skew protection.
+- P3: falling snow thins while walking north; reduced motion still moves the frost glints.
 
 ## Migrations
 

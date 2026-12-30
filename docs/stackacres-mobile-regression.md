@@ -20,6 +20,25 @@ All four fail on `main` as it was at `83b1bc0` and pass with the fixes.
 
 `lib/stackacres-td/camera.test.ts` covers the zoom rule without a browser.
 
+## Controller, keyboard and phone settings
+
+`tests/e2e/stackacres-controller.spec.ts`, about a minute and a half. The page is handed a pretend controller, since
+a test machine has none.
+
+```sh
+STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-controller --trace off
+```
+
+| Scenario | What fails it |
+| --- | --- |
+| Stick, buttons and hints | A nearly straight push drifts, a button does not reach its key, the hints do not show or do not go |
+| Menu by controller | The cursor is not drawn, he walks behind the menu, or the press that shut it also swings the tool |
+| Unplugging | He keeps walking, or a wheel with no known layout moves him |
+| PlayStation names | Xbox letters on a PlayStation pad |
+| Keyboard alone | Q, M or J fail, Tab leaves an open menu, arrows do nothing in it, or Escape loses the focus |
+| Stick side, on a phone | The keys do not cross over, or the choice is forgotten |
+| Phone keyboard | The name field stays under a pretend keyboard, or the sheet does not go back |
+
 ## Wider pass
 
 Adds 667 × 375, 852 × 393, 915 × 412, 932 × 430, 1024 × 768 and 1180 × 820 to the keys check. Run it after

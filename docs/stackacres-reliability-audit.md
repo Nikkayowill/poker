@@ -39,6 +39,12 @@ The nightly job and opening a farm paid sales first and stopped if one failed, s
 bus payouts stayed unpaid. Nothing was lost: the receipts stayed owed. The two are now settled separately.
 Reproduced in `stackacres-payment-independence.test.ts`.
 
+### The warning for an unconfirmed purchase was never shown (serious)
+
+When a purchase failed and the server could not tell whether it had landed, the Gold stayed spent and the answer
+was a 503 warning. The browser resends a 503, and the resend was answered as finished, so the screen showed success.
+It is now a 500, which is shown. Reproduced in `stackacres-unconfirmed-purchase.test.ts`.
+
 ### Smaller faults
 
 - With more than 500 receipts owed, one that kept failing stopped the pass, so newer ones waited on it.

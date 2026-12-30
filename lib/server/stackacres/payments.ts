@@ -251,7 +251,8 @@ export async function payForChange(profileId: string, now: Date, purchase: FarmP
     if (made === null) {
       markActionFinished();
       await confirmGoldSpent(spent);
-      throw new StackAcresRequestError("Couldn't confirm that went through. Reload to see where it stands.", 503);
+      // 500, not 503: the browser resends a 503, the resend is answered as finished, and this warning is never seen.
+      throw new StackAcresRequestError("Couldn't confirm that went through. Reload to see where it stands.", 500);
     }
   }
   markActionFinished();

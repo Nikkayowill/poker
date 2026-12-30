@@ -67,6 +67,16 @@ export function platesLeft(fridge: Fridge, dish: DishId): number {
   return Math.min(...dishInputs(dish).map((input) => Math.floor((fridge[input.item] ?? 0) / input.quantity)));
 }
 
+/** What the barn would add to a dish: plates beyond what the fridge makes alone, or what one plate still lacks with both. */
+export function platesFromFarm(fridge: Fridge, barn: Fridge, dish: DishId): { more: number; missing: readonly RecipeInput[] } {
+  const both: Fridge = {};
+  for (const { item } of dishInputs(dish)) both[item] = (fridge[item] ?? 0) + (barn[item] ?? 0);
+  const missing = dishInputs(dish)
+    .map(({ item, quantity }) => ({ item, quantity: quantity - (both[item] ?? 0) }))
+    .filter(({ quantity }) => quantity > 0);
+  return { more: platesLeft(both, dish) - platesLeft(fridge, dish), missing };
+}
+
 export function takeIngredients(fridge: Fridge, dish: DishId): Fridge | null {
   if (platesLeft(fridge, dish) < 1) return null;
   const next = { ...fridge };

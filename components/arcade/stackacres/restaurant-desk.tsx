@@ -28,7 +28,7 @@ import {
   dishLabel,
   dishPrice,
   fridgeTotal,
-  platesLeft,
+  platesFromFarm, platesLeft,
   type DishId,
   type ShiftId,
 } from "@/lib/stackacres/restaurant-menu";
@@ -258,7 +258,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
 
 const SERVING = "Guests are being served. This can change when the shift is over.";
 
-function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" | "now" | "act" | "focus">) {
+function MenuTab({ state, now, act, focus, inventory }: Pick<RestaurantDeskProps, "inventory" | "state" | "now" | "act" | "focus">) {
   const { busy, press, said } = usePress(act);
   const [shift, setShift] = useState<ShiftId>("lunch");
   const locked = inService(state, now);
@@ -290,6 +290,7 @@ function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" |
         {(state.shift.venue === "bakery" ? BAKED_DISHES : DISH_IDS).map((dish) => {
           const on = menu.includes(dish);
           const plates = platesLeft(state.fridge, dish);
+          const farm = platesFromFarm(state.fridge, inventory, dish);
           return (
             <li key={dish} className={clsx("sa-restaurant-dish", on && "is-on", plates === 0 && "is-out")}>
               <RestaurantPicture name={platePicture(dish)} width={48} height={40} />
@@ -304,6 +305,12 @@ function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" |
                   <StackAcresPixelIcon name="coin" /> {dishPrice(dish).toLocaleString()} <span aria-hidden="true">·</span>{" "}
                   {plates === 0 ? "None in the fridge" : `${plates} in the fridge`}
                 </p>
+                {farm.more > 0 && <p className="sa-grocery-note">The farm has food for {farm.more}{plates > 0 && " more"}.</p>}
+                {farm.missing.length > 0 && (
+                  <p className={clsx("sa-grocery-note", on && "is-warn")}>
+                    Short of {farm.missing.map(({ item, quantity }) => machineItemLabel(item, quantity)).join(", ")}
+                  </p>
+                )}
               </div>
               <button
                 type="button"

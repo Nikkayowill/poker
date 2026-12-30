@@ -14,6 +14,7 @@ export interface GateTarget {
 
 interface Pointer {
   el: HTMLButtonElement;
+  text: HTMLSpanElement;
   arrow: HTMLSpanElement;
 }
 
@@ -49,8 +50,9 @@ export class GatePointers {
     this.drop(to);
   }
 
-  update(targets: readonly GateTarget[], show: boolean): void {
-    const wanted = show ? targets.filter((t) => !this.seen.has(t.to)) : [];
+  /** `goal` is the gate the player's next step is through: shown from anywhere on the farm, seen before or not. */
+  update(targets: readonly GateTarget[], show: boolean, goal: string | null = null): void {
+    const wanted = show ? targets.filter((t) => t.to === goal || !this.seen.has(t.to)) : [];
     for (const to of [...this.pointers.keys()]) {
       if (!wanted.some((t) => t.to === to)) this.drop(to);
     }
@@ -62,11 +64,16 @@ export class GatePointers {
     for (const target of wanted) {
       const at = this.toCss(target.at);
       const outside = Math.hypot(Math.max(0, -at.x, at.x - width), Math.max(0, -at.y, at.y - height));
-      if (outside > reach) {
+      if (outside > reach && target.to !== goal) {
         this.drop(target.to);
         continue;
       }
       const pointer = this.pointers.get(target.to) ?? this.make(target);
+      // The road off the farm goes by the town's name while town is where the next step is.
+      if (pointer.text.textContent !== target.label) {
+        pointer.text.textContent = target.label;
+        pointer.el.setAttribute("aria-label", `Walk to ${target.label}`);
+      }
       const halfW = pointer.el.offsetWidth / 2;
       const halfH = pointer.el.offsetHeight / 2;
       const cx = width / 2;
@@ -117,7 +124,8 @@ export class GatePointers {
       boxShadow: "0 2px 0 rgba(20, 12, 28, 0.35)",
       cursor: "pointer",
       touchAction: "manipulation",
-      zIndex: "4",
+      // Under the top bar and the note that drops from it.
+      zIndex: "1",
     } satisfies Partial<CSSStyleDeclaration>);
     const text = document.createElement("span");
     text.textContent = target.label;
@@ -145,7 +153,7 @@ export class GatePointers {
       });
     }
     this.host.appendChild(el);
-    const pointer = { el, arrow };
+    const pointer = { el, text, arrow };
     this.pointers.set(target.to, pointer);
     return pointer;
   }

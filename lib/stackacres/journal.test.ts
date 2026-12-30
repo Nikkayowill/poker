@@ -113,6 +113,13 @@ describe("Ray's first days on the farm", () => {
     expect(now(picked, { inventory: { radish: 2 }, contract: order("radish", 2) }).kind).toBe("contract");
     expect(now(complete, { units: [unit("ready")] }).kind).toBe("harvest");
   });
+
+  it("sends Ray's carrots to town while the first seeds grow, unless it is getting late", () => {
+    const day = now(watered, { inventory: { carrot: 3 } }, 11);
+    expect(day.kind).toBe("sell");
+    expect(day.line).toMatch(/^Crops grow at 6 AM\. .*3 Carrots.*west road/);
+    expect(now(watered, { inventory: { carrot: 3 } }, 17).kind).toBe("grow");
+  });
 });
 
 describe("the one line", () => {

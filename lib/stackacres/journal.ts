@@ -9,7 +9,7 @@ import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
-import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_CROPS, type SeedStock, stackacresStockNoun } from "./catalogue";
+import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, type SeedStock, type StackAcresCrop, stackacresStockNoun } from "./catalogue";
 import { unitName } from "./barn";
 import { STRAW_SHORT, requiresBedding } from "./feeding";
 import { herdAwayLine } from "./herd-risk";
@@ -20,7 +20,7 @@ import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
 import { canSleepAt, clockLabel } from "./clock";
-import { firstDaysComplete, firstDaysDone, firstDaysTip, type FirstDaysState } from "./first-days";
+import { firstDaysComplete, firstDaysDone, firstDaysTip, sellBeforeNight, type FirstDaysState } from "./first-days";
 import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
@@ -439,16 +439,19 @@ function firstDaysCue(input: JournalInput, milestone: JournalCue | null): Journa
       (unit) => !isLivestock(unit.stock) && unit.state === "working" && unit.isWatered && unit.growDays != null,
     );
     if (!growing) return null;
+    const early = sellBeforeNight(state, input.inventory, hour);
+    if (early) return cue("sell", `Crops grow at 6 AM. ${sellLine(early, input.inventory)}`);
     const sleep = canSleepAt(hour) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
     return cue("grow", `Crops grow at 6 AM. ${sleep}.`);
   }
-  if (firstDaysDone(state, "sell")) return null;
-  const crop = STACKACRES_CROPS.find((item) => inventoryQuantity(input.inventory, item) > 0);
-  const buyer = crop && townBuyerFor(crop);
-  if (!crop || !buyer) return null;
-  const held = machineItemLabel(crop, inventoryQuantity(input.inventory, crop));
+  const crop = sellBeforeNight(state, input.inventory, hour);
+  return crop && cue("sell", sellLine(crop, input.inventory));
+}
+
+function sellLine(crop: StackAcresCrop, inventory: StackAcresInventory): string {
+  const buyer = townBuyerFor(crop)!;
   const place = buyer === "general-store" ? GENERAL_STORE_LOCATION : "in Town Square";
-  return cue("sell", `You've got ${held}. Take the west road to the ${TOWN_BUYERS[buyer].title} ${place}. Tap the counter inside.`);
+  return `You've got ${machineItemLabel(crop, inventoryQuantity(inventory, crop))}. Take the west road to the ${TOWN_BUYERS[buyer].title} ${place}. Tap the counter inside.`;
 }
 
 function candidateCues(input: JournalInput, milestone: JournalCue | null): JournalCue[] {

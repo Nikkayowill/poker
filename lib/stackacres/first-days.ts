@@ -3,9 +3,10 @@
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { Action } from "./farm-actions";
 import { STARTER_SEED_COUNT } from "./starter-seeds";
-import { GENERAL_STORE_LOCATION } from "./town-buyers";
+import { GENERAL_STORE_LOCATION, townBuyerFor } from "./town-buyers";
 import type { RayMood } from "./ray-portrait";
-import { isStackAcresCrop } from "./catalogue";
+import { STACKACRES_CROPS, isStackAcresCrop, type StackAcresCrop } from "./catalogue";
+import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { StackAcresUnitSnapshot } from "./units";
 
 export const HOMESTEAD_PORCH: Point = { x: 300, y: 380 };
@@ -82,6 +83,17 @@ export function firstDaysComplete(state: FirstDaysState): boolean {
 
 export function firstDaysNext(state: FirstDaysState): FirstDaysItem | null {
   return FIRST_DAYS_ITEMS.find((item) => !state.done.includes(item.id)) ?? null;
+}
+
+/** Town and back takes most of an afternoon, so after this the bed is the better idea. */
+const LAST_TOWN_TRIP_HOUR = 16;
+
+/** A crop to take to town. Ray leaves carrots so there is something to sell while the first seeds grow, and
+ * once a crop has been picked the hour no longer matters. */
+export function sellBeforeNight(state: FirstDaysState, inventory: StackAcresInventory, hour: number): StackAcresCrop | null {
+  if (firstDaysDone(state, "sell")) return null;
+  if (!firstDaysDone(state, "pick") && (hour < 6 || hour >= LAST_TOWN_TRIP_HOUR)) return null;
+  return STACKACRES_CROPS.find((crop) => inventoryQuantity(inventory, crop) > 0 && townBuyerFor(crop)) ?? null;
 }
 
 /** Ray's words for the next step while a new player is still finding the yard. After that his usual tips know more. */

@@ -113,6 +113,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     smartLit,
     marketForSale,
     rayLetter,
+    townGoal,
     shelvesBare,
     millRunning,
     rainy,
@@ -383,6 +384,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setSmartHighlight(now.smartLit);
       scene.setMarketForSale(now.marketForSale);
       scene.setRayLetter(now.rayLetter);
+      scene.setTownGoal(now.townGoal);
       scene.setShelvesBare(now.shelvesBare);
       scene.setMillRunning(now.millRunning);
       scene.setRainy(now.rainy);
@@ -682,6 +684,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setSmartHighlight", smartLit);
   useScenePush(sceneRef, "setMarketForSale", marketForSale);
   useScenePush(sceneRef, "setRayLetter", rayLetter);
+  useScenePush(sceneRef, "setTownGoal", townGoal);
   useScenePush(sceneRef, "setShelvesBare", shelvesBare);
   useScenePush(sceneRef, "setMillRunning", millRunning);
   useScenePush(sceneRef, "setRainy", rainy);

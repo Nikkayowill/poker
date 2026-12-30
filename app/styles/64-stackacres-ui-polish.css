@@ -650,7 +650,8 @@
 .sa-city-sign {
   position: absolute;
   inset: 0 auto auto 0;
-  z-index: 2;
+  /* Under the top bar, which is a 2 and comes earlier in the page. */
+  z-index: 1;
   width: 96px;
   height: 34px;
   box-sizing: border-box;
@@ -685,6 +686,7 @@
 }
 .sa-city-sign[data-kind="closed"] strong { background: #c5c0c3; color: #403744; }
 .sa-theme .sa-map-label.is-open { background: #89efbb; color: #123932; box-shadow: 0 0 0 1px #235a4d; }
+.sa-theme .sa-map-label.is-goal { z-index: 1; background: #ffc657; color: #382544; box-shadow: 0 0 0 2px #382544, 0 0 0 5px rgb(255 198 87 / .55); }
 .sa-map-home {
   position: absolute;
   translate: -50% -50%;

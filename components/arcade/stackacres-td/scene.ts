@@ -16,7 +16,7 @@ import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalStages
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { PERSON, type Body } from "@/lib/stackacres-td/elbow-room";
 import { WalkRound } from "@/lib/stackacres-td/walk-round";
-import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, doorBehindMat, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   ARRANGE_BAR_CSS,
   nudgeIntoView,
@@ -209,7 +209,7 @@ import { composeHouse, houseFingerprint, houseFootprint, houseFrameName, HOUSE_I
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, HouseGhost, PlacementPreview, PlacementVerdict, RestaurantGhost } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
-import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
+import { SEED_SELLER, SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
 import { ownerIsInTown } from "@/lib/stackacres/market-deal";
 import {
   DEFAULT_GROCERY_LAYOUT,
@@ -1182,7 +1182,7 @@ export class TopdownScene extends Phaser.Scene {
     this.citySigns.clear();
     this.landmarks.hide();
     this.anglers.reset();
-    if (name === "city" || name === "empire") this.gates.markSeen(name);
+    if (name === "empire" || name === "thicket") this.gates.markSeen(name);
     this.stopWorksiteDemo();
     this.closeRestaurant();
     this.soilImages.clear();
@@ -2463,7 +2463,8 @@ export class TopdownScene extends Phaser.Scene {
     }
     const forSale = target.kind === "tag" && target.tag === "restaurant" && this.restaurant === null;
     const door =
-      target.kind === "tag" && !forSale ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag) : undefined;
+      target.kind === "tag" && !forSale ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag)
+      : target.kind === "nothing" && !(this.areaName in MAP_AREA_NAMES) ? doorBehindMat(this.area.exits, map) : undefined;
     if (door?.to === "gym" && (!this.canEnter("gym") || (map.y < door.y - 40 && !sign))) {
       this.path = [];
       this.pending = null;
@@ -2604,18 +2605,43 @@ export class TopdownScene extends Phaser.Scene {
   private static readonly GATE_LABELS: Readonly<Record<string, string>> = { roadside: "Country Road", city: "Town Square", empire: "The Far Field", thicket: "Deep Woods" };
 
   private updateGatePointers(): void {
-    const free = this.booted && this.areaName === "homestead" && !this.travelling && !this.buildMode;
+    const free = this.booted && !this.travelling && !this.buildMode;
     const targets: GateTarget[] = [];
-    if (free) {
+    const goal = this.townGoal === "home"
+      ? { roadside: "homestead", city: "roadside" }[this.areaName as string]
+      : this.townGoal && { homestead: "roadside", roadside: "city", city: this.townGoal }[this.areaName as string];
+    if (free && goal && this.areaName !== "homestead") {
+      const at = this.gateSpot(goal);
+      const label = this.townGoal === "home" ? "Home" : this.areaName === "city" ? nameOfTag(goal) ?? `${SEED_SELLER_NAME}’s Seeds` : AREA_NAMES.city;
+      if (at && label) targets.push({ to: goal, label, at, out: goal in MAP_AREA_NAMES ? this.outwardOf(at) : { x: 0, y: 1 } });
+    }
+    if (free && this.areaName === "homestead") {
       for (const exit of this.area.exits) {
         const label = TopdownScene.GATE_LABELS[exit.to];
         if (label && this.canEnter(exit.to as TopdownArea)) {
           const at = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
-          targets.push({ to: exit.to, label, at, out: this.outwardOf(at) });
+          targets.push({ to: exit.to, label: exit.to === goal ? AREA_NAMES.city : label, at, out: this.outwardOf(at) });
         }
       }
     }
-    this.gates.update(targets, free);
+    this.gates.update(targets, free, goal || null);
+  }
+
+  /** The way through to another area, or the front of a stall that has no door. */
+  private gateSpot(to: string): Point | null {
+    const gate = this.area.exits.find((e) => e.to === to);
+    if (gate) return { x: gate.x + gate.w / 2, y: gate.y + gate.h / 2 };
+    return this.stallFront(to)?.anchor ?? null;
+  }
+
+  /** A stall's keeper when they are out at it, so walking up to it is also asking to buy. */
+  private stallFront(tag: string): Extract<Target, { kind: "tag" }> | null {
+    const front = this.propImages.find(({ spec }) => spec.tag === tag);
+    if (!front) return null;
+    const keeper = this.npcSprites.get(SEED_SELLER)?.sprite;
+    if (!keeper?.visible) return { kind: "tag", tag, ...this.propApproach(front.spec) };
+    const at = { x: keeper.x, y: keeper.y };
+    return { kind: "tag", tag: "seeds", ...approachSpot(this.grid, this.pos, at, 16, 16) };
   }
 
   private stallTap(stall: string | undefined, at: Point): void {
@@ -2644,13 +2670,15 @@ export class TopdownScene extends Phaser.Scene {
 
   private walkToGate(to: string): void {
     if (!this.booted || this.travelling || this.buildMode) return;
-    const gate = this.area.exits.find((e) => e.to === to);
-    if (!gate) return;
-    const inside = { x: gate.x + gate.w / 2, y: gate.y + gate.h / 2 };
+    const inside = this.gateSpot(to);
+    if (!inside) return;
     this.homeCamera();
-    this.pending = null;
+    this.pending = this.area.exits.some((e) => e.to === to) ? null : this.stallFront(to);
     this.path = findPath(this.grid, this.pos, inside);
-    if (this.path.length === 0) return;
+    if (this.path.length === 0) {
+      if (this.pending) this.arrive();
+      return;
+    }
     this.callbacks.onViewMoved();
     this.drawMarker(inside);
   }
@@ -2717,7 +2745,7 @@ export class TopdownScene extends Phaser.Scene {
       const box = new Phaser.Geom.Rectangle(node.sprite.x - 9, node.sprite.y - 30, 18, 32);
       if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth);
     }
-    if (this.rayLetter?.active && hitImage(this.rayLetter, 4)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
+    if (this.rayLetter?.active && hitImage(this.rayLetter, 10)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
     const awaySpot = this.awaySpotAt(map);
     if (awaySpot) return awaySpot;
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
@@ -5867,6 +5895,7 @@ export class TopdownScene extends Phaser.Scene {
   private marketForSale = false;
   private rayLetterShown = false;
   private rayLetter: Phaser.GameObjects.Image | null = null;
+  private rayLetterArrow: Phaser.GameObjects.Graphics | null = null;
 
   setRayLetter(shown: boolean): void {
     this.rayLetterShown = shown;
@@ -5877,12 +5906,25 @@ export class TopdownScene extends Phaser.Scene {
     if (this.rayLetter) this.tweens.killTweensOf(this.rayLetter);
     if (this.rayLetter?.active) this.rayLetter.destroy();
     this.rayLetter = null;
+    if (this.rayLetterArrow) this.tweens.killTweensOf(this.rayLetterArrow);
+    if (this.rayLetterArrow?.active) this.rayLetterArrow.destroy();
+    this.rayLetterArrow = null;
     if (!this.rayLetterShown || this.areaName !== "homestead") return;
     this.rayLetter = this.keep(this.add.image(RAY_LETTER_AT.x, RAY_LETTER_AT.y, "ray-letter").setOrigin(0.5, 1).setDepth(RAY_LETTER_AT.y));
     // A little hop now and then: it is the first thing a new player is asked to find, and it is small.
     if (!this.reducedMotion) {
       this.tweens.add({ targets: this.rayLetter, y: RAY_LETTER_AT.y - 4, duration: 180, yoyo: true, repeat: -1, repeatDelay: 1600, ease: "Quad.easeOut" });
     }
+    const arrow = this.keep(this.add.graphics({ x: RAY_LETTER_AT.x, y: RAY_LETTER_AT.y - 20 }).setDepth(RAY_LETTER_AT.y + 400));
+    arrow.fillStyle(0x382544).fillTriangle(-9, -5, 9, -5, 0, 7).fillStyle(0xffc657).fillTriangle(-6, -3, 6, -3, 0, 5);
+    if (!this.reducedMotion) this.tweens.add({ targets: arrow, y: arrow.y - 3, duration: 420, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    this.rayLetterArrow = arrow;
+  }
+
+  private townGoal: string | null = null;
+
+  setTownGoal(tag: string | null): void {
+    this.townGoal = tag;
   }
 
   setMarketForSale(forSale: boolean): void {

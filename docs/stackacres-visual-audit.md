@@ -57,6 +57,7 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | Olive's House stayed dark: its glass is the slate of its walls, so colour could not find it | Its windows are marked by hand (`MARKED_WINDOWS` in `night-windows.ts`). The chapel's rose window, in panes too small to pass, is marked the same way |
 | The fire engine parked in the station had a lit windscreen, and the plaque on the step glowed | Marked as not windows (`NOT_WINDOWS`) |
 | A game day is 15 real minutes, so rain began and ended at 06:00 in front of the player, at a stroke: grey sky, drops and lamps all at once | The weather turns over six seconds. Sky, light, drops, puddles and sun shafts fade together. Walking into a place where it already rains, it is simply raining |
+| Butterflies, the dragonfly and fireflies blinked out at their hour and when rain began | They fade over about two seconds |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and

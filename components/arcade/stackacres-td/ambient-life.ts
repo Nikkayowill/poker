@@ -19,6 +19,7 @@ import {
 import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import { gustAt } from "@/lib/stackacres-td/wind";
 import { fishFrame as catchFrame } from "@/lib/stackacres-td/fish-catch";
+import { easedTowards } from "@/lib/stackacres-td/daylight";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { newHeading, turned, type Heading } from "@/lib/stackacres/quarry-view";
@@ -43,6 +44,8 @@ const BUTTERFLY_FRAMES = 4;
 const BIRD_FRAMES = 6;
 const LEAF_FRAMES = 15;
 const MAX_LEAVES = 6;
+/** How long the day fliers take to come out or slip away, so dusk and a shower do not blink them off. */
+const FLIERS_FADE_MS = 1800;
 const MIST = "mist-wisp";
 const MIST_WISPS = 9;
 const MIST_W = 72;
@@ -108,6 +111,8 @@ export class AmbientLife {
   private shoals: { swimmer: Wanderer; dx: number; dy: number }[][] = [];
   private wildlife: Wildlife[] = [];
   private mist: { image: Phaser.GameObjects.Image; x: number; y: number; born: number; life: number }[] = [];
+  /** How far out the butterflies, the dragonfly and the fireflies are, from 0 to 1. */
+  private fliers = { butterflies: 0, dragonfly: 0, fireflies: 0 };
   private wildlifeShown = true;
   private lastTime = 0;
 
@@ -131,6 +136,7 @@ export class AmbientLife {
     this.leaves = [];
     this.wildlife = [];
     this.mist = [];
+    this.fliers = { butterflies: 0, dragonfly: 0, fireflies: 0 };
   }
 
   /** The passing animals keep out of the way of a hunt, so the band is the only one about. */
@@ -273,9 +279,10 @@ export class AmbientLife {
         this.butterflies[i].image.setDepth(FLYER_DEPTH).setData("kind", kind);
       }
     }
+    const out = (this.fliers.butterflies = easedTowards(this.fliers.butterflies, on, delta, FLIERS_FADE_MS));
     this.butterflies.forEach((b, i) => {
-      b.image.setVisible(on);
-      if (!on) return;
+      b.image.setVisible(out > 0).setAlpha(out);
+      if (out <= 0) return;
       const kind = b.image.getData("kind") as string;
       this.recall(b, this.meadowTiles, view);
       const resting = time < b.restUntil;
@@ -297,8 +304,9 @@ export class AmbientLife {
     }
     const d = this.dragonfly;
     if (!d) return;
-    d.image.setVisible(on);
-    if (!on) return;
+    const out = (this.fliers.dragonfly = easedTowards(this.fliers.dragonfly, on, delta, FLIERS_FADE_MS));
+    d.image.setVisible(out > 0).setAlpha(out);
+    if (out <= 0) return;
     if (!d.darting && time >= d.restUntil) d.darting = true;
     if (d.darting && this.stepToward(d, this.pond, 4, 70, delta)) {
       d.darting = false;
@@ -317,12 +325,13 @@ export class AmbientLife {
         this.fireflies.push({ ...w, on: 900 + Math.random() * 700, off: 1200 + Math.random() * 1800 });
       }
     }
+    const out = (this.fliers.fireflies = easedTowards(this.fliers.fireflies, on, delta, FLIERS_FADE_MS));
     for (const f of this.fireflies) {
-      f.image.setVisible(on);
-      if (!on) continue;
+      f.image.setVisible(out > 0);
+      if (out <= 0) continue;
       this.recall(f, this.meadowTiles, view);
       this.stepToward(f, this.meadow, 2, 4, delta);
-      f.image.setAlpha(fireflyAlpha(time + f.seed * 1000, f.on, f.off));
+      f.image.setAlpha(fireflyAlpha(time + f.seed * 1000, f.on, f.off) * out);
       this.place(f.image, f.x, f.y + Math.round(Math.sin(time / 700 + f.seed) * 2) - 8);
     }
   }

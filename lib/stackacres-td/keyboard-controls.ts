@@ -55,11 +55,18 @@ export function parseBindings(raw: string | null): KeyBindings {
     if (CORE.some((action) => !usable(saved[action])) || new Set(CORE.map((action) => saved[action])).size !== CORE.length) return { ...DEFAULT_BINDINGS };
     const bindings = { ...DEFAULT_BINDINGS };
     const taken = new Set<string>();
-    // Saves from before the tool keys hold only the core five, and may use a digit for one of them.
+    // Everything the player chose is kept first, whatever it is on. Only then do the actions a save has never
+    // heard of (it may be from before the tool keys, the zoom keys or the map key) take their usual key, and only
+    // if the player has not put something else on it.
     for (const action of ACTIONS) {
-      const code = [saved[action], DEFAULT_BINDINGS[action]].find((each): each is string => usable(each) && !taken.has(each)) ?? "";
-      bindings[action] = code;
-      if (code) taken.add(code);
+      const code = saved[action];
+      bindings[action] = usable(code) && !taken.has(code) ? code : "";
+      if (bindings[action]) taken.add(bindings[action]);
+    }
+    for (const action of ACTIONS) {
+      if (bindings[action] || action in saved || taken.has(DEFAULT_BINDINGS[action])) continue;
+      bindings[action] = DEFAULT_BINDINGS[action];
+      taken.add(bindings[action]);
     }
     return bindings;
   } catch { return { ...DEFAULT_BINDINGS }; }

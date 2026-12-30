@@ -55,6 +55,11 @@ describe("desktop farm controls", () => {
     expect(kept).toMatchObject({ left: "KeyQ", use: "KeyM", kit: "", map: "", menu: "KeyJ" });
     expect(hudKeyForKey("KeyQ", kept)).toBeNull();
   });
+  it("keeps a key the player chose even when a newer action would have taken it first", () => {
+    // Full screen moved to M before the map had a key at all. The map comes earlier in the list.
+    const saved = JSON.stringify({ ...DEFAULT_BINDINGS, map: undefined, kit: undefined, menu: undefined, fullscreen: "KeyM", zoomIn: "KeyQ" });
+    expect(parseBindings(saved)).toMatchObject({ fullscreen: "KeyM", zoomIn: "KeyQ", map: "", kit: "", menu: "KeyJ" });
+  });
   it("keeps an older save that used a digit for a control", () => {
     const old = JSON.stringify({ up: "KeyI", left: "KeyJ", down: "KeyK", right: "KeyL", use: "Digit2" });
     expect(parseBindings(old)).toMatchObject({ up: "KeyI", use: "Digit2", tool1: "Digit1", tool2: "" });

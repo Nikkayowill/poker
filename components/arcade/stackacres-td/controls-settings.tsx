@@ -37,7 +37,8 @@ export function StackAcresKeyboardSettings() {
       {(Object.keys(CONTROL_LABELS) as ControlAction[]).map((action) => (
         <button key={action} type="button" className="sa-settings-row" aria-label={`${CONTROL_LABELS[action]}: ${keyLabel(bindings[action])}`} onClick={() => { setEditing(action); setMessage(""); }} onBlur={() => setEditing(null)}
           onKeyDown={(event) => {
-            if (editing !== action) return;
+            // A controller's A is sent as Space. That is a press of this row, never the key the player is choosing.
+            if (editing !== action || !event.isTrusted) return;
             event.preventDefault();
             event.stopPropagation();
             if (event.key === "Escape") { setEditing(null); return; }

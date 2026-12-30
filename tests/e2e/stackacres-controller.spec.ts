@@ -186,6 +186,18 @@ test("a PlayStation controller is named by its own shapes", async ({ context }) 
   await press(page, START);
   await page.getByRole("tab", { name: "Settings" }).click();
   await expect(page.locator(".sa-pad-help")).toContainText("Options");
+
+  // Pressing a key's row with the controller asks for a key. Pressing it again is not an answer: the Space sent
+  // for the controller must never be taken as the player's choice.
+  await page.mouse.move(5, 5);
+  const row = page.getByRole("button", { name: /^Move up: / });
+  await row.focus();
+  await press(page, RIGHT_TRIGGER);
+  await press(page, A);
+  await expect(row).toContainText("Press a key");
+  await press(page, A);
+  await press(page, A);
+  await expect(page.getByRole("button", { name: "Move up: Space" })).toHaveCount(0);
 });
 
 test("the keyboard alone: keys for the kit, map and menu, arrows in a menu, and the focus kept and handed back", async ({ context, page }) => {

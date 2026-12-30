@@ -1711,9 +1711,11 @@ function StackAcresFarmScreen({
       // From a tool that is not on the round, either bumper comes back to the hand.
       const next = round[held < 0 ? 0 : (held + way + round.length) % round.length]!;
       pickBeltTool(next);
-      setLastCollect({ text: BELT_TOOL_DEFS[next].label, nonce: Date.now() });
+      // An empty pouch asks which seed, as its number key does.
+      if (next === "seeds" && !seed) setSeedWheelOpen(true);
+      else setLastCollect({ text: BELT_TOOL_DEFS[next].label, nonce: Date.now() });
     },
-    [pinned, nearWater, pickBeltTool],
+    [pinned, nearWater, seed, pickBeltTool],
   );
 
   const pickCutter = useCallback((next: StackAcresCutter) => {

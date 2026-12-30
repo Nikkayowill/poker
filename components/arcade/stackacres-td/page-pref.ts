@@ -17,7 +17,11 @@ export function pagePref<T extends string>({ storageKey, mark, values }: {
   const [fallback] = values;
   const changed = `${storageKey}-changed`;
 
+  /** A choice the browser would not keep (storage is blocked or full). It holds until the page is closed. */
+  let unsaved: T | null = null;
+
   const read = (): T => {
+    if (unsaved !== null) return unsaved;
     try {
       const saved = localStorage.getItem(storageKey);
       return (values as readonly string[]).includes(saved ?? "") ? (saved as T) : fallback;
@@ -33,8 +37,9 @@ export function pagePref<T extends string>({ storageKey, mark, values }: {
     try {
       if (value === fallback) localStorage.removeItem(storageKey);
       else localStorage.setItem(storageKey, value);
+      unsaved = null;
     } catch {
-      // Not remembered. It still holds until the page is closed.
+      unsaved = value;
     }
     apply(value);
     window.dispatchEvent(new Event(changed));

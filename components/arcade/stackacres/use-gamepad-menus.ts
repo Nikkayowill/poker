@@ -31,7 +31,7 @@ export function useGamepadMenus(): void {
   useEffect(() => {
     let heading: ReturnType<typeof menuStep> = null;
     let nextAt = 0;
-    let held: HTMLElement | null = null;
+    let held: Element | null = null;
     let lastScreen: HTMLElement | null = null;
 
     const move = (screen: HTMLElement, way: Way) => {
@@ -61,7 +61,9 @@ export function useGamepadMenus(): void {
         const key = held;
         held = null;
         sendKey("keyup", " ", "Space", key);
-        if (key.isConnected && screen?.contains(key)) key.click();
+        // Only a button takes a click. The bakery's decorating board is a drawing that listens for the key, and a
+        // click sent to it would land at no place in particular.
+        if (key instanceof HTMLElement && key.isConnected && screen?.contains(key)) key.click();
       }
       const fresh = screen !== lastScreen;
       lastScreen = screen;
@@ -92,7 +94,7 @@ export function useGamepadMenus(): void {
           // A is the Space key to whatever is lit: down now, up when A comes up. A button that is tapped answers
           // the click that follows, and one that is held (pouring, heating, chopping) answers the key itself.
           const lit = document.activeElement;
-          if (lit instanceof HTMLElement && screen.contains(lit)) {
+          if (lit && lit !== document.body && screen.contains(lit)) {
             sendKey("keydown", " ", "Space", lit);
             held = lit;
           } else move(screen, "down");

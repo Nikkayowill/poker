@@ -2,13 +2,15 @@
 
 import { useEffect } from "react";
 import { padInHand } from "@/lib/stackacres/haptics";
-import { AWAKE_FOR_MS, shouldStayAwake } from "@/lib/stackacres/wake";
+import { shouldStayAwake } from "@/lib/stackacres/wake";
 
 /** The browser's hold on the screen. Missing from older DOM types, and from older Safari altogether. */
 type Sentinel = { release: () => Promise<void>; addEventListener: (type: "release", listener: () => void) => void };
 type WakeLock = { request: (kind: "screen") => Promise<Sentinel> };
 
 const INPUTS = ["pointerdown", "keydown"] as const;
+const CHECK_MS = 5_000;
+const ASK_AGAIN_MS = 30_000;
 
 /**
  * Keeps a phone's screen on while the farm is being played. Waiting for a bite or watching the kitchen takes no
@@ -24,23 +26,21 @@ export function useWakeLock(playing: boolean): void {
     let held: Sentinel | null = null;
     let asking = false;
     let stopped = false;
-    let timer = 0;
+    let refusedAt = Number.NEGATIVE_INFINITY;
 
     const settle = () => {
-      window.clearTimeout(timer);
       if (stopped) return;
+      const now = performance.now();
       // A controller makes no events to hear. One in the hand counts as a press just now.
-      if (padInHand(performance.now())) lastInput = performance.now();
-      const want = shouldStayAwake(performance.now(), lastInput, document.visibilityState === "visible");
-      if (!want) {
+      if (padInHand(now)) lastInput = now;
+      if (!shouldStayAwake(now, lastInput, document.visibilityState === "visible")) {
         const letting = held;
         held = null;
         void letting?.release().catch(() => undefined);
         return;
       }
-      // Looked at again when the time runs out, in case nothing was pressed in between.
-      timer = window.setTimeout(settle, AWAKE_FOR_MS - (performance.now() - lastInput) + 50);
-      if (held || asking) return;
+      // A browser that said no (low battery, a setting) is not asked again on every press.
+      if (held || asking || now - refusedAt < ASK_AGAIN_MS) return;
       asking = true;
       wakeLock.request("screen").then(
         (sentinel) => {
@@ -57,6 +57,7 @@ export function useWakeLock(playing: boolean): void {
         },
         () => {
           asking = false;
+          refusedAt = performance.now();
         },
       );
     };
@@ -64,13 +65,16 @@ export function useWakeLock(playing: boolean): void {
       lastInput = performance.now();
       if (!held) settle();
     };
+    // Looked at again every few seconds: to let go once the time has run out, and to take hold again for a
+    // controller, whose presses are not heard as they happen.
+    const timer = window.setInterval(settle, CHECK_MS);
 
     settle();
     for (const type of INPUTS) window.addEventListener(type, onInput, { capture: true, passive: true });
     document.addEventListener("visibilitychange", settle);
     return () => {
       stopped = true;
-      window.clearTimeout(timer);
+      window.clearInterval(timer);
       for (const type of INPUTS) window.removeEventListener(type, onInput, { capture: true });
       document.removeEventListener("visibilitychange", settle);
       void held?.release().catch(() => undefined);

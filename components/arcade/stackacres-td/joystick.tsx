@@ -8,6 +8,11 @@ import { stickFloats } from "./use-stick-side";
 const REACH = 32;
 /** How far from its resting place the stick's middle will come to meet a thumb. The stylesheet's catch area matches. */
 const FLOAT_REACH = 56;
+/** How far the stick is drawn from where it rests right now, mid-glide or not. */
+function glideLeft(stick: Element): { x: number; y: number } {
+  const [x = 0, y = 0] = getComputedStyle(stick).translate.split(" ").map((part) => Number.parseFloat(part));
+  return { x: Number.isFinite(x) ? x : 0, y: Number.isFinite(y) ? y : 0 };
+}
 const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
 
 export function StackAcresJoystick({
@@ -20,7 +25,6 @@ export function StackAcresJoystick({
   const baseRef = useRef<HTMLDivElement | null>(null);
   const held = useRef<{ id: number; cx: number; cy: number } | null>(null);
   const frame = useRef(0);
-  const shift = useRef({ x: 0, y: 0 });
   const unwatch = useRef<(() => void) | null>(null);
   const onStickRef = useRef(onStick);
   useEffect(() => {
@@ -48,7 +52,6 @@ export function StackAcresJoystick({
 
   /** Slides the whole stick off its resting place, for a centre that follows the thumb. */
   const moveBase = (x: number, y: number) => {
-    shift.current = { x, y };
     baseRef.current?.style.setProperty("--bx", `${x}px`);
     baseRef.current?.style.setProperty("--by", `${y}px`);
   };
@@ -98,8 +101,10 @@ export function StackAcresJoystick({
         if (held.current) return;
         event.preventDefault();
         const box = event.currentTarget.getBoundingClientRect();
-        // Where the stick rests, whatever is left of its glide home from the last push.
-        const rest = { x: box.left + box.width / 2 - shift.current.x, y: box.top + box.height / 2 - shift.current.y };
+        // Where the stick rests. It may be caught part way through its glide home from the last push, so what
+        // is left of that glide is read off the page and taken away.
+        const glide = glideLeft(event.currentTarget);
+        const rest = { x: box.left + box.width / 2 - glide.x, y: box.top + box.height / 2 - glide.y };
         // Following the thumb: the stick's middle comes to where the thumb landed, so no push is read until the
         // thumb moves. It goes only as far as its catch area reaches, and never off the screen.
         const to = stickFloats()

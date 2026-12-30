@@ -90,12 +90,6 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
         if (read.pressed.includes("cancel")) onCancel();
         return;
       }
-      if (spaceDown) {
-        // The fight is over with A still down: Space comes up, and that press is spent.
-        sendKey("keyup", " ", "Space");
-        spaceDown = false;
-        armed = false;
-      }
       // While a panel is open over the map, the stick still walks (and carries a piece being placed) and the
       // direction pad works the panel's buttons, which are otherwise out of a controller's reach.
       const bar = openPanel();

@@ -14,21 +14,22 @@ export function pressHudKey(which: HudKey): boolean {
   return true;
 }
 
-/** The cross that shuts what `which` opened, while it is the sheet on top. The kit shuts from its own key. */
-const CLOSERS: Readonly<Partial<Record<HudKey, string>>> = {
-  map: '[aria-modal="true"] [aria-label="Close the map"]',
-  menu: '.sa-music-toggle[aria-expanded="true"]',
+/** The sheet each key opens, and the cross that shuts it. The kit is no sheet, and shuts from its own key. */
+const SHEETS: Readonly<Partial<Record<HudKey, { sheet: string; cross: string }>>> = {
+  map: { sheet: ':has([aria-label="Close the map"])', cross: '[aria-label="Close the map"]' },
+  menu: { sheet: ".sa-journal-modal", cross: ".modal-close" },
 };
 
 /**
- * Shuts the map or the farm menu if that is what is open, so the key that opened it also closes it. Says whether
- * it did, and leaves every other sheet alone: a stray M in the shop must not close the shop.
+ * Shuts the map or the farm menu if that is the sheet on top, so the key that opened it also closes it. Says
+ * whether it did, and leaves every other sheet alone: a stray M in the shop, or a J with something open over the
+ * farm menu, must not close what the player is looking at.
  */
 export function closeHudSheet(which: HudKey): boolean {
-  const mark = CLOSERS[which];
-  const sheet = topModal();
-  if (!mark || !sheet || !document.querySelector(mark)) return false;
-  const cross = which === "map" ? sheet.querySelector<HTMLElement>('[aria-label="Close the map"]') : sheet.querySelector<HTMLElement>(".modal-close, .sa-sheet-close, .sa-store-close");
+  const mine = SHEETS[which];
+  const top = topModal();
+  if (!mine || !top?.matches(mine.sheet)) return false;
+  const cross = top.querySelector<HTMLElement>(mine.cross);
   if (!cross) return false;
   cross.click();
   return true;

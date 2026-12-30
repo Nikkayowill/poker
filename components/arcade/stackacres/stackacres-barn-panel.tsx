@@ -5,6 +5,7 @@ import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { useCallback, useMemo, useState } from "react";
 import { Heart } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
+import { cantFeedLine, penLines } from "@/lib/stackacres/barn-sheet";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, marketAnimalPrice } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { marketWeightOf, maxMarketWeight } from "@/lib/stackacres/sale-barn";
@@ -23,6 +24,7 @@ import {
 import { TEMPER_LINES, temperOf } from "@/lib/stackacres/herd-mind";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
+import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { KIND_WORDS, STAGE_WORDS, isKeptAnimal, stageOf, type HerdBook } from "@/lib/stackacres/bloodlines";
 import { AnimalPage, Remembered, type AnimalPageProps } from "./animal-page";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -39,6 +41,7 @@ const STATUS_ORDER: Readonly<Record<BarnStatus, number>> = {
 interface BarnAnimalCard {
   unitId: string;
   name: string;
+  stock: StackAcresStock;
   kindLabel: string;
   /** What sort of animal it is to be around (lib/stackacres/herd-mind.ts). */
   temperLine: string;
@@ -51,6 +54,9 @@ interface BarnAnimalCard {
   hungryAt: string | null;
   awayLine: string | null;
   market: { weight: number; maxWeight: number; gold: number; ready: boolean; food: string } | null;
+  /** Growing up or at rest: it makes nothing and wants no feed. */
+  idle: "young" | "resting" | null;
+  rented: boolean;
 }
 
 export function barnCardsFor(
@@ -72,6 +78,7 @@ export function barnCardsFor(
       return {
         unitId: unit.id,
         name: unitName(unit),
+        stock: unit.stock,
         kindLabel: STACKACRES_CATALOGUE[unit.stock].label,
         temperLine: TEMPER_LINES[temperOf(unit.id)],
         status: barnStatusFor(animal, now, today),
@@ -82,6 +89,9 @@ export function barnCardsFor(
         bonusIfTended: careYieldBonus(tended ? streak : streak + 1),
         canTend: !tended && unit.state !== "mucked",
         hungryAt: unit.hungryAt,
+        idle: unit.life?.idle ?? null,
+        // A hog or a steer is always bought to sell on, so "rented" says nothing of one.
+        rented: !unit.permanent && !isMarketLivestock(unit.stock),
         awayLine: unit.away ? herdAwayLine(unitName(unit), unit.away, now.getTime()) : null,
         market: isMarketLivestock(unit.stock)
           ? (() => {
@@ -99,6 +109,8 @@ export function barnCardsFor(
     })
     .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status] || a.name.localeCompare(b.name));
 }
+
+const IDLE_LABELS = { young: "Growing up", resting: "Resting" } as const;
 
 function whenHungry(hungryAt: string | null, now: Date): string {
   if (!hungryAt) return "";
@@ -118,6 +130,9 @@ interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "go
   today: string;
   busy: boolean;
   hasBarn: boolean;
+  /** Bought servings, and the barn shelf, which holds the straw and the crops that feed. */
+  feed: number;
+  inventory: StackAcresInventory;
   /** Extra pen places bought, by kind. */
   capacity: Partial<Record<StackAcresStock, number>>;
   onTend: (unitId: string) => void;
@@ -157,6 +172,8 @@ export function StackAcresBarnPanel({
   busy,
   hasBarn,
   capacity,
+  feed,
+  inventory,
   onTend,
   onBuyCat,
   onBuyDog,
@@ -237,6 +254,11 @@ export function StackAcresBarnPanel({
               ? `${waiting} of your ${cards.length} animals haven't had your time today.`
               : "Everyone has had your time today."}
         </p>
+        {cards.length > 0 && (
+          <p className="sa-sheet-note">
+            {feed} feed and {inventory.straw ?? 0} straw in the stores. {penLines(units, capacity, hasBarn).join(" · ")}.
+          </p>
+        )}
 
         {cards.length > 0 && (
           <ul className="sa-barn-list">
@@ -246,15 +268,15 @@ export function StackAcresBarnPanel({
                   {book ? (
                     <button type="button" className="sa-barn-name" onClick={contain(() => setOpenId(card.unitId))}>{card.name}</button>
                   ) : <strong>{card.name}</strong>}
-                  <span className="sa-barn-kind">{card.kindLabel}</span>
+                  <span className="sa-barn-kind">{card.rented ? `${card.kindLabel} · Rented` : card.kindLabel}</span>
                   <span className="sa-barn-kind">{card.temperLine}</span>
                 </div>
                 <div className="sa-barn-state">
                   <span className={`sa-barn-status is-${card.status}`}>
-                    {card.market?.ready ? "Ready to sell" : BARN_STATUS_LABELS[card.status]}
+                    {card.market?.ready ? "Ready to sell" : card.idle ? IDLE_LABELS[card.idle] : BARN_STATUS_LABELS[card.status]}
                   </span>
                   <span className="sa-barn-mood">{card.moodLabel}</span>
-                  {card.page && <span className={card.page.news ? "sa-barn-news" : "sa-barn-mood"}>{card.page.text}</span>}
+                  {card.page && !card.idle && <span className={card.page.news ? "sa-barn-news" : "sa-barn-mood"}>{card.page.text}</span>}
                   {card.status !== "producing" && card.hungryAt && (
                     <span className="sa-barn-feed">
                       <StackAcresIcon name="ico-feed" size={12} /> {whenHungry(card.hungryAt, now)}
@@ -279,6 +301,9 @@ export function StackAcresBarnPanel({
                   </button>
                 </div>
                 {card.awayLine && <p className="sa-barn-weight">{card.awayLine}</p>}
+                {card.status === "hungry" && cantFeedLine(card.stock, inventory, feed) && (
+                  <p className="sa-barn-weight">{cantFeedLine(card.stock, inventory, feed)}</p>
+                )}
                 {card.market && (
                   <p className="sa-barn-weight">
                     Weight {card.market.weight} of {card.market.maxWeight}.{" "}

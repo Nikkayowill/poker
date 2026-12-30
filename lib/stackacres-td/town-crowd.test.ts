@@ -34,7 +34,8 @@ function watchTown(day: number, from: number, to: number) {
   const where = new Map<string, Point>();
   const talked = new Map<string, number>();
   const random = mulberry32(5);
-  const seen = { overlapMs: 0, leap: 0, behindMs: 0, chats: 0, mostInTown: 0 };
+  const seen = { overlapMs: 0, leap: 0, behindMs: 0, chats: 0, mostInTown: 0, spins: 0 };
+  const turned = new Map<string, { facing: string; at: number }>();
   let nextChat = 0;
   for (let now = from * STACKACRES_HOUR_MS; now < to * STACKACRES_HOUR_MS; now += FRAME_MS) {
     const hours = day * 24 + now / STACKACRES_HOUR_MS;
@@ -59,6 +60,11 @@ function watchTown(day: number, from: number, to: number) {
       if (was) seen.leap = Math.max(seen.leap, Math.hypot(look.x - was.x, look.y - was.y));
       seen.behindMs = Math.max(seen.behindMs, mind.behind());
       where.set(name, { x: look.x, y: look.y });
+      const before = turned.get(name);
+      if (before?.facing !== look.facing) {
+        if (before && look.anim === "walk" && now - before.at < 200) seen.spins += 1;
+        turned.set(name, { facing: look.facing, at: now });
+      }
       shown.push({ name, x: look.x, y: look.y, mind });
     }
     seen.mostInTown = Math.max(seen.mostInTown, shown.length);
@@ -87,5 +93,10 @@ describe("a crowded town", () => {
     expect(seen.overlapMs).toBeLessThan(8000);
     expect(seen.leap).toBeLessThan(6);
     expect(seen.behindMs).toBeLessThan(25_000);
+  }, 60_000);
+
+  // On this day Elsie was once boxed in by Priya and Felix, and faced left and right by turns on every frame.
+  it("never leaves someone in a squeeze spinning on the spot", () => {
+    expect(watchTown(0, 8, 11).spins).toBeLessThan(5);
   }, 60_000);
 });

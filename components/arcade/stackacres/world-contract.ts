@@ -269,6 +269,8 @@ export interface GroceryGhost {
 export interface GroceryScene {
   layout: readonly GroceryPlacement[];
   staff: readonly string[];
+  /** What the tills have taken since they were emptied, for the owner's welcome. */
+  takings?: number;
 }
 
 export interface RestaurantGhost {
@@ -324,12 +326,20 @@ export interface StackAcresWorldCallbacks {
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   onMarketOwnerTap: () => void;
   onTownTalk: (talk: TownTalk) => void;
+  /** Someone in town has said something and this device has remembered it. */
+  onTalkRemembered: () => void;
+  /** The gift card is open, so nobody else should call out over it. */
+  giving: () => boolean;
   onTownChoices: (open: TownTalkChoices | null) => void;
   onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
   onRevivalTap: (institution: InstitutionId) => void;
   onGymTap: (station: GymStationId, at: TapPoint) => void;
-  onGiftTo: (npc: NpcId) => void;
+  onGiftTo: (npc: NpcId, line?: string) => void;
   talkSituation: (npc: string) => TalkSituation;
+  storyChapters: (npc: string) => number;
+  /** Which friend walks out to the farm on this farm day, if any. */
+  visitorOn: (day: number) => string | null;
+  onStoryHeard: (npc: NpcId, chapter: number) => void;
   onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;
   onRayLetterTap: () => void;

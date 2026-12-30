@@ -7,10 +7,18 @@ import { breathShows, fallOf, frostLying, groundIsDusty, lyingAfter, RAIN_FALL, 
 import { ColdBreath, type Breather } from "./cold-breath";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
-import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
+import { matterDue } from "@/lib/stackacres/talk/matter";
+import { afterTalk, readTalkRecord, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
-import type { Topic } from "@/lib/stackacres/talk/types";
+import { SCENES } from "@/lib/stackacres/talk/scenes";
+import { visitCall } from "@/lib/stackacres/talk/gifts";
+import { gatheringNow, type GatheringId } from "@/lib/stackacres/gatherings";
+import { DRESSING, dressedFor, dressingTiles, gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
+import { FARM_GATE, LAST_CHAPTER } from "@/lib/stackacres-td/npc-townsfolk";
+import { RAY_CALLS_FROM } from "@/lib/stackacres-td/npc-schedules";
+import type { Reply } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
+import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { type NpcId } from "@/lib/stackacres/friendship";
 import { isCityHome } from "@/lib/stackacres/housing";
 import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacres/fitness";
@@ -281,6 +289,20 @@ const RAY_SIGN = { rise: 34, beside: 56 } as const;
 function personTarget(name: string, at: Point): Standing {
   return { kind: "npc", name, anchor: { x: at.x, y: at.y + 10 }, face: { x: at.x, y: at.y } };
 }
+
+/** How near the gate a visitor must be before they call, and how long before a sheet that failed to load is asked for again. */
+const GATE_REACH = 44;
+
+/** Ray's father's call: the yard he gives it from, how near he and the farmer must be, and how many animals answer. */
+const RAY_CALL = "Hooo-up... hooo-UP?";
+const RAY_CALL_SPOT = { x: 400, y: 470 };
+const RAY_CALL_REACH = 130;
+const RAY_HEARD_WITHIN = 420;
+const RAY_CALL_ANSWERS = 12;
+/** How near the middle of a gathering the farmer comes before they are welcomed, and how far the welcome spreads. */
+const GATHERING_JOIN_REACH = 72;
+const GATHERING_GREET_REACH = 150;
+const VISITOR_SHEET_RETRY_MS = 60_000;
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -618,6 +640,7 @@ export class TopdownScene extends Phaser.Scene {
     this.water = new WaterFilm(this, (object) => this.keep(object));
     this.anglers = new AnglerRig(this, (object) => this.keep(object));
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
+    this.people.closeTo = (name) => this.isCloseTo(name);
     this.livestock = new Livestock(this, (object) => this.keep(object));
     this.rain = new RainLayer(this, (object) => this.keep(object));
     this.breath = new ColdBreath(this, (object) => this.keep(object));
@@ -629,6 +652,9 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers.setGreenhouse(this.greenhouse);
     this.walkers.setRainyDays(this.rainyDays);
     this.walkers.setRevival(this.revival);
+    this.walkers.supplied = () => this.callbacks.talkSituation("").community;
+    this.walkers.chaptersOf = (name) => this.callbacks.storyChapters(name);
+    this.walkers.visitorOn = (day) => this.callbacks.visitorOn(day);
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
     this.choices = new TownChoices((open) => this.callbacks.onTownChoices(open));
     this.landmarks = new LandmarkLabel(this.host, (p) => this.mapToCss(p), () => this.reducedMotion);
@@ -716,10 +742,8 @@ export class TopdownScene extends Phaser.Scene {
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion, () => [this.pos, ...this.peopleOnFoot(), ...this.piecesStanding()], cityView);
     if (!this.reducedMotion) {
-      for (const { image, frames, phase } of this.movingDecor) {
-        const frame = frames[Math.floor(time / DECOR_FRAME_MS + phase) % frames.length];
-        if (image.frame.name !== frame) image.setFrame(frame);
-      }
+      this.turnDecor(this.movingDecor, time);
+      this.turnDecor(this.dressingMoving, time);
     }
     this.sunlight.update(time, this.daylight.sunHour(), this.reducedMotion, this.cameras.main.worldView, this.daylight.rainLevel());
     if (!this.area.indoor) this.life.update(time, this.daylight.sunHour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, { rainy: this.rainy, sky: this.sky, season: this.season });
@@ -749,7 +773,7 @@ export class TopdownScene extends Phaser.Scene {
       this.reducedMotion,
       this.pending?.kind === "npc" ? this.pending.name : null,
       (name) => {
-        this.people.emote(name, greeting(name, this.daylight.hour()), time, this.player);
+        this.people.emote(name, greeting(this.isCloseTo(name), this.daylight.hour(), this.hasNews(name)), time, this.player);
       },
       (name, partner, text, ms) => {
         const node = this.npcSprites.get(name);
@@ -767,6 +791,14 @@ export class TopdownScene extends Phaser.Scene {
       this.ownedHomes, this.revival.shelter >= 1,
     );
     this.updateTownChoices(time);
+    this.drawArrivals(time);
+    this.announceVisitor(time);
+    this.callAnimalsIn(time);
+    if (this.areaName === "city" && time - this.dressCheckedAt > 1000) {
+      this.dressCheckedAt = time;
+      if (this.dressSquare()) this.applyGates();
+      this.welcomeToGathering();
+    }
     this.updateSupplyBus();
     this.updateGatePointers();
     // A cast holds its poses as still frames (the rod out, a fish held up), so
@@ -1266,8 +1298,10 @@ export class TopdownScene extends Phaser.Scene {
     // The reflections drawn for a place's water are made here, not loaded, so the list below does not hold them.
     for (const area of AREAS) if (LOADS_WITH[area] === place) this.water.release(`water:${area}`);
     this.placesLoaded.delete(place);
-    for (const key of this.placeTextures(place)) if (this.textures.exists(key)) this.textures.remove(key);
-    for (const name of PLACE_CHARACTERS[place] ?? []) this.cache.json.remove(name);
+    // Not a sheet somebody on screen is drawn from: a friend visiting the farm has theirs loaded here.
+    const drawn = (key: string) => this.npcSprites.has(key);
+    for (const key of this.placeTextures(place)) if (this.textures.exists(key) && !drawn(key)) this.textures.remove(key);
+    for (const name of PLACE_CHARACTERS[place] ?? []) if (!drawn(name)) this.cache.json.remove(name);
   }
 
   private enterArea(name: TopdownArea, spawn: Point): void {
@@ -1450,14 +1484,7 @@ export class TopdownScene extends Phaser.Scene {
     this.trackSeeThrough();
     if (name === "city") this.applyGates();
     this.groundUnderfoot.clear();
-    const spawnNpc = (name: string, x: number, y: number, driven: boolean) => {
-      const sprite = this.keep(this.add.sprite(x, y, name, STANDING.down).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y));
-      this.anims.createFromAseprite(name, undefined, sprite);
-      this.bindFootsteps(sprite, false);
-      this.people.addNpc(name, sprite, driven);
-      const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
-      this.npcSprites.set(name, { sprite, shadow });
-    };
+    const spawnNpc = (name: string, x: number, y: number, driven: boolean) => this.spawnNpc(name, x, y, driven);
     for (const npc of this.area.npcs) if (!keepsRoutine(npc.name)) spawnNpc(npc.name, npc.x, npc.y, false);
     for (const name of this.walkers.names()) {
       if (!this.textures.exists(name)) continue;
@@ -1513,7 +1540,13 @@ export class TopdownScene extends Phaser.Scene {
     this.drawFences();
     this.drawSprinklers();
     this.drawPaths();
+    // What stood in the last area went with it.
+    this.dressed = null;
+    this.dressingImages = [];
+    this.dressingMoving = [];
+    this.dressingLights = [];
     this.drawBuildings();
+    if (this.dressSquare()) this.applyGates();
     this.drawGhost();
     this.drawGroceryGhost();
     this.drawRestaurantGhost();
@@ -1766,6 +1799,7 @@ export class TopdownScene extends Phaser.Scene {
       if (visible) for (const [tx, ty] of spec.blocks) blocked.add(tileKey(tx, ty));
     }
     for (const t of this.busRig?.tiles(this.area.tile) ?? []) blocked.add(tileKey(t.tx, t.ty));
+    if (this.areaName === "city" && this.dressed) for (const t of dressingTiles(this.dressed)) blocked.add(tileKey(t.tx, t.ty));
     if (this.areaName === "homestead") {
       for (const piece of this.fences) blocked.add(tileKey(piece.tx, piece.ty));
       if (this.buildMode) for (const dog of this.guardDogs) blocked.add(tileKey(dog.tx, dog.ty));
@@ -5457,17 +5491,31 @@ export class TopdownScene extends Phaser.Scene {
   private drawBuildings(): void {
     this.clearBuildings();
     this.placeBuildings();
-    this.daylight.setPlacedLights(
-      this.empireBuildings.flatMap(({ id, kind, area, tx, ty }) => {
-        if (!isYardDecor(kind)) return [];
-        const { light } = YARD_DECOR[kind];
-        if (!light || area !== this.areaName || id === this.buildGhost?.movingId) return [];
-        const base = this.buildingBase(kind, tx, ty);
-        // The pieces that burn are the ones whose flames are animated.
-        return [{ kind: light.kind, x: base.x, y: base.y - light.up, foot: base.y, fire: yardDecorFrames(kind).length > 1 }];
-      }),
-    );
+    this.placeLights();
     if (!this.area.indoor) this.retrackSeeThrough();
+  }
+
+  /**
+   * Every glow from something set down: the farmer's own pieces, and what the square is dressed with. They are one
+   * list to the daylight, so whichever of the two changes, both are handed over.
+   */
+  private placeLights(): void {
+    const built = this.empireBuildings.flatMap(({ id, kind, area, tx, ty }) => {
+      if (!isYardDecor(kind)) return [];
+      const { light } = YARD_DECOR[kind];
+      if (!light || area !== this.areaName || id === this.buildGhost?.movingId) return [];
+      const base = this.buildingBase(kind, tx, ty);
+      // The pieces that burn are the ones whose flames are animated.
+      return [{ kind: light.kind, x: base.x, y: base.y - light.up, foot: base.y, fire: yardDecorFrames(kind).length > 1 }];
+    });
+    this.daylight.setPlacedLights([...built, ...this.dressingLights]);
+  }
+
+  private turnDecor(pieces: readonly { image: Phaser.GameObjects.Image; frames: readonly string[]; phase: number }[], time: number): void {
+    for (const { image, frames, phase } of pieces) {
+      const frame = frames[Math.floor(time / DECOR_FRAME_MS + phase) % frames.length];
+      if (image.frame.name !== frame) image.setFrame(frame);
+    }
   }
 
   private placeBuildings(): void {
@@ -6091,28 +6139,44 @@ export class TopdownScene extends Phaser.Scene {
     return true;
   }
 
+  /** They have a chapter of their story to tell, or the next of a matter of their own. */
+  private hasNews(name: string): boolean {
+    const matter = PEOPLE[name]?.matter;
+    if (!matter) return this.callbacks.talkSituation(name).chapter !== null;
+    const day = this.routineDay();
+    return matterDue(matter, recall(this.saveKey, name, day), day) !== null;
+  }
+
   private openTownChoices(name: string): boolean {
     const node = this.npcSprites.get(name);
     if (!node) return false;
     const anchor = () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null);
     this.choicesAt = this.time.now;
     const persona = PEOPLE[name];
-    if (!persona) {
-      this.openTownTalkChoices(name, anchor);
-      return true;
-    }
+    if (!persona) return false;
     const day = this.routineDay();
     const memory = recall(this.saveKey, name, day);
+    const situation = this.callbacks.talkSituation(name);
+    const { chapter } = situation;
     const talk = new Conversation(
       persona,
-      { ...this.callbacks.talkSituation(name), hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay },
+      { ...situation, visiting: this.areaName === "homestead" && this.callbacks.visitorOn(day) === name, hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay, matter: memory.matter, matters: readTalkRecord(this.saveKey) },
       memory.seen,
       Math.random,
+      chapter === null ? null : (SCENES[name as NpcId]?.[chapter - 1] ?? null),
     );
-    const show = (turn: { line: string; replies: readonly Topic[]; done: boolean }) => {
+    const keep = () => {
+      remember(this.saveKey, name, afterTalk(memory, talk.said, day, talk.matter));
+      this.callbacks.onTalkRemembered();
+    };
+    const show = (turn: { line: string; replies: readonly Reply[]; done: boolean; told?: boolean }) => {
       this.choicesAt = this.time.now + turn.line.length * 55;
-      remember(this.saveKey, name, afterTalk(memory, talk.said, day));
+      keep();
       this.callbacks.onTownTalk({ name, text: turn.line, ms: 2200 + turn.line.length * 55 });
+      if (turn.told && chapter !== null) {
+        this.callbacks.onStoryHeard(name as NpcId, chapter);
+        this.people.emote(name, "heart", this.time.now, this.player);
+      }
       if (turn.done || turn.replies.length === 0) {
         this.choices.close();
         return;
@@ -6127,8 +6191,10 @@ export class TopdownScene extends Phaser.Scene {
               show(talk.ask(topic));
               return;
             }
-            show(talk.ask("gift"));
-            this.callbacks.onGiftTo(name as NpcId);
+            const { line } = talk.ask("gift");
+            keep();
+            this.choices.close();
+            this.callbacks.onGiftTo(name as NpcId, line);
           },
         })),
       );
@@ -6137,23 +6203,173 @@ export class TopdownScene extends Phaser.Scene {
     return true;
   }
 
-  startTalk(name: string): boolean {
-    return this.openTownChoices(name);
+  private spawnNpc(name: string, x: number, y: number, driven: boolean): void {
+    const sprite = this.keep(this.add.sprite(x, y, name, STANDING.down).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y));
+    this.anims.createFromAseprite(name, undefined, sprite);
+    this.bindFootsteps(sprite, false);
+    this.people.addNpc(name, sprite, driven);
+    const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
+    this.npcSprites.set(name, { sprite, shadow });
   }
 
-  private openTownTalkChoices(name: string, anchor: () => { x: number; y: number } | null): void {
-    const next = (): void => {
-      const answer = this.walkers.answerFarmer(name, "chat");
-      this.choicesAt = this.time.now;
-      if (!answer) {
-        this.choices.close();
-        return;
-      }
-      this.callbacks.onTownTalk({ name, text: answer.text, ms: 2200 + answer.text.length * 55 });
-      if (answer.done) this.choices.close();
-    };
-    this.choices.open(name, anchor, [{ label: "Next", onPick: next }]);
-    next();
+  /**
+   * The farm loads only the people who live on it. A visitor's sheet is fetched when they are due, and they are
+   * drawn once it has come. False until then.
+   */
+  private visitorDrawn(name: string): boolean {
+    if (this.npcSprites.has(name)) return true;
+    if (!this.textures.exists(name)) {
+      // Asked for again only after a while: offline, it would otherwise be fetched every second of the day.
+      const tried = this.visitorSheetTriedAt.get(name);
+      if (this.load.isLoading() || (tried !== undefined && this.time.now - tried < VISITOR_SHEET_RETRY_MS)) return false;
+      this.visitorSheetTriedAt.set(name, this.time.now);
+      this.load.aseprite(name, `${ASSETS}/characters/${name}.png`, `${ASSETS}/characters/${name}.json`);
+      this.load.start();
+      return false;
+    }
+    const pose = this.walkers.pose(name, this.routineDay(), this.routineHour(), this.reducedMotion);
+    if (!pose) return false;
+    this.spawnNpc(name, pose.x, pose.y, true);
+    return true;
+  }
+
+  private dressed: GatheringId | null = null;
+  private dressCheckedAt = 0;
+  private dressingImages: Phaser.GameObjects.Image[] = [];
+  private dressingMoving: { image: Phaser.GameObjects.Image; frames: readonly string[]; phase: number }[] = [];
+  private dressingLights: { kind: "lamp" | "lantern"; x: number; y: number; foot: number }[] = [];
+
+  /**
+   * Sets out the square for a gathering, or clears it away. True when what stands there has changed, so the ground
+   * people can walk on has too.
+   */
+  private dressSquare(): boolean {
+    const day = Math.floor(this.routineDay());
+    const now = this.areaName === "city" ? dressedFor(day, this.routineHour(), this.rainyDays.includes(day)) : null;
+    if (now === this.dressed) return false;
+    for (const image of this.dressingImages) if (image.active) image.destroy();
+    this.dressingImages = [];
+    this.dressingMoving = [];
+    this.dressed = now;
+    this.dressingLights = [];
+    const lights = this.dressingLights;
+    for (const { kind, tx, ty } of now ? DRESSING[now].pieces : []) {
+      const def = YARD_DECOR[kind];
+      const base = { x: (tx + def.w / 2) * this.area.tile, y: (ty + def.h) * this.area.tile };
+      const image = this.keep(this.add.image(base.x, base.y, "yard-decor", kind).setOrigin(0.5, 1).setDepth(def.flat ? -4 : base.y));
+      this.dressingImages.push(image);
+      const frames = yardDecorFrames(kind);
+      if (frames.length > 1) this.dressingMoving.push({ image, frames, phase: (tx * 7 + ty * 3) % frames.length });
+      if (def.light) lights.push({ kind: def.light.kind, x: base.x, y: base.y - def.light.up, foot: base.y });
+    }
+    this.placeLights();
+    return true;
+  }
+
+  private welcomedOn = -1;
+
+  /**
+   * The first time the farmer walks up to a gathering, the host calls them in and the people round about look up:
+   * a heart from friends, a note from the rest, one after another.
+   */
+  private welcomeToGathering(): void {
+    const day = Math.floor(this.routineDay());
+    if (this.welcomedOn === day) return;
+    const gathering = gatheringNow(day, this.routineHour(), this.rainyDays.includes(day));
+    if (!gathering || this.dressed !== gathering.id) return;
+    const heart = gatheringHeart(gathering.id);
+    if (Math.hypot(this.pos.x - heart.x, this.pos.y - heart.y) > GATHERING_JOIN_REACH) return;
+    const { host, line } = gathering.welcome;
+    // The host calls the farmer in, so the host has to have got here.
+    const there = this.npcSprites.get(host);
+    if (!there?.sprite.visible || Math.hypot(there.sprite.x - heart.x, there.sprite.y - heart.y) > GATHERING_GREET_REACH) return;
+    if (!this.callOut(host, line, 3500 + line.length * 55)) return;
+    this.welcomedOn = day;
+    const near = [...this.npcSprites.entries()]
+      .filter(([, node]) => node.sprite.visible)
+      .map(([name, node]) => ({ name, far: Math.hypot(node.sprite.x - this.pos.x, node.sprite.y - this.pos.y) }))
+      .filter(({ far }) => far < GATHERING_GREET_REACH)
+      .sort((a, b) => a.far - b.far);
+    near.forEach(({ name }, i) => {
+      this.time.delayedCall(i * 140, () => {
+        if (this.areaName === "city") this.people.emote(name, this.isCloseTo(name) ? "heart" : "note", this.time.now, this.player);
+      });
+    });
+  }
+
+  private visitorSheetTriedAt = new Map<string, number>();
+  private arrivalsCheckedAt = 0;
+
+  /**
+   * Draws anyone whose day has brought them here and whose sheet this place never loaded: a friend at the gate,
+   * Jonah up to help with the animals, somebody on the road between town and farm.
+   */
+  private drawArrivals(time: number): void {
+    if (this.areaName === "city" || this.area.indoor || time - this.arrivalsCheckedAt < 1000) return;
+    this.arrivalsCheckedAt = time;
+    for (const name of this.walkers.names()) {
+      if (this.npcSprites.has(name)) continue;
+      if (this.walkers.pose(name, this.routineDay(), this.routineHour(), this.reducedMotion)?.area === this.areaName) this.visitorDrawn(name);
+    }
+  }
+
+  private visitorCheckedAt = 0;
+  private visitorAnnouncedOn = -1;
+
+  /** A friend who has walked out to the farm calls from the gate, once, so the farmer knows to go and look. */
+  private announceVisitor(time: number): void {
+    if (this.areaName !== "homestead" || time - this.visitorCheckedAt < 1000) return;
+    this.visitorCheckedAt = time;
+    const day = Math.floor(this.routineDay());
+    if (this.visitorAnnouncedOn === day) return;
+    const name = this.callbacks.visitorOn(day);
+    if (!name || !this.visitorDrawn(name)) return;
+    const sprite = this.npcSprites.get(name)?.sprite;
+    // By where they stand, not how they are drawn: with reduced motion nobody is ever drawn walking.
+    if (!sprite?.visible || Math.hypot(sprite.x - FARM_GATE.x, sprite.y - FARM_GATE.y) > GATE_REACH) return;
+    const text = visitCall(name);
+    if (!text) return;
+    if (this.callOut(name, text, 4000 + text.length * 55)) this.visitorAnnouncedOn = day;
+  }
+
+  /** Somebody calls out to the farmer unasked. It waits while the farmer is talking to anyone: false, to try again. */
+  private callOut(name: string, text: string, ms: number): boolean {
+    if (this.choices.name !== null || this.callbacks.giving()) return false;
+    this.callbacks.onTownTalk({ name, text, ms });
+    return true;
+  }
+
+  private callCheckedAt = 0;
+  private calledInOn = -1;
+
+  /** Of an evening, once he has taught the farmer how, Ray calls the animals in and they look up, nearest first. */
+  private callAnimalsIn(time: number): void {
+    if (this.areaName !== "homestead" || time - this.callCheckedAt < 1000) return;
+    this.callCheckedAt = time;
+    const day = Math.floor(this.routineDay());
+    const hour = this.routineHour();
+    if (this.calledInOn === day || hour < RAY_CALLS_FROM || hour > RAY_CALLS_FROM + 1.5) return;
+    if (this.callbacks.storyChapters("ray") < LAST_CHAPTER) return;
+    const sprite = this.npcSprites.get("ray")?.sprite;
+    // He has to be out by the hens, and near enough to be heard.
+    if (!sprite?.visible || Math.hypot(sprite.x - RAY_CALL_SPOT.x, sprite.y - RAY_CALL_SPOT.y) > RAY_CALL_REACH) return;
+    if (Math.hypot(sprite.x - this.pos.x, sprite.y - this.pos.y) > RAY_HEARD_WITHIN) return;
+    if (!this.callOut("ray", RAY_CALL, 4500)) return;
+    this.calledInOn = day;
+    this.livestock.within(sprite).slice(0, RAY_CALL_ANSWERS).forEach((id, i) => {
+      this.time.delayedCall(700 + i * 220, () => {
+        if (this.areaName !== "homestead" || !this.livestock.hop(id)) return;
+        this.livestock.say(id, "love");
+      });
+    });
+  }
+
+  private isCloseTo(name: string): boolean {
+    return name === "ray" || this.callbacks.talkSituation(name).points >= FRIEND_FROM;
+  }
+
+  startTalk(name: string): boolean {
+    return this.openTownChoices(name);
   }
 
   private updateSupplyBus(): void {
@@ -6182,6 +6398,7 @@ export class TopdownScene extends Phaser.Scene {
 
   private readonly storePa = new StoreAnnouncer(() => Math.random(), { opens: WORKSITE_TUNING.opens, closes: WORKSITE_TUNING.closes });
   private paNextAt = 0;
+  private ownerWelcomedOn = -1;
   private paCheckedAt = 0;
   private paDelivered = false;
   private paPending = false;
@@ -6210,8 +6427,12 @@ export class TopdownScene extends Phaser.Scene {
       impatient: view.customers.filter((c) => c.mood !== "calm").length,
       delivered: this.paDelivered,
     };
-    const timed = this.storePa.due(state);
-    const line = timed?.text ?? (time >= this.paNextAt ? this.storePa.next(state) : null);
+    // `grocery` is only set for the farmer who owns the shop. Once a farm day, so walking in and out isn't a chorus.
+    const today = Math.floor(this.routineDay());
+    const owner = this.grocery && !this.marketForSale && view.open && this.ownerWelcomedOn !== today ? this.storePa.ownerIn(this.grocery.takings ?? 0) : null;
+    if (owner) this.ownerWelcomedOn = today;
+    const timed = owner ? null : this.storePa.due(state);
+    const line = owner ?? timed?.text ?? (time >= this.paNextAt ? this.storePa.next(state) : null);
     if (!line) return;
     this.paDelivered = false;
     this.paPending = true;

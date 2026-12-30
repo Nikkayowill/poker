@@ -12,6 +12,20 @@ export type RevivalStages = Readonly<Record<InstitutionId, number>>;
 
 export const FRESH_REVIVAL: RevivalStages = { shelter: 0, grocery: 0, gym: 0, safety: 0 };
 
+/** Whole days since each institution was last repaired, or null when it never was. */
+export type RepairedDaysAgo = Readonly<Record<InstitutionId, number | null>>;
+
+export const NEVER_REPAIRED: RepairedDaysAgo = { shelter: null, grocery: null, gym: null, safety: null };
+
+export function repairedDaysAgo(stages: RevivalStages, repairedAt: Readonly<Partial<Record<InstitutionId, string | null>>>, now: Date): RepairedDaysAgo {
+  const days = (id: InstitutionId) => {
+    const at = repairedAt[id];
+    if (stages[id] < 1 || !at) return null;
+    return Math.max(0, Math.floor((now.getTime() - Date.parse(at)) / 86_400_000));
+  };
+  return { shelter: days("shelter"), grocery: days("grocery"), gym: days("gym"), safety: days("safety") };
+}
+
 export type StageGate =
   | { readonly kind: "deliveries"; readonly to: SupplyInstitution; readonly units: number }
   | { readonly kind: "stage"; readonly of: InstitutionId; readonly atLeast: number };

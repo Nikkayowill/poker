@@ -400,6 +400,14 @@ export class Livestock {
     if (resident) this.showBubble(resident, cue);
   }
 
+  /** The farm's own animals that would look up at a call: awake and fed, nearest to it first. */
+  within(at: { x: number; y: number }): string[] {
+    return [...this.residents]
+      .filter(([, { mind }]) => !mind.hungry && mind.act !== "sleep")
+      .sort(([, a], [, b]) => Math.hypot(a.mind.x - at.x, a.mind.y - at.y) - Math.hypot(b.mind.x - at.x, b.mind.y - at.y))
+      .map(([id]) => id);
+  }
+
   /** The nearest of the player's animals to a point, inside `reach`. */
   nearest(at: { x: number; y: number }, reach: number): string | null {
     let best: string | null = null;

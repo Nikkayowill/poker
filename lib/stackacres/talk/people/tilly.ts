@@ -1,4 +1,5 @@
-import { has, type Persona } from "../types";
+import { sold } from "../sold";
+import { has, landlord, type Persona } from "../types";
 
 export const TILLY: Persona = {
   asks: { general: "How's the mill?", needs: "Need grain?" },
@@ -9,6 +10,8 @@ export const TILLY: Persona = {
     away: ["Where were you?! The wheel missed you.", "Oh, hi! Long time, no flour."],
   },
   general: [
+    { say: "I could smell your {sold} from the mill! Well, I couldn't. But I heard, and I imagined very hard!", when: sold("cooked") },
+    { say: "You're my landlord! The house is always floury. That's not damage, that's character!", when: landlord },
     "I like the sound of the mill. It's like the town's heartbeat.",
     "Flour dust gets into everything. My hair. My tea. My dreams.",
     "Gus runs the quay. I say hi to every barge.",
@@ -17,7 +20,7 @@ export const TILLY: Persona = {
     "I sneeze once an hour. Flour. Always flour.",
   ],
   needs: [
-    { say: "Wheat! Use the Feed Grinder at your Workshop for flour, or sell the wheat at the Grain Elevator.", when: has("wheat") },
+    { say: "Wheat! If you've a Workshop, the Feed Grinder makes it flour. Or sell it at the Grain Elevator.", when: has("wheat") },
     { say: "Flour already? You're ahead of me.", when: has("flour") },
     "The mill turns wheat into flour. The bakers turn flour into bread. It all starts with you.",
     "More wheat means more flour means more bread for the shelter. That's the whole chain.",
@@ -28,6 +31,42 @@ export const TILLY: Persona = {
     { say: "When it's quiet, I like to sit by the wheel and just listen.", minTalks: 3 },
     { say: "You grow it, I grind it, they bake it. I like being a link.", minTalks: 6 },
   ],
-  gift: ["For me? A gift?! Oh, I'll open it right now!", "Oh! A present! Let me see!"],
+  matter: {
+    before: [
+      "There's one barge that never waves back! Every week I wave and wave! Nothing!",
+      "I painted a sign for the quiet barge! It says HELLO! He looked at it! He LOOKED at it!",
+    ],
+    asks: "I could bake the quiet bargeman a biscuit and throw it to him! Or is that too much? Is it too much?",
+    advice: [
+      {
+        label: "Throw the biscuit",
+        answer: "I'm going to throw it SO carefully!",
+        after: [
+          "I threw it! It went in the river! He laughed so hard he nearly went in after it!",
+          "He threw one BACK! It had currants in! His name's Otto and he's just shy!",
+        ],
+        since: "Otto and I swap a biscuit every week now! Gus says it isn't proper trade! It is!",
+      },
+      {
+        label: "Just keep waving",
+        answer: "Just wave. Okay! I can do that! I'm very good at waving!",
+        after: [
+          "He lifted one finger off the rope today! ONE FINGER! That's practically a hug!",
+          "A whole wave! Both hands! His name's Otto and he's just shy!",
+        ],
+        since: "Otto waves first now! I pretend I haven't seen him, so I can be surprised!",
+      },
+    ],
+  },
+  known: {
+    hello: ["It's you, it's you! I saw your hat from the wheel!", "Hi! I dusted a chair for you! It's already floury again!", "Oh good! I've been saving things up to tell you!"],
+    home: "You're BACK! I waved at the road every day in case it was you! It was mostly Hank!",
+  },
+  gatherings: {
+    planting: "Soon there'll be wheat, and then flour, and then EVERYTHING. I love the start!",
+    river: "The wheel turns slower when the river's low. Gives me the afternoon off!",
+    harvest: "This whole table started as flour! I helped! I'm so proud I could burst!",
+    longnight: "The wheel's iced up, so I'm free! I've had three cups of something hot!",
+  },
   bye: ["Bye! Mind the wheel!", "Come back when you've got wheat!", "Bye bye! Wash the flour off!", "See you at the mill!"],
 };

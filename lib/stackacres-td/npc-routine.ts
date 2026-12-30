@@ -5,6 +5,8 @@ import type { InstitutionId } from "@/lib/stackacres/institutions";
 import type { RevivalStages } from "@/lib/stackacres/revival";
 import { gapBetween } from "./elbow-room";
 import { findPath, tileKey, type Grid, type Point } from "./movement";
+import { gatheringOnDay, type GatheringId } from "@/lib/stackacres/gatherings";
+import { VISIT_FROM, VISIT_TO } from "@/lib/stackacres/visitors";
 
 export type Dir = "down" | "up" | "left" | "right";
 
@@ -21,29 +23,97 @@ export interface Spot extends Point {
 export interface Station {
   area: string;
   spots: Spot[];
+  /** Set for a station used on one kind of day only, such as a gathering. It shares ground only with its own kind. */
+  on?: string;
 }
 
 interface RoutineStep {
   hour: number;
   station: string;
   or?: string[];
+  /** Something carried in both hands on the walk there: a piece from the yard-decor sheet. */
+  carry?: string;
+}
+
+/** Hours of a day given over to something else, from `from` up to `to`. The rest of the day is left as it was. */
+export interface Laid {
+  from: number;
+  to: number;
+  steps: RoutineStep[];
 }
 
 export interface Routine {
   speed: number;
   steps: RoutineStep[];
+  /** A whole day of their own, by day of the week. */
   weekly?: Partial<Record<number, RoutineStep[]>>;
+  /** What the town does on a day of the week, laid over whatever day they would have had. */
+  outings?: Partial<Record<number, Laid & { dryOnly: boolean }>>;
   rainy?: RoutineStep[];
   revived?: readonly { institution: InstitutionId; atLeast: number; steps: RoutineStep[] }[];
+  /** Where and when they join each of the town's gatherings. */
+  gatherings?: Partial<Record<GatheringId, { from: number; to: number; station: string }>>;
+  /** Where they stand when they walk out to see the farm. The visit is laid over whatever day they would have had. */
+  visit?: string;
+  /** The hours of their day that change once this chapter of their own story has been heard. */
+  settled?: Laid & { chapter: number };
 }
 
-export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages): RoutineStep[] {
+/** The day with some of its hours given over to something else. */
+export function lay(day: RoutineStep[], over: Laid): RoutineStep[] {
+  if (over.from <= 0 && over.to >= 24) return over.steps;
+  return [...day.filter((step) => step.hour < over.from || step.hour >= over.to), ...over.steps].sort((a, b) => a.hour - b.hour);
+}
+
+/** The day with the town's gathering in it, ending where they always sleep, at their usual hour or when it is over. */
+export function gatherDay(day: RoutineStep[], at: { from: number; to: number; station: string }): RoutineStep[] {
+  const last = [...day].sort((a, b) => a.hour - b.hour).at(-1)!;
+  const after = day.filter((step) => step.hour >= at.to && step.hour < last.hour);
+  return [...day.filter((step) => step.hour < at.from), { hour: at.from, station: at.station }, ...after, { hour: Math.max(at.to, last.hour), station: last.station }].sort((a, b) => a.hour - b.hour);
+}
+
+const visitOf = (station: string): Laid => ({ from: VISIT_FROM, to: VISIT_TO, steps: [{ hour: VISIT_FROM, station }] });
+
+/**
+ * Where someone goes on a day. Their usual day comes first: the one they started with, or the one a repair gave them,
+ * with the hours their own story changed laid over it. Market day, church, a gathering or a visit is then laid over
+ * that, so none of them undoes what the farmer did for the town or for them.
+ */
+export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages, chapters = 0, visiting = false): RoutineStep[] {
   if (day === undefined) return routine.steps;
   if (rainy && routine.rainy) return routine.rainy;
-  const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
-  if (weekly) return weekly;
   const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
-  return revived?.steps ?? routine.steps;
+  const base = revived?.steps ?? routine.steps;
+  const usual = routine.settled && chapters >= routine.settled.chapter ? lay(base, routine.settled) : base;
+  const weekday = ((Math.floor(day) % 7) + 7) % 7;
+  const outing = routine.outings?.[weekday];
+  // Rain puts a gathering off for everyone, whether or not they have a rainy day of their own.
+  const gathering = rainy ? null : gatheringOnDay(day);
+  const at = gathering && routine.gatherings?.[gathering.id];
+  if (at) return gatherDay(outing ? lay(usual, outing) : (routine.weekly?.[weekday] ?? usual), at);
+  if (outing) return rainy && outing.dryOnly ? usual : lay(usual, outing);
+  const weekly = routine.weekly?.[weekday];
+  if (weekly) return weekly;
+  return visiting && routine.visit ? lay(usual, visitOf(routine.visit)) : usual;
+}
+
+/** Every kind of day someone can have, for working out when they may be at each of their stations. */
+function daysOf(routine: Routine): RoutineStep[][] {
+  const bases = [routine.steps, ...(routine.revived ?? []).map((variant) => variant.steps)];
+  const usuals = routine.settled ? bases.flatMap((base) => [base, lay(base, routine.settled!)]) : bases;
+  const gatherings = Object.values(routine.gatherings ?? {});
+  const outings = Object.values(routine.outings ?? {}).flatMap((outing) => outing ?? []);
+  const market = outings.find((outing) => outing.dryOnly);
+  return [
+    ...usuals,
+    ...(routine.rainy ? [routine.rainy] : []),
+    ...Object.values(routine.weekly ?? {}).map((steps) => steps ?? []),
+    ...usuals.flatMap((usual) => [
+      ...outings.map((outing) => lay(usual, outing)),
+      ...(routine.visit ? [lay(usual, visitOf(routine.visit))] : []),
+      ...gatherings.map((at) => gatherDay(market ? lay(usual, market) : (routine.weekly?.[6] ?? usual), at)),
+    ]),
+  ];
 }
 
 export interface AreaExit {
@@ -70,6 +140,8 @@ export interface Pose extends Point {
   speed: number;
   indoors?: boolean;
   seat?: Point;
+  /** What they have in their hands on this walk. */
+  carrying?: string;
 }
 
 interface Leg {
@@ -90,6 +162,7 @@ interface StepPlan {
   travelMs: number;
   loop: LoopPart[];
   loopMs: number;
+  carry?: string;
 }
 
 export interface DayPlan {
@@ -271,14 +344,14 @@ function stepPose(step: StepPlan, ms: number): Pose {
   const elapsed = ms - step.startMs;
   if (elapsed < step.travelMs) {
     const pose = travelPose(step.travel, (elapsed / 1000) * step.speed, step.speed);
-    if (pose) return pose;
+    if (pose) return step.carry ? { ...pose, carrying: step.carry } : pose;
   }
   return loopPose(step, elapsed - step.travelMs);
 }
 
-export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false, revival?: RevivalStages): DayPlan {
+export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false, revival?: RevivalStages, chapters = 0, visiting = false): DayPlan {
   const random = seed === undefined ? null : mulberry32(seed);
-  const steps = [...stepsFor(routine, day, rainy, revival)].sort((a, b) => a.hour - b.hour);
+  const steps = [...stepsFor(routine, day, rainy, revival, chapters, visiting)].sort((a, b) => a.hour - b.hour);
   if (steps.length === 0) throw new Error("a routine needs at least one step");
   for (const step of steps) {
     for (const name of [step.station, ...(step.or ?? [])]) {
@@ -308,7 +381,7 @@ export function planDay(routine: Routine, stations: Record<string, Station>, are
     const travel = travelLegs(areas, from.area, from, station.area, station.spots[0]);
     const travelMs = (travel.reduce((sum, leg) => sum + leg.length, 0) / speed) * 1000;
     const loop = stationLoop(areas, station, speed, random);
-    const plan: StepPlan = { name: keptNames[i], station, speed, startMs, endMs, travel, travelMs, loop, loopMs: loop.reduce((sum, part) => sum + part.ms, 0) };
+    const plan: StepPlan = { name: keptNames[i], station, speed, startMs, endMs, travel, travelMs, loop, loopMs: loop.reduce((sum, part) => sum + part.ms, 0), ...(steps[i].carry ? { carry: steps[i].carry } : {}) };
     plans.push(plan);
     from = stepPose(plan, endMs);
   }
@@ -393,9 +466,9 @@ interface Hours {
 /** When someone may be at each of their stations, on any kind of day. A step starts up to 20 minutes either side. */
 function stationHours(routine: Routine): Map<string, Hours[]> {
   const hours = new Map<string, Hours[]>();
-  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps)];
+  const days = daysOf(routine);
   for (const day of days) {
-    const steps = [...(day ?? [])].sort((a, b) => a.hour - b.hour);
+    const steps = [...day].sort((a, b) => a.hour - b.hour);
     steps.forEach((step, i) => {
       const from = step.hour - 1 / 3;
       const to = (steps[i + 1]?.hour ?? 24) + 1 / 3;
@@ -430,16 +503,28 @@ function strolls(grid: Grid, from: Point): Set<string> {
  * Everyone's own copy of the stations. Several people use the same bench or shop front, and without this they stand
  * inside one another. Whoever comes first in `routines` keeps the spot, and the rest stand beside it.
  */
-export function ownStations(routines: Record<string, Routine>, stations: Record<string, Station>, areas: Record<string, AreaMap>): Map<string, Record<string, Station>> {
-  const taken: { who: string; area: string; x: number; y: number; hours: Hours[] }[] = [];
+export function ownStations(
+  routines: Record<string, Routine>,
+  stations: Record<string, Station>,
+  areas: Record<string, AreaMap>,
+  /** Squares closed on one kind of day only, by what is set out for it. Nobody is stood aside onto one. */
+  closedOn: (on: string) => readonly { tx: number; ty: number }[] = () => [],
+): Map<string, Record<string, Station>> {
+  const taken: { who: string; area: string; on?: string; x: number; y: number; hours: Hours[] }[] = [];
   const own = new Map<string, Record<string, Station>>();
   for (const [who, routine] of Object.entries(routines)) {
     const mine: Record<string, Station> = {};
-    for (const [name, hours] of stationHours(routine)) {
+    // An everyday station keeps the hours of everyday days, so adding a gathering moves nobody on any other day.
+    const everyday = stationHours({ ...routine, gatherings: undefined });
+    for (const [name, onAnyDay] of stationHours(routine)) {
       const station = stations[name];
-      const grid = areas[station?.area]?.grid;
-      if (!station || !grid) continue;
-      const others = taken.filter((t) => t.who !== who && t.area === station.area && t.hours.some((a) => hours.some((b) => a.from < b.to && b.from < a.to)));
+      const hours = station?.on ? onAnyDay : (everyday.get(name) ?? onAnyDay);
+      const base = areas[station?.area]?.grid;
+      if (!station || !base) continue;
+      const closed = station.on ? closedOn(station.on) : [];
+      const grid = closed.length > 0 ? { ...base, blocked: new Set([...base.blocked, ...closed.map(({ tx, ty }) => tileKey(tx, ty))]) } : base;
+      // Hours alone can't tell a gathering from an ordinary day: both fill the square at five. They never share a day.
+      const others = taken.filter((t) => t.who !== who && t.area === station.area && t.on === station.on && t.hours.some((a) => hours.some((b) => a.from < b.to && b.from < a.to)));
       const free = (p: Point) => others.every((t) => gapBetween(t, p) >= 1);
       const spots = station.spots.map((spot) => {
         if (spot.indoors) return spot;
@@ -453,10 +538,10 @@ export function ownStations(routines: Record<string, Routine>, stations: Record<
             break;
           }
         }
-        taken.push({ who, area: station.area, x: at.x, y: at.y, hours });
+        taken.push({ who, area: station.area, on: station.on, x: at.x, y: at.y, hours });
         return at;
       });
-      mine[name] = { area: station.area, spots };
+      mine[name] = { ...station, spots };
     }
     own.set(who, mine);
   }

@@ -101,18 +101,19 @@ import {
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
-import { giftGreeting } from "@/lib/stackacres/greetings";
+import { pleasedToSee } from "@/lib/stackacres/talk/gifts";
 import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { HousingSheet } from "./HousingSheet";
-import type { CityHome } from "@/lib/stackacres/housing";
+import { isCityHome, type CityHome } from "@/lib/stackacres/housing";
 import type { CropSales } from "@/lib/stackacres/crop-pay";
-import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
+import { FRESH_REVIVAL, NEVER_REPAIRED, type RepairedDaysAgo, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
 import { type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM } from "@/lib/stackacres/fishing";
 import { startFishingRun } from "@/lib/stackacres/fishing-score";
 import { useFishingBook } from "./use-fishing-book";
+import { useTalkMemory } from "./use-talk-memory";
 import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
 import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";
 import {
@@ -169,6 +170,14 @@ import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary } from "./stackacres-day-summary";
+import { chapterReady, chaptersSettled, STORY_CHAPTERS } from "@/lib/stackacres/story-chapters";
+import { visitorOn, VISITORS } from "@/lib/stackacres/visitors";
+import { farmKnown } from "@/lib/stackacres/talk/farm-known";
+import type { Sold } from "@/lib/stackacres/talk/sold";
+import { gatheringNotice } from "@/lib/stackacres/gatherings";
+import { neighboursPage, peoplePage } from "@/lib/stackacres/people-page";
+import { readTalkRecord } from "@/lib/stackacres/talk/memory";
+import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
@@ -423,6 +432,7 @@ function StackAcresFarmScreen({
   }));
   const [community, setCommunity] = useState<CommunitySupply>({ shelter: 0, grocery: 0 });
   const [revival, setRevival] = useState<RevivalStages>(FRESH_REVIVAL);
+  const [repaired, setRepaired] = useState<RepairedDaysAgo>(NEVER_REPAIRED);
   const [rentDueMs, setRentDueMs] = useState<number | null>(null);
   const [cityHomes, setCityHomes] = useState<CityHome[]>([]);
   const [homesElsewhere, setHomesElsewhere] = useState(0);
@@ -595,6 +605,7 @@ function StackAcresFarmScreen({
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   const [showSeedSeller, setShowSeedSeller] = useState(false);
   const [townBuyer, setTownBuyer] = useState<TownBuyerId | null>(null);
+  const [lastSold, setLastSold] = useState<Sold | null>(null);
   const [showMill, setShowMill] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
   useEffect(() => {
@@ -822,6 +833,7 @@ function StackAcresFarmScreen({
   /** A fight has the screen: everything pinned over the map steps aside. */
   const [fighting, setFighting] = useState(false);
   const { book, load: loadBook, update: updateBook } = useFishingBook(farmFetch);
+  const { load: loadTalk, talked: onTalkRemembered } = useTalkMemory(farmFetch, currentSave);
   const angler = { book, log: fishLog, update: updateBook };
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());
   const [catchCard, setCatchCard] = useState<{ fish: LandedFish; tip: string | null } | null>(null);
@@ -965,6 +977,7 @@ function StackAcresFarmScreen({
       if (key !== anglerSave.current) {
         anglerSave.current = key;
         loadBook(key);
+        loadTalk(slotRef.current);
         try {
           setFishingRun(startFishingRun(Number(localStorage.getItem(`sa-fishing-best:${key}`))));
         } catch {
@@ -982,6 +995,8 @@ function StackAcresFarmScreen({
     if (data.cityHomes) setCityHomes(data.cityHomes);
     if (data.homesElsewhere !== undefined) setHomesElsewhere(data.homesElsewhere);
     if (data.cropSales) setCropSales(data.cropSales);
+    const nextRepaired = data.repairedDaysAgo;
+    if (nextRepaired) setRepaired((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRepaired[id]) ? now : nextRepaired));
     const nextRevival = data.revival;
     if (nextRevival) {
       setRevival((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRevival[id]) ? now : nextRevival));
@@ -1006,7 +1021,7 @@ function StackAcresFarmScreen({
     if (data.farmBoard) setFarmBoard(data.farmBoard);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
     return true;
-  }, [acceptRevision, layFarm, loadBook, syncClock]);
+  }, [acceptRevision, layFarm, loadBook, loadTalk, syncClock]);
 
   useEffect(() => {
     if (!farmFree || !clockFresh) return;
@@ -1548,9 +1563,10 @@ function StackAcresFarmScreen({
   });
   const groceryLayout = arrange.layout;
   const groceryStaff = grocery?.owned ? grocery.staff : null;
+  const groceryTakings = grocery?.owned ? Math.floor(grocery.till.takings) : 0;
   const groceryScene = useMemo<GroceryScene | null>(
-    () => (groceryLayout && groceryStaff ? { layout: groceryLayout, staff: groceryStaff } : null),
-    [groceryLayout, groceryStaff],
+    () => (groceryLayout && groceryStaff ? { layout: groceryLayout, staff: groceryStaff, takings: groceryTakings } : null),
+    [groceryLayout, groceryStaff, groceryTakings],
   );
   const onJobBoardTap = useCallback(() => setDesk({ tab: "hiring", focus: null }), []);
   const onStoreDeskTap = useCallback((tab: "till" | "stock") => setDesk({ tab, focus: null }), []);
@@ -1789,6 +1805,32 @@ function StackAcresFarmScreen({
     setOwnerOpen(true);
   }, []);
 
+  const stories = useMemo(
+    () => Object.fromEntries(Object.keys(STORY_CHAPTERS).map((npc) => [npc, chaptersSettled(friendship[npc as NpcId])])) as Partial<Record<NpcId, number>>,
+    [friendship],
+  );
+  const farmHeardOf = useMemo(
+    () => farmKnown({ stock: units.map((unit) => unit.stock), herd: herdBook, fishLog, skills, cat: ownsCat, dogs: guardDogs.length }),
+    [units, herdBook, fishLog, skills, ownsCat, guardDogs.length],
+  );
+  const peopleRows = useMemo(() => peoplePage(friendship), [friendship]);
+  const readNeighbours = useCallback(() => {
+    const save = currentSave();
+    return neighboursPage(save ? readTalkRecord(save) : {}, gameDayNow());
+  }, [currentSave, gameDayNow]);
+  const friendCount = useMemo(() => FRIENDSHIP_NPCS.filter((npc) => friendship[npc].points >= FRIEND_FROM).length, [friendship]);
+  const friendsInTown = useMemo(() => VISITORS.filter((npc) => friendship[npc].points >= FRIEND_FROM), [friendship]);
+  const visitorToday = useCallback((day: number) => visitorOn(day, friendsInTown), [friendsInTown]);
+  const storyChapters = useCallback((npc: string) => (isNpcId(npc) ? (stories[npc] ?? 0) : 0), [stories]);
+  const onStoryHeard = useCallback(
+    (npc: NpcId, chapter: number) => {
+      // Marked here first, or tapping them again before the farm answers would start the scene over.
+      setFriendship((prev) => ({ ...prev, [npc]: { ...prev[npc], storyChapter: chapter, storyToday: true } }));
+      ask({ action: "hear-story", npc, chapter });
+    },
+    [ask],
+  );
+
   const talkSituation = useCallback(
     (npc: string): TalkSituation => {
       const known = isNpcId(npc) ? npc : null;
@@ -1797,15 +1839,26 @@ function StackAcresFarmScreen({
       return {
         rainy,
         revival,
+        repaired,
+        landlord: isCityHome(npc) && cityHomes.includes(npc),
+        homes: cityHomes.length,
+        farm: farmHeardOf,
+        sold: lastSold,
+        friends: friendCount,
         fitness: levelForXp(skills.fitness),
         community,
         holding: processing.inventory,
+        owns: { market: grocery?.owned ?? false, restaurant: restaurantView?.owned ?? false, bakery: bakeryView?.owned ?? false },
         points: view?.points ?? 0,
         giftedToday: view?.giftedToday ?? false,
         wanted,
+        loved: view?.lovedGift ?? null,
+        firstGift: view?.firstGift ?? null,
+        chapter: known && view ? chapterReady(known, view) : null,
+        stories,
       };
     },
-    [friendship, processing.inventory, rainy, revival, community, skills.fitness],
+    [friendship, friendCount, farmHeardOf, lastSold, stories, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {
@@ -1817,12 +1870,15 @@ function StackAcresFarmScreen({
       ].slice(-DOCK_MAX),
     );
   }, []);
+  const giving = useCallback(() => giftDialogue !== null, [giftDialogue]);
   const onWorldTownChoices = useCallback((open: TownTalkChoices | null) => setTownChoices(open), []);
-  const onWorldGiftTo = useCallback((npc: NpcId) => {
+  const onWorldGiftTo = useCallback((npc: NpcId, line = pleasedToSee(npc, Math.random())) => {
     // The map hands over a name it has only cast to a friend's. Someone with no gift lines would crash the page.
     if (!isNpcId(npc)) return;
     setTownChoices(null);
-    setGiftDialogue({ npc, phase: "greeting", line: giftGreeting(npc, Math.random()) });
+    // The gift card carries on the conversation, so their other card goes: one person never talks from two cards.
+    setTownTalk((prev) => prev.filter((talk) => talk.name !== npc));
+    setGiftDialogue({ npc, phase: "greeting", line });
   }, []);
 
   useEffect(() => {
@@ -2078,11 +2134,14 @@ function StackAcresFarmScreen({
     [workshopAct],
   );
   const onSell = useCallback(
-    (buyer: TownBuyerId, item: MachineItemId, quantity: number) => {
+    async (buyer: TownBuyerId, item: MachineItemId, quantity: number) => {
       sellSound();
-      return workshopAct({ action: "sell", buyer, item, quantity });
+      const result = await workshopAct({ action: "sell", buyer, item, quantity });
+      // Only a sale that went through is anything for the town to talk about.
+      if (result.ok) setLastSold({ item, day: gameDayNow() });
+      return result;
     },
-    [workshopAct],
+    [workshopAct, gameDayNow],
   );
   const onBuyFeeder = useCallback(
     (stock: StackAcresMarketLivestock) => {
@@ -2646,6 +2705,7 @@ function StackAcresFarmScreen({
               <X size={16} aria-hidden="true" />
             </button>
             <h2>{calendar(growDay).name} · Day {calendar(growDay).date} of 14</h2>
+            <p className="sa-forecast-gathering">{gatheringNotice(clockDay, clockHour, { today: rainyDays.includes(clockDay), tomorrow: rainyDays.includes(clockDay + 1) }, clockLabel)}</p>
             <table>
               <thead><tr><th>Region</th><th>Today</th><th>Tomorrow</th><th>Day 3</th></tr></thead>
               <tbody>
@@ -2784,9 +2844,14 @@ function StackAcresFarmScreen({
               onTownBuyerTap={onWorldTownBuyerTap}
               onMarketOwnerTap={onWorldMarketOwnerTap}
               onTownTalk={onWorldTownTalk}
+              onTalkRemembered={onTalkRemembered}
+              giving={giving}
               onTownChoices={onWorldTownChoices}
               onGiftTo={onWorldGiftTo}
               talkSituation={talkSituation}
+              storyChapters={storyChapters}
+              visitorOn={visitorToday}
+              onStoryHeard={onStoryHeard}
               onHomeTap={setHomeOpen}
               cityHomes={cityHomes}
               onRevivalTap={onWorldRevivalTap}
@@ -3181,6 +3246,8 @@ function StackAcresFarmScreen({
             musicOn={!farmSound.muted} onToggleMusic={farmSound.toggle} />}
           view={journal}
           angler={angler}
+          people={peopleRows}
+          readNeighbours={readNeighbours}
           onClaimBoard={onClaimBoard}
           firstDays={{
             state: firstDays.state ? firstDaysChecklist(firstDays.state, liveUnits) : { done: [], hidden: true },

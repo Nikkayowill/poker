@@ -961,8 +961,12 @@
 
 .sa-gift-dialogue-close {
   position: absolute;
-  right: 8px;
-  top: 6px;
+  /* As on the story card: without this the speech covers the X and takes the tap. */
+  z-index: 1;
+  right: -4px;
+  top: -8px;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: none;
   font-size: 16px;
@@ -1036,6 +1040,11 @@
   margin: 0 0 8px;
   font-size: 12px;
   color: var(--sa-ink-soft);
+}
+
+.sa-gift-dialogue-progress.is-closer {
+  font-weight: 800;
+  color: var(--sa-ink);
 }
 
 .sa-gift-dialogue-keepsakes-held {
@@ -3845,6 +3854,18 @@
 .sa-journal-tab.is-on { color: var(--sa-ink); background: var(--sa-paint-fill-ctl); border-color: var(--sa-ink); }
 .sa-journal-tab-dot { position: absolute; width: 8px; height: 8px; border-radius: 50%; }
 .sa-journal-panel { display: grid; gap: 12px; }
+.sa-people { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+@media (min-width: 1000px) { .sa-people { grid-template-columns: 1fr 1fr; } }
+.sa-people li {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 8px 10px; border: 2px solid var(--sa-trim-2); border-radius: 10px;
+}
+.sa-people li.has-news { border-color: var(--sa-ink); background: var(--sa-paint-fill-ctl); }
+.sa-people-name { font-weight: 800; color: var(--sa-ink); }
+.sa-people-standing { font-size: 12px; font-weight: 800; color: var(--sa-ink); text-align: right; }
+.sa-people-about, .sa-people-detail, .sa-people-story, .sa-people .sa-journal-meter { grid-column: 1 / -1; }
+.sa-people-about, .sa-people-detail { font-size: 12px; color: var(--sa-ink-soft); }
+.sa-people-heading { margin: 16px 0 0; font-size: 15px; font-weight: 800; color: var(--sa-ink); }
+.sa-people-story { font-size: 12px; font-weight: 700; color: var(--sa-ink); }
 .sa-journal-order {
   display: grid; gap: 4px; padding: 10px 12px; border: 2px solid var(--sa-ink); border-radius: 10px; background: var(--sa-paint-fill-ctl);
 }
@@ -5224,6 +5245,7 @@
 .sa-forecast .sa-store-close { float: right; }
 .sa-forecast h2 { margin: 4px 0 14px; font-size: 18px; }
 .sa-forecast p { margin: 8px 0 0; }
+.sa-forecast .sa-forecast-gathering { margin: -6px 0 12px; font-weight: 800; }
 .sa-forecast table { width: 100%; border-collapse: collapse; font-size: clamp(11px, 2vw, 14px); }
 .sa-forecast tr { border-bottom: 1px solid var(--sa-paint-line-soft); }
 .sa-forecast th, .sa-forecast td { padding: 4px 2px; text-align: center; }

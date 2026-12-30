@@ -87,6 +87,18 @@ interface RestaurantShell {
 }
 
 const MANAGER_LINES = { greeting: managerGreeting, offer: managerShiftOffer };
+const MANAGER_VISITS_KEY = "sa-marlowe-visits";
+
+/** How many times Marlowe has greeted the farmer on this device before now. Counts this one for next time. */
+function greetedByManager(): number {
+  try {
+    const before = Number(window.localStorage.getItem(MANAGER_VISITS_KEY)) || 0;
+    window.localStorage.setItem(MANAGER_VISITS_KEY, String(before + 1));
+    return before;
+  } catch {
+    return 0;
+  }
+}
 
 const farmDay = (farmNow: number) => Math.floor(farmNow / STACKACRES_DAY_MS);
 
@@ -133,6 +145,7 @@ export function useRestaurant({
   const [notice, setNotice] = useState<string | null>(null);
   const [managerTalk, setManagerTalk] = useState<keyof typeof MANAGER_LINES | null>(null);
   const [checkedIn, setCheckedIn] = useState(false);
+  const [managerVisits, setManagerVisits] = useState(0);
   const employee = Boolean(state?.shift.employee);
   // A paid worker was taken on at the door, so there is nobody left to ask.
   const managerApproved = checkedIn || employee;
@@ -159,7 +172,11 @@ export function useRestaurant({
       ? { served: live.shift.served, lost: live.shift.lost, pay: restaurantTillPay(live.till), why: whyGuestsLeft(live.shift),
           warning: managerTalk === "greeting" ? fridgeWarning(awayForecast(live, now)) : null }
       : undefined,
-  }), [now, live, managerTalk]);
+    owner: Boolean(view?.owned),
+    visits: managerVisits,
+    tillPay: live ? restaurantTillPay(live.till) : 0,
+    ownsMarket: Boolean(businesses.grocery?.owned),
+  }), [now, live, managerTalk, view?.owned, managerVisits, businesses.grocery?.owned]);
   // Worded as the room stands now, so a clock or a fridge that moves on is not talked about as it was.
   const managerLine = managerTalk && MANAGER_LINES[managerTalk](managerContext);
   const askManagerForShift = useCallback(() => {
@@ -185,6 +202,7 @@ export function useRestaurant({
     greeted.current = true;
     const timer = window.setTimeout(() => {
       setCheckedIn(false);
+      setManagerVisits(greetedByManager());
       setManagerTalk("greeting");
     }, 0);
     return () => window.clearTimeout(timer);

@@ -1,6 +1,8 @@
 /** The rest of the Town Square's people: fifteen more who keep a loose day about the square. */
 
 import type { InstitutionId } from "@/lib/stackacres/institutions";
+import { GATHERINGS } from "@/lib/stackacres/gatherings";
+import { DRESSING } from "./gathering-dressing";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
 
@@ -18,9 +20,11 @@ const PLACES: Record<string, Spot[]> = {
   well: [spot(803, 617, "up"), spot(818, 617, "right")],
   bench: [spot(734, 748, "right", "sit", 12_000, WEST_SEAT), spot(862, 622, "right", "idle", 10_000), spot(998, 782, "left", "sit", 10_000, EAST_SEAT), spot(814, 567, "left", "idle", 10_000)],
   bakery: [spot(1707, 679, "up"), spot(1737, 685, "down"), spot(1749, 681, "up", "idle", 12_000), spot(1757, 685, "up")],
+  pitch: [spot(1785, 671, "down", "idle", 14_000)], // Elsie's own, beside the bakery door
   table: [spot(1707, 677, "up", "idle", 10_000)],
   inn: [spot(883, 381, "down"), spot(905, 385, "left"), spot(924, 404, "right", "idle", 12_000), spot(899, 395, "right", "idle", 12_000)],
-  grocery: [spot(1566, 671, "down"), spot(1590, 671, "left"), spot(1586, 673, "up"), spot(1538, 669, "down")],
+  // Clear of the Market door: someone standing below it kept the farmer out.
+  grocery: [spot(1618, 671, "down"), spot(1602, 671, "left"), spot(1636, 673, "up"), spot(1528, 669, "down")],
   hall: [spot(1099, 575, "up"), spot(1119, 575, "up"), spot(1149, 575, "down")],
   road: [spot(918, 424, "down"), spot(898, 424, "left"), spot(902, 404, "right"), spot(958, 404, "left"), spot(845, 429, "down"), spot(822, 427, "right")],
   quay: [spot(746, 828, "right", "idle", 9_000), spot(790, 834, "right", "harvest", 4_000), spot(718, 812, "right", "idle", 12_000)],
@@ -43,6 +47,12 @@ const PLACES: Record<string, Spot[]> = {
   shelter: [spot(1134, 284, "up", "idle", 10_000), spot(1194, 284, "left", "idle", 10_000), spot(1102, 264, "right", "idle", 12_000)],
 };
 
+/** Just inside the farm's west gate, and to one side of it so the way in stays clear. */
+export const FARM_GATE: Spot = spot(88, 640, "right", "idle", 14_000);
+
+/** Beside where Ray sees to the hens: for someone from town who has come to lend a hand with the animals. */
+const FARM_YARD: Spot[] = [spot(350, 500, "up", "idle", 12_000), spot(460, 496, "left", "idle", 12_000)];
+
 const HOMES: Spot[] = [
   spot(240, 1224, "up", "idle", 60_000),
   spot(464, 1128, "up", "idle", 60_000),
@@ -61,13 +71,18 @@ const HOMES: Spot[] = [
   spot(879, 375, "up", "idle", 60_000),
 ];
 
-type Plan = [hour: number, place: string, or?: string[]];
+/** The chapter that ends everyone's story. */
+export const LAST_CHAPTER = 4;
+
+type Plan = [hour: number, place: string, or?: string[], carry?: string];
 
 interface Person {
   speed: number;
   day: Plan[];
   temperament: Temperament;
   revived?: readonly { institution: InstitutionId; atLeast: number; day: Plan[] }[];
+  /** What their own story changes, from its last chapter on: these hours, or the whole day if none are given. */
+  settled?: { from?: number; to?: number; day: Plan[] };
 }
 
 const PEOPLE: Record<string, Person> = {
@@ -78,81 +93,110 @@ const PEOPLE: Record<string, Person> = {
       { institution: "shelter", atLeast: 1, day: [[6.5, "shelter"], [9, "board", ["well", "cross"]], [11.5, "bench", ["well"]], [13, "stalls", ["bakery"]], [15.5, "shelter", ["green"]], [18, "inn", ["bench"]], [21, "home"]] },
       { institution: "gym", atLeast: 2, day: [[6.5, "shelter"], [9, "board", ["well", "cross"]], [11.5, "gym"], [13, "stalls", ["bakery"]], [15.5, "shelter", ["green"]], [18, "inn", ["bench"]], [21, "home"]] },
     ],
+    // She helps with Kito's class now, and stands near the ones who won't join in.
+    settled: { from: 15.5, to: 18, day: [[15.5, "playground"]] },
     temperament: { react: [240, 440], attention: [4000, 7000], fidget: [3000, 6500], chatty: 0.7, tempo: 1 },
   },
   bruno: {
     speed: 40,
     day: [[5.5, "bakery"], [9.5, "grocery", ["road"]], [12, "sweets"], [14, "carts", ["bridge"]], [17, "inn", ["bench"]], [20, "home"]],
+    // Quinn's delivery sheets, then the docks end of his loop.
+    settled: { from: 12, to: 17, day: [[12, "hall"], [14.5, "quay"]] },
     temperament: { react: [300, 560], attention: [3000, 5500], fidget: [3500, 7500], chatty: 0.5, tempo: 0.95 },
   },
   dev: {
     speed: 46,
-    day: [[7, "bridge"], [9, "shops", ["cross"]], [11, "southbank", ["green"]], [13.5, "playground", ["cross"]], [16, "allotments", ["beds"]], [19, "inn", ["cross"]], [21.5, "home"]],
+    day: [[7, "bridge"], [9, "shops", ["cross"]], [11, "southbank", ["green"]], [12, "well", ["bench"]], [13.5, "playground", ["cross"]], [16, "allotments", ["beds"]], [19, "inn", ["cross"]], [21.5, "home"]],
+    // Telling Luis everything he knows, for the book.
+    settled: { from: 9, to: 12, day: [[9, "allotments"]] },
     temperament: { react: [180, 340], attention: [2500, 4800], fidget: [2000, 4800], chatty: 0.65, tempo: 1.1 },
   },
   elsie: {
     speed: 34,
     day: [[7, "yard"], [9.5, "church"], [12, "bench", ["well"]], [14, "stalls", ["bakery"]], [16.5, "well", ["cross"]], [19, "home"]],
+    settled: { day: [[6, "pitch"], [13, "bench", ["well"]], [15, "pitch"], [17.5, "yard"], [19, "home"]] },
     temperament: { react: [360, 660], attention: [6000, 10_000], fidget: [4000, 8500], chatty: 0.75, tempo: 0.85 },
   },
   gemma: {
     speed: 44,
     day: [[7, "stalls"], [9.5, "grocery", ["bakery"]], [11, "cross"], [13, "tailor", ["board"]], [15.5, "stalls", ["well"]], [18, "inn"], [21, "home"]],
+    // Coats for the hall, carried over herself.
+    settled: { from: 9.5, to: 11, day: [[9.5, "hall", undefined, "crate"]] },
     temperament: { react: [200, 380], attention: [3500, 6500], fidget: [2500, 5500], chatty: 0.6, tempo: 1.06 },
   },
   jonah: {
     speed: 38,
-    day: [[5.5, "quay"], [8, "bridge", ["quay"]], [11, "quay"], [13, "bench", ["table"]], [15, "quay", ["bridge"]], [18.5, "inn"], [21.5, "home"]],
+    day: [[5.5, "quay"], [8, "bridge", ["quay"]], [11, "quay"], [13, "bench", ["table"]], [15, "quay", ["bridge"]], [18.5, "inn", undefined, "bucket"], [21.5, "home"]],
+    // Once his story is told he is up at Ray's with the animals of a morning, and back on the quay by noon.
+    settled: { day: [[5.5, "quay"], [7.5, "farm"], [11.5, "quay"], [13, "bench", ["table"]], [15, "quay", ["bridge"]], [18.5, "inn", undefined, "bucket"], [21.5, "home"]] },
     temperament: { react: [320, 600], attention: [3000, 5500], fidget: [4500, 9000], chatty: 0.35, tempo: 0.92 },
   },
   kiko: {
     speed: 46,
     day: [[6.5, "green"], [9, "stalls", ["cross"]], [11.5, "playground"], [14, "bakery", ["green"]], [16.5, "cross", ["bench"]], [19.5, "home"]],
     revived: [{ institution: "gym", atLeast: 1, day: [[6.5, "gym"], [9, "stalls", ["cross"]], [11.5, "gym"], [14, "bakery", ["green"]], [16.5, "gym"], [19.5, "home"]] }],
+    // The small ones get a class of their own.
+    settled: { from: 14, to: 16.5, day: [[14, "green"], [15.25, "playground"]] },
     temperament: { react: [180, 320], attention: [2500, 4500], fidget: [1800, 4200], chatty: 0.7, tempo: 1.12 },
   },
   luis: {
     speed: 40,
-    day: [[6, "allotments"], [9, "beds", ["allotments"]], [12, "grocery"], [14, "beds", ["allotments"]], [17, "stalls"], [19.5, "inn"], [22, "home"]],
+    day: [[6, "allotments"], [9, "beds", ["allotments"]], [12, "grocery", undefined, "crate"], [14, "beds", ["allotments"]], [17, "stalls"], [19.5, "inn"], [22, "home"]],
+    // Twenty years of moving on. Now he stops work early and sits down.
+    settled: { from: 15.5, to: 19.5, day: [[15.5, "bench"], [17.5, "stalls"]] },
     temperament: { react: [280, 520], attention: [3500, 6500], fidget: [3500, 7500], chatty: 0.5, tempo: 0.98 },
   },
   maya: {
     speed: 42,
-    day: [[6, "bakery"], [10, "table", ["stalls"]], [12.5, "bench"], [15, "bakery", ["grocery"]], [18, "cross"], [20, "home"]],
+    day: [[6, "bakery"], [10, "table", ["stalls"], "crate"], [12.5, "bench"], [15, "bakery", ["grocery"]], [18, "cross"], [20, "home"]],
+    // He has given up the first bake, so he is in later, and out in the square at noon with his eyes open.
+    settled: { day: [[7.5, "bakery"], [10, "table", ["stalls"], "crate"], [12, "cross", ["well"]], [13, "bench"], [15, "bakery", ["grocery"]], [18, "cross"], [20, "home"]] },
     temperament: { react: [220, 400], attention: [4500, 8000], fidget: [3000, 6500], chatty: 0.75, tempo: 1 },
   },
   pablo: {
     speed: 40,
-    day: [[7, "road"], [10, "tailor", ["board"]], [12.5, "inn"], [14.5, "southbank", ["green"]], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]],
+    day: [[7, "road"], [10, "tailor", ["board"], "crate"], [12.5, "inn"], [14.5, "southbank", ["green"]], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]],
+    // Gemma's deliveries, run to a schedule: a crate on every leg of the round.
+    settled: { day: [[7, "road"], [9.5, "tailor", undefined, "crate"], [11, "stalls", undefined, "crate"], [12.5, "inn"], [14, "tailor", undefined, "crate"], [15.5, "grocery", undefined, "crate"], [17, "bench", ["cross"]], [19.5, "inn"], [22, "home"]] },
     temperament: { react: [260, 480], attention: [3000, 5500], fidget: [3500, 7500], chatty: 0.5, tempo: 1 },
   },
   quinn: {
     speed: 42,
     day: [[7.5, "board"], [9.5, "hall", ["road"]], [12, "grocery", ["stalls"]], [14, "hall"], [16.5, "well", ["bench"]], [19, "home"]],
+    // There is somebody else to stack shelves, so she takes a break and is seen taking it.
+    settled: { from: 14, to: 16.5, day: [[14, "hall"], [15, "table"]] },
     temperament: { react: [240, 440], attention: [3000, 5500], fidget: [3000, 6500], chatty: 0.45, tempo: 1.02 },
   },
   rhea: {
     speed: 46,
     day: [[6.5, "bridge"], [8.5, "road", ["stalls"]], [10.5, "stalls"], [12.5, "quay", ["bench"]], [15, "green", ["cross"]], [17.5, "bakery"], [20, "home"]],
     revived: [{ institution: "safety", atLeast: 1, day: [[6.5, "bridge"], [8.5, "precinct"], [10.5, "stalls"], [12.5, "quay", ["bench"]], [15, "precinct", ["cross"]], [17.5, "bakery"], [20, "home"]] }],
+    // She looks in on the lad who stacks shelves.
+    settled: { from: 12.5, to: 15, day: [[12.5, "grocery"]] },
     temperament: { react: [180, 340], attention: [2500, 5000], fidget: [2200, 5000], chatty: 0.6, tempo: 1.1 },
   },
   uma: {
     speed: 38,
-    day: [[7, "yard"], [9.5, "beds", ["allotments"]], [12, "church", ["bench"]], [14.5, "well", ["cross"]], [17, "yard"], [19.5, "home"]],
+    day: [[7, "yard"], [9.5, "beds", ["allotments"], "watering-can"], [12, "church", ["bench"]], [14.5, "well", ["cross"]], [17, "yard"], [19.5, "home"]],
     revived: [{ institution: "shelter", atLeast: 2, day: [[7, "yard"], [9.5, "beds", ["allotments"]], [11.5, "shelter"], [14.5, "well", ["cross"]], [17, "shelter"], [19.5, "home"]] }],
+    // The notebook has a blank page, so he sits where people pass.
+    settled: { from: 14.5, to: 17, day: [[14.5, "bench"]] },
     temperament: { react: [320, 600], attention: [4500, 8000], fidget: [4000, 8000], chatty: 0.55, tempo: 0.9 },
   },
   vince: {
     speed: 38,
     day: [[6.5, "road", ["bench"]], [10, "inn", ["board"]], [12.5, "grocery"], [15, "bench", ["quay"]], [18, "inn"], [22.5, "home"]],
     revived: [{ institution: "safety", atLeast: 1, day: [[6.5, "firehall"], [10, "inn", ["board"]], [12.5, "grocery"], [15, "firehall", ["quay"]], [18, "inn"], [22.5, "home"]] }],
+    // Forty alarms, checked on foot.
+    settled: { from: 10, to: 15, day: [[10, "shops"], [12, "tailor"], [13.5, "grocery"]] },
     temperament: { react: [340, 640], attention: [3000, 5500], fidget: [4500, 9000], chatty: 0.4, tempo: 0.88 },
   },
   yusuf: {
     speed: 42,
     day: [[7, "stalls"], [10.5, "bridge", ["quay"]], [12.5, "table", ["bakery"]], [15, "stalls", ["cross"]], [17.5, "bench", ["well"]], [20, "home"]],
     revived: [{ institution: "safety", atLeast: 2, day: [[7, "firehall"], [10.5, "bridge", ["quay"]], [12.5, "table", ["bakery"]], [15, "stalls", ["cross"]], [17.5, "firehall", ["bench"]], [20, "home"]] }],
+    // Every bench and every boat, once a day.
+    settled: { from: 15, to: 17.5, day: [[15, "quay"], [16.25, "bench"]] },
     temperament: { react: [220, 400], attention: [4000, 7500], fidget: [2800, 6000], chatty: 0.7, tempo: 1.04 },
   },
 };
@@ -175,6 +219,10 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
         stations[`${name}-home`] = { area: "city", spots: [{ ...HOMES[who % HOMES.length], indoors: true }] };
         return `${name}-home`;
       }
+      if (place === "farm") {
+        stations[`${name}-farm`] = { area: "homestead", spots: FARM_YARD };
+        return `${name}-farm`;
+      }
       const visit = visits.get(place) ?? 0;
       visits.set(place, visit + 1);
       const key = visit === 0 ? `${name}-${place}` : `${name}-${place}-${visit + 1}`;
@@ -182,9 +230,9 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
       return key;
     };
     const stepsOf = (plans: Plan[]) =>
-      plans.map(([hour, place, or]) => {
+      plans.map(([hour, place, or, carry]) => {
         const station = stationAt(place);
-        return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
+        return { hour, station, ...(or ? { or: or.map(stationAt) } : {}), ...(carry ? { carry } : {}) };
       });
     routines[name] = { speed, steps: stepsOf(day) };
     const revived = PEOPLE[name].revived;
@@ -193,6 +241,13 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
         visits.clear();
         return { institution: variant.institution, atLeast: variant.atLeast, steps: stepsOf(variant.day) };
       });
+    }
+    stations[`${name}-visit`] = { area: "homestead", spots: [FARM_GATE] };
+    routines[name].visit = `${name}-visit`;
+    const settled = PEOPLE[name].settled;
+    if (settled) {
+      visits.clear();
+      routines[name].settled = { chapter: LAST_CHAPTER, from: settled.from ?? 0, to: settled.to ?? 24, steps: stepsOf(settled.day) };
     }
     temperaments[name] = temperament;
   });
@@ -241,22 +296,51 @@ export function withTownWeek(routines: Record<string, Routine>, stations: Record
       const routine = routines[name];
       if (!routine) throw new Error(`${name} is on the week's list and keeps no routine`);
       if (routine.weekly?.[week.day]) return;
-      const base = routine.steps;
-      const last = Math.max(...base.map((step) => step.hour));
+      const last = Math.max(...routine.steps.map((step) => step.hour));
       if (week.to > last) throw new Error(`${name}'s day ends before the week's does`);
       const stationAt = (place: string): string => {
         const key = `${name}-${place}-${90 + week.day}`;
         outStations[key] ??= slice(place, (who * 3 + week.day) % PLACES[place].length);
         return key;
       };
-      const kept = base.filter((step) => step.hour < week.from || step.hour >= week.to);
       const added = week.steps.map(([hour, place, or]) => {
         const station = stationAt(place);
         return or ? { hour, station, or: or.map(stationAt) } : { hour, station };
       });
-      outRoutines[name] = { ...outRoutines[name], weekly: { ...routine.weekly, [week.day]: [...kept, ...added].sort((a, b) => a.hour - b.hour) } };
-      if (week.day === MARKET_DAY && !routine.rainy) outRoutines[name] = { ...outRoutines[name], rainy: routine.steps };
+      // The market's crowd stays away in the wet. Church is under a roof.
+      outRoutines[name] = { ...outRoutines[name], outings: { ...outRoutines[name].outings, [week.day]: { from: week.from, to: week.to, steps: added, dryOnly: week.day === MARKET_DAY } } };
     });
   }
+  return { routines: outRoutines, stations: outStations };
+}
+
+/** Every standing spot about the middle of the square. */
+const SQUARE_SPOTS = [...PLACES.stalls, ...PLACES.cross, ...PLACES.board, ...PLACES.well, ...PLACES.bench];
+
+/**
+ * The town's gatherings. Each is everyone's market day with those hours spent in the square, then the rest of
+ * their day, ending at home at their usual hour or when the gathering does, whichever is later. Ray, Beara and
+ * Pierre walk in from the farm, so they set out early.
+ */
+export function withGatherings(routines: Record<string, Routine>, stations: Record<string, Station>): { routines: Record<string, Routine>; stations: Record<string, Station> } {
+  const outStations = { ...stations };
+  const outRoutines = { ...routines };
+  Object.keys(routines).forEach((name, who) => {
+    const routine = routines[name];
+    const last = [...routine.steps].sort((a, b) => a.hour - b.hour).at(-1)!;
+    const joins: NonNullable<Routine["gatherings"]> = {};
+    GATHERINGS.forEach((gathering, nth) => {
+      const key = `${name}-gathering-${gathering.id}`;
+      if (stations[key]) throw new Error(`${key} is already somebody's station`);
+      // The places about the tables, blankets or fires come first, then the rest of the square. Each person gets a
+      // different pair each time, so nobody has a fixed place at every gathering.
+      const places = [...DRESSING[gathering.id].stand.map(({ x, y, facing }) => spot(x, y, facing, "idle", 11_000)), ...SQUARE_SPOTS];
+      const at = (who * 5 + nth * 7) % places.length;
+      outStations[key] = { area: "city", on: gathering.id, spots: [places[at], places[(at + 11) % places.length]].map((place) => ({ ...place, chore: "idle" as const, seat: undefined })) };
+      const from = stations[last.station].area === "city" ? gathering.from : gathering.from - 1.5;
+      joins[gathering.id] = { from, to: gathering.to, station: key };
+    });
+    outRoutines[name] = { ...routine, gatherings: joins };
+  });
   return { routines: outRoutines, stations: outStations };
 }

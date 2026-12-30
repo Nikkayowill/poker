@@ -22,9 +22,11 @@ interface Npc {
   driven: boolean;
 }
 
-export function greeting(name: string, hour: number): EmoteKind {
+/** `waiting` is someone with a part of their own story ready to tell: they have something to say, and show it. */
+export function greeting(close: boolean, hour: number, waiting = false): EmoteKind {
   if (hour >= 22 || hour < 5) return "sleep";
-  if (name === "ray") return "heart";
+  if (waiting) return "exclaim";
+  if (close) return "heart";
   return "note";
 }
 
@@ -32,6 +34,8 @@ export class PeopleLife {
   private npcs = new Map<string, Npc>();
   private emotes = new Map<string, { image: Phaser.GameObjects.Image; sprite: Phaser.GameObjects.Sprite; born: number }>();
   private stoodAt = 0;
+  /** Set by the scene: whether this person counts the farmer as a friend. */
+  closeTo: (name: string) => boolean = () => false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -82,7 +86,7 @@ export class PeopleLife {
       npc.facing = facing;
       if (near && !npc.near && time - npc.greetedAt > GREET_COOLDOWN_MS) {
         npc.greetedAt = time;
-        this.emote(name, greeting(name, hour), time, farmer.sprite);
+        this.emote(name, greeting(this.closeTo(name), hour), time, farmer.sprite);
       }
       npc.near = near;
     }

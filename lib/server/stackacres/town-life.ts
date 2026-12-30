@@ -8,9 +8,11 @@ import { isQuestPlaceId } from "@/lib/stackacres/farm-events";
 import { ensureProfile } from "../profile-store";
 import { FRIENDSHIP_LADDER, giftPoints, isNpcId, type NpcId, rungThresholdsFor } from "@/lib/stackacres/friendship";
 import { isMachineItem, type MachineItemId, machineItemLabel } from "@/lib/stackacres/machine-items";
+import { STORY_CHAPTERS } from "@/lib/stackacres/story-chapters";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   giveStackAcresGift as giveStackAcresGift_store,
+  hearStackAcresStory as hearStackAcresStory_store,
   listStackAcresFilledSupply,
   readStackAcresInventory,
 } from "../stackacres-store";
@@ -70,6 +72,15 @@ export async function giveStackAcresGift(
     ...(await view(profile, now)),
     gift: { npc, points: result.points, outcome: result.outcome, grantedKeepsake },
   };
+}
+
+/** Hearing one twice, or out of turn, changes nothing. The view says how far their story has really got. */
+export async function hearStackAcresStory(token: string, npcInput: string, chapter: number, now = new Date()): Promise<StackAcresView> {
+  const needed = isNpcId(npcInput) ? STORY_CHAPTERS[npcInput]?.[chapter - 1] : undefined;
+  if (!isNpcId(npcInput) || needed === undefined) throw new StackAcresRequestError("They have no story like that.", 400);
+  const profile = await ensureProfile(token);
+  await hearStackAcresStory_store(profile.id, npcInput, chapter, needed, stackacresExchangeDay(now));
+  return view(profile, now);
 }
 
 export async function workOutAtGym(token: string, stationInput: string, now = new Date()): Promise<StackAcresActionResult> {

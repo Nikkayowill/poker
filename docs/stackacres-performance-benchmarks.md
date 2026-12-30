@@ -51,6 +51,7 @@ runs between the two so a slow minute on the machine lands on both.
 | `PERF_LIGHT=1` | Frame times and counts only. Leave it off to add the profiler: busiest functions, who asks for depth sorts, how often each component runs |
 | `PERF_HOUR=22` | Pin the game clock. Night adds window and lamp glows |
 | `PERF_RAIN=1` | Rain on. Otherwise rain is forced off: a new farm's first day is rainy or dry by chance |
+| `PERF_DPR=3` | Draw at a phone's pixel density. The canvas is three times as wide and as tall; without a graphics card expect a few frames a second |
 | `E2E_PORT=3108` | Run beside another checkout's server |
 
 ### Lifecycle options

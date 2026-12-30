@@ -3,7 +3,8 @@
 // For each area it writes two kinds of number, taken apart so one does not disturb the other:
 //   frames-*   nothing attached: frame times, Phaser's own update and render time, long tasks, how far he walked.
 //   idle-*, walking-*, calls-*, depth-sorts-*   with the profiler on: where the time goes, and who asks for what.
-// Options: PERF_AREAS=homestead,city,empire  PERF_HOUR=22 (night)  PERF_RAIN=1  PERF_LIGHT=1 (frames only, quick).
+// Options: PERF_AREAS=homestead,city,empire  PERF_HOUR=22 (night)  PERF_RAIN=1  PERF_LIGHT=1 (frames only, quick)
+//   PERF_DPR=3 (a phone's pixel density).
 // Compare two runs with `pnpm perf:acres:compare before.json after.json`. See docs/stackacres-performance-benchmarks.md.
 // Numbers come from the dev build, so compare, don't quote.
 import { writeFileSync } from "node:fs";
@@ -11,7 +12,8 @@ import { test } from "./fixtures";
 import { enterFarm, grantAccess, unlockAdmin } from "./farm";
 import { environment, goTo, patrol, sceneCounts, startFrames, stopFrames } from "./perf";
 
-test.use({ viewport: { width: 932, height: 430 } });
+// PERF_DPR=3 draws at a phone's pixel density: the canvas is then three times as wide and as tall.
+test.use({ viewport: { width: 932, height: 430 }, deviceScaleFactor: Number(process.env.PERF_DPR ?? 1) });
 
 interface ProfileNode {
   id: number;

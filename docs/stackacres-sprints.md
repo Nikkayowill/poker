@@ -190,6 +190,22 @@ StackAcres opens as its own site on the same server, database and domain, with i
 search listing and sign-in. An existing player keeps their farm there. Built and tested on a local server. Off until
 the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md).
 
+## Performance · `perf/stackacres-engine-optimization`
+
+- The Homestead no longer draws scenery that is off screen: 1,875 objects a frame down to 331. Character sheets
+  are packed, the water's reflections have a picture the size of the reflections, and the city holds about 213 MB
+  of pictures where it held 484.
+- Leaving for the home screen no longer leaves the old map, its pictures and its WebGL context alive. Each return
+  used to add another whole game.
+- Nothing about rules, saves, routes or the database changed. Every number is from the dev build on a machine with
+  no graphics card. **Nothing has been checked on a phone**: the list of what to try is in
+  [the audit](stackacres-performance-audit.md), and how to measure is in
+  [Measuring StackAcres](stackacres-performance-benchmarks.md).
+- After regenerating characters, run `python3 -I art/stackacres-td/limezu/trim_characters.py .` or
+  `character-sheets.test.ts` fails.
+- After changing how the map is mounted or torn down, run
+  `STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-leaving-frees-the-map --trace off`.
+
 ## Before an app store release
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).

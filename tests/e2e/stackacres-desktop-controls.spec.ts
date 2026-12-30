@@ -183,3 +183,43 @@ test("full screen: the key, F and Settings turn it on, the title keeps it, leavi
   await expect(page).not.toHaveURL(/stackacres/);
   await expect.poll(full).toBe(false);
 });
+
+test("the mouse wheel zooms the map a whole step at a time, and the page stays put", async ({ context, page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await admitGuest(context);
+  await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
+  await page.goto("/games/stackacres");
+  await pickSaveOne(page);
+  await page.waitForFunction(() => !!(window as unknown as FarmWindow).__stackacres);
+  type Zoomed = { zoom: number; zooms: { min: number; max: number } };
+  const view = () => page.evaluate(() => {
+    const scene = (window as unknown as { __stackacres: { scene: Zoomed } }).__stackacres.scene;
+    return { zoom: scene.zoom, min: scene.zooms.min, max: scene.zooms.max };
+  });
+  await standAt(page, "homestead", { x: 496, y: 344 });
+  const start = await view();
+  expect(Number.isInteger(start.zoom)).toBe(true);
+  expect(start.max).toBeGreaterThan(start.zoom);
+  await page.mouse.move(720, 500);
+
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom + 1);
+  // A trackpad pinch arrives as Ctrl and the wheel, which would zoom the whole page.
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom);
+  expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1);
+
+  // Out as far as it goes, and no further.
+  for (let turn = 0; turn < start.zoom - start.min + 2; turn += 1) {
+    await page.mouse.wheel(0, 100);
+    await page.waitForTimeout(350);
+  }
+  await expect.poll(async () => (await view()).zoom).toBe(start.min);
+  // He still walks, and the view still follows him.
+  const before = await position(page);
+  await page.keyboard.down("ArrowDown");
+  await expect.poll(async () => (await position(page)).y).toBeGreaterThan(before.y + 8);
+  await page.keyboard.up("ArrowDown");
+});

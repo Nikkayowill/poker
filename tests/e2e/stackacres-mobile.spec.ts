@@ -124,6 +124,9 @@ test("a second finger presses a key, and a screen that comes up takes the stick 
   await tapSecond(".sa-kit-key");
   await expect(kit).toHaveAttribute("aria-expanded", "true");
   expect(await walking(page), "opening the bag keeps him walking").toBe(true);
+  // Some browsers send their own click for that finger, late. It must not press the key a second time.
+  await kit.evaluate((key) => key.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, detail: 1 })));
+  await expect(kit).toHaveAttribute("aria-expanded", "true");
 
   await tapSecond(".htp-trigger");
   await expect(page.getByRole("button", { name: "Close the map" })).toBeVisible();
@@ -185,5 +188,30 @@ test("a big room is drawn large enough to see him on the smallest phone", async 
       }), { message: `${area}: CSS pixels to a tile` })
       .toBeGreaterThanOrEqual(16);
   }
+  await context.close();
+});
+
+test("a pinch cannot zoom the page under the farm, and a list still scrolls under a finger", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: ROUTINE[0]!, hasTouch: true, isMobile: true });
+  const page = await openPhoneFarm(context);
+  expect(await page.locator(".sa-shell").evaluate((shell) => getComputedStyle(shell).touchAction)).toBe("pan-x pan-y");
+  // Safari's own pinch event, which no other browser sends.
+  const stopped = await page.locator(".htp-trigger").evaluate((key) => !key.dispatchEvent(new Event("gesturestart", { bubbles: true, cancelable: true })));
+  expect(stopped).toBe(true);
+
+  await page.locator(".sa-kit-key").tap();
+  await page.getByRole("button", { name: "Bag", exact: true }).tap();
+  const bag = page.getByRole("group", { name: "Bag" });
+  await expect(bag).toBeVisible();
+  const box = (await bag.boundingBox())!;
+  const hand = await page.context().newCDPSession(page);
+  const x = box.x + box.width / 2;
+  await hand.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 1, x, y: box.y + box.height - 12 }] });
+  for (let step = 1; step <= 6; step += 1) {
+    await hand.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ id: 1, x, y: box.y + box.height - 12 - step * 14 }] });
+  }
+  await hand.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect.poll(() => bag.evaluate((list) => list.scrollTop)).toBeGreaterThan(20);
+  expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
   await context.close();
 });

@@ -22,6 +22,31 @@ export function roomZoom(canvasW: number, canvasH: number, mapW: number, mapH: n
   return clampZoom(Math.max(whole, Math.min(readable, fitZoom)), zoomRange(canvasW, canvasH, mapW, mapH, fitZoom));
 }
 
+/** A wheel click is about 100 pixels. A trackpad pinch comes as a wheel with Ctrl held, a few pixels at a time. */
+const WHEEL_NOTCH_PX = 60;
+const PINCH_NOTCH_PX = 24;
+const WHEEL_LINE_PX = 34;
+const WHEEL_PAGE_PX = 400;
+
+/**
+ * Turns wheel movement into whole zoom steps: up is in, down is out. `carry` is what earlier events left over, so a
+ * slow trackpad adds up and a fast wheel never jumps more than one step at once.
+ */
+export function wheelZoomSteps(carry: number, deltaY: number, deltaMode: number, pinch: boolean): { carry: number; steps: -1 | 0 | 1 } {
+  const px = deltaMode === 1 ? deltaY * WHEEL_LINE_PX : deltaMode === 2 ? deltaY * WHEEL_PAGE_PX : deltaY;
+  if (!Number.isFinite(px) || px === 0) return { carry, steps: 0 };
+  // Turning the wheel back starts again from nothing.
+  const kept = Math.sign(carry) === Math.sign(px) ? carry : 0;
+  const total = kept + px / (pinch ? PINCH_NOTCH_PX : WHEEL_NOTCH_PX);
+  if (Math.abs(total) < 1) return { carry: total, steps: 0 };
+  return { carry: 0, steps: total > 0 ? -1 : 1 };
+}
+
+/** The next whole zoom in or out from wherever the view is, inside the range. */
+export function steppedZoom(zoom: number, steps: number, range: ZoomRange): number {
+  return clampZoom(steps > 0 ? Math.floor(zoom) + 1 : steps < 0 ? Math.ceil(zoom) - 1 : zoom, range);
+}
+
 export function clampZoom(zoom: number, range: ZoomRange): number {
   return Math.min(range.max, Math.max(range.min, zoom));
 }

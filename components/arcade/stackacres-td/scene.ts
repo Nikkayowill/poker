@@ -17,20 +17,7 @@ import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { PERSON, type Body } from "@/lib/stackacres-td/elbow-room";
 import { WalkRound } from "@/lib/stackacres-td/walk-round";
 import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
-import {
-  ARRANGE_BAR_CSS,
-  nudgeIntoView,
-  HUD_TOP_CSS,
-  clampCentre,
-  clampZoom,
-  ease,
-  nearestWholeZoom,
-  roomCentreY,
-  roomZoom,
-  settled,
-  zoomRange,
-  type ZoomRange,
-} from "@/lib/stackacres-td/camera";
+import { ARRANGE_BAR_CSS, HUD_TOP_CSS, clampCentre, clampZoom, ease, nearestWholeZoom, nudgeIntoView, roomCentreY, roomZoom, settled, steppedZoom, type ZoomRange, wheelZoomSteps, zoomRange } from "@/lib/stackacres-td/camera";
 import {
   isBedSquare,
   mapToSoilWorld,
@@ -255,7 +242,7 @@ import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
-import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
+import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, WHEEL_IDLE_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
 
 
 export class TopdownScene extends Phaser.Scene {
@@ -362,6 +349,8 @@ export class TopdownScene extends Phaser.Scene {
   private pinch: { gap: number; zoom: number; anchor: Point } | null = null;
   /** The player has pinched, so a resize must re-clamp their zoom rather than yank it back to the follow zoom. */
   private zoomedByPlayer = false;
+  private wheelCarry = 0;
+  private wheelAt = 0;
   private stick: Point | null = null;
   private stickWalking = false;
   private daylight!: DaylightLayer;
@@ -548,6 +537,7 @@ export class TopdownScene extends Phaser.Scene {
     this.host.addEventListener("pointercancel", this.onPointerCancel);
     this.host.addEventListener("pointerleave", this.onPointerLeave);
     this.host.addEventListener("contextmenu", this.onContextMenu);
+    this.host.addEventListener("wheel", this.onWheel, { passive: false });
     const stopTapGuard = guardWorldTaps(window, this.host);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.reducedMotion = motion.matches;
@@ -562,6 +552,7 @@ export class TopdownScene extends Phaser.Scene {
       this.host.removeEventListener("pointercancel", this.onPointerCancel);
       this.host.removeEventListener("pointerleave", this.onPointerLeave);
       this.host.removeEventListener("contextmenu", this.onContextMenu);
+      this.host.removeEventListener("wheel", this.onWheel);
       stopTapGuard();
       motion.removeEventListener("change", onMotion);
     });
@@ -2044,12 +2035,10 @@ export class TopdownScene extends Phaser.Scene {
         if (event.button === 2) this.callbacks.onCancel();
         return;
       }
-    } else {
-      this.clearHover();
-      // The first finger down means nothing else is on the glass. Anything still counted lost its lift (a call, an
-      // app switch), and would turn every later tap into the second finger of a pinch.
-      if (event.isPrimary) for (const id of [...this.touches.keys()]) this.releaseTouch(id);
-    }
+    } else this.clearHover();
+    // A first finger, or the mouse, means nothing else is on the map. Anything still counted lost its lift (a call,
+    // an app switch, a button let go outside the window), and would turn every later press into half a pinch.
+    if (event.isPrimary) for (const id of [...this.touches.keys()]) this.releaseTouch(id);
     // Captured so a drag that leaves the canvas keeps panning instead of sticking mid-gesture.
     try {
       this.host.setPointerCapture(event.pointerId);
@@ -2193,6 +2182,21 @@ export class TopdownScene extends Phaser.Scene {
     if (gesture !== "none") return;
     if (!down || Math.hypot(event.clientX - down.x, event.clientY - down.y) > TAP_SLOP) return;
     this.tapAt(event.clientX, event.clientY, event.pointerType === "mouse");
+  };
+
+  /** A mouse wheel or a trackpad pinch zooms as two fingers do, a whole step at a time. */
+  private onWheel = (event: WheelEvent): void => {
+    // Also keeps Ctrl and the wheel, which is how a trackpad pinch arrives, from zooming the whole page.
+    event.preventDefault();
+    if (!this.booted || this.travelling || this.cast) return;
+    if (event.timeStamp - this.wheelAt > WHEEL_IDLE_MS) this.wheelCarry = 0;
+    this.wheelAt = event.timeStamp;
+    const { carry, steps } = wheelZoomSteps(this.wheelCarry, event.deltaY, event.deltaMode, event.ctrlKey);
+    this.wheelCarry = carry;
+    const next = steppedZoom(this.zoomTarget, steps, this.zooms);
+    if (next === this.zoomTarget) return;
+    this.zoomedByPlayer = true;
+    this.zoomTarget = next;
   };
 
   private onPointerCancel = (event: PointerEvent): void => {

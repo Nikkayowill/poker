@@ -155,6 +155,7 @@ import { useFarmSound } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { StackAcresFullscreenKey } from "./fullscreen-controls";
 import { useFullscreenKey } from "./use-fullscreen";
+import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
@@ -334,6 +335,7 @@ export function StackAcresFarm() {
   );
   // Here, not on the screen below: going back to the title is still inside the game and stays full screen.
   useFullscreenKey();
+  usePageZoomGuard();
   return (
     <>
       <HomeScreenHost />

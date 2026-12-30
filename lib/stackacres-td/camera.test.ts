@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampCentre, ease, nearestWholeZoom, nudgeIntoView, roomCentreY, roomZoom } from "./camera";
+import { clampCentre, ease, nearestWholeZoom, nudgeIntoView, roomCentreY, roomZoom, steppedZoom, wheelZoomSteps } from "./camera";
 
 const OLD_FIELDS = { w: 44 * 16, h: 40 * 16 };
 
@@ -97,5 +97,35 @@ describe("nudgeIntoView", () => {
 
   it("shows the top of something too tall to fit", () => {
     expect(nudgeIntoView({ left: 100, top: 90, right: 164, bottom: 400 }, clear)).toEqual({ x: 0, y: 38 });
+  });
+});
+
+describe("mouse wheel zoom", () => {
+  it("steps in on a click up and out on a click down, whatever unit the browser counts in", () => {
+    expect(wheelZoomSteps(0, -100, 0, false)).toEqual({ carry: 0, steps: 1 });
+    expect(wheelZoomSteps(0, 100, 0, false)).toEqual({ carry: 0, steps: -1 });
+    expect(wheelZoomSteps(0, 3, 1, false).steps).toBe(-1);
+    expect(wheelZoomSteps(0, 1, 2, false).steps).toBe(-1);
+  });
+  it("adds a slow trackpad up, and starts again when it turns back", () => {
+    const first = wheelZoomSteps(0, -10, 0, true);
+    expect(first.steps).toBe(0);
+    const second = wheelZoomSteps(first.carry, -10, 0, true);
+    expect(second.steps).toBe(0);
+    expect(wheelZoomSteps(second.carry, -10, 0, true).steps).toBe(1);
+    expect(wheelZoomSteps(second.carry, 10, 0, true)).toEqual({ carry: 10 / 24, steps: 0 });
+  });
+  it("never jumps more than a step, and ignores a wheel that says nothing", () => {
+    expect(wheelZoomSteps(0, -5000, 0, false).steps).toBe(1);
+    expect(wheelZoomSteps(0.4, 0, 0, false)).toEqual({ carry: 0.4, steps: 0 });
+    expect(wheelZoomSteps(0, Number.NaN, 0, false).steps).toBe(0);
+  });
+  it("moves to the next whole zoom and stops at the ends", () => {
+    const range = { min: 1, max: 5 };
+    expect(steppedZoom(3, 1, range)).toBe(4);
+    expect(steppedZoom(2.5, 1, range)).toBe(3);
+    expect(steppedZoom(2.5, -1, range)).toBe(2);
+    expect(steppedZoom(5, 1, range)).toBe(5);
+    expect(steppedZoom(1, -1, range)).toBe(1);
   });
 });

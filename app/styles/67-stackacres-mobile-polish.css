@@ -65,3 +65,10 @@
   .sa-shell .sa-bag .sa-bag-row.sa-bag-action { margin-bottom: 0; }
   .sa-shell .sa-bag .sa-bag-text span { line-height: 1.15; }
 }
+
+/* No pinch or double tap zooms the page under the farm: lists still scroll, and the map keeps its own pinch. The
+   first line is for a browser that does not know the second (use-page-zoom-guard.ts covers Safari). */
+.sa-theme :is(.sa-shell, .sa-play-screen) {
+  touch-action: manipulation;
+  touch-action: pan-x pan-y;
+}

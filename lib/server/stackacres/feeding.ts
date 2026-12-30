@@ -19,7 +19,7 @@ import {
   type StoredStackAcresUnit,
   writeStackAcresSiloFeeds,
 } from "../stackacres-store";
-import { effectiveStackAcresCycle, hungryAtFor, isStackAcresUnitHungry } from "@/lib/stackacres/units";
+import { effectiveStackAcresCycle, finishedBeforeHungry, hungryAtFor, isStackAcresUnitHungry } from "@/lib/stackacres/units";
 import { feedingToast, requiresBedding, servingBonus, servingOrder, type ServingSource, STRAW_SHORT } from "@/lib/stackacres/feeding";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { planSiloFeeding, siloFeedsLeft, siloFeedsUsed } from "@/lib/stackacres/feed-silo";
@@ -299,6 +299,9 @@ export async function feedStackAcres(
   }
   if (Date.parse(hungryAt) > now.getTime()) {
     throw await refusal(profile.id, now, "Not hungry yet.");
+  }
+  if (finishedBeforeHungry(unit.stock, unit.readyAt, hungryAt)) {
+    throw await refusal(profile.id, now, "It has finished. Collect from it first.");
   }
 
   const served = await serveMeal(profile.id, unit, now, comfort);

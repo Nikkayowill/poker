@@ -672,7 +672,7 @@ describe("predictStackAcresAction: collect", () => {
   });
 
   it("restarts a ready permanent unit instead of removing it", () => {
-    const ready = unit({ id: "r1", state: "ready", permanent: true });
+    const ready = unit({ id: "r1", state: "ready", permanent: true, hungryAt: new Date(NOW.getTime() + 60_000).toISOString() });
     const patch = predictStackAcresAction(
       { action: "collect", unitIds: [ready.id] },
       ctx({ units: [ready] }),
@@ -683,16 +683,22 @@ describe("predictStackAcresAction: collect", () => {
     expect(patch?.units?.[0].progress).toBe(0);
   });
 
+  it("starts the next batch hungry when a meal fell due before the last was collected", () => {
+    const late = unit({ id: "r2", state: "ready", permanent: true });
+    const [next] = predictStackAcresAction({ action: "collect", unitIds: [late.id] }, ctx({ units: [late] }))?.units ?? [];
+    expect(next).toMatchObject({ state: "hungry", hungryAt: NOW.toISOString(), progress: 0 });
+  });
+
   it("a whole-farm sweep (no unitIds) takes every ready unit", () => {
     const a = unit({ id: "a", state: "ready" });
     const b = unit({ id: "b", state: "ready" });
-    const stillGrowing = unit({ id: "c", state: "working" });
+    const stillGrowing = unit({ id: "c", state: "working", readyAt: new Date(NOW.getTime() + 60_000).toISOString() });
     const patch = predictStackAcresAction({ action: "collect" }, ctx({ units: [a, b, stillGrowing] }));
     expect(patch?.units).toEqual([stillGrowing]);
   });
 
   it("refuses when nothing named is actually ready", () => {
-    const growing = unit({ id: "g1", state: "working" });
+    const growing = unit({ id: "g1", state: "working", readyAt: new Date(NOW.getTime() + 60_000).toISOString() });
     const patch = predictStackAcresAction(
       { action: "collect", unitIds: [growing.id] },
       ctx({ units: [growing] }),

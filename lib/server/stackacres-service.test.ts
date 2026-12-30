@@ -649,6 +649,47 @@ describe("hunger", () => {
     await feedStackAcres(token, unitId, new Date(hungryAt.getTime() + 5 * 60 * 60 * 1000));
     expect((await getStackAcresUnit(id, unitId))?.yieldQuantity).toBe(STACKACRES_YIELDS.cattle.quantity);
   });
+
+  describe("once a batch is finished", () => {
+    const minute = 60_000;
+    const at = (minutes: number) => new Date(T0.getTime() + minutes * minute);
+    /** Fed as it goes hungry at 8 minutes, done at 15, due its next meal at 16. */
+    async function henFedOnce(permanent: boolean) {
+      const { token, id } = await funded();
+      const view = permanent ? await buyStackAcresStock(token, { stock: "hen" }, T0) : await stockStackAcres(token, { stock: "hen" }, T0);
+      const unitId = unitOf(view, "hen").id;
+      await adjustStackAcresFeed(id, 5);
+      await feedStackAcres(token, unitId, at(8));
+      return { token, id, unitId };
+    }
+
+    it("gives up a rented hen's eggs on one feed, however late they are collected", async () => {
+      const { token, id, unitId } = await henFedOnce(false);
+      expect(unitOf(await readStackAcres(token, at(600)), "hen").state).toBe("ready");
+      await expect(feedStackAcres(token, unitId, at(600)), "a meal here would buy nothing").rejects.toThrow("It has finished");
+      await harvestStackAcres(token, { unitIds: [unitId] }, at(600));
+      expect(await readStackAcresFeed(id)).toBe(4);
+      expect((await readStackAcres(token, at(600))).inventory.eggs).toBeGreaterThanOrEqual(STACKACRES_YIELDS.hen.quantity);
+    });
+
+    it("starts a kept hen's next batch owing the meal, and hungry only from then", async () => {
+      const { token, id, unitId } = await henFedOnce(true);
+      await harvestStackAcres(token, { unitIds: [unitId] }, at(600));
+      const next = unitOf(await readStackAcres(token, at(600)), "hen");
+      expect(next).toMatchObject({ state: "hungry", hungryAt: at(600).toISOString(), readyAt: at(615).toISOString() });
+      await feedStackAcres(token, unitId, at(600));
+      expect((await getStackAcresUnit(id, unitId))?.readyAt).toBe(at(615).toISOString());
+      expect(await readStackAcresFeed(id)).toBe(3);
+    });
+
+    it("still wants a hog's last meal, which is part of the weight it sells by", async () => {
+      const { token, id } = await funded();
+      const unitId = unitOf(await stockStackAcres(token, { stock: "hog" }, T0), "hog").id;
+      await adjustStackAcresFeed(id, 5);
+      for (const minutes of [30, 60, 90]) await feedStackAcres(token, unitId, at(minutes));
+      expect(unitOf(await readStackAcres(token, at(130)), "hog").state).toBe("hungry");
+    });
+  });
 });
 
 describe("feeding a whole pen", () => {
@@ -3718,7 +3759,21 @@ describe("Chapter 4a: feed crops and the first automation", () => {
     const readyAt = new Date(stocked.readyAt);
     const harvested = await withNoMuck(() => harvestStackAcres(token, { unitIds: [stocked.id] }, readyAt));
     expect(harvested.inventory.milk).toBe(STACKACRES_YIELDS.cattle.quantity);
+    // Two meals in the batch. It finishes as the third falls due, and a finished animal is owed none.
+    expect(harvested.inventory.cattle_feed).toBe(3);
+  });
+
+  it("serves a kept cow the meal her next batch starts owing, as she is collected", async () => {
+    const { token, id } = await funded();
+    await placeStackAcresMachine(token, "feed_silo", T0);
+    await buyStackAcresStock(token, { stock: "cattle" }, T0);
+    const [kept] = await cattleOf(id);
+    await adjustStackAcresInventory(id, "cattle_feed", 5);
+    const late = new Date(Date.parse(kept.readyAt) + 3 * HOUR);
+    const harvested = await harvestStackAcres(token, { unitIds: [kept.id] }, late);
+    expect(unitOf(harvested, "cattle").state).toBe("working");
     expect(harvested.inventory.cattle_feed).toBe(2);
+    expect((await cattleOf(id))[0].lastFedAt).toBe(late.toISOString());
   });
 
   it("stops at the daily cap and leaves the rest hungry", async () => {

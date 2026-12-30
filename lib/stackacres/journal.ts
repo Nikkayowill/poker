@@ -506,9 +506,9 @@ function candidateCues(input: JournalInput, milestone: JournalCue | null): Journ
     const noStraw = hungry.every((unit) => requiresBedding(unit.stock)) && inventoryQuantity(input.inventory, "straw") < 1;
     const noFeed = input.feed === 0 && hungry.every((unit) => shelfFeedFor(unit.stock, input.inventory) < 1);
     const [be, them] = hungry.length === 1 ? ["is", "it"] : ["are", "them"];
-    // Done before it got hungry, so one meal is all that stands between the player and the goods.
-    const holding = hungry.some((unit) => unit.hungryAt !== null && Date.parse(unit.hungryAt) >= Date.parse(unit.readyAt));
-    const why = holding ? `There's something ready to collect once you feed ${them}.` : `Nothing more comes until you feed ${them}.`;
+    // Only hogs and steers are hungry once grown (`finishedBeforeHungry`): one meal stands between them and the sale barn.
+    const grown = hungry.every((unit) => unit.hungryAt !== null && Date.parse(unit.hungryAt) >= Date.parse(unit.readyAt));
+    const why = grown ? `One more meal and you can sell ${them}.` : `Nothing more comes until you feed ${them}.`;
     cues.push(cue("hungry", `Your ${listOf(kinds)} ${be} hungry. ${why}${noFeed ? ` ${FEED_SHORT}` : noStraw ? ` ${STRAW_SHORT}` : ""}`, "The pens"));
   }
 

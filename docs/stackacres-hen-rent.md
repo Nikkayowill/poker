@@ -20,25 +20,21 @@ serving eaten. It happened to be a lucky one, 6 eggs for 72.
 The hen at 35 and the pig were measured in the running game. A sheep (170 for 240 of fleece) and a cow (670 for 960
 of milk) have room for their feed at 16 a serving; that is from the price tables, not played.
 
-## Correction: this holds only if the eggs are collected at once
+## A finished animal can be collected, hungry or not
 
-Found the same day, after the change. A hen is hungry again one or two minutes after its eggs are ready, and a hungry animal
-answers "Feed them first" when you try to collect. The second feed buys nothing: it still lays 4 eggs.
+**Approved by Kayo and changed on 30 December 2026.** A hen is due another meal a minute or two after its eggs are ready.
+Until this change a hungry animal answered "Feed them first", so anyone a few minutes late paid for a second feed that bought
+nothing, and a rented hen on bought feed lost 9 Gold even at the lower rent. Now 7 is what it earns whenever it is collected.
 
-| Rented hen at 25, measured in the running game | Feeds | Result on bought feed | Result on Spinach |
-| --- | --- | --- | --- |
-| Collected at 15½ minutes | 1 | earns 7 | earns 33 |
-| Collected at 18 minutes | 2 | **loses 9** | earns about 31 |
+- Hunger still stops an animal that is part way through its batch.
+- Rented sheep and cows gain too: they finish just as a meal falls due, so they need one feed and one Straw fewer.
+- A kept animal still owes that meal. It starts its next batch hungry, counted from the collection and not before, so it
+  costs what it always did. With a Feed Silo the meal is served as it is collected, and the Silo no longer feeds an animal
+  that is waiting to be collected.
+- A finished animal cannot be fed. That also stops a finished hen being given Spinach over and over for more eggs.
+- Hogs and steers are as they were: their last meal adds weight before they are sold.
 
-So most players on bought feed still lose Gold, though 10 less than before. The feed figures in this page are the best case.
-Sheep and cows finish at the very moment they get hungry, so they nearly always want the extra feed too. Their prices have
-room for it.
-
-**Proposed, not built: an animal that has finished can always be collected, hungry or not.** Hunger would still stop an
-animal that is part way through. Tried in place, the rule is one condition in `isStackAcresUnitHungry` and all 2,525 farm
-tests still passed. The Feed Silo, which goes on feeding a finished animal, and the hunger reminder would need to follow it.
-It makes keeping animals a little cheaper: one feed a batch, and one Straw for sheep and cows.
-Lowering the rent instead would take 15 Gold or less, which makes a hen to keep 750.
+The rule is `finishedBeforeHungry` in `lib/stackacres/units.ts`, shared by the server and the screen.
 
 ## What each rent would do
 
@@ -63,4 +59,4 @@ are nice to have, not for the money. If that should change, the coop's price is 
 ## What keeps it true
 
 The "pay a little" test now adds the feed an animal eats while it works, bought by the sack, to its rent. It counts the
-fewest feeds a batch can take, so it does not catch the late feed described above. Straw for sheep and cows is not counted, as no shop sells it.
+feeds that fall due before the batch is finished. Straw for sheep and cows is not counted, as no shop sells it.

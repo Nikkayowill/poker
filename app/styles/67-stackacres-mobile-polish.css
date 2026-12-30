@@ -137,8 +137,14 @@
 [data-sa-pad="playstation"] .sa-theme .htp-trigger::before { font-family: system-ui, sans-serif; font-size: 12px; }
 [data-sa-pad] .sa-theme :is(.htp-trigger, .sa-music-toggle) { position: relative; }
 
+/* In a sentence that names a key, a controller in the hand is named its own button instead. */
+[data-sa-pad] .sa-key-hint { display: none; }
+[data-sa-pad] .sa-pad-hint[data-pad-button="map"]::after { content: " or press Y"; }
+[data-sa-pad="playstation"] .sa-pad-hint[data-pad-button="map"]::after { content: " or press △"; }
+[data-sa-pad="nintendo"] .sa-pad-hint[data-pad-button="map"]::after { content: " or press X"; }
+
 /* What each controller button does, in Settings. */
-.sa-pad-help { display: grid; gap: 4px; margin: 0; }
+.sa-pad-help { display: grid; gap: 4px; margin: 0 0 12px; }
 .sa-pad-help > div { display: flex; justify-content: space-between; gap: 16px; }
 .sa-pad-help dt { font-weight: 700; }
 .sa-pad-help dd { margin: 0; text-align: right; }

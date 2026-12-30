@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { saveStickSide, useStickSide } from "./use-stick-side";
-import { padHelp } from "@/lib/stackacres-td/gamepad-controls";
+import { TOUCH_HELP, padHelp } from "@/lib/stackacres-td/gamepad-controls";
 import { usePadFamily } from "./gamepad-poll";
 import { assignKey, BINDINGS_CHANGED, BINDINGS_STORAGE_KEY, CONTROL_LABELS, DEFAULT_BINDINGS, isBindableKey, keyLabel, readBindings, type ControlAction } from "@/lib/stackacres-td/keyboard-controls";
 
@@ -27,7 +27,9 @@ export function StackAcresKeyboardSettings() {
     } catch { setMessage("This browser could not save your controls."); }
   };
   return (
-    <section className="sa-keyboard-settings" aria-label="Keyboard controls">
+    <section className="sa-keyboard-settings" aria-label="Controls">
+      {/* First, where there is a screen to touch: that is how most of those players play. */}
+      <TouchHelp />
       <h3>Keyboard controls</h3>
       <p>Choose a control, then press any key. Escape cancels. Arrows also move, Space also uses, and the number pad also picks tools, unless you give those keys another job. Left click uses, right click cancels, and the wheel zooms like + and -.</p>
       {(Object.keys(CONTROL_LABELS) as ControlAction[]).map((action) => (
@@ -81,6 +83,22 @@ function ControllerHelp() {
       <dl className="sa-pad-help">
         {padHelp(family).map(([button, does]) => (
           <div key={does}><dt>{button}</dt><dd>{does}</dd></div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+/** What each gesture does, on a device with a screen to touch. */
+function TouchHelp() {
+  const { offered } = useStickSide();
+  if (!offered) return null;
+  return (
+    <>
+      <h3>Touch</h3>
+      <dl className="sa-pad-help">
+        {TOUCH_HELP.map(([gesture, does]) => (
+          <div key={gesture}><dt>{gesture}</dt><dd>{does}</dd></div>
         ))}
       </dl>
     </>

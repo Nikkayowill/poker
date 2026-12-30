@@ -163,3 +163,13 @@ export function nearestThatWay(boxes: readonly Box[], from: number, way: "up" | 
   // A button drawn over another (a cross in the corner of a card) is clear of nothing, and must still be reachable.
   return clear !== from ? clear : search(false);
 }
+
+/** The same list for a touch screen: what each gesture does, since nothing on the screen says. */
+export const TOUCH_HELP: readonly (readonly [string, string])[] = [
+  ["Thumb stick", "Walk. Its side can be changed above"],
+  ["Action key", "Do what it shows. Hold it to keep working"],
+  ["Tap the ground", "Walk there, or use what you tapped"],
+  ["Drag the map", "Look round. Walking brings the view back"],
+  ["Pinch", "Zoom in and out"],
+  ["Two thumbs", "Hold the stick and press any key round the map"],
+];

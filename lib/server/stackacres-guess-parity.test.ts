@@ -30,6 +30,9 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import { isHoeableMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/homestead-ground";
 import { predictStackAcresAction, type FarmPredictContext, type FarmStatePatch } from "@/lib/stackacres/optimistic-actions";
+import { builtSquares } from "@/lib/stackacres/building-ground";
+import { isHerdMapTile, isHerdStock } from "@/lib/stackacres/herd";
+import { RECIPE_IDS } from "@/lib/stackacres/recipes";
 import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
 import { stockZone } from "@/lib/stackacres/world";
 import { withLocalClockUnit, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -37,6 +40,8 @@ import { adjustGold, ensureProfile } from "./profile-store";
 import {
   beginStackAcresDay, buyStackAcresFeed, buyStackAcresSeed, buyStackAcresStock, careForStackAcresAnimal, drawStackAcresWater, expandStackAcresCapacity,
   placeStackAcresSprinklerPiece, feedStackAcres, feedStackAcresPen, harvestStackAcres, placeStackAcresMachine, placeStackAcresSoilTile, readStackAcres, removeStackAcresSoilTile,
+  buildStackAcresGreenhouse, buyStackAcresGuardDog, pickUpStackAcresAnimal, placeStackAcresAnimal, placeStackAcresFencePiece, placeStackAcresPathPiece, processStackAcresRecipeAction,
+  removeStackAcresFencePiece, removeStackAcresPathPiece, settleStackAcresHerd, stockStackAcresGreenhouse, stockStackAcresGroup,
   replantStackAcres, retireStackAcresStock, runStackAcresAction, stockStackAcres, waterStackAcres, waterStackAcresGroup, type StackAcresView,
 } from "./stackacres-service";
 import {
@@ -50,7 +55,7 @@ const comfortOf = (view: StackAcresView) => barnComfort(view.machines.some((mach
 
 function contextOf(view: StackAcresView, now: Date): FarmPredictContext {
   return {
-    ...view, goldBalance: view.profile.goldBalance, unlimitedGold: false, toolTier: view.tool, waterCapacity: undefined, built: undefined, rainy: view.rainyDays.includes(growDayAt(now.getTime(), view.clock.offsetMs)),
+    ...view, goldBalance: view.profile.goldBalance, unlimitedGold: false, toolTier: view.tool, waterCapacity: undefined, built: builtSquares(view.empire.buildings), rainy: view.rainyDays.includes(growDayAt(now.getTime(), view.clock.offsetMs)),
     ownedAcres: view.acres.owned, nowMs: now.getTime(), day: growDayAt(now.getTime(), view.clock.offsetMs),
   };
 }
@@ -64,11 +69,23 @@ function serve(token: string, action: Action, now: Date): Promise<unknown> {
     case "draw-water": return drawStackAcresWater(token, now);
     case "collect": return harvestStackAcres(token, { unitIds: action.unitIds }, now);
     case "replant": return replantStackAcres(token, action.unitId, now);
-    case "stock": return stockStackAcres(token, { stock: action.stock, tile: action.tx === undefined ? null : { tx: action.tx, ty: action.ty! } }, now);
+    case "stock":
+      if (action.inGreenhouse) return action.beds && action.beds > 1 ? stockStackAcresGreenhouse(token, { stock: action.stock, beds: action.beds }, now) : stockStackAcres(token, { stock: action.stock, inGreenhouse: true }, now);
+      if (action.tiles && action.tiles.length > 1) return stockStackAcresGroup(token, { stock: action.stock, tiles: action.tiles }, now);
+      return stockStackAcres(token, { stock: action.stock, tile: action.tx === undefined ? null : { tx: action.tx, ty: action.ty! } }, now);
     case "buy-stock": return buyStackAcresStock(token, { stock: action.stock }, now);
     case "expand-capacity": return expandStackAcresCapacity(token, action.stock, now);
     case "retire": return retireStackAcresStock(token, action.unitId, now);
     case "buy-feed": return buyStackAcresFeed(token, { itemId: action.itemId, quantity: action.quantity }, now);
+    case "process": return processStackAcresRecipeAction(token, action.recipe, now, action.batches);
+    case "place-soil-tile": return placeStackAcresSoilTile(token, action, now);
+    case "place-fence": return placeStackAcresFencePiece(token, action, now);
+    case "remove-fence": return removeStackAcresFencePiece(token, action, now);
+    case "place-path": return placeStackAcresPathPiece(token, action, now);
+    case "remove-path": return removeStackAcresPathPiece(token, action, now);
+    case "place-animal": return placeStackAcresAnimal(token, action, now);
+    case "pick-up-animal": return pickUpStackAcresAnimal(token, action, now);
+    case "settle-herd": return settleStackAcresHerd(token, action, now);
     case "remove-soil-tile": return removeStackAcresSoilTile(token, { tx: action.tx, ty: action.ty }, now);
     default: throw new Error(`No server call for ${action.action}`);
   }
@@ -80,7 +97,7 @@ function looksLike(unit: StackAcresUnitSnapshot, now: Date, day: number, comfort
   const crop = !isLivestock(unit.stock);
   return {
     state: shown.state, away: shown.away ?? null, permanent: unit.permanent, housedIn: unit.housedIn,
-    soilSlot: unit.soilSlot, careBonus: unit.careBonus ?? 0, careStreak: unit.careStreak ?? 0, caredOn: unit.caredOn ?? null, feedBonus: unit.feedBonus ?? 0,
+    soilSlot: unit.soilSlot, square: [unit.mapTx ?? null, unit.mapTy ?? null], careBonus: unit.careBonus ?? 0, careStreak: unit.careStreak ?? 0, caredOn: unit.caredOn ?? null, feedBonus: unit.feedBonus ?? 0,
     ...(crop
       ? { growDays: shown.growDays, daysGrown: shown.daysGrown, progress: shown.progress?.toFixed(3), wet: shown.isWatered }
       : { hungryAt: shown.hungryAt, readyAt: shown.readyAt, startedAt: shown.startedAt }),
@@ -117,6 +134,14 @@ function differences(guess: FarmStatePatch, held: readonly StackAcresUnitSnapsho
     const beds = (tiles: StackAcresView["soilTiles"]) => tiles.map((tile) => `${tile.order}:${tile.tx},${tile.ty}:${tile.enriched === true}`).sort();
     say("beds", beds(guess.soilTiles), beds(view.soilTiles));
   }
+  for (const key of ["fences", "paths"] as const) {
+    const sorted = (pieces: readonly object[]) => pieces.map((piece) => JSON.stringify(Object.entries(piece).sort())).sort();
+    if (guess[key]) say(key, sorted(guess[key]), sorted(view[key]));
+  }
+  if (guess.machines) {
+    const shown = (machines: FarmPredictContext["machines"]) => machines.map(({ kind, status, readyAt, recipeId, unitsProcessing, canStart }) => ({ kind, status, readyAt, recipeId, unitsProcessing, canStart }));
+    say("machines", shown(guess.machines), shown(view.machines));
+  }
   return out;
 }
 
@@ -129,7 +154,7 @@ async function playFarm(seed: number, steps: number, found: Map<string, string>,
   await adjustGold(id, 2_000_000 - goldBalance);
   for (const sector of SECTOR_LADDER) await recordStackAcresSectorCleared(id, sector, now);
   await recordStackAcresCropFieldsUnlocked(id, now);
-  for (const [item, many] of [["wood", 200], ["stone", 200], ["straw", 25], ["spinach", 4], ["wheat", 5], ["corn", 6], ["cattle_feed", 5]] as const) await adjustStackAcresInventory(id, item, many);
+  for (const [item, many] of [["wood", 200], ["stone", 200], ["straw", 25], ["spinach", 4], ["wheat", 5], ["corn", 6], ["cattle_feed", 5], ["flour", 40], ["cloth", 40]] as const) await adjustStackAcresInventory(id, item, many);
   if (seed % 2 === 0) await placeStackAcresMachine(token, "barn", now);
   await placeStackAcresMachine(token, "mill", now).catch(() => null);
   let beds = 0;
@@ -148,6 +173,16 @@ async function playFarm(seed: number, steps: number, found: Map<string, string>,
   }
   for (const stock of ["pig", "cattle"] as const) await buyStackAcresStock(token, { stock }, now);
   await buyStackAcresFeed(token, { itemId: "feed_sack", quantity: 3 }, now);
+  // Things to bump into, close together so that they often are.
+  const yard: { tx: number; ty: number }[] = [];
+  for (let ty = 0; ty < HOMESTEAD_MAP_HEIGHT; ty += 1) for (let tx = 0; tx < HOMESTEAD_MAP_WIDTH; tx += 1) if (isHerdMapTile(tx, ty)) yard.push({ tx, ty });
+  const corner = yard[Math.floor(random() * yard.length)];
+  const near = yard.filter((at) => Math.hypot(at.tx - corner.tx, at.ty - corner.ty) < 4);
+  await buyStackAcresGuardDog(token, pick(near)!, now).catch(() => null);
+  await placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(corner.tx, corner.ty), kind: "wooden" }, now).catch(() => null);
+  if (seed % 2 === 1) {
+    for (const at of yard) if (await buildStackAcresGreenhouse(token, at, now).catch(() => null)) break;
+  }
   let view = await readStackAcres(token, now);
 
   for (let step = 0; step < steps; step += 1) {
@@ -164,6 +199,9 @@ async function playFarm(seed: number, steps: number, found: Map<string, string>,
     const hungry = pick(animals.filter((unit) => unit.state === "hungry"));
     const ready = today.filter((unit) => unit.state === "ready");
     const spot = pick(bare);
+    const herd = animals.filter((unit) => isHerdStock(unit.stock));
+    const square = pick(near)!;
+    const ground = mapToSoilTile(square.tx, square.ty);
     const options: (Action | null | undefined | false)[] = [
       hungry && { action: "feed", unitId: hungry.id },
       hungry && { action: "feed-pen", zone: stockZone(hungry.stock) },
@@ -180,6 +218,17 @@ async function playFarm(seed: number, steps: number, found: Map<string, string>,
       random() < 0.1 && { action: "expand-capacity", stock: "hog" },
       random() < 0.05 && { action: "retire", unitId: pick(animals)?.id ?? "" },
       view.feed < 5 && { action: "buy-feed", itemId: "feed_sack", quantity: 1 },
+      random() < 0.3 && herd.length > 0 && { action: "place-animal", unitId: pick(herd)!.id, ...square },
+      random() < 0.3 && herd.length > 0 && { action: "settle-herd", moves: herd.map((unit) => ({ unitId: unit.id, ...pick(near)! })) },
+      random() < 0.1 && herd.length > 0 && { action: "pick-up-animal", unitId: pick(herd)!.id },
+      random() < 0.2 && { action: "place-fence", ...square },
+      random() < 0.2 && { action: "remove-fence", ...(pick(view.fences) ?? square) },
+      random() < 0.2 && { action: "place-path", ...square },
+      random() < 0.2 && { action: "remove-path", ...(pick(view.paths) ?? square) },
+      random() < 0.1 && { action: "place-soil-tile", ...ground },
+      view.greenhouse !== null && random() < 0.4 && { action: "stock", stock: pick(CROPS)!, inGreenhouse: true, ...(random() < 0.5 ? { beds: 2 + Math.floor(random() * 6) } : {}) },
+      bare.length > 1 && random() < 0.4 && { action: "stock", stock: pick(CROPS)!, tiles: bare.slice(0, 4).map(({ tx, ty }) => ({ tx, ty })) },
+      random() < 0.2 && { action: "process", recipe: pick(RECIPE_IDS)!, ...(random() < 0.5 ? { batches: 2 } : {}) },
       random() < 0.05 && spot && { action: "remove-soil-tile", tx: spot.tx, ty: spot.ty },
     ];
     const action = pick(options.filter((option): option is Action => Boolean(option)));
@@ -194,7 +243,7 @@ async function playFarm(seed: number, steps: number, found: Map<string, string>,
     const wrong = refused === null ? differences(guess, context.units, view, now) : [`refused: ${refused}`];
     for (const line of wrong) {
       const key = `${kind} | ${line.split(":")[0]}`;
-      if (!found.has(key)) found.set(key, `farm ${seed} step ${step} ${JSON.stringify(action)} ${line}`);
+      if (!found.has(key)) found.set(key, `farm ${seed} step ${step} ${line} from ${JSON.stringify(action)}`);
     }
   }
 }

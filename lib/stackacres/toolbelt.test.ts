@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { ANIMAL_IN_THE_WAY } from "./herd";
 import { ACRE_TREELINE, acreById } from "./acres";
 import { BELT_TOOLS, isHomesteadTool, resolveBeltAction, type BeltContext, type BeltTarget } from "./toolbelt";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -70,6 +71,10 @@ describe("the hand", () => {
 describe("the hoe", () => {
   it("lays a bed on bare field ground", () => {
     expect(resolveBeltAction("hoe", bareGround, ctx())).toEqual({ kind: "till", tx: 4, ty: 7 });
+  });
+
+  it("never digs up an animal's square", () => {
+    expect(resolveBeltAction("hoe", { ...bareGround, occupied: true }, ctx())).toMatchObject({ kind: "nothing", why: "blocked", reason: ANIMAL_IN_THE_WAY });
   });
 
   it("only digs: pressing again on a bed it just dug never lifts it, armed or not", () => {

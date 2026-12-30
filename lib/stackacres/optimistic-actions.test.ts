@@ -98,6 +98,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     fences: [],
     paths: [],
     sprinklers: [],
+    guardDogs: [],
     inventory: {},
     machines: [],
     nowMs: NOW.getTime(),

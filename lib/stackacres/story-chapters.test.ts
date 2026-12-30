@@ -40,6 +40,23 @@ describe("whose story comes next", () => {
   });
 });
 
+describe("what fits on a phone", () => {
+  // Four lines of the talk card at 812 by 375. A reply's answer is said in one breath with the beat after it.
+  const CARD = 220;
+
+  it("keeps every line of every story inside the talk card", () => {
+    for (const [npc, scenes] of Object.entries(SCENES)) {
+      for (const scene of scenes ?? []) {
+        expect(scene.opens.length, `${npc}: ${scene.opens}`).toBeLessThanOrEqual(CARD);
+        scene.beats.forEach((beat, i) => {
+          const answers = i > 0 ? (scene.beats[i - 1].replies ?? []).map((reply) => reply.answer ?? "") : [""];
+          for (const answer of answers) expect(`${answer} ${beat.say}`.trim().length, `${npc}: ${answer} ${beat.say}`).toBeLessThanOrEqual(CARD);
+        });
+      }
+    }
+  });
+});
+
 describe("remembered gifts", () => {
   const now = new Date("2026-12-30T01:00:00Z");
   it("counts whole UTC days", () => {

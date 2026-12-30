@@ -50,7 +50,7 @@ The first two matter most. Everything else is better once people can remember.
 
 ## B. Personal storylines
 
-**Built so far.** Elsie and Vince, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. **Play these two before writing the rest.** What follows is the full plan.
+**Built so far.** Elsie and Vince, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. **Check these two against Kayo's persona list, and play them, before writing the rest.** What follows is the full plan.
 
 **What the player gets.** Four or five scenes per person that move their life forward, at friendship steps that already exist.
 
@@ -217,5 +217,4 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 1. Do storylines give keepsakes, or is the scene enough?
 2. May friendship rise from anything but gifts, such as a finished scene? Today it can't, and nothing here assumes it.
 3. Should the eleven neighbours and four shopkeepers take gifts?
-4. Is Pierre French or Italian? His lines disagree.
-5. Which five people get portraits next? Suggested: Elsie, Jonah, Ada, Vince, Mateo.
+4. Which five people get portraits next? Suggested: Elsie, Jonah, Ada, Vince, Mateo.

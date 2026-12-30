@@ -46,13 +46,15 @@ Where someone stands changes when a repair opens a place for them. Where they ta
 | Winnie | Tends the churchyard | Churchyard | Tender, widowed | Umar, Elsie | none |
 | Tilly | Miller | Mill | Bubbly, floury | Gus, Olive, Mateo | none |
 
+The eighteen who take gifts were first written from **Kayo's persona list**, a file on Kayo's computer that is not in this repository. This audit, the friendship lines and the first two stories were written from the lines already in the game, without that list. Where they differ, the list wins.
+
 Everyone talks about their own work, the needs of the town, their past and the news. "Tied to" lists people they mention by name. The four shopkeepers buy from or sell to the farm. Ray, Beara and Pierre live on the Homestead. The restored institutions each involve somebody: Ada and Umar the shelter, Quinn the Market, Kito the gym, Rhea, Vince and Yusuf the station.
 
 ### Who was underdeveloped
 
 - **Cora, Hank, Iris and Gus** are who a player deals with most, and they had no conversation. Tapping them gave a random line and a **Next** button.
 - **The eleven neighbours** (Mabel to Tilly) had a full voice, but nothing they said changed with the town.
-- **Pierre** speaks Italian on the Homestead porch ("Sì", "My nonna") and said "A bientot" in conversation. The French goodbye is gone. Which he is, if either, is Kayo's call.
+- **Pierre** speaks Italian on the Homestead porch ("Sì", "My nonna") and said "A bientot" in conversation. He is Italian in Kayo's persona list, so the French goodbye is gone.
 - **Mateo, Olive and Elsie** all bake. They stay apart by trade: cakes, loaves, and a baker who is not ready to say she is one.
 
 ## How friendship works

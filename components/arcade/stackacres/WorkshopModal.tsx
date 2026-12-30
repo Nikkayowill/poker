@@ -40,6 +40,7 @@ import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recip
 import { barnComfort } from "@/lib/stackacres/barn";
 import { FEED_SILO_DAILY_FEEDS, siloOutlook } from "@/lib/stackacres/feed-silo";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import { barnFatteningLine } from "@/lib/stackacres/sale-barn";
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_WORKSHOP_SHELF_ITEMS, isActiveMachine } from "@/lib/stackacres/scope";
 import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
@@ -202,7 +203,7 @@ const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   dairy: "Skims your Milk to make Cheese.",
   loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
   feed_silo: SILO_LINE,
-  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals.`,
+  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals. ${barnFatteningLine()}`,
 };
 
 const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {

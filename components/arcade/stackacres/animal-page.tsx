@@ -93,6 +93,7 @@ export function AnimalPage({ unit, book, units, growDay, today, gold, busy, pen,
               ) : (
                 <button type="button" className="sa-sheet-close" onClick={() => setLeaving(true)}>Send {name} to Ray&apos;s high meadow</button>
               )}
+              {leaving && record.expecting && kind && <p><strong>The {KIND_WORDS[kind].young} {name} is having would be lost.</strong> Meet the {KIND_WORDS[kind].young} first to keep it.</p>}
               {leaving && <p>{name} goes to live out in the meadow and frees a place in the pen. This can&apos;t be undone. The herd book remembers {name}.</p>}
             </section>
           )}

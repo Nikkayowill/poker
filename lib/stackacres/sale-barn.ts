@@ -1,6 +1,6 @@
 /** Hank's sale barn: where hogs and steers are bought young and sold fat. */
 
-import { animalRoom } from "./barn";
+import { animalRoom, barnComfort } from "./barn";
 import {
   STACKACRES_CATALOGUE,
   STACKACRES_MARKET_ANIMALS,
@@ -11,6 +11,7 @@ import {
   type StackAcresMarketLivestock,
   type StackAcresStock,
 } from "./catalogue";
+import { hungerWindowMs } from "./units";
 
 export const MARKET_ANIMAL_NOT_COLLECTED = "Hogs and steers aren't collected. Sell them at the sale barn in town.";
 
@@ -38,9 +39,24 @@ export function marketWeightOf(unit: MarketAnimalRow & { stock: StackAcresMarket
   return marketAnimalWeight(unit.stock, unit.yieldQuantity, unit.feedBonus ?? 0);
 }
 
-export function maxMarketWeight(stock: StackAcresMarketLivestock): number {
+/**
+ * The most one can weigh by sale day. It gains by the meal, and in a Bigger Barn it goes longer between meals, so
+ * there it has fewer of them to gain by.
+ */
+export function maxMarketWeight(stock: StackAcresMarketLivestock, hasBarn: boolean): number {
   const def = STACKACRES_MARKET_ANIMALS[stock];
-  return def.baseWeight + def.maxFeedWeight;
+  const { durationMs, hungerMs } = STACKACRES_CATALOGUE[stock];
+  const meals = hungerMs === null ? 0 : Math.floor(durationMs / hungerWindowMs(hungerMs, barnComfort(hasBarn)));
+  return def.baseWeight + Math.min(def.maxFeedWeight, meals);
+}
+
+/** What the Bigger Barn costs a farm that fattens animals, said before it is bought. */
+export function barnFatteningLine(): string {
+  const best = STACKACRES_MARKET_LIVESTOCK.map((stock) => {
+    const price = (hasBarn: boolean) => marketAnimalPrice(stock, maxMarketWeight(stock, hasBarn)).toLocaleString();
+    return `a ${STACKACRES_CATALOGUE[stock].label.toLowerCase()} sells for up to ${price(true)} Gold, not ${price(false)}`;
+  });
+  return `Fewer meals fatten hogs and steers less: ${best.join(", and ")}.`;
 }
 
 export function shippedLine(unit: MarketAnimalRow): ShippedAnimal | null {
@@ -70,12 +86,12 @@ function hoursLabel(ms: number): string {
   return hours === 1 ? "1 hour" : `${hours} hours`;
 }
 
-export function feederOffers(): FeederOffer[] {
+export function feederOffers(hasBarn: boolean): FeederOffer[] {
   return STACKACRES_MARKET_LIVESTOCK.map((stock) => {
     const def = STACKACRES_MARKET_ANIMALS[stock];
     const catalogue = STACKACRES_CATALOGUE[stock];
     const low = marketAnimalPrice(stock, def.baseWeight);
-    const high = marketAnimalPrice(stock, maxMarketWeight(stock));
+    const high = marketAnimalPrice(stock, maxMarketWeight(stock, hasBarn));
     const food = def.fattensOn.includes("corn") ? "corn or cattle feed" : "cattle feed";
     return {
       stock,

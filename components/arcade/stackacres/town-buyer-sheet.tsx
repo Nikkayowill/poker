@@ -251,7 +251,7 @@ function SaleBarnPanel({
         </div>
       </div>}
       <div className="sa-stock-cards">
-        {feederOffers().map((offer) => {
+        {feederOffers(hasBarn).map((offer) => {
           const pen = pens.find((candidate) => candidate.stock === offer.stock);
           const full = pen !== undefined && pen.owned >= pen.cap;
           const short = gold < offer.price;

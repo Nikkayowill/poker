@@ -5,7 +5,7 @@ import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { useCallback, useMemo, useState } from "react";
 import { Heart } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { cantFeedLine, penLines } from "@/lib/stackacres/barn-sheet";
+import { cantFeedLine, penLines, plainFeedLine } from "@/lib/stackacres/barn-sheet";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, marketAnimalPrice } from "@/lib/stackacres/catalogue";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
@@ -66,6 +66,7 @@ export function barnCardsFor(
   units: readonly StackAcresUnitSnapshot[],
   now: Date,
   today: string,
+  hasBarn = false,
 ): BarnAnimalCard[] {
   return units
     .filter((unit) => isLivestock(unit.stock) && unit.state !== "mucked")
@@ -101,10 +102,11 @@ export function barnCardsFor(
               const weight = marketWeightOf({ ...unit, stock: unit.stock });
               return {
                 weight,
-                maxWeight: maxMarketWeight(unit.stock),
+                // One fattened before the barn went up can be past what the barn allows.
+                maxWeight: Math.max(weight, maxMarketWeight(unit.stock, hasBarn)),
                 gold: marketAnimalPrice(unit.stock, weight),
                 ready: unit.state === "ready",
-                food: unit.stock === "hog" ? "corn" : "cattle feed",
+                food: unit.stock === "hog" ? "corn or cattle feed" : "cattle feed",
               };
             })()
           : null,
@@ -152,6 +154,11 @@ interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "go
   onClose: () => void;
 }
 
+/** One with young still to be met takes them along if it leaves, so it is never the one to suggest sending away. */
+function carrying(book: HerdBook, unitId: string): boolean {
+  return book.animals.some((animal) => animal.unitId === unitId && animal.expecting !== null);
+}
+
 /** What the herd book has to say of it on its card, news first. */
 function bookLine(book: HerdBook | null, unitId: string): { text: string; news: boolean } | null {
   const record = book?.animals.find((animal) => animal.unitId === unitId);
@@ -195,7 +202,7 @@ export function StackAcresBarnPanel({
 }: StackAcresBarnPanelProps) {
   const close = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(close, !busy);
-  const live = useMemo(() => barnCardsFor(units, now, today), [units, now, today]);
+  const live = useMemo(() => barnCardsFor(units, now, today, hasBarn), [units, now, today, hasBarn]);
 
   const [frozenOrder] = useState(() =>
     barnCardsFor(units, now, today).map((card) => card.unitId),
@@ -264,7 +271,7 @@ export function StackAcresBarnPanel({
             key={open.id} unit={open} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy}
             pen={isLivestock(open.stock) ? fullPen({
               stock: open.stock, units, extraSlots: capacity[open.stock] ?? 0, hasBarn, wood: inventory.wood ?? 0,
-              restingNames: cards.filter((card) => card.stock === open.stock && card.idle === "resting").map((card) => card.name),
+              restingNames: cards.filter((card) => card.stock === open.stock && card.idle === "resting" && !carrying(book, card.unitId)).map((card) => card.name),
             }) : null}
             onMakeRoom={onMakeRoom}
             onName={onName} onPair={onPair} onVisitStud={onVisitStud} onEnterFair={onEnterFair} onWelcome={onWelcome} onGoodbye={(id) => { setOpenId(null); onGoodbye(id); }} onBack={() => setOpenId(null)}
@@ -300,7 +307,7 @@ export function StackAcresBarnPanel({
                     {card.market?.ready ? "Ready to sell" : card.idle ? IDLE_LABELS[card.idle] : BARN_STATUS_LABELS[card.status]}
                   </span>
                   <span className="sa-barn-mood">{card.moodLabel}</span>
-                  {card.page && !card.idle && <span className={card.page.news ? "sa-barn-news" : "sa-barn-mood"}>{card.page.text}</span>}
+                  {card.page && (card.page.news || !card.idle) && <span className={card.page.news ? "sa-barn-news" : "sa-barn-mood"}>{card.page.text}</span>}
                   {card.status !== "producing" && card.hungryAt && (
                     <span className="sa-barn-feed">
                       <StackAcresIcon name="ico-feed" size={12} /> {whenHungry(card.hungryAt, now)}
@@ -335,7 +342,9 @@ export function StackAcresBarnPanel({
                     Weight {card.market.weight} of {card.market.maxWeight}.{" "}
                     {card.market.ready
                       ? `The sale barn pays ${card.market.gold.toLocaleString()} Gold.`
-                      : `Feed it ${card.market.food} to put on weight.`}
+                      : card.market.weight >= card.market.maxWeight
+                        ? "It's as heavy as it will get."
+                        : plainFeedLine(card.stock, inventory, feed) ?? `Feed it ${card.market.food} to put on weight.`}
                   </p>
                 )}
                 </div>

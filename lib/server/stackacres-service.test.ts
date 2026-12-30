@@ -51,7 +51,7 @@ import {
   payStackAcresUpkeep,
   processRecipe,
   buyStackAcresSeed,
-  beginStackAcresDay,
+  runStackAcresSiloFor,
   claimStackAcresStarterSeeds,
   gatherStackAcresForage,
   abandonStackAcresHunt,
@@ -1968,6 +1968,8 @@ describe("the currency wall", () => {
       "restaurant-stock",
       "restaurant-work",
       "retire",
+      // Moves no Gold: the Feed Silo serves what it already owes, out of the barn.
+      "run-silo",
       "sell",
       // Moves no Gold either way: a round-up's animals set down on their squares, and looked in on for the day.
       "settle-herd",
@@ -3755,21 +3757,28 @@ describe("Chapter 4a: feed crops and the first automation", () => {
     expect(hen.feedBonus).toBe(0);
   });
 
-  it("feeds what it owes when the farm is opened, and before a meal given by hand", async () => {
+  it("feeds what it owes when the player comes back, as of the moment each went hungry", async () => {
     const { token, id } = await funded();
     await placeStackAcresMachine(token, "feed_silo", T0);
     await stockStackAcres(token, { stock: "cattle" }, T0);
     const [stocked] = await cattleOf(id);
     await adjustStackAcresInventory(id, "cattle_feed", 2);
-    const late = new Date(T0.getTime() + cattleHungerMs + 4 * HOUR);
 
-    // Tapped while the screen still showed it hungry: no second serving, and no time pushed onto the batch.
-    await expect(feedStackAcres(token, stocked.id, late)).rejects.toThrow("The Feed Silo got there first.");
-    const [fed] = await cattleOf(id);
-    expect(fed.readyAt).toBe(stocked.readyAt);
+    const back = await runStackAcresSiloFor(token, new Date(T0.getTime() + cattleHungerMs + 4 * HOUR));
+    expect(unitOf(back, "cattle").state).not.toBe("hungry");
+    expect((await cattleOf(id))[0].readyAt).toBe(stocked.readyAt);
+  });
 
-    const opened = await beginStackAcresDay(token, new Date(late.getTime() + cattleHungerMs));
-    expect(unitOf(opened, "cattle").state).not.toBe("hungry");
+  it("leaves a meal by hand to the player, so the bonus crop can still be given", async () => {
+    const { token, id } = await funded();
+    await placeStackAcresMachine(token, "feed_silo", T0);
+    await stockStackAcres(token, { stock: "hen" }, T0);
+    await adjustStackAcresInventory(id, "spinach", 1);
+    await adjustStackAcresInventory(id, "wheat", 2);
+    const [hen] = (await listStackAcresUnits(id)).filter((unit) => unit.stock === "hen");
+
+    await feedStackAcres(token, hen.id, new Date(T0.getTime() + (HEN.hungerMs ?? 0) + 1000));
+    expect((await readStackAcresInventory(id)).spinach ?? 0).toBe(0);
   });
 
   it("writes nothing on a read", async () => {

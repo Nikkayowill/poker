@@ -170,6 +170,7 @@ export type Action =
   | { action: "sleep" }
   | { action: "begin-day" }
   | { action: "settle-rain" }
+  | { action: "run-silo" }
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }
   | { action: "reach-quest-place"; placeId: QuestPlaceId };
 

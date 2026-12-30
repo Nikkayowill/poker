@@ -2086,6 +2086,18 @@ function StackAcresFarmScreen({
     if (!hasStarted || offline || sleepingFrom.current !== null) return;
     if (weatherDay.current !== null && weatherDay.current !== growDay) void refresh();
   }, [growDay, hasStarted, offline, refresh]);
+  /** Looked at once, as the farm opens: what the Feed Silo owes from the time away. Not for hunger that comes on
+   *  during the visit, or it would get to every hen before a bonus crop could. */
+  const siloLooked = useRef(false);
+  useEffect(() => {
+    if (siloLooked.current || !hasStarted || offline || liveUnits.length === 0) return;
+    siloLooked.current = true;
+    if (!processing.machines.some((machine) => machine.kind === "feed_silo")) return;
+    if (!liveUnits.some((unit) => unit.state === "hungry" && !isOptimisticUnitId(unit.id))) return;
+    void act({ action: "run-silo" }).then((result) => {
+      if (!result.ok) siloLooked.current = false;
+    });
+  }, [processing.machines, liveUnits, hasStarted, offline, act]);
   const rainAskedFor = useRef<string | null>(null);
   useEffect(() => {
     if (!rainy || !hasStarted || offline || sleepingFrom.current !== null) return;

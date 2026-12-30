@@ -272,9 +272,6 @@ export async function feedStackAcres(
 ): Promise<StackAcresActionResult> {
   const unitId = parseUnitId(unitIdInput);
   const profile = await ensureProfile(token);
-  // The Silo first: it feeds as of the moment each one went hungry, so no time is lost, where a meal by hand
-  // pushes the batch back by however long it waited.
-  const siloFed = await runFeedSilo(profile.id, now);
 
   const unit = await getStackAcresUnit(profile.id, unitId);
   if (!unit || unit.status !== "working") {
@@ -300,7 +297,7 @@ export async function feedStackAcres(
     throw await refusal(profile.id, now, "Nothing here eats.", 404);
   }
   if (Date.parse(hungryAt) > now.getTime()) {
-    throw await refusal(profile.id, now, siloFed > 0 ? "The Feed Silo got there first." : "Not hungry yet.");
+    throw await refusal(profile.id, now, "Not hungry yet.");
   }
 
   const served = await serveMeal(profile.id, unit, now, comfort);
@@ -322,7 +319,6 @@ export async function feedStackAcresPen(
   if (!PEN_ZONE_IDS.includes(zone)) {
     throw await refusal(profile.id, now, "That is not a pen.", 400);
   }
-  const siloFed = await runFeedSilo(profile.id, now);
 
   const comfort = await barnComfortFor(profile.id);
   const hungry = (await rowsWithLives(profile.id))
@@ -335,7 +331,7 @@ export async function feedStackAcresPen(
       return hungryA.localeCompare(hungryB);
     });
   if (hungry.length === 0) {
-    throw await refusal(profile.id, now, siloFed > 0 ? "The Feed Silo got there first." : "Nobody in this pen is hungry.");
+    throw await refusal(profile.id, now, "Nobody in this pen is hungry.");
   }
 
   let outOfBedding = false;

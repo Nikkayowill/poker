@@ -50,7 +50,7 @@ What holds it back:
 | Animals walked through fence corners, or stayed stuck in a piece placed around them | Herd outside its pen | Diagonal corner check, step out to nearest open ground |
 | Hens could appear inside a fence | Same | Spawn spot checked |
 | Animals stranded after a round-up stopped with no clear way home | Animal left out | Fades back to its spot |
-| Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs when the farm is open and before hand feeding |
+| Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs once when the player comes back |
 | Enriched soil spent on a crop it could not speed up | The bonus was wasted on 1 and 2 day crops | Kept for a crop it helps |
 | A row that could not be sown gave one vague refusal | Player could not tell seed from bed | Three reasons |
 | Seed stall did not say which crops need water, and told wheat growers to water | Wrong advice | Stated per crop |
@@ -87,6 +87,7 @@ can still be welcomed, since the pairing was paid for.
 | Grandparent and grandchild may pair | Kayo | Only parent/child and siblings are barred |
 | A young animal is hungry the day it grows up | Kayo | |
 | Open-pen settle does not check sprinklers or acre ownership | Persistence | Only a hand-made request can reach it |
+| Fences and sprinklers are refused on an animal's home square, which can look empty once it has wandered | StackAcres farming | By reading only, not seen in play |
 | Round-up animals can flip direction at low frame rates; two-wide pens overlap | Art, performance | |
 | Weather yield warning is computed for the purchase day only | Economy | |
 | Two animals on one farm can be given the same default name (two hens both called Clover, seen in the browser) | Herd | Naming them is the only way to tell them apart |

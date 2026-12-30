@@ -76,6 +76,7 @@ import {
   stockStackAcresRestaurant,
   stockStackAcresLounge,
   settleStackAcresRain,
+  runStackAcresSiloFor,
   sleepStackAcres,
   beginStackAcresDay,
   retireStackAcresStock,
@@ -333,6 +334,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sleep") }),
   z.object({ action: z.literal("begin-day") }),
   z.object({ action: z.literal("settle-rain") }),
+  z.object({ action: z.literal("run-silo") }),
   z.object({ action: z.literal("place-machine"), kind: z.enum(MACHINE_KINDS) }),
   z.object({ action: z.literal("work") }),
   z.object({
@@ -540,6 +542,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return beginStackAcresDay(token, now);
     case "settle-rain":
       return settleStackAcresRain(token, now);
+    case "run-silo":
+      return runStackAcresSiloFor(token, now);
     case "buy-hunting-tag":
       return buyStackAcresHuntingTag(token, now);
     case "start-hunt":

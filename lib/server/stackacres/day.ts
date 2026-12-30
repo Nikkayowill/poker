@@ -51,6 +51,17 @@ export async function settleStackAcresRain(token: string, now = new Date()): Pro
 }
 
 /**
+ * Sent once when the player comes back to a farm with hungry animals and a Feed Silo, so what it owes from the time
+ * away is fed as they arrive. Not before a meal by hand: the Silo never serves a bonus crop, and would take that
+ * choice away.
+ */
+export async function runStackAcresSiloFor(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await runFeedSilo(profile.id, now);
+  return view(profile, now);
+}
+
+/**
  * A new farm's clock starts at 6 AM. Skipped once a hand is hired: he is paid by game day, and moving the clock
  * could shift a payday.
  */
@@ -60,7 +71,5 @@ export async function beginStackAcresDay(token: string, now = new Date()): Promi
   if (offset === 0 && !(await readStackAcresHiredHand(profile.id))) {
     await writeStackAcresClockOffset(profile.id, 0, offsetAfterSleep(now.getTime(), 0), now);
   }
-  // Asked for while the farm is open, so what the Silo owes from time away is fed as the player arrives.
-  await runFeedSilo(profile.id, now).catch((error: unknown) => console.error("stackacres.silo_run_failed", { profileId: profile.id, error }));
   return view(profile, now);
 }

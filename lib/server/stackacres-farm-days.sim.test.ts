@@ -47,7 +47,7 @@ import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
 import { townBuyerFor } from "@/lib/stackacres/town-buyers";
 import { adjustGold, ensureProfile } from "./profile-store";
 import {
-  buyStackAcresFeed, buyStackAcresSeed, buyStackAcresStock, careForStackAcresAnimal, beginStackAcresDay, drawStackAcresWater,
+  buyStackAcresFeed, buyStackAcresSeed, buyStackAcresStock, careForStackAcresAnimal, beginStackAcresDay, runStackAcresSiloFor, drawStackAcresWater,
   feedStackAcres, harvestStackAcres, nameStackAcresAnimalFor, pairStackAcresAnimalsFor, placeStackAcresMachine,
   placeStackAcresSoilTile, processStackAcresRecipeAction, readStackAcres, retireStackAcresStock, runStackAcresAction, sellStackAcresItem, stockStackAcresGroup,
   waterStackAcresGroup, welcomeStackAcresYoungFor, workStackAcres, type StackAcresView,
@@ -195,6 +195,8 @@ async function play(plan: Plan, farmDays: number): Promise<Tally[]> {
       now = new Date(START + session * 24 * 60 * 60 * 1000 + ((day % FARM_DAYS_PER_SESSION) + look / LOOKS_PER_FARM_DAY) * STACKACRES_DAY_MS + 1000);
       vi.setSystemTime(now);
       view = await beginStackAcresDay(token, now);
+      // The browser asks the Silo for what it owes once, as a session opens.
+      if (look === 0 && day % FARM_DAYS_PER_SESSION === 0) view = await runStackAcresSiloFor(token, now);
       total.looks += 1;
       if (view.units.some((unit) => unit.hungryAt && !unit.life?.idle && Date.parse(unit.hungryAt) <= now.getTime())) total.hungryLooks += 1;
 
@@ -235,7 +237,7 @@ async function play(plan: Plan, farmDays: number): Promise<Tally[]> {
       for (const unit of hungry) {
         const stillHungry = view.units.find((u) => u.id === unit.id)?.hungryAt;
         if (!stillHungry || Date.parse(stillHungry) > now.getTime()) continue;
-        // The Silo can have fed the rest while the first was being fed, so look again after each.
+        // Look again after each meal, so nothing is fed twice.
         await act("feed", () => feedStackAcres(token, unit.id, now));
         view = await readStackAcres(token, now);
       }

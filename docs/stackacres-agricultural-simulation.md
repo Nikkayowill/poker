@@ -35,11 +35,11 @@ Net Gold is money in minus money out since day 0, including animals and building
 | Starter: 6 beds, carrot and wheat | 2 | 68 | 204 | 366 | 686 |
 | Crop: 16 beds, five crops, stew pot and grinder | -2,145 | -148 | 146 | 5,769 | 9,488 |
 | Mixed: 12 beds, 2 hens, 2 sheep, 2 cows | -98,673 | -94,618 | -86,366 | -65,390 | -29,383 |
-| Mixed, with Feed Silo and Bigger Barn | -123,950 | -115,968 | -108,277 | -64,712 | 61,737 |
+| Mixed, with Feed Silo and Bigger Barn | -123,938 | -115,902 | -108,371 | -66,777 | 55,973 |
 
 | Five farm years of breeding (silo and barn, new blood each year) | Day 100 | 168 | 224 | 280 |
 |---|---|---|---|---|
-| Net Gold | -36,433 | 147,652 | 245,524 | 382,967 |
+| Net Gold | -41,656 | 136,470 | 232,827 | 373,449 |
 | Young born | 11 | 14 | 17 | 20 |
 | Deepest generation | 3 | 3 | 4 | 4 |
 
@@ -50,30 +50,25 @@ Net Gold is money in minus money out since day 0, including animals and building
 | Starter | 300 | 294 | 294 | 0 | 0 | 49 |
 | Crop | 444 | 1,359 | 428 | 0 | 0 | 86 |
 | Mixed | 600 | 243 | 831 | 665 | 422 | 197 |
-| Mixed with silo and barn | 600 | 240 | 1,311 | 0 | 603 | 319 |
+| Mixed with silo and barn | 600 | 240 | 1,189 | 515 | 603 | 294 |
 
 Watering is the largest chore on a crop farm (about 14 beds a farm day at 16 beds). Sprinklers were left out
-of the model and remove it. Feeding by hand is the largest chore with animals and the Silo removes all of it.
+of the model and remove it. Feeding by hand is the largest chore with animals. The Silo only feeds when the
+player returns or does something else first, so in the model it cuts hand feeding but does not end it.
 
-### What the herd fix changed
+### The Silo when the player returns
 
-The same model on `main` and on this branch differs only where there is a Feed Silo:
-
-| Farm | Looks that found a hungry animal | Net Gold at day 100 |
-|---|---|---|
-| Silo and barn, `main` | 175 of 300 | 55,973 |
-| Silo and barn, this branch | 47 of 300 | 61,737 |
-| Five years, `main` | 607 of 840 | 373,449 |
-| Five years, this branch | 163 of 840 | 382,967 |
-
-On `main` the Silo only ran inside a write, so a returning player found hungry animals that the Silo owed a
-meal. The extra Gold is time the Silo was already meant to save. No price or rate changed.
+The browser now asks the Silo for what it owes as the farm opens (`run-silo`). The model plays about the same as
+on `main`: looks that found a hungry animal on the Silo farm were 175 of 300 there and 167 here, and net Gold
+at day 100 was 55,973 on both. The gain is the first look of a session, not the rest of it. An earlier draft of
+this document claimed far more, from a version that ran the Silo before every meal by hand; that was dropped
+because it took away feeding a bonus crop.
 
 ## Findings
 
 1. **Two founders end a bloodline.** Children of one pair are siblings, and siblings and parent/child cannot
-   pair. A third generation always needs an unrelated animal bought in. Nothing tells the player this before
-   they reach it.
+   pair. A third generation always needs an unrelated animal bought in, or a visit from the sire added after
+   this run, which the model does not use. The pairing screen now says when everyone is family.
 2. **A line is slow but it arrives.** With a new animal of each kind every farm year, great-grandchildren
    (generation 4) appear in the fourth farm year, about 112 real days at 30 minutes a day.
 3. **A full pen is the normal state of a breeding farm.** Pens hold three of a kind, five with the Barn, and
@@ -102,7 +97,7 @@ Nothing here was changed. Catalogue values per bed, no sprinkler, fertiliser or 
 - Animals dwarf crops. In the model the Silo-and-barn herd averaged about 2,400 Gold of sales a farm day over
   100 days, the 16-bed crop farm about 185.
 - The farm with Silo (12,000) and Barn (18,000) drew level with the same farm without them around farm day
-  60 and was about 90,000 ahead at day 100. It also had more animals, thanks to the Barn.
+  60 and was about 85,000 ahead at day 100. It also had more animals, thanks to the Barn.
 - A newcomer's 2,000 Gold does not cover buying a hen and its coop, and their six beds earn about 7 Gold a
   farm day from raw crops in this model. Gathering, town orders and fishing were not modelled and may carry the early game.
 

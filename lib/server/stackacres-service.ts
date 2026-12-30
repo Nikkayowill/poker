@@ -68,6 +68,7 @@ export {
 export {
   sleepStackAcres,
   settleStackAcresRain,
+  runStackAcresSiloFor,
   beginStackAcresDay,
 } from "./stackacres/day";
 export {

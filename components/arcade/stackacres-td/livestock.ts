@@ -236,7 +236,9 @@ export class Livestock {
     this.residents.clear();
     this.herd = [];
     this.roundUp = null;
+    // Both were kept by the scene, which has just destroyed them with the rest of the area.
     this.marks = null;
+    this.nameTag = null;
   }
 
   spawnArea(list: readonly AreaAnimal[], open: OpenAt): void {

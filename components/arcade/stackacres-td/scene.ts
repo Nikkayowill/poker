@@ -728,6 +728,7 @@ export class TopdownScene extends Phaser.Scene {
       this.ownedHomes, this.revival.shelter >= 1,
     );
     this.updateTownChoices(time);
+    this.drawArrivals(time);
     this.announceVisitor(time);
     if (this.areaName === "city" && time - this.dressCheckedAt > 1000) {
       this.dressCheckedAt = time;
@@ -5896,6 +5897,21 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private visitorSheetTriedAt = new Map<string, number>();
+  private arrivalsCheckedAt = 0;
+
+  /**
+   * Draws anyone whose day has brought them here and whose sheet this place never loaded: a friend at the gate,
+   * Jonah up to help with the animals, somebody on the road between town and farm.
+   */
+  private drawArrivals(time: number): void {
+    if (this.areaName === "city" || this.area.indoor || time - this.arrivalsCheckedAt < 1000) return;
+    this.arrivalsCheckedAt = time;
+    for (const name of this.walkers.names()) {
+      if (this.npcSprites.has(name)) continue;
+      if (this.walkers.pose(name, this.routineDay(), this.routineHour(), this.reducedMotion)?.area === this.areaName) this.visitorDrawn(name);
+    }
+  }
+
   private visitorCheckedAt = 0;
   private visitorAnnouncedOn = -1;
 

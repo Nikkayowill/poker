@@ -50,6 +50,9 @@ const PLACES: Record<string, Spot[]> = {
 /** Just inside the farm's west gate, and to one side of it so the way in stays clear. */
 export const FARM_GATE: Spot = spot(88, 640, "right", "idle", 14_000);
 
+/** Beside where Ray sees to the hens: for someone from town who has come to lend a hand with the animals. */
+const FARM_YARD: Spot[] = [spot(350, 500, "up", "idle", 12_000), spot(460, 496, "left", "idle", 12_000)];
+
 const HOMES: Spot[] = [
   spot(240, 1224, "up", "idle", 60_000),
   spot(464, 1128, "up", "idle", 60_000),
@@ -112,6 +115,8 @@ const PEOPLE: Record<string, Person> = {
   jonah: {
     speed: 38,
     day: [[5.5, "quay"], [8, "bridge", ["quay"]], [11, "quay"], [13, "bench", ["table"]], [15, "quay", ["bridge"]], [18.5, "inn", undefined, "bucket"], [21.5, "home"]],
+    // Once his story is told he is up at Ray's with the animals of a morning, and back on the quay by noon.
+    settled: { chapter: 4, day: [[5.5, "quay"], [7.5, "farm"], [11.5, "quay"], [13, "bench", ["table"]], [15, "quay", ["bridge"]], [18.5, "inn", undefined, "bucket"], [21.5, "home"]] },
     temperament: { react: [320, 600], attention: [3000, 5500], fidget: [4500, 9000], chatty: 0.35, tempo: 0.92 },
   },
   kiko: {
@@ -183,6 +188,10 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
       if (place === "home") {
         stations[`${name}-home`] = { area: "city", spots: [{ ...HOMES[who % HOMES.length], indoors: true }] };
         return `${name}-home`;
+      }
+      if (place === "farm") {
+        stations[`${name}-farm`] = { area: "homestead", spots: FARM_YARD };
+        return `${name}-farm`;
       }
       const visit = visits.get(place) ?? 0;
       visits.set(place, visit + 1);

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { tileKey } from "./movement";
-import { areaMapOf, daySeed, ownStations, planDay, poseAt, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
+import { areaMapOf, daySeed, ownStations, planDay, poseAt, stepsFor, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
 import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { VISITORS, VISIT_TO } from "@/lib/stackacres/visitors";
@@ -197,6 +197,24 @@ describe("the townsfolk's routines", () => {
     expect(walkingWithIt.every((pose) => pose.doing === "walk")).toBe(true);
     expect(poseAt(plan, 13.5).carrying).toBeUndefined();
     expect(poseAt(plan, 10).carrying).toBeUndefined();
+  });
+
+  it("walks Jonah up to the farm of a morning once his story is told, and back to the quay", () => {
+    const routine = NPC_ROUTINES.jonah;
+    const plan = planDay(routine, OWN.get("jonah")!, areas, STACKACRES_HOUR_MS, undefined, 2, false, undefined, routine.settled!.chapter);
+    let previous = poseAt(plan, 0);
+    const where = new Map<number, string>();
+    for (let s = 0; s < 24 * 3600; s += 20) {
+      const hour = s / 3600;
+      const pose = poseAt(plan, hour);
+      if (pose.area === previous.area) expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), `at ${hour.toFixed(3)}h`).toBeLessThanOrEqual((routine.speed * 20 * 3_600_000) / STACKACRES_HOUR_MS + 0.5);
+      expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), `in ${pose.area} at ${hour.toFixed(3)}h`).toBe(true);
+      if (pose.doing !== "walk") where.set(Math.floor(hour), pose.area);
+      previous = pose;
+    }
+    expect(where.get(10)).toBe("homestead");
+    expect(where.get(14)).toBe("city");
+    expect(stepsFor(routine, 2, false, undefined, 3).some((step) => step.station === "jonah-farm")).toBe(false);
   });
 
   it("ends every weekday variant at the station the everyday routine ends at", () => {

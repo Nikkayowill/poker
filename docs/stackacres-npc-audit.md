@@ -201,7 +201,7 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Ray, Beara and Pierre carry nothing.** Their sheets have no hands-out walk.
 - **A carried thing is not set down** where it was taken. It is simply no longer in their hands.
 - **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.
-- **Only Elsie's story changes where someone stands.** The other seventeen change what is said.
+- **Two stories change where someone goes.** Elsie works beside the bakery door, and Jonah comes up to the farm of a morning to help with the animals. The other sixteen change what is said.
 - **The eleven neighbours and four shopkeepers have no story.**
 - **Seventeen friendships have no keepsake.** That is a design decision for Kayo.
 - **The eleven neighbours and four shopkeepers take no gifts.**

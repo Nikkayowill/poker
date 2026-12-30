@@ -117,9 +117,10 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-kicker">Your Lounge</p>
               <h3>The kitchen</h3>
               <p className="sa-lounge-muted">
-                It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings. Meals put in the kitchen stay there.
+                It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings.
               </p>
               {stopped && <p className="sa-lounge-muted" role="status"><strong>{stopped}</strong></p>}
+              <p className="sa-lounge-muted">Meals put in the kitchen stay there.</p>
             </div>
             <div className="sa-lounge-till">
               <span>In the till <strong>{fmt(lounge.till.pay)} Gold</strong>{lounge.till.full ? " · full" : ""}</span>

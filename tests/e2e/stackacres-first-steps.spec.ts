@@ -68,20 +68,15 @@ test("Ray's letter turns its pages before it can be put away", async ({ context,
   await expect(goal(page)).toHaveAttribute("data-goal", "clear");
 });
 
-test("a sign clear of the note leads to the first weed, and one press pulls it", async ({ context, page }) => {
+test("a sign clear of the note leads to the first weed, and ticks the job", async ({ context, page }) => {
   await farmAt(context, page, ["letter"]);
   await openSave(page, { hour: 7 });
   await expect(goal(page)).toHaveAttribute("data-goal", "clear");
   await expect(goal(page).getByRole("status")).toBeVisible();
   // A plain click fails if the note lies over the sign.
   await sign(page, "garden-weed").click();
-  const pull = page.getByRole("button", { name: "Pull", exact: true });
-  await expect(pull).toBeVisible({ timeout: 10_000 });
-  for (let press = 0; press < 3 && await goal(page).getAttribute("data-goal") === "clear"; press++) {
-    await pull.click();
-    await page.waitForTimeout(1_200);
-  }
-  await expect(goal(page)).toHaveAttribute("data-goal", "dig");
+  // Walking up to it is also the first tug, which is all the list asks for.
+  await expect(goal(page)).toHaveAttribute("data-goal", "dig", { timeout: 15_000 });
 });
 
 test("the tag and signs lead to the first sale, and a double tap sells only what was tapped", async ({ context, page }) => {

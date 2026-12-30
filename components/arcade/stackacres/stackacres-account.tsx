@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
+import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { AccountEntryCard } from "@/components/auth/account-entry-card";
 import { useAppShell } from "@/components/shell/app-shell";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -72,6 +73,8 @@ function AccountPanel({ notice, conflicted, onClose }: { notice: string | null; 
   const [remember, setRemember] = useState(readRememberAuthSession);
   const [conflict, setConflict] = useState(conflicted);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
+  // The sheet also opens from the shop window, where nothing else is guarding it.
+  usePageZoomGuard();
 
   const run = useCallback(async (work: () => Promise<void>, fallback: string) => {
     setMessage(null);

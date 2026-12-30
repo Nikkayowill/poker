@@ -298,7 +298,9 @@ test("a landed fish jumps into his hands and is held up, losing one snaps the ro
 });
 
 test("the stick and the belt are refused mid-cast, and a tap backs out of one", async ({ browser }) => {
-  const { page, errors, close } = await openFarm(browser);
+  // Plain density, like the other tests here that wait on the game's own clock: at three times the pixels a
+  // machine with no graphics card draws too few frames for the float to settle in time.
+  const { page, errors, close } = await openFarm(browser, PLAIN_DENSITY);
   try {
     await castFromDock(page);
     await page.waitForFunction(() => (window as unknown as Handle).__stackacres.scene.cast?.phase === "nibble", null, {

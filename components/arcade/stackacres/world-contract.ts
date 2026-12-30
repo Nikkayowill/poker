@@ -412,6 +412,8 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   fishingGear: FishingGear | null;
   onPickGear: (gear: FishingGear) => void;
   onToolKey: (slot: number) => void;
+  /** A controller's bumpers: the next or the last of the four everyday tools. */
+  onToolStep: (way: -1 | 1) => void;
   hoeChargeable: boolean;
   workPreview: readonly { tx: number; ty: number }[];
   sprinklerPreview: SprinklerKind | null;

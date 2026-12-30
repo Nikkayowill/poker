@@ -4,6 +4,8 @@ export const CONTROL_LABELS = {
   up: "Move up", left: "Move left", down: "Move down", right: "Move right", use: "Use / interact",
   tool1: "Hand", tool2: "Hoe", tool3: "Watering can", tool4: "Seed pouch",
   tool5: "Fence", tool6: "Sprinkler", tool7: "Paths", tool8: "Rod", tool9: "Cast net",
+  kit: "Kit", map: "Map", menu: "Farm menu",
+  zoomIn: "Zoom in", zoomOut: "Zoom out", resetView: "Reset the view", fullscreen: "Full screen",
 } as const;
 export type ControlAction = keyof typeof CONTROL_LABELS;
 type KeyBindings = Record<ControlAction, string>;
@@ -11,6 +13,8 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "KeyE",
   tool1: "Digit1", tool2: "Digit2", tool3: "Digit3", tool4: "Digit4",
   tool5: "Digit5", tool6: "Digit6", tool7: "Digit7", tool8: "Digit8", tool9: "Digit9",
+  kit: "KeyQ", map: "KeyM", menu: "KeyJ",
+  zoomIn: "Equal", zoomOut: "Minus", resetView: "Digit0", fullscreen: "KeyF",
 };
 export const BINDINGS_STORAGE_KEY = "stackacres.keyboard.v1";
 export const BINDINGS_CHANGED = "stackacres-keybindings-changed";
@@ -21,6 +25,7 @@ const FALLBACKS: Record<string, ControlAction> = {
   ArrowUp: "up", ArrowLeft: "left", ArrowDown: "down", ArrowRight: "right", Space: "use",
   Numpad1: "tool1", Numpad2: "tool2", Numpad3: "tool3", Numpad4: "tool4",
   Numpad5: "tool5", Numpad6: "tool6", Numpad7: "tool7", Numpad8: "tool8", Numpad9: "tool9",
+  NumpadAdd: "zoomIn", NumpadSubtract: "zoomOut", Numpad0: "resetView",
 };
 
 export function isBindableKey(code: string): boolean {
@@ -50,11 +55,18 @@ export function parseBindings(raw: string | null): KeyBindings {
     if (CORE.some((action) => !usable(saved[action])) || new Set(CORE.map((action) => saved[action])).size !== CORE.length) return { ...DEFAULT_BINDINGS };
     const bindings = { ...DEFAULT_BINDINGS };
     const taken = new Set<string>();
-    // Saves from before the tool keys hold only the core five, and may use a digit for one of them.
+    // Everything the player chose is kept first, whatever it is on. Only then do the actions a save has never
+    // heard of (it may be from before the tool keys, the zoom keys or the map key) take their usual key, and only
+    // if the player has not put something else on it.
     for (const action of ACTIONS) {
-      const code = [saved[action], DEFAULT_BINDINGS[action]].find((each): each is string => usable(each) && !taken.has(each)) ?? "";
-      bindings[action] = code;
-      if (code) taken.add(code);
+      const code = saved[action];
+      bindings[action] = usable(code) && !taken.has(code) ? code : "";
+      if (bindings[action]) taken.add(bindings[action]);
+    }
+    for (const action of ACTIONS) {
+      if (bindings[action] || action in saved || taken.has(DEFAULT_BINDINGS[action])) continue;
+      bindings[action] = DEFAULT_BINDINGS[action];
+      taken.add(bindings[action]);
     }
     return bindings;
   } catch { return { ...DEFAULT_BINDINGS }; }
@@ -68,7 +80,21 @@ export function assignKey(bindings: KeyBindings, action: ControlAction, code: st
   return { bindings: { ...bindings, [action]: code, ...(swapped ? { [swapped]: bindings[action] } : {}) }, swapped };
 }
 export function actionForKey(code: string, bindings: KeyBindings): ControlAction | undefined {
+  // An action with no key is saved as "", which must not match a key press that carries no code.
+  if (!code) return undefined;
   return ACTIONS.find((action) => bindings[action] === code) ?? FALLBACKS[code];
+}
+/** The keys round the map that a key or a controller button can press for the player. */
+export type HudKey = "kit" | "map" | "menu";
+export function hudKeyForKey(code: string, bindings: KeyBindings): HudKey | null {
+  const action = actionForKey(code, bindings);
+  return action === "kit" || action === "map" || action === "menu" ? action : null;
+}
+/** What a key asks of the view: a step in, a step out, or back to how the area opened. */
+export type ViewAsk = 1 | -1 | "reset";
+export function viewForKey(code: string, bindings: KeyBindings): ViewAsk | null {
+  const action = actionForKey(code, bindings);
+  return action === "zoomIn" ? 1 : action === "zoomOut" ? -1 : action === "resetView" ? "reset" : null;
 }
 export function toolSlotForKey(code: string, bindings: KeyBindings): number | null {
   const action = actionForKey(code, bindings);

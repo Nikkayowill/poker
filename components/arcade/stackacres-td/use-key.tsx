@@ -4,6 +4,7 @@ import clsx from "clsx";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { SmartIcon } from "@/lib/stackacres/smart-action";
 import { StackAcresMuiIcon } from "../stackacres/stackacres-mui-icon";
+import { watchForCover } from "./input-blocked";
 
 /** How long the key still catches taps once it has gone, so a run of quick presses doesn't reach the ground behind it. */
 const GUARD_MS = 1500;
@@ -50,6 +51,9 @@ export function StackAcresUseKey({
   }, []);
 
   const abort = useCallback(() => release(true), [release]);
+
+  // A panel that comes up under a held key takes the work out of the player's hand.
+  useEffect(() => (down ? watchForCover(abort) : undefined), [down, abort]);
 
   // An app switch never sends the pointerup, so a held key would stroke forever.
   useEffect(() => {

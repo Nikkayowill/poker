@@ -193,7 +193,7 @@ the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md
 ## Performance · `perf/stackacres-engine-optimization`
 
 - The Homestead no longer draws scenery that is off screen: 1,875 objects a frame down to 331. Character sheets
-  are packed, the water's reflections have a picture the size of the reflections, and the city holds about 213 MB
+  are packed, the water's reflections have a picture the size of the reflections, and the city holds about 217 MB
   of pictures where it held 484.
 - Leaving for the home screen no longer leaves the old map, its pictures and its WebGL context alive. Each return
   used to add another whole game.

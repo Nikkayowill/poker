@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const FOLDER = path.join(process.cwd(), "public/stackacres-td/characters");
-/** Read as a plain grid of cells by the wardrobe, a stylesheet and the opening film. See trim_characters.py. */
-const KEPT_AS_GRID = new Set(["farmer", "ray"]);
+/** Read as a plain grid of cells by the wardrobe, two stylesheets and the opening film. See trim_characters.py. */
+const KEPT_AS_GRID = new Set(["farmer", "ray", "iris"]);
 const CELL = 80;
 const MB = 1048576;
 
@@ -31,7 +31,7 @@ const unpacked = (name: string) => {
 };
 
 describe("the character sheets", () => {
-  it("are packed tightly, all but the two read as a grid", () => {
+  it("are packed tightly, all but the three read as a grid", () => {
     expect(names.length).toBeGreaterThan(40);
     for (const name of names) {
       if (KEPT_AS_GRID.has(name)) continue;
@@ -43,7 +43,7 @@ describe("the character sheets", () => {
 
   it("stay within what a phone can hold when the whole town is loaded", () => {
     const total = names.reduce((sum, name) => sum + unpacked(name), 0);
-    // 274 MB before packing, 29 MB after, half of that the two grid sheets.
+    // 274 MB before packing, 34 MB after, more than half of that the three grid sheets.
     expect(total).toBeLessThan(40 * MB);
   });
 

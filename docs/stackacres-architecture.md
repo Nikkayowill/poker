@@ -147,7 +147,8 @@ found, what was fixed and what is still unknown.
   `city-view.ts`, which asks every frame. The probe's `wrongly-skipped-*` list should stay empty.
 - **Character sheets are packed** (`art/stackacres-td/limezu/trim_characters.py`). A frame is cut to the pixels it
   draws and its `.json` says where it sits in the 80 by 80 cell. Read frames through the `.json`, never by grid
-  arithmetic, except `farmer` and `ray`, which stay grids.
+  arithmetic, except `farmer`, `ray` and `iris`, which stay grids. A stylesheet cannot read the `.json`, so a
+  character shown from one must be added to the script's grid list.
 - **A running Web Animation keeps its element alive after the element is removed**, and whatever its handlers
   reach. An endless one must be cancelled when its element goes (`gate-pointers.ts`). One was keeping the whole
   map, its pictures and its WebGL context alive after every return to the home screen.

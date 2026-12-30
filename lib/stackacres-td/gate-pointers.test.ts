@@ -26,7 +26,8 @@ function fakePage() {
     return el;
   };
   const made: ReturnType<typeof element>[] = [];
-  vi.stubGlobal("document", { createElement: () => { const el = element(); made.push(el); return el; } });
+  // `getElementById` is for the pointers' own lookups of other things on the page; there are none here.
+  vi.stubGlobal("document", { getElementById: () => null, createElement: () => { const el = element(); made.push(el); return el; } });
   vi.stubGlobal("window", { localStorage: { getItem: () => null, setItem: () => {} } });
   const host = { clientWidth: 800, clientHeight: 400, appendChild: () => {} } as unknown as HTMLElement;
   return { host, animations, buttons: () => made.filter((el) => el.dataset.gatePointer !== undefined) };

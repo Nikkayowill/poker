@@ -34,7 +34,7 @@ That decides what the numbers can and cannot say.
 | Far Field, the same, walking | 1.3 ms | 0.9 ms | −31% |
 | Homestead, main thread busy while standing | 94 ms a second | 48 ms a second | −49% |
 | Picture memory held, Homestead | 177 MB | 133 MB | −25% |
-| Picture memory held, city | 484 MB | 213 MB | −56% |
+| Picture memory held, city | 484 MB | 217 MB | −55% |
 | Picture memory held, Far Field | 229 MB | 172 MB | −25% |
 | Time to enter the city the first time | 1,808 ms | 1,427 ms | −21% |
 | One move between places, town round | 403 ms | 243 ms | −40% |
@@ -113,11 +113,17 @@ in an 80 by 80 cell so a swung tool has room, and a townsperson's body is 16 by 
 
 **Change.** `art/stackacres-td/limezu/trim_characters.py` cuts each frame to the pixels it draws, shares one copy
 between identical frames, and packs them. The `.json` records where each frame belongs in its cell, which Phaser
-and the staff portraits already read. `farmer` and `ray` stay as grids, because the wardrobe, a stylesheet and
+and the staff portraits already read. `farmer`, `ray` and `iris` stay as grids, because the wardrobe, two stylesheets and
 the opening film read them cell by cell.
 
-**Result.** 53 sheets: 260 MB unpacked down to 15 MB. City picture memory 484 MB to 240 MB, the first trip into
+**Result.** 52 sheets: 255 MB unpacked down to 15 MB. City picture memory 484 MB to 240 MB, the first trip into
 town 1,800 ms to 1,366 ms, and the downloads 57 KB smaller.
+
+`iris` was packed at first and put back. The onboarding work (#1056) shows her on the first-sale card by cutting one
+cell out of her sheet from a stylesheet, which cannot read the `.json`; packed, the card showed the wrong pixels. The
+integration review caught it. Keeping her sheet as a grid costs 4.5 MB in town and means neither change depends on
+the other. The city figures here are with her sheet as a grid; they were measured with it packed and adjusted by
+that sheet's size.
 
 **Checked.** The script rebuilds every frame from the packed sheet and compares it with the original cell. In the
 browser, every frame of eleven characters stamped through Phaser matched the old sheet pixel for pixel.
@@ -134,7 +140,7 @@ after one trip to town its 9 MB picture stayed for the session.
 told where on the mask the box sits. It is reused while it still covers what is reflected. A place's reflections
 are released when the place is unloaded.
 
-**Result.** With the two changes above: Homestead 177 MB to 133 MB, city 484 MB to 213 MB, Far Field 229 MB to
+**Result.** With the two changes above: Homestead 177 MB to 133 MB, city 484 MB to 217 MB, Far Field 229 MB to
 172 MB.
 
 **Checked.** Fifteen night screenshots, lakes and rivers on all three maps, match pixel for pixel, including the
@@ -328,7 +334,7 @@ On this machine the frame rate is the rasteriser's, so these are relative and ab
 
 None of this has been seen on a phone. In order of what matters:
 
-1. **Does the city still fit in memory on an older phone?** It holds about 213 MB of pictures where it held 484.
+1. **Does the city still fit in memory on an older phone?** It holds about 217 MB of pictures where it held 484.
    Whether 484 was already crashing tabs is unknown. Open town on the oldest iPhone and Android to hand and walk
    its length.
 2. **Frame rate on the Homestead by day, in rain, and walking**, at the phone's real pixel density. The canvas

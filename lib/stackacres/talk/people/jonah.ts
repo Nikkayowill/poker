@@ -10,7 +10,7 @@ export const JONAH: Persona = {
   },
   general: [
     { say: "Ya got {hens} now? I like hens. They don't judge a fella.", when: keeps("hen") },
-    "Heard ya pulled a {fish} out the river. {cm} centimetres! That's a real fish! I'm proud of ya!",
+    "Heard ya landed {afish}. {cm} centimetres! That's a real fish! I'm proud of ya!",
     { say: "{kinds} kinds of fish, they say ya landed. There's folks lived here all their lives ain't done that.", when: landed(5) },
     { say: "I ran for Yusuf faster'n I ever ran in my life. Didn't have no time to be slow.", when: heard("yusuf", 4) },
     { say: "Calves know me now, up at Ray's. One follows me like a dog. I call him Radish.", when: heard("jonah", 4) },

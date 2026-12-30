@@ -14,7 +14,7 @@ export const HANK: Persona = {
     { say: "How are the cattle doing? {cows} out at your place now, I hear. I keep count of every farm in the valley.", when: keeps("cow") },
     "You called one {yours}? Good. Stock you've named yourself gets looked after better. I've seen it a hundred times.",
     { say: "A ribbon at the fair for {ribbon}! I've told every buyer in the valley that I know you.", when: hasRibbon },
-    "I heard about {lost}. Sorry. That one had a good life with you. I can tell by the look of the rest.",
+    "I heard {lost} went up to Ray's high meadow. Good. That one earned the grass. I can tell by the look of the rest.",
     { say: "You're my landlord now? Ha! I've sold stock to tougher. Rent'll be on time. Usually.", when: landlord },
     "A calm animal is worth two loud ones.",
     "I talk fast. It's the trade. Ask me to slow down, I won't mind.",

@@ -63,7 +63,7 @@ export function bookPages(c: TalkContext): string[] {
     pages.push(`The farm keeps ${count(kept, "animal", "animals")}.${called}`);
   }
   if (c.farm.ribbons > 0) pages.push(`${count(c.farm.ribbons, "ribbon", "ribbons")} from the farm fair, the newest for ${c.farm.ribbonFor}.`);
-  if (c.farm.longestFish) pages.push(`From our river the farmer has landed ${count(c.farm.fishKinds, "kind", "kinds")} of fish. The longest was a ${c.farm.longestFish.fish} of ${c.farm.longestFish.cm} centimetres.`);
+  if (c.farm.longestFish) pages.push(`From our waters the farmer has landed ${count(c.farm.fishKinds, "kind", "kinds")} of fish. The longest was ${/^[aeiou]/.test(c.farm.longestFish.fish) ? "an" : "a"} ${c.farm.longestFish.fish} of ${c.farm.longestFish.cm} centimetres.`);
   if (pages.length === 0) return ["The newest page is blank. I am keeping it for you."];
   return [...pages, "That is where the book stops, for now. The next page is yours."];
 }

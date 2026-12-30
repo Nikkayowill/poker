@@ -233,6 +233,7 @@ Each could be its own small pull request.
 
 - **Small talk remembered on the server.** Which everyday lines you have heard lives on the device. It needs a table of its own, since eleven neighbours and four shopkeepers are not in the friendship table.
 - **A day that changes for the other fourteen stories.** Four do now. People with a repair-stage day of their own (Ada, Kito, Rhea, Vince, Yusuf, Umar) need the two kinds of change to combine first.
+- **A changed day on market, church and gathering days.** Those days are built from the person's ordinary one, so Mateo still opens at six on market day.
 - **Two people arriving together on purpose.** Pairs meet where their days already cross.
 - **A sound for each repair stage.**
 - **Customers who mention what you sold them today.**

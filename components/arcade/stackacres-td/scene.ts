@@ -5881,8 +5881,11 @@ export class TopdownScene extends Phaser.Scene {
     if (!gathering || this.dressed !== gathering.id) return;
     const heart = gatheringHeart(gathering.id);
     if (Math.hypot(this.pos.x - heart.x, this.pos.y - heart.y) > GATHERING_JOIN_REACH) return;
-    this.welcomedOn = day;
     const { host, line } = gathering.welcome;
+    // The host calls the farmer in, so the host has to have got here.
+    const there = this.npcSprites.get(host);
+    if (!there?.sprite.visible || Math.hypot(there.sprite.x - heart.x, there.sprite.y - heart.y) > GATHERING_GREET_REACH) return;
+    this.welcomedOn = day;
     this.callbacks.onTownTalk({ name: host, text: line, ms: 3500 + line.length * 55 });
     const near = [...this.npcSprites.entries()]
       .filter(([, node]) => node.sprite.visible)

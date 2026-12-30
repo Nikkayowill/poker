@@ -62,7 +62,7 @@ export const DEV: Persona = {
   },
   visit: {
     call: "Farmer! Dev, at your gate. Inspection. Unannounced. That's the point.",
-    hello: ["Fences straight. Ground worked. You've kept good order. I'd have marked you down for the gate hinge.", { say: "Potatoes. Yours? Good size. Somebody listened to me.", when: has("potato") }, { say: "{cows}, fed and watered. Good order. Carry on.", when: keeps("cow") }],
+    hello: ["Fences straight. Ground worked. You've kept good order. I'd have marked you down for the gate hinge.", { say: "Potatoes. Yours? Good size. Somebody listened to me.", when: has("potato") }, { say: "{cows} on the strength. Stock is a duty. Carry on.", when: keeps("cow") }],
   },
   gatherings: {
     planting: "Seed's in the ground by the week's end or it's late. Eat first. That's an order.",

@@ -30,9 +30,9 @@ export interface FarmKnown {
   named: readonly Named[];
   /** One that was born on the farm, not bought. */
   bornHere: Named | null;
-  /** The most recent one to have gone. */
+  /** The most recent one sent up to Ray's high meadow. Nobody dies on the farm: it is retired, and well. */
   lost: Named | null;
-  /** Farm fair ribbons, and the name on the newest. */
+  /** Farm fair ribbons for a first, second or third, and the name on the newest. The save keeps the last 24. */
   ribbons: number;
   ribbonFor: string | null;
   cat: boolean;
@@ -77,7 +77,7 @@ export function farmKnown(save: {
   const named = records.flatMap((record) => called(record) ?? []).slice(0, NAMED_AT_MOST);
   const born = records.find((record) => record.parents !== null && called(record));
   const gone = (save.herd?.remembered ?? []).find((record) => called(record));
-  const ribbons = save.herd?.ribbons ?? [];
+  const ribbons = (save.herd?.ribbons ?? []).filter((ribbon) => ribbon.place <= 3);
   const caught = (Object.entries(save.fishLog) as [MachineItemId, { caught: number; best: number }][]).filter(([, entry]) => entry.caught > 0);
   const longest = [...caught].sort((a, b) => b[1].best - a[1].best)[0];
   return {
@@ -119,6 +119,7 @@ export function farmWords(farm: FarmKnown, day: number): Readonly<Record<string,
   if (farm.fishKinds > 0) words.kinds = count(farm.fishKinds);
   if (farm.longestFish) {
     words.fish = farm.longestFish.fish;
+    words.afish = `${/^[aeiou]/.test(farm.longestFish.fish) ? "an" : "a"} ${farm.longestFish.fish}`;
     words.cm = String(farm.longestFish.cm);
   }
   return words;
@@ -131,9 +132,11 @@ export function farmFills(line: string, farm: FarmKnown, day: number): string | 
   if (!line.includes("{")) return line;
   const words = farmWords(farm, day);
   let missing = false;
-  const filled = line.replace(BRACES, (_, key: string) => {
+  const filled = line.replace(BRACES, (_, key: string, at: number) => {
     if (words[key] === undefined) missing = true;
-    return words[key] ?? "";
+    const word = words[key] ?? "";
+    // A count that opens a sentence: "Three cows", not "three cows".
+    return at === 0 || /[.!?] $/.test(line.slice(0, at)) ? word.charAt(0).toUpperCase() + word.slice(1) : word;
   });
   return missing ? null : filled;
 }

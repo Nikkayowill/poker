@@ -33,6 +33,8 @@ export interface Moment {
   nearby: readonly Nearby[];
   farmerNear: boolean;
   metToday: number;
+  /** Whether these two are both in among a gathering. Left out, the hour alone decides. */
+  atGathering?: boolean;
   shelvesBare?: boolean;
   rainy?: boolean;
   /** What the farmer has done for the town so far. */
@@ -40,6 +42,11 @@ export interface Moment {
   delivered?: number;
   /** How much of someone's own story has settled, for what pairs of friends say to each other. */
   chapters?: (name: string) => number;
+}
+
+/** The gathering these two are at. People still on their way to one talk as on any day. */
+function gatheringFor(moment: Moment) {
+  return moment.atGathering === false ? null : gatheringNow(moment.day, moment.hour, moment.rainy ?? false);
 }
 
 type Voice = "warm" | "brisk" | "dry" | "shy" | "bright" | "gruff" | "gentle" | "wry";
@@ -511,7 +518,7 @@ export class TownTalk {
     const again = moment.metToday > 0;
     const marketDay = ((Math.floor(moment.day) % 7) + 7) % 7 === 6;
     // At a gathering nobody is heading home or nearly done for the day: they have all just got here.
-    const gathered = gatheringNow(moment.day, moment.hour, moment.rainy ?? false) !== null;
+    const gathered = gatheringFor(moment) !== null;
     const lines: string[] = again
       ? [`Back again, ${other}?`, "We keep running into each other.", `${other}. Twice in one day.`]
       : gathered ? [`${other}! You made it.`, `There you are, ${other}.`, `Good to see you, ${other}.`, "Budge up, would you?"] : {
@@ -592,7 +599,7 @@ export class TownTalk {
         break;
       }
       case "gathering": {
-        const gathering = gatheringNow(moment.day, moment.hour, moment.rainy ?? false);
+        const gathering = gatheringFor(moment);
         if (!gathering) return this.fallbackChat(opener, replier, period, moment);
         op(opener, this.pick(gathering.open, opener));
         op(replier, this.pick(gathering.reply, replier));
@@ -664,7 +671,7 @@ export class TownTalk {
     if (pairStory(a, b)) kinds.push("pair", "pair", "pair", "pair", "pair");
     if (moment.place && PLACES[moment.place]) kinds.push("place", "place", "place");
     if (this.thirdParty(moment, [a, b])) kinds.push("gossip", "gossip", "gossip");
-    if (gatheringNow(moment.day, moment.hour, moment.rainy ?? false)) return ["gathering", "gathering", "gathering", ...(pairStory(a, b) ? ["pair", "pair"] : []), "work"];
+    if (gatheringFor(moment)) return ["gathering", "gathering", "gathering", ...(pairStory(a, b) ? ["pair", "pair"] : []), "work"];
     if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) kinds.push("market", "market", "market", "market");
     if (moment.farmerNear) kinds.push("farmer", "farmer", "farmer", "farmer");
     if (moment.rainy && RAIN_OPEN.length > 0) kinds.push("weather", "weather", "weather");

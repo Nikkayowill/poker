@@ -1,3 +1,5 @@
+import { gatheringNow } from "@/lib/stackacres/gatherings";
+import { gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
 import Phaser from "phaser";
 import { INSTITUTION_IDS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
@@ -32,6 +34,8 @@ const HANDS: Record<Dir, Point> = { down: { x: 0, y: -6 }, up: { x: 0, y: -13 },
 const CHAT_CHECK_MS = 1000;
 const GREET_COOLDOWN_MS = 90_000;
 const PASSING_REACH = 40;
+/** How far from the middle of a gathering someone still counts as at it, in map pixels. */
+const GATHERING_REACH = 190;
 const PASSING_COOLDOWN_MS = 70_000;
 const NEARBY_REACH = 150;
 const OVERHEAR_REACH = 120;
@@ -125,6 +129,15 @@ export class NpcWalkers {
     return tail || undefined;
   }
 
+  /** In among what is set out in the square for the gathering that is on, and not still walking in. */
+  private atGathering(name: string): boolean {
+    const gathering = gatheringNow(this.lastDay, this.lastHour, this.rainyDays.has(this.lastDay));
+    if (!gathering) return false;
+    const pose = this.pose(name, this.lastDay, this.lastHour, false);
+    const heart = gatheringHeart(gathering.id);
+    return pose?.area === "city" && Math.hypot(pose.x - heart.x, pose.y - heart.y) < GATHERING_REACH;
+  }
+
   private momentFor(name: string, nearby: Nearby[], farmerNear: boolean, partner?: string): Moment {
     const supplied = this.supplied();
     return {
@@ -134,6 +147,7 @@ export class NpcWalkers {
       nearby,
       farmerNear,
       metToday: partner ? this.townTalk.metTimes(name, partner) : 0,
+      atGathering: this.atGathering(name) && (!partner || this.atGathering(partner)),
       shelvesBare: this.shelvesBare,
       rainy: this.rainyDays.has(this.lastDay),
       revival: this.revival,

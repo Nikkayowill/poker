@@ -9,7 +9,7 @@ export const GEMMA: Persona = {
     away: ["Where've you been? You look like you slept in a hedge.", "Gone a while. Your jacket missed me."],
   },
   general: [
-    { say: "Your own sheep! That's wool I can vouch for. Bring me a fleece and I'll make it sing.", when: keeps("sheep") },
+    { say: "Sheep on your farm! That's wool I can vouch for. Bring me a fleece and I'll make it sing.", when: keeps("sheep") },
     { say: "Pablo runs my deliveries to the minute now. He calls the handcart 'the fleet'.", when: heard("pablo", 4) },
     { say: "Ada asked for more hangers. I gave her twelve and didn't say a word. I wanted to say several.", when: heard("ada", 3) },
     "Good wool beats fancy fabric every time.",
@@ -57,7 +57,7 @@ export const GEMMA: Persona = {
   },
   visit: {
     call: "Coo-ee! Gemma, at your gate, love. I've come to see where my wool starts.",
-    hello: ["Look at all this! And you in those boots. I'll measure you for proper ones, don't argue.", { say: "Is that wool? Off your own sheep? Let me feel. Oh, that's lovely. That's a coat already.", when: has("wool") }, { say: "There they are! {sheep}! Oh, look at that wool, still on the hoof.", when: keeps("sheep") }],
+    hello: ["Look at all this! And you in those boots. I'll measure you for proper ones, don't argue.", { say: "Is that wool? Off your own sheep? Let me feel. Oh, that's lovely. That's a coat already.", when: has("wool") }, { say: "{sheep}, I hear! Oh, look at that wool, still on the hoof.", when: keeps("sheep") }],
   },
   gatherings: {
     planting: "Aprons on, sleeves up, the lot of them. Spring suits this town.",

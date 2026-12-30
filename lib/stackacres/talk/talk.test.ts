@@ -495,9 +495,9 @@ describe("what the town knows of the farm", () => {
     const all = [...heard].join(" | ");
     expect(all).toMatch(/You called one (Buttercup|Dot)\?/);
     expect(all).toMatch(/How's \w+ keeping\? Say Hank was asking\./);
-    expect(all).toContain("one cow out at your place now");
+    expect(all).toContain("One cow out at your place now");
     expect(all).toContain("A ribbon at the fair for Buttercup!");
-    expect(all).toContain("I heard about Pepper.");
+    expect(all).toContain("I heard Pepper went up to Ray's high meadow.");
     expect(all).not.toContain("{");
   });
 
@@ -521,11 +521,22 @@ describe("what the town knows of the farm", () => {
     }
   });
 
+  it("never calls a commended entry a ribbon, mourns an animal that only retired, or puts a harbour fish in the river", () => {
+    const commended = { days: 30, animals: [], remembered: [], ribbons: [{ season: 3, stock: "cattle", unitId: "a", name: "Dot", place: 4 }], coats: null } as unknown as Parameters<typeof farmKnown>[0]["herd"];
+    const known = farmKnown({ stock: ["cattle"], herd: commended, fishLog: { eel: { caught: 1, best: 900 } }, skills: { farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 }, cat: false, dogs: 0 });
+    expect([known.ribbons, known.ribbonFor]).toEqual([0, null]);
+    expect(farmFills("Heard ya landed {afish}.", known, 0)).toBe("Heard ya landed an eel.");
+    expect(farmFills("{cows} on the strength. And {cows} more.", known, 0)).toBe("One cow on the strength. And one cow more.");
+    const said = Object.values(PEOPLE).flatMap((who) => [...who.general, ...who.hello.regular, ...(who.visit?.hello ?? [])]).map(text);
+    for (const line of said.filter((line) => line.includes("{lost}"))) expect(line).toMatch(/meadow/);
+    for (const line of said.filter((line) => /\{a?fish\}/.test(line))) expect(line).not.toMatch(/river/i);
+  });
+
   it("goes in the town's book", () => {
     const pages = bookPages(ctx({ farm }));
     expect(pages).toContain(`The farm keeps 5 animals. Among them: Buttercup, ${animalNameFor("b", "hen")} and Dot.`);
     expect(pages).toContain("1 ribbon from the farm fair, the newest for Buttercup.");
-    expect(pages).toContain("From our river the farmer has landed 2 kinds of fish. The longest was a carp of 66 centimetres.");
+    expect(pages).toContain("From our waters the farmer has landed 2 kinds of fish. The longest was a carp of 66 centimetres.");
     expect(bookPages(ctx({ farm: { ...UNKNOWN_FARM, animals: { hen: 2, sheep: 0, cow: 0 } } }))[0]).toBe("The farm keeps 2 animals.");
   });
 });

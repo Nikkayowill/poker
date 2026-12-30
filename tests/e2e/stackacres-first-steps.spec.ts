@@ -1,7 +1,9 @@
 import { expect, test, type BrowserContext, type Page } from "./fixtures";
-import { admitGuest, doorOf, grassRun, openSave, setGold, standAt, tapCounter, tapSettledWorld, unlockAdmin } from "./farm";
+import { admitGuest, doorOf, exitOf, grassRun, openSave, setGold, standAt, tapCounter, tapSettledWorld, unlockAdmin } from "./farm";
 import { FIRST_DAYS_ITEMS, firstDaysStorageKey } from "@/lib/stackacres/first-days";
-import { mapToSoilTile } from "@/lib/stackacres/hoeable";
+import { buildingTiles, doorTile, placementProblemForArea } from "@/lib/stackacres/empire-buildings";
+import { isWildMapTile, mapToSoilTile } from "@/lib/stackacres/hoeable";
+import { isHomesteadGrass } from "@/lib/stackacres/homestead-grass";
 
 test.use({ viewport: { width: 844, height: 390 } });
 
@@ -33,6 +35,15 @@ const farm = async (context: BrowserContext) =>
 
 const give = async (context: BrowserContext, profileId: string, item: string, delta: number) =>
   expect((await context.request.post("/api/admin/stackacres-items", { data: { profileId, item, delta } })).ok()).toBe(true);
+
+/** The first bare patch south of the house where the Workshop and its door fit. */
+function workshopSpot() {
+  for (let ty = 25; ty < 60; ty++) for (let tx = 4; tx < 40; tx++) {
+    const squares = [...buildingTiles("woodshed", tx, ty), doorTile("woodshed", tx, ty)!];
+    if (squares.every((t) => isHomesteadGrass(t.tx, t.ty) && !isWildMapTile(t.tx, t.ty)) && !placementProblemForArea("homestead", "woodshed", tx, ty, [])) return { tx, ty };
+  }
+  throw new Error("nowhere on the Homestead for a Workshop");
+}
 
 const PLANTED = ["letter", "clear", "dig", "plant", "water"] as const;
 
@@ -86,8 +97,8 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
   await store.getByRole("button", { name: "Close" }).click();
 
   // The mat is drawn on the room's side of the door, and it is what people tap to leave.
-  const door = doorOf("generalstore", "city");
-  await tapSettledWorld(page, { x: door.x, y: door.y - 14 });
+  const door = exitOf("generalstore", "city");
+  await tapSettledWorld(page, { x: door.x + door.w / 2, y: door.y - 10 });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName)).toBe("city");
   await expect(sign(page, "stall:2")).toHaveText("Cora’s Seeds");
 });
@@ -100,7 +111,7 @@ test("the sign leads into the Workshop wherever the player built it", async ({ c
   await admin.dispose();
   await give(context, id, "wood", 60);
   await give(context, id, "stone", 12);
-  await act(context, { action: "buy-building", area: "homestead", kind: "woodshed", tx: 14, ty: 34 });
+  await act(context, { action: "buy-building", area: "homestead", kind: "woodshed", ...workshopSpot() });
 
   await openSave(page, { hour: 9 });
   await expect(goal(page)).toHaveAttribute("data-goal", "loaf");

@@ -203,6 +203,15 @@ export function settleTill(
   };
 }
 
+/** What the next hour would ring up with what is on the shelves now, settled the way the till is. */
+export function hourEstimate(
+  stock: GroceryStock,
+  rates: Pick<GroceryRates, "soldPerHour" | "wagesPerHour" | "stockCapacityPerHour">,
+): { takings: number; wages: number; net: number } {
+  const { till } = settleTill(freshTill(new Date(0)), stock, rates, new Date(HOUR_MS));
+  return { takings: till.takings, wages: till.wages, net: till.takings - till.wages };
+}
+
 export function freshTill(now: Date): GroceryTill {
   return { takings: 0, wages: 0, since: now.toISOString(), openedAt: now.toISOString() };
 }

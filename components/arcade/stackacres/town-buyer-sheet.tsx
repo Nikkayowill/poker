@@ -215,7 +215,8 @@ function SaleBarnPanel({
     onNote({
       tone: "paid",
       text: sold
-        ? `Sold ${sold.animals.map(shippedAnimalLabel).join(". ")}. ${sold.gold.toLocaleString()} Gold in all.`
+        ? `Sold ${sold.animals.map(shippedAnimalLabel).join(". ")}. ${sold.gold.toLocaleString()} Gold in all.` +
+          (sold.paid < sold.gold ? ` ${(sold.gold - sold.paid).toLocaleString()} went to land upkeep.` : "")
         : "Sold at the sale barn.",
     });
   };

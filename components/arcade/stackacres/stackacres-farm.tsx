@@ -3041,7 +3041,6 @@ function StackAcresFarmScreen({
           sector={clearing}
           unlocked={sectors}
           unitCount={units.length}
-          upkeepOutstanding={upkeep.due}
           progress={clearingProgress}
           onClose={() => { panelSound(); setClearing(null); }}
         />

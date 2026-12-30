@@ -83,7 +83,7 @@ interface TownContractsModalProps {
 }
 
 type Note =
-  | { tone: "paid"; delivery: FilledSupply; reward: { gold: number; influence: number } }
+  | { tone: "paid"; delivery: FilledSupply; reward: { gold: number; influence: number; upkeep?: number } }
   | { tone: "refused" | "pending"; text: string };
 
 type Payout = {

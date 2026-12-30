@@ -129,7 +129,7 @@ export async function fulfillStackAcresTownContract(
   token: string,
   now = new Date(),
   expectedContractId?: string,
-): Promise<StackAcresView & { contractReward: { gold: number; influence: number } }> {
+): Promise<StackAcresView & { contractReward: { gold: number; influence: number; upkeep?: number } }> {
   const profile = await ensureProfile(token);
   await finishPendingPayments(profile.id);
 
@@ -155,13 +155,17 @@ export async function fulfillStackAcresTownContract(
   if (!receipt) {
     throw await refusal(profile.id, now, "That contract was already settled.");
   }
-  // `contractReward.gold` below is the full reward; the receipt carries what's left after the land fee.
+  // `contractReward.gold` below is the full reward; `upkeep` is what the land fee kept of it.
   await payReceipt(receipt, profile.id);
 
   await recordFarmEvents(profile.id, [{ kind: "contract-fulfilled" }], now);
   return {
     ...(await viewAfresh(token, now)),
-    contractReward: { gold: contract.goldReward, influence: contract.influenceReward },
+    contractReward: {
+      gold: contract.goldReward,
+      influence: contract.influenceReward,
+      ...(receipt.net < contract.goldReward ? { upkeep: contract.goldReward - receipt.net } : {}),
+    },
   };
 }
 

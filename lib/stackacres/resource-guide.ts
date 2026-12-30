@@ -1,6 +1,6 @@
 /** The Resource Guide: for any item the player can hold, what it is, what uses it and where to get more. */
 
-import { STACKACRES_LIVESTOCK, isLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_LIVESTOCK, isLivestock, isStackAcresCrop, type StackAcresStock } from "./catalogue";
 import { AXE_LEVELS, AXE_LEVEL_DEFS } from "./axe";
 import { CONTRACT_RUNGS } from "./contracts";
 import { FOOD_ENERGY, isFoodItem } from "./energy";
@@ -284,7 +284,8 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
     const buyer = TOWN_BUYERS[buyerId];
     uses.push({
       kind: "sell",
-      label: `Sell for ${price.toLocaleString()} Gold each`,
+      // Crop prices of 10 or more move with the town's supply (regional-supply.ts `marketQuote`).
+      label: `Sell for ${isStackAcresCrop(item) && price >= 10 ? "about " : ""}${price.toLocaleString()} Gold each`,
       detail: buyerId === "general-store"
         ? `Take the west road from the farm. Tap the counter in the General Store ${GENERAL_STORE_LOCATION}.`
         : `${buyer.name} buys it at ${buyer.place} in town.`,

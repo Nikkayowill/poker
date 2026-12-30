@@ -16,7 +16,6 @@ interface StackAcresSectorModalProps {
   sector: SectorId;
   unlocked: readonly SectorId[];
   unitCount: number;
-  upkeepOutstanding: number;
   progress: { cleared: number; total: number };
   onClose: () => void;
 }
@@ -25,24 +24,13 @@ export function StackAcresSectorModal({
   sector,
   unlocked,
   unitCount,
-  upkeepOutstanding,
   progress,
   onClose,
 }: StackAcresSectorModalProps) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose, true);
   const def = STACKACRES_SECTORS[sector];
   const check = sectorClearCheck(sector, { unlocked, unitCount });
-  const requirements = [
-    ...check.requirements,
-    ...(upkeepOutstanding > 0
-      ? [
-          {
-            label: `Settle ${upkeepOutstanding.toLocaleString()} Gold of land maintenance`,
-            met: false,
-          },
-        ]
-      : []),
-  ];
+  const { requirements } = check;
   if (check.wild) {
     return (
       <div

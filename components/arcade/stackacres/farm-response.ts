@@ -114,7 +114,7 @@ export interface StackAcresResponse {
   rentDueMs?: number | null;
   rentPaid?: number;
   influence?: number;
-  contractReward?: { gold: number; influence: number };
+  contractReward?: { gold: number; influence: number; upkeep?: number };
   work?: WorkSummary & { goal?: ChapterGoal };
   processed?: ProcessedBatch & { goal?: ChapterGoal };
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };

@@ -10,7 +10,7 @@ import type { OrderIntent, Reorder } from "@/lib/stackacres/grocery-orders";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
 import { JOB_LABELS, hiringFee, hourlyWage, ratings, traitNotes } from "@/lib/stackacres/grocery-crew";
-import { GROCERY_ECONOMY, HOLD_UP_ADVICE, readTill, settleTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
+import { GROCERY_ECONOMY, HOLD_UP_ADVICE, hourEstimate, readTill, settleTill, type HoldUp } from "@/lib/stackacres/grocery-economy";
 import { groceryStockBin, GROCERY_STOCK_BINS } from "@/lib/stackacres/grocery-economy";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemLabel, machineItemSellPrice, type MachineItemId } from "@/lib/stackacres/machine-items";
@@ -114,6 +114,7 @@ function TillTab({
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<{ text: string; good: boolean } | null>(null);
   const { rates } = grocery;
+  const nextHour = hourEstimate(grocery.stock, rates);
   const opened = Date.parse(grocery.till.openedAt);
   const fullAt = Date.parse(till.fullAt);
   const filled = Math.min(1, Math.max(0, (till.now - opened) / (fullAt - opened)));
@@ -198,26 +199,26 @@ function TillTab({
         )}
       </section>
 
-      <section className="sa-grocery-card" aria-label="Each hour">
-        <p className="sa-grocery-kicker">Hourly estimate at full stock</p>
+      <section className="sa-grocery-card" aria-label="Next hour">
+        <p className="sa-grocery-kicker">Next hour with what&apos;s on the shelves</p>
         <dl className="sa-grocery-hourly">
           <div>
             <dt>Takings</dt>
-            <dd>+{gold(rates.takingsPerHour)}</dd>
+            <dd>+{gold(nextHour.takings)}</dd>
           </div>
           <div>
             <dt>Wages</dt>
-            <dd>−{gold(rates.wagesPerHour)}</dd>
+            <dd>−{gold(nextHour.wages)}</dd>
           </div>
-          <div className={rates.netPerHour >= 0 ? "is-good" : "is-bad"}>
+          <div className={nextHour.net >= 0 ? "is-good" : "is-bad"}>
             <dt>Before orders</dt>
             <dd>
-              {rates.netPerHour >= 0 ? "+" : "−"}
-              {gold(Math.abs(rates.netPerHour))}
+              {nextHour.net >= 0 ? "+" : "−"}
+              {gold(Math.abs(nextHour.net))}
             </dd>
           </div>
         </dl>
-        {rates.netPerHour < 0 && <p className="sa-grocery-note is-warn">The staff cost more than the shop sells. The till won&apos;t pay out until that changes.</p>}
+        {nextHour.net < 0 && <p className="sa-grocery-note is-warn">The staff cost more than the shop sells. The till won&apos;t pay out until that changes.</p>}
       </section>
 
       <section className="sa-grocery-card" aria-label="How the shop is doing">

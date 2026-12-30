@@ -5,7 +5,7 @@ import type { StackAcresShipment } from "@/lib/stackacres/sale-barn";
 export type FarmActionResult =
   | {
       readonly ok: true;
-      readonly reward?: { readonly gold: number; readonly influence: number };
+      readonly reward?: { readonly gold: number; readonly influence: number; readonly upkeep?: number };
       readonly groceryPaid?: number;
       readonly groceryToLoan?: number;
       readonly restaurantPaid?: number;

@@ -81,6 +81,9 @@ was already true (`lib/stackacres-td/sky.ts`).
 | Heatwave | Harder sun shafts and a slightly warmer, harder light |
 | Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. No butterflies, dragonflies or fireflies in winter |
 
+I tried turning the trees with a seasonal tint and took it out: it turned the Deep Woods' pines brown, since a
+tint cannot tell an evergreen from an oak, and the town's trees are drawn another way and did not turn at all.
+
 The trees stay green and roofs stay bare in winter, and the drifts are small patches, not a white ground: real
 winter needs seasonal art, which is not in the clone.
 
@@ -116,6 +119,11 @@ The later effects were measured the same way, town at night, three runs each wit
 night 46.8 / 48.8 / 48.1 fps on against 46.5 / 43.8 / 45.9 off, and night rain 36.6 / 33.9 / 35.6 on against
 36.5 / 34.3 / 37.4 off. No difference beyond run-to-run noise. (Absolute numbers are lower than the table because the
 machine and `main` both changed between the two sessions.)
+
+Falling weather, town at noon, same method, one run each (two for dry and storm): dry 39.9 and 36.8 fps, rain 33.1,
+snow 31.3, storm 28.3 and 31.9. Rain already cost about a sixth of the frame rate in this software renderer before
+this work; a storm costs up to a tenth more than rain, and snow about the same as rain. A real GPU draws a few
+hundred small sprites for much less, but this is the first thing to measure on a phone.
 
 The town at night costs about 380 more display objects (about 1,090 to 1,470) and 36 more textures, one small canvas
 per building with windows. Area entry time did not change (about 1.65 s for town). Leaving town and coming back

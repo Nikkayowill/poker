@@ -33,6 +33,11 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
               {option.eats && ` ${option.eats}`}
             </p>
           )}
+          {option.landFeeRise > 0 && (
+            <p className="sa-stock-terms">
+              Keeping {option.label.toLowerCase()}s with your crop field open adds {option.landFeeRise.toLocaleString()} Gold to land upkeep each real day you play.
+            </p>
+          )}
           {option.home && <p className="sa-build-short">{option.home}</p>}
           <div className="sa-buy-actions">
             <button

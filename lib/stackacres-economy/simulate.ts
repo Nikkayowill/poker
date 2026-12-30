@@ -13,7 +13,7 @@ import { marketQuote } from "@/lib/stackacres/regional-supply";
 import { outdoorDays } from "@/lib/stackacres/regional";
 import { effectiveGrowDays } from "@/lib/stackacres/crop-days";
 import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
-import { unlockedPlotCount, type SectorId } from "@/lib/stackacres/sectors";
+import { unlockedPlotCount } from "@/lib/stackacres/sectors";
 import { cropStress, isRainyDay } from "@/lib/stackacres/weather";
 import { baseYieldQuantity } from "@/lib/stackacres/items";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
@@ -229,9 +229,8 @@ export function simulate(s: Scenario): SimResult {
     };
 
     // Land fee, taken once a real day and never past the wallet.
-    // Hens' house and the crop fields count toward it; hogs, steers, sheep and cattle do not.
-    const feeSectors: SectorId[] = prices["rule.feeEmptyHenPen"] || herd.hen > 0 ? ["farmstead", "henhaven"] : ["farmstead"];
-    const plots = unlockedPlotCount(feeSectors, true);
+    // The crop fields count toward it, and the hen pen once there is a hen; hogs, steers, sheep and cattle do not.
+    const plots = unlockedPlotCount(herd.hen > 0 ? [{ stock: "hen" }] : [], true);
     pay("upkeep", Math.min(cash, stackacresUpkeepFee(plots, 0)));
 
     // What waited while the player was away.

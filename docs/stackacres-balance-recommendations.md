@@ -1,6 +1,6 @@
 # StackAcres balance recommendations, 30 December 2026
 
-Nothing below is applied, except the hen room fee, marked as such. Each needs the owner's approval, and several would lower what honest players earn. Figures
+Nothing below is applied, except the two land fee changes, marked as such. Each needs the owner's approval, and several would lower what honest players earn. Figures
 are model results ([method](stackacres-economic-simulation.md)), not measured play.
 
 No P0 (Gold created wrongly or lost) and no P1 (a blocker or a wrong calculation still standing) was found. The
@@ -56,24 +56,19 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Unintended:** none known.
 - **Confidence:** high. **Approval:** owner, for the wording and layout.
 
-## P2 · 4. Land maintenance counts a hen pen nobody has
+## Approved and applied · The land fee and hens
 
-- **Rule and value:** opening the crop field takes a farm from 3 to 6 plots and the fee from 0 to 130 a day.
-- **Source:** `sectors.ts` (`unlockedPlotCount`), `upkeep.ts`.
-- **Problem:** a new player's first sale is cut by 130, which can be all of it.
-- **Reproduce:** open a fresh farm's crop field and sell one carrot bed.
-- **Affects:** every player until they use the pen, most of all new ones.
-- **Now:** new farmer 18,801 after 30 farm days.
-- **Proposed:** `--set rule.feeEmptyHenPen=0`. **Outcome:** new farmer 21,053; 263,796 to 287,887 at 365.
-- **Unintended:** removes a sink; a player could keep the fee off by never owning a hen.
-- **Confidence:** high on the behaviour, low on whether it is intended. **Approval:** owner.
+Kayo approved both on 30 December 2026. The fee now counts the crop field once it is open and the hen pen once a hen
+lives there (`unlockedPlotCount` in `sectors.ts`). It is unchanged for a farm with both: 130 a day, plus any acres.
 
-## Approved and applied · Hen room no longer raises the land fee
-
-Each extra hen slot used to add 70, 80, then 87 Gold a day on top of its 2,000 Gold and 5 Wood, while an owned hen
-clears 32 a batch. Kayo dropped it on 30 December 2026. The fee now counts cleared ground only (`unlockedPlotCount`
-in `sectors.ts`), so a farm with an open crop field and no acres pays 130 whatever its hen room. The three slots gave
-up to 237 a day per farm back to the player. Tested through the real server actions in `economy.test.ts`.
+- **Hen room** no longer raises the fee. Each extra slot used to add 70, 80, then 87 a day, while an owned hen clears
+  32 a batch.
+- **An empty hen pen** no longer counts, so a crop farm with no hens and no acres pays nothing. It used to pay 130 from
+  the first carrot bed. In the model the new farmer goes from 18,801 to 21,053 after 30 farm days and from 263,796 to
+  287,887 after 365. Players who buy hens early barely change. The chef is within 5% over 100 and 365 farm days, a
+  little lower, because the extra Gold changes when it buys things.
+- **What follows from it:** with a crop field open, the first hen now starts the 130 a day. One hen visited twice a day
+  clears 64, so a single hen on a crop farm loses Gold, and three clear 192. The shop says so before the hen is bought.
 
 ## P3 · 5. Sprinkled radish earns nothing
 
@@ -108,13 +103,12 @@ up to 237 a day per farm back to the player. Tested through the real server acti
 - **Affects:** market owners. **Now:** doubling it changes the casual player's 365-day Gold by 5%.
 - **Proposed:** leave it; the loan is what makes the Market reachable. **Confidence:** medium. **Approval:** owner.
 
-## The five that matter most
+## The four that matter most
 
 1. Decide a ceiling for crop Gold.
 2. Watch whether owners still lose money on delivery now both figures are shown.
-3. Stop charging maintenance for a pen with no hens.
-4. Decide whether passive limits are per farm or per owner.
-5. Add something worth saving for above 1M, or accept that the farm ends there (new content, out of scope now).
+3. Decide whether passive limits are per farm or per owner.
+4. Add something worth saving for above 1M, or accept that the farm ends there (new content, out of scope now).
 
 ## To check later
 

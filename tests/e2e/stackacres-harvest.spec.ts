@@ -22,7 +22,7 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
       bushels?: unknown;
     };
     expect(view.units).toEqual([]);
-    expect(view.upkeep).toMatchObject({ plots: 3, fee: 0, due: 0 });
+    expect(view.upkeep).toMatchObject({ plots: 0, fee: 0, due: 0 });
     expect(view.exchange).toBeUndefined();
     expect(view.bushels).toBeUndefined();
     expect(view.inventory).toEqual({});

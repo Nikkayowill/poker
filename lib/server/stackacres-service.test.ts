@@ -186,6 +186,7 @@ import {
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   SECTOR_LADDER,
+  CROP_FIELDS_UPKEEP_PLOTS,
   unlockedPlotCount,
   type SectorId,
 } from "@/lib/stackacres/sectors";
@@ -1205,6 +1206,29 @@ describe("Land Maintenance", () => {
 
   const unpaid = (gold = 500_000) => funded(gold, { settled: false });
 
+  /** A farm that owes the day's fee: an open crop field and one hen, with `gold` in hand after buying it. */
+  const owing = async (gold = 500_000) => {
+    const farm = await unpaid(gold + HEN.seedCost);
+    await stockStackAcres(farm.token, { stock: "hen" }, T0);
+    return farm;
+  };
+
+  it("charges nothing for the hen pen until a hen lives there, and again once it is empty", async () => {
+    const { token, id } = await unpaid();
+    expect((await readStackAcres(token, HEN_READY)).upkeep).toMatchObject({ fee: 0, due: 0 });
+    await adjustStackAcresInventory(id, "eggs", 100);
+    const before = await balance(token);
+    const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 100, key: crypto.randomUUID() }, HEN_READY);
+    expect(await balance(token)).toBe(before + sold.sold.gold);
+    expect((await payStackAcresUpkeep(token, HEN_READY)).upkeepCharged).toBe(0);
+
+    const stocked = await stockStackAcres(token, { stock: "hen" }, T0);
+    expect(stocked.upkeep.fee).toBe(stackacresUpkeepFee(STACKACRES_BASE_CAP + CROP_FIELDS_UPKEEP_PLOTS));
+    const emptied = await harvestAll(token, HEN_READY);
+    expect(emptied.units.some((unit) => unit.stock === "hen")).toBe(false);
+    expect(emptied.upkeep.fee).toBe(0);
+  });
+
   it("never comes out of a harvest", async () => {
     const { token, id } = await unpaid();
     for (let i = 0; i < 3; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
@@ -1217,7 +1241,7 @@ describe("Land Maintenance", () => {
   });
 
   it("is skimmed off a sale once a day, and the rest lands in full after that", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
 
@@ -1240,7 +1264,7 @@ describe("Land Maintenance", () => {
   });
 
   it("charges again once the UTC day turns over", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     const eggPrice = itemSellPrice("eggs");
     const quantity = Math.ceil((fee * 2) / eggPrice);
@@ -1267,7 +1291,7 @@ describe("Land Maintenance", () => {
 
   /** The fee stops at what this payout is worth, never at what the wallet already holds. */
   it("clamps at the payout, never the balance, and never drives it negative", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
 
@@ -1300,7 +1324,7 @@ describe("Land Maintenance", () => {
   });
 
   it("runs off nothing but a sale -- every other mutating action leaves it untouched", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
     const before = await balance(token);
@@ -1320,10 +1344,9 @@ describe("Land Maintenance", () => {
 
   it("never runs at all on a farm that never sells anything, however long it runs or however big the bill", async () => {
     const { token, id } = await unpaid(1_000_000);
+    for (let i = 0; i < STACKACRES_BASE_CAP; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
-
-    for (let i = 0; i < STACKACRES_BASE_CAP; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     const cropView = await stockStackAcres(token, { stock: "carrot" }, T0);
     await waterStackAcres(token, unitOf(cropView, "carrot").id, T0);
     await harvestAll(token, HEN_READY);
@@ -1350,12 +1373,12 @@ describe("Land Maintenance", () => {
     const view = await readStackAcres(token, HEN_READY);
     expect(view.units.every((u) => u.state === "mucked")).toBe(true);
     expect(view.upkeep.plots).toBe(
-      unlockedPlotCount(view.sectors, view.cropFieldsUnlocked),
+      unlockedPlotCount(view.units, view.cropFieldsUnlocked),
     );
   });
 
   it("comes out of Gold once a day when the farm opens, and the day's sales then land in full", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
     const before = await balance(token);
@@ -1375,7 +1398,7 @@ describe("Land Maintenance", () => {
   });
 
   it("takes only what the player holds and leaves the rest for a sale, never debt", async () => {
-    const { token, id } = await unpaid(100);
+    const { token, id } = await owing(100);
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(100);
 
@@ -1397,7 +1420,7 @@ describe("Land Maintenance", () => {
   });
 
   it("gives the Gold back when another tab settled the day first", async () => {
-    const { token } = await unpaid();
+    const { token } = await owing();
     const before = await balance(token);
     vi.mocked(takeStackAcresUpkeep).mockResolvedValueOnce(0);
     expect((await payStackAcresUpkeep(token, HEN_READY)).upkeepCharged).toBe(0);
@@ -1405,7 +1428,7 @@ describe("Land Maintenance", () => {
   });
 
   it("takes the fee once when sales land together, and pays the rest in full", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     const eggPrice = itemSellPrice("eggs");
     const each = Math.ceil((fee * 0.8) / eggPrice);

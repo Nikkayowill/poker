@@ -8,16 +8,16 @@ the scenario's play; a farm day is 15 minutes.
 
 | Scenario | Plays (min a day, visits) | Real day it first holds 10k | 100k | 1M | Gold after 100 farm days | after 365 |
 |---|---|--:|--:|--:|--:|--:|
-| New farmer | 20, 1 | 10 | 71 | not in 183 days | 70k | 264k |
-| Casual | 30, 2 | 7 | 16 | 48 | 593k | 3.2M |
+| New farmer | 20, 1 | 9 | 66 | not in 183 days | 77k | 288k |
+| Casual | 30, 2 | 4 | 16 | 48 | 594k | 3.2M |
 | Dedicated farmer | 120, 4 | 1 | 3 | 7 | 1.57M | 9.4M |
 | Livestock | 60, 4 | 3 | 11 | 42 | 291k | 1.6M |
-| Fisherman | 60, 2 | 14 | 53 | not in 61 days | 39k | 179k |
-| Chef | 60, 2 | 3 | 13 | 48 | 216k | 1.3M |
-| Business owner | 45, 3 | 3 | 36 | not in 82 days | 93k | 939k |
+| Fisherman | 60, 2 | 4 | 52 | not in 61 days | 41k | 197k |
+| Chef | 60, 2 | 2 | 13 | 48 | 204k | 1.3M |
+| Business owner | 45, 3 | 2 | 35 | not in 82 days | 96k | 953k |
 | Entrepreneur | 90, 3 | 1 | 8 | 18 | 211k | 3.7M |
-| Passive investor | 15, 1 | 9 | 55 | 151 | 28k | 2.8M |
-| Optimizer | 120, 6 | 1 | 1 | 8 | 1.49M | 13.8M |
+| Passive investor | 15, 1 | 4 | 54 | 149 | 49k | 2.8M |
+| Optimizer | 120, 6 | 1 | 1 | 8 | 1.52M | 13.8M |
 
 Balances dip after big purchases. "First holds" is the first time the wallet reached the figure.
 
@@ -42,7 +42,7 @@ farm sinks are seed, feed, wages and land maintenance.
 - **First animal:** real day 1 or 2 for scenarios that want one. Renting a hen costs 35.
 - **First business:** the Market needs no Gold at all with its loan. Bought for cash in the scenarios, the first
   Bakery, Lounge or Market lands on real days 3 to 5 for players with about an hour a day, 12 for the casual
-  player and 45 for the passive investor. The new farmer never aims for one.
+  player and 44 for the passive investor. The new farmer never aims for one.
 - **Land:** acres start at 300 and are optional: about 10,000 soil tiles are free before buying any.
 
 ## Ways to earn

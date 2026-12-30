@@ -24,6 +24,7 @@ import {
   __resetStackAcresForTest,
   adjustStackAcresInventory,
   createStackAcresMachine,
+  createStackAcresUnit,
   recordStackAcresCropFieldsUnlocked,
 } from "@/lib/server/stackacres-store";
 import { adjustGold, ensureProfile } from "@/lib/server/profile-store";
@@ -80,6 +81,10 @@ async function farm(crop: StackAcresCrop) {
   return { token, id: profile.id };
 }
 
+/** A hen of its own: with the crop field open, she is what starts the land fee. */
+const addHen = (id: string) =>
+  createStackAcresUnit(id, { stock: "hen", stake: 0, yieldQuantity: 4, startedAt: T0, readyAt: day(9), lastFedAt: T0, lastWateredAt: null, permanent: true });
+
 function unitOf(view: StackAcresView, crop: StackAcresCrop) {
   const unit = view.units.find((u) => u.stock === crop);
   if (!unit) throw new Error(`no ${crop}`);
@@ -108,9 +113,10 @@ describe("the model against the real farm actions", () => {
     const before = (await ensureProfile(token)).goldBalance;
     const sale = await sellStackAcresItem(token, { item: "carrot", quantity, buyer: "general-store", key: randomUUID() }, day(unit.growDays!));
     expect(sale.sold.gold).toBe(quantity * row.sell);
-    // Opening the Crop Fields puts the farm past its three free plots, so the day's land fee comes off the sale.
-    const fee = stackacresUpkeepFee(unlockedPlotCount(["farmstead", "henhaven"], true));
-    expect((await ensureProfile(token)).goldBalance - before).toBe(Math.max(0, quantity * row.sell - fee));
+    // No hens, so the open crop field is inside the three free plots and the whole sale is kept.
+    const fee = stackacresUpkeepFee(unlockedPlotCount(sale.units, true));
+    expect((await ensureProfile(token)).goldBalance - before).toBe(quantity * row.sell);
+    expect(fee).toBe(0);
   });
 
   it("matches a sprinkled crop that grows with nobody there", async () => {
@@ -224,6 +230,7 @@ describe("money shown to the player", () => {
   it("leaves the daily land fee alone when more hen room is bought", async () => {
     const { token, id } = await farm("carrot");
     await adjustStackAcresInventory(id, "wood", 100);
+    await addHen(id);
     const before = await readStackAcres(token, day(1));
     expect(before.upkeep.fee).toBeGreaterThan(0);
     await expandStackAcresCapacity(token, "hen", day(1));
@@ -237,6 +244,7 @@ describe("money shown to the player", () => {
   it("says how much of an order's reward the land fee kept, and the wallet gets the rest", async () => {
     const { token, id } = await farm("carrot");
     await createStackAcresMachine(id, "mill", T0);
+    await addHen(id);
     const { contract } = await requestStackAcresContract(token, day(1));
     await adjustStackAcresInventory(id, contract!.item, contract!.quantity);
     const before = (await ensureProfile(token)).goldBalance;

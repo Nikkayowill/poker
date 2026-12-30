@@ -60,8 +60,8 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 - `pnpm run simulate:acres` models crops, animals, businesses and ten kinds of player from the game's own rules. See [the model](stackacres-economic-simulation.md), [audit](stackacres-economic-audit.md), [progression](stackacres-progression-analysis.md) and [recommendations](stackacres-balance-recommendations.md).
 - Money messages corrected, and rates that follow the calendar now say real hour or real day. [What changed](stackacres-economic-audit.md#corrected-in-this-change).
-- One balance change, approved by Kayo on 30 December: buying hen room no longer raises the daily land fee.
-- For Kayo to decide: a ceiling on crop Gold, passive limits across the three farm saves, and the land fee for a hen pen with no hens.
+- Two balance changes, approved by Kayo on 30 December: buying hen room no longer raises the daily land fee, and an empty hen pen no longer counts toward it.
+- For Kayo to decide: a ceiling on crop Gold and passive limits across the three farm saves.
 
 ## Verification for StackAcres
 

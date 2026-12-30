@@ -41,10 +41,8 @@ export function authoritativePrices(): Prices {
   prices["price.home"] = HOME_PRICE;
   prices["rent.hourly"] = HOURLY_RENT;
   prices["price.cat"] = HOMESTEAD_CAT_GOLD;
-  // Rules rather than prices, here so a what-if can change them the same way.
+  // A rule rather than a price, here so a what-if can change it the same way.
   prices["rule.sprinklerCap"] = SPRINKLER_CAP;
-  /** 1 as the game is; 0 leaves the hen pen out of the land fee until the player owns a hen. */
-  prices["rule.feeEmptyHenPen"] = 1;
   return prices;
 }
 

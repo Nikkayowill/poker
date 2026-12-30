@@ -65,7 +65,7 @@ contract. The balance is not: see the [recommendations](stackacres-balance-recom
 | 2 | An empty Market with its opening crew pays 1,578 a real day with no stock | `grocery-economy.ts` | Intended ("Packaged staples keep earning"), but a pure faucet |
 | 3 | Passive limits are per farm, and one wallet owns three farms | `stackacres-save-slot-context.ts` | Policy, needs a decision |
 | 4 | A kitchen supplied by Market delivery and left unattended loses 1,200 to 1,836 a day | `restaurant-menu.ts` markups | Balance and information |
-| 5 | A farm with an open crop field is charged land maintenance for the hen pen even with no hens. A single carrot bed pays 130 a day | `sectors.ts` `unlockedPlotCount` | Unclear intent |
+| 5 | A farm with an open crop field was charged land maintenance for the hen pen even with no hens, 130 a day | `sectors.ts` `unlockedPlotCount` | Fixed, approved by Kayo |
 | 6 | Hand-watering a bed on a rainy day can still earn the care bonus if rain has not been stamped on it yet | `server/stackacres/watering.ts` | Minor, order dependent |
 | 7 | Wallow (45,000) and Ox Fields (100,000) clear costs are never charged or shown | `sectors.ts` | Dead values |
 | 8 | A sprinkled radish sells for exactly its seed price | `catalogue.ts`, `items.ts` | Balance, low |
@@ -77,7 +77,7 @@ work.
 
 ## Corrected in this change
 
-Display only, apart from the hen room fee noted below, which Kayo approved.
+Display only, apart from the two land fee changes noted below, which Kayo approved.
 
 | Where | Said | Now |
 |---|---|---|
@@ -93,7 +93,8 @@ removed requirement was not screenshotted; the clearing browser test passed.
 
 Later passes:
 
-- Buying hen room no longer raises the daily land fee. It used to, without saying so.
+- Buying hen room no longer raises the daily land fee, and an empty hen pen no longer counts toward it. The shop says
+  what the first hen adds.
 - The "Land upkeep paid" notice says how often it is charged.
 - Each kitchen dish shows its delivered ingredient cost beside its selling price.
 - Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They

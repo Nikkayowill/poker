@@ -3,8 +3,7 @@
  * the work is never locked out. The server and the client run the same functions.
  */
 
-import { STACKACRES_BASE_CAP, STACKACRES_STOCK, isStackAcresCrop } from "./catalogue";
-import { isHerdStock } from "./herd";
+import { STACKACRES_BASE_CAP, type StackAcresStock } from "./catalogue";
 import type { StackAcresUnitSnapshot } from "./units";
 import { stockZone } from "./world";
 import { STACKACRES_ZONES, type ZoneId } from "./zones";
@@ -137,14 +136,11 @@ export function sectorClearCheck(
 
 export const CROP_FIELDS_UPKEEP_PLOTS = STACKACRES_BASE_CAP;
 
-/** The ground the land fee counts. Room bought for more animals is paid for once and never raises the fee. */
-export function unlockedPlotCount(unlocked: readonly SectorId[], cropFieldsUnlocked: boolean): number {
-  const stockTotal = STACKACRES_STOCK.reduce((total, stock) => {
-    if (isStackAcresCrop(stock)) return total;
-    if (isHerdStock(stock)) return total;
-    const zone = stockZone(stock);
-    if (!isSectorUnlocked(zone, unlocked)) return total;
-    return total + STACKACRES_BASE_CAP;
-  }, 0);
-  return stockTotal + (cropFieldsUnlocked ? CROP_FIELDS_UPKEEP_PLOTS : 0);
+/**
+ * The ground the land fee counts: the hen pen once a hen lives there, and the crop field once it is open. Room bought
+ * for more animals is paid for once and never raises the fee.
+ */
+export function unlockedPlotCount(units: readonly { stock: StackAcresStock }[], cropFieldsUnlocked: boolean): number {
+  const henPen = units.some((unit) => unit.stock === "hen") ? STACKACRES_BASE_CAP : 0;
+  return henPen + (cropFieldsUnlocked ? CROP_FIELDS_UPKEEP_PLOTS : 0);
 }

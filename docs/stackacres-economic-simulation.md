@@ -20,8 +20,7 @@ It writes `.stackacres-economy/` (not committed): `report.html` (open it in a br
 Options: `--scenario`, `--days`, `--seeds`, `--start-gold` (a list; the dashboard filters on it), `--set` (repeatable), `--out`. The same seed and
 options give the same output.
 
-Two rules can be changed the same way as prices: `rule.sprinklerCap` (60) and `rule.feeEmptyHenPen` (1; 0 leaves
-the hen pen out of the land fee until there is a hen).
+One rule can be changed the same way as prices: `rule.sprinklerCap` (60).
 
 ## What comes from the game, and what is assumed
 

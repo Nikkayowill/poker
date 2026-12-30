@@ -27,6 +27,7 @@ import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./st
 import {
   __resetStackAcresForTest,
   adjustStackAcresFeed,
+  createStackAcresUnit,
   readStackAcresFeed,
   readStackAcresToolTier,
   recordStackAcresCat,
@@ -193,6 +194,7 @@ describe("farm Gold spends and the nightly orphan sweep", () => {
     const token = await farm(500_000);
     const profile = await ensureProfile(token);
     for (const sector of SECTOR_LADDER) await recordStackAcresSectorCleared(profile.id, sector, T0);
+    await createStackAcresUnit(profile.id, { stock: "hen", stake: 0, yieldQuantity: 4, startedAt: T0, readyAt: T0, lastFedAt: T0, lastWateredAt: null, permanent: true });
     const paid = await payStackAcresUpkeep(token, T0);
     expect(paid.upkeepCharged).toBeGreaterThan(0);
     expect(sweepRefund()).toBe(0);
@@ -202,6 +204,7 @@ describe("farm Gold spends and the nightly orphan sweep", () => {
     const token = await farm(500_000);
     const profile = await ensureProfile(token);
     for (const sector of SECTOR_LADDER) await recordStackAcresSectorCleared(profile.id, sector, T0);
+    await createStackAcresUnit(profile.id, { stock: "hen", stake: 0, yieldQuantity: 4, startedAt: T0, readyAt: T0, lastFedAt: T0, lastWateredAt: null, permanent: true });
     const before = await gold(token);
     vi.mocked(takeStackAcresUpkeep).mockResolvedValueOnce(0);
     expect((await payStackAcresUpkeep(token, T0)).upkeepCharged).toBe(0);

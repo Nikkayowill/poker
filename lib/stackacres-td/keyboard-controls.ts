@@ -5,7 +5,7 @@ export const CONTROL_LABELS = {
   tool1: "Hand", tool2: "Hoe", tool3: "Watering can", tool4: "Seed pouch",
   tool5: "Fence", tool6: "Sprinkler", tool7: "Paths", tool8: "Rod", tool9: "Cast net",
   kit: "Kit", map: "Map", menu: "Farm menu",
-  zoomIn: "Zoom in", zoomOut: "Zoom out", fullscreen: "Full screen",
+  zoomIn: "Zoom in", zoomOut: "Zoom out", resetView: "Reset the view", fullscreen: "Full screen",
 } as const;
 export type ControlAction = keyof typeof CONTROL_LABELS;
 type KeyBindings = Record<ControlAction, string>;
@@ -14,7 +14,7 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   tool1: "Digit1", tool2: "Digit2", tool3: "Digit3", tool4: "Digit4",
   tool5: "Digit5", tool6: "Digit6", tool7: "Digit7", tool8: "Digit8", tool9: "Digit9",
   kit: "KeyQ", map: "KeyM", menu: "KeyJ",
-  zoomIn: "Equal", zoomOut: "Minus", fullscreen: "KeyF",
+  zoomIn: "Equal", zoomOut: "Minus", resetView: "Digit0", fullscreen: "KeyF",
 };
 export const BINDINGS_STORAGE_KEY = "stackacres.keyboard.v1";
 export const BINDINGS_CHANGED = "stackacres-keybindings-changed";
@@ -25,7 +25,7 @@ const FALLBACKS: Record<string, ControlAction> = {
   ArrowUp: "up", ArrowLeft: "left", ArrowDown: "down", ArrowRight: "right", Space: "use",
   Numpad1: "tool1", Numpad2: "tool2", Numpad3: "tool3", Numpad4: "tool4",
   Numpad5: "tool5", Numpad6: "tool6", Numpad7: "tool7", Numpad8: "tool8", Numpad9: "tool9",
-  NumpadAdd: "zoomIn", NumpadSubtract: "zoomOut",
+  NumpadAdd: "zoomIn", NumpadSubtract: "zoomOut", Numpad0: "resetView",
 };
 
 export function isBindableKey(code: string): boolean {
@@ -83,10 +83,11 @@ export function hudKeyForKey(code: string, bindings: KeyBindings): HudKey | null
   const action = actionForKey(code, bindings);
   return action === "kit" || action === "map" || action === "menu" ? action : null;
 }
-/** Which way a key zooms the map: 1 in, -1 out, 0 if it does neither. */
-export function zoomForKey(code: string, bindings: KeyBindings): -1 | 0 | 1 {
+/** What a key asks of the view: a step in, a step out, or back to how the area opened. */
+export type ViewAsk = 1 | -1 | "reset";
+export function viewForKey(code: string, bindings: KeyBindings): ViewAsk | null {
   const action = actionForKey(code, bindings);
-  return action === "zoomIn" ? 1 : action === "zoomOut" ? -1 : 0;
+  return action === "zoomIn" ? 1 : action === "zoomOut" ? -1 : action === "resetView" ? "reset" : null;
 }
 export function toolSlotForKey(code: string, bindings: KeyBindings): number | null {
   const action = actionForKey(code, bindings);

@@ -22,6 +22,7 @@ import type { CastOut, HuntRequest, StackAcresSceneUnit } from "../stackacres/wo
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresDesktopControls } from "./desktop-controls";
+import type { ViewAsk } from "@/lib/stackacres-td/keyboard-controls";
 import { StackAcresGamepad } from "./gamepad-controls";
 import { StackAcresUseKey } from "./use-key";
 import { StackAcresIcon } from "../stackacres/stackacres-icon";
@@ -579,7 +580,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
   const onToolStep = useCallback((way: -1 | 1) => propsRef.current.onToolStep(way), []);
   const onLook = useCallback((dx: number, dy: number) => sceneRef.current?.lookBy(dx, dy), []);
-  const onZoom = useCallback((steps: -1 | 1) => sceneRef.current?.zoomBy(steps), []);
+  const onZoom = useCallback((ask: ViewAsk) => (ask === "reset" ? sceneRef.current?.resetView() : sceneRef.current?.zoomBy(ask)), []);
   const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
   const aimCast = useCallback((push: Point | null) => {
     if (!push) return;

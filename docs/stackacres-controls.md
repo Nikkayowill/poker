@@ -34,6 +34,7 @@ Every key can be changed in Settings. A save that already used one of the newer 
 | M | Map, and again to shut it |
 | J | Farm menu, and again to shut it |
 | + and - | Zoom |
+| 0 | Put the view back: on him, at the zoom the place opened with |
 | F | Full screen |
 | Escape | Cancel, or close what is open |
 | Tab and the arrows, in a menu | Move through its buttons. Tab stays inside the menu |
@@ -57,7 +58,7 @@ Settings use PlayStation's shapes or Nintendo's letters when that is the control
 | B | Cancel, or close |
 | X | Kit. At the stove, turn the pan |
 | Y | Map. On a hunt, whistle |
-| Right stick | Look round |
+| Right stick | Look round. Press it in to put the view back |
 | Bumpers | Change tool. By the water, the rod and the net too |
 | Triggers | Zoom. On a hunt, hold the left one to hold a breath |
 | Start | Farm menu |

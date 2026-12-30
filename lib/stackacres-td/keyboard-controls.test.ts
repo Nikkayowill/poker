@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionForKey, assignKey, DEFAULT_BINDINGS, movementForKeys, hudKeyForKey, parseBindings, zoomForKey } from "./keyboard-controls";
+import { actionForKey, assignKey, DEFAULT_BINDINGS, movementForKeys, hudKeyForKey, parseBindings, viewForKey } from "./keyboard-controls";
 
 describe("desktop farm controls", () => {
   it("supports WASD and arrows, including overlapping keys", () => {
@@ -37,9 +37,11 @@ describe("desktop farm controls", () => {
     expect(actionForKey("", parseBindings(old))).toBeUndefined();
   });
   it("zooms on plus and minus, from the main keys or the number pad, and gives way to an older save", () => {
-    expect(zoomForKey("Equal", DEFAULT_BINDINGS)).toBe(1);
-    expect(zoomForKey("NumpadSubtract", DEFAULT_BINDINGS)).toBe(-1);
-    expect(zoomForKey("KeyW", DEFAULT_BINDINGS)).toBe(0);
+    expect(viewForKey("Equal", DEFAULT_BINDINGS)).toBe(1);
+    expect(viewForKey("NumpadSubtract", DEFAULT_BINDINGS)).toBe(-1);
+    expect(viewForKey("Digit0", DEFAULT_BINDINGS)).toBe("reset");
+    expect(viewForKey("Numpad0", DEFAULT_BINDINGS)).toBe("reset");
+    expect(viewForKey("KeyW", DEFAULT_BINDINGS)).toBeNull();
     const old = JSON.stringify({ up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "Minus" });
     expect(parseBindings(old)).toMatchObject({ use: "Minus", zoomOut: "", zoomIn: "Equal" });
   });

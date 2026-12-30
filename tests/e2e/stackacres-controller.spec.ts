@@ -205,6 +205,13 @@ test("the keyboard alone: keys for the kit, map and menu, arrows in a menu, and 
   await expect(page.locator(".sa-kit-key")).toHaveAttribute("aria-expanded", "false");
   await expect(page.locator(".sa-music-toggle")).toHaveAttribute("title", "Farm menu (J)");
 
+  // Zoom from the keys, and 0 puts the view back as the place opened.
+  const opened = await zoomOf(page);
+  await page.keyboard.press("Equal");
+  await expect.poll(() => zoomOf(page)).toBe(opened + 1);
+  await page.keyboard.press("0");
+  await expect.poll(() => zoomOf(page)).toBe(opened);
+
   // Opened from the keyboard, so the keyboard gets its place back afterwards.
   await page.locator(".sa-music-toggle").focus();
   await page.keyboard.press("Enter");

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import type { ViewAsk } from "@/lib/stackacres-td/keyboard-controls";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { watchPad } from "./gamepad-poll";
 import { pressHudKey } from "./hud-keys";
@@ -34,7 +35,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;
   onToolStep: (way: -1 | 1) => void;
-  onZoom: (steps: -1 | 1) => void;
+  onZoom: (ask: ViewAsk) => void;
   /** Slides the view by this many CSS pixels. Walking brings it back. */
   onLook: (dx: number, dy: number) => void;
   onCancel: () => void;
@@ -136,6 +137,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
         else if (button === "toolNext") onToolStep(1);
         else if (button === "zoomOut") onZoom(-1);
         else if (button === "zoomIn") onZoom(1);
+        else if (button === "resetView") onZoom("reset");
         else if (button === "map" && aiming) sendKey("keydown", "c", "KeyC");
         else if (button === "kit" || button === "map" || button === "menu") {
           // The stick is let go first, as a thumb is when a screen comes up over it.

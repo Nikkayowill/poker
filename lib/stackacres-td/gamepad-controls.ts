@@ -9,7 +9,7 @@ export interface PadState {
 /** What a button asks for the moment it goes down. Holding one asks once. */
 export type PadPress =
   | "use" | "cancel" | "kit" | "map" | "menu"
-  | "toolPrev" | "toolNext" | "zoomOut" | "zoomIn"
+  | "toolPrev" | "toolNext" | "zoomOut" | "zoomIn" | "resetView"
   | "up" | "down" | "left" | "right";
 
 export interface PadRead {
@@ -39,6 +39,7 @@ const BUTTONS: Readonly<Record<number, PadPress>> = {
   6: "zoomOut", // left trigger
   7: "zoomIn", // right trigger
   9: "menu", // Start
+  11: "resetView", // pressing the right stick in
   12: "up",
   13: "down",
   14: "left",
@@ -121,7 +122,7 @@ export function padHelp(family: PadFamily): readonly (readonly [string, string])
     [name.cancel, "Cancel or close"],
     [name.kit, "Kit, and turn the pan at the stove"],
     [name.map, "Map, and whistle on a hunt"],
-    ["Right stick", "Look round the map"],
+    ["Right stick", "Look round the map. Press it in to put the view back"],
     ["Bumpers", "Change tool. By the water, the rod and the net too"],
     ["Triggers", "Zoom out and in. On a hunt, hold the left one to hold your breath"],
     [name.menu, "Farm menu"],

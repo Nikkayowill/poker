@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { closeHudSheet, pressHudKey } from "./hud-keys";
 import { TYPED_IN, inputBlocked, watchUi } from "./input-blocked";
-import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, hudKeyForKey, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
+import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, hudKeyForKey, toolSlotForKey, viewForKey, type ViewAsk } from "@/lib/stackacres-td/keyboard-controls";
 
 /** The keys round the map that a mouse clicks between strokes of farm work. */
 const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle";
@@ -13,7 +13,8 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onZoo
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;
   onToolKey: (slot: number) => void;
-  onZoom: (steps: -1 | 1) => void;
+  /** A step in or out, or back to how the area opened. */
+  onZoom: (ask: ViewAsk) => void;
   onCancel: () => void;
   onAbortUse?: () => void;
   hidden: boolean;
@@ -70,11 +71,11 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onZoo
         }
         return;
       }
-      const zoom = zoomForKey(event.code, bindings);
-      if (zoom !== 0) {
+      const view = viewForKey(event.code, bindings);
+      if (view !== null) {
         event.preventDefault();
         // One press, one step: a held key repeats faster than the view can follow.
-        if (!event.repeat) onZoom(zoom);
+        if (!event.repeat) onZoom(view);
         return;
       }
       // Full screen has its own listener, which works on the title and while a cast hides these controls.

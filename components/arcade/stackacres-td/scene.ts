@@ -2249,6 +2249,14 @@ export class TopdownScene extends Phaser.Scene {
     this.panBy(dxCss, dyCss);
   }
 
+  /** Puts the view back as the area opened: on him, at its own zoom. Eased, so the map does not jump. */
+  resetView(): void {
+    if (!this.booted || this.travelling || this.cast) return;
+    this.zoomedByPlayer = false;
+    this.zoomTarget = this.followZoom();
+    this.homeCamera();
+  }
+
   /** Zooms a whole step in or out, as the wheel, a pinch on a trackpad and the zoom keys all ask. */
   zoomBy(steps: number): void {
     if (steps === 0 || !this.booted || this.travelling || this.cast) return;

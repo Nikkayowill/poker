@@ -116,6 +116,11 @@ Later passes:
   5. The seed stall, the watering can, the sprinkler and Ray's card now say it. Only a line after the harvest did.
 - The Workshop and Kitchen listed what goes into a batch and what comes out, never what either sells for. Making adds 0
   to 14%, so a player could not see that a 1,500 Gold Stew Pot does not pay by selling stew. Each recipe now says both.
+- The Iron Shovel (45,000) and Golden Spade (250,000) gave odds, never Gold. Each now says what it would add to one
+  round of picking the player's own farm, over the tool in hand, and how many rounds pay for it. The model had credited
+  each with its whole bonus and not just what it adds, so it called them 200 and 500 days; they are 273 and 909.
+- The town truck gave only the pay for a full load. A short one pays list price with no bonus, so the sheet now says what
+  it pays as loaded, what filling it adds, and what each good is worth. Order cards say what the same goods sell for.
 - The Fridge tab said "guests a day" for a farm day of 15 real minutes. It now says so.
 - Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They
   follow the calendar, but a farm hour is about 37 seconds, so "25 Gold per hour" could be read 96 times too high. The

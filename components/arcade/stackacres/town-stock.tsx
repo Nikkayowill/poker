@@ -14,7 +14,8 @@ import { levelForXp } from "@/lib/stackacres/skills";
 import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import { type Dispatch, Fragment, type SetStateAction } from "react";
 import { STACKACRES_EQUIPMENT, STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
-import { nextToolTier, stackacresToolTierDef, toolUpgradePrice } from "@/lib/stackacres/equipment";
+import { batchFor, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import { nextToolTier, stackacresToolTierDef, toolGainLine, toolUpgradePrice } from "@/lib/stackacres/equipment";
 import { isStackAcresBuyableCutter, type StackAcresCutter, stackacresCutterDef } from "@/lib/stackacres/cutters";
 import { type PainterName } from "./stackacres-art";
 import type { BuyOption, LockedLivestock } from "@/lib/stackacres/district-panel";
@@ -405,9 +406,10 @@ export function TownStock({
 }
 
 export function SpadeUpgrade({
-  toolTier, gold, influence, shopProgress, ask, isPending, needGold,
+  toolTier, units, gold, influence, shopProgress, ask, isPending, needGold,
 }: Pick<TownStockProps, "gold" | "influence" | "shopProgress" | "ask" | "isPending" | "needGold"> & {
   toolTier: "trowel" | "iron-shovel" | "golden-spade";
+  units: readonly StackAcresUnitSnapshot[];
 }) {
   return (
     <>
@@ -442,6 +444,7 @@ export function SpadeUpgrade({
         const affordable =
           gold >= price;
         const lock = evaluateStackAcresShopLock(def, shopProgress);
+        const batches = units.filter((unit) => !unit.life?.idle).map((unit) => ({ stock: unit.stock, quantity: batchFor(unit) }));
         return (
           <div className="sa-stock-cards">
             <div className={lock.isUnlocked ? "sa-stock-card" : "sa-stock-card is-locked"}>
@@ -449,6 +452,7 @@ export function SpadeUpgrade({
               <img src={def.sprite} alt="" className="sa-tool-art" width={72} height={72} />
               <h3>{def.label}</h3>
               <p className="sa-stock-terms">{def.blurb}</p>
+              <p className="sa-stock-terms">{toolGainLine(toolTier, next, price, batches)}</p>
               <p className="sa-stock-yield">
                 {price < listPrice && (
                   <span className="sa-stock-was">{listPrice.toLocaleString()}</span>

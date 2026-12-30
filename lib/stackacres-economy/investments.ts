@@ -3,7 +3,7 @@
  * before changing a price.
  */
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
-import { STACKACRES_TOOL_TIER_DEFS } from "@/lib/stackacres/equipment";
+import { STACKACRES_TOOL_TIER_DEFS, type StackAcresToolTier } from "@/lib/stackacres/equipment";
 import { GREENHOUSE_BUILD_COST, GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
 import { animalRows, cropRows, herdCap, lifetimeOf } from "./farm";
 import { bestKitchen, crewHiringCost, housingPerDay, loungeRows, marketDay } from "./businesses";
@@ -104,10 +104,12 @@ export function investmentRows(prices: Prices, routine: Routine = DEFAULT_ROUTIN
 
   rows.push(row("City home", "home", prices["price.home"], housingPerDay(1, prices), "Rent collected once a day"));
 
-  for (const tier of ["iron-shovel", "golden-spade"] as const) {
+  // Each is bought over the last, so it earns only what it adds to that one's own rich harvests.
+  const share = (tier: StackAcresToolTier) => STACKACRES_TOOL_TIER_DEFS[tier].critChance * STACKACRES_TOOL_TIER_DEFS[tier].critBonus;
+  for (const [tier, before] of [["iron-shovel", "trowel"], ["golden-spade", "iron-shovel"]] as const) {
     const def = STACKACRES_TOOL_TIER_DEFS[tier];
-    rows.push(row(def.label, "tool", prices[`tool.${tier}`], routine.harvestPerDay * def.critChance * def.critBonus,
-      `On ${routine.harvestPerDay.toLocaleString("en-US")} Gold of harvest a day`));
+    rows.push(row(def.label, "tool", prices[`tool.${tier}`], routine.harvestPerDay * (share(tier) - share(before)),
+      `On ${routine.harvestPerDay.toLocaleString("en-US")} Gold of harvest a day, over the ${STACKACRES_TOOL_TIER_DEFS[before].label}`));
   }
   return rows;
 }

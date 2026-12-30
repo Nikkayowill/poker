@@ -3,10 +3,10 @@
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKACRES_HOUR_MS, clockLabel } from "@/lib/stackacres/clock";
-import { machineItemIcon, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
+import { machineItemIcon, machineItemNoun, machineItemSellPrice, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { groceryStockBin } from "@/lib/stackacres/grocery-economy";
-import { BUS_LEAVES_HOUR, departure, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
+import { BUS_LEAVES_HOUR, truckPayLine, type StackAcresSupplyBusView } from "@/lib/stackacres/supply-bus";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 
@@ -38,7 +38,7 @@ export function SupplyBusSheet({
   const everything = bus.lines.filter((line) => canLoad(line) > 0);
   const forMarket = (Object.keys(inventory) as MachineItemId[]).filter((item) => groceryStockBin(item) && inventoryQuantity(inventory, item) > 0);
   const manifest = bus.lines.map((line) => ({ item: line.item, quantity: line.need }));
-  const full = departure({ manifest, loaded: Object.fromEntries(bus.lines.map((line) => [line.item, line.need])) });
+  const pay = truckPayLine({ manifest, loaded: Object.fromEntries(bus.lines.map((line) => [line.item, line.loaded])) });
   return (
     <div className="sa-store-scrim" role="presentation" onMouseDown={onBackdropMouseDown}>
       <section className="sa-store-card" role="dialog" aria-modal="true" aria-label="The supply bus">
@@ -53,8 +53,8 @@ export function SupplyBusSheet({
             {location === "city"
               ? "The truck has reached Town Square. Its farm goods are being unloaded for the town."
               : bus.full
-              ? "Loaded and ready. It goes at the end of the day, and the town's shelves stay full."
-              : `Leaves at ${clockLabel(BUS_LEAVES_HOUR)}, in about ${minutesLeft} min. You're paid when it goes, for whatever is on it. A full load pays ${full.gold.toLocaleString()} Gold and ${full.influence} Influence, and keeps the town's shelves full.`}
+              ? `Loaded and ready. It goes at the end of the day, and the town's shelves stay full. ${pay}`
+              : `Leaves at ${clockLabel(BUS_LEAVES_HOUR)}, in about ${minutesLeft} min. You're paid when it goes, for whatever is on it. ${pay} It also keeps the town's shelves full.`}
           </p>
           <div className="sa-stock-cards">
             {bus.lines.map((line) => {
@@ -69,6 +69,7 @@ export function SupplyBusSheet({
                   <p className="sa-stock-yield">
                     {room <= 0 ? "Loaded" : `${line.loaded} of ${line.need} loaded`}
                     {room > 0 && ` · you have ${line.held}`}
+                    {location === "homestead" && ` · ${machineItemSellPrice(line.item).toLocaleString()} Gold each`}
                   </p>
                   <span className="sa-journal-meter" aria-hidden="true">
                     <span style={{ width: `${Math.min(1, line.loaded / line.need) * 100}%` }} />

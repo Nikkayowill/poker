@@ -29,6 +29,7 @@ import {
   machineItemIcon,
   machineItemLabel,
   machineItemNoun,
+  machineItemSellPrice,
   type MachineItemId,
 } from "@/lib/stackacres/machine-items";
 import {
@@ -433,6 +434,11 @@ export function TownContractsModal({
                 ))}
               </ul>
 
+              {entry.status === "posted" && contract && contract.goldReward > 0 && (
+                <p className="sa-sheet-note">
+                  Sold in town, the same goods bring about {(contract.quantity * machineItemSellPrice(contract.item)).toLocaleString()} Gold.
+                </p>
+              )}
               {entry.status === "posted" && contract?.item === "flour" && entry.ready && (
                 <p className="sa-sheet-note">
                   {`After delivery · ${heldOf("flour") - contract.quantity} Flour left in the barn`}

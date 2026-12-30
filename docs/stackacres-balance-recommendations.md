@@ -109,7 +109,7 @@ free to keep.
 |---|---|---|
 | Stew Pot, 1,500 | Best batch adds 5, about 300 batches. Its value is energy | None. Each recipe now shows what it adds |
 | Kitchen Counter, 800 | 400 batches of its best recipe | Same |
-| Golden Spade 250,000, Iron Shovel 45,000 | 500 and 200 days at 2,000 Gold of harvest a day; about a week for a heavy farmer | None if they are meant for heavy farmers |
+| Golden Spade 250,000, Iron Shovel 45,000 | 909 and 273 days at 2,000 Gold of harvest a day, each over the tool before it. The Workshop now says how many rounds of the player's own farm pay for it | None if they are meant for heavy farmers |
 | Greenhouse | No gain over free open beds for two visits a day, in season | None; it matters out of season |
 | Rented hen, 35 | Loses 3 a batch with shop feed | Rent of 32 would break even |
 

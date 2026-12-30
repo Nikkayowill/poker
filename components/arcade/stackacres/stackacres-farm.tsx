@@ -3145,7 +3145,7 @@ function StackAcresFarmScreen({
       {showWorkshop && (
         <WorkshopModal
           spadeUpgrade={
-            <SpadeUpgrade toolTier={toolTier} influence={influence} shopProgress={shopProgress}
+            <SpadeUpgrade toolTier={toolTier} units={units} influence={influence} shopProgress={shopProgress}
               gold={gold} isPending={isPending} ask={ask} needGold={needGold} />
           }
           inventory={processing.inventory}

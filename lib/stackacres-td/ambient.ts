@@ -139,3 +139,17 @@ export function emberAt(seed: number, timeMs: number): { dx: number; dy: number;
     alpha: t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85,
   };
 }
+
+/** How many game hours the puddles take to dry once the rain has stopped: about a minute and a half of play. */
+const PUDDLES_DRY_HOURS = 2.5;
+
+/**
+ * How much water still stands in the puddles, from none to 1. Full while it rains. A wet day ends as the next begins,
+ * at `wakeHour`, and the puddles it left dry through that morning.
+ */
+export function puddlesStanding(raining: boolean, rainedYesterday: boolean, hour: number, wakeHour: number): number {
+  if (raining) return 1;
+  if (!rainedYesterday) return 0;
+  const since = (((hour - wakeHour) % 24) + 24) % 24;
+  return Math.max(0, 1 - since / PUDDLES_DRY_HOURS);
+}

@@ -2,6 +2,7 @@ import { FLED_WORDS } from "@/lib/stackacres/hunt-words";
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
+import { puddlesStanding } from "@/lib/stackacres-td/ambient";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
@@ -685,7 +686,7 @@ export class TopdownScene extends Phaser.Scene {
     const speed = delta > 0 && covered < 40 ? (covered * 1000) / delta : 0;
     this.updateLivestock(time, delta, speed);
     this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
-    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion);
+    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, this.puddlesLeft());
     this.walkers.update(
       time,
       delta,
@@ -809,6 +810,13 @@ export class TopdownScene extends Phaser.Scene {
   private canStandAt(from: Point): (p: Point) => boolean {
     const tight = !footClear(this.grid, from);
     return (p) => footClear(this.grid, p) || (tight && lineClear(this.grid, p, p));
+  }
+
+  /** How much of yesterday's rain is still lying about. A day runs from one waking to the next. */
+  private puddlesLeft(): number {
+    const hour = this.daylight.hour();
+    const today = this.routineDay() - (hour < WAKE_HOUR ? 1 : 0);
+    return puddlesStanding(this.rainy, this.rainyDays.includes(today - 1), hour, WAKE_HOUR);
   }
 
   private buildRain(): void {

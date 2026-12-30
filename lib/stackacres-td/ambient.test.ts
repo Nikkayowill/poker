@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeCritters, emberAt, mistAt, MOTH_REACH, mothAt, mothsOut, puddleOn, wispAlpha } from "./ambient";
+import { activeCritters, emberAt, mistAt, MOTH_REACH, mothAt, mothsOut, puddleOn, puddlesStanding, wispAlpha } from "./ambient";
 
 describe("who is out", () => {
   it("sends everything with wings to cover in the rain, and leaves the fish rising", () => {
@@ -86,5 +86,23 @@ describe("sparks off a fire", () => {
 
   it("leave one after another", () => {
     expect(emberAt(1, 3000).dy).not.toBeCloseTo(emberAt(2, 3000).dy, 1);
+  });
+});
+
+describe("puddles after the rain", () => {
+  it("stand full while it rains", () => {
+    expect(puddlesStanding(true, false, 14, 6)).toBe(1);
+  });
+
+  it("are left by a wet day and dry through the next morning", () => {
+    expect(puddlesStanding(false, true, 6, 6)).toBe(1);
+    expect(puddlesStanding(false, true, 7, 6)).toBeCloseTo(0.6);
+    expect(puddlesStanding(false, true, 8.5, 6)).toBe(0);
+    expect(puddlesStanding(false, true, 15, 6)).toBe(0);
+    expect(puddlesStanding(false, true, 3, 6)).toBe(0);
+  });
+
+  it("are not there after a dry day", () => {
+    expect(puddlesStanding(false, false, 6.2, 6)).toBe(0);
   });
 });

@@ -59,6 +59,7 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | A game day is 15 real minutes, so rain began and ended at 06:00 in front of the player, at a stroke: grey sky, drops and lamps all at once | The weather turns over six seconds. Sky, light, drops, puddles and sun shafts fade together. Walking into a place where it already rains, it is simply raining |
 | Butterflies, the dragonfly and fireflies blinked out at their hour and when rain began | They fade over about two seconds |
 | After a night's sleep into a wet day, the farmer woke dry and watched the rain fade in | Weather set while the screen is dark is simply there on waking |
+| Puddles vanished with the last raindrop | They outlast the rain: a wet day leaves them standing at dawn and they dry over the next two and a half game hours, in every area alike (`puddlesStanding`) |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and

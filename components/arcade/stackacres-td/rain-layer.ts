@@ -81,6 +81,8 @@ export class RainLayer {
   /** By tile: the puddle lying there, or `null` once it is known to stay dry. */
   private puddles = new Map<string, Phaser.GameObjects.Image | null>();
   private puddled = "";
+  /** How full the puddles stand, as last drawn. */
+  private standing = 0;
   private tile = 16;
 
   constructor(
@@ -106,28 +108,45 @@ export class RainLayer {
     this.raining = rainy && this.outdoors;
   }
 
-  update(time: number, delta: number, view: Phaser.Geom.Rectangle, reducedMotion: boolean): void {
+  /** `damp` is how much water yesterday's rain has left standing, from 0 to 1: puddles outlast the rain that made
+   *  them. */
+  update(time: number, delta: number, view: Phaser.Geom.Rectangle, reducedMotion: boolean, damp = 0): void {
     if (this.wet !== (this.raining ? 1 : 0)) {
       this.wet = reducedMotion ? (this.raining ? 1 : 0) : easedTowards(this.wet, this.raining, Math.min(delta, 100), WEATHER_TURN_MS);
-      for (const puddle of this.puddles.values()) puddle?.setAlpha(this.wet);
     }
-    if (this.wet <= 0) {
-      if (this.overcast) this.clearAll();
+    const standing = this.outdoors ? Math.max(this.wet, damp) : 0;
+    if (standing <= 0) {
+      if (this.overcast || this.puddles.size > 0) this.clearAll();
+      this.standing = 0;
       return;
     }
-    if (!this.overcast) {
-      this.ensureTextures();
-      this.overcast = this.keep(
-        this.scene.add
-          .rectangle(-160, -160, this.size.w + 320, this.size.h + 320, 0x34465e, 0.2)
-          .setOrigin(0, 0)
-          .setDepth(OVERCAST_DEPTH),
-      );
+    this.ensureTextures();
+    this.layPuddles(view, standing);
+    if (standing !== this.standing) {
+      this.standing = standing;
+      for (const puddle of this.puddles.values()) puddle?.setAlpha(standing);
     }
+    this.playSplashes(time);
+    if (this.wet <= 0) {
+      // Dry overhead, wet underfoot.
+      if (this.overcast) {
+        this.overcast.destroy();
+        this.overcast = null;
+        for (const drop of this.drops) drop.image.destroy();
+        this.drops = [];
+      }
+      return;
+    }
+    this.overcast ??= this.keep(
+      this.scene.add
+        .rectangle(-160, -160, this.size.w + 320, this.size.h + 320, 0x34465e, 0.2)
+        .setOrigin(0, 0)
+        .setDepth(OVERCAST_DEPTH),
+    );
     this.overcast.setAlpha(this.wet);
-    this.layPuddles(view);
     if (reducedMotion) {
-      if (this.drops.length > 0 || this.splashes.length > 0) this.clearDrops();
+      for (const drop of this.drops) drop.image.destroy();
+      this.drops = [];
       return;
     }
     const want = Math.round(Math.min(MAX_DROPS, (view.width * view.height) / VIEW_PER_DROP) * this.wet);
@@ -145,7 +164,9 @@ export class RainLayer {
       }
       drop.image.setPosition(Math.round(drop.x), Math.round(drop.y));
     }
+  }
 
+  private playSplashes(time: number): void {
     for (let i = this.splashes.length - 1; i >= 0; i--) {
       const splash = this.splashes[i];
       const frames = splash.ring ? RING : SPLASH;
@@ -162,7 +183,7 @@ export class RainLayer {
 
   /** Puddles lie where the ground lets them, on the tiles in and just round the view. They are still: reduced motion
    *  keeps them. */
-  private layPuddles(view: Phaser.Geom.Rectangle): void {
+  private layPuddles(view: Phaser.Geom.Rectangle, standing: number): void {
     const left = Math.floor(view.x / this.tile) - 1;
     const top = Math.floor(view.y / this.tile) - 1;
     const right = Math.floor(view.right / this.tile) + 1;
@@ -189,7 +210,7 @@ export class RainLayer {
                   .image(tx * this.tile + spot.dx, ty * this.tile + spot.dy, PUDDLE[spot.wide ? 1 : 0])
                   .setOrigin(0, 0)
                   .setDepth(PUDDLE_DEPTH)
-                  .setAlpha(this.wet),
+                  .setAlpha(standing),
               )
             : null,
         );
@@ -199,14 +220,14 @@ export class RainLayer {
 
   /** Whether this spot is standing water just now: a boot that lands here splashes. */
   inPuddle(x: number, y: number): boolean {
-    if (this.wet < 0.5) return false;
+    if (this.standing < 0.5) return false;
     const image = this.puddles.get(`${Math.floor(x / this.tile)},${Math.floor(y / this.tile)}`);
     return !!image && x >= image.x && x < image.x + image.width && y >= image.y && y < image.y + image.height;
   }
 
   /** The farmer's boot coming down on wet ground. */
   step(x: number, y: number, time: number): void {
-    if (this.wet >= 0.5) this.splash(x, y + 1, time);
+    if (this.wet >= 0.5 || this.inPuddle(x, y)) this.splash(x, y + 1, time);
   }
 
   private spawn(view: Phaser.Geom.Rectangle, anywhere: boolean): Drop {
@@ -246,6 +267,7 @@ export class RainLayer {
     for (const image of this.puddles.values()) image?.destroy();
     this.puddles.clear();
     this.puddled = "";
+    this.standing = 0;
   }
 
   private clearAll(): void {

@@ -1,0 +1,1515 @@
+{
+ "starter beds": [
+  {
+   "day": 7,
+   "goldNet": 2,
+   "goldIn": {
+    "sell": 50
+   },
+   "goldOut": {
+    "buy seed": 48
+   },
+   "actions": {
+    "buy seed": 4,
+    "sow": 24,
+    "water": 24,
+    "harvest": 18,
+    "sell": 3
+   },
+   "refusals": {},
+   "produced": {
+    "carrot": 60,
+    "wheat": 24,
+    "straw": 18
+   },
+   "hungryLooks": 0,
+   "looks": 21,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 24,
+    "carrot": 0,
+    "wheat": 4
+   }
+  },
+  {
+   "day": 14,
+   "goldNet": 68,
+   "goldIn": {
+    "sell": 146
+   },
+   "goldOut": {
+    "buy seed": 78
+   },
+   "actions": {
+    "buy seed": 7,
+    "sow": 42,
+    "water": 48,
+    "harvest": 36,
+    "sell": 6,
+    "draw water": 1
+   },
+   "refusals": {},
+   "produced": {
+    "carrot": 90,
+    "wheat": 72,
+    "straw": 54
+   },
+   "hungryLooks": 0,
+   "looks": 42,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 60,
+    "carrot": 0,
+    "wheat": 4
+   }
+  },
+  {
+   "day": 30,
+   "goldNet": 204,
+   "goldIn": {
+    "sell": 378
+   },
+   "goldOut": {
+    "buy seed": 174
+   },
+   "actions": {
+    "buy seed": 15,
+    "sow": 90,
+    "water": 96,
+    "harvest": 84,
+    "sell": 14,
+    "draw water": 3
+   },
+   "refusals": {},
+   "produced": {
+    "carrot": 210,
+    "wheat": 168,
+    "straw": 126
+   },
+   "hungryLooks": 0,
+   "looks": 90,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 132,
+    "carrot": 0,
+    "wheat": 4
+   }
+  },
+  {
+   "day": 60,
+   "goldNet": 366,
+   "goldIn": {
+    "sell": 726
+   },
+   "goldOut": {
+    "buy seed": 360
+   },
+   "actions": {
+    "buy seed": 30,
+    "sow": 180,
+    "water": 174,
+    "harvest": 174,
+    "sell": 29,
+    "draw water": 5
+   },
+   "refusals": {
+    "water: Nothing here to water.": 1
+   },
+   "produced": {
+    "carrot": 438,
+    "wheat": 330,
+    "straw": 252
+   },
+   "hungryLooks": 0,
+   "looks": 180,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 258,
+    "carrot": 0,
+    "wheat": 4
+   }
+  },
+  {
+   "day": 100,
+   "goldNet": 686,
+   "goldIn": {
+    "sell": 1286
+   },
+   "goldOut": {
+    "buy seed": 600
+   },
+   "actions": {
+    "buy seed": 50,
+    "sow": 300,
+    "water": 294,
+    "harvest": 294,
+    "sell": 49,
+    "draw water": 9
+   },
+   "refusals": {
+    "water: Nothing here to water.": 1
+   },
+   "produced": {
+    "carrot": 732,
+    "wheat": 570,
+    "straw": 432
+   },
+   "hungryLooks": 0,
+   "looks": 300,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 438,
+    "carrot": 0,
+    "wheat": 4
+   }
+  }
+ ],
+ "crop farm": [
+  {
+   "day": 7,
+   "goldNet": -2145,
+   "goldIn": {
+    "sell": 283
+   },
+   "goldOut": {
+    "build": 1700,
+    "buy seed": 728
+   },
+   "actions": {
+    "build": 2,
+    "buy seed": 6,
+    "sow": 48,
+    "water": 75,
+    "collect machines": 21,
+    "harvest": 32,
+    "sell": 6,
+    "draw water": 2
+   },
+   "refusals": {
+    "cook: Not enough. One batch takes 2 Potatoes + 2 Carrots + 1 Onion.": 3,
+    "water: Nothing here to water.": 1
+   },
+   "produced": {
+    "carrot": 45,
+    "wheat": 28,
+    "straw": 21,
+    "potato": 45,
+    "onion": 21
+   },
+   "hungryLooks": 0,
+   "looks": 21,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 185,
+    "stone": 200,
+    "straw": 27,
+    "carrot": 2,
+    "wheat": 1,
+    "flour": 0,
+    "potato": 2,
+    "onion": 2
+   }
+  },
+  {
+   "day": 14,
+   "goldNet": -148,
+   "goldIn": {
+    "sell": 2317
+   },
+   "goldOut": {
+    "build": 1700,
+    "buy seed": 765
+   },
+   "actions": {
+    "build": 2,
+    "buy seed": 9,
+    "sow": 71,
+    "water": 173,
+    "collect machines": 42,
+    "harvest": 55,
+    "sell": 11,
+    "draw water": 5
+   },
+   "refusals": {
+    "cook: Not enough. One batch takes 2 Potatoes + 2 Carrots + 1 Onion.": 3,
+    "water: Nothing here to water.": 1
+   },
+   "produced": {
+    "carrot": 73,
+    "wheat": 56,
+    "straw": 42,
+    "potato": 45,
+    "onion": 21,
+    "corn": 63
+   },
+   "hungryLooks": 0,
+   "looks": 42,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 185,
+    "stone": 200,
+    "straw": 48,
+    "carrot": 2,
+    "wheat": 1,
+    "flour": 0,
+    "potato": 2,
+    "onion": 2,
+    "corn": 0
+   }
+  },
+  {
+   "day": 30,
+   "goldNet": 146,
+   "goldIn": {
+    "sell": 3760
+   },
+   "goldOut": {
+    "build": 1700,
+    "buy seed": 1914
+   },
+   "actions": {
+    "build": 2,
+    "buy seed": 18,
+    "sow": 148,
+    "water": 395,
+    "collect machines": 90,
+    "harvest": 132,
+    "sell": 26,
+    "draw water": 12,
+    "cook": 2
+   },
+   "refusals": {
+    "cook: Not enough. One batch takes 2 Potatoes + 2 Carrots + 1 Onion.": 7,
+    "water: Nothing here to water.": 2
+   },
+   "produced": {
+    "carrot": 154,
+    "wheat": 128,
+    "straw": 96,
+    "potato": 125,
+    "onion": 75,
+    "corn": 105
+   },
+   "hungryLooks": 0,
+   "looks": 90,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 185,
+    "stone": 200,
+    "straw": 102,
+    "carrot": 2,
+    "wheat": 1,
+    "flour": 0,
+    "potato": 2,
+    "onion": 2,
+    "corn": 0,
+    "stew": 0
+   }
+  },
+  {
+   "day": 60,
+   "goldNet": 5769,
+   "goldIn": {
+    "sell": 11545
+   },
+   "goldOut": {
+    "build": 1700,
+    "buy seed": 4076
+   },
+   "actions": {
+    "build": 2,
+    "buy seed": 34,
+    "sow": 270,
+    "water": 824,
+    "collect machines": 180,
+    "harvest": 254,
+    "sell": 51,
+    "draw water": 26,
+    "cook": 5
+   },
+   "refusals": {
+    "cook: Not enough. One batch takes 2 Potatoes + 2 Carrots + 1 Onion.": 13,
+    "water: Nothing here to water.": 3
+   },
+   "produced": {
+    "carrot": 259,
+    "wheat": 212,
+    "straw": 159,
+    "potato": 240,
+    "onion": 144,
+    "corn": 343
+   },
+   "hungryLooks": 0,
+   "looks": 180,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 185,
+    "stone": 200,
+    "straw": 165,
+    "carrot": 2,
+    "wheat": 1,
+    "flour": 0,
+    "potato": 2,
+    "onion": 2,
+    "corn": 0,
+    "stew": 0
+   }
+  },
+  {
+   "day": 100,
+   "goldNet": 9488,
+   "goldIn": {
+    "sell": 18536
+   },
+   "goldOut": {
+    "build": 1700,
+    "buy seed": 7348
+   },
+   "actions": {
+    "build": 2,
+    "buy seed": 56,
+    "sow": 444,
+    "water": 1359,
+    "collect machines": 300,
+    "harvest": 428,
+    "sell": 86,
+    "draw water": 43,
+    "cook": 10
+   },
+   "refusals": {
+    "cook: Not enough. One batch takes 2 Potatoes + 2 Carrots + 1 Onion.": 23,
+    "water: Nothing here to water.": 6
+   },
+   "produced": {
+    "carrot": 405,
+    "wheat": 340,
+    "straw": 255,
+    "potato": 435,
+    "onion": 261,
+    "corn": 560
+   },
+   "hungryLooks": 0,
+   "looks": 300,
+   "animals": 0,
+   "youngBorn": 0,
+   "topGeneration": 0,
+   "inventory": {
+    "wood": 185,
+    "stone": 200,
+    "straw": 261,
+    "carrot": 0,
+    "wheat": 1,
+    "flour": 0,
+    "potato": 2,
+    "onion": 2,
+    "corn": 0,
+    "stew": 0
+   }
+  }
+ ],
+ "mixed farm": [
+  {
+   "day": 7,
+   "goldNet": -98673,
+   "goldIn": {
+    "sell": 3520
+   },
+   "goldOut": {
+    "buy animal": 84000,
+    "buy seed": 117,
+    "buy feed": 576,
+    "pair": 17500
+   },
+   "actions": {
+    "buy animal": 4,
+    "buy seed": 7,
+    "sow": 45,
+    "buy feed": 6,
+    "tend": 24,
+    "feed": 32,
+    "name": 6,
+    "water": 12,
+    "harvest": 43,
+    "sell": 10,
+    "pair": 3
+   },
+   "refusals": {
+    "water: Nothing here to water.": 2
+   },
+   "produced": {
+    "eggs": 8,
+    "wheat": 108,
+    "straw": 81,
+    "carrot": 30,
+    "wool": 14,
+    "milk": 20
+   },
+   "hungryLooks": 11,
+   "looks": 21,
+   "animals": 6,
+   "youngBorn": 0,
+   "topGeneration": 1,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 75,
+    "eggs": 0,
+    "wheat": 4,
+    "carrot": 0,
+    "wool": 0,
+    "milk": 0
+   }
+  },
+  {
+   "day": 14,
+   "goldNet": -94618,
+   "goldIn": {
+    "sell": 8052
+   },
+   "goldOut": {
+    "buy animal": 84000,
+    "buy seed": 210,
+    "buy feed": 960,
+    "pair": 17500
+   },
+   "actions": {
+    "buy animal": 4,
+    "buy seed": 14,
+    "sow": 84,
+    "buy feed": 10,
+    "tend": 43,
+    "feed": 64,
+    "name": 6,
+    "water": 30,
+    "harvest": 96,
+    "sell": 24,
+    "pair": 3,
+    "welcome": 1
+   },
+   "refusals": {
+    "water: Nothing here to water.": 3
+   },
+   "produced": {
+    "eggs": 26,
+    "wheat": 216,
+    "straw": 162,
+    "carrot": 84,
+    "wool": 46,
+    "milk": 40
+   },
+   "hungryLooks": 21,
+   "looks": 42,
+   "animals": 7,
+   "youngBorn": 1,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 144,
+    "eggs": 0,
+    "wheat": 4,
+    "carrot": 0,
+    "wool": 0,
+    "milk": 0
+   }
+  },
+  {
+   "day": 30,
+   "goldNet": -86366,
+   "goldIn": {
+    "sell": 17696
+   },
+   "goldOut": {
+    "buy animal": 84000,
+    "buy seed": 450,
+    "buy feed": 2112,
+    "pair": 17500
+   },
+   "actions": {
+    "buy animal": 4,
+    "buy seed": 30,
+    "sow": 180,
+    "buy feed": 22,
+    "tend": 107,
+    "feed": 151,
+    "name": 6,
+    "water": 72,
+    "harvest": 223,
+    "sell": 55,
+    "pair": 3,
+    "welcome": 3,
+    "draw water": 2
+   },
+   "refusals": {
+    "water: Nothing here to water.": 5
+   },
+   "produced": {
+    "eggs": 90,
+    "wheat": 504,
+    "straw": 378,
+    "carrot": 192,
+    "wool": 110,
+    "milk": 80
+   },
+   "hungryLooks": 49,
+   "looks": 90,
+   "animals": 9,
+   "youngBorn": 3,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 328,
+    "eggs": 0,
+    "wheat": 4,
+    "carrot": 0,
+    "wool": 0,
+    "milk": 0
+   }
+  },
+  {
+   "day": 60,
+   "goldNet": -65390,
+   "goldIn": {
+    "sell": 42578
+   },
+   "goldOut": {
+    "buy animal": 84000,
+    "buy seed": 900,
+    "buy feed": 5568,
+    "pair": 17500
+   },
+   "actions": {
+    "buy animal": 4,
+    "buy seed": 60,
+    "sow": 360,
+    "buy feed": 58,
+    "tend": 242,
+    "feed": 365,
+    "name": 6,
+    "water": 147,
+    "harvest": 480,
+    "sell": 113,
+    "pair": 3,
+    "welcome": 3,
+    "draw water": 4
+   },
+   "refusals": {
+    "water: Nothing here to water.": 10
+   },
+   "produced": {
+    "eggs": 270,
+    "wheat": 1035,
+    "straw": 783,
+    "carrot": 399,
+    "wool": 278,
+    "milk": 190
+   },
+   "hungryLooks": 94,
+   "looks": 180,
+   "animals": 9,
+   "youngBorn": 3,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 654,
+    "eggs": 0,
+    "wheat": 4,
+    "carrot": 0,
+    "wool": 0,
+    "milk": 0
+   }
+  },
+  {
+   "day": 100,
+   "goldNet": -29383,
+   "goldIn": {
+    "sell": 83985
+   },
+   "goldOut": {
+    "buy animal": 84000,
+    "buy seed": 1500,
+    "buy feed": 10368,
+    "pair": 17500
+   },
+   "actions": {
+    "buy animal": 4,
+    "buy seed": 100,
+    "sow": 600,
+    "buy feed": 108,
+    "tend": 422,
+    "feed": 665,
+    "name": 6,
+    "water": 243,
+    "harvest": 831,
+    "sell": 197,
+    "pair": 3,
+    "welcome": 3,
+    "draw water": 7
+   },
+   "refusals": {
+    "water: Nothing here to water.": 18
+   },
+   "produced": {
+    "eggs": 510,
+    "wheat": 1746,
+    "straw": 1323,
+    "carrot": 669,
+    "wool": 518,
+    "milk": 400
+   },
+   "hungryLooks": 154,
+   "looks": 300,
+   "animals": 9,
+   "youngBorn": 3,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 200,
+    "stone": 200,
+    "straw": 1074,
+    "eggs": 0,
+    "wheat": 4,
+    "carrot": 0,
+    "wool": 0,
+    "milk": 0
+   }
+  }
+ ],
+ "mixed farm with silo and barn": [
+  {
+   "day": 7,
+   "goldNet": -123950,
+   "goldIn": {
+    "sell": 8243
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 84000,
+    "buy seed": 117,
+    "buy feed": 576,
+    "pair": 17500
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 4,
+    "buy seed": 7,
+    "sow": 45,
+    "buy feed": 6,
+    "tend": 24,
+    "name": 6,
+    "harvest": 57,
+    "water": 12,
+    "sell": 17,
+    "pair": 3
+   },
+   "refusals": {
+    "water: Nothing here to water.": 2,
+    "feed: The Feed Silo got there first.": 1
+   },
+   "produced": {
+    "eggs": 14,
+    "wool": 38,
+    "wheat": 99,
+    "straw": 81,
+    "milk": 52,
+    "carrot": 24
+   },
+   "hungryLooks": 1,
+   "looks": 21,
+   "animals": 6,
+   "youngBorn": 0,
+   "topGeneration": 1,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 63,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 4,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 14,
+   "goldNet": -115968,
+   "goldIn": {
+    "sell": 17498
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 84000,
+    "buy seed": 210,
+    "buy feed": 1056,
+    "pair": 18200
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 4,
+    "buy seed": 14,
+    "sow": 84,
+    "buy feed": 11,
+    "tend": 43,
+    "name": 6,
+    "harvest": 122,
+    "water": 30,
+    "sell": 37,
+    "pair": 4,
+    "welcome": 1
+   },
+   "refusals": {
+    "water: Nothing here to water.": 3,
+    "feed: The Feed Silo got there first.": 3
+   },
+   "produced": {
+    "eggs": 38,
+    "wool": 80,
+    "wheat": 207,
+    "straw": 162,
+    "milk": 108,
+    "carrot": 81
+   },
+   "hungryLooks": 3,
+   "looks": 42,
+   "animals": 7,
+   "youngBorn": 1,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 120,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 30,
+   "goldNet": -108277,
+   "goldIn": {
+    "sell": 44081
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 84000,
+    "buy seed": 450,
+    "buy feed": 2208,
+    "pair": 35700
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 4,
+    "buy seed": 30,
+    "sow": 180,
+    "buy feed": 23,
+    "tend": 115,
+    "name": 6,
+    "harvest": 287,
+    "water": 66,
+    "sell": 85,
+    "pair": 7,
+    "welcome": 5,
+    "draw water": 1
+   },
+   "refusals": {
+    "water: Nothing here to water.": 7,
+    "feed: The Feed Silo got there first.": 6
+   },
+   "produced": {
+    "eggs": 128,
+    "wool": 206,
+    "wheat": 495,
+    "straw": 378,
+    "milk": 268,
+    "carrot": 186
+   },
+   "hungryLooks": 6,
+   "looks": 90,
+   "animals": 11,
+   "youngBorn": 5,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 272,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 60,
+   "goldNet": -64712,
+   "goldIn": {
+    "sell": 110080
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 84000,
+    "buy seed": 900,
+    "buy feed": 7392,
+    "pair": 52500
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 4,
+    "buy seed": 60,
+    "sow": 360,
+    "buy feed": 77,
+    "tend": 307,
+    "name": 6,
+    "harvest": 695,
+    "water": 132,
+    "sell": 179,
+    "pair": 9,
+    "welcome": 8,
+    "draw water": 3
+   },
+   "refusals": {
+    "water: Nothing here to water.": 15,
+    "feed: The Feed Silo got there first.": 18
+   },
+   "produced": {
+    "eggs": 650,
+    "wool": 626,
+    "wheat": 1035,
+    "straw": 783,
+    "milk": 608,
+    "carrot": 387
+   },
+   "hungryLooks": 16,
+   "looks": 180,
+   "animals": 14,
+   "youngBorn": 8,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 501,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 100,
+   "goldNet": 61737,
+   "goldIn": {
+    "sell": 246153
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 84000,
+    "buy seed": 1500,
+    "buy feed": 16416,
+    "pair": 52500
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 4,
+    "buy seed": 100,
+    "sow": 600,
+    "buy feed": 171,
+    "tend": 603,
+    "name": 6,
+    "harvest": 1311,
+    "water": 240,
+    "sell": 319,
+    "pair": 9,
+    "welcome": 9,
+    "draw water": 7
+   },
+   "refusals": {
+    "water: Nothing here to water.": 19,
+    "feed: The Feed Silo got there first.": 50,
+    "feed: You are out of feed. Buy a shipment first.": 16
+   },
+   "produced": {
+    "eggs": 1410,
+    "wool": 1402,
+    "wheat": 1755,
+    "straw": 1323,
+    "milk": 1384,
+    "carrot": 669
+   },
+   "hungryLooks": 47,
+   "looks": 300,
+   "animals": 15,
+   "youngBorn": 9,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 689,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  }
+ ],
+ "five farm years of breeding": [
+  {
+   "day": 7,
+   "goldNet": -123872,
+   "goldIn": {
+    "sell": 8321
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 84000,
+    "buy seed": 117,
+    "buy feed": 576,
+    "pair": 17500
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 4,
+    "buy seed": 7,
+    "sow": 45,
+    "buy feed": 6,
+    "tend": 24,
+    "name": 6,
+    "harvest": 57,
+    "water": 15,
+    "sell": 17,
+    "pair": 3
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 1,
+    "water: Nothing here to water.": 1
+   },
+   "produced": {
+    "eggs": 14,
+    "wool": 38,
+    "wheat": 108,
+    "straw": 81,
+    "milk": 52,
+    "carrot": 27
+   },
+   "hungryLooks": 1,
+   "looks": 21,
+   "animals": 6,
+   "youngBorn": 0,
+   "topGeneration": 1,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 63,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 4,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 14,
+   "goldNet": -115875,
+   "goldIn": {
+    "sell": 17591
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 84000,
+    "buy seed": 210,
+    "buy feed": 1056,
+    "pair": 18200
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 4,
+    "buy seed": 14,
+    "sow": 84,
+    "buy feed": 11,
+    "tend": 43,
+    "name": 6,
+    "harvest": 122,
+    "water": 36,
+    "sell": 37,
+    "pair": 4,
+    "welcome": 1,
+    "draw water": 1
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 3,
+    "water: Nothing here to water.": 1
+   },
+   "produced": {
+    "eggs": 38,
+    "wool": 80,
+    "wheat": 216,
+    "straw": 162,
+    "milk": 108,
+    "carrot": 87
+   },
+   "hungryLooks": 3,
+   "looks": 42,
+   "animals": 7,
+   "youngBorn": 1,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 120,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 30,
+   "goldNet": -108139,
+   "goldIn": {
+    "sell": 44219
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 84000,
+    "buy seed": 450,
+    "buy feed": 2208,
+    "pair": 35700
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 4,
+    "buy seed": 30,
+    "sow": 180,
+    "buy feed": 23,
+    "tend": 115,
+    "name": 6,
+    "harvest": 287,
+    "water": 81,
+    "sell": 85,
+    "pair": 7,
+    "welcome": 5,
+    "draw water": 2
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 6,
+    "water: Nothing here to water.": 2
+   },
+   "produced": {
+    "eggs": 128,
+    "wool": 206,
+    "wheat": 504,
+    "straw": 378,
+    "milk": 268,
+    "carrot": 201
+   },
+   "hungryLooks": 6,
+   "looks": 90,
+   "animals": 11,
+   "youngBorn": 5,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 272,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 60,
+   "goldNet": -111257,
+   "goldIn": {
+    "sell": 108839
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 126000,
+    "buy seed": 900,
+    "buy feed": 7296,
+    "pair": 55900
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 6,
+    "buy seed": 60,
+    "sow": 360,
+    "buy feed": 76,
+    "tend": 305,
+    "name": 6,
+    "harvest": 690,
+    "water": 147,
+    "sell": 179,
+    "pair": 10,
+    "welcome": 8,
+    "draw water": 4,
+    "let go": 5
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 18,
+    "water: Nothing here to water.": 10
+   },
+   "produced": {
+    "eggs": 639,
+    "wool": 631,
+    "wheat": 1044,
+    "straw": 783,
+    "milk": 596,
+    "carrot": 402
+   },
+   "hungryLooks": 16,
+   "looks": 180,
+   "animals": 12,
+   "youngBorn": 8,
+   "topGeneration": 2,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 503,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 100,
+   "goldNet": -36433,
+   "goldIn": {
+    "sell": 236339
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 126000,
+    "buy seed": 1500,
+    "buy feed": 15072,
+    "pair": 100200
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 6,
+    "buy seed": 100,
+    "sow": 600,
+    "buy feed": 157,
+    "tend": 583,
+    "name": 6,
+    "harvest": 1269,
+    "water": 240,
+    "sell": 319,
+    "pair": 15,
+    "welcome": 11,
+    "draw water": 7,
+    "let go": 5
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 43,
+    "water: Nothing here to water.": 19,
+    "feed: You are out of feed. Buy a shipment first.": 9,
+    "welcome: There's no room for a lamb yet. Make a space and it will be here.": 22,
+    "welcome: There's no room for a calf yet. Make a space and it will be here.": 18
+   },
+   "produced": {
+    "eggs": 1409,
+    "wool": 1314,
+    "wheat": 1755,
+    "straw": 1323,
+    "milk": 1333,
+    "carrot": 666
+   },
+   "hungryLooks": 41,
+   "looks": 300,
+   "animals": 15,
+   "youngBorn": 11,
+   "topGeneration": 3,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 723,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 112,
+   "goldNet": 6402,
+   "goldIn": {
+    "sell": 282042
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 126000,
+    "buy seed": 1680,
+    "buy feed": 17760,
+    "pair": 100200
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 6,
+    "buy seed": 112,
+    "sow": 672,
+    "buy feed": 185,
+    "tend": 673,
+    "name": 6,
+    "harvest": 1457,
+    "water": 267,
+    "sell": 361,
+    "pair": 15,
+    "welcome": 11,
+    "draw water": 8,
+    "let go": 5
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 54,
+    "water: Nothing here to water.": 22,
+    "feed: You are out of feed. Buy a shipment first.": 17,
+    "welcome: There's no room for a lamb yet. Make a space and it will be here.": 34,
+    "welcome: There's no room for a calf yet. Make a space and it will be here.": 42
+   },
+   "produced": {
+    "eggs": 1673,
+    "wool": 1562,
+    "wheat": 1971,
+    "straw": 1485,
+    "milk": 1599,
+    "carrot": 744
+   },
+   "hungryLooks": 51,
+   "looks": 336,
+   "animals": 15,
+   "youngBorn": 11,
+   "topGeneration": 3,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 773,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 168,
+   "goldNet": 147652,
+   "goldIn": {
+    "sell": 489828
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 168000,
+    "buy seed": 2520,
+    "buy feed": 29856,
+    "pair": 111800
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 8,
+    "buy seed": 168,
+    "sow": 1008,
+    "buy feed": 311,
+    "tend": 1080,
+    "name": 6,
+    "harvest": 2298,
+    "water": 402,
+    "sell": 557,
+    "pair": 20,
+    "welcome": 14,
+    "draw water": 12,
+    "let go": 11
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 97,
+    "water: Nothing here to water.": 33,
+    "feed: You are out of feed. Buy a shipment first.": 35,
+    "welcome: There's no room for a lamb yet. Make a space and it will be here.": 108,
+    "welcome: There's no room for a calf yet. Make a space and it will be here.": 42,
+    "welcome: There's no room for a chick yet. Make a space and it will be here.": 45
+   },
+   "produced": {
+    "eggs": 2610,
+    "wool": 2568,
+    "wheat": 2979,
+    "straw": 2241,
+    "milk": 2869,
+    "carrot": 1131
+   },
+   "hungryLooks": 94,
+   "looks": 504,
+   "animals": 15,
+   "youngBorn": 14,
+   "topGeneration": 3,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 1024,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 224,
+   "goldNet": 245524,
+   "goldIn": {
+    "sell": 682548
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 210000,
+    "buy seed": 3360,
+    "buy feed": 41664,
+    "pair": 152000
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 10,
+    "buy seed": 224,
+    "sow": 1344,
+    "buy feed": 434,
+    "tend": 1488,
+    "name": 6,
+    "harvest": 3147,
+    "water": 546,
+    "sell": 753,
+    "pair": 23,
+    "welcome": 17,
+    "draw water": 16,
+    "let go": 17
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 138,
+    "water: Nothing here to water.": 41,
+    "feed: You are out of feed. Buy a shipment first.": 47,
+    "welcome: There's no room for a lamb yet. Make a space and it will be here.": 108,
+    "welcome: There's no room for a calf yet. Make a space and it will be here.": 98,
+    "welcome: There's no room for a chick yet. Make a space and it will be here.": 45
+   },
+   "produced": {
+    "eggs": 3598,
+    "wool": 3628,
+    "wheat": 3987,
+    "straw": 2997,
+    "milk": 3991,
+    "carrot": 1515
+   },
+   "hungryLooks": 134,
+   "looks": 672,
+   "animals": 15,
+   "youngBorn": 17,
+   "topGeneration": 4,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 1282,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  },
+  {
+   "day": 280,
+   "goldNet": 382967,
+   "goldIn": {
+    "sell": 886527
+   },
+   "goldOut": {
+    "build": 30000,
+    "buy animal": 252000,
+    "buy seed": 4200,
+    "buy feed": 53760,
+    "pair": 163600
+   },
+   "actions": {
+    "build": 2,
+    "buy animal": 12,
+    "buy seed": 280,
+    "sow": 1680,
+    "buy feed": 560,
+    "tend": 1895,
+    "name": 6,
+    "harvest": 3990,
+    "water": 693,
+    "sell": 949,
+    "pair": 28,
+    "welcome": 20,
+    "draw water": 20,
+    "let go": 23
+   },
+   "refusals": {
+    "feed: The Feed Silo got there first.": 167,
+    "water: Nothing here to water.": 48,
+    "feed: You are out of feed. Buy a shipment first.": 48,
+    "welcome: There's no room for a lamb yet. Make a space and it will be here.": 182,
+    "welcome: There's no room for a calf yet. Make a space and it will be here.": 98,
+    "welcome: There's no room for a chick yet. Make a space and it will be here.": 90
+   },
+   "produced": {
+    "eggs": 4532,
+    "wool": 4619,
+    "wheat": 4995,
+    "straw": 3753,
+    "milk": 5233,
+    "carrot": 1902
+   },
+   "hungryLooks": 163,
+   "looks": 840,
+   "animals": 15,
+   "youngBorn": 20,
+   "topGeneration": 4,
+   "inventory": {
+    "wood": 160,
+    "stone": 180,
+    "straw": 1533,
+    "eggs": 0,
+    "wool": 0,
+    "wheat": 0,
+    "milk": 0,
+    "carrot": 0
+   }
+  }
+ ]
+}

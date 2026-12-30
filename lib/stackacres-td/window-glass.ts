@@ -33,7 +33,7 @@ export function isDarkGlass(r: number, g: number, b: number, a: number): boolean
   return a >= 200 && Math.abs(r - g) < 10 && b - r >= 12 && b < 125;
 }
 
-const MIN_PIXELS = 9;
+const MIN_PIXELS = 12;
 /** Thinner than this is a glint on corrugated iron or a slat, not a pane. */
 const MIN_SIDE = 3;
 const MIN_FILL = 0.45;

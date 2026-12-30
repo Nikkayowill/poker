@@ -30,6 +30,15 @@ const MARKED_WINDOWS: Readonly<Record<string, readonly MarkedPane[]>> = {
   "district-chapel": [{ x: 36, y: 83, w: 8, h: 6 }],
 };
 
+/** Glass-coloured things drawn into a building's picture that are not its windows, and so are never lit: the fire
+ *  engine parked in the station's bay, windscreen and all, and the steel plaque on its front step. */
+const NOT_WINDOWS: Readonly<Record<string, readonly PaneRect[]>> = {
+  "district-firestation": [
+    { x: 104, y: 152, w: 56, h: 74 },
+    { x: 24, y: 198, w: 48, h: 32 },
+  ],
+};
+
 interface Lit {
   image: Phaser.GameObjects.Image;
   /** In map units. */
@@ -176,6 +185,7 @@ export class NightWindows {
         for (const name of [other.frame, other.sway?.frame]) if (name && atlas.has(name)) draw(name, x, y, other.w, other.h);
       }
       ctx.globalCompositeOperation = "source-over";
+      for (const not of NOT_WINDOWS[building.frame] ?? []) ctx.clearRect(not.x, not.y, not.w, not.h);
       const image = ctx.getImageData(0, 0, building.w, building.h);
       const { data } = image;
       const found = findPanes(data, building.w, building.h, MARKED_WINDOWS[building.frame]);

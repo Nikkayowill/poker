@@ -31,6 +31,37 @@ export const CORA: Persona = {
     { say: "Selling seed means you never see how it turns out. Unless somebody comes back and tells you.", minTalks: 3 },
     { say: "You come back and tell me. You've no idea how much I like that.", minTalks: 6 },
   ],
+  matter: {
+    before: [
+      "There's one seed left in my mother's oldest tin, love. No label. She labelled everything.",
+      "I showed Luis the seed. He rolled it in his fingers and went quiet. He's never seen one like it. LUIS.",
+    ],
+    asks: "One seed, love, and no second go. Do I plant it, or keep it safe in the tin?",
+    advice: [
+      {
+        label: "Plant it",
+        answer: "It's what they're for. I say so to everyone else often enough.",
+        after: [
+          "It's up! Two leaves! I've told nobody but you and Luis, and he's been round four times!",
+          "It flowered, love. Blue. I know that blue. It grew by our back door when I was small, and I'd clean forgotten.",
+        ],
+        since: "I've saved nine seeds off my mother's blue flower. I labelled the tin, love. I put both our names on it.",
+      },
+      {
+        label: "Keep it safe",
+        answer: "Not yet, then. A seed's a patient thing. So was she.",
+        after: [
+          "I've put the tin where I can see it. I caught myself telling it about the day's takings.",
+          "I looked under the paper in the tin, love. She'd written on it. 'For when you've a garden.'",
+        ],
+        since: "I've been looking at a bit of ground, love. When it's ready, my mother's seed goes in. Not before.",
+      },
+    ],
+  },
+  known: {
+    hello: ["There's my favourite pair of muddy boots.", "Hello, love. I was just about to miss you.", "Oh, it's you. Good. I can stop being polite."],
+    home: "Oh, love. You're back. I kept a packet by for you. It's only wheat. I just wanted to have kept something.",
+  },
   gatherings: {
     planting: "My best day of the year! Everybody wants seed and nobody haggles!",
     river: "Nobody buys seed on river day. I shut the stall and put my feet in.",

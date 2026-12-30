@@ -237,6 +237,10 @@ Each could be its own small pull request.
 - **Dev on a foggy day.** He talks about them on clear ones. Showing one needs its own design, and care.
 - **Portraits** for more than Ray, Cora, Marlowe, Beara and Pierre.
 
+## Added since
+
+**Small matters for the fifteen who take no gifts.** Done in #1053. Five steps each, told over about ten visits, with a question in the middle. Kept with the talk memory, with nothing earned or spent. Worth a second one each if players like the first: the shape is ready and only the words are needed.
+
 ## Decisions for Kayo
 
 1. Do storylines give keepsakes, or is the scene enough?

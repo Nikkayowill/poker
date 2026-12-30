@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
-import { lineKey, type TalkRecord } from "@/lib/stackacres/talk/memory";
+import { FRESH_MEMORY, lineKey, type TalkRecord } from "@/lib/stackacres/talk/memory";
 
 const mock = vi.hoisted(() => ({
   token: vi.fn<() => string | null>(() => "session"),
@@ -21,8 +21,8 @@ import { GET, POST } from "@/app/api/stackacres/talk-memory/route";
 import { __resetStackAcresTalkMemoryForTest, readStackAcresTalkMemory, writeStackAcresTalkMemory } from "./stackacres-talk-memory-store";
 
 const PATH = "http://localhost/api/stackacres/talk-memory";
-const phone: TalkRecord = { ray: { talks: 9, lastDay: 40, seen: [lineKey("a"), lineKey("b")] } };
-const computer: TalkRecord = { ray: { talks: 2, lastDay: 41, seen: [lineKey("c")] }, ivy: { talks: 1, lastDay: 41, seen: [lineKey("x")] } };
+const phone: TalkRecord = { ray: { ...FRESH_MEMORY, talks: 9, lastDay: 40, seen: [lineKey("a"), lineKey("b")] } };
+const computer: TalkRecord = { ray: { ...FRESH_MEMORY, talks: 2, lastDay: 41, seen: [lineKey("c")] }, ivy: { ...FRESH_MEMORY, talks: 1, lastDay: 41, seen: [lineKey("x")] } };
 
 const send = (body: unknown, raw?: string) => POST(new NextRequest(PATH, { method: "POST", body: raw ?? JSON.stringify(body) }));
 const read = async () => (await (await GET(new NextRequest(PATH))).json()) as { talk: TalkRecord | null };
@@ -45,7 +45,7 @@ describe("what the town remembers, kept with the farm", () => {
   it("joins a second device with the first, and an empty one wipes nothing", async () => {
     await send({ talk: phone });
     const { talk } = (await (await send({ talk: computer })).json()) as { talk: TalkRecord };
-    expect(talk).toEqual({ ray: { talks: 9, lastDay: 41, seen: ["a", "b", "c"].map(lineKey) }, ivy: computer.ivy });
+    expect(talk).toEqual({ ray: { ...FRESH_MEMORY, talks: 9, lastDay: 41, seen: ["a", "b", "c"].map(lineKey) }, ivy: computer.ivy });
     await send({ talk: {} });
     expect(await read()).toEqual({ talk });
   });

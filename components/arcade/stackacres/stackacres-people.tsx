@@ -1,9 +1,12 @@
 "use client";
 
-import type { PersonRow } from "@/lib/stackacres/people-page";
+import { useState } from "react";
+import type { Neighbours, PersonRow } from "@/lib/stackacres/people-page";
 
-/** Where the farmer stands with everyone in town who takes gifts. Nothing here is a button: it is a page to read. */
-export function StackAcresPeople({ rows }: { rows: readonly PersonRow[] }) {
+/** Where the farmer stands with everyone in town. Nothing here is a button: it is a page to read. */
+export function StackAcresPeople({ rows, readNeighbours }: { rows: readonly PersonRow[]; readNeighbours: () => Neighbours }) {
+  // Read as the page is opened: nobody can be talked to while it is up.
+  const [neighbours] = useState(readNeighbours);
   return (
     <>
       <p className="sa-sheet-note">Talk to people and bring them things they like. Friends have more to say, and a story to tell.</p>
@@ -30,6 +33,20 @@ export function StackAcresPeople({ rows }: { rows: readonly PersonRow[] }) {
           </li>
         ))}
       </ul>
+      <h3 className="sa-people-heading">Neighbours</h3>
+      <p className="sa-sheet-note">They want nothing but company. Drop by now and then to hear how things are going.</p>
+      <ul className="sa-people">
+        {neighbours.met.map((row) => (
+          <li key={row.id} className={row.waiting ? "has-news" : undefined}>
+            <span className="sa-people-name">{row.name}</span>
+            <span className="sa-people-standing">{row.days === 1 ? "Met once" : `Talked on ${row.days} days`}</span>
+            <span className="sa-people-about">{row.about}</span>
+            {row.advice && <span className="sa-people-detail">You told them: “{row.advice}.”</span>}
+            {row.waiting && <span className="sa-people-story">Has something to tell you.</span>}
+          </li>
+        ))}
+      </ul>
+      {neighbours.unmet.length > 0 && <p className="sa-sheet-note">Still to meet: {neighbours.unmet.join(", ")}.</p>}
     </>
   );
 }

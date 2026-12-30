@@ -200,6 +200,8 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Actual:** one batch. Flour takes 20 seconds and there is one mill, so the second tap is refused and its wheat is kept. The game is right.
 - **Recommended owner:** whoever keeps the integrity checks. `expect(made).toBe(1)` is both correct and stricter.
 
+**A welcome home that asked for something.** Someone who had missed the farmer for a day could ask for repairs in the same breath. Being missed is now all they say, friends included.
+
 ## Still open
 
 - **Tight squeezes are calmer, not gone.** Three people in a gap one person wide can still shuffle a little.
@@ -215,7 +217,7 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.
 - **A finished story changes the day of everyone who has one.** Elsie works beside the bakery door, Jonah comes up to the farm of a morning, Ada helps with the children's class, Rhea looks in on the lad at the Market. It holds on market day, church day, at gatherings and in the rain, and beside whatever a repair changed. On the farm, Ray calls the animals in by the hens at six and they look up, Beara walks down to see her drain, and Pierre cooks at the hall at noon. Those three keep their own fixed days on Sundays, market days and in the rain.
 - **Rain no longer undoes a repair.** Anyone who works market day used to get their first-day routine back whenever it rained, so Yusuf left the station you paid for.
-- **The eleven neighbours and four shopkeepers have no story.**
+- **The eleven neighbours and four shopkeepers have a small matter of their own instead of a story.** Hank's pig is loose, Olive can't get her mother's loaf right, Hugo isn't nodding at Tomas. It moves on every other visit, five steps in all, and at the third they ask the farmer what to do. Either answer turns out well. It changes how the rest goes and one thing they say ever after. It gives no points, goods or Gold, and is kept with what they remember of talking (`lib/stackacres/talk/matter.ts`). A mark shows over their head when they have the next part to tell, and the People page lists them with the days talked and the advice given. After ten days they greet the farmer as a regular, and after a real day away they say they were missed.
 - **Seventeen friendships have no keepsake.** That is a design decision for Kayo.
 - **The eleven neighbours and four shopkeepers take no gifts.**
 - **Only Ray, Cora, Marlowe, Beara and Pierre have portraits.**

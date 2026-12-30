@@ -8,6 +8,7 @@ import type { CommunitySupply, InstitutionId, SupplyInstitution } from "../insti
 import type { NpcId, RememberedGift } from "../friendship";
 import type { GatheringId } from "../gatherings";
 import type { SkillId } from "../skills";
+import { MATTER_STEPS, type Matter, type MatterSoFar } from "./matter";
 import type { AnimalKind, FarmKnown } from "./farm-known";
 import type { MachineItemId } from "../machine-items";
 import { REVIVAL_STAGES, type RepairedDaysAgo, type RevivalStages } from "../revival";
@@ -47,9 +48,11 @@ export interface TalkContext {
   stories: Readonly<Partial<Record<NpcId, number>>>;
   talks: number;
   lastDay: number | null;
+  /** How far the small matter in this person's life has got. */
+  matter: MatterSoFar;
 }
 
-export type TalkSituation = Omit<TalkContext, "hour" | "day" | "talks" | "lastDay" | "visiting">;
+export type TalkSituation = Omit<TalkContext, "hour" | "day" | "talks" | "lastDay" | "matter" | "visiting">;
 
 export type When = (c: TalkContext) => boolean;
 
@@ -69,8 +72,8 @@ export interface Scene {
   readonly beats: readonly { readonly say: string; readonly replies?: readonly [SceneReply] | readonly [SceneReply, SceneReply] }[];
 }
 
-/** What the farmer can pick: a topic, or one of the answers in a scene. */
-export type Reply = Topic | "scene" | "scene-second";
+/** What the farmer can pick: a topic, one of the answers in a scene, or a piece of advice. */
+export type Reply = Topic | "scene" | "scene-second" | "advise" | "advise-second";
 
 export type Topic = "general" | "needs" | "town" | "story" | "book" | "gift" | "bye";
 
@@ -96,6 +99,10 @@ export interface Persona {
     story: readonly Line[];
   };
   thanks?: { loved: readonly [string, string]; liked: readonly [string]; neutral: readonly [string]; already: string };
+  /** Something going on in their life, for those with no story of friendship to tell. */
+  matter?: Matter;
+  /** For someone who has come by many times and can't be a friend: how they are greeted, also after a long absence. */
+  known?: { hello: readonly Line[]; home: string };
   /** What they say at each of the town's gatherings. */
   gatherings?: Partial<Record<GatheringId, string>>;
   /** Keeps the town's book, and will read from it. */
@@ -178,6 +185,16 @@ export const practised =
   (skill: SkillId, level: number): When =>
   (c) =>
     c.farm.level[skill] >= level;
+/** The matter in their own life has been told this far. */
+export const matterAt =
+  (step: number): When =>
+  (c) =>
+    c.matter.told >= step;
+/** It is over, and this is the advice they took. */
+export const advised =
+  (which: 0 | 1): When =>
+  (c) =>
+    c.matter.told >= MATTER_STEPS && c.matter.advice === which;
 export const landlord: When = (c) => c.landlord;
 export const rainy: When = (c) => c.rainy;
 export const morning: When = (c) => c.hour >= 5 && c.hour < 11;

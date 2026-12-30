@@ -1,5 +1,5 @@
 import { sold } from "../sold";
-import { has, landlord, rainy, stage, type Persona } from "../types";
+import { has, landlord, matterAt, not, rainy, stage, type Persona } from "../types";
 
 /** Gus weighs and buys grain. */
 export const GUS: Persona = {
@@ -28,10 +28,41 @@ export const GUS: Persona = {
   ],
   story: [
     "Worked barges twenty years. Knees said stop. So I stopped.",
-    "I've a dog-eared book in my coat. It's poems. Tell nobody.",
+    { say: "I've a dog-eared book in my coat. It's poems. Tell nobody.", when: not(matterAt(1)) },
     { say: "My brother ran the scale before me. I keep it the way he had it.", minTalks: 3 },
     { say: "You never ask me to smile. Most do. I appreciate that.", minTalks: 6 },
   ],
+  matter: {
+    before: [
+      "Hank's found my book. The poems. He's not said a word. That's worse.",
+      "Wrote one myself. Eight lines. About the river. I've told nobody. Now I've told you.",
+    ],
+    asks: "Iris says she'd hang my poem in the shop window. No name on it. Do I let her?",
+    advice: [
+      {
+        label: "Let people read it",
+        answer: "Hm. No name on it, mind.",
+        after: [
+          "It's in the window. Folk stop. Tilly says whoever wrote it must be lovely. I said nothing.",
+          "Hank read it out on the quay. The whole thing. Badly. Then he said, 'Good, that, Gus.' He knew all along.",
+        ],
+        since: "Wrote another. About grain. Harder than it sounds. It's going in the window.",
+      },
+      {
+        label: "Keep it for yourself",
+        answer: "Aye. Some things keep better in a coat.",
+        after: [
+          "Still in my coat. I read it of a morning, before the barges. Good way to start.",
+          "Read it to Tilly in the end. Just her. She cried on my scale. Threw the reading out.",
+        ],
+        since: "Tilly asks for a new poem every week. I've a whole book going. Just for the quay.",
+      },
+    ],
+  },
+  known: {
+    hello: ["Hm. You. I'd have saved you a stool if I had one.", "There you are. Scale's been dull company.", "Aye. Good. It's you."],
+    home: "Hm. You're back. I counted barges till you were. Lot of barges.",
+  },
   gatherings: {
     planting: "Plant deep. Eat well. That's all.",
     river: "River's low. Grain's good. I'll take it.",

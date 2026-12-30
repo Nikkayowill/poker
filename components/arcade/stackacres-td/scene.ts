@@ -4,6 +4,7 @@ import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacre
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
+import { matterDue } from "@/lib/stackacres/talk/matter";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
 import { SCENES } from "@/lib/stackacres/talk/scenes";
@@ -718,7 +719,7 @@ export class TopdownScene extends Phaser.Scene {
       this.reducedMotion,
       this.pending?.kind === "npc" ? this.pending.name : null,
       (name) => {
-        this.people.emote(name, greeting(this.isCloseTo(name), this.daylight.hour(), this.callbacks.talkSituation(name).chapter !== null), time, this.player);
+        this.people.emote(name, greeting(this.isCloseTo(name), this.daylight.hour(), this.hasNews(name)), time, this.player);
       },
       (name, partner, text, ms) => {
         const node = this.npcSprites.get(name);
@@ -5762,6 +5763,14 @@ export class TopdownScene extends Phaser.Scene {
     return true;
   }
 
+  /** They have a chapter of their story to tell, or the next of a matter of their own. */
+  private hasNews(name: string): boolean {
+    const matter = PEOPLE[name]?.matter;
+    if (!matter) return this.callbacks.talkSituation(name).chapter !== null;
+    const day = this.routineDay();
+    return matterDue(matter, recall(this.saveKey, name, day), day) !== null;
+  }
+
   private openTownChoices(name: string): boolean {
     const node = this.npcSprites.get(name);
     if (!node) return false;
@@ -5775,13 +5784,13 @@ export class TopdownScene extends Phaser.Scene {
     const { chapter } = situation;
     const talk = new Conversation(
       persona,
-      { ...situation, visiting: this.areaName === "homestead" && this.callbacks.visitorOn(day) === name, hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay },
+      { ...situation, visiting: this.areaName === "homestead" && this.callbacks.visitorOn(day) === name, hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay, matter: memory.matter },
       memory.seen,
       Math.random,
       chapter === null ? null : (SCENES[name as NpcId]?.[chapter - 1] ?? null),
     );
     const keep = () => {
-      remember(this.saveKey, name, afterTalk(memory, talk.said, day));
+      remember(this.saveKey, name, afterTalk(memory, talk.said, day, talk.matter));
       this.callbacks.onTalkRemembered();
     };
     const show = (turn: { line: string; replies: readonly Reply[]; done: boolean; told?: boolean }) => {

@@ -1,10 +1,16 @@
-/** The People page of the farm menu: where the farmer stands with everyone who takes gifts, read from the save. */
+/**
+ * The People page of the farm menu: where the farmer stands with everyone who takes gifts, read from the save, and the
+ * neighbours who don't, read from what they remember of talking.
+ */
 
 import { closenessOf, type Closeness } from "./closeness";
 import { displayName } from "./display-names";
 import { FRIENDSHIP_NPCS, type NpcId, type StackAcresFriendshipView } from "./friendship";
 import { machineItemLabel } from "./machine-items";
 import { chapterReady, STORY_CHAPTERS } from "./story-chapters";
+import { matterDue } from "./talk/matter";
+import { FRESH_MEMORY, type TalkRecord } from "./talk/memory";
+import { PEOPLE } from "./talk/people";
 
 /** What they do and where they are mostly found, so the farmer knows where to walk. */
 const ABOUT: Readonly<Record<NpcId, string>> = {
@@ -69,4 +75,65 @@ export function peoplePage(friendship: Readonly<Record<NpcId, StackAcresFriendsh
       loved: view.lovedGift ? `the ${machineItemLabel(view.lovedGift.item, 1).replace(/^1 /, "").toLowerCase()}` : null,
     };
   }).sort((a, b) => b.points - a.points || a.name.localeCompare(b.name));
+}
+
+const NEIGHBOURS: Readonly<Record<string, string>> = {
+  cora: "Seed seller · the stalls",
+  felix: "Runs everybody's errands · the square",
+  gus: "Grain buyer · the quay",
+  hank: "Livestock dealer · the stalls",
+  hugo: "Old miller · the green",
+  iris: "Keeps the General Store",
+  lena: "First in line for bread · the bakery",
+  mabel: "Forty years a customer · the stalls",
+  ned: "Mends things · the tailor's",
+  olive: "Bakes the loaves · the bakery",
+  priya: "Always planning a supper · the stalls",
+  sam: "Innkeeper · the inn",
+  tilly: "Miller · the mill",
+  tomas: "Likes it quiet · the inn road",
+  winnie: "Tends the old stones · the churchyard",
+};
+
+export interface NeighbourRow {
+  id: string;
+  name: string;
+  about: string;
+  /** Days on which they have talked. Always at least one: nobody is listed before they have been met. */
+  days: number;
+  /** There is something going on in their life, and they would tell the farmer the next of it now. */
+  waiting: boolean;
+  /** The advice the farmer gave them, word for word. */
+  advice: string | null;
+}
+
+export interface Neighbours {
+  met: readonly NeighbourRow[];
+  /** Names of those the farmer has yet to say hello to. */
+  unmet: readonly string[];
+}
+
+/** The best known come first. */
+export function neighboursPage(record: TalkRecord, day: number): Neighbours {
+  const met: NeighbourRow[] = [];
+  const unmet: string[] = [];
+  for (const [id, about] of Object.entries(NEIGHBOURS)) {
+    const memory = record[id] ?? FRESH_MEMORY;
+    if (memory.talks === 0) {
+      unmet.push(displayName(id));
+      continue;
+    }
+    const { matter } = PEOPLE[id];
+    const given = memory.matter.advice;
+    met.push({
+      id,
+      name: displayName(id),
+      about,
+      days: memory.talks,
+      waiting: matter !== undefined && matterDue(matter, memory, day) !== null,
+      advice: matter && given !== null ? matter.advice[given].label : null,
+    });
+  }
+  met.sort((a, b) => b.days - a.days || a.name.localeCompare(b.name));
+  return { met, unmet };
 }

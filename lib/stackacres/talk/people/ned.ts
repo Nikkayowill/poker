@@ -31,6 +31,37 @@ export const NED: Persona = {
     { say: "Every stitch I take is somebody's good day tomorrow.", minTalks: 3 },
     { say: "You wear your clothes like you mean it. I respect that.", minTalks: 6 },
   ],
+  matter: {
+    before: [
+      "Somebody left a child's coat on my step. No note. One sleeve gone. Hm. Nice wool, though.",
+      "Patched the little coat. Found its button in the lining, saved in a twist of paper. Somebody meant to fix this.",
+    ],
+    asks: "Nobody's claimed the little coat. I could hang it in the window till they do. Or send it to the shelter, where it'd be worn. Well?",
+    advice: [
+      {
+        label: "Hang it in the window",
+        answer: "Hm. Where it can be seen. Fair.",
+        after: [
+          "A fellow stood at my window ten minutes. Didn't come in. Same again today.",
+          "He came in. It was his boy's, and the boy's grown. He only wanted to see it whole. I gave him the coat. He gave me the button.",
+        ],
+        since: "There's an odd button on my own cuff now. Doesn't match. Don't you dare offer to fix it.",
+      },
+      {
+        label: "Send it to the shelter",
+        answer: "Aye. A coat's no use on a hook.",
+        after: [
+          "Ada says the coat went the day it got there. Small lad. Wouldn't take it off for supper.",
+          "The lad came by to show me. He'd lost the button already. I'd kept a spare. You learn.",
+        ],
+        since: "Little coats keep turning up on my step. No notes. I mend them, Ada finds them somebody. Good arrangement.",
+      },
+    ],
+  },
+  known: {
+    hello: ["Ah. You. That collar's holding. I looked before I said hello.", "Hm. Come in. I know your step. The left boot wants a heel.", "Good. Somebody with sense. Hold this pin."],
+    home: "Hm. There you are. I'd put a button by for you. In case you came back short of one.",
+  },
   gatherings: {
     planting: "I mended every apron in town for the planting. Not one thank you. One, now.",
     river: "Sun's good for drying. Every line in town is full. Lovely sight.",

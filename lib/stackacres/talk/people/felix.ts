@@ -1,4 +1,4 @@
-import { landlord, stage, type Persona } from "../types";
+import { landlord, matterAt, not, stage, type Persona } from "../types";
 
 export const FELIX: Persona = {
   asks: { general: "Where to today?", story: "Why so fast?" },
@@ -13,7 +13,7 @@ export const FELIX: Persona = {
     "I've walked this square four times already. Today.",
     "I never could sit still. My legs just go.",
     "Ned says I'd wear out my boots by Friday. He's probably right.",
-    "Kito says I'd be a good runner. I'm thinking about it.",
+    { say: "Kito says I'd be a good runner. I'm thinking about it.", when: not(matterAt(1)) },
     "I run Ned's mending to people. And Olive's loaves. And anything, really.",
     "The bridge is exactly forty-two steps. I counted. Twice.",
     { say: "The gym has a treadmill! You run and you don't go anywhere! I love it! I hate it!", when: stage("gym", 2) },
@@ -30,6 +30,37 @@ export const FELIX: Persona = {
     { say: "I get restless when it's quiet. Running makes my head calm.", minTalks: 3 },
     { say: "You never tell me to slow down. That's why I like you.", minTalks: 6 },
   ],
+  matter: {
+    before: [
+      "Kito said he'll race me! Properly! To the bridge and back! I said yes! Then I had to lie down!",
+      "I ran it nine times and only fell over four! Is that good?! It's better than yesterday!",
+    ],
+    asks: "The race is tomorrow! Do I go fast right from the start, or save some for the end?! You're calm! Calm people know!",
+    advice: [
+      {
+        label: "Fast from the start",
+        answer: "FAST! Yes! That was my whole plan anyway!",
+        after: [
+          "I led ALL the way to the bridge! Then Kito went past me, whistling! I've never been so happy!",
+          "Kito says it's the best start he's ever seen! He's teaching me the rest of it! There's a REST of it!",
+        ],
+        since: "Kito and I run every morning now! I still win the first half! Nobody beats me to the first half!",
+      },
+      {
+        label: "Save some for the end",
+        answer: "Save some. SAVE some. I've never saved anything in my life!",
+        after: [
+          "I was last at the bridge! And then I wasn't! He only beat me by an arm! An ARM!",
+          "Kito wants to race again! HE asked ME! He said please!",
+        ],
+        since: "I won one! ONE! Kito shook my hand! I'm never washing it! Ned says I have to!",
+      },
+    ],
+  },
+  known: {
+    hello: ["It's YOU! I ran here! I run everywhere, but this time it was for you!", "Hi hi hi! I told everyone you'd be by! I was right!", "You! Walk with me! I'll go slow! Slow-ish!"],
+    home: "You're back you're back you're BACK! I ran to your gate every day! It's really good exercise!",
+  },
   gatherings: {
     planting: "I ran the seed packets to every table! Twice! Somebody has to!",
     river: "I've raced everyone to the bridge! I won most! Kito doesn't count!",

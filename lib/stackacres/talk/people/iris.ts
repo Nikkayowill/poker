@@ -1,5 +1,5 @@
 import { sold } from "../sold";
-import { below, has, landlord, morning, rainy, stage, type Persona } from "../types";
+import { below, has, landlord, matterAt, morning, not, rainy, stage, type Persona } from "../types";
 
 /** Iris keeps the General Store. */
 export const IRIS: Persona = {
@@ -17,7 +17,7 @@ export const IRIS: Persona = {
     "I alphabetised the jars. Then I found out nobody else thinks in alphabetical.",
     "Priya came in for salt and left two hours later. Best customer I have.",
     "The bell over my door is older than I am. It sticks when it's cold.",
-    "Hugo buys one candle a week. I've never asked. I'd like to.",
+    { say: "Hugo buys one candle a week. I've never asked. I'd like to.", when: not(matterAt(1)) },
     { say: "I thought I'd mind the Market being smart again. Turns out busy streets are good for everyone.", when: stage("grocery", 1) },
   ],
   needs: [
@@ -33,6 +33,37 @@ export const IRIS: Persona = {
     { say: "I used to think I'd leave. Then I realised I knew what everyone takes in their tea.", minTalks: 3 },
     { say: "I put things aside when I think you'd like them. Just to show you. Is that odd?", minTalks: 6 },
   ],
+  matter: {
+    before: [
+      "Hugo bought his candle today! One, same as always! I nearly asked! I dusted instead!",
+      "I worked it out. Hugo's had over five hundred candles! Nobody needs five hundred candles! I'm not nosy. I'm thorough.",
+    ],
+    asks: "Should I ask Hugo what the candles are for? Or is it none of my business? Be honest! I can take it!",
+    advice: [
+      {
+        label: "Ask him",
+        answer: "Right. Casually. I'll be casual! I've never been casual.",
+        after: [
+          "I asked. He lights one in the window for his wife, every week. He said nobody had ever asked him. He sounded glad.",
+          "I've stopped charging Hugo for the candle. He noticed, of course. Now he brings me an apple.",
+        ],
+        since: "Some evenings I put a candle in my own window too. It felt rude to let Hugo do it alone.",
+      },
+      {
+        label: "Let him be",
+        answer: "You're right. I'll be very, very quiet about it. Starting now.",
+        after: [
+          "I said nothing at all, and Hugo told me himself! It's for his wife. One in the window, every week. He thanked me for not asking.",
+          "I keep the good candles back for Hugo now. The ones that burn all night. He's never said. He knows.",
+        ],
+        since: "Hugo stayed and talked the whole time it took me to wrap one candle. I wrapped it very slowly.",
+      },
+    ],
+  },
+  known: {
+    hello: ["It's you! I knew it! I told the jars it would be you!", "Oh, wonderful! I've had news since breakfast and nobody to tell!", "Hello, you! I put the kettle on when I saw your hat!"],
+    home: "You're back! I looked up at every single bell! It's an awful lot of bells! Sit down and start from the beginning!",
+  },
   gatherings: {
     planting: "I've a new seed rack in for the season. I'm only mentioning it. Twice.",
     river: "I sold every sun hat in the shop. Every one! I'm wearing the last.",

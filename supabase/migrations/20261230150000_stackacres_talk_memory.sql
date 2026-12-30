@@ -1,6 +1,6 @@
 -- What a farm's townspeople remember of talking with its farmer: how many days they have talked, the last one, and
--- which lines were heard, as short keys and never the words (lib/stackacres/talk/memory.ts). It was kept only in the
--- browser, so on a new phone everyone in town met the farmer for the first time again.
+-- which lines were heard, as short keys and never the words (lib/stackacres/talk/memory.ts), and how far the small
+-- matter in their own life has got (lib/stackacres/talk/matter.ts). It was kept only in the browser, so on a new phone everyone in town met the farmer for the first time again.
 --
 -- One row per farm, written only by the StackAcres service once it has checked the shape. `version` guards every
 -- write, so two devices cannot overwrite each other. Nothing here is read for friendship, Gold, goods or skill.

@@ -31,6 +31,37 @@ export const TILLY: Persona = {
     { say: "When it's quiet, I like to sit by the wheel and just listen.", minTalks: 3 },
     { say: "You grow it, I grind it, they bake it. I like being a link.", minTalks: 6 },
   ],
+  matter: {
+    before: [
+      "There's one barge that never waves back! Every week I wave and wave! Nothing!",
+      "I painted a sign for the quiet barge! It says HELLO! He looked at it! He LOOKED at it!",
+    ],
+    asks: "I could bake the quiet bargeman a biscuit and throw it to him! Or is that too much? Is it too much?",
+    advice: [
+      {
+        label: "Throw the biscuit",
+        answer: "I'm going to throw it SO carefully!",
+        after: [
+          "I threw it! It went in the river! He laughed so hard he nearly went in after it!",
+          "He threw one BACK! It had currants in! His name's Otto and he's just shy!",
+        ],
+        since: "Otto and I swap a biscuit every week now! Gus says it isn't proper trade! It is!",
+      },
+      {
+        label: "Just keep waving",
+        answer: "Just wave. Okay! I can do that! I'm very good at waving!",
+        after: [
+          "He lifted one finger off the rope today! ONE FINGER! That's practically a hug!",
+          "A whole wave! Both hands! His name's Otto and he's just shy!",
+        ],
+        since: "Otto waves first now! I pretend I haven't seen him, so I can be surprised!",
+      },
+    ],
+  },
+  known: {
+    hello: ["It's you, it's you! I saw your hat from the wheel!", "Hi! I dusted a chair for you! It's already floury again!", "Oh good! I've been saving things up to tell you!"],
+    home: "You're BACK! I waved at the road every day in case it was you! It was mostly Hank!",
+  },
   gatherings: {
     planting: "Soon there'll be wheat, and then flour, and then EVERYTHING. I love the start!",
     river: "The wheel turns slower when the river's low. Gives me the afternoon off!",

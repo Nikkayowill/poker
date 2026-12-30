@@ -15,7 +15,7 @@ import {
 } from "./memory";
 import { PEOPLE } from "./people";
 
-const memory = (talks: number, lastDay: number | null, ...lines: string[]): TalkMemory => ({ talks, lastDay, seen: lines.map(lineKey) });
+const memory = (talks: number, lastDay: number | null, ...lines: string[]): TalkMemory => ({ talks, lastDay, seen: lines.map(lineKey), matter: FRESH_MEMORY.matter });
 const keys = (...lines: string[]) => lines.map(lineKey);
 
 beforeEach(() => {
@@ -47,7 +47,7 @@ describe("joining what two devices remember", () => {
 
   it("loses nothing from either, whichever comes first", () => {
     const joined = joinTalkRecords(phone, computer);
-    expect(joined).toEqual({ ray: { talks: 12, lastDay: 44, seen: keys("a", "b", "c") }, ivy: phone.ivy, hank: computer.hank });
+    expect(joined).toEqual({ ray: { talks: 12, lastDay: 44, seen: keys("a", "b", "c"), matter: FRESH_MEMORY.matter }, ivy: phone.ivy, hank: computer.hank });
     expect(joinTalkRecords(computer, phone)).toEqual(joined);
   });
 
@@ -87,12 +87,34 @@ describe("a record read back", () => {
   });
 });
 
+describe("how far their own matter has got", () => {
+  const at = (told: number, advice: 0 | 1 | null, lastDay: number): TalkMemory => ({ ...memory(4, lastDay), matter: { told, advice } });
+
+  it("begins at the beginning in a memory older than it, or one that makes no sense", () => {
+    const old = { talks: 30, lastDay: 4, seen: [] };
+    for (const matter of [undefined, null, "far", { told: 99, advice: 0 }, { told: -1 }]) {
+      expect(parseTalkRecord({ gus: { ...old, matter } })?.gus.matter).toEqual({ told: 0, advice: null });
+    }
+    expect(parseTalkRecord({ gus: at(4, 1, 9) })?.gus.matter).toEqual({ told: 4, advice: 1 });
+  });
+
+  it("is never set back by a device that is behind, even one used more lately", () => {
+    const joined = joinTalkRecords({ gus: at(4, 1, 9) }, { gus: at(1, null, 12) });
+    expect(joined.gus.matter).toEqual({ told: 4, advice: 1 });
+    expect(joinTalkRecords({ gus: at(1, null, 12) }, { gus: at(4, 1, 9) })).toEqual(joined);
+  });
+
+  it("is a change worth sending", () => {
+    expect(Object.keys(talkChanges({ gus: at(3, 0, 9) }, { gus: at(2, null, 9) }))).toEqual(["gus"]);
+  });
+});
+
 describe("remembering on this device", () => {
   it("keeps what the farm's own copy brought while they were still talking", () => {
     const talking = recall("1:a", "ray", 60);
     expect(talking).toEqual(FRESH_MEMORY);
     writeTalkRecord("1:a", { ray: memory(12, 58, "old") });
     remember("1:a", "ray", afterTalk(talking, ["new"], 60));
-    expect(readTalkRecord("1:a").ray).toEqual({ talks: 12, lastDay: 60, seen: keys("old", "new") });
+    expect(readTalkRecord("1:a").ray).toEqual({ talks: 12, lastDay: 60, seen: keys("old", "new"), matter: FRESH_MEMORY.matter });
   });
 });

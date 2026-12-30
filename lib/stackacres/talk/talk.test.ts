@@ -11,6 +11,7 @@ import { alreadyGifted, pleasedToSee, thanksFor } from "./gifts";
 import { farmFills, farmKnown, UNKNOWN_FARM } from "./farm-known";
 import { animalNameFor } from "../barn";
 import { giftWords } from "./gift-words";
+import { NOTHING_YET } from "./matter";
 import { PEOPLE } from "./people";
 import { machineItemNoun } from "../machine-items";
 import { SCENES } from "./scenes";
@@ -43,6 +44,7 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   stories: {},
   talks: 0,
   lastDay: null,
+  matter: NOTHING_YET,
   ...over,
 });
 const convo = (name: string, over: Partial<TalkContext> = {}, seen: string[] = [], seed = 1) =>
@@ -618,7 +620,7 @@ describe("what they remember", () => {
       },
     });
     try {
-      remember("1:first", "ray", { talks: 3, lastDay: 4, seen: ["old line"] });
+      remember("1:first", "ray", { ...FRESH_MEMORY, talks: 3, lastDay: 4, seen: ["old line"] });
       expect(recall("2:second", "ray", 5)).toEqual(FRESH_MEMORY);
       remember("2:second", "ray", afterTalk(FRESH_MEMORY, ["new line"], 1));
       expect(recall("1:first", "ray", 5).seen).toEqual([lineKey("old line")]);

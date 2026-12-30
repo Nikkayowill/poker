@@ -31,6 +31,37 @@ export const SAM: Persona = {
     { say: "People tell an innkeeper things they wouldn't tell their families. I keep every one.", minTalks: 4 },
     { say: "You're welcome here any time. Not just for soup.", minTalks: 7 },
   ],
+  matter: {
+    before: [
+      "My father's coming to stay. First time he'll have seen my inn. I've polished the same glass nine times.",
+      "He wrote that he'll stop three nights. He never took three nights off in his life.",
+    ],
+    asks: "My father will want to taste the soup. Do I make his recipe, or mine?",
+    advice: [
+      {
+        label: "Make his",
+        answer: "His it is. Let's see if I remember what he did with the onions.",
+        after: [
+          "He took one spoonful and put the spoon down. 'That's your grandmother's,' he said. Then he ate three bowls.",
+          "He went home this morning. Left his old ladle on my bar. Never said a thing about it.",
+        ],
+        since: "I use my father's ladle now. The soup's better for it. Don't ask me how.",
+      },
+      {
+        label: "Make yours",
+        answer: "Mine. Right. If he frowns, I'm sending him to you.",
+        after: [
+          "He ate the lot and asked what was in it. My father, asking me. I had to go and stand in the cellar.",
+          "A letter from my father. He's been making my soup at home. 'Not bad,' he wrote. He's never written more.",
+        ],
+        since: "My father wants the next recipe. He underlined 'please'. I've had that letter framed.",
+      },
+    ],
+  },
+  known: {
+    hello: ["There you are. I'd started pouring before you were through the door.", "Your usual? You haven't got a usual. We should fix that.", "Good, it's you. Everyone else today has wanted something."],
+    home: "Well, look at that. I kept your stool. Pablo tried to sit on it twice.",
+  },
   gatherings: {
     planting: "Winter regulars turn into garden people overnight. Happens every year.",
     river: "The inn's shut till sundown. Nobody sits indoors on river day.",

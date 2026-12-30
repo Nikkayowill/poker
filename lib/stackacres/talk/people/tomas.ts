@@ -1,4 +1,4 @@
-import { landlord, rainy, type Persona } from "../types";
+import { landlord, matterAt, not, rainy, type Persona } from "../types";
 
 export const TOMAS: Persona = {
   asks: { general: "Quiet up your way?", story: "What do you do all day?" },
@@ -14,7 +14,7 @@ export const TOMAS: Persona = {
     "Nothing happens up my end. Suits me.",
     "I like a quiet road. A bird, a cart, that's plenty.",
     "Sam makes decent soup. I tell him so every week. He doesn't believe me.",
-    "Hugo and I don't talk. We nod. It's a good friendship.",
+    { say: "Hugo and I don't talk. We nod. It's a good friendship.", when: not(matterAt(1)) },
     "People rush. I've never understood it.",
   ],
   needs: [
@@ -29,6 +29,37 @@ export const TOMAS: Persona = {
     { say: "Quiet isn't lonely, if you pick it yourself.", minTalks: 3 },
     { say: "I like you. You don't fill every silence.", minTalks: 6 },
   ],
+  matter: {
+    before: [
+      "Hugo didn't nod at me yesterday. I expect it's nothing.",
+      "Hugo's not nodded three days running. I've been going over it. I may have nodded too soon last time. That might be it.",
+    ],
+    asks: "I could go and ask Hugo what's wrong. Or nod as usual, and wait. You know people. Which?",
+    advice: [
+      {
+        label: "Go and ask him",
+        answer: "Hm. With words. All right. I'll practise on the washing.",
+        after: [
+          "I asked him. His glasses broke. He couldn't see me. He thought I'd stopped nodding at him.",
+          "Sat on Hugo's bench an hour. He talked. So did I, a bit. We've agreed not to make a habit of it.",
+        ],
+        since: "Hugo and I talk now. Four words, sometimes five. It hasn't spoiled anything.",
+      },
+      {
+        label: "Nod and wait",
+        answer: "Good. I was hoping you'd say that.",
+        after: [
+          "I nodded. He squinted. Then he nodded back so hard his hat came off. New glasses, he says.",
+          "He'd broken the old ones, all that time. 'Thought it was you,' he said. 'Wasn't sure.' Longest talk we've had.",
+        ],
+        since: "Hugo nods twice now. Once for hello, once to say he can see me. Good system.",
+      },
+    ],
+  },
+  known: {
+    hello: ["Oh. Good. It's you, and not somebody.", "Hm. I heard your boots. Put the pot on.", "You again. I've got used to that. Didn't expect to."],
+    home: "Oh. There you are. It's been quiet. Too quiet, even. I didn't know there was such a thing.",
+  },
   gatherings: {
     planting: "Everyone's cheerful. It's the light. I'm cheerful too. Don't spread it about.",
     river: "Whole town's by the river. Means my road is empty. I came anyway. Odd.",

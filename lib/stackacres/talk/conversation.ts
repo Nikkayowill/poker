@@ -1,12 +1,13 @@
 /** One conversation with someone in town. */
 
-import { CLOSE_FROM, FRIEND_FROM, visitsShown } from "../closeness";
+import { CLOSE_FROM, FRIEND_FROM, LONG_AWAY_DAYS, visitsShown } from "../closeness";
 import type { InstitutionId } from "../institutions";
 import { gatheringNow } from "../gatherings";
 import { TOWN_NEWS } from "./town";
 import { farmFills } from "./farm-known";
 import { soldWord } from "./sold";
 import { bookPages } from "./town-book";
+import { MATTER_STEPS, matterDue, type MatterSoFar } from "./matter";
 import { lineKey } from "./memory";
 import { giftWords } from "./gift-words";
 import type { Line, Persona, Reply, Scene, TalkContext, Topic } from "./types";
@@ -31,8 +32,8 @@ const ASK_LABELS: Readonly<Record<Topic, string>> = {
 
 const MAX_TOPICS = 2;
 const AWAY_DAYS = 4;
-/** A farm day is 15 minutes, so this is a real day away from the game. */
-const LONG_AWAY_DAYS = 96;
+/** Days talked before somebody who can't be a friend counts the farmer as a regular. */
+const KNOWN_FROM = 10;
 /** How often a friend greets the farmer as one, rather than the way they greet everybody. */
 const FRIENDLY = 0.6;
 /** A loved gift is brought up in the week after it, and the first gift of all between one week and three. Past that
@@ -49,6 +50,8 @@ const text = (line: Line) => (typeof line === "string" ? line : line.say);
 export class Conversation {
   private readonly asked = new Set<Topic>();
   readonly said: string[] = [];
+  /** How far the matter in their life has got, counting what was told just now. */
+  matter: MatterSoFar;
   private readonly seen: readonly string[];
   /** The next beat of the scene, or null once it is over or when there is none. */
   private beat: number | null = null;
@@ -61,6 +64,7 @@ export class Conversation {
     private readonly scene: Scene | null = null,
   ) {
     this.seen = seen.map(lineKey);
+    this.matter = ctx.matter;
     if (scene) this.beat = 0;
   }
 
@@ -69,6 +73,7 @@ export class Conversation {
       if (!this.scene || !this.beat) return this.scene?.ask ?? "";
       return this.scene.beats[this.beat - 1].replies?.[topic === "scene" ? 0 : 1]?.label ?? "";
     }
+    if (topic === "advise" || topic === "advise-second") return this.persona.matter?.advice[topic === "advise" ? 0 : 1].label ?? "";
     if (topic === "book" && this.reading) return "Read on";
     return this.persona.asks?.[topic] ?? ASK_LABELS[topic];
   }
@@ -84,9 +89,12 @@ export class Conversation {
     if (thanks) return { line: this.say(thanks), replies: this.replies(), done: false };
     const recalled = this.recall();
     if (recalled) return { line: this.say(recalled), replies: this.replies(), done: false };
+    const news = this.ownNews();
+    if (news) return news;
     let line = this.pick(this.greeting()) ?? "";
     const pressing = this.persona.needs.filter((need) => typeof need !== "string" && need.when && this.fits(need));
-    if (pressing.length > 0 && this.visits > 0) {
+    // Somebody welcoming the farmer home doesn't ask for anything in the same breath.
+    if (pressing.length > 0 && this.visits > 0 && this.away < LONG_AWAY_DAYS) {
       const need = this.pick(pressing);
       if (need) {
         line = `${line} ${need}`;
@@ -101,15 +109,22 @@ export class Conversation {
     return Math.max(this.ctx.talks, visitsShown(this.ctx.points));
   }
 
+  private get away(): number {
+    return this.ctx.lastDay === null ? 0 : this.ctx.day - this.ctx.lastDay;
+  }
+
   private greeting(): readonly Line[] {
     const { hello, friend } = this.persona;
     const { lastDay, day, points } = this.ctx;
+    const { away } = this;
     if (this.visits === 0) return hello.first;
     if (lastDay === day) return hello.again;
-    const away = lastDay === null ? 0 : day - lastDay;
     const known = friend && points >= FRIEND_FROM ? friend : null;
     if (known && away >= LONG_AWAY_DAYS) return known.home;
+    const regular = this.persona.known && this.ctx.talks >= KNOWN_FROM ? this.persona.known : null;
+    if (regular && away >= LONG_AWAY_DAYS) return [regular.home];
     if (away >= AWAY_DAYS) return hello.away;
+    if (regular && this.random() < FRIENDLY) return regular.hello;
     if (!known || this.random() >= FRIENDLY) return hello.regular;
     return points >= CLOSE_FROM ? [...known.hello, ...known.close] : known.hello;
   }
@@ -132,12 +147,27 @@ export class Conversation {
     return null;
   }
 
+  /** The next of the matter in their life. The question waits until it is answered. */
+  private ownNews(): Turn | null {
+    const { matter } = this.persona;
+    const due = matter ? matterDue(matter, this.ctx, this.ctx.day) : null;
+    if (!due) return null;
+    if (due.asks) return { line: this.say(due.say), replies: ["advise", "advise-second", "bye"], done: false };
+    this.matter = { ...this.matter, told: this.matter.told + 1 };
+    return { line: this.say(due.say), replies: this.replies(), done: false };
+  }
+
+  private advise(which: 0 | 1): Turn {
+    this.matter = { told: this.matter.told + 1, advice: which };
+    return { line: this.say(this.persona.matter!.advice[which].answer), replies: this.replies(), done: false };
+  }
+
   /** A gift is brought up once, on a later day. After that these words have been heard. */
   private recall(): string | null {
     const { recalls } = this.persona;
     const { loved, firstGift, lastDay, day } = this.ctx;
     if (!recalls || lastDay === day) return null;
-    if (lastDay !== null && day - lastDay >= LONG_AWAY_DAYS) return null;
+    if (this.away >= LONG_AWAY_DAYS) return null;
     const lines = [
       loved && within(loved.daysAgo, LOVED_DAYS) ? recalls.loved.replace("{gift}", giftWords(loved.item)) : null,
       firstGift && within(firstGift.daysAgo, FIRST_DAYS) ? recalls.first.replace("{gift}", giftWords(firstGift.item)) : null,
@@ -164,11 +194,17 @@ export class Conversation {
     return { line, replies: replies.length > 1 ? ["scene", "scene-second"] : ["scene"], done: false };
   }
 
+  private settledMatter(): readonly Line[] {
+    const { matter } = this.persona;
+    const { told, advice } = this.ctx.matter;
+    return matter && advice !== null && told >= MATTER_STEPS ? [matter.advice[advice].since] : [];
+  }
+
   private bucket(topic: Exclude<Topic, "bye">): readonly Line[] {
     const { friend, general, needs, story, gift } = this.persona;
     switch (topic) {
       case "general":
-        return general;
+        return [...general, ...this.settledMatter()];
       case "needs":
         return needs;
       case "story":
@@ -184,6 +220,7 @@ export class Conversation {
 
   ask(topic: Reply): Turn {
     if (topic === "scene" || topic === "scene-second") return this.tell(topic === "scene-second");
+    if (topic === "advise" || topic === "advise-second") return this.advise(topic === "advise" ? 0 : 1);
     if (topic === "bye") return { line: this.pick(this.persona.bye) ?? "", replies: [], done: true };
     if (topic === "book") return this.read();
     this.asked.add(topic);

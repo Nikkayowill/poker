@@ -19,7 +19,7 @@ import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { FarmItems } from "./resource-guide-sheet";
 import { FirstDaysCard } from "./stackacres-first-days";
 import { deliveryLabel } from "./supply-receipt";
-import type { PersonRow } from "@/lib/stackacres/people-page";
+import type { Neighbours, PersonRow } from "@/lib/stackacres/people-page";
 import { StackAcresPeople } from "./stackacres-people";
 
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
@@ -283,6 +283,7 @@ export function StackAcresJournalSheet({
   view,
   angler,
   people,
+  readNeighbours,
   tools,
   inventory,
   settings,
@@ -293,6 +294,7 @@ export function StackAcresJournalSheet({
   view: JournalView;
   angler: Angler;
   people: readonly PersonRow[];
+  readNeighbours: () => Neighbours;
   tools: ReactNode;
   inventory: StackAcresInventory;
   settings: ReactNode;
@@ -435,7 +437,7 @@ export function StackAcresJournalSheet({
 
           {tab === "people" && (
             <div role="tabpanel" id="sa-journal-panel-people" aria-labelledby="sa-journal-tab-people" className="sa-journal-panel">
-              <StackAcresPeople rows={people} />
+              <StackAcresPeople rows={people} readNeighbours={readNeighbours} />
             </div>
           )}
 

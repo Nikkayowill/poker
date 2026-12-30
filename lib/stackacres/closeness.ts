@@ -43,3 +43,6 @@ export function grewCloser(npc: NpcId, item: MachineItemId, pointsAfter: number)
 export function visitsShown(points: number): number {
   return Math.ceil(points / 3);
 }
+
+/** A farm day is 15 minutes, so this is a real day away from the game. */
+export const LONG_AWAY_DAYS = 96;

@@ -3949,6 +3949,7 @@
 .sa-people-standing { font-size: 12px; font-weight: 800; color: var(--sa-ink); text-align: right; }
 .sa-people-about, .sa-people-detail, .sa-people-story, .sa-people .sa-journal-meter { grid-column: 1 / -1; }
 .sa-people-about, .sa-people-detail { font-size: 12px; color: var(--sa-ink-soft); }
+.sa-people-heading { margin: 16px 0 0; font-size: 15px; font-weight: 800; color: var(--sa-ink); }
 .sa-people-story { font-size: 12px; font-weight: 700; color: var(--sa-ink); }
 .sa-journal-order {
   display: grid; gap: 4px; padding: 10px 12px; border: 2px solid var(--sa-ink); border-radius: 10px; background: var(--sa-paint-fill-ctl);

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { FRIENDSHIP_NPCS, freshFriendship, friendshipView, type NpcId, type StackAcresFriendshipView } from "./friendship";
-import { peoplePage } from "./people-page";
+import { neighboursPage, peoplePage } from "./people-page";
+import { FRESH_MEMORY } from "./talk/memory";
+import { PEOPLE } from "./talk/people";
 
 const now = new Date("2026-12-30T12:00:00Z");
 const everyone = (over: Partial<Record<NpcId, Partial<ReturnType<typeof freshFriendship>>>> = {}) =>
@@ -35,5 +37,29 @@ describe("the People page", () => {
   it("remembers today's gift and the last one they loved", () => {
     const [vince] = peoplePage(everyone({ vince: { points: 5, lastGiftedDay: "2026-12-30", lovedGift: { item: "meat_pie", day: "2026-12-28" } } }));
     expect(vince).toMatchObject({ giftedToday: true, loved: "the hearty meat pie" });
+  });
+});
+
+describe("the neighbours on the People page", () => {
+  const known = (talks: number, lastDay: number, told = 0, advice: 0 | 1 | null = null) => ({ ...FRESH_MEMORY, talks, lastDay, matter: { told, advice } });
+
+  it("are everyone who takes no gifts, and nobody is listed before they are met", () => {
+    const { met, unmet } = neighboursPage({}, 50);
+    expect(met).toEqual([]);
+    expect(unmet).toHaveLength(Object.keys(PEOPLE).length - FRIENDSHIP_NPCS.length);
+  });
+
+  it("puts the best known first, with the advice they were given", () => {
+    const { met, unmet } = neighboursPage({ gus: known(9, 49, 4, 1), winnie: known(12, 49), ray: known(30, 49) }, 50);
+    expect(met.map((row) => [row.name, row.days, row.advice])).toEqual([["Winnie", 12, null], ["Gus", 9, "Keep it for yourself"]]);
+    expect(unmet).not.toContain("Gus");
+  });
+
+  it("says who has news exactly when they would tell it", () => {
+    const waits = (memory: ReturnType<typeof known>) => neighboursPage({ gus: memory }, 50).met[0].waiting;
+    expect(waits(known(4, 49, 1))).toBe(true);
+    expect(waits(known(5, 49, 1))).toBe(false);
+    expect(waits(known(4, 50, 1))).toBe(false);
+    expect(waits(known(30, 49, 5, 0))).toBe(false);
   });
 });

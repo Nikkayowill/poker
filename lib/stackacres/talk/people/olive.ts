@@ -32,6 +32,37 @@ export const OLIVE: Persona = {
     { say: "I've baked for every wedding in this town. And a few funerals.", minTalks: 4 },
     { say: "You grow what I bake. Between us, we feed this place.", minTalks: 7 },
   ],
+  matter: {
+    before: [
+      "I found my mother's bread book at the back of a drawer, love. Half of it's butter stains. The other half's in code.",
+      "'A handful, then a bit,' she wrote. Whose handful, love? She had tiny hands. I've made it six ways.",
+    ],
+    asks: "I can't get my mother's loaf right, love. Do I keep trying for hers, or make it my own way?",
+    advice: [
+      {
+        label: "Keep trying for hers",
+        answer: "Aye. She'd be cross if I gave up before breakfast.",
+        after: [
+          "Lena's got small hands. I had her measure the handful. Love, I took one bite and I was seven years old.",
+          "I've written it down properly. 'One Lena-handful.' Whoever finds the book next can puzzle over that.",
+        ],
+        since: "I bake my mother's loaf on quiet mornings, love. It never goes on the counter. That one's for family.",
+      },
+      {
+        label: "Make it your own",
+        answer: "Hm. She did always say her own mother's was too salty.",
+        after: [
+          "More honey, and I left out the smoke. It isn't hers, love. It's good, though. It's very good.",
+          "I wrote mine in the back of her book, under hers. Same butter stains. It looks like it was always there.",
+        ],
+        since: "Mateo wants the recipe from the back of the book. I said he'll have to wait till I'm gone. He said he'd wait. Cheek.",
+      },
+    ],
+  },
+  known: {
+    hello: ["There's my farmer. I'd know that knock anywhere, love.", "Oh good, it's you, love. Mind, I'll put you to work.", "Hello, love. I turned round before you spoke. I just knew."],
+    home: "Oh, love. Come here. I've been setting out one roll too many every morning. That one's yours.",
+  },
   gatherings: {
     planting: "First spring loaf's on the table. Mateo's shouting about his. Mine's quieter.",
     river: "No baking in this heat. I brought yesterday's loaf and nobody's complained.",

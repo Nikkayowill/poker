@@ -42,6 +42,37 @@ export const MABEL: Persona = {
   repairs: {
     grocery: "You paid for {round} on the Market, dear. Forty years I've waited for somebody to. Thank you.",
   },
+  matter: {
+    before: [
+      "The handle's come off my basket, dear. The one my husband used to carry. I've been using a bag. It isn't the same.",
+      "Pablo knows a man, and Gemma has a strap. Everybody's being very kind about a basket, dear.",
+    ],
+    asks: "Do I have the old basket mended, dear? Or is it time I let it rest, and got a new one?",
+    advice: [
+      {
+        label: "Have it mended",
+        answer: "I hoped you'd say that. I'd have done it anyway, dear, but I hoped.",
+        after: [
+          "Ned stitched the handle back on, dear. You can see the join. I like that you can see it.",
+          "A young man offered to carry my basket, dear. I said no. Then I said yes. It was time somebody did.",
+        ],
+        since: "It's a good thing to have carried for you, a basket. I'd forgotten, dear.",
+      },
+      {
+        label: "Let it rest",
+        answer: "Yes. He'd have said the same. He never liked that basket.",
+        after: [
+          "The old one's by my door, dear, with my gloves in it. He'd laugh. He said it was good for nothing else.",
+          "My new basket came, dear. Iris wouldn't take money. There was a little cake in it, as if it had always been there.",
+        ],
+        since: "My new basket's had its first stain, dear. Plum. Now it's mine.",
+      },
+    ],
+  },
+  known: {
+    hello: ["There you are, dear. I've been walking slowly in case.", "Oh, it's you, dear. Give me your arm as far as the well.", "Hello, my dear. I told the greengrocer you'd be along."],
+    home: "Oh, my dear. Let me look at you. I took the long way round every day, to see if your gate was open.",
+  },
   gatherings: {
     planting: "Another spring, dear. I always think I've seen my last, and I never have.",
     river: "I used to swim across and back, dear. Now I watch, and that's lovely too.",

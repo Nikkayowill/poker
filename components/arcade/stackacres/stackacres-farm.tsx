@@ -163,7 +163,8 @@ import { visitorOn, VISITORS } from "@/lib/stackacres/visitors";
 import { farmKnown } from "@/lib/stackacres/talk/farm-known";
 import type { Sold } from "@/lib/stackacres/talk/sold";
 import { gatheringNotice } from "@/lib/stackacres/gatherings";
-import { peoplePage } from "@/lib/stackacres/people-page";
+import { neighboursPage, peoplePage } from "@/lib/stackacres/people-page";
+import { readTalkRecord } from "@/lib/stackacres/talk/memory";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
@@ -1739,6 +1740,10 @@ function StackAcresFarmScreen({
     [units, herdBook, fishLog, skills, ownsCat, guardDogs.length],
   );
   const peopleRows = useMemo(() => peoplePage(friendship), [friendship]);
+  const readNeighbours = useCallback(() => {
+    const save = currentSave();
+    return neighboursPage(save ? readTalkRecord(save) : {}, gameDayNow());
+  }, [currentSave, gameDayNow]);
   const friendCount = useMemo(() => FRIENDSHIP_NPCS.filter((npc) => friendship[npc].points >= FRIEND_FROM).length, [friendship]);
   const friendsInTown = useMemo(() => VISITORS.filter((npc) => friendship[npc].points >= FRIEND_FROM), [friendship]);
   const visitorToday = useCallback((day: number) => visitorOn(day, friendsInTown), [friendsInTown]);
@@ -3089,6 +3094,7 @@ function StackAcresFarmScreen({
           view={journal}
           angler={angler}
           people={peopleRows}
+          readNeighbours={readNeighbours}
           onClaimBoard={onClaimBoard}
           firstDays={{
             state: firstDays.state ? firstDaysChecklist(firstDays.state, liveUnits) : { done: [], hidden: true },

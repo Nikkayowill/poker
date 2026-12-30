@@ -4,14 +4,15 @@ import { adminClient } from "./supabase-admin";
 import { bumpStackAcresRevision } from "./stackacres-revision-store";
 import { adjustStackAcresSeedStock, readStackAcresSeedStock } from "./stackacres-seed-store";
 import { setStackAcresSoilTileEnriched } from "./stackacres-soil-store";
-import { SoilSlotConflictError, createStackAcresUnit } from "./stackacres-store";
+import { GreenhouseFullError, SoilSlotConflictError, createStackAcresUnit } from "./stackacres-store";
 
 export type SowEntry = Parameters<typeof createStackAcresUnit>[1];
 
 type SowOutcome =
   | { kind: "sown"; unitId: string; revision: number }
   | { kind: "no-seed" }
-  | { kind: "slot-taken" };
+  | { kind: "slot-taken" }
+  | { kind: "greenhouse-full" };
 
 /**
  * Takes the seed, creates the unit, spends the bed's enrichment and bumps the revision in one transaction
@@ -34,6 +35,7 @@ export async function sowStackAcresCrop(
       unitId = (await createStackAcresUnit(profileId, entry)).id;
     } catch (error) {
       if (error instanceof SoilSlotConflictError) return { kind: "slot-taken" };
+      if (error instanceof GreenhouseFullError) return { kind: "greenhouse-full" };
       throw error;
     }
     await adjustStackAcresSeedStock(profileId, crop, -1);
@@ -63,9 +65,10 @@ export async function sowStackAcresCrop(
     })
     .single();
   if (error) {
-    // ST004: no seed on hand. 23505: another sow took this bed first. Anything else (a cap trigger
-    // refusing, say) is a real error and nothing was written.
+    // ST004: no seed on hand. 23505: another sow took this bed first. 23514 from the Greenhouse gate: its last
+    // bed went first. Anything else is a real error. Nothing was written in any of them.
     if (error.code === "ST004") return { kind: "no-seed" };
+    if (error.code === "23514" && /Greenhouse full/.test(error.message)) return { kind: "greenhouse-full" };
     if (error.code === "23505" && (entry.soilSlot ?? null) !== null) return { kind: "slot-taken" };
     throw new Error(`Could not sow that: ${error.message}`);
   }

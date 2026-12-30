@@ -5,6 +5,7 @@ import "server-only";
  */
 
 import { ensureProfile } from "../profile-store";
+import { runFeedSilo } from "./feeding";
 import { readStackAcresClockOffset, writeStackAcresClockOffset } from "../stackacres-clock-store";
 import { canSleepAt, gameHourAt, growDayAt, NOT_SLEEPY, offsetAfterSleep } from "@/lib/stackacres/clock";
 import { EARLY_NIGHT_LEDGER_KEY, earlyNight } from "@/lib/stackacres/early-night";
@@ -62,6 +63,17 @@ async function mayTurnInEarly(profileId: string, hour: number, now: Date): Promi
 export async function settleStackAcresRain(token: string, now = new Date()): Promise<StackAcresView> {
   const profile = await ensureProfile(token);
   await waterRainyCrops(profile.id, now, await farmGrowDay(profile.id, now));
+  return view(profile, now);
+}
+
+/**
+ * Sent once when the player comes back to a farm with hungry animals and a Feed Silo, so what it owes from the time
+ * away is fed as they arrive. Not before a meal by hand: the Silo never serves a bonus crop, and would take that
+ * choice away.
+ */
+export async function runStackAcresSiloFor(token: string, now = new Date()): Promise<StackAcresView> {
+  const profile = await ensureProfile(token);
+  await runFeedSilo(profile.id, now);
   return view(profile, now);
 }
 

@@ -4,6 +4,7 @@
  */
 
 import { hashString } from "@/lib/seeded-random";
+import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { herdKey, isPlaced, type HerdUnit } from "./herd";
 import { isGuarded, type Square } from "./guard-dog";
 
@@ -91,6 +92,8 @@ export function herdAway(
   if (placed.length === 0) return away;
   const night = herdNight(nowMs);
   for (const unit of placed) {
+    // Neither a fence nor a dog can go on the Far Field, so nothing wanders off from there.
+    if ((unit.mapTx as number) >= FAR_FIELD_MAP_X) continue;
     // Nothing wanders off on the day it arrives: the player has not had a night to fence it in.
     if (unit.startedAt !== undefined && herdNight(Date.parse(unit.startedAt)) === night) continue;
     const risk = herdRisk(herdShelter(unit, fences, placed, dogs));

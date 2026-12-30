@@ -40,7 +40,7 @@ import {
   listStackAcresGuardDogs,
   moveStackAcresGuardDog as moveGuardDogRow,
 } from "../stackacres-guard-dog-store";
-import { HERD_PLACEMENT_MESSAGES, herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "@/lib/stackacres/herd";
+import { ANIMAL_IN_THE_WAY, HERD_PLACEMENT_MESSAGES, herdKey, herdPlacementProblem, herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { farFieldObstacleOnMapTile } from "@/lib/stackacres/far-field-obstacles";
 import { cropFieldObstacleOnMapTile, OVERGROWN_SQUARE } from "@/lib/stackacres/crop-field-obstacles";
 import {
@@ -123,6 +123,7 @@ export async function placeStackAcresFencePiece(
   if (paths.some((piece) => piece.tx === tx && piece.ty === ty)) {
     throw await refusal(profile.id, now, PATH_IN_THE_WAY);
   }
+  if (await animalStandsOn(profile.id, tx, ty)) throw await refusal(profile.id, now, ANIMAL_IN_THE_WAY);
   const outcome = await placeFenceRow(profile.id, tx, ty);
   if (outcome === "short") throw await refusal(profile.id, now, FENCE_NEEDS_WOOD, 400);
   if (outcome === "full") throw await refusal(profile.id, now, FENCE_FULL);
@@ -364,6 +365,12 @@ export async function pickUpStackAcresAnimal(
 const ACRE_ALREADY_OWNED = "You already own that acre.";
 
 const ACRE_PRICE_MOVED = "Another acre was just bought, so this one's price went up. Try again.";
+
+/** A herd animal or a dog on this square. A fence or a sprinkler put down on one would trap it there. */
+export async function animalStandsOn(profileId: string, tx: number, ty: number): Promise<boolean> {
+  const [units, dogs] = await Promise.all([listStackAcresUnits(profileId), listStackAcresGuardDogs(profileId)]);
+  return herdSquares(units).has(herdKey(tx, ty)) || dogSquares(dogs).has(herdKey(tx, ty));
+}
 
 async function dogSquareProblem(
   profileId: string,

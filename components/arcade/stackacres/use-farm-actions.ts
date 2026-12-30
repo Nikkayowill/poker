@@ -4,6 +4,7 @@
 
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from "react";
 import { type Action, intentOf, newIntentKey, purchaseCueText, unitsBeingCollected } from "@/lib/stackacres/farm-actions";
+import { waitingSends } from "@/lib/stackacres/waiting-sends";
 import { BATCH_FLUSH_ATTEMPTS, DEFAULT_RETRY_AFTER_SECONDS, REFUSAL_REPEAT_MS, type Replay, settleable } from "./farm-screen-shared";
 import type { FarmActionResult } from "./farm-action-result";
 import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, predictedStoneSwing, predictedTreeSwing, predictLandSwing, predictStackAcresAction, unitIdsIn, withResolvedUnitIds } from "@/lib/stackacres/optimistic-actions";
@@ -166,6 +167,7 @@ export function useFarmActions({
     return withResolvedUnitIds(body, (id) => (isOptimisticUnitId(id) ? real.get(id) ?? null : id));
   }, [mountedRef, unitsRef]);
   const swingTailsRef = useRef(new Map<string, Promise<void>>());
+  const waitingRef = useRef(waitingSends());
   /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
   const swingSeqRef = useRef(0);
   const pendingKeysRef = useRef(new Map<string, SentAction<Action>>());
@@ -278,8 +280,8 @@ export function useFarmActions({
       let answered = false;
       let sent: SentAction<Action> | undefined;
       try {
-        if (options?.after) await Promise.allSettled([options.after]);
-        if (swingAhead) await swingAhead;
+        if (options?.after) await waitingRef.current.after(options.after);
+        if (swingAhead) await waitingRef.current.after(swingAhead);
         if (provisional) {
           const resolved = await settleProvisionalTargets(requested);
           if (!resolved) {
@@ -712,7 +714,11 @@ export function useFarmActions({
       if (document.visibilityState === "hidden") flushFarmQueues();
       else if (!transitionInProgressRef.current) void drainFarm();
     };
-    const onPageHide = () => flushFarmQueues();
+    const onPageHide = (event: PageTransitionEvent) => {
+      flushFarmQueues();
+      // A cached page can come back and send these in their turn. A destroyed one cannot.
+      if (!event.persisted) waitingRef.current.sendNow();
+    };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onPageHide);
     return () => {

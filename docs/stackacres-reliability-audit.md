@@ -47,6 +47,9 @@ It is now a 500, which is shown. Reproduced in `stackacres-unconfirmed-purchase.
 
 ### Smaller faults
 
+- Closing the page dropped any press still waiting behind an earlier one. A destroyed page now sends them at once.
+  The server may refuse one that lands early. Not tried on a real phone.
+
 - With more than 500 receipts owed, one that kept failing stopped the pass, so newer ones waited on it.
 - If raising the revision failed, the screen dropped a saved change until the next read.
 - Deleting a farm with a payment owed said only "Could not delete that farm."
@@ -61,7 +64,6 @@ None of these was seen to lose Gold or goods. All come from reading the code and
 
 | Risk | Effect | Suggested owner |
 |---|---|---|
-| Closing the page sends what is ready to send. A swing or sowing still waiting on an earlier request is not sent | That press is lost; nothing is charged | Reliability |
 | What a remade farm should inherit from the deleted one has not been reviewed | An economy question, not a save fault | Economy |
 
 One browser test, "a confirmed refusal settles the queue", failed once waiting for its planting to be sent and

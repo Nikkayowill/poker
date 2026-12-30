@@ -65,6 +65,8 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 ## Performance
 
 - Build textures once per area, not per frame. Update only what is in view (`city-view.ts`).
+- Hundreds of the same small thing (rain, snow) go on one blitter, not one image each: every image is sorted and
+  drawn on its own.
 - Count objects before and after, and leave and re-enter an area to check nothing doubles.
 - A desktop frame rate is not a phone frame rate. Say which you measured.
 

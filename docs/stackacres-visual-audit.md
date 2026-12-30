@@ -149,8 +149,12 @@ machine and `main` both changed between the two sessions.)
 
 Falling weather, town at noon, same method, one run each (two for dry and storm): dry 39.9 and 36.8 fps, rain 33.1,
 snow 31.3, storm 28.3 and 31.9. Rain already cost about a sixth of the frame rate in this software renderer before
-this work; a storm costs up to a tenth more than rain, and snow about the same as rain. A real GPU draws a few
-hundred small sprites for much less, but this is the first thing to measure on a phone.
+this work; a storm cost up to a tenth more than rain, and snow about the same as rain.
+
+Everything falling was then moved onto one batched sheet (a Phaser blitter) in place of a separate picture for each
+drop. A rainy town went from about 1,780 display objects to 1,520, and against a dry scene in the same run rain now
+keeps 89% of the frame rate (83% before), a storm 87 to 89% (71 to 87%) and snow 86%. This is still the first thing
+to measure on a phone.
 
 The town at night costs about 380 more display objects (about 1,090 to 1,470) and 36 more textures, one small canvas
 per building with windows. Area entry time did not change (about 1.65 s for town). Leaving town and coming back

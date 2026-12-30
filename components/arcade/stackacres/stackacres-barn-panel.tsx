@@ -343,7 +343,7 @@ export function StackAcresBarnPanel({
           {" Tending costs nothing. Come back every day and their produce improves, up to a point."}
           {book && " Tap a name to see its life and family."}
         </p>
-        {book && cards.length > 0 && <CoatsShown book={book} units={units} />}
+        {book && <CoatsShown book={book} units={units} />}
         {book && <Remembered book={book} />}
         </>)}
       </section>

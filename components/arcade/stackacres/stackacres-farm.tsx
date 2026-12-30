@@ -306,6 +306,7 @@ import { useFarmRefresh } from "./use-farm-refresh";
 
 const NOTICE_MS = 3200;
 const RAIN_RETRY_MS = 20_000;
+const SILO_RETRY_MS = 30_000;
 
 function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
   return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
@@ -2095,7 +2096,11 @@ function StackAcresFarmScreen({
     if (!processing.machines.some((machine) => machine.kind === "feed_silo")) return;
     if (!liveUnits.some((unit) => unit.state === "hungry" && !isOptimisticUnitId(unit.id))) return;
     void act({ action: "run-silo" }).then((result) => {
-      if (!result.ok) siloLooked.current = false;
+      if (result.ok) return;
+      // Looked at again later, not on the next clock tick: the units change every second.
+      window.setTimeout(() => {
+        siloLooked.current = false;
+      }, SILO_RETRY_MS);
     });
   }, [processing.machines, liveUnits, hasStarted, offline, act]);
   const rainAskedFor = useRef<string | null>(null);

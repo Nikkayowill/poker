@@ -78,7 +78,7 @@ can still be welcomed, since the pairing was paid for.
 
 | Item | Owner | Note |
 |---|---|---|
-| Greenhouse 6-bed cap was a check before insert, not atomic | Fixed | `20261230120000` puts it back in the trigger; it must be applied |
+| Greenhouse 6-bed cap was a check before insert, not atomic | Fixed | `20261230123311` puts it back in the trigger, applied 2026-12-30 |
 | A failed harvest credit is silent | Persistence | Read from the code; needs a database fault to show |
 | Sowing on a square with no bed uses the lowest free bed | Kayo | An existing test says this is intended. Should it refuse? |
 | Rain on days the farm was closed is not credited | Kayo | Design choice |

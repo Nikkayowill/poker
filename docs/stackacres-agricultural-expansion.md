@@ -28,7 +28,7 @@ third 34, otherwise commended. Kayo confirmed both prices on 2026-12-30; the jud
 
 ## Database
 
-`20261230120000_stackacres_stud_fair_greenhouse.sql` adds the ribbons table and two functions, returns ribbons
+`20261230123311_stackacres_stud_fair_greenhouse.sql` adds the ribbons table and two functions, returns ribbons
 and every coat the farm has had from `read_homestead_herd`, and puts the Greenhouse's six-bed cap back in the stocking trigger. It is additive.
 Until it is applied the sire and the fair are not offered and the rest of the farm is unchanged.
 Tested on a throwaway Postgres 16 (`lib/server/stackacres-stud-fair.sql.test.ts`).

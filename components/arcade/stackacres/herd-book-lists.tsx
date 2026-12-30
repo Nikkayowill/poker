@@ -48,6 +48,8 @@ export function CoatsShown({ book, units }: { book: HerdBook; units: readonly St
   const rows = coatsShown(book);
   if (!rows) return null;
   const all = rows.flatMap((row) => row.coats);
+  // A farm that has never kept one has nothing to show yet. One whose animals have all gone still does.
+  if (!all.some((one) => one.seen)) return null;
   const nameOf = nameIn(book, units);
   return (
     <details className="sa-animal-gone sa-coats">

@@ -104,6 +104,8 @@ Later passes:
   three serve the same 300 guests, and the crew ends 703 Gold behind.
 - Market applicants show what they add or cost over a real day with the current shelves. A new Market was told to hire a
   produce clerk, which takes 216 to 480 a day off its 1,578 while the islands are bare. It now says to stock up first.
+- The Lounge kitchen says how many meals it will serve, by when, for how much, and what is left. It serves bread before
+  cake, so 48 cakes behind 48 loaves earn nothing until the next till. That was never shown.
 - The Fridge tab said "guests a day" for a farm day of 15 real minutes. It now says so.
 - Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They
   follow the calendar, but a farm hour is about 37 seconds, so "25 Gold per hour" could be read 96 times too high. The

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOUNGE_ECONOMY, loungeMealPrice, newLoungeState, settleLounge } from "./lounge";
+import { LOUNGE_ECONOMY, loungeForecast, loungeMealPrice, newLoungeState, settleLounge } from "./lounge";
 
 const T0 = new Date("2026-12-14T12:00:00.000Z");
 const after = (hours: number) => new Date(T0.getTime() + hours * 3_600_000);
@@ -52,5 +52,37 @@ describe("the Lounge kitchen", () => {
     const day = LOUNGE_ECONOMY.servesPerHour * LOUNGE_ECONOMY.tillHoldsHours;
     expect(settled.till.takings).toBe(day * loungeMealPrice("bread"));
     expect(settled.stock.bread).toBe(500 - day);
+  });
+});
+
+describe("what the kitchen earns from here", () => {
+  const stocked = (stock: object) => ({ ...newLoungeState(T0), stock });
+
+  it("promises what the settlement pays, from a fresh till and part way through one", () => {
+    for (const stock of [{ bread: 3 }, { bread: 48, cake: 48 }, { meat_pie: 7, cake: 500 }]) {
+      for (const hours of [0, 0.75, 1, 20]) {
+        const start = settleLounge(stocked(stock), after(hours));
+        const ahead = loungeForecast(start, after(hours));
+        if (!ahead) continue;
+        const then = settleLounge(start, new Date(ahead.servedBy));
+        expect(then.till.takings).toBe(ahead.pay);
+        expect(settleLounge(start, after(1000)).till.takings).toBe(ahead.pay);
+        expect(settleLounge(start, new Date(Date.parse(ahead.servedBy) - 1000)).till.takings).toBeLessThan(ahead.pay);
+      }
+    }
+  });
+
+  it("shows cakes waiting behind a day of bread", () => {
+    expect(loungeForecast(stocked({ bread: 48, cake: 48 }), T0)).toMatchObject({
+      meals: 48,
+      pay: 48 * loungeMealPrice("bread"),
+      left: { cake: 48 },
+    });
+  });
+
+  it("has nothing to promise with no food or a full till", () => {
+    expect(loungeForecast(stocked({}), T0)).toBeNull();
+    const full = settleLounge(stocked({ bread: 500 }), after(30));
+    expect(loungeForecast(full, after(30))).toBeNull();
   });
 });

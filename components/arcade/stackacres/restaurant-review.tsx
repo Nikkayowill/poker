@@ -66,9 +66,9 @@ export function RestaurantReview({ state, ticket, servedAt, now, onClose, onNext
             {COOK_STEPS.map(step => <span key={step}>{STATIONS[step]} <b>{Math.round((ticket.scores[step] ?? 0) * 100)}%</b></span>)}
           </div>
           <div className="sa-chef-marks">
-            <span>{quick ? "★" : "☆"} In 60s</span>
-            <span>{quality >= QUALITY_MARK ? "★" : "☆"} Avg 65%</span>
-            <span>{request ? "★" : "☆"} {STATIONS[focus]} 85%</span>
+            <span>{quick ? "★" : "☆"} {Math.ceil((servedAt - ticket.orderedAt) / 1000)}s<br /><small>Goal 60s</small></span>
+            <span>{quality >= QUALITY_MARK ? "★" : "☆"} Average {Math.round(quality * 100)}%<br /><small>Goal 65%</small></span>
+            <span>{request ? "★" : "☆"} {STATIONS[focus]} {Math.round((ticket.scores[focus] ?? 0) * 100)}%<br /><small>Goal 85%</small></span>
           </div>
           {next && <button type="button" className="sa-cta" disabled={busy}
             onClick={async () => { setBusy(true); await onNext(); setBusy(false); }}>

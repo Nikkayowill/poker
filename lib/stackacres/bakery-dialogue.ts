@@ -1,5 +1,7 @@
-import { flavoursFor, pourTime, SHADES, type Bake, type BakeryOrder, type BakeryVisit } from "./bakery";
-import { doughScore, doughWork } from "./bakery-hands";
+import { machineItemNoun } from "./machine-items";
+import { dishInputs, type DishId } from "./restaurant-menu";
+import { BAKERY_PANTRY, flavoursFor, pourTime, SHADES, type Bake, type BakeryOrder, type BakeryVisit } from "./bakery";
+import { doughScore, doughWork, type DoughPoint } from "./bakery-hands";
 import type { CookStep } from "./restaurant-cooking";
 
 // The same people who work in town. Keep sprite IDs here and use displayName in the shop.
@@ -45,6 +47,30 @@ export function mixPrompt(order: BakeryOrder, previous?: BakeryVisit) {
   return `“I’m back for some ${flavour}!”`;
 }
 
+/** What is wrong with the bowl so far, or null while every scoop belongs to the recipe. */
+export function scoopProblem(dish: DishId, scoops: readonly number[]): string | null {
+  const needs = dishInputs(dish);
+  for (const scoop of new Set(scoops)) {
+    const item = BAKERY_PANTRY[scoop];
+    const need = needs.find((input) => input.item === item)?.quantity ?? 0;
+    if (scoops.filter((each) => each === scoop).length <= need) continue;
+    return need === 0 ? `${machineItemNoun(item, 1)} isn’t in this recipe. Undo it.` : `Too much ${machineItemNoun(item, 1).toLowerCase()}. Undo a scoop.`;
+  }
+  return null;
+}
+
+/** The mixing report. It names each thing that cost points, so a part-worked dough is never praised. */
+export function mixFeedback(order: BakeryOrder, mix: number, poured: number, dough: readonly DoughPoint[]): string {
+  if (mix !== order.mix) return `They asked for ${order.mixes[order.mix]}.`;
+  const off = poured - pourTime(order);
+  const pour = Math.abs(off) <= order.pourWindow ? null : off < 0 ? "Pour a little longer next time." : "Pour a little less next time.";
+  const work = doughWork(order.dish);
+  const worked = dough.length < work.points.length ? `${work.verb}: only ${dough.length} of ${work.points.length} marks worked.`
+    : doughScore(order.dish, dough) < 1 ? `${work.verb}: keep closer to the marks.` : null;
+  if (!pour && !worked) return "Measured and worked by hand!";
+  return [pour, worked].filter(Boolean).join(" ");
+}
+
 /** Explain the weakest scored station. Leave out anything the crew did automatically. */
 export function bakeryReaction(order: BakeryOrder, { bake, scores }: { bake?: Bake; scores: Partial<Record<CookStep, number>> }) {
   const { prep, cook, plate } = scores;
@@ -62,7 +88,10 @@ export function bakeryReaction(order: BakeryOrder, { bake, scores }: { bake?: Ba
     if (lowest === cook && bake?.pull !== undefined) {
       if (bake.pull > order.pull + order.pullWindow) return "A bit dark for me. A little less oven time?";
       if (bake.pull < order.pull - order.pullWindow) return "I like it a little browner than that.";
-      return "One side’s darker. Try turning on the first stripe.";
+      // Learning this very recipe can widen both stripes, so name whichever part was further off.
+      const turnOff = bake.turn === undefined ? 0 : Math.abs(bake.turn - order.turn) / order.turnWindow;
+      if (turnOff >= Math.abs(bake.pull - order.pull) / order.pullWindow) return "One side’s darker. Try turning on the first stripe.";
+      return bake.pull > order.pull ? "Just a touch dark for me." : "Just a touch pale for me.";
     }
     if (lowest === plate && bake?.finish !== undefined) {
       return bake.finish !== order.finish ? `Could I get the ${topping} topping next time?` : "Spread the toppings out a little more next time.";

@@ -59,7 +59,7 @@ export function StackAcresHouse({ onClose, angler, ...kitchen }: StackAcresHouse
           else {
             setNote("Finishing your recipe…");
             void kitchen.onMake(dish, 1).then((answer) => {
-              setNote(answer.ok ? `${makeNote(dish, 1)}${quality > 0 ? ` You scored ${quality}%.` : ""}` : answer.message ?? "Check your ingredients.");
+              setNote(answer.ok ? `${makeNote(dish, 1)}${quality > 0 ? ` You scored ${quality}%. A home dish is as good at any score.` : ""}` : answer.message ?? "Check your ingredients.");
             });
           }
         }}

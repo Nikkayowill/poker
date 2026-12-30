@@ -14,7 +14,7 @@ available, so nothing here says how Safari or a real handset behaves. See the
 | Taps on the world | Listeners in `scene.ts` on the map's host: tap to walk or act, drag to pan, two fingers to zoom |
 | Keys around the map | Ordinary buttons. `use-second-finger-tap.ts` covers a second finger |
 | Mouse | Hover marks the square in front, left click uses, right click cancels |
-| Keyboard | `desktop-controls.tsx` and `lib/stackacres-td/keyboard-controls.ts`: WASD or arrows, E or Space to use, number keys for tools, F for full screen, rebindable |
+| Keyboard | `desktop-controls.tsx` and `lib/stackacres-td/keyboard-controls.ts`: WASD or arrows, E or Space to use, number keys for tools, + and - to zoom, F for full screen, rebindable |
 | Full screen | `use-fullscreen.ts`, offered where there is a mouse or trackpad and the browser allows it |
 | Ghost clicks | `world-tap-guard.ts` drops the mouse events a world tap would send to a panel it just opened |
 | Orientation | Portrait shows the turn-sideways screen. The installed web app asks for landscape, and the native build locks it |
@@ -36,7 +36,7 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 9 | P3 | The bag showed two rows on a short phone | 415 px of content in 141 | 281 px in 141, about three rows, targets still 44 px or more |
 | 10 | P3 | The hunting guide told touch players to "press C" | Shown on touch | Hidden on touch |
 | 11 | P2 | On PC, Space after clicking the kit key pressed that key again instead of farming (there before this work, and found while reviewing full screen) | Kit closed, or full screen left | The mouse click hands focus back. Keyboard users keep theirs |
-| 12 | P2 | A mouse had no way to zoom the map; only two fingers could | No zoom on PC | The wheel, or a trackpad pinch, zooms a whole step at a time |
+| 12 | P2 | A mouse or keyboard had no way to zoom the map; only two fingers could | No zoom on PC | The wheel, a trackpad pinch, or + and - (rebindable) zoom a whole step at a time |
 | 13 | P2 | iPhone and iPad ignore the site's no-zoom setting, so a pinch over a menu would zoom the whole page with no way to pan back | By research, not reproduced: [WebKit's iOS 10 notes](https://webkit.org/?p=7367) | Blocked on the farm and its title only, by `touch-action` and Safari's gesture event. The map's own pinch is unchanged |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),

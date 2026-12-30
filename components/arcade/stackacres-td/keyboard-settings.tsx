@@ -26,7 +26,7 @@ export function StackAcresKeyboardSettings() {
   return (
     <section className="sa-keyboard-settings" aria-label="Keyboard controls">
       <h3>Keyboard controls</h3>
-      <p>Choose a control, then press any key. Escape cancels. Arrows also move, Space also uses, and the number pad also picks tools, unless you give those keys another job. Left click uses, right click cancels, and the wheel zooms.</p>
+      <p>Choose a control, then press any key. Escape cancels. Arrows also move, Space also uses, and the number pad also picks tools, unless you give those keys another job. Left click uses, right click cancels, and the wheel zooms like + and -.</p>
       {(Object.keys(CONTROL_LABELS) as ControlAction[]).map((action) => (
         <button key={action} type="button" className="sa-settings-row" aria-label={`${CONTROL_LABELS[action]}: ${keyLabel(bindings[action])}`} onClick={() => { setEditing(action); setMessage(""); }} onBlur={() => setEditing(null)}
           onKeyDown={(event) => {

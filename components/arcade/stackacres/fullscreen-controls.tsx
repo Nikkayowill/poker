@@ -19,12 +19,7 @@ export function StackAcresFullscreenKey() {
   if (!offered) return null;
   const label = on ? "Leave full screen" : "Full screen";
   return (
-    <button type="button" className="sa-fullscreen-toggle" aria-label={label} title={label}
-      onClick={(event) => {
-        // A mouse click leaves the key focused, and the next Space would press it again instead of farming.
-        if (event.detail > 0) event.currentTarget.blur();
-        toggleFullscreen();
-      }}>
+    <button type="button" className="sa-fullscreen-toggle" aria-label={label} title={label} onClick={toggleFullscreen}>
       <Corners on={on} />
     </button>
   );

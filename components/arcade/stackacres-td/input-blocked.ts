@@ -10,15 +10,20 @@ export function inputBlocked(): boolean {
     || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 }
 
+/** Calls `changed` whenever a screen may have come up or gone. Returns the call that stops watching. */
+export function watchUi(changed: () => void): () => void {
+  const observer = new MutationObserver(changed);
+  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["role", "aria-modal", "open"] });
+  return () => observer.disconnect();
+}
+
 /**
  * Calls `onCovered` once something new comes up over the farm. A thumb that was already down stays captured by the
  * control under the new screen, and would keep walking the farmer behind it. Returns the call that stops watching.
  */
 export function watchForCover(onCovered: () => void): () => void {
   const before = new Set(coveringUi());
-  const observer = new MutationObserver(() => {
+  return watchUi(() => {
     if (coveringUi().some((element) => !before.has(element))) onCovered();
   });
-  observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["role", "aria-modal", "open"] });
-  return () => observer.disconnect();
 }

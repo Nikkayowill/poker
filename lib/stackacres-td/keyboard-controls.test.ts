@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionForKey, assignKey, DEFAULT_BINDINGS, movementForKeys, parseBindings } from "./keyboard-controls";
+import { actionForKey, assignKey, DEFAULT_BINDINGS, movementForKeys, parseBindings, zoomForKey } from "./keyboard-controls";
 
 describe("desktop farm controls", () => {
   it("supports WASD and arrows, including overlapping keys", () => {
@@ -35,6 +35,13 @@ describe("desktop farm controls", () => {
     expect(movementForKeys(new Set(["KeyF"]), DEFAULT_BINDINGS)).toBeNull();
     // Some on-screen keyboards send no code at all, which is not the unbound action.
     expect(actionForKey("", parseBindings(old))).toBeUndefined();
+  });
+  it("zooms on plus and minus, from the main keys or the number pad, and gives way to an older save", () => {
+    expect(zoomForKey("Equal", DEFAULT_BINDINGS)).toBe(1);
+    expect(zoomForKey("NumpadSubtract", DEFAULT_BINDINGS)).toBe(-1);
+    expect(zoomForKey("KeyW", DEFAULT_BINDINGS)).toBe(0);
+    const old = JSON.stringify({ up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "Minus" });
+    expect(parseBindings(old)).toMatchObject({ use: "Minus", zoomOut: "", zoomIn: "Equal" });
   });
   it("keeps an older save that used a digit for a control", () => {
     const old = JSON.stringify({ up: "KeyI", left: "KeyJ", down: "KeyK", right: "KeyL", use: "Digit2" });

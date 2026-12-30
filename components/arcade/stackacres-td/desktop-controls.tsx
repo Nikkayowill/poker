@@ -2,13 +2,17 @@
 
 import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
-import { inputBlocked } from "./input-blocked";
-import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, toolSlotForKey } from "@/lib/stackacres-td/keyboard-controls";
+import { inputBlocked, watchUi } from "./input-blocked";
+import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
 
-export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCancel, onAbortUse, hidden }: {
+/** The keys round the map that a mouse clicks between strokes of farm work. */
+const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle";
+
+export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onZoom, onCancel, onAbortUse, hidden }: {
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;
   onToolKey: (slot: number) => void;
+  onZoom: (steps: -1 | 1) => void;
   onCancel: () => void;
   onAbortUse?: () => void;
   hidden: boolean;
@@ -48,6 +52,13 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
         if (!event.repeat) onToolKey(slot);
         return;
       }
+      const zoom = zoomForKey(event.code, bindings);
+      if (zoom !== 0) {
+        event.preventDefault();
+        // One press, one step: a held key repeats faster than the view can follow.
+        if (!event.repeat) onZoom(zoom);
+        return;
+      }
       // Full screen has its own listener, which works on the title and while a cast hides these controls.
       const action = actionForKey(event.code, bindings);
       if (!action || action === "fullscreen") return;
@@ -63,14 +74,13 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
     };
     const refresh = () => { release(); bindings = readBindings(); };
     const guard = () => { if (document.hidden || inputBlocked()) release(); };
-    // Space also presses whatever button has the focus. A mouse click on the kit or a tool leaves it focused, so
-    // hand the focus back; a key pressed from the keyboard (no click count) keeps it.
+    // Space also presses whatever button has the focus. A mouse click on one of these leaves it focused, so hand
+    // the focus back; a key pressed from the keyboard (no click count) keeps it.
     const letGo = (event: MouseEvent) => {
-      const key = (event.target as Element | null)?.closest?.(".sa-kit-key, .sa-belt-slot");
+      const key = (event.target as Element | null)?.closest?.(CLICK_KEYS);
       if (event.detail > 0 && key instanceof HTMLElement && key === document.activeElement) key.blur();
     };
-    const observer = new MutationObserver(guard);
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["role", "aria-modal", "open"] });
+    const unwatch = watchUi(guard);
     window.addEventListener("click", letGo);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
@@ -81,7 +91,7 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
     document.addEventListener("focusin", guard);
     return () => {
       release();
-      observer.disconnect();
+      unwatch();
       window.removeEventListener("click", letGo);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
@@ -91,7 +101,7 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
       document.removeEventListener("visibilitychange", guard);
       document.removeEventListener("focusin", guard);
     };
-  }, [hidden, onStick, onUseHeld, onToolKey, onCancel, onAbortUse]);
+  }, [hidden, onStick, onUseHeld, onToolKey, onZoom, onCancel, onAbortUse]);
 
   return null;
 }

@@ -2218,7 +2218,7 @@ export class TopdownScene extends Phaser.Scene {
     if (event.ctrlKey && event.timeStamp - this.gestureAt < GESTURE_OWNS_PINCH_MS) return;
     const { state, steps } = wheelZoomSteps(this.wheel, { deltaY: event.deltaY, lines, pinch: event.ctrlKey, at: event.timeStamp });
     this.wheel = state;
-    this.stepZoom(steps);
+    this.zoomBy(steps);
   };
 
   /** Safari on a Mac sends a trackpad pinch as these, not as a wheel. Fingers on a touch screen pinch through `touches`. */
@@ -2233,10 +2233,11 @@ export class TopdownScene extends Phaser.Scene {
     const steps = pinchScaleStep(this.gestureScale, scale);
     if (steps === 0) return;
     this.gestureScale = scale;
-    this.stepZoom(steps);
+    this.zoomBy(steps);
   };
 
-  private stepZoom(steps: number): void {
+  /** Zooms a whole step in or out, as the wheel, a pinch on a trackpad and the zoom keys all ask. */
+  zoomBy(steps: number): void {
     if (steps === 0 || !this.booted || this.travelling || this.cast) return;
     const next = steppedZoom(this.zoomTarget, steps, this.zooms);
     if (next === this.zoomTarget) return;

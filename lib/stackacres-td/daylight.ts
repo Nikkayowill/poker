@@ -67,6 +67,13 @@ export function overcastAt(light: Daylight): Daylight {
 
 const OVERCAST_LAMPS = 0.4;
 
+/** A room on a wet day: the windows let in grey light, so it is a shade dimmer and the lamps are on low. */
+export function indoorOvercastAt(light: Daylight): Daylight {
+  return { r: light.r * 0.93, g: light.g * 0.94, b: light.b * 0.98, lamps: Math.max(light.lamps, INDOOR_OVERCAST_LAMPS) };
+}
+
+const INDOOR_OVERCAST_LAMPS = 0.45;
+
 export function brightness(light: Daylight): number {
   return 0.299 * light.r + 0.587 * light.g + 0.114 * light.b;
 }

@@ -52,6 +52,7 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | All 21 lit street lamps and signs switched on at 18:00 sharp and off at 07:00 | Each comes on up to 45 minutes later and goes off up to 30 minutes earlier, by where it stands (`ownHours`) |
 | Six window lights hung a round glow on shuttered houses, a balcony rail and the mill | A window with no glass to light stays dark |
 | Orange slivers glowed on Lena's blue iron house and the mill barn, where glints were taken for glass | Anything under 3 px across is not a pane |
+| A room looked the same on a wet day as on a dry one | Indoors in rain is a shade dimmer with the lamps on low. Slight |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and

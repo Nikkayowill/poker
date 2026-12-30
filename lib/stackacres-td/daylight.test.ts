@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brightness, daylightAt, indoorDaylightAt, lightsAt, litLevel, overcastAt, ownHours } from "./daylight";
+import { brightness, daylightAt, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, overcastAt, ownHours } from "./daylight";
 
 describe("the light through a day", () => {
   it("warms toward sunset and is at its coolest at night", () => {
@@ -82,5 +82,16 @@ describe("street lamps switching on", () => {
       expect(off).toBeGreaterThanOrEqual(6.5);
     }
     expect(new Set(lamps.map(([on]) => on.toFixed(2))).size).toBeGreaterThan(2);
+  });
+});
+
+describe("a room on a wet day", () => {
+  it("is a shade dimmer with the lamps on, and no darker at night than it was", () => {
+    const dry = indoorDaylightAt(12);
+    const wet = indoorOvercastAt(dry);
+    expect(brightness(wet)).toBeLessThan(brightness(dry));
+    expect(brightness(wet)).toBeGreaterThan(brightness(dry) * 0.9);
+    expect(wet.lamps).toBeGreaterThan(dry.lamps);
+    expect(indoorOvercastAt(indoorDaylightAt(23)).lamps).toBe(1);
   });
 });

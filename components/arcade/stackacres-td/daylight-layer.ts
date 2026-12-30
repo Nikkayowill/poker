@@ -1,7 +1,7 @@
 import { inView, type CityView } from "./city-view";
 import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
-import { brightness, daylightAt, indoorDaylightAt, lightsAt, litLevel, overcastAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
+import { brightness, daylightAt, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, overcastAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
 import { emberAt, mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
 import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
@@ -189,7 +189,7 @@ export class DaylightLayer {
     if (timeMs - this.sampledAt >= SAMPLE_MS) {
       this.sampledAt = timeMs;
       this.light = this.indoor ? indoorDaylightAt(this.hour()) : daylightAt(this.hour());
-      if (this.rainy && !this.indoor) this.light = overcastAt(this.light);
+      if (this.rainy) this.light = this.indoor ? indoorOvercastAt(this.light) : overcastAt(this.light);
       if (this.webgl) this.overlay.setFillStyle(tintColor(this.light), 1);
       else this.overlay.setFillStyle(0x1c2350, (1 - brightness(this.light)) * 0.9);
       for (const beam of this.sunbeams) beam.setAlpha((1 - this.light.lamps) * SUNBEAM_ALPHA);

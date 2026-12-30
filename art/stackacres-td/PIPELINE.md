@@ -32,6 +32,12 @@ tracing its Phaser preload and area JSON.
 Run `python3 -I art/stackacres-td/limezu/deep_skins.py .` after `characters.py`, which empties the
 wardrobe folder. It adds the two darkest skin tones, which the pack does not draw.
 
+Run `python3 -I art/stackacres-td/limezu/trim_characters.py .` last of the character steps. `characters.py`
+draws every frame in an 80 by 80 cell that is mostly empty, and a sheet of them takes 4 to 7 MB of memory once
+unpacked. This packs each townsperson's sheet down to the pixels it draws (about 0.3 MB) and checks every frame
+against the original. `farmer` and `ray` stay as grids. `lib/stackacres-td/character-sheets.test.ts` fails if a
+regenerated sheet is left unpacked.
+
 Run `python3 -I art/stackacres-td/limezu/farmyard.py .` once after a fresh
 `homestead.py` export with the town atlas in place, before `overview.py`.
 It finishes the yard, repairs the pier sprite and writes matching client

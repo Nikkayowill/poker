@@ -249,3 +249,13 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 Requested gameplay exception to the launch freeze; baking only. [Research, behavior and economy](bakery-gameplay.md). Adds an ingredient assembly bench before pouring, slower bakery arrivals independent of café chair count, customer ordering waypoints, crowd-aware bakery movement, route failure recovery and protected ordering access. Cooking remains separate. Validation results are recorded in the pull request.
 
 Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work with server scoring, seven cosmetic glazes, freely placed finishing touches, and recipe mastery with a saved best-bake portrait. These replace the earlier assumption that recipe selection and routing alone were enough. Prices and reward rates remain unchanged.
+
+## Agricultural defects, audit and expansion · `feat/stackacres-agricultural-depth`
+
+Rented animals no longer breed or age, the herd stays inside fences, the Feed Silo runs when the player returns, three sowing problems are fixed and the barn sheet says why an animal can't eat. Approved on 2026-12-30 and built: name tags, a family tree, a visiting sire, a farm fair with ribbons, and a guard dog that learns. The sire and fair are Gold sinks and pay nothing.
+
+- [x] Applied `20261230123311_stackacres_stud_fair_greenhouse.sql` to production on 2026-12-30, before the merge.
+- [x] Kayo confirmed the sire at the buy price and the fair at 150 Gold (2026-12-30).
+- [ ] Play it on a real phone.
+
+[Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).

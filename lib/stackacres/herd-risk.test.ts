@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { FAR_FIELD_MAP_X } from "./far-field-ground";
 import { herdKey, type HerdUnit } from "./herd";
 import {
   OPEN_RISK,
@@ -137,5 +138,12 @@ describe("who is away", () => {
   it("leaves hens and crops alone", () => {
     const hens: HerdUnit[] = Array.from({ length: 100 }, (_, i) => ({ id: `h${i}`, stock: "hen", mapTx: i, mapTy: 1 }));
     expect(herdAway(hens, new Set(), DAY * 9).size).toBe(0);
+  });
+});
+
+describe("the Far Field", () => {
+  it("never loses an animal, since nothing can be built there to keep one in", () => {
+    const units = Array.from({ length: 30 }, (_, i) => sheep(`far-${i}`, FAR_FIELD_MAP_X + 2 + (i % 6) * 2, 4 + Math.floor(i / 6) * 2));
+    for (let night = 0; night < 20; night++) expect(herdAway(units, new Set(), night * DAY).size).toBe(0);
   });
 });

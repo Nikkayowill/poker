@@ -42,6 +42,7 @@ import {
   type SoilTile,
 } from "./soil";
 import { enrichesSoil, isSoilTileEnriched } from "./soil-enrich";
+import { enrichmentHelps } from "./crop-days";
 import { SOIL_DEFAULT_TIER } from "./soil-tiers";
 import { stackacresExchangeDay } from "./exchange";
 import {
@@ -448,12 +449,12 @@ export function predictStackAcresAction(
         nowMs: ctx.nowMs,
         day: ctx.day,
         soilSlot: old.soilSlot,
-        enriched: isSoilTileEnriched(bed),
+        enriched: isSoilTileEnriched(bed) && enrichmentHelps(old.stock),
       });
       return {
         units: [...ctx.units.filter((candidate) => candidate.id !== old.id), unit],
         seedStock: { ...ctx.seedStock, [old.stock]: (ctx.seedStock[old.stock] ?? 0) - 1 },
-        ...(isSoilTileEnriched(bed)
+        ...(isSoilTileEnriched(bed) && enrichmentHelps(old.stock)
           ? { soilTiles: withEnriched(ctx.soilTiles, new Set([old.soilSlot]), false) }
           : {}),
       };
@@ -502,13 +503,13 @@ export function predictStackAcresAction(
               nowMs: ctx.nowMs,
               day: ctx.day,
               soilSlot: slot,
-              enriched: bed !== null && isSoilTileEnriched(bed),
+              enriched: bed !== null && isSoilTileEnriched(bed) && enrichmentHelps(body.stock),
             }),
           );
         }
         if (planted.length === 0) return null;
         const sownSlots = new Set(planted.map((u) => u.soilSlot));
-        const spends = ctx.soilTiles.some((t) => sownSlots.has(t.order) && isSoilTileEnriched(t));
+        const spends = enrichmentHelps(body.stock) && ctx.soilTiles.some((t) => sownSlots.has(t.order) && isSoilTileEnriched(t));
         return {
           units: [...ctx.units, ...planted],
           seedStock: { ...ctx.seedStock, [body.stock]: held - planted.length },
@@ -527,7 +528,7 @@ export function predictStackAcresAction(
           : null;
       const soilSlot = tappedSlot !== null && !taken.includes(tappedSlot) ? tappedSlot : null;
       const bed = soilSlot === null ? null : soilSlotTile(createSoilMap(ctx.soilTiles), soilSlot);
-      const enriched = bed !== null && isSoilTileEnriched(bed);
+      const enriched = bed !== null && isSoilTileEnriched(bed) && enrichmentHelps(body.stock);
       const unit = optimisticallyStockedUnit({
         id: newOptimisticUnitId(),
         stock: body.stock,
@@ -693,6 +694,7 @@ export function predictStackAcresAction(
       if (ctx.built?.has(`${body.tx},${body.ty}`)) return null;
       if (ctx.fences.some((piece) => piece.tx === body.tx && piece.ty === body.ty)) return null;
       if (ctx.fences.length >= FENCE_CAP) return null;
+      if (herdSquares(ctx.units).has(herdKey(body.tx, body.ty))) return null;
       const bed = mapToSoilTile(body.tx, body.ty);
       if (ctx.soilTiles.some((tile) => tile.tx === bed.tx && tile.ty === bed.ty)) return null;
       const inventory = removeFromInventory(ctx.inventory, "wood", FENCE_WOOD_COST);

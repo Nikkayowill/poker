@@ -258,4 +258,6 @@ Rented animals no longer breed or age, the herd stays inside fences, the Feed Si
 - [x] Kayo confirmed the sire at the buy price and the fair at 150 Gold (2026-12-30).
 - [ ] Play it on a real phone.
 
+Payment recovery · `codex/astra-night-herd` · If a sire visit, pairing or fair entry loses its reply and the herd book cannot confirm it, the server keeps the debit and asks the player to reload. A verified failure refunds once. In-memory tests cover lost replies, retries and competing purchases, including two visits for the same animal.
+
 [Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).

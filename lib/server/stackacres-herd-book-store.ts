@@ -276,10 +276,12 @@ export async function welcomeStackAcresYoung(
 export async function pairStackAcresStud(profileId: string, carrierId: string, studId: string, carryDays: number, year: number): Promise<boolean> {
   const supabase = adminClient();
   if (!supabase) {
+    if ((await getStackAcresUnit(profileId, carrierId)) === null) return false;
+    // Check and reserve the carrier without yielding to a competing visit.
     const herd = memoryHerds.get(profileId);
     const carrier = herd?.book.get(carrierId);
     if (!herd || !carrier || carrier.leftOn !== null || carrier.expecting !== null || carrier.bredYear === year) return false;
-    if (herd.book.has(studId) || (await getStackAcresUnit(profileId, carrierId)) === null) return false;
+    if (herd.book.has(studId)) return false;
     carrier.bredYear = year;
     carrier.expecting = { withId: studId, dueOn: herd.days + carryDays };
     return true;

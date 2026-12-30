@@ -182,6 +182,12 @@ export async function nameStackAcresAnimalFor(
   return { ...(await view(profile, now)), named: { unitId, name: name === "" ? unitName({ ...row, life: undefined }) : name } };
 }
 
+/** Only a readable book can tell payForChange that the pairing didn't happen. */
+async function pairingLanded(profileId: string, unitId: string, withId: string): Promise<boolean | null> {
+  const herd = await readHerd(profileId);
+  return herd?.animals.some((animal) => animal.unitId === unitId && animal.expecting?.withId === withId) ?? null;
+}
+
 /**
  * Pairs two animals to have young. A SINK: the Gold leaves first and comes back
  * if the write does not land, the order every purchase here keeps. The rules
@@ -223,8 +229,7 @@ export async function pairStackAcresAnimalsFor(
         throw new StackAcresRequestError("That moved on.", 409);
       }
     },
-    landed: async () =>
-      (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === withId,
+    landed: () => pairingLanded(profile.id, unitId, withId),
   });
   return { ...(await viewAfresh(token, now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: carryDays } };
 }
@@ -332,8 +337,7 @@ export async function visitStackAcresStudFor(token: string, input: { unitId: str
         throw new StackAcresRequestError("That moved on.", 409);
       }
     },
-    landed: async () =>
-      (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === stud.unitId,
+    landed: () => pairingLanded(profile.id, unitId, stud.unitId),
   });
   return { ...(await viewAfresh(token, now)), paired: { unitId, withId: stud.unitId, names: [name, stud.name], days: carryDays } };
 }
@@ -357,7 +361,7 @@ export async function enterStackAcresFairFor(token: string, input: { unitId: str
       if (!(await enterStackAcresFair(profile.id, { ...ribbon, score }))) throw new StackAcresRequestError("That moved on.", 409);
     },
     landed: async () =>
-      (await readHerd(profile.id))?.ribbons?.some((r) => r.season === ribbon.season && r.stock === ribbon.stock && r.unitId === unitId) === true,
+      (await readHerd(profile.id))?.ribbons?.some((r) => r.season === ribbon.season && r.stock === ribbon.stock && r.unitId === unitId) ?? null,
   });
   return { ...(await viewAfresh(token, now)), shown: ribbon };
 }

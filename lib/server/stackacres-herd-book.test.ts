@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
@@ -9,6 +9,8 @@ import { __setTrowelCritChanceForTest } from "@/lib/stackacres/equipment";
 import { calendar } from "@/lib/stackacres/regional";
 import { FAIR_ENTRY_FEE, conditionOf, fairPlace, fairScore, studById, studPrice, studProblem, visitingStud } from "@/lib/stackacres/stud-and-fair";
 import { adjustGold, ensureProfile } from "./profile-store";
+import * as wallet from "./profile-store";
+import * as book from "./stackacres-herd-book-store";
 import { __ageStackAcresHerdForTest, __resetStackAcresHerdsForTest, readStackAcresHerd } from "./stackacres-herd-book-store";
 import {
   careForStackAcresAnimal, feedStackAcres, runStackAcresAction, harvestStackAcres, nameStackAcresAnimalFor, pairStackAcresAnimalsFor, readStackAcres, retireStackAcresStock,
@@ -255,6 +257,90 @@ describe("rented animals", () => {
     __ageStackAcresHerdForTest(id, lifeSpan("pig", 5));
     const view = await readStackAcres(token, AUTUMN);
     expect(view.units.find((u) => u.id === unit.id)?.life).toEqual({ name: "Loan", idle: null, grown: 1, bonus: 0, coat: "plain" });
+  });
+});
+
+describe.each([
+  { action: "visit-stud", buy: visitStackAcresStudFor, write: "pairStackAcresStud", fee: studPrice("pig"), reason: "stackacres_stud" },
+  { action: "enter-fair", buy: enterStackAcresFairFor, write: "enterStackAcresFair", fee: FAIR_ENTRY_FEE, reason: "stackacres_fair" },
+  { action: "pair-animals", buy: pairStackAcresAnimalsFor, write: "pairStackAcresAnimals", fee: pairingPrice("pig"), reason: "stackacres_pairing" },
+] as const)("$action payment recovery", ({ action, buy, write, fee, reason }) => {
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  async function purchase() {
+    const { token, id, gold, units: [first, second] } = await flock();
+    const input = { unitId: first.id, withId: second.id };
+    const before = await gold();
+    const key = randomUUID();
+    const run = (intent = key) => runStackAcresAction(token, intent, action, () => buy(token, input, AUTUMN), AUTUMN);
+    const debit = vi.spyOn(wallet, "spendGoldByProfileLedgered");
+    // Memory records the money movements but confirmation is a no-op there.
+    const confirm = vi.spyOn(wallet, "confirmGoldDebitLedgered");
+    const refund = vi.spyOn(wallet, "creditGoldByProfileLedgered");
+    return { id, gold, before, run, debit, confirm, refund };
+  }
+
+  const checks = ["readable", "unavailable"];
+  if (action === "enter-fair") checks.push("missing ribbons");
+
+  it.each(checks)("keeps the fee after a committed write loses its reply and the book is %s", async (verification) => {
+    const { id, gold, before, run, debit, confirm, refund } = await purchase();
+    const loseReply = <Args extends unknown[]>(commit: (...args: Args) => Promise<boolean>) => async (...args: Args) => {
+      await commit(...args);
+      if (verification === "unavailable") {
+        vi.spyOn(book, "readStackAcresHerd").mockRejectedValueOnce(new Error("Read failed"));
+      } else if (verification === "missing ribbons") {
+        const herd = await readStackAcresHerd(id);
+        vi.spyOn(book, "readStackAcresHerd").mockResolvedValueOnce({ ...herd!, ribbons: null });
+      }
+      throw new Error("Lost reply");
+    };
+    const faults = {
+      pairStackAcresStud: loseReply(book.pairStackAcresStud),
+      enterStackAcresFair: loseReply(book.enterStackAcresFair),
+      pairStackAcresAnimals: loseReply(book.pairStackAcresAnimals),
+    };
+    vi.spyOn(book, write).mockImplementationOnce(faults[write]);
+
+    if (verification === "readable") {
+      await run();
+    } else {
+      const log = vi.spyOn(console, "error").mockImplementation(() => {});
+      await expect(run()).rejects.toMatchObject({ status: 503, message: expect.stringContaining("Reload") });
+      if (verification === "unavailable") {
+        expect(log).toHaveBeenCalledWith("stackacres.herd_book_read_failed", expect.objectContaining({ profileId: id }));
+      }
+    }
+    const replay = await run();
+    if (action === "enter-fair") expect(replay.herd!.ribbons).toHaveLength(1);
+    else expect(replay.herd!.animals[0].expecting).not.toBeNull();
+    expect(await gold()).toBe(before - fee);
+    expect(await wallet.goldMovesSince(id, reason, "")).toEqual([-fee]);
+    expect(refund).not.toHaveBeenCalled();
+    expect(confirm).toHaveBeenCalledExactlyOnceWith(debit.mock.calls[0][2]);
+  });
+
+  it("refunds the original debit once when the book shows no write", async () => {
+    const { id, gold, before, run, debit, confirm, refund } = await purchase();
+    vi.spyOn(book, write).mockRejectedValueOnce(new Error("Write failed"));
+    await expect(run()).rejects.toThrow("Write failed");
+    expect(await gold()).toBe(before);
+    expect(await wallet.goldMovesSince(id, reason, "")).toEqual([-fee]);
+    expect(refund).toHaveBeenCalledExactlyOnceWith(id, fee, debit.mock.calls[0][2], "stackacres_refund");
+    expect(confirm).not.toHaveBeenCalled();
+    await run();
+    expect(await gold()).toBe(before - fee);
+  });
+
+  it("charges once for simultaneous requests with different keys", async () => {
+    const { gold, before, run, debit, confirm, refund } = await purchase();
+    const results = await Promise.allSettled([run(), run(randomUUID())]);
+    expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(results).toContainEqual(expect.objectContaining({ status: "rejected", reason: expect.objectContaining({ status: 409 }) }));
+    expect(await gold()).toBe(before - fee);
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(refund).toHaveBeenCalledTimes(1);
+    expect([confirm.mock.calls[0][0], refund.mock.calls[0][2]].sort()).toEqual(debit.mock.calls.map((call) => call[2]).sort());
   });
 });
 

@@ -22,15 +22,21 @@ Cheaper makes raising the usual way to grow a herd. Dearer keeps it for players 
 
 ### 2. How long they live, and when they breed
 
-A farm year is 56 farm days, 14 to a season. **Only days the player does something on the farm count.** Someone away for a month comes back to animals one day older.
+A farm year is 56 farm days, 14 to a season.
 
-| | Breeds in | Young comes after | Grown after | Whole life | Seasons to breed in |
-|---|---|---|---|---|---|
-| Hen | Spring | 5 days | 14 days | 4 years | about 3 |
-| Sheep | Autumn | 14 days | 14 days | 6 years | about 4 |
-| Cow | Summer | 21 days | 28 days | 8 years | about 6 |
+| | Breeds in | Young comes after | Grown after | Gives, then rests |
+|---|---|---|---|---|
+| Hen | Spring | 5 farm days | 14 farm days | 140 batches |
+| Sheep | Autumn | 14 farm days | 14 farm days | 120 batches |
+| Cow | Summer | 21 farm days | 28 farm days | 96 batches |
 
-A farm day is 15 real minutes, and sleeping skips to the next one. So a hen's life is up to 56 real hours of play, and a cow's up to 112. Sleeping every evening roughly halves that.
+**Growing up and carrying young count days the player does something on the farm.** Someone away for a month comes back
+to a lamb one day older.
+
+**A grown one ages by the batches it gives, and by nothing else.** Kayo approved this on 30 December 2026. Life was
+first counted in farm days, so a cow retired before paying for herself on a farm that was played for hours at a time.
+The last quarter of its batches is old age: one less in each, and no more young.
+[Why these numbers](stackacres-balance-recommendations.md).
 
 ### 3. What happens at the end: decided, it rests
 
@@ -43,7 +49,7 @@ No animal ever dies on its own in either. The word "dies" is not in the game.
 
 ### 4. The animals players already own
 
-They start as young adults, with their whole best years ahead. That was already the plan told to Kayo. Nothing they give today changes.
+They start as young adults, with every batch still ahead. The change to counting batches did the same for all of them.
 
 ## Trying it
 
@@ -62,7 +68,7 @@ They start as young adults, with their whole best years ahead. That was already 
 | Trait | What it does |
 |---|---|
 | Giving | One more in every batch at 2 points, two more at 4 |
-| Hardy | 5% more life for each point |
+| Hardy | 5% more batches for each point |
 | Gentle | Better odds for its young |
 
 A bought animal has 0 or 1 in each, so none gives more than it does today. The best line takes many generations of choosing.
@@ -86,6 +92,7 @@ The server decides everything here. It rolls what a young one is made of once, a
 - `lib/stackacres/bloodlines.ts`: every rule, pure and tested. The browser uses the same functions to show what is coming.
 - `lib/server/stackacres-herd-book-service.ts`: keeps the book up to date and lays it over the farm's animals, so feeding, collecting and drawing agree.
 - `supabase/migrations/20261227173828_stackacres_herd_book.sql`: two new tables, five functions. A birth writes the animal and its page together or not at all.
+- `supabase/migrations/20261230190000_stackacres_age_by_batches.sql`: one column and one function, to count batches. **Not applied yet.** Until it is, no grown animal ages, and the ones already here show as new.
 
 **The migration is not applied.** It adds and changes nothing else, so old saves open as they did. Until it is applied, the game plays as it did before: no names, no ageing, no pairing.
 

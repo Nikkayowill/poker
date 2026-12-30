@@ -49,6 +49,7 @@ describe.skipIf(!CONTAINER)("the stud, the fair and the Greenhouse cap against r
     `);
     await psql(byName("_stackacres_herd_book.sql"));
     await psql(byName("_stackacres_stud_fair_greenhouse.sql"));
+    await psql(byName("_stackacres_age_by_batches.sql"));
     await psql(`
       create trigger shape before insert on public.homestead_units
         for each row execute function public.homestead_units_enforce_stock_shape();
@@ -83,6 +84,22 @@ describe.skipIf(!CONTAINER)("the stud, the fair and the Greenhouse cap against r
     expect(herd.ribbons.map((ribbon) => [ribbon.season, ribbon.place])).toEqual([[8, 2], [7, 2]]);
   }, 60_000);
 
+  it("counts a batch for each animal named, on its own farm only, and not for one that has left", async () => {
+    const batches = () => psql(`select batches from public.homestead_herd_book where unit_id = '${EWE}';`);
+    const count = (profile: string) => psql(`select public.count_homestead_batches('${profile}', array['${EWE}', '${STUD}']::uuid[]);`);
+    expect(await batches()).toBe("0");
+    await count(P);
+    await count(P);
+    expect(await batches()).toBe("2");
+    await count("00000000-0000-0000-0000-0000000000b2");
+    await psql(`update public.homestead_herd_book set left_on = 1 where unit_id = '${EWE}';`);
+    await count(P);
+    expect(await batches()).toBe("2");
+    await psql(`update public.homestead_herd_book set left_on = null where unit_id = '${EWE}';`);
+    const herd = JSON.parse(await psql(`select public.read_homestead_herd('${P}');`)) as { animals: { unit_id: string; batches: number }[] };
+    expect(herd.animals.find((animal) => animal.unit_id === EWE)?.batches).toBe(2);
+  }, 60_000);
+
   it("answers each coat the farm has had once, those gone included", async () => {
     await psql(`update public.homestead_herd_book set left_on = 90 where unit_id = '${EWE}';`);
     const herd = JSON.parse(await psql(`select public.read_homestead_herd('${P}');`)) as { coats: { stock: string; coat: string }[] };
@@ -91,6 +108,8 @@ describe.skipIf(!CONTAINER)("the stud, the fair and the Greenhouse cap against r
 
   it("lets no browser role call the new functions", async () => {
     expect(await psql(`select has_function_privilege('anon', 'public.pair_homestead_stud(uuid,uuid,uuid,integer,bigint)', 'execute'),
-      has_function_privilege('authenticated', 'public.enter_homestead_fair(uuid,bigint,text,uuid,text,integer,integer)', 'execute');`)).toBe("f|f");
+      has_function_privilege('authenticated', 'public.enter_homestead_fair(uuid,bigint,text,uuid,text,integer,integer)', 'execute'),
+      has_function_privilege('authenticated', 'public.count_homestead_batches(uuid,uuid[])', 'execute'),
+      has_function_privilege('service_role', 'public.count_homestead_batches(uuid,uuid[])', 'execute');`)).toBe("f|f|f|t");
   });
 });

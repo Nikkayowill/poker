@@ -65,7 +65,6 @@ contract. The balance is not: see the [recommendations](stackacres-balance-recom
 | 2 | An empty Market with its opening crew pays 1,578 a real day with no stock | `grocery-economy.ts` | Intended ("Packaged staples keep earning"), but a pure faucet |
 | 3 | Passive limits are per farm, and one wallet owns three farms | `stackacres-save-slot-context.ts` | Policy, needs a decision |
 | 4 | A kitchen supplied by Market delivery and left unattended loses 1,200 to 1,836 a day | `restaurant-menu.ts` markups | Balance and information |
-| 4a | A cow bought to keep loses Gold for an owner who plays in long sittings: she ages with play, her batches run on real time | `bloodlines.ts` | Balance, [needs a decision](stackacres-balance-recommendations.md) |
 | 5 | A farm with an open crop field was charged land maintenance for the hen pen even with no hens, 130 a day | `upkeep.ts` | Removed with the rest of the hen and crop field fee |
 | 6 | Hand-watering a bed on a rainy day can still earn the care bonus if rain has not been stamped on it yet | `server/stackacres/watering.ts` | Minor, order dependent |
 | 7 | Wallow (45,000) and Ox Fields (100,000) clear costs are never charged or shown | `sectors.ts` | Dead values |
@@ -107,8 +106,14 @@ Later passes:
   produce clerk, which takes 216 to 480 a day off its 1,578 while the islands are bare. It now says to stock up first.
 - The Lounge kitchen says how many meals it will serve, by when, for how much, and what is left. It serves bread before
   cake, so 48 cakes behind 48 loaves earn nothing until the next till. That was never shown.
-- The animal shop says how many batches pay for one bought to keep, and how long it works before it retires. It gave
-  only the price. Batch and meal times there now say real minutes and hours.
+- A cow lost Gold for an owner who plays in long sittings, because she aged with play and gave by the real clock.
+  Animals now age by the batches they give ([figures](stackacres-balance-recommendations.md)). The shop says how many
+  batches pay for one and how many it gives.
+- Earl the hired hand was "45 G/day", but he is paid every farm day, so up to 180 Gold a real hour. Ray's card now says
+  so before he is hired, beside what the crops in the player's own beds earn. Six carrot beds, the fewest he signs on
+  for, earn about 42 a farm day.
+- Watering by hand adds one to a crop each time, up to two, and rain, sprinklers and Earl add none. That is 3 carrots or
+  5. The seed stall, the watering can, the sprinkler and Ray's card now say it. Only a line after the harvest did.
 - The Fridge tab said "guests a day" for a farm day of 15 real minutes. It now says so.
 - Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They
   follow the calendar, but a farm hour is about 37 seconds, so "25 Gold per hour" could be read 96 times too high. The

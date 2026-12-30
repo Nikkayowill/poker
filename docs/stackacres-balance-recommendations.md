@@ -56,30 +56,28 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Unintended:** none known.
 - **Confidence:** high. **Approval:** owner, for the wording and layout.
 
-## P2 · 4. A cow loses Gold for the players who play most
+## Applied · Animals age by batches
 
-- **Rule and value:** a bought animal ages one day for each farm day played, and retires after 210 (hen), 322 (sheep)
-  or 420 (cow). A cow's batch takes 24 real hours. A farm day is 15 real minutes, or less with sleep.
-- **Source:** `bloodlines.ts` (`LIVES`, `AT_THE_END`), `catalogue.ts`. Retiring is Kayo's choice; the spans are marked
-  there as proposals.
-- **Problem:** age follows play and batches follow real time. A long sitting ages a cow by many days and collects one
-  batch, so the same 33,500 returns a profit to a casual owner and a loss to a keen one.
-- **Reproduce:** `pnpm run simulate:acres`, last table. Gold over the animal's life, after feed and its price:
+A grown animal now ages by one with each batch it gives, and by nothing else. Kayo approved the rule on 30 December
+2026. The spans below were chosen by the engineer on the work: `LIVES` in `bloodlines.ts`, one number each.
 
-| | 2 visits of 15 min | 4 of 15 min | 4 of 30 min | 1 of 2 hours |
+- **Why:** age followed play and batches followed real time. One two-hour sitting aged a cow by many days for one
+  batch, so the same 33,500 paid a casual owner and lost a keen one about 20,700.
+- **Spans:** what each gave under the old rule at two 15-minute visits a day, the routine it paid best, rounded.
+  Nobody's animal is worth less than before by more than the rounding.
+
+| Bought to keep | Price | Batches it gives | Pays for itself in | Gold over its life, however played |
 |---|--:|--:|--:|--:|
-| Hen (1,750) | 2,282 | 2,282 | 2,282 | 2,282 |
-| Sheep (8,500) | 15,356 | 15,356 | 4,753 | -3,199 |
-| Cow (33,500) | 51,200 | 28,100 | -2,700 | -20,667 |
+| Hen | 1,750 | 140 | 55 | 2,310 |
+| Sheep | 8,500 | 120 | 41 | 15,260 |
+| Cow | 33,500 | 96 | 37 | 51,172 |
 
-- **Left out:** a care streak adds up to 2 a batch, 240 for a cow. It turns 4 visits of 30 minutes into a gain of about
-  5,700 and still leaves 1 visit of 2 hours about 17,000 behind. Raising a calf (13,400) costs less than buying.
-- **Proposed:** age an animal by the batches it gives, so a cow is worth the same however her owner plays. Longer spans
-  would also help, but keep the difference between players.
-- **Unintended:** counting batches means an unfed animal never ages, and breeding ages would need the same count.
-- **Done already:** the shop says how many batches pay for one and how long it works. Nothing else changed.
-- **Confidence:** high on the rule, medium on the totals, which assume 10 minutes of play a farm day.
-- **Approval:** owner.
+- **Before**, for one two-hour sitting a day: sheep -3,199, cow -20,667.
+- **Unchanged:** the last quarter gives one less a batch, Hardy adds 5% a point, and growing up and carrying young
+  still count days on the farm.
+- **Animals already owned** start their working life again from nothing given. Nobody loses any.
+- **Accepted:** an animal that is never fed gives no batches, so it never ages. It earns nothing either.
+- **Left out of the table:** a care streak, up to 2 more a batch, and raising a calf for 13,400.
 
 ## Applied · Land upkeep is per acre only
 
@@ -126,13 +124,12 @@ free to keep.
 - **Affects:** market owners. **Now:** doubling it changes the casual player's 365-day Gold by 5%.
 - **Proposed:** leave it; the loan is what makes the Market reachable. **Confidence:** medium. **Approval:** owner.
 
-## The five that matter most
+## The four that matter most
 
 1. Decide a ceiling for crop Gold.
 2. Watch whether owners still lose money on delivery now both figures are shown.
-3. Decide how animals age, since a cow loses Gold for the keenest owners.
-4. Decide whether passive limits are per farm or per owner.
-5. Add something worth saving for above 1M, or accept that the farm ends there (new content, out of scope now).
+3. Decide whether passive limits are per farm or per owner.
+4. Add something worth saving for above 1M, or accept that the farm ends there (new content, out of scope now).
 
 ## To check later
 

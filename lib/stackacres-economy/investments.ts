@@ -5,7 +5,6 @@
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_TOOL_TIER_DEFS } from "@/lib/stackacres/equipment";
 import { GREENHOUSE_BUILD_COST, GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
-import { ASSUMPTIONS } from "./assumptions";
 import { animalRows, cropRows, herdCap, lifetimeOf } from "./farm";
 import { bestKitchen, crewHiringCost, housingPerDay, loungeRows, marketDay } from "./businesses";
 import { machineRows, recipeRows } from "./making";
@@ -46,7 +45,7 @@ export function investmentRows(prices: Prices, routine: Routine = DEFAULT_ROUTIN
   for (const animal of animals.filter((a) => a.mode === "own")) {
     rows.push(row(animal.label.replace(" (owned)", ""), "animal", animal.entry, animal.profit * animal.cyclesPerRealDay(routine.sessions),
       `${routine.sessions} batches a day at most, fed from bought feed. It retires, so a year's return stops there`,
-      lifetimeOf(animal, routine.sessions, routine.sessions * 15, (routine.sessions * 15) / ASSUMPTIONS.minutesPerFarmDay).realDays));
+      lifetimeOf(animal, routine.sessions, routine.sessions * 15).realDays));
   }
 
   for (const animal of animals.filter((a) => a.mode === "market")) {

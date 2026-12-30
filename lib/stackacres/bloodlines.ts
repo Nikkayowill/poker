@@ -6,8 +6,13 @@
  * their season, and the young take after both. So a herd becomes a line: this
  * ewe, out of that one, with her grandmother's coat.
  *
- * AGE IS COUNTED IN DAYS THE PLAYER WAS THERE. A farm day is fifteen real
- * minutes, so a life counted off the farm's clock would run out overnight.
+ * A WORKING LIFE IS COUNTED IN BATCHES. Once grown, an animal ages by one with
+ * each batch it gives and by nothing else, so a cow is worth the same whether
+ * her owner drops in twice a day or sits down for two hours. Counted in days
+ * she retired before paying for herself on a farm that was played a lot.
+ *
+ * GROWING UP AND CARRYING YOUNG COUNT DAYS THE PLAYER WAS THERE. A farm day is
+ * fifteen real minutes, so the farm's own clock would run them out overnight.
  * The herd keeps its own count instead (`homestead_herd_clock`), which moves on
  * by one the first time the player does something on a new farm day. Somebody
  * away for a month comes back to animals one day older.
@@ -39,16 +44,16 @@ interface Life {
   readonly carryDays: number;
   /** Herd days from birth to grown. */
   readonly growDays: number;
-  /** A whole life, in farm years of 56 days. */
-  readonly years: number;
+  /** Batches a grown one gives before it has earned its rest. */
+  readonly batches: number;
   /** What pairing costs, as a share of buying one outright. */
   readonly priceShare: number;
 }
 
 export const LIVES: Readonly<Record<KeptAnimal, Life>> = {
-  hen: { season: 0, carryDays: 5, growDays: 14, years: 4, priceShare: 0.4 },
-  pig: { season: 2, carryDays: 14, growDays: 14, years: 6, priceShare: 0.4 },
-  cattle: { season: 1, carryDays: 21, growDays: 28, years: 8, priceShare: 0.4 },
+  hen: { season: 0, carryDays: 5, growDays: 14, batches: 140, priceShare: 0.4 },
+  pig: { season: 2, carryDays: 14, growDays: 14, batches: 120, priceShare: 0.4 },
+  cattle: { season: 1, carryDays: 21, growDays: 28, batches: 96, priceShare: 0.4 },
 };
 
 /** The last part of a life is old age: one less in every batch, and no more young. */
@@ -213,6 +218,8 @@ export interface HerdRecord {
   readonly bredYear: number | null;
   /** How many young it has had. */
   readonly young: number;
+  /** Batches it has given, which is how a grown one ages. */
+  readonly batches: number;
 }
 
 interface RememberedAnimal {
@@ -274,21 +281,21 @@ export function coatsShown(book: Pick<HerdBook, "animals" | "coats">): CoatRow[]
 type LifeStage = "young" | "prime" | "old" | "resting";
 export const STAGE_WORDS: Readonly<Record<LifeStage, string>> = { young: "Growing up", prime: "In its prime", old: "Getting on", resting: "Earned its rest" };
 
-export function lifeSpan(kind: KeptAnimal, hardy: number): number {
-  return Math.round(LIVES[kind].years * FARM_YEAR * (1 + HARDY_LIFE * hardy));
+/** Batches in its whole working life. */
+export function lifeBatches(kind: KeptAnimal, hardy: number): number {
+  return Math.round(LIVES[kind].batches * (1 + HARDY_LIFE * hardy));
 }
 
 export function ageOf(record: Pick<HerdRecord, "bornOn">, days: number): number {
   return Math.max(0, days - record.bornOn);
 }
 
-export function stageOf(record: Pick<HerdRecord, "stock" | "bornOn" | "traits">, days: number): LifeStage {
+export function stageOf(record: Pick<HerdRecord, "stock" | "bornOn" | "traits" | "batches">, days: number): LifeStage {
   if (!isKeptAnimal(record.stock)) return "prime";
-  const age = ageOf(record, days);
-  const span = lifeSpan(record.stock, record.traits.hardy);
-  if (age < LIVES[record.stock].growDays) return "young";
-  if (age >= span && AT_THE_END === "rest") return "resting";
-  return age >= span * (1 - OLD_AGE_SHARE) ? "old" : "prime";
+  if (ageOf(record, days) < LIVES[record.stock].growDays) return "young";
+  const whole = lifeBatches(record.stock, record.traits.hardy);
+  if (record.batches >= whole && AT_THE_END === "rest") return "resting";
+  return record.batches >= whole * (1 - OLD_AGE_SHARE) ? "old" : "prime";
 }
 
 /** How much of its full size it has reached, 0 at birth to 1 grown. */
@@ -297,7 +304,7 @@ export function grownShare(record: Pick<HerdRecord, "stock" | "bornOn">, days: n
 }
 
 /** What its blood and its age put on every batch. Never enough to take the last one away: see `batchFor`. */
-export function lineBonus(record: Pick<HerdRecord, "stock" | "bornOn" | "traits">, days: number): number {
+export function lineBonus(record: Pick<HerdRecord, "stock" | "bornOn" | "traits" | "batches">, days: number): number {
   if (!isKeptAnimal(record.stock)) return 0;
   return givingBonus(record.traits.giving) - (stageOf(record, days) === "old" ? OLD_AGE_LESS : 0);
 }
@@ -328,11 +335,10 @@ export function daysToSeason(kind: KeptAnimal, growDay: number): number {
   return (LIVES[kind].season * 14 - into + FARM_YEAR) % FARM_YEAR;
 }
 
-/** About how many more of its seasons it will be in its prime for. */
-export function seasonsLeft(record: Pick<HerdRecord, "stock" | "bornOn" | "traits">, days: number): number {
+/** Batches left before old age, which is also how long it can have young for. */
+export function primeBatchesLeft(record: Pick<HerdRecord, "stock" | "traits" | "batches">): number {
   if (!isKeptAnimal(record.stock)) return 0;
-  const prime = lifeSpan(record.stock, record.traits.hardy) * (1 - OLD_AGE_SHARE);
-  return Math.max(0, Math.round((prime - Math.max(ageOf(record, days), LIVES[record.stock].growDays)) / FARM_YEAR));
+  return Math.max(0, Math.ceil(lifeBatches(record.stock, record.traits.hardy) * (1 - OLD_AGE_SHARE)) - record.batches);
 }
 
 export function pairingPrice(kind: KeptAnimal): number {

@@ -6,7 +6,7 @@ import { Pencil } from "lucide-react";
 import { liveCareStreak, unitName } from "@/lib/stackacres/barn";
 import {
   AT_THE_END, COAT_WORDS, KIND_WORDS, LIVES, NAME_MAX, STAGE_WORDS, TRAITS, TRAIT_MAX, TRAIT_WORDS,
-  ageLabel, ageOf, animalNameFrom, betterChance, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeSpan, matchProblem, pairingPrice, seasonName, seasonsLeft, soloProblem, stageOf,
+  ageLabel, ageOf, animalNameFrom, betterChance, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeBatches, matchProblem, pairingPrice, seasonName, primeBatchesLeft, soloProblem, stageOf,
   type HerdBook, type HerdRecord, type MatchWhen,
 } from "@/lib/stackacres/bloodlines";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -130,19 +130,22 @@ function Life({ record, days }: { record: HerdRecord; days: number }) {
   if (!isKeptAnimal(record.stock)) return null;
   const stage = stageOf(record, days);
   const age = ageOf(record, days);
-  const span = lifeSpan(record.stock, record.traits.hardy);
-  const left = seasonsLeft(record, days);
+  const whole = lifeBatches(record.stock, record.traits.hardy);
+  const left = primeBatchesLeft(record);
+  // Growing up fills the bar once, and the working life fills it again.
+  const share = stage === "young" ? age / LIVES[record.stock].growDays : Math.min(1, record.batches / whole);
   return (
     <section className="sa-animal-part">
       <p><strong>{STAGE_WORDS[stage]}.</strong> {ageLabel(age)}.</p>
-      <div className={clsx("sa-animal-life", `is-${stage}`)} role="img" aria-label={`${Math.min(100, Math.round((age / span) * 100))}% through its life`}>
-        <b style={{ width: `${Math.min(100, (age / span) * 100)}%` }} />
+      <div className={clsx("sa-animal-life", `is-${stage}`)} role="img" aria-label={stage === "young" ? `${Math.round(share * 100)}% grown` : `${record.batches} of ${whole} batches given`}>
+        <b style={{ width: `${share * 100}%` }} />
       </div>
       <p className="sa-animal-quiet">
         {stage === "young" && `Grown in ${LIVES[record.stock].growDays - age} farm days.`}
-        {stage === "prime" && (left > 0 ? `About ${left} more ${seasonName(record.stock).toLowerCase()}${left === 1 ? "" : "s"} to have young in.` : "The last of its best days.")}
-        {stage === "old" && "Gives one less in every batch now."}
-        {" "}Only days you spend on the farm count.
+        {stage === "young" && " Only days you spend on the farm count."}
+        {stage !== "young" && `Has given ${record.batches} of ${whole} batches. `}
+        {stage === "prime" && `It can have young, in ${seasonName(record.stock).toLowerCase()}, for ${left} more.`}
+        {stage === "old" && "One less in every batch now."}
       </p>
     </section>
   );

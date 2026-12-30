@@ -1,8 +1,6 @@
 /** Crops and animals: what one cycle costs and brings in, at list prices. */
-import { stageAfter, workingDays } from "@/lib/stackacres/animal-worth";
-import type { KeptAnimal } from "@/lib/stackacres/bloodlines";
-import { ASSUMPTIONS } from "./assumptions";
-import { BARN_CAPACITY_BONUS, CARE_BONUS_CAP } from "@/lib/stackacres/barn";
+import { LIVES, stageOf, type KeptAnimal } from "@/lib/stackacres/bloodlines";
+import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import {
   marketAnimalPrice,
   marketAnimalWeight,
@@ -20,6 +18,7 @@ import { GREENHOUSE_GROWTH_MULTIPLIER } from "@/lib/stackacres/greenhouse";
 import { baseYieldQuantity, yieldItemOf } from "@/lib/stackacres/items";
 import { RECIPE_CATALOGUE, type RecipeId } from "@/lib/stackacres/recipes";
 import { outdoorDays, plantingWindow } from "@/lib/stackacres/regional";
+import { handWaterExtra } from "@/lib/stackacres/water-can";
 import { cropIds, type Prices } from "./prices";
 
 const YEAR_DAYS = 56;
@@ -61,7 +60,7 @@ export function cropRows(prices: Prices): CropRow[] {
     const base = baseYieldQuantity(crop);
     const water = def.needsWater;
     // One produce per hand-watering, up to the cap (lib/server/stackacres/watering.ts).
-    const yieldHand = base + (water ? Math.min(CARE_BONUS_CAP, growDays) : 0);
+    const yieldHand = base + handWaterExtra(crop, growDays);
     const item = yieldItemOf(crop)!;
     const sell = prices[`sell.${item}`];
     const seed = prices[`seed.${crop}`];
@@ -195,23 +194,20 @@ export interface LifetimeRow {
   net: number;
 }
 
-/**
- * What one bought animal makes before it retires. It ages a day for each farm day played, while a batch runs on real
- * time, so a long sitting ages a cow by several days and still collects one batch.
- */
-export function lifetimeOf(row: AnimalRow, sessions: number, minutesPerDay: number, farmDaysPerRealDay: number) {
+/** Where a bought animal is in its working life, by the batches it has given. */
+export function stageAfter(kind: KeptAnimal, batches: number) {
+  return stageOf({ stock: kind, bornOn: 0, traits: { giving: 0, hardy: 0, gentle: 0 }, batches }, LIVES[kind].growDays);
+}
+
+/** What one bought animal makes before it retires. The Gold is the same for everybody; only how long it takes differs. */
+export function lifetimeOf(row: AnimalRow, sessions: number, minutesPerDay: number) {
   const kind = row.animal as KeptAnimal;
-  const perRealDay = row.cyclesPerRealDay(sessions, minutesPerDay / sessions);
-  // Coming back at all counts a farm day, however short the visit.
-  const farmDays = Math.max(farmDaysPerRealDay, sessions);
-  const days = workingDays(kind);
-  const old = Array.from({ length: days }, (_, d) => d).filter((d) => stageAfter(kind, d) === "old").length;
-  const batchesPerFarmDay = perRealDay / farmDays;
-  const oneUnit = row.revenue / baseYieldQuantity(kind);
+  const { batches } = LIVES[kind];
+  const old = Array.from({ length: batches }, (_, given) => given).filter((given) => stageAfter(kind, given) === "old").length;
   return {
-    realDays: days / farmDays,
-    batches: days * batchesPerFarmDay,
-    net: batchesPerFarmDay * (days * row.profit - old * oneUnit) - row.entry,
+    realDays: batches / row.cyclesPerRealDay(sessions, minutesPerDay / sessions),
+    batches,
+    net: batches * row.profit - (old * row.revenue) / baseYieldQuantity(kind) - row.entry,
   };
 }
 
@@ -228,7 +224,7 @@ export function lifetimeRows(prices: Prices): LifetimeRow[] {
     label: row.label.replace(" (owned)", ""),
     price: row.entry,
     routine: label,
-    ...lifetimeOf(row, sessions, minutes, minutes / ASSUMPTIONS.minutesPerFarmDay),
+    ...lifetimeOf(row, sessions, minutes),
   })));
 }
 

@@ -90,7 +90,7 @@ describe("buyOptionsForZone", () => {
   it("says what one bought to keep is good for, and nothing for one that is only rented", () => {
     const keeps = (zone: "henhaven" | "oxfields", stock: string) =>
       buyOptionsForZone(zone, { units: [], gold: 0, capacity: {} }).find((option) => option.stock === stock)?.keeps;
-    expect(keeps("henhaven", "hen")).toBe("One you keep pays for itself in about 55 batches. It works at least 210 farm days that you play, then retires.");
+    expect(keeps("henhaven", "hen")).toBe("One you keep pays for itself in about 55 batches. It gives at least 140, then retires.");
     expect(keeps("oxfields", "steer") ?? null).toBeNull();
   });
 

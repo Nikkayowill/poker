@@ -6,7 +6,6 @@ import { __resetStackAcresRevisionsForTest } from "@/lib/server/stackacres-revis
 import { __resetStackAcresSeedStockForTest, adjustStackAcresSeedStock } from "@/lib/server/stackacres-seed-store";
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "@/lib/server/stackacres-soil-store";
 import {
-  buyStackAcresStock,
   feedStackAcres,
   fulfillStackAcresTownContract,
   harvestStackAcres,
@@ -22,13 +21,14 @@ import {
 } from "@/lib/server/stackacres-service";
 import {
   __resetStackAcresForTest,
+  adjustStackAcresFeed,
   adjustStackAcresInventory,
   createStackAcresMachine,
+  createStackAcresUnit,
   recordStackAcresCropFieldsUnlocked,
 } from "@/lib/server/stackacres-store";
-import { __ageStackAcresHerdForTest, __resetStackAcresHerdsForTest } from "@/lib/server/stackacres-herd-book-store";
-import { stageAfter, workingDays } from "@/lib/stackacres/animal-worth";
-import { LIVES, boughtBlood, lifeSpan } from "@/lib/stackacres/bloodlines";
+import { __giveStackAcresBatchesForTest, __resetStackAcresHerdsForTest } from "@/lib/server/stackacres-herd-book-store";
+import { LIVES, lifeBatches } from "@/lib/stackacres/bloodlines";
 import { adjustGold, ensureProfile } from "@/lib/server/profile-store";
 import { STACKACRES_CATALOGUE, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR } from "@/lib/stackacres/clock";
@@ -42,7 +42,7 @@ import { DEFAULT_GROCERY_LAYOUT, layoutCapacity } from "@/lib/stackacres/grocery
 import { resourceUses } from "@/lib/stackacres/resource-guide";
 import { marketDay } from "./businesses";
 import { recipeRows } from "./making";
-import { animalRows, cropRows, cyclesPerDay, feedsPerCycle, lifetimeRows } from "./farm";
+import { animalRows, cropRows, cyclesPerDay, feedsPerCycle, lifetimeRows, stageAfter } from "./farm";
 import { authoritativePrices, withOverrides } from "./prices";
 import { buildReport } from "./run";
 import { simulate } from "./simulate";
@@ -115,23 +115,32 @@ describe("the model against the real farm actions", () => {
     expect((await ensureProfile(token)).goldBalance - before).toBe(quantity * row.sell);
   });
 
-  it("retires a bought sheep on the day the model and the shop say", async () => {
+  it("ages a bought hen by each batch collected, and retires it where the model and the shop say", async () => {
     const { token, id } = await farm("wheat");
-    const { goldBalance } = await ensureProfile(token);
-    await adjustGold(id, 50_000 - goldBalance);
-    await buyStackAcresStock(token, { stock: "pig" }, day(0));
-    const sheep = async () => (await readStackAcres(token, day(0))).units.find((u) => u.stock === "pig")!;
-    // A Hardy one lasts longer than the promise. Its blood is rolled off its id.
-    // Naming it opens the herd book.
-    await nameStackAcresAnimalFor(token, { unitId: (await sheep()).id, name: "Ada" }, day(0));
-    const works = lifeSpan("pig", boughtBlood((await sheep()).id).traits.hardy) - LIVES.pig.growDays;
-    expect(works).toBeGreaterThanOrEqual(workingDays("pig"));
+    const minute = (n: number) => new Date(day(0).getTime() + n * 60_000);
+    const unit = await createStackAcresUnit(id, {
+      stock: "hen", stake: 35, yieldQuantity: 4, startedAt: minute(0), readyAt: minute(5), lastFedAt: minute(0), lastWateredAt: null, permanent: true,
+    });
+    const read = async (at: Date) => {
+      const view = await readStackAcres(token, at);
+      return { life: view.units.find((u) => u.id === unit.id)!.life, record: view.herd!.animals[0] };
+    };
+    // Naming it opens the herd book, and doing it again on later days is time on the farm without a batch.
+    for (const at of [minute(0), day(1), day(2)]) await nameStackAcresAnimalFor(token, { unitId: unit.id, name: "Ada" }, at);
+    const { record } = await read(day(2));
+    expect(record.batches).toBe(0);
+    await adjustStackAcresFeed(id, 5);
+    await feedStackAcres(token, unit.id, day(2));
+    await harvestStackAcres(token, {}, day(2));
+    expect((await read(day(2))).record.batches).toBe(1);
 
-    __ageStackAcresHerdForTest(id, works - 1);
-    expect((await sheep()).life?.idle).toBeNull();
-    __ageStackAcresHerdForTest(id, 1);
-    expect((await sheep()).life?.idle).toBe("resting");
-    expect([-1, 0].map((d) => stageAfter("pig", workingDays("pig") + d))).toEqual(["old", "resting"]);
+    const whole = lifeBatches("hen", record.traits.hardy);
+    expect(whole).toBeGreaterThanOrEqual(LIVES.hen.batches);
+    __giveStackAcresBatchesForTest(id, unit.id, whole - 2);
+    expect((await read(day(2))).life).toMatchObject({ idle: null, bonus: -1 });
+    __giveStackAcresBatchesForTest(id, unit.id, 1);
+    expect((await read(day(2))).life?.idle).toBe("resting");
+    expect([-1, 0].map((d) => stageAfter("hen", LIVES.hen.batches + d))).toEqual(["old", "resting"]);
   });
 
   it("matches a sprinkled crop that grows with nobody there", async () => {
@@ -221,11 +230,12 @@ describe("the model's own arithmetic", () => {
     expect(feedsPerCycle(24, null)).toBe(0);
   });
 
-  it("earns less over a cow's life the longer each sitting is", () => {
-    const cow = lifetimeRows(authoritativePrices()).filter((row) => row.animal === "cattle");
-    const by = (routine: string) => cow.find((row) => row.routine === routine)!.net;
-    expect(by("2 visits of 15 minutes")).toBeGreaterThan(by("4 visits of 30 minutes"));
-    expect(by("4 visits of 30 minutes")).toBeGreaterThan(by("1 visit of 2 hours"));
+  it("earns its owner the same over an animal's life however they play, and more than it cost", () => {
+    for (const kind of ["hen", "pig", "cattle"]) {
+      const nets = lifetimeRows(authoritativePrices()).filter((row) => row.animal === kind).map((row) => row.net);
+      expect(new Set(nets).size).toBe(1);
+      expect(nets[0]).toBeGreaterThan(0);
+    }
   });
 
   it("never finishes more batches than the clock allows", () => {

@@ -80,9 +80,8 @@ visits a day, because open beds are free and unlimited.
 | Hog (250) | 630 | |
 | Steer (1,000) | 2,368 | |
 
-A bought animal retires after 210 farm days of play (hen), 322 (sheep) or 420 (cow). A hen or sheep pays for itself well
-before that in short visits. A cow does not for someone who plays in long sittings
-([figures](stackacres-balance-recommendations.md)).
+A bought animal retires after 140 batches (hen), 120 (sheep) or 96 (cow), and pays for itself in 55, 41 or 37. That
+holds however its owner plays ([figures](stackacres-balance-recommendations.md)).
 
 Hogs and steers are far the best return on Gold: six of either pay for themselves within a real day.
 

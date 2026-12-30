@@ -51,6 +51,8 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
     let spaceDown = false;
     let lookedAt = 0;
     let barPress = false;
+    // Shift is a held breath to a hunter. Whether this has it down for the player.
+    let breathDown = false;
     // A is not Use until it has been seen up. It is often still down from what came before: closing a sheet,
     // pressing Buy, landing a fish. Counting that as a fresh press would swing the tool or open the shop again.
     let armed = false;
@@ -66,6 +68,8 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
       using = false;
       if (spaceDown) sendKey("keyup", " ", "Space");
       spaceDown = false;
+      if (breathDown) sendKey("keyup", "Shift", "ShiftLeft");
+      breathDown = false;
     };
     const stop = watchPad((read) => {
       if (!read.use) armed = true;
@@ -121,8 +125,13 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
         onLook(read.look.x * LOOK_CSS_PER_SECOND * seconds, read.look.y * LOOK_CSS_PER_SECOND * seconds);
       }
       lookedAt = now;
+      // Lining up a shot, the left trigger holds his breath for as long as it is held, as Shift does.
+      const breath = aiming && read.down.includes("zoomOut");
+      if (breath !== breathDown) sendKey(breath ? "keydown" : "keyup", "Shift", "ShiftLeft");
+      breathDown = breath;
       for (const button of read.pressed) {
         if (button === "cancel") onCancel();
+        else if (aiming && (button === "zoomOut" || button === "zoomIn")) continue;
         else if (button === "toolPrev") onToolStep(-1);
         else if (button === "toolNext") onToolStep(1);
         else if (button === "zoomOut") onZoom(-1);

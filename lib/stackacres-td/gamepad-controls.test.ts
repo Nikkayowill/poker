@@ -27,11 +27,12 @@ describe("a controller on the farm", () => {
     expect(first.use).toBe(true);
     const held = readPad({ axes: [0, 0], buttons: buttons(0, 5) }, buttons(0, 5));
     expect(held.pressed).toEqual([]);
+    expect(held.down).toEqual(["use", "toolNext"]);
     expect(held.use).toBe(true);
     expect(readPad({ axes: [0, 0], buttons: REST }, buttons(0, 5)).use).toBe(false);
   });
   it("copes with a pad that has fewer sticks or buttons than the standard one, or sends nonsense", () => {
-    expect(readPad({ axes: [], buttons: [true] }, [])).toEqual({ stick: null, byPad: false, use: true, look: null, active: true, pressed: ["use"] });
+    expect(readPad({ axes: [], buttons: [true] }, [])).toEqual({ stick: null, byPad: false, use: true, look: null, active: true, pressed: ["use"], down: ["use"] });
     expect(readPad({ axes: [Number.NaN, 1], buttons: [] }, []).stick).toBeNull();
   });
   it("looks round with the right stick, by how far it is pushed, and knows a resting pad", () => {

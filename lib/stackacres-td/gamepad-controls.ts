@@ -24,6 +24,8 @@ export interface PadRead {
   /** Whether anything on the controller is in use this frame. */
   readonly active: boolean;
   readonly pressed: readonly PadPress[];
+  /** Every button that is down this frame, for the few that are held and not pressed. */
+  readonly down: readonly PadPress[];
 }
 
 /** The standard layout's button numbers, as an Xbox pad names them. A PlayStation or Switch pad sends the same ones. */
@@ -62,22 +64,25 @@ function padDirection(buttons: readonly boolean[]): Point | null {
  * and the keyboard, and a nearly straight push walks dead straight.
  */
 /** A controller with nothing pushed and nothing down: what is read when one is unplugged, so whatever it held is let go. */
-export const PAD_AT_REST: PadRead = { stick: null, byPad: false, use: false, look: null, active: false, pressed: [] };
+export const PAD_AT_REST: PadRead = { stick: null, byPad: false, use: false, look: null, active: false, pressed: [], down: [] };
 
 export function readPad(now: PadState, before: readonly boolean[]): PadRead {
   const [x = 0, y = 0] = now.axes;
   const pushed = Number.isFinite(x) && Number.isFinite(y) ? stickVector(x, y, STICK_RADIUS) : null;
   const stick = pushed ?? padDirection(now.buttons);
   const pressed: PadPress[] = [];
-  now.buttons.forEach((down, index) => {
+  const down: PadPress[] = [];
+  now.buttons.forEach((isDown, index) => {
     const press = BUTTONS[index];
-    if (press && down && !before[index]) pressed.push(press);
+    if (!press || !isDown) return;
+    down.push(press);
+    if (!before[index]) pressed.push(press);
   });
   const [, , lookX = 0, lookY = 0] = now.axes;
   const far = Math.hypot(lookX, lookY);
   const look = Number.isFinite(far) && far >= STICK_DEAD_ZONE ? { x: lookX / Math.max(1, far), y: lookY / Math.max(1, far) } : null;
   const active = stick !== null || look !== null || now.buttons.some(Boolean);
-  return { stick, byPad: pushed === null && stick !== null, use: now.buttons[USE_BUTTON] ?? false, look, active, pressed };
+  return { stick, byPad: pushed === null && stick !== null, use: now.buttons[USE_BUTTON] ?? false, look, active, pressed, down };
 }
 
 /** Up, down, left or right, for stepping through a menu with the stick. Null while it rests or points between. */
@@ -117,7 +122,7 @@ export function padHelp(family: PadFamily): readonly (readonly [string, string])
     [name.map, "Map, and whistle on a hunt"],
     ["Right stick", "Look round the map"],
     ["Bumpers", "Change tool. By the water, the rod and the net too"],
-    ["Triggers", "Zoom out and in"],
+    ["Triggers", "Zoom out and in. On a hunt, hold the left one to hold your breath"],
     [name.menu, "Farm menu"],
   ];
 }

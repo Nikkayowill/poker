@@ -165,7 +165,8 @@ test("pagehide flushes a sowing stroke before its batching timer can fire", asyn
   const point = await prepare(page, context);
   const tile = (await view(context)).soilTiles[0];
   await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  // A little ahead: the installed clock has already moved past a "now" read out here.
+  await page.clock.pauseAt(Date.now() + 1000);
   const sent = page.waitForRequest((request) => request.url().endsWith("/api/stackacres/actions") && request.postDataJSON().action === "stock");
   await page.evaluate(({ tile, point }) => {
     const scene = (window as unknown as { __stackacres: { scene: {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PROFILES } from "./profiles";
 import { authoritativePrices } from "./prices";
-import { simulate } from "./simulate";
+import { sellCrops, simulate } from "./simulate";
 import { busRows, influenceRows, orderRows, ordersUntil, repairRows } from "./town";
 
 const prices = authoritativePrices();
@@ -51,5 +51,22 @@ describe("the town in the economy model", () => {
       expect(home, profile.id).toBeGreaterThan(chapel);
       expect(run.town.shelter).toBeGreaterThanOrEqual(8);
     }
+  });
+});
+
+describe("the what-if limit on crop Gold", () => {
+  const rule = (full: number, share: number) => ({ ...prices, "rule.cropFullGold": full, "rule.cropShareAfter": share });
+
+  it("is off, so today's figures are untouched", () => {
+    expect(sellCrops(1_000, 44, 24, 0, prices)).toEqual({ units: 1_000, gold: 44_000 });
+  });
+
+  it("pays in full up to the line and a share after it, counting what was sold before", () => {
+    expect(sellCrops(1_000, 10, 1, 0, rule(4_000, 0.5))).toEqual({ units: 1_000, gold: 7_000 });
+    expect(sellCrops(1_000, 10, 1, 3_000, rule(4_000, 0.5))).toEqual({ units: 1_000, gold: 5_500 });
+  });
+
+  it("stops at the line where the lower price would not cover the seed", () => {
+    expect(sellCrops(1_000, 10, 6, 0, rule(4_000, 0.5))).toEqual({ units: 400, gold: 4_000 });
   });
 });

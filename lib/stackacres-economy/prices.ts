@@ -47,6 +47,9 @@ export function authoritativePrices(): Prices {
   prices["price.cat"] = HOMESTEAD_CAT_GOLD;
   // A rule rather than a price, here so a what-if can change it the same way.
   prices["rule.sprinklerCap"] = SPRINKLER_CAP;
+  // What-if only, and off: crop Gold a real day the town pays in full, and the share of the price it pays after that.
+  prices["rule.cropFullGold"] = 0;
+  prices["rule.cropShareAfter"] = 1;
   return prices;
 }
 

@@ -22,7 +22,19 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 | `--set rule.sprinklerCap=20` | Dedicated 5.6M, optimizer 9.4M, casual unchanged |
 | `--set rule.sprinklerCap=10` | Dedicated 2.6M, optimizer 5.4M, casual unchanged |
 | `--set seed.eggplant=170 --set seed.corn=120` and tier 2 seeds to 80 | Dedicated 5.6M, casual 2.1M, optimizer 8.5M |
-| A daily ceiling on town-buyer Gold | Not simulated; it would be a new rule |
+| Hard stop at 50,000 crop Gold a real day | Dedicated 0.5M, optimizer 1.6M, casual unchanged |
+| **Recommended:** first 50,000 a real day in full, then 60% (`--set rule.cropFullGold=50000 --set rule.cropShareAfter=0.6`) | Dedicated 2.8M, optimizer 4.7M, entrepreneur 2.4M (from 3.7M), casual and the rest unchanged |
+| Same, then 75% | Dedicated 5.0M, optimizer 8.1M |
+| Same, then 50% | Dedicated 1.4M, optimizer 2.7M. Corn and eggplant stop paying for their seed |
+
+- **What other games do:** EVE Online had the same unlimited pay for repeat work and made it
+  [fall with use and recover](https://www.eveonline.com/article/qins3g/concord-introduces-the-dynamic-bounty-system) rather than stop.
+  Farming Simulator's prices [drop at the place you sell and come back](https://www.gamepressure.com/farmingsimulator17/market-mechanisms/zf930c).
+  Hypixel SkyBlock has a [hard daily limit](https://hypixelskyblock.minecraft.wiki/w/Shop), set so high few reach it, and raised it in 2025.
+  Hidden or tight limits draw the anger: [Diablo Immortal](https://www.techradar.com/news/diablo-immortals-hidden-progression-caps-punish-free-to-play-players),
+  and [Guild Wars 2](https://www.pcgamer.com/arenanet-guild-wars-2-diminishing-rewards), which loosened its own.
+- **Our own history:** Kayo removed a flat 15,000 a day stop on 12 September 2026.
+- **If built:** count it per player, not per farm, and show the price and when it recovers at the counter.
 
 - **Unintended:** a cap takes away ground players have already watered and would need a plan for existing farms.
   Seed prices also slow early and casual players. Every option still leaves millions.
@@ -39,6 +51,12 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Now:** up to about 35,000 a day for no work after roughly 1.3M spent.
 - **Proposed:** count homes and tills across an owner's farms. **Outcome:** about 11,800 a day. Arithmetic, not
   simulated.
+- **Recommended:** 17 homes per player instead of per farm, and leave the Market tills alone. Anyone over it keeps what they own.
+  **Outcome:** about 14,900 a day. Small beside crops, but three full farms would pay more for no work than the casual player's
+  26,000 a day, and it is easier to set before many players own homes.
+- **What other games do:** Lost Ark shares one gold wallet across characters, as we do across farms, and
+  [limits how many can earn](https://www.gamemeca.com/en/view.php?gid=1783170) per account; it plans to change that limit. GTA Online's
+  business safes [stop at 250,000](https://www.ginx.tv/en/nightclub-safe-max-capacity-location) until emptied.
 - **Unintended:** takes income from anyone who already built several farms.
 - **Confidence:** medium. **Approval:** owner.
 

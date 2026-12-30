@@ -175,6 +175,17 @@ function chooseCrop(
   return best;
 }
 
+/** Crop units sold today and what they fetch, when the town pays less after a day's worth (`rule.cropFullGold`). */
+export function sellCrops(units: number, price: number, seedPerUnit: number, soldBefore: number, prices: Prices): { units: number; gold: number } {
+  const full = prices["rule.cropFullGold"];
+  const share = prices["rule.cropShareAfter"];
+  if (full <= 0) return { units, gold: units * price };
+  const atFull = Math.min(units, Math.max(0, full - soldBefore) / price);
+  // Nobody sows what would sell for less than its seed.
+  const after = price * share > seedPerUnit ? units - atFull : 0;
+  return { units: atFull + after, gold: atFull * price + after * price * share };
+}
+
 export function simulate(s: Scenario): SimResult {
   const { profile, prices, seed } = s;
   const id = `sim-${profile.id}-${seed}`;
@@ -350,9 +361,12 @@ export function simulate(s: Scenario): SimResult {
       // Severe weather on an outdoor planting costs one produce (lib/server/stackacres/core.ts cropStart).
       const stressed = cropStress(id, crop.crop, growDay, grow) >= 4 ? 1 : 0;
       const cycles = crop.beds * crop.harvests;
-      pay("seeds", cycles * prices[`seed.${crop.crop}`]);
-      const units = cycles * Math.max(1, yieldEach - stressed) * (1 + def.critChance * def.critBonus);
-      earn("crops", units * quote);
+      const perBed = Math.max(1, yieldEach - stressed) * (1 + def.critChance * def.critBonus);
+      const seed = prices[`seed.${crop.crop}`];
+      const wheatSold = wheatBeds * baseYieldQuantity("wheat") * prices["sell.wheat"];
+      const { units, gold } = sellCrops(cycles * perBed, quote, seed / perBed, wheatSold, prices);
+      pay("seeds", Math.ceil((units / perBed) * seed));
+      earn("crops", gold);
       // A stocked Market sells the same produce at 1.75 times; the extra over the town buyers is the Market's.
       if (owned.market) earn("market", Math.min(units, marketProducePerDay * fraction) * quote * (GROCERY_ECONOMY.retailMultiplier - 1));
     }

@@ -71,8 +71,13 @@ export function useGamepadMenus(): void {
         heading = null;
         return;
       }
+      // A screen with nothing lit (the title, a sheet that took no focus) gets its cursor as soon as the controller
+      // is touched.
+      const unlit = read.active && !screen.contains(document.activeElement);
+      if (unlit) move(screen, "down");
       // The press that opened this screen is not also a press on whatever it opens with the focus on.
-      const pressed = fresh ? [] : read.pressed;
+      // Nor is the press that first lit a button a press of that button: the player has not seen where it is yet.
+      const pressed = fresh || unlit ? [] : read.pressed;
       const now = performance.now();
       const pushed = menuStep(read.stick);
       if (pushed !== heading) {

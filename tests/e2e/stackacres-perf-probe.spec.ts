@@ -165,9 +165,8 @@ test("measure the farm", async ({ context, page }) => {
   if (process.env.PERF_HOUR) {
     await page.evaluate((hour) => (window as unknown as { __stackacres: { scene: { setClock: (h: number) => void } } }).__stackacres.scene.setClock(hour), Number(process.env.PERF_HOUR));
   }
-  if (process.env.PERF_RAIN === "1") {
-    await page.evaluate(() => (window as unknown as { __stackacres: { scene: { setRainy: (on: boolean) => void } } }).__stackacres.scene.setRainy(true));
-  }
+  // A new farm's first day is rainy or dry by chance, and rain is three hundred more things to draw. Always set it.
+  await page.evaluate((rain) => (window as unknown as { __stackacres: { scene: { setRainy: (on: boolean) => void } } }).__stackacres.scene.setRainy(rain), process.env.PERF_RAIN === "1");
   const frames = async (label: string, ms: number, walking: boolean, area: string) => {
     await startFrames(page);
     if (walking) await patrol(page, ms, area);

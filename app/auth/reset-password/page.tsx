@@ -1,13 +1,29 @@
 "use client";
 
 import { ArrowRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
-import { FormEvent, useEffect, useState } from "react";
+import { FormEvent, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { authClient } from "@/lib/auth/client";
 import { MIN_PASSWORD_LENGTH } from "@/lib/auth/password";
 import { selectSound, tapSound } from "@/lib/audio/ui-sounds";
 
 type Status = "checking" | "ready" | "no-session" | "saved";
+
+/** Null once signed in, otherwise what to tell the player. */
+async function openResetLink(tokenHash: string): Promise<string | null> {
+  try {
+    const response = await fetch("/api/auth/recovery-link", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tokenHash }),
+    });
+    if (response.ok) return null;
+    if (response.status === 400) return "That link has expired or was already used. Ask for a new one.";
+    return "Could not open your reset link. Please try again in a moment.";
+  } catch {
+    return "Could not save that password. Check your connection.";
+  }
+}
 
 /** Null once saved, otherwise what to tell the player. */
 async function savePassword(password: string): Promise<string | null> {
@@ -36,13 +52,22 @@ export default function ResetPasswordPage() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const tokenRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
+    const fromLink = new URLSearchParams(window.location.search).get("token_hash");
+    if (fromLink) {
+      tokenRef.current = fromLink;
+      window.history.replaceState(null, "", window.location.pathname);
+    }
     const client = authClient();
-    void (client ? client.auth.getSession() : Promise.resolve({ data: { session: null } }))
-      .then(({ data }) => {
-        if (active) setStatus(data.session ? "ready" : "no-session");
+    // A reset link wins over whoever is already signed in here.
+    void (tokenRef.current || !client
+      ? Promise.resolve(Boolean(tokenRef.current))
+      : client.auth.getSession().then(({ data }) => Boolean(data.session)))
+      .then((ready) => {
+        if (active) setStatus(ready ? "ready" : "no-session");
       });
     return () => {
       active = false;
@@ -67,7 +92,15 @@ export default function ResetPasswordPage() {
     }
     selectSound();
     setSaving(true);
-    void savePassword(password).then((problem) => {
+    void (async () => {
+      if (tokenRef.current) {
+        const problem = await openResetLink(tokenRef.current);
+        if (problem) return problem;
+        // The token works once, so a second try saves with the session it opened.
+        tokenRef.current = null;
+      }
+      return savePassword(password);
+    })().then((problem) => {
       setSaving(false);
       if (problem) {
         setError(problem);

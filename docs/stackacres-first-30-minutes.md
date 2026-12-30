@@ -1,0 +1,134 @@
+# The first thirty minutes of StackAcres
+
+Work on `feat/stackacres-first-30-minutes`, 30 December. One fresh farm was played before any change and one after, both in a browser emulating a phone held sideways (844×390, touch), then the fixes were checked at other sizes. **No physical phone was used and no other person has played this.** Times under "after" come from scripted taps that never stop to read, so a person will be slower. They show what the game allows, not what it feels like.
+
+## Before
+
+The opening is good. The film, Ray and the farm look the way a cozy game should. The trouble began when the film ended. The letter on the step was a speck about 8 pixels wide. Once it was read, nothing on screen said what came next. The list lived two taps away behind an unlabelled button.
+
+| Moment | First playthrough, before |
+|---|---|
+| First crop in | about 9:30 AM, day one |
+| Reached town | 12:30 PM, after getting lost in the woods |
+| First sale | 2:20 PM, 3 Carrots for 15 Gold |
+| In bed | 7:10 PM, with one bed planted and two seeds never mentioned |
+| First harvest | 6:40 AM, day two |
+
+## Problems found
+
+P0 stops a new farmer or loses something. P1 leaves them lost. P2 is friction. P3 is polish.
+
+| | Problem | State |
+|---|---|---|
+| P1 | The Supply Truck and the farmer could hold each other at the west gate, the only road to town, from 7 AM on day one | Fixed |
+| P1 | A double tap on "Sell all 3" also sold whatever moved up into its place, such as the Wood saved for building | Fixed |
+| P1 | After the letter, nothing on screen said what to do next | Fixed |
+| P1 | No way marked to town, to the shop that buys the first crop, or to the seed seller | Fixed |
+| P1 | Ray's instructions sat below the fold of the letter, which could be put away unread | Fixed |
+| P1 | The farmer could not leave a shop by tapping its doormat | Fixed |
+| P2 | Two spare seeds, three Carrots and the wait for nightfall went unmentioned | Fixed |
+| P2 | Since #1050 the first loaf needs a Workshop, listed sixth in the build menu below things a new farmer cannot afford | Fixed: listed first |
+| P2 | A Workshop can be built out of sight, with nothing leading back to it | Fixed: a sign leads there |
+| P2 | Town signs drew over the top bar, and the Map button was clipped | Fixed |
+| P2 | A band of ground south of the yard looks bare but refuses buildings and beds (map rows 45 and 46, columns 16 to 35) | Open, for the map |
+| P2 | About four real minutes on day one with nothing that must be done | Softened, see Pacing |
+| P3 | The night summary counted 0 crops watered after a rainy first day on which three were. A dry day counted 3 | Open, seen once |
+| P3 | The night summary shows a day spent building the Workshop as a large red loss | Open |
+| P3 | "Pull the weeds" puts CHOP on the button, and Influence is not explained in the farm menu | Open |
+| P3 | Slots called "Farm 1" and "Empty slot 2" | Open |
+
+No P0 was found.
+
+## What changed
+
+- **Ray's tag.** One line beside the Map button says the next thing to do, with a short how-to that opens when the step changes and folds itself away. It reads the farm each time (`goal.ts`), saves nothing and uses the existing list, so it is not a second set of quests. It leaves once the first loaf is baked or the list is hidden.
+- **Signs.** The existing gate signs now follow the next step: out of the farm, through town to the right door, home again, to the front door at bedtime, and to the player's Workshop wherever they built it. The same place is marked on the Map.
+- **The wait.** While crops grow the tag names what the first loaf still needs, such as Wood for the Workshop.
+- **The letter** has an arrow over it, takes a wider tap and turns its pages before it can be put away.
+- **Selling.** For two thirds of a second after a card leaves the list, taps on Sell do nothing. Tapping "Sell 1" repeatedly is as quick as before.
+- **The west gate.** A farmer headed out through a gate the truck is waiting in now squeezes past.
+- **Doormats** work as doors.
+
+No price, reward, growth time or save format changed.
+
+## After
+
+![The first view of the farm, before and after](screenshots/stackacres-first-30-minutes/first-view.png)
+
+![Looking for town, before and after](screenshots/stackacres-first-30-minutes/way-to-town.png)
+
+Left is before, right is after. One scripted run from a new save to the first Bread, on the merged code:
+
+| Moment | Clock from the first view | Farm time | Gold |
+|---|---|---|---|
+| Letter read | 7 s | 6:10 AM, day one | 2,000 |
+| First bed watered | 16 s | 6:20 AM | 2,000 |
+| Three beds watered | 21 s | 6:30 AM | 2,000 |
+| First sale, 3 Carrots | 52 s | 7:20 AM | 2,015 |
+| Four Wheat seeds bought | 77 s | 8:00 AM | 2,003 |
+| Wheat planted | 2 min 52 s | 10:30 AM | 2,003 |
+| Workshop built (24 Wood, 12 Stone) | 7 min 4 s | 5:10 PM | 1,503 |
+| Woke up | 8 min 7 s | 6:00 AM, day two | 1,503 |
+| First harvest, list finished | 8 min 24 s | 6:20 AM | 1,503 |
+| Feed Grinder built (15 Wood) | 10 min 42 s | 10:10 AM | 1,303 |
+| Oven built | 11 min 17 s | 11:00 AM | 803 |
+| Wheat ripe, 16 from four beds | 31 min | 6:00 AM, day five | 803 |
+| Five Flour ground | 33 min 23 s | 9:50 AM | 803 |
+| **First Bread** | **36 min 25 s** | **2:40 PM, day five** | **803** |
+
+To the first Bread: 15 Gold earned and 1,212 spent. The script lost about a minute twice by walking off the farm, and more than a minute trying to place the Workshop on refused ground. The tracker put the first Bread on farm day six for about 700 Gold. The Workshop building added in #1050 accounts for the extra 500.
+
+The run also turned up three faults in this work, all fixed: the tag asked for Wheat seed while the last Wheat was being ground, it repeated Ray's own words underneath him, and nothing led back to the house from a distant Workshop. The Supply Truck fault in the table above was found the same way.
+
+## Pacing
+
+The first five minutes are now full. The thin part comes after the town trip: a quick player has everything planted by mid-morning and cannot sleep until 6 PM, over four real minutes away. The Workshop's Wood and Stone fit that gap well, so the tag now offers them. The longer wait is the Wheat: four nights between sowing it and the first Flour, with the kitchen already built on day two.
+
+| Checkpoint | What the player has |
+|---|---|
+| 30 seconds | The letter read and a first job by name |
+| 2 minutes | Three beds planted, a first sale made or in sight |
+| 5 minutes | Wheat in, materials for the Workshop on the way |
+| 10 minutes | A night slept, a first harvest, the list finished |
+| 15 minutes | Feed Grinder and Oven built, waiting for Wheat |
+| 30 minutes | The Wheat ripens on day five. A slower player is still on day two or three |
+| Coming back | The tag gives the same next step, worked out from the farm |
+
+## Checks
+
+- More than 5,350 unit tests, the save, access and payment tests (`pnpm test:acres`), the 17 save-integrity browser tests, type check, lint and production build all pass.
+- 29 focused browser tests cover the opening, letter, list, town buyers, seed seller, signs and tour. Four are new (`stackacres-first-steps.spec.ts`): the letter's pages, the signs to a first sale with a double tap, and the signs into a player-built Workshop and back to the house.
+- Opening, tour and tag checked at 667×375, 844×390, 932×430, 1366×768 and 1920×1080. Nothing overlapped or scrolled sideways. At 375×667, 390×844, 430×932 and 768×1024 held upright, the notice to turn the device shows.
+- On desktop: Escape skips the film, D and the arrow keys walk, Enter folds the tag, and the mouse opens the letter. Reopening the save, and turning the window upright and back, kept the same step.
+- Not checked: sound, the film's restart, a long spell in the background, a filled Supply Board order, and any real device.
+
+## What is left
+
+- Everything above was tested by emulation and scripts. Nobody has yet shown that it is fun or clear.
+- A phone held upright still gets "Turn your phone sideways", by design.
+- The tag covers the first days only. After the first loaf the farm menu is the guide.
+
+## Playtests to run
+
+Five people who have never seen the game, each on their own phone, without help. Ask them to talk aloud.
+
+1. Do they find and finish the letter? What do they think the tag is?
+2. How long until the first sale? Do they follow the signs or open the Map?
+3. At the end of day one, ask what they want to do tomorrow. Listen for a goal of their own.
+4. Watch the hours after the town trip. Do they gather, wander or put it down?
+5. Can they build the Workshop and find it again?
+6. The next day, do they open it without being asked, and do they know where they were?
+
+## For the other agents
+
+- **Economy.** The first sale is 15 Gold against a starting 2,000, so it hardly registers. Building the Workshop, Feed Grinder and Oven costs 1,200 Gold, 39 Wood and 12 Stone before the first Bread. The general store buys the Wood that this needs. Radish, the starter crop, cannot be bought again until the 800 Gold Kitchen Counter. No values were changed here.
+- **Mobile controls (Agent 6).** Town signs share a layer with the top bar. They were moved beneath it here, so new overlays should start above 2. The portrait notice is the whole experience for anyone who holds the phone upright.
+- **Map and building.** See the band of ground above. When a tapped spot is refused, sliding the piece to the nearest spot that fits would save guessing: it already opens on one.
+
+## The five changes worth the most next
+
+1. A sale that feels like one. Fifteen Gold beside two thousand needs a moment of its own, from Ray or the shopkeeper.
+2. Something to look forward to between sowing Wheat and baking: a visitor, a small daytime event or a first animal in view.
+3. An earlier bedtime on the first day only, once Ray's list is as far as it can go.
+4. A line from Ray the morning after the first loaf, naming the next thing worth wanting.
+5. A night summary that calls building an investment, with what was built, in place of a red number.

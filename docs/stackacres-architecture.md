@@ -166,6 +166,7 @@ Measure before and after; do not guess.
 | supply bus | The town truck that leaves every third day with what the player loaded |
 | contracts | Supply Board orders (`contracts.ts`) |
 | chapters, journal, first-days, farm-board | Four different guides: building milestones; a "what now" list that stores nothing; the new-farm checklist; three daily jobs that pay Gold. The Farm Board counts `FarmEvent`s (`farm-events.ts`, `farm-objectives.ts`) that the server records as actions land |
+| goal | The next step on Ray's tag beside the Map button (`goal.ts`, `stackacres-goal-tag.tsx`). Worked out from the first-days list, the journal and the farm each time, never saved. Its place drives the gate signs (`gate-pointers.ts`) and the mark on the map sheet |
 | exchange | Only a helper for the UTC day key now. The Gold exchange it was named for is gone |
 | mill | The machine's stored kind. On screen it is the Feed Grinder. "The Mill" in the city is a building |
 | river | `river_*` cookies and the `__riverRoom…` global are from the app's first name. Leave them |

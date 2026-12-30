@@ -80,6 +80,11 @@ These compare the branch with its base and say nothing about a real phone.
 | Town night | 55.9 / 56.9 | about 55.4 |
 | Town night, rain | 41.5 / 42.9 | 40.9 / 41.1 |
 
+The later effects were measured the same way, town at night, three runs each with moths and puddles on and then off:
+night 46.8 / 48.8 / 48.1 fps on against 46.5 / 43.8 / 45.9 off, and night rain 36.6 / 33.9 / 35.6 on against
+36.5 / 34.3 / 37.4 off. No difference beyond run-to-run noise. (Absolute numbers are lower than the table because the
+machine and `main` both changed between the two sessions.)
+
 The town at night costs about 380 more display objects (about 1,090 to 1,470) and 36 more textures, one small canvas
 per building with windows. Area entry time did not change (about 1.65 s for town). Leaving town and coming back
 gave the same object count, so lights are not doubled.

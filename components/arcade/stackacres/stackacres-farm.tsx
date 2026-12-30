@@ -2170,6 +2170,7 @@ function StackAcresFarmScreen({
   const loafNext = journal.chapters[0]?.current ? journal.milestoneStep : null;
   const loafAt = journal.milestoneAt;
   const loafMaking = processing.machines.some((machine) => machine.status !== "idle" && (machine.recipeId === "flour" || machine.recipeId === "bread"));
+  // The first chapter's goal is at no building only while its kitchen is up and the wheat is still in the ground.
   const loafGrowing = journal.chapters[0]?.goal?.at === null;
   const goal = useMemo(
     () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, jobs: farmBoard?.lines }),

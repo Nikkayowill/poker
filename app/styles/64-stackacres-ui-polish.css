@@ -368,6 +368,12 @@
   cursor: pointer;
   font-weight: 800;
 }
+/* The way on to somewhere else, beside the button that does the job. */
+.sa-store-panel > .sa-cta + .is-ghost { margin-left: 10px; }
+.sa-store-panel > .sa-cta.is-ghost {
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  background: none;
+}
 .sa-toast.sa-crop-hint {
   width: max-content;
   max-width: 82vw;

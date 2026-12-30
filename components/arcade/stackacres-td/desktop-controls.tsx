@@ -2,12 +2,9 @@
 
 import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
+import { inputBlocked } from "./input-blocked";
 import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, toolSlotForKey } from "@/lib/stackacres-td/keyboard-controls";
 
-const BLOCKING_UI = 'dialog[open], [role="dialog"], [aria-modal="true"], .sa-play-screen, .sa-opening';
-function inputBlocked() {
-  return !!document.querySelector(BLOCKING_UI) || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
-}
 export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCancel, onAbortUse, hidden }: {
   onStick: (point: Point | null) => void;
   onUseHeld: (held: boolean) => void;

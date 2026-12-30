@@ -2,6 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import { stickVector, type Point } from "@/lib/stackacres-td/movement";
+import { watchForCover } from "./input-blocked";
 
 const REACH = 32;
 
@@ -15,6 +16,7 @@ export function StackAcresJoystick({
   const baseRef = useRef<HTMLDivElement | null>(null);
   const held = useRef<{ id: number; cx: number; cy: number } | null>(null);
   const frame = useRef(0);
+  const unwatch = useRef<(() => void) | null>(null);
   const onStickRef = useRef(onStick);
   useEffect(() => {
     onStickRef.current = onStick;
@@ -42,6 +44,8 @@ export function StackAcresJoystick({
   const release = () => {
     if (!held.current) return;
     held.current = null;
+    unwatch.current?.();
+    unwatch.current = null;
     baseRef.current?.classList.remove("is-held");
     placeKnob(0, 0);
     onStickRef.current(null);
@@ -58,11 +62,19 @@ export function StackAcresJoystick({
       window.removeEventListener("blur", release);
       document.removeEventListener("visibilitychange", onHidden);
       cancelAnimationFrame(frame.current);
+      unwatch.current?.();
       if (held.current) onStickRef.current(null);
     };
     // `release` only reads refs.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Hidden for a cast or a shot: whatever was holding it lets go.
+  useEffect(() => {
+    if (hidden) release();
+    // `release` only reads refs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [hidden]);
 
   return (
     <div
@@ -76,6 +88,7 @@ export function StackAcresJoystick({
         held.current = { id: event.pointerId, cx: box.left + box.width / 2, cy: box.top + box.height / 2 };
         event.currentTarget.setPointerCapture(event.pointerId);
         event.currentTarget.classList.add("is-held");
+        unwatch.current = watchForCover(release);
         follow(event.clientX, event.clientY);
       }}
       onPointerMove={(event) => {

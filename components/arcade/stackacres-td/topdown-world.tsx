@@ -25,6 +25,7 @@ import { StackAcresDesktopControls } from "./desktop-controls";
 import { StackAcresUseKey } from "./use-key";
 import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { useInputMode } from "./use-input-mode";
+import { useSecondFingerTap } from "./use-second-finger-tap";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
@@ -558,6 +559,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   );
 
   useInputMode();
+  useSecondFingerTap();
   const cancel = useCallback(() => {
     if (retry) {
       setRetry(null);

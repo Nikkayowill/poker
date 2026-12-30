@@ -2044,7 +2044,12 @@ export class TopdownScene extends Phaser.Scene {
         if (event.button === 2) this.callbacks.onCancel();
         return;
       }
-    } else this.clearHover();
+    } else {
+      this.clearHover();
+      // The first finger down means nothing else is on the glass. Anything still counted lost its lift (a call, an
+      // app switch), and would turn every later tap into the second finger of a pinch.
+      if (event.isPrimary) for (const id of [...this.touches.keys()]) this.releaseTouch(id);
+    }
     // Captured so a drag that leaves the canvas keeps panning instead of sticking mid-gesture.
     try {
       this.host.setPointerCapture(event.pointerId);

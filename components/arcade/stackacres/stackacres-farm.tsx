@@ -143,6 +143,7 @@ import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
 import { TownContractsModal } from "./TownContractsModal";
+import { orderProgress } from "@/lib/stackacres/order-help";
 import type { FarmActionResult } from "./farm-action-result";
 import { WorkshopModal } from "./WorkshopModal";
 import type { WorkshopActionResult } from "./workshop-action-result";
@@ -2329,9 +2330,11 @@ function StackAcresFarmScreen({
     actRef.current = act;
   }, [act]);
 
+  const orderFor = (item: MachineItemId) => orderProgress(processing.contract, item, processing.inventory);
   const huntGame = useHuntGame({
     world, act, save: anglerSave, assist: huntAssist, weapon, level: levelForXp(skills.hunting),
     toast: (text) => setLastCollect({ text, nonce: Date.now() }),
+    orderFor,
   });
   useEffect(() => {
     beginHunt.current = huntGame.begin;
@@ -2422,7 +2425,7 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {catchCard && <StackAcresCatchCard fish={catchCard.fish} tip={catchCard.tip} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
+      {catchCard && <StackAcresCatchCard fish={catchCard.fish} tip={catchCard.tip} order={orderFor(catchCard.fish.species)} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">
@@ -2499,6 +2502,7 @@ function StackAcresFarmScreen({
           onArrange={onDeskArrange}
           onClose={() => setDesk(null)}
           saveRef={anglerSave}
+          orderFor={orderFor}
         />
       )}
       <header className="floor-bar">
@@ -3002,6 +3006,7 @@ function StackAcresFarmScreen({
       )}
       {showHouse && (
         <StackAcresHouse
+          orderFor={orderFor}
           flour={flour}
           angler={angler}
           onClose={() => { panelSound(); setShowHouse(false); }}

@@ -91,9 +91,11 @@ export function LegendReleaseCard({ water, accuracy, book, ...actions }: CastAct
   );
 }
 
-export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastActions & {
+export function StackAcresCatchCard({ fish, tip, order = null, run, derby, ...actions }: CastActions & {
   fish: LandedFish;
   tip: string | null;
+  /** What this fish does for the open town order. */
+  order?: string | null;
   run: FishingRun;
   derby: Derby | null;
 }) {
@@ -123,7 +125,8 @@ export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastA
         <span>{run.accuracy !== undefined && `On the fish ${Math.round(run.accuracy * 100)}% · `}{run.catches} in a row · {run.score} total</span>
       </div>
       {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
-      {fish.news === "new" && <p className="sa-catch-tip" role="status">
+      {order && <p className="sa-catch-tip" role="status">{order}</p>}
+      {fish.news === "new" && !order && <p className="sa-catch-tip" role="status">
         Farm menu → Items. Sell at the General Store {GENERAL_STORE_LOCATION}.
       </p>}
       {tip && <p className="sa-catch-tip">{tip}</p>}

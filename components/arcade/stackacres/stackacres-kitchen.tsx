@@ -57,6 +57,8 @@ export interface StackAcresKitchenProps {
   note: string | null;
   onNote: (note: string | null) => void;
   onHandCook?: (dish: DishId, practice: boolean) => void;
+  /** What a good does for the open town order. */
+  orderFor: (item: MachineItemId) => string | null;
   energy: number;
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
@@ -89,6 +91,7 @@ export function StackAcresKitchen({
   note,
   onNote: setNote,
   onHandCook,
+  orderFor,
   energy,
   inventory,
   machines,
@@ -192,6 +195,7 @@ export function StackAcresKitchen({
                   <KitchenRecipe
                     key={recipe}
                     flour={flour}
+                    order={orderFor(RECIPE_CATALOGUE[recipe].output.item)}
                     recipe={recipe}
                     onHandCook={onHandCook}
                     inventory={inventory}
@@ -252,6 +256,7 @@ export function StackAcresKitchen({
 }
 
 interface KitchenRecipeProps {
+  order: string | null;
   flour: FlourChoices;
   onHandCook: StackAcresKitchenProps["onHandCook"];
   recipe: RecipeId;
@@ -261,7 +266,7 @@ interface KitchenRecipeProps {
   onMake: (batches: number) => void;
 }
 
-function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
+function KitchenRecipe({ order, recipe, flour, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
   const ingredients = recipeIngredients(recipe, inventory);
   const ready = ingredients.every((ingredient) => ingredient.missing === 0);
   const def = RECIPE_CATALOGUE[recipe];
@@ -283,6 +288,7 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
         {inUse ? " · In use" : !isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
         {isFoodItem(def.output.item) && ` · +${FOOD_ENERGY[def.output.item]} energy${def.output.quantity > 1 ? " each" : ""}`}
       </p>
+      {order && <p className="sa-kitchen-opens">{order}</p>}
       <ul className="sa-kitchen-ingredients">
         {ingredients.map((ingredient) => {
           const where = whereToGet(ingredient);

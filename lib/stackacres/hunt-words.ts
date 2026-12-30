@@ -64,9 +64,16 @@ export function huntScore(stalk: number, shot: number): number {
 }
 
 /** What an animal is worth stalking for. */
-export function quarryGives(species: QuarrySpecies): string {
+export function quarryGives(species: QuarrySpecies, easyAim = false): string {
   const { item, quantity, pelts } = harvestYield(species, "clean");
   const goods = [quantity > 0 && machineItemLabel(item, quantity), pelts > 0 && machineItemLabel("pelt", pelts)].filter(Boolean);
   const best = harvestYield(species, "prime").item;
-  return `Gives ${goods.join(" and ")}.${best !== item ? ` A heart shot makes the meat ${machineItemNoun(best, 1)}.` : ""}`;
+  return `Gives ${goods.join(" and ")}.${best !== item ? ` A heart shot makes the meat ${machineItemNoun(best, 1)}${easyAim ? ", but not with Easy aim on" : ""}.` : ""}`;
+}
+
+/** Said of a heart shot that brought home plain meat, since Easy aim gives up the best cut. Null otherwise. */
+export function lostPrimeCut(species: QuarrySpecies, part: Part | null, easyAim: boolean): string | null {
+  const best = harvestYield(species, "prime").item;
+  if (!easyAim || part !== "heart" || best === harvestYield(species, "clean").item) return null;
+  return `With Easy aim off, that shot brings ${machineItemNoun(best, 1)}.`;
 }

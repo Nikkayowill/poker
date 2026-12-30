@@ -48,6 +48,8 @@ interface GroceryDeskProps {
   onClose: () => void;
   /** Which farm this is, so what it sold is remembered for each. */
   saveRef: RefObject<string>;
+  /** What a good does for the open town order. */
+  orderFor: (item: MachineItemId) => string | null;
 }
 
 export const firstName = (person: StorePerson) => person.label.split(",")[0];
@@ -340,7 +342,7 @@ function SupplierOrders({ grocery, act, serverNowMs }: Pick<GroceryDeskProps, "g
 
 const ALL = Number.MAX_SAFE_INTEGER;
 
-function StockTab({ grocery, inventory, act, serverNowMs }: Pick<GroceryDeskProps, "grocery" | "inventory" | "act" | "serverNowMs">) {
+function StockTab({ grocery, inventory, act, serverNowMs, orderFor }: Pick<GroceryDeskProps, "orderFor" | "grocery" | "inventory" | "act" | "serverNowMs">) {
   const [busy, setBusy] = useState<string | null>(null);
   const [said, setSaid] = useState<string | null>(null);
   const [each, setEach] = useState(10);
@@ -377,7 +379,8 @@ function StockTab({ grocery, inventory, act, serverNowMs }: Pick<GroceryDeskProp
             const quantity = Math.min(each, have);
             const bin = groceryStockBin(item)!;
             const fixtureWarning = grocery.rates.stockCapacityPerHour[bin] <= 0 ? NEEDS_FIXTURE[bin] : null;
-            return <div className="sa-stock-card" key={item}><h3>{machineItemLabel(item, have)}</h3><p className="sa-stock-yield">{quantity.toLocaleString()} for {(quantity * machineItemSellPrice(item) * GROCERY_ECONOMY.retailMultiplier).toLocaleString()} Gold</p>{fixtureWarning && <p className="sa-grocery-note is-warn">{fixtureWarning}</p>}<button type="button" className="sa-cta" disabled={busy !== null} onClick={() => void deposit(item, quantity)}>{busy === item ? "Delivering…" : `Deliver ${quantity}`}</button></div>;
+            const order = orderFor(item);
+            return <div className="sa-stock-card" key={item}><h3>{machineItemLabel(item, have)}</h3><p className="sa-stock-yield">{quantity.toLocaleString()} for {(quantity * machineItemSellPrice(item) * GROCERY_ECONOMY.retailMultiplier).toLocaleString()} Gold</p>{fixtureWarning && <p className="sa-grocery-note is-warn">{fixtureWarning}</p>}{order && <p className="sa-grocery-note is-warn">{order}</p>}<button type="button" className="sa-cta" disabled={busy !== null} onClick={() => void deposit(item, quantity)}>{busy === item ? "Delivering…" : `Deliver ${quantity}`}</button></div>;
           })}
         </div>}
       </section>
@@ -580,7 +583,7 @@ function LoanCard({
   );
 }
 
-export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose, saveRef }: GroceryDeskProps) {
+export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose, saveRef, orderFor }: GroceryDeskProps) {
   const [taking, setTaking] = useState(false);
   const readStock = useMemo(() => grocery.owned ? () => {
     const { stock } = settleTill(grocery.till, grocery.stock, grocery.rates, new Date(serverNowMs()));
@@ -663,7 +666,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
               {tab === "till" && (
                 <TillTab grocery={grocery} sold={sold} act={act} serverNowMs={serverNowMs} walletGold={walletGold} unlimitedGold={unlimitedGold} onHire={() => onTab("hiring")} onStock={() => onTab("stock")} onArrange={onArrange} />
               )}
-              {tab === "stock" && <StockTab grocery={grocery} inventory={inventory} act={act} serverNowMs={serverNowMs} />}
+              {tab === "stock" && <StockTab orderFor={orderFor} grocery={grocery} inventory={inventory} act={act} serverNowMs={serverNowMs} />}
               {tab === "staff" && <StaffTab grocery={grocery} focus={focus} act={act} />}
               {tab === "hiring" && <HiringTab grocery={grocery} walletGold={walletGold} unlimitedGold={unlimitedGold} act={act} />}
             </div>

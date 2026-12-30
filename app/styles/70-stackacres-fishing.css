@@ -314,7 +314,7 @@
 .sa-catch-name { font: 700 21px/1 var(--sa-font-pixel); }
 .sa-catch-size > span:first-child { display: inline-flex; gap: 4px; align-items: center; }
 .sa-catch-score { border-top: 1px solid #487280; padding-top: 9px; color: #bedde5; }
-.sa-catch-score b { color: #8dedce; font-size: 16px; }
+.sa-catch-score b { white-space: nowrap; color: #8dedce; font-size: 16px; }
 .sa-derby-result { color: #ffda8c; }
 .sa-catch-card .sa-fish-recast { flex: 1.7; }
 .sa-catch-tip, .sa-catch-miss p {

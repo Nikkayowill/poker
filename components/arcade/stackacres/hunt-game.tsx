@@ -9,7 +9,7 @@ import { LOST_WORDS, MISS_WORDS, type Miss } from "@/lib/stackacres/hunt-words";
 import type { HuntStarted, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import { EmptyClearing, FieldJournal, ShotReview, type Verdict } from "./hunt-review";
-import { machineItemLabel } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
 import { breathSound, bowShotSound, bulletSound, goldSound, journalSound, loadRifleSamples, rifleShotSound, stalkSound, whistleSound } from "@/lib/audio/stackacres-sfx";
 import type { FarmActionResult } from "./farm-action-result";
 import type { HuntCue, StackAcresWorldApi } from "./world-contract";
@@ -41,6 +41,8 @@ interface HuntGameProps {
   readonly level: number;
   readonly assist: boolean;
   readonly toast: (text: string) => void;
+  /** What a good does for the open town order. */
+  readonly orderFor: (item: MachineItemId) => string | null;
 }
 
 interface HuntGame {
@@ -55,7 +57,7 @@ interface HuntGame {
   readonly ui: React.ReactNode;
 }
 
-export function useHuntGame({ world, act, weapon, level, assist, toast, save }: HuntGameProps): HuntGame {
+export function useHuntGame({ world, act, weapon, level, assist, toast, save, orderFor }: HuntGameProps): HuntGame {
   const [stage, setStage] = useState<"none" | "stalk" | "shot">("none");
   /** Read out, not shown: the scope draws it. */
   const [heard, setHeard] = useState("");
@@ -112,7 +114,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
         clean = result.zone !== "miss" && !result.foul;
         // The scene itself decides when to uncover the review. A second
         // timer used to let the map take input between the two views.
-        setVerdict({ practice: free, params, arrows, result, haul: null, record: null, unsaved: null });
+        setVerdict({ practice: free, params, arrows, result, haul: null, brought: null, record: null, unsaved: null });
         if (attemptId !== null) {
           pending.current = { id: attemptId, weapon: hunt.weapon, save: save.current };
           void act({ action: "take-shot", attemptId, ...pick, arrows }).then((answer) => {
@@ -179,7 +181,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
         if (shot.harvest.pelts > 0) parts.push(machineItemLabel("pelt", shot.harvest.pelts));
         text = `${parts.join(" and ")}. +${shot.xp} Hunting`;
       }
-      setVerdict((was) => (was && !was.practice ? { ...was, haul: text, record, unsaved: null } : was));
+      setVerdict((was) => (was && !was.practice ? { ...was, haul: text, brought: shot.harvest?.quantity ? shot.harvest.item : null, record, unsaved: null } : was));
     },
     practice: () => practiseOn("deer"),
     ui: (
@@ -195,12 +197,12 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
           </div>
         )}
         {verdict && stage === "none" && (
-          <ShotReview verdict={verdict} practice={practiseOn} retry={retry} close={() => setVerdict(null)} />
+          <ShotReview verdict={verdict} order={verdict.brought && orderFor(verdict.brought)} practice={practiseOn} retry={retry} close={() => setVerdict(null)} />
         )}
         {escape && stage === "none" && (
           <EmptyClearing {...escape} retry={() => escape.params.young ? practiseOn(escape.params.species) : retry(escape.params)} close={() => setEscape(null)} />
         )}
-        {journal && <FieldJournal book={journal} weapon={weapon} practice={practiseOn} close={() => setJournal(null)} />}
+        {journal && <FieldJournal book={journal} weapon={weapon} assist={assist} practice={practiseOn} close={() => setJournal(null)} />}
       </>
     ),
   };

@@ -101,7 +101,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   straw: "Harvest Wheat for coop construction and animal bedding.",
   ...FISH_NOTES,
   meat: "Game meat from a clean harvest in the Deep Woods or the Far Field.",
-  prime_venison: "The best cut, from a shot in the heart of the green.",
+  prime_venison: "The best cut, from a heart shot on big game with Easy aim off.",
   pelt: "A clean pelt from big game, a fox or a coyote.",
   hunting_tag: "A licence for one head of big game. The General Store sells it.",
   wood: "Chopped from the trees on the Homestead.",

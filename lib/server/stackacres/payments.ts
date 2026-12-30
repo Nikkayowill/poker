@@ -71,17 +71,21 @@ export async function sideBySide<T, R>(
   return done;
 }
 
-/** Puts goods back after an action failed. Never throws, and one failure does not stop the rest. */
+/**
+ * Puts goods back after an action failed. Never throws. All of them go back together under one key, so a try that
+ * landed without an answer is not handed back twice.
+ */
 export async function returnItems(
   profileId: string,
   items: readonly { readonly item: MachineItemId; readonly quantity: number }[],
 ): Promise<void> {
-  for (const { item, quantity } of items) {
-    await threeTries(
-      () => adjustStackAcresInventory(profileId, item, quantity),
-      (attempt, error) => console.error("stackacres.item_refund_failed", { profileId, item, quantity, attempt, error }),
-    );
-  }
+  const owed = items.filter(({ quantity }) => quantity > 0);
+  if (owed.length === 0) return;
+  const key = randomUUID();
+  await threeTries(
+    () => creditStackAcresHarvest(profileId, owed, key),
+    (attempt, error) => console.error("stackacres.item_refund_failed", { profileId, items: owed, attempt, error }),
+  );
 }
 
 /**

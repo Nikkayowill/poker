@@ -50,8 +50,8 @@ It is now a 500, which is shown. Reproduced in `stackacres-unconfirmed-purchase.
 Shelving a harvest, a machine's output or a swing's wood is tried three times. A try that landed without an answer
 was tried again, and the goods went on the shelf a second or third time. Each credit now carries a key, and the
 database shelves a key once (`credit_homestead_harvest_once`, a new migration). Until the migration is applied the
-code uses the old function and behaves as before. Goods handed back after a failed action are still retried
-without a key. Reproduced in `stackacres-lost-answers.test.ts` and on Postgres.
+code uses the old function and behaves as before. Goods handed back after a failed action use the same key. Feed, water and energy handed back do not: feed is
+retried without a key, water and energy are tried once. Reproduced in `stackacres-lost-answers.test.ts` and on Postgres.
 
 ### Smaller faults
 

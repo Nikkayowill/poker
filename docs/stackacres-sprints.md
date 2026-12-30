@@ -190,9 +190,43 @@ StackAcres opens as its own site on the same server, database and domain, with i
 search listing and sign-in. An existing player keeps their farm there. Built and tested on a local server. Off until
 the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md).
 
+## Performance · `perf/stackacres-engine-optimization`
+
+- The Homestead no longer draws scenery that is off screen: 1,875 objects a frame down to 331. Character sheets
+  are packed, the water's reflections have a picture the size of the reflections, and the city holds about 170 MB
+  of pictures where it held 484. The water masks and the buildings sheet are stored at the size they need.
+- Leaving for the home screen no longer leaves the old map, its pictures and its WebGL context alive. Each return
+  used to add another whole game.
+- Nothing about rules, saves, routes or the database changed. Every number is from the dev build on a machine with
+  no graphics card. **Nothing has been checked on a phone**: the list of what to try is in
+  [the audit](stackacres-performance-audit.md), and how to measure is in
+  [Measuring StackAcres](stackacres-performance-benchmarks.md).
+- Walking no longer re-renders the farm screen on every square, only when the Use key would do something else.
+- A returning player's browser no longer re-checks the map's art with the server: each file is asked for by a
+  hash of itself and kept. Off in dev. **After the first deploy, check it on the live site**; the command is in
+  the audit's Network section.
+- After regenerating art, run the three scripts `art/stackacres-td/PIPELINE.md` names (`trim_characters.py`,
+  `shrink_water_masks.py`, `repack_atlases.py`) or their tests fail.
+- After changing how the map is mounted or torn down, run
+  `STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-leaving-frees-the-map --trace off`.
+
 ## Before an app store release
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).
+
+## Visual polish · `claude/upbeat-carson-04hs6k`
+
+Cosmetic only: no rules, prices or saves change.
+
+- [x] Windows glow in the shape of their glass at night, with light on the ground; the floating yard glow is gone.
+- [x] Rain looks and sounds like rain: no sun shafts, lamps on, fliers gone, splashes, drips.
+- [x] Warmer sunset, fainter midday shafts, reduced motion honoured by particle bursts.
+- [x] Rooms are lamplit at night instead of blue. Buildings set down in front of a light hide it.
+- [x] The map shows the forecast the game already makes: storms, snow that settles, frost, heatwaves and the four
+  seasons (`lib/stackacres-td/sky.ts`). Weather turns over six seconds; a game day is 15 real minutes.
+- [x] The town lights up window by window at dusk and its houses go to bed.
+- [x] [Visual audit](stackacres-visual-audit.md), [art direction](stackacres-art-direction.md) and [audio audit](stackacres-audio-audit.md).
+- [ ] Play it by hand on a phone, with sound on. Nothing was listened to or run on a device.
 
 ## Open pull requests
 
@@ -259,3 +293,13 @@ Rented animals no longer breed or age, the herd stays inside fences, the Feed Si
 - [ ] Play it on a real phone.
 
 [Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).
+
+## Integration review of the open pull requests · `claude/charming-turing-v52afj`
+
+30 December. All ten open StackAcres pull requests were reviewed and tested together. Verdicts, findings and ready-made
+patches are in the [integration review](stackacres-integration-review.md), the order in the
+[release plan](stackacres-release-plan.md). Nothing was merged or deployed. Owner decisions are still open there, and the
+review covers only the heads it lists.
+
+Three fixes to `main` came out of it, each with a test: stopped music no longer starts when its download finishes,
+deleting a farm clears its browser storage, and a fish landed before a failed read can't be landed again.

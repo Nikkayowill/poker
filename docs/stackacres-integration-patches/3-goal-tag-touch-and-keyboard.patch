@@ -1,0 +1,26 @@
+diff --git a/components/arcade/stackacres-td/desktop-controls.tsx b/components/arcade/stackacres-td/desktop-controls.tsx
+index cd60ea3f..94b1d403 100644
+--- a/components/arcade/stackacres-td/desktop-controls.tsx
++++ b/components/arcade/stackacres-td/desktop-controls.tsx
+@@ -7,7 +7,7 @@ import { TYPED_IN, inputBlocked, watchUi } from "./input-blocked";
+ import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, hudKeyForKey, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
+ 
+ /** The keys round the map that a mouse clicks between strokes of farm work. */
+-const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle";
++const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle, [data-goal] button";
+ 
+ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onZoom, onCancel, onAbortUse, hidden }: {
+   onStick: (point: Point | null) => void;
+diff --git a/components/arcade/stackacres-td/use-second-finger-tap.ts b/components/arcade/stackacres-td/use-second-finger-tap.ts
+index 19a44a58..9792df92 100644
+--- a/components/arcade/stackacres-td/use-second-finger-tap.ts
++++ b/components/arcade/stackacres-td/use-second-finger-tap.ts
+@@ -3,7 +3,7 @@
+ import { useEffect } from "react";
+ 
+ /** The keys round the map. Nothing that spends Gold belongs here. */
+-const HUD_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-music-toggle, .htp-trigger, .sa-clock, .sa-field-hunt";
++const HUD_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-music-toggle, .htp-trigger, .sa-clock, .sa-field-hunt, [data-goal] button";
+ const SLOP_PX = 12;
+ /** Long enough for a browser that does send the click to have sent it. */
+ const CLICK_WAIT_MS = 80;

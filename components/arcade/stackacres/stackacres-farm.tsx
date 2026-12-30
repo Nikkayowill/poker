@@ -19,13 +19,12 @@ import {
   useState,
   type Dispatch,
   type SetStateAction,
+  useSyncExternalStore,
 } from "react";
 import clsx from "clsx";
 import {
   Heart,
   Home,
-  Moon,
-  Sun,
   X,
 } from "lucide-react";
 import { StackAcresLoading } from "./stackacres-loading";
@@ -184,7 +183,7 @@ import {
   isFishingGear,
   isHomesteadTool,
 } from "@/lib/stackacres/toolbelt";
-import type { FrontProbe } from "./world-contract";
+import { createSquareAhead } from "./square-ahead";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
 import {
   ENERGY_MAX,
@@ -271,6 +270,8 @@ import { stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { unitName } from "@/lib/stackacres/barn";
 import { calendar, regions } from "@/lib/stackacres/regional";
+import { skyKey, skyOf, sunHour } from "@/lib/stackacres-td/sky";
+import { SKY_WORDS, SkyIcon } from "./sky-icon";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
@@ -420,6 +421,8 @@ function StackAcresFarmScreen({
     return () => window.clearInterval(timer);
   }, [syncClock]);
   const rainy = rainyDays.includes(growDay);
+  // What the forecast calls today, for the clock's mark and for how the map looks. The server alone says whether it rains.
+  const todaySky = skyOf(rainy, forecast(profile?.id ?? "", growDay));
   const weatherDay = useRef<number | null>(null);
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
@@ -525,7 +528,8 @@ function StackAcresFarmScreen({
     setWasNearWater(nearWater);
     if (!nearWater && isFishingGear(pinned)) setBelt("hand");
   }
-  const [front, setFront] = useState<FrontProbe | null>(null);
+  const [squareAhead] = useState(createSquareAhead);
+  const hasSquareAhead = useSyncExternalStore(squareAhead.subscribe, () => squareAhead.get() !== null, () => false);
   const [kitOpen, setKitOpen] = useState(false);
   const [pickedSeed, setSeed] = useState<StackAcresCrop | null>(null);
   const seed =
@@ -1849,7 +1853,7 @@ function StackAcresFarmScreen({
 
   // Ray says it once, the first time the player is out on the farm with an animal missing.
   const toldAway = useRef(new Set<string>());
-  const outside = (onHomesteadMap || onEmpireMap) && front !== null;
+  const outside = (onHomesteadMap || onEmpireMap) && hasSquareAhead;
   const goneIds = liveUnits.filter((unit) => unit.away).map((unit) => unit.id).join(" ");
   useEffect(() => {
     const gone = goneIds.split(" ").filter(Boolean);
@@ -2017,7 +2021,7 @@ function StackAcresFarmScreen({
     sellSound();
     return act({ action: "ship-livestock" });
   }, [act]);
-  const { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, landObstacles, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, guardDogs, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
+  const { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, landObstacles, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, squareAhead, liveUnits, guardDogs, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
 
   const districtUnits = useMemo(
     () => liveUnits.filter((unit) => stockZone(unit.stock) === place),
@@ -2504,8 +2508,8 @@ function StackAcresFarmScreen({
           </button>
         </div>
         <div className="sa-hud">
-          <button type="button" className="sa-clock" popoverTarget="sa-forecast" title="Farm time and regional forecast">
-            {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
+          <button type="button" className="sa-clock" popoverTarget="sa-forecast" title={`${SKY_WORDS[todaySky]} today. Farm time and regional forecast`}>
+            <SkyIcon sky={todaySky} night={isNightHour(sunHour(clockHour, calendar(growDay).season))} />
             <strong>{clockLabel(clockHour)}</strong>
           </button>
           <section popover="auto" id="sa-forecast" className="sa-forecast" aria-label="Regional forecast">
@@ -2631,7 +2635,7 @@ function StackAcresFarmScreen({
               useKeyWord={smart.word}
               useKeyIcon={smart.kind === "none" ? null : smart.icon}
               useKeyIdle={smart.kind === "none"}
-              onFront={setFront}
+              onFront={squareAhead.set}
               smartLit={smart.kind !== "none"}
               angler={angler}
               fishingRun={fishingRun}
@@ -2662,6 +2666,7 @@ function StackAcresFarmScreen({
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               rainyDays={rainyDays}
+              sky={skyKey(todaySky, calendar(growDay).season, skyOf(rainyDays.includes(growDay - 1), forecast(profile?.id ?? "", growDay - 1)))}
               revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}
@@ -2731,8 +2736,8 @@ function StackAcresFarmScreen({
             seedsHeld={seed ? seedStock[seed] ?? 0 : starterClaimed ? 0 : null}
             seedIcon={seed ? STOCK_ICON[seed] : null}
             canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
-            open={kitOpen && front !== null && !arranging}
-            away={front === null || arranging}
+            open={kitOpen && hasSquareAhead && !arranging}
+            away={!hasSquareAhead || arranging}
             onCycle={() => {
               const next = nextSeed(STACKACRES_CROPS, seedStock, seed);
               if (!next) return;
@@ -2760,7 +2765,7 @@ function StackAcresFarmScreen({
           )}
 
           <div className="sa-kit-stack">
-            {kitOpen && front && (
+            {kitOpen && hasSquareAhead && (
             <StackAcresToolbelt
               held={pinned}
               live={live}

@@ -5,7 +5,8 @@ export const INTRO_ASSETS = {
   title: "/brand/stackacres/wordmark.png",
   sound: "/stackacres/films/arrival.mp3",
   farmer: "/stackacres-td/characters/farmer.png",
-  ray: "/stackacres-td/characters/ray.png",
+  // The film's own copy of Ray, a plain grid of cells. The map's sheet of him is packed (trim_characters.py).
+  ray: "/stackacres/films/ray.png",
 } as const;
 
 /**

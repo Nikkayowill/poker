@@ -1,0 +1,14 @@
+diff --git a/components/arcade/stackacres/goal-tag.module.css b/components/arcade/stackacres/goal-tag.module.css
+index 1cbfdb44..6abac19b 100644
+--- a/components/arcade/stackacres/goal-tag.module.css
++++ b/components/arcade/stackacres/goal-tag.module.css
+@@ -53,3 +53,9 @@
+ @media (prefers-reduced-motion: reduce) { .tag, .note { animation: none; } }
+ /* A toast drops in over the same corner, and Ray often says the same words. Let them finish; the reading time waits too. */
+ :global(.sa-shell):has(:global(:is(.sa-toast, .sa-dock-card, .sa-gift-dialogue-card))) .note { opacity: 0; pointer-events: none; }
++
++/* The smallest phones have no room for it in the top row, where it pushed the farm menu off the screen. */
++@media (max-width: 640px) {
++  .goal { position: absolute; top: calc(100% + 4px); left: var(--hud-left); }
++  .tag { max-width: 236px; }
++}

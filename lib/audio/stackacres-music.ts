@@ -19,6 +19,8 @@ let mixTimer: ReturnType<typeof setInterval> | null = null;
 let duckId = 0;
 let musicEnabled = true;
 let globalMuteEnabled = false;
+/** Goes up on every stop and mute, so a track still loading then knows not to start. */
+let stops = 0;
 
 export function initStackAcresMusic(): void {
   if (typeof window === "undefined") return;
@@ -56,10 +58,16 @@ export async function playStackAcresMusic(tod?: TimeOfDay): Promise<void> {
   const nextTrack = new Audio(config.file);
   nextTrack.loop = true;
   setLevel(nextTrack, 0);
+  const asked = stops;
 
   try {
     const playPromise = nextTrack.play();
     if (playPromise) await playPromise;
+    // A slow phone can take seconds to start a track, long enough to have left the farm.
+    if (asked !== stops) {
+      nextTrack.pause();
+      return;
+    }
 
     if (currentTrack && !currentTrack.paused) {
       crossfade(currentTrack, nextTrack, config.fadeTime);
@@ -80,6 +88,7 @@ export function stopStackAcresMusic(): void {
   duckGain = 1;
   mixGain = 1;
   duckId++;
+  stops++;
   if (mixTimer) {
     clearInterval(mixTimer);
     mixTimer = null;
@@ -96,7 +105,10 @@ export function setStackAcresMusicMuted(muted: boolean): void {
 
   if (musicEnabled) {
     void playStackAcresMusic();
-  } else if (currentTrack) {
+    return;
+  }
+  stops++;
+  if (currentTrack) {
     const fading = currentTrack;
     currentTrack = null;
     void fadeOut(fading);

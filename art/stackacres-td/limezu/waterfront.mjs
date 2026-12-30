@@ -379,8 +379,9 @@ async function exportArea(name, paint) {
     area.props.push({ frame, frames: [frame], atlas, x: left + w / 2, y: top + h,
       ax: w / 2, ay: h, w, h, scale: 1, flat, blocks: [] });
   }
-  function lamp(x, y) {
-    if (!area.lights.some(l => l.x === x && l.y === y)) area.lights.push({ kind: "lamp", x, y });
+  // `drop` is how far below the flame its light meets the ground, for a lantern lower than a street lamp.
+  function lamp(x, y, drop) {
+    if (!area.lights.some(l => l.x === x && l.y === y)) area.lights.push({ kind: "lamp", x, y, ...(drop === undefined ? {} : { drop }) });
   }
   if (name === "city") await cityFootprints(area, dir);
   paint(area, place, lamp);
@@ -405,8 +406,8 @@ await exportArea("homestead", (area, place, lamp) => {
   deck(384, 80, true);
   ladder(394, 75);
   flags(415, 125, 36);
-  lamp(414, 71);
-  lamp(384, 172);
+  lamp(414, 71, 10);
+  lamp(384, 172, 4);
   place("lake-landing", true);
 
   // Shallow banks only. Keep the plank crossing and the casting lane clear.
@@ -452,8 +453,8 @@ await exportArea("city", (area, place, lamp) => {
   ladder(794, 986);
   flags(606, 937, 48);
   flags(982, 898, 60);
-  lamp(784, 870);
-  lamp(814, 974);
+  lamp(784, 870, 10);
+  lamp(814, 974, 4);
   footbridge(area.tile);
   place("quay", true);
 

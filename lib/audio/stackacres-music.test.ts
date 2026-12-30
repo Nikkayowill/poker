@@ -78,3 +78,35 @@ describe("the score in rooms", () => {
     expect(FakeAudio.made.at(-1)!.volume).toBe(1);
   });
 });
+
+describe("a track still loading", () => {
+  let started: () => void;
+  class SlowAudio extends FakeAudio {
+    play() {
+      return new Promise<void>((resolve) => {
+        started = () => {
+          this.paused = false;
+          resolve();
+        };
+      });
+    }
+  }
+
+  beforeEach(() => {
+    FakeAudio.made = [];
+    vi.stubGlobal("window", {});
+    vi.stubGlobal("Audio", SlowAudio);
+    vi.stubGlobal("localStorage", { getItem: () => null });
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each(["stopStackAcresMusic", "setStackAcresMusicMuted"] as const)("stays silent after %s", async (call) => {
+    const music = await load();
+    const playing = music.playStackAcresMusic("day");
+    if (call === "stopStackAcresMusic") music.stopStackAcresMusic();
+    else music.setStackAcresMusicMuted(true);
+    started();
+    await playing;
+    expect(FakeAudio.made[0].paused).toBe(true);
+  });
+});

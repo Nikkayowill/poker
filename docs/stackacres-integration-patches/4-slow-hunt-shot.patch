@@ -1,0 +1,88 @@
+diff --git a/components/arcade/stackacres/hunt-game.tsx b/components/arcade/stackacres/hunt-game.tsx
+index 74ff3fa2..27384478 100644
+--- a/components/arcade/stackacres/hunt-game.tsx
++++ b/components/arcade/stackacres/hunt-game.tsx
+@@ -118,10 +118,10 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }:
+           void act({ action: "take-shot", attemptId, ...pick, arrows }).then((answer) => {
+             if (answer.ok || pending.current?.id !== attemptId) return;
+             clean = false;
+-            // With no answer the shot is still pending: it is sent again on reconnecting, and `settle` finishes it then.
++            // With no answer the shot is still pending: it is sent again later, and `settle` finishes it then.
+             if (!answer.unanswered) pending.current = null;
+             const unsaved = answer.unanswered
+-              ? "The farm hasn’t answered yet. This shot is sent again when you reconnect."
++              ? "The farm hasn’t answered yet. Your shot is kept, and sent again when you sleep, leave or come back to this tab."
+               : `Nothing was brought home. ${answer.message}`;
+             setVerdict((was) => (was && !was.practice ? { ...was, unsaved } : was));
+           });
+diff --git a/components/arcade/stackacres/use-farm-actions.ts b/components/arcade/stackacres/use-farm-actions.ts
+index 0528e50c..ccfa40e9 100644
+--- a/components/arcade/stackacres/use-farm-actions.ts
++++ b/components/arcade/stackacres/use-farm-actions.ts
+@@ -355,7 +355,7 @@ export function useFarmActions({
+           if (purchaseCue) setLastCollect(null);
+           window.setTimeout(() => void refresh(), STILL_SAVING_REFRESH_MS);
+           if (mountedRef.current) setError(STILL_SAVING);
+-          return { ok: false, message: STILL_SAVING };
++          return { ok: false, message: STILL_SAVING, unanswered: true };
+         }
+         answered = true;
+         if (!mountedRef.current) return { ok: false, message: "Left the farm." };
+diff --git a/tests/e2e/stackacres-hunt.spec.ts b/tests/e2e/stackacres-hunt.spec.ts
+index 59029834..48e37bdf 100644
+--- a/tests/e2e/stackacres-hunt.spec.ts
++++ b/tests/e2e/stackacres-hunt.spec.ts
+@@ -131,11 +131,8 @@ function planShot(params: ShotParams, from: number): { at: Point; releaseMs: num
+   throw new Error(`a ${params.species} that never stands still long enough for a shot`);
+ }
+ 
+-test("a hunt played through brings home what the shot showed, and keeps it", async ({ context, page }) => {
+-  await page.setViewportSize({ width: 1280, height: 720 });
+-  await goHunting(context, page);
+-  await drawOnAnAnimal(page);
+-
++/** Holds, aims and looses one clean shot, and hands back the request that settles it. */
++async function shootClean(page: Page) {
+   const opened = await aimState(page);
+   const plan = planShot(opened.options, opened.clock + HELD_MS + 1_500);
+   await page.waitForFunction(([key, when]) =>
+@@ -161,6 +158,15 @@ test("a hunt played through brings home what the shot showed, and keeps it", asy
+   [AIM_KEY, plan.releaseMs] as const, { polling: "raf" });
+   const settled = page.waitForResponse((response) => response.request().postData()?.includes('"take-shot"') ?? false);
+   await page.mouse.up();
++  return { opened, settled };
++}
++
++test("a hunt played through brings home what the shot showed, and keeps it", async ({ context, page }) => {
++  await page.setViewportSize({ width: 1280, height: 720 });
++  await goHunting(context, page);
++  await drawOnAnAnimal(page);
++
++  const { opened, settled } = await shootClean(page);
+ 
+   const response = await settled;
+   expect(response.ok(), await response.text()).toBe(true);
+@@ -190,6 +196,23 @@ test("a hunt played through brings home what the shot showed, and keeps it", asy
+   expect(await larder()).toEqual({ meat: quantity, pelts });
+ });
+ 
++test("a shot the farm is still saving is not reported as lost", async ({ context, page }) => {
++  await page.setViewportSize({ width: 1280, height: 720 });
++  await goHunting(context, page);
++  await drawOnAnAnimal(page);
++  // What a slow first request gets back: the farm as it was read, marked as not finished.
++  await page.route("**/api/stackacres/actions", async (route) => {
++    if (!route.request().postData()?.includes('"take-shot"')) return route.fallback();
++    const farm = await (await context.request.get("/api/stackacres")).json();
++    await route.fulfill({ json: { ...farm, stillSaving: true } });
++  });
++  await shootClean(page);
++
++  const verdict = page.getByRole("dialog", { name: "How the hunt went" });
++  await expect(verdict).toContainText("Your shot is kept", { timeout: 30_000 });
++  await expect(verdict).not.toContainText("Nothing was brought home");
++});
++
+ test("turning the phone upright mid-shot and back does not strand the hunter", async ({ browser }) => {
+   const context = await browser.newContext({ viewport: { width: 844, height: 390 }, hasTouch: true });
+   try {

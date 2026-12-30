@@ -168,6 +168,8 @@ test("a ripe crop has no global harvest button and is picked after walking up to
       (start) => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.placeFarmer("homestead", start),
       HARVEST_WALK_START,
     );
+    // The camera follows on a later frame. A point worked out before then lands a couple of squares off the bed.
+    await page.waitForTimeout(500);
 
     await tap(BARE_BED);
     await page.waitForFunction(() => (window as unknown as { __stackacres: TopdownHandle }).__stackacres.scene.isWalking());

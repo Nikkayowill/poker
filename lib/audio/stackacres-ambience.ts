@@ -10,6 +10,7 @@ import {
   type AmbienceCueName,
   type AmbienceTimeOfDay,
   type SoundRoom,
+  type Falling,
 } from "@/lib/stackacres/ambience-plan";
 import { RandomWalk, noiseSource, playVoice, type SynthVoice } from "./synth-voices";
 import { respectSilentSwitch } from "./audio-session";
@@ -94,6 +95,7 @@ function isSample(cue: AmbienceCueName): cue is AmbienceCueName & SampleName {
 }
 
 const TICK_MS = 250;
+const SAME_SOUND_GAP_S = 0.045;
 
 const UNLOCK_EVENTS = ["pointerdown", "touchend", "keydown"] as const;
 function rampTo(param: AudioParam, value: number, now: number, seconds: number): void {
@@ -145,6 +147,9 @@ class Ambience {
   private tod: AmbienceTimeOfDay = "day";
   private room: SoundRoom = "outdoors";
   private riverUnlocked = false;
+  private rainy: Falling = false;
+  private season = 0;
+  private lastPlayed = new Map<string, number>();
   private herd: Partial<Record<SampleName, number>> = {};
   private muted = false;
   private running = false;
@@ -217,6 +222,8 @@ class Ambience {
     this.livestock = [];
     this.buffers.clear();
     this.requested.clear();
+    // A new context starts its clock again from nought.
+    this.lastPlayed.clear();
     void this.ctx?.close().catch(() => {});
     this.ctx = null;
     this.master = null;
@@ -237,7 +244,7 @@ class Ambience {
   playAction(voice: SynthVoice, gain = 1): void {
     const ctx = this.ctx;
     const bus = this.sfxBus;
-    if (!ctx || !bus || this.sfxMuted || ctx.state !== "running") return;
+    if (!ctx || !bus || this.sfxMuted || ctx.state !== "running" || !this.takeTurn(voice, ctx.currentTime)) return;
     const level = ctx.createGain();
     level.gain.value = gain;
     level.connect(bus);
@@ -271,6 +278,7 @@ class Ambience {
       this.ensureSample(name);
       return;
     }
+    if (!this.takeTurn(name, ctx.currentTime)) return;
     const level = ctx.createGain();
     level.gain.value = gain;
     level.connect(bus);
@@ -280,6 +288,13 @@ class Ambience {
     source.connect(level);
     source.start(ctx.currentTime + 0.005);
     source.onended = () => level.disconnect();
+  }
+
+  /** The same sound asked for again within a few frames only doubles its loudness, so the second is dropped. */
+  private takeTurn(name: string, now: number): boolean {
+    if (now - (this.lastPlayed.get(name) ?? -1) < SAME_SOUND_GAP_S) return false;
+    this.lastPlayed.set(name, now);
+    return true;
   }
 
   /** Fetched ahead of a moment that cannot wait for them. */
@@ -377,6 +392,13 @@ class Ambience {
     this.applyPlan(ROOM_FADE_S);
     const ctx = this.ctx;
     if (ctx && this.riverBed) rampTo(this.riverBed.gain.gain, roomRiverGain(room, this.riverUnlocked), ctx.currentTime, ROOM_FADE_S);
+  }
+
+  setRain(rainy: Falling, season = this.season): void {
+    if (rainy === this.rainy && season === this.season) return;
+    this.rainy = rainy;
+    this.season = season;
+    this.applyPlan();
   }
 
   setRiverUnlocked(unlocked: boolean): void {
@@ -498,7 +520,7 @@ class Ambience {
     const ctx = this.ctx;
     if (!ctx) return;
 
-    const mix = roomMix(this.room, this.tod);
+    const mix = roomMix(this.room, this.tod, this.rainy, this.season);
     for (const [name, bed] of this.beds) {
       // Four seconds by default: the day/night handover is gradual on purpose, never a
       // cut between rooms. Going through a door is quicker.
@@ -506,7 +528,7 @@ class Ambience {
     }
 
     const now = ctx.currentTime;
-    this.cues = roomCues(this.room, this.tod).map((cue) => ({
+    this.cues = roomCues(this.room, this.tod, this.rainy, this.season).map((cue) => ({
       cue,
       nextAt: now + rollGapMs(cue, Math.random) / 1000,
     }));
@@ -637,6 +659,12 @@ export function setAmbienceRiverUnlocked(unlocked: boolean): void {
 
 export function setAmbienceHerd(herd: { hen?: number; pig?: number; cattle?: number }): void {
   ambience.setHerd(herd);
+}
+
+/** What is falling outside, if anything (`true` or "rain", "storm" or "snow"), and the season when it is known,
+ *  0 for spring to 3 for winter. */
+export function setAmbienceRain(rainy: Falling, season?: number): void {
+  ambience.setRain(rainy, season);
 }
 
 export function setAmbienceRoom(room: SoundRoom): void {

@@ -1,4 +1,5 @@
 import type Phaser from "phaser";
+import { ownHours } from "@/lib/stackacres-td/daylight";
 import type { Body } from "@/lib/stackacres-td/elbow-room";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { DRIVE_MS, VISIT_MS, carAt, carBody, carEnds, driveOn, type Drive } from "@/lib/stackacres-td/town-car";
@@ -184,8 +185,10 @@ export class AmbientAnims {
     return taken ? null : { ms, pace: 1 };
   }
 
+  /** `sunHour` is the hour by the light, which the season shifts: what is lit through the night goes by it, and
+   *  everything else by the clock. */
   update(time: number, delta: number, hour: number, reducedMotion: boolean, onFoot: () => readonly Point[], view?: CityView,
-    feet?: Point, canEnter?: (tag: NonNullable<AmbientAnim["door"]>) => boolean): void {
+    feet?: Point, canEnter?: (tag: NonNullable<AmbientAnim["door"]>) => boolean, sunHour = hour): void {
     for (const playing of this.playing) {
       const { spec, sprite, phase } = playing;
       if (spec.bus) {
@@ -209,7 +212,7 @@ export class AmbientAnims {
         }
         continue;
       }
-      const visible = spec.hours ? inHours(hour, spec.hours) : sprite.visible;
+      const visible = spec.hours ? inHours(spec.hours[0] > spec.hours[1] ? sunHour : hour, ownHours(spec.hours, spec.x, spec.y)) : sprite.visible;
       if (sprite.visible !== visible) sprite.setVisible(visible);
       if (!visible) continue;
       const dx = spec.drift?.x ?? 0;

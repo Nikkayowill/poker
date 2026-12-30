@@ -622,7 +622,6 @@ exits = [dict(fh, to="farmhouse", spawn={"x": 160, "y": 150}),
          {"to": "thicket", "x": 968, "y": 20, "w": 40, "h": 12, "spawn": {"x": 320, "y": 430}}]
 fhr = tagged("farmhouse")
 lights = [{"kind": "window", "x": fhr["lx"] + dx, "y": fhr["ty"] + 104} for dx in (62, 104)]
-lights.append({"kind": "lamp", "x": fh_out["x"] + 14, "y": fh_out["y"] - 18})
 meadow = [[int(x), int(y)] for y, x in zip(*np.where(hoe & (N3 > .5)))]
 pond_tiles = [[int(x), int(y)] for y, x in zip(*np.where(water & ~bridge))]
 area = {"name": "homestead", "width": W, "height": H, "tile": T, "frames": 1, "spawn": SPAWN, "props": props, "timber": timber,

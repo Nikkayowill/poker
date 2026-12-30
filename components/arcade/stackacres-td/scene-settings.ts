@@ -272,6 +272,10 @@ export const TURN_LEAN = 0.6;
 
 export const EXIT_TAP_GRACE = 8;
 
+/** How strong the sun shafts are where they are not the yard's: thin over the town's pale paving, heavy where they
+ *  come down through the Deep Woods' canopy. */
+export const AREA_RAYS: Partial<Record<TopdownArea, number>> = { city: 0.55, thicket: 1.4 };
+
 export interface PropSpec {
   frame: string;
   frames: string[];

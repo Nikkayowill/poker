@@ -24,8 +24,6 @@ import clsx from "clsx";
 import {
   Heart,
   Home,
-  Moon,
-  Sun,
   X,
 } from "lucide-react";
 import { StackAcresLoading } from "./stackacres-loading";
@@ -271,6 +269,8 @@ import { stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { unitName } from "@/lib/stackacres/barn";
 import { calendar, regions } from "@/lib/stackacres/regional";
+import { skyKey, skyOf } from "@/lib/stackacres-td/sky";
+import { SKY_WORDS, SkyIcon } from "./sky-icon";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { Venue } from "@/lib/stackacres/restaurant-menu";
 import type { RestaurantView } from "@/lib/stackacres/restaurant";
@@ -420,6 +420,8 @@ function StackAcresFarmScreen({
     return () => window.clearInterval(timer);
   }, [syncClock]);
   const rainy = rainyDays.includes(growDay);
+  // What the forecast calls today, for the clock's mark and for how the map looks. The server alone says whether it rains.
+  const todaySky = skyOf(rainy, forecast(profile?.id ?? "", growDay));
   const weatherDay = useRef<number | null>(null);
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
@@ -2504,8 +2506,8 @@ function StackAcresFarmScreen({
           </button>
         </div>
         <div className="sa-hud">
-          <button type="button" className="sa-clock" popoverTarget="sa-forecast" title="Farm time and regional forecast">
-            {isNightHour(clockHour) ? <Moon size={14} aria-hidden="true" /> : <Sun size={14} aria-hidden="true" />}
+          <button type="button" className="sa-clock" popoverTarget="sa-forecast" title={`${SKY_WORDS[todaySky]} today. Farm time and regional forecast`}>
+            <SkyIcon sky={todaySky} night={isNightHour(clockHour)} />
             <strong>{clockLabel(clockHour)}</strong>
           </button>
           <section popover="auto" id="sa-forecast" className="sa-forecast" aria-label="Regional forecast">
@@ -2662,6 +2664,7 @@ function StackAcresFarmScreen({
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               rainyDays={rainyDays}
+              sky={skyKey(todaySky, calendar(growDay).season, skyOf(rainyDays.includes(growDay - 1), forecast(profile?.id ?? "", growDay - 1)))}
               revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}

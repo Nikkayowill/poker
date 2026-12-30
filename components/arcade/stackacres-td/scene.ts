@@ -2,6 +2,9 @@ import { FLED_WORDS } from "@/lib/stackacres/hunt-words";
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
+import { puddlesStanding } from "@/lib/stackacres-td/ambient";
+import { breathShows, fallOf, lyingAfter, RAIN_FALL, readSkyKey, smokeRate, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
+import { ColdBreath, type Breather } from "./cold-breath";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
@@ -103,6 +106,7 @@ import {
   axeSound,
   doorSound,
   footstepSound,
+  puddleStepSound,
   castSwishSound,
   chargePower,
   chargeStart,
@@ -197,7 +201,7 @@ import { SupplyBusRig } from "./supply-bus-rig";
 import { busPhaseAt } from "@/lib/stackacres/supply-bus";
 import { HOMESTEAD_PORCH, RAY_LETTER_AT } from "@/lib/stackacres/first-days";
 import { WorksiteCrew } from "./worksite-crew";
-import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
+import { setAmbienceRain, setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
 import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-plan";
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
@@ -247,6 +251,7 @@ import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import { HandRig, type HandJobKind } from "./hand-rig";
 import { depthStrips, hitsCityFacade, type DepthStrip } from "@/lib/stackacres-td/building-depth";
 import { SeeThrough } from "./see-through";
+import type { Cover } from "@/lib/stackacres-td/window-glass";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
 import { LAND_ART_SCALE, landArt, treeForSite, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
@@ -255,7 +260,7 @@ import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
-import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
+import { ACTIONS, AREA_RAYS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
 
 
 export class TopdownScene extends Phaser.Scene {
@@ -381,6 +386,7 @@ export class TopdownScene extends Phaser.Scene {
   private awaiting: { target: Extract<Target, { kind: "unit" }>; until: number } | null = null;
   private farmerWas: Point = { x: 0, y: 0 };
   private rain!: RainLayer;
+  private breath!: ColdBreath;
   /** A stalk going on across this map, or null. */
   private hunt: HuntGround | null = null;
   /** Today is a rainy one: rain falls outdoors. */
@@ -576,6 +582,9 @@ export class TopdownScene extends Phaser.Scene {
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
     this.livestock = new Livestock(this, (object) => this.keep(object));
     this.rain = new RainLayer(this, (object) => this.keep(object));
+    this.breath = new ColdBreath(this, (object) => this.keep(object));
+    // Frost lies on open grass: where somebody could stand, and not a bed, a path or a roof.
+    this.life.setGrass((x, y) => x >= 0 && y >= 0 && x < this.area.width * this.area.tile && y < this.area.height * this.area.tile && footClear(this.grid, { x, y }) && this.surfaceAt(x, y) === "grass");
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
     this.walkers.setHourLength(STACKACRES_HOUR_MS);
     this.walkers.shelvesBare = this.shelvesBare;
@@ -663,19 +672,19 @@ export class TopdownScene extends Phaser.Scene {
     this.regrowNodes(time);
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
     const cityView = this.areaName === "city" ? this.cityView : undefined;
-    this.smoke.update(time, this.reducedMotion, cityView);
+    this.smoke.update(time, this.reducedMotion, cityView, smokeRate(this.sky, this.season));
     this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
       this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
     this.drops.update(time, delta);
-    this.daylight.update(time, this.reducedMotion, cityView);
+    this.daylight.update(time, this.reducedMotion, () => [this.pos, ...this.peopleOnFoot(), ...this.piecesStanding()], cityView);
     if (!this.reducedMotion) {
       for (const { image, frames, phase } of this.movingDecor) {
         const frame = frames[Math.floor(time / DECOR_FRAME_MS + phase) % frames.length];
         if (image.frame.name !== frame) image.setFrame(frame);
       }
     }
-    this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
-    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined);
+    this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.daylight.rainLevel());
+    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, { rainy: this.rainy, sky: this.sky, season: this.season });
     this.water.update(time, this.reducedMotion, cityView);
     // What he really covered since the last frame, in px a second: the animals go by this. A jump is not a dash.
     const covered = Math.hypot(this.pos.x - this.farmerWas.x, this.pos.y - this.farmerWas.y);
@@ -683,7 +692,9 @@ export class TopdownScene extends Phaser.Scene {
     const speed = delta > 0 && covered < 40 ? (covered * 1000) / delta : 0;
     this.updateLivestock(time, delta, speed);
     this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
-    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion);
+    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, this.puddlesLeft(), lyingAfter(this.skyBefore) ?? "puddle");
+    const cold = !this.area.indoor && !this.reducedMotion && breathShows(this.sky);
+    this.breath.update(time, cold, cold ? this.breathers() : []);
     this.walkers.update(
       time,
       delta,
@@ -759,7 +770,12 @@ export class TopdownScene extends Phaser.Scene {
   setRainy(rainy: boolean): void {
     if (rainy === this.rainy) return;
     this.rainy = rainy;
-    if (this.booted) this.rain.build(rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
+    // Asleep, the night passes behind a dark screen: the farmer wakes to the day's weather, already there.
+    this.daylight?.setRainy(rainy, this.asleep);
+    setAmbienceRain(this.fallingNow());
+    if (!this.booted) return;
+    if (this.asleep) this.buildRain();
+    else this.rain.setFall(this.fallNow());
   }
 
   setMillRunning(running: boolean): void {
@@ -802,6 +818,85 @@ export class TopdownScene extends Phaser.Scene {
   private canStandAt(from: Point): (p: Point) => boolean {
     const tight = !footClear(this.grid, from);
     return (p) => footClear(this.grid, p) || (tight && lineClear(this.grid, p, p));
+  }
+
+  /** How much of yesterday's rain is still lying about. A day runs from one waking to the next. */
+  private puddlesLeft(): number {
+    const hour = this.daylight.hour();
+    const today = this.routineDay() - (hour < WAKE_HOUR ? 1 : 0);
+    // Today's own rain or snow is the rain layer's to lay. This is only what yesterday left.
+    return puddlesStanding(false, this.rainyDays.includes(today - 1), hour, WAKE_HOUR);
+  }
+
+  /** The day's sky and season as one word, such as `storm:2`: what the forecast calls today, for the map to show. */
+  setSky(key: string): void {
+    const { sky, season, before } = readSkyKey(key);
+    this.skyBefore = before;
+    if (sky === this.sky && season === this.season) return;
+    this.sky = sky;
+    this.season = season;
+    this.daylight?.setSky(sky, season, this.asleep || !this.booted);
+    this.sunlight?.setSkyStrength(sunStrength(sky, season));
+    setAmbienceRain(this.fallingNow());
+    if (!this.booted) return;
+    if (this.asleep) this.buildRain();
+    else this.rain.setFall(this.fallNow());
+  }
+
+  private sky: Sky = "fair";
+  private season = 0;
+  /** Yesterday's sky, for whether it is puddles or drifts still lying this morning. */
+  private skyBefore: Sky = "fair";
+
+  /** What is falling just now. The server says whether it is a wet day; the forecast says what kind. */
+  private fallNow(): Fall | null {
+    return this.rainy ? (fallOf(this.sky) ?? RAIN_FALL) : null;
+  }
+
+  /** The same for the ear. */
+  private fallingNow(): false | "rain" | "storm" | "snow" {
+    if (!this.rainy) return false;
+    return this.sky === "storm" || this.sky === "snow" ? this.sky : "rain";
+  }
+
+  private buildRain(): void {
+    const { width, height, tile, indoor, ambient } = this.area;
+    this.rain.build(this.fallNow(), indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile, (tx, ty, lying) => {
+      // Rain stands on bare earth and paving that somebody could walk on, never in a bed or under a wall. Snow gathers
+      // on grass as well.
+      const at = { x: (tx + 0.5) * tile, y: (ty + 0.5) * tile };
+      if (tx < 0 || ty < 0 || tx >= width || ty >= height || !footClear(this.grid, at) || hasSoilTile(this.soilMap, tx, ty)) return false;
+      const surface = this.surfaceAt(at.x, at.y);
+      return surface === "dirt" || surface === "stone" || (lying === "drift" && surface === "grass");
+    });
+  }
+
+  /** What the player built or set down that stands tall enough to hide a wall behind it. */
+  private piecesStanding(): Cover[] {
+    const pieces: Cover[] = [];
+    for (const { image, baseY } of this.standing) {
+      if (baseY > 0) pieces.push({ x: image.x, y: baseY, halfWidth: image.displayWidth / 2, height: image.displayHeight });
+    }
+    const greenhouse = this.propImages.find(({ spec }) => spec.tag === GREENHOUSE.tag);
+    if (greenhouse) {
+      const { spec } = greenhouse;
+      pieces.push({ x: spec.x - spec.ax + spec.w / 2, y: spec.y, halfWidth: spec.w / 2, height: spec.h });
+    }
+    return pieces;
+  }
+
+  /** Whoever is in view and so might be seen breathing on a cold day. */
+  private breathers(): Breather[] {
+    const view = this.cameras.main.worldView;
+    const side = (facingLeft: boolean, facingRight: boolean) => (facingLeft ? -1 : facingRight ? 1 : 0);
+    const out: Breather[] = [];
+    if (this.player.visible) out.push({ key: "farmer", x: this.pos.x, y: this.pos.y, side: side(this.facing === "left", this.facing === "right") });
+    for (const [name, { sprite }] of this.npcSprites) {
+      if (!sprite.visible || !view.contains(sprite.x, sprite.y)) continue;
+      // Which way a townsperson faces is not kept here, so theirs rises straight up.
+      out.push({ key: name, x: sprite.x, y: sprite.depth, side: 0 });
+    }
+    return out;
   }
 
   private peopleOnFoot(): Point[] {
@@ -1222,7 +1317,7 @@ export class TopdownScene extends Phaser.Scene {
     setStackAcresMusicRoomGain(roomMusicGain(roomOf(name)));
     this.area = this.specs.get(name)!;
     // Before any tree is built: each canopy hands the sun its top as it is made.
-    this.sunlight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.indoor);
+    this.sunlight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.indoor, AREA_RAYS[name] ?? 1);
 
     if (!this.area.indoor) {
       const w = this.area.width * this.area.tile;
@@ -1343,9 +1438,26 @@ export class TopdownScene extends Phaser.Scene {
     this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
     this.setPlayerAt(spawn);
     this.resetCamera();
-    this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
+    this.breath.reset();
+    this.daylight.setRainy(this.rainy, true);
+    this.daylight.setSky(this.sky, this.season, true);
+    this.sunlight.setSkyStrength(sunStrength(this.sky, this.season));
+    const drawn = new Map(this.propImages.map(({ spec, image }) => [spec, image]));
+    this.daylight.build(
+      this.area.width * this.area.tile,
+      this.area.height * this.area.tile,
+      this.area.lights,
+      this.area.indoor,
+      `props:${name}`,
+      this.area.props,
+      (spec) => drawn.get(spec)?.alpha ?? 1,
+      // A town's houses go to bed. Shops, the inn and the stations keep their lights, so nowhere with a door to go
+      // in by looks shut, and the farmer's own house is lit for as long as the farmer is up.
+      (building) => name === "city" && (building.tag?.startsWith("home:") ?? false),
+    );
     this.smoke.build(this.area.emitters);
-    this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
+    this.buildRain();
+    setAmbienceRain(this.fallingNow());
     const furniture = name === "farmhouse" ? this.house.filter(isPlacedInHouse).map(({ kind, tx, ty }) => ({ kind, x: tx * this.area.tile, y: ty * this.area.tile })) : [];
     this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages, furniture);
     this.life.build(this.area.ambient);
@@ -1435,6 +1547,8 @@ export class TopdownScene extends Phaser.Scene {
       if (!contactFrame) return;
       if (own) {
         footstepSound(this.surfaceAt(sprite.x, sprite.y), step++);
+        if (this.rain.inPuddle(sprite.x, sprite.y)) puddleStepSound();
+        if (!this.reducedMotion) this.rain.step(sprite.x, sprite.y, this.time.now);
         return;
       }
       if (!sprite.visible) return;
@@ -3071,6 +3185,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private fleck(at: Point): void {
+    if (this.reducedMotion) return;
     const side = Math.random() < 0.5 ? -1 : 1;
     const bit = this.keep(this.add.rectangle(at.x, at.y, 1, 1, DROP_COLOURS[0]).setDepth(-4.4));
     this.tweens.add({
@@ -3263,6 +3378,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private dustAt(at: Point, colours: readonly number[]): void {
+    if (this.reducedMotion) return;
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2;
       const speck = this.keep(this.add.rectangle(at.x, at.y - 1, 1, 1, colours[i % colours.length]).setDepth(at.y + 0.3));
@@ -3318,6 +3434,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private hoeImpactAt(at: Point): void {
+    if (this.reducedMotion) return;
     const ring = this.keep(this.add.ellipse(at.x, at.y, 7, 3, 0xc58a55, 0.45).setDepth(at.y + 0.2));
     const clods = [-4, 0, 4].map((dx, index) =>
       this.keep(
@@ -5086,10 +5203,12 @@ export class TopdownScene extends Phaser.Scene {
     this.placeBuildings();
     this.daylight.setPlacedLights(
       this.empireBuildings.flatMap(({ id, kind, area, tx, ty }) => {
-        const light = isYardDecor(kind) ? YARD_DECOR[kind].light : undefined;
+        if (!isYardDecor(kind)) return [];
+        const { light } = YARD_DECOR[kind];
         if (!light || area !== this.areaName || id === this.buildGhost?.movingId) return [];
         const base = this.buildingBase(kind, tx, ty);
-        return [{ kind: light.kind, x: base.x, y: base.y - light.up }];
+        // The pieces that burn are the ones whose flames are animated.
+        return [{ kind: light.kind, x: base.x, y: base.y - light.up, foot: base.y, fire: yardDecorFrames(kind).length > 1 }];
       }),
     );
     if (!this.area.indoor) this.retrackSeeThrough();
@@ -5441,6 +5560,7 @@ export class TopdownScene extends Phaser.Scene {
       const node = this.unitNodes.get(id);
       if (!node) return;
       this.time.delayedCall(i * 60, () => {
+        if (this.reducedMotion) return;
         this.popUnit(id);
         for (let k = 0; k < 6; k++) {
           const angle = (Math.PI * 2 * k) / 6;
@@ -6243,6 +6363,7 @@ export class TopdownScene extends Phaser.Scene {
     try {
       await this.wait(SLEEP_BEAT_MS);
       await this.fadeVeil(veil, 1, fadeMs);
+      this.asleep = true;
       const darkAt = performance.now();
       try {
         await whileDark();
@@ -6257,11 +6378,15 @@ export class TopdownScene extends Phaser.Scene {
         }
       }
     } finally {
+      this.asleep = false;
       if (!this.gone) veil.destroy();
       this.travelling = false;
       this.callbacks.onInputLocked(false);
     }
   }
+
+  /** While the screen is dark over a night's sleep. */
+  private asleep = false;
 
   /** Set once this map is thrown away: its timers and tweens never finish, so nothing may wait on them. */
   private gone = false;

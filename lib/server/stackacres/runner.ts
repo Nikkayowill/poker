@@ -35,6 +35,8 @@ import {
 } from "./core";
 
 export type StackAcresActionResult = StackAcresView & {
+  /** The first request under this key has not finished, so this farm may not show its change yet. */
+  stillSaving?: true;
   harvest?: unknown;
   groceryPaid?: number;
   groceryToLoan?: number;
@@ -159,7 +161,7 @@ function replayDelta(result: StackAcresActionResult): Record<string, unknown> | 
 
 /**
  * Runs one action at most once per intent key. A duplicate is never refused: it gets a fresh view plus the first
- * run's recorded answer, or just the view while the first is still running. A throw releases the claim so the next
+ * run's recorded answer, or the view marked `stillSaving` while the first is still running. A throw releases the claim so the next
  * press is a real attempt, unless the work was already done. Only a sale comes without a key: it is replayed from its
  * receipt instead (see the actions route).
  */
@@ -199,7 +201,7 @@ export async function runStackAcresAction(
     // Same ordering, same reason.
     const revision = await readStackAcresRevision(profile.id);
     const result = await view(profile, now);
-    return { ...result, revision };
+    return { ...result, revision, stillSaving: true };
   }
 
   try {

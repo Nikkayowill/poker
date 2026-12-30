@@ -42,6 +42,8 @@ import type { GiftDialogueState } from "./farm-screen-shared";
 
 /** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 const PROVISIONAL_WAIT_PASSES = 3;
+const STILL_SAVING = "Still saving that one. Give it a moment.";
+const STILL_SAVING_REFRESH_MS = 3000;
 
 interface UseFarmActionsInput {
   offline: boolean;
@@ -339,6 +341,18 @@ export function useFarmActions({
           answered = true;
           window.location.reload();
           return { ok: false, message: "Your pass expired. Reloading." };
+        }
+        // Not an answer yet: this farm was read before the first request finished. The key is kept, so the same
+        // press asks after it again instead of buying a second one.
+        if (response.ok && data.stillSaving) {
+          sent = { ...sent, stillSaving: true };
+          pendingKeysRef.current.set(intent, sent);
+          uncertainActionsRef.current.set(intent, sent);
+          applyResponse(data, ownClaims);
+          if (purchaseCue) setLastCollect(null);
+          window.setTimeout(() => void refresh(), STILL_SAVING_REFRESH_MS);
+          if (mountedRef.current) setError(STILL_SAVING);
+          return { ok: false, message: STILL_SAVING };
         }
         answered = true;
         if (!mountedRef.current) return { ok: false, message: "Left the farm." };
@@ -679,7 +693,8 @@ export function useFarmActions({
       }
       if (uncertainActionsRef.current.size) {
         await refresh();
-        setError("Some farm actions could not be confirmed. Check your connection and try again.");
+        const saving = [...uncertainActionsRef.current.values()].every((sent) => sent.stillSaving);
+        setError(saving ? STILL_SAVING : "Some farm actions could not be confirmed. Check your connection and try again.");
         return false;
       }
       if (expired) await refresh();

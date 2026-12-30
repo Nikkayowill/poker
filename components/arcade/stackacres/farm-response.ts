@@ -152,6 +152,8 @@ export interface StackAcresResponse {
   soilTiles?: SoilTile[];
   seedStock?: SeedStock;
   error?: string;
+  /** A resend's answer while the first request is still running: the farm here may not show the change yet. */
+  stillSaving?: boolean;
   /** A refusal's own view of the units, and how fresh it is. */
   round?: { units: StackAcresUnitSnapshot[]; revision?: number };
   friendship?: Record<NpcId, StackAcresFriendshipView>;

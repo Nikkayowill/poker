@@ -133,6 +133,34 @@ test("resuming after lost replies replays the committed planting with the same k
   await page.unrouteAll({ behavior: "wait" });
 });
 
+test("a planting the server is still saving is asked after under the same key before leaving", async ({ page, context }) => {
+  const point = await prepare(page, context);
+  const before = await view(context);
+  const keys: string[] = [];
+  let saving = true;
+  await page.route("**/api/stackacres/actions", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action !== "stock") return route.continue();
+    keys.push(body.key);
+    // What the server answers a resend while the first request is still running: the farm from before it.
+    if (saving) await route.fulfill({ status: 200, json: { ...before, stillSaving: true } });
+    else await route.continue();
+  });
+  await sow(page, point);
+  await expect(page.getByText("Still saving that one. Give it a moment.")).toBeVisible();
+  await leave(page);
+  await expect.poll(() => keys.length).toBeGreaterThanOrEqual(6);
+  await expect(page.locator(".sa-play-screen")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Go to the home screen" })).toBeEnabled();
+  saving = false;
+  await page.getByRole("button", { name: "Go to the home screen" }).click();
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  expect(new Set(keys).size).toBe(1);
+  expect((await view(context)).units.filter((unit: { stock: string }) => unit.stock === "radish")).toHaveLength(1);
+  expect((await view(context)).seedStock.radish).toBe(2);
+  await page.unrouteAll({ behavior: "wait" });
+});
+
 test("pagehide flushes a sowing stroke before its batching timer can fire", async ({ page, context }) => {
   const point = await prepare(page, context);
   const tile = (await view(context)).soilTiles[0];

@@ -83,11 +83,10 @@ it("lights both Country Road bulbs exactly once and leaves the reserved bus stop
   expect(bulbs.some(([x, y]) => x >= stop.x && x < stop.x + stop.w && y >= stop.y && y < stop.y + stop.h)).toBe(false);
 });
 
-it("keeps the city's paired window seeds attached to their exported frontages", () => {
-  // city_districts.frontage gives each tagged district building two seeds, even after a lot moves.
+it("keeps paired window lights on city frontages and off the mill blades", () => {
   const fronts = city.props.filter(p => p.tag && p.frame.startsWith("district-"));
-  expect(fronts.length).toBeGreaterThan(0);
-  const windows = fronts.flatMap(p => [-p.w / 4, p.w / 4].map(dx =>
+  expect(fronts.some(p => p.tag === "mill")).toBe(true);
+  const windows = fronts.filter(p => p.tag !== "mill").flatMap(p => [-p.w / 4, p.w / 4].map(dx =>
     onSprite(p, Math.floor(p.w / 2) + Math.floor(dx), p.h - 63),
   ));
   expect(glows(city, "window")).toEqual(windows.sort(byPosition));

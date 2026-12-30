@@ -62,6 +62,8 @@ The exporter now drops the glow whenever a lamp would block the space reserved f
 
 The same Vitest file checks that streetlamp and glow frames fit the shipped PNGs and that window lights move with town buildings and the farmhouse.
 
+The city exporter and shipped map omit both window lights on the mill blades. The nearby streetlamp keeps its glow.
+
 ## Verification for StackAcres
 
 - Keep routine local verification under five minutes. Run unit tests for the changed behavior. Use `pnpm test:acres` for saves, retries, access and payments. Cover deterministic rules in Vitest.

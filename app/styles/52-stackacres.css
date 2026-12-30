@@ -2117,7 +2117,10 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-left: var(--sa-swipe-thumb);
+  /* Clear of the thumb at rest, so a label that wraps on a narrow card is still read whole. */
+  padding: 0 8px 0 calc(var(--sa-swipe-thumb) + 2 * var(--sa-swipe-inset) + 4px);
+  text-align: center;
+  line-height: 1.2;
   color: var(--sa-ink);
   font-family: var(--sa-font);
   font-size: 16px;

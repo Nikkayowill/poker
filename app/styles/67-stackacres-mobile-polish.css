@@ -23,3 +23,29 @@
 ) {
   touch-action: manipulation;
 }
+
+/* The shared Map key is pulled 14px up and down to widen a bare text link (22-arcade.css). Here it is a tag with its
+   own size, and the pull lifted it off the top of the screen. */
+.sa-theme .floor-bar-left .htp-trigger { margin: 0; }
+
+/* A held stick or key must never select words or open the browser's press-and-hold menu. */
+.sa-shell :is(button, .sa-world, .sa-joystick) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The top row stays slim on a phone, so under a finger each tag answers a little beyond its drawn edge. */
+[data-sa-input="touch"] .sa-theme :is(.htp-trigger, .sa-clock, .sa-music-toggle) {
+  position: relative;
+  /* The clock keeps the offsets of the corner it once hung in; they are inert only while it is static. */
+  inset: auto;
+}
+[data-sa-input="touch"] .sa-theme :is(.htp-trigger, .sa-clock, .sa-music-toggle)::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+/* An animal's name opens its page. */
+[data-sa-input="touch"] .sa-barn-name { min-height: 44px; }

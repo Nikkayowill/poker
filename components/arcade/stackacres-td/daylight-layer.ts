@@ -221,7 +221,7 @@ export class DaylightLayer {
       return;
     }
     let covers: readonly Cover[] | null = null;
-    const flying = !reducedMotion && mothsOut(this.light.lamps, this.rainy);
+    const flying = reducedMotion ? 0 : mothsOut(this.light.lamps, this.rainy);
     for (const glow of this.glows) {
       let shown = true;
       if (glow.foot !== undefined && this.light.lamps > 0) {
@@ -237,8 +237,9 @@ export class DaylightLayer {
         shown = image.visible;
       }
       glow.moths.forEach((moth, i) => {
-        moth.setVisible(shown && flying);
+        moth.setVisible(shown && flying > 0);
         if (!moth.visible) return;
+        moth.setAlpha(flying);
         const { dx, dy } = mothAt(glow.seed + i * 2.6, timeMs);
         moth.setPosition(Math.round(glow.head.x + dx), Math.round(glow.head.y + dy));
       });

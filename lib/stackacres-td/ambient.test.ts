@@ -24,9 +24,10 @@ describe("moths at a lamp", () => {
   });
 
   it("come once the lamp is lit, and not in the rain", () => {
-    expect(mothsOut(1, false)).toBe(true);
-    expect(mothsOut(0.4, false)).toBe(false);
-    expect(mothsOut(1, true)).toBe(false);
+    expect(mothsOut(1, false)).toBe(1);
+    expect(mothsOut(0.4, false)).toBe(0);
+    expect(mothsOut(0.8, false)).toBeCloseTo(0.5);
+    expect(mothsOut(1, true)).toBe(0);
   });
 });
 

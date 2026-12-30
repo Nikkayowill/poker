@@ -82,9 +82,9 @@ export function mothAt(seed: number, timeMs: number): { dx: number; dy: number }
   };
 }
 
-/** Moths come to a lamp once it is properly lit, and not in the rain. */
-export function mothsOut(lamps: number, rainy: boolean): boolean {
-  return !rainy && lamps >= 0.7;
+/** How many of a lamp's moths have gathered, from none to 1: they come as it reaches full strength, and not in rain. */
+export function mothsOut(lamps: number, rainy: boolean): number {
+  return rainy ? 0 : Math.max(0, Math.min(1, (lamps - 0.7) / 0.2));
 }
 
 /**

@@ -66,6 +66,8 @@ export interface UnitLife {
   /** Added to every batch. Below zero for an old one. */
   bonus: number;
   coat: Coat;
+  /** The mother of one still growing up, so it can keep by her. */
+  mother?: string;
 }
 
 /** What one batch comes to, all told. Old age never takes the last of it. */

@@ -8,6 +8,7 @@ import {
   newHerdAnimal,
   newHerdDog,
   pressureAt,
+  shapeAt,
   stepHerd,
   temperOf,
   type HerdAnimal,
@@ -116,6 +117,52 @@ describe("living", () => {
     expect(clearance(herd[0], herd[1])).toBeLessThan(0.75);
     run(herd, around(), 12_000, seeded(8));
     expect(clearance(herd[0], herd[1])).toBeGreaterThan(0.9);
+  });
+
+  it("keeps a young one by its mother, where one without her wanders off", () => {
+    const apart = (motherId: string | null) => {
+      const roam = { x: 40, y: 40, w: 320, h: 240 };
+      const mother = animal({ x: 80, y: 80, roam }, "cattle", "bold");
+      const calf = animal({ x: 320, y: 240, roam, motherId, shape: shapeAt("cattle", 0.6) }, "cattle", "curious");
+      let total = 0;
+      let count = 0;
+      const scene = around();
+      run([mother, calf], scene, 180_000, seeded(4), () => {
+        if (scene.now < 30_000) return;
+        total += Math.hypot(mother.x - calf.x, mother.y - calf.y);
+        count += 1;
+      });
+      return total / count;
+    };
+    const mother = animal({}, "cattle", "bold").id;
+    expect(apart(mother)).toBeLessThan(65);
+    expect(apart(null)).toBeGreaterThan(90);
+  });
+
+  it("never brings a young one through the fence between it and its mother", () => {
+    const mother = animal({ x: 260 }, "pig", "bold");
+    const lamb = animal({ motherId: mother.id, shape: shapeAt("pig", 0.6) }, "pig", "curious");
+    const open = (x: number) => x < 226 || x > 234;
+    run([mother, lamb], around({ open }), 60_000, seeded(6), () => expect(lamb.x).toBeLessThan(230));
+  });
+
+  it("leaves nobody standing inside another in a pen too tight to wander in", () => {
+    let inside = 0;
+    let looks = 0;
+    for (let seed = 1; seed <= 10; seed++) {
+      const roam = { x: 200, y: 200, w: 32, h: 96 };
+      const r = seeded(seed);
+      const herd = [0, 1, 2].map((n) => animal({ x: 208 + r() * 16, y: 208 + r() * 80, roam }, "pig", "bold", n));
+      const scene = around();
+      run(herd, scene, 60_000, r, () => {
+        if (scene.now < 4000) return;
+        for (const [a, b] of [[0, 1], [0, 2], [1, 2]]) {
+          looks += 1;
+          if (clearance(herd[a], herd[b]) < 0.75) inside += 1;
+        }
+      });
+    }
+    expect(inside / looks).toBeLessThan(0.01);
   });
 
   it("still gets to him with another one stood in the way", () => {

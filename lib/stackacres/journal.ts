@@ -37,6 +37,7 @@ import {
   type StackAcresQuestFlag,
   type StackAcresShopProgress,
 } from "./shop-locks";
+import type { HerdNews } from "./herd-news";
 import type { StackAcresUnitSnapshot } from "./units";
 import { SKILL_IDS, skillProgress, type SkillProgress, type SkillXp } from "./skills";
 import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
@@ -44,6 +45,8 @@ import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-de
 export type JournalCueKind =
   | "hungry"
   | "away"
+  | "young"
+  | "pairing"
   | "collect"
   | "contract"
   | "bus"
@@ -67,10 +70,12 @@ const CUE_ORDER: readonly JournalCueKind[] = [
   "away",
   "bus",
   "collect",
+  "young",
   "contract",
   "ship",
   "harvest",
   "water",
+  "pairing",
   "grow",
   "sell",
   "loaf",
@@ -231,6 +236,7 @@ export interface JournalInput {
   readonly acrePrice?: AcrePrice | null;
   readonly bus?: JournalBus | null;
   readonly skills?: SkillXp;
+  readonly herdNews?: readonly HerdNews[];
 }
 
 function journalChapters(input: JournalInput): JournalChapter[] {
@@ -469,6 +475,8 @@ function candidateCues(input: JournalInput, milestone: JournalCue | null): Journ
   if (gone?.away) cues.push(cue("away", herdAwayLine(`Your ${stackacresStockNoun(gone.stock, 1)} ${unitName(gone)}`, gone.away, input.nowMs), "The pens"));
 
   for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
+
+  for (const { kind, line } of input.herdNews ?? []) cues.push(cue(kind, line));
 
   const bus = input.bus;
   if (bus && bus.phase.kind === "here" && !bus.view.full) {

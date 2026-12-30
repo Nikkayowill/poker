@@ -56,6 +56,9 @@ What holds it back:
 | The seed picker showed a name and a count, so the season and weather advice was only at Cora's stall | Seed planted out of season and slow, with no sign why | Days on every seed, in red as "slow" or "risky" (weather due to take one). The server, stall and picker read one rule |
 | A crop that weather had cost one from never said so | A short harvest looked like a fault | Tapping it says so, until hand watering has made it up |
 | Greenhouse beds showed "% grown" | Not something to plan by | Days left, and the days on each seed before sowing |
+| An animal set down inside another tried to walk out through it, was refused, and walked on the spot for ever | Overlapping, frozen animals in tight pens | It may push past to get out, either of the two may move, and no walk lasts over 12 seconds. Under 1% of the time in the movement model |
+| A young animal wandered as if its mother were a stranger | The herd did not look like a family | It keeps by her, usually lies down when she does, and has the odd run about |
+| Ray's tip never mentioned a young one waiting, or that a pairing season was on | A missed season costs a farm year | Both are tips now, the season as it opens and as it runs out |
 | Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs once when the player comes back |
 | Enriched soil spent on a crop it could not speed up | The bonus was wasted on 1 and 2 day crops | Kept for a crop it helps |
 | A row that could not be sown gave one vague refusal | Player could not tell seed from bed | Three reasons |
@@ -95,8 +98,6 @@ can still be welcomed, since the pairing was paid for.
 | Grandparent and grandchild may pair | Kayo | Only parent/child and siblings are barred |
 | A young animal is hungry the day it grows up | Kayo | |
 | Open-pen settle does not check sprinklers or acre ownership | Persistence | Only a hand-made request can reach it |
-| Three big animals in a pen two squares wide still overlap for a few seconds a minute | Art, performance | About 3% of the time in the movement model |
-| Weather yield warning is computed for the purchase day only | Economy | |
 | Animals that already share a default name keep it | Herd | Renaming somebody's animal for them would be worse |
 
 ## Recommendations

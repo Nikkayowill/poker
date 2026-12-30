@@ -23,6 +23,8 @@ import { deliveryLabel } from "./supply-receipt";
 const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   hungry: "sad",
   away: "sad",
+  young: "surprised",
+  pairing: "happy",
   collect: "happy",
   contract: "happy",
   bus: "surprised",

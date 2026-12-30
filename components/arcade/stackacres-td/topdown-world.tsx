@@ -63,6 +63,7 @@ function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
           tended: unit.caredOn === today,
           trust: liveCareStreak({ caredOn: unit.caredOn ?? null, careStreak: unit.careStreak ?? 0, careBonus: 0 }, today),
           grown: unit.life?.grown,
+          mother: unit.life?.mother,
           coat: unit.life?.coat,
           name: unitName(unit),
         }

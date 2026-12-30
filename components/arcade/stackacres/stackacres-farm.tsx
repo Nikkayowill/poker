@@ -198,6 +198,7 @@ import {
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep, WAKE_HOUR } from "@/lib/stackacres/clock";
 import { cropsRainMissed, forecast } from "@/lib/stackacres/weather";
+import { herdNews } from "@/lib/stackacres/herd-news";
 import { plantingOutlook } from "@/lib/stackacres/planting-outlook";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
 import { shelfFeedFor } from "@/lib/stackacres/feeding";
@@ -2147,6 +2148,7 @@ function StackAcresFarmScreen({
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
       community,
       revival,
+      herdNews: herdNews(herdBook, liveUnits, growDay),
     }),
     [
       gold,
@@ -2157,6 +2159,8 @@ function StackAcresFarmScreen({
       processing.machines,
       workshop, builtKinds, made,
       liveUnits,
+      herdBook,
+      growDay,
       farmBoard,
       shopProgress,
       woodNodes,

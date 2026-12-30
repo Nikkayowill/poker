@@ -9,7 +9,8 @@
  *   a hungry one comes to the near side of its pen and asks, one that trusts him
  *   trots over when he has not looked in on it today, a shy one keeps its
  *   distance. A temper derived from its id shades all of that, so a pen of three
- *   sheep is three sheep.
+ *   sheep is three sheep. A young one keeps by its mother, lies down when she does and has its mad
+ *   five minutes.
  * - ROUND-UP. While the farmer is rounding them up, every animal answers pressure
  *   the way stock really does: it has a flight zone, moves away from whoever is
  *   inside it, bunches with its own kind when pushed and drifts to a stop when
@@ -114,7 +115,7 @@ export interface HerdAnimal {
   readonly id: string;
   readonly kind: StackAcresLivestock;
   readonly temper: HerdTemper;
-  readonly shape: BodyShape;
+  shape: BodyShape;
   x: number;
   y: number;
   vx: number;
@@ -135,11 +136,19 @@ export interface HerdAnimal {
   tended: boolean;
   /** Days in a row it has been looked after, 0 when the streak has lapsed. */
   trust: number;
+  /** Who a young one keeps by, while she is on the farm. Null once it is grown. */
+  motherId: string | null;
+  /** How much quicker than an amble this walk is. */
+  pace: number;
+  /** It started this walk inside somebody, so it may push past them to get out. */
+  squeezes: boolean;
+  /** Before this it does not set off after her again. */
+  followAfter: number;
   /** Before this it will not come over to greet him again. */
   greetAfter: number;
   /** Before this it shows no new bubble. */
   cueAfter: number;
-  /** Walked up to somebody's back in a round-up: it stands until then rather than shuffle against them. */
+  /** Hemmed in: it stands until then rather than shuffle against them, or look for room again. */
   waitUntil: number;
   /** How hard it is being driven, 0 to 1. The one in front of it feels that too, which is how a herd moves as one. */
   pressed: number;
@@ -172,11 +181,21 @@ export function newHerdAnimal({ id, kind, at, roam }: NewHerdAnimal): HerdAnimal
     ready: false,
     tended: true,
     trust: 0,
+    motherId: null,
+    pace: 1,
+    squeezes: false,
+    followAfter: 0,
     greetAfter: 0,
     cueAfter: 0,
     waitUntil: 0,
     pressed: 0,
   };
+}
+
+/** The ground an animal takes up when it stands `size` of a grown one of its kind. */
+export function shapeAt(kind: StackAcresLivestock, size: number): BodyShape {
+  const { side, end } = HERD_KINDS[kind].shape;
+  return size >= 1 ? HERD_KINDS[kind].shape : { side: [side[0] * size, side[1] * size], end: [end[0] * size, end[1] * size] };
 }
 
 /** What the bell does to an animal: how readily it answers, 0 to 1. Trust earns it. */
@@ -255,6 +274,16 @@ const GREET_AGAIN_MS = 25_000;
 const CUE_EVERY_MS = 9_000;
 /** Days of care before an animal comes over of its own accord. A curious one does it from the first. */
 const GREET_TRUST = 3;
+/** A young one lets its mother get this far past touching before it goes after her. */
+const STRAYS = 24;
+/** The longest one walk lasts, so one that cannot get there gives up. */
+const AMBLE_MS = 12_000;
+/** With no room to be had, how long before it looks again. */
+const CROWDED_AGAIN_MS = 900;
+const FOLLOW_EVERY_MS = 1_200;
+/** It trots after her rather than ambles, and runs when it plays. */
+const TROT = 1.9;
+const FRISK = 2.8;
 
 function isNight(hour: number): boolean {
   return hour >= 21 || hour < 5.5;
@@ -270,6 +299,8 @@ function face(a: HerdAnimal, dx: number, dy: number): void {
 function begin(a: HerdAnimal, act: HerdAct, until: number): void {
   a.act = act;
   a.until = until;
+  a.pace = 1;
+  a.squeezes = false;
   if (act !== "amble" && act !== "greet" && act !== "beg") a.target = null;
 }
 
@@ -389,6 +420,42 @@ function nearSideOf(a: HerdAnimal, to: HerdPoint, open: HerdSurroundings["open"]
   return last && Math.hypot(last.x - a.x, last.y - a.y) > 5 ? last : null;
 }
 
+function lying(a: HerdAnimal): boolean {
+  return a.act === "rest" || a.act === "sleep";
+}
+
+/** Where a young one goes to be beside its mother again, or null when it is there, or can get no nearer. */
+function besideMother(a: HerdAnimal, mother: HerdAnimal, open: HerdSurroundings["open"]): HerdPoint | null {
+  const touching = a.shape.side[0] + mother.shape.side[0];
+  if (Math.hypot(mother.x - a.x, mother.y - a.y) < touching + STRAYS) return null;
+  return nearSideOf(a, mother, open, touching + 4);
+}
+
+/** How much space it would have at (x, y), from whoever is closest: 1 is touching, 0 is on top of them. */
+function spaceAt(a: HerdAnimal, herd: readonly HerdAnimal[], x: number, y: number): number {
+  let least = Number.POSITIVE_INFINITY;
+  for (const other of herd) if (other !== a) least = Math.min(least, clearance(a, other, x, y));
+  return least;
+}
+
+/** Stood in somebody's space with nowhere picked to go: the spot its own ground has that gives it the most room. */
+function stepClear(a: HerdAnimal, herd: readonly HerdAnimal[], open: HerdSurroundings["open"]): HerdPoint | null {
+  let best: HerdPoint | null = null;
+  let most = spaceAt(a, herd, a.x, a.y) + 0.1;
+  for (let turn = 0; turn < 8; turn++) {
+    for (let reach = 8; reach <= 40; reach += 8) {
+      const x = a.x + Math.cos((turn * Math.PI) / 4) * reach;
+      const y = a.y + Math.sin((turn * Math.PI) / 4) * reach;
+      if (!inside(a.roam, x, y)) break;
+      const room = Math.min(1, spaceAt(a, herd, x, y));
+      if (room <= most || !clearWalk(a, { x, y }, open)) continue;
+      best = { x, y };
+      most = room;
+    }
+  }
+  return best;
+}
+
 function cue(a: HerdAnimal, what: HerdCue, now: number, out: HerdCueEvent[]): void {
   if (now < a.cueAfter) return;
   a.cueAfter = now + CUE_EVERY_MS;
@@ -485,23 +552,38 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
   }
 
   if (a.act === "amble") {
-    if (walk(a, bodies, kind.amble * (a.temper === "lazy" ? 0.8 : 1), dt, around.open)) begin(a, "stand", now + 700 + random() * 2200);
+    if (walk(a, bodies, kind.amble * a.pace * (a.temper === "lazy" ? 0.8 : 1), dt, around.open, a.squeezes) || now >= a.until) begin(a, "stand", now + 700 + random() * 2200);
     return;
   }
 
   a.vx = 0;
   a.vy = 0;
   // Stood in another one's space, as two set down on squares side by side are: one of them wanders off.
-  if (a.act === "stand" || a.act === "graze") {
+  // Lying down it stays put, unless there is nobody else to do the moving.
+  if (now >= a.waitUntil) {
     for (const other of herd) {
-      if (other.id <= a.id || other.vx !== 0 || other.vy !== 0 || clearance(a, other) > 0.75) continue;
-      const spot = pickSpot(a, herd, around, random, 30);
+      if (other === a || (lying(a) && !lying(other)) || (other.id < a.id && lying(a) === lying(other)) || other.vx !== 0 || other.vy !== 0 || clearance(a, other) > 0.75) continue;
+      const spot = pickSpot(a, herd, around, random, 30) ?? stepClear(a, herd, around.open);
       if (spot) {
         a.target = spot;
-        begin(a, "amble", Number.POSITIVE_INFINITY);
+        begin(a, "amble", now + AMBLE_MS);
+        a.squeezes = true;
         return;
       }
+      a.waitUntil = now + CROWDED_AGAIN_MS;
       break;
+    }
+  }
+  // Its mother has moved off: up and after her, whatever it was doing.
+  const mother = a.motherId === null ? undefined : herd.find((other) => other.id === a.motherId);
+  if (mother && now >= a.followAfter && a.act !== "sleep") {
+    a.followAfter = now + FOLLOW_EVERY_MS;
+    const spot = besideMother(a, mother, around.open);
+    if (spot) {
+      a.target = spot;
+      begin(a, "amble", now + AMBLE_MS);
+      a.pace = TROT;
+      return;
     }
   }
   if (now < a.until) return;
@@ -515,7 +597,16 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
   if (a.ready && near < BEG_REACH) cue(a, "ready", now, out);
   const resting = (a.temper === "lazy" ? 0.36 : 0.16) + (around.raining ? 0.22 : 0);
   const grazing = a.temper === "greedy" ? 0.5 : 0.36;
-  const roll = random();
+  if (a.motherId !== null && !around.raining && random() < 0.3) {
+    const spot = pickSpot(a, herd, around, random, 40);
+    if (spot) {
+      a.target = spot;
+      begin(a, "amble", now + AMBLE_MS);
+      a.pace = FRISK;
+      return;
+    }
+  }
+  const roll = mother?.act === "rest" && random() < 0.6 ? 0 : random();
   if (roll < resting) {
     begin(a, "rest", now + 6_000 + random() * 9_000);
   } else if (roll < resting + grazing) {
@@ -524,7 +615,7 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
     const spot = pickSpot(a, herd, around, random, a.temper === "bold" || a.temper === "curious" ? 60 : 44);
     if (spot) {
       a.target = spot;
-      begin(a, "amble", Number.POSITIVE_INFINITY);
+      begin(a, "amble", now + AMBLE_MS);
     } else begin(a, "graze", now + 1_500 + random() * 2_000);
   } else {
     const turn = random() * Math.PI * 2;

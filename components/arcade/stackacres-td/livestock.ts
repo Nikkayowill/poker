@@ -8,6 +8,7 @@ import {
   largestBunch,
   newHerdAnimal,
   newHerdDog,
+  shapeAt,
   stepHerd,
   type HerdAnimal,
   type HerdCue,
@@ -149,6 +150,8 @@ export interface ResidentFacts {
   trust: number;
   /** How much of its full size it has reached, 0 to 1. */
   grown: number;
+  /** Who it keeps by while it grows up. */
+  mother: string | null;
   coat: Coat;
   name: string;
 }
@@ -297,7 +300,10 @@ export class Livestock {
     const resident = this.residents.get(id);
     if (!resident) return;
     const { mind } = resident;
-    resident.size = facts.grown >= 1 ? 1 : NEWBORN + (0.85 - NEWBORN) * facts.grown;
+    const size = facts.grown >= 1 ? 1 : NEWBORN + (0.85 - NEWBORN) * facts.grown;
+    if (size !== resident.size) mind.shape = shapeAt(mind.kind, size);
+    resident.size = size;
+    mind.motherId = facts.mother;
     const [w, h] = SHADOWS[resident.breed] ?? [16, 5];
     resident.shadow.setSize(w * resident.size, h * resident.size);
     if (facts.coat === "plain") resident.sprite.clearTint();

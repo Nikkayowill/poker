@@ -407,5 +407,5 @@ export function floatTexture(scene: Phaser.Scene): string {
 
 /** What the farm knows of an animal that changes how it looks or behaves on the map. */
 export function factsOf(unit: StackAcresSceneUnit): ResidentFacts {
-  return { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0, grown: unit.grown ?? 1, coat: unit.coat ?? "plain", name: unit.name ?? "" };
+  return { hungry: unit.state === "hungry", ready: unit.state === "ready", tended: unit.tended ?? true, trust: unit.trust ?? 0, grown: unit.grown ?? 1, mother: unit.mother ?? null, coat: unit.coat ?? "plain", name: unit.name ?? "" };
 }

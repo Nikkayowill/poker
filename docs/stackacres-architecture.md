@@ -129,8 +129,17 @@ Measure before and after; do not guess.
 
 - **The map and the screen.** `tests/e2e/stackacres-perf-probe.spec.ts` only runs when `PERF_OUT` names a file:
   `STACKACRES_BROWSER=1 PERF_OUT=/tmp/perf.json pnpm exec playwright test stackacres-perf-probe --trace off`.
-  It writes what the farm downloads, a CPU profile standing still and walking, and how often each farm function
-  and component runs a second. Compare two runs; the numbers are from the dev build.
+  Use the same dev server settings and area list for both runs. Rerun baselines made before the December 30 fix.
+  Older reports counted an extra animation callback per frame for every previous CPU profile.
+  - `frames / seconds` measures browser animation callbacks per second during that sample. CPU load uses
+    the profiler's elapsed time (`profileSeconds`). Call rates use `coverageSeconds` in `calls-<mode>-<area>-sample`.
+    Depth sorts use their own elapsed `seconds`. The existing call and component lists keep their format.
+  - The farmer paces back and forth near spawn using the scene's movement input. Both CPU and call samples
+    report `movingFrames` and cumulative `distancePx`. The probe fails if the area changes, no frames arrive,
+    the farmer moves while idle, or the farmer moves on half or fewer of the walking frames.
+  - Load sizes come from Content-Length. A missing or invalid length makes that group's `bytes` null.
+    `knownBytes` sums reported lengths, `unknownCount` counts missing sizes, and `biggestAssets` ranks
+    only responses with known sizes. An explicit zero counts as known.
 - **The database.** `pg_stat_statements` on the live project says what is slow. On 2026-12-29 nothing was: the
   whole-farm read (`stackacres_read_batch`) took about 5 ms inside the database and the rest 1 to 2 ms.
 - **What the first measurement found (2026-12-29).** The farm's own code is a small part of a frame; most of the

@@ -45,6 +45,7 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | Street lamps at night were still pictures | Two moths circle each lit street lamp. None in rain, at fires, indoors or with reduced motion |
 | Dawn looked like any other hour on the water | Thin mist lies on ponds and the creek from before first light and is gone by 08:00. None in rain or with reduced motion |
 | The two pier lanterns threw their light on bare grass 40 px below | A map light can say how far below it the ground is (`drop`) |
+| The Deep Woods were lit exactly like the open yard | Sun shafts are 40% heavier there, as through a canopy (`AREA_RAYS`) |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and

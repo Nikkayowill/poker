@@ -22,7 +22,9 @@ export function isGlass(r: number, g: number, b: number, a: number): boolean {
   return hue >= 190 && hue <= 232;
 }
 
-const MIN_PIXELS = 6;
+const MIN_PIXELS = 9;
+/** Thinner than this is a glint on corrugated iron or a slat, not a pane. */
+const MIN_SIDE = 3;
 const MIN_FILL = 0.45;
 const MAX_W = 48;
 const MAX_H = 40;
@@ -66,7 +68,7 @@ export function findPanes(data: Uint8ClampedArray, width: number, height: number
     const w = right - left + 1;
     const h = bottom - top + 1;
     if (patch.length < MIN_PIXELS || patch.length / (w * h) < MIN_FILL) continue;
-    if (w > MAX_W || h > MAX_H || Math.min(w, h) < 2 || top < height * ABOVE) continue;
+    if (w > MAX_W || h > MAX_H || Math.min(w, h) < MIN_SIDE || top < height * ABOVE) continue;
     for (const at of patch) mask[at] = 1;
     found.push({ x: left, y: top, w, h });
   }

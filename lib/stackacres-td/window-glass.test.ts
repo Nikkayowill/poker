@@ -50,6 +50,16 @@ describe("finding a building's windows", () => {
   });
 });
 
+describe("what is too thin to be a window", () => {
+  it("passes over a glint two pixels wide on blue iron, and keeps the pane beside it", () => {
+    const data = picture(40, 40, [
+      { x: 4, y: 20, w: 2, h: 9, colour: GLASS },
+      { x: 20, y: 20, w: 6, h: 8, colour: GLASS },
+    ]);
+    expect(findPanes(data, 40, 40).panes).toEqual([{ x: 20, y: 20, w: 6, h: 8 }]);
+  });
+});
+
 describe("somebody walking past a lit window", () => {
   const pane = { x: 100, y: 200, w: 16, h: 12 };
 

@@ -1,9 +1,9 @@
 "use client";
 
-import { FISH, FISH_RARITIES, RARITY_LABEL, fishLengthLabel, fishSizeShare, rarityStars, type Bite, type FishRarity } from "@/lib/stackacres/fishing";
+import { FISH, FISH_RARITIES, RARITY_LABEL, fishLengthLabel, fishSizeShare, rarityStars, type Bite, type FishRarity, type FishingWater } from "@/lib/stackacres/fishing";
 import type { FishingMiss } from "@/lib/stackacres/fishing-feedback";
 import { StackAcresMuiIcon } from "./stackacres-mui-icon";
-import { derbyLine, type Derby } from "@/lib/stackacres/fishing-trips";
+import { LEGENDS, derbyLine, type Derby, type FishingBook } from "@/lib/stackacres/fishing-trips";
 import { isTrophy } from "@/lib/stackacres/fish-log";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import { RotateCw, Trophy } from "lucide-react";
@@ -31,18 +31,18 @@ interface CastActions {
   onDone: () => void;
 }
 
-function CastButtons({ onRecast, onDone, retry }: CastActions & { retry?: boolean }) {
+function CastButtons({ onRecast, onDone, retry, label = retry ? "Try again" : "Cast again" }: CastActions & { retry?: boolean; label?: string }) {
   return (
     <footer>
       <button type="button" onClick={onDone}>Done</button>
       <button className={retry ? "sa-fish-recast sa-fish-retry" : "sa-fish-recast"} type="button" onClick={onRecast}>
-        <RotateCw size={16} aria-hidden /> {retry ? "Try again" : "Cast again"}
+        <RotateCw size={16} aria-hidden /> {label}
       </button>
     </footer>
   );
 }
 
-export function FishingMissCard({ miss, ...actions }: CastActions & { miss: FishingMiss }) {
+export function FishingMissCard({ miss, derby = null, ...actions }: CastActions & { miss: FishingMiss; derby?: Derby | null }) {
   return (
     <section className="sa-catch-card sa-catch-miss" aria-label="Fishing result">
       <div role="status">
@@ -52,15 +52,50 @@ export function FishingMissCard({ miss, ...actions }: CastActions & { miss: Fish
           {miss.pulls && <small>{miss.pulls}</small>}
         </header>
         {miss.hint && <p>{miss.hint}</p>}
+        {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
       </div>
       <CastButtons retry {...actions} />
     </section>
   );
 }
 
-export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastActions & {
+/** The rarest fight there is ends with the fish swimming off, so the card is what he has to show for it. */
+export function LegendReleaseCard({ water, accuracy, book, ...actions }: CastActions & {
+  water: FishingWater;
+  accuracy: number;
+  book: FishingBook;
+}) {
+  const legend = LEGENDS[water];
+  const { count = 1, rod = null, net = null } = book.releases[water] ?? {};
+  const best = [rod !== null && `Best by rod ${rod}%`, net !== null && `Best by net ${net}%`].filter(Boolean).join(" · ");
+  return (
+    <section className="sa-catch-card" data-rarity="legendary" aria-label="Tagged and released">
+      <header>
+        <strong>{count === 1 ? "First tag!" : "Tagged & released!"}</strong>
+        <RarityStars rarity="legendary" />
+      </header>
+      <div className="sa-catch-window">
+        <div style={{ backgroundImage: `url(/stackacres-td/fishing/portraits/${legend.species}.png)` }} />
+      </div>
+      <div className="sa-catch-details" role="status">
+        <strong className="sa-catch-name">{legend.name}</strong>
+        <span>{FISH[legend.species].label}</span>
+        <span>On the fish {Math.round(accuracy * 100)}%</span>
+      </div>
+      <div className="sa-catch-score">
+        <b>{count} {count === 1 ? "release" : "releases"}</b>
+        <span>{best}</span>
+      </div>
+      <CastButtons label="Track again" {...actions} />
+    </section>
+  );
+}
+
+export function StackAcresCatchCard({ fish, tip, order = null, run, derby, ...actions }: CastActions & {
   fish: LandedFish;
   tip: string | null;
+  /** What this fish does for the open town order. */
+  order?: string | null;
   run: FishingRun;
   derby: Derby | null;
 }) {
@@ -87,12 +122,13 @@ export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastA
       </div>
       <div className="sa-catch-score">
         <b>+{run.gained} pts</b>
-        <span>{run.catches} in a row · {run.score} total</span>
+        <span>{run.accuracy !== undefined && `On the fish ${Math.round(run.accuracy * 100)}% · `}{run.catches} in a row · {run.score} total</span>
       </div>
       {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
-      <p className="sa-catch-tip" role="status">
+      {order && <p className="sa-catch-tip" role="status">{order}</p>}
+      {fish.news === "new" && !order && <p className="sa-catch-tip" role="status">
         Farm menu → Items. Sell at the General Store {GENERAL_STORE_LOCATION}.
-      </p>
+      </p>}
       {tip && <p className="sa-catch-tip">{tip}</p>}
       <CastButtons {...actions} />
     </section>

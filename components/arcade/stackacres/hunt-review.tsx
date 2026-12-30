@@ -7,7 +7,7 @@ import { kindFor } from "@/lib/stackacres/hunt-anatomy";
 import { reviewArrow, type HuntBook, type HuntReview } from "@/lib/stackacres/hunt-review";
 import { CALL_REACTION_MS, rangeFor, spriteOf, type ShotParams, type ShotResult } from "@/lib/stackacres/hunt-shot";
 import { SPRITES, SPRITE_SHEET, type SpriteKind } from "@/lib/stackacres/hunt-sprites";
-import { huntScore, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
+import { huntScore, MISS_WORDS, PART_WORDS, lostPrimeCut, quarryGives } from "@/lib/stackacres/hunt-words";
 import { QUARRY_CATALOGUE, QUARRY_SPECIES, WEAPON_LABELS, type HuntingWeapon, type QuarrySpecies } from "@/lib/stackacres/hunting";
 import { clamp } from "@/lib/stackacres/maths";
 
@@ -15,7 +15,11 @@ export interface Verdict extends HuntReview {
   practice: boolean;
   result: ShotResult;
   haul: string | null;
+  /** The meat it gave, once the farm has it. */
+  brought: "meat" | "prime_venison" | null;
   record: string | null;
+  /** Why nothing is in the pack, when the farm turned the shot down or has not answered. */
+  unsaved: string | null;
 }
 
 /** Use the exact sprite cell the rules tested, including its direction. */
@@ -111,8 +115,9 @@ export function EmptyClearing({ params, called, retry, close }: {
   );
 }
 
-export function ShotReview({ verdict, retry, practice, close }: {
+export function ShotReview({ verdict, order, retry, practice, close }: {
   verdict: Verdict;
+  order: string | null;
   retry: (params: ShotParams) => void;
   practice: (species: QuarrySpecies) => void;
   close: () => void;
@@ -133,6 +138,7 @@ export function ShotReview({ verdict, retry, practice, close }: {
   const time = cue ? `${cue} · ${-ms} ms before release` : ms < 0 ? `${-ms} ms before release` : ms === 0 ? "Release" : ms === flight ? `Arrival · ${flight} ms` : `In flight · ${ms} ms`;
   const outcome = impact.miss ? MISS_WORDS[impact.miss] : impact.part ? PART_WORDS[impact.part] : "";
   const last = index === arrows.length - 1;
+  const primeNote = lostPrimeCut(params.species, impact.part, params.assist);
   const serverNote = haul?.startsWith(outcome) ? haul.slice(outcome.length).trim() : haul;
   return (
     <div className="sa-hunt-overlay" onMouseDown={onBackdropMouseDown}>
@@ -158,7 +164,9 @@ export function ShotReview({ verdict, retry, practice, close }: {
           <p>{arrows.length > 1 && <b>Shot {index + 1} · </b>}{impact.miss === "late" ? null : outcome} {tip}</p>
           {!verdict.practice && <>
             <strong>{record}</strong>
-            <p role="status">{last ? serverNote : null}</p>
+            <p role="status">{verdict.unsaved ?? (haul === null ? "Saving…" : last ? serverNote : null)}</p>
+            {verdict.brought && last && primeNote && <p>{primeNote}</p>}
+            {order && <p>{order}</p>}
             <small>Stalk {params.stalk}% · Shot {result.score}%</small>
           </>}
           <div className="sa-hunt-keys">
@@ -192,8 +200,8 @@ const NOTES: Record<QuarrySpecies, string> = {
   bear: "Broad paw prints. Stay downwind and leave room for the cub.",
 };
 
-export function FieldJournal({ book, weapon, practice, close }: {
-  book: HuntBook; weapon: HuntingWeapon; practice: (s: QuarrySpecies) => void; close: () => void;
+export function FieldJournal({ book, weapon, assist, practice, close }: {
+  book: HuntBook; weapon: HuntingWeapon; assist: boolean; practice: (s: QuarrySpecies) => void; close: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(close);
   const [selected, select] = useState<QuarrySpecies>("deer");
@@ -225,6 +233,7 @@ export function FieldJournal({ book, weapon, practice, close }: {
           <small>{{ day: "Daylight", twilight: "Dawn & dusk", night: "Night" }[def.active]} · {def.bigGame ? "Tag required" : "No tag"}</small>
           <h2>{def.label}</h2>
           <p>{NOTES[selected]}</p>
+          <p>{quarryGives(selected, assist)}</p>
           <strong>{entry ? `Best ${entry.score}% · ${WEAPON_LABELS[entry.weapon]}${entry.prime ? " · Heart" : ""}` : "No harvest yet"}</strong>
           <div className="sa-hunt-keys">
             <button type="button" className="sa-cta" disabled={locked} onClick={() => practice(selected)}>{locked ? "Rifle needed" : "Practice free"}</button>

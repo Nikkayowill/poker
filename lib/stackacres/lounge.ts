@@ -71,7 +71,7 @@ export function newLoungeState(now: Date): Omit<LoungeState, "version"> {
   return { stock: {}, till: freshLoungeTill(now), collected: 0 };
 }
 
-function loungeStockTotal(stock: LoungeStock): number {
+export function loungeStockTotal(stock: LoungeStock): number {
   return LOUNGE_MEALS.reduce((sum, meal) => sum + Math.max(0, stock[meal] ?? 0), 0);
 }
 
@@ -124,10 +124,22 @@ export function readLoungeTill(till: LoungeTill, now: Date): LoungeTillReading {
   return { takings: till.takings, pay: Math.floor(till.takings), full: now.getTime() >= fullAt, fullAt: new Date(fullAt).toISOString() };
 }
 
+/** How long the kitchen will keep serving, or null when it is empty or the till is full. */
+export function loungeKitchenNote({ stock, canServe, servesPerHour, till }: Pick<LoungeView, "stock" | "canServe" | "servesPerHour" | "till">): string | null {
+  const meals = loungeStockTotal(stock);
+  if (meals === 0 || till.full) return null;
+  const short = canServe - meals;
+  if (short <= 0) return "The kitchen has enough to serve until the till is full.";
+  const hours = Math.ceil(meals / servesPerHour);
+  return `The kitchen has enough for about ${hours === 1 ? "an hour" : `${hours} hours`}. ${short} more ${short === 1 ? "meal" : "meals"} would keep it serving until the till is full.`;
+}
+
 export interface LoungeView {
   owned: boolean;
   price: number;
   stock: LoungeStock;
+  /** Meals it could still serve before the till is full. */
+  canServe: number;
   till: LoungeTillReading;
   collected: number;
   servesPerHour: number;
@@ -138,11 +150,14 @@ export interface LoungeView {
 export function loungeView(state: LoungeState | null, now: Date): LoungeView {
   const shown = state ?? { ...newLoungeState(now), version: 0 };
   const settled = settleLounge(shown, now);
+  const till = readLoungeTill(settled.till, now);
+  const hoursOpen = Math.max(0, Date.parse(till.fullAt) - Date.parse(settled.till.since)) / HOUR_MS;
   return {
     owned: state !== null,
     price: LOUNGE_PRICE,
     stock: settled.stock,
-    till: readLoungeTill(settled.till, now),
+    canServe: till.full ? 0 : Math.floor(hoursOpen * LOUNGE_ECONOMY.servesPerHour),
+    till,
     collected: shown.collected,
     servesPerHour: LOUNGE_ECONOMY.servesPerHour,
     prices: Object.fromEntries(LOUNGE_MEALS.map((meal) => [meal, loungeMealPrice(meal)])) as Record<LoungeMeal, number>,

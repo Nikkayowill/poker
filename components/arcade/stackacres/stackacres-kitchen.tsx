@@ -1,8 +1,9 @@
 "use client";
 
 import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
+import { TASTES, type HandCooked } from "@/lib/stackacres/hand-cooking";
 import { Fragment, useState } from "react";
-import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, type FoodItem } from "@/lib/stackacres/energy";
+import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, isFoodItem, type FoodItem } from "@/lib/stackacres/energy";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress, type MachineKind } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { machineItemIcon, machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
@@ -56,13 +57,15 @@ export interface StackAcresKitchenProps {
   note: string | null;
   onNote: (note: string | null) => void;
   onHandCook?: (dish: DishId, practice: boolean) => void;
+  /** What a good does for the open town order. */
+  orderFor: (item: MachineItemId) => string | null;
   energy: number;
   inventory: StackAcresInventory;
   machines: readonly MachineView[];
   goldBalance: number | null;
   busy: (intent: string) => boolean;
   onBuild: (kind: MachineKind) => Promise<KitchenResult>;
-  onMake: (recipe: RecipeId, batches?: number) => Promise<KitchenResult>;
+  onMake: (recipe: RecipeId, batches?: number, hand?: HandCooked) => Promise<KitchenResult>;
   onCollect: () => Promise<KitchenResult>;
   onEat: (item: FoodItem) => Promise<KitchenResult>;
 }
@@ -88,6 +91,7 @@ export function StackAcresKitchen({
   note,
   onNote: setNote,
   onHandCook,
+  orderFor,
   energy,
   inventory,
   machines,
@@ -191,6 +195,7 @@ export function StackAcresKitchen({
                   <KitchenRecipe
                     key={recipe}
                     flour={flour}
+                    order={orderFor(RECIPE_CATALOGUE[recipe].output.item)}
                     recipe={recipe}
                     onHandCook={onHandCook}
                     inventory={inventory}
@@ -251,6 +256,7 @@ export function StackAcresKitchen({
 }
 
 interface KitchenRecipeProps {
+  order: string | null;
   flour: FlourChoices;
   onHandCook: StackAcresKitchenProps["onHandCook"];
   recipe: RecipeId;
@@ -260,7 +266,7 @@ interface KitchenRecipeProps {
   onMake: (batches: number) => void;
 }
 
-function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
+function KitchenRecipe({ order, recipe, flour, inventory, inUse, busy, onMake, onHandCook }: KitchenRecipeProps) {
   const ingredients = recipeIngredients(recipe, inventory);
   const ready = ingredients.every((ingredient) => ingredient.missing === 0);
   const def = RECIPE_CATALOGUE[recipe];
@@ -279,8 +285,10 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
       </h3>
       <p className="sa-kitchen-where">
         {MACHINE_CATALOGUE[def.machine].label}
-        {!isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
+        {inUse ? " · In use" : !isInstantRecipe(recipe) && ` · ${Math.round(def.processingMs / 1000)}s`}
+        {isFoodItem(def.output.item) && ` · +${FOOD_ENERGY[def.output.item]} energy${def.output.quantity > 1 ? " each" : ""}`}
       </p>
+      {order && <p className="sa-kitchen-opens">{order}</p>}
       <ul className="sa-kitchen-ingredients">
         {ingredients.map((ingredient) => {
           const where = whereToGet(ingredient);
@@ -302,7 +310,7 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
       {isDish(recipe) && onHandCook && (
         <button type="button" className="sa-restaurant-pick" disabled={pending} aria-describedby={preview}
           onClick={() => onHandCook(recipe, !ready || inUse)}>
-          {ready && !inUse ? "Cook by hand" : "Practice free"}
+          {ready && !inUse ? <>Cook by hand <small>· up to +{TASTES[0].energy} energy</small></> : "Practice free"}
         </button>
       )}
       {preview && batches > 1 && <FlourImpact choices={flour} amount={flourFor(recipe, batches)} id={`${preview}-all`} />}

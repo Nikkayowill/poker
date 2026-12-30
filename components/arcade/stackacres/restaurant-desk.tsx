@@ -7,7 +7,7 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { GroceryView } from "@/lib/stackacres/grocery";
-import type { LoungeView } from "@/lib/stackacres/lounge";
+import { loungeStockTotal, type LoungeView } from "@/lib/stackacres/lounge";
 import { hiringFee, hourlyWage } from "@/lib/stackacres/grocery-crew";
 import type { FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourImpact } from "./flour-choices";
@@ -28,10 +28,11 @@ import {
   dishLabel,
   dishPrice,
   fridgeTotal,
-  platesLeft,
+  platesFromFarm, platesLeft,
   type DishId,
   type ShiftId,
 } from "@/lib/stackacres/restaurant-menu";
+import { awayForecast, fridgeForADay, fridgeWarning, whyGuestsLeft } from "@/lib/stackacres/restaurant-guests";
 import { ROLE_LABELS, SERVICE, guestsFor, hoursFor, paceOf, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { BakeryBook } from "./bakery-book";
@@ -129,10 +130,10 @@ function BusinessSummary({ businesses }: Pick<RestaurantDeskProps, "businesses">
         );
       })}
       {grocery?.owned && (
-        <p className="sa-grocery-note"><strong>Market</strong> · {grocery.staff.length} staff · stock worth {count(grocery.stockRetailValue)} Gold · {count(grocery.loanOwed)} Gold owed</p>
+        <p className="sa-grocery-note"><strong>Market</strong> · {grocery.staff.length} staff · {grocery.stockBins.produce > 0 ? `stock worth ${count(grocery.stockRetailValue)} Gold` : "no produce to sell"} · {count(grocery.loanOwed)} Gold owed</p>
       )}
       {lounge?.owned && (
-        <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {lounge.servesPerHour} servings/hour · {count(lounge.till.pay)} Gold in till</p>
+        <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {loungeStockTotal(lounge.stock)} meals in the kitchen · {count(lounge.till.pay)} Gold in till</p>
       )}
     </details>
   );
@@ -154,7 +155,9 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
   const bakery = state.shift.venue === "bakery";
   const caseReady = bakery && !status.fix && !state.staff.some(hire => hire.role === "cook");
   const slow = !caseReady && status.fix === null && pace.heldBy !== "closed" && pace.perHour < busiest;
-  const advice = status.fix ?? (slow && pace.heldBy !== "closed" ? HELD_BY[pace.heldBy] : null);
+  const low = status.fix || full ? null : fridgeWarning(awayForecast(state, now));
+  const why = state.shift.lost > 0 ? whyGuestsLeft(state.shift) : null;
+  const advice = status.fix ?? low ?? (slow && pace.heldBy !== "closed" ? HELD_BY[pace.heldBy] : null);
 
   const empty = async () => {
     setPaid(null);
@@ -233,6 +236,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
             <dd>{count(wages)}</dd>
           </div>
         </dl>
+        {why && <p className="sa-grocery-note is-warn">{why}</p>}
         <div className="sa-grocery-meter">
           <span>Ambiance</span>
           <div className="sa-grocery-bar is-appeal" aria-hidden="true">
@@ -254,7 +258,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
 
 const SERVING = "Guests are being served. This can change when the shift is over.";
 
-function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" | "now" | "act" | "focus">) {
+function MenuTab({ state, now, act, focus, inventory }: Pick<RestaurantDeskProps, "inventory" | "state" | "now" | "act" | "focus">) {
   const { busy, press, said } = usePress(act);
   const [shift, setShift] = useState<ShiftId>("lunch");
   const locked = inService(state, now);
@@ -286,6 +290,7 @@ function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" |
         {(state.shift.venue === "bakery" ? BAKED_DISHES : DISH_IDS).map((dish) => {
           const on = menu.includes(dish);
           const plates = platesLeft(state.fridge, dish);
+          const farm = platesFromFarm(state.fridge, inventory, dish);
           return (
             <li key={dish} className={clsx("sa-restaurant-dish", on && "is-on", plates === 0 && "is-out")}>
               <RestaurantPicture name={platePicture(dish)} width={48} height={40} />
@@ -300,6 +305,12 @@ function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" |
                   <StackAcresPixelIcon name="coin" /> {dishPrice(dish).toLocaleString()} <span aria-hidden="true">·</span>{" "}
                   {plates === 0 ? "None in the fridge" : `${plates} in the fridge`}
                 </p>
+                {farm.more > 0 && <p className="sa-grocery-note">The farm has food for {farm.more}{plates > 0 && " more"}.</p>}
+                {farm.missing.length > 0 && (
+                  <p className={clsx("sa-grocery-note", on && "is-warn")}>
+                    Short of {farm.missing.map(({ item, quantity }) => machineItemLabel(item, quantity)).join(", ")}
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -318,46 +329,89 @@ function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" |
 }
 
 const BATCH = 10;
+/** As much of each thing as the next farm day is short of. */
+const A_DAY = "day";
 
-function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "state" | "flour" | "inventory" | "gold" | "unlimitedGold" | "act">) {
+function FridgeTab({ state, now, inventory, flour, gold, unlimitedGold, act }: Pick<RestaurantDeskProps, "state" | "now" | "flour" | "inventory" | "gold" | "unlimitedGold" | "act">) {
   const { busy, press, said } = usePress(act);
   const total = fridgeTotal(state.fridge);
   const room = MENU_RULES.fridgeHolds - total;
   const seats = restaurantPlan(state.layout, state.shift.venue).seats.length;
   const due = SHIFT_IDS.reduce((sum, shift) => sum + guestsFor(shift, seats, state.shift.venue), 0);
-  const [quantity, setQuantity] = useState(BATCH);
+  const [quantity, setQuantity] = useState<number | typeof A_DAY>(BATCH);
+  const [brought, setBrought] = useState<string | null>(null);
   const wanted = new Map<MachineItemId, number>();
   for (const dish of SHIFT_IDS.flatMap((shift) => state.menu[shift])) {
     for (const { item, quantity } of dishInputs(dish)) wanted.set(item, (wanted.get(item) ?? 0) + quantity);
   }
+  // Nobody cooks without a cook, so a day would seem to need nothing.
+  const day = state.staff.some((hire) => hire.role === "cook") ? fridgeForADay(state, now) : null;
+  const shortOf = (item: MachineItemId) => Math.max(0, (day?.get(item) ?? 0) - (state.fridge[item] ?? 0));
   const allowed = state.shift.venue === "bakery"
     ? new Set(BAKED_DISHES.flatMap((dish) => dishInputs(dish).map(({ item }) => item)))
     : INGREDIENTS;
-  const items = [...allowed].sort((a, b) => Number(wanted.has(b)) - Number(wanted.has(a)));
+  // What ran short comes first, as it stood on opening the tab: a row must not jump away under a second tap.
+  const [first] = useState(() => new Set([...wanted.keys()].filter((item) => shortOf(item) > 0)));
+  const rank = (item: MachineItemId) => Number(first.has(item)) * 2 + Number(wanted.has(item));
+  const items = [...allowed].sort((a, b) => rank(b) - rank(a));
+  // Flour the town has asked for is left in the barn. Its own row says what taking it would do.
+  const load: { item: MachineItemId; quantity: number }[] = [];
+  let left = room;
+  for (const item of items) {
+    const quantity = item === "flour" && flour.order ? 0 : Math.min(shortOf(item), inventoryQuantity(inventory, item), left);
+    if (quantity > 0) load.push({ item, quantity });
+    left -= quantity;
+  }
+  const bringAll = async () => {
+    setBrought(null);
+    const done: string[] = [];
+    for (const { item, quantity } of load) {
+      const result = await press("all", { action: "restaurant-stock", item, quantity, from: "pack" });
+      if (!result.ok) break;
+      done.push(machineItemLabel(item, quantity));
+    }
+    if (done.length > 0) setBrought(`Brought ${done.join(", ")}.`);
+  };
   return (
     <div>
       <p className="sa-grocery-intro">
         {total} of {MENU_RULES.fridgeHolds} in the fridge. Bring food from the farm, or have the Market deliver it for more than it sells for.
         Expect {due} guests a day. Each orders one dish.
       </p>
-      <div className="sa-restaurant-picks" role="group" aria-label="Transfer quantity">
-        {[1, 5, BATCH, MENU_RULES.fridgeHolds].map((amount) => (
-          <button key={amount} type="button" className={clsx("sa-restaurant-pick", quantity === amount && "is-on")}
-            aria-pressed={quantity === amount} onClick={() => setQuantity(amount)}>
-            {amount === MENU_RULES.fridgeHolds ? "Max" : amount}
+      <div className="sa-restaurant-load">
+        <div className="sa-restaurant-picks" role="group" aria-label="Transfer quantity">
+          {day && (
+            <button type="button" className={clsx("sa-restaurant-pick", quantity === A_DAY && "is-on")} aria-pressed={quantity === A_DAY} onClick={() => setQuantity(A_DAY)}>
+              A day
+            </button>
+          )}
+          {[1, 5, BATCH, MENU_RULES.fridgeHolds].map((amount) => (
+            <button key={amount} type="button" className={clsx("sa-restaurant-pick", quantity === amount && "is-on")}
+              aria-pressed={quantity === amount} onClick={() => setQuantity(amount)}>
+              {amount === MENU_RULES.fridgeHolds ? "Max" : amount}
+            </button>
+          ))}
+        </div>
+        {load.length > 0 && (
+          <button type="button" className="sa-cta" disabled={busy !== null} onClick={() => void bringAll()}>
+            {busy === "all" ? "Bringing…" : "Bring a day's food from the farm"}
           </button>
-        ))}
+        )}
       </div>
+      {brought && <p className="sa-grocery-said is-good" role="status">{brought}</p>}
+      {said("all")}
       <ul className="sa-restaurant-dishes">
         {items.map((item) => {
           const have = inventoryQuantity(inventory, item);
-          const bring = Math.min(quantity, have, room);
+          const short = shortOf(item);
+          const amount = quantity === A_DAY ? short : quantity;
+          const bring = Math.min(amount, have, room);
           const compare = item === "flour" && flour.order;
           const each = deliveryPrice(item);
-          const order = Math.min(quantity, room);
+          const order = Math.min(amount, room);
           const cost = (each ?? 0) * order;
           return (
-            <li key={item} className={clsx("sa-restaurant-dish", wanted.has(item) && "is-on", compare && styles.fridge)}>
+            <li key={item} className={clsx("sa-restaurant-dish is-stock", wanted.has(item) && "is-on", compare && styles.fridge)}>
               <StackAcresIcon name={machineItemIcon(item) as PainterName} size={32} />
               <div>
                 <h3>{machineItemPlural(item)}</h3>
@@ -370,11 +424,15 @@ function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<R
                     {bring > 0 && <FlourImpact choices={flour} amount={bring} action={`Bring ${bring}`} />}
                   </p>
                 )}
-                {wanted.has(item) && <p className="sa-grocery-note">{wanted.get(item)} to cook one of each dish on the menu</p>}
+                {wanted.has(item) && (
+                  <p className={clsx("sa-grocery-note", short > 0 && "is-warn")}>
+                    {!day ? `${wanted.get(item)} to cook one of each dish on the menu` : short > 0 ? `${short} more to last a farm day` : "Enough for a farm day"}
+                  </p>
+                )}
                 {each === null && <p className="sa-grocery-note">The Market doesn&apos;t carry this.</p>}
                 {said(item)}
               </div>
-              <div className="sa-restaurant-stock-keys">
+              {!(each !== null && amount === 0) && <div className="sa-restaurant-stock-keys">
                 {(have > 0 || room <= 0 || each === null) && (
                   <button
                     type="button"
@@ -383,7 +441,7 @@ function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<R
                     disabled={busy !== null || bring <= 0}
                     onClick={() => void press(item, { action: "restaurant-stock", item, quantity: bring, from: "pack" })}
                   >
-                    {room <= 0 ? "Fridge full" : have > 0 ? `Bring ${bring}` : "None to bring"}
+                    {room <= 0 ? "Fridge full" : have === 0 ? "None to bring" : `Bring ${bring}`}
                   </button>
                 )}
                 {each !== null && (
@@ -396,7 +454,7 @@ function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<R
                     Buy {order} for {cost.toLocaleString()}
                   </button>
                 )}
-              </div>
+              </div>}
             </li>
           );
         })}

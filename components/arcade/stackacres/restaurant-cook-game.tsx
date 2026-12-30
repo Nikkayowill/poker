@@ -28,6 +28,7 @@ import {
   verdictWord,
   type CookStep,
 } from "@/lib/stackacres/restaurant-cooking";
+import { roundNote } from "@/lib/stackacres/cooking-feedback";
 import { EXPRESS_MS, STATIONS, guestName, guestRequest } from "@/lib/stackacres/restaurant-chef";
 import type { Ticket } from "@/lib/stackacres/restaurant-shift";
 import { dishInputs, dishLabel, type DishId } from "@/lib/stackacres/restaurant-menu";
@@ -139,6 +140,7 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
   const lane = useRef<HTMLDivElement | null>(null);
   const [hit, setHit] = useState<{ n: number; good: boolean; perfect: boolean; side: number } | null>(null);
   const [cuts, setCuts] = useState<number[]>([]);
+  const [early, setEarly] = useState(false);
   const clock = useRound(
     roundKey(dish, "prep"),
     CHOP.lengthMs,
@@ -149,7 +151,11 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
   );
   const chop = (side: number) => {
     const at = clock();
-    if (at < 0 || presses.current.length >= MAX_PRESSES) return;
+    if (at < 0) {
+      setEarly(true);
+      return;
+    }
+    if (presses.current.length >= MAX_PRESSES) return;
     presses.current.push(at + side * SECONDARY);
     const beat = beats.findIndex((beat, i) => !cuts.includes(i) && (!baking || sides[i] === side) && Math.abs(beat - at) <= CHOP.windowMs);
     const perfect = beat >= 0 && Math.abs(beats[beat] - at) <= CHOP.perfectMs;
@@ -184,6 +190,7 @@ function ChopRound({ dish, seed, onEnd }: RoundProps) {
         {hit && <strong key={hit.n} className={clsx("sa-prep-hit", hit.perfect && "is-perfect")}>
           {hit.perfect ? "Perfect!" : hit.good ? "Nice!" : "Miss"}
         </strong>}
+        {early && !hit && <strong className="sa-prep-hit">Get ready…</strong>}
       </div>
       <div className="sa-cook-lane" aria-hidden="true">
         <div ref={lane} className="sa-cook-lane-marks">
@@ -396,6 +403,8 @@ function FinishRound({ dish, seed, parts, onEnd }: RoundProps & { parts: number[
       <div className="sa-kitchen-keys">
         <button type="button" className="sa-cta sa-cook-key" onClick={() => finish(false)}>Keep {safe}%</button>
         <button type="button" autoFocus className="sa-cta sa-cook-key is-cued"
+          // The key that placed the last part may still be held, and must not gamble the plate.
+          onKeyDown={event => { if (event.repeat && isPressKey(event.key)) event.preventDefault(); }}
           onPointerDown={event => { event.preventDefault(); finish(true); }}
           onClick={() => finish(true)}>{action} now</button>
       </div>
@@ -491,6 +500,7 @@ export function RestaurantCookGame({
   const [saved, setSaved] = useState(false);
   const [finishing, setFinishing] = useState(false);
   const [empty, setEmpty] = useState(false);
+  const [why, setWhy] = useState("");
   // The close button isn't given the focus: Space and Enter play the round, and must not put the ticket back.
   const { onBackdropMouseDown } = useModalDismiss(onClose);
   const [score, setScore] = useState<number | null>(null);
@@ -541,6 +551,7 @@ export function RestaurantCookGame({
           <p className="sa-grocery-intro" role="status">
             {empty ? "No moves yet. Try this station again." : score === null ? how : `${verdictWord(score)}: ${Math.round(score * 100)}%`}
           </p>
+          {score !== null && hasNext && !empty && <p className="sa-grocery-intro">{why}</p>}
           {score !== null && onNext && !empty && (
             <div className="sa-kitchen-keys">
               <button type="button" className="sa-cta sa-cook-key" disabled={!saved} onClick={onNext}>
@@ -560,6 +571,7 @@ export function RestaurantCookGame({
                   const got = cookScore(step, round, presses, dish, !!service);
                   if (got >= 0.65) goldSound();
                   setScore(got);
+                  setWhy(roundNote(step, round, presses, dish));
                   setEmpty(Boolean(onNext && !presses.length));
                   void onDone(presses, round)?.then(setSaved);
                 }}

@@ -19,7 +19,7 @@ import {
 } from "@/lib/stackacres/contracts";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { serverNow } from "@/lib/stackacres/server-clock";
-import { whereToGet } from "@/lib/stackacres/resource-guide";
+import { orderHelp } from "@/lib/stackacres/order-help";
 import {
   inventoryQuantity,
   removeFromInventory,
@@ -28,7 +28,6 @@ import {
 import {
   machineItemIcon,
   machineItemLabel,
-  machineItemNoun,
   type MachineItemId,
 } from "@/lib/stackacres/machine-items";
 import {
@@ -438,10 +437,7 @@ export function TownContractsModal({
                 </p>
               )}
               {entry.status === "posted" && contract && !entry.ready && (
-                <p className="sa-sheet-note">
-                  {`Need ${(contract.quantity - heldOf(contract.item)).toLocaleString()} more ${machineItemNoun(contract.item, contract.quantity - heldOf(contract.item))}. `}
-                  {contract.item === "flour" ? "Grind wheat in the Workshop." : whereToGet(contract.item)}
-                </p>
+                <p className="sa-sheet-note">{orderHelp(contract, inventory)}</p>
               )}
               {entry.status === "posted" && (
                 <button

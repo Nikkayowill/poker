@@ -7,6 +7,7 @@ import { DEPTH_LABEL, FISH_DEPTH, FISH, FISHING_WATERS, FISH_SPECIES, WATER_LABE
 import { isTrophy, JONAH_PAGES, pageCount, kindsCaught } from "@/lib/stackacres/fish-log";
 import { BANKS, LEGENDS, LEGEND_UNLOCK, memoryOf, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
 import { clockLabel } from "@/lib/stackacres/clock";
+import { BELT_TOOL_DEFS } from "@/lib/stackacres/toolbelt";
 import { RarityStars } from "./stackacres-catch-card";
 
 const WHEN = { any: "Day or night", day: "By day", night: "After dark" } as const;
@@ -46,7 +47,7 @@ export function StackAcresFishLog({ angler: { log, book, update }, inventory }: 
           <details className="sa-fish-page">
             <summary>{LEGENDS[water].name} · {waterCount(log, water) < LEGEND_UNLOCK
               ? `${waterCount(log, water)}/${LEGEND_UNLOCK} kinds to track` : `${book.releases[water]?.count ?? 0} releases`}</summary>
-            <p>{LEGENDS[water].story} {LEGENDS[water].tell} Choose Trips & records at the water to track this fish.</p>
+            <p>{LEGENDS[water].story} {LEGENDS[water].tell} Open the fishing kit at the water and choose Trips to track this fish.</p>
           </details>
           <ul className="sa-fish-grid">
             {fishInWater(water).map((species) => {
@@ -65,7 +66,7 @@ export function StackAcresFishLog({ angler: { log, book, update }, inventory }: 
                   {held && <strong>{isTrophy(species, held.best) ? "Trophy" : "Best"} {fishLengthLabel(held.best)}</strong>}
                   {held && <span>{inventoryQuantity(inventory, species)} in Items</span>}
                   {held && <em>{def.note}</em>}
-                  {memory && <span>{BANKS[memory.bank]} · {clockLabel(memory.hour)} · {DEPTH_LABEL[memory.depth]} · {memory.gear}</span>}
+                  {memory && <span>{BANKS[memory.bank]} · {clockLabel(memory.hour)} · {DEPTH_LABEL[memory.depth]} · {BELT_TOOL_DEFS[memory.gear].label}</span>}
                   {held && <button type="button" className="sa-fish-pin" aria-pressed={book.pinned === species}
                     onClick={() => update((b) => ({ ...b, pinned: species }))}>
                     {book.pinned === species ? "On display" : "Pin at home"}

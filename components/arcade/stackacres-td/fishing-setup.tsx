@@ -77,7 +77,7 @@ export function FishingSetup({ onHeight, onSide, onAbort, onCast, cast, angler, 
           <button type="button" aria-label="Back" title="Leave fishing" onClick={onBack}><X size={18} aria-hidden /></button>
           <div role="status">
             <strong>{blocked ? "Try the rod" : tag ? legend.name : active ? derbyLine(derby) : "Hold to cast"}</strong>
-            <span>{blocked ? "Net needs space" : `${bearings[cast.side]} · ${DEPTH_LABEL[depth]}`}</span>
+            <span>{blocked ? "Net needs space" : `${bearings[cast.side]} · ${DEPTH_LABEL[depth]}${matched || tag ? "" : ` · Try ${DEPTH_LABEL[cast.spot.depth]}`}`}</span>
           </div>
         </div>
         <button type="button" className="sa-kit-key" aria-label="Fishing kit" title="Fishing kit" aria-haspopup="dialog"

@@ -1,5 +1,6 @@
 /** Which recipes and other farm uses want an item, and what a recipe is still missing. */
 
+import { isStackAcresCrop } from "./catalogue";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { MachineItemId } from "./machine-items";
 import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
@@ -71,12 +72,14 @@ const WHERE: Partial<Record<MachineItemId, string>> = {
   meat: "Hunt for it",
   prime_venison: "Prime cut of big game",
   pelt: "Hunt for it",
+  wool: "From your sheep",
+  cloth: "Weave wool at the Loom",
 };
 
-/** Where to get what a recipe is short of, for things that are not a crop. The count beside it says how many. */
+/** Where to get what a recipe is short of, in a few words. The count beside it says how many. */
 export function whereToGet(ingredient: RecipeIngredient): string | null {
   if (ingredient.missing === 0) return null;
-  return WHERE[ingredient.item] ?? (isFishSpecies(ingredient.item) ? "Fish for it" : null);
+  return WHERE[ingredient.item] ?? (isFishSpecies(ingredient.item) ? "Fish for it" : isStackAcresCrop(ingredient.item) ? "Grow it in a bed" : null);
 }
 
 /** The same dishes, with the ones every ingredient is on hand for moved to the front. */

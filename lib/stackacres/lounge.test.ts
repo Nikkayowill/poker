@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LOUNGE_ECONOMY, loungeMealPrice, newLoungeState, settleLounge } from "./lounge";
+import { LOUNGE_ECONOMY, loungeKitchenNote, loungeMealPrice, loungeView, newLoungeState, settleLounge } from "./lounge";
 
 const T0 = new Date("2026-12-14T12:00:00.000Z");
 const after = (hours: number) => new Date(T0.getTime() + hours * 3_600_000);
@@ -44,6 +44,17 @@ describe("the Lounge kitchen", () => {
     expect(recovered.stock).toEqual({ bread: 2 });
     expect(recovered.till.takings).toBe(loungeMealPrice("bread"));
     expect(recovered.till.openedAt).toBe(after(25).toISOString());
+  });
+
+  it("says how many more meals would last until the till is full", () => {
+    const state = { ...newLoungeState(T0), stock: { bread: 10 }, version: 1 };
+    const seen = loungeView(state, after(2.25));
+    expect(loungeKitchenNote(seen)).toBe("The kitchen has enough for about 3 hours. 38 more meals would keep it serving until the till is full.");
+    const filled = settleLounge({ stock: { bread: 48 }, till: state.till }, after(24));
+    expect(filled.stock).toEqual({});
+    expect(loungeKitchenNote(loungeView({ ...state, stock: { bread: 48 } }, after(2.25)))).toBe("The kitchen has enough to serve until the till is full.");
+    expect(loungeKitchenNote(loungeView({ ...state, stock: { bread: 90 } }, after(30)))).toBeNull();
+    expect(loungeKitchenNote(loungeView({ ...state, stock: {} }, T0))).toBeNull();
   });
 
   it("stops taking money once the till has held a day", () => {

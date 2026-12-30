@@ -2445,7 +2445,9 @@ function StackAcresFarmScreen({
                 <span>You need a bow or a rifle. The General Store sells both, under Hunting.</span>
               ) : weapon === "bow" ? (
                 <span>Bow: hold to draw, drag to aim, let go to loose. It needs you much closer than a rifle does.</span>
-              ) : null}
+              ) : (
+                <span>Rifle: tap to raise the scope and drag to aim. Hold your breath to steady it, then fire. Far shots drop, so use the lower marks.</span>
+              )}
               {ownedWeapons.bow && ownedWeapons.rifle && (
                 <div className="sa-hunt-weapons" role="radiogroup" aria-label="What to carry">
                   {HUNTING_WEAPONS.map((each) => (

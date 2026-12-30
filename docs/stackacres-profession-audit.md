@@ -13,10 +13,13 @@ No Gold value, score, chance, timing window, energy cost or unlock changes. Kayo
 | Bow hunts | 8: 3 clean, 4 misses or wounds, 1 walked away | 4, one with the shot refused by the server |
 | Bakery | 12 paid orders, all five doughs | 6 paid orders, plus one left to expire |
 | Restaurant | 12 paid orders, all 12 dishes | 18 paid orders, 6 at 667×375 |
+| Rifle hunts | Not played | 6, by day, at night and in rain: an elk, a deer and a raccoon brought home, 1 wounded, 2 missed |
+| Harbour | Not played | Net and rod casts from the pier, 2 crab pots set, soaked and tagged |
+| Staffed business | Not played | The restaurant and the bakery, each left to hired staff for one farm day |
 | Home kitchen | Read only | 1 hand-cooked bread, 1 stew |
 | Market, Lounge, Workshop | Read only | Bought, stocked and refused at 667×375, 932×430, 1024×768 and 1366×768 |
 
-**Not played:** the rifle, big game, hunts in rain or at night, harbour fishing, legends, a business run by hired staff for a full day. Owning the restaurant and cooking a lunch order is covered by the existing browser test, which passes.
+**Not played:** boar, bear and legendary fish. Owning the restaurant and cooking a lunch order is covered by the existing browser test, which passes.
 
 The game asks an upright phone to turn sideways, so 375×667, 390×844 and 430×932 show that request and not the activities.
 
@@ -75,6 +78,9 @@ Times are a script's. A person will be slower.
 |---|---|---|
 | Home cooking | A dish cooked by hand at 65% or better gives 5 energy, and at 90% gives 10 | Playing well should beat pressing a button. It is one or two casts' worth, never Gold or extra food. It uses up ingredients, one dish at a time, and the server scores the presses again |
 | Hunting | Leaving, or losing the animals, quiets the woods for 20 seconds. It was 60, the same as a miss | Letting an animal go is part of hunting and should not be punished like a bad shot. The energy is still spent. A changed browser could hide a bad shot this way, but it still pays the energy |
+| Hunting guide | Says how the rifle works, as it already did for the bow. The start button stays in view on a sideways phone | On a 430-pixel-tall phone the panel hid Track game below the fold |
+| Harbour pot | "Ready to haul. Pull while the marker is in the gold." | It still said the pot was soaking when it was ready |
+| Marlowe | "Welcome back. Since you last emptied the till: 24 guests served, and 4 left without eating." | An owner coming back learns what the staff did. Marlowe also reads the room as it is this second. Before, a shift could be offered while the fridge was empty |
 | Bakery | "Add it all" once you know any flavour of that bake | Repeats of a solved step should get shorter. The scoops never scored |
 | Lounge | "Served since you last looked: 4 Bread and 2 Cakes." | Coming back should show what happened. Kept on this device |
 

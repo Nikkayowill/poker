@@ -29,6 +29,15 @@ describe("restaurant manager dialogue", () => {
     expect(managerFixLabel({ ...empty, employeeShift: true })).toBeNull();
   });
 
+  it("tells a returning owner what the staff did, and what stops the room now", () => {
+    const business = { served: 24, lost: 4, pay: 1677 };
+    expect(managerGreeting({ ...ready, business })).toBe("Welcome back. Since you last emptied the till: 24 guests served, and 4 left without eating. There is 1,677 Gold in it.");
+    expect(managerGreeting({ ...ready, business: { served: 1, lost: 0, pay: 0 } })).toBe("Welcome back. Since you last emptied the till: 1 guest served.");
+    expect(managerGreeting({ ...ready, business: { served: 0, lost: 0, pay: 0 } })).toContain("I am Marlowe");
+    const bare = { ...ready, business, status: { title: "Lunch", fix: "The fridge can't make anything on the lunch menu.", where: "fridge" as const } };
+    expect(managerGreeting(bare)).toContain("We can't open again yet. The fridge");
+  });
+
   it("points a new shift at the prep board", () => {
     expect(managerShiftOffer(ready)).toContain("prep board");
   });

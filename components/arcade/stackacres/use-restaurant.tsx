@@ -7,7 +7,7 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import type { Cell } from "@/lib/stackacres/grocery-layout";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
-import { inService, restaurantStatus, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
+import { inService, restaurantStatus, restaurantTillPay, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
 import { managerCanWork, managerFixLabel, managerGreeting, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
@@ -148,12 +148,16 @@ export function useRestaurant({
     cookingRef.current = cooking;
   });
 
+  const live = useMemo(() => (state ? settleRestaurant(state, now) : null), [state, now]);
   const managerContext = useMemo(() => ({
-    status: state ? restaurantStatus(state, now) : { title: "Closed", fix: "The manager is still setting up." },
-    staffCount: state?.staff.length ?? 0,
-    hasOpenOrders: Boolean(state?.shift.tickets.length || state?.shift.waiting.length),
-    employeeShift: Boolean(state?.shift.employee),
-  }), [now, state]);
+    status: live ? restaurantStatus(live, now) : { title: "Closed", fix: "The manager is still setting up." },
+    staffCount: live?.staff.length ?? 0,
+    hasOpenOrders: Boolean(live?.shift.tickets.length || live?.shift.waiting.length),
+    employeeShift: Boolean(live?.shift.employee),
+    business: live && !live.shift.employee
+      ? { served: live.shift.served, lost: live.shift.lost, pay: restaurantTillPay(live.till) }
+      : undefined,
+  }), [now, live]);
   // Worded as the room stands now, so a clock or a fridge that moves on is not talked about as it was.
   const managerLine = managerTalk && MANAGER_LINES[managerTalk](managerContext);
   const askManagerForShift = useCallback(() => {
@@ -210,7 +214,6 @@ export function useRestaurant({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  const live = useMemo(() => (state ? settleRestaurant(state, now) : null), [state, now]);
   // A paid order the clock has taken. It stays named until the next one or the next day, so it does not just vanish.
   const expired = employee && live
     ? state?.shift.tickets.find((ticket) => ticket.step !== "eat" && farmDay(ticket.orderedAt) === farmDay(now) && !live.shift.tickets.some((left) => left.id === ticket.id)) ?? null

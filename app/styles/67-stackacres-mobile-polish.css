@@ -79,3 +79,11 @@
 [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-kit-key { right: auto; left: calc(var(--hud-left) + var(--kit-key) + 8px); }
 [data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-kit-stack { right: auto; left: var(--hud-left); flex-direction: row; }
 [data-sa-input="touch"][data-sa-stick="right"] .sa-build-open { left: auto; right: calc(var(--hud-right) + var(--hud-thumb) + 8px); }
+
+/* The clock is a key too, and takes the same ring as the keys beside it. Likewise a row in a menu. */
+.sa-theme .sa-clock:focus-visible,
+.sa-theme .sa-settings-row:focus-visible,
+.sa-theme .modal-close:focus-visible {
+  outline: 3px solid var(--sa-corn);
+  outline-offset: 3px;
+}

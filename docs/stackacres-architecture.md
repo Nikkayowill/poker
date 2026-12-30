@@ -139,8 +139,9 @@ found, what was fixed and what is still unknown.
 - **The database.** `pg_stat_statements` on the live project says what is slow. On 2026-12-29 nothing was: the
   whole-farm read (`stackacres_read_batch`) took about 5 ms inside the database and the rest 1 to 2 ms.
 - **The farm's own code is a small part of a frame.** About one millisecond standing still; most of the rest is
-  the graphics card drawing. Walking re-renders the farm screen about five times a second, once for each new
-  square in front of the farmer; that is by design.
+  the graphics card drawing. The square ahead of the farmer is kept out of React's state
+  (`square-ahead.ts`): walking re-renders the farm screen only when the Use key's plan changes. Put nothing the map
+  reports on every step or frame into the screen's state.
 - **Scenery off screen is not drawn** (`scenery-grid.ts`). Still scenery is sorted into squares when a map is
   built, and switched on and off as the screen crosses them, in every outdoor place. A new prop gets this for
   free by being in `propImages`. Anything that travels must not be added to the grid: give it `cullScenery` in

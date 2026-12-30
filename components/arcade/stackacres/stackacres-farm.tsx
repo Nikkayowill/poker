@@ -19,6 +19,7 @@ import {
   useState,
   type Dispatch,
   type SetStateAction,
+  useSyncExternalStore,
 } from "react";
 import clsx from "clsx";
 import {
@@ -184,7 +185,7 @@ import {
   isFishingGear,
   isHomesteadTool,
 } from "@/lib/stackacres/toolbelt";
-import type { FrontProbe } from "./world-contract";
+import { createSquareAhead } from "./square-ahead";
 import { WATER_CAPACITY, waterCapacity } from "@/lib/stackacres/water-can";
 import {
   ENERGY_MAX,
@@ -525,7 +526,8 @@ function StackAcresFarmScreen({
     setWasNearWater(nearWater);
     if (!nearWater && isFishingGear(pinned)) setBelt("hand");
   }
-  const [front, setFront] = useState<FrontProbe | null>(null);
+  const [squareAhead] = useState(createSquareAhead);
+  const hasSquareAhead = useSyncExternalStore(squareAhead.subscribe, () => squareAhead.get() !== null, () => false);
   const [kitOpen, setKitOpen] = useState(false);
   const [pickedSeed, setSeed] = useState<StackAcresCrop | null>(null);
   const seed =
@@ -1849,7 +1851,7 @@ function StackAcresFarmScreen({
 
   // Ray says it once, the first time the player is out on the farm with an animal missing.
   const toldAway = useRef(new Set<string>());
-  const outside = (onHomesteadMap || onEmpireMap) && front !== null;
+  const outside = (onHomesteadMap || onEmpireMap) && hasSquareAhead;
   const goneIds = liveUnits.filter((unit) => unit.away).map((unit) => unit.id).join(" ");
   useEffect(() => {
     const gone = goneIds.split(" ").filter(Boolean);
@@ -2017,7 +2019,7 @@ function StackAcresFarmScreen({
     sellSound();
     return act({ action: "ship-livestock" });
   }, [act]);
-  const { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, landObstacles, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, front, liveUnits, guardDogs, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
+  const { onUseCharge, smart, belt, workPreview, placement, onUseSquare, live } = useFieldWork({ act, pendingSoilPlacementsRef: pendingSoilPlacements, ask, flushSowRef, soilMapForTiles, armedLift, fencedSquares, sprinklerAt, pathAt, pathKind, built, greenhouse, landObstacles, ownedAcres, water, feed, processing, gold, nowMs, seed, seedStock, sprinklerKind, hoeLifts, barnToday, squareAhead, liveUnits, guardDogs, pinned, nearWater, equipment, worldRef: world, setArmedLift, tapAnchorRef: tapAnchor, acreDeed, tapBatched, inFlightRef: inFlight, triggerCascade, lastHarvestsRef: lastHarvests, setError, feedPen, onTendAnimal, onSowTile });
 
   const districtUnits = useMemo(
     () => liveUnits.filter((unit) => stockZone(unit.stock) === place),
@@ -2631,7 +2633,7 @@ function StackAcresFarmScreen({
               useKeyWord={smart.word}
               useKeyIcon={smart.kind === "none" ? null : smart.icon}
               useKeyIdle={smart.kind === "none"}
-              onFront={setFront}
+              onFront={squareAhead.set}
               smartLit={smart.kind !== "none"}
               angler={angler}
               fishingRun={fishingRun}
@@ -2731,8 +2733,8 @@ function StackAcresFarmScreen({
             seedsHeld={seed ? seedStock[seed] ?? 0 : starterClaimed ? 0 : null}
             seedIcon={seed ? STOCK_ICON[seed] : null}
             canCycle={nextSeed(STACKACRES_CROPS, seedStock, seed) !== null}
-            open={kitOpen && front !== null && !arranging}
-            away={front === null || arranging}
+            open={kitOpen && hasSquareAhead && !arranging}
+            away={!hasSquareAhead || arranging}
             onCycle={() => {
               const next = nextSeed(STACKACRES_CROPS, seedStock, seed);
               if (!next) return;
@@ -2760,7 +2762,7 @@ function StackAcresFarmScreen({
           )}
 
           <div className="sa-kit-stack">
-            {kitOpen && front && (
+            {kitOpen && hasSquareAhead && (
             <StackAcresToolbelt
               held={pinned}
               live={live}

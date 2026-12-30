@@ -1,5 +1,5 @@
 import { sold } from "../sold";
-import { below, has, heard, keeps, stage, type Persona } from "../types";
+import { below, has, heard, keeps, news, stage, type Persona } from "../types";
 
 export const GEMMA: Persona = {
   asks: { needs: "What do you need?" },
@@ -10,6 +10,7 @@ export const GEMMA: Persona = {
     away: ["Where've you been? You look like you slept in a hedge.", "Gone a while. Your jacket missed me."],
   },
   general: [
+    { say: "There's an odd button on Ned's cuff, and he won't hear a word about it. So I haven't said one. It's been hard.", when: news("ned", 5, 0) },
     { say: "I bought your {sold} off Iris before anyone else got near. There's half a sleeve in it already.", when: sold("cloth") },
     { say: "I carry the coats over to the hall myself now. I like to see who puts their hands in the pockets.", when: heard("gemma", 4) },
     { say: "Sheep on your farm! That's wool I can vouch for. Bring me a fleece and I'll make it sing.", when: keeps("sheep") },

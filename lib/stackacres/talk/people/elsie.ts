@@ -1,4 +1,4 @@
-import { all, has, hasCat, heard, not, owns, rainy, stage, type Persona } from "../types";
+import { all, has, hasCat, heard, news, not, owns, rainy, stage, type Persona } from "../types";
 
 export const ELSIE: Persona = {
   asks: { general: "How are you, Elsie?", story: "What do you like?" },
@@ -9,6 +9,7 @@ export const ELSIE: Persona = {
     away: ["You weren't here for a few days. I noticed.", "Hi. It's been four days. Or more. I wasn't counting. I was a little."],
   },
   general: [
+    { say: "Lena counts her folds out loud now. It's four. She gets it right.", when: news("lena", 4) },
     { say: "You have a cat now. Biscuit knows. I told her. She's thinking about it.", when: hasCat },
     { say: "Mateo fell asleep in the dough. I didn't laugh. I wanted to. It was a very good shape.", when: heard("maya", 3) },
     { say: "Dev told you about the fog. Good. Now there are two of us who know how to sit.", when: heard("dev", 2) },

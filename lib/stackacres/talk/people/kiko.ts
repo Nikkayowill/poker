@@ -1,4 +1,4 @@
-import { all, below, fitness, has, heard, not, practised, stage, type Persona } from "../types";
+import { all, below, fitness, has, heard, news, not, practised, stage, type Persona } from "../types";
 
 /** Kito (stored as `kiko`): trainer. */
 export const KIKO: Persona = {
@@ -10,6 +10,8 @@ export const KIKO: Persona = {
     away: ["A few days away! The body forgets. Let us start easy.", "My friend! Where have you been? Come, stretch."],
   },
   general: [
+    { say: "Felix led me all the way to the bridge. Don't tell him how hard I had to run.", when: news("felix", 4, 0) },
+    { say: "Felix nearly had me at the finish. I asked him for another race. I need it more than he does.", when: news("felix", 5, 1) },
     { say: "In the afternoon I teach the small ones. They do not listen. They are magnificent.", when: heard("kiko", 4) },
     { say: "You hunt now, I hear. It is patience training. The hardest kind.", when: practised("hunting", 3) },
     { say: "Ada is very good with the small ones. She says nothing and they follow her. This is a gift.", when: heard("ada", 4) },

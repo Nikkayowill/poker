@@ -12,14 +12,15 @@ import type { Line, TalkContext } from "./types";
 const TELLERS = Object.keys(PEOPLE).filter((name) => PEOPLE[name].matter);
 const text = (line: Line) => (typeof line === "string" ? line : line.say);
 
-const talk = (name: string, memory: TalkMemory, day: number, seed = day) => {
-  const ctx: TalkContext = {
+const context = (memory: TalkMemory, day: number, matters: TalkContext["matters"] = {}): TalkContext => ({
     hour: 10, day, rainy: false, revival: FRESH_REVIVAL, repaired: NEVER_REPAIRED, landlord: false, farm: UNKNOWN_FARM, sold: null,
     homes: 0, friends: 0, visiting: false, fitness: 0, community: { shelter: 0, grocery: 0 }, holding: {},
     owns: { market: false, restaurant: false, bakery: false }, points: 0, giftedToday: false, wanted: 0, loved: null, firstGift: null,
-    chapter: null, stories: {}, talks: memory.talks, lastDay: memory.lastDay, matter: memory.matter,
-  };
-  return new Conversation(PEOPLE[name], ctx, memory.seen, mulberry32(seed));
+    chapter: null, stories: {}, talks: memory.talks, lastDay: memory.lastDay, matter: memory.matter, matters,
+});
+
+const talk = (name: string, memory: TalkMemory, day: number, seed = day) => {
+  return new Conversation(PEOPLE[name], context(memory, day), memory.seen, mulberry32(seed));
 };
 
 /** Drops by once a day, giving `advice` when asked for some, and writes down every line that opened a visit. */
@@ -119,6 +120,29 @@ describe("a regular", () => {
       expect(greets(21, 199).every(asKnown), name).toBe(false);
       // On an even visit too, when news of their own was due.
       expect(new Set([...greets(21, 100), ...greets(20, 100)]), name).toEqual(new Set([known.home]));
+    }
+  });
+});
+
+describe("the town talking about it", () => {
+  const said = (matters: TalkContext["matters"]) => {
+    const c = context(FRESH_MEMORY, 100, matters);
+    return new Set(Object.values(PEOPLE).flatMap((who) => who.general.filter((line) => typeof line === "string" || !line.when || line.when(c)).map(text)));
+  };
+  const everyday = said({});
+  const gossip = (name: string, told: number, advice: 0 | 1 | null) =>
+    [...said({ [name]: { matter: { told, advice } } })].filter((line) => !everyday.has(line));
+
+  it("waits until the farmer has heard it from the person themselves", () => {
+    for (const name of TELLERS) for (const told of [0, 1, 2, 3]) expect(gossip(name, told, told > 2 ? 0 : null), name).toEqual([]);
+    expect(gossip("felix", 4, 0)).toEqual(["Felix led me all the way to the bridge. Don't tell him how hard I had to run."]);
+  });
+
+  it("follows the advice that was taken", () => {
+    for (const name of ["felix", "hugo", "hank", "cora", "winnie", "sam"]) {
+      const [first, second] = [gossip(name, MATTER_STEPS, 0), gossip(name, MATTER_STEPS, 1)];
+      expect([first.length, second.length], name).toEqual([1, 1]);
+      expect(first, name).not.toEqual(second);
     }
   });
 });

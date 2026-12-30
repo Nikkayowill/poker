@@ -1,5 +1,5 @@
 import { sold } from "../sold";
-import { has, heard, keeps, landed, morning, not, stage, type Persona } from "../types";
+import { has, heard, keeps, landed, morning, news, not, stage, type Persona } from "../types";
 
 export const JONAH: Persona = {
   asks: { general: "Catching anything?", needs: "Need a hand?" },
@@ -10,6 +10,7 @@ export const JONAH: Persona = {
     away: ["Where ya been, partner? River's been lonesome.", "There ya are! I was fixin' to send a search party. A real small one."],
   },
   general: [
+    { say: "Somebody's throwin' biscuits off the barges now! I caught one! Best fishin' I ever done!", when: news("tilly", 5, 0) },
     { say: "Seen your {sold} on ice at Iris's. Good clean catch. I told everybody I know ya.", when: sold("fish") },
     { say: "Ya got {hens} now? I like hens. They don't judge a fella.", when: keeps("hen") },
     "Heard ya landed {afish}. {cm} centimetres! That's a real fish! I'm proud of ya!",

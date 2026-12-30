@@ -1,4 +1,4 @@
-import { has, heard, stage, type Persona } from "../types";
+import { has, heard, news, stage, type Persona } from "../types";
 
 export const YUSUF: Persona = {
   asks: { general: "How's the grill?", needs: "Need anything?" },
@@ -9,6 +9,7 @@ export const YUSUF: Persona = {
     away: ["A few days away. Hope nothing's bruised.", "There you are. I was starting to wonder."],
   },
   general: [
+    { say: "I went to Priya's supper for one plate. I stayed to do the washing up. It was that sort of night.", when: news("priya", 4) },
     { say: "Late in the day I walk the quay, then the benches. Everybody is accounted for. Then I can eat.", when: heard("yusuf", 4) },
     { say: "Pierre cooked for the shelter. Twelve plates. He says it was nothing. I saw his hands.", when: heard("pierre", 4) },
     { say: "I keep my kit at the station now. A real shelf for it, with a door that shuts.", when: stage("safety", 2) },

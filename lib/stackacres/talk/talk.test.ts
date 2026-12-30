@@ -45,6 +45,7 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   talks: 0,
   lastDay: null,
   matter: NOTHING_YET,
+  matters: {},
   ...over,
 });
 const convo = (name: string, over: Partial<TalkContext> = {}, seen: string[] = [], seed = 1) =>

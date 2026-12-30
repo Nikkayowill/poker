@@ -5,7 +5,7 @@ import { WAKE_HOUR } from "@/lib/stackacres/clock";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { matterDue } from "@/lib/stackacres/talk/matter";
-import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
+import { afterTalk, readTalkRecord, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
 import { SCENES } from "@/lib/stackacres/talk/scenes";
 import { visitCall } from "@/lib/stackacres/talk/gifts";
@@ -5784,7 +5784,7 @@ export class TopdownScene extends Phaser.Scene {
     const { chapter } = situation;
     const talk = new Conversation(
       persona,
-      { ...situation, visiting: this.areaName === "homestead" && this.callbacks.visitorOn(day) === name, hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay, matter: memory.matter },
+      { ...situation, visiting: this.areaName === "homestead" && this.callbacks.visitorOn(day) === name, hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay, matter: memory.matter, matters: readTalkRecord(this.saveKey) },
       memory.seen,
       Math.random,
       chapter === null ? null : (SCENES[name as NpcId]?.[chapter - 1] ?? null),

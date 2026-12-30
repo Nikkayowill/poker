@@ -1,4 +1,4 @@
-import { below, collecting, has, hasDog, heard, rainy, repairable, stage, type Persona } from "../types";
+import { below, collecting, has, hasDog, heard, news, rainy, repairable, stage, type Persona } from "../types";
 
 export const ADA: Persona = {
   asks: { general: "You alright?", story: "What's your deal?" },
@@ -9,6 +9,7 @@ export const ADA: Persona = {
     away: ["Thought you'd quit on this town. Everyone does.", "Oh. You're alive. Cool."],
   },
   general: [
+    { say: "Ned sent a little coat over. It was gone in a day. He asked if it fit and pretended not to care.", when: news("ned", 4, 1) },
     { say: "I do afternoons at the playground now, with Kito's lot. I stand by the fence. Somebody always ends up standing next to me.", when: heard("ada", 4) },
     { say: "Gemma's coats have a secret pocket. I'm not telling you where. That's the whole point.", when: heard("gemma", 2) },
     { say: "Rhea leaves bread on the bridge wall for some kid. She thinks nobody's noticed. Everybody's noticed.", when: heard("rhea", 3) },

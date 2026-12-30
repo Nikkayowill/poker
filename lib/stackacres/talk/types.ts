@@ -50,9 +50,11 @@ export interface TalkContext {
   lastDay: number | null;
   /** How far the small matter in this person's life has got. */
   matter: MatterSoFar;
+  /** The same for everyone the farmer has heard from, by name. What one tells, the rest of the town talks about. */
+  matters: Readonly<Record<string, { readonly matter: MatterSoFar }>>;
 }
 
-export type TalkSituation = Omit<TalkContext, "hour" | "day" | "talks" | "lastDay" | "matter" | "visiting">;
+export type TalkSituation = Omit<TalkContext, "hour" | "day" | "talks" | "lastDay" | "matter" | "matters" | "visiting">;
 
 export type When = (c: TalkContext) => boolean;
 
@@ -195,6 +197,13 @@ export const advised =
   (which: 0 | 1): When =>
   (c) =>
     c.matter.told >= MATTER_STEPS && c.matter.advice === which;
+/** The farmer has heard this much of `name`'s matter from them, and `advice` is what was said if it matters which. */
+export const news =
+  (name: string, step: number, advice?: 0 | 1): When =>
+  (c) => {
+    const so = c.matters[name]?.matter;
+    return so !== undefined && so.told >= step && (advice === undefined || so.advice === advice);
+  };
 export const landlord: When = (c) => c.landlord;
 export const rainy: When = (c) => c.rainy;
 export const morning: When = (c) => c.hour >= 5 && c.hour < 11;

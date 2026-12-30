@@ -1,4 +1,4 @@
-import { below, evening, has, hasDog, heard, landlord, stage, type Persona } from "../types";
+import { below, evening, has, hasDog, heard, landlord, news, stage, type Persona } from "../types";
 
 export const RHEA: Persona = {
   asks: { general: "How's your beat?", story: "Why this job?" },
@@ -9,6 +9,8 @@ export const RHEA: Persona = {
     away: ["Haven't seen you in a few days. Doing okay?", "There you are. Been wondering."],
   },
   general: [
+    { say: "I arrested a pig. It's in the book. She came quietly, in the end.", when: news("hank", 4, 0) },
+    { say: "Another report of Hank's pig, lost. I've stopped writing it down. She knows the way home.", when: news("hank", 5, 1) },
     { say: "I stop by the Market at lunch. The lad's facing every label the same way. I didn't say a word. I just bought beans.", when: heard("rhea", 4) },
     { say: "A guard dog out at the farm. Sensible. That's one less gate I worry about.", when: hasDog },
     { say: "You bought my place. I've known worse landlords. I arrested one. You'll do fine.", when: landlord },

@@ -426,6 +426,77 @@ export async function stockStackAcresGroup(
   return view(profile, now);
 }
 
+/**
+ * Sows several Greenhouse beds with one crop. Running out of seed or beds ends it early; only planting nothing is
+ * refused. The database trigger is the real cap (`greenhouse-full`).
+ */
+export async function stockStackAcresGreenhouse(
+  token: string,
+  input: { stock: string; beds: number },
+  now = new Date(),
+): Promise<StackAcresView> {
+  if (!isStackAcresStock(input.stock) || !isStackAcresCrop(input.stock)) {
+    throw new StackAcresRequestError("The Greenhouse only houses crops.", 400);
+  }
+  const stock: StackAcresCrop = input.stock;
+  const def = STACKACRES_CATALOGUE[stock];
+  const profile = await ensureProfile(token);
+  const [rowDay, land, site, occupied] = await Promise.all([
+    farmGrowDay(profile.id, now),
+    readLand(profile.id),
+    readStackAcresGreenhouse(profile.id),
+    countGreenhouseStackAcresUnits(profile.id),
+  ]);
+  requireOpenSector(land.sectors, stockZone(stock), stackacresStockNoun(stock, 2));
+  if (site === null) throw await refusal(profile.id, now, "Build the Greenhouse first.");
+
+  const beds = Math.min(input.beds, GREENHOUSE_SLOT_CAP - occupied);
+  let planted = 0;
+  let outOfSeed = false;
+  while (planted < beds) {
+    let sown: Awaited<ReturnType<typeof sowStackAcresCrop>>;
+    try {
+      sown = await sowStackAcresCrop(
+        profile.id,
+        {
+          stock,
+          stake: def.seedCost,
+          yieldQuantity: baseYieldQuantity(stock),
+          startedAt: now,
+          ...cropStart(profile.id, stock, def.durationMs, 1, true, now, rowDay),
+          lastFedAt: null,
+          lastWateredAt: null,
+          permanent: false,
+          housedIn: "greenhouse",
+          soilSlot: null,
+        },
+        null,
+      );
+    } catch (error) {
+      // Keep whatever already landed.
+      if (planted === 0) throw error;
+      break;
+    }
+    if (sown.kind !== "sown") {
+      outOfSeed = sown.kind === "no-seed";
+      break;
+    }
+    adoptCommittedRevision(sown.revision);
+    planted += 1;
+  }
+
+  if (planted === 0) {
+    throw await refusal(
+      profile.id,
+      now,
+      outOfSeed
+        ? `You have no ${def.label} seeds. ${SEED_SELLER_NAME} sells them at ${SEED_SELLER_WHERE}.`
+        : new GreenhouseFullError().message,
+    );
+  }
+  return view(profile, now);
+}
+
 /** No refund, or owning stock would be somewhere to park Gold. */
 export async function retireStackAcresStock(
   token: string,

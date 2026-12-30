@@ -48,6 +48,7 @@ export type JournalCueKind =
   | "away"
   | "young"
   | "pairing"
+  | "fair"
   | "collect"
   | "contract"
   | "bus"
@@ -77,6 +78,7 @@ const CUE_ORDER: readonly JournalCueKind[] = [
   "harvest",
   "water",
   "pairing",
+  "fair",
   "grow",
   "sell",
   "loaf",

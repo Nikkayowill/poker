@@ -13,7 +13,7 @@ import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { FullPen } from "@/lib/stackacres/pen-room";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import {
-  CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairProblem, fairSeasonOf, studPrice, studProblem, visitingStud,
+  CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairAdvice, fairMarks, fairPlace, fairProblem, fairSeasonOf, studPrice, studProblem, visitingStud,
 } from "@/lib/stackacres/stud-and-fair";
 import { nameIn } from "./herd-book-lists";
 
@@ -207,6 +207,7 @@ function Show({ record, book, unit, growDay, today, gold, busy, onEnter }: {
   const next = daysToNextCondition(streak);
   const ribbons = book.ribbons?.filter((ribbon) => ribbon.unitId === record.unitId) ?? [];
   const problem = book.ribbons && fairProblem(record, book.ribbons, { days: book.days, growDay, rented: () => false, nameOf: () => unitName(unit) });
+  const marks = fairMarks(record, book.days, streak);
   const thisSeason = ribbons.find((ribbon) => ribbon.season === fairSeasonOf(growDay));
   return (
     <section className="sa-animal-part">
@@ -214,7 +215,11 @@ function Show({ record, book, unit, growDay, today, gold, busy, onEnter }: {
       {ribbons.length > 0 && <p>{ribbons.map((ribbon) => PLACE_WORDS[ribbon.place]).join(", ")} at the farm fair.</p>}
       {book.ribbons && (problem ? !thisSeason && <p className="sa-animal-quiet">{problem}</p> : (
         <>
-          <p className="sa-animal-quiet">The farm fair takes one of your {KIND_WORDS[record.stock].many.toLowerCase()} each season. Condition, blood and age are judged. The prize is a ribbon, not Gold.</p>
+          <p className="sa-animal-quiet">The farm fair takes one of your {KIND_WORDS[record.stock].many.toLowerCase()} each season. The prize is a ribbon, not Gold.</p>
+          <p>
+            <strong>{PLACE_WORDS[fairPlace(marks.care.got + marks.blood.got + marks.age.got)]} as it stands.</strong>
+            {" "}Care {marks.care.got} of {marks.care.of}, blood {marks.blood.got} of {marks.blood.of}, age {marks.age.got} of {marks.age.of}. {fairAdvice(marks)}
+          </p>
           <button type="button" className="sa-sheet-close" disabled={busy || gold < FAIR_ENTRY_FEE} onClick={onEnter}>Show at the fair, {FAIR_ENTRY_FEE} Gold</button>
         </>
       ))}

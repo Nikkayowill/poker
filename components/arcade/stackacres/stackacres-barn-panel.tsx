@@ -29,7 +29,7 @@ import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { KIND_WORDS, STAGE_WORDS, isKeptAnimal, stageOf, type HerdBook } from "@/lib/stackacres/bloodlines";
 import { AnimalPage, type AnimalPageProps } from "./animal-page";
-import { CoatsShown, Remembered } from "./herd-book-lists";
+import { CoatsShown, Remembered, Ribbons } from "./herd-book-lists";
 import { StackAcresIcon } from "./stackacres-icon";
 import { SheetScrim, contain } from "./sheet-scrim";
 
@@ -366,6 +366,7 @@ export function StackAcresBarnPanel({
           {" Tending costs nothing. Come back every day and their produce improves, up to a point."}
           {book && " Tap a name to see its life and family."}
         </p>
+        {book && <Ribbons book={book} growDay={growDay} />}
         {book && <CoatsShown book={book} units={units} />}
         {book && <Remembered book={book} />}
         </>)}

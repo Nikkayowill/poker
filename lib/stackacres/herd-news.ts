@@ -1,11 +1,12 @@
 /** What the herd book has that a player would be sorry to miss: a young one waiting, and a pairing season on. */
-import { unitName } from "./barn";
+import { liveCareStreak, unitName } from "./barn";
 import { FARM_YEAR, KIND_WORDS, LIVES, inSeason, isKeptAnimal, matchProblem, seasonName, type HerdBook, type HerdRecord, type KeptAnimal, type MatchWhen } from "./bloodlines";
 import { calendar } from "./regional";
+import { FAIR_ENTRY_FEE, PLACE_WORDS, fairPlace, fairProblem, fairScore } from "./stud-and-fair";
 import type { StackAcresUnitSnapshot } from "./units";
 
 export interface HerdNews {
-  readonly kind: "young" | "pairing";
+  readonly kind: "young" | "pairing" | "fair";
   readonly line: string;
 }
 
@@ -14,7 +15,7 @@ const SEASON_DAYS = FARM_YEAR / 4;
 const OPENING_DAYS = 3;
 const CLOSING_DAYS = 3;
 
-export function herdNews(book: HerdBook | null, units: readonly StackAcresUnitSnapshot[], growDay: number): HerdNews[] {
+export function herdNews(book: HerdBook | null, units: readonly StackAcresUnitSnapshot[], growDay: number, today?: string): HerdNews[] {
   if (!book) return [];
   const here = new Map(units.map((unit) => [unit.id, unit]));
   const nameOf = (record: HerdRecord) => {
@@ -49,6 +50,23 @@ export function herdNews(book: HerdBook | null, units: readonly StackAcresUnitSn
         : `${left === 1 ? "Last day" : `${left} days`} of ${season} left, and ${many.toLowerCase()} won't pair again for a year. Open Animals if you'd like a ${young}.`,
     });
     break;
+  }
+
+  // Only as the season runs out, and only for one worth the fee: a day's care may lift it before then.
+  if (left > CLOSING_DAYS || today === undefined || !book.ribbons) return news;
+  const ribbons = book.ribbons;
+  const best = animals
+    .filter((record) => fairProblem(record, ribbons, when) === null)
+    .map((record) => {
+      const { caredOn = null, careStreak = 0 } = here.get(record.unitId)!;
+      return { record, score: fairScore(record, book.days, liveCareStreak({ caredOn, careStreak, careBonus: 0 }, today)) };
+    })
+    .sort((a, b) => b.score - a.score)[0];
+  if (best && fairPlace(best.score) <= 2) {
+    news.push({
+      kind: "fair",
+      line: `${nameOf(best.record)} would take ${PLACE_WORDS[fairPlace(best.score)].toLowerCase()} at the farm fair, which ends ${left === 1 ? "today" : `in ${left} days`}. Open Animals and tap ${nameOf(best.record)}. Entry is ${FAIR_ENTRY_FEE} Gold.`,
+    });
   }
   return news;
 }

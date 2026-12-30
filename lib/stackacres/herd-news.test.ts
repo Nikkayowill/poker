@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FARM_YEAR, LIVES, inSeason, type HerdBook, type HerdRecord } from "./bloodlines";
 import { herdNews } from "./herd-news";
+import { fairSeasonOf } from "./stud-and-fair";
 import type { StackAcresUnitSnapshot } from "./units";
 
 const DAYS = 100;
@@ -37,5 +38,19 @@ describe("news from the herd", () => {
     quiet([record("a"), record("b", { bornOn: DAYS })]);
     quiet([record("a"), record("b")], [flock[0], unit("b", "Bea", false)]);
     expect(herdNews(null, flock, autumn)).toEqual([]);
+  });
+
+  it("points out one worth showing as the fair closes, until its kind has stood", () => {
+    const today = "2026-12-30";
+    const kept = [{ ...flock[0], caredOn: today, careStreak: 14 } as StackAcresUnitSnapshot, flock[1]];
+    const fine = { giving: 1, hardy: 1, gentle: 1 };
+    const pages = { ...book([record("a", { traits: fine, bredYear: null }), record("b")]), ribbons: [] };
+    const fair = (day: number, over: Partial<HerdBook> = {}, units = kept) => herdNews({ ...pages, ...over }, units, autumn + day, today).find((news) => news.kind === "fair")?.line;
+    expect(fair(13)).toBe("Ada would take second prize at the farm fair, which ends today. Open Animals and tap Ada. Entry is 150 Gold.");
+    expect(fair(11)).toContain("ends in 3 days");
+    expect(fair(10)).toBeUndefined();
+    expect(fair(13, {}, flock)).toBeUndefined();
+    expect(fair(13, { ribbons: [{ season: fairSeasonOf(autumn + 13), stock: "pig", unitId: "b", name: "Bea", place: 4 }] })).toBeUndefined();
+    expect(fair(13, { ribbons: null })).toBeUndefined();
   });
 });

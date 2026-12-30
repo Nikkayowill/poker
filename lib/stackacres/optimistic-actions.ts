@@ -3,6 +3,7 @@
  * Dice rolls are never guessed, so Gold from a collect waits for the real number.
  */
 
+import { GREENHOUSE_SLOT_CAP } from "./greenhouse";
 import { barnComfort } from "./barn";
 import { animalNameFrom } from "./bloodlines";
 import type { ChapterGoal } from "./chapters";
@@ -515,6 +516,15 @@ export function predictStackAcresAction(
           seedStock: { ...ctx.seedStock, [body.stock]: held - planted.length },
           ...(spends ? { soilTiles: withEnriched(ctx.soilTiles, sownSlots, false) } : {}),
         };
+      }
+      if (body.inGreenhouse && body.beds && body.beds > 1) {
+        const free = GREENHOUSE_SLOT_CAP - ctx.units.filter((u) => u.housedIn === "greenhouse").length;
+        const beds = Math.min(body.beds, held, free);
+        if (beds < 1) return null;
+        const planted = Array.from({ length: beds }, () =>
+          optimisticallyStockedUnit({ id: newOptimisticUnitId(), stock: body.stock, permanent: false, inGreenhouse: true, nowMs: ctx.nowMs, day: ctx.day }),
+        );
+        return { units: [...ctx.units, ...planted], seedStock: { ...ctx.seedStock, [body.stock]: held - beds } };
       }
       const taken = ctx.units
         .map((u) => u.soilSlot)

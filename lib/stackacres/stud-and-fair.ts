@@ -20,6 +20,7 @@ import {
   FARM_YEAR,
   KIND_WORDS,
   TRAITS,
+  TRAIT_MAX,
   closeKin,
   isKeptAnimal,
   soloProblem,
@@ -32,6 +33,7 @@ import {
   type Traits,
 } from "./bloodlines";
 import { stackacresStockPrice } from "./market";
+import { calendar } from "./regional";
 
 export const FAIR_ENTRY_FEE = 150;
 /** A visit costs what buying a partner would, and leaves no partner behind. */
@@ -129,9 +131,35 @@ const PRIME_POINTS = 10;
 export const PLACE_WORDS: Readonly<Record<number, string>> = { 1: "First prize", 2: "Second prize", 3: "Third prize", 4: "Commended" };
 const PLACE_SCORES = [70, 52, 34] as const;
 
-export function fairScore(record: HerdRecord, days: number, streak: number): number {
+interface Mark { readonly got: number; readonly of: number }
+/** The judges' card. */
+export interface FairMarks { readonly care: Mark; readonly blood: Mark; readonly age: Mark }
+
+export function fairMarks(record: HerdRecord, days: number, streak: number): FairMarks {
   const blood = TRAITS.reduce((sum, key) => sum + record.traits[key], 0);
-  return CONDITION_POINTS[conditionOf(streak)] + blood * POINTS_PER_TRAIT + (stageOf(record, days) === "prime" ? PRIME_POINTS : 0);
+  return {
+    care: { got: CONDITION_POINTS[conditionOf(streak)], of: CONDITION_POINTS.prize },
+    blood: { got: blood * POINTS_PER_TRAIT, of: TRAITS.length * TRAIT_MAX * POINTS_PER_TRAIT },
+    age: { got: stageOf(record, days) === "prime" ? PRIME_POINTS : 0, of: PRIME_POINTS },
+  };
+}
+
+export function fairScore(record: HerdRecord, days: number, streak: number): number {
+  const { care, blood, age } = fairMarks(record, days, streak);
+  return care.got + blood.got + age.got;
+}
+
+/** What it would take to place higher, or null for one that takes first. */
+export function fairAdvice({ care, blood, age }: FairMarks): string | null {
+  const score = care.got + blood.got + age.got;
+  const place = fairPlace(score);
+  if (place === 1) return null;
+  const short = PLACE_SCORES[place - 2] - score;
+  const next = `${short} more ${short === 1 ? "point" : "points"} for ${PLACE_WORDS[place - 1].toLowerCase()}.`;
+  // Care comes first: it is the one the player can change this week.
+  if (care.of - care.got >= short) return `${next} More days of your time running would do it.`;
+  if (care.got < care.of) return `${next} More care will help, but it needs better blood too.`;
+  return `${next} Its care can't be bettered, so look to its young.`;
 }
 
 export function fairPlace(score: number): number {
@@ -142,6 +170,16 @@ export function fairPlace(score: number): number {
 /** The fair comes round with each farm season. */
 export function fairSeasonOf(growDay: number): number {
   return Math.floor(growDay / (FARM_YEAR / 4));
+}
+
+/** Which fair a ribbon came from, told from now: farm years have no number a player has ever seen. */
+export function fairName(season: number, growDay: number): string {
+  const { name } = calendar(season * (FARM_YEAR / 4));
+  const ago = fairSeasonOf(growDay) - season;
+  if (ago <= 0) return `This ${name.toLowerCase()}`;
+  if (ago < 4) return `Last ${name.toLowerCase()}`;
+  const years = Math.floor(ago / 4);
+  return `${name}, ${years} farm ${years === 1 ? "year" : "years"} ago`;
 }
 
 export interface Ribbon {

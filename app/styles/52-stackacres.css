@@ -1988,25 +1988,27 @@
   grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
 }
 
-.sa-greenhouse-empty-slot {
-  gap: 6px;
-}
-
-.sa-greenhouse-empty-slot {
-  opacity: 1;
-  border-color: var(--sa-glass-line);
-  background: var(--sa-glass-fill-quiet);
-}
-.sa-greenhouse-empty-hint {
-  max-width: 18ch;
+/* Stays put while the beds scroll: on a short phone six of them are taller than the sheet. */
+.sa-greenhouse-all { position: sticky; z-index: 1; top: 0; display: flex; gap: 8px; margin: 0 0 10px; }
+.sa-greenhouse-modal .htp-body ul { padding: 0; }
+.sa-greenhouse-all .sa-cta { flex: 1; min-height: 40px; }
+.sa-greenhouse-sow { margin-top: 14px; }
+.sa-greenhouse-sow h3 { margin: 0 0 6px; font-size: 14px; }
+.sa-greenhouse-sow p { margin: 0; color: var(--sa-ink-soft); font-size: 12px; }
+.sa-greenhouse-sow ul { margin: 0; padding: 0; list-style: none; }
+.sa-greenhouse-sow li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
   color: var(--sa-ink-soft);
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.25;
+  font-size: 12px;
 }
+.sa-greenhouse-sow li + li { border-top: 1px solid var(--sa-paint-line-soft); }
+.sa-greenhouse-sow li > span { flex: 1; }
+.sa-greenhouse-sow strong { display: block; color: var(--sa-ink); font-size: 13px; }
+.sa-greenhouse-sow .sa-cta { flex: none; width: auto; min-width: 72px; min-height: 40px; padding: 6px 10px; font-size: 12.5px; }
 
-.sa-greenhouse-sow-btn,
-.sa-greenhouse-empty-slot .sa-cta,
 .sa-greenhouse-slots .sa-cta {
   margin-top: 4px;
   min-height: 34px;

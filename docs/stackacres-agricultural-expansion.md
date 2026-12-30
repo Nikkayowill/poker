@@ -9,7 +9,7 @@ Kayo approved these on 2026-12-30. This says what was built, what was left out a
 | Know your animals | Name over the animal beside the farmer. A greedy hungry animal notices from further off and comes faster. A note when everyone is family | The trough itself: it needs art |
 | Bloodline book | Family tree (grandparents, parents, young) on the animal's page. A visiting sire each farm year. Coats seen here: twelve to find, kept after an animal leaves, naming who is known to carry one still missing | Visits between players |
 | Produce quality | Condition, from days of care running, shown on the animal's page and judged at the fair. Nothing is stored in inventory | Any price premium or recipe use: that is a new Gold source and needs a cap first |
-| Farm fair | One hen, sheep and cow each farm season, placed at once, ribbon kept in the herd book | Crop entries and a town board of winners |
+| Farm fair | One hen, sheep and cow each farm season, placed at once, ribbon kept in the herd book. The judges' marks are shown before entering, with what would raise them | Crop entries and a town board of winners |
 | Working dog | The guard dog gets up to 25% faster and wider over ten round-ups. Kept in that browser only | Server-kept training |
 | Specialisation | Not built: wait for professions to settle | |
 

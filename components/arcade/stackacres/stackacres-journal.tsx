@@ -25,6 +25,7 @@ const CUE_PORTRAIT: Record<JournalCue["kind"], RayMood> = {
   away: "sad",
   young: "surprised",
   pairing: "happy",
+  fair: "happy",
   collect: "happy",
   contract: "happy",
   bus: "surprised",

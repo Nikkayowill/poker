@@ -199,6 +199,7 @@ import {
 import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep, WAKE_HOUR } from "@/lib/stackacres/clock";
 import { cropsRainMissed, forecast } from "@/lib/stackacres/weather";
 import { atRisk } from "@/lib/stackacres/pen-trouble";
+import { actionForUnits } from "@/lib/stackacres/action-batch";
 import { herdNews } from "@/lib/stackacres/herd-news";
 import { plantingOutlook } from "@/lib/stackacres/planting-outlook";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
@@ -1892,28 +1893,32 @@ function StackAcresFarmScreen({
   }, []);
 
   const onSowGreenhouse = useCallback(
-    (stock: StackAcresStock) => {
+    (stock: StackAcresStock, beds: number) => {
       sowSound();
-      ask({ action: "stock", stock, inGreenhouse: true });
+      ask({ action: "stock", stock, inGreenhouse: true, ...(beds > 1 ? { beds } : {}) });
     },
     [ask],
   );
 
   const onCollectGreenhouse = useCallback(
-    (unitId: string) => {
-      const unit = unitsRef.current.find((candidate) => candidate.id === unitId);
+    (unitIds: string[]) => {
+      const unit = unitsRef.current.find((candidate) => candidate.id === unitIds[0]);
       if (unit) collectSound(unit.stock);
-      tapBatched("collect", unitId);
+      const every = unitIds.length > 1 ? actionForUnits("collect", unitIds) : null;
+      if (every) ask(every);
+      else tapBatched("collect", unitIds[0]);
     },
-    [tapBatched],
+    [ask, tapBatched],
   );
 
   const onWaterGreenhouse = useCallback(
-    (unitId: string) => {
+    (unitIds: string[]) => {
       waterSound();
-      tapBatched("water", unitId);
+      const every = unitIds.length > 1 ? actionForUnits("water", unitIds) : null;
+      if (every) ask(every);
+      else tapBatched("water", unitIds[0]);
     },
-    [tapBatched],
+    [ask, tapBatched],
   );
 
   const onSettleContract = useCallback(
@@ -2158,7 +2163,7 @@ function StackAcresFarmScreen({
       market: grocery ? { owned: grocery.owned, loanOwed: grocery.loanOwed, day: clockDay, hour: clockHour } : undefined,
       community,
       revival,
-      herdNews: herdNews(herdBook, liveUnits, growDay),
+      herdNews: herdNews(herdBook, liveUnits, growDay, barnToday),
       beds: soilTiles.length,
       unfenced,
     }),

@@ -240,6 +240,8 @@ export interface JournalInput {
   readonly herdNews?: readonly HerdNews[];
   /** How many beds are dug outdoors. */
   readonly beds?: number;
+  /** How many animals a night could take. */
+  readonly unfenced?: number;
 }
 
 function journalChapters(input: JournalInput): JournalChapter[] {
@@ -399,7 +401,7 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
               ? `${ready} ready to collect`
               : toSell > 0
                 ? `${toSell} ready to sell`
-                : `${animals.length} coming along`,
+                : `${animals.length} coming along${input.unfenced ? `, ${input.unfenced} not safe at night` : ""}`,
       fill: null,
       ready: away > 0 || hungry > 0 || ready > 0 || toSell > 0,
     });

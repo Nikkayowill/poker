@@ -62,6 +62,9 @@ What holds it back:
 | The Feed Silo fed animals on return without a word, and said nothing when the barn ran short | Hungry animals with a Silo standing there, and no reason given | It says how often it fed and what is short. Its Workshop card says whether the stores would last if the player left now |
 | "While you were out" listed trees, bushes and pens but not the crops | The one thing a farmer opens it for | The beds and the Greenhouse head the list: ripe, dry, empty, or how long is left |
 | Animals slept wherever they stopped, however far from each other | A herd that did not act like one | Each kind draws in at dusk and in the rain, inside its own pen |
+| Nothing said a pen was unsafe until an animal had gone, and a closed pen over 36 squares counts as open | Fencing that looked right and still lost animals | Each animal's card says what is wrong: not closed, too big, or crowded. The Farm menu counts them |
+| A hungry hog with no feed in the barn had two lines of its card drawn over each other | Unreadable | They stack |
+| Beans enriching a bed was told only by a faint green tint | A bonus few would find | Said as they are picked, with which crops it helps |
 | Earl left a bed bare when its seed ran out, and never said | Empty beds while his wage went on | He says which seed is gone |
 | Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs once when the player comes back |
 | Enriched soil spent on a crop it could not speed up | The bonus was wasted on 1 and 2 day crops | Kept for a crop it helps |

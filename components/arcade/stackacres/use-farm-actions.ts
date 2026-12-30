@@ -8,6 +8,7 @@ import { BATCH_FLUSH_ATTEMPTS, DEFAULT_RETRY_AFTER_SECONDS, REFUSAL_REPEAT_MS, t
 import type { FarmActionResult } from "./farm-action-result";
 import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, predictedStoneSwing, predictedTreeSwing, predictLandSwing, predictStackAcresAction, unitIdsIn, withResolvedUnitIds } from "@/lib/stackacres/optimistic-actions";
 import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-queue";
+import { enrichedLine } from "@/lib/stackacres/soil-enrich";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
 import { type ClaimKey, type FarmFields, guessClaims, GuessClaims, isClaimOnUnit, type LayMode } from "@/lib/stackacres/pending-guesses";
 import { actionToSend, canResend, type SentAction } from "@/lib/stackacres/sent-actions";
@@ -421,7 +422,9 @@ export function useFarmActions({
           const returned = taken ? guessedFrom.units.filter((unit) => taken.has(unit.id) && isLivestock(unit.stock) && !unit.permanent) : [];
           const goodbye = rentalsReturnedLine(returned.map((unit) => unit.stock));
           const cared = harvest.careBonus > 0 ? `Well cared for: +${harvest.careBonus} produce` : null;
-          if (cared || goodbye) toast([cared, goodbye].filter(Boolean).join(". "));
+          const fed = enrichedLine(taken ? guessedFrom.units.filter((unit) => taken.has(unit.id) && unit.soilSlot !== null).map((unit) => unit.stock) : []);
+          if (fed) setLastCollect({ text: [cared, goodbye, fed].filter(Boolean).join(". "), hint: true, nonce: Date.now() });
+          else if (cared || goodbye) toast([cared, goodbye].filter(Boolean).join(". "));
           if (body.action === "replant" && data.replanted === false) {
             setError(data.replantError ?? "Harvested, but the bed needs replanting.");
           }

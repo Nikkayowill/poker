@@ -7,7 +7,9 @@ import { Heart } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { cantFeedLine, penLines } from "@/lib/stackacres/barn-sheet";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, marketAnimalPrice } from "@/lib/stackacres/catalogue";
+import type { GuardDog } from "@/lib/stackacres/guard-dog";
 import { herdAwayLine } from "@/lib/stackacres/herd-risk";
+import { penTrouble, penTroubleLine } from "@/lib/stackacres/pen-trouble";
 import { marketWeightOf, maxMarketWeight } from "@/lib/stackacres/sale-barn";
 import {
   BARN_STATUS_LABELS,
@@ -136,6 +138,9 @@ interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "go
   inventory: StackAcresInventory;
   /** Extra pen places bought, by kind. */
   capacity: Partial<Record<StackAcresStock, number>>;
+  /** What could keep an animal in at night. */
+  fences: ReadonlySet<string>;
+  dogs: readonly GuardDog[];
   onTend: (unitId: string) => void;
   onBuyCat: (() => void) | null;
   onBuyDog: (() => void) | null;
@@ -178,6 +183,8 @@ export function StackAcresBarnPanel({
   capacity,
   feed,
   inventory,
+  fences,
+  dogs,
   onTend,
   onBuyCat,
   onBuyDog,
@@ -200,6 +207,14 @@ export function StackAcresBarnPanel({
     };
     return [...live].sort((a, b) => rank(a.unitId) - rank(b.unitId)).map((card) => ({ ...card, page: bookLine(book, card.unitId) }));
   }, [live, frozenOrder, book]);
+  const troubles = useMemo(() => {
+    const lines = new Map<string, string>();
+    for (const unit of units) {
+      const trouble = penTrouble(unit, fences, units, dogs);
+      if (trouble) lines.set(unit.id, penTroubleLine(trouble));
+    }
+    return lines;
+  }, [units, fences, dogs]);
   const waiting = cards.filter((card) => card.canTend).length;
   const [openId, setOpenId] = useState<string | null>(null);
   const open = book ? units.find((unit) => unit.id === openId) : undefined;
@@ -309,18 +324,21 @@ export function StackAcresBarnPanel({
                       : "Tended"}
                   </button>
                 </div>
-                {card.awayLine && <p className="sa-barn-weight">{card.awayLine}</p>}
+                <div className="sa-barn-weight">
+                {card.awayLine && <p>{card.awayLine}</p>}
+                {troubles.has(card.unitId) && <p>{troubles.get(card.unitId)}</p>}
                 {card.status === "hungry" && cantFeedLine(card.stock, inventory, feed) && (
-                  <p className="sa-barn-weight">{cantFeedLine(card.stock, inventory, feed)}</p>
+                  <p>{cantFeedLine(card.stock, inventory, feed)}</p>
                 )}
                 {card.market && (
-                  <p className="sa-barn-weight">
+                  <p>
                     Weight {card.market.weight} of {card.market.maxWeight}.{" "}
                     {card.market.ready
                       ? `The sale barn pays ${card.market.gold.toLocaleString()} Gold.`
                       : `Feed it ${card.market.food} to put on weight.`}
                   </p>
                 )}
+                </div>
               </li>
             ))}
           </ul>

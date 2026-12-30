@@ -524,6 +524,8 @@
 .sa-theme .sa-barn-card { grid-template-columns: minmax(0, 1fr) auto; align-content: space-between; gap: 6px 10px; }
 .sa-theme .sa-barn-state { grid-column: 1 / -1; grid-row: 2; }
 .sa-theme .sa-barn-weight { grid-row: 3; }
+/* Beside a taller card, its own lines stay together at the top. */
+.sa-theme .sa-barn-card { align-content: start; }
 .sa-theme :is(.sa-barn-kind, .sa-barn-state, .sa-barn-weight, .sa-barn-streak, .sa-barn-bonus) { font-size: 12.5px; line-height: 1.25; }
 .sa-theme .sa-barn-care { flex-direction: column; align-items: flex-end; gap: 2px; }
 .sa-theme .sa-barn-tend { min-height: 44px; padding: 0 14px; font-size: 13.5px; }

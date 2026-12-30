@@ -43,7 +43,8 @@ const STEPS: ReadonlyArray<readonly [number, number]> = [
   [0, -1],
 ];
 
-export function penOf(tx: number, ty: number, fences: ReadonlySet<string>): Set<string> | null {
+/** The ground it can reach, or null past `cap` squares. */
+export function penOf(tx: number, ty: number, fences: ReadonlySet<string>, cap = PEN_TILE_CAP): Set<string> | null {
   const seen = new Set<string>([herdKey(tx, ty)]);
   const queue: Array<readonly [number, number]> = [[tx, ty]];
   for (let head = 0; head < queue.length; head++) {
@@ -52,7 +53,7 @@ export function penOf(tx: number, ty: number, fences: ReadonlySet<string>): Set<
       const key = herdKey(x + dx, y + dy);
       if (seen.has(key) || fences.has(key)) continue;
       seen.add(key);
-      if (seen.size > PEN_TILE_CAP) return null;
+      if (seen.size > cap) return null;
       queue.push([x + dx, y + dy]);
     }
   }

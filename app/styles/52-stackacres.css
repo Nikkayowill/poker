@@ -4382,6 +4382,9 @@
 
 /* A hog or steer's weight: its own row under the card, so the three
    columns above keep their widths. */
+.sa-barn-weight:empty { display: none; }
+.sa-barn-weight p { margin: 0; }
+.sa-barn-weight p + p { margin-top: 2px; }
 .sa-barn-weight {
   grid-column: 1 / -1;
   margin: 0;

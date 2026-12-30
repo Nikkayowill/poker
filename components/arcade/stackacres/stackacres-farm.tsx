@@ -198,6 +198,7 @@ import {
 } from "@/lib/stackacres/energy";
 import { NOT_SLEEPY, canSleepAt, clockLabel, farmClockAt, gameDayAt, gameHourAt, growDayAt, isNightHour, offsetAfterSleep, WAKE_HOUR } from "@/lib/stackacres/clock";
 import { cropsRainMissed, forecast } from "@/lib/stackacres/weather";
+import { atRisk } from "@/lib/stackacres/pen-trouble";
 import { herdNews } from "@/lib/stackacres/herd-news";
 import { plantingOutlook } from "@/lib/stackacres/planting-outlook";
 import { AXE_SWING_ENERGY, TOO_TIRED_TO_CHOP, type AxeLevel, type AxePayment } from "@/lib/stackacres/axe";
@@ -2127,6 +2128,10 @@ function StackAcresFarmScreen({
   }, [rainy, growDay, liveUnits, hasStarted, offline, act]);
   const workshops = empire.buildings.filter(building => building.kind === "woodshed");
   const workshop = workshops.some(isPlaced) ? "placed" : workshops.length ? "stored" : "unbuilt";
+  const unfenced = useMemo(
+    () => liveUnits.filter((unit) => atRisk(unit, fencedSquares, liveUnits, guardDogs)).length,
+    [liveUnits, fencedSquares, guardDogs],
+  );
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,
@@ -2155,6 +2160,7 @@ function StackAcresFarmScreen({
       revival,
       herdNews: herdNews(herdBook, liveUnits, growDay),
       beds: soilTiles.length,
+      unfenced,
     }),
     [
       gold,
@@ -2168,6 +2174,7 @@ function StackAcresFarmScreen({
       herdBook,
       growDay,
       soilTiles.length,
+      unfenced,
       farmBoard,
       shopProgress,
       woodNodes,
@@ -3215,6 +3222,8 @@ function StackAcresFarmScreen({
           capacity={capacity}
           feed={feed}
           inventory={processing.inventory}
+          fences={fencedSquares}
+          dogs={guardDogs}
           onTend={onTendAnimal}
           onBuyCat={onHomesteadMap && !ownsCat ? () => { ask({ action: "buy-cat" }); } : null}
           catPurchaseDisabled={isPending("buy-cat")}

@@ -19,3 +19,6 @@ export const HOME_BLOCKS = {
 export const RENT_HOUR_MS = 3_600_000;
 export const HOURLY_RENT = 25;
 export const RENT_HOLDS_HOURS = 24;
+
+/** Real days of rent that buy a home back, for an owner who opens the game at least once in each. */
+export const HOME_PAYBACK_DAYS = Math.ceil(HOME_PRICE / (HOURLY_RENT * RENT_HOLDS_HOURS));

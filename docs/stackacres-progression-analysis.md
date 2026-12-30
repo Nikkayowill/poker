@@ -13,9 +13,9 @@ the scenario's play; a farm day is 15 minutes.
 | Dedicated farmer | 120, 4 | 1 | 3 | 7 | 1.57M | 9.4M |
 | Livestock | 60, 4 | 3 | 11 | 42 | 294k | 1.5M |
 | Fisherman | 60, 2 | 4 | 52 | not in 61 days | 41k | 197k |
-| Chef | 60, 2 | 2 | 13 | 48 | 204k | 1.3M |
+| Chef | 60, 2 | 2 | 13 | 48 | 212k | 1.3M |
 | Business owner | 45, 3 | 2 | 35 | not in 82 days | 96k | 953k |
-| Entrepreneur | 90, 3 | 1 | 8 | 18 | 213k | 3.7M |
+| Entrepreneur | 90, 3 | 1 | 8 | 18 | 209k | 3.7M |
 | Passive investor | 15, 1 | 4 | 54 | 149 | 49k | 2.8M |
 | Optimizer | 120, 6 | 1 | 1 | 8 | 1.52M | 13.8M |
 
@@ -50,7 +50,7 @@ farm sinks are seed, feed, wages and acre upkeep.
 | Activity | Gold per active minute, beginner to expert | Limit |
 |---|--:|---|
 | Paid kitchen shift | 59 to 79 | 6 orders a farm day per unowned venue |
-| Hunting | 11 to 65 | Energy |
+| Hunting | 10 to 19 | Energy, and three tags a game week |
 | Fishing | 10 to 40 | Energy |
 | Crops | far higher once sprinkled | Visits, not minutes |
 
@@ -165,6 +165,7 @@ its premium is proposed.
 1. Nothing to save for after about a million Gold.
 2. Money does not depend on skill or variety once beds are laid.
 3. The same harvest and replant loop carries the whole late game.
-4. Fishing and hunting never catch up, so they read as side activities.
+4. Fishing and hunting never catch up, so they read as side activities. Hunting pays least of all, half of fishing for
+   an expert: a tag is 50 Gold and an ordinary deer sells for 44.
 
 No new mechanics are proposed here.

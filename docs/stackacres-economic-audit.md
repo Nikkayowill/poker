@@ -121,6 +121,10 @@ Later passes:
   each with its whole bonus and not just what it adds, so it called them 200 and 500 days; they are 273 and 909.
 - The town truck gave only the pay for a full load. A short one pays list price with no bonus, so the sheet now says what
   it pays as loaded, what filling it adds, and what each good is worth. Order cards say what the same goods sell for.
+- A Hunting Tag costs 50 Gold and an ordinary deer sells for 44. The Store now says what each kind of game
+  sells for. The model never charged for tags or stopped at three a week, so it had hunting at up to 65 Gold a minute.
+  It is 10 to 19.
+- A city home costs 20,000 and now says rent pays it back in about 34 real days.
 - The Fridge tab said "guests a day" for a farm day of 15 real minutes. It now says so.
 - Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They
   follow the calendar, but a farm hour is about 37 seconds, so "25 Gold per hour" could be read 96 times too high. The

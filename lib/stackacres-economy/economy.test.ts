@@ -43,6 +43,7 @@ import { resourceUses } from "@/lib/stackacres/resource-guide";
 import { marketDay } from "./businesses";
 import { recipeRows } from "./making";
 import { animalRows, cropRows, cyclesPerDay, feedsPerCycle, lifetimeRows, stageAfter } from "./farm";
+import { huntingPerStalk } from "./professions";
 import { authoritativePrices, withOverrides } from "./prices";
 import { buildReport } from "./run";
 import { simulate } from "./simulate";
@@ -236,6 +237,14 @@ describe("the model's own arithmetic", () => {
       expect(new Set(nets).size).toBe(1);
       expect(nets[0]).toBeGreaterThan(0);
     }
+  });
+
+  it("charges a hunter for tags, and stops at the few the Store sells", () => {
+    const prices = authoritativePrices();
+    const at = (tag: number) => huntingPerStalk("expert", { ...prices, "price.huntingTag": tag }, 1);
+    // Three tags in seventy stalks, so 50 Gold more on each is at most 150 in 70.
+    expect(at(0) - at(50)).toBeGreaterThan(0);
+    expect(at(0) - at(50)).toBeLessThanOrEqual(150 / 70 + 0.01);
   });
 
   it("never finishes more batches than the clock allows", () => {

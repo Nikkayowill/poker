@@ -8,6 +8,7 @@ import { STACKACRES_TOOL_TIER_DEFS } from "@/lib/stackacres/equipment";
 import { GREENHOUSE_BUILD_GOLD } from "@/lib/stackacres/greenhouse";
 import { STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import { HOME_PRICE, HOURLY_RENT } from "@/lib/stackacres/housing";
+import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { LOUNGE_PRICE } from "@/lib/stackacres/lounge";
 import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
@@ -40,6 +41,7 @@ export function authoritativePrices(): Prices {
   prices["price.lounge"] = LOUNGE_PRICE;
   prices["price.home"] = HOME_PRICE;
   prices["rent.hourly"] = HOURLY_RENT;
+  prices["price.huntingTag"] = HUNTING_TAG_PRICE;
   prices["price.cat"] = HOMESTEAD_CAT_GOLD;
   // A rule rather than a price, here so a what-if can change it the same way.
   prices["rule.sprinklerCap"] = SPRINKLER_CAP;

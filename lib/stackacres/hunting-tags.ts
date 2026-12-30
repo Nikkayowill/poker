@@ -1,5 +1,8 @@
 /** The Hunting Tag: the licence that caps how much big game the woods lose. */
 
+import { QUARRY_CATALOGUE, QUARRY_SPECIES, harvestYield, type QuarrySpecies, type ShotQuality } from "./hunting";
+import { machineItemSellPrice } from "./machine-items";
+
 export const HUNTING_TAG_PRICE = 50;
 
 export const HUNTING_TAGS_PER_WEEK = 3;
@@ -40,4 +43,24 @@ export function afterBuyingTag(stored: TagWeek, week: number): TagWeek | null {
 export function tagLimitMessage(gameDay: number): string {
   const days = daysLeftInWeek(gameDay);
   return `That's all the tags for this week. New ones go on sale in ${days} game ${days === 1 ? "day" : "days"}.`;
+}
+
+/** Gold for everything one animal gives, sold as it is. */
+export function quarryGold(species: QuarrySpecies, quality: ShotQuality): number {
+  const { item, quantity, pelts } = harvestYield(species, quality);
+  return quantity * machineItemSellPrice(item) + pelts * machineItemSellPrice("pelt");
+}
+
+/** What a tag can bring in, said where it is sold: an ordinary deer is worth less than the tag. */
+export function tagWorthLines(tagPrice: number): string[] {
+  const heavy = QUARRY_SPECIES.filter((species) => QUARRY_CATALOGUE[species].heavy);
+  const range = (quality: ShotQuality) => {
+    const gold = heavy.map((species) => quarryGold(species, quality));
+    return `${Math.min(...gold)} to ${Math.max(...gold)}`;
+  };
+  const deer = quarryGold("deer", "clean");
+  return [
+    `A deer sells for ${deer} Gold, or ${quarryGold("deer", "prime")} with the prime cut from a heart shot.${deer < tagPrice ? " Without it, the tag costs more than the deer." : ""}`,
+    `Boar, elk and bear sell for ${range("clean")}, or ${range("prime")} with it.`,
+  ];
 }

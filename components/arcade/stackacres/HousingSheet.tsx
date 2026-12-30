@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { CITY_HOMES, HOURLY_RENT, HOME_BLOCKS, HOME_PRICE, RENT_HOLDS_HOURS, type CityHome } from "@/lib/stackacres/housing";
+import { CITY_HOMES, HOURLY_RENT, HOME_BLOCKS, HOME_PAYBACK_DAYS, HOME_PRICE, RENT_HOLDS_HOURS, type CityHome } from "@/lib/stackacres/housing";
 import { nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import type { FarmActionResult } from "./farm-action-result";
 import { SwipeToPay } from "./swipe-to-pay";
@@ -43,6 +43,7 @@ export function HousingSheet({ home, owned, unlocked, gold, busy, onBuy, onClose
           <p className="sa-contracts-note is-paid" role="status">You own this home.</p>
         ) : (
           <>
+            <p className="sa-sheet-note">Rent pays the home back in about {HOME_PAYBACK_DAYS} real days if you play every day.</p>
             {gold !== null && <p className="sa-sheet-note">You have {gold.toLocaleString()} Gold.</p>}
             {block && <p className="sa-sheet-note">{block}</p>}
             {error && <p role="alert" className="sa-contracts-note is-refused">{error}</p>}

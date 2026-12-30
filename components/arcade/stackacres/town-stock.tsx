@@ -11,7 +11,7 @@ import { STACKACRES_FEED, STACKACRES_FEED_SHIPMENTS_PER_PURCHASE, type StackAcre
 import { evaluateStackAcresShopLock, type StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { HUNTING_WEAPONS, RIFLE_HUNTING_LEVEL, WEAPON_PRICES } from "@/lib/stackacres/hunting";
 import { levelForXp } from "@/lib/stackacres/skills";
-import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
+import { HUNTING_TAG_PRICE, tagWorthLines } from "@/lib/stackacres/hunting-tags";
 import { type Dispatch, Fragment, type SetStateAction } from "react";
 import { STACKACRES_EQUIPMENT, STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import { batchFor, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -244,6 +244,7 @@ export function TownStock({
                 Lets you trail big game (deer, boar, elk, bear) in the Deep Woods or Far Field. Boar, elk and bear need the rifle. Small game needs no tag. A miss keeps the tag.
                 A clean shot uses it, and so does a bad one.
               </p>
+              {tagWorthLines(hunt?.tagPrice ?? HUNTING_TAG_PRICE).map((line) => <p key={line} className="sa-stock-terms">{line}</p>)}
               <p className="sa-stock-yield">
                 <StoreCost amount={hunt?.tagPrice ?? HUNTING_TAG_PRICE} />
               </p>

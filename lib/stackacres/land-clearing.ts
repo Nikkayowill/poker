@@ -72,6 +72,10 @@ function dealObstacles(ground: ClearingGround): LandObstacle[] {
   }));
 }
 
+export function isGardenWeed(id: string): boolean {
+  return id.startsWith("garden-weed-");
+}
+
 export const KITCHEN_GARDEN_WEEDS = [
   { id: "garden-weed-1", tx: 5, ty: 15 },
   { id: "garden-weed-2", tx: 8, ty: 17 },

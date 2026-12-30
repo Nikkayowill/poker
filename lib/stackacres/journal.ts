@@ -9,9 +9,10 @@ import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
-import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_CROPS, type SeedStock, stackacresStockNoun } from "./catalogue";
+import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_FEED, type SeedStock, type StackAcresCrop, stackacresStockNoun } from "./catalogue";
+import { stackacresStockPrice } from "./market";
 import { unitName } from "./barn";
-import { STRAW_SHORT, requiresBedding } from "./feeding";
+import { FEED_SHORT, STRAW_SHORT, requiresBedding, shelfFeedFor } from "./feeding";
 import { herdAwayLine } from "./herd-risk";
 import { SEED_SELLER_WHERE } from "./seed-seller";
 import { canFulfillContract, type StackAcresContractRow } from "./contracts";
@@ -20,7 +21,8 @@ import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
 import { canSleepAt, clockLabel } from "./clock";
-import { firstDaysComplete, firstDaysDone, firstDaysTip, type FirstDaysState } from "./first-days";
+import { earlyNight } from "./early-night";
+import { firstDaysComplete, firstDaysDone, firstDaysTip, sellBeforeNight, type FirstDaysState } from "./first-days";
 import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
@@ -141,11 +143,15 @@ export interface JournalView {
   readonly now: JournalCue;
   /** The current milestone's own next step, whatever else is more urgent. */
   readonly milestoneStep: string | null;
+  readonly milestoneAt: string | null;
+  /** The milestone waits on a machine that is still running. */
+  readonly milestoneBusy: boolean;
   readonly waiting: readonly JournalWaiting[];
   readonly newFarm: boolean;
   readonly chapters: readonly JournalChapter[];
   readonly standing: number;
   readonly standingMax: number;
+  readonly influence: number;
   readonly reach: readonly JournalReachStep[];
   readonly nextMilestoneOpens: readonly string[];
   readonly board: readonly FarmBoardLine[];
@@ -218,6 +224,10 @@ export interface JournalBus {
 
 export interface JournalInput {
   readonly workshop?: "unbuilt" | "stored" | "placed";
+  /** Servings of bought feed left. */
+  readonly feed?: number;
+  /** The Chicken Coop, and what hens still need before they can move in (`henHomeMissing`). */
+  readonly coop?: { readonly state: "unbuilt" | "stored" | "placed"; readonly missing: string | null };
   readonly gold: number;
   readonly community?: CommunitySupply;
   readonly revival?: RevivalStages;
@@ -418,6 +428,51 @@ function listOf(parts: readonly string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+const PIG_AND_ITS_FEED = STACKACRES_CATALOGUE.hog.seedCost + STACKACRES_FEED.feed_sack.cost;
+
+/** A silo is no use before there is a hen that stays, and no hen comes before there is a coop. */
+function keptHenCue({ coop, gold, inventory, units }: JournalInput): JournalCue {
+  if (coop?.state === "stored") return cue("build", "Hens come next. Put your stored Chicken Coop back up from Bag → Build & arrange.", "The Homestead");
+  if (coop?.state === "unbuilt") {
+    const def = EMPIRE_BUILDINGS.coop;
+    const lines = costLines(def.gold, def.materials, gold, inventory);
+    if (!lines[0].met) {
+      const pig = gold >= PIG_AND_ITS_FEED && !units.some((unit) => unit.stock === "hog");
+      return cue("gather", `Hens come next, and they need a Chicken Coop. You're ${(def.gold - gold).toLocaleString("en-US")} Gold away.${pig ? " Raising a Feeder Pig from the Sale Barn earns well while you save." : ""}`);
+    }
+    const short = lines.find((line) => !line.met);
+    if (short) return cue("gather", `You need ${short.need - short.have} more ${short.label} for the Chicken Coop. ${short.source}.`);
+    return cue("build", "You can put up a Chicken Coop now. Choose a spot in Bag → Build & arrange.", "The Homestead");
+  }
+  const keep = stackacresStockPrice("hen");
+  const keepLine = `${keep.toLocaleString("en-US")} Gold`;
+  if (units.some((unit) => unit.stock === "hen")) {
+    const leaves = "A rented hen leaves after one batch.";
+    return gold < keep
+      ? cue("gather", `${leaves} One to keep is ${keepLine}, and you're ${(keep - gold).toLocaleString("en-US")} away.`)
+      : cue("build", `${leaves} You can buy one to keep for ${keepLine} under Sale Barn → Livestock.`, "Town Square");
+  }
+  if (coop?.missing) return cue("build", coop.missing, "The Homestead");
+  if (gold >= keep) {
+    return cue("build", `There's room in your coop for a hen. Buy one to keep for ${keepLine} under Sale Barn → Livestock, and feed it Spinach for an extra egg.`, "Town Square");
+  }
+  // One Spinach costs less than a serving of bought feed and adds an egg.
+  return cue("build", `There's room in your coop for a hen. Rent one for ${STACKACRES_CATALOGUE.hen.seedCost} Gold a batch under Sale Barn → Livestock, and feed it Spinach for an extra egg.`, "Town Square");
+}
+
+/** The Feed Silo takes a very long time to save for. Until then Ray names the next thing the farm can reach (`journalReach`). */
+function whileSavingCue(input: JournalInput, silo: JournalStep): JournalCue | null {
+  if (silo.lines[0].met) return null;
+  const next = journalReach(input).find((reach) => !reach.done);
+  if (!next) return null;
+  // The Progress page's words for new land leave out that it is bought first, by using the Hoe on it.
+  const land = next.flag === "crop_fields_unlocked" && next.lines.length > 0;
+  const goal = land ? "buy an acre at the south end and dig a bed there. Your Hoe shows the price" : next.label.charAt(0).toLowerCase() + next.label.slice(1);
+  const short = next.lines.filter((line) => !line.met).map((line) => `${(line.need - line.have).toLocaleString("en-US")} more ${line.label}`);
+  const now = short.length > 0 ? ` You need ${listOf(short)}.` : next.lines.length > 0 ? " You have enough for it now." : "";
+  return cue("gather", `Next: ${goal}.${now} The ${silo.lines[0].need.toLocaleString("en-US")} Gold Feed Silo can wait.`);
+}
+
 function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue | null {
   const goal = chapters.find((chapter) => chapter.current)?.goal;
   const step = nextBuilding(chapters);
@@ -434,14 +489,19 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   }
   if (goal) return cue("make", goal.line, place ?? null);
   if (!step) return null;
-  if (step.kind === "feed_silo" && !input.units.some((unit) => isLivestock(unit.stock))) {
-    return cue("build", "The Feed Silo feeds hens, sheep and cows while you're away. Find some under Sale Barn → Livestock.");
+  if (step.kind === "feed_silo" && !input.units.some((unit) => unit.stock === "hen" && unit.permanent)) {
+    return keptHenCue(input);
+  }
+  if (step.kind === "feed_silo") {
+    const nearer = whileSavingCue(input, step);
+    if (nearer) return nearer;
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);
   const short = step.lines.find((line, index) => index > 0 && !line.met && line.source !== null);
-  if (short) return cue("gather", `The ${step.name} still wants ${short.need - short.have} more ${short.label}. ${short.source}.${why}`);
   const gold = step.lines[0];
+  const goldShort = gold.met ? "" : ` and ${(gold.need - gold.have).toLocaleString("en-US")} more Gold`;
+  if (short) return cue("gather", `The ${step.name} still wants ${short.need - short.have} more ${short.label}${goldShort}. ${short.source}.${why}`);
   return cue("gather", `The ${step.name} is ${(gold.need - gold.have).toLocaleString()} Gold away. ${gold.source}.${why}`, step.place);
 }
 
@@ -460,16 +520,19 @@ function firstDaysCue(input: JournalInput, milestone: JournalCue | null): Journa
       (unit) => !isLivestock(unit.stock) && unit.state === "working" && unit.isWatered && unit.growDays != null,
     );
     if (!growing) return null;
-    const sleep = canSleepAt(hour) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
+    const early = sellBeforeNight(state, input.inventory, hour);
+    if (early) return cue("sell", `Crops grow at 6 AM. ${sellLine(early, input.inventory)}`);
+    const sleep = canSleepAt(hour) || earlyNight(hour, input.units) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
     return cue("grow", `Crops grow at 6 AM. ${sleep}.`);
   }
-  if (firstDaysDone(state, "sell")) return null;
-  const crop = STACKACRES_CROPS.find((item) => inventoryQuantity(input.inventory, item) > 0);
-  const buyer = crop && townBuyerFor(crop);
-  if (!crop || !buyer) return null;
-  const held = machineItemLabel(crop, inventoryQuantity(input.inventory, crop));
+  const crop = sellBeforeNight(state, input.inventory, hour);
+  return crop && cue("sell", sellLine(crop, input.inventory));
+}
+
+function sellLine(crop: StackAcresCrop, inventory: StackAcresInventory): string {
+  const buyer = townBuyerFor(crop)!;
   const place = buyer === "general-store" ? GENERAL_STORE_LOCATION : "in Town Square";
-  return cue("sell", `You've got ${held}. Take the west road to the ${TOWN_BUYERS[buyer].title} ${place}. Tap the counter inside.`);
+  return `You've got ${machineItemLabel(crop, inventoryQuantity(inventory, crop))}. Take the west road to the ${TOWN_BUYERS[buyer].title} ${place}. Tap the counter inside.`;
 }
 
 function candidateCues(input: JournalInput, milestone: JournalCue | null): JournalCue[] {
@@ -479,11 +542,12 @@ function candidateCues(input: JournalInput, milestone: JournalCue | null): Journ
   if (hungry.length > 0) {
     const kinds = [...new Set(hungry.map((unit) => unit.stock))].map((stock) => stackacresStockNoun(stock, hungry.filter((unit) => unit.stock === stock).length));
     const noStraw = hungry.every((unit) => requiresBedding(unit.stock)) && inventoryQuantity(input.inventory, "straw") < 1;
+    const noFeed = input.feed === 0 && hungry.every((unit) => shelfFeedFor(unit.stock, input.inventory) < 1);
     const [be, them] = hungry.length === 1 ? ["is", "it"] : ["are", "them"];
-    // Done before it got hungry, so one meal is all that stands between the player and the goods.
-    const holding = hungry.some((unit) => unit.hungryAt !== null && Date.parse(unit.hungryAt) >= Date.parse(unit.readyAt));
-    const why = holding ? `There's something ready to collect once you feed ${them}.` : `Nothing more comes until you feed ${them}.`;
-    cues.push(cue("hungry", `Your ${listOf(kinds)} ${be} hungry. ${why}${noStraw ? ` ${STRAW_SHORT}` : ""}`, "The pens"));
+    // Only hogs and steers are hungry once grown (`finishedBeforeHungry`): one meal stands between them and the sale barn.
+    const grown = hungry.every((unit) => unit.hungryAt !== null && Date.parse(unit.hungryAt) >= Date.parse(unit.readyAt));
+    const why = grown ? `One more meal and you can sell ${them}.` : `Nothing more comes until you feed ${them}.`;
+    cues.push(cue("hungry", `Your ${listOf(kinds)} ${be} hungry. ${why}${noFeed ? ` ${FEED_SHORT}` : noStraw ? ` ${STRAW_SHORT}` : ""}`, "The pens"));
   }
 
   const gone = input.units.find((unit) => unit.away);
@@ -572,20 +636,27 @@ function journalCue(input: JournalInput, milestone: JournalCue | null): JournalC
   throw new Error("no journal cue matched the priority ladder");
 }
 
+/** What to walk up to there. The step is still on screen once the farmer is inside, where the place's own name is no help. */
+const BUILT_AT: Readonly<Record<string, string>> = { House: "stove in your house", Workshop: "workbench in your Workshop" };
+
 export function journalView(input: JournalInput): JournalView {
   const chapters = journalChapters(input);
   const step = milestoneCue(input, chapters);
   const milestone = stackacresMilestone(input.progress);
+  const busy = chapters.find((chapter) => chapter.current)?.goal?.busy ?? false;
   return {
     now: journalCue(input, step),
-    milestoneStep: step?.where && (step.kind === "build" || step.kind === "make")
-      ? `Head to the ${step.where}. ${step.line}`
+    milestoneStep: !busy && step?.where && step.where !== "The Homestead" && (step.kind === "build" || step.kind === "make")
+      ? `Head to the ${BUILT_AT[step.where] ?? step.where}. ${step.line}`
       : step?.line ?? null,
+    milestoneAt: step?.where ?? null,
+    milestoneBusy: busy,
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,
     standing: 1 + stackacresMilestone(input.progress),
     standingMax: 1 + STACKACRES_QUEST_FLAGS.length,
+    influence: input.progress.influence,
     reach: journalReach(input),
     nextMilestoneOpens: milestone >= STACKACRES_QUEST_FLAGS.length ? [] : opensAtMilestone(milestone + 1),
     board: input.farmBoard?.lines ?? [],

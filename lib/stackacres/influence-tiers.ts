@@ -29,6 +29,18 @@ export function nextInfluenceTier(total: number): InfluenceTierDef | null {
   return INFLUENCE_TIERS.find((tier) => total < tier.threshold) ?? null;
 }
 
+/** What the town takes off now, and what the next rung is worth. */
+export function townFavorLine(total: number): string {
+  const { discountBps } = influenceTier(total);
+  const next = nextInfluenceTier(total);
+  const now = discountBps > 0 ? `${discountBps / 100}% off tools, cutters and feed in town.` : "";
+  if (!next) return now;
+  const more = `${(next.threshold - total).toLocaleString()} more Influence`;
+  return now
+    ? `${now} ${more} makes it ${next.discountBps / 100}%.`
+    : `${more} gets you ${next.discountBps / 100}% off tools, cutters and feed in town.`;
+}
+
 export function crossedInfluenceTier(before: number, after: number): InfluenceTierDef | null {
   const reached = influenceTier(after);
   return reached.threshold > influenceTier(before).threshold ? reached : null;

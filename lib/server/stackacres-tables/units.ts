@@ -487,14 +487,14 @@ function collectableInMemory(current: StoredStackAcresUnit, now: Date): StoredSt
 }
 
 /**
- * Settles a ready unit once. `restart` set: owned stock starts its next cycle, `last_fed_at` untouched so it
- * cannot be used as a free feed. `muckFee` set: the unit turns mucked. Neither: the row is removed.
+ * Settles a ready unit once. `restart` set: owned stock starts its next cycle, with `fedAt` from
+ * `restartedFedAt` so it cannot be used as a free feed. `muckFee` set: the unit turns mucked. Neither: the row is removed.
  */
 export async function collectStackAcresUnit(
   current: StoredStackAcresUnit,
   now: Date,
   muckFee: number | null,
-  restart: { readyAt: Date; wateredAt: Date | null; crop?: CropDays | null } | null,
+  restart: { readyAt: Date; wateredAt: Date | null; fedAt: string | null; crop?: CropDays | null } | null,
 ): Promise<StoredStackAcresUnit | null> {
   const supabase = adminClient();
   const version = current.version + 1;
@@ -513,6 +513,7 @@ export async function collectStackAcresUnit(
       status: "working",
       startedAt: now.toISOString(),
       readyAt: restart.readyAt.toISOString(),
+      lastFedAt: restart.fedAt,
       lastWateredAt: restart.wateredAt === null ? null : restart.wateredAt.toISOString(),
       ...(restart.crop
         ? {
@@ -540,6 +541,7 @@ export async function collectStackAcresUnit(
         status: "working",
         started_at: next.startedAt,
         ready_at: next.readyAt,
+        last_fed_at: next.lastFedAt,
         last_watered_at: next.lastWateredAt,
         ...(restart.crop
           ? {

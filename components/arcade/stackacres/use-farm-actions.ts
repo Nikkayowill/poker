@@ -36,7 +36,9 @@ import { useBackgroundSaveFlush } from "./use-background-save-flush";
 import { type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { type LandedFish } from "./stackacres-catch-card";
 import { type HuntStarted, type ShotOutcome } from "@/lib/stackacres/hunt-types";
-import { type StackAcresDaySummaryData } from "./stackacres-day-summary";
+import type { DayTally, DayTallyData } from "@/lib/stackacres/day-tally";
+import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
+import { EMPIRE_BUILDINGS } from "@/lib/stackacres/empire-buildings";
 import { type RayMood } from "@/lib/stackacres/ray-portrait";
 import { type StackAcresWorldApi, type TapPoint } from "./world-contract";
 import type { FarmStatePatch } from "@/lib/stackacres/optimistic-actions";
@@ -66,10 +68,10 @@ interface UseFarmActionsInput {
   skillXpSeenRef: RefObject<Readonly<Record<"farming" | "forestry" | "fishing" | "husbandry" | "hunting" | "fitness", number>> | null>;
   confirmedFarmRef: RefObject<Partial<Required<FarmStatePatch>>>;
   slotRef: RefObject<string | null>;
-  daySummaryRef: RefObject<StackAcresDaySummaryData>;
+  dayTally: () => DayTally;
   noteFirstDaysActionRef: RefObject<(action: Action, harvest: readonly { item: string; quantity: number }[]) => void>;
   daySummaryOpenRef: RefObject<boolean>;
-  setDaySummary: Dispatch<SetStateAction<StackAcresDaySummaryData | null>>;
+  setDaySummary: Dispatch<SetStateAction<DayTallyData | null>>;
   lastHarvestsRef: RefObject<Map<string, { crit: boolean; units: StackAcresUnitSnapshot[]; }>>;
   unitsRef: RefObject<StackAcresUnitSnapshot[]>;
   setCelebrate: Dispatch<SetStateAction<{ unitId: string; } | null>>;
@@ -106,7 +108,7 @@ export function useFarmActions({
   skillXpSeenRef,
   confirmedFarmRef,
   slotRef,
-  daySummaryRef,
+  dayTally,
   noteFirstDaysActionRef,
   daySummaryOpenRef,
   setDaySummary,
@@ -396,8 +398,12 @@ export function useFarmActions({
             if (hint) setLastCollect({ text: hint, nonce: Date.now(), hint: true });
           }
           const moved = data.profile && goldBefore !== undefined ? data.profile.goldBalance - goldBefore : 0;
-          if (moved > 0) daySummaryRef.current.earned += moved;
-          else daySummaryRef.current.spent -= moved;
+          if (moved > 0) dayTally().add({ earned: moved });
+          else {
+            const built = body.action === "place-machine" ? MACHINE_CATALOGUE[body.kind].label : body.action === "buy-building" ? EMPIRE_BUILDINGS[body.kind].label : null;
+            if (built) dayTally().add({ built: [built], invested: -moved });
+            else if (moved < 0) dayTally().add({ spent: -moved });
+          }
         }
         noteFirstDaysActionRef.current(body, data.harvest?.tally ?? []);
         if (body.action === "water") {
@@ -405,12 +411,12 @@ export function useFarmActions({
           const actuallyWatered = (data.units ?? []).filter(
             (unit) => isStackAcresCrop(unit.stock) && !beforeById.get(unit.id)?.isWatered && unit.isWatered,
           );
-          daySummaryRef.current.watered += new Set(actuallyWatered.map((unit) => unit.id)).size;
+          if (actuallyWatered.length > 0) dayTally().add({ watered: new Set(actuallyWatered.map((unit) => unit.id)).size });
         }
         if (body.action === "settle-rent" && data.rentPaid) {
           toast(`Rent deposited · +${data.rentPaid.toLocaleString()} Gold`);
         }
-        if (daySummaryOpenRef.current) setDaySummary({ ...daySummaryRef.current });
+        if (daySummaryOpenRef.current) setDaySummary(dayTally().get());
         // What a tap on the just-made crop will match its provisional id
         // against, recorded before React has committed the list above.
         if (createGate && data.units) unitsFromLastCreateRef.current = data.units;
@@ -469,7 +475,7 @@ export function useFarmActions({
         }
         if (body.action === "hand-chores" && data.handChores) {
           const chores = data.handChores;
-          daySummaryRef.current.watered += chores.watered.length;
+          dayTally().add({ watered: chores.watered.length });
           if (chores.quit) toast(HIRED_HAND_QUIT);
           else {
             const bare = outOfSeedLine(chores.outOfSeed);
@@ -595,7 +601,7 @@ export function useFarmActions({
         tapAnchorRef.current = null;
       }
     },
-    [offline, swingTailsRef, swingSeqRef, inFlightRef, setError, tapAnchorRef, buildPredictContext, markInFlight, heldGuessesRef, layFarm, toast, pendingUnitCreatesRef, mountedRef, setOfflineNudge, worldRef, pendingKeysRef, skillXpSeenRef, confirmedFarmRef, applyResponse, noteFirstDaysActionRef, daySummaryOpenRef, setDaySummary, daySummaryRef, unitsFromLastCreateRef, setRayLine, beginHuntRef, settleHuntRef, settleProvisionalTargets, clearInFlight, refresh, farmFetch, setLastCollect, slotRef, unitsRef, setCelebrate, lastHarvestsRef, setPickedCutter, landedFishRef, setGiftDialogue, uncertainActionsRef, settleGuess]
+    [offline, swingTailsRef, swingSeqRef, inFlightRef, setError, tapAnchorRef, buildPredictContext, markInFlight, heldGuessesRef, layFarm, toast, pendingUnitCreatesRef, mountedRef, setOfflineNudge, worldRef, pendingKeysRef, skillXpSeenRef, confirmedFarmRef, applyResponse, noteFirstDaysActionRef, daySummaryOpenRef, setDaySummary, dayTally, unitsFromLastCreateRef, setRayLine, beginHuntRef, settleHuntRef, settleProvisionalTargets, clearInFlight, refresh, farmFetch, setLastCollect, slotRef, unitsRef, setCelebrate, lastHarvestsRef, setPickedCutter, landedFishRef, setGiftDialogue, uncertainActionsRef, settleGuess]
   );
 
   const act = useCallback((body: Action, options?: { after?: Promise<unknown>; replay?: Replay }) => {

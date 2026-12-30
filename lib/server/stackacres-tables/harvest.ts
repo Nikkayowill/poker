@@ -11,7 +11,7 @@ export interface HarvestUnitPlan {
   /** Set for a unit that turns mucked. */
   muckFee: number | null;
   /** Set for owned stock, which starts its next cycle. Neither set: the row is removed. */
-  restart: { readyAt: Date; wateredAt: Date | null; crop?: CropDays | null } | null;
+  restart: { readyAt: Date; wateredAt: Date | null; fedAt: string | null; crop?: CropDays | null } | null;
   credits: readonly { item: MachineItemId; quantity: number }[];
   /** The bed this crop leaves richer, if any. */
   enrichSlot: number | null;
@@ -43,6 +43,7 @@ export async function harvestStackAcresUnitsAtOnce(
       mode: restart ? "restart" : muckFee === null ? "remove" : "muck",
       ready_at: restart?.readyAt.toISOString() ?? null,
       last_watered_at: restart?.wateredAt?.toISOString() ?? null,
+      fed_at: restart?.fedAt ?? null,
       crop: restart?.crop
         ? {
             grow_days: restart.crop.growDays,

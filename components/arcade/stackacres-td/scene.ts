@@ -19,7 +19,7 @@ import { FRESH_REVIVAL, INSTITUTION_OF_TAG, revivalGateShows, type RevivalStages
 import { CHARACTER_ORIGIN_Y } from "@/lib/stackacres-td/character-frame";
 import { PERSON, type Body } from "@/lib/stackacres-td/elbow-room";
 import { WalkRound } from "@/lib/stackacres-td/walk-round";
-import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
+import { FOOTPRINT_REACH, advance, approachFootprint, approachSpot, distanceToFootprint, doorBehindMat, findPath, footClear, footprintOf, inDoorway, lineClear, steer, steppedClear, tileKey, type Footprint, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import {
   ARRANGE_BAR_CSS,
   nudgeIntoView,
@@ -213,7 +213,8 @@ import { composeHouse, houseFingerprint, houseFootprint, houseFrameName, HOUSE_I
 import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, HouseGhost, PlacementPreview, PlacementVerdict, RestaurantGhost } from "../stackacres/world-contract";
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
-import { SEED_SELLER } from "@/lib/stackacres/seed-seller";
+import { SEED_SELLER, SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
+import { DOCK_GOAL, HOUSE_GOAL, RAY_GOAL, WEED_GOAL, WORKSHOP_GOAL } from "@/lib/stackacres/goal";
 import { ownerIsInTown } from "@/lib/stackacres/market-deal";
 import {
   DEFAULT_GROCERY_LAYOUT,
@@ -257,7 +258,7 @@ import type { Cover } from "@/lib/stackacres-td/window-glass";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
 import { LAND_ART_SCALE, landArt, treeForSite, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
-import type { LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
+import { KITCHEN_GARDEN_WEEDS, isGardenWeed, type LandObstacleSnapshot } from "@/lib/stackacres/land-clearing";
 import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
@@ -269,6 +270,15 @@ import { ACTIONS, AREA_RAYS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, A
 const STEP_DUST = [0xf7e8c8, 0xecd6ac, 0xfff2d6] as const;
 /** Snow kicked out of a drift. */
 const STEP_SNOW = [0xffffff, 0xe6eefa, 0xf4f8ff] as const;
+
+/** Something to walk up to and use. */
+type Standing = Extract<Target, { kind: "tag" | "npc" }>;
+
+const RAY_SIGN = { rise: 34, beside: 56 } as const;
+
+function personTarget(name: string, at: Point): Standing {
+  return { kind: "npc", name, anchor: { x: at.x, y: at.y + 10 }, face: { x: at.x, y: at.y } };
+}
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -1302,7 +1312,7 @@ export class TopdownScene extends Phaser.Scene {
     this.citySigns.clear();
     this.landmarks.hide();
     this.anglers.reset();
-    if (name === "city" || name === "empire") this.gates.markSeen(name);
+    if (Object.hasOwn(TopdownScene.GATE_LABELS, name)) this.gates.markSeen(name);
     this.stopWorksiteDemo();
     this.closeRestaurant();
     this.soilImages.clear();
@@ -2619,7 +2629,8 @@ export class TopdownScene extends Phaser.Scene {
     }
     const forSale = target.kind === "tag" && target.tag === "restaurant" && this.restaurant === null;
     const door =
-      target.kind === "tag" && !forSale ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag) : undefined;
+      target.kind === "tag" && !forSale ? this.area.exits.find((e) => e.to === target.tag) ?? this.exitUnderTap(map, target.tag)
+      : target.kind === "nothing" && !(this.areaName in MAP_AREA_NAMES) ? doorBehindMat(this.area.exits, map) : undefined;
     if (door?.to === "gym" && (!this.canEnter("gym") || (map.y < door.y - 40 && !sign))) {
       this.path = [];
       this.pending = null;
@@ -2759,19 +2770,108 @@ export class TopdownScene extends Phaser.Scene {
 
   private static readonly GATE_LABELS: Readonly<Record<string, string>> = { roadside: "Country Road", city: "Town Square", empire: "The Far Field", thicket: "Deep Woods" };
 
+  /** The steps on the farm itself that get a sign of their own. */
+  private static readonly OWN_SIGNS: Readonly<Record<string, Pick<GateTarget, "label" | "out">>> = {
+    [WORKSHOP_GOAL]: { label: EMPIRE_BUILDINGS.woodshed.label, out: { x: 0, y: 1 } },
+    [HOUSE_GOAL]: { label: "Home", out: { x: 0, y: -1 } },
+    [WEED_GOAL]: { label: "Weeds", out: { x: 0, y: -1 } },
+    [RAY_GOAL]: { label: "Ray", out: { x: 0, y: 1 } },
+    [DOCK_GOAL]: { label: "Dock", out: { x: 0, y: 1 } },
+  };
+
   private updateGatePointers(): void {
-    const free = this.booted && this.areaName === "homestead" && !this.travelling && !this.buildMode;
+    const free = this.booted && !this.travelling && !this.buildMode && !this.cast;
     const targets: GateTarget[] = [];
-    if (free) {
+    // Home, or a spot of the player's own on the farm there.
+    const ownSign = this.townGoal ? TopdownScene.OWN_SIGNS[this.townGoal] : undefined;
+    // Ray keeps his own hours, and some of them are in town.
+    const rays = this.townGoal === RAY_GOAL;
+    const atHome = this.townGoal === "home" || (ownSign !== undefined && !(rays && this.walkers.areaOf("ray") === "city"));
+    const ownSpot = free && ownSign && (rays || this.areaName === "homestead") ? this.gateSpot(this.townGoal!) : null;
+    if (ownSpot && ownSign && rays) {
+      // Over his head, and gone once the farmer is beside him: a sign there only covers him.
+      const beside = Math.hypot(ownSpot.x - this.pos.x, ownSpot.y - this.pos.y) <= RAY_SIGN.beside;
+      if (!beside) targets.push({ to: RAY_GOAL, at: { x: ownSpot.x, y: ownSpot.y - RAY_SIGN.rise }, ...ownSign });
+    } else if (ownSpot && ownSign) targets.push({ to: this.townGoal!, at: ownSpot, ...ownSign });
+    const goal = ownSpot ? this.townGoal : atHome
+      ? { roadside: "homestead", city: "roadside" }[this.areaName as string]
+      : this.townGoal && { homestead: "roadside", roadside: "city", city: this.townGoal }[this.areaName as string];
+    if (free && goal && !ownSpot && this.areaName !== "homestead") {
+      const at = this.gateSpot(goal);
+      const label = atHome ? "Home" : this.areaName === "city" ? nameOfTag(goal) ?? `${SEED_SELLER_NAME}’s Seeds` : AREA_NAMES.city;
+      if (at && label) targets.push({ to: goal, label, at, out: goal in MAP_AREA_NAMES ? this.outwardOf(at) : { x: 0, y: 1 } });
+    }
+    // Two signs pointing the same way land on top of each other.
+    if (free && this.areaName === "homestead" && !ownSpot) {
       for (const exit of this.area.exits) {
         const label = TopdownScene.GATE_LABELS[exit.to];
         if (label && this.canEnter(exit.to as TopdownArea)) {
           const at = { x: exit.x + exit.w / 2, y: exit.y + exit.h / 2 };
-          targets.push({ to: exit.to, label, at, out: this.outwardOf(at) });
+          targets.push({ to: exit.to, label: exit.to === goal ? AREA_NAMES.city : label, at, out: this.outwardOf(at) });
         }
       }
     }
-    this.gates.update(targets, free);
+    this.gates.update(targets, free, goal || null);
+  }
+
+  /** The way through to another area, or the front of a stall that has no door. */
+  private gateSpot(to: string): Point | null {
+    const gate = this.area.exits.find((e) => e.to === to);
+    if (gate) return { x: gate.x + gate.w / 2, y: gate.y + gate.h / 2 };
+    return this.standingFront(to)?.anchor ?? null;
+  }
+
+  /** What there is to walk up to at a sign that is not a gate. */
+  private standingFront(to: string): Standing | null {
+    switch (to) {
+      case WORKSHOP_GOAL:
+        return this.workshopFront();
+      case WEED_GOAL:
+        return this.weedFront();
+      case RAY_GOAL:
+        return this.personFront("ray");
+      case DOCK_GOAL:
+        return this.dockFront();
+      default:
+        return this.stallFront(to);
+    }
+  }
+
+  /** Someone out and about in this area. They stop for a farmer on the way to them. */
+  private personFront(name: string): Standing | null {
+    const sprite = this.npcSprites.get(name)?.sprite;
+    return sprite?.visible ? personTarget(name, sprite) : null;
+  }
+
+  private dockFront(): Standing | null {
+    const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
+    return dock?.image.visible ? this.dockTarget(dock.spec) : null;
+  }
+
+  /** The garden weed by the house, or the next one over once that is pulled. */
+  private weedFront(): Extract<Target, { kind: "tag" }> | null {
+    const weed = KITCHEN_GARDEN_WEEDS.findLast(({ id }) => !this.landDown.has(id));
+    const drawn = weed && this.propImages.find(({ spec }) => spec.tag === `land:${weed.id}`);
+    return drawn?.spec.tag ? { kind: "tag", tag: drawn.spec.tag, ...this.propApproach(drawn.spec) } : null;
+  }
+
+  private workshopFront(): Extract<Target, { kind: "tag" }> | null {
+    const built = this.empireBuildings.find((b) => b.kind === "woodshed" && b.area === "homestead");
+    const door = built && doorTile(built.kind, built.tx, built.ty);
+    if (!door) return null;
+    const { tile } = this.area;
+    const anchor = { x: (door.tx + 0.5) * tile, y: (door.ty + 0.5) * tile };
+    return { kind: "tag", tag: "workshop:yard", buildingId: built.id, anchor, face: { x: anchor.x, y: anchor.y - tile } };
+  }
+
+  /** A stall's keeper when they are out at it, so walking up to it is also asking to buy. */
+  private stallFront(tag: string): Extract<Target, { kind: "tag" }> | null {
+    const front = this.propImages.find(({ spec }) => spec.tag === tag);
+    if (!front) return null;
+    const keeper = this.npcSprites.get(SEED_SELLER)?.sprite;
+    if (!keeper?.visible) return { kind: "tag", tag, ...this.propApproach(front.spec) };
+    const at = { x: keeper.x, y: keeper.y };
+    return { kind: "tag", tag: "seeds", ...approachSpot(this.grid, this.pos, at, 16, 16) };
   }
 
   private stallTap(stall: string | undefined, at: Point): void {
@@ -2800,13 +2900,15 @@ export class TopdownScene extends Phaser.Scene {
 
   private walkToGate(to: string): void {
     if (!this.booted || this.travelling || this.buildMode) return;
-    const gate = this.area.exits.find((e) => e.to === to);
-    if (!gate) return;
-    const inside = { x: gate.x + gate.w / 2, y: gate.y + gate.h / 2 };
+    const inside = this.gateSpot(to);
+    if (!inside) return;
     this.homeCamera();
-    this.pending = null;
+    this.pending = this.area.exits.some((e) => e.to === to) ? null : this.standingFront(to);
     this.path = findPath(this.grid, this.pos, inside);
-    if (this.path.length === 0) return;
+    if (this.path.length === 0) {
+      if (this.pending) this.arrive();
+      return;
+    }
     this.callbacks.onViewMoved();
     this.drawMarker(inside);
   }
@@ -2871,9 +2973,9 @@ export class TopdownScene extends Phaser.Scene {
     for (const [name, node] of this.npcSprites) {
       if (!node.sprite.visible) continue;
       const box = new Phaser.Geom.Rectangle(node.sprite.x - 9, node.sprite.y - 30, 18, 32);
-      if (box.contains(map.x, map.y)) consider({ kind: "npc", name, anchor: { x: node.sprite.x, y: node.sprite.y + 10 }, face: { x: node.sprite.x, y: node.sprite.y } }, node.sprite.depth);
+      if (box.contains(map.x, map.y)) consider(personTarget(name, node.sprite), node.sprite.depth);
     }
-    if (this.rayLetter?.active && hitImage(this.rayLetter, 4)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
+    if (this.rayLetter?.active && hitImage(this.rayLetter, 10)) return { kind: "tag", tag: "ray-letter", anchor: RAY_LETTER_AT, face: RAY_LETTER_AT };
     const awaySpot = this.awaySpotAt(map);
     if (awaySpot) return awaySpot;
     if (this.busRig.hit(map)) return { kind: "tag", tag: "supply-bus", anchor: this.busRig.front, face: this.busRig.face };
@@ -2943,8 +3045,8 @@ export class TopdownScene extends Phaser.Scene {
       consider({ kind: "tag", tag: spec.tag, anchor, face, reach }, spec.y);
     }
     if (best) return (best as { target: Target }).target;
-    const dock = this.propImages.find(({ spec }) => spec.tag === "dock");
-    if (dock?.image.visible && DOCK_PLANKS.contains(map.x, map.y)) return this.dockTarget(dock.spec);
+    const dock = DOCK_PLANKS.contains(map.x, map.y) ? this.dockFront() : null;
+    if (dock) return dock;
     const bank = this.bankAt(map);
     if (bank) return this.bankTarget(bank);
     if (this.areaName === "homestead" && this.isPondAt(map.x, map.y)) {
@@ -4064,8 +4166,8 @@ export class TopdownScene extends Phaser.Scene {
     if (kind === "tree") return { kind: "axe" };
     if (kind === "stone") return { kind: "pickaxe" };
     if (kind === "land") {
-      const landKind = this.landKinds.get(target.tag.split(":")[1] ?? "");
-      return swingToolFor(target.tag, landKind) === "pick" ? { kind: "pickaxe" } : { kind: "axe" };
+      const id = target.tag.split(":")[1] ?? "";
+      return swingToolFor(target.tag, this.landKinds.get(id)) === "pick" ? { kind: "pickaxe" } : { kind: "axe", weed: isGardenWeed(id) };
     }
     if (kind === "forage") return { kind: "forage" };
     const word = interactWordForTag(target.tag);
@@ -6047,6 +6149,7 @@ export class TopdownScene extends Phaser.Scene {
   private marketForSale = false;
   private rayLetterShown = false;
   private rayLetter: Phaser.GameObjects.Image | null = null;
+  private rayLetterArrow: Phaser.GameObjects.Graphics | null = null;
 
   setRayLetter(shown: boolean): void {
     this.rayLetterShown = shown;
@@ -6057,12 +6160,25 @@ export class TopdownScene extends Phaser.Scene {
     if (this.rayLetter) this.tweens.killTweensOf(this.rayLetter);
     if (this.rayLetter?.active) this.rayLetter.destroy();
     this.rayLetter = null;
+    if (this.rayLetterArrow) this.tweens.killTweensOf(this.rayLetterArrow);
+    if (this.rayLetterArrow?.active) this.rayLetterArrow.destroy();
+    this.rayLetterArrow = null;
     if (!this.rayLetterShown || this.areaName !== "homestead") return;
     this.rayLetter = this.keep(this.add.image(RAY_LETTER_AT.x, RAY_LETTER_AT.y, "ray-letter").setOrigin(0.5, 1).setDepth(RAY_LETTER_AT.y));
     // A little hop now and then: it is the first thing a new player is asked to find, and it is small.
     if (!this.reducedMotion) {
       this.tweens.add({ targets: this.rayLetter, y: RAY_LETTER_AT.y - 4, duration: 180, yoyo: true, repeat: -1, repeatDelay: 1600, ease: "Quad.easeOut" });
     }
+    const arrow = this.keep(this.add.graphics({ x: RAY_LETTER_AT.x, y: RAY_LETTER_AT.y - 20 }).setDepth(RAY_LETTER_AT.y + 400));
+    arrow.fillStyle(0x382544).fillTriangle(-9, -5, 9, -5, 0, 7).fillStyle(0xffc657).fillTriangle(-6, -3, 6, -3, 0, 5);
+    if (!this.reducedMotion) this.tweens.add({ targets: arrow, y: arrow.y - 3, duration: 420, yoyo: true, repeat: -1, ease: "Sine.easeInOut" });
+    this.rayLetterArrow = arrow;
+  }
+
+  private townGoal: string | null = null;
+
+  setTownGoal(tag: string | null): void {
+    this.townGoal = tag;
   }
 
   setMarketForSale(forSale: boolean): void {

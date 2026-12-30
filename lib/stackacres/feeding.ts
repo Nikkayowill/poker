@@ -17,6 +17,8 @@ export function requiresBedding(stock: StackAcresStock): boolean {
 
 export const STRAW_SHORT = "Straw goes with the feed, and you have none. Harvest Wheat to get some.";
 
+export const FEED_SHORT = "You have no feed. The General Store sells it.";
+
 /** How often it eats and what, for the shop to say before anyone pays. */
 export function mealsLine(stock: StackAcresStock, straw: number, comfort = 1): string | null {
   const { hungerMs } = STACKACRES_CATALOGUE[stock];

@@ -12,6 +12,8 @@ interface StackAcresMapSheetProps {
   restaurantOpen: boolean;
   owned: readonly string[];
   readPin: () => FarmerPin | null;
+  /** The label to pick out: where the player's next step is. */
+  goalPlace?: string;
   onClose: () => void;
 }
 
@@ -20,7 +22,7 @@ const PIN_REFRESH_MS = 500;
 const MIN_SCALE = 3;
 const MAX_SCALE = 4;
 
-export function StackAcresMapSheet({ readPin, onClose, gymOpen, restaurantOpen, owned }: StackAcresMapSheetProps) {
+export function StackAcresMapSheet({ readPin, goalPlace, onClose, gymOpen, restaurantOpen, owned }: StackAcresMapSheetProps) {
   const { closeButtonRef } = useModalDismiss(onClose);
   const [pin, setPin] = useState<FarmerPin | null>(() => readPin());
   const scroller = useRef<HTMLDivElement>(null);
@@ -95,7 +97,7 @@ export function StackAcresMapSheet({ readPin, onClose, gymOpen, restaurantOpen, 
                     style={{ left: home.x * scale, top: home.y * scale }} />
                 ))}
                 {area.labels.map((label) => (
-                  <span key={`${label.text}-${label.left}-${label.top}`} className={clsx("sa-map-label", { "is-open": open(label.door) })} style={{ left: label.left, top: label.top }}>
+                  <span key={`${label.text}-${label.left}-${label.top}`} className={clsx("sa-map-label", { "is-open": open(label.door), "is-goal": label.text === goalPlace })} style={{ left: label.left, top: label.top }}>
                     {label.text}
                   </span>
                 ))}

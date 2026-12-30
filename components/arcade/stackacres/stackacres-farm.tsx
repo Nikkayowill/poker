@@ -6,11 +6,11 @@ import {
   SAVE_GONE_REASON,
 } from "@/lib/stackacres/save-visit";
 import type { TalkSituation } from "@/lib/stackacres/talk/types";
-import { fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
+import { coopFenceSquares, fenceKey, henHomeMissing, type FencePiece } from "@/lib/stackacres/fences";
 import { PATH_KIND_DEFS, nextPathKind, pathKey, type PathKind, type PathPiece } from "@/lib/stackacres/cobblestone";
 import { sprinklerKey, type Sprinkler, type SprinklerKind } from "@/lib/stackacres/sprinklers";
 import { dogSquares, type GuardDog } from "@/lib/stackacres/guard-dog";
-import { soilToMapTile } from "@/lib/stackacres/hoeable";
+import { mapToSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
 import {
   useCallback,
   useEffect,
@@ -87,7 +87,7 @@ import {
 
 import { flourChoices } from "@/lib/stackacres/flour-choice";
 import { emptyInventory } from "@/lib/stackacres/inventory";
-import type { MachineKind } from "@/lib/stackacres/machines";
+import { withMachineClock, type MachineKind } from "@/lib/stackacres/machines";
 import type { RecipeId } from "@/lib/stackacres/recipes";
 import {
   FRIENDSHIP_NPCS,
@@ -155,16 +155,20 @@ import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
-import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
+import { StackAcresDaySummary } from "./stackacres-day-summary";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
+import { StackAcresGoalTag } from "./stackacres-goal-tag";
 import { STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { firstDaysChecklist, firstDaysComplete, firstDaysNext, firstDaysTip, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
+import { firstDaysChecklist, firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting, RAY_ON_BREAD, RAY_ON_STEW } from "@/lib/stackacres/first-days";
+import { earlyNight } from "@/lib/stackacres/early-night";
+import { DayTally, type DayTallyData } from "@/lib/stackacres/day-tally";
+import { farmGoal } from "@/lib/stackacres/goal";
 import { rayMoodGesture, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
 import type { FarmBoardView } from "@/lib/stackacres/farm-board";
@@ -191,6 +195,7 @@ import {
   ENERGY_START,
   HUNTING_STALK_ENERGY,
   TOO_TIRED_TO_HUNT,
+  FISHING_CAST_ENERGY,
   energyAt,
   type FoodItem,
   type StackAcresEnergyAnchor,
@@ -261,7 +266,7 @@ import {
 } from "@/lib/stackacres/optimistic-actions";
 import { EMPTY_EMPIRE, isPlaced, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
-import { builtSquares, type FarmGround } from "@/lib/stackacres/building-ground";
+import { builtSquares, offLimitsGround, takenGround, type FarmGround } from "@/lib/stackacres/building-ground";
 import { useEmpireBuild } from "./empire-build";
 import { useGreenhousePlace } from "./greenhouse-place";
 import { greenhouseSiteKey, type GreenhouseGround, type GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
@@ -430,8 +435,16 @@ function StackAcresFarmScreen({
   const todaySky = skyOf(rainy, forecast(profile?.id ?? "", growDay));
   const weatherDay = useRef<number | null>(null);
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
-  const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
-  const daySummaryRef = useRef<StackAcresDaySummaryData>({ watered: 0, ready: 0, earned: 0, spent: 0 });
+  const [daySummary, setDaySummary] = useState<DayTallyData | null>(null);
+  /** From lights out until the summary closes, the day being summed up. The clock is already on the next one. */
+  const dayEnding = useRef<number | null>(null);
+  /** The player and their save, "" until the farm is read. */
+  const anglerSave = useRef("");
+  const tallyRef = useRef<DayTally | null>(null);
+  const dayTally = useCallback(() => {
+    tallyRef.current ??= new DayTally(() => ({ save: anglerSave.current || null, day: dayEnding.current ?? growDayNow() }));
+    return tallyRef.current;
+  }, [growDayNow]);
   const daySummaryOpen = useRef(false);
   const fieldRef = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState<Partial<Record<StackAcresStock, number>>>({});
@@ -549,7 +562,7 @@ function StackAcresFarmScreen({
   /** The server's time, never the phone's: every timer it is held against came from the server. */
   const [nowMs, setNowMs] = useState(serverNow);
   const [showMap, setShowMap] = useState(false);
-  const [showFarmMenu, setShowFarmMenu] = useState(false);
+  const [showFarmMenu, setShowFarmMenu] = useState<"today" | "board" | false>(false);
   // A changing dismiss handler would refocus Close on every farm update.
   const closeFarmMenu = useCallback(() => {
     panelSound();
@@ -785,7 +798,6 @@ function StackAcresFarmScreen({
   const [fighting, setFighting] = useState(false);
   const { book, load: loadBook, update: updateBook } = useFishingBook(farmFetch);
   const angler = { book, log: fishLog, update: updateBook };
-  const anglerSave = useRef("");
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());
   const [catchCard, setCatchCard] = useState<{ fish: LandedFish; tip: string | null } | null>(null);
   /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
@@ -1187,13 +1199,14 @@ function StackAcresFarmScreen({
       unit.state === "dry" ||
       unit.state === "ready",
   ) ||
+    processing.machines.some((machine) => machine.status === "working") ||
     energy.level < ENERGY_REGEN_CAP;
   useEffect(() => {
     if (!anyWorking) return;
     const timer = window.setInterval(() => setNowMs(serverNow()), 1000);
     return () => window.clearInterval(timer);
   }, [anyWorking]);
-  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, refresh, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, daySummaryRef, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, transitionInProgressRef: transitionInProgress, hasStarted, setPendingIntents });
+  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, refresh, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, dayTally, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, transitionInProgressRef: transitionInProgress, hasStarted, setPendingIntents });
 
   const leaveFarm = useCallback(async () => {
     if (transitionInProgress.current) return;
@@ -1273,9 +1286,13 @@ function StackAcresFarmScreen({
     setShowHouse(true);
   }, []);
 
+  const newToFarm = useRef(false);
+  useEffect(() => {
+    newToFarm.current = firstDays.state !== null && !firstDays.state.hidden && !firstDays.state.done.includes("pick");
+  }, [firstDays.state]);
   const onWorldBedTap = useCallback(
     (at: TapPoint) => {
-      if (!canSleepAt(gameHourNow())) {
+      if (!canSleepAt(gameHourNow()) && !(newToFarm.current && earlyNight(gameHourNow(), unitsRef.current))) {
         refusedSound();
         setLastCollect({ text: NOT_SLEEPY, nonce: Date.now() });
         return;
@@ -1295,6 +1312,7 @@ function StackAcresFarmScreen({
       const from = clockRef.current.offsetMs;
       const morning = offsetAfterSleep(serverNow(), from);
       sleepingFrom.current = from;
+      dayEnding.current = growDayNow();
       clockRef.current = { ...clockRef.current, offsetMs: morning };
       syncClock();
       try {
@@ -1305,12 +1323,13 @@ function StackAcresFarmScreen({
           syncClock();
           window.setTimeout(() => void refresh(), 0);
         } else {
-          daySummaryRef.current.ready = (confirmedFarm.current.units ?? []).filter((unit) => unit.state === "ready").length;
+          dayTally().add({ ready: (confirmedFarm.current.units ?? []).filter((unit) => unit.state === "ready").length });
           daySummaryOpen.current = true;
-          setDaySummary({ ...daySummaryRef.current });
+          setDaySummary(dayTally().get());
         }
       } finally {
         sleepingFrom.current = null;
+        if (!daySummaryOpen.current) dayEnding.current = null;
       }
     };
     transitionInProgress.current = true;
@@ -1323,7 +1342,7 @@ function StackAcresFarmScreen({
       }
     };
     void finish();
-  }, [act, syncClock, refresh, drainFarm]);
+  }, [act, syncClock, refresh, drainFarm, dayTally, growDayNow]);
 
   const onEat = useCallback((item: FoodItem) => act({ action: "eat", item }), [act]);
   /** No optimistic patch: this moves Gold. */
@@ -1436,6 +1455,13 @@ function StackAcresFarmScreen({
     }),
     [soilTiles, sprinklers, fences, paths, guardDogs, liveUnits, greenhouse, landObstacles],
   );
+  /** With a fence in hand, the squares beside a coop where it would count. */
+  const coopFenceGuide = useMemo(() => {
+    if (pinned !== "fence" || !onHomesteadMap) return null;
+    const blocked = new Set([...takenGround("homestead", buildingGround), ...built, ...offLimitsGround("homestead", ownedAcres)]);
+    const squares = coopFenceSquares(empire.buildings, fences, blocked);
+    return squares.length > 0 ? squares.map(({ tx, ty }) => mapToSoilTile(tx, ty)) : null;
+  }, [pinned, onHomesteadMap, buildingGround, built, ownedAcres, empire.buildings, fences]);
   const build = useEmpireBuild({
     active: onEmpireMap || onHomesteadMap,
     area: onEmpireMap ? "empire" : "homestead",
@@ -2145,9 +2171,15 @@ function StackAcresFarmScreen({
     () => liveUnits.filter((unit) => atRisk(unit, fencedSquares, liveUnits, guardDogs)).length,
     [liveUnits, fencedSquares, guardDogs],
   );
+  const coop = useMemo(() => {
+    const coops = empire.buildings.filter((building) => building.kind === "coop");
+    return { state: coops.some(isPlaced) ? "placed" as const : coops.length ? "stored" as const : "unbuilt" as const, missing: henHomeMissing(empire.buildings, fences) };
+  }, [empire.buildings, fences]);
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,
+      feed,
+      coop,
       inventory: processing.inventory,
       workshop,
       built: builtKinds,
@@ -2156,7 +2188,7 @@ function StackAcresFarmScreen({
       contract: processing.contract,
       farmBoard,
       progress: shopProgress,
-      machines: processing.machines,
+      machines: withMachineClock(processing.machines, new Date(nowMs)),
       woodNodes,
       stoneNodes,
       forageNodes,
@@ -2182,7 +2214,7 @@ function StackAcresFarmScreen({
       processing.inventory,
       processing.contract,
       processing.machines,
-      workshop, builtKinds, made,
+      workshop, coop, feed, builtKinds, made,
       liveUnits,
       herdBook,
       growDay,
@@ -2209,12 +2241,25 @@ function StackAcresFarmScreen({
   );
 
   const journal = useMemo(() => journalView(journalInput), [journalInput]);
+  const loafNext = journal.chapters[0]?.current ? journal.milestoneStep : null;
+  const loafAt = journal.milestoneAt;
+  const loafMaking = processing.machines.some((machine) => machine.status !== "idle" && (machine.recipeId === "flour" || machine.recipeId === "bread"));
+  // The first chapter's goal is at no building only while its kitchen is up and the wheat is still in the ground.
+  const loafGrowing = journal.chapters[0]?.goal?.at === null;
+  const kitchen = useMemo(() => journal.chapters.flatMap((chapter) => chapter.steps).filter((step) => !step.built && step.place === "House"), [journal.chapters]);
+  const stewAhead = journal.chapters[1]?.current ?? false;
+  const canFish = energyAt(energy, new Date(nowMs)) >= 3 * FISHING_CAST_ENERGY;
+  const bareBeds = Math.max(0, soilTiles.length - liveUnits.filter((unit) => unit.soilSlot !== null).length);
+  const goal = useMemo(
+    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, stewAhead, openSeeds, bareBeds, canFish, day: growDay }),
+    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, stewAhead, openSeeds, bareBeds, canFish, growDay],
+  );
   const previousList = useRef(firstDays.state);
   useEffect(() => {
     const state = firstDays.state;
     const previous = previousList.current;
     const complete = state && firstDaysComplete(state);
-    loafStep.current = journal.chapters[0]?.current ? journal.milestoneStep : null;
+    loafStep.current = loafNext;
     cropTip.current = state && !complete && state.done.includes("plant") && ["grow", "sell", "harvest", "water"].includes(journal.now.kind)
       ? journal.now.line : null;
 
@@ -2225,15 +2270,16 @@ function StackAcresFarmScreen({
     if (complete && !firstDaysComplete(previous) && loafStep.current) {
       const text = rayAfterList(loafStep.current);
       window.setTimeout(() => setRayLine({ text, mood: "happy", nonce: Date.now() }), 0);
-    } else if (journal.now.kind === "grow" && (
+    } else if ((journal.now.kind === "grow" || journal.now.kind === "sell") && (
       (!previous.done.includes("plant") && state.done.includes("plant")) ||
       (!previous.done.includes("water") && state.done.includes("water"))
     )) {
       // The list changes on a confirmed action, never just from seeing a watered bed on load.
-      const text = journal.now.line;
+      // With something to sell already, the tag by the Map button says so. This only teaches the night.
+      const text = journal.now.kind === "grow" ? journal.now.line : "Crops grow at 6 AM. You can sleep in the house from 6 PM.";
       window.setTimeout(() => setLastCollect({ text, hint: true, nonce: Date.now() }), 0);
     }
-  }, [journal, firstDays.state, townBuyer]);
+  }, [journal, loafNext, firstDays.state, townBuyer]);
 
   const livestockBuyOptions: BuyOption[] = useMemo(
     () =>
@@ -2546,6 +2592,9 @@ function StackAcresFarmScreen({
           <button type="button" className="htp-trigger" onClick={openMap}>
             <StackAcresPixelIcon name="map" /> Map
           </button>
+          {goal && farmFree && !arranging && !huntGame.active && (
+            <StackAcresGoalTag goal={goal} onSeeList={() => { journalSound(); setShowFarmMenu(goal.opens ?? "today"); }} />
+          )}
         </div>
         <div className="sa-hud">
           <button type="button" className="sa-clock" popoverTarget="sa-forecast" title={`${SKY_WORDS[todaySky]} today. Farm time and regional forecast`}>
@@ -2589,7 +2638,7 @@ function StackAcresFarmScreen({
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
           <button type="button" className="sa-music-toggle" aria-label="More" title="Farm menu"
-            aria-haspopup="dialog" aria-expanded={showFarmMenu} onClick={() => { journalSound(); setShowFarmMenu(true); }}>
+            aria-haspopup="dialog" aria-expanded={showFarmMenu !== false} onClick={() => { journalSound(); setShowFarmMenu("today"); }}>
             <StackAcresPixelIcon name="more" />
           </button>
         </div>
@@ -2624,7 +2673,7 @@ function StackAcresFarmScreen({
               paths={paths}
               onUseCharge={onUseCharge}
               hoeChargeable={!smart.world && ((hoeRowLength(equipment) > 1 && ((belt === "hoe" && !hoeLifts) || belt === "seeds")) || (canRowLength(equipment) > 1 && belt === "can"))}
-              workPreview={workPreview}
+              workPreview={coopFenceGuide ?? workPreview}
               sprinklerPreview={belt === "sprinkler" ? sprinklerKind : null}
               placement={placement}
               guardDogs={guardDogs}
@@ -2710,6 +2759,7 @@ function StackAcresFarmScreen({
               revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}
+              townGoal={goal?.place?.tag ?? null}
               onRayLetterTap={() => { panelSound(); firstDays.openLetter(); }}
               onWorkshopTap={onWorldWorkshopTap}
               onWellTap={onWorldWellTap}
@@ -2884,7 +2934,16 @@ function StackAcresFarmScreen({
               onClose={() => {
                 daySummaryOpen.current = false;
                 setDaySummary(null);
-                daySummaryRef.current = { watered: 0, ready: 0, earned: 0, spent: 0 };
+                dayEnding.current = null;
+                const { state } = firstDays;
+                if (!state || state.hidden) return;
+                if (!state.loafPraised && made.has("bread") && !made.has("stew")) {
+                  firstDays.praise("loafPraised");
+                  setRayLine({ text: RAY_ON_BREAD, mood: "happy", nonce: Date.now() });
+                } else if (!state.stewPraised && made.has("stew")) {
+                  firstDays.praise("stewPraised");
+                  if (coop.state === "unbuilt" && !liveUnits.some((unit) => isLivestock(unit.stock))) setRayLine({ text: RAY_ON_STEW, mood: "happy", nonce: Date.now() });
+                }
               }}
             />
           )}
@@ -2983,13 +3042,14 @@ function StackAcresFarmScreen({
           market={{ profile: profile?.id ?? "", day: growDay }}
           buyer={townBuyer}
           soldVegetable={firstDays.state?.soldVegetable}
+          firstSale={firstDays.state !== null && !firstDays.state.hidden && !firstDays.state.done.includes("sell")}
           inventory={processing.inventory}
           isPending={isPending}
           onSell={onSell}
           onClose={() => { panelSound(); setTownBuyer(null); }}
           saleBarn={
             townBuyer === "sale-barn"
-              ? { units: liveUnits, capacity, hasBarn, gold, onBuyFeeder, onShip: onShipLivestock }
+              ? { units: liveUnits, capacity, hasBarn, gold, feed, inventory: processing.inventory, onBuyFeeder, onShip: onShipLivestock }
               : undefined
           }
         />
@@ -3067,6 +3127,7 @@ function StackAcresFarmScreen({
 
       {showFarmMenu && (
         <StackAcresJournalSheet
+          opensAt={showFarmMenu}
           tools={menuTools}
           inventory={processing.inventory}
           settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}
@@ -3094,6 +3155,7 @@ function StackAcresFarmScreen({
           restaurantOpen={Boolean(restaurantView?.owned)}
           owned={cityHomes}
           readPin={readMapPin}
+          goalPlace={goal?.place?.name}
           onClose={() => { mapSound(); setShowMap(false); }}
         />
       )}
@@ -3113,8 +3175,6 @@ function StackAcresFarmScreen({
       {firstDays.letterOpen && <StackAcresRayLetter onClose={() => {
         panelSound();
         firstDays.closeLetter();
-        const tip = firstDays.state && firstDaysTip(firstDays.state);
-        if (tip) setLastCollect({ text: tip, nonce: Date.now() });
       }} />}
       {showGreenhouse && greenhouse && (
         <StackAcresGreenhousePanel

@@ -1,6 +1,6 @@
 /** Fences the player builds on the Homestead. A piece gives all its Wood back when pulled up. */
 
-import { coopFencesLeft, isPlaced, type EmpireBuilding } from "./empire-buildings";
+import { coopFencesLeft, isPlaced, squaresBeside, type EmpireBuilding } from "./empire-buildings";
 import { isHomesteadHoeableMapTile } from "./hoeable";
 
 export const FENCE_WOOD_COST = 2;
@@ -45,4 +45,14 @@ export function henHomeMissing(buildings: readonly EmpireBuilding[], beltFences:
   }
   if (left === 0) return null;
   return `Your Chicken Coop needs ${left} ${left === 1 ? "piece" : "pieces"} of fence right against its sides. Fence is in your Bag, ${FENCE_WOOD_COST} Wood a piece.`;
+}
+
+/** Clear squares where a fence would count toward a Homestead coop that still needs some. */
+export function coopFenceSquares(buildings: readonly EmpireBuilding[], beltFences: readonly FencePiece[], blocked: ReadonlySet<string>): FencePiece[] {
+  const placed = buildings.filter(isPlaced);
+  if (!coopFencesLeft(placed, beltFences)) return [];
+  return placed
+    .filter((building) => building.kind === "coop" && building.area === "homestead")
+    .flatMap(squaresBeside)
+    .filter(({ tx, ty }) => isFenceableMapTile(tx, ty) && !blocked.has(fenceKey(tx, ty)));
 }

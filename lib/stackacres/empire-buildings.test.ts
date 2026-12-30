@@ -13,7 +13,7 @@ import {
   type PlacedEmpireBuilding,
   type EmpireBuildingKind,
 } from "./empire-buildings";
-import { henHomeMissing } from "./fences";
+import { coopFenceSquares, henHomeMissing } from "./fences";
 
 const barnAt = (id: string, tx: number, ty: number): PlacedEmpireBuilding => ({ id, kind: "barn", area: "empire", tx, ty });
 
@@ -117,6 +117,15 @@ describe("a home for hens", () => {
     expect(henHomeMissing([coop], [])).toContain("4 pieces of fence");
     expect(henHomeMissing([coop], fence.slice(0, 3))).toContain("needs 1 piece of fence");
     expect(henHomeMissing([coop], fence)).toBeNull();
+  });
+
+  it("points at clear squares where a fence counts, until the coop has enough", () => {
+    const spots = coopFenceSquares([coop], [], new Set(["45,33"]));
+    expect(spots).not.toContainEqual({ tx: 45, ty: 33 });
+    expect(spots.length).toBeGreaterThanOrEqual(4);
+    expect(henHomeMissing([coop], spots.slice(0, 4)), "four of the squares it points at are enough").toBeNull();
+    expect(coopFenceSquares([coop], fence, new Set())).toEqual([]);
+    expect(coopFenceSquares([], [], new Set())).toEqual([]);
   });
 });
 

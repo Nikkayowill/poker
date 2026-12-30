@@ -72,7 +72,7 @@ export function StackAcresUseKey({
   // Felling a tree can leave "Dig" on the key, and the next quick press was meant for the tree.
   const swungUntil = useRef(0);
   useEffect(() => {
-    if (word === "Chop" || word === "Mine") return () => { swungUntil.current = performance.now() + GUARD_MS / 2; };
+    if (word === "Chop" || word === "Mine" || word === "Pull") return () => { swungUntil.current = performance.now() + GUARD_MS / 2; };
   }, [word]);
 
   useEffect(() => {

@@ -65,8 +65,8 @@ interface SiloPlan {
 function nextServingMs(lastFedMs: number, hungerMs: number, readyMs: number, nowMs: number): number | null {
   const hungryMs = lastFedMs + hungerMs;
   if (hungryMs > nowMs) return null;
-  if (hungryMs < readyMs) return hungryMs;
-  return hungryMs + Math.floor((nowMs - hungryMs) / hungerMs) * hungerMs;
+  // Finished, and waiting to be collected (`finishedBeforeHungry`).
+  return hungryMs < readyMs ? hungryMs : null;
 }
 
 interface PlanState {

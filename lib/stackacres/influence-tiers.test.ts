@@ -5,6 +5,7 @@ import {
   crossedInfluenceTier,
   influenceTier,
   nextInfluenceTier,
+  townFavorLine,
 } from "./influence-tiers";
 
 describe("influenceTier", () => {
@@ -60,4 +61,10 @@ describe("applyInfluenceDiscount", () => {
     expect(applyInfluenceDiscount(10_000, 750)).toBe(8_500);
     expect(applyInfluenceDiscount(10_000, 999_999)).toBe(8_500);
   });
+});
+
+it("says what the town takes off now, and what more Influence is worth", () => {
+  expect(townFavorLine(0)).toBe("25 more Influence gets you 3% off tools, cutters and feed in town.");
+  expect(townFavorLine(31)).toBe("3% off tools, cutters and feed in town. 69 more Influence makes it 6%.");
+  expect(townFavorLine(750)).toBe("15% off tools, cutters and feed in town.");
 });

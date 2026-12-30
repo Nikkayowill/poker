@@ -87,6 +87,7 @@ describe("the first-days list", () => {
 
   it("reads back what was saved and drops what it doesn't know", () => {
     expect(parseFirstDays(JSON.stringify({ done: ["dig", "dig", "nonsense"], hidden: true }))).toEqual({ done: ["dig"], hidden: true });
+    expect(parseFirstDays(JSON.stringify({ done: [], hidden: false, stewPraised: true }))?.stewPraised, "Ray says it once").toBe(true);
     expect(parseFirstDays("not json")).toBeNull();
     expect(parseFirstDays(JSON.stringify({ done: "dig", hidden: false }))).toBeNull();
     expect(parseFirstDays(null)).toBeNull();

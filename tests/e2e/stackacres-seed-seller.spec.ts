@@ -82,6 +82,17 @@ test("Cora sells seed at the city market", async ({ context, page }) => {
   expect((await farm(context)).profile.goldBalance).toBeLessThan(before.profile.goldBalance);
 });
 
+test("the Buy key keeps its words inside it on a sideways phone", async ({ context, page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await admitGuest(context);
+  await openSave(page, { hour: 11 });
+  await tapSeedStall(page);
+  const keys = page.getByRole("dialog", { name: "Seed seller" }).getByRole("button", { name: /^Buy 1,/ });
+  await expect(keys.first()).toBeVisible();
+  const cut = await keys.evaluateAll((all) => all.filter((key) => key.scrollWidth > key.clientWidth + 1 || key.clientWidth < 100).length);
+  expect(cut).toBe(0);
+});
+
 test("a tab whose farm was replaced goes back to the save list", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page, { welcomed: false });

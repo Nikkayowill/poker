@@ -9,10 +9,13 @@ import { ensureProfile } from "../profile-store";
 import { runFeedSilo } from "./feeding";
 import { readStackAcresClockOffset, writeStackAcresClockOffset } from "../stackacres-clock-store";
 import { canSleepAt, gameHourAt, growDayAt, NOT_SLEEPY, offsetAfterSleep } from "@/lib/stackacres/clock";
+import { EARLY_NIGHT_LEDGER_KEY, earlyNight } from "@/lib/stackacres/early-night";
 import { readStackAcresHiredHand } from "../stackacres-hired-hand-store";
+import { adjustStackAcresSecretLedger, readStackAcresSecretLedgerQty } from "../stackacres-tables/ledgers";
 import {
   farmGrowDay,
   restStackAcresEnergy,
+  snapshots,
   StackAcresRequestError,
   type StackAcresView,
   view,
@@ -29,11 +32,18 @@ export async function sleepStackAcres(token: string, now = new Date()): Promise<
   const nowMs = now.getTime();
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const offset = await readStackAcresClockOffset(profile.id);
-    if (!canSleepAt(gameHourAt(nowMs, offset))) throw new StackAcresRequestError(NOT_SLEEPY, 409);
+    const hour = gameHourAt(nowMs, offset);
+    const early = !canSleepAt(hour);
+    if (early && !(await mayTurnInEarly(profile.id, hour, now))) throw new StackAcresRequestError(NOT_SLEEPY, 409);
     await waterRainyCrops(profile.id, now, growDayAt(nowMs, offset));
     await restStackAcresEnergy(profile.id, now);
     const nextOffset = offsetAfterSleep(nowMs, offset);
     if (await writeStackAcresClockOffset(profile.id, offset, nextOffset, now)) {
+      if (early) {
+        await adjustStackAcresSecretLedger(profile.id, EARLY_NIGHT_LEDGER_KEY, 1).catch((error: unknown) =>
+          console.error("stackacres.early_night_not_recorded", { profileId: profile.id, error }),
+        );
+      }
       try {
         await waterRainyCrops(profile.id, now, growDayAt(nowMs, nextOffset));
       } catch (error) {
@@ -43,6 +53,12 @@ export async function sleepStackAcres(token: string, now = new Date()): Promise<
     }
   }
   throw new StackAcresRequestError("That moved on.", 409);
+}
+
+/** See `earlyNight`. The clock's compare-and-set stops two taps from both using it. */
+async function mayTurnInEarly(profileId: string, hour: number, now: Date): Promise<boolean> {
+  const { units } = await snapshots(profileId, now);
+  return earlyNight(hour, units) && (await readStackAcresSecretLedgerQty(profileId, EARLY_NIGHT_LEDGER_KEY)) === 0;
 }
 
 export async function settleStackAcresRain(token: string, now = new Date()): Promise<StackAcresView> {

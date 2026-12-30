@@ -1,6 +1,6 @@
 /** Pure derivation from stored unit rows to what StackAcres renders. */
 
-import { STACKACRES_CATALOGUE, isLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, type StackAcresStock } from "./catalogue";
 import { baseYieldQuantity } from "./items";
 import {
   cropDaysOf,
@@ -211,6 +211,25 @@ export function effectiveStackAcresCycle(
   };
 }
 
+/**
+ * An animal that finished its batch before its next meal fell due has nothing left to starve, so it waits to be
+ * collected. Hogs and steers still want that meal: it is the last of the weight they are sold by.
+ */
+export function finishedBeforeHungry(stock: StackAcresStock, readyAt: string, hungryAt: string): boolean {
+  return !isMarketLivestock(stock) && Date.parse(hungryAt) >= Date.parse(readyAt);
+}
+
+/**
+ * When the batch after a collection counts its last meal from. A meal that fell due while the last batch waited is
+ * still owed, so it starts hungry, but not for longer than it has been running.
+ */
+export function restartedFedAt(stock: StackAcresStock, lastFedAt: string | null, now: Date, comfort = 1): string | null {
+  const { hungerMs } = STACKACRES_CATALOGUE[stock];
+  if (hungerMs === null || lastFedAt === null) return lastFedAt;
+  const earliest = now.getTime() - hungerWindowMs(hungerMs, comfort);
+  return Date.parse(lastFedAt) < earliest ? new Date(earliest).toISOString() : lastFedAt;
+}
+
 /** Checked before readiness: a hungry unit's clock is frozen, or a starving animal would quietly finish. */
 export function isStackAcresUnitHungry(
   row: Pick<StackAcresUnitRow, "status" | "stock" | "lastFedAt" | "startedAt" | "readyAt" | "life">,
@@ -220,7 +239,7 @@ export function isStackAcresUnitHungry(
   if (row.status !== "working" || !isLivestock(row.stock) || row.life?.idle) return false;
   const effective = effectiveStackAcresCycle(row, now, comfort);
   const hungryAt = hungryAtFor({ stock: row.stock, lastFedAt: effective.lastFedAt }, comfort);
-  if (!hungryAt) return false;
+  if (!hungryAt || finishedBeforeHungry(row.stock, effective.readyAt, hungryAt)) return false;
   return Date.parse(hungryAt) <= now.getTime();
 }
 
@@ -395,7 +414,7 @@ export function withLocalClockUnit(stored: StackAcresUnitSnapshot, nowMs: number
   const progressAt = (atMs: number) =>
     ready > started ? Math.min(1, Math.max(0, (atMs - started) / (ready - started))) : 1;
 
-  const hungry = unit.hungryAt !== null && Date.parse(unit.hungryAt) <= nowMs;
+  const hungry = unit.hungryAt !== null && Date.parse(unit.hungryAt) <= nowMs && !finishedBeforeHungry(unit.stock, unit.readyAt, unit.hungryAt);
   if (hungry) return { ...unit, state: "hungry" };
   if (!Number.isFinite(ready) || !Number.isFinite(started)) return unit;
   if (ready <= nowMs && !unit.away) return { ...unit, state: "ready", progress: 1, isWatered: true };
@@ -534,7 +553,11 @@ export function optimisticallyRestartedUnit(
     careBonus: 0,
     feedBonus: 0,
   };
-  if (!crop) return { ...base, state: "working" };
+  if (!crop) {
+    // As `restartedFedAt` has it on the server.
+    const owed = unit.hungryAt !== null && Date.parse(unit.hungryAt) <= nowMs;
+    return owed ? { ...base, state: "hungry", hungryAt: base.startedAt } : { ...base, state: "working" };
+  }
   const restarted = { ...base, daysGrown: 0, settledDay: day, wateredDay: null };
   return unit.selfWatering === true
     ? { ...restarted, state: "working", isWatered: true, seed: false }

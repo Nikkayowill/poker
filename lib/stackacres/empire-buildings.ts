@@ -9,7 +9,8 @@ import { isYardDecor, YARD_DECOR, YARD_DECOR_CAP, YARD_DECOR_KINDS, type YardDec
 
 // The grocery is not here on purpose: it stands in the city, already running, and is bought through its manager
 // (docs/stackacres-second-map-direction.md).
-const BUILDING_KINDS = ["coop", "barn", "pen", "greenhouse", "fence", "doghouse", "stall", "woodshed", "scarecrow", "tractor", "silo"] as const;
+/** In the order the builder lists them. The Workshop is first: the first loaf needs it. */
+const BUILDING_KINDS = ["woodshed", "coop", "barn", "pen", "greenhouse", "fence", "doghouse", "stall", "scarecrow", "tractor", "silo"] as const;
 export type EmpireBuildingKind = (typeof BUILDING_KINDS)[number] | YardDecorKind;
 export const EMPIRE_BUILDING_KINDS: readonly EmpireBuildingKind[] = [...BUILDING_KINDS, ...YARD_DECOR_KINDS];
 export const BUILDING_AREAS = ["homestead", "empire"] as const;
@@ -32,6 +33,19 @@ interface EmpireBuildingDef {
 const COOP_FENCE_COUNT = 4;
 const COOP_FENCE_HINT = `A home for hens. Put ${COOP_FENCE_COUNT} pieces of fence right against its sides.`;
 
+/** Every square touching a side of this building, where a fence counts for a coop. */
+export function squaresBeside(building: PlacedEmpireBuilding): Tile[] {
+  const own = buildingTiles(building.kind, building.tx, building.ty);
+  const inside = new Set(own.map((at) => key(at.tx, at.ty)));
+  const beside = new Map<string, Tile>();
+  for (const { tx, ty } of own) {
+    for (const at of [{ tx: tx - 1, ty }, { tx: tx + 1, ty }, { tx, ty: ty - 1 }, { tx, ty: ty + 1 }]) {
+      if (!inside.has(key(at.tx, at.ty))) beside.set(key(at.tx, at.ty), at);
+    }
+  }
+  return [...beside.values()];
+}
+
 /** Fence pieces the best-fenced coop still needs before hens move in. Null with no coop standing. */
 export function coopFencesLeft(placed: readonly PlacedEmpireBuilding[], beltFences: readonly Tile[]): number | null {
   const coops = placed.filter((building) => building.kind === "coop");
@@ -40,13 +54,7 @@ export function coopFencesLeft(placed: readonly PlacedEmpireBuilding[], beltFenc
     const area = coop.area ?? "empire";
     const fences = new Set(area === "homestead" ? beltFences.map((piece) => key(piece.tx, piece.ty)) : []);
     for (const other of placed) if (other.kind === "fence" && (other.area ?? "empire") === area) fences.add(key(other.tx, other.ty));
-    const touching = new Set<string>();
-    for (const { tx, ty } of buildingTiles(coop.kind, coop.tx, coop.ty)) {
-      for (const beside of [key(tx - 1, ty), key(tx + 1, ty), key(tx, ty - 1), key(tx, ty + 1)]) {
-        if (fences.has(beside)) touching.add(beside);
-      }
-    }
-    return Math.max(0, COOP_FENCE_COUNT - touching.size);
+    return Math.max(0, COOP_FENCE_COUNT - squaresBeside(coop).filter((at) => fences.has(key(at.tx, at.ty))).length);
   }));
 }
 

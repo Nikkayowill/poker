@@ -60,13 +60,15 @@ export interface Fall {
   cloud: number;
   /** What it leaves lying on the ground: rain stands in puddles, snow gathers in small drifts. */
   lies: Lying;
+  /** How many streaks of wind cross the view at once. Only a storm has any. */
+  gusts: number;
 }
 
-export const RAIN_FALL: Fall = { kind: "rain", density: 1, speed: 230, slant: -0.165, cloud: 0.2, lies: "puddle" };
+export const RAIN_FALL: Fall = { kind: "rain", density: 1, speed: 230, slant: -0.165, cloud: 0.2, lies: "puddle", gusts: 0 };
 /** A storm drives harder and at more of a slant, under a darker sky. */
-const STORM_FALL: Fall = { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, lies: "puddle" };
+const STORM_FALL: Fall = { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, lies: "puddle", gusts: 4 };
 /** Snow comes down slowly and nearly straight, under a pale sky. */
-const SNOW_FALL: Fall = { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, lies: "drift" };
+const SNOW_FALL: Fall = { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, lies: "drift", gusts: 0 };
 
 /** What falls from a sky, or `null` from a dry one. The same sky always gives the same object, so two can be told
  *  apart by asking whether they are the same one. */

@@ -74,6 +74,17 @@ interface Drop {
   tall: number;
 }
 
+/** A streak of wind crossing the view in a storm. */
+interface Gust {
+  image: Phaser.GameObjects.Rectangle;
+  x: number;
+  y: number;
+  speed: number;
+}
+
+const GUST_SPEED = 340;
+const GUST_ALPHA = 0.22;
+
 interface Splash {
   image: Phaser.GameObjects.Image;
   born: number;
@@ -87,6 +98,7 @@ export class RainLayer {
    *  sort and draw than several hundred stamps of one. */
   private sheet: Phaser.GameObjects.Blitter | null = null;
   private splashes: Splash[] = [];
+  private gusts: Gust[] = [];
   private overcast: Phaser.GameObjects.Rectangle | null = null;
   /** Outdoors, where rain can fall at all. */
   private outdoors = false;
@@ -191,6 +203,7 @@ export class RainLayer {
       this.clearFalling();
       return;
     }
+    this.blowGusts(delta, view, fall);
     const snow = fall.kind === "snow";
     const sheet = (this.sheet ??= this.keep(this.scene.add.blitter(0, 0, this.fallTexture(fall)).setDepth(DROP_DEPTH)));
     // Snow does not come in waves: it settles in and keeps on.
@@ -349,11 +362,34 @@ export class RainLayer {
     this.splashes = [];
   }
 
+  /** A storm's wind, drawn as a few long pale streaks that cross the view the way the rain is driven. */
+  private blowGusts(delta: number, view: Phaser.Geom.Rectangle, fall: Fall): void {
+    const want = Math.round(fall.gusts * this.wet);
+    while (this.gusts.length > want) this.gusts.pop()?.image.destroy();
+    while (this.gusts.length < want) {
+      const image = this.keep(this.scene.add.rectangle(0, 0, 16 + Math.random() * 18, 1, 0xdcebf5).setOrigin(0, 0.5).setDepth(DROP_DEPTH).setAlpha(GUST_ALPHA));
+      // Somewhere across the view at first, so they do not all come in together.
+      this.gusts.push({ image, x: view.x + Math.random() * view.width, y: view.y + Math.random() * view.height, speed: GUST_SPEED * (0.8 + Math.random() * 0.4) });
+    }
+    const dt = Math.min(delta, 100) / 1000;
+    for (const gust of this.gusts) {
+      gust.x -= gust.speed * dt;
+      gust.y += gust.speed * dt * 0.12;
+      if (gust.x < view.x - 40) {
+        gust.x = view.right + Math.random() * 60;
+        gust.y = view.y + Math.random() * view.height;
+      }
+      gust.image.setPosition(Math.round(gust.x), Math.round(gust.y));
+    }
+  }
+
   /** Takes everything out of the air. The sheet goes with it: the next fall may be another kind. */
   private clearFalling(): void {
     if (this.sheet?.active) this.sheet.destroy();
     this.sheet = null;
     this.drops = [];
+    for (const gust of this.gusts) if (gust.image.active) gust.image.destroy();
+    this.gusts = [];
   }
 
   private clearPuddles(): void {

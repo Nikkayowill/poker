@@ -60,6 +60,8 @@ describe("what falls", () => {
     expect(storm.speed).toBeGreaterThan(rain.speed);
     expect(Math.abs(storm.slant)).toBeGreaterThan(Math.abs(rain.slant));
     expect(storm.cloud).toBeGreaterThan(rain.cloud);
+    expect(storm.gusts).toBeGreaterThan(0);
+    expect(rain.gusts).toBe(0);
   });
 
   it("leaves puddles after rain or a storm, drifts after snow and nothing after a dry day", () => {

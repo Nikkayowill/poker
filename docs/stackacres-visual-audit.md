@@ -99,7 +99,7 @@ was already true (`lib/stackacres-td/sky.ts`).
 
 | The forecast says | The map now shows |
 |---|---|
-| Storm | Half again as many drops, faster and at twice the slant, under a darker sky: dark enough at midday that most windows and the street lamps come on. Drips come closer together |
+| Storm | Half again as many drops, faster and at twice the slant, under a darker sky: dark enough at midday that most windows and the street lamps come on. Four pale streaks of wind cross the view, and falling leaves are blown the same way. Drips come closer together |
 | Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, with no splashes and no dripping sound. It settles in small white drifts on paths, paving and grass, which lie through the next morning and melt as puddles dry |
 | Frost | A rime of white specks lies on about a third of the open grass from before dawn and is gone by 10:00, with points that glint among it. The farmer's breath shows, and so does that of every townsperson in view, each in their own time (it is hard to see against pale paving). Chimneys smoke nearly twice as hard |
 | Heatwave | Harder sun shafts and a slightly warmer, harder light. No chimney smokes, and the farmer's boots raise a little dust from bare earth |

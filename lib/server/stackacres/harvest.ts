@@ -18,6 +18,8 @@ import { ensureProfile } from "../profile-store";
 import {
   collectStackAcresUnit,
   getStackAcresUnit,
+  type HarvestUnitPlan,
+  harvestStackAcresUnitsAtOnce,
   listStackAcresUnits,
   readStackAcresToolTier,
   recordStackAcresHarvests,
@@ -66,7 +68,8 @@ import {
   viewAfresh,
 } from "./core";
 import { runFeedSilo } from "./feeding";
-import { creditGoods, finishPendingPayments, payReceipt, recordPayout, sideBySide } from "./payments";
+import { creditGoods, finishPendingPayments, payReceipt, recordPayout, sideBySide, threeTries } from "./payments";
+import { randomUUID } from "node:crypto";
 import { stockStackAcres } from "./sowing";
 import { STRAW_PER_WHEAT_BED } from "@/lib/stackacres/items";
 
@@ -170,7 +173,7 @@ export async function harvestStackAcres(
 
   const picked: StoredStackAcresUnit[] = [];
   let mucked = 0;
-  const settle = async (row: StoredStackAcresUnit): Promise<boolean> => {
+  const afterSettling = (row: StoredStackAcresUnit) => {
     const muckFee = row.permanent ? null : rollMuck(row.stock);
     // A crop restarts on its own snapshotted days, from today and unwatered; an animal on its real timer.
     const restartCrop = row.permanent && growsByDays(row.stock) ? sownCrop(cropDaysOf(row, day)?.growDays ?? effectiveGrowDays(row.stock), day) : null;
@@ -184,6 +187,60 @@ export async function harvestStackAcres(
           crop: restartCrop,
         }
       : null;
+    return { muckFee, restart };
+  };
+
+  // With the database function, units and crop land together or not at all. The crit is rolled first here, since
+  // each unit carries its own share of it; nothing is shown until the write has landed, so it still can't be re-rolled.
+  let critical: boolean | null = null;
+  let shelvedTogether = false;
+  let shelvedAt: number | null = null;
+  const atOnce = async (batch: readonly StoredStackAcresUnit[]): Promise<boolean> => {
+    let plans: HarvestUnitPlan[] | null = null;
+    const plan = () => plans ??= batch.map((row): HarvestUnitPlan => {
+      const crit = critical ??= rollHarvestCrit(tool, secureRandom);
+      const credits = new Map<MachineItemId, number>();
+      for (const line of settleHarvest([candidateOf(row)]).lines) {
+        credits.set(line.item, line.quantity + (crit ? critBonusQuantity(line.quantity, tool) : 0));
+        if (line.stock === "wheat") credits.set("straw", (credits.get("straw") ?? 0) + STRAW_PER_WHEAT_BED);
+      }
+      return {
+        unit: row,
+        ...afterSettling(row),
+        credits: [...credits].filter(([, quantity]) => quantity > 0).map(([item, quantity]) => ({ item, quantity })),
+        enrichSlot: row.soilSlot !== null && enrichesSoil(row.stock) ? row.soilSlot : null,
+      };
+    });
+    const key = randomUUID();
+    // Unlike the writes below, a failed try here has changed nothing, so it is simply tried again.
+    const tried = await threeTries(
+      async () => ({ done: await harvestStackAcresUnitsAtOnce(profile.id, now, plan, key) }),
+      (attempt, error) => console.error("stackacres.harvest_at_once_failed", { profileId: profile.id, units: batch.length, attempt, error }),
+    );
+    if (!tried) throw new StackAcresRequestError("The harvest could not be saved. Nothing was picked. Try again.", 503);
+    if (!tried.done) return false;
+    for (const { unit, muckFee } of plan()) {
+      if (!tried.done.settled.has(unit.id)) continue;
+      picked.push(unit);
+      if (muckFee !== null) mucked += 1;
+    }
+    shelvedAt = tried.done.revision;
+    return true;
+  };
+  if (await atOnce(ready)) {
+    shelvedTogether = true;
+    const lost = new Set(ready.filter((row) => !picked.includes(row)).map((row) => row.id));
+    // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
+    if (lost.size > 0) {
+      const fresh = await rowsWithLives(profile.id);
+      await atOnce(fresh.filter((row) => lost.has(row.id) && isStackAcresUnitReady(row, now, day, irrigated.has(row.id), comfort))).catch((error: unknown) => {
+        console.error("stackacres.harvest_retry_failed", { profileId: profile.id, picked: picked.length, error });
+      });
+    }
+  }
+
+  const settle = async (row: StoredStackAcresUnit): Promise<boolean> => {
+    const { muckFee, restart } = afterSettling(row);
     const done = await collectStackAcresUnit(row, now, muckFee, restart);
     // Rule 2: a lost race did not happen here; whoever won it was credited instead.
     if (!done) return false;
@@ -198,7 +255,7 @@ export async function harvestStackAcres(
     sideBySide(batch, settle, (done) => done, (row, error) =>
       console.error("stackacres.harvest_cut_short", { profileId: profile.id, unitId: row.id, ready: ready.length, error }),
     );
-  try {
+  if (!shelvedTogether) try {
     const lost = new Set((await settleAll(ready)).filter(({ result }) => result === false).map(({ entry }) => entry.id));
     // A guard lost to the Feed Silo or a watering can still be ready: read those again and try once more.
     if (lost.size > 0) {
@@ -218,7 +275,8 @@ export async function harvestStackAcres(
     throw await refusal(profile.id, now, "That moved on.");
   }
 
-  const critical = rollHarvestCrit(tool, secureRandom);
+  // Without the database function the crit comes after the settlements, as it always did.
+  critical ??= rollHarvestCrit(tool, secureRandom);
 
   const actual: HarvestSettlement =
     settled.length === ready.length ? planned : settleHarvest(settled.map(candidateOf));
@@ -244,7 +302,7 @@ export async function harvestStackAcres(
 
   // If it can't be shelved the units stay settled, and the answer reports nothing landed.
   const credits = [...finalTally].map(([item, quantity]) => ({ item, quantity }));
-  const revision = await creditGoods(profile.id, credits);
+  const revision = shelvedTogether ? shelvedAt : await creditGoods(profile.id, credits);
   adoptCommittedRevision(revision);
   const credited = revision === null ? [] : credits;
 

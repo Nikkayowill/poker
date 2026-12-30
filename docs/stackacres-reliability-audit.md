@@ -53,6 +53,15 @@ database shelves a key once (`credit_homestead_harvest_once`, a new migration). 
 code uses the old function and behaves as before. Goods handed back after a failed action use the same key. Feed, water and energy handed back do not: feed is
 retried without a key, water and energy are tried once. Reproduced in `stackacres-lost-answers.test.ts` and on Postgres.
 
+### A harvest could clear the beds and lose the crop (serious)
+
+A harvest settled each unit and then shelved the crop in separate writes. A server that died between them left the
+beds cleared and the crop nowhere, with nothing logged. Found by reading the code; not seen to happen. The whole
+harvest is now one database function (`harvest_homestead_units`, a second new migration): units and crop land
+together or not at all, and a retry under the same key changes nothing. Until the migration is applied the code
+uses the separate writes as before. Tested on Postgres, and against the old path for the same answer
+(`stackacres-harvest-together.test.ts`). The path through `supabase-js` itself has not run against a real project.
+
 ### Smaller faults
 
 - The nightly job paid no farm sales or payouts when the poker duel sweep or the refund scan failed first, and one
@@ -75,7 +84,6 @@ None of these was seen to lose Gold or goods. All come from reading the code and
 
 | Risk | Effect | Suggested owner |
 |---|---|---|
-| A harvest clears its beds and shelves the crop in separate writes. If the server dies between them, the crop is gone and nothing logs it | That harvest is lost. Closing it needs one database function for the whole harvest | Reliability |
 | What a remade farm should inherit from the deleted one has not been reviewed | An economy question, not a save fault | Economy |
 
 One browser test, "a confirmed refusal settles the queue", failed once waiting for its planting to be sent and

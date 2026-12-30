@@ -184,3 +184,61 @@ describe.skipIf(!CONTAINER)("shelving a harvest on real Postgres", () => {
     expect(await psql(`select string_agg(key, ',') from homestead_credit_keys where profile_id = '${farm}'`)).toBe("retry-key-5");
   });
 });
+
+describe.skipIf(!CONTAINER)("a whole harvest in one transaction on real Postgres", () => {
+  const wheat = (farm: string, item = "wheat") => psql(`select coalesce(sum(quantity), 0) from homestead_processing_inventory where profile_id = '${farm}' and item = '${item}'`);
+  const NOW = "2026-12-30T12:00:00Z";
+  async function unit(farm: string, stock: string, readyAt: string, permanent = false) {
+    const id = randomUUID();
+    await psql(`insert into homestead_units (id, profile_id, stock, stake, yield_quantity, started_at, ready_at, permanent)
+      values ('${id}', '${farm}', '${stock}', 1, 2, '2026-12-01T00:00:00Z', '${readyAt}', ${permanent})`);
+    return id;
+  }
+  const row = (id: string) => psql(`select status, version, muck_fee, ready_at at time zone 'utc' from homestead_units where id = '${id}'`);
+  const line = (id: string, mode: string, more: Record<string, unknown> = {}) =>
+    ({ id, version: 1, livestock: false, mode, credits: [{ item: "wheat", quantity: 2 }], ...more });
+  const harvest = (farm: string, units: unknown[], key: string) =>
+    psql(`select harvest_homestead_units('${farm}', '${NOW}', '${JSON.stringify(units)}'::jsonb, '${key}')`).then((answer) => JSON.parse(answer) as { settled: string[]; revision: number });
+
+  it("settles each unit its own way and shelves what they yield, once however often it is tried", async () => {
+    const farm = await newPlayer();
+    const [gone, kept, dirty] = [await unit(farm, "wheat", NOW), await unit(farm, "wheat", NOW, true), await unit(farm, "wheat", NOW)];
+    const units = [
+      line(gone, "remove"),
+      line(kept, "restart", { ready_at: "2027-01-02T12:00:00Z", last_watered_at: null, crop: { grow_days: 3, days_grown: 0, settled_day: 9, watered_day: null } }),
+      line(dirty, "muck", { muck_fee: 5 }),
+    ];
+    const tries = await Promise.all(Array.from({ length: 4 }, () => harvest(farm, units, "harvest-key-1")));
+    expect(new Set(tries.map((answer) => JSON.stringify(answer))).size).toBe(1);
+    expect(tries[0].settled.sort()).toEqual([gone, kept, dirty].sort());
+    expect(await wheat(farm)).toBe("6");
+    expect(await row(gone)).toBe("");
+    expect(await row(kept)).toBe("working|2||2027-01-02 12:00:00");
+    expect(await row(dirty)).toBe("mucked|2|5|2026-12-30 12:00:00");
+    expect(await psql(`select grow_days, days_grown, settled_day, watered_day is null from homestead_units where id = '${kept}'`)).toBe("3|0|9|t");
+  });
+
+  it("leaves alone a unit that changed since it was read, another farm's unit and an animal not yet due, and shelves nothing for them", async () => {
+    const [farm, other] = [await newPlayer(), await newPlayer()];
+    const [stale, theirs, early, fine] = [await unit(farm, "wheat", NOW), await unit(other, "wheat", NOW), await unit(farm, "hen", "2026-12-30T13:00:00Z", true), await unit(farm, "wheat", NOW)];
+    await psql(`update homestead_units set version = 2 where id = '${stale}'`);
+    const answer = await harvest(farm, [
+      line(stale, "remove"),
+      line(theirs, "remove"),
+      line(early, "restart", { livestock: true, ready_at: "2026-12-31T13:00:00Z", credits: [{ item: "eggs", quantity: 2 }] }),
+      line(fine, "remove"),
+    ], "harvest-key-2");
+    expect(answer.settled).toEqual([fine]);
+    expect([await wheat(farm), await wheat(farm, "eggs"), await wheat(other)]).toEqual(["2", "0", "0"]);
+    expect(await row(theirs)).toContain("working|1");
+    expect(await row(early)).toContain("working|1");
+  });
+
+  it("settles nothing when a line is invalid", async () => {
+    const farm = await newPlayer();
+    const [first, second] = [await unit(farm, "wheat", NOW), await unit(farm, "wheat", NOW)];
+    await expect(harvest(farm, [line(first, "remove"), line(second, "remove", { credits: [{ item: "wheat", quantity: 0 }] })], "harvest-key-3")).rejects.toThrow();
+    expect(await wheat(farm)).toBe("0");
+    expect([await row(first), await row(second)].every((found) => found.startsWith("working|1"))).toBe(true);
+  });
+});

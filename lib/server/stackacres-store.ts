@@ -24,6 +24,7 @@ export {
   clearStackAcresMuck,
 } from "./stackacres-tables/units";
 export { stackAcresUnitFromBatchRow } from "./stackacres-tables/units";
+export { type HarvestUnitPlan, harvestStackAcresUnitsAtOnce } from "./stackacres-tables/harvest";
 export {
   stackAcresCapacityFromBatchRows,
   readStackAcresCapacity,

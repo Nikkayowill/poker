@@ -1,13 +1,14 @@
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NOT_SLEEPY, STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, gameHourAt, growDayAt } from "@/lib/stackacres/clock";
+import { earlyNight } from "@/lib/stackacres/early-night";
 import { sownCrop } from "@/lib/stackacres/crop-days";
 import { isRainyDay } from "@/lib/stackacres/weather";
 import { ENERGY_MAX, energyAt } from "@/lib/stackacres/energy";
 import { ensureProfile } from "./profile-store";
 import { __resetStackAcresClockForTest, writeStackAcresClockOffset } from "./stackacres-clock-store";
 import { insertStackAcresHiredHand } from "./stackacres-hired-hand-store";
-import { beginStackAcresDay, readStackAcres, settleStackAcresRain, sleepStackAcres, stockStackAcres, waterStackAcres } from "./stackacres-service";
+import { beginStackAcresDay, harvestStackAcres, readStackAcres, settleStackAcresRain, sleepStackAcres, stockStackAcres, waterStackAcres } from "./stackacres-service";
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
 import { __resetStackAcresSprinklersForTest, placeStackAcresSprinkler } from "./stackacres-sprinkler-store";
 import { adjustStackAcresSeedStock } from "./stackacres-seed-store";
@@ -65,6 +66,33 @@ describe("sleeping in the farmhouse bed", () => {
     const view = await sleepStackAcres(token, now);
     expect(energyAt(view.energy, now)).toBe(ENERGY_MAX);
     expect(energyAt((await readStackAcres(token, now)).energy, now)).toBe(ENERGY_MAX);
+  });
+
+  it("lets a new farm turn in from noon once, after its first beds are watered", async () => {
+    const token = await newFarm();
+    const profile = await ensureProfile(token);
+    const sow = async (now: Date, offset: number) => {
+      const unit = await createStackAcresUnit(profile.id, {
+        stock: "radish", stake: 0, yieldQuantity: 1, startedAt: now, readyAt: new Date(now.getTime() + STACKACRES_DAY_MS),
+        lastFedAt: null, lastWateredAt: null, permanent: false, crop: sownCrop(1, growDayAt(now.getTime(), offset)),
+      });
+      await waterStackAcres(token, unit.id, now).catch(() => undefined);
+      return unit;
+    };
+    const noon = at(12);
+    await expect(sleepStackAcres(token, noon), "an empty farm waits for evening").rejects.toThrow(NOT_SLEEPY);
+    await sow(at(9), 0);
+    await expect(sleepStackAcres(token, at(11)), "the morning is too early").rejects.toThrow(NOT_SLEEPY);
+    const morning = await sleepStackAcres(token, noon);
+    expect(gameHourAt(morning.clock.serverNowMs, morning.clock.offsetMs)).toBe(WAKE_HOUR);
+    expect(morning.units[0].state).toBe("ready");
+
+    // Picked, sown again and watered the same day: the farm looks just as new, and still has to wait for six.
+    await harvestStackAcres(token, { unitIds: [morning.units[0].id] }, new Date(morning.clock.serverNowMs));
+    const nextNoon = new Date(noon.getTime() + 7 * STACKACRES_HOUR_MS);
+    await sow(nextNoon, morning.clock.offsetMs);
+    expect(earlyNight(gameHourAt(nextNoon.getTime(), morning.clock.offsetMs), (await readStackAcres(token, nextNoon)).units)).toBe(true);
+    await expect(sleepStackAcres(token, nextNoon)).rejects.toThrow(NOT_SLEEPY);
   });
 
   it("leaves energy alone when it is too early to sleep", async () => {

@@ -34,6 +34,8 @@ import { type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { type LandedFish } from "./stackacres-catch-card";
 import { type HuntStarted, type ShotOutcome } from "@/lib/stackacres/hunt-types";
 import { type StackAcresDaySummaryData } from "./stackacres-day-summary";
+import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
+import { EMPIRE_BUILDINGS } from "@/lib/stackacres/empire-buildings";
 import { type RayMood } from "@/lib/stackacres/ray-portrait";
 import { type StackAcresWorldApi, type TapPoint } from "./world-contract";
 import type { FarmStatePatch } from "@/lib/stackacres/optimistic-actions";
@@ -379,7 +381,13 @@ export function useFarmActions({
           }
           const moved = data.profile && goldBefore !== undefined ? data.profile.goldBalance - goldBefore : 0;
           if (moved > 0) daySummaryRef.current.earned += moved;
-          else daySummaryRef.current.spent -= moved;
+          else {
+            const built = body.action === "place-machine" ? MACHINE_CATALOGUE[body.kind].label : body.action === "buy-building" ? EMPIRE_BUILDINGS[body.kind].label : null;
+            if (built) {
+              daySummaryRef.current.built = [...daySummaryRef.current.built, built];
+              daySummaryRef.current.invested -= moved;
+            } else daySummaryRef.current.spent -= moved;
+          }
         }
         noteFirstDaysActionRef.current(body, data.harvest?.tally ?? []);
         if (body.action === "water") {

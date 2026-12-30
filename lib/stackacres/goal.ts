@@ -4,8 +4,10 @@
  */
 
 import { canSleepAt } from "./clock";
+import { earlyNight } from "./early-night";
 import { isLivestock, type SeedStock, type StackAcresCrop } from "./catalogue";
 import { FIRST_DAYS_ITEMS, firstDaysChecklist, firstDaysComplete, firstDaysDone, firstDaysNext, sellBeforeNight, type FirstDaysState } from "./first-days";
+import type { FarmBoardLine } from "./farm-board";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { machineItemNoun } from "./machine-items";
 import { RECIPE_CATALOGUE } from "./recipes";
@@ -25,7 +27,7 @@ export interface FarmGoal {
 
 export interface FarmGoalInput {
   readonly state: FirstDaysState | null;
-  readonly units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state" | "isWatered">[];
+  readonly units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state" | "isWatered" | "growDays" | "daysGrown">[];
   readonly inventory: StackAcresInventory;
   readonly seedStock: SeedStock;
   readonly hour: number;
@@ -35,6 +37,10 @@ export interface FarmGoalInput {
   readonly loafAt?: string | null;
   /** The wheat is already in the Feed Grinder, or the bread in the Oven. */
   readonly loafMaking?: boolean;
+  /** Everything the loaf needs is built, and it is only short of wheat. */
+  readonly loafGrowing?: boolean;
+  /** The Journal's jobs, for the days spent waiting on the wheat. */
+  readonly jobs?: readonly FarmBoardLine[];
 }
 
 /** The player's own Workshop, wherever on the Homestead they put it. */
@@ -53,6 +59,22 @@ const SEED_PLACE = { name: "Farmers’ Market", tag: "stall:2" };
 /** The town's doors, by who buys behind them. The Sale Barn only takes animals, which this never sends anyone to sell. */
 const BUYER_DOORS: Readonly<Record<TownBuyerId, string>> = { "grain-elevator": "elevator", "general-store": "generalstore", "sale-barn": "salebarn" };
 
+/** The days between sowing the wheat and grinding it: a paid job, with the wheat's arrival counted down beside it. */
+function whileWheatGrows(input: FarmGoalInput, wheat: FarmGoalInput["units"]): FarmGoal | null {
+  const left = Math.min(...wheat.map((unit) => (unit.growDays ?? 0) - (unit.daysGrown ?? 0)));
+  if (!Number.isFinite(left) || left < 1) return null;
+  const ripe = left === 1 ? "Your wheat is ripe tomorrow morning." : `Your wheat is ripe in ${left} mornings.`;
+  // The week's long job never fits in the wait.
+  const jobs = (input.jobs ?? []).filter((job) => job.slot !== "long" && !job.claimed);
+  const paid = jobs.find((job) => job.claimable);
+  if (paid) return { id: `paid:${paid.code}`, label: `Take your ${paid.goldReward} Gold`, hint: `Job done. Your pay is waiting in the Journal. ${ripe}` };
+  if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: `Your bed is in the house. ${ripe}`, place: HOUSE };
+  const job = jobs[0];
+  return job
+    ? { id: `job:${job.code}`, label: job.label, hint: `Today's job pays ${job.goldReward} Gold. ${ripe}` }
+    : { id: "wheat", label: "Your wheat is growing", hint: `${ripe} That's today's jobs done, so the day is yours.` };
+}
+
 export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   if (!input.state || input.state.hidden) return null;
   const state = firstDaysChecklist(input.state, input.units);
@@ -62,10 +84,13 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   if (firstDaysComplete(state)) {
     if (!input.loafStep) return null;
     const wheatNeeded = RECIPE_CATALOGUE.flour.inputs[0].quantity;
+    const wheat = crops.filter((unit) => unit.stock === "wheat");
     const noWheat = inventoryQuantity(input.inventory, "wheat") < wheatNeeded
       && inventoryQuantity(input.inventory, "flour") < RECIPE_CATALOGUE.bread.inputs[0].quantity
       && !(input.seedStock.wheat && input.seedStock.wheat > 0)
-      && !crops.some((unit) => unit.stock === "wheat");
+      && wheat.length === 0;
+    const waiting = input.loafGrowing && !input.loafMaking && !wheat.some((unit) => unit.state === "ready") && whileWheatGrows(input, wheat);
+    if (waiting) return waiting;
     return noWheat && noSeed && !input.loafMaking
       ? { id: "wheat-seed", label: "Buy wheat seed", hint: `Bread starts with wheat, and it grows without watering. Cora sells the seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE }
       : { id: "loaf", label: "Bake your first loaf", hint: input.loafStep, ...(LOAF_PLACES[input.loafAt ?? ""] && { place: LOAF_PLACES[input.loafAt ?? ""] }) };
@@ -105,6 +130,9 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
     return { id: "sow", label: "Plant your new seed", hint: `Dig a bed at home for each one.${input.seedStock.wheat ? " Wheat grows without watering." : " Water it before bed."}`, place: HOME };
   }
   if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: "Your bed is in the house. Crops grow at 6 AM.", place: HOUSE };
+  if (!picked && earlyNight(input.hour, crops)) {
+    return { id: "early", label: "Turn in early", hint: `Your beds are in, and they grow at 6 AM. Just this once you can sleep before dark. Not tired? ${input.loafStep ?? "Fish off the dock."}`, place: HOUSE };
+  }
   return noSeed && crops.length <= STARTER_SEED_COUNT
     ? { id: "seed", label: "Buy more seed", hint: `Your pouch is empty. Cora sells seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE }
     : { id: "wait", label: "Your crops grow overnight", hint: `You can sleep from 6 PM. Until then: ${input.loafStep ?? "fish off the dock or look round town."}` };

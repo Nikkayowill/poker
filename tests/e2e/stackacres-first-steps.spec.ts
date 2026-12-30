@@ -91,6 +91,7 @@ test("the tag and signs lead to the first sale, and a double tap sells only what
   await store.getByRole("button", { name: /^Sell all 3/ }).dblclick();
   await expect(store.locator(".sa-stock-card", { hasText: "Carrot" })).toHaveCount(0);
   await expect(goal(page)).toHaveAttribute("data-goal", "seed");
+  await expect(store.locator(".sa-speech")).toContainText("from Ray's old farm");
   const after = await farm(context);
   expect(after.inventory.carrot ?? 0).toBe(0);
   expect(after.inventory.wood).toBe(5);
@@ -136,4 +137,26 @@ test("with the Oven next to build, the sign leads to the front door", async ({ c
   await expect(page.locator("[data-gate-pointer]")).toHaveText(["Home"]);
   await sign(page, "farmhouse").click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName), { timeout: 30_000 }).toBe("farmhouse");
+});
+
+test("while the wheat grows, the tag offers a paid job and counts the mornings", async ({ context, page, playwright, baseURL }) => {
+  const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id));
+  const admin = await playwright.request.newContext({ baseURL });
+  await unlockAdmin(admin);
+  await setGold(admin, (await farm(context)).profile, 5_000);
+  await admin.dispose();
+  await give(context, id, "wood", 60);
+  await give(context, id, "stone", 12);
+  await act(context, { action: "buy-building", area: "homestead", kind: "woodshed", ...workshopSpot() });
+  await act(context, { action: "place-machine", kind: "mill" });
+  await act(context, { action: "place-machine", kind: "oven" });
+  await act(context, { action: "begin-day" });
+  await act(context, { action: "buy-seed", crop: "wheat", quantity: 1 });
+  const bed = mapToSoilTile(grassRun(1)[0].tx, grassRun(1)[0].ty);
+  await act(context, { action: "place-soil-tile", ...bed });
+  await act(context, { action: "stock", stock: "wheat", ...bed });
+
+  await openSave(page, { hour: 9 });
+  await expect(goal(page)).toHaveAttribute("data-goal", /^(job|paid):/);
+  await expect(goal(page)).toContainText(/Your wheat is ripe in \d mornings/);
 });

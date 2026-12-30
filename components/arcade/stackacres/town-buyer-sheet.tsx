@@ -26,11 +26,14 @@ import {
   type StackAcresShipment,
 } from "@/lib/stackacres/sale-barn";
 import { shiftGuard } from "@/lib/stackacres/shift-guard";
+import { irisFirstSale } from "@/lib/stackacres/first-days";
+import { goldSound } from "@/lib/audio/stackacres-sfx";
 import { STOCK_ICON } from "./stock-icon";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { WorkshopActionResult } from "./workshop-action-result";
+import { StackAcresSpeech } from "./stackacres-speech";
 import { ActionNote, type ActionNoteText } from "./action-note";
 
 interface SaleBarnProps {
@@ -46,6 +49,7 @@ export function TownBuyerSheet({
   market,
   buyer,
   soldVegetable,
+  firstSale,
   inventory,
   flour,
   isPending,
@@ -58,6 +62,8 @@ export function TownBuyerSheet({
   market: { profile: string; day: number };
   buyer: TownBuyerId;
   soldVegetable?: boolean;
+  /** Nothing has been sold off this new farm yet. */
+  firstSale?: boolean;
   inventory: StackAcresInventory;
   flour: FlourChoices;
   isPending: (intent: string) => boolean;
@@ -67,6 +73,7 @@ export function TownBuyerSheet({
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [note, setNote] = useState<ActionNoteText | null>(null);
+  const [welcome, setWelcome] = useState<string | null>(null);
   const [shelf, setShelf] = useState<StoreTab | null>(null);
   const tabs = STORE_TABS.filter(tab => buyer === "sale-barn" ? tab.id === "livestock" : buyer === "general-store" && tab.id !== "livestock");
   const def = TOWN_BUYERS[buyer];
@@ -81,6 +88,10 @@ export function TownBuyerSheet({
     if (lastOfIt) guard.moved();
     const result = await onSell(buyer, item, quantity);
     if (lastOfIt) guard.moved();
+    if (result.ok && result.sold && firstSale && buyer === "general-store") {
+      setWelcome(irisFirstSale(machineItemNoun(result.sold.item, 2)));
+      goldSound();
+    }
     if (!result.ok) setNote({ tone: "refused", text: result.message });
     else if (result.sold)
       setNote({
@@ -126,9 +137,7 @@ export function TownBuyerSheet({
           <div key={shelf} className="sa-store-panel" role="tabpanel">{renderStock(shelf)}</div>
         ) : (
           <div className="sa-store-panel" role={tabs.length ? "tabpanel" : undefined}>
-            <p className="sa-sheet-note">
-              {def.greeting}
-            </p>
+            {welcome ? <StackAcresSpeech name={def.name} line={welcome} /> : <p className="sa-sheet-note">{def.greeting}</p>}
             <ActionNote note={note} />
             {saleBarn && <SaleBarnPanel {...saleBarn} isPending={isPending} onNote={setNote} />}
             {takes.length > 0 && held.length === 0 && (

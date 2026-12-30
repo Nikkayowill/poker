@@ -20,6 +20,7 @@ import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
 import { canSleepAt, clockLabel } from "./clock";
+import { earlyNight } from "./early-night";
 import { firstDaysComplete, firstDaysDone, firstDaysTip, sellBeforeNight, type FirstDaysState } from "./first-days";
 import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
@@ -442,7 +443,7 @@ function firstDaysCue(input: JournalInput, milestone: JournalCue | null): Journa
     if (!growing) return null;
     const early = sellBeforeNight(state, input.inventory, hour);
     if (early) return cue("sell", `Crops grow at 6 AM. ${sellLine(early, input.inventory)}`);
-    const sleep = canSleepAt(hour) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
+    const sleep = canSleepAt(hour) || earlyNight(hour, input.units) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
     return cue("grow", `Crops grow at 6 AM. ${sleep}.`);
   }
   const crop = sellBeforeNight(state, input.inventory, hour);

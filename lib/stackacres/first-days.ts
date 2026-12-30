@@ -45,6 +45,8 @@ export interface FirstDaysState {
   readonly done: readonly FirstDaysTask[];
   readonly hidden: boolean;
   readonly soldVegetable?: true;
+  /** Ray has spoken about the first loaf. */
+  readonly loafPraised?: true;
 }
 
 export function firstDaysStart(newFarm: boolean): FirstDaysState {
@@ -137,6 +139,15 @@ export function rayAfterList(nextStep: string): string {
   return `That's my list done. Fancy baking bread? ${nextStep}`;
 }
 
+/** The morning after the first loaf: what it meant to him, and the next thing worth wanting. */
+export const RAY_ON_BREAD =
+  "I could smell that bread from my porch. First loaf off this land in years. A Stew Pot next, and you could feed a whole table.";
+
+/** Iris, over the first thing a new farmer ever sells her. */
+export function irisFirstSale(item: string): string {
+  return `${item}, from Ray's old farm? I haven't had a delivery from out there in years. These are going right in the window.`;
+}
+
 export function firstDaysStorageKey(profileId: string): string {
   return `stackacres-first-days:${profileId}`;
 }
@@ -151,7 +162,7 @@ export function parseFirstDays(raw: string | null): FirstDaysState | null {
     const { done, hidden } = value as Record<string, unknown>;
     if (!Array.isArray(done) || typeof hidden !== "boolean") return null;
     const tasks = done.filter((task): task is FirstDaysTask => typeof task === "string" && TASKS.has(task));
-    return { done: [...new Set(tasks)], hidden, ...("soldVegetable" in value && value.soldVegetable === true && { soldVegetable: true }) };
+    return { done: [...new Set(tasks)], hidden, ...("soldVegetable" in value && value.soldVegetable === true && { soldVegetable: true }), ...("loafPraised" in value && value.loafPraised === true && { loafPraised: true }) };
   } catch {
     return null;
   }

@@ -13,6 +13,41 @@ const at = (over: Partial<FarmGoalInput>) =>
 const watered = after("letter", "clear", "dig", "plant", "water");
 const growing = [bed("working")];
 
+const job = (over: object = {}) =>
+  ({ code: "easy_fish_1", slot: "easy", label: "Catch 1 fish", goldReward: 60, claimable: false, claimed: false, ...over }) as NonNullable<FarmGoalInput["jobs"]>[number];
+const wheat = { stock: "wheat", state: "working", isWatered: true, growDays: 4, daysGrown: 1 } as FarmGoalInput["units"][number];
+
+describe("while the wheat grows", () => {
+  const waiting = { state: all, units: [wheat], seedStock: {}, loafStep: "Needs wheat.", loafGrowing: true };
+
+  it("offers today's job with its pay, and counts the mornings", () => {
+    expect(at({ ...waiting, jobs: [job()] })).toMatchObject({ id: "job:easy_fish_1", label: "Catch 1 fish", hint: "Today's job pays 60 Gold. Your wheat is ripe in 3 mornings." });
+  });
+
+  it("sends the farmer for pay that is waiting, before the next job or bed", () => {
+    const jobs = [job(), job({ code: "steady_mine_10", goldReward: 180, claimable: true })];
+    expect(at({ ...waiting, hour: 20, jobs })).toMatchObject({ id: "paid:steady_mine_10", label: "Take your 180 Gold" });
+  });
+
+  it("goes quiet when the jobs are done, and leaves the week's long job out", () => {
+    expect(at({ ...waiting, jobs: [job({ claimed: true }), job({ slot: "long" })] })?.id).toBe("wheat");
+    expect(at({ ...waiting, hour: 20, jobs: [job()] })?.id).toBe("sleep");
+  });
+
+  it("gives way to the loaf once there is something to do about it", () => {
+    expect(at({ ...waiting, loafGrowing: false, jobs: [job()] })?.id).toBe("loaf");
+    expect(at({ ...waiting, units: [wheat, { ...wheat, state: "ready" }], jobs: [job()] })?.id).toBe("loaf");
+    expect(at({ ...waiting, loafMaking: true, jobs: [job()] })?.id).toBe("loaf");
+  });
+});
+
+it("offers the early bedtime from noon, never before", () => {
+  const beds = ["radish", "radish", "radish", "wheat"].map((stock) => ({ ...wheat, stock, daysGrown: 0 }) as FarmGoalInput["units"][number]);
+  const day = { state: after("letter", "clear", "dig", "plant", "water", "sell"), units: beds, seedStock: {} };
+  expect(at({ ...day, hour: 11 })?.id).toBe("wait");
+  expect(at({ ...day, hour: 12 })).toMatchObject({ id: "early", place: { tag: HOUSE_GOAL } });
+});
+
 describe("the next step", () => {
   it("is the letter first, and nothing for a farm without the list or with it hidden", () => {
     expect(at({})?.id).toBe("letter");

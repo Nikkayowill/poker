@@ -8,7 +8,12 @@ export interface StackAcresDaySummaryData {
   ready: number;
   earned: number;
   spent: number;
+  /** What went up today, and the Gold in it, kept apart from the day's spending. */
+  built: string[];
+  invested: number;
 }
+
+export const NEW_DAY: Readonly<StackAcresDaySummaryData> = { watered: 0, ready: 0, earned: 0, spent: 0, built: [], invested: 0 };
 
 /** "+40", "-40", or a plain "0" on a day nothing moved. */
 function signed(gold: number): string {
@@ -31,8 +36,11 @@ export function StackAcresDaySummary({ data, onClose }: { data: StackAcresDaySum
         <h2 id="sa-day-summary-title">Good night, farmer</h2>
         <p className="sa-day-summary-subtitle">Here&apos;s how today turned out.</p>
         <div className="sa-day-summary-lines">
-          <SummaryLine label="Crops watered" value={String(data.watered)} />
+          {/* The tally is this visit's, so after a reload or a day of rain a 0 would be wrong. */}
+          {data.watered > 0 && <SummaryLine label="Crops watered" value={String(data.watered)} />}
           <SummaryLine label="Crops ready to harvest" value={String(data.ready)} />
+          {data.built.length > 0 && <SummaryLine label="Built" value={data.built.join(", ")} positive />}
+          {data.invested > 0 && <SummaryLine label="Gold put into the farm" value={data.invested.toLocaleString()} />}
           {data.earned > 0 && <SummaryLine label="Gold earned" value={signed(data.earned)} positive />}
           {data.spent > 0 && <SummaryLine label="Gold spent" value={signed(-data.spent)} negative />}
         </div>

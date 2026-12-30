@@ -156,7 +156,7 @@ import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
-import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
+import { NEW_DAY, StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
@@ -166,7 +166,8 @@ import { STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { firstDaysChecklist, firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting } from "@/lib/stackacres/first-days";
+import { firstDaysChecklist, firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting, RAY_ON_BREAD } from "@/lib/stackacres/first-days";
+import { earlyNight } from "@/lib/stackacres/early-night";
 import { farmGoal } from "@/lib/stackacres/goal";
 import { rayMoodGesture, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
@@ -424,7 +425,7 @@ function StackAcresFarmScreen({
   const weatherDay = useRef<number | null>(null);
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
   const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
-  const daySummaryRef = useRef<StackAcresDaySummaryData>({ watered: 0, ready: 0, earned: 0, spent: 0 });
+  const daySummaryRef = useRef<StackAcresDaySummaryData>({ ...NEW_DAY });
   const daySummaryOpen = useRef(false);
   const fieldRef = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState<Partial<Record<StackAcresStock, number>>>({});
@@ -1261,9 +1262,13 @@ function StackAcresFarmScreen({
     setShowHouse(true);
   }, []);
 
+  const newToFarm = useRef(false);
+  useEffect(() => {
+    newToFarm.current = firstDays.state !== null && !firstDays.state.hidden && !firstDays.state.done.includes("pick");
+  }, [firstDays.state]);
   const onWorldBedTap = useCallback(
     (at: TapPoint) => {
-      if (!canSleepAt(gameHourNow())) {
+      if (!canSleepAt(gameHourNow()) && !(newToFarm.current && earlyNight(gameHourNow(), unitsRef.current))) {
         refusedSound();
         setLastCollect({ text: NOT_SLEEPY, nonce: Date.now() });
         return;
@@ -2164,9 +2169,10 @@ function StackAcresFarmScreen({
   const loafNext = journal.chapters[0]?.current ? journal.milestoneStep : null;
   const loafAt = journal.milestoneAt;
   const loafMaking = processing.machines.some((machine) => machine.status !== "idle" && (machine.recipeId === "flour" || machine.recipeId === "bread"));
+  const loafGrowing = journal.chapters[0]?.goal?.at === null;
   const goal = useMemo(
-    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking }),
-    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking],
+    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, jobs: farmBoard?.lines }),
+    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, farmBoard],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {
@@ -2836,7 +2842,12 @@ function StackAcresFarmScreen({
               onClose={() => {
                 daySummaryOpen.current = false;
                 setDaySummary(null);
-                daySummaryRef.current = { watered: 0, ready: 0, earned: 0, spent: 0 };
+                daySummaryRef.current = { ...NEW_DAY };
+                const { state } = firstDays;
+                if (state && !state.hidden && !state.loafPraised && made.has("bread")) {
+                  firstDays.praiseLoaf();
+                  if (!made.has("stew")) setRayLine({ text: RAY_ON_BREAD, mood: "happy", nonce: Date.now() });
+                }
               }}
             />
           )}
@@ -2935,6 +2946,7 @@ function StackAcresFarmScreen({
           market={{ profile: profile?.id ?? "", day: growDay }}
           buyer={townBuyer}
           soldVegetable={firstDays.state?.soldVegetable}
+          firstSale={firstDays.state !== null && !firstDays.state.hidden && !firstDays.state.done.includes("sell")}
           inventory={processing.inventory}
           isPending={isPending}
           onSell={onSell}

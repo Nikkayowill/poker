@@ -5,7 +5,7 @@ import clsx from "clsx";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { HuntPick, ShotParams } from "@/lib/stackacres/hunt-shot";
 import { readHuntBook, recordHunt, type HuntBook } from "@/lib/stackacres/hunt-review";
-import { MISS_WORDS, type Miss } from "@/lib/stackacres/hunt-words";
+import { LOST_WORDS, MISS_WORDS, type Miss } from "@/lib/stackacres/hunt-words";
 import type { HuntStarted, ShotOutcome } from "@/lib/stackacres/hunt-types";
 import type { HuntingWeapon, QuarrySpecies } from "@/lib/stackacres/hunting";
 import { EmptyClearing, FieldJournal, ShotReview, type Verdict } from "./hunt-review";
@@ -24,13 +24,6 @@ import type { HuntCue, StackAcresWorldApi } from "./world-contract";
  * worked out from the same rules the server replays; what goes in the pack
  * waits for the server's answer.
  */
-
-const LOST = {
-  gone: "They got away. Nothing was hurt.",
-  charged: "It ran you off! Give it more room.",
-  left: "You let them be.",
-  nowhere: "No fresh tracks here. Try another part of the woods.",
-} as const;
 
 function localRecords(key: string): HuntBook {
   try {
@@ -119,10 +112,16 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
         clean = result.zone !== "miss" && !result.foul;
         // The scene itself decides when to uncover the review. A second
         // timer used to let the map take input between the two views.
-        setVerdict({ practice: free, params, arrows, result, haul: null, record: null });
+        setVerdict({ practice: free, params, arrows, result, haul: null, record: null, refused: false });
         if (attemptId !== null) {
           pending.current = { id: attemptId, weapon: hunt.weapon, save: save.current };
-          void act({ action: "take-shot", attemptId, ...pick, arrows });
+          void act({ action: "take-shot", attemptId, ...pick, arrows }).then((answer) => {
+            if (answer.ok || pending.current?.id !== attemptId) return;
+            // The farm did not take the shot, so nothing went in the pack and there is nothing to cheer.
+            pending.current = null;
+            clean = false;
+            setVerdict((was) => (was && !was.practice ? { ...was, haul: answer.message, refused: true } : was));
+          });
         }
       },
       onLost: (why) => {
@@ -136,7 +135,7 @@ export function useHuntGame({ world, act, weapon, level, assist, toast, save }: 
         if (why === "gone" && watching) {
           stalkSound("fled");
           setEscape({ params: paramsFor(watching), called });
-        } else if (!free) toast(LOST[why]);
+        } else if (!free) toast(LOST_WORDS[why]);
       },
       onClosed: () => {
         if (clean) goldSound();

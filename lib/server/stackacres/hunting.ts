@@ -28,7 +28,7 @@ import { drainedEnergy } from "@/lib/stackacres/fitness";
 import { HUNTING_STALK_ENERGY, TOO_TIRED_TO_HUNT } from "@/lib/stackacres/energy";
 import { randomInt, randomUUID } from "node:crypto";
 import { type Arrow, arrowsProblem, HUNT_MIN_STALK_MS, resolveArrows, type ShotParams } from "@/lib/stackacres/hunt-shot";
-import { FOUL_WORDS, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
+import { FOUL_WORDS, MISS_WORDS, PART_WORDS, woodsAreStill } from "@/lib/stackacres/hunt-words";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import {
   farmGameDay,
@@ -51,8 +51,6 @@ const HUNT_SPOOKED_QUIET_MS = 60_000;
 const HUNT_FOUL_QUIET_MS = 5 * 60_000;
 
 const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
-
-const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
 
 /** The tag goes on the shelf only after the week's count is written; if the shelf fails, Gold and count go back. */
 export async function buyStackAcresHuntingTag(
@@ -138,13 +136,13 @@ export async function startStackAcresHunt(
     throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. The General Store sells it, under Hunting.`);
   }
   if (hunt.quietUntilMs > now.getTime()) {
-    throw await refusal(profile.id, now, WOODS_ARE_STILL);
+    throw await refusal(profile.id, now, woodsAreStill(hunt.quietUntilMs - now.getTime()));
   }
   // A trail still open was walked away from without a word: the same as leaving it, below. Without this a browser
   // could drop a bad shot unreported and start again at once.
   if (hunt.attempt && now.getTime() - hunt.attempt.startedAtMs <= HUNT_ATTEMPT_LIFETIME_MS) {
     await writeStackAcresHunt(profile.id, hunt.version, walkedAwayFrom(hunt, now), now).catch(() => false);
-    throw await refusal(profile.id, now, WOODS_ARE_STILL);
+    throw await refusal(profile.id, now, woodsAreStill(HUNT_SPOOKED_QUIET_MS));
   }
 
   const [skills, inventory, clockOffset] = await Promise.all([

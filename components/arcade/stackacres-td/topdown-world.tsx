@@ -707,7 +707,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
       {retry && !castLocked && (
-        <FishingMissCard miss={retry} onDone={() => setRetry(null)} onRecast={() => sceneRef.current?.castAgain()} />
+        <FishingMissCard miss={retry} derby={props.angler.book.derby} onDone={() => setRetry(null)} onRecast={() => sceneRef.current?.castAgain()} />
       )}
       {choosingGear && (
         <FishingSetup

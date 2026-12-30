@@ -42,7 +42,7 @@ function CastButtons({ onRecast, onDone, retry }: CastActions & { retry?: boolea
   );
 }
 
-export function FishingMissCard({ miss, ...actions }: CastActions & { miss: FishingMiss }) {
+export function FishingMissCard({ miss, derby = null, ...actions }: CastActions & { miss: FishingMiss; derby?: Derby | null }) {
   return (
     <section className="sa-catch-card sa-catch-miss" aria-label="Fishing result">
       <div role="status">
@@ -52,6 +52,7 @@ export function FishingMissCard({ miss, ...actions }: CastActions & { miss: Fish
           {miss.pulls && <small>{miss.pulls}</small>}
         </header>
         {miss.hint && <p>{miss.hint}</p>}
+        {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
       </div>
       <CastButtons retry {...actions} />
     </section>
@@ -87,12 +88,12 @@ export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastA
       </div>
       <div className="sa-catch-score">
         <b>+{run.gained} pts</b>
-        <span>{run.catches} in a row · {run.score} total</span>
+        <span>{run.accuracy !== undefined && `On the fish ${Math.round(run.accuracy * 100)}% · `}{run.catches} in a row · {run.score} total</span>
       </div>
       {derby && <strong className="sa-derby-result">{derbyLine(derby)}</strong>}
-      <p className="sa-catch-tip" role="status">
+      {fish.news === "new" && <p className="sa-catch-tip" role="status">
         Farm menu → Items. Sell at the General Store {GENERAL_STORE_LOCATION}.
-      </p>
+      </p>}
       {tip && <p className="sa-catch-tip">{tip}</p>}
       <CastButtons {...actions} />
     </section>

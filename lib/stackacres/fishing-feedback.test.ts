@@ -1,5 +1,6 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { derbyCast, type Derby } from "./fishing-trips";
 import { describe, expect, it } from "vitest";
 import { FishingMissCard, StackAcresCatchCard } from "@/components/arcade/stackacres/stackacres-catch-card";
 import { depthTip, escapeFeedback } from "./fishing-feedback";
@@ -88,5 +89,21 @@ describe("feedback for the next cast", () => {
     expect(html).toContain("General Store");
     expect(html).toContain("left of the Grain Elevator");
     expect(html).toContain("Cast again");
+  });
+
+  it("keeps the derby score on screen when the last fish gets away", () => {
+    const miss = escapeFeedback(net);
+    const derby = [0, 1, 2].reduce<Derby>((trip) => derbyCast(trip, null), { day: 0, rounds: [] });
+    const html = renderToStaticMarkup(createElement(FishingMissCard, { ...actions, miss, derby }));
+    expect(html).toContain("0 pts · Finished");
+  });
+
+  it("shows fight accuracy on every catch, and where to sell only for a new kind", () => {
+    const run = scoreCatch(startFishingRun(), "perch", 0.5, 0.842);
+    const html = renderToStaticMarkup(createElement(StackAcresCatchCard, {
+      ...actions, fish: { species: "perch", length: 250, news: null }, tip: null, run, derby: null,
+    }));
+    expect(html).toContain("On the fish 84%");
+    expect(html).not.toContain("Farm menu");
   });
 });

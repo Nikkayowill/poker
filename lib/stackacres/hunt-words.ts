@@ -41,6 +41,20 @@ export const FOUL_WORDS: Readonly<Record<ShotFoul, string>> = {
   wounded: "It ran off hurt.",
 };
 
+/** How a trail ended without a shot. Leaving costs what a miss costs, so it is said here and not found out later. */
+export const LOST_WORDS = {
+  gone: "They got away. Nothing was hurt. The woods need a minute to settle.",
+  charged: "It ran you off! Give it more room. The woods need a minute to settle.",
+  left: "You let them be. The woods need a minute to settle.",
+  nowhere: "No fresh tracks here. Try another part of the woods.",
+} as const;
+
+export function woodsAreStill(waitMs: number): string {
+  const seconds = Math.max(5, Math.ceil(waitMs / 5_000) * 5);
+  const minutes = Math.ceil(waitMs / 60_000);
+  return `The woods are still. Fresh tracks in about ${seconds < 60 ? `${seconds} seconds` : minutes === 1 ? "a minute" : `${minutes} minutes`}.`;
+}
+
 /** The hunt's one number: the approach and the shot, the shot counting for more. */
 export function huntScore(stalk: number, shot: number): number {
   const held = (v: number) => Math.max(0, Math.min(100, v));

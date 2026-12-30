@@ -1277,7 +1277,8 @@ export class TopdownScene extends Phaser.Scene {
         this.wind.add(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle);
         // Interleaving hundreds of ADD copies with normal props flushes WebGL at every switch.
         if (name !== "city" || !this.touch) {
-          this.sunlight.lightCanopy(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle);
+          const lit = this.sunlight.lightCanopy(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle);
+          if (lit && !this.area.indoor) this.scenery.add(lit);
         }
       } else if (spec.passable && !spec.flat) {
         this.wind.add(image, spec.x, spec.y, 0, true);
@@ -1394,7 +1395,6 @@ export class TopdownScene extends Phaser.Scene {
       if (treeShade) this.scenery.add(treeShade);
       for (const strip of extras ?? []) this.scenery.add(strip);
     }
-    for (const lit of this.sunlight.litCanopies()) this.scenery.add(lit);
   }
 
   private trackSeeThrough(): void {
@@ -1546,7 +1546,8 @@ export class TopdownScene extends Phaser.Scene {
         this.add.image(image.x, image.y, sheet, template.sway.frame).setOrigin(0, 0).setScale(template.scale).setDepth(placement.y + 0.5),
       );
       this.wind.add(canopy, placement.x, placement.y, template.sway.amp, template.sway.rustle);
-      this.sunlight.lightCanopy(canopy, placement.x, placement.y, template.sway.amp, template.sway.rustle);
+      const lit = this.sunlight.lightCanopy(canopy, placement.x, placement.y, template.sway.amp, template.sway.rustle);
+      if (lit) this.scenery.add(lit);
     } else {
       this.wind.add(image, placement.x, placement.y, 0, true);
     }

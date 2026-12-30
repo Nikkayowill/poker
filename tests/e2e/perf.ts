@@ -238,7 +238,11 @@ export async function sceneCounts(page: Page): Promise<SceneCounts> {
     let drawnOffScreen = 0;
     for (const o of list) {
       byType[o.type] = (byType[o.type] ?? 0) + 1;
-      if (o.texture) byTexture[o.texture.key] = (byTexture[o.texture.key] ?? 0) + 1;
+      if (o.texture) {
+        // Phaser names a picture it makes for itself (a tiled backdrop) with a fresh random id each time.
+        const key = /^[0-9a-f]{8}-[0-9a-f]{4}-/.test(o.texture.key) ? "(made by Phaser)" : o.texture.key;
+        byTexture[key] = (byTexture[key] ?? 0) + 1;
+      }
       if (o.visible) visible += 1;
       if (!o.willRender || !o.willRender(camera)) continue;
       drawn += 1;

@@ -5,11 +5,13 @@
 // page is holding: heap after a forced clean-up, DOM nodes, listeners, pictures and their memory, canvases, timers.
 // A count that climbs with every round and never settles is a leak. One that steps up once and stays is a cache.
 // Options: PERF_CYCLES=25 (rounds of each kind)  PERF_ROUNDS=house,town,far,title (which kinds).
+//   PERF_MINUTES=30 plays one long session instead: walking, every round above and the farm menu, over and over,
+//   with a reading every five minutes at the same spot, to see whether the game slows or swells as it is played.
 import { writeFileSync } from "node:fs";
 import type { Page } from "@playwright/test";
 import { test } from "./fixtures";
 import { enterFarm, grantAccess, pickSaveOne, unlockAdmin } from "./farm";
-import { goTo, pageCounts, sceneCounts, startFrames, stopFrames, type PageCounts, type SceneCounts } from "./perf";
+import { goTo, pageCounts, patrol, sceneCounts, startFrames, stopFrames, type FrameStats, type PageCounts, type SceneCounts } from "./perf";
 
 test.use({ viewport: { width: 932, height: 430 } });
 
@@ -47,7 +49,7 @@ async function toTitleAndBack(page: Page): Promise<void> {
 }
 
 test("walk the same rounds and count what is left behind", async ({ context, page }) => {
-  test.skip(!process.env.PERF_OUT, "Set PERF_OUT to run the probe.");
+  test.skip(!process.env.PERF_OUT || !!process.env.PERF_MINUTES, "Set PERF_OUT (and not PERF_MINUTES) to run the rounds.");
   test.setTimeout(3_600_000);
   const cycles = Number(process.env.PERF_CYCLES ?? 10);
   const kinds = (process.env.PERF_ROUNDS ?? "house,town,far,title").split(",");
@@ -128,4 +130,110 @@ test("walk the same rounds and count what is left behind", async ({ context, pag
   out["frames-after"] = await stopFrames(page);
   out.errors = [...new Set(errors)].slice(0, 20);
   writeFileSync(process.env.PERF_OUT ?? "life.json", JSON.stringify(out, null, 1));
+});
+
+test("play one long session and watch for slowing or swelling", async ({ context, page }) => {
+  test.skip(!process.env.PERF_OUT || !process.env.PERF_MINUTES, "Set PERF_OUT and PERF_MINUTES to run the long session.");
+  const minutes = Number(process.env.PERF_MINUTES);
+  test.setTimeout((minutes + 10) * 60_000);
+  const { profile } = (await (await context.request.post("/api/profile")).json()) as { profile: { id: string } };
+  await unlockAdmin(context.request);
+  await grantAccess(context.request, profile.id);
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    window.localStorage.setItem("sa-ray-welcomed", "1");
+  });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message.slice(0, 200)));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text().slice(0, 200));
+  });
+  let apiCalls = 0;
+  let failed = 0;
+  page.on("response", (response) => {
+    if (!new URL(response.url()).pathname.startsWith("/api/")) return;
+    apiCalls += 1;
+    if (response.status() >= 500) failed += 1;
+  });
+  await enterFarm(page);
+  await page.waitForTimeout(3000);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Performance.enable");
+  const setWeather = () => page.evaluate(() => (window as unknown as { __stackacres: { scene: { setRainy: (on: boolean) => void } } }).__stackacres.scene.setRainy(false));
+
+  interface Check extends PageCounts {
+    minute: number;
+    textures: number;
+    textureMb: number;
+    objects: number;
+    canvases: number;
+    timers: number;
+    sceneListeners: number;
+    apiCallsSince: number;
+    serverErrorsSince: number;
+    moveMs: number;
+    standing: Pick<FrameStats, "fps" | "frameMs" | "updateMs" | "renderMs" | "longTasks">;
+    walking: Pick<FrameStats, "fps" | "frameMs" | "updateMs" | "renderMs" | "longTasks" | "walked">;
+  }
+  const began = Date.now();
+  const checks: Check[] = [];
+  let moves: number[] = [];
+  const check = async () => {
+    // Always the same place, weather and stillness, so one reading compares with the next.
+    moves.push(await goTo(page, "homestead"));
+    await setWeather();
+    await page.waitForTimeout(2000);
+    await startFrames(page);
+    await page.waitForTimeout(8000);
+    const standing = await stopFrames(page);
+    await startFrames(page);
+    await patrol(page, 8000, "homestead");
+    const walking = await stopFrames(page);
+    const counts = await pageCounts(cdp, true);
+    const scene: SceneCounts = await sceneCounts(page);
+    checks.push({
+      minute: Math.round((Date.now() - began) / 6000) / 10, ...counts,
+      textures: scene.textures, textureMb: scene.textureMb, objects: scene.objects, canvases: scene.canvases, timers: scene.timers,
+      sceneListeners: scene.sceneListeners, apiCallsSince: apiCalls, serverErrorsSince: failed, moveMs: middle(moves),
+      standing: { fps: standing.fps, frameMs: standing.frameMs, updateMs: standing.updateMs, renderMs: standing.renderMs, longTasks: standing.longTasks },
+      walking: { fps: walking.fps, frameMs: walking.frameMs, updateMs: walking.updateMs, renderMs: walking.renderMs, longTasks: walking.longTasks, walked: walking.walked },
+    });
+    apiCalls = 0;
+    failed = 0;
+    moves = [];
+  };
+
+  await check();
+  let lap = 0;
+  let nextCheck = began + 5 * 60_000;
+  while (Date.now() - began < minutes * 60_000) {
+    lap += 1;
+    await patrol(page, 12_000, "homestead");
+    for (const area of ROUNDS.house) moves.push(await goTo(page, area));
+    for (const area of ROUNDS.town) {
+      moves.push(await goTo(page, area));
+      if (area !== "homestead") await patrol(page, 4000, area);
+    }
+    for (const area of ROUNDS.far) {
+      moves.push(await goTo(page, area));
+      if (area === "empire") await patrol(page, 6000, area);
+    }
+    // The farm menu and back, as a player checking their journal would.
+    await page.getByRole("button", { name: "More" }).click();
+    await page.waitForTimeout(800);
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(400);
+    if (await page.getByRole("button", { name: "Return to home screen" }).isVisible()) await page.getByRole("button", { name: "More" }).click();
+    // Out to the home screen and in again every fourth lap.
+    if (lap % 4 === 0) await toTitleAndBack(page);
+    await page.waitForTimeout(3000);
+    if (Date.now() >= nextCheck) {
+      await check();
+      nextCheck += 5 * 60_000;
+    }
+  }
+  await check();
+  writeFileSync(process.env.PERF_OUT ?? "soak.json", JSON.stringify({
+    minutesPlayed: Math.round((Date.now() - began) / 6000) / 10, laps: lap, checks, errors: [...new Set(errors)].slice(0, 30),
+  }, null, 1));
 });

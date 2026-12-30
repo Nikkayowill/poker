@@ -110,8 +110,9 @@ export class SunlightLayer {
     }
   }
 
-  lightCanopy(canopy: Phaser.GameObjects.Image, x: number, y: number, amp: number, rustle: boolean): void {
-    if (this.indoor) return;
+  /** Returns the sunlit copy it lays over the crown, which stands as still as the crown does, or null indoors. */
+  lightCanopy(canopy: Phaser.GameObjects.Image, x: number, y: number, amp: number, rustle: boolean): Phaser.GameObjects.Image | null {
+    if (this.indoor) return null;
     const lit = this.keep(
       standWhere(this.scene.add.image(0, 0, canopy.texture.key, canopy.frame.name), canopy)
         .setDepth(canopy.depth + 0.1)
@@ -122,11 +123,7 @@ export class SunlightLayer {
     lit.setCrop(0, 0, canopy.frame.width, Math.round(canopy.frame.height * CANOPY_LIT));
     this.wind.add(lit, x, y, amp, rustle);
     this.canopies.push({ lit, canopy });
-  }
-
-  /** The sunlit copies laid over the tree crowns, which stand as still as the crowns do. */
-  litCanopies(): Phaser.GameObjects.Image[] {
-    return this.canopies.map(({ lit }) => lit);
+    return lit;
   }
 
   update(timeMs: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle): void {
@@ -138,8 +135,6 @@ export class SunlightLayer {
       this.sun = sunlightAt(hour);
     }
     for (const { lit, canopy } of this.canopies) {
-      // Left out of the frame as off screen (see SceneryGrid): nothing to keep in step until it comes back.
-      if (lit.cameraFilter !== 0) continue;
       const glow = CANOPY_ALPHA * this.sun.canopy * canopy.alpha;
       // The first sets whether it is drawn at all, the second its corners.
       lit.setVisible(canopy.visible).setAlpha(glow).setAlpha(glow, glow, 0, 0).setScale(canopy.scaleX, canopy.scaleY);

@@ -15,8 +15,6 @@ export interface GateTarget {
 interface Pointer {
   el: HTMLButtonElement;
   arrow: HTMLSpanElement;
-  /** The arrow's endless nudge. The browser keeps a running animation's element alive, on the page or off it. */
-  nudge: Animation | null;
 }
 
 function readSeen(): Set<string> {
@@ -31,6 +29,9 @@ function readSeen(): Set<string> {
 
 export class GatePointers {
   private pointers = new Map<string, Pointer>();
+  /** Each pointer's endless arrow nudge. The browser keeps a running animation's element alive, on the page or off
+   *  it, so a pointer must stop its own when it goes. */
+  private nudges = new Map<string, Animation>();
   private seen = readSeen();
 
   constructor(
@@ -92,12 +93,11 @@ export class GatePointers {
   }
 
   private drop(to: string): void {
-    const pointer = this.pointers.get(to);
-    if (!pointer) return;
     // Without this the removed button lived on, and through its tap handler so did the whole map it belonged to:
     // every return from the home screen left another game, and its pictures, behind.
-    pointer.nudge?.cancel();
-    pointer.el.remove();
+    this.nudges.get(to)?.cancel();
+    this.nudges.delete(to);
+    this.pointers.get(to)?.el.remove();
     this.pointers.delete(to);
   }
 
@@ -145,15 +145,14 @@ export class GatePointers {
       event.stopPropagation();
       this.onTap(target.to);
     });
-    let nudging: Animation | null = null;
     if (!this.reducedMotion()) {
-      nudging = nudge.animate([{ transform: "translateX(0)" }, { transform: "translateX(3px)" }, { transform: "translateX(0)" }], {
+      this.nudges.set(target.to, nudge.animate([{ transform: "translateX(0)" }, { transform: "translateX(3px)" }, { transform: "translateX(0)" }], {
         duration: 1100,
         iterations: Infinity,
-      });
+      }));
     }
     this.host.appendChild(el);
-    const pointer = { el, arrow, nudge: nudging };
+    const pointer = { el, arrow };
     this.pointers.set(target.to, pointer);
     return pointer;
   }

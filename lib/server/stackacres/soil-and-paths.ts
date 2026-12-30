@@ -67,7 +67,8 @@ import {
 } from "./core";
 import { clearedObstacleIds } from "./gathering";
 import { payForChange } from "./payments";
-import { FENCE_IN_THE_WAY, GREENHOUSE_IN_THE_WAY, requireOwnedGround } from "./placement";
+import { animalStandsOn, FENCE_IN_THE_WAY, GREENHOUSE_IN_THE_WAY, requireOwnedGround } from "./placement";
+import { ANIMAL_IN_THE_WAY } from "@/lib/stackacres/herd";
 
 /** Stamps the crops a changed sprinkler layout waters, or used to (`before`). */
 async function recomputeIrrigation(
@@ -113,6 +114,7 @@ export async function placeStackAcresSprinklerPiece(
   if (paths.some((piece) => piece.tx === mx && piece.ty === my)) {
     throw await refusal(profile.id, now, PATH_IN_THE_WAY);
   }
+  if (await animalStandsOn(profile.id, mx, my)) throw await refusal(profile.id, now, ANIMAL_IN_THE_WAY);
   const memoryTaken =
     beds.some((bed) => bed.tx === tx && bed.ty === ty) || fences.some((piece) => piece.tx === mx && piece.ty === my);
   // What is being sprinkled before this one goes up, so crops are settled the way they were watered.

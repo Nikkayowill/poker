@@ -3,6 +3,7 @@
  * allows.
  */
 
+import { ENRICHED_GROWTH_MULTIPLIER } from "./soil-enrich";
 import { retainsWater } from "./weather";
 import { outdoorDays } from "./regional";
 import { isStackAcresCrop, STACKACRES_CATALOGUE, isLivestock, type StackAcresStock } from "./catalogue";
@@ -31,6 +32,14 @@ export function effectiveGrowDays(stock: StackAcresStock, multiplier = 1): numbe
   const base = STACKACRES_CATALOGUE[stock].growDays;
   if (base === null) throw new Error(`${stock} is not grown by days`);
   return Math.max(1, Math.round(base * multiplier));
+}
+
+/**
+ * Whether an enriched bed would bring this crop on any sooner. Growth is counted in whole days, so on a one or two
+ * day crop it saves nothing, and the bed keeps what the beans put in it for one that can use it.
+ */
+export function enrichmentHelps(stock: StackAcresStock): boolean {
+  return growsByDays(stock) && effectiveGrowDays(stock, ENRICHED_GROWTH_MULTIPLIER) < effectiveGrowDays(stock);
 }
 
 export function sownCrop(growDays: number, day: number): CropDays {

@@ -4,7 +4,10 @@ import { LAND_OBSTACLES } from "./land-clearing";
 import { describe, expect, it } from "vitest";
 import {
   GATHER_SOURCES,
+  GUIDE_ITEM_IDS,
+  businessesTaking,
   isObtainable,
+  itemPurposeLine,
   resourceGuideEntry,
   resourceSources,
   resourceUses,
@@ -115,4 +118,27 @@ describe("where a town order's goods come from", () => {
     expect(whereToGet("tomato")).toBe("Grow it in a bed.");
     expect(whereToGet("stew")).toBe("Make it at the Stew Pot.");
   });
+});
+
+describe("itemPurposeLine", () => {
+  it("only promises town orders for goods the board can ask for", () => {
+    for (const item of GUIDE_ITEM_IDS) {
+      expect(itemPurposeLine(item).includes("Town orders"), item).toBe(CONTRACT_RUNGS.some((rung) => rung.item === item));
+    }
+  });
+
+  it("does not send finished goods to a recipe that does not exist", () => {
+    for (const item of ["cheese", "cake", "bread", "biscuits", "salad", "coleslaw", "cured_pelt"] as const) {
+      expect(itemPurposeLine(item), item).not.toContain("Goes into");
+    }
+    expect(itemPurposeLine("flour")).toBe("Goes into Cake, Bread, Biscuits and 3 more. Town orders ask for it.");
+    expect(itemPurposeLine("bread")).toMatch(/^Eat it for \d+ energy\.$/);
+  });
+});
+
+it("names each business that takes a good, and none that refuse it", () => {
+  expect(businessesTaking("flour")).toEqual(["Restaurant and bakery fridges", "Market"]);
+  expect(businessesTaking("bluegill")).toEqual(["Restaurant fridge"]);
+  expect(businessesTaking("bread")).toEqual(["Market", "Lounge kitchen"]);
+  expect(businessesTaking("wool")).toEqual([]);
 });

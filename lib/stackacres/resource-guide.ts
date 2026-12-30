@@ -21,7 +21,10 @@ import {
 import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
 import { SOIL_ENRICH_USE_LABEL, isSoilEnrichingItem } from "./soil-enrich";
+import { groceryStockBin } from "./grocery-economy";
 import { isHerdStock } from "./herd";
+import { isLoungeMeal } from "./lounge";
+import { BAKED_DISHES, dishInputs, isIngredient } from "./restaurant-menu";
 import { HOME_SECTORS } from "./sectors";
 import { stockZone } from "./world";
 
@@ -40,6 +43,7 @@ type ResourceUseKind =
   | "feed"
   | "bait"
   | "soil"
+  | "business"
   | "sell";
 
 interface ResourceUse {
@@ -204,6 +208,37 @@ export function whereToGet(item: GuideItemId): string | null {
   return `${source.label}.`;
 }
 
+/** The businesses that take this good straight from the farm. */
+export function businessesTaking(item: GuideItemId): string[] {
+  const names: string[] = [];
+  if (isIngredient(item)) names.push(BAKED_DISHES.some((dish) => dishInputs(dish).some((input) => input.item === item)) ? "Restaurant and bakery fridges" : "Restaurant fridge");
+  if (groceryStockBin(item)) names.push("Market");
+  if (isLoungeMeal(item)) names.push("Lounge kitchen");
+  return names;
+}
+
+const FARM_MATERIAL: Partial<Record<GuideItemId, string>> = {
+  wood: "Building material. Keep some for farm upgrades.",
+  stone: "Building material. Keep some for farm upgrades.",
+  straw: "Farm material. Keep it for coop and animal bedding.",
+  hunting_tag: "Lets you take one head of big game: deer, boar, elk or bear.",
+};
+
+/** One line on what a held good is for, read from the rules, so it never promises a use the game does not have. */
+export function itemPurposeLine(item: GuideItemId): string {
+  if (FARM_MATERIAL[item]) return FARM_MATERIAL[item];
+  const uses = resourceUses(item);
+  const made = uses.flatMap((use) => (use.recipe ? [RECIPE_CATALOGUE[use.recipe].label] : []));
+  const has = (kind: ResourceUseKind) => uses.some((use) => use.kind === kind);
+  const parts: string[] = [];
+  if (made.length > 0) parts.push(`Goes into ${made.slice(0, 3).join(", ")}${made.length > 3 ? ` and ${made.length - 3} more` : ""}.`);
+  if (isFoodItem(item)) parts.push(`Eat it for ${FOOD_ENERGY[item]} energy.`);
+  if (has("feed")) parts.push("Feeds your animals.");
+  if (has("contract")) parts.push("Town orders ask for it.");
+  if (parts.length === 0) parts.push(has("gift") ? "Sell it or give it as a gift." : "Made to sell.");
+  return parts.join(" ");
+}
+
 export function resourceUses(item: GuideItemId): ResourceUse[] {
   const uses: ResourceUse[] = [];
 
@@ -272,6 +307,10 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   for (const { order, noun } of Object.values(SHELF_FEED_ORDERS)) {
     if ((order as readonly string[]).includes(item)) uses.push({ kind: "feed", label: `${noun} feed` });
+  }
+  const businesses = businessesTaking(item);
+  if (businesses.length > 0) {
+    uses.push({ kind: "business", label: `Stock a business you own: ${businesses.join(", ")}`, detail: "Goods moved there stay there." });
   }
   if (item === FISHING_BAIT_ITEM) uses.push({ kind: "bait", label: "Fishing bait" });
   if (isSoilEnrichingItem(item)) uses.push({ kind: "soil", label: SOIL_ENRICH_USE_LABEL });

@@ -306,11 +306,15 @@ function SupplierOrders({ grocery, act, serverNowMs }: Pick<GroceryDeskProps, "g
 
 function StockTab({ grocery, inventory, act, serverNowMs }: Pick<GroceryDeskProps, "grocery" | "inventory" | "act" | "serverNowMs">) {
   const [busy, setBusy] = useState<string | null>(null);
+  const [said, setSaid] = useState<string | null>(null);
   const held = (Object.keys(inventory) as MachineItemId[]).filter((item) => groceryStockBin(item) && inventoryQuantity(inventory, item) > 0);
   const deposit = async (item: MachineItemId, quantity: number) => {
     setBusy(item);
-    await act({ action: "grocery-deposit", item, quantity });
+    setSaid(null);
+    const result = await act({ action: "grocery-deposit", item, quantity });
     setBusy(null);
+    // A refusal is already said by the farm's own banner.
+    if (result.ok) setSaid(`${machineItemLabel(item, quantity)} went to the backroom.`);
   };
   return (
     <div className="sa-grocery-till">
@@ -333,6 +337,8 @@ function StockTab({ grocery, inventory, act, serverNowMs }: Pick<GroceryDeskProp
       </section>
       <section className="sa-grocery-card" aria-label="Deliver farm goods">
         <p className="sa-grocery-kicker">Deliver from the farm</p>
+        <p className="sa-grocery-note">Delivered goods are for the Market to sell. They don&apos;t come back to the farm.</p>
+        {said && <p className="sa-grocery-said is-good" role="status">{said}</p>}
         {held.length === 0 ? <p className="sa-grocery-note">Nothing eligible is waiting on the farm shelf.</p> : <div className="sa-stock-cards">
           {held.map((item) => {
             const quantity = inventoryQuantity(inventory, item);

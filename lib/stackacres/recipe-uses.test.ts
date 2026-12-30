@@ -33,8 +33,8 @@ describe("recipeIngredients", () => {
     ]);
   });
 
-  it("says where to get what is short, unless it is a crop", () => {
-    expect(recipeIngredients("stew", {}).map(whereToGet)).toEqual([null, null, null]);
+  it("says where to get whatever is short, crops included", () => {
+    expect(recipeIngredients("stew", {}).map(whereToGet)).toEqual(Array(3).fill("Grow it in a bed"));
     expect(recipeIngredients("cake", { milk: 1 }).map(whereToGet)).toEqual(["From your hens", null, "Grind Wheat in the Workshop"]);
     expect(whereToGet(recipeIngredients("fish_chowder", {})[0])).toBe("Fish for it");
   });

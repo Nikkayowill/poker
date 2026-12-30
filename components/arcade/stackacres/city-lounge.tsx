@@ -53,9 +53,13 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
   const buyLounge = () => run({ action: "lounge-buy" }, "The Lounge is yours. Stock the kitchen and it serves while you're away.");
   const stock = (item: LoungeMeal, quantity: number) =>
     run({ action: "lounge-stock", item, quantity }, `${machineItemLabel(item, quantity)} went into the kitchen.`);
-  const collect = () => run({ action: "lounge-collect" }, "You emptied the till.");
+  const collect = () => run({ action: "lounge-collect" }, `You took ${fmt(lounge?.till.pay ?? 0)} Gold from the till.`);
 
   const canAfford = (price: number) => wallet !== null && wallet >= price;
+
+  const kitchenBare = !!lounge && LOUNGE_MEALS.every((meal) => !(lounge.stock[meal] ?? 0));
+  const stopped = kitchenBare ? "The kitchen is empty, so nothing is being served. Stock a meal below."
+    : lounge?.till.full ? "The till is full, so serving has stopped. Empty it to start again." : null;
 
   return (
     <div className={`sa-lounge${compact ? " is-compact" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sa-lounge-title">
@@ -113,8 +117,9 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-kicker">Your Lounge</p>
               <h3>The kitchen</h3>
               <p className="sa-lounge-muted">
-                It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings.
+                It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings. Meals put in the kitchen stay there.
               </p>
+              {stopped && <p className="sa-lounge-muted" role="status"><strong>{stopped}</strong></p>}
             </div>
             <div className="sa-lounge-till">
               <span>In the till <strong>{fmt(lounge.till.pay)} Gold</strong>{lounge.till.full ? " · full" : ""}</span>

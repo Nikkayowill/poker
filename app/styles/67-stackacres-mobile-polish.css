@@ -166,3 +166,17 @@
   }
 }
 [data-sa-input="touch"][data-sa-keys="large"] .sa-theme :is(.htp-trigger, .sa-clock, .sa-energy, .gold-balance.floor-wallet) { font-size: 1.1em; }
+
+/* Stick centre: Follows your thumb (joystick.tsx). The stick is caught anywhere within FLOAT_REACH of where it
+   rests, slides to the thumb, and glides home when let go. */
+.sa-shell .sa-joystick { translate: var(--bx, 0px) var(--by, 0px); }
+.sa-shell .sa-joystick:not(.is-held) { transition: translate 140ms var(--sa-ease-out, ease-out), opacity var(--duration-fast, 120ms); }
+[data-sa-stick-style="floating"] .sa-shell .sa-joystick::before {
+  content: "";
+  position: absolute;
+  inset: -56px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-shell .sa-joystick:not(.is-held) { transition: none; }
+}

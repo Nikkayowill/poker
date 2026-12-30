@@ -279,6 +279,57 @@ test.describe("on a phone", () => {
     expect(await middle(".sa-joystick"), "the side was forgotten").toBeGreaterThan(284);
   });
 
+  test("a stick that follows the thumb reads no push until the thumb moves, and vibration can be switched off", async ({ context, page }) => {
+    await admitGuest(context);
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = () => Promise.resolve();
+      window.localStorage.setItem("sa-ray-welcomed", "1");
+      (window as unknown as { __buzzes: number }).__buzzes = 0;
+      navigator.vibrate = () => {
+        (window as unknown as { __buzzes: number }).__buzzes += 1;
+        return true;
+      };
+    });
+    await page.goto("/games/stackacres");
+    await page.locator(".sa-play-go").tap({ timeout: 60_000 });
+    await page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).tap({ timeout: 30_000 });
+    await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+    await expect(page.locator(".sa-joystick")).toBeVisible();
+    const walking = () => page.evaluate(() => (window as unknown as { __stackacres: { scene: { stick: unknown } } }).__stackacres.scene.stick !== null);
+    const rest = (await page.locator(".sa-joystick").boundingBox())!;
+    const middle = { x: rest.x + rest.width / 2, y: rest.y + rest.height / 2 };
+    const hand = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number, y?: number) =>
+      hand.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ id: 1, x, y: y! }] });
+
+    // As it comes: a thumb down off the middle is a push at once.
+    await touch("touchStart", middle.x + 28, middle.y);
+    await expect.poll(walking).toBe(true);
+    await touch("touchEnd");
+    await expect.poll(walking).toBe(false);
+
+    await page.locator(".sa-music-toggle").tap();
+    await page.getByRole("tab", { name: "Settings" }).tap();
+    await page.getByRole("button", { name: "Stick centre: stays put" }).tap();
+    await page.getByRole("button", { name: "Vibration" }).tap();
+    await expect(page.locator("html")).toHaveAttribute("data-sa-buzz", "off");
+    await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).tap();
+
+    // Following the thumb: the same touch moves the stick under it and walks him nowhere, until the thumb moves.
+    await touch("touchStart", middle.x + 28, middle.y - 20);
+    await page.waitForTimeout(250);
+    expect(await walking(), "a thumb that only landed walked him").toBe(false);
+    const moved = (await page.locator(".sa-joystick").boundingBox())!;
+    expect(Math.round(moved.x + moved.width / 2)).toBe(Math.round(middle.x + 28));
+    await touch("touchMove", middle.x + 28 + 30, middle.y - 20);
+    await expect.poll(walking).toBe(true);
+    await touch("touchEnd");
+    await expect.poll(walking).toBe(false);
+    // And it glides home.
+    await expect.poll(async () => Math.round((await page.locator(".sa-joystick").boundingBox())!.x)).toBe(Math.round(rest.x));
+    expect(await page.evaluate(() => (window as unknown as { __buzzes: number }).__buzzes), "it buzzed with vibration off").toBe(0);
+  });
+
   test("large buttons are larger, and still whole and apart on the smallest phone", async ({ context, page }) => {
     await admitGuest(context);
     await page.addInitScript(() => {

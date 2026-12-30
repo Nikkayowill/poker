@@ -175,7 +175,7 @@ export function nearestThatWay(boxes: readonly Box[], from: number, way: "up" | 
 
 /** The same list for a touch screen: what each gesture does, since nothing on the screen says. */
 export const TOUCH_HELP: readonly (readonly [string, string])[] = [
-  ["Thumb stick", "Walk. Its side can be changed above"],
+  ["Thumb stick", "Walk. Its side, its size and whether it follows your thumb are set above"],
   ["Action key", "Do what it shows. Hold it to keep working"],
   ["Tap the ground", "Walk there, or use what you tapped"],
   ["Drag the map", "Look round. Walking brings the view back"],

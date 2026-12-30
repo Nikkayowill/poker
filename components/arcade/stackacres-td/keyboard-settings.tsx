@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { saveKeySize, saveStickSide, useKeySize, useStickSide } from "./use-stick-side";
+import { saveBuzz, saveKeySize, saveStickSide, saveStickStyle, useBuzz, useKeySize, useStickSide, useStickStyle } from "./use-stick-side";
 import { TOUCH_HELP, padHelp } from "@/lib/stackacres-td/gamepad-controls";
 import { usePadFamily } from "./gamepad-poll";
 import { assignKey, BINDINGS_CHANGED, BINDINGS_STORAGE_KEY, CONTROL_LABELS, DEFAULT_BINDINGS, isBindableKey, keyLabel, readBindings, type ControlAction } from "@/lib/stackacres-td/keyboard-controls";
@@ -65,6 +65,7 @@ export function StackAcresKeyboardSettings() {
 export function StackAcresStickSideSetting() {
   const { side, offered } = useStickSide();
   const size = useKeySize();
+  const style = useStickStyle();
   if (!offered) return null;
   return (
     <>
@@ -72,11 +73,26 @@ export function StackAcresStickSideSetting() {
         <span className="sa-settings-row-label">Thumb stick</span>
         <span className="sa-settings-row-value">{side === "left" ? "Left side" : "Right side"}</span>
       </button>
+      <button type="button" className="sa-settings-row" aria-label={`Stick centre: ${style === "fixed" ? "stays put" : "follows your thumb"}`} onClick={() => saveStickStyle(style === "fixed" ? "floating" : "fixed")}>
+        <span className="sa-settings-row-label">Stick centre</span>
+        <span className="sa-settings-row-value">{style === "fixed" ? "Stays put" : "Follows your thumb"}</span>
+      </button>
       <button type="button" className="sa-settings-row" aria-label={`Button size: ${size}`} onClick={() => saveKeySize(size === "normal" ? "large" : "normal")}>
         <span className="sa-settings-row-label">Button size</span>
         <span className="sa-settings-row-value">{size === "normal" ? "Normal" : "Large"}</span>
       </button>
     </>
+  );
+}
+
+/** Whether a tool landing is felt. A phone buzzes and a controller rumbles, so this is offered everywhere. */
+export function StackAcresBuzzSetting() {
+  const buzz = useBuzz();
+  return (
+    <button type="button" className="sa-settings-row" aria-pressed={buzz === "on"} onClick={() => saveBuzz(buzz === "on" ? "off" : "on")}>
+      <span className="sa-settings-row-label">Vibration</span>
+      <span className="sa-settings-row-value">{buzz === "on" ? "On" : "Off"}</span>
+    </button>
   );
 }
 

@@ -49,6 +49,8 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 21 | P3 | Button hints named Xbox buttons whatever the controller | A, B, X, Y only | PlayStation and Nintendo pads are named from the controller's own id, on the keys and in Settings. By position, so a Nintendo pad's lower button is B |
 | 22 | P3 | Nothing told a touch player what a drag, a pinch or a second thumb does | No reference | Settings lists the touch gestures first on a device with a touch screen, then the keys, then the controller |
 | 23 | P2 | One size of key for every hand and every pair of eyes | 40 to 44 px keys, 84 to 100 px stick | Settings has "Button size: Normal / Large" on a touch screen. Large is 48 to 52 px keys and a 100 to 120 px stick, with the drawer and the room round them grown to match. Checked whole and apart at 568 × 320 |
+| 24 | P2 | The stick's middle never moves, so a thumb that lands a little off it walks him at once | Always a push | Settings has "Stick centre: Stays put / Follows your thumb". Following, the stick slides under the thumb, reads nothing until it moves, and glides home |
+| 25 | P3 | The buzz of a tool landing could not be turned off | Always on | "Vibration: On / Off" in Settings, for a phone's buzz and a controller's rumble |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),
 [restaurant](screenshots/stackacres-mobile-polish/restaurant.png), [gym](screenshots/stackacres-mobile-polish/gym.png),

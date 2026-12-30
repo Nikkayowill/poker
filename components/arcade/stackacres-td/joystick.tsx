@@ -3,8 +3,12 @@
 import { useEffect, useRef } from "react";
 import { stickVector, type Point } from "@/lib/stackacres-td/movement";
 import { watchForCover } from "./input-blocked";
+import { stickFloats } from "./use-stick-side";
 
 const REACH = 32;
+/** How far from its resting place the stick's middle will come to meet a thumb. The stylesheet's catch area matches. */
+const FLOAT_REACH = 56;
+const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), Math.max(low, high));
 
 export function StackAcresJoystick({
   onStick,
@@ -16,6 +20,7 @@ export function StackAcresJoystick({
   const baseRef = useRef<HTMLDivElement | null>(null);
   const held = useRef<{ id: number; cx: number; cy: number } | null>(null);
   const frame = useRef(0);
+  const shift = useRef({ x: 0, y: 0 });
   const unwatch = useRef<(() => void) | null>(null);
   const onStickRef = useRef(onStick);
   useEffect(() => {
@@ -41,9 +46,17 @@ export function StackAcresJoystick({
     onStickRef.current(stickVector(dx, dy, REACH));
   };
 
+  /** Slides the whole stick off its resting place, for a centre that follows the thumb. */
+  const moveBase = (x: number, y: number) => {
+    shift.current = { x, y };
+    baseRef.current?.style.setProperty("--bx", `${x}px`);
+    baseRef.current?.style.setProperty("--by", `${y}px`);
+  };
+
   const release = () => {
     if (!held.current) return;
     held.current = null;
+    moveBase(0, 0);
     unwatch.current?.();
     unwatch.current = null;
     baseRef.current?.classList.remove("is-held");
@@ -85,7 +98,18 @@ export function StackAcresJoystick({
         if (held.current) return;
         event.preventDefault();
         const box = event.currentTarget.getBoundingClientRect();
-        held.current = { id: event.pointerId, cx: box.left + box.width / 2, cy: box.top + box.height / 2 };
+        // Where the stick rests, whatever is left of its glide home from the last push.
+        const rest = { x: box.left + box.width / 2 - shift.current.x, y: box.top + box.height / 2 - shift.current.y };
+        // Following the thumb: the stick's middle comes to where the thumb landed, so no push is read until the
+        // thumb moves. It goes only as far as its catch area reaches, and never off the screen.
+        const to = stickFloats()
+          ? {
+              x: clamp(event.clientX, Math.max(box.width / 2, rest.x - FLOAT_REACH), Math.min(window.innerWidth - box.width / 2, rest.x + FLOAT_REACH)),
+              y: clamp(event.clientY, Math.max(box.height / 2, rest.y - FLOAT_REACH), Math.min(window.innerHeight - box.height / 2, rest.y + FLOAT_REACH)),
+            }
+          : rest;
+        moveBase(to.x - rest.x, to.y - rest.y);
+        held.current = { id: event.pointerId, cx: to.x, cy: to.y };
         event.currentTarget.setPointerCapture(event.pointerId);
         event.currentTarget.classList.add("is-held");
         unwatch.current = watchForCover(release);

@@ -66,7 +66,7 @@ export const STEP_WHY: Partial<Record<MachineKind, string>> = {
   oven: "It bakes your flour into bread.",
   stew_pot: "It cooks your garden crops into stew.",
   counter: "It turns your greens into salad.",
-  feed_silo: "It feeds the hens while you're away.",
+  feed_silo: "It feeds your hens, sheep and cows while you're away.",
 };
 
 export function isChapterDone(chapter: Chapter, built: ReadonlySet<MachineKind>, made: ReadonlySet<ChapterGoal>): boolean {

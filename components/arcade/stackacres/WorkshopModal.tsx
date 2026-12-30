@@ -195,7 +195,7 @@ function icon(item: MachineItemId): PainterName {
   return machineItemIcon(item) as PainterName;
 }
 
-const SILO_LINE = "Feeds hungry animals from your barn while you're away";
+const SILO_LINE = "Feeds your hens, sheep and cows from the barn while you're away. Hogs and steers are fed by hand.";
 
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",

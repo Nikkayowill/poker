@@ -148,6 +148,8 @@ export async function waterStackAcresGroup(
       isStackAcresUnitDry(row, day, irrigated.has(row.id)),
   );
   if (dry.length === 0) {
+    // Already wet is a no-op, as it is for one bed: rain or a sprinkler got there first, or a phone's clock runs fast.
+    if (rows.some((row) => named.has(row.id) && row.status === "working" && STACKACRES_CATALOGUE[row.stock].needsWater)) return view(profile, now);
     throw await refusal(profile.id, now, "Nothing here to water.", 404);
   }
 

@@ -836,6 +836,10 @@ describe("group-watering a >=2x2 block", () => {
       expect(view.units.find((u) => u.id === unitId)?.state).not.toBe("dry");
     }
     expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY - 3);
+    // Beds that are wet already are no mistake, and cost nothing. Beds that aren't there are.
+    await waterStackAcresGroup(token, ids, dryAt);
+    expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY - 3);
+    await expect(waterStackAcresGroup(token, ["nobody", "nobody-else"], dryAt)).rejects.toThrow("Nothing here to water");
   });
 
   it("waters as far as the can goes, and does not error on running out", async () => {

@@ -144,9 +144,12 @@ describe("what the Silo tells the player", () => {
     const meals = Math.ceil(CATTLE.durationMs / cattleHunger) - 1;
     expect(meals).toBeGreaterThan(0);
     const outlook = (straw: number, feed: number) => siloOutlook([cow], { inventory: { straw }, feed, feedsLeft: 48 }, at(0), 1);
-    expect(outlook(meals, meals)).toBe("If you left now, it could feed everyone until their produce is ready.");
+    expect(outlook(meals, meals)).toBe("If you left now, it could feed them all until their produce is ready.");
     expect(outlook(meals - 1, meals)).toBe("If you left now, 1 animal would go hungry: the barn is short of straw.");
     expect(outlook(meals, meals - 1)).toBe("If you left now, 1 animal would go hungry: the barn is short of feed.");
     expect(siloOutlook([], full, at(0), 1)).toBeNull();
+    // Hogs are fed by hand, so one on the farm changes nothing it says.
+    expect(siloOutlook([cow, animal("p", "hog")], { inventory: { straw: meals }, feed: meals, feedsLeft: 48 }, at(0), 1)).toBe(outlook(meals, meals));
+    expect(siloOutlook([animal("p", "hog")], full, at(0), 1)).toBeNull();
   });
 });

@@ -24,10 +24,13 @@ import {
   readStackAcres,
   runStackAcresHiredHand,
   stockStackAcres,
+  stockStackAcresGreenhouse,
 } from "./stackacres-service";
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./stackacres-soil-store";
 import {
   __resetStackAcresForTest,
+  adjustStackAcresInventory,
+  buildStackAcresGreenhouseRow,
   readStackAcresWater,
   recordStackAcresCropFieldsUnlocked,
 } from "./stackacres-store";
@@ -224,6 +227,24 @@ describe("Earl's chores", () => {
     expect(seed.potato ?? 0).toBe(0);
     expect(pass.handChores.outOfSeed).toEqual(["potato"]);
     expect(outOfSeedLine(pass.handChores.outOfSeed)).toBe("Earl has no potato seed left to sow.");
+  });
+
+  it("sows the Greenhouse beds he picks again too, waters them, and says when the seed is gone", async () => {
+    const { token, profileId } = await farm(5_000);
+    await adjustStackAcresInventory(profileId, "flour", 50);
+    await adjustStackAcresInventory(profileId, "cloth", 50);
+    expect(await buildStackAcresGreenhouseRow(profileId, { tx: 40, ty: 20 })).toBe(true);
+    await adjustStackAcresSeedStock(profileId, "lettuce", 3);
+    await stockStackAcresGreenhouse(token, { stock: "lettuce", beds: 2 }, T0);
+    await hireStackAcresHand(token, T0);
+    await runStackAcresHiredHand(token, at(PASS));
+
+    const picked = await runStackAcresHiredHand(token, at(STACKACRES_DAY_MS + PASS));
+    expect(picked.handChores.harvested).toHaveLength(2);
+    expect(picked.handChores.outOfSeed).toEqual(["lettuce"]);
+    const glass = picked.units.filter((unit) => unit.housedIn === "greenhouse");
+    expect(glass.map((unit) => [unit.stock, unit.state])).toEqual([["lettuce", "working"]]);
+    expect((await readStackAcresSeedStock(profileId)).lettuce ?? 0).toBe(0);
   });
 
   it("takes one pass per interval", async () => {

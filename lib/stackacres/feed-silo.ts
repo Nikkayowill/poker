@@ -251,7 +251,7 @@ export function siloOutlook(units: readonly SiloAnimal[], stores: SiloStores, no
     const fedMs = Math.max(lastFed.get(unit.id) ?? 0, Date.parse(unit.lastFedAt!));
     return fedMs + hungerWindowMs(STACKACRES_CATALOGUE[unit.stock].hungerMs!, comfort) < Date.parse(unit.readyAt);
   });
-  if (short.length === 0) return "If you left now, it could feed everyone until their produce is ready.";
+  if (short.length === 0) return "If you left now, it could feed them all until their produce is ready.";
   const beddingUsed = plan.feedings.reduce((used, { unitId, sources }) => {
     const unit = animals.find((animal) => animal.id === unitId);
     return used + (unit && requiresBedding(unit.stock) ? sources.length : 0);

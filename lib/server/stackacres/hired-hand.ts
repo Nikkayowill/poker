@@ -88,29 +88,38 @@ async function resowHarvestedBeds(
   const soil = soilMapFor(await listStackAcresSoilTiles(profileId));
   const sownSlots = new Set<number>();
   const outOfSeed = new Set<StackAcresCrop>();
+  let underGlass = false;
   let sown = 0;
   for (const id of harvested) {
     const row = rows.find((candidate) => candidate.id === id);
-    if (!row || row.permanent || row.soilSlot === null || !isStackAcresCrop(row.stock)) continue;
-    const bed = soilSlotTile(soil, row.soilSlot);
-    if (!bed) continue;
+    if (!row || row.permanent || !isStackAcresCrop(row.stock)) continue;
+    // A Greenhouse bed has no square of its own: any empty one will do.
+    const inGreenhouse = row.housedIn === "greenhouse";
+    const bed = row.soilSlot === null ? null : soilSlotTile(soil, row.soilSlot);
+    if (!bed && !inGreenhouse) continue;
     if (((await readStackAcresSeedStock(profileId))[row.stock] ?? 0) < 1) {
       outOfSeed.add(row.stock);
       continue;
     }
     try {
       // Exact: if the player sowed this bed first, Earl leaves it rather than spend a seed on another one.
-      await sowStackAcresBed(token, { stock: row.stock, tile: { tx: bed.tx, ty: bed.ty }, exactTile: true }, now);
-      sownSlots.add(row.soilSlot);
+      await sowStackAcresBed(
+        token,
+        bed ? { stock: row.stock, tile: { tx: bed.tx, ty: bed.ty }, exactTile: true } : { stock: row.stock, inGreenhouse: true },
+        now,
+      );
+      if (row.soilSlot === null) underGlass = true;
+      else sownSlots.add(row.soilSlot);
       sown += 1;
     } catch (error) {
       if (!(error instanceof StackAcresRequestError)) throw error;
     }
   }
-  if (sownSlots.size > 0) {
+  if (sown > 0) {
     const day = await farmGrowDay(profileId, now);
     for (const seed of await listStackAcresUnits(profileId)) {
-      if (seed.status !== "working" || seed.soilSlot === null || !sownSlots.has(seed.soilSlot) || !isUnwateredSeedRow(seed)) continue;
+      if (seed.status !== "working" || !isUnwateredSeedRow(seed)) continue;
+      if (seed.soilSlot === null ? !underGlass || seed.housedIn !== "greenhouse" : !sownSlots.has(seed.soilSlot)) continue;
       // A miss means something else stamped it first. The next pass waters it.
       await waterStackAcresUnit(seed, now, waterClockFor(seed, day));
     }

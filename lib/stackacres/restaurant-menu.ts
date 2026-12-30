@@ -57,6 +57,17 @@ export function deliveryPrice(item: MachineItemId): number | null {
   return isIngredient(item) && DELIVERED.has(item) ? Math.ceil(machineItemSellPrice(item) * MENU_RULES.deliveryMarkup) : null;
 }
 
+/** What one plate's ingredients cost delivered, or null when the Market doesn't carry one of them. */
+export function deliveredCost(dish: DishId): number | null {
+  let total = 0;
+  for (const { item, quantity } of dishInputs(dish)) {
+    const each = deliveryPrice(item);
+    if (each === null) return null;
+    total += each * quantity;
+  }
+  return total;
+}
+
 export type Fridge = Partial<Record<MachineItemId, number>>;
 
 export function fridgeTotal(fridge: Fridge): number {

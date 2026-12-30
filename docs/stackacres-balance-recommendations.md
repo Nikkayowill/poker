@@ -50,9 +50,10 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Reproduce:** the Businesses table in the dashboard, "delivery" rows.
 - **Affects:** business owners without a herd or crops for the menu.
 - **Now:** -1,836 a day at the Bakery, -1,200 at the Restaurant.
-- **Proposed:** keep prices; show on the order button what the plates will pay. **Outcome:** same Gold, informed
-  choice. The kitchen's intro already says delivery costs more than the food sells for.
-- **Unintended:** none known. A lower markup would not help while it stays at or above 1.
+- **Now shown:** each dish on the Menu tab lists what a plate sells for and, added here, what its ingredients cost
+  delivered (bread 33 against 46).
+- **Proposed:** keep prices and see whether owners still lose money. If they do, warn when an order is placed.
+- **Unintended:** none known.
 - **Confidence:** high. **Approval:** owner, for the wording and layout.
 
 ## P2 · 4. Land maintenance counts a hen pen nobody has
@@ -116,7 +117,7 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 ## The five that matter most
 
 1. Decide a ceiling for crop Gold.
-2. Show kitchen delivery cost against what the meals will pay.
+2. Watch whether owners still lose money on delivery now both figures are shown.
 3. Stop charging maintenance for a pen with no hens.
 4. Decide whether passive limits are per farm or per owner.
 5. Add something worth saving for above 1M, or accept that the farm ends there (new content, out of scope now).

@@ -23,6 +23,7 @@ import {
   INGREDIENTS,
   MENU_RULES,
   SHIFT_IDS,
+  deliveredCost,
   deliveryPrice,
   dishInputs,
   dishLabel,
@@ -286,6 +287,7 @@ function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" |
         {(state.shift.venue === "bakery" ? BAKED_DISHES : DISH_IDS).map((dish) => {
           const on = menu.includes(dish);
           const plates = platesLeft(state.fridge, dish);
+          const delivered = deliveredCost(dish);
           return (
             <li key={dish} className={clsx("sa-restaurant-dish", on && "is-on", plates === 0 && "is-out")}>
               <RestaurantPicture name={platePicture(dish)} width={48} height={40} />
@@ -300,6 +302,7 @@ function MenuTab({ state, now, act, focus }: Pick<RestaurantDeskProps, "state" |
                   <StackAcresPixelIcon name="coin" /> {dishPrice(dish).toLocaleString()} <span aria-hidden="true">·</span>{" "}
                   {plates === 0 ? "None in the fridge" : `${plates} in the fridge`}
                 </p>
+                {delivered !== null && <p className="sa-grocery-note">{delivered.toLocaleString()} Gold to have the Market deliver these</p>}
               </div>
               <button
                 type="button"

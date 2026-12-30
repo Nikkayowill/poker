@@ -97,8 +97,9 @@ export class DaylightLayer {
         );
         return;
       }
-      // A window lit pane by pane needs no glow of its own.
-      if (paned.has(light)) return;
+      // A window lit pane by pane needs no glow of its own. Outdoors one with no glass to light stays dark: the
+      // house is shuttered, and an orb hung on its wall would be light with nothing to come from.
+      if (paned.has(light) || (light.kind === "window" && !indoor)) return;
       // Indoors a lamp's glow often has no lamp drawn under it, so it is left to the pool to say where the light is.
       this.addGlow(light.kind, light.x, light.y, i * 1.7, indoor && light.kind === "lamp" ? INDOOR_LAMP_GLOW : 1);
       if (light.kind !== "window") this.addPool(light.x, light.y, light.drop === undefined ? undefined : light.y + light.drop - 1);

@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
-import { inputBlocked } from "./input-blocked";
+import { activatesControl, inputBlocked } from "./input-blocked";
 import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, toolSlotForKey } from "@/lib/stackacres-td/keyboard-controls";
 
 export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCancel, onAbortUse, hidden }: {
@@ -41,7 +41,7 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
         return;
       }
       if (hidden || event.defaultPrevented || event.isComposing || isShortcut(event, bindings) || inputBlocked()) { release(); return; }
-      if ((event.code === "Space" || event.code === "Enter") && (event.target as HTMLElement | null)?.closest?.('button, a, [role="button"]')) return;
+      if (activatesControl(event)) return;
       const slot = toolSlotForKey(event.code, bindings);
       if (slot !== null) {
         event.preventDefault();

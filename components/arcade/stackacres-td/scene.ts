@@ -5596,7 +5596,8 @@ export class TopdownScene extends Phaser.Scene {
       this.area.height * this.area.tile,
       zoom,
     );
-    const next = this.zoomedByPlayer ? nearestWholeZoom(this.zoom, this.zooms) : this.followZoom();
+    // A resize can land before the camera has finished easing to the player's last wheel step.
+    const next = this.zoomedByPlayer ? nearestWholeZoom(this.zoomTarget, this.zooms) : this.followZoom();
     this.zoomTarget = next;
     this.applyZoom(next);
   }

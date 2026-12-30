@@ -2,6 +2,7 @@
 
 import { useEffect, useSyncExternalStore } from "react";
 import { actionForKey, isShortcut, readBindings } from "@/lib/stackacres-td/keyboard-controls";
+import { activatesControl } from "../stackacres-td/input-blocked";
 
 /** Chromium's keyboard lock. Missing from the DOM types and from Firefox and Safari. */
 type KeyboardLock = { lock?: (keys: string[]) => Promise<void>; unlock?: () => void };
@@ -80,12 +81,13 @@ export function useFullscreen(): { offered: boolean; on: boolean } {
 export function useFullscreenKey(): void {
   useEffect(() => {
     const down = (event: KeyboardEvent) => {
-      if (event.repeat || event.defaultPrevented || event.isComposing) return;
+      if (event.repeat || event.defaultPrevented || event.isComposing || activatesControl(event)) return;
       if ((event.target as Element | null)?.closest?.('input, textarea, select, [contenteditable="true"], [role="textbox"]')) return;
       // At the stove F turns the pan, whether or not the stage still has the focus.
       if (event.code === "KeyF" && document.querySelector(".sa-kitchen-heat-stage")) return;
       const bindings = readBindings();
       if (isShortcut(event, bindings) || actionForKey(event.code, bindings) !== "fullscreen") return;
+      if (!isOn() && !offered()) return;
       event.preventDefault();
       toggleFullscreen();
     };

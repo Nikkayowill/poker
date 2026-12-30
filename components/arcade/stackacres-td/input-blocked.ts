@@ -10,6 +10,12 @@ export function inputBlocked(): boolean {
     || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 }
 
+/** Enter (including the number pad) and Space belong to the focused control before any farm shortcut. */
+export function activatesControl(event: KeyboardEvent): boolean {
+  return (event.key === "Enter" || event.key === " ")
+    && event.target instanceof Element && !!event.target.closest('button, a, [role="button"]');
+}
+
 /**
  * Calls `onCovered` once something new comes up over the farm. A thumb that was already down stays captured by the
  * control under the new screen, and would keep walking the farmer behind it. Returns the call that stops watching.

@@ -82,10 +82,10 @@ afterwards fails.
 
 Starting a machine took its ingredients first and set it going second. Watering, picking a bush, stocking a shop and
 settling a shot were split the same way. Each is now one database function, in a fifth migration
-(`20261230134000`), with the same fallback until it is applied.
+(`20261230185709`), with the same fallback until it is applied.
 
 Wood and stone for a purchase are different, because the Gold is taken by its own function in between. They are now
-set aside on a record (`homestead_held_goods`, a sixth migration, `20261230135000`) and the record is cleared when the
+set aside on a record (`homestead_held_goods`, a sixth migration, `20261230185710`) and the record is cleared when the
 purchase lands. If the server dies halfway, the materials go back the next time the player opens their farms, or in
 the nightly job, once the record is 15 minutes old. One narrow gap is left: if a purchase lands but every try at
 clearing its record fails, those materials come back and the purchase was cheaper than it should have been.

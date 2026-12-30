@@ -49,7 +49,7 @@ describe.skipIf(!CONTAINER)("record_stackacres_sale on real Postgres", () => {
     `);
     await psql(migration("20261005232340_stackacres_take_upkeep.sql"));
     await psql(migration("20261225004557_stackacres_sale_receipts.sql"));
-    await psql(migration("20261230210000_stackacres_player_limits.sql"));
+    await psql(migration("20261230212414_stackacres_player_limits.sql"));
   });
 
   const sell = (key: string, quantity: number, generation = GENERATION) =>

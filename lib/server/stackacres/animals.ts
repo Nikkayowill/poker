@@ -26,6 +26,7 @@ import {
   unitName,
 } from "@/lib/stackacres/barn";
 import { ensureProfile } from "../profile-store";
+import { claimStackAcresIntent, completeStackAcresIntent, releaseStackAcresIntent } from "../stackacres-intent-store";
 import { stackacresExchangeDay, untilNextExchangeDay } from "@/lib/stackacres/exchange";
 import {
   keepStackAcresHerd,
@@ -183,6 +184,29 @@ export async function nameStackAcresAnimalFor(
 }
 
 /**
+ * Two request keys can pay for the same pairing or ribbon at once. The loser is refunded, unless its write loses
+ * its reply too: the winner's record would then pass for its own. So the farm's one chance is claimed before any
+ * Gold moves, kept when the purchase goes through (claims lapse after ten minutes) and released when it doesn't.
+ */
+async function payForHerdChange(profileId: string, now: Date, key: string, purchase: Parameters<typeof payForChange>[2]): Promise<void> {
+  const claim = await claimStackAcresIntent(profileId, key, purchase.reason, now.getTime());
+  if (claim.kind !== "fresh") throw await refusal(profileId, now, "That moved on.", 409);
+  try {
+    await payForChange(profileId, now, purchase);
+  } catch (error) {
+    await releaseStackAcresIntent(profileId, key);
+    throw error;
+  }
+  await completeStackAcresIntent(profileId, key, null);
+}
+
+/** Null when the book can't be read, so the Gold isn't handed back for a pairing that may have happened. */
+async function pairingLanded(profileId: string, unitId: string, withId: string): Promise<boolean | null> {
+  const herd = await readHerd(profileId);
+  return herd?.animals.some((animal) => animal.unitId === unitId && animal.expecting?.withId === withId) ?? null;
+}
+
+/**
  * Pairs two animals to have young. A SINK: the Gold leaves first and comes back
  * if the write does not land, the order every purchase here keeps. The rules
  * (season, age, kin, today's visit) are `matchProblem`'s; the database holds the
@@ -214,7 +238,7 @@ export async function pairStackAcresAnimalsFor(
 
   const price = pairingPrice(a.stock);
   const { carryDays } = LIVES[a.stock];
-  await payForChange(profile.id, now, {
+  await payForHerdChange(profile.id, now, `pair:${yearOf(growDay)}:${unitId}`, {
     gold: price,
     reason: "stackacres_pairing",
     short: `Pairing them costs ${price.toLocaleString()} Gold.`,
@@ -223,8 +247,7 @@ export async function pairStackAcresAnimalsFor(
         throw new StackAcresRequestError("That moved on.", 409);
       }
     },
-    landed: async () =>
-      (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === withId,
+    landed: () => pairingLanded(profile.id, unitId, withId),
   });
   return { ...(await viewAfresh(token, now)), paired: { unitId, withId, names: [nameOf(a), nameOf(b)], days: carryDays } };
 }
@@ -323,7 +346,7 @@ export async function visitStackAcresStudFor(token: string, input: { unitId: str
   const stud = visitingStud(kind, growDay);
   const price = studPrice(kind);
   const { carryDays } = LIVES[kind];
-  await payForChange(profile.id, now, {
+  await payForHerdChange(profile.id, now, `pair:${yearOf(growDay)}:${unitId}`, {
     gold: price,
     reason: "stackacres_stud",
     short: `A visit from ${stud.name} costs ${price.toLocaleString()} Gold.`,
@@ -332,8 +355,7 @@ export async function visitStackAcresStudFor(token: string, input: { unitId: str
         throw new StackAcresRequestError("That moved on.", 409);
       }
     },
-    landed: async () =>
-      (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === stud.unitId,
+    landed: () => pairingLanded(profile.id, unitId, stud.unitId),
   });
   return { ...(await viewAfresh(token, now)), paired: { unitId, withId: stud.unitId, names: [name, stud.name], days: carryDays } };
 }
@@ -349,7 +371,7 @@ export async function enterStackAcresFairFor(token: string, input: { unitId: str
 
   const score = fairScore(record, herd.days, liveCareStreak({ caredOn: row.caredOn ?? null, careStreak: row.careStreak ?? 0, careBonus: 0 }, today));
   const ribbon = { season: fairSeasonOf(growDay), stock: kind, unitId, name, place: fairPlace(score) };
-  await payForChange(profile.id, now, {
+  await payForHerdChange(profile.id, now, `fair:${ribbon.season}:${kind}`, {
     gold: FAIR_ENTRY_FEE,
     reason: "stackacres_fair",
     short: `Entering costs ${FAIR_ENTRY_FEE} Gold.`,
@@ -357,7 +379,7 @@ export async function enterStackAcresFairFor(token: string, input: { unitId: str
       if (!(await enterStackAcresFair(profile.id, { ...ribbon, score }))) throw new StackAcresRequestError("That moved on.", 409);
     },
     landed: async () =>
-      (await readHerd(profile.id))?.ribbons?.some((r) => r.season === ribbon.season && r.stock === ribbon.stock && r.unitId === unitId) === true,
+      (await readHerd(profile.id))?.ribbons?.some((r) => r.season === ribbon.season && r.stock === ribbon.stock && r.unitId === unitId) ?? null,
   });
   return { ...(await viewAfresh(token, now)), shown: ribbon };
 }

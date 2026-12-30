@@ -206,7 +206,7 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 
 - **Tight squeezes are calmer, not gone.** Three people in a gap one person wide can still shuffle a little.
 - **Elsie changes place at midnight UTC**, the day after her last scene, which can be mid-morning in the game.
-- **Small talk follows the account.** How many days you have talked, the last one, and which lines you have heard are kept with the farm (`homestead_talk_memory`, `/api/stackacres/talk-memory`) as well as on the device, and the two are joined. Lines are kept as short keys, never the words. If two devices each add a day before they next meet, the larger count is kept, so a visit can go uncounted. Until `20261230150000_stackacres_talk_memory.sql` is applied each device keeps its own memory, as before.
+- **Small talk follows the account.** How many days you have talked, the last one, and which lines you have heard are kept with the farm (`homestead_talk_memory`, `/api/stackacres/talk-memory`) as well as on the device, and the two are joined. Lines are kept as short keys, never the words. If two devices each add a day before they next meet, the larger count is kept, so a visit can go uncounted. Until `20261230220900_stackacres_talk_memory.sql` is applied each device keeps its own memory, as before.
 - **Buying the Market, restaurant or bakery has no date kept**, so people know you own it but not when you bought it.
 - **Repair thanks, tenant lines and the owner's welcome** have passed their automated checks and have not been seen in a browser. A visit was: Luis walked out, called from the gate and talked, with the visit forced for the check.
 - **The pairs' exchanges** have passed their automated checks and have not been listened to in a browser.

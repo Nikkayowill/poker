@@ -47,7 +47,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 - A resend that arrives while the first request is still saving is marked `stillSaving`. The screen keeps the key, so a second press cannot buy twice.
 - A sale that cannot be paid no longer holds up other payouts.
-- Harvesting, starting and collecting a machine, clearing land, foraging, landing a fish, feeding, watering, stocking a shop and settling a hunt are each saved whole or not at all, and materials for a purchase come back if it is cut off, once migrations `20261230130000` to `20261230135000` are applied. Until then the old separate writes run.
+- Harvesting, starting and collecting a machine, clearing land, foraging, landing a fish, feeding, watering, stocking a shop and settling a hunt are each saved whole or not at all, and materials for a purchase come back if it is cut off, once migrations `20261230185704` to `20261230185710` are applied. Until then the old separate writes run.
 - `pnpm test:acres:db` builds a throwaway Postgres and runs every SQL test. Findings, open risks and what is unverified: [audit](stackacres-reliability-audit.md), [matrix](stackacres-reliability-matrix.md), [recovery testing](stackacres-recovery-testing.md).
 - Still to do by hand: delete and remake a farm on the live site, and close a real phone in the middle of a save.
 
@@ -75,8 +75,8 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - `pnpm run simulate:acres` models crops, animals, businesses and ten kinds of player from the game's own rules. See [the model](stackacres-economic-simulation.md), [audit](stackacres-economic-audit.md), [progression](stackacres-progression-analysis.md) and [recommendations](stackacres-balance-recommendations.md).
 - Money messages corrected, and rates that follow the calendar now say real hour or real day. [What changed](stackacres-economic-audit.md#corrected-in-this-change).
 - Land upkeep changed on 30 December: Kayo approved dropping the hen room and empty pen fees and left the rest to the engineer. Land upkeep is 40 Gold a real day per bought acre, and hens and the crop field no longer add to it.
-- Grown animals age by the batches they give, not by days played, so a cow is worth the same however her owner plays. Kayo approved the rule on 30 December. Hens give 140 batches, sheep 120 and cows 96: the engineer's numbers. **Apply `20261230190000_stackacres_age_by_batches.sql` before deploying.** Until then no grown animal ages.
-- [x] Crops pay 60% at the counters after 50,000 Gold a real day, and 17 homes is the most one player can own, both across all of a player's farms. [Approved by Kayo](stackacres-balance-recommendations.md). **Apply `20261230210000_stackacres_player_limits.sql` before deploying:** selling at the counters fails without it. The old `record_stackacres_sale` can be dropped once this is live.
+- Grown animals age by the batches they give, not by days played, so a cow is worth the same however her owner plays. Kayo approved the rule on 30 December. Hens give 140 batches, sheep 120 and cows 96: the engineer's numbers. **Apply `20261230212413_stackacres_age_by_batches.sql` before deploying.** Until then no grown animal ages.
+- [x] Crops pay 60% at the counters after 50,000 Gold a real day, and 17 homes is the most one player can own, both across all of a player's farms. [Approved by Kayo](stackacres-balance-recommendations.md). **Apply `20261230212414_stackacres_player_limits.sql` before deploying:** selling at the counters fails without it. The old `record_stackacres_sale` can be dropped once this is live.
 - To check after launch: real daily crop sales in `stackacres_crop_sale_days`, and whether 50,000 is the right line.
 - [x] Hogs and steers keep their usual meals in the Bigger Barn, so they reach full weight. Approved by Kayo.
 - [x] The repair sheet says which goods count for the shelter and what a farm needs before the board asks for them.
@@ -201,7 +201,7 @@ No points, prices or rewards changed.
 
 - Friends greet you as friends, from points they already have, also on a new phone. Each of the eighteen answers a gift in their own words.
 - The fifteen people who take no gifts each have a small matter in their life that moves on as you drop by, and ask your advice about it. They are on the People page too.
-- What people have said to you follows the account to another device (`homestead_talk_memory`). Apply `20261230150000_stackacres_talk_memory.sql`; without it each device keeps its own memory.
+- What people have said to you follows the account to another device (`homestead_talk_memory`). Apply `20261230220900_stackacres_talk_memory.sql`; without it each device keeps its own memory.
 - Cora, Hank, Iris and Gus can hold a conversation. Everyone answers at night.
 - Thanks, repairs and businesses are mentioned only when the save shows them.
 - The gift card's × works, and one person no longer talks from two cards.
@@ -359,6 +359,9 @@ Rented animals no longer breed or age, the herd stays inside fences, the Feed Si
 - [ ] Play it on a real phone.
 
 Second batch, `feat/stackacres-agri-2`: the dog and herd no longer turn back and forth on a round-up, and a full pen says how to make room, with the existing extra place for sale on the animal's page. The seed picker shows how long each seed takes and warns of a bad season or bad weather, a crop hurt by weather says so, and Greenhouse beds count in days. Young animals keep by their mothers, nobody gets stuck inside another animal, and Ray's tip mentions a waiting young one and the pairing season. The Feed Silo reports what it fed and what is short, and Earl says when a seed runs out. Herds draw in at dusk and in the rain, and the Farm menu lists the beds first. Animal cards say when a pen is open, too big or crowded. The Greenhouse waters, collects and sows all its beds at once, and the farm fair shows its marks. No price, yield or timer changed.
+Payment recovery · `codex/astra-night-herd` · If a sire visit, pairing or fair entry loses its reply and the herd book cannot confirm it, the server keeps the debit and asks the player to reload. A verified failure refunds once. In-memory tests cover lost replies, retries and competing purchases, including two visits for the same animal.
+
+Follow-up · `codex/astra-night-herd` · Competing requests now claim the pairing or fair entry before spending Gold. Tested lost refusals, exact fees and a full legacy pen through the next generation. The memory store now admits one birth at a time per farm and lists each coat pair once per kind.
 
 [Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).
 

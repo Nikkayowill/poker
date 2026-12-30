@@ -221,12 +221,13 @@ test("a touch that lost its lift does not turn the next tap into half a pinch", 
   const page = await openPhoneFarm(context);
   // What a call or an app switch leaves behind: a finger the map still counts, with no lift to come.
   const goal = await page.evaluate(() => {
-    const scene = (window as unknown as { __stackacres: { scene: { touches: Map<number, { x: number; y: number }>; pos: { x: number; y: number }; clientPointFor(x: number, y: number): { x: number; y: number } } } }).__stackacres.scene;
+    const scene = (window as unknown as { __stackacres: { scene: { following: boolean; touches: Map<number, { x: number; y: number }>; pos: { x: number; y: number }; clientPointFor(x: number, y: number): { x: number; y: number } } } }).__stackacres.scene;
     scene.touches.set(999, { x: 5, y: 5 });
     return scene.clientPointFor(scene.pos.x + 96, scene.pos.y);
   });
   const before = await farmerX(page);
   await page.touchscreen.tap(goal.x, goal.y);
   await expect.poll(() => farmerX(page), { message: "the tap walked him nowhere" }).toBeGreaterThan(before + 16);
+  expect(await page.evaluate(() => (window as unknown as { __stackacres: { scene: { following: boolean } } }).__stackacres.scene.following), "the view let go of him").toBe(true);
   await context.close();
 });

@@ -125,6 +125,16 @@ describe("mouse wheel zoom", () => {
     expect(turn(state, 12, 80 * 16 + 400).steps).toBe(-1);
     expect(turn(state, -12, 80 * 16 + 16).steps).toBe(1);
   });
+  it("takes a fast swipe as one step too, though its middle is as big as a click", () => {
+    let state = WHEEL_REST;
+    let steps = 0;
+    [3, 9, 30, 80, 140, 120, 70, 30, 12, 5, 2].forEach((deltaY, event) => {
+      const result = turn(state, deltaY, event * 16);
+      state = result.state;
+      steps += result.steps;
+    });
+    expect(steps).toBe(-1);
+  });
   it("answers one slow, small notch straight away", () => {
     expect(turn(WHEEL_REST, -4, 1000).steps).toBe(1);
   });

@@ -35,8 +35,10 @@ export interface WheelState {
   /** When the last wheel event came, and which way it went. */
   at: number;
   way: number;
+  /** Whether this run of events began with a click of a real wheel. A trackpad swipe starts small and grows. */
+  clicks: boolean;
 }
-export const WHEEL_REST: WheelState = { carry: 0, at: Number.NEGATIVE_INFINITY, way: 0 };
+export const WHEEL_REST: WheelState = { carry: 0, at: Number.NEGATIVE_INFINITY, way: 0, clicks: false };
 
 /**
  * Turns wheel movement into zoom steps: up is in, down is out, never more than one step an event.
@@ -52,9 +54,12 @@ export function wheelZoomSteps(
   if (!Number.isFinite(wheel.deltaY) || way === 0) return { state, steps: 0 };
   const fresh = wheel.at - state.at > WHEEL_BURST_MS || way !== state.way;
   const step = (way > 0 ? -1 : 1) as -1 | 1;
-  const next = { carry: 0, at: wheel.at, way };
-  if (wheel.lines || Math.abs(wheel.deltaY) >= WHEEL_CLICK_PX) return { state: next, steps: step };
-  if (!wheel.pinch) return { state: next, steps: fresh ? step : 0 };
+  const big = wheel.lines || Math.abs(wheel.deltaY) >= WHEEL_CLICK_PX;
+  const clicks = fresh ? big : state.clicks;
+  const next = { carry: 0, at: wheel.at, way, clicks };
+  // The fast middle of a swipe is as big as a click, so only a run that began with a click steps on each one.
+  if (big && clicks) return { state: next, steps: step };
+  if (!wheel.pinch || big) return { state: next, steps: fresh ? step : 0 };
   const carry = (fresh ? 0 : state.carry) + Math.abs(wheel.deltaY) / PINCH_NOTCH_PX;
   return carry >= 1 ? { state: next, steps: step } : { state: { ...next, carry }, steps: 0 };
 }

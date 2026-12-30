@@ -209,6 +209,9 @@ export const REACH = 26;
 
 export const TAP_SLOP = 14;
 
+/** After a Safari pinch event, a wheel with Ctrl held is the same pinch reported twice. */
+export const GESTURE_OWNS_PINCH_MS = 500;
+
 export const CAMERA_RETURN_RATE = 0.18;
 
 export const HOVER_LOOK_MS = 70;

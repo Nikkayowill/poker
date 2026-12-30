@@ -60,6 +60,8 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 In memory mode, simultaneous sows on one farm now take turns. One seed grows one crop, a refused sow keeps its seed, and two requests for the last Greenhouse slot stop at six crops. Regression tests cover seed counts, bed enrichment, revisions and Gold. No migration or balance changes.
 
+The service test follows the last slot through watering and sleep, then plants the other seed outdoors. The SQL sow function guards the seed debit, but the stock trigger in `20261002194253` skips crops. Check the six-slot limit on disposable Postgres when integrating the greenhouse migration.
+
 ## Verification for StackAcres
 
 - Keep routine local verification under five minutes. Run unit tests for the changed behavior. Use `pnpm test:acres` for saves, retries, access and payments. Cover deterministic rules in Vitest.

@@ -1,7 +1,7 @@
 import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
 import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it } from "vitest";
-import { GREENHOUSE_BUILD_COST, GREENHOUSE_BUILD_GOLD } from "@/lib/stackacres/greenhouse";
+import { GREENHOUSE_BUILD_COST, GREENHOUSE_BUILD_GOLD, GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
 import {
   GREENHOUSE_PROBLEM_MESSAGES,
   greenhouseDoor,
@@ -20,7 +20,9 @@ import {
   placeStackAcresSoilTile,
   placeStackAcresSprinklerPiece,
   readStackAcres,
+  sleepStackAcres,
   stockStackAcres,
+  waterStackAcres,
 } from "./stackacres-service";
 import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacres-store";
 
@@ -91,6 +93,52 @@ describe("building the Greenhouse where the player chose", () => {
     expect(results.filter((result) => result.status === "rejected")).toMatchObject([
       { reason: { status: 400, message: expect.stringContaining("no Wheat seeds") } },
     ]);
+  });
+
+  it("grows the winner of the last greenhouse slot overnight and keeps the other seed for an outdoor bed", async () => {
+    const { token, id } = await farm();
+    await buildStackAcresGreenhouse(token, SITE, T0);
+    const bed = mapToSoilTile(OTHER.tx + 1, OTHER.ty + 1);
+    await placeStackAcresSoilTile(token, bed, T0);
+    const sow = (stock: string) => stockStackAcres(token, { stock, inGreenhouse: true }, T0);
+    await adjustStackAcresSeedStock(id, "potato", GREENHOUSE_SLOT_CAP - 1);
+    for (let i = 1; i < GREENHOUSE_SLOT_CAP; i++) await sow("potato");
+    await adjustStackAcresSeedStock(id, "radish", 1);
+    await adjustStackAcresSeedStock(id, "carrot", 1);
+    const before = await readStackAcres(token, T0);
+
+    const results = await Promise.allSettled([sow("radish"), sow("carrot")]);
+    expect(results.filter((result) => result.status === "rejected")).toMatchObject([{ reason: { status: 409 } }]);
+    const [winner, loser] = results[0].status === "fulfilled" ? ["radish", "carrot"] : ["carrot", "radish"];
+    const remaining = { potato: 0, [winner]: 0, [loser]: 1 };
+    const full = await readStackAcres(token, T0);
+    expect(full.seedStock).toEqual(remaining);
+    expect(full.revision).toBe(before.revision + 1);
+    expect(full.units).toHaveLength(GREENHOUSE_SLOT_CAP);
+    const planted = full.units.filter((unit) => unit.stock !== "potato");
+    expect(planted).toMatchObject([{ stock: winner, housedIn: "greenhouse", state: "dry", daysGrown: 0 }]);
+
+    const watered = await waterStackAcres(token, planted[0].id, T0);
+    expect(watered.water).toBe(before.water - 1);
+    expect(watered.seedStock).toEqual(remaining);
+    expect(watered.units.find((unit) => unit.id === planted[0].id)).toMatchObject({ state: "working", isWatered: true });
+
+    await sleepStackAcres(token, T0);
+    const morning = await readStackAcres(token, T0);
+    expect(morning.units.filter((unit) => unit.stock === "potato")).toMatchObject(
+      before.units.map(({ id }) => ({ id, state: "dry", daysGrown: 0 })),
+    );
+    expect(morning.units.filter((unit) => unit.stock !== "potato")).toMatchObject([
+      { id: planted[0].id, stock: winner, state: "ready", daysGrown: 1 },
+    ]);
+    expect(morning.seedStock).toEqual(remaining);
+    expect(morning.water).toBe(watered.water);
+    expect(morning.profile.goldBalance).toBe(before.profile.goldBalance);
+
+    const outside = await stockStackAcres(token, { stock: loser, tile: bed }, T0);
+    expect(outside.seedStock).toEqual({ potato: 0, radish: 0, carrot: 0 });
+    expect(outside.units.filter((unit) => unit.housedIn === "greenhouse")).toEqual(morning.units);
+    expect(outside.units.filter((unit) => unit.housedIn === null)).toMatchObject([{ stock: loser, soilSlot: 0 }]);
   });
 
   it("charges nothing when a material is short", async () => {

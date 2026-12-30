@@ -68,6 +68,17 @@ export function deliveredCost(dish: DishId): number | null {
   return total;
 }
 
+/** What a menu loses when its food is delivered, or null when nothing on it would. Fish and game are never delivered. */
+export function deliveryLossLine(menu: readonly DishId[]): string | null {
+  const losing = [...new Set(menu)].flatMap((dish) => {
+    const cost = deliveredCost(dish);
+    return cost !== null && cost > dishPrice(dish)
+      ? [`${dishLabel(dish)} costs ${cost.toLocaleString()} and sells for ${dishPrice(dish).toLocaleString()}`]
+      : [];
+  });
+  return losing.length === 0 ? null : `Delivered food loses Gold, before tips. ${losing.join(". ")}.`;
+}
+
 export type Fridge = Partial<Record<MachineItemId, number>>;
 
 export function fridgeTotal(fridge: Fridge): number {

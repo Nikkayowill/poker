@@ -14,6 +14,7 @@ import {
   CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairProblem, fairSeasonOf, studPrice, studProblem, visitingStud,
 } from "@/lib/stackacres/stud-and-fair";
 import { nameIn } from "./herd-book-lists";
+import { PayKey } from "./shop-parts";
 
 /**
  * One animal's page in the herd book: its name, how far through its life it is,
@@ -274,9 +275,8 @@ function Match({ record, book, units, growDay, today, gold, busy, penFull, onPai
             <>
               {penFull && <p>The pen is full. The {words.young} will wait until you make a space.</p>}
               <p>Each trait follows one parent, with about a {Math.round(betterChance(record.traits, partner.traits, false) * 100)}% chance to come out better.</p>
-              <button type="button" className="sa-cta" disabled={busy || gold < price} onClick={() => onPair(partner.unitId)}>
-                Pair them, {price.toLocaleString()} Gold
-              </button>
+              <PayKey price={price} disabled={gold < price} busy={busy} tap={`Pair them, ${price.toLocaleString()} Gold`}
+                swipe={`Swipe to pair them for ${price.toLocaleString()}`} onPay={() => onPair(partner.unitId)} />
             </>
           )}
         </>
@@ -285,9 +285,9 @@ function Match({ record, book, units, growDay, today, gold, busy, penFull, onPai
         <div className="sa-animal-stud">
           <p>{stud.name}, a {COAT_WORDS[coatOf(stud.coat)].toLowerCase()} {SIRE_WORDS[stud.stock]}, is doing the rounds this year. Unrelated to anyone, and gone again after his visit.</p>
           <p className="sa-animal-quiet">{TRAITS.map((key) => `${TRAIT_WORDS[key].name} ${stud.traits[key]}`).join(" · ")}</p>
-          <button type="button" className="sa-sheet-close" disabled={busy || gold < studPrice(stud.stock)} onClick={onVisitStud}>
-            Send for {stud.name}, {studPrice(stud.stock).toLocaleString()} Gold
-          </button>
+          <PayKey quiet price={studPrice(stud.stock)} disabled={gold < studPrice(stud.stock)} busy={busy}
+            tap={`Send for ${stud.name}, ${studPrice(stud.stock).toLocaleString()} Gold`}
+            swipe={`Swipe to send for ${stud.name}, ${studPrice(stud.stock).toLocaleString()}`} onPay={onVisitStud} />
         </div>
       )}
       {stud && !alone && noStud && <p className="sa-animal-quiet">{noStud}</p>}

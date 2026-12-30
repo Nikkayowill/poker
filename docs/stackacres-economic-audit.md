@@ -121,9 +121,11 @@ Later passes:
   each with its whole bonus and not just what it adds, so it called them 200 and 500 days; they are 273 and 909.
 - The town truck gave only the pay for a full load. A short one pays list price with no bonus, so the sheet now says what
   it pays as loaded, what filling it adds, and what each good is worth. Order cards say what the same goods sell for.
-- Seven kinds of purchase from 10,000 Gold up went through on one tap: the cat, the best can and hoe, the two best
-  shovels, a cow bought to keep, the last town repairs and the Market in cash. They take a swipe now, as the restaurant,
-  Lounge and homes did. The Pets sheet also says a cat earns nothing and what a dog guards.
+- Purchases from 10,000 Gold up went through on one tap: the cat, the best can and hoe, the two best shovels, a cow
+  bought to keep, the Silo, the Bigger Barn, pairing and siring cows, later acres, the last town repairs, the Market in cash
+  and a big kitchen order. They take a swipe now, as the restaurant, Lounge and homes did. "Max" Milk for a kitchen was
+  the worst, about 68,000 Gold in one tap. The Pets sheet also says a cat earns nothing and what a dog guards.
+- The kitchen Fridge names each plate on the menu that loses Gold when its food is delivered, with both figures.
 - Ground Cattle Feed costs about half what a sack does and only it (or Corn, for hogs) adds sale weight. The Feed shelf
   now says so.
 - A Hunting Tag cost 50 Gold and an ordinary deer sells for 44. Kayo approved a tag at 40 on 2026-12-30, and the Store

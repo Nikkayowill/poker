@@ -49,6 +49,7 @@ import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
 import { type WorkshopActionResult } from "./workshop-action-result";
 import { useServerNow } from "./use-server-now";
 import { ActionNote, type ActionNoteText } from "./action-note";
+import { PayKey } from "./shop-parts";
 
 export interface WorkSummary {
   readonly machinesStarted: number;
@@ -440,20 +441,22 @@ export function WorkshopModal({
                       {opens && <p className="sa-stock-wanted">{opens}</p>}
                       <BuildCostLines cost={cost} />
                       {short && <p className="sa-build-short">{short}</p>}
-                      <button
-                        type="button"
-                        className="sa-cta"
-                        disabled={isPending(placeIntent) || !cost.affordable}
-                        onClick={contain(() => void handlePlace(kind))}
-                      >
-                        {cost.affordable ? (
-                          <>Build · {costSummary(cost)}</>
-                        ) : (
-                          <>
-                            <Lock size={14} aria-hidden="true" /> {costSummary(cost)} to build
-                          </>
-                        )}
-                      </button>
+                      <PayKey
+                        price={def.placeCost}
+                        disabled={!cost.affordable}
+                        busy={isPending(placeIntent)}
+                        tap={
+                          cost.affordable ? (
+                            <>Build · {costSummary(cost)}</>
+                          ) : (
+                            <>
+                              <Lock size={14} aria-hidden="true" /> {costSummary(cost)} to build
+                            </>
+                          )
+                        }
+                        swipe={`Swipe to build for ${def.placeCost.toLocaleString()}`}
+                        onPay={() => void handlePlace(kind)}
+                      />
                     </article>
                   );
                 }

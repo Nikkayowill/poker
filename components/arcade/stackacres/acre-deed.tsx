@@ -7,6 +7,7 @@ import type { Action } from "@/lib/stackacres/farm-actions";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { BuildBar } from "./build-bar";
 import type { FarmActionResult } from "./farm-action-result";
+import { PayKey } from "./shop-parts";
 
 interface AcreDeedProps {
   active: boolean;
@@ -77,9 +78,7 @@ export function useAcreDeed({ active, acres, gold, unlimitedGold, inventory, act
     }`;
     controls = (
       <BuildBar label="Buy this acre" problem={notice ?? (short && say)} say={say}>
-        <button type="button" className="sa-cta" disabled={!can || buying} onClick={buy}>
-          Buy
-        </button>
+        <PayKey price={price.gold} disabled={!can} busy={buying} tap="Buy" swipe={`Swipe to buy for ${price.gold.toLocaleString()}`} onPay={buy} />
         <button type="button" className="sa-sheet-close" onClick={close}>
           Not now
         </button>

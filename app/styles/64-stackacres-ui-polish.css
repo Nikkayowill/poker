@@ -531,6 +531,8 @@
 .sa-barn-pet .sa-sheet-close { margin-top: 10px; }
 .sa-buy-actions .sa-buy-swipe { flex: 1 1 260px; }
 .sa-buy-swipe .sa-swipe { margin-top: 0; }
+.sa-build-keys .sa-buy-swipe { width: min(300px, 60vw); }
+.sa-restaurant-dish:has(.sa-buy-swipe) > .sa-restaurant-stock-keys { grid-column: 1 / -1; grid-auto-flow: row; }
 .sa-barn-pet .sa-buy-swipe { margin-top: 10px; }
 .sa-theme .sa-animal-blood { gap: 10px 28px; }
 

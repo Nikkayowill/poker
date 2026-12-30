@@ -27,6 +27,7 @@ import {
   MENU_RULES,
   SHIFT_IDS,
   deliveredCost,
+  deliveryLossLine,
   deliveryPrice,
   dishInputs,
   dishLabel,
@@ -48,6 +49,7 @@ import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import type { FarmActionResult } from "./farm-action-result";
+import { PayKey } from "./shop-parts";
 import { wholeNumber } from "@/lib/stackacres/maths";
 
 export type RestaurantTab = "till" | "menu" | "fridge" | "staff" | "hiring";
@@ -339,6 +341,7 @@ function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<R
   for (const dish of SHIFT_IDS.flatMap((shift) => state.menu[shift])) {
     for (const { item, quantity } of dishInputs(dish)) wanted.set(item, (wanted.get(item) ?? 0) + quantity);
   }
+  const losing = deliveryLossLine(SHIFT_IDS.flatMap((shift) => state.menu[shift]));
   const allowed = state.shift.venue === "bakery"
     ? new Set(BAKED_DISHES.flatMap((dish) => dishInputs(dish).map(({ item }) => item)))
     : INGREDIENTS;
@@ -349,6 +352,7 @@ function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<R
         {total} of {MENU_RULES.fridgeHolds} in the fridge. Bring food from the farm, or have the Market deliver it for more than it sells for.
         Expect {due} guests a farm day, which is 15 real minutes. Each orders one dish.
       </p>
+      {losing && <p className="sa-grocery-note is-warn">{losing}</p>}
       <div className="sa-restaurant-picks" role="group" aria-label="Transfer quantity">
         {[1, 5, BATCH, MENU_RULES.fridgeHolds].map((amount) => (
           <button key={amount} type="button" className={clsx("sa-restaurant-pick", quantity === amount && "is-on")}
@@ -396,14 +400,14 @@ function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<R
                   </button>
                 )}
                 {each !== null && (
-                  <button
-                    type="button"
-                    className="sa-cta"
-                    disabled={busy !== null || order <= 0 || (!unlimitedGold && gold < cost)}
-                    onClick={() => void press(item, { action: "restaurant-stock", item, quantity: order, from: "market" })}
-                  >
-                    Buy {order} for {cost.toLocaleString()}
-                  </button>
+                  <PayKey
+                    price={cost}
+                    disabled={order <= 0 || (!unlimitedGold && gold < cost)}
+                    busy={busy !== null}
+                    tap={`Buy ${order} for ${cost.toLocaleString()}`}
+                    swipe={`Swipe to buy ${order} for ${cost.toLocaleString()}`}
+                    onPay={() => void press(item, { action: "restaurant-stock", item, quantity: order, from: "market" })}
+                  />
                 )}
               </div>
             </li>

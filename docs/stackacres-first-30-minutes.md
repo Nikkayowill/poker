@@ -136,7 +136,22 @@ Bread came out at 5:10 PM rather than 12:50 PM last time: the script waited on t
 | Save for the Stew Pot: fish off the dock | to 6 PM | to 6 PM |
 | Sleep | 6 PM | 6 PM |
 
-Filling the beds uses about two farm hours, or a little over a minute. It earns, but it does not fill the afternoon. That is why the saving step now leads to the dock: one tap on the sign ended with the farmer ready to cast. A full bar is 20 casts and fish sell for 3 Gold and up, but no afternoon of fishing has been played through, so what it earns is not measured. The night summary counted the day correctly across the reloads.
+Filling the beds uses about two farm hours, or a little over a minute. It earns, but it does not fill the afternoon. That is why the saving step now leads to the dock: one tap on the sign ended with the farmer ready to cast. A full bar is 20 casts and fish sell for 3 Gold and up; what an afternoon earns is measured below. The night summary counted the day correctly across the reloads.
+
+**What an afternoon of fishing earns.** Simulated with the game's own bite odds and reel, 20,000 afternoons for each player: Homestead dock, daytime, no bait, fishing level 0. After day four's chores the farmer has 78 energy, which is 15 casts. The two players are assumptions, not people. The beginner reacts every 330 ms, aims loosely and throws at any strength. The steady one reacts every 180 ms and throws long.
+
+| Player | 15 casts, average | Half of afternoons | One in ten under | Full bar, 20 casts |
+|---|---|---|---|---|
+| Beginner | 56 Gold | 42 to 65 | 36 | 74 Gold |
+| Steady | 122 Gold | 95 to 142 | 80 | 162 Gold |
+
+The beginner lands every common fish, about half the Trout and Bass, and a fifth to a third of the rare ones.
+
+One afternoon was also played in the browser by a scripted steady player, from 90 energy to none: 18 casts, 18 fish, sold for 107 Gold at the General Store. The simulation averages 146 for 18 casts, and one afternoon in ten falls under 99. It took 5 minutes 21 seconds, about 18 seconds a cast with a short pause between. At that pace 15 casts last about seven farm hours, so an afternoon begun at 10:40 AM ends close to 6 PM.
+
+**How far off the Stew Pot is.** With 1,179 Gold to go, and the same ten beds, a farm makes roughly 57 Gold a day from Carrots and Bread. Fishing every afternoon brings that to about 180 for the steady player and 113 for the beginner: 7 and 10 more farm days, or about 50 and 80 real minutes at 7.5 waking minutes a day. Farm Board pay, up to 240 Gold a real day, and extra beds shorten it. This is an estimate, not a playthrough.
+
+Fish caught late are sold the next day at the earliest, and Ray's tag never says to sell them. The catch card does.
 
 ## Checks
 

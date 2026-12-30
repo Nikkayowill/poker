@@ -53,3 +53,7 @@ Written against the browser's standard layout and driven with a simulated pad on
 | In a menu the cursor is always visible and moves where the stick points | ☐ | ☐ |
 | Cast and land a fish with A | ☐ | ☐ |
 | Unplug it mid-walk: he stops | ☐ | ☐ |
+| A PlayStation or Nintendo pad shows its own button names on the keys and in Settings | ☐ | ☐ |
+| It rumbles on a tool landing while held, and not while lying on the desk | ☐ | ☐ |
+| Hunt: aim with the stick, fire with the lower face button, whistle with the top one | ☐ | ☐ |
+| Open the kit and a placing bar, and choose from each with the direction pad | ☐ | ☐ |

@@ -175,6 +175,18 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 
 **The Market door.** At 11:24 with Priya at her usual spot, a tap on the door left the farmer standing outside for the six seconds watched. With the spots moved a few steps along the wall, the same tap at the same hour gets in after 1.1 seconds, the same as with nobody about. A test now fails if anyone's spot is squarely below any door. Ray's porch has two spots beside his door. Walking in took about a second with him at the farther one. He was never at the nearer one while watched, so that one is unconfirmed.
 
+## Found outside this department
+
+**A StackDead test that fails on a busy machine.**
+
+- **System:** the StackDead simulation's unit tests.
+- **File:** `lib/stackdead/sim/run.test.ts`, "plays the same run for the same seed and inputs".
+- **To reproduce:** run the whole unit suite on a machine with few cores. On its own the test takes about 3.5 seconds.
+- **Expected:** it passes.
+- **Actual:** it times out at the default 5 seconds. It took 5.1 seconds on GitHub's runner for one commit of this pull request, and 5.3 here. Its neighbour, "does not count a sleeping guardian as one of the horde", does the same less often.
+- **Why now:** this pull request adds about twelve seconds of town simulation tests, which run alongside it.
+- **Recommended owner:** whoever keeps StackDead. Giving that one test a longer limit would settle it. It was left alone here, being another department's test.
+
 ## Still open
 
 - **Tight squeezes are calmer, not gone.** Three people in a gap one person wide can still shuffle a little.

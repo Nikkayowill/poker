@@ -97,3 +97,10 @@ A name is up to 16 characters. The server cleans it the way it cleans player nam
 
 - The fair, where a fine line wins ribbons, is the next stage in the [roadmap](stackacres-living-world-roadmap.md).
 - Dogs and cats have no names or ages yet.
+
+## The visiting sire and the fair
+
+`lib/stackacres/stud-and-fair.ts`. A sire is a different one each farm year. He is never a row in the herd book:
+only his id is kept, as a young one's other parent, so he takes no pen place and his daughters can't be paired
+with him. The fair takes one of each kind a farm season and pays a ribbon. Prices and points are in
+[the expansion notes](stackacres-agricultural-expansion.md).

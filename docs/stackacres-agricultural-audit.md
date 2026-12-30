@@ -2,7 +2,7 @@
 
 30 December 2026 (UTC). Audited from `origin/main` at `f18bb260`, then rebased onto `eac387b7` (#1049, #1050, #1051). Scope: crops, livestock, herds, breeding, feeding,
 machines and automation. Companions: [simulation](stackacres-agricultural-simulation.md) and
-[expansion proposals](stackacres-agricultural-expansion.md).
+[expansion notes](stackacres-agricultural-expansion.md).
 
 ## How it was checked
 
@@ -75,7 +75,7 @@ can still be welcomed, since the pairing was paid for.
 
 | Item | Owner | Note |
 |---|---|---|
-| Greenhouse 6-bed cap is a check before insert, not atomic. Ten parallel sows made ten in memory, and the SQL trigger skips crops | Persistence (Agent 9) | Needs a migration and a database test |
+| Greenhouse 6-bed cap was a check before insert, not atomic | Fixed | `20261230120000` puts it back in the trigger; it must be applied |
 | A failed harvest credit is silent | Persistence | Read from the code; needs a database fault to show |
 | Sowing on a square with no bed uses the lowest free bed | Kayo | An existing test says this is intended. Should it refuse? |
 | Rain on days the farm was closed is not credited | Kayo | Design choice |

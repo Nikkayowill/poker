@@ -1,82 +1,34 @@
-# StackAcres agricultural expansion proposals
+# StackAcres agricultural expansion
 
-Proposals only. Nothing here is built, and each needs Kayo's approval after the launch freeze. Order is the
-recommended order. Gold in and Gold out are given for each, per the product direction.
+Kayo approved these on 2026-12-30. This says what was built, what was left out and why.
 
-## 1. Know your animals
+## What is built
 
-- **Player benefit:** recognise one animal from across the yard, months later.
-- **Existing:** herd book names, coats, temperament, `herd-mind.ts` movement.
-- **Change:** a name label when near or tapped; a trough the Silo and hand feeding fill, with greedy animals
-  arriving first; more visible shy, bold and lazy habits; a note on the pairing screen that a new line needs
-  an unrelated animal.
-- **Depends on:** art (trough, emotes), performance (labels).
-- **Data and saves:** none; client only.
-- **Multiplayer:** none.
-- **Gold:** none in or out.
-- **Chores added:** none.
-- **Performance:** draw labels only near the player.
+| Proposal | Built | Left out |
+| --- | --- | --- |
+| Know your animals | Name over the animal beside the farmer. A greedy hungry animal notices from further off and comes faster. A note when everyone is family | The trough itself: it needs art |
+| Bloodline book | Family tree (grandparents, parents, young) on the animal's page. A visiting sire each farm year | A list of coats discovered; visits between players |
+| Produce quality | Condition, from days of care running, shown on the animal's page and judged at the fair. Nothing is stored in inventory | Any price premium or recipe use: that is a new Gold source and needs a cap first |
+| Farm fair | One hen, sheep and cow each farm season, placed at once, ribbon kept in the herd book | Crop entries and a town board of winners |
+| Working dog | The guard dog gets up to 25% faster and wider over ten round-ups. Kept in that browser only | Server-kept training |
+| Specialisation | Not built: wait for professions to settle | |
 
-## 2. Bloodline book
+## Gold
 
-- **Player benefit:** a reason to keep breeding after the pens are full.
-- **Existing:** parents, generation, coats, the remembered list.
-- **Change:** a family tree page; coats discovered; a stud visit that brings an unrelated line for a fee; a
-  home for an animal let go, so parting is not deletion.
-- **Depends on:** nothing new for the tree.
-- **Data:** the tree reads the herd book. The stud needs one ledger reason and a migration for off-farm
-  parents.
-- **Saves:** existing books work as they are.
-- **Multiplayer:** later, stud visits from another player's animal; needs consent and abuse limits.
-- **Gold:** stud fee is a sink.
-- **Economic risk:** selling rare coats between players would open Gold transfer; do not.
-- **Chores:** none.
+Both new prices are sinks. Nothing here pays Gold.
 
-## 3. Produce quality, field to table
+| Thing | Price | Constant |
+| --- | --- | --- |
+| Visiting sire | What buying one of that kind costs: hen 1,750, sheep 8,500, cow 33,500 | `studPrice` in `lib/stackacres/stud-and-fair.ts` |
+| Fair entry | 150 | `FAIR_ENTRY_FEE` |
 
-- **Player benefit:** care shows in what comes out.
-- **Existing:** care streak bonus, hen feed bonus, soil enrichment, regional supply and recipes.
-- **Change:** a quality mark from consistent care, used by recipes, orders and the fair.
-- **Depends on:** cooking (Agent 7), economy (Agent 5), inventory owners.
-- **Data:** quality in inventory is the expensive part: stacks would split. Prefer a per-day "best batch" flag
-  over a graded column on every item.
-- **Saves:** old stock counts as ordinary.
-- **Gold:** any price premium is a new source and needs the economy owner's cap first.
-- **Chores:** must come from habits already there, never a new daily tap.
+A sire's traits are rolled like a bought animal's (0 or 1), so he is never a short cut to a bigger batch.
+Fair places: condition (0, 12, 24, 36), 4 per trait point, 10 for being in its prime; first 70, second 52,
+third 34, otherwise commended. These numbers are proposals.
 
-## 4. Seasonal farm fair
+## Database
 
-- **Player benefit:** an event to raise an animal or a crop for, and a trophy shelf.
-- **Existing:** 56-day farm year, calendar, herd book, town square.
-- **Change:** one entry per category per season, judged from stored facts by the server; ribbons kept in the
-  herd book.
-- **Depends on:** 1 and 2; art for ribbons and stalls.
-- **Data:** one entries table and ribbons; migration.
-- **Saves:** additive.
-- **Multiplayer:** a town board of winners, names filtered.
-- **Gold:** entry fee out. Prizes are ribbons, not Gold, so there is nothing to farm.
-- **Chores:** none; entry is optional.
-
-## 5. Working dog
-
-- **Player benefit:** the guard dog becomes a companion that helps in the round-up.
-- **Existing:** guard dog, round-up, away rolls.
-- **Change:** the dog drives from the far side during a round-up, and learns with use.
-- **Depends on:** pedestrian and movement owner (shared collision).
-- **Data:** one number for training.
-- **Gold:** the dog purchase that exists.
-- **Economic risk:** a dog that prevents wandering removes the reason to fence; keep it to helping on foot.
-- **Performance:** one extra mover.
-
-## Specialisation
-
-A choice between orchard, dairy, wool or market garden, giving new recipes and looks and not higher rates.
-Do this after professions settle, and share that system instead of adding a second one.
-
-## Roadmap
-
-1. Know your animals (client only).
-2. Family tree page, then the stud.
-3. Farm fair with ribbons.
-4. Quality, once the economy owner sets the ceiling.
-5. Working dog and specialisation.
+`20261230120000_stackacres_stud_fair_greenhouse.sql` adds the ribbons table and two functions, returns ribbons
+from `read_homestead_herd`, and puts the Greenhouse's six-bed cap back in the stocking trigger. It is additive.
+Until it is applied the sire and the fair are not offered and the rest of the farm is unchanged.
+Tested on a throwaway Postgres 16 (`lib/server/stackacres-stud-fair.sql.test.ts`).

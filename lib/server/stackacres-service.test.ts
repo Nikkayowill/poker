@@ -1894,6 +1894,7 @@ describe("the currency wall", () => {
       "dismiss-hand",
       "draw-water",
       "eat",
+      "enter-fair", // takes a fee; the prize is a ribbon
       "expand-capacity",
       "feed",
       "feed-pen",
@@ -1982,6 +1983,7 @@ describe("the currency wall", () => {
       "take-shot",
       "upgrade-axe",
       "upgrade-tool",
+      "visit-stud", // takes the sire's fee, refunded if the pairing does not land
       "water",
       // Moves no Gold either way: the pairing already paid for the young one.
       "welcome-young",

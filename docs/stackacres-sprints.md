@@ -258,4 +258,6 @@ Rented animals no longer breed or age, the herd stays inside fences, the Feed Si
 - [x] Kayo confirmed the sire at the buy price and the fair at 150 Gold (2026-12-30).
 - [ ] Play it on a real phone.
 
+Second batch, `feat/stackacres-agri-2`: the dog and herd no longer turn back and forth on a round-up, and a full pen says how to make room, with the existing extra place for sale on the animal's page. No price changed.
+
 [Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).

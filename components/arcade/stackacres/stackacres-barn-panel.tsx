@@ -11,7 +11,6 @@ import { herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { marketWeightOf, maxMarketWeight } from "@/lib/stackacres/sale-barn";
 import {
   BARN_STATUS_LABELS,
-  animalRoom,
   MOOD_LABELS,
   animalMoodFor,
   barnStatusFor,
@@ -22,6 +21,7 @@ import {
   type BarnStatus,
 } from "@/lib/stackacres/barn";
 import { TEMPER_LINES, temperOf } from "@/lib/stackacres/herd-mind";
+import { fullPen } from "@/lib/stackacres/pen-room";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
@@ -123,7 +123,7 @@ function whenHungry(hungryAt: string | null, now: Date): string {
   return `in ${Math.round(minutes / 60)}h`;
 }
 
-interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "gold" | "onName" | "onPair" | "onVisitStud" | "onEnterFair" | "onWelcome" | "onGoodbye"> {
+interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "gold" | "onName" | "onPair" | "onVisitStud" | "onEnterFair" | "onWelcome" | "onGoodbye" | "onMakeRoom"> {
   units: readonly StackAcresUnitSnapshot[];
   /** Names, ages and bloodlines. Null while there is no book, and then there are no pages to open. */
   book: HerdBook | null;
@@ -170,6 +170,7 @@ export function StackAcresBarnPanel({
   onEnterFair,
   onWelcome,
   onGoodbye,
+  onMakeRoom,
   now,
   today,
   busy,
@@ -246,7 +247,11 @@ export function StackAcresBarnPanel({
         {open && book ? (
           <AnimalPage
             key={open.id} unit={open} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy}
-            penFull={units.filter((unit) => unit.stock === open.stock).length >= animalRoom(capacity[open.stock] ?? 0, hasBarn)}
+            pen={isLivestock(open.stock) ? fullPen({
+              stock: open.stock, units, extraSlots: capacity[open.stock] ?? 0, hasBarn, wood: inventory.wood ?? 0,
+              restingNames: cards.filter((card) => card.stock === open.stock && card.idle === "resting").map((card) => card.name),
+            }) : null}
+            onMakeRoom={onMakeRoom}
             onName={onName} onPair={onPair} onVisitStud={onVisitStud} onEnterFair={onEnterFair} onWelcome={onWelcome} onGoodbye={(id) => { setOpenId(null); onGoodbye(id); }} onBack={() => setOpenId(null)}
           />
         ) : (<>

@@ -6,6 +6,7 @@ import {
   largestBunch,
   dogSkill,
   newHerdAnimal,
+  newHerdDog,
   pressureAt,
   stepHerd,
   temperOf,
@@ -190,11 +191,38 @@ describe("rounding up", () => {
 
   it("has the dog bring a stray back to the bunch", () => {
     const herd = [animal({ x: 200, y: 200 }), animal({ x: 220, y: 206 }, "pig", "bold", 1), animal({ x: 206, y: 220 }, "pig", "bold", 2), animal({ x: 330, y: 210 }, "pig", "bold", 3)];
-    const up = roundUp(herd, { dogs: [{ id: "d", x: 160, y: 200, vx: 0, vy: 0 }] });
+    const up = roundUp(herd, { dogs: [newHerdDog("d", { x: 160, y: 200 })] });
     const before = 330 - 210;
     run(herd, around({ farmer: { x: 100, y: 205 }, roundUp: up }), 6000, seeded(9));
     const near = Math.min(...herd.slice(0, 3).map((a) => Math.hypot(a.x - herd[3].x, a.y - herd[3].y)));
     expect(near).toBeLessThan(before * 0.6);
+  });
+
+  it.each([60, 20, 12])("has the dog work a herd by a fence without turning back and forth, at %i frames a second", (fps) => {
+    const ms = 1000 / fps;
+    const herd = [0, 1, 2, 3, 4].map((n) => animal({ x: 60 + n * 26, y: 40 + (n % 2) * 22 }, n < 3 ? "pig" : "hen", "bold", n));
+    const dog = newHerdDog("d", { x: 20, y: 150 });
+    // The far side of the herd from him is over the fence.
+    const open = (x: number, y: number) => x > 0 && y > 0 && x < 320 && y < 220;
+    const scene = around({ open, farmer: { x: 120, y: 190 }, roundUp: roundUp(herd, { dogs: [dog] }) });
+    let shown: FourWay = "down";
+    let before: FourWay | null = null;
+    let turnedAt = 0;
+    let backAndForth = 0;
+    for (let t = 0; t < 30_000; t += ms) {
+      scene.now = t;
+      scene.farmer = { x: 120 + 70 * Math.sin(t / 4000), y: 190 };
+      stepHerd(herd, scene, ms, seeded(5));
+      expect(open(dog.x, dog.y)).toBe(true);
+      const now = fourWay(dog.facing.x, dog.facing.y, shown);
+      if (now === shown) continue;
+      if (now === before && t - turnedAt < 300) backAndForth += 1;
+      before = shown;
+      shown = now;
+      turnedAt = t;
+    }
+    expect(backAndForth).toBeLessThanOrEqual(2);
+    expect(largestBunch(herd, scene.roundUp?.ids ?? new Set()).together).toBe(5);
   });
 
   it("brings a whole farm to the bell without one walking through another, or dithering", () => {
@@ -223,7 +251,7 @@ describe("rounding up", () => {
 
   it("keeps up with a full farm inside a phone's frame", () => {
     const herd = Array.from({ length: 40 }, (_, i) => animal({ x: 200 + (i % 8) * 22, y: 200 + Math.floor(i / 8) * 22 }, i % 2 ? "pig" : "cattle", "bold", i));
-    const scene = around({ farmer: { x: 180, y: 220 }, farmerSpeed: 72, roundUp: roundUp(herd, { dogs: [{ id: "d", x: 160, y: 200, vx: 0, vy: 0 }] }) });
+    const scene = around({ farmer: { x: 180, y: 220 }, farmerSpeed: 72, roundUp: roundUp(herd, { dogs: [newHerdDog("d", { x: 160, y: 200 })] }) });
     const start = performance.now();
     run(herd, scene, 33 * 600);
     // 600 frames. A phone is several times slower than this machine and has 16 ms a frame.

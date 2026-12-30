@@ -3182,9 +3182,10 @@ function StackAcresFarmScreen({
           onEnterFair={(unitId) => { ask({ action: "enter-fair", unitId }); }}
           onWelcome={(unitId) => { ask({ action: "welcome-young", unitId }); }}
           onGoodbye={(unitId) => { panelSound(); ask({ action: "retire", unitId }); }}
+          onMakeRoom={onExpand}
           now={new Date(nowMs)}
           today={barnToday}
-          busy={["care", "pair-animals", "visit-stud", "enter-fair", "welcome-young", "retire"].some(pendingByPrefix)}
+          busy={["care", "pair-animals", "visit-stud", "enter-fair", "welcome-young", "retire", "expand-capacity"].some(pendingByPrefix)}
           hasBarn={hasBarn}
           capacity={capacity}
           feed={feed}

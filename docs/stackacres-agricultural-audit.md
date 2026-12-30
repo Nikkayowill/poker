@@ -12,7 +12,7 @@ machines and automation. Companions: [simulation](stackacres-agricultural-simula
 - Opened a fresh farm and a stocked practice farm in Chromium at phone landscape size, and compared the barn
   sheet on `main` and on this branch.
 - **Not done:** a hand-played season, a real phone, or any test against Postgres. Animal movement was checked
-  by unit tests on the movement rules, not by watching a herd for a long time.
+  by unit tests, by a movement model at 12 to 60 frames a second, and for 20 seconds in the game with a dog.
 
 ## What is there
 
@@ -50,6 +50,9 @@ What holds it back:
 | Animals walked through fence corners, or stayed stuck in a piece placed around them | Herd outside its pen | Diagonal corner check, step out to nearest open ground |
 | Hens could appear inside a fence | Same | Spawn spot checked |
 | Animals stranded after a round-up stopped with no clear way home | Animal left out | Fades back to its spot |
+| The dog on a round-up ran at the fence behind the herd and turned back and forth 45 to 130 times a minute at 20 frames a second or more, and set the herd turning too | A shaking dog and a restless herd | It goes as near as the ground allows, turns its head over a few frames and waits when hemmed in. Under 2 a minute now |
+| Long frames made driven animals overshoot | More turning back on slow phones | A round-up is stepped in slices of 34 ms or less |
+| A full pen said "make a space" and not how | A young one waited and the player had no next step | The animal's page sells the extra place at the price it already had, and names the other ways |
 | Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs once when the player comes back |
 | Enriched soil spent on a crop it could not speed up | The bonus was wasted on 1 and 2 day crops | Kept for a crop it helps |
 | A row that could not be sown gave one vague refusal | Player could not tell seed from bed | Three reasons |
@@ -89,7 +92,7 @@ can still be welcomed, since the pairing was paid for.
 | Grandparent and grandchild may pair | Kayo | Only parent/child and siblings are barred |
 | A young animal is hungry the day it grows up | Kayo | |
 | Open-pen settle does not check sprinklers or acre ownership | Persistence | Only a hand-made request can reach it |
-| Round-up animals can flip direction at low frame rates; two-wide pens overlap | Art, performance | |
+| Three big animals in a pen two squares wide still overlap for a few seconds a minute | Art, performance | About 3% of the time in the movement model |
 | Weather yield warning is computed for the purchase day only | Economy | |
 | Animals that already share a default name keep it | Herd | Renaming somebody's animal for them would be worse |
 

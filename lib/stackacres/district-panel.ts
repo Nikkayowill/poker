@@ -6,13 +6,11 @@
 import {
   STACKACRES_CATALOGUE,
   STACKACRES_LIVESTOCK,
-  STACKACRES_MAX_EXTRA_CAP,
   isLivestock,
   isMarketLivestock,
-  stackacresCapacityMaterials,
-  stackacresCapacityPrice,
   type StackAcresStock,
 } from "./catalogue";
+import { roomToBuy, type RoomToBuy } from "./pen-room";
 import { animalRoom, barnComfort } from "./barn";
 import { stackacresStockOwnableOutright, stackacresStockPrice } from "./market";
 import { isActiveStock } from "./scope";
@@ -86,7 +84,7 @@ export interface BuyOption {
   home: string | null;
   outrightCost: number | null;
   outrightReason: string | null;
-  expand: { cost: number; timber: { need: number; have: number } } | null;
+  expand: RoomToBuy | null;
 }
 
 export function buyOptionsForZone(
@@ -127,15 +125,7 @@ export function buyOptionsForZone(
       outrightCost,
       outrightReason: outrightCost === null ? null : why(outrightCost),
       expand:
-        isLivestock(stock) && atCap && extraSlots < STACKACRES_MAX_EXTRA_CAP
-          ? {
-              cost: stackacresCapacityPrice(stock),
-              timber: {
-                need: stackacresCapacityMaterials(stock).reduce((total, material) => total + material.quantity, 0),
-                have: inventoryQuantity(context.inventory ?? {}, "wood"),
-              },
-            }
-          : null,
+        isLivestock(stock) && atCap ? roomToBuy(stock, extraSlots, inventoryQuantity(context.inventory ?? {}, "wood")) : null,
     };
   });
 }

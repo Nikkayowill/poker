@@ -7,6 +7,7 @@ import {
   HERD_KINDS,
   largestBunch,
   newHerdAnimal,
+  newHerdDog,
   stepHerd,
   type HerdAnimal,
   type HerdCue,
@@ -415,7 +416,7 @@ export class Livestock {
     if (moving.size === 0) return 0;
     const dogs: HerdDog[] = [];
     for (const [key, animal] of this.animals) {
-      if (animal.breed === "dog") dogs.push({ id: key, x: animal.x, y: animal.y, vx: 0, vy: 0 });
+      if (animal.breed === "dog") dogs.push(newHerdDog(key, animal));
     }
     this.marks ??= this.keep(this.scene.add.graphics().setDepth(BUBBLE_DEPTH - 1));
     this.roundUp = { bell: null, bellUntil: 0, ids: moving, dogs, skill: dogSkill(dogRoundUps()) };
@@ -669,7 +670,7 @@ export class Livestock {
     a.y = dog.y;
     a.target = null;
     const speed = Math.hypot(dog.vx, dog.vy);
-    if (speed > 4) this.setState(a, "walk", time, fourWay(dog.vx, dog.vy, a.dir));
+    if (speed > 4) this.setState(a, "walk", time, fourWay(dog.facing.x, dog.facing.y, a.dir));
     else this.setState(a, "idle", time, a.dir);
     a.sprite.anims.timeScale = speed > 4 ? Math.max(1, Math.min(2.4, speed / 38)) : 1;
     this.place(a);

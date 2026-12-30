@@ -196,6 +196,14 @@ export interface HerdDog {
   y: number;
   vx: number;
   vy: number;
+  /** Which way it is looking, turned over a few frames. Never zero-length. */
+  facing: HerdPoint;
+  /** Hemmed in, it stands until then rather than bounce between two ways out. */
+  waitUntil: number;
+}
+
+export function newHerdDog(id: string, at: HerdPoint): HerdDog {
+  return { id, x: at.x, y: at.y, vx: 0, vy: 0, facing: { x: 0, y: 1 }, waitUntil: 0 };
 }
 
 export interface RoundUp {
@@ -757,6 +765,7 @@ function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], bodie
     dog.vy = 0;
     return;
   }
+  if (around.now < dog.waitUntil) return;
   mx /= count;
   my /= count;
   let stray: HerdAnimal | null = null;
@@ -787,6 +796,11 @@ function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], bodie
     gx = mx + ux * (spread + 14);
     gy = my + uy * (spread + 14);
   }
+  // The far side of a herd by a fence is over it. As near as the ground goes, or it would run at the fence for ever.
+  for (let i = 0; i < 12 && !around.open(gx, gy); i++) {
+    gx += (mx - gx) * 0.15;
+    gy += (my - gy) * 0.15;
+  }
   // Out and round, never through the middle of them.
   const cut = Math.hypot(dog.x - mx, dog.y - my);
   let hx = gx - dog.x;
@@ -808,12 +822,16 @@ function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], bodie
     dog.vy = 0;
   }
   // Round them, not through them.
-  const facing = { x: dog.vx / (Math.hypot(dog.vx, dog.vy) || 1), y: dog.vy / (Math.hypot(dog.vx, dog.vy) || 1) };
-  const taken = stepRound({ x: dog.x, y: dog.y, facing, shape: DOG }, bodies, dog.vx * dt, dog.vy * dt, around.open, index % 2 === 0 ? 1 : -1);
-  if (taken) {
-    dog.x += taken.x;
-    dog.y += taken.y;
-  } else slide(dog, dt, around.open);
+  const taken = stepRound({ x: dog.x, y: dog.y, facing: dog.facing, shape: DOG }, bodies, dog.vx * dt, dog.vy * dt, around.open, index % 2 === 0 ? 1 : -1);
+  if (!taken) {
+    dog.vx = 0;
+    dog.vy = 0;
+    dog.waitUntil = around.now + WAITS_MS;
+    return;
+  }
+  dog.x += taken.x;
+  dog.y += taken.y;
+  lookToward(dog.facing, taken.x, taken.y, dt);
 }
 
 /* ------------------------------------------------------------------ */
@@ -822,12 +840,20 @@ function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], bodie
 
 /** The longest slice one step takes. A tab coming back is not a stampede. */
 const HERD_MAX_STEP_MS = 100;
+/** A round-up is steered in slices no longer than this, so a slow phone's long frames do not overshoot and swing back. */
+const DRIVE_SLICE_MS = 34;
 
 /** Advances every animal, and the dogs at work, by `dtMs`. Returns the bubbles to show. */
 export function stepHerd(herd: readonly HerdAnimal[], around: HerdSurroundings, dtMs: number, random: () => number = Math.random): HerdCueEvent[] {
-  const dt = clamp(dtMs, 0, HERD_MAX_STEP_MS) / 1000;
+  const ms = clamp(dtMs, 0, HERD_MAX_STEP_MS);
   const out: HerdCueEvent[] = [];
-  if (dt === 0) return out;
+  if (ms === 0) return out;
+  const slices = around.roundUp ? Math.ceil(ms / DRIVE_SLICE_MS) : 1;
+  for (let i = 0; i < slices; i++) stepOnce(herd, around, ms / slices / 1000, random, out);
+  return out;
+}
+
+function stepOnce(herd: readonly HerdAnimal[], around: HerdSurroundings, dt: number, random: () => number, out: HerdCueEvent[]): void {
   const up = around.roundUp;
   const bodies: Body[] = [...herd, { x: around.farmer.x, y: around.farmer.y, facing: { x: 0, y: 1 }, shape: FARMER }];
   if (up) up.dogs.forEach((dog, i) => stepDog(dog, i, herd, bodies, around, up, dt));
@@ -847,7 +873,6 @@ export function stepHerd(herd: readonly HerdAnimal[], around: HerdSurroundings, 
     }
     live(a, herd, bodies, around, dt, random, out);
   }
-  return out;
 }
 
 /** How far apart two animals can stand and still be in one bunch: a step or two between them. */

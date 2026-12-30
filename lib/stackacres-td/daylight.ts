@@ -148,3 +148,31 @@ export function ownHours([from, to]: readonly [number, number], x: number, y: nu
   if (from <= to) return [from, to];
   return [from + lightsAt(x, y, 0, SWITCH_SPREAD.on), to - lightsAt(y, x, 0, SWITCH_SPREAD.off)];
 }
+
+/** One room in this many keeps a light on all night. */
+const NIGHT_OWLS = 6;
+/** How long a room takes to go dark or come on, in hours: about five minutes. */
+const SWITCHING = 0.08;
+
+/**
+ * When the people in a room turn in and get up, by where the room is: to bed between half past ten and half past one,
+ * up between five and half past six. `null` is a night owl whose light never goes out.
+ */
+export function bedtimeAt(x: number, y: number): { bed: number; rise: number } | null {
+  const turn = lightsAt(x, y, 0, 1);
+  if (Math.floor(turn * 997) % NIGHT_OWLS === 0) return null;
+  return { bed: 22.5 + turn * 3, rise: 5 + lightsAt(y, x, 0, 1.5) };
+}
+
+/** Whether a room's light is on at this hour, from 0 to 1 while it is being switched: off from bed until rising. */
+export function awakeAt(hour: number, sleeps: { bed: number; rise: number } | null): number {
+  if (!sleeps) return 1;
+  // Hours counted on from noon, so the night is one unbroken stretch.
+  const since = (((hour - 12) % 24) + 24) % 24;
+  const bed = sleeps.bed - 12;
+  const rise = sleeps.rise + 12;
+  if (since <= bed) return 1;
+  if (since < bed + SWITCHING) return 1 - (since - bed) / SWITCHING;
+  if (since < rise) return 0;
+  return Math.min(1, (since - rise) / SWITCHING);
+}

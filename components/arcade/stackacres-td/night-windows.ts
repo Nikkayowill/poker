@@ -1,6 +1,6 @@
 import type Phaser from "phaser";
 import { findPanes, groundCovered, paneShowing, paneStrips, type Cover, type PaneRect } from "@/lib/stackacres-td/window-glass";
-import { lightsAt, litLevel } from "@/lib/stackacres-td/daylight";
+import { awakeAt, bedtimeAt, lightsAt, litLevel } from "@/lib/stackacres-td/daylight";
 import { inView, type CityView } from "./city-view";
 import type { PropSpec } from "./scene-settings";
 
@@ -24,13 +24,18 @@ interface Lit {
   building: PropSpec;
   /** The lamps level at which this room's light comes on. */
   wake: number;
+  /** When whoever lives behind it turns in and gets up. `null` keeps the light on all night. */
+  sleeps: Sleeps;
 }
+
+type Sleeps = { bed: number; rise: number } | null;
 
 interface Pool {
   image: Phaser.GameObjects.Image;
   alpha: number;
   /** As for a window. `null` is a light that simply follows the lamps, as the ones indoors do. */
   wake: number | null;
+  sleeps: Sleeps;
 }
 
 /** Houses light up through the evening, a room at a time; the first well before dark. */
@@ -45,6 +50,8 @@ export class NightWindows {
   private lit: Lit[] = [];
   private pools: Pool[] = [];
   private alphaOf: (building: PropSpec) => number = () => 1;
+  /** Whether a building's rooms go dark when its people go to bed, as a town's houses do. */
+  private sleepy: (building: PropSpec) => boolean = () => false;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -59,8 +66,10 @@ export class NightWindows {
     props: readonly PropSpec[],
     propsKey: string,
     alphaOf: (building: PropSpec) => number,
+    sleepy: (building: PropSpec) => boolean = () => false,
   ): Set<L> {
     this.alphaOf = alphaOf;
+    this.sleepy = sleepy;
     this.lit = [];
     this.pools = [];
     const done = new Set<L>();
@@ -80,7 +89,7 @@ export class NightWindows {
     return done;
   }
 
-  addPool(x: number, y: number, width: number, alpha = LAMP_POOL_ALPHA, wake: number | null = null): Phaser.GameObjects.Image {
+  addPool(x: number, y: number, width: number, alpha = LAMP_POOL_ALPHA, wake: number | null = null, sleeps: Sleeps = null): Phaser.GameObjects.Image {
     this.ensurePoolTexture();
     const image = this.keep(
       this.scene.add
@@ -91,7 +100,7 @@ export class NightWindows {
         .setBlendMode("ADD")
         .setAlpha(0),
     );
-    this.pools.push({ image, alpha, wake });
+    this.pools.push({ image, alpha, wake, sleeps });
     return image;
   }
 
@@ -101,10 +110,10 @@ export class NightWindows {
     image.destroy();
   }
 
-  update(lamps: number, inFront: () => readonly Cover[], view?: CityView): void {
+  update(lamps: number, hour: number, inFront: () => readonly Cover[], view?: CityView): void {
     let covers: readonly Cover[] | null = null;
-    for (const { image, alpha, wake } of this.pools) {
-      const level = wake === null ? lamps : litLevel(lamps, wake);
+    for (const { image, alpha, wake, sleeps } of this.pools) {
+      const level = (wake === null ? lamps : litLevel(lamps, wake)) * awakeAt(hour, sleeps);
       let seen = level > 0 && (!view || inView(view, image.x - image.displayWidth / 2, image.y - image.displayHeight / 2, image.displayWidth, image.displayHeight));
       if (seen) {
         covers ??= inFront();
@@ -113,8 +122,8 @@ export class NightWindows {
       image.setVisible(seen);
       if (seen) image.setAlpha(level * alpha);
     }
-    for (const { image, pane, building, wake } of this.lit) {
-      const level = litLevel(lamps, wake);
+    for (const { image, pane, building, wake, sleeps } of this.lit) {
+      const level = litLevel(lamps, wake) * awakeAt(hour, sleeps);
       const seen = level > 0 && (!view || inView(view, pane.x, pane.y, pane.w, pane.h));
       if (!seen) {
         image.setVisible(false);
@@ -175,8 +184,10 @@ export class NightWindows {
       (canvas.customData as { panes: PaneRect[] }).panes = panes;
     }
     const house = lightsAt(building.x, building.y, HOUSE_LIGHTS.early, HOUSE_LIGHTS.late);
+    const abed = this.sleepy(building);
     panes.forEach((pane, i) => {
       const wake = house + ((i * 0.37) % 1) * HOUSE_LIGHTS.roomApart;
+      const sleeps = abed ? bedtimeAt(left + pane.x, top + pane.y) : null;
       paneStrips(pane).forEach((strip, j) => {
         const image = this.keep(
           this.scene.add
@@ -185,9 +196,9 @@ export class NightWindows {
             .setDepth(this.depth + 0.5)
             .setAlpha(0),
         );
-        this.lit.push({ image, pane: { ...strip, x: left + strip.x, y: top + strip.y }, building, wake });
+        this.lit.push({ image, pane: { ...strip, x: left + strip.x, y: top + strip.y }, building, wake, sleeps });
       });
-      if (building.h - (pane.y + pane.h) <= SPILL_REACH) this.addPool(left + pane.x + pane.w / 2, building.y + 6, pane.w + 30, WINDOW_POOL_ALPHA, wake);
+      if (building.h - (pane.y + pane.h) <= SPILL_REACH) this.addPool(left + pane.x + pane.w / 2, building.y + 6, pane.w + 30, WINDOW_POOL_ALPHA, wake, sleeps);
     });
     return panes.length > 0;
   }

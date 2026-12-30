@@ -1381,6 +1381,9 @@ export class TopdownScene extends Phaser.Scene {
       `props:${name}`,
       this.area.props,
       (spec) => drawn.get(spec)?.alpha ?? 1,
+      // A town's houses go to bed. Shops, the inn and the stations keep their lights, so nowhere with a door to go
+      // in by looks shut, and the farmer's own house is lit for as long as the farmer is up.
+      (building) => name === "city" && (building.tag?.startsWith("home:") ?? false),
     );
     this.smoke.build(this.area.emitters);
     this.buildRain();

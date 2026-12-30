@@ -70,6 +70,7 @@ export class DaylightLayer {
     propsKey: string,
     props: readonly PropSpec[],
     alphaOf: (prop: PropSpec) => number,
+    sleepy: (building: PropSpec) => boolean = () => false,
   ): void {
     this.indoor = indoor;
     this.overlay = this.keep(
@@ -80,7 +81,7 @@ export class DaylightLayer {
     this.placed = [];
     this.sunbeams = [];
     const atlas = this.scene.textures.exists(propsKey) ? this.scene.textures.get(propsKey) : null;
-    const paned = this.windows.build(lights, props, propsKey, alphaOf);
+    const paned = this.windows.build(lights, props, propsKey, alphaOf, sleepy);
     lights.forEach((light, i) => {
       if (light.kind === "sun") {
         if (!atlas?.has(light.frame)) return;
@@ -194,7 +195,7 @@ export class DaylightLayer {
       else this.overlay.setFillStyle(0x1c2350, (1 - brightness(this.light)) * 0.9);
       for (const beam of this.sunbeams) beam.setAlpha((1 - this.light.lamps) * SUNBEAM_ALPHA);
     }
-    this.windows.update(this.light.lamps, inFront, view);
+    this.windows.update(this.light.lamps, this.hour(), inFront, view);
     if (view && this.light.lamps === 0) {
       if (this.sampledAt === timeMs) {
         for (const glow of this.glows) {

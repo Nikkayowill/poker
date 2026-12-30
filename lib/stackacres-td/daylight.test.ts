@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brightness, daylightAt, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, overcastAt, ownHours } from "./daylight";
+import { awakeAt, bedtimeAt, brightness, daylightAt, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, overcastAt, ownHours } from "./daylight";
 
 describe("the light through a day", () => {
   it("warms toward sunset and is at its coolest at night", () => {
@@ -93,5 +93,45 @@ describe("a room on a wet day", () => {
     expect(brightness(wet)).toBeGreaterThan(brightness(dry) * 0.9);
     expect(wet.lamps).toBeGreaterThan(dry.lamps);
     expect(indoorOvercastAt(indoorDaylightAt(23)).lamps).toBe(1);
+  });
+});
+
+describe("a town going to bed", () => {
+  const rooms = Array.from({ length: 300 }, (_, i) => bedtimeAt(100 + i * 37, 200 + i * 53));
+
+  it("sends most rooms to bed late in the evening and has them up before breakfast", () => {
+    for (const room of rooms) {
+      if (!room) continue;
+      expect(room.bed).toBeGreaterThanOrEqual(22.5);
+      expect(room.bed).toBeLessThanOrEqual(25.5);
+      expect(room.rise).toBeGreaterThanOrEqual(5);
+      expect(room.rise).toBeLessThanOrEqual(6.5);
+    }
+  });
+
+  it("leaves a few lights on all night, so the town is never wholly dark", () => {
+    const owls = rooms.filter((room) => room === null).length;
+    expect(owls).toBeGreaterThan(20);
+    expect(owls).toBeLessThan(90);
+    expect(awakeAt(3, null)).toBe(1);
+  });
+
+  it("has a room lit in the evening, dark in the small hours and lit again once it is up", () => {
+    const room = { bed: 23.5, rise: 5.5 };
+    expect(awakeAt(20, room)).toBe(1);
+    expect(awakeAt(23.4, room)).toBe(1);
+    expect(awakeAt(23.54, room)).toBeGreaterThan(0);
+    expect(awakeAt(23.54, room)).toBeLessThan(1);
+    expect(awakeAt(0.5, room)).toBe(0);
+    expect(awakeAt(3, room)).toBe(0);
+    expect(awakeAt(5.4, room)).toBe(0);
+    expect(awakeAt(6, room)).toBe(1);
+    expect(awakeAt(12, room)).toBe(1);
+  });
+
+  it("handles a bedtime after midnight", () => {
+    const late = { bed: 25, rise: 6 };
+    expect(awakeAt(0.5, late)).toBe(1);
+    expect(awakeAt(1.5, late)).toBe(0);
   });
 });

@@ -36,6 +36,22 @@ test("nobody in town buys Stone, so the farm keeps it for building", async ({ co
   await expect(store.locator(".sa-stock-card", { hasText: "Stone" })).toHaveCount(0);
 });
 
+test("both sell keys keep their words inside them on a sideways phone", async ({ context, page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  const profileId = await admitGuest(context);
+  for (const [item, delta] of [["trout", 12], ["bluegill", 3]] as const) {
+    const granted = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item, delta } });
+    expect(granted.ok()).toBe(true);
+  }
+  await openSave(page, { hour: 11 });
+  await tapCounter(page, "generalstore", "generalstore-counter");
+  const store = page.getByRole("dialog", { name: "General Store" });
+  await expect(store.getByRole("button", { name: /^Sell all 12/ })).toBeVisible();
+  const cut = await store.getByRole("button", { name: /^Sell (1|all)/ })
+    .evaluateAll((all) => all.filter((key) => key.scrollWidth > key.clientWidth + 1 || key.clientWidth < 70).length);
+  expect(cut).toBe(0);
+});
+
 test("Hank at the sale barn sells young stock and buys it back", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page, { hour: 11 });

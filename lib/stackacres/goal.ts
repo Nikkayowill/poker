@@ -8,7 +8,7 @@ import { earlyNight } from "./early-night";
 import { STACKACRES_CATALOGUE, STACKACRES_CROPS, isLivestock, type SeedStock, type StackAcresCrop, type StackAcresStock } from "./catalogue";
 import { FIRST_DAYS_ITEMS, firstDaysChecklist, firstDaysComplete, firstDaysDone, firstDaysNext, sellBeforeNight, timeForTown, type FirstDaysState } from "./first-days";
 import { farmBoardEntry, type FarmBoardLine } from "./farm-board";
-import { FISHING_BAIT_ITEM } from "./fishing";
+import { FISH_SPECIES, FISHING_BAIT_ITEM } from "./fishing";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { STACKACRES_YIELDS } from "./items";
 import { machineItemNoun, machineItemSellPrice } from "./machine-items";
@@ -170,6 +170,8 @@ function whileWheatGrows(input: FarmGoalInput, crops: FarmGoalInput["units"], wh
   if (!job) {
     const piece = nextKitchenPiece(input.kitchen ?? [], input.canFish ?? false, ripe);
     if (piece?.place === HOUSE) return piece;
+    const fish = sellFish(input);
+    if (fish) return fish;
     return (settled && timeForTown(input.hour) && fillBeds(input, ripe)) || piece || { id: "wheat", label: "Your wheat is growing", hint: `${ripe} Until then the day is yours.` };
   }
   const place = jobPlace(job);
@@ -219,6 +221,23 @@ function sellInTown(produce: StackAcresCrop): FarmGoal {
     label: `Sell your ${machineItemNoun(produce, 2)} in town`,
     hint: `Take the west road. The ${buyer.title} is marked on your Map. Tap the counter inside.`,
     place: { name: buyer.title, tag: BUYER_DOORS[id] },
+  };
+}
+
+/** A few small fish are not worth the walk to town. */
+const FISH_TRIP_GOLD = 30;
+
+/** The catch goes to town once the fishing is over: worn out, or the morning after. Never between casts. */
+function sellFish({ inventory, hour, canFish }: FarmGoalInput): FarmGoal | null {
+  if (!timeForTown(hour) || (canFish && hour >= 12)) return null;
+  const worth = FISH_SPECIES.reduce((sum, fish) => sum + machineItemSellPrice(fish) * inventoryQuantity(inventory, fish), 0);
+  if (worth < FISH_TRIP_GOLD) return null;
+  const { title } = TOWN_BUYERS["general-store"];
+  return {
+    id: "sell-fish",
+    label: "Sell your fish in town",
+    hint: `They're worth ${worth.toLocaleString("en-US")} Gold at the ${title}. Take the west road and tap the counter inside.`,
+    place: { name: title, tag: BUYER_DOORS["general-store"] },
   };
 }
 

@@ -124,6 +124,18 @@ describe("while the wheat grows", () => {
     expect(at({ ...waiting, inventory: { radish: 6, eggplant: 3 } })).toMatchObject({ id: "sell", label: "Sell your Eggplants in town" });
   });
 
+  it("sells the catch once the fishing is over, never between casts", () => {
+    const stew = { ...buildCost("stew_pot", 300, {}), built: false, opens: seedsOpenedLine("stew_pot") };
+    const caught = { ...waiting, inventory: { trout: 4, bluegill: 3 }, kitchen: [stew], hour: 14 };
+    expect(at(caught)).toMatchObject({ id: "sell-fish", hint: expect.stringMatching(/^They're worth 45 Gold at the General Store\./), place: { tag: "generalstore" } });
+    expect(at({ ...caught, canFish: true })?.id, "still fishing").toBe("kitchen:stew_pot");
+    expect(at({ ...caught, canFish: true, hour: 8 })?.id, "yesterday's catch").toBe("sell-fish");
+    expect(at({ ...caught, hour: 17 })?.id, "too late for town").toBe("kitchen:stew_pot");
+    expect(at({ ...caught, inventory: { bluegill: 9 } })?.id, "not worth the walk").toBe("kitchen:stew_pot");
+    expect(at({ ...caught, jobs: [job()] })?.id, "a paid job comes first").toBe("job:easy_fish_1");
+    expect(at({ ...caught, kitchen: [{ ...buildCost("stew_pot", 1_600, {}), built: false, opens: null }] })?.id, "the kitchen it can pay for comes first").toBe("kitchen:stew_pot");
+  });
+
   it("shows the way to a job that happens in one spot", () => {
     expect(at({ ...waiting, jobs: [job()] })?.place?.tag).toBe(DOCK_GOAL);
     expect(at({ ...waiting, jobs: [job({ code: "easy_visit_ray" })] })?.place?.tag).toBe(RAY_GOAL);

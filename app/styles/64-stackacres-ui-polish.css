@@ -637,7 +637,7 @@
 /* Selling in town. Three goods across a sideways phone pushed "Sell all 4" and its total out of the button, so a
    card keeps room for both and the total drops under the words only when it has to. */
 .sa-store-card .sa-sell-cards { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
-.sa-store-card .sa-buy-qty-row .sa-sell-all { flex: 1.7; flex-flow: row wrap; justify-content: center; gap: 2px 6px; }
+.sa-store-card .sa-buy-qty-row .sa-sell-all { flex: 170 0 auto; width: min-content; flex-flow: row wrap; justify-content: center; gap: 2px 6px; }
 .sa-sell-all > span:first-child { white-space: nowrap; }
 /* A townsperson's card clipped its own name tab. The tab rides the top edge, and on a card of one or two lines,
    which is most of them, that put it outside the clip and nobody could see who was talking. Nothing in the card

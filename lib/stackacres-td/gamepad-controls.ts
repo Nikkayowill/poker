@@ -79,7 +79,7 @@ export const PAD_HELP: readonly (readonly [string, string])[] = [
   ["Left stick or direction pad", "Walk, and step through menus"],
   ["A", "Use, and press the lit button in a menu"],
   ["B", "Cancel or close"],
-  ["X", "Kit"],
+  ["X", "Kit, and turn the pan at the stove"],
   ["Y", "Map"],
   ["Bumpers", "Change tool"],
   ["Triggers", "Zoom out and in"],

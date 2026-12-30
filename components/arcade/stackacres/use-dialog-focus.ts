@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { nearestThatWay } from "@/lib/stackacres-td/gamepad-controls";
 import { watchUi } from "../stackacres-td/input-blocked";
 
 const MODAL = '[aria-modal="true"]';
@@ -19,8 +20,28 @@ export function focusable(within: HTMLElement): HTMLElement[] {
   );
 }
 
+export type Way = "up" | "down" | "left" | "right";
+
+/** Moves the focus to the nearest stop that way inside `screen`. Says whether there was one to move to. */
+export function moveFocus(screen: HTMLElement, way: Way): boolean {
+  const stops = focusable(screen);
+  const from = stops.indexOf(document.activeElement as HTMLElement);
+  const next = stops[nearestThatWay(stops.map((stop) => stop.getBoundingClientRect()), from, way)];
+  if (!next || next === stops[from]) return false;
+  next.focus();
+  next.scrollIntoView({ block: "nearest", inline: "nearest" });
+  return true;
+}
+
+const ARROWS: Readonly<Record<string, Way>> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
+/** The timed kitchen games. Their keys answer a press of Space, not a click, and the focus must stay on them. */
+export const TIMED_GAME = ".sa-cook-round, .sa-kitchen-heat-stage";
+/** Things that already do something of their own with the arrow keys. */
+const OWNS_ARROWS = `input, select, textarea, [contenteditable="true"], [role="tab"], [role="radio"], [role="slider"], [role="textbox"], [role="menuitem"], [role="option"], ${TIMED_GAME}`;
+
 /**
- * Keeps the keyboard inside whichever sheet is open, and hands it back afterwards. Without this Tab walked out of
+ * Keeps the keyboard inside whichever sheet is open, lets the arrow keys walk its buttons, and hands the keyboard
+ * back afterwards. Without this Tab walked out of
  * an open menu into the keys behind it, and closing a menu left the keyboard nowhere. One watcher for every sheet
  * on the farm, so a new sheet needs nothing of its own. Mount once.
  */
@@ -34,9 +55,16 @@ export function useDialogFocus(): void {
 
     const onKeyDown = (event: KeyboardEvent) => {
       byKeyboard = true;
-      if (event.key !== "Tab" || event.defaultPrevented) return;
+      if (event.defaultPrevented) return;
       const sheet = topModal();
       if (!sheet) return;
+      const way = ARROWS[event.key];
+      if (way && !event.altKey && !event.ctrlKey && !event.metaKey && !(event.target instanceof Element && event.target.closest(OWNS_ARROWS))) {
+        // With nothing farther that way, the arrow is left to scroll the sheet as it always has.
+        if (moveFocus(sheet, way)) event.preventDefault();
+        return;
+      }
+      if (event.key !== "Tab") return;
       const stops = focusable(sheet);
       if (stops.length === 0) return;
       const first = stops[0]!;

@@ -180,6 +180,10 @@ No points, prices or rewards changed.
 
 Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). Larger ideas, most **not approved and not built**: [the living community plan](stackacres-living-community-expansion.md).
 
+**Story save recovery · `codex/astra-night-stories`**. A pending save pauses that neighbour’s story. If the farm refuses it, Elsie and Vince can repeat the chapter without a reload. Unit tests cover both. Local Chromium verified Vince’s retry after a 429 and Elsie’s next-day changes.
+
+**Friendship follow-up · `codex/astra-night-stories`**. Late replies leave another neighbour’s card open. A stale day cannot spend another gift or advance a chapter. Tested a midnight retry and reopening Farm 2. Migration `20261230051954_stackacres_friendship_days.sql` follows `20261230013000` and also records a first gift after legacy greetings. Verified on disposable PostgreSQL only.
+
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 
 ## Cleanup for the next engineer · claude/peaceful-archimedes-v4xxuw

@@ -231,6 +231,11 @@ export interface StackAcresFriendshipView extends StoryProgress {
   lovedGift: RememberedGift | null;
 }
 
+/** A request started before UTC midnight can finish after a newer one. Only a later ISO day opens the gate. */
+export function friendshipDayUsed(lastDay: string | null, today: string): boolean {
+  return lastDay !== null && lastDay >= today;
+}
+
 export function friendshipView(npc: NpcId, stored: StoredFriendship, now: Date): StackAcresFriendshipView {
   const ladder = FRIENDSHIP_LADDER[npc];
   const today = now.toISOString().slice(0, 10);
@@ -239,7 +244,7 @@ export function friendshipView(npc: NpcId, stored: StoredFriendship, now: Date):
   const lastClaimed = stored.claimedRungs.length > 0 ? ladder[Math.max(...stored.claimedRungs)] : null;
   return {
     points: stored.points,
-    giftedToday: stored.lastGiftedDay === today,
+    giftedToday: friendshipDayUsed(stored.lastGiftedDay, today),
     title: lastClaimed?.title ?? null,
     nextRungPoints: nextRung?.points ?? null,
     nextRungTitle: nextRung?.title ?? null,
@@ -248,6 +253,6 @@ export function friendshipView(npc: NpcId, stored: StoredFriendship, now: Date):
     firstGift: remembered(stored.firstGift, today),
     lovedGift: remembered(stored.lovedGift, today),
     storyChapter: stored.storyChapter,
-    storyToday: stored.storyDay === today,
+    storyToday: friendshipDayUsed(stored.storyDay, today),
   };
 }

@@ -1722,8 +1722,6 @@ function StackAcresFarmScreen({
   const storyChapters = useCallback((npc: string) => (isNpcId(npc) ? (stories[npc] ?? 0) : 0), [stories]);
   const onStoryHeard = useCallback(
     (npc: NpcId, chapter: number) => {
-      // Marked here first, or tapping them again before the farm answers would start the scene over.
-      setFriendship((prev) => ({ ...prev, [npc]: { ...prev[npc], storyChapter: chapter, storyToday: true } }));
       ask({ action: "hear-story", npc, chapter });
     },
     [ask],
@@ -1746,11 +1744,11 @@ function StackAcresFarmScreen({
         wanted,
         loved: view?.lovedGift ?? null,
         firstGift: view?.firstGift ?? null,
-        chapter: known && view ? chapterReady(known, view) : null,
+        chapter: known && view ? chapterReady(known, view, pendingByPrefix(`hear-story:${known}`)) : null,
         stories,
       };
     },
-    [friendship, stories, processing.inventory, rainy, revival, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
+    [friendship, stories, pendingByPrefix, processing.inventory, rainy, revival, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {

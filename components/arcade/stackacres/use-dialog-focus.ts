@@ -7,12 +7,13 @@ const MODAL = '[aria-modal="true"]';
 const FOCUSABLE = 'button, [href], input, select, textarea, summary, [tabindex]:not([tabindex="-1"])';
 
 /** The sheet on top: the last one in the page that is drawn. */
-function topModal(): HTMLElement | null {
+export function topModal(): HTMLElement | null {
   const open = Array.from(document.querySelectorAll<HTMLElement>(MODAL)).filter((sheet) => sheet.getClientRects().length > 0);
   return open[open.length - 1] ?? null;
 }
 
-function focusable(within: HTMLElement): HTMLElement[] {
+/** What Tab would stop on inside `within`, in order. */
+export function focusable(within: HTMLElement): HTMLElement[] {
   return Array.from(within.querySelectorAll<HTMLElement>(FOCUSABLE)).filter(
     (each) => !each.hasAttribute("disabled") && !each.closest("[inert]") && each.getClientRects().length > 0,
   );

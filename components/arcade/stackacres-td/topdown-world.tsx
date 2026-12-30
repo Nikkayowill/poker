@@ -22,6 +22,7 @@ import type { CastOut, HuntRequest, StackAcresSceneUnit } from "../stackacres/wo
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresDesktopControls } from "./desktop-controls";
+import { StackAcresGamepad } from "./gamepad-controls";
 import { StackAcresUseKey } from "./use-key";
 import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { useInputMode } from "./use-input-mode";
@@ -573,6 +574,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     propsRef.current.onCancel();
   }, [endHunt, retry]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
+  const onToolStep = useCallback((way: -1 | 1) => propsRef.current.onToolStep(way), []);
   const onZoom = useCallback((steps: -1 | 1) => sceneRef.current?.zoomBy(steps), []);
   const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
   const aimCast = useCallback((push: Point | null) => {
@@ -741,6 +743,15 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         onUseHeld={onUseHeld}
         onAbortUse={choosingGear ? abortCast : undefined}
         onToolKey={choosingGear ? onTackleKey : onToolKey}
+        onZoom={onZoom}
+        onCancel={cancel}
+        hidden={castLocked && !choosingGear}
+      />
+      <StackAcresGamepad
+        onStick={choosingGear ? aimCast : onStick}
+        onUseHeld={onUseHeld}
+        onAbortUse={choosingGear ? abortCast : undefined}
+        onToolStep={onToolStep}
         onZoom={onZoom}
         onCancel={cancel}
         hidden={castLocked && !choosingGear}

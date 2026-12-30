@@ -1,0 +1,59 @@
+import { readPad, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
+
+type Listener = (read: PadRead) => void;
+
+const listeners = new Set<Listener>();
+let frame = 0;
+let before: readonly boolean[] = [];
+let wired = false;
+
+/** The first controller that is plugged in and awake. Browsers show none until one of its buttons is pressed. */
+function firstPad(): Gamepad | null {
+  try {
+    for (const pad of navigator.getGamepads?.() ?? []) if (pad?.connected) return pad;
+  } catch {
+    // Not allowed here (an embedded page without the permission). There is no controller to read.
+  }
+  return null;
+}
+
+function tick(): void {
+  frame = 0;
+  const pad = firstPad();
+  if (!pad || listeners.size === 0) {
+    before = [];
+    return;
+  }
+  frame = requestAnimationFrame(tick);
+  // A hidden tab is not being played, and a button held as it went must not fire when it comes back.
+  if (document.hidden) return;
+  const buttons = pad.buttons.map((button) => button.pressed);
+  const read = readPad({ axes: pad.axes, buttons }, before);
+  before = buttons;
+  for (const listener of [...listeners]) listener(read);
+}
+
+function start(): void {
+  if (frame === 0 && listeners.size > 0 && firstPad()) frame = requestAnimationFrame(tick);
+}
+
+/**
+ * Calls `listener` every frame while a controller is connected, and not at all while none is: a farm with no
+ * controller pays nothing for this. Returns the call that stops it.
+ */
+export function watchPad(listener: Listener): () => void {
+  listeners.add(listener);
+  if (!wired) {
+    wired = true;
+    window.addEventListener("gamepadconnected", start);
+  }
+  start();
+  return () => {
+    listeners.delete(listener);
+    if (listeners.size === 0 && frame !== 0) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      before = [];
+    }
+  };
+}

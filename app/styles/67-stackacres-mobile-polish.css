@@ -87,3 +87,15 @@
   outline: 3px solid var(--sa-corn);
   outline-offset: 3px;
 }
+
+/* A controller steers menus by moving the focus, so while it does the focus is always drawn (use-gamepad-menus.ts). */
+[data-sa-pad] .sa-theme :is(button, a, input, select, summary, [tabindex]):focus {
+  outline: 3px solid var(--sa-corn);
+  outline-offset: 3px;
+}
+
+/* What each controller button does, in Settings. */
+.sa-pad-help { display: grid; gap: 4px; margin: 0; }
+.sa-pad-help > div { display: flex; justify-content: space-between; gap: 16px; }
+.sa-pad-help dt { font-weight: 700; }
+.sa-pad-help dd { margin: 0; text-align: right; }

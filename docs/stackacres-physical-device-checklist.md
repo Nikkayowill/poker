@@ -41,3 +41,15 @@ Full screen was checked only in headless Chromium, which does not change the scr
 | One slow click of the wheel zooms one step | ☐ | ☐ | ☐ |
 
 On an iPad with a trackpad or mouse: full screen from Settings, and whether iPadOS's own exit button covers the Map key.
+
+## A controller
+
+Written against the browser's standard layout and driven with a simulated pad only. Try an Xbox or PlayStation pad.
+
+| Check | PC | Phone or tablet |
+| --- | --- | --- |
+| Press a button: the title can be played through to the farm without touching anything else | ☐ | ☐ |
+| Walk, use, change tool, zoom, open kit, map and farm menu | ☐ | ☐ |
+| In a menu the cursor is always visible and moves where the stick points | ☐ | ☐ |
+| Cast and land a fish with A | ☐ | ☐ |
+| Unplug it mid-walk: he stops | ☐ | ☐ |

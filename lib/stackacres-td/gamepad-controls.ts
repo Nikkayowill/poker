@@ -1,0 +1,132 @@
+import { stickVector, type Point } from "./movement";
+
+/** One reading of a controller in the browser's standard layout: sticks, then buttons down or up. */
+export interface PadState {
+  readonly axes: readonly number[];
+  readonly buttons: readonly boolean[];
+}
+
+/** What a button asks for the moment it goes down. Holding one asks once. */
+export type PadPress =
+  | "use" | "cancel" | "kit" | "map" | "menu"
+  | "toolPrev" | "toolNext" | "zoomOut" | "zoomIn"
+  | "up" | "down" | "left" | "right";
+
+export interface PadRead {
+  /** Which way he walks: the stick if it is pushed, else the direction pad. */
+  readonly stick: Point | null;
+  /** Whether the Use button is held, for work that repeats and casts that charge. */
+  readonly use: boolean;
+  readonly pressed: readonly PadPress[];
+}
+
+/** The standard layout's button numbers, as an Xbox pad names them. A PlayStation or Switch pad sends the same ones. */
+const BUTTONS: Readonly<Record<number, PadPress>> = {
+  0: "use", // A
+  1: "cancel", // B
+  2: "kit", // X
+  3: "map", // Y
+  4: "toolPrev", // left bumper
+  5: "toolNext", // right bumper
+  6: "zoomOut", // left trigger
+  7: "zoomIn", // right trigger
+  9: "menu", // Start
+  12: "up",
+  13: "down",
+  14: "left",
+  15: "right",
+};
+const USE_BUTTON = 0;
+const [PAD_UP, PAD_DOWN, PAD_LEFT, PAD_RIGHT] = [12, 13, 14, 15];
+
+/** A worn stick rests a little off centre. Nothing inside this much of its travel counts. */
+const STICK_DEAD_ZONE = 0.3;
+/** `stickVector` ignores the first fifth of whatever radius it is given. */
+const STICK_RADIUS = STICK_DEAD_ZONE / 0.2;
+
+function padDirection(buttons: readonly boolean[]): Point | null {
+  const x = Number(buttons[PAD_RIGHT] ?? false) - Number(buttons[PAD_LEFT] ?? false);
+  const y = Number(buttons[PAD_DOWN] ?? false) - Number(buttons[PAD_UP] ?? false);
+  const length = Math.hypot(x, y);
+  return length ? { x: x / length, y: y / length } : null;
+}
+
+/**
+ * Reads a controller against how its buttons stood a frame ago. Walking is all or nothing, as on the thumb stick
+ * and the keyboard, and a nearly straight push walks dead straight.
+ */
+export function readPad(now: PadState, before: readonly boolean[]): PadRead {
+  const [x = 0, y = 0] = now.axes;
+  const stick = (Number.isFinite(x) && Number.isFinite(y) ? stickVector(x, y, STICK_RADIUS) : null) ?? padDirection(now.buttons);
+  const pressed: PadPress[] = [];
+  now.buttons.forEach((down, index) => {
+    const press = BUTTONS[index];
+    if (press && down && !before[index]) pressed.push(press);
+  });
+  return { stick, use: now.buttons[USE_BUTTON] ?? false, pressed };
+}
+
+/** Up, down, left or right, for stepping through a menu with the stick. Null while it rests or points between. */
+export function menuStep(stick: Point | null): "up" | "down" | "left" | "right" | null {
+  if (!stick) return null;
+  if (Math.abs(stick.x) > Math.abs(stick.y) * 2) return stick.x > 0 ? "right" : "left";
+  if (Math.abs(stick.y) > Math.abs(stick.x) * 2) return stick.y > 0 ? "down" : "up";
+  return null;
+}
+
+/** The lines Settings shows, in the order a hand finds them. */
+export const PAD_HELP: readonly (readonly [string, string])[] = [
+  ["Left stick or direction pad", "Walk, and step through menus"],
+  ["A", "Use, and press the lit button in a menu"],
+  ["B", "Cancel or close"],
+  ["X", "Kit"],
+  ["Y", "Map"],
+  ["Bumpers", "Change tool"],
+  ["Triggers", "Zoom out and in"],
+  ["Start", "Farm menu"],
+];
+
+export interface Box {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/** A button off to the side counts as this many times farther away than one straight ahead. */
+const SIDEWAYS_COST = 3;
+
+/**
+ * Which button a push of the stick moves to: the nearest one that way, preferring one straight ahead to one off to
+ * the side. Returns `from` when nothing lies that way, so the cursor stops at an edge and does not wrap round.
+ */
+export function nearestThatWay(boxes: readonly Box[], from: number, way: "up" | "down" | "left" | "right"): number {
+  const here = boxes[from];
+  if (!here) return boxes.length > 0 ? 0 : -1;
+  const centre = (box: Box) => ({ x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2 });
+  const at = centre(here);
+  const across = way === "left" || way === "right";
+  const sign = way === "left" || way === "up" ? -1 : 1;
+  const search = (mustBeClear: boolean): number => {
+    let best = from;
+    let bestCost = Number.POSITIVE_INFINITY;
+    boxes.forEach((box, index) => {
+      if (index === from) return;
+      const to = centre(box);
+      const ahead = (across ? to.x - at.x : to.y - at.y) * sign;
+      // Sharing the cursor's own row or column is not "that way", however its centre sits.
+      const clear = across ? (sign > 0 ? box.left >= here.right - 1 : box.right <= here.left + 1) : sign > 0 ? box.top >= here.bottom - 1 : box.bottom <= here.top + 1;
+      if (ahead <= 0 || (mustBeClear && !clear)) return;
+      const aside = Math.abs(across ? to.y - at.y : to.x - at.x);
+      const cost = ahead + aside * SIDEWAYS_COST;
+      if (cost < bestCost) {
+        best = index;
+        bestCost = cost;
+      }
+    });
+    return best;
+  };
+  const clear = search(true);
+  // A button drawn over another (a cross in the corner of a card) is clear of nothing, and must still be reachable.
+  return clear !== from ? clear : search(false);
+}

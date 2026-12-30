@@ -14,6 +14,7 @@ available, so nothing here says how Safari or a real handset behaves. See the
 | Taps on the world | Listeners in `scene.ts` on the map's host: tap to walk or act, drag to pan, two fingers to zoom |
 | Keys around the map | Ordinary buttons. `use-second-finger-tap.ts` covers a second finger |
 | Mouse | Hover marks the square in front, left click uses, right click cancels |
+| Controller | `lib/stackacres-td/gamepad-controls.ts` reads it, `gamepad-controls.tsx` plays the farm and `use-gamepad-menus.ts` steers menus. One poll for both (`gamepad-poll.ts`), running only while a controller is connected |
 | Keyboard | `desktop-controls.tsx` and `lib/stackacres-td/keyboard-controls.ts`: WASD or arrows, E or Space to use, number keys for tools, + and - to zoom, F for full screen, rebindable |
 | Full screen | `use-fullscreen.ts`, offered where there is a mouse or trackpad and the browser allows it |
 | Ghost clicks | `world-tap-guard.ts` drops the mouse events a world tap would send to a panel it just opened |
@@ -43,6 +44,7 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 16 | P2 | The stick was fixed on the left and the action key on the right, which suits one hand only | No choice | Settings has "Thumb stick: Left side / Right side" on any device with a touch screen. The keys, the drawer and the bag cross over with it, and the choice is kept on the browser. Fishing and hunting panels keep their own layout |
 | 17 | P2 | Tab walked out of an open menu into the keys behind it, and Escape left the keyboard focused on nothing | Measured on the farm menu and the map | Tab stays in the open sheet and focus returns to the key that opened it, for every sheet (`use-dialog-focus.ts`). The clock, settings rows and close cross take the 3 px focus ring |
 | 18 | P1 on a phone, unproven | "Name your farm" sits at the bottom of a sideways phone, under where the keyboard comes up. Nothing made room for it | Field at 266 to 310 px of 320 | The open sheet lifts just enough to show the field, and goes back after (`use-keyboard-room.ts`). Shown with a simulated keyboard only: real keyboards need a phone |
+| 19 | P2 | A controller did nothing, on a PC, a tablet or a phone clipped into one | No support | Stick or direction pad walks, A uses, B cancels, X kit, Y map, bumpers change tool, triggers zoom, Start opens the farm menu. In any menu the stick moves to the nearest button that way, A presses it and B closes. Settings lists the buttons. Driven with a simulated controller only. Fishing fights take A as Space; the hunting shot and the kitchen games still need a pointer |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),
 [restaurant](screenshots/stackacres-mobile-polish/restaurant.png), [gym](screenshots/stackacres-mobile-polish/gym.png),

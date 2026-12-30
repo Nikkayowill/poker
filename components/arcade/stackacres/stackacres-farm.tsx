@@ -158,6 +158,7 @@ import { useFullscreenKey } from "./use-fullscreen";
 import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { useDialogFocus } from "./use-dialog-focus";
 import { useKeyboardRoom } from "./use-keyboard-room";
+import { useGamepadMenus } from "./use-gamepad-menus";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
@@ -184,6 +185,7 @@ import { StackAcresBag } from "./stackacres-bag";
 import {
   type BeltTool,
   BELT_TOOL_DEFS,
+  QUICK_TOOLS,
   BELT_TOOLS,
   WATER_TOOLS,
   isFishingGear,
@@ -341,6 +343,7 @@ export function StackAcresFarm() {
   usePageZoomGuard();
   useDialogFocus();
   useKeyboardRoom();
+  useGamepadMenus();
   return (
     <>
       <HomeScreenHost />
@@ -1695,6 +1698,17 @@ function StackAcresFarmScreen({
     [nearWater, pinned, seed, pathKind, pickBeltTool, toggleHoeLift],
   );
 
+  const onToolStep = useCallback(
+    (way: -1 | 1) => {
+      const held = (QUICK_TOOLS as readonly BeltTool[]).indexOf(pinned);
+      // From a bag tool, either bumper comes back to the hand.
+      const next = QUICK_TOOLS[held < 0 ? 0 : (held + way + QUICK_TOOLS.length) % QUICK_TOOLS.length]!;
+      pickBeltTool(next);
+      setLastCollect({ text: BELT_TOOL_DEFS[next].label, nonce: Date.now() });
+    },
+    [pinned, pickBeltTool],
+  );
+
   const pickCutter = useCallback((next: StackAcresCutter) => {
     toolSound();
     setPickedCutter(next);
@@ -2638,6 +2652,7 @@ function StackAcresFarmScreen({
               offeredAcre={acreDeed.offered}
               onUseSquare={onUseSquare}
               onToolKey={onToolKey}
+              onToolStep={onToolStep}
               onCancel={onCancelControls}
               useKeyLabel={smart.word || "Use"}
               useKeyWord={smart.word}

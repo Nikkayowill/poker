@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
+import { SwipeToPay } from "./swipe-to-pay";
 
 export function StoreShelf({ icon, children }: { icon: PainterName; children: ReactNode }) {
   return (
@@ -33,6 +34,21 @@ export function StoreCost({ amount }: { amount: number }) {
       <StackAcresPixelIcon name="coin" />
       {amount.toLocaleString()}
     </span>
+  );
+}
+
+/** From this many Gold up, one stray tap must not spend it. */
+export const SWIPE_FROM_GOLD = 10_000;
+
+/** Buys one thing the player can already pay for: a tap when it is cheap, a swipe when it is not. */
+export function BuyOnce({ price, pending, what, onBuy }: { price: number; pending: boolean; what?: string; onBuy: () => void }) {
+  if (price < SWIPE_FROM_GOLD) {
+    return <button type="button" className="sa-cta" disabled={pending} onClick={onBuy}>Buy{what ? ` ${what}` : ""}</button>;
+  }
+  return (
+    <div className="sa-buy-swipe">
+      <SwipeToPay label={`Swipe to buy${what ? ` ${what}` : ""} for ${price.toLocaleString()}`} busy={pending} onConfirm={onBuy} />
+    </div>
   );
 }
 

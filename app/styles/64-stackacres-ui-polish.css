@@ -527,7 +527,11 @@
 .sa-theme :is(.sa-barn-kind, .sa-barn-state, .sa-barn-weight, .sa-barn-streak, .sa-barn-bonus) { font-size: 12.5px; line-height: 1.25; }
 .sa-theme .sa-barn-care { flex-direction: column; align-items: flex-end; gap: 2px; }
 .sa-theme .sa-barn-tend { min-height: 44px; padding: 0 14px; font-size: 13.5px; }
-.sa-barn-pets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.sa-barn-pets { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 8px 20px; margin-top: 12px; }
+.sa-barn-pet .sa-sheet-close { margin-top: 10px; }
+.sa-buy-actions .sa-buy-swipe { flex: 1 1 260px; }
+.sa-buy-swipe .sa-swipe { margin-top: 0; }
+.sa-barn-pet .sa-buy-swipe { margin-top: 10px; }
 .sa-theme .sa-animal-blood { gap: 10px 28px; }
 
 /* On the shortest phones the seed counter shows its Buy buttons without a scroll. */
@@ -547,7 +551,7 @@
 .sa-sale-ways .sa-sale-own { margin-top: 0; }
 .sa-sale-ways .sa-swipe { margin-top: 10px; }
 /* Paying with Gold uses the swipe on a computer too: a mouse can drag it, and there is no second button here. */
-.sa-theme :is(.sa-sale-ways, .sa-lounge-actions, .sa-contracts) .sa-swipe { display: block; }
+.sa-theme :is(.sa-sale-ways, .sa-lounge-actions, .sa-contracts, .sa-buy-swipe, .sa-market-owner-choices) .sa-swipe { display: block; }
 .sa-lounge-actions .sa-swipe { grid-column: 1 / -1; }
 /* The Arrange key sat on top of the middle answer while somebody was talking. */
 .sa-theme:has(.sa-story-dialogue-card) .sa-build-open { display: none; }

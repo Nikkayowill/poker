@@ -16,6 +16,7 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { Gesture } from "@/lib/stackacres/speech";
 import { StackAcresSpeech } from "./stackacres-speech";
 import type { FarmActionResult } from "./farm-action-result";
+import { SwipeToPay } from "./swipe-to-pay";
 
 type Step = "hello" | "price" | "loan" | "sold";
 
@@ -85,14 +86,13 @@ export function MarketOwnerSheet({
 
           {step === "price" && (
             <div className="sa-market-owner-choices">
-              <button
-                type="button"
-                className="sa-cta"
-                disabled={busy || !afford(MARKET_PRICE)}
-                onClick={() => void buy({ action: "market-buy", payment: "cash" })}
-              >
-                {afford(MARKET_PRICE) ? `Cash, ${goldLabel(MARKET_PRICE)}` : `Cash, ${goldLabel(MARKET_PRICE)} (you have ${goldLabel(gold)})`}
-              </button>
+              {afford(MARKET_PRICE) ? (
+                <SwipeToPay label={`Swipe to pay ${MARKET_PRICE.toLocaleString()} in cash`} busy={busy} onConfirm={() => void buy({ action: "market-buy", payment: "cash" })} />
+              ) : (
+                <button type="button" className="sa-cta" disabled>
+                  Cash, {goldLabel(MARKET_PRICE)} (you have {goldLabel(gold)})
+                </button>
+              )}
               <button type="button" className="sa-cta" disabled={busy} onClick={() => go("loan", OWNER_LINES.loan)}>
                 A loan: pay you over time
               </button>

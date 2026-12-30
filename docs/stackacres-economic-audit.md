@@ -121,6 +121,11 @@ Later passes:
   each with its whole bonus and not just what it adds, so it called them 200 and 500 days; they are 273 and 909.
 - The town truck gave only the pay for a full load. A short one pays list price with no bonus, so the sheet now says what
   it pays as loaded, what filling it adds, and what each good is worth. Order cards say what the same goods sell for.
+- Seven kinds of purchase from 10,000 Gold up went through on one tap: the cat, the best can and hoe, the two best
+  shovels, a cow bought to keep, the last town repairs and the Market in cash. They take a swipe now, as the restaurant,
+  Lounge and homes did. The Pets sheet also says a cat earns nothing and what a dog guards.
+- Ground Cattle Feed costs about half what a sack does and only it (or Corn, for hogs) adds sale weight. The Feed shelf
+  now says so.
 - A Hunting Tag costs 50 Gold and an ordinary deer sells for 44. The Store now says what each kind of game
   sells for. The model never charged for tags or stopped at three a week, so it had hunting at up to 65 Gold a minute.
   It is 10 to 19.

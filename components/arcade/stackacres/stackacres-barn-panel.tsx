@@ -1,7 +1,7 @@
 "use client";
 
 import { untilNextExchangeDay } from "@/lib/stackacres/exchange";
-import { GUARD_DOG_GOLD } from "@/lib/stackacres/guard-dog";
+import { GUARD_DOG_GOLD, GUARD_DOG_RANGE } from "@/lib/stackacres/guard-dog";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { useCallback, useMemo, useState } from "react";
 import { Heart } from "lucide-react";
@@ -27,6 +27,7 @@ import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { KIND_WORDS, STAGE_WORDS, isKeptAnimal, stageOf, type HerdBook } from "@/lib/stackacres/bloodlines";
+import { BuyOnce } from "./shop-parts";
 import { AnimalPage, type AnimalPageProps } from "./animal-page";
 import { CoatsShown, Remembered } from "./herd-book-lists";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -325,14 +326,22 @@ export function StackAcresBarnPanel({
         {(onBuyCat || onBuyDog) && (
           <div className="sa-barn-pets">
             {onBuyCat && (
-              <button type="button" className="sa-sheet-close" disabled={catPurchaseDisabled} onClick={contain(onBuyCat)}>
-                Buy cat ({HOMESTEAD_CAT_GOLD.toLocaleString()} Gold)
-              </button>
+              <div className="sa-barn-pet">
+                <p className="sa-sheet-note">A cat is company. It wanders the yard and earns nothing.</p>
+                {gold >= HOMESTEAD_CAT_GOLD ? (
+                  <BuyOnce what="a cat" price={HOMESTEAD_CAT_GOLD} pending={catPurchaseDisabled} onBuy={onBuyCat} />
+                ) : (
+                  <button type="button" className="sa-cta" disabled>A cat costs {HOMESTEAD_CAT_GOLD.toLocaleString()} Gold</button>
+                )}
+              </div>
             )}
             {onBuyDog && (
-              <button type="button" className="sa-sheet-close" onClick={contain(onBuyDog)}>
-                Buy dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
-              </button>
+              <div className="sa-barn-pet">
+                <p className="sa-sheet-note">A dog keeps animals within {GUARD_DOG_RANGE} squares of it home at night. You pay when you set it down.</p>
+                <button type="button" className="sa-sheet-close" onClick={contain(onBuyDog)}>
+                  Place a dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
+                </button>
+              </div>
             )}
           </div>
         )}

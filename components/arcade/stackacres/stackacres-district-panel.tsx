@@ -2,6 +2,7 @@
 
 import { isLivestock, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { BuyOption } from "@/lib/stackacres/district-panel";
+import { BuyOnce, SWIPE_FROM_GOLD } from "./shop-parts";
 import { StackAcresIcon } from "./stackacres-icon";
 import { STOCK_ICON } from "./stock-icon";
 
@@ -49,7 +50,9 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
                 {option.seedCost.toLocaleString()} Gold{option.seedReason && ` · ${option.seedReason}`}
               </span>
             </button>
-            {option.outrightCost !== null && (
+            {option.outrightCost !== null && option.outrightCost >= SWIPE_FROM_GOLD && option.outrightReason === null && option.home === null ? (
+              <BuyOnce what="to keep" price={option.outrightCost} pending={isPending(`buy-stock:${option.stock}`)} onBuy={() => onBuyOutright(option.stock)} />
+            ) : option.outrightCost !== null && (
               <button
                 type="button"
                 className="sa-buy-btn is-gold"

@@ -3,10 +3,11 @@
 import { buySound, panelSound } from "@/lib/audio/stackacres-sfx";
 import { Lock, Sparkles } from "lucide-react";
 import { applyInfluenceDiscount, influenceTier, nextInfluenceTier } from "@/lib/stackacres/influence-tiers";
-import { BuyQuantityControls, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
+import { BuyOnce, BuyQuantityControls, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresBuySection } from "./stackacres-district-panel";
 import { STOCK_ICON } from "./stock-icon";
+import { groundFeedLines } from "@/lib/stackacres/feed-worth";
 import { STACKACRES_FEED, STACKACRES_FEED_SHIPMENTS_PER_PURCHASE, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import { evaluateStackAcresShopLock, type StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { HUNTING_WEAPONS, RIFLE_HUNTING_LEVEL, WEAPON_PRICES } from "@/lib/stackacres/hunting";
@@ -192,6 +193,7 @@ export function TownStock({
               );
             })}
           </div>
+          {groundFeedLines().map((line) => <p key={line} className="sa-sheet-note">{line}</p>)}
         </>
       )}
 
@@ -315,17 +317,14 @@ export function TownStock({
                       <p className="sa-stock-yield">
                         <StoreCost amount={def.gold} />
                       </p>
-                      <button
-                        type="button"
-                        className="sa-cta"
-                        disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
-                        onClick={() => {
+                      {enoughGold ? (
+                        <BuyOnce price={def.gold} pending={isPending(`buy-equipment:${kind}`)} onBuy={() => {
                           buySound();
                           ask({ action: "buy-equipment", kind });
-                        }}
-                      >
-                        {!enoughGold ? needGold(def.gold) : "Buy"}
-                      </button>
+                        }} />
+                      ) : (
+                        <button type="button" className="sa-cta" disabled>{needGold(def.gold)}</button>
+                      )}
                     </>
                   )}
                 </div>
@@ -379,19 +378,17 @@ export function TownStock({
                           <span>{lock.lockHint}</span>
                         </p>
                       )}
-                      <button
-                        type="button"
-                        className="sa-cta"
-                        disabled={!lock.isUnlocked || isPending("buy-cutter") || !affordable}
-                        aria-describedby={lock.lockHint ? hintId : undefined}
-                        onClick={() => {
+                      {lock.isUnlocked && affordable ? (
+                        <BuyOnce price={price} pending={isPending("buy-cutter")} onBuy={() => {
                           if (!isStackAcresBuyableCutter(id)) return;
                           buySound();
                           ask({ action: "buy-cutter", cutter: id });
-                        }}
-                      >
-                        {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
-                      </button>
+                        }} />
+                      ) : (
+                        <button type="button" className="sa-cta" disabled aria-describedby={lock.lockHint ? hintId : undefined}>
+                          {lock.isUnlocked ? needGold(price) : "Locked"}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -466,15 +463,13 @@ export function SpadeUpgrade({
                   <span>{lock.lockHint}</span>
                 </p>
               )}
-              <button
-                type="button"
-                className="sa-cta"
-                disabled={!lock.isUnlocked || isPending("upgrade-tool") || !affordable}
-                aria-describedby={lock.lockHint ? "sa-lock-hint-tool" : undefined}
-                onClick={() => { buySound(); ask({ action: "upgrade-tool" }); }}
-              >
-                {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
-              </button>
+              {lock.isUnlocked && affordable ? (
+                <BuyOnce price={price} pending={isPending("upgrade-tool")} onBuy={() => { buySound(); ask({ action: "upgrade-tool" }); }} />
+              ) : (
+                <button type="button" className="sa-cta" disabled aria-describedby={lock.lockHint ? "sa-lock-hint-tool" : undefined}>
+                  {lock.isUnlocked ? needGold(price) : "Locked"}
+                </button>
+              )}
             </div>
           </div>
         );

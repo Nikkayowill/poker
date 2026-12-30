@@ -16,7 +16,7 @@ import { GROCERY_ECONOMY, HOLD_UP_ADVICE, hourEstimate, readTill, settleTill, ty
 import { groceryStockBin, GROCERY_STOCK_BINS } from "@/lib/stackacres/grocery-economy";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemLabel, machineItemSellPrice, type MachineItemId } from "@/lib/stackacres/machine-items";
-import { tillShareLabel } from "@/lib/stackacres/market-deal";
+import { MARKET_PRICE, goldLabel, tillShareLabel } from "@/lib/stackacres/market-deal";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { StaffPortrait } from "./grocery-art";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
@@ -593,7 +593,7 @@ export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unli
             )}
             <p className="sa-grocery-intro">
               The Market isn&apos;t yours yet. Its owner stops by on two days a week, mid-morning to mid-afternoon. Come when he&apos;s here with
-              100,000 Gold, or something to put down on a loan.
+              {goldLabel(MARKET_PRICE)}, or something to put down on a loan.
             </p>
             {grocery.freeTakeOver && <p className="sa-grocery-note">In development you can take it over now, with the crew of four it comes with, to try running it.</p>}
             {refused && <p className="sa-grocery-said is-bad">{refused}</p>}

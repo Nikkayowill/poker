@@ -8,35 +8,34 @@ patch. The [release plan](stackacres-release-plan.md) has the order, and the
 
 This review merged, deployed and applied nothing, and changed no other agent's branch.
 
-**Third pass, 30 December.** 1055 is merged and its migration applied. Every other branch got new commits and 1065 is new;
-all were reviewed again. With the patches below on top, the combined copy type-checks, builds and passes its tests.
+**Fourth pass, 30 December.** Nothing has merged since the third. The authors had not taken patches 2 to 10, and most
+branches had new commits, which were reviewed by reading the code. The branches are still being pushed.
 
 ## What was reviewed
 
 | | |
 |---|---|
 | `main` | `60a1492e` |
-| Combined copy (local only) | the nine heads below, three merge conflicts resolved, patches 2 to 10 |
-| Production database | ended at `20261230123311` at the last check; 1053's and 1054's migrations are not applied |
+| Production database | ended at `20261230123311` at the last check; the three migrations below are not applied |
 
-| Colour | PR | Head | Department | Decision | Needs |
-|---|---|---|---|---|---|
-| GREEN | 1057 night windows, rain, lamps | `31646dc2` | Art (4) | READY_TO_MERGE | listen to the puddle splash |
-| GREEN | 1063 draw less, hold less, stop the leak | `4a1a3ec3` | Performance (8) | READY_TO_MERGE | |
-| YELLOW | 1060 slow saves and payouts | `ac68eec8` | Reliability (9) | CHANGES_REQUIRED | patch 9 |
-| YELLOW | 1054 economy model and money text | `cbad190c` | Economy (5) | READY_AFTER_DEPENDENCY | migration first; F12, F21 |
-| YELLOW | 1065 round-up dog, pens, seed timing | `1aa542c5` | Farming (3) | CHANGES_REQUIRED | patch 10; freeze OK |
-| YELLOW | 1056 first thirty minutes | `b8e57b12` | New player (1) | CHANGES_REQUIRED | patches 2, 8 |
-| YELLOW | 1061 profession feedback, cooking taste | `fdfbcb36` | Professions (7) | HOLD_FOR_OWNER_DECISION | patch 4; F13 |
-| YELLOW | 1058 phone, desktop and controller | `703d8cab` | Mobile (6) | CHANGES_REQUIRED | patches 6, 3; owner decision |
-| RED | 1053 townspeople who know you | `28bf3c3d` | Living world (2) | CHANGES_REQUIRED | patch 7; F2, F7, F9, F14 |
+| Colour | PR | Reviewed head | Decision | Needs |
+|---|---|---|---|---|
+| GREEN | 1057 night windows, rain, lamps | `9dcdd177` | READY_TO_MERGE | listen to the rain and splash |
+| GREEN | 1063 draw less, hold less, stop the leak | `4a1a3ec3` | READY_TO_MERGE | |
+| YELLOW | 1060 slow saves and payouts | `6d50515d` | CHANGES_REQUIRED | patch 9; migration first (F25) |
+| YELLOW | 1054 economy model and money text | `bd8f2a3f` | READY_AFTER_DEPENDENCY | migration first; F12, F21 |
+| YELLOW | 1065 pens, seed timing, Farm menu beds | `1652459d` | CHANGES_REQUIRED | patch 10; freeze OK |
+| YELLOW | 1056 first thirty minutes, Stew Pot | `8c18ff2a` | CHANGES_REQUIRED | patches 2, 8; F22 |
+| YELLOW | 1061 profession feedback, cooking taste | `5a759fe5` | HOLD_FOR_OWNER_DECISION | patch 4; F13 |
+| YELLOW | 1058 phone, desktop and controller | `8e44d00e` | CHANGES_REQUIRED | patches 6, 3; F23; owner decision |
+| RED | 1053 townspeople who know you | `e90106f5` | CHANGES_REQUIRED | patches 7, 11; F2, F7, F9, F14 |
 
-1054's last commit (`92001f25`, recipe sale prices) and 1058's last two (arrow keys, cooking by controller) arrived after
-their review, and 1058 then added `703d8cab` (right stick, rumble, whistle). Patch 6 was rebased onto `703d8cab` and
-retested; none of those commits were otherwise reviewed.
+**Pushed after this review:** 1053 (`5cfd0f07`), 1057 (`38791ddf`), 1058 (`64e0d8a9`), 1060 (`72bd2b40`), 1061
+(`4644eb7c`), 1065 (`d794c50b`). Patches 4, 7, 9, 10 and 11 still apply to them. Patches 3 and 6 no longer apply to 1058
+and need rebasing once it settles; its new commits do not touch the controller faults' code paths as far as a search shows.
 
-Departments are inferred from content. 1062 (password reset links) is not StackAcres and was not reviewed. It needs the
-Supabase email template changed **after** its deploy, as its description says.
+1062 (password reset links) is not StackAcres and was not reviewed. It needs the Supabase email template changed **after**
+its deploy, as its description says.
 
 ## Findings
 
@@ -59,12 +58,16 @@ Each correction belongs to the author of the pull request named, unless it says 
 | F13 | P2 | 1061 | Cooking by hand now gives 5 to 10 energy with no daily cap, scored from a seed and presses the browser chooses, so a changed client gets the most on every dish. Energy buys casts that earn Gold. The hunt wait drops to 20 s, which also shortens an unreported foul shot | `lib/server/stackacres/workshop.ts`, `hunting.ts` | Cap it per day, or owner accepts | Confirmed in code |
 | F14 | P2 | 1053 | The paired conversations only ever play their last part: the farm day counts from 1970, so `day / 96` is always past the end. The town book also reads as new every real day | `lib/stackacres-td/town-pairs.ts`, `pairExchanges`; `talk/town-book.ts` | 1053's author | Open |
 | F15 | P2 | `main` | The harvest browser test failed 4 runs in 5: it tapped before the camera had followed the farmer | `stackacres-no-snapback.spec.ts` | fixed in this pull request | 10 of 10 pass |
-| F16 | P1 | 1058 | With a controller, the stick walks the farmer behind the open bag or seed wheel, and the A press that closes a menu also uses the tool | New test `stackacres-gamepad.spec.ts` fails without the fix | patch 6 | Ready; the A-press half has no test |
+| F16 | P1 | 1058 | With a controller the stick walks behind the open bag or seed wheel, the A press that closes a menu uses the tool, unplugging leaves him walking, and focusing the hunting guide's tick box leaves every button dead | `stackacres-gamepad.spec.ts` | patch 6 | Ready on `8e44d00e`; the A-press half has no test |
 | F17 | P2 | 1060 | Closing the page releases a single sowing before its bed is saved; the server plants it in the next free bed and takes the seed | Reproduced in memory mode | patch 9 | Ready; no test for the page close |
 | F18 | P2 | 1053 | Rain does not call off gatherings or friends' visits for people with no rainy routine, though the dialogue says it does | `npc-routine.ts`, `stepsFor` | patch 7 | Ready, with test |
 | F19 | P2 | 1056 | Delete a farm and start another in the same slot on the same farm day, and the night summary shows the old farm's totals | `lib/stackacres/day-tally.ts` | patch 8 | Ready, with test |
 | F20 | P2 | 1065 | "A young one is waiting" outranks harvest, water and orders, and stays while the pen is full | `lib/stackacres/journal.ts`, `CUE_ORDER` | patch 10 | Ready |
 | F21 | P2 | 1054 | Animals now age by batches collected, and every grown animal restarts at zero, so "earned its rest" animals work again. Without the migration, grown animals stop ageing | `20261230190000_stackacres_age_by_batches.sql`; new and old code both run either side of it | Apply first; owner confirms the numbers | Migration verified on disposable Postgres |
+| F22 | P2 | 1056 | The Stew Pot's price drops from 1,500 to 1,000 Gold. The owner's recorded reply to the question was "If it makes sense to do". Refunding those who paid 1,500 is undecided | `lib/stackacres/machines.ts`; the PR session, checked | Owner confirms, and decides refunds | Open |
+| F23 | P2 | 1058 | Much of the controller flow cannot be reached: with two or more seeds held, X changes seed instead of opening the kit; build trays, Arrange, picking up a piece and the hunting guide's Hunt button have no controller route | `stackacres-kit-button.tsx`, `gamepad-controls.tsx` | 1058's author | Confirmed by reading |
+| F24 | P2 | 1053 | A building refresh in town switches off a gathering's lanterns and fires until the area is redrawn | `scene.ts`, `drawBuildings` | patch 11 | Ready; type check only |
+| F25 | P2 | 1060 | Its new migration `20261230061500` is older than the applied one, and until it is applied a lost answer can still shelve a harvest twice | `stackacres_harvest_credit_once.sql` | Apply first, through the connector or with `--include-all` | Open |
 
 P3, none blocking:
 
@@ -87,6 +90,7 @@ Git conflicts, and how they were resolved in the combined copy. Whichever merges
 | 1054 + 1061 | `city-lounge.tsx` | keep 1054's `aheadLine`; use 1061's `CityLounge` signature, which adds `saveRef` |
 | 1053 + 1054 | `stackacres-friendship-dialogue.tsx` | both import blocks; `` `${alreadyGifted(npc)} Come back in ${untilNextExchangeDay(new Date(serverNow()))}.` `` |
 | 1053 + 1056 | `stackacres-farm.tsx` | import `StackAcresDaySummary` without the removed type, plus 1053's three imports |
+| 1054 + 1065 | `farm-action-result.ts`, `use-farm-actions.ts`, `hired-hand.ts` | keep both reward fields and `siloLine`; 1065's out-of-seed toast with 1054's "for this farm day"; both sets of imports |
 | 1053 + 1061 | `use-restaurant.tsx`, `restaurant-manager.ts` | keep 1061's `live` state and both sets of context fields; in `managerGreeting`, 1061's business report comes first, then 1053's greeting |
 
 One break git does not flag: **1054 + 1065**. `herd-news.test.ts` needs `batches: 0` in its `record()` helper, or the
@@ -94,9 +98,9 @@ type check fails. Unit tests still pass, so only the type check catches it.
 
 Behaviour that only breaks in combination: F4 (1060 with 1061) and F6 (1056 with 1058).
 
-Two migrations are left, both additive and working either side of their app code: 1053's
-`20261230013000_stackacres_townspeople_remember` and 1054's `20261230190000_stackacres_age_by_batches`. 1053's timestamp is
-older than the last applied one.
+Three migrations are left, all additive and safe to apply before their app code: 1053's
+`20261230013000_stackacres_townspeople_remember`, 1060's `20261230061500_stackacres_harvest_credit_once` and 1054's
+`20261230190000_stackacres_age_by_batches`. The first two are older than the last applied one.
 
 No pull request adds a dependency.
 
@@ -114,6 +118,10 @@ Third pass, nine heads with conflicts resolved and patches 2 to 10:
 | Patch 6 on 1058 `703d8cab`: type check, controller and desktop | 5 of 5 |
 
 The full browser suite and the database suites were not rerun on these heads.
+
+Fourth pass, narrower: the 1054 + 1065 merge type-checks with 1,692 unit tests passing; patch 6 on 1058 `8e44d00e` passes 5
+of 5 controller and desktop specs; patches 7 and 11 type-check, and patch 7's tests pass. The nine branches were not
+rebuilt together.
 
 First pass, on the earlier heads with the patches: type check, lint (0 errors, 7 warnings), 5,552 unit tests, build,
 `test:acres` 91 of 91, disposable Postgres, and a browser run of 175 passed, 1 failed (F15), 3 skipped.
@@ -158,6 +166,7 @@ In [`stackacres-integration-patches/`](stackacres-integration-patches/). Each ap
 | `8-new-farm-new-day-tally` | 1056 | F19 |
 | `9-sow-waits-for-its-bed` | 1060 | F17 |
 | `10-young-tip-below-chores` | 1065 | F20 |
+| `11-gathering-lanterns-stay-lit` | 1053 | F24 |
 
 ## Risks that remain
 

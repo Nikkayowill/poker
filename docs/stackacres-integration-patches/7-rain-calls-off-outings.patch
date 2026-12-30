@@ -1,5 +1,5 @@
 diff --git a/lib/stackacres-td/npc-routine.test.ts b/lib/stackacres-td/npc-routine.test.ts
-index 2e7d91a7..95865660 100644
+index 2e7d91a7..597201ad 100644
 --- a/lib/stackacres-td/npc-routine.test.ts
 +++ b/lib/stackacres-td/npc-routine.test.ts
 @@ -1,6 +1,7 @@
@@ -19,21 +19,21 @@ index 2e7d91a7..95865660 100644
 +describe("rain and the town's outings", () => {
 +  const home = [{ hour: 8, station: "home" }];
 +  const out = [{ hour: 8, station: "square" }];
-+  const routine = { speed: 30, steps: home, visit: out, gatherings: { harvest: out } };
++  const routine = { speed: 30, steps: home, visit: "farm", gatherings: { harvest: out } };
 +
 +  it("calls off a gathering and a visit, even for someone with no rainy day of their own", () => {
 +    const harvest = GATHERINGS.find((gathering) => gathering.id === "harvest")!.day;
 +    expect(stepsFor(routine, harvest, false)).toBe(out);
 +    expect(stepsFor(routine, harvest, true)).toBe(home);
-+    expect(stepsFor(routine, harvest + 1, false, undefined, 0, true)).toBe(out);
++    expect(stepsFor(routine, harvest + 1, false, undefined, 0, true).map((step) => step.station)).toContain("farm");
 +    expect(stepsFor(routine, harvest + 1, true, undefined, 0, true)).toBe(home);
 +  });
 +});
 diff --git a/lib/stackacres-td/npc-routine.ts b/lib/stackacres-td/npc-routine.ts
-index 084ab968..aa1efdf6 100644
+index 8e6c6a5c..a4113239 100644
 --- a/lib/stackacres-td/npc-routine.ts
 +++ b/lib/stackacres-td/npc-routine.ts
-@@ -49,12 +49,13 @@ export interface Routine {
+@@ -57,14 +57,15 @@ function visitDay(steps: RoutineStep[], station: string): RoutineStep[] {
  export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages, chapters = 0, visiting = false): RoutineStep[] {
    if (day === undefined) return routine.steps;
    if (rainy && routine.rainy) return routine.rainy;
@@ -44,8 +44,10 @@ index 084ab968..aa1efdf6 100644
    if (gathered) return gathered;
    const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
    if (weekly) return weekly;
--  if (visiting && routine.visit) return routine.visit;
-+  if (visiting && !rainy && routine.visit) return routine.visit;
-   if (routine.settled && chapters >= routine.settled.chapter) return routine.settled.steps;
    const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
-   return revived?.steps ?? routine.steps;
+   const usual = routine.settled && chapters >= routine.settled.chapter ? routine.settled.steps : (revived?.steps ?? routine.steps);
+-  return visiting && routine.visit ? visitDay(usual, routine.visit) : usual;
++  return visiting && !rainy && routine.visit ? visitDay(usual, routine.visit) : usual;
+ }
+ 
+ export interface AreaExit {

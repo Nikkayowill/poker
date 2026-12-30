@@ -1,5 +1,5 @@
 diff --git a/components/arcade/stackacres-td/gamepad-controls.tsx b/components/arcade/stackacres-td/gamepad-controls.tsx
-index cb00f548..6523bbfb 100644
+index 34eed746..b16f9509 100644
 --- a/components/arcade/stackacres-td/gamepad-controls.tsx
 +++ b/components/arcade/stackacres-td/gamepad-controls.tsx
 @@ -1,9 +1,8 @@
@@ -10,10 +10,10 @@ index cb00f548..6523bbfb 100644
  import type { Point } from "@/lib/stackacres-td/movement";
  import { watchPad } from "./gamepad-poll";
 -import { inputBlocked } from "./input-blocked";
+ import { focusable, moveFocus } from "./focus-moves";
  
  /** The keys round the map a controller presses for the player. */
- const KEYS = { kit: ".sa-kit-key", map: ".htp-trigger", menu: ".sa-music-toggle" } as const;
-@@ -37,6 +36,9 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
+@@ -50,6 +49,9 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
    /** A hunter is lining up a shot. The map key whistles then, as C does. */
    aiming: boolean;
  }) {
@@ -23,7 +23,7 @@ index cb00f548..6523bbfb 100644
    useEffect(() => {
      let stick: Point | null = null;
      let using = false;
-@@ -54,11 +56,13 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
+@@ -68,11 +70,13 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
        using = false;
      };
      const stop = watchPad((read) => {
@@ -38,27 +38,25 @@ index cb00f548..6523bbfb 100644
          letGo();
          if (read.use !== spaceDown) sendKey(read.use ? "keydown" : "keyup", " ", "Space");
          spaceDown = read.use;
-@@ -68,8 +72,10 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
-       spaceDown = false;
-       if (!same(stick, read.stick)) onStick(read.stick);
-       stick = read.stick;
--      if (using !== read.use) onUseHeld(read.use);
--      using = read.use;
-+      if (!read.use) waitRelease.current = false;
-+      const use = read.use && !waitRelease.current;
-+      if (using !== use) onUseHeld(use);
-+      using = use;
+@@ -99,8 +103,8 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
+         }
+       }
+       // A press that went to the bar is not also a swing of the tool, for as long as A stays down.
+-      if (!read.use) barPress = false;
+-      const use = read.use && !barPress;
++      if (!read.use) barPress = waitRelease.current = false;
++      const use = read.use && !barPress && !waitRelease.current;
+       if (using !== use) onUseHeld(use);
+       using = use;
        const now = performance.now();
-       // By the clock, so the view slides as fast on a slow phone as on a fast screen. A stall is not one long slide.
-       if (read.look) {
 diff --git a/components/arcade/stackacres-td/gamepad-poll.ts b/components/arcade/stackacres-td/gamepad-poll.ts
-index 61571b67..2c13171a 100644
+index 65f305d6..97e7a215 100644
 --- a/components/arcade/stackacres-td/gamepad-poll.ts
 +++ b/components/arcade/stackacres-td/gamepad-poll.ts
 @@ -1,7 +1,10 @@
  import { notePadUse } from "@/lib/stackacres/haptics";
  import { readPad, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
-+import { inputBlocked, padCovering } from "./input-blocked";
++import { padBlocked } from "./input-blocked";
  
 -type Listener = (read: PadRead) => void;
 +/** `blocked` is read once a frame, so a press that closes a menu can't also reach the farm in that frame. */
@@ -72,24 +70,24 @@ index 61571b67..2c13171a 100644
    const pad = firstPad();
    if (!pad || listeners.size === 0) {
 +    // Unplugged: one last reading with everything let go, or he walks on for good.
-+    if (before.length > 0) for (const listener of [...listeners]) listener({ stick: null, look: null, use: false, active: false, pressed: [], blocked: false });
++    if (before.length > 0) for (const listener of [...listeners]) listener({ stick: null, look: null, use: false, active: false, byPad: false, pressed: [], blocked: false });
      before = [];
+     delete document.documentElement.dataset.saPad;
      return;
-   }
-@@ -29,7 +34,7 @@ function tick(): void {
+@@ -30,7 +35,7 @@ function tick(): void {
    // A hidden tab is not being played, and a button held as it went must not fire when it comes back.
    if (document.hidden) return;
    const buttons = pad.buttons.map((button) => button.pressed);
 -  const read = readPad({ axes: pad.axes, buttons }, before);
-+  const read = { ...readPad({ axes: pad.axes, buttons }, before), blocked: inputBlocked() || padCovering().length > 0 };
++  const read = { ...readPad({ axes: pad.axes, buttons }, before), blocked: padBlocked() };
    before = buttons;
-   if (read.active) notePadUse(performance.now());
-   for (const listener of [...listeners]) listener(read);
+   if (read.active) {
+     notePadUse(performance.now());
 diff --git a/components/arcade/stackacres-td/input-blocked.ts b/components/arcade/stackacres-td/input-blocked.ts
-index d28b7a5c..00f82c8d 100644
+index d28b7a5c..fedad804 100644
 --- a/components/arcade/stackacres-td/input-blocked.ts
 +++ b/components/arcade/stackacres-td/input-blocked.ts
-@@ -5,6 +5,14 @@ export function coveringUi(): Element[] {
+@@ -5,6 +5,23 @@ export function coveringUi(): Element[] {
    return Array.from(document.querySelectorAll(BLOCKING_UI));
  }
  
@@ -101,11 +99,20 @@ index d28b7a5c..00f82c8d 100644
 +  return [...coveringUi(), ...Array.from(document.querySelectorAll(PAD_COVERS))];
 +}
 +
++/**
++ * The same for a controller, which also steers the bag and the wheel. A focused tick box is not typing: counted as
++ * that, one left every button dead, with nothing on screen for the pad to close.
++ */
++export function padBlocked(): boolean {
++  return coveringUi().length > 0 || padCovering().length > 0
++    || !!document.activeElement?.closest('input:not([type="checkbox"], [type="radio"]), textarea, select, [contenteditable="true"], [role="textbox"]');
++}
++
  export function inputBlocked(): boolean {
    return coveringUi().length > 0
      || !!document.activeElement?.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]');
 diff --git a/components/arcade/stackacres/use-gamepad-menus.ts b/components/arcade/stackacres/use-gamepad-menus.ts
-index 2eb7e956..d3b54561 100644
+index 8bfdf05f..3d3b8466 100644
 --- a/components/arcade/stackacres/use-gamepad-menus.ts
 +++ b/components/arcade/stackacres/use-gamepad-menus.ts
 @@ -3,7 +3,7 @@
@@ -114,7 +121,7 @@ index 2eb7e956..d3b54561 100644
  import { watchPad } from "../stackacres-td/gamepad-poll";
 -import { coveringUi } from "../stackacres-td/input-blocked";
 +import { padCovering } from "../stackacres-td/input-blocked";
- import { TIMED_GAME, moveFocus, topModal, type Way } from "./use-dialog-focus";
+ import { TIMED_GAME, moveFocus, topModal, type Way } from "../stackacres-td/focus-moves";
  
  /** A stick held over gives a first step at once, then this long before it runs on. */
 @@ -12,7 +12,7 @@ const NEXT_REPEAT_MS = 130;
@@ -126,7 +133,7 @@ index 2eb7e956..d3b54561 100644
    if (covers.length === 0) return null;
    return topModal() ?? (covers[covers.length - 1] as HTMLElement);
  }
-@@ -84,12 +84,14 @@ export function useGamepadMenus(): void {
+@@ -75,12 +75,14 @@ export function useGamepadMenus(): void {
          }
          else if (button === "use") {
            const lit = document.activeElement;
@@ -146,10 +153,10 @@ index 2eb7e956..d3b54561 100644
      });
 diff --git a/tests/e2e/stackacres-gamepad.spec.ts b/tests/e2e/stackacres-gamepad.spec.ts
 new file mode 100644
-index 00000000..e19d09fd
+index 00000000..3517ffda
 --- /dev/null
 +++ b/tests/e2e/stackacres-gamepad.spec.ts
-@@ -0,0 +1,61 @@
+@@ -0,0 +1,75 @@
 +import { expect, test, type Page } from "./fixtures";
 +import { grantAccess, pickSaveOne, unlockAdmin } from "./farm";
 +
@@ -203,8 +210,22 @@ index 00000000..e19d09fd
 +  await tap(page, 1); // B closes it
 +  await expect(page.locator(".sa-bag, .sa-seed-wheel")).toHaveCount(0);
 +
++  // A focused tick box, as in the hunting guide, must not leave the controller dead.
++  await page.evaluate(() => {
++    const box = document.createElement("input");
++    box.type = "checkbox";
++    box.id = "tick";
++    document.querySelector("main")!.append(box);
++    box.focus();
++  });
++  await push(page, 1);
++  await expect.poll(async () => (await position(page)).y).toBeGreaterThan(behind.y + 8);
++  await push(page, 0);
++  await page.evaluate(() => document.getElementById("tick")!.remove());
++  const back = await position(page);
++
 +  await push(page, -1);
-+  await expect.poll(async () => (await position(page)).y).toBeLessThan(behind.y - 8);
++  await expect.poll(async () => (await position(page)).y).toBeLessThan(back.y - 8);
 +  await page.evaluate(() => { (window as unknown as Pad).__pad.connected = false; });
 +  await page.waitForTimeout(200);
 +  const unplugged = await position(page);

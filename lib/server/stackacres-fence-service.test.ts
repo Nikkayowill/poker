@@ -89,8 +89,8 @@ describe("an animal's square", () => {
     const { id } = await ensureProfile(token);
     const unit = await createStackAcresUnit(id, { stock: "pig", stake: 170, yieldQuantity: 4, startedAt: T0, readyAt: T0, lastFedAt: T0, lastWateredAt: null, permanent: true });
     expect(await setStackAcresUnitPosition(id, unit.id, GRASS)).toBe("ok");
-    await expect(placeStackAcresFencePiece(token, GRASS, T0)).rejects.toThrow(/animal standing there/);
-    await expect(placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(GRASS.tx, GRASS.ty), kind: "wooden" }, T0)).rejects.toThrow(/animal standing there/);
+    await expect(placeStackAcresFencePiece(token, GRASS, T0)).rejects.toThrow(/animal lives on this square/);
+    await expect(placeStackAcresSprinklerPiece(token, { ...mapToSoilTile(GRASS.tx, GRASS.ty), kind: "wooden" }, T0)).rejects.toThrow(/animal lives on this square/);
     expect((await readStackAcres(token, T0)).inventory.wood).toBe(50);
   });
 });

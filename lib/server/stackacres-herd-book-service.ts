@@ -114,5 +114,6 @@ export function herdBookView(herd: StoredHerd | null, rows: readonly StoredStack
       parents: animal.parents,
     })),
     ribbons: herd.ribbons,
+    coats: herd.coats,
   };
 }

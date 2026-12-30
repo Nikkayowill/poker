@@ -83,6 +83,12 @@ describe.skipIf(!CONTAINER)("the stud, the fair and the Greenhouse cap against r
     expect(herd.ribbons.map((ribbon) => [ribbon.season, ribbon.place])).toEqual([[8, 2], [7, 2]]);
   }, 60_000);
 
+  it("answers each coat the farm has had once, those gone included", async () => {
+    await psql(`update public.homestead_herd_book set left_on = 90 where unit_id = '${EWE}';`);
+    const herd = JSON.parse(await psql(`select public.read_homestead_herd('${P}');`)) as { coats: { stock: string; coat: string }[] };
+    expect(herd.coats).toEqual([{ stock: "pig", coat: "pp" }, { stock: "pig", coat: "pr" }]);
+  }, 60_000);
+
   it("lets no browser role call the new functions", async () => {
     expect(await psql(`select has_function_privilege('anon', 'public.pair_homestead_stud(uuid,uuid,uuid,integer,bigint)', 'execute'),
       has_function_privilege('authenticated', 'public.enter_homestead_fair(uuid,bigint,text,uuid,text,integer,integer)', 'execute');`)).toBe("f|f");

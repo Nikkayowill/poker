@@ -3,17 +3,17 @@
 import { useState, type FormEvent } from "react";
 import clsx from "clsx";
 import { Pencil } from "lucide-react";
-import { unitName } from "@/lib/stackacres/barn";
+import { liveCareStreak, unitName } from "@/lib/stackacres/barn";
 import {
   AT_THE_END, COAT_WORDS, KIND_WORDS, LIVES, NAME_MAX, STAGE_WORDS, TRAITS, TRAIT_MAX, TRAIT_WORDS,
-  ageLabel, ageOf, animalNameFrom, betterChance, carriedCoat, coatOf, closeKin, isKeptAnimal, lifeSpan, matchProblem, pairingPrice, seasonName, seasonsLeft, soloProblem, stageOf,
+  ageLabel, ageOf, animalNameFrom, betterChance, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeSpan, matchProblem, pairingPrice, seasonName, seasonsLeft, soloProblem, stageOf,
   type HerdBook, type HerdRecord, type MatchWhen,
 } from "@/lib/stackacres/bloodlines";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
-import { liveCareStreak } from "@/lib/stackacres/barn";
 import {
-  CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairProblem, fairSeasonOf, studById, studPrice, studProblem, visitingStud,
+  CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairProblem, fairSeasonOf, studPrice, studProblem, visitingStud,
 } from "@/lib/stackacres/stud-and-fair";
+import { nameIn } from "./herd-book-lists";
 
 /**
  * One animal's page in the herd book: its name, how far through its life it is,
@@ -149,7 +149,7 @@ function Life({ record, days }: { record: HerdRecord; days: number }) {
 }
 
 function Blood({ record }: { record: HerdRecord }) {
-  const carried = carriedCoat(record.coat);
+  const carried = knownToCarry(record);
   return (
     <section className="sa-animal-part sa-animal-blood">
       {TRAITS.map((key) => (
@@ -164,7 +164,7 @@ function Blood({ record }: { record: HerdRecord }) {
       <div>
         <span>Coat</span>
         <em className={`sa-coat is-${coatOf(record.coat)}`}>{COAT_WORDS[coatOf(record.coat)]}</em>
-        <small>{carried && record.young > 0 ? `Carries ${COAT_WORDS[carried].toLowerCase()}` : record.young > 0 ? "Breeds true" : "Its young will tell you what it carries"}</small>
+        <small>{carried ? `Carries ${COAT_WORDS[carried].toLowerCase()}` : record.young > 0 ? "Breeds true" : "Its young will tell you what it carries"}</small>
       </div>
     </section>
   );
@@ -289,40 +289,5 @@ function Match({ record, book, units, growDay, today, gold, busy, penFull, onPai
       )}
       {stud && !alone && noStud && <p className="sa-animal-quiet">{noStud}</p>}
     </section>
-  );
-}
-
-/** What anyone in the book is called, here or gone. */
-function nameIn(book: HerdBook, units: readonly StackAcresUnitSnapshot[]): (unitId: string) => string {
-  return (unitId) => {
-    const unit = units.find((candidate) => candidate.id === unitId);
-    if (unit) return unitName(unit);
-    const stud = studById(unitId);
-    if (stud) return `${stud.name} the visiting ${SIRE_WORDS[stud.stock]}`;
-    return rememberedName(book, unitId) ?? "one long gone";
-  };
-}
-
-function rememberedName(book: HerdBook, unitId: string): string | null {
-  const gone = book.remembered.find((animal) => animal.unitId === unitId);
-  return gone && isKeptAnimal(gone.stock) ? unitName({ id: gone.unitId, stock: gone.stock, life: { name: gone.name, idle: null, bonus: 0, grown: 1, coat: "plain" } }) : null;
-}
-
-/** Everyone who has gone, at the foot of the list. */
-export function Remembered({ book }: { book: HerdBook }) {
-  if (book.remembered.length === 0) return null;
-  return (
-    <details className="sa-animal-gone">
-      <summary>Remembered ({book.remembered.length})</summary>
-      <ul>
-        {book.remembered.map((animal) => (
-          <li key={animal.unitId}>
-            <strong>{rememberedName(book, animal.unitId)}</strong>, {isKeptAnimal(animal.stock) ? KIND_WORDS[animal.stock].one : ""}, {animal.years === 1 ? "1 farm year" : `${animal.years} farm years`}
-            {animal.young > 0 && `, ${animal.young} young`}
-            {(book.ribbons?.filter((ribbon) => ribbon.unitId === animal.unitId) ?? []).map((ribbon) => `, ${PLACE_WORDS[ribbon.place].toLowerCase()}`).join("")}
-          </li>
-        ))}
-      </ul>
-    </details>
   );
 }

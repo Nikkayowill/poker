@@ -76,7 +76,7 @@ revoke all on function public.pair_homestead_stud(uuid, uuid, uuid, integer, big
 grant execute on function public.enter_homestead_fair(uuid, bigint, text, uuid, text, integer, integer) to service_role;
 grant execute on function public.pair_homestead_stud(uuid, uuid, uuid, integer, bigint) to service_role;
 
--- The book's one read, now with the ribbons.
+-- The book's one read, now with the ribbons and every coat the farm has had (`gone` stops at 24).
 create or replace function public.read_homestead_herd(p_profile_id uuid)
 returns jsonb
 language sql
@@ -109,6 +109,13 @@ as $$
         order by f.season desc, f.stock
         limit 24
       ) r
+    ), '[]'::jsonb),
+    'coats', coalesce((
+      select jsonb_agg(to_jsonb(h) order by h.stock, h.coat)
+      from (
+        select distinct b.stock, b.coat from public.homestead_herd_book b
+        where b.profile_id = p_profile_id and b.stock in ('hen', 'pig', 'cattle')
+      ) h
     ), '[]'::jsonb)
   );
 $$;

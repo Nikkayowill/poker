@@ -102,6 +102,8 @@
 .sa-coat.is-russet::before { background: #c97a4a; }
 .sa-coat.is-slate::before { background: #8d8aa6; }
 .sa-coat.is-honey::before { background: #f2c14e; }
+.sa-coat.is-unseen { color: var(--sa-ink-soft); font-weight: 600; }
+.sa-coat.is-unseen::before { border-style: dashed; border-color: currentColor; background: none; }
 
 .sa-animal-matches { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .sa-animal-matches button {
@@ -132,3 +134,9 @@
 .sa-animal-tree ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .sa-animal-tree li { border: 1px solid currentColor; border-radius: 6px; padding: 2px 8px; font-size: 13px; }
 .sa-animal-stud { display: grid; gap: 6px; }
+
+/* Coats seen here: a kind a row, its four coats across. */
+.sa-coats > div { display: grid; grid-template-columns: 64px 1fr; align-items: center; gap: 2px 8px; padding-bottom: 8px; }
+.sa-coats ul { display: flex; flex-wrap: wrap; gap: 4px 16px; padding: 0; list-style: none; }
+.sa-coats li { color: var(--sa-ink); }
+.sa-coats p { grid-column: 2; margin: 0; }

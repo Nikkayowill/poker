@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/seeded-random";
 import {
-  FARM_YEAR, LIVES, NAME_MAX, TRAIT_MAX, ageLabel, animalNameFrom, betterChance, boughtBlood, carriedCoat, closeKin, coatOf,
+  FARM_YEAR, LIVES, NAME_MAX, TRAIT_MAX, ageLabel, animalNameFrom, betterChance, boughtBlood, carriedCoat, closeKin, coatOf, coatsShown,
   daysToSeason, givingBonus, inSeason, lifeSpan, lineBonus, matchProblem, pairingPrice, seasonsLeft, soloProblem, stageOf, youngOf,
   type HerdRecord, type KeptAnimal, type MatchWhen, type Traits,
 } from "./bloodlines";
@@ -148,4 +148,24 @@ it("costs less than buying one outright, for every kind", () => {
     expect(pairingPrice(kind)).toBeGreaterThan(0);
     expect(pairingPrice(kind)).toBeLessThan(stackacresStockPrice(kind));
   }
+});
+
+describe("the coats a farm has shown", () => {
+  const sheep = (book: Parameters<typeof coatsShown>[0]) => coatsShown(book)!.find((row) => row.stock === "pig")!;
+  const seen = (book: Parameters<typeof coatsShown>[0]) => sheep(book).coats.filter((one) => one.seen).map((one) => one.coat);
+
+  it("counts what shows, not what is carried, and keeps those long gone", () => {
+    expect(seen({ animals: [record({ coat: "ph" })], coats: [{ stock: "pig", coat: "rs" }, { stock: "hen", coat: "hh" }] })).toEqual(["plain", "russet"]);
+  });
+
+  it("names a carrier only once its young have given it away, and only for a coat still missing", () => {
+    const book = (young: number, coats: { stock: string; coat: string }[] = []) => ({ animals: [record({ coat: "ph", young })], coats });
+    expect(sheep(book(0)).carriers).toEqual([]);
+    expect(sheep(book(1)).carriers).toEqual([{ unitId: "a", coat: "honey" }]);
+    expect(sheep(book(1, [{ stock: "pig", coat: "hh" }])).carriers).toEqual([]);
+  });
+
+  it("answers nothing where the book does not keep them", () => {
+    expect(coatsShown({ animals: [record()], coats: null })).toBeNull();
+  });
 });

@@ -59,7 +59,6 @@ import {
   farmGrowDay,
   parseUnitId,
   refusal,
-  snapshots,
   StackAcresRequestError,
   view,
   viewAfresh,
@@ -148,7 +147,7 @@ const NO_HERD_BOOK = "The herd book isn't open yet.";
 async function openHerdBook(profileId: string, now: Date): Promise<{ rows: StoredStackAcresUnit[]; herd: StoredHerd; records: Map<string, HerdRecord>; growDay: number }> {
   const [rows, read, growDay] = await Promise.all([listStackAcresUnits(profileId), readHerd(profileId), farmGrowDay(profileId, now)]);
   const herd = await keepHerd(profileId, read, rows, growDay);
-  if (!herd) throw new StackAcresRequestError(NO_HERD_BOOK, 503, { round: await snapshots(profileId, now) });
+  if (!herd) throw await refusal(profileId, now, NO_HERD_BOOK, 503);
   return { rows, herd, records: new Map(recordsOf(herd, rows).map((record) => [record.unitId, record])), growDay };
 }
 
@@ -168,17 +167,17 @@ export async function nameStackAcresAnimalFor(
   const profile = await ensureProfile(token);
   const name = animalNameFrom(input.name);
   if (name === null) {
-    throw new StackAcresRequestError(`Use up to ${NAME_MAX} characters, with at least one letter or number.`, 400, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, `Use up to ${NAME_MAX} characters, with at least one letter or number.`, 400);
   }
   const { rows, records, growDay } = await openHerdBook(profile.id, now);
   const row = rows.find((candidate) => candidate.id === unitId);
   if (!row || !isTendable(row)) {
-    throw new StackAcresRequestError("There is nobody here to name.", 404, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "There is nobody here to name.", 404);
   }
   // A leased animal, a hog or a steer has no page until somebody names it.
   if (!records.has(unitId)) await keepStackAcresHerd(profile.id, growDay, [arrivalOf(row)]);
   if (!(await nameStackAcresAnimal(profile.id, unitId, name === "" ? null : name))) {
-    throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "That moved on.", 409);
   }
   return { ...(await view(profile, now)), named: { unitId, name: name === "" ? unitName({ ...row, life: undefined }) : name } };
 }
@@ -200,7 +199,7 @@ export async function pairStackAcresAnimalsFor(
   const { rows, herd, records, growDay } = await openHerdBook(profile.id, now);
   const [a, b] = [records.get(unitId), records.get(withId)];
   if (!a || !b || !isKeptAnimal(a.stock)) {
-    throw new StackAcresRequestError("Pick two of your own animals.", 404, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "Pick two of your own animals.", 404);
   }
   const rowOf = new Map(rows.map((row) => [row.id, row]));
   const nameOf = (record: HerdRecord) => record.name ?? unitName({ id: record.unitId, stock: rowOf.get(record.unitId)!.stock });
@@ -211,7 +210,7 @@ export async function pairStackAcresAnimalsFor(
     rented: (id) => !rowOf.get(id)?.permanent,
     nameOf,
   });
-  if (problem) throw new StackAcresRequestError(problem, 409, { round: await snapshots(profile.id, now) });
+  if (problem) throw await refusal(profile.id, now, problem, 409);
 
   const price = pairingPrice(a.stock);
   const { carryDays } = LIVES[a.stock];
@@ -245,10 +244,10 @@ export async function welcomeStackAcresYoungFor(token: string, input: { unitId: 
   const parent = records.get(unitId);
   const row = rows.find((candidate) => candidate.id === unitId);
   if (!parent?.expecting || !row || !isKeptAnimal(row.stock)) {
-    throw new StackAcresRequestError("There is no young one due.", 404, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "There is no young one due.", 404);
   }
   if (parent.expecting.dueOn > herd.days) {
-    throw new StackAcresRequestError("Not yet. Give it a few more days.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "Not yet. Give it a few more days.", 409);
   }
   const sire = studById(parent.expecting.withId);
   const other = sire ?? [...herd.animals, ...herd.gone].find((animal) => animal.unitId === parent.expecting!.withId) ?? parent;
@@ -268,10 +267,10 @@ export async function welcomeStackAcresYoungFor(token: string, input: { unitId: 
     ...youngOf(parent, other, wellCared, secureRandom),
   });
   if (born === "no-room") {
-    throw new StackAcresRequestError(`There's no room for a ${words.young} yet. Make a space and it will be here.`, 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, `There's no room for a ${words.young} yet. Make a space and it will be here.`, 409);
   }
   if (born === "not-due") {
-    throw new StackAcresRequestError("That moved on.", 409, { round: await snapshots(profile.id, now) });
+    throw await refusal(profile.id, now, "That moved on.", 409);
   }
   await standBeside(profile.id, born.unitId, row);
   return { ...(await view(profile, now)), born: { unitId: born.unitId, parentId: unitId } };
@@ -298,27 +297,32 @@ export async function handOverCareGift(profileId: string, streak: number): Promi
 
 const NOT_OPEN = "That isn't open on this farm yet. Try again later.";
 
+/** One of the player's own animals and its page, for the visiting sire and the fair. */
+async function openPage(token: string, unitIdInput: string, now: Date) {
+  const unitId = parseUnitId(unitIdInput);
+  const profile = await ensureProfile(token);
+  const { rows, herd, records, growDay } = await openHerdBook(profile.id, now);
+  const record = records.get(unitId);
+  const row = rows.find((candidate) => candidate.id === unitId);
+  if (!record || !row || !isKeptAnimal(record.stock)) {
+    throw await refusal(profile.id, now, "Pick one of your own animals.", 404);
+  }
+  if (!herd.ribbons) throw await refusal(profile.id, now, NOT_OPEN, 503);
+  const name = record.name ?? unitName({ id: unitId, stock: row.stock });
+  return { profile, unitId, row, record, kind: record.stock, herd, ribbons: herd.ribbons, growDay, today: stackacresExchangeDay(now), name };
+}
+
 /**
  * Sends for this farm year's visiting sire. A SINK: the Gold leaves first and comes back if the pairing did not land.
  */
 export async function visitStackAcresStudFor(token: string, input: { unitId: string }, now = new Date()): Promise<StackAcresActionResult> {
-  const unitId = parseUnitId(input.unitId);
-  const profile = await ensureProfile(token);
-  const today = stackacresExchangeDay(now);
-  const { rows, herd, records, growDay } = await openHerdBook(profile.id, now);
-  const a = records.get(unitId);
-  const row = rows.find((candidate) => candidate.id === unitId);
-  if (!a || !row || !isKeptAnimal(a.stock)) {
-    throw new StackAcresRequestError("Pick one of your own animals.", 404, { round: await snapshots(profile.id, now) });
-  }
-  if (!herd.ribbons) throw new StackAcresRequestError(NOT_OPEN, 503, { round: await snapshots(profile.id, now) });
-  const name = a.name ?? unitName({ id: unitId, stock: row.stock });
-  const problem = studProblem(a, { days: herd.days, growDay, tended: () => row.caredOn === today, rented: () => !row.permanent, nameOf: () => name });
-  if (problem) throw new StackAcresRequestError(problem, 409, { round: await snapshots(profile.id, now) });
+  const { profile, unitId, row, record, kind, herd, growDay, today, name } = await openPage(token, input.unitId, now);
+  const problem = studProblem(record, { days: herd.days, growDay, tended: () => row.caredOn === today, rented: () => !row.permanent, nameOf: () => name });
+  if (problem) throw await refusal(profile.id, now, problem, 409);
 
-  const stud = visitingStud(a.stock, growDay);
-  const price = studPrice(a.stock);
-  const { carryDays } = LIVES[a.stock];
+  const stud = visitingStud(kind, growDay);
+  const price = studPrice(kind);
+  const { carryDays } = LIVES[kind];
   await payForChange(profile.id, now, {
     gold: price,
     reason: "stackacres_stud",
@@ -339,22 +343,12 @@ export async function visitStackAcresStudFor(token: string, input: { unitId: str
  * entry fee is the only Gold, and the prize is a ribbon.
  */
 export async function enterStackAcresFairFor(token: string, input: { unitId: string }, now = new Date()): Promise<StackAcresActionResult> {
-  const unitId = parseUnitId(input.unitId);
-  const profile = await ensureProfile(token);
-  const today = stackacresExchangeDay(now);
-  const { rows, herd, records, growDay } = await openHerdBook(profile.id, now);
-  const a = records.get(unitId);
-  const row = rows.find((candidate) => candidate.id === unitId);
-  if (!a || !row || !isKeptAnimal(a.stock)) {
-    throw new StackAcresRequestError("Pick one of your own animals.", 404, { round: await snapshots(profile.id, now) });
-  }
-  if (!herd.ribbons) throw new StackAcresRequestError(NOT_OPEN, 503, { round: await snapshots(profile.id, now) });
-  const name = a.name ?? unitName({ id: unitId, stock: row.stock });
-  const problem = fairProblem(a, herd.ribbons, { days: herd.days, growDay, rented: () => !row.permanent, nameOf: () => name });
-  if (problem) throw new StackAcresRequestError(problem, 409, { round: await snapshots(profile.id, now) });
+  const { profile, unitId, row, record, kind, herd, ribbons, growDay, today, name } = await openPage(token, input.unitId, now);
+  const problem = fairProblem(record, ribbons, { days: herd.days, growDay, rented: () => !row.permanent, nameOf: () => name });
+  if (problem) throw await refusal(profile.id, now, problem, 409);
 
-  const score = fairScore(a, herd.days, liveCareStreak({ caredOn: row.caredOn ?? null, careStreak: row.careStreak ?? 0, careBonus: 0 }, today));
-  const ribbon = { season: fairSeasonOf(growDay), stock: a.stock, unitId, name, place: fairPlace(score) };
+  const score = fairScore(record, herd.days, liveCareStreak({ caredOn: row.caredOn ?? null, careStreak: row.careStreak ?? 0, careBonus: 0 }, today));
+  const ribbon = { season: fairSeasonOf(growDay), stock: kind, unitId, name, place: fairPlace(score) };
   await payForChange(profile.id, now, {
     gold: FAIR_ENTRY_FEE,
     reason: "stackacres_fair",

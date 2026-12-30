@@ -1,7 +1,7 @@
 import "server-only";
 import { heldMemory } from "./stackacres-memory";
 
-import type { CoatPair, Traits } from "@/lib/stackacres/bloodlines";
+import type { CoatHad, CoatPair, Traits } from "@/lib/stackacres/bloodlines";
 import type { Ribbon } from "@/lib/stackacres/stud-and-fair";
 import { createStackAcresUnit, getStackAcresUnit, listStackAcresUnits, type StoredStackAcresUnit } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
@@ -38,6 +38,8 @@ export interface StoredHerd {
   gone: StoredHerdAnimal[];
   /** Farm fair results, newest first, or null while the stud and the fair are not open here. */
   ribbons: Ribbon[] | null;
+  /** Every coat pair the farm has had, by kind, or null where the read does not answer them. */
+  coats: CoatHad[] | null;
 }
 
 /** An animal the book has not met: how old it is, and what it is made of. */
@@ -101,13 +103,14 @@ function animalFrom(row: Raw): StoredHerdAnimal {
 }
 
 function herdFrom(data: unknown): StoredHerd {
-  const raw = data as { days: number; last_day: number | string | null; animals: Raw[]; gone: Raw[]; ribbons?: Raw[] };
+  const raw = data as { days: number; last_day: number | string | null; animals: Raw[]; gone: Raw[]; ribbons?: Raw[]; coats?: Raw[] };
   return {
     days: Number(raw.days),
     lastDay: raw.last_day === null ? null : Number(raw.last_day),
     animals: raw.animals.map(animalFrom),
     gone: raw.gone.map(animalFrom),
     ribbons: raw.ribbons?.map((row) => ({ season: Number(row.season), stock: String(row.stock), unitId: String(row.unit_id), name: String(row.name), place: Number(row.place) })) ?? null,
+    coats: raw.coats?.map((row) => ({ stock: String(row.stock), coat: String(row.coat) })) ?? null,
   };
 }
 
@@ -122,6 +125,7 @@ function fromMemory(herd: MemoryHerd | undefined): StoredHerd {
     animals: all.filter((animal) => animal.leftOn === null),
     gone: all.filter((animal) => animal.leftOn !== null && KEPT.has(animal.stock)).reverse().slice(0, GONE_SHOWN),
     ribbons: [...(herd?.ribbons ?? [])].sort((a, b) => b.season - a.season || a.stock.localeCompare(b.stock)).slice(0, GONE_SHOWN),
+    coats: all.filter((animal) => KEPT.has(animal.stock)).map(({ stock, coat }) => ({ stock, coat })),
   };
 }
 

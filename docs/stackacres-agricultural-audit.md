@@ -56,6 +56,7 @@ What holds it back:
 | Seed stall did not say which crops need water, and told wheat growers to water | Wrong advice | Stated per crop |
 | Barn sheet did not show feed, Straw, pen room, rentals or why a hungry animal could not eat | Guesswork | Shown |
 | Two animals could arrive with the same name | Two hens both called Clover | A new one takes a name nobody here has |
+| A fence was refused with "an animal standing there" on a square that looked empty, because its animal had wandered | Baffling | It says an animal lives there and how to move it |
 | A new Feed Silo skipped animals that were already hungry | It looked broken until each was fed once by hand | Fed from the player's stores as it is built, losing the hungry time as by hand (Kayo, 2026-12-30) |
 
 No price, yield, rate or timer changed. The [expansion](stackacres-agricultural-expansion.md) adds one migration.
@@ -88,7 +89,6 @@ can still be welcomed, since the pairing was paid for.
 | Grandparent and grandchild may pair | Kayo | Only parent/child and siblings are barred |
 | A young animal is hungry the day it grows up | Kayo | |
 | Open-pen settle does not check sprinklers or acre ownership | Persistence | Only a hand-made request can reach it |
-| Fences and sprinklers are refused on an animal's home square, which can look empty once it has wandered | StackAcres farming | By reading only, not seen in play |
 | Round-up animals can flip direction at low frame rates; two-wide pens overlap | Art, performance | |
 | Weather yield warning is computed for the purchase day only | Economy | |
 | Animals that already share a default name keep it | Herd | Renaming somebody's animal for them would be worse |

@@ -1,0 +1,70 @@
+"use client";
+
+/** What the herd book keeps of the whole farm, at the foot of the Animals sheet, and the names it gives everyone. */
+
+import clsx from "clsx";
+import { unitName } from "@/lib/stackacres/barn";
+import { COAT_WORDS, KIND_WORDS, coatsShown, isKeptAnimal, type HerdBook } from "@/lib/stackacres/bloodlines";
+import { PLACE_WORDS, SIRE_WORDS, studById } from "@/lib/stackacres/stud-and-fair";
+import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+
+/** What anyone in the book is called, here or gone. */
+export function nameIn(book: HerdBook, units: readonly StackAcresUnitSnapshot[]): (unitId: string) => string {
+  return (unitId) => {
+    const unit = units.find((candidate) => candidate.id === unitId);
+    if (unit) return unitName(unit);
+    const stud = studById(unitId);
+    if (stud) return `${stud.name} the visiting ${SIRE_WORDS[stud.stock]}`;
+    return rememberedName(book, unitId) ?? "one long gone";
+  };
+}
+
+function rememberedName(book: HerdBook, unitId: string): string | null {
+  const gone = book.remembered.find((animal) => animal.unitId === unitId);
+  return gone && isKeptAnimal(gone.stock) ? unitName({ id: gone.unitId, stock: gone.stock, life: { name: gone.name, idle: null, bonus: 0, grown: 1, coat: "plain" } }) : null;
+}
+
+/** Everyone who has gone, at the foot of the list. */
+export function Remembered({ book }: { book: HerdBook }) {
+  if (book.remembered.length === 0) return null;
+  return (
+    <details className="sa-animal-gone">
+      <summary>Remembered ({book.remembered.length})</summary>
+      <ul>
+        {book.remembered.map((animal) => (
+          <li key={animal.unitId}>
+            <strong>{rememberedName(book, animal.unitId)}</strong>, {isKeptAnimal(animal.stock) ? KIND_WORDS[animal.stock].one : ""}, {animal.years === 1 ? "1 farm year" : `${animal.years} farm years`}
+            {animal.young > 0 && `, ${animal.young} young`}
+            {(book.ribbons?.filter((ribbon) => ribbon.unitId === animal.unitId) ?? []).map((ribbon) => `, ${PLACE_WORDS[ribbon.place].toLowerCase()}`).join("")}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
+/** The coats bred here, kind by kind, and who is known to carry one still missing. */
+export function CoatsShown({ book, units }: { book: HerdBook; units: readonly StackAcresUnitSnapshot[] }) {
+  const rows = coatsShown(book);
+  if (!rows) return null;
+  const all = rows.flatMap((row) => row.coats);
+  const nameOf = nameIn(book, units);
+  return (
+    <details className="sa-animal-gone sa-coats">
+      <summary>Coats seen here ({all.filter((one) => one.seen).length} of {all.length})</summary>
+      {rows.map((row) => (
+        <div key={row.stock}>
+          <strong>{KIND_WORDS[row.stock].many}</strong>
+          <ul>
+            {row.coats.map(({ coat, seen }) => (
+              <li key={coat} className={clsx("sa-coat", seen ? `is-${coat}` : "is-unseen")}>
+                {COAT_WORDS[coat]}{!seen && <span className="sa-sr"> not seen yet</span>}
+              </li>
+            ))}
+          </ul>
+          {row.carriers.map(({ unitId, coat }) => <p key={unitId}>{nameOf(unitId)} carries {COAT_WORDS[coat].toLowerCase()}. It shows only when both parents pass it on.</p>)}
+        </div>
+      ))}
+    </details>
+  );
+}

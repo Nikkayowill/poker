@@ -6,6 +6,8 @@
 import type { CommunitySupply, InstitutionId, SupplyInstitution } from "../institutions";
 import type { NpcId, RememberedGift } from "../friendship";
 import type { GatheringId } from "../gatherings";
+import type { SkillId } from "../skills";
+import type { AnimalKind, FarmKnown } from "./farm-known";
 import type { MachineItemId } from "../machine-items";
 import { REVIVAL_STAGES, type RepairedDaysAgo, type RevivalStages } from "../revival";
 
@@ -17,6 +19,8 @@ export interface TalkContext {
   rainy: boolean;
   revival: RevivalStages;
   repaired: RepairedDaysAgo;
+  /** The animals, catches and skills the town has heard about. */
+  farm: FarmKnown;
   /** Homes in town the farmer has bought, and how many people count the farmer a friend. */
   homes: number;
   friends: number;
@@ -154,6 +158,23 @@ export const heard =
   (npc: NpcId, chapter: number): When =>
   (c) =>
     (c.stories[npc] ?? 0) >= chapter;
+/** Keeps at least this many of a kind of animal. */
+export const keeps =
+  (kind: AnimalKind, atLeast = 1): When =>
+  (c) =>
+    c.farm.animals[kind] >= atLeast;
+export const hasCat: When = (c) => c.farm.cat;
+export const hasDog: When = (c) => c.farm.dogs > 0;
+export const hasRibbon: When = (c) => c.farm.ribbons > 0;
+/** Has landed this many kinds of fish. */
+export const landed =
+  (kinds: number): When =>
+  (c) =>
+    c.farm.fishKinds >= kinds;
+export const practised =
+  (skill: SkillId, level: number): When =>
+  (c) =>
+    c.farm.level[skill] >= level;
 export const landlord: When = (c) => c.landlord;
 export const rainy: When = (c) => c.rainy;
 export const morning: When = (c) => c.hour >= 5 && c.hour < 11;

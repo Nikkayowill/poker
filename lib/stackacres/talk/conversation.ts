@@ -4,6 +4,7 @@ import { CLOSE_FROM, FRIEND_FROM, visitsShown } from "../closeness";
 import type { InstitutionId } from "../institutions";
 import { gatheringNow } from "../gatherings";
 import { TOWN_NEWS } from "./town";
+import { farmFills } from "./farm-known";
 import { bookPages, pageKey } from "./town-book";
 import { giftWords } from "./gift-words";
 import type { Line, Persona, Reply, Scene, TalkContext, Topic } from "./types";
@@ -213,7 +214,10 @@ export class Conversation {
   }
 
   private hasFresh(topic: Exclude<Topic, "bye">): boolean {
-    return this.bucket(topic).some((line) => this.fits(line) && !this.said.includes(text(line)));
+    return this.bucket(topic).some((line) => {
+      const words = this.fits(line) ? this.worded(line) : null;
+      return words !== null && !this.said.includes(words);
+    });
   }
 
   private fits(line: Line): boolean {
@@ -222,8 +226,13 @@ export class Conversation {
     return line.when ? line.when(this.ctx) : true;
   }
 
+  /** The line as it would be said, with the farm's own names and numbers in it. Null when the farm can't supply one. */
+  private worded(line: Line): string | null {
+    return farmFills(text(line), this.ctx.farm, this.ctx.day);
+  }
+
   private pick(bucket: readonly Line[]): string | null {
-    const fitting = bucket.filter((line) => this.fits(line)).map(text).filter((line) => !this.said.includes(line));
+    const fitting = bucket.filter((line) => this.fits(line)).flatMap((line) => this.worded(line) ?? []).filter((line) => !this.said.includes(line));
     if (fitting.length === 0) return null;
     const fresh = fitting.filter((line) => !this.seen.includes(line));
     const pool = fresh.length > 0 ? fresh : [...fitting].sort((a, b) => this.seen.indexOf(a) - this.seen.indexOf(b)).slice(0, 1);

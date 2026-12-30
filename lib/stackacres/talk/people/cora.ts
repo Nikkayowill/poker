@@ -1,4 +1,4 @@
-import { collecting, evening, has, late, morning, rainy, stage, type Persona } from "../types";
+import { collecting, evening, has, late, morning, practised, rainy, stage, type Persona } from "../types";
 
 /** Cora sells seed. Buying it is always the first choice on her card. */
 export const CORA: Persona = {
@@ -10,6 +10,7 @@ export const CORA: Persona = {
     away: ["There you are. I was starting to wonder who'd plant all this.", "Been a while. Seed keeps. Friends worry."],
   },
   general: [
+    { say: "You don't ask me which way up the seed goes any more. I'm proud. And a little sad.", when: practised("farming", 3) },
     "I like the small packets best. You can't tell what's in them till spring.",
     "People buy seed the way they buy hope. In a hurry.",
     "Mabel remembers this stall when it was a handcart. So does my back.",

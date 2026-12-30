@@ -1,4 +1,4 @@
-import { delivered, has, heard, morning, not, owns, stage, type Persona } from "../types";
+import { delivered, has, heard, keeps, morning, not, owns, stage, type Persona } from "../types";
 
 /** Mateo (stored as `maya`): town baker. */
 export const MAYA: Persona = {
@@ -10,6 +10,7 @@ export const MAYA: Persona = {
     away: ["Where have you been?! The bread has been waiting!", "A few days! I almost burnt a tray with worry. Almost."],
   },
   general: [
+    { say: "{hens} on your farm! Do you know what that is? That is eggs! That is BRIOCHE!", when: keeps("hen", 3) },
     { say: "Pierre used my bread for his shelter supper! He called it 'acceptable'. From Pierre, that's a medal!", when: heard("pierre", 4) },
     "You knead it, you rest it, you trust it. Like people.",
     "Elsie's scones? Perfect. I told her. She went red.",

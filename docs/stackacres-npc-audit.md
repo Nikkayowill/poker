@@ -133,6 +133,8 @@ A gathering moves nobody on any other day. Building them turned up one bug worth
 
 ![Luis carrying a crate](screenshots/stackacres-living-community/carrying.webp)
 
+**The town knows your farm.** Hank asks after an animal by its name. Ray notices one born on his old ground, and one you named yourself. Mabel and Winnie say a word for one you have lost. Jonah has heard how long your biggest fish was. Elsie's cat knows about yours, Vince approves of your dog, and Dev can tell your farming has come on. Fourteen people have lines like these, and the animals, ribbons and catches go in Umar's book. Every name and number is read from the save: a line that needs something the farm doesn't have is never said, and a test holds each one to that.
+
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 
 **Friends show a heart** when you walk up. Before, only Ray did.

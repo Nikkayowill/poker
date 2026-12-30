@@ -56,6 +56,14 @@ export function bookPages(c: TalkContext): string[] {
   if (c.friends > 0) pages.push(`By my count the farmer has ${count(c.friends, "friend", "friends")} in this town. I count carefully.`);
   const told = Object.values(c.stories).filter((chapters) => (chapters ?? 0) >= WHOLE_STORY).length;
   if (told > 0) pages.push(`${count(told, "person has", "people have")} told the farmer their whole story. I do not write down what was said. Only that they chose to.`);
+  const kept = c.farm.animals.hen + c.farm.animals.sheep + c.farm.animals.cow;
+  if (kept > 0) {
+    const names = c.farm.named.slice(0, 3).map((animal) => animal.name);
+    const called = names.length === 0 ? "" : names.length === 1 ? ` One is called ${names[0]}.` : ` Among them: ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`;
+    pages.push(`The farm keeps ${count(kept, "animal", "animals")}.${called}`);
+  }
+  if (c.farm.ribbons > 0) pages.push(`${count(c.farm.ribbons, "ribbon", "ribbons")} from the farm fair, the newest for ${c.farm.ribbonFor}.`);
+  if (c.farm.longestFish) pages.push(`From our river the farmer has landed ${count(c.farm.fishKinds, "kind", "kinds")} of fish. The longest was a ${c.farm.longestFish.fish} of ${c.farm.longestFish.cm} centimetres.`);
   if (pages.length === 0) return ["The newest page is blank. I am keeping it for you."];
   return [...pages, "That is where the book stops, for now. The next page is yours."];
 }

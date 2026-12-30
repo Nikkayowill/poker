@@ -1,4 +1,4 @@
-import { below, evening, has, heard, landlord, stage, type Persona } from "../types";
+import { below, evening, has, hasDog, heard, landlord, stage, type Persona } from "../types";
 
 export const RHEA: Persona = {
   asks: { general: "How's your beat?", story: "Why this job?" },
@@ -9,6 +9,7 @@ export const RHEA: Persona = {
     away: ["Haven't seen you in a few days. Doing okay?", "There you are. Been wondering."],
   },
   general: [
+    { say: "A guard dog out at the farm. Sensible. That's one less gate I worry about.", when: hasDog },
     { say: "You bought my place. I've known worse landlords. I arrested one. You'll do fine.", when: landlord },
     { say: "Ada told me she's staying. She said it like a threat. Best news I've had in a long while.", when: heard("ada", 4) },
     { say: "The station's better kitted since the second repair. Less time fixing my radio, more time walking.", when: stage("safety", 2) },

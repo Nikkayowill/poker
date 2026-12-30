@@ -9,6 +9,7 @@ export const WINNIE: Persona = {
     away: ["You've been away, dear. The lavender's grown.", "There you are. I was thinking of you."],
   },
   general: [
+    "I said a word for {lost}. I hope you don't mind. I do it for everyone.",
     { say: "You own my cottage now. They're kind hands to be in. I told the bees.", when: landlord },
     { say: "Umar talks to his Miriam while he weeds. I talk to mine. We don't interrupt each other.", when: heard("uma", 2) },
     "It's always quiet in the churchyard. That's why I like it.",

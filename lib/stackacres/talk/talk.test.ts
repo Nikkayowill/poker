@@ -8,10 +8,13 @@ import { FRIENDSHIP_NPCS, NPC_GIFT_CATALOGUE, type NpcId } from "../friendship";
 import type { MachineItemId } from "../machine-items";
 import { NPC_ROUTINES } from "@/lib/stackacres-td/npc-schedules";
 import { alreadyGifted, pleasedToSee, thanksFor } from "./gifts";
+import { farmFills, farmKnown, UNKNOWN_FARM } from "./farm-known";
+import { animalNameFor } from "../barn";
 import { giftWords } from "./gift-words";
 import { PEOPLE } from "./people";
 import { SCENES } from "./scenes";
 import { TOWN_NEWS } from "./town";
+import { bookPages } from "./town-book";
 import type { Line, TalkContext, Topic } from "./types";
 
 const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
@@ -21,6 +24,7 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   revival: FRESH_REVIVAL,
   repaired: NEVER_REPAIRED,
   landlord: false,
+  farm: UNKNOWN_FARM,
   homes: 0,
   friends: 0,
   visiting: false,
@@ -441,6 +445,88 @@ describe("the town's gatherings", () => {
     expect(news({ day: 26 })).toContain("River day tomorrow");
     expect(news({ day: 55, hour: 9 })).toContain("It's the Long Night");
     expect(news({ day: 30 })).not.toMatch(/supper|river day|Long Night/i);
+  });
+});
+
+describe("what the town knows of the farm", () => {
+  const herd = {
+    days: 30,
+    animals: [
+      { unitId: "a", stock: "cattle", name: "Buttercup", bornOn: -1, traits: {}, coat: ["a", "a"], parents: null, generation: 1 },
+      { unitId: "b", stock: "hen", name: null, bornOn: -1, traits: {}, coat: ["a", "a"], parents: null, generation: 1 },
+      { unitId: "c", stock: "pig", name: "Dot", bornOn: 12, traits: {}, coat: ["a", "a"], parents: ["x", "y"], generation: 2 },
+    ],
+    remembered: [{ unitId: "z", stock: "hen", name: "Pepper", years: 3, young: 2, generation: 1, parents: null }],
+    ribbons: [{ season: 2, stock: "cattle", unitId: "a", name: "Buttercup", place: 1 }],
+    coats: null,
+  } as unknown as Parameters<typeof farmKnown>[0]["herd"];
+  const farm = farmKnown({
+    stock: ["cattle", "hen", "hen", "hen", "pig", "wheat"],
+    herd,
+    fishLog: { trout: { caught: 4, best: 412 }, carp: { caught: 1, best: 655 } },
+    skills: { farming: 0, forestry: 0, fishing: 0, husbandry: 0, hunting: 0, fitness: 0 },
+    cat: true,
+    dogs: 1,
+  });
+
+  it("is read from the save: kinds, names given, one born here, one lost, ribbons and the longest fish", () => {
+    expect(farm).toMatchObject({
+      animals: { hen: 3, sheep: 1, cow: 1 },
+      bornHere: { name: "Dot", kind: "sheep", chosen: true },
+      lost: { name: "Pepper", kind: "hen", chosen: true },
+      ribbons: 1,
+      ribbonFor: "Buttercup",
+      cat: true,
+      dogs: 1,
+      fishKinds: 2,
+      longestFish: { fish: "carp", cm: 66 },
+    });
+    // The hen was never renamed, so she goes by the name she came with.
+    expect(farm.named.map((animal) => [animal.name, animal.chosen])).toEqual([["Buttercup", true], [animalNameFor("b", "hen"), false], ["Dot", true]]);
+  });
+
+  it("asks after an animal by the name the farmer gave it", () => {
+    const heard = new Set<string>();
+    for (let seed = 1; seed < 40; seed++) {
+      const talk = convo("hank", { talks: 3, lastDay: 4, farm }, [], seed);
+      talk.open();
+      for (let i = 0; i < 6; i++) heard.add(talk.ask("general").line);
+    }
+    const all = [...heard].join(" | ");
+    expect(all).toMatch(/You called one (Buttercup|Dot)\?/);
+    expect(all).toMatch(/How's \w+ keeping\? Say Hank was asking\./);
+    expect(all).toContain("one cow out at your place now");
+    expect(all).toContain("A ribbon at the fair for Buttercup!");
+    expect(all).toContain("I heard about Pepper.");
+    expect(all).not.toContain("{");
+  });
+
+  it("never asks after what the farm doesn't have", () => {
+    const braces = Object.entries(PEOPLE).flatMap(([name, who]) =>
+      [...who.hello.first, ...who.hello.regular, ...who.hello.again, ...who.hello.away, ...who.general, ...who.needs, ...who.story, ...(who.friend ? Object.values(who.friend).flat() : [])]
+        .filter((line) => text(line).includes("{"))
+        .map((line) => ({ name, line })),
+    );
+    expect(braces.length).toBeGreaterThan(10);
+    for (const { name, line } of braces) {
+      const fits = (over: Partial<TalkContext>) => typeof line === "string" || !line.when || line.when(ctx(over));
+      expect(fits({}) ? farmFills(text(line), UNKNOWN_FARM, 3) : null, `${name}: ${text(line)}`).toBeNull();
+      const filled = farmFills(text(line), farm, 3);
+      expect(filled, `${name}: ${text(line)}`).not.toBeNull();
+      expect(filled).not.toMatch(/[{}]/);
+    }
+    for (let seed = 1; seed < 12; seed++) {
+      const talk = convo("hank", { talks: 3, lastDay: 4 }, [], seed);
+      expect([talk.open().line, talk.ask("general").line, talk.ask("general").line].join(" ")).not.toMatch(/[{}]|ribbon|I heard about/);
+    }
+  });
+
+  it("goes in the town's book", () => {
+    const pages = bookPages(ctx({ farm }));
+    expect(pages).toContain(`The farm keeps 5 animals. Among them: Buttercup, ${animalNameFor("b", "hen")} and Dot.`);
+    expect(pages).toContain("1 ribbon from the farm fair, the newest for Buttercup.");
+    expect(pages).toContain("From our river the farmer has landed 2 kinds of fish. The longest was a carp of 66 centimetres.");
+    expect(bookPages(ctx({ farm: { ...UNKNOWN_FARM, animals: { hen: 2, sheep: 0, cow: 0 } } }))[0]).toBe("The farm keeps 2 animals.");
   });
 });
 

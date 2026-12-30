@@ -1,4 +1,4 @@
-import { has, landlord, late, morning, rainy, stage, type Persona } from "../types";
+import { has, hasRibbon, keeps, landlord, late, morning, rainy, stage, type Persona } from "../types";
 
 /** Hank buys and sells livestock. */
 export const HANK: Persona = {
@@ -10,6 +10,11 @@ export const HANK: Persona = {
     away: ["Been a while. I was about to sell your spot at the rail.", "There you are. Herd all right? You all right?"],
   },
   general: [
+    "How's {animal} keeping? Say Hank was asking. I never forget an animal.",
+    { say: "How are the cattle doing? {cows} out at your place now, I hear. I keep count of every farm in the valley.", when: keeps("cow") },
+    "You called one {yours}? Good. Stock you've named yourself gets looked after better. I've seen it a hundred times.",
+    { say: "A ribbon at the fair for {ribbon}! I've told every buyer in the valley that I know you.", when: hasRibbon },
+    "I heard about {lost}. Sorry. That one had a good life with you. I can tell by the look of the rest.",
     { say: "You're my landlord now? Ha! I've sold stock to tougher. Rent'll be on time. Usually.", when: landlord },
     "A calm animal is worth two loud ones.",
     "I talk fast. It's the trade. Ask me to slow down, I won't mind.",

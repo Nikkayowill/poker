@@ -1,4 +1,4 @@
-import { has, heard, morning, rainy, stage, type Persona } from "../types";
+import { has, heard, morning, practised, rainy, stage, type Persona } from "../types";
 
 export const DEV: Persona = {
   asks: { general: "How goes it, Dev?", needs: "Any farm tips?" },
@@ -9,6 +9,8 @@ export const DEV: Persona = {
     away: ["Gone a few days. Hope the beds didn't dry out.", "There you are. Thought you'd deserted."],
   },
   general: [
+    { say: "Your farming's come on. I can tell from how you carry a hoe. You've stopped fighting it.", when: practised("farming", 5) },
+    { say: "You handle stock like you've done it for years. Calm hands. Can't be taught, that.", when: practised("husbandry", 5) },
     { say: "Luis keeps a lemon tree behind the compost. He thinks I don't know its name. It's Abuela.", when: heard("luis", 2) },
     { say: "Beara built a drain. I supervised. Loudly. It held.", when: heard("ivy", 3) },
     { say: "Kito's got weights in now. I showed him an army push-up. He was polite about it.", when: stage("gym", 3) },

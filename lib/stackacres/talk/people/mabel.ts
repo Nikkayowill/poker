@@ -1,4 +1,4 @@
-import { has, heard, landlord, rainy, stage, type Persona } from "../types";
+import { has, heard, keeps, landlord, rainy, stage, type Persona } from "../types";
 
 export const MABEL: Persona = {
   asks: { general: "How are your knees?", story: "Tell me about the old days" },
@@ -9,6 +9,8 @@ export const MABEL: Persona = {
     away: ["Oh, you've been away, dear. The stalls felt quiet.", "There you are! I was starting to worry."],
   },
   general: [
+    "I heard about {lost}, dear. I'm sorry. They're never just stock, whatever the men say.",
+    { say: "Is it true you keep sheep now? I do love a sheep. So calm about everything.", when: keeps("sheep") },
     { say: "So you're my landlord now, dear. I've had six. You're the first who says hello.", when: landlord },
     { say: "Forty years I've shopped here, and the Market has never looked like this. You did that, dear.", when: stage("grocery", 3) },
     { say: "Vince came to test my alarm. I kept him for tea. He needed it more than the alarm did.", when: heard("vince", 4) },

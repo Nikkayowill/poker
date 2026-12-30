@@ -159,6 +159,7 @@ import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
 import { chapterReady, chaptersSettled, STORY_CHAPTERS } from "@/lib/stackacres/story-chapters";
 import { visitorOn, VISITORS } from "@/lib/stackacres/visitors";
+import { farmKnown } from "@/lib/stackacres/talk/farm-known";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
@@ -1726,6 +1727,10 @@ function StackAcresFarmScreen({
     () => Object.fromEntries(Object.keys(STORY_CHAPTERS).map((npc) => [npc, chaptersSettled(friendship[npc as NpcId])])) as Partial<Record<NpcId, number>>,
     [friendship],
   );
+  const farmHeardOf = useMemo(
+    () => farmKnown({ stock: units.map((unit) => unit.stock), herd: herdBook, fishLog, skills, cat: ownsCat, dogs: guardDogs.length }),
+    [units, herdBook, fishLog, skills, ownsCat, guardDogs.length],
+  );
   const friendCount = useMemo(() => FRIENDSHIP_NPCS.filter((npc) => friendship[npc].points >= FRIEND_FROM).length, [friendship]);
   const friendsInTown = useMemo(() => VISITORS.filter((npc) => friendship[npc].points >= FRIEND_FROM), [friendship]);
   const visitorToday = useCallback((day: number) => visitorOn(day, friendsInTown), [friendsInTown]);
@@ -1750,6 +1755,7 @@ function StackAcresFarmScreen({
         repaired,
         landlord: isCityHome(npc) && cityHomes.includes(npc),
         homes: cityHomes.length,
+        farm: farmHeardOf,
         friends: friendCount,
         fitness: levelForXp(skills.fitness),
         community,
@@ -1764,7 +1770,7 @@ function StackAcresFarmScreen({
         stories,
       };
     },
-    [friendship, friendCount, stories, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
+    [friendship, friendCount, farmHeardOf, stories, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {

@@ -1,4 +1,4 @@
-import { below, has, heard, landlord, late, stage, type Persona } from "../types";
+import { below, has, hasDog, heard, landlord, late, stage, type Persona } from "../types";
 
 export const VINCE: Persona = {
   asks: { general: "How's the station?", needs: "Anything need fixing?" },
@@ -9,6 +9,7 @@ export const VINCE: Persona = {
     away: ["Been a few days. Hope nothing's on fire.", "There you are. I was about to come check on you."],
   },
   general: [
+    { say: "Heard you've a dog on the place. Good. Best alarm there is. Don't tell my smoke alarms.", when: hasDog },
     { say: "So you're my landlord, kid. I checked the wiring before you bought it. You're welcome.", when: landlord },
     { say: "Second round's done at the station. Proper racks for the hoses. I may have teared up. Don't tell Dev.", when: stage("safety", 2) },
     { say: "Station's finished, kid. Top to bottom. First time in my life there's nothing on my repair list.", when: stage("safety", 3) },

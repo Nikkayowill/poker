@@ -4,12 +4,16 @@ import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { watchPad } from "./gamepad-poll";
 import { inputBlocked } from "./input-blocked";
+import { moveFocus } from "./focus-moves";
 
 /** The keys round the map a controller presses for the player. */
 const KEYS = { kit: ".sa-kit-key", map: ".htp-trigger", menu: ".sa-music-toggle" } as const;
 
 const press = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
 const same = (a: Point | null, b: Point | null) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y);
+
+/** The bar that is up while something is being placed, moved or rounded up, and the strip of path tiles. */
+const PLACING_BAR = '[role="toolbar"], .sa-placing';
 
 /** How fast the right stick slides the view when pushed all the way. */
 const LOOK_CSS_PER_SECOND = 620;
@@ -42,6 +46,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
     let using = false;
     let spaceDown = false;
     let lookedAt = 0;
+    let barPress = false;
 
     const letGo = () => {
       if (stick) onStick(null);
@@ -66,10 +71,27 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
         return;
       }
       spaceDown = false;
-      if (!same(stick, read.stick)) onStick(read.stick);
-      stick = read.stick;
-      if (using !== read.use) onUseHeld(read.use);
-      using = read.use;
+      // While something is being placed, the stick walks the piece about and the direction pad works the bar's
+      // buttons: ✓, turn, store and the rest are otherwise out of a controller's reach.
+      const bar = document.querySelector<HTMLElement>(PLACING_BAR);
+      const walk = bar && read.byPad ? null : read.stick;
+      if (!same(stick, walk)) onStick(walk);
+      stick = walk;
+      const onBar = bar !== null && bar.contains(document.activeElement);
+      if (bar) {
+        for (const button of read.pressed) {
+          if (button === "up" || button === "down" || button === "left" || button === "right") moveFocus(bar, button);
+        }
+        if (onBar && read.pressed.includes("use")) {
+          (document.activeElement as HTMLElement).click();
+          barPress = true;
+        }
+      }
+      // A press that went to the bar is not also a swing of the tool, for as long as A stays down.
+      if (!read.use) barPress = false;
+      const use = read.use && !barPress;
+      if (using !== use) onUseHeld(use);
+      using = use;
       const now = performance.now();
       // By the clock, so the view slides as fast on a slow phone as on a fast screen. A stall is not one long slide.
       if (read.look) {

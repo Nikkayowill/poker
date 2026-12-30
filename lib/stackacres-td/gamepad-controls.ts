@@ -15,6 +15,8 @@ export type PadPress =
 export interface PadRead {
   /** Which way he walks: the stick if it is pushed, else the direction pad. */
   readonly stick: Point | null;
+  /** Whether that came from the direction pad, which a bar of buttons may want for itself. */
+  readonly byPad: boolean;
   /** Whether the Use button is held, for work that repeats and casts that charge. */
   readonly use: boolean;
   /** The right stick, for looking round the map: how far it is pushed each way, from -1 to 1. */
@@ -61,7 +63,8 @@ function padDirection(buttons: readonly boolean[]): Point | null {
  */
 export function readPad(now: PadState, before: readonly boolean[]): PadRead {
   const [x = 0, y = 0] = now.axes;
-  const stick = (Number.isFinite(x) && Number.isFinite(y) ? stickVector(x, y, STICK_RADIUS) : null) ?? padDirection(now.buttons);
+  const pushed = Number.isFinite(x) && Number.isFinite(y) ? stickVector(x, y, STICK_RADIUS) : null;
+  const stick = pushed ?? padDirection(now.buttons);
   const pressed: PadPress[] = [];
   now.buttons.forEach((down, index) => {
     const press = BUTTONS[index];
@@ -71,7 +74,7 @@ export function readPad(now: PadState, before: readonly boolean[]): PadRead {
   const far = Math.hypot(lookX, lookY);
   const look = Number.isFinite(far) && far >= STICK_DEAD_ZONE ? { x: lookX / Math.max(1, far), y: lookY / Math.max(1, far) } : null;
   const active = stick !== null || look !== null || now.buttons.some(Boolean);
-  return { stick, use: now.buttons[USE_BUTTON] ?? false, look, active, pressed };
+  return { stick, byPad: pushed === null && stick !== null, use: now.buttons[USE_BUTTON] ?? false, look, active, pressed };
 }
 
 /** Up, down, left or right, for stepping through a menu with the stick. Null while it rests or points between. */
@@ -85,6 +88,7 @@ export function menuStep(stick: Point | null): "up" | "down" | "left" | "right" 
 /** The lines Settings shows, in the order a hand finds them. */
 export const PAD_HELP: readonly (readonly [string, string])[] = [
   ["Left stick or direction pad", "Walk, and step through menus"],
+  ["Direction pad while placing", "Reach the bar: place, turn, store"],
   ["A", "Use, and press the lit button in a menu"],
   ["B", "Cancel or close"],
   ["X", "Kit, and turn the pan at the stove"],

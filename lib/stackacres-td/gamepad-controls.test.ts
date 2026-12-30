@@ -12,7 +12,10 @@ describe("a controller on the farm", () => {
     expect(diagonal.x).toBeCloseTo(Math.SQRT1_2, 6);
   });
   it("walks from the direction pad when the stick rests, and the stick wins when both are used", () => {
-    expect(readPad({ axes: [0, 0], buttons: buttons(14) }, REST).stick).toEqual({ x: -1, y: 0 });
+    const pad = readPad({ axes: [0, 0], buttons: buttons(14) }, REST);
+    expect(pad.stick).toEqual({ x: -1, y: 0 });
+    expect(pad.byPad).toBe(true);
+    expect(readPad({ axes: [0.9, 0], buttons: buttons(14) }, REST).byPad).toBe(false);
     const both = readPad({ axes: [0, 0], buttons: buttons(12, 15) }, REST).stick!;
     expect(both.x).toBeCloseTo(Math.SQRT1_2, 6);
     expect(both.y).toBeCloseTo(-Math.SQRT1_2, 6);
@@ -28,7 +31,7 @@ describe("a controller on the farm", () => {
     expect(readPad({ axes: [0, 0], buttons: REST }, buttons(0, 5)).use).toBe(false);
   });
   it("copes with a pad that has fewer sticks or buttons than the standard one, or sends nonsense", () => {
-    expect(readPad({ axes: [], buttons: [true] }, [])).toEqual({ stick: null, use: true, look: null, active: true, pressed: ["use"] });
+    expect(readPad({ axes: [], buttons: [true] }, [])).toEqual({ stick: null, byPad: false, use: true, look: null, active: true, pressed: ["use"] });
     expect(readPad({ axes: [Number.NaN, 1], buttons: [] }, []).stick).toBeNull();
   });
   it("looks round with the right stick, by how far it is pushed, and knows a resting pad", () => {

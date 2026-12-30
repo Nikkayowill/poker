@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { menuStep } from "@/lib/stackacres-td/gamepad-controls";
 import { watchPad } from "../stackacres-td/gamepad-poll";
 import { coveringUi } from "../stackacres-td/input-blocked";
-import { TIMED_GAME, moveFocus, topModal, type Way } from "./use-dialog-focus";
+import { TIMED_GAME, moveFocus, topModal, type Way } from "../stackacres-td/focus-moves";
 
 /** A stick held over gives a first step at once, then this long before it runs on. */
 const FIRST_REPEAT_MS = 380;

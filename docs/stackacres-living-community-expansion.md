@@ -1,6 +1,6 @@
-# A town that knows you: plan for approval
+# A town that knows you: the plan, and what is built
 
-30 December 2026. **Built: remembered gifts from A, and all eighteen stories from B.** Kayo asked for the next part on 30 December. The launch rule is no new gameplay, so everything else waits for a yes. What is built is in [the audit](stackacres-npc-audit.md).
+30 December 2026. This began as a plan for approval. Kayo asked for each part in turn that day, and **every part now has something built**, marked "Built so far" in its section, with what is still open beside it. What changed for players is in [the audit](stackacres-npc-audit.md).
 
 ## The aim
 
@@ -226,6 +226,19 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 7. Done in #1053: ten pairs of friends, one new meeting (Dev and Elsie at the well), and seven people who carry things, drawn with art the game already had.
 8. Done in #1053: the town book, read aloud by Umar.
 9. Done in #1053: all four gatherings, with the square dressed for each from art the game already had.
+
+## What is still open
+
+Each could be its own small pull request.
+
+- **Small talk remembered on the server.** Which everyday lines you have heard lives on the device. It needs a table of its own, since eleven neighbours and four shopkeepers are not in the friendship table.
+- **A day that changes for the other fourteen stories.** Four do now. People with a repair-stage day of their own (Ada, Kito, Rhea, Vince, Yusuf, Umar) need the two kinds of change to combine first.
+- **Two people arriving together on purpose.** Pairs meet where their days already cross.
+- **A sound for each repair stage.**
+- **Customers who mention what you sold them today.**
+- **Toy boats on river day,** and anything to do at a gathering beyond being welcomed.
+- **Dev on a foggy day.** He talks about them on clear ones. Showing one needs its own design, and care.
+- **Portraits** for more than Ray, Cora, Marlowe, Beara and Pierre.
 
 ## Decisions for Kayo
 

@@ -176,11 +176,12 @@ No points, prices or rewards changed.
 - The gift card's × works, and one person no longer talks from two cards.
 - They remember your first gift and the last one they loved. All eighteen each have a four-scene story.
 - The whole town gathers in the square on the last day of each season. A new gathering is one entry in `lib/stackacres/gatherings.ts` and a line per person.
+- The farm menu has a People page. People ask after the farm's animals by name. Umar reads the town's book.
 - A friend from town walks out to the farm gate on some days. Marlowe and the Market's speaker greet the owner as the owner.
 - **Needs a migration**, `*_stackacres_townspeople_remember.sql`. It only adds columns, and code and database work in either order: without it nobody has a story or remembers a gift.
 - People squeezed together no longer spin on the spot. The crowd test watches for it.
 
-Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). Larger ideas, most **not approved and not built**: [the living community plan](stackacres-living-community-expansion.md).
+Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). The plan it followed, with what is built marked in each section: [the living community plan](stackacres-living-community-expansion.md).
 
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 

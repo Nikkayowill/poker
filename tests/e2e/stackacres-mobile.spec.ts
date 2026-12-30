@@ -3,7 +3,8 @@
 //
 //   STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-mobile --trace off
 //   STACKACRES_BROWSER=1 MOBILE_MATRIX=1 pnpm exec playwright test stackacres-mobile --trace off   (every size)
-import { expect, test, type BrowserContext, type CDPSession, type Page } from "./fixtures";
+import type { CDPSession } from "@playwright/test";
+import { expect, test, type BrowserContext, type Page } from "./fixtures";
 import { admitGuest } from "./farm";
 
 interface Handle {

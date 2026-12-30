@@ -575,6 +575,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   }, [endHunt, retry]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
   const onToolStep = useCallback((way: -1 | 1) => propsRef.current.onToolStep(way), []);
+  const onLook = useCallback((dx: number, dy: number) => sceneRef.current?.lookBy(dx, dy), []);
   const onZoom = useCallback((steps: -1 | 1) => sceneRef.current?.zoomBy(steps), []);
   const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
   const aimCast = useCallback((push: Point | null) => {
@@ -753,8 +754,10 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         onAbortUse={choosingGear ? abortCast : undefined}
         onToolStep={onToolStep}
         onZoom={onZoom}
+        onLook={onLook}
         onCancel={cancel}
         hidden={castLocked && !choosingGear}
+        aiming={aiming}
       />
       {!choosingGear && <StackAcresUseKey
         onHeld={onUseHeld}

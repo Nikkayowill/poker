@@ -1,3 +1,4 @@
+import { notePadUse } from "@/lib/stackacres/haptics";
 import { readPad, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
 
 type Listener = (read: PadRead) => void;
@@ -30,6 +31,7 @@ function tick(): void {
   const buttons = pad.buttons.map((button) => button.pressed);
   const read = readPad({ axes: pad.axes, buttons }, before);
   before = buttons;
+  if (read.active) notePadUse(performance.now());
   for (const listener of [...listeners]) listener(read);
 }
 

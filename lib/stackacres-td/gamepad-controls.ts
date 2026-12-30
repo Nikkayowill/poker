@@ -17,6 +17,10 @@ export interface PadRead {
   readonly stick: Point | null;
   /** Whether the Use button is held, for work that repeats and casts that charge. */
   readonly use: boolean;
+  /** The right stick, for looking round the map: how far it is pushed each way, from -1 to 1. */
+  readonly look: Point | null;
+  /** Whether anything on the controller is in use this frame. */
+  readonly active: boolean;
   readonly pressed: readonly PadPress[];
 }
 
@@ -63,7 +67,11 @@ export function readPad(now: PadState, before: readonly boolean[]): PadRead {
     const press = BUTTONS[index];
     if (press && down && !before[index]) pressed.push(press);
   });
-  return { stick, use: now.buttons[USE_BUTTON] ?? false, pressed };
+  const [, , lookX = 0, lookY = 0] = now.axes;
+  const far = Math.hypot(lookX, lookY);
+  const look = Number.isFinite(far) && far >= STICK_DEAD_ZONE ? { x: lookX / Math.max(1, far), y: lookY / Math.max(1, far) } : null;
+  const active = stick !== null || look !== null || now.buttons.some(Boolean);
+  return { stick, use: now.buttons[USE_BUTTON] ?? false, look, active, pressed };
 }
 
 /** Up, down, left or right, for stepping through a menu with the stick. Null while it rests or points between. */
@@ -80,7 +88,8 @@ export const PAD_HELP: readonly (readonly [string, string])[] = [
   ["A", "Use, and press the lit button in a menu"],
   ["B", "Cancel or close"],
   ["X", "Kit, and turn the pan at the stove"],
-  ["Y", "Map"],
+  ["Y", "Map, and whistle on a hunt"],
+  ["Right stick", "Look round the map"],
   ["Bumpers", "Change tool"],
   ["Triggers", "Zoom out and in"],
   ["Start", "Farm menu"],

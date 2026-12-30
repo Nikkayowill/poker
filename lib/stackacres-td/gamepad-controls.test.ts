@@ -28,8 +28,16 @@ describe("a controller on the farm", () => {
     expect(readPad({ axes: [0, 0], buttons: REST }, buttons(0, 5)).use).toBe(false);
   });
   it("copes with a pad that has fewer sticks or buttons than the standard one, or sends nonsense", () => {
-    expect(readPad({ axes: [], buttons: [true] }, [])).toEqual({ stick: null, use: true, pressed: ["use"] });
+    expect(readPad({ axes: [], buttons: [true] }, [])).toEqual({ stick: null, use: true, look: null, active: true, pressed: ["use"] });
     expect(readPad({ axes: [Number.NaN, 1], buttons: [] }, []).stick).toBeNull();
+  });
+  it("looks round with the right stick, by how far it is pushed, and knows a resting pad", () => {
+    expect(readPad({ axes: [0, 0, 0.5, 0], buttons: REST }, REST).look).toEqual({ x: 0.5, y: 0 });
+    expect(readPad({ axes: [0, 0, 0.1, 0.1], buttons: REST }, REST).look).toBeNull();
+    const corner = readPad({ axes: [0, 0, 1, 1], buttons: REST }, REST).look!;
+    expect(Math.hypot(corner.x, corner.y)).toBeCloseTo(1, 6);
+    expect(readPad({ axes: [0, 0, 0, 0], buttons: REST }, REST).active).toBe(false);
+    expect(readPad({ axes: [0, 0, 0.5, 0], buttons: REST }, REST).active).toBe(true);
   });
   it("steps through a menu only on a clear push one way", () => {
     expect(menuStep({ x: 0, y: -1 })).toBe("up");

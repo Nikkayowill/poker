@@ -2242,6 +2242,13 @@ export class TopdownScene extends Phaser.Scene {
     this.zoomBy(steps);
   };
 
+  /** Slides the view as a dragging finger does, for a controller's right stick. Walking brings it home. */
+  lookBy(dxCss: number, dyCss: number): void {
+    if (!this.booted || this.travelling || this.cast || this.touches.size > 0) return;
+    this.takeCamera();
+    this.panBy(dxCss, dyCss);
+  }
+
   /** Zooms a whole step in or out, as the wheel, a pinch on a trackpad and the zoom keys all ask. */
   zoomBy(steps: number): void {
     if (steps === 0 || !this.booted || this.travelling || this.cast) return;

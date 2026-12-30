@@ -116,7 +116,7 @@ export function padHelp(family: PadFamily): readonly (readonly [string, string])
     [name.kit, "Kit, and turn the pan at the stove"],
     [name.map, "Map, and whistle on a hunt"],
     ["Right stick", "Look round the map"],
-    ["Bumpers", "Change tool"],
+    ["Bumpers", "Change tool. By the water, the rod and the net too"],
     ["Triggers", "Zoom out and in"],
     [name.menu, "Farm menu"],
   ];

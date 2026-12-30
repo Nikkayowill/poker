@@ -1703,13 +1703,15 @@ function StackAcresFarmScreen({
 
   const onToolStep = useCallback(
     (way: -1 | 1) => {
-      const held = (QUICK_TOOLS as readonly BeltTool[]).indexOf(pinned);
-      // From a bag tool, either bumper comes back to the hand.
-      const next = QUICK_TOOLS[held < 0 ? 0 : (held + way + QUICK_TOOLS.length) % QUICK_TOOLS.length]!;
+      // The everyday four, and by the water the rod and the net, which the number keys reach there too.
+      const round: readonly BeltTool[] = nearWater ? [...QUICK_TOOLS, ...WATER_TOOLS] : QUICK_TOOLS;
+      const held = round.indexOf(pinned);
+      // From a tool that is not on the round, either bumper comes back to the hand.
+      const next = round[held < 0 ? 0 : (held + way + round.length) % round.length]!;
       pickBeltTool(next);
       setLastCollect({ text: BELT_TOOL_DEFS[next].label, nonce: Date.now() });
     },
-    [pinned, pickBeltTool],
+    [pinned, nearWater, pickBeltTool],
   );
 
   const pickCutter = useCallback((next: StackAcresCutter) => {

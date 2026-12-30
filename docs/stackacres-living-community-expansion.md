@@ -83,7 +83,7 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 
 ## C. Friendships between them
 
-**Built so far.** Ten written pairs in `lib/stackacres-td/town-pairs.ts`, four steps each plus lines that follow the stories. Not built: pairs drifting towards each other's bench.
+**Built so far.** Ten written pairs in `lib/stackacres-td/town-pairs.ts`, four exchanges each, gone round a day at a time, plus lines that follow the stories. Not built: pairs drifting towards each other's bench.
 
 **What the player gets.** A town that goes on without you. Pierre and Yusuf argue about pepper for a week, then cook together.
 

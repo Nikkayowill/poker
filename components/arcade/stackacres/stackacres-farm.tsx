@@ -160,6 +160,7 @@ import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacre
 import { chapterReady, chaptersSettled, STORY_CHAPTERS } from "@/lib/stackacres/story-chapters";
 import { visitorOn, VISITORS } from "@/lib/stackacres/visitors";
 import { farmKnown } from "@/lib/stackacres/talk/farm-known";
+import { gatheringNotice } from "@/lib/stackacres/gatherings";
 import { peoplePage } from "@/lib/stackacres/people-page";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
@@ -2556,6 +2557,7 @@ function StackAcresFarmScreen({
               <X size={16} aria-hidden="true" />
             </button>
             <h2>{calendar(growDay).name} · Day {calendar(growDay).date} of 14</h2>
+            <p className="sa-forecast-gathering">{gatheringNotice(clockDay, clockHour, { today: rainyDays.includes(clockDay), tomorrow: rainyDays.includes(clockDay + 1) }, clockLabel)}</p>
             <table>
               <thead><tr><th>Region</th><th>Today</th><th>Tomorrow</th><th>Day 3</th></tr></thead>
               <tbody>

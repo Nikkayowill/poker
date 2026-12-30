@@ -24,13 +24,17 @@ describe("friendships between townspeople", () => {
     }
   });
 
-  it("move on a step each real day, and stay at the last", () => {
+  it("have a different exchange each real day, in turn, however old the farm's clock", () => {
     const story = pairStory("maya", "elsie")!;
     const first = (day: number) => pairExchanges(story, day, none)[0][0].text;
     expect(first(0)).toBe("Elsie! Taste this. Be cruel.");
     expect(first(PAIR_STEP_DAYS - 1)).toBe(first(0));
     expect(first(PAIR_STEP_DAYS)).toBe("Your oven runs hot on the left.");
-    expect(first(PAIR_STEP_DAYS * 40)).toBe("Biscuit sat on your flour sack.");
+    expect(first(PAIR_STEP_DAYS * 4)).toBe(first(0));
+    // The real clock counts farm days from a fixed date, so it is in the millions.
+    const today = 1_990_000;
+    const week = Array.from({ length: 4 }, (_, i) => first(today + i * PAIR_STEP_DAYS));
+    expect(new Set(week).size).toBe(4);
   });
 
   it("add what a settled story changed, and nothing before", () => {

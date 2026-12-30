@@ -1,9 +1,13 @@
 /**
- * Friendships between townspeople: pairs with something of their own to say to each other. A pair's talk moves on
- * with the farm's days, and follows the stories the farmer has heard, so the town has a life the farmer walks in on.
+ * Friendships between townspeople: pairs with something of their own to say to each other. A pair has a different
+ * exchange each real day, taken in turn, and follows the stories the farmer has heard, so the town has a life the
+ * farmer walks in on.
  */
 
-/** One real day of farm days. A pair's run moves on by one exchange each. */
+/**
+ * One real day of farm days: how long a pair keeps to one exchange before the next. The farm's day count runs from
+ * a fixed date and not from when a farm began, so the run is gone round in turn and never used up.
+ */
 export const PAIR_STEP_DAYS = 96;
 
 type Exchange = readonly (readonly ["a" | "b", string])[];
@@ -11,7 +15,7 @@ type Exchange = readonly (readonly ["a" | "b", string])[];
 interface PairStory {
   a: string;
   b: string;
-  /** Said in order, one for each step of days. The last is kept from then on. */
+  /** Gone round in order, one for each step of days. */
   run: readonly Exchange[];
   /** Said as well, once this much of someone's own story has settled. */
   later?: readonly { who: string; chapter: number; say: Exchange }[];
@@ -144,11 +148,12 @@ export function pairStory(a: string, b: string): PairStory | undefined {
 }
 
 /**
- * What these two might say to each other on this farm day: where their run has got to, and anything a settled
+ * What these two might say to each other on this farm day: the exchange whose turn it is, and anything a settled
  * story has added. `chapters` says how much of someone's story has settled.
  */
 export function pairExchanges(story: PairStory, day: number, chapters: (name: string) => number): { who: string; text: string }[][] {
-  const at = Math.min(story.run.length - 1, Math.max(0, Math.floor(day / PAIR_STEP_DAYS)));
+  const step = Math.floor(day / PAIR_STEP_DAYS);
+  const at = ((step % story.run.length) + story.run.length) % story.run.length;
   const fitting = [story.run[at], ...(story.later ?? []).filter((later) => chapters(later.who) >= later.chapter).map((later) => later.say)];
   return fitting.map((exchange) => exchange.map(([side, text]) => ({ who: side === "a" ? story.a : story.b, text })));
 }

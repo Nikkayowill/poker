@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { calendar, seasons } from "./regional";
-import { daysUntil, gatheringNow, gatheringOnDay, GATHERINGS } from "./gatherings";
+import { daysUntil, gatheringNotice, gatheringNow, gatheringOnDay, GATHERINGS } from "./gatherings";
 import { PEOPLE } from "./talk/people";
 import { NPC_ROUTINES } from "@/lib/stackacres-td/npc-schedules";
 
@@ -48,5 +48,17 @@ describe("the town's gatherings", () => {
       expect(welcome.line).toMatch(/farmer|my friend/i);
     }
     expect(new Set(GATHERINGS.map((gathering) => gathering.welcome.host)).size).toBe(GATHERINGS.length);
+  });
+
+  it("has a line for the forecast, whatever the day", () => {
+    const clock = (hour: number) => `${hour > 12 ? hour - 12 : hour} ${hour < 12 ? "AM" : "PM"}`;
+    const dry = { today: false, tomorrow: false };
+    expect(gatheringNotice(41, 9, dry, clock)).toBe("Today: the harvest supper, in the square from 5 PM.");
+    expect(gatheringNotice(41, 18, dry, clock)).toBe("On now: the harvest supper, in the square until 9 PM.");
+    expect(gatheringNotice(41, 9, { today: true, tomorrow: false }, clock)).toBe("The harvest supper is rained off. It comes round again next year.");
+    expect(gatheringNotice(41, 22, dry, clock)).toBe("Next gathering: the Long Night, in 14 days.");
+    expect(gatheringNotice(26, 9, dry, clock)).toBe("Tomorrow: river day, in the square from 11 AM.");
+    expect(gatheringNotice(26, 9, { today: false, tomorrow: true }, clock)).toBe("Tomorrow: river day, in the square from 11 AM, unless the rain puts it off.");
+    expect(gatheringNotice(56 * 40_000 + 3, 9, dry, clock)).toBe("Next gathering: the planting supper, in 10 days.");
   });
 });

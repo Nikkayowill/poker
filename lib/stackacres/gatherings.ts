@@ -10,6 +10,8 @@ export type GatheringId = "planting" | "river" | "harvest" | "longnight";
 
 export interface Gathering {
   id: GatheringId;
+  /** As it reads in the middle of a sentence. */
+  name: string;
   /** Day of the farm year, from 0. Each is the last day of its season, which is always a market day. */
   day: number;
   /** Farm hours it runs between. */
@@ -29,6 +31,7 @@ const lastDayOf = (season: number) => season * SEASON_DAYS + SEASON_DAYS - 1;
 export const GATHERINGS: readonly Gathering[] = [
   {
     id: "planting",
+    name: "the planting supper",
     day: lastDayOf(0),
     from: 17,
     to: 21,
@@ -43,6 +46,7 @@ export const GATHERINGS: readonly Gathering[] = [
   },
   {
     id: "river",
+    name: "river day",
     day: lastDayOf(1),
     from: 11,
     to: 15,
@@ -57,6 +61,7 @@ export const GATHERINGS: readonly Gathering[] = [
   },
   {
     id: "harvest",
+    name: "the harvest supper",
     day: lastDayOf(2),
     from: 17,
     to: 21,
@@ -71,6 +76,7 @@ export const GATHERINGS: readonly Gathering[] = [
   },
   {
     id: "longnight",
+    name: "the Long Night",
     day: lastDayOf(3),
     from: 17.5,
     to: 21.5,
@@ -103,3 +109,20 @@ export function gatheringNow(day: number, hour: number, rainy: boolean): Gatheri
   const gathering = rainy ? null : gatheringOnDay(day);
   return gathering && hour >= gathering.from && hour < gathering.to ? gathering : null;
 }
+
+const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/**
+ * One line for the forecast: the gathering that is on, coming today or tomorrow, or the next one and how far off.
+ * `clock` words an hour, as the farm's clock does.
+ */
+export function gatheringNotice(day: number, hour: number, rain: { today: boolean; tomorrow: boolean }, clock: (hour: number) => string): string {
+  const today = gatheringOnDay(day);
+  if (today && rain.today) return `${sentence(today.name)} is rained off. It comes round again next year.`;
+  if (today && hour < today.from) return `Today: ${today.name}, in the square from ${clock(today.from)}.`;
+  if (today && hour < today.to) return `On now: ${today.name}, in the square until ${clock(today.to)}.`;
+  const next = [...GATHERINGS].map((gathering) => ({ gathering, in: daysUntil(gathering, day) || 56 })).sort((a, b) => a.in - b.in)[0];
+  if (next.in === 1) return `Tomorrow: ${next.gathering.name}, in the square from ${clock(next.gathering.from)}${rain.tomorrow ? ", unless the rain puts it off" : ""}.`;
+  return `Next gathering: ${next.gathering.name}, in ${next.in} days.`;
+}
+

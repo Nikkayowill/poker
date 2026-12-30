@@ -7,7 +7,7 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import type { GroceryView } from "@/lib/stackacres/grocery";
-import type { LoungeView } from "@/lib/stackacres/lounge";
+import { loungeStockTotal, type LoungeView } from "@/lib/stackacres/lounge";
 import { hiringFee, hourlyWage } from "@/lib/stackacres/grocery-crew";
 import type { FlourChoices } from "@/lib/stackacres/flour-choice";
 import { FlourImpact } from "./flour-choices";
@@ -130,10 +130,10 @@ function BusinessSummary({ businesses }: Pick<RestaurantDeskProps, "businesses">
         );
       })}
       {grocery?.owned && (
-        <p className="sa-grocery-note"><strong>Market</strong> · {grocery.staff.length} staff · stock worth {count(grocery.stockRetailValue)} Gold · {count(grocery.loanOwed)} Gold owed</p>
+        <p className="sa-grocery-note"><strong>Market</strong> · {grocery.staff.length} staff · {grocery.stockBins.produce > 0 ? `stock worth ${count(grocery.stockRetailValue)} Gold` : "no produce to sell"} · {count(grocery.loanOwed)} Gold owed</p>
       )}
       {lounge?.owned && (
-        <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {lounge.servesPerHour} servings/hour · {count(lounge.till.pay)} Gold in till</p>
+        <p className="sa-grocery-note"><strong>Lantern Lounge</strong> · {loungeStockTotal(lounge.stock)} meals in the kitchen · {count(lounge.till.pay)} Gold in till</p>
       )}
     </details>
   );

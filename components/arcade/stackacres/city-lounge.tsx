@@ -15,6 +15,7 @@ import {
   LOUNGE_SNACKS,
   LOUNGE_SNACKS_A_DAY,
   LOUNGE_SNACK_ITEMS,
+  loungeKitchenNote,
   loungeSnackEnergy,
   type LoungeMeal,
   type LoungeSnack,
@@ -77,6 +78,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
   const canAfford = (price: number) => wallet !== null && wallet >= price;
 
   const kitchenBare = !!lounge && LOUNGE_MEALS.every((meal) => !(lounge.stock[meal] ?? 0));
+  const lasts = lounge && loungeKitchenNote(lounge);
   const stopped = kitchenBare ? "The kitchen is empty, so nothing is being served. Stock a meal below."
     : lounge?.till.full ? "The till is full, so serving has stopped. Empty it to start again." : null;
 
@@ -140,6 +142,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               </p>
               {served && <p className="sa-lounge-muted">{served}</p>}
               {stopped && <p className="sa-lounge-muted" role="status"><strong>{stopped}</strong></p>}
+              {lasts && <p className="sa-lounge-muted">{lasts}</p>}
               <p className="sa-lounge-muted">Meals put in the kitchen stay there.</p>
             </div>
             <div className="sa-lounge-till">

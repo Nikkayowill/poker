@@ -3725,6 +3725,7 @@
 }
 .sa-grocery-till { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
 .sa-grocery-till > .sa-grocery-foot { grid-column: 1 / -1; }
+.sa-grocery-till.is-stock > * { grid-column: 1 / -1; }
 .sa-grocery-till-card { display: grid; justify-items: start; gap: 2px; }
 .sa-grocery-till-amount {
   display: flex;

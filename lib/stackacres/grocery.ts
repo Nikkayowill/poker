@@ -53,7 +53,7 @@ export function newGroceryState(now: Date): Omit<GroceryState, "version"> {
 }
 
 export function groceryView(state: GroceryState | null, profileId: string, now: Date, elsewhere: readonly string[] = [], day = 0, offset = 0): GroceryView {
-  const shown = state ? (state.supply ? settleGrocery(state, profileId, now, offset) : state) : { ...newGroceryState(now), stock: npcStock(profileId, day), version: 0 };
+  const shown = state ? settleGrocery(state, profileId, now, offset) : { ...newGroceryState(now), stock: npcStock(profileId, day), version: 0 };
   return {
     owned: state !== null,
     day, supplierProfile: profileId, supply: shown.supply,

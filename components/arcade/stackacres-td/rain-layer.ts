@@ -29,6 +29,13 @@ const RING_ROWS: readonly (readonly string[])[] = [
 const RING_ALPHA = [0.9, 0.8, 0.6, 0.35];
 const PUDDLE = ["rain-puddle-0", "rain-puddle-1"];
 const DRIFT = ["snow-drift-0", "snow-drift-1"];
+const RIME = ["frost-rime-0", "frost-rime-1"];
+/** Hoar frost: scattered points of white with the grass showing between, never a solid patch. */
+const RIME_ROWS: readonly (readonly string[])[] = [
+  ["..#...#....#.", "#....#...#...", "...#....#...#", ".#....#....#."],
+  ["...#....#.....#.", "#.....#....#....", "..#......#....#.", ".....#.#....#...", ".#........#....#"],
+];
+const RIME_INK = "rgba(238, 246, 255, 0.8)";
 /** On the ground and under everything that stands on it. */
 const PUDDLE_DEPTH = -4.6;
 const PUDDLE_ROWS: readonly (readonly string[])[] = [
@@ -241,7 +248,7 @@ export class RainLayer {
     }
     for (let ty = top; ty <= bottom; ty += 1) {
       for (let tx = left; tx <= right; tx += 1) {
-        const spot = puddleOn(tx, ty, this.lying === "drift");
+        const spot = puddleOn(tx, ty, this.lying);
         const key = `${tx},${ty}`;
         if (!spot || this.puddles.has(key)) continue;
         this.puddles.set(
@@ -249,7 +256,7 @@ export class RainLayer {
           this.pools(tx, ty, this.lying)
             ? this.keep(
                 this.scene.add
-                  .image(tx * this.tile + spot.dx, ty * this.tile + spot.dy, (this.lying === "drift" ? DRIFT : PUDDLE)[spot.wide ? 1 : 0])
+                  .image(tx * this.tile + spot.dx, ty * this.tile + spot.dy, (this.lying === "drift" ? DRIFT : this.lying === "rime" ? RIME : PUDDLE)[spot.wide ? 1 : 0])
                   .setOrigin(0, 0)
                   .setDepth(PUDDLE_DEPTH)
                   .setAlpha(standing),
@@ -365,6 +372,18 @@ export class RainLayer {
     const textures = this.scene.textures;
     this.stamp(SPLASH, SPLASH_ROWS);
     this.stamp(RING, RING_ROWS);
+    RIME.forEach((key, i) => {
+      if (textures.exists(key)) return;
+      const rows = RIME_ROWS[i];
+      const canvas = textures.createCanvas(key, rows[0].length, rows.length);
+      if (!canvas) return;
+      const ctx = canvas.getContext();
+      ctx.fillStyle = RIME_INK;
+      rows.forEach((row, y) => {
+        for (let x = 0; x < row.length; x++) if (row[x] === "#") ctx.fillRect(x, y, 1, 1);
+      });
+      canvas.refresh();
+    });
     for (const [keys, ink] of [[PUDDLE, PUDDLE_INK], [DRIFT, DRIFT_INK]] as const) {
       keys.forEach((key, i) => {
         if (textures.exists(key)) return;

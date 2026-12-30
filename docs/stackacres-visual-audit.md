@@ -101,7 +101,7 @@ was already true (`lib/stackacres-td/sky.ts`).
 |---|---|
 | Storm | Half again as many drops, faster and at twice the slant, under a darker sky: dark enough at midday that most windows and the street lamps come on. Drips come closer together |
 | Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, with no splashes and no dripping sound. It settles in small white drifts on paths, paving and grass, which lie through the next morning and melt as puddles dry |
-| Frost | Points of frost that glint on open grass from before dawn to mid-morning. The farmer's breath shows, and so does that of every townsperson in view, each in their own time (it is hard to see against pale paving). Chimneys smoke nearly twice as hard |
+| Frost | A rime of white specks lies on about a third of the open grass from before dawn and is gone by 10:00, with points that glint among it. The farmer's breath shows, and so does that of every townsperson in view, each in their own time (it is hard to see against pale paving). Chimneys smoke nearly twice as hard |
 | Heatwave | Harder sun shafts and a slightly warmer, harder light. No chimney smokes |
 | Any of them | The mark beside the farm clock, which was a sun by day and a moon by night whatever the weather, is the day's sky (`sky-icon.tsx`). Only the fair-weather sun was seen on screen; the others come from the same icon set |
 | Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. No butterflies, dragonflies or fireflies in winter |
@@ -125,7 +125,7 @@ Each picture has `main` on top and this branch below, at 932×430.
 | Rain at night | ![rain at night](screenshots/stackacres-visual-polish/homestead-rain-night.png) |
 | Farmhouse at night | ![farmhouse](screenshots/stackacres-visual-polish/farmhouse-night.png) |
 | A wet day as it was, then a storm and snow | ![storm and snow](screenshots/stackacres-visual-polish/storm-and-snow.png) |
-| A frosty morning after snow | ![frost](screenshots/stackacres-visual-polish/frost-morning.png) |
+| A frosty morning | ![frost](screenshots/stackacres-visual-polish/frost-morning.png) |
 
 The town at night is the largest change. Sunset is slight.
 

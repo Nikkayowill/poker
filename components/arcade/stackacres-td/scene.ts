@@ -3,7 +3,7 @@ import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
 import { puddlesStanding } from "@/lib/stackacres-td/ambient";
-import { breathShows, fallOf, lyingAfter, RAIN_FALL, readSkyKey, smokeRate, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
+import { breathShows, fallOf, frostLying, lyingAfter, RAIN_FALL, readSkyKey, smokeRate, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
 import { ColdBreath, type Breather } from "./cold-breath";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
@@ -692,7 +692,12 @@ export class TopdownScene extends Phaser.Scene {
     const speed = delta > 0 && covered < 40 ? (covered * 1000) / delta : 0;
     this.updateLivestock(time, delta, speed);
     this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
-    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, this.puddlesLeft(), lyingAfter(this.skyBefore) ?? "puddle");
+    // Only one thing lies at a time. Yesterday's snow outlasts everything; otherwise a frosty morning shows its frost,
+    // and failing that whatever yesterday's rain left.
+    const left = this.puddlesLeft();
+    const leftAs = lyingAfter(this.skyBefore) ?? "puddle";
+    const rime = left > 0 && leftAs === "drift" ? 0 : frostLying(this.sky, this.daylight.hour());
+    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, rime > 0 ? rime : left, rime > 0 ? "rime" : leftAs);
     const cold = !this.area.indoor && !this.reducedMotion && breathShows(this.sky);
     this.breath.update(time, cold, cold ? this.breathers() : []);
     this.walkers.update(
@@ -863,10 +868,11 @@ export class TopdownScene extends Phaser.Scene {
     const { width, height, tile, indoor, ambient } = this.area;
     this.rain.build(this.fallNow(), indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile, (tx, ty, lying) => {
       // Rain stands on bare earth and paving that somebody could walk on, never in a bed or under a wall. Snow gathers
-      // on grass as well.
+      // on grass as well, and frost whitens only the grass.
       const at = { x: (tx + 0.5) * tile, y: (ty + 0.5) * tile };
       if (tx < 0 || ty < 0 || tx >= width || ty >= height || !footClear(this.grid, at) || hasSoilTile(this.soilMap, tx, ty)) return false;
       const surface = this.surfaceAt(at.x, at.y);
+      if (lying === "rime") return surface === "grass";
       return surface === "dirt" || surface === "stone" || (lying === "drift" && surface === "grass");
     });
   }

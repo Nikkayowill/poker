@@ -45,8 +45,8 @@ export function lyingAfter(sky: Sky): Lying | null {
 }
 
 /** What falls from each sky, if anything. */
-/** What a wet sky leaves on the ground. */
-export type Lying = "puddle" | "drift";
+/** What the weather leaves on the ground: water in puddles, snow in drifts, or a rime of frost on the grass. */
+export type Lying = "puddle" | "drift" | "rime";
 
 export interface Fall {
   kind: "rain" | "snow";

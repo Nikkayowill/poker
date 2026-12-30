@@ -8,6 +8,7 @@ import {
   HIRED_HAND_CHORES_EVERY_MS,
   HIRED_HAND_DAILY_WAGE,
   HIRED_HAND_NOT_ENOUGH_BEDS,
+  outOfSeedLine,
 } from "@/lib/stackacres/hired-hand";
 import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
@@ -83,7 +84,7 @@ describe("hiring Earl", () => {
     expect((await readStackAcres(token, T0)).hand).toBeNull();
     const pass = await runStackAcresHiredHand(token, T0);
     expect(pass.hand).toBeNull();
-    expect(pass.handChores).toEqual({ watered: [], harvested: [], wagePaid: 0, quit: false });
+    expect(pass.handChores).toEqual({ watered: [], harvested: [], wagePaid: 0, quit: false, outOfSeed: [] });
     expect(await readStackAcresHiredHand(profileId)).toBeNull();
     expect(await gold(token)).toBe(1_000);
   });
@@ -157,7 +158,7 @@ describe("Earl's wage", () => {
     await hireStackAcresHand(token, T0);
     expect((await dismissStackAcresHand(token, T0)).hand).toBeNull();
     const pass = await runStackAcresHiredHand(token, at(STACKACRES_DAY_MS));
-    expect(pass.handChores).toEqual({ watered: [], harvested: [], wagePaid: 0, quit: false });
+    expect(pass.handChores).toEqual({ watered: [], harvested: [], wagePaid: 0, quit: false, outOfSeed: [] });
     expect(await gold(token)).toBe(1_000 - HIRED_HAND_DAILY_WAGE);
   });
 });
@@ -221,6 +222,8 @@ describe("Earl's chores", () => {
     const seed = await readStackAcresSeedStock(profileId);
     expect(seed.wheat ?? 0).toBe(wheatSeed - 2);
     expect(seed.potato ?? 0).toBe(0);
+    expect(pass.handChores.outOfSeed).toEqual(["potato"]);
+    expect(outOfSeedLine(pass.handChores.outOfSeed)).toBe("Earl has no potato seed left to sow.");
   });
 
   it("takes one pass per interval", async () => {

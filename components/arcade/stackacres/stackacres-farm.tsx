@@ -309,6 +309,7 @@ import { useFarmRefresh } from "./use-farm-refresh";
 const NOTICE_MS = 3200;
 const RAIN_RETRY_MS = 20_000;
 const SILO_RETRY_MS = 30_000;
+const SILO_SAYS_AFTER_MS = 2_400;
 
 function withLocalClock(units: StackAcresUnitSnapshot[], nowMs: number, day: number): StackAcresUnitSnapshot[] {
   return units.map((unit) => withLocalClockUnit(unit, nowMs, day));
@@ -2092,13 +2093,17 @@ function StackAcresFarmScreen({
   /** Looked at once, as the farm opens: what the Feed Silo owes from the time away. Not for hunger that comes on
    *  during the visit, or it would get to every hen before a bonus crop could. */
   const siloLooked = useRef(false);
+  const [siloLine, setSiloLine] = useState<string | null>(null);
   useEffect(() => {
     if (siloLooked.current || !hasStarted || offline || liveUnits.length === 0) return;
     siloLooked.current = true;
     if (!processing.machines.some((machine) => machine.kind === "feed_silo")) return;
     if (!liveUnits.some((unit) => unit.state === "hungry" && !isOptimisticUnitId(unit.id))) return;
     void act({ action: "run-silo" }).then((result) => {
-      if (result.ok) return;
+      if (result.ok) {
+        if (result.siloLine) setSiloLine(result.siloLine);
+        return;
+      }
       // Looked at again later, not on the next clock tick: the units change every second.
       window.setTimeout(() => {
         siloLooked.current = false;
@@ -2363,6 +2368,16 @@ function StackAcresFarmScreen({
     const timer = window.setInterval(ask, HIRED_HAND_CHORES_EVERY_MS);
     return () => window.clearInterval(timer);
   }, [handWorking]);
+
+  // The answer often lands behind the loading screen, so it waits to be seen, and for Earl's payday to be read first.
+  useEffect(() => {
+    if (!siloLine || bootPhase !== "hidden") return;
+    const timer = window.setTimeout(() => {
+      setLastCollect({ text: siloLine, hint: true, nonce: Date.now() });
+      setSiloLine(null);
+    }, SILO_SAYS_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [siloLine, bootPhase]);
 
   const upkeepAskedFor = useRef<string | null>(null);
   const canPayUpkeep = hasStarted && !offline && bootPhase === "hidden" && upkeep.due > 0 && gold > 0;
@@ -3153,6 +3168,8 @@ function StackAcresFarmScreen({
               gold={gold} isPending={isPending} ask={ask} needGold={needGold} />
           }
           inventory={processing.inventory}
+          feed={feed}
+          units={liveUnits}
           machines={processing.machines}
           goldBalance={profile?.goldBalance ?? 0}
           unlimitedGold={profile?.unlimitedGold ?? false}

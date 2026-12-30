@@ -37,7 +37,9 @@ import {
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
 import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recipesForMachine, type RecipeId } from "@/lib/stackacres/recipes";
-import { FEED_SILO_DAILY_FEEDS } from "@/lib/stackacres/feed-silo";
+import { barnComfort } from "@/lib/stackacres/barn";
+import { FEED_SILO_DAILY_FEEDS, siloOutlook } from "@/lib/stackacres/feed-silo";
+import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_WORKSHOP_SHELF_ITEMS, isActiveMachine } from "@/lib/stackacres/scope";
 import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
@@ -62,6 +64,8 @@ export interface ProcessedBatch {
 interface WorkshopModalProps {
   spadeUpgrade: React.ReactNode;
   inventory: StackAcresInventory;
+  feed: number;
+  units: readonly StackAcresUnitSnapshot[];
   machines: readonly MachineView[];
   goldBalance: number;
   unlimitedGold: boolean;
@@ -258,6 +262,8 @@ function workNote(work: NonNullable<Extract<WorkshopActionResult, { ok: true }>[
 export function WorkshopModal({
   spadeUpgrade,
   inventory,
+  feed,
+  units,
   machines,
   goldBalance,
   unlimitedGold,
@@ -458,6 +464,8 @@ export function WorkshopModal({
 
                 if (kind === "feed_silo") {
                   const left = machine.autoFeedsLeft ?? FEED_SILO_DAILY_FEEDS;
+                  const comfort = barnComfort(machineOfKind(machines, "barn") !== null);
+                  const outlook = siloOutlook(units, { inventory, feed, feedsLeft: left }, nowDate, comfort);
                   return (
                     <article key={kind} className="sa-stock-card sa-workshop-machine">
                       <h3>{def.label}</h3>
@@ -465,6 +473,7 @@ export function WorkshopModal({
                       <p className="sa-stock-yield">
                         {left} of {FEED_SILO_DAILY_FEEDS} auto-feeds left today
                       </p>
+                      {outlook && <p className="sa-workshop-job">{outlook}</p>}
                     </article>
                   );
                 }

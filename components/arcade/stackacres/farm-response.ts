@@ -120,6 +120,8 @@ export interface StackAcresResponse {
   sold?: { item: MachineItemId; quantity: number; gold: number; net: number };
   fishCaught?: LandedFish;
   fed?: { toast: string };
+  /** Only on `run-silo`: what it did while they were out, and what it was short of. */
+  silo?: { line: string | null };
   cared?: { gift: { line: string } | null };
   /** Names, ages and bloodlines (lib/stackacres/bloodlines.ts). Null with no book to read; absent on a predicted patch. */
   herd?: HerdBook | null;

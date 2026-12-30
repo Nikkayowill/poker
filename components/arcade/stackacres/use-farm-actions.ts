@@ -19,7 +19,7 @@ import { isLivestock, isStackAcresCrop, rentalsReturnedLine } from "@/lib/stacka
 import { machineItemLabel } from "@/lib/stackacres/machine-items";
 import { stackacresToolTierDef } from "@/lib/stackacres/equipment";
 import { stackacresCutterDef } from "@/lib/stackacres/cutters";
-import { HIRED_HAND_NAME, HIRED_HAND_QUIT } from "@/lib/stackacres/hired-hand";
+import { HIRED_HAND_NAME, HIRED_HAND_QUIT, outOfSeedLine } from "@/lib/stackacres/hired-hand";
 import { STARTER_SEED_CROP, starterSeedHint } from "@/lib/stackacres/starter-seeds";
 import { STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import { COAT_WORDS, coatOf, isKeptAnimal, KIND_WORDS } from "@/lib/stackacres/bloodlines";
@@ -452,8 +452,13 @@ export function useFarmActions({
           const chores = data.handChores;
           daySummaryRef.current.watered += chores.watered.length;
           if (chores.quit) toast(HIRED_HAND_QUIT);
-          else if (chores.wagePaid > 0) {
-            toast(`Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day`);
+          else {
+            const bare = outOfSeedLine(chores.outOfSeed);
+            const said = [
+              bare,
+              chores.wagePaid > 0 ? `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day` : null,
+            ].filter((line) => line !== null);
+            if (said.length > 0) setLastCollect({ text: said.join(" "), hint: bare !== null, nonce: Date.now() });
           }
           worldRef.current?.handChores([
             ...chores.watered.map((unitId) => ({ unitId, kind: "water" as const })),
@@ -544,7 +549,7 @@ export function useFarmActions({
           }
         }
         if (levelUps.length > 0) toast(levelUpLine(levelUps[0]));
-        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped };
+        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped, siloLine: data.silo?.line ?? undefined };
       } catch {
         if (sent) uncertainActionsRef.current.set(intent, sent);
         window.setTimeout(() => void refresh(), 0);

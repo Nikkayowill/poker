@@ -59,6 +59,8 @@ What holds it back:
 | An animal set down inside another tried to walk out through it, was refused, and walked on the spot for ever | Overlapping, frozen animals in tight pens | It may push past to get out, either of the two may move, and no walk lasts over 12 seconds. Under 1% of the time in the movement model |
 | A young animal wandered as if its mother were a stranger | The herd did not look like a family | It keeps by her, usually lies down when she does, and has the odd run about |
 | Ray's tip never mentioned a young one waiting, or that a pairing season was on | A missed season costs a farm year | Both are tips now, the season as it opens and as it runs out |
+| The Feed Silo fed animals on return without a word, and said nothing when the barn ran short | Hungry animals with a Silo standing there, and no reason given | It says how often it fed and what is short. Its Workshop card says whether the stores would last if the player left now |
+| Earl left a bed bare when its seed ran out, and never said | Empty beds while his wage went on | He says which seed is gone |
 | Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs once when the player comes back |
 | Enriched soil spent on a crop it could not speed up | The bonus was wasted on 1 and 2 day crops | Kept for a crop it helps |
 | A row that could not be sown gave one vague refusal | Player could not tell seed from bed | Three reasons |

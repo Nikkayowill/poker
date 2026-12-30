@@ -3766,6 +3766,7 @@ describe("Chapter 4a: feed crops and the first automation", () => {
 
     const back = await runStackAcresSiloFor(token, new Date(T0.getTime() + cattleHungerMs + 4 * HOUR));
     expect(unitOf(back, "cattle").state).not.toBe("hungry");
+    expect(back.silo.line).toBe("The Feed Silo fed your animals once while you were out.");
     expect((await cattleOf(id))[0].readyAt).toBe(stocked.readyAt);
   });
 

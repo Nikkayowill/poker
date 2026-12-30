@@ -159,6 +159,7 @@ import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { useDialogFocus } from "./use-dialog-focus";
 import { useKeyboardRoom } from "./use-keyboard-room";
 import { useGamepadMenus } from "./use-gamepad-menus";
+import { useWakeLock } from "./use-wake-lock";
 import { useKeyLabel, withKey } from "../stackacres-td/use-key-label";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
@@ -626,6 +627,7 @@ function StackAcresFarmScreen({
   // Nothing plays until a real gesture, which browsers require before audio may start.
   const [hasStarted, setHasStarted] = useState(false);
   useLandscapeLock(hasStarted);
+  useWakeLock(hasStarted);
   const mapKey = useKeyLabel("map");
   const menuKey = useKeyLabel("menu");
   // Whether Ray's seed pouch has been claimed. A cached copy never says, so an offline visit is never taken for a new

@@ -20,6 +20,7 @@ Nothing below has been checked on real hardware. Emulated Chromium covered layou
 | Edge swipe (back gesture) near the stick and the Use key | ☐ | ☐ |
 | Name a farm or animal with the keyboard up: the field and confirm stay visible | ☐ | ☐ |
 | Lock the screen while walking, then unlock: he is standing still | ☐ | ☐ |
+| With auto-lock at 30 seconds, wait for a bite: the screen stays on. Put the phone down for four minutes: it sleeps | ☐ | ☐ |
 | Switch apps while holding the Use key, then return | ☐ | ☐ |
 | A phone call or alarm during play, then tap to walk | ☐ | ☐ |
 | Music and sounds after an interruption, and with the silent switch on | ☐ | ☐ |

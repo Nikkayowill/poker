@@ -7,11 +7,12 @@ import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
 import type { PropSpec } from "./scene-settings";
 
-type GlowKind = "window" | "lamp" | "lantern";
+/** A light that glows round its own flame. A window does not: its glass is lit instead. */
+type GlowKind = "lamp" | "lantern";
 
 export type LightPoint =
   /** `drop` is how far below the light meets the ground, when the map knows it is not a street lamp's height. */
-  | { kind: GlowKind; x: number; y: number; drop?: number }
+  | { kind: GlowKind | "window"; x: number; y: number; drop?: number }
   | { kind: "sun"; x: number; y: number; frame: string; scale: number };
 
 export const DAYLIGHT_DEPTH = 9_000;
@@ -32,7 +33,6 @@ const EMBERS_PER_FIRE = 3;
 const EMBER_COLOUR = 0xffd98a;
 
 const GLOW: Record<GlowKind, { frame: string; alpha: number; flicker: number }> = {
-  window: { frame: "glow_window", alpha: 0.9, flicker: 0 },
   lamp: { frame: "glow_lamp", alpha: 1, flicker: 0.08 },
   lantern: { frame: "glow_lamp", alpha: 1, flicker: 0.12 },
 };
@@ -43,7 +43,7 @@ export class DaylightLayer {
   private overlay: Phaser.GameObjects.Rectangle | null = null;
   private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number; wake: number | null; moths: Phaser.GameObjects.Rectangle[]; embers: Phaser.GameObjects.Rectangle[] }[] = [];
   /** Glows of lamps and fires the player set out, which come and go while the map stays up. */
-  private placed: { glow: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image | null }[] = [];
+  private placed: { glow: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image }[] = [];
   private sunbeams: Phaser.GameObjects.Image[] = [];
   private override: number | null = null;
   private source: () => number = () => gameHourAt(Date.now(), 0);
@@ -84,7 +84,7 @@ export class DaylightLayer {
     this.placed = [];
     this.sunbeams = [];
     const atlas = this.scene.textures.exists(propsKey) ? this.scene.textures.get(propsKey) : null;
-    const paned = this.windows.build(lights, props, propsKey, alphaOf, sleepy);
+    this.windows.build(lights, props, propsKey, alphaOf, sleepy);
     lights.forEach((light, i) => {
       if (light.kind === "sun") {
         if (!atlas?.has(light.frame)) return;
@@ -101,12 +101,12 @@ export class DaylightLayer {
         );
         return;
       }
-      // A window lit pane by pane needs no glow of its own. Outdoors one with no glass to light stays dark: the
-      // house is shuttered, and an orb hung on its wall would be light with nothing to come from.
-      if (paned.has(light) || (light.kind === "window" && !indoor)) return;
+      // Windows are lit pane by pane, by the glass in the building's own picture. One with no glass to light stays
+      // dark: an orb hung on the wall would be light with nothing to come from.
+      if (light.kind === "window") return;
       // Indoors a lamp's glow often has no lamp drawn under it, so it is left to the pool to say where the light is.
       this.addGlow(light.kind, light.x, light.y, i * 1.7, indoor && light.kind === "lamp" ? INDOOR_LAMP_GLOW : 1);
-      if (light.kind !== "window") this.addPool(light.x, light.y, light.drop === undefined ? undefined : light.y + light.drop - 1);
+      this.addPool(light.x, light.y, light.drop === undefined ? undefined : light.y + light.drop - 1);
     });
     this.resample();
   }
@@ -154,12 +154,12 @@ export class DaylightLayer {
     this.glows = this.glows.filter(({ image }) => !gone.has(image));
     for (const { glow, pool } of this.placed) {
       glow.destroy();
-      if (pool) this.windows.removePool(pool);
+      this.windows.removePool(pool);
     }
     // Seeded by where it stands, so moving one lamp leaves the others' flicker alone.
     this.placed = lights.map(({ kind, x, y, foot, fire }) => ({
       glow: this.addGlow(kind, x, y, x * 0.13 + y * 0.29, 1, foot, fire),
-      pool: kind === "window" ? null : this.addPool(x, y, foot),
+      pool: this.addPool(x, y, foot),
     }));
     this.resample();
   }

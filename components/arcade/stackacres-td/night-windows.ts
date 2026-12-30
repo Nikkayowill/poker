@@ -82,34 +82,28 @@ export class NightWindows {
     private readonly depth: number,
   ) {}
 
-  /** Lights the windows of every building that has a window light on it. Returns the lights it took care of.
-   *  `alphaOf` says how solid a building is drawn just now, so its windows fade with it. */
-  build<L extends { kind: string; x: number; y: number }>(
-    lights: readonly L[],
+  /** Lights the windows of every building that has a window light on it. A light on a building with no glass to
+   *  show lights nothing. `alphaOf` says how solid a building is drawn just now, so its windows fade with it. */
+  build(
+    lights: readonly { kind: string; x: number; y: number }[],
     props: readonly PropSpec[],
     propsKey: string,
     alphaOf: (building: PropSpec) => number,
     sleepy: (building: PropSpec) => boolean = () => false,
-  ): Set<L> {
+  ): void {
     this.alphaOf = alphaOf;
     this.sleepy = sleepy;
     this.lit = [];
     this.pools = [];
-    const done = new Set<L>();
-    if (!this.scene.textures.exists(propsKey)) return done;
-    const built = new Map<PropSpec, boolean>();
+    if (!this.scene.textures.exists(propsKey)) return;
+    const built = new Set<PropSpec>();
     for (const light of lights) {
       if (light.kind !== "window") continue;
       const building = buildingAt(props, light);
-      if (!building) continue;
-      let lit = built.get(building);
-      if (lit === undefined) {
-        lit = this.lightBuilding(building, props, propsKey);
-        built.set(building, lit);
-      }
-      if (lit) done.add(light);
+      if (!building || built.has(building)) continue;
+      built.add(building);
+      this.lightBuilding(building, props, propsKey);
     }
-    return done;
   }
 
   addPool(x: number, y: number, width: number, alpha = LAMP_POOL_ALPHA, wake: number | null = null, sleeps: Sleeps = null): Phaser.GameObjects.Image {
@@ -160,7 +154,7 @@ export class NightWindows {
     }
   }
 
-  private lightBuilding(building: PropSpec, props: readonly PropSpec[], propsKey: string): boolean {
+  private lightBuilding(building: PropSpec, props: readonly PropSpec[], propsKey: string): void {
     const atlas = this.scene.textures.get(propsKey);
     const key = `lit:${propsKey}:${building.frame}:${building.x}:${building.y}`;
     const left = building.x - building.ax;
@@ -168,7 +162,7 @@ export class NightWindows {
     let panes = this.scene.textures.exists(key) ? ((this.scene.textures.get(key).customData as { panes: PaneRect[] }).panes) : null;
     if (!panes) {
       const canvas = this.scene.textures.createCanvas(key, building.w, building.h);
-      if (!canvas || !atlas.has(building.frame)) return false;
+      if (!canvas || !atlas.has(building.frame)) return;
       const ctx = canvas.getContext();
       const draw = (name: string, x: number, y: number, w: number, h: number) => {
         const frame = atlas.get(name);
@@ -224,7 +218,6 @@ export class NightWindows {
       });
       if (building.h - (pane.y + pane.h) <= SPILL_REACH) this.addPool(left + pane.x + pane.w / 2, building.y + 6, pane.w + 30, WINDOW_POOL_ALPHA, wake, sleeps);
     });
-    return panes.length > 0;
   }
 
   private ensurePoolTexture(): void {

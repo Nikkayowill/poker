@@ -63,14 +63,15 @@ export interface Fall {
 }
 
 export const RAIN_FALL: Fall = { kind: "rain", density: 1, speed: 230, slant: -0.165, cloud: 0.2, lies: "puddle" };
+/** A storm drives harder and at more of a slant, under a darker sky. */
+const STORM_FALL: Fall = { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, lies: "puddle" };
+/** Snow comes down slowly and nearly straight, under a pale sky. */
+const SNOW_FALL: Fall = { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, lies: "drift" };
 
+/** What falls from a sky, or `null` from a dry one. The same sky always gives the same object, so two can be told
+ *  apart by asking whether they are the same one. */
 export function fallOf(sky: Sky): Fall | null {
-  if (sky === "rain") return RAIN_FALL;
-  // A storm drives harder and at more of a slant, under a darker sky.
-  if (sky === "storm") return { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, lies: "puddle" };
-  // Snow comes down slowly and nearly straight, under a pale sky.
-  if (sky === "snow") return { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, lies: "drift" };
-  return null;
+  return sky === "rain" ? RAIN_FALL : sky === "storm" ? STORM_FALL : sky === "snow" ? SNOW_FALL : null;
 }
 
 export type Grade = Pick<Daylight, "r" | "g" | "b">;

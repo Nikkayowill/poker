@@ -99,9 +99,9 @@ export class RainLayer {
   private size = { w: 0, h: 0 };
   private water: ReadonlySet<string> = new Set();
   private pools: (tx: number, ty: number, lying: Lying) => boolean = () => false;
-  /** What is lying just now: puddles or drifts. They are not mixed. */
+  /** What is lying just now: puddles, drifts or rime. They are not mixed. */
   private lying: Lying = "puddle";
-  /** By tile: the puddle lying there, or `null` once it is known to stay dry. */
+  /** By tile: what lies there, or `null` once the tile is known to stay bare. */
   private puddles = new Map<string, Phaser.GameObjects.Image | null>();
   private puddled = "";
   /** How full the puddles stand, as last drawn. */

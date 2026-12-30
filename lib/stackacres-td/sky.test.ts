@@ -44,6 +44,11 @@ describe("the sky the forecast gives", () => {
 });
 
 describe("what falls", () => {
+  it("is the very same thing each time it is asked for, so a change can be seen", () => {
+    for (const sky of ["rain", "storm", "snow"] as const) expect(fallOf(sky)).toBe(fallOf(sky));
+    expect(fallOf("rain")).not.toBe(fallOf("storm"));
+  });
+
   it("is nothing from a dry sky", () => {
     for (const sky of ["fair", "frost", "heat"] as const) expect(fallOf(sky)).toBeNull();
   });

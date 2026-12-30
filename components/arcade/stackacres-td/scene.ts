@@ -247,6 +247,7 @@ import { nameOfPerson, nameOfTag } from "@/lib/stackacres-td/landmark-names";
 import { HandRig, type HandJobKind } from "./hand-rig";
 import { depthStrips, hitsCityFacade, type DepthStrip } from "@/lib/stackacres-td/building-depth";
 import { SeeThrough } from "./see-through";
+import type { Cover } from "@/lib/stackacres-td/window-glass";
 import { drawNodeTextures } from "./node-textures";
 import { PICKED_ART, gatherKindOfTag, regrowLook, regrowMs, spentForage, spentStones, spentTrees, type SpentNode } from "@/lib/stackacres-td/gather-nodes";
 import { LAND_ART_SCALE, landArt, treeForSite, type LandObstaclePlacement } from "@/lib/stackacres-td/land-obstacles";
@@ -667,7 +668,7 @@ export class TopdownScene extends Phaser.Scene {
     this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
       this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
     this.drops.update(time, delta);
-    this.daylight.update(time, this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView);
+    this.daylight.update(time, this.reducedMotion, () => [this.pos, ...this.peopleOnFoot(), ...this.piecesStanding()], cityView);
     if (!this.reducedMotion) {
       for (const { image, frames, phase } of this.movingDecor) {
         const frame = frames[Math.floor(time / DECOR_FRAME_MS + phase) % frames.length];
@@ -804,6 +805,20 @@ export class TopdownScene extends Phaser.Scene {
   private canStandAt(from: Point): (p: Point) => boolean {
     const tight = !footClear(this.grid, from);
     return (p) => footClear(this.grid, p) || (tight && lineClear(this.grid, p, p));
+  }
+
+  /** What the player built or set down that stands tall enough to hide a wall behind it. */
+  private piecesStanding(): Cover[] {
+    const pieces: Cover[] = [];
+    for (const { image, baseY } of this.standing) {
+      if (baseY > 0) pieces.push({ x: image.x, y: baseY, halfWidth: image.displayWidth / 2, height: image.displayHeight });
+    }
+    const greenhouse = this.propImages.find(({ spec }) => spec.tag === GREENHOUSE.tag);
+    if (greenhouse) {
+      const { spec } = greenhouse;
+      pieces.push({ x: spec.x - spec.ax + spec.w / 2, y: spec.y, halfWidth: spec.w / 2, height: spec.h });
+    }
+    return pieces;
   }
 
   private peopleOnFoot(): Point[] {
@@ -5100,7 +5115,7 @@ export class TopdownScene extends Phaser.Scene {
         const light = isYardDecor(kind) ? YARD_DECOR[kind].light : undefined;
         if (!light || area !== this.areaName || id === this.buildGhost?.movingId) return [];
         const base = this.buildingBase(kind, tx, ty);
-        return [{ kind: light.kind, x: base.x, y: base.y - light.up }];
+        return [{ kind: light.kind, x: base.x, y: base.y - light.up, foot: base.y }];
       }),
     );
     if (!this.area.indoor) this.retrackSeeThrough();

@@ -107,14 +107,47 @@ export function paneStrips(pane: PaneRect): PaneRect[] {
 
 const STRIP = 12;
 
-/** How tall a pane still shows with people in front of it: each one covers it from their head down. */
-export function paneShowing(pane: PaneRect, base: number, people: readonly { x: number; y: number }[]): number {
+/** Something standing in front of a wall: a person at their feet, or a piece the player set down, with its own size. */
+export interface Cover {
+  x: number;
+  y: number;
+  halfWidth?: number;
+  height?: number;
+}
+
+/** How tall a pane still shows with people and pieces in front of it: each covers it from its top down. */
+export function paneShowing(pane: PaneRect, base: number, covers: readonly Cover[]): number {
   let showing = pane.h;
-  for (const person of people) {
-    if (person.y <= base || Math.abs(person.x - (pane.x + pane.w / 2)) >= pane.w / 2 + PERSON_HALF_WIDTH) continue;
-    showing = Math.min(showing, Math.max(0, Math.round(person.y - PERSON_HEIGHT - pane.y)));
+  for (const cover of covers) {
+    const reach = pane.w / 2 + (cover.halfWidth ?? PERSON_HALF_WIDTH);
+    if (cover.y <= base || Math.abs(cover.x - (pane.x + pane.w / 2)) >= reach) continue;
+    showing = Math.min(showing, Math.max(0, Math.round(cover.y - (cover.height ?? PERSON_HEIGHT) - pane.y)));
   }
   return showing;
+}
+
+/** Whether a piece the player set down stands over this spot on the ground. People never do: light falls round them. */
+export function groundCovered(at: { x: number; y: number }, covers: readonly Cover[]): boolean {
+  return covers.some(
+    (cover) =>
+      cover.halfWidth !== undefined &&
+      cover.height !== undefined &&
+      Math.abs(cover.x - at.x) < cover.halfWidth &&
+      at.y < cover.y &&
+      at.y > cover.y - cover.height,
+  );
+}
+
+/** Whether a lamp standing at `foot` has a piece in front of it tall enough to hide its head. */
+export function lampHidden(head: { x: number; y: number }, foot: number, covers: readonly Cover[]): boolean {
+  return covers.some(
+    (cover) =>
+      cover.halfWidth !== undefined &&
+      cover.height !== undefined &&
+      cover.y > foot &&
+      Math.abs(cover.x - head.x) < cover.halfWidth &&
+      head.y > cover.y - cover.height,
+  );
 }
 
 const PERSON_HEIGHT = 30;

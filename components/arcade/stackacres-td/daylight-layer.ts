@@ -3,6 +3,7 @@ import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
 import { brightness, daylightAt, indoorDaylightAt, overcastAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
 import { NightWindows } from "./night-windows";
+import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
 import type { PropSpec } from "./scene-settings";
 
 type GlowKind = "window" | "lamp" | "lantern";
@@ -32,7 +33,7 @@ type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 
 export class DaylightLayer {
   private overlay: Phaser.GameObjects.Rectangle | null = null;
-  private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number }[] = [];
+  private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number }[] = [];
   /** Glows of lamps and fires the player set out, which come and go while the map stays up. */
   private placed: { glow: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image | null }[] = [];
   private sunbeams: Phaser.GameObjects.Image[] = [];
@@ -97,12 +98,13 @@ export class DaylightLayer {
     this.resample();
   }
 
-  private addPool(x: number, y: number): Phaser.GameObjects.Image {
+  /** A lamp on the map is known only by its head; one the player set down says where it stands. */
+  private addPool(x: number, y: number, foot?: number): Phaser.GameObjects.Image {
     const where = this.indoor ? "indoors" : "outdoors";
-    return this.windows.addPool(x, y + POOL_DROP[where], POOL_WIDTH[where]);
+    return this.windows.addPool(x, foot === undefined ? y + POOL_DROP[where] : foot + 1, POOL_WIDTH[where]);
   }
 
-  private addGlow(kind: GlowKind, x: number, y: number, seed: number, strength = 1): Phaser.GameObjects.Image {
+  private addGlow(kind: GlowKind, x: number, y: number, seed: number, strength = 1, foot?: number): Phaser.GameObjects.Image {
     const image = this.keep(this.scene.add.image(0, 0, "common", GLOW[kind].frame));
     image
       .setOrigin(0, 0)
@@ -110,11 +112,12 @@ export class DaylightLayer {
       .setDepth(DAYLIGHT_DEPTH + 1)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0);
-    this.glows.push({ image, kind, strength, seed });
+    this.glows.push({ image, kind, strength, seed, head: { x, y }, foot });
     return image;
   }
 
-  setPlacedLights(lights: readonly { kind: GlowKind; x: number; y: number }[]): void {
+  /** `foot` is where the piece stands, so that something taller set down in front of it can hide its light. */
+  setPlacedLights(lights: readonly { kind: GlowKind; x: number; y: number; foot: number }[]): void {
     if (lights.length === 0 && this.placed.length === 0) return;
     const gone = new Set(this.placed.map(({ glow }) => glow));
     this.glows = this.glows.filter(({ image }) => !gone.has(image));
@@ -123,9 +126,9 @@ export class DaylightLayer {
       if (pool) this.windows.removePool(pool);
     }
     // Seeded by where it stands, so moving one lamp leaves the others' flicker alone.
-    this.placed = lights.map(({ kind, x, y }) => ({
-      glow: this.addGlow(kind, x, y, x * 0.13 + y * 0.29),
-      pool: kind === "window" ? null : this.addPool(x, y),
+    this.placed = lights.map(({ kind, x, y, foot }) => ({
+      glow: this.addGlow(kind, x, y, x * 0.13 + y * 0.29, 1, foot),
+      pool: kind === "window" ? null : this.addPool(x, y, foot),
     }));
     this.resample();
   }
@@ -154,7 +157,7 @@ export class DaylightLayer {
     this.sampledAt = Number.NEGATIVE_INFINITY;
   }
 
-  update(timeMs: number, reducedMotion: boolean, people: () => readonly { x: number; y: number }[], view?: CityView): void {
+  update(timeMs: number, reducedMotion: boolean, inFront: () => readonly Cover[], view?: CityView): void {
     if (!this.overlay) return;
     if (timeMs - this.sampledAt >= SAMPLE_MS) {
       this.sampledAt = timeMs;
@@ -164,12 +167,20 @@ export class DaylightLayer {
       else this.overlay.setFillStyle(0x1c2350, (1 - brightness(this.light)) * 0.9);
       for (const beam of this.sunbeams) beam.setAlpha((1 - this.light.lamps) * SUNBEAM_ALPHA);
     }
-    this.windows.update(this.light.lamps, people, view);
+    this.windows.update(this.light.lamps, inFront, view);
     if (view && this.light.lamps === 0) {
       if (this.sampledAt === timeMs) for (const glow of this.glows) glow.image.setVisible(false);
       return;
     }
+    let covers: readonly Cover[] | null = null;
     for (const glow of this.glows) {
+      if (glow.foot !== undefined && this.light.lamps > 0) {
+        covers ??= inFront();
+        if (lampHidden(glow.head, glow.foot, covers)) {
+          glow.image.setAlpha(0);
+          continue;
+        }
+      }
       if (view) {
         const { image } = glow;
         image.setVisible(inView(view, image.x, image.y, image.width, image.height));

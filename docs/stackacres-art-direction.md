@@ -32,6 +32,8 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 
 - Feet set the depth. Anything drawn over the tint (a lit pane) must be cut away behind whoever stands in front.
 - Buildings the farmer walks behind fade; whatever is attached to them fades too.
+- Light is drawn above the night tint, so it does not sort by depth on its own. Anything the player can set down
+  in front of a light must hide it (`Cover` in `window-glass.ts`).
 
 ## Interiors
 

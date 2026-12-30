@@ -39,6 +39,8 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | Indoor lamp glows were strong orbs | Turned down to 55% |
 | Dust, chips and sparks ignored reduced motion | They respect it |
 | One sound could be asked for twice in the same instant | Repeats within 45 ms are dropped |
+| Lit windows, ground light and a placed lamp's glow showed through a barn or silo built in front of them | A piece the player sets down hides the light behind it, and the light returns when the piece is moved |
+| The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and
 fires get the same ground pool, and it goes when the piece is moved or stored.
@@ -77,12 +79,13 @@ gave the same object count, so lights are not doubled.
 
 ## Still open
 
-- Grocery, restaurant, gym and lounge draw at 1× and look tiny on a desktop, because room zoom is a whole number.
-  2× with a following camera, or 1.5×, would fix it. Both change how managed floors are laid out and tapped.
+- Grocery, restaurant, gym and lounge draw at 1× and look tiny, because room zoom is a whole number. #1058 (phone
+  controls and layout) changes room zoom in `camera.ts`, so it is left to that pull request.
 - Interiors sit on a flat dark field. A wall shadow or a street edge would frame them.
-- Player-built barns and workshops have no lit windows: the pass lights map props, and those are placed pieces.
+- Player-built barns, coops and workshops stay dark at night. Their art has no glass (the barn has shutters), so
+  there is nothing to light without new drawings.
 - Some indoor lamp glows have no drawn fitting under them.
-- A placed fire's glow draws over a tree that stands in front of it.
+- A lamp's glow still draws over a tree that stands in front of it. Only placed pieces hide light.
 - Pale town paving is still very bright at midday.
 
 ## Missing source art
@@ -92,8 +95,8 @@ buildings, ceiling and table lamp sprites for the interiors, a puddle set, and a
 
 ## Next, by value
 
-1. Larger interiors on desktop and tablet.
-2. Lit windows on player-built buildings.
+1. Larger interiors, once #1058 settles room zoom.
+2. Night art for player-built buildings: a lit window or a lantern by the door.
 3. Real weather audio, from the briefs in the audio audit.
 4. Frames and fixtures for interiors.
 5. A measurement on a mid-range Android phone before adding more effects.

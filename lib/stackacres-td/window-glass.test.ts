@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findPanes, isGlass, joinPanes, paneShowing, paneStrips } from "./window-glass";
+import { findPanes, groundCovered, isGlass, lampHidden, joinPanes, paneShowing, paneStrips } from "./window-glass";
 
 const GLASS = [143, 163, 199] as const;
 const ROOF = [172, 74, 58] as const;
@@ -69,5 +69,26 @@ describe("somebody walking past a lit window", () => {
 
   it("leaves it alone when they are behind the house, off to one side or too far down", () => {
     expect(paneShowing(pane, 220, [{ x: 108, y: 210 }, { x: 160, y: 230 }, { x: 108, y: 300 }])).toBe(12);
+  });
+
+  it("goes dark behind a barn the player built in front of the house, and stays lit beside it", () => {
+    const barn = { x: 110, y: 300, halfWidth: 30, height: 110 };
+    expect(paneShowing(pane, 220, [barn])).toBe(0);
+    expect(paneShowing(pane, 220, [{ ...barn, x: 200 }])).toBe(12);
+    expect(paneShowing(pane, 220, [{ ...barn, y: 215 }])).toBe(12);
+  });
+
+  it("throws no light onto the roof of a piece standing on the spot, though it does round a person", () => {
+    expect(groundCovered({ x: 110, y: 226 }, [{ x: 110, y: 300, halfWidth: 30, height: 80 }])).toBe(true);
+    expect(groundCovered({ x: 110, y: 226 }, [{ x: 110, y: 300, halfWidth: 30, height: 40 }])).toBe(false);
+    expect(groundCovered({ x: 110, y: 226 }, [{ x: 110, y: 236 }])).toBe(false);
+  });
+
+  it("hides a lamp behind a silo, and not one in front of it or beside it", () => {
+    const silo = { x: 110, y: 300, halfWidth: 30, height: 110 };
+    expect(lampHidden({ x: 110, y: 212 }, 260, [silo])).toBe(true);
+    expect(lampHidden({ x: 110, y: 272 }, 320, [silo])).toBe(false);
+    expect(lampHidden({ x: 160, y: 212 }, 260, [silo])).toBe(false);
+    expect(lampHidden({ x: 110, y: 212 }, 260, [{ x: 110, y: 280 }])).toBe(false);
   });
 });

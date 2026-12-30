@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { findPanes, paneShowing, paneStrips, type PaneRect } from "@/lib/stackacres-td/window-glass";
+import { findPanes, groundCovered, paneShowing, paneStrips, type Cover, type PaneRect } from "@/lib/stackacres-td/window-glass";
 import { inView, type CityView } from "./city-view";
 import type { PropSpec } from "./scene-settings";
 
@@ -93,21 +93,25 @@ export class NightWindows {
     image.destroy();
   }
 
-  update(lamps: number, people: () => readonly { x: number; y: number }[], view?: CityView): void {
+  update(lamps: number, inFront: () => readonly Cover[], view?: CityView): void {
+    let covers: readonly Cover[] | null = null;
     for (const { image, alpha } of this.pools) {
-      const seen = lamps > 0 && (!view || inView(view, image.x - image.displayWidth / 2, image.y - image.displayHeight / 2, image.displayWidth, image.displayHeight));
+      let seen = lamps > 0 && (!view || inView(view, image.x - image.displayWidth / 2, image.y - image.displayHeight / 2, image.displayWidth, image.displayHeight));
+      if (seen) {
+        covers ??= inFront();
+        seen = !groundCovered(image, covers);
+      }
       image.setVisible(seen);
       if (seen) image.setAlpha(lamps * alpha);
     }
-    let standing: readonly { x: number; y: number }[] | null = null;
     for (const { image, pane, building } of this.lit) {
       const seen = lamps > 0 && (!view || inView(view, pane.x, pane.y, pane.w, pane.h));
       if (!seen) {
         image.setVisible(false);
         continue;
       }
-      standing ??= people();
-      const showing = paneShowing(pane, building.y, standing);
+      covers ??= inFront();
+      const showing = paneShowing(pane, building.y, covers);
       image.setVisible(showing > 0).setAlpha(Math.min(1, lamps * 1.1) * this.alphaOf(building));
       if (showing < pane.h) image.setCrop(0, 0, pane.w, showing);
       else if (image.isCropped) image.setCrop();

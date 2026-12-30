@@ -143,7 +143,10 @@
 [data-sa-pad="playstation"] .sa-pad-hint[data-pad-button="map"]::after { content: " or press △"; }
 [data-sa-pad="nintendo"] .sa-pad-hint[data-pad-button="map"]::after { content: " or press X"; }
 
-/* What each controller button does, in Settings. */
+/* The touch and controller lists in Settings: a heading, then what each gesture or button does. */
+.sa-controls-help { margin-top: 14px; }
+.sa-controls-help > h3 { margin: 0 0 6px; }
+.sa-controls-help > p { margin: 0 0 8px; }
 .sa-pad-help { display: grid; gap: 4px; margin: 0 0 12px; }
 .sa-pad-help > div { display: flex; justify-content: space-between; gap: 16px; }
 .sa-pad-help dt { font-weight: 700; }

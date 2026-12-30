@@ -14,7 +14,7 @@ import { StackAcresLogo } from "@/components/brand/stackacres-logo";
 import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
-import { StackAcresBuzzSetting, StackAcresKeyboardSettings, StackAcresStickSideSetting } from "../stackacres-td/keyboard-settings";
+import { StackAcresBuzzSetting, StackAcresKeyboardSettings, StackAcresStickSideSetting } from "../stackacres-td/controls-settings";
 import { StackAcresFullscreenRow } from "./fullscreen-controls";
 import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
 import { StackAcresAccount } from "./stackacres-account";

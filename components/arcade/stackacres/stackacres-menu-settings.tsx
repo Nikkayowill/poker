@@ -1,7 +1,7 @@
 "use client";
 
 import { toggleSound } from "@/lib/audio/ui-sounds";
-import { StackAcresBuzzSetting, StackAcresKeyboardSettings, StackAcresStickSideSetting } from "../stackacres-td/keyboard-settings";
+import { StackAcresBuzzSetting, StackAcresKeyboardSettings, StackAcresStickSideSetting } from "../stackacres-td/controls-settings";
 import { StackAcresFullscreenRow } from "./fullscreen-controls";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 

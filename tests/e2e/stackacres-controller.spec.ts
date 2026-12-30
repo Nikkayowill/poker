@@ -260,7 +260,10 @@ test.describe("on a phone", () => {
     expect(await middle(".sa-joystick")).toBeLessThan(284);
     await page.locator(".sa-music-toggle").tap();
     await page.getByRole("tab", { name: "Settings" }).tap();
-    await expect(page.getByRole("dialog")).toContainText("Pinch");
+    // Seen, not merely in the page: the keyboard's own list is taken away on a phone, and this must not go with it.
+    await expect(page.getByRole("dialog").getByText("Pinch", { exact: true })).toBeVisible();
+    await expect(page.getByRole("dialog").getByText("Bumpers")).toBeVisible();
+    await expect(page.getByRole("dialog").getByText("Move up")).toBeHidden();
     await page.getByRole("button", { name: "Thumb stick: left side" }).tap();
     await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).tap();
 

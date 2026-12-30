@@ -27,6 +27,7 @@ import {
   readStackAcresGreenhouse,
   recordStackAcresSectorCleared,
   retireStackAcresUnit,
+  GreenhouseFullError,
   SoilSlotConflictError,
 } from "../stackacres-store";
 import { stockZone } from "@/lib/stackacres/world";
@@ -275,6 +276,7 @@ export async function sowStackAcresBed(
             );
           }
           if (sown.kind === "slot-taken") throw new SoilSlotConflictError();
+          if (sown.kind === "greenhouse-full") throw await refusal(profile.id, now, new GreenhouseFullError().message);
           adoptCommittedRevision(sown.revision);
         } else {
           await createStackAcresUnit(profile.id, { ...entry, id });
@@ -402,7 +404,8 @@ export async function stockStackAcresGroup(
       outOfSeed = true;
       break;
     }
-    if (sown.kind === "slot-taken") continue;
+    // A row goes into open beds, so the Greenhouse can't be what refused it.
+    if (sown.kind !== "sown") continue;
     adoptCommittedRevision(sown.revision);
     takenSlots.add(slot);
     plantedCount += 1;

@@ -11,11 +11,11 @@ the scenario's play; a farm day is 15 minutes.
 | New farmer | 20, 1 | 10 | 71 | not in 183 days | 70k | 264k |
 | Casual | 30, 2 | 7 | 16 | 48 | 593k | 3.2M |
 | Dedicated farmer | 120, 4 | 1 | 3 | 7 | 1.57M | 9.4M |
-| Livestock | 60, 4 | 3 | 10 | 41 | 300k | 1.6M |
+| Livestock | 60, 4 | 3 | 11 | 42 | 291k | 1.6M |
 | Fisherman | 60, 2 | 14 | 53 | not in 61 days | 39k | 179k |
 | Chef | 60, 2 | 3 | 13 | 48 | 216k | 1.3M |
 | Business owner | 45, 3 | 3 | 36 | not in 82 days | 93k | 939k |
-| Entrepreneur | 90, 3 | 1 | 8 | 18 | 218k | 3.7M |
+| Entrepreneur | 90, 3 | 1 | 8 | 18 | 211k | 3.7M |
 | Passive investor | 15, 1 | 9 | 55 | 151 | 28k | 2.8M |
 | Optimizer | 120, 6 | 1 | 1 | 8 | 1.49M | 13.8M |
 
@@ -82,6 +82,9 @@ visits a day, because open beds are free and unlimited.
 
 Hogs and steers are far the best return on Gold: six of either pay for themselves within a real day.
 
+Sheep and cows also take a straw at every feed, and straw only comes from wheat, 3 a bed. So each 3 feeds need a
+wheat bed. The simulator plants those first. It costs the two herd scenarios 1 to 2% over 365 farm days.
+
 ## Businesses
 
 Per real day, after wages. "Grown" charges the farm's ingredients at their sale price.
@@ -93,6 +96,66 @@ Per real day, after wages. "Grown" charges the farm's ingredients at their sale 
 | Restaurant | -1,200 (delivery) | 2,972 (bread), 6,582 (cake) |
 | Lantern Lounge | 0 | up to 2,256 |
 | 17 city homes | 10,200 | |
+
+## Running a business
+
+One real day, one farm, from the game's settlement functions. "Margin" is net over takings.
+
+| Case | Bakery net | Restaurant net | What happens |
+|---|--:|--:|---|
+| Farm supplied, full crew, away (cake) | 6,594 | 6,582 | 75 plates, about 20,200 takings, 1,056 wages, 12,600 of goods used, margin 33% |
+| Farm supplied, cook only, away (cake) | 7,266 | 7,193 | Same plates, 384 wages |
+| Bought from the Market, away (best dish) | -1,836 | -1,200 | 3,840 or 1,200 paid for ingredients, takings do not cover them |
+| No crew, away | 0 | 0 | Nothing is served and nothing is used |
+| Empty fridge | 0 | 0 | Takings stop when the food runs out. Wages never exceed takings |
+
+For cake the farm must supply eggs and milk in bulk, which takes a large herd. A day's fridge is the working
+capital: about 12,600 Gold of goods grown, or 1,200 to 3,840 bought. It turns over once a day.
+
+| Other case | Per real day |
+|---|--:|
+| Market, empty shelves | 1,578 |
+| Market, 10 eggplant on the shelves | 2,348 |
+| Market, stocked all day with eggplant (342 sold) | 27,912 paid, 12,864 above selling them raw |
+| Lantern Lounge, 48 cakes | 2,256 |
+
+A player working the floor in person is not simulated: it depends on how fast they serve. They keep the wages
+they would have paid. Owning several businesses adds their results, but both cake kitchens draw on the same eggs
+and milk, so their figures cannot simply be added.
+
+In the away results, a server and a host add wages and no takings. They matter only while the player is there.
+
+## Machine chains
+
+| Chain | Sold raw | Sold made | Supply Board | Machine time |
+|---|--:|--:|--:|--:|
+| 3 wheat to 1 flour | 21 | 24 | 26 | 20 s |
+| 1 flour to 2 bread | 24 | 26 | not ordered | 30 s |
+| 3 milk to 1 cheese | 360 | 400 | not ordered | instant |
+| 4 wool to 1 cloth | 160 | 170 | not ordered | instant |
+| 2 cloth to 1 blanket | 340 | 380 | 425 | instant |
+| 2 eggs, 1 milk, 1 flour to cake | 168 | 190 | not ordered | 45 s |
+| stew | 14 | 14 | 17 | instant |
+
+Processing adds 0 to 14% over selling the inputs. Machine time is seconds, so no machine is a bottleneck: the
+inputs are. A machine's money case rests on unlocking seeds, recipes, energy food and kitchen dishes more than
+on its own added value. The Bakery and Restaurant are where made goods earn real margins.
+
+## Community and Grocery Supply Board
+
+- **What it asks for:** flour, seven fresh-trade crops, three fish, stew, the pies, the fish dishes, venison stew
+  and wool blankets. 19 goods in three sizes, 57 orders. Only goods the farm can produce are drawn.
+- **First order:** the smallest size, preferring a crop already held, then any crop, then the commonest fish.
+- **Pay:** 1.25 times the list value, rounded down once per order. For made goods the value is that of the raw
+  inputs, so flour pays 26 against 24 sold. Land maintenance owed comes out of it first.
+- **Against selling:** town prices for crops worth 10 or more move up to 12%, so the board's advantage over
+  selling on the day runs from about 12% to about 42% for those.
+- **Influence:** 10, 25 or 60 by size. One order is open at a time and one can be passed each UTC day.
+- **Restoration:** four places, three stages each at 3,000, 8,000 and 20,000 Gold plus wood and stone, 124,000 Gold
+  in all. The Market's stages need 20, 60 and 150 units delivered and the Shelter's 8, 25 and 60.
+
+The board is the only route to those delivery counts, so it serves the town story as well as income. No change to
+its premium is proposed.
 
 ## Long-term gaps
 

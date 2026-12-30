@@ -59,7 +59,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 ## Economy model and money text · `claude/epic-faraday-tj1xlh`
 
 - `pnpm run simulate:acres` models crops, animals, businesses and ten kinds of player from the game's own rules. See [the model](stackacres-economic-simulation.md), [audit](stackacres-economic-audit.md), [progression](stackacres-progression-analysis.md) and [recommendations](stackacres-balance-recommendations.md).
-- Five money messages corrected: the Market's hourly estimate, sale barn and town order payouts after land upkeep, a land requirement that did not exist, and moving crop prices. No balance value changed. Not yet checked on screen.
+- Five money messages corrected: the Market's hourly estimate, sale barn and town order payouts after land upkeep, a land requirement that did not exist, and moving crop prices. No balance value changed. Checked on screen in a local build, except the removed requirement.
 - For Kayo to decide: a ceiling on crop Gold, passive limits across the three farm saves, and the land fee for a hen pen with no hens.
 
 ## Verification for StackAcres

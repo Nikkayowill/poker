@@ -13,11 +13,12 @@ export interface RunOptions {
   days: number[];
   seeds: number[];
   profiles: string[];
-  startGold: number;
+  /** Starting wallets to run; the dashboard filters on them. */
+  startGold: number[];
   overrides: Record<string, number>;
 }
 
-export const DEFAULT_OPTIONS: RunOptions = { days: [7, 30, 60, 100, 365], seeds: [1, 2, 3], profiles: [], startGold: 1_000, overrides: {} };
+export const DEFAULT_OPTIONS: RunOptions = { days: [7, 30, 60, 100, 365], seeds: [1, 2, 3], profiles: [], startGold: [1_000], overrides: {} };
 
 export function selectProfiles(ids: readonly string[]): readonly Profile[] {
   if (ids.length === 0 || ids.includes("all")) return PROFILES;
@@ -30,6 +31,7 @@ export function selectProfiles(ids: readonly string[]): readonly Profile[] {
 
 export interface SummaryRow {
   profile: string;
+  startGold: number;
   farmDays: number;
   realDays: number;
   endGold: number;
@@ -44,7 +46,7 @@ const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / Math.max(
 export function summarise(results: readonly SimResult[]): SummaryRow[] {
   const groups = new Map<string, SimResult[]>();
   for (const r of results) {
-    const key = `${r.profile}|${r.farmDays}`;
+    const key = `${r.profile}|${r.farmDays}|${r.startGold}`;
     groups.set(key, [...(groups.get(key) ?? []), r]);
   }
   return [...groups.values()].map((group) => {
@@ -53,6 +55,7 @@ export function summarise(results: readonly SimResult[]): SummaryRow[] {
     const total = passive + mean(group.map((r) => r.activeIncome));
     return {
       profile: group[0].profile,
+      startGold: group[0].startGold,
       farmDays: group[0].farmDays,
       realDays: group[0].realDays,
       endGold: Math.round(mean(golds)),
@@ -69,8 +72,8 @@ export function buildReport(options: RunOptions = DEFAULT_OPTIONS) {
   const prices: Prices = withOverrides(base, options.overrides);
   const profiles = selectProfiles(options.profiles);
   const results = profiles.flatMap((profile) =>
-    options.days.flatMap((farmDays) =>
-      options.seeds.map((seed) => simulate({ profile, farmDays, seed, startGold: options.startGold, prices }))));
+    options.startGold.flatMap((startGold) => options.days.flatMap((farmDays) =>
+      options.seeds.map((seed) => simulate({ profile, farmDays, seed, startGold, prices })))));
   return {
     options,
     overridden: Object.entries(options.overrides).map(([name, value]) => ({ name, listed: base[name], value })),

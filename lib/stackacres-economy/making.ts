@@ -1,5 +1,5 @@
 /** Machines and recipes: what turning a raw good into a made one adds. */
-import { CONTRACT_PREMIUM } from "@/lib/stackacres/contracts";
+import { CONTRACT_PREMIUM, CONTRACT_RUNGS } from "@/lib/stackacres/contracts";
 import { MACHINE_CATALOGUE, type MachineKind } from "@/lib/stackacres/machines";
 import { RECIPE_CATALOGUE, type RecipeId } from "@/lib/stackacres/recipes";
 import type { Prices } from "./prices";
@@ -14,8 +14,10 @@ export interface RecipeRow {
   /** Made value less what the inputs would sell for unmade. */
   added: number;
   multiple: number;
-  /** The Supply Board pays 1.25 times the inputs' raw value for a made good. */
-  boardPerBatch: number;
+  /** Seconds the machine holds the batch; 0 is instant. */
+  seconds: number;
+  /** The Supply Board pays 1.25 times the inputs' raw value for a made good. Null when it never orders this one. */
+  boardPerBatch: number | null;
 }
 
 export function recipeRows(prices: Prices): RecipeRow[] {
@@ -32,7 +34,8 @@ export function recipeRows(prices: Prices): RecipeRow[] {
       madeValue,
       added: madeValue - rawValue,
       multiple: rawValue > 0 ? madeValue / rawValue : 0,
-      boardPerBatch: Math.floor(CONTRACT_PREMIUM * rawValue),
+      seconds: def.processingMs / 1000,
+      boardPerBatch: CONTRACT_RUNGS.some((rung) => rung.item === def.output.item) ? Math.floor(CONTRACT_PREMIUM * rawValue) : null,
     };
   });
 }

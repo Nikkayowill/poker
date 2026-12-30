@@ -87,7 +87,9 @@ Display only. No price, yield, rate or payout changed.
 | Uncleared land sheet | "Settle N Gold of land maintenance" as an unmet requirement | Removed. Clearing never checked it |
 | Journal resource guide | "Sell for 25 Gold each" for crops whose town price moves up to 12% | "Sell for about 25 Gold each" |
 
-Seen in code and tests only, not on screen.
+The till, sale barn, order receipt and guide wording were checked on screen in a local build at 932 by 430. The
+sale and order replies there were stand-ins, because a ready hog and a stocked order take hours to reach. The
+removed requirement was not screenshotted; the clearing browser test passed.
 
 Also missing rather than wrong, and left alone: the land maintenance fee is announced when buying an acre but
 not when opening the crop field or adding animal room, and "a day" means a 15-minute farm day in some places
@@ -98,4 +100,5 @@ not when opening the crop field or adding animal room, and "a day" means a 15-mi
 - Live data: what real players earn, own or abandon.
 - Lounge, Market and kitchen tills against the database (only the pure rules and the memory store).
 - The revival projects and influence discounts are read, not modelled.
+- Gold per real hour: the model works in active minutes and real days.
 - Bloodlines and breeding results are not modelled; they change which animals a player has, not their sale rules.

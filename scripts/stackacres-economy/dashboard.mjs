@@ -25,6 +25,7 @@ export function dashboardHtml(report) {
 <div class="filters">
   <label>Scenario <select id="f-profile"></select></label>
   <label>Farm days <select id="f-days"></select></label>
+  <label>Starting Gold <select id="f-gold"></select></label>
 </div>
 <section id="summary"></section>
 <section id="wealth"></section>
@@ -144,13 +145,14 @@ function section(id, title, note, body) { $(id).innerHTML = "<h2>" + esc(title) 
 
 function render() {
   var pid = $("f-profile").value, days = Number($("f-days").value);
-  var at = D.results.filter(function (r) { return r.farmDays === days; });
+  var start = Number($("f-gold").value);
+  var at = D.results.filter(function (r) { return r.farmDays === days && r.startGold === start; });
   var ids = D.profiles.map(function (p) { return p.id; });
   var of = function (id) { return at.filter(function (r) { return r.profile === id; }); };
 
   section("summary", "End of " + days + " farm days", "Mean of the seeds. Wealth is Gold plus what was spent on lasting purchases, at cost; it is not what could be sold back.",
     table(["Scenario", "Real days", "End Gold", "Lowest", "Highest", "Wealth", "Passive share %"],
-      D.summary.filter(function (s) { return s.farmDays === days; }).map(function (s) {
+      D.summary.filter(function (s) { return s.farmDays === days && s.startGold === start; }).map(function (s) {
         return [names[s.profile], s.realDays, s.endGold, s.endGoldLow, s.endGoldHigh, s.wealth, Math.round(s.passiveShare * 100)];
       })));
 
@@ -227,10 +229,10 @@ function render() {
   section("machines", "Machines and recipes", "Added value is what the batch sells for less what its inputs would sell for unmade.",
     table(["Machine", "Cost with materials", "Best recipe", "Added per batch", "Batches to pay back"], D.machines.map(function (m) {
       return [m.label, m.cost, m.bestRecipe || "none", m.addedPerBatch, m.batchesToPayBack];
-    })) + table(["Recipe", "Inputs", "Inputs raw", "Made", "Added"], D.recipes.map(function (r) { return [r.recipe, r.inputs, r.rawValue, r.madeValue, r.added]; })));
+    })) + table(["Recipe", "Inputs", "Inputs raw", "Made", "Added", "Supply Board", "Seconds"], D.recipes.map(function (r) { return [r.recipe, r.inputs, r.rawValue, r.madeValue, r.added, r.boardPerBatch === null ? "not ordered" : r.boardPerBatch, r.seconds]; })));
 
   var a = D.assumptions;
-  section("assumptions", "Assumptions", "Change them in lib/stackacres-economy/assumptions.ts and profiles.ts, then regenerate. Starting Gold this run: " + fmt(D.options.startGold) + ". Seeds: " + D.options.seeds.join(", ") + ".",
+  section("assumptions", "Assumptions", "Change them in lib/stackacres-economy/assumptions.ts and profiles.ts, then regenerate. Starting Gold this run: " + D.options.startGold.map(fmt).join(", ") + ". Seeds: " + D.options.seeds.join(", ") + ".",
     table(["Assumption", "Value"], [["Minutes played per farm day", a.minutesPerFarmDay], ["Seconds per action", JSON.stringify(a.seconds)], ["Sprinkler layout efficiency", a.layoutEfficiency]]) +
     table(["Scenario", "Minutes a real day", "Visits", "Skill"], D.profiles.map(function (p) { return [p.label, p.minutesPerDay, p.sessions, p.skill]; })));
 }
@@ -238,8 +240,9 @@ function render() {
 var options = function (el, items) { el.innerHTML = items.map(function (i) { return '<option value="' + i[0] + '">' + esc(i[1]) + "</option>"; }).join(""); };
 options($("f-profile"), D.profiles.map(function (p) { return [p.id, p.label]; }));
 options($("f-days"), D.options.days.map(function (d) { return [d, d]; }));
+options($("f-gold"), D.options.startGold.map(function (g) { return [g, g.toLocaleString("en-US")]; }));
 $("f-days").value = D.options.days.indexOf(100) >= 0 ? 100 : D.options.days[D.options.days.length - 1];
-$("f-profile").onchange = $("f-days").onchange = render;
+$("f-profile").onchange = $("f-days").onchange = $("f-gold").onchange = render;
 if (D.overridden.length) $("overridden").innerHTML = "<p><strong>Hypothetical prices, not the game's:</strong> " + D.overridden.map(function (o) {
   return esc(o.name) + " " + fmt(o.listed) + " changed to " + fmt(o.value);
 }).join("; ") + "</p>";

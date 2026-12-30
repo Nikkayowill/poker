@@ -14,6 +14,7 @@ import { MACHINE_CATALOGUE } from "@/lib/stackacres/machines";
 import { ALL_MACHINE_ITEM_IDS, machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { stackacresStockPrice } from "@/lib/stackacres/market";
 import { MARKET_PRICE } from "@/lib/stackacres/market-deal";
+import { SPRINKLER_CAP } from "@/lib/stackacres/sprinklers";
 import { priceFor } from "@/lib/stackacres/restaurant";
 import { stackacresCapacityPrice } from "@/lib/stackacres/catalogue";
 
@@ -40,6 +41,10 @@ export function authoritativePrices(): Prices {
   prices["price.home"] = HOME_PRICE;
   prices["rent.hourly"] = HOURLY_RENT;
   prices["price.cat"] = HOMESTEAD_CAT_GOLD;
+  // Rules rather than prices, here so a what-if can change them the same way.
+  prices["rule.sprinklerCap"] = SPRINKLER_CAP;
+  /** 1 as the game is; 0 leaves the hen pen out of the land fee until the player owns a hen. */
+  prices["rule.feeEmptyHenPen"] = 1;
   return prices;
 }
 

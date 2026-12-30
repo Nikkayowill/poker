@@ -3,6 +3,7 @@
  * active time, and the model spends it on the profile's activities using the game's prices, grow days, weather,
  * market quotes, upkeep and settlement functions. Deterministic for a given seed.
  */
+import { STRAW_PER_WHEAT_BED } from "@/lib/stackacres/items";
 import { hashString, mulberry32 } from "@/lib/seeded-random";
 import { STACKACRES_CATALOGUE, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { STACKACRES_TOOL_TIER_DEFS, type StackAcresToolTier } from "@/lib/stackacres/equipment";
@@ -12,12 +13,12 @@ import { marketQuote } from "@/lib/stackacres/regional-supply";
 import { outdoorDays } from "@/lib/stackacres/regional";
 import { effectiveGrowDays } from "@/lib/stackacres/crop-days";
 import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
-import { unlockedPlotCount } from "@/lib/stackacres/sectors";
+import { unlockedPlotCount, type SectorId } from "@/lib/stackacres/sectors";
 import { cropStress, isRainyDay } from "@/lib/stackacres/weather";
 import { baseYieldQuantity } from "@/lib/stackacres/items";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { CARE_BONUS_CAP } from "@/lib/stackacres/barn";
-import { SPRINKLER_CAP, SPRINKLER_DEFS } from "@/lib/stackacres/sprinklers";
+import { SPRINKLER_DEFS } from "@/lib/stackacres/sprinklers";
 import { HITS_TO_BREAK, REGROW_MS, STONE_NODE_IDS, STONE_PER_SWING } from "@/lib/stackacres/stone-nodes";
 import { MENU_RULES } from "@/lib/stackacres/restaurant-menu";
 import { GROCERY_ECONOMY } from "@/lib/stackacres/grocery-economy";
@@ -229,7 +230,8 @@ export function simulate(s: Scenario): SimResult {
 
     // Land fee, taken once a real day and never past the wallet.
     // Hens' house and the crop fields count toward it; hogs, steers, sheep and cattle do not.
-    const plots = unlockedPlotCount(["farmstead", "henhaven"], {}, true);
+    const feeSectors: SectorId[] = prices["rule.feeEmptyHenPen"] || herd.hen > 0 ? ["farmstead", "henhaven"] : ["farmstead"];
+    const plots = unlockedPlotCount(feeSectors, {}, true);
     pay("upkeep", Math.min(cash, stackacresUpkeepFee(plots, 0)));
 
     // What waited while the player was away.
@@ -266,13 +268,28 @@ export function simulate(s: Scenario): SimResult {
     const orders = Math.min((seconds * profile.time.shift) / ASSUMPTIONS.seconds.paidOrder, 6 * venues * played);
     earn("shift", orders * shiftOrderPay(profile.skill));
 
-    // Owned herd.
+    // Owned herd. Sheep and cows take a straw at every feed and straw only comes off wheat, so wheat beds are
+    // set aside first. A herd the beds cannot keep in straw goes unfed for the difference.
+    const herdBatches = (kind: "hen" | "pig" | "cattle") => {
+      const row = animals.find((a) => a.animal === kind && a.mode === "own")!;
+      return { row, batches: herd[kind] * row.cyclesPerRealDay(profile.sessions, sessionMinutes) * fraction };
+    };
+    const straw = (["pig", "cattle"] as const).reduce((total, kind) => {
+      const { row, batches } = herdBatches(kind);
+      return total + batches * row.strawNeeded;
+    }, 0);
+    const wheatBeds = Math.min(profile.beds, Math.ceil(straw / STRAW_PER_WHEAT_BED));
+    const strawCover = straw > 0 ? Math.min(1, (wheatBeds * STRAW_PER_WHEAT_BED) / straw) : 1;
+    if (wheatBeds > 0) {
+      pay("seeds", wheatBeds * prices["seed.wheat"]);
+      earn("crops", wheatBeds * baseYieldQuantity("wheat") * prices["sell.wheat"]);
+    }
     for (const kind of ["hen", "pig", "cattle"] as const) {
       if (!herd[kind]) continue;
-      const row = animals.find((a) => a.animal === kind && a.mode === "own")!;
-      const batches = herd[kind] * row.cyclesPerRealDay(profile.sessions, sessionMinutes) * fraction;
-      pay("animals", Math.min(cash, batches * row.feedCost));
-      earn("animals", batches * row.revenue);
+      const { row, batches } = herdBatches(kind);
+      const fed = batches * (row.strawNeeded > 0 ? strawCover : 1);
+      pay("animals", Math.min(cash, fed * row.feedCost));
+      earn("animals", fed * row.revenue);
     }
     // Market animals are bought, fed and sold again each cycle.
     for (const kind of ["hog", "steer"] as const) {
@@ -287,14 +304,14 @@ export function simulate(s: Scenario): SimResult {
     }
 
     // Crops, with whatever cash the player will commit to seed.
-    const farmingSeconds = seconds * profile.time.farming;
+    const farmingSeconds = Math.max(0, seconds * profile.time.farming - wheatBeds * ASSUMPTIONS.seconds.sowBed);
     const sprinkled = owned.sprinklers > 0;
     const bedLimit = sprinkled
       ? Math.floor(owned.sprinklers * SPRINKLER_DEFS.stone.pattern.length * ASSUMPTIONS.layoutEfficiency)
       : profile.beds;
     // Dry beds beyond the sprinklers are not modelled: a player with sprinklers keeps to the watered ground.
     const crop = chooseCrop(
-      { ...s, profile: { ...profile, beds: Math.min(profile.beds, bedLimit) } },
+      { ...s, profile: { ...profile, beds: Math.max(0, Math.min(profile.beds, bedLimit) - wheatBeds) } },
       built, sprinkled, growDay, played, cash * 0.8, farmingSeconds,
     );
     if (crop.beds > 0) {
@@ -330,7 +347,7 @@ export function simulate(s: Scenario): SimResult {
       bought.push({ purchase: purchaseLabel(next), cost, realDay: d + 1, farmDay: Math.round((d + 1) * farmDaysPerRealDay) });
       if (next.kind === "machine") built.add(next.id);
       else if (next.kind === "tool") tool = next.id;
-      else if (next.kind === "sprinklers") owned.sprinklers = Math.min(SPRINKLER_CAP, owned.sprinklers + next.count);
+      else if (next.kind === "sprinklers") owned.sprinklers = Math.min(prices["rule.sprinklerCap"], owned.sprinklers + next.count);
       else if (next.kind === "animal") herd[next.id] += next.count;
       else if (next.kind === "home") owned.homes = Math.min(HOME_COUNT, owned.homes + next.count);
       else owned[next.kind] = true;

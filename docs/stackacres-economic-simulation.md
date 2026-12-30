@@ -17,8 +17,11 @@ pnpm test lib/stackacres-economy                          # the model's tests
 It writes `.stackacres-economy/` (not committed): `report.html` (open it in a browser, no server needed),
 `report.json`, `summary.md` and CSV files. No database, network or credentials are used.
 
-Options: `--scenario`, `--days`, `--seeds`, `--start-gold`, `--set` (repeatable), `--out`. The same seed and
+Options: `--scenario`, `--days`, `--seeds`, `--start-gold` (a list; the dashboard filters on it), `--set` (repeatable), `--out`. The same seed and
 options give the same output.
+
+Two rules can be changed the same way as prices: `rule.sprinklerCap` (60) and `rule.feeEmptyHenPen` (1; 0 leaves
+the hen pen out of the land fee until there is a hen).
 
 ## What comes from the game, and what is assumed
 
@@ -38,6 +41,10 @@ cover 75% of their best shape.
 - Weather: rain is counted and severe weather takes one produce at random per planting. Heat and storms are not
   replayed bed by bed.
 - Kitchens use the one best dish the farm can supply, and stay shut if it would lose.
+- Supply Board orders, contracts and gathering earn nothing in the scenarios. Stone for sprinklers is a fixed daily
+  amount.
+- Sheep and cows need straw, so their wheat beds are planted first.
+- Region is not a choice: a farm sits in one region and the other two are its suppliers, so there is no region filter.
 - Bus orders, revival projects, bloodlines, breeding, energy food and dice are not modelled.
 - Wealth counts lasting purchases at cost. Nothing is assumed to be resaleable.
 

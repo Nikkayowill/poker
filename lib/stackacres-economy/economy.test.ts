@@ -7,10 +7,12 @@ import { __resetStackAcresSeedStockForTest, adjustStackAcresSeedStock } from "@/
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "@/lib/server/stackacres-soil-store";
 import {
   feedStackAcres,
+  fulfillStackAcresTownContract,
   harvestStackAcres,
   shipStackAcresLivestock,
   placeStackAcresSprinklerPiece,
   readStackAcres,
+  requestStackAcresContract,
   sellStackAcresItem,
   stockStackAcres,
   waterStackAcres,
@@ -19,6 +21,7 @@ import {
 import {
   __resetStackAcresForTest,
   adjustStackAcresInventory,
+  createStackAcresMachine,
   recordStackAcresCropFieldsUnlocked,
 } from "@/lib/server/stackacres-store";
 import { adjustGold, ensureProfile } from "@/lib/server/profile-store";
@@ -34,6 +37,7 @@ import { groceryRates, hourEstimate } from "@/lib/stackacres/grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity } from "@/lib/stackacres/grocery-layout";
 import { resourceUses } from "@/lib/stackacres/resource-guide";
 import { marketDay } from "./businesses";
+import { recipeRows } from "./making";
 import { animalRows, cropRows, cyclesPerDay, feedsPerCycle } from "./farm";
 import { authoritativePrices, withOverrides } from "./prices";
 import { buildReport } from "./run";
@@ -169,6 +173,14 @@ describe("the model's own arithmetic", () => {
     }
   });
 
+  it("feeds sheep and cows only as far as the wheat beds give straw", () => {
+    const herder = PROFILES.find((p) => p.id === "livestock")!;
+    const profile = { ...herder, marketAnimals: { hog: 0, steer: 0 }, goals: [{ kind: "animal", id: "cattle", count: 3 } as const] };
+    const play = (beds: number) => simulate({ profile: { ...profile, beds }, farmDays: 30, seed: 1, startGold: 100_000, prices: authoritativePrices() });
+    expect(play(0).income.animals).toBe(0);
+    expect(play(40).income.animals).toBeGreaterThan(0);
+  });
+
   it("changes only its own copy of a price, and refuses a name it does not know", () => {
     const listed = authoritativePrices();
     const changed = withOverrides(listed, { "machine.barn": 12_000 });
@@ -190,9 +202,16 @@ describe("the model's own arithmetic", () => {
     expect(cyclesPerDay(86_400_000, 3_600_000, 10, 15)).toBeLessThanOrEqual(1);
   });
 
+  it("shows a Supply Board price only for goods the board orders", () => {
+    const rows = recipeRows(authoritativePrices());
+    expect(rows.find((r) => r.recipe === "cheese")!.boardPerBatch).toBeNull();
+    expect(rows.find((r) => r.recipe === "flour")!.boardPerBatch).toBe(26);
+  });
+
   it("builds a report whose totals agree with its rows", () => {
-    const report = buildReport({ days: [7], seeds: [1], profiles: ["casual"], startGold: 500, overrides: { "sell.carrot": 6 } });
-    expect(report.results).toHaveLength(1);
+    const report = buildReport({ days: [7], seeds: [1], profiles: ["casual"], startGold: [500, 50_000], overrides: { "sell.carrot": 6 } });
+    expect(report.results).toHaveLength(2);
+    expect(report.summary.map((s) => s.startGold)).toEqual([500, 50_000]);
     expect(report.summary[0].endGold).toBe(report.results[0].endGold);
     expect(report.overridden).toEqual([{ name: "sell.carrot", listed: 5, value: 6 }]);
     expect(report.crops.find((c) => c.crop === "carrot")!.sell).toBe(6);
@@ -200,6 +219,18 @@ describe("the model's own arithmetic", () => {
 });
 
 describe("money shown to the player", () => {
+  it("says how much of an order's reward the land fee kept, and the wallet gets the rest", async () => {
+    const { token, id } = await farm("carrot");
+    await createStackAcresMachine(id, "mill", T0);
+    const { contract } = await requestStackAcresContract(token, day(1));
+    await adjustStackAcresInventory(id, contract!.item, contract!.quantity);
+    const before = (await ensureProfile(token)).goldBalance;
+    const { contractReward } = await fulfillStackAcresTownContract(token, day(1), contract!.id);
+    const paid = (await ensureProfile(token)).goldBalance - before;
+    expect(contractReward.upkeep).toBeGreaterThan(0);
+    expect(paid).toBe(contractReward.gold - contractReward.upkeep!);
+  });
+
   const rates = () => groceryRates(STARTING_CREW, layoutCapacity(DEFAULT_GROCERY_LAYOUT));
 
   it("estimates the Market's next hour the way the till settles it", () => {

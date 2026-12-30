@@ -12,7 +12,7 @@ const HELP = `Usage: pnpm run simulate:acres -- [options]
   --scenario <ids>    profile ids, comma separated. "all" (default) or "mixed" (the diversified entrepreneur)
   --days <list>       farm days to run, e.g. 100 or 7,30,100 (default 7,30,60,100,365)
   --seeds <list>      random seeds (default 1,2,3)
-  --start-gold <n>    Gold in the wallet on day one (default 1000)
+  --start-gold <list> Gold in the wallet on day one, comma separated (default 1000)
   --set name=value    try a hypothetical price, repeatable. Nothing in the game changes.
   --list-prices       print every price name --set accepts
   --out <dir>         where to write (default .stackacres-economy/)`;
@@ -54,9 +54,9 @@ function markdown(report) {
   if (report.overridden.length) {
     lines.push("**Hypothetical prices:** " + report.overridden.map((o) => `${o.name} ${o.listed} -> ${o.value}`).join(", "), "");
   }
-  lines.push("| Scenario | Farm days | Real days | End Gold | Wealth | Passive share |", "|---|--:|--:|--:|--:|--:|");
+  lines.push("| Scenario | Start Gold | Farm days | Real days | End Gold | Wealth | Passive share |", "|---|--:|--:|--:|--:|--:|--:|");
   for (const s of report.summary) {
-    lines.push(`| ${s.profile} | ${s.farmDays} | ${s.realDays} | ${gold(s.endGold)} | ${gold(s.wealth)} | ${Math.round(s.passiveShare * 100)}% |`);
+    lines.push(`| ${s.profile} | ${gold(s.startGold)} | ${s.farmDays} | ${s.realDays} | ${gold(s.endGold)} | ${gold(s.wealth)} | ${Math.round(s.passiveShare * 100)}% |`);
   }
   lines.push("", "| Investment | Cost | Net per real day | Payback (real days) | Yearly return |", "|---|--:|--:|--:|--:|");
   for (const i of report.investments) {
@@ -83,7 +83,7 @@ async function main() {
       days: numbers(values.days, "--days", 1),
       seeds: numbers(values.seeds, "--seeds", 0),
       profiles: values.scenario === "mixed" ? ["entrepreneur"] : values.scenario.split(","),
-      startGold: numbers(values["start-gold"], "--start-gold", 0)[0],
+      startGold: numbers(values["start-gold"], "--start-gold", 0),
       overrides,
     });
     const out = resolve(values.out);

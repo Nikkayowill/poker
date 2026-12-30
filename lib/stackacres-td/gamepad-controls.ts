@@ -88,7 +88,7 @@ export function menuStep(stick: Point | null): "up" | "down" | "left" | "right" 
 /** The lines Settings shows, in the order a hand finds them. */
 export const PAD_HELP: readonly (readonly [string, string])[] = [
   ["Left stick or direction pad", "Walk, and step through menus"],
-  ["Direction pad while placing", "Reach the bar: place, turn, store"],
+  ["Direction pad", "With the kit, the bag or a placing bar open: choose from it"],
   ["A", "Use, and press the lit button in a menu"],
   ["B", "Cancel or close"],
   ["X", "Kit, and turn the pan at the stove"],

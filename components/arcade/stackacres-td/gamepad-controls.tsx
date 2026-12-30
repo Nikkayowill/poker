@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { watchPad } from "./gamepad-poll";
 import { inputBlocked } from "./input-blocked";
-import { moveFocus } from "./focus-moves";
+import { focusable, moveFocus } from "./focus-moves";
 
 /** The keys round the map a controller presses for the player. */
 const KEYS = { kit: ".sa-kit-key", map: ".htp-trigger", menu: ".sa-music-toggle" } as const;
@@ -12,8 +12,17 @@ const KEYS = { kit: ".sa-kit-key", map: ".htp-trigger", menu: ".sa-music-toggle"
 const press = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
 const same = (a: Point | null, b: Point | null) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y);
 
-/** The bar that is up while something is being placed, moved or rounded up, and the strip of path tiles. */
-const PLACING_BAR = '[role="toolbar"], .sa-placing';
+/**
+ * What can be open over the map without being a screen of its own: the bar for placing, moving or rounding up, the
+ * strip of path tiles, the kit's drawer with the bag or the seed wheel, and the hunting guide.
+ */
+const PANELS = '[role="toolbar"], .sa-placing, .sa-kit-stack, .sa-field-guide';
+
+/** The open panel a controller's direction pad works, if there is one with anything to press. */
+function openPanel(): HTMLElement | null {
+  for (const panel of document.querySelectorAll<HTMLElement>(PANELS)) if (focusable(panel).length > 0) return panel;
+  return null;
+}
 
 /** How fast the right stick slides the view when pushed all the way. */
 const LOOK_CSS_PER_SECOND = 620;
@@ -71,12 +80,14 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
         return;
       }
       spaceDown = false;
-      // While something is being placed, the stick walks the piece about and the direction pad works the bar's
-      // buttons: ✓, turn, store and the rest are otherwise out of a controller's reach.
-      const bar = document.querySelector<HTMLElement>(PLACING_BAR);
+      // While a panel is open over the map, the stick still walks (and carries a piece being placed) and the
+      // direction pad works the panel's buttons, which are otherwise out of a controller's reach.
+      const bar = openPanel();
       const walk = bar && read.byPad ? null : read.stick;
       if (!same(stick, walk)) onStick(walk);
       stick = walk;
+      // Walking off with the stick leaves the panel: A is the tool in his hand again.
+      if (walk && bar?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur();
       const onBar = bar !== null && bar.contains(document.activeElement);
       if (bar) {
         for (const button of read.pressed) {

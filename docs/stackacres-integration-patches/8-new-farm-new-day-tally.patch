@@ -1,0 +1,69 @@
+diff --git a/components/arcade/stackacres/stackacres-play-screen.tsx b/components/arcade/stackacres/stackacres-play-screen.tsx
+index b53a4d92..5fdee97d 100644
+--- a/components/arcade/stackacres/stackacres-play-screen.tsx
++++ b/components/arcade/stackacres/stackacres-play-screen.tsx
+@@ -1,5 +1,6 @@
+ "use client";
+ 
++import { forgetDayTally } from "@/lib/stackacres/day-tally";
+ import { useEffect, useRef, useState } from "react";
+ import Link from "next/link";
+ import clsx from "clsx";
+@@ -158,6 +159,7 @@ export function StackAcresPlayScreen({ notice, onStart, onSaveChosen, willOpen,
+         }
+         throw new Error(data?.error ?? "Could not delete that farm.");
+       }
++      forgetDayTally(slot);
+       dropCachedStackAcresView(`${slot}:${save.generation}`);
+       setSaveSlotsLoading(true);
+       setSavesNonce((n) => n + 1);
+diff --git a/lib/stackacres/day-tally.test.ts b/lib/stackacres/day-tally.test.ts
+index 0ff2476e..0508e734 100644
+--- a/lib/stackacres/day-tally.test.ts
++++ b/lib/stackacres/day-tally.test.ts
+@@ -1,5 +1,5 @@
+ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+-import { DayTally, NEW_DAY, parseDayTally } from "./day-tally";
++import { DayTally, forgetDayTally, NEW_DAY, parseDayTally } from "./day-tally";
+ 
+ describe("the day's tally", () => {
+   const stored = new Map<string, string>();
+@@ -48,3 +48,16 @@ describe("the day's tally", () => {
+     }
+   });
+ });
++
++describe("forgetDayTally", () => {
++  it("drops the deleted slot's tally and leaves the others", () => {
++    const kept = new Map([["stackacres-day-v1:p:1", "a"], ["stackacres-day-v1:p:2", "b"], ["sa-ray-welcomed", "1"]]);
++    const storage = {
++      get length() { return kept.size; },
++      key: (index: number) => [...kept.keys()][index] ?? null,
++      removeItem: (key: string) => void kept.delete(key),
++    } as Storage;
++    forgetDayTally(1, storage);
++    expect([...kept.keys()]).toEqual(["stackacres-day-v1:p:2", "sa-ray-welcomed"]);
++  });
++});
+diff --git a/lib/stackacres/day-tally.ts b/lib/stackacres/day-tally.ts
+index 705b14f4..4420236a 100644
+--- a/lib/stackacres/day-tally.ts
++++ b/lib/stackacres/day-tally.ts
+@@ -22,6 +22,17 @@ interface FarmDay {
+ 
+ const storageKey = (save: string) => `stackacres-day-v1:${save}`;
+ 
++/** A deleted farm's tally must not turn up on a new one in the same slot on the same day. */
++export function forgetDayTally(slot: number, storage: Storage = window.localStorage): void {
++  try {
++    const stale = Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? "")
++      .filter((key) => key.startsWith(storageKey("")) && key.endsWith(`:${slot}`));
++    for (const key of stale) storage.removeItem(key);
++  } catch {
++    // Storage is off, so nothing was kept to begin with.
++  }
++}
++
+ /** Only this day's tally counts. An older one is left to be written over. */
+ export function parseDayTally(raw: string | null, day: number): DayTallyData {
+   try {

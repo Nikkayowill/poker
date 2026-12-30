@@ -1,0 +1,18 @@
+diff --git a/lib/stackacres/journal.ts b/lib/stackacres/journal.ts
+index ac79f344..0f10e1fe 100644
+--- a/lib/stackacres/journal.ts
++++ b/lib/stackacres/journal.ts
+@@ -70,11 +70,12 @@ const CUE_ORDER: readonly JournalCueKind[] = [
+   "away",
+   "bus",
+   "collect",
+-  "young",
+   "contract",
+   "ship",
+   "harvest",
+   "water",
++  // Below the chores: a full pen can leave a young one waiting for days.
++  "young",
+   "pairing",
+   "grow",
+   "sell",

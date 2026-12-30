@@ -1,0 +1,51 @@
+diff --git a/lib/stackacres-td/npc-routine.test.ts b/lib/stackacres-td/npc-routine.test.ts
+index 2e7d91a7..95865660 100644
+--- a/lib/stackacres-td/npc-routine.test.ts
++++ b/lib/stackacres-td/npc-routine.test.ts
+@@ -1,6 +1,7 @@
++import { GATHERINGS } from "@/lib/stackacres/gatherings";
+ import { describe, expect, it } from "vitest";
+ import { tileKey, type Grid } from "./movement";
+-import { areaRoute, daySeed, planDay, poseAt, stationNameOn, type AreaMap, type Routine, type Station } from "./npc-routine";
++import { areaRoute, daySeed, planDay, stepsFor, poseAt, stationNameOn, type AreaMap, type Routine, type Station } from "./npc-routine";
+ 
+ function grid(rows: string[]): Grid {
+   const blocked = new Set<string>();
+@@ -88,3 +89,17 @@ describe("a step with other places to be", () => {
+     expect(() => planDay({ speed: 30, steps: [{ hour: 1, station: "field" }, { hour: 9, station: "bed", or: ["shed"] }] }, withOther, areas, HOUR)).toThrow(/last step/);
+   });
+ });
++
++describe("rain and the town's outings", () => {
++  const home = [{ hour: 8, station: "home" }];
++  const out = [{ hour: 8, station: "square" }];
++  const routine = { speed: 30, steps: home, visit: out, gatherings: { harvest: out } };
++
++  it("calls off a gathering and a visit, even for someone with no rainy day of their own", () => {
++    const harvest = GATHERINGS.find((gathering) => gathering.id === "harvest")!.day;
++    expect(stepsFor(routine, harvest, false)).toBe(out);
++    expect(stepsFor(routine, harvest, true)).toBe(home);
++    expect(stepsFor(routine, harvest + 1, false, undefined, 0, true)).toBe(out);
++    expect(stepsFor(routine, harvest + 1, true, undefined, 0, true)).toBe(home);
++  });
++});
+diff --git a/lib/stackacres-td/npc-routine.ts b/lib/stackacres-td/npc-routine.ts
+index 084ab968..aa1efdf6 100644
+--- a/lib/stackacres-td/npc-routine.ts
++++ b/lib/stackacres-td/npc-routine.ts
+@@ -49,12 +49,13 @@ export interface Routine {
+ export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages, chapters = 0, visiting = false): RoutineStep[] {
+   if (day === undefined) return routine.steps;
+   if (rainy && routine.rainy) return routine.rainy;
+-  const gathering = gatheringOnDay(day);
++  // Rain puts a gathering off, and keeps a friend from walking out.
++  const gathering = rainy ? null : gatheringOnDay(day);
+   const gathered = gathering && routine.gatherings?.[gathering.id];
+   if (gathered) return gathered;
+   const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
+   if (weekly) return weekly;
+-  if (visiting && routine.visit) return routine.visit;
++  if (visiting && !rainy && routine.visit) return routine.visit;
+   if (routine.settled && chapters >= routine.settled.chapter) return routine.settled.steps;
+   const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
+   return revived?.steps ?? routine.steps;

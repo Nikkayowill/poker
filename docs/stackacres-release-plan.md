@@ -11,18 +11,19 @@ Heads and findings are in the [integration review](stackacres-integration-review
 
 | Step | PR | First | Check after the deploy | Pause if |
 |---|---|---|---|---|
-| 1 | 1060 `0dfcd7a0` | nothing | Buy seed, sell at a counter, sleep | A purchase shows twice or a sale pays nothing |
-| 2 | 1057 `706d1bb6` | nothing | Night and rain on a phone | Stutter or heat |
-| 3 | 1063 `4a1a3ec3` | nothing | Walk every map; town at night | Anything missing on screen, or a garbled character |
-| 4 | 1054 `8c0c3f40` | confirm F12 | Night summary fees with and without bought acres | Fees differ from the text |
-| 5 | 1056 `77c64ef4` | patch 2 | A new farm on the smallest phone: menu opens | Any HUD key off screen |
-| 6 | 1061 `ff7a310f` | patch 4; decide F13; resolve `city-lounge.tsx` | One hunt, one cooking round, the Lounge | A shot or order vanishes |
-| 7 | 1058 `09799d34` | decide on stick assist and zoom; patch 3 | Walk a crop row with the thumb, on each side | Farmer walks where not pointed |
-| 8 | 1053 `69ddfa51` | decide F2 and F7; fix F14 and F9; migration `20261230013000` | Gift and talk on an old save and a new one | A gift refused without a reason |
+| 1 | 1057 `31646dc2` | nothing | Night and rain on a phone | Stutter or heat |
+| 2 | 1063 `4a1a3ec3` | nothing | Walk every map; town at night | Anything missing on screen, or a garbled character |
+| 3 | 1060 `ac68eec8` | patch 9 | Buy seed, sell at a counter, sleep | A purchase shows twice or a sale pays nothing |
+| 4 | 1054 `cbad190c` | confirm F12 and F21; **apply `20261230190000`** | Night fees; an old animal's page | Fees or ages differ from the text |
+| 5 | 1065 `1aa542c5` | patch 10; the two 1054 fixes; freeze OK | A round-up; a full pen | Animals stick or jitter |
+| 6 | 1056 `b8e57b12` | patches 2 and 8 | A new farm on the smallest phone: menu opens | Any HUD key off screen |
+| 7 | 1061 `fdfbcb36` | patch 4; decide F13; resolve `city-lounge.tsx` | One hunt, one cooking round, the Lounge | A shot or order vanishes |
+| 8 | 1058 `f3ac9c40` | patches 6 and 3; decide on controller, stick assist and zoom | Thumb stick on each side; a real controller | Farmer walks where not pointed |
+| 9 | 1053 `28bf3c3d` | patch 7; fix F14 and F9; decide F2 and F7; **apply `20261230013000`** | Gift and talk on an old save and a new one | A gift refused without a reason |
 
-Steps 1 to 3 do not depend on each other. Patch 3 goes with whichever of 1056 and 1058 merges second. The two conflict
-resolutions are written out in the review; if 1053 merges before 1054, resolve it on 1054 instead. Merge the review's own
-pull request last.
+Steps 1 to 3 do not depend on each other. Patch 3 goes with whichever of 1056 and 1058 merges second. The conflict
+resolutions are in the review and are written for this order; in another order, the second of each pair carries them.
+Merge the review's own pull request last.
 
 1053's migration has an older timestamp than the last applied one, so `supabase db push` is likely to refuse it without
 `--include-all` (not tested). Applying it through the connector, as this project has done, avoids that. Then rename the
@@ -36,7 +37,7 @@ migration.
 
 ## Physical devices
 
-1058 adds a device checklist, `docs/stackacres-physical-device-checklist.md`. Run it after step 7, and add:
+1058 adds a device checklist, `docs/stackacres-physical-device-checklist.md`. Run it after step 8, and add:
 
 - the smallest phone available, sideways: the farm menu button is on screen with the next-step tag showing;
 - ten minutes in the city at night in the rain: frame rate and heat;

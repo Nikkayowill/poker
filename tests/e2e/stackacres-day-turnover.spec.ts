@@ -1,6 +1,6 @@
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, gameHourAt, growDayAt } from "@/lib/stackacres/clock";
 import { admitWithWeather, expect, test, type Browser, type BrowserContext, type FarmWeather, type Page } from "./fixtures";
-import { enterFarm, faceDown, setGold, standAt, tapWorld, unlockAdmin } from "./farm";
+import { enterFarm, faceDown, setGold, standAt, tapCounter, tapWorld, unlockAdmin } from "./farm";
 
 const YARD_START = { x: 504, y: 472 };
 const BED_TILE = { tx: -1, ty: 8 };
@@ -129,8 +129,7 @@ test("a day spent building reads as Gold put into the farm, not as a loss", asyn
     }
     await enterFarm(page);
     await page.waitForTimeout(1500);
-    await standAt(page, "farmhouse", { x: 100, y: 90 });
-    await tapWorld(page, { x: 96, y: 54 });
+    await tapCounter(page, "farmhouse", "farmhouse");
     const house = page.getByRole("dialog", { name: "Your House" });
     await house.locator(".sa-kitchen-card", { has: page.getByRole("heading", { name: "Kitchen Counter", exact: true }) }).getByRole("button", { name: /Build/ }).click();
     const milestone = page.getByRole("dialog", { name: "Fresh Greens" });

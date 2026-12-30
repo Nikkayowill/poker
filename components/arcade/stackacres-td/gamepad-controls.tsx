@@ -12,9 +12,10 @@ const same = (a: Point | null, b: Point | null) => a === b || (!!a && !!b && a.x
 
 /**
  * What can be open over the map without being a screen of its own: the bar for placing, moving or rounding up, the
- * strip of path tiles, the kit's drawer with the bag or the seed wheel, and the hunting guide.
+ * strip of path tiles, the kit's drawer with the bag or the seed wheel, the Far Field's own keys with the hunting
+ * guide they open, and the bar under a hunt.
  */
-const PANELS = '[role="toolbar"], .sa-placing, .sa-kit-stack, .sa-field-guide';
+const PANELS = '[role="toolbar"], .sa-placing, .sa-kit-stack, .sa-empire-hud, .sa-hunt-bar';
 
 /** The open panel a controller's direction pad works, if there is one with anything to press. */
 function openPanel(): HTMLElement | null {

@@ -727,3 +727,13 @@
   border-radius: 50%;
 }
 .sa-map-home.is-owned { background: #73c7ff; }
+
+/* A small sideways phone: the first Buy button of the seed stall and the sale barn stays on screen. */
+@media (orientation: landscape) and (max-height: 400px) {
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-seed-plan { gap: 1px; padding-block: 4px; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-seed-plan .sa-seed-facts { font-size: 12px; line-height: 1.2; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-seed-plan .sa-buy-qty-row { margin-block: 0; }
+  .sa-theme .sa-store-panel:has(.sa-seed-weather) .sa-seed-weather .sa-stock-yield { margin-block: 0; }
+  .sa-theme .sa-store-card .sa-stock-card .sa-stock-terms { margin-block: 0; line-height: 1.25; }
+  .sa-theme .sa-store-card .sa-stock-cards .sa-stock-card:not(.sa-seed-plan) { row-gap: 3px; padding-block: 6px; }
+}

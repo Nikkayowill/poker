@@ -231,17 +231,9 @@ test("a fed sheep gives Wool after its wait, and a second collect pays nothing",
   const moved = await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs: 5 * hour } });
   expect(moved.ok()).toBe(true);
 
-  expect((await act(context, { action: "collect", unitIds: [sheep.id] })).status()).toBe(409);
-  await act(context, { action: "buy-feed", itemId: "feed_sack", quantity: 1 });
-  const fedAgain = await act(context, { action: "feed", unitId: sheep.id });
-  expect(fedAgain.ok(), `second feed: ${fedAgain.status()} ${await fedAgain.text()}`).toBe(true);
+  // It finished its batch before its next meal fell due, so it waits to be collected (`finishedBeforeHungry`).
   const sheepNow = (await read(context)).units.find((unit) => unit.id === sheep.id);
-
-  let collected = await act(context, { action: "collect", unitIds: [sheep.id] });
-  if (collected.status() === 409) {
-    await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs: 4 * hour } });
-    collected = await act(context, { action: "collect", unitIds: [sheep.id] });
-  }
+  const collected = await act(context, { action: "collect", unitIds: [sheep.id] });
   expect(collected.ok(), `collect: ${collected.status()} ${await collected.text()} (sheep ${JSON.stringify(sheepNow)})`).toBe(true);
   const wool = (await read(context)).inventory.wool ?? 0;
   expect(wool, `inventory after collecting: ${JSON.stringify((await read(context)).inventory)}`).toBeGreaterThan(0);

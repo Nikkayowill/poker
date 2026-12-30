@@ -1,3 +1,4 @@
+import { GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
 import "server-only";
 
 /**
@@ -122,6 +123,14 @@ export class SoilSlotConflictError extends Error {
   }
 }
 
+/** The Greenhouse's last bed went to another sow. The database's trigger says the same. */
+export class GreenhouseFullError extends Error {
+  constructor() {
+    super(`The Greenhouse is full: ${GREENHOUSE_SLOT_CAP} of ${GREENHOUSE_SLOT_CAP} slots already growing.`);
+    this.name = "GreenhouseFullError";
+  }
+}
+
 export async function listStackAcresUnits(profileId: string): Promise<StoredStackAcresUnit[]> {
   const supabase = adminClient();
   if (!supabase) {
@@ -217,6 +226,10 @@ export async function createStackAcresUnit(
         (existing) => existing.profileId === profileId && existing.soilSlot === soilSlot,
       );
       if (taken) throw new SoilSlotConflictError();
+    }
+    if (housedIn === "greenhouse") {
+      const housed = [...memoryUnits.values()].filter((existing) => existing.profileId === profileId && existing.housedIn === "greenhouse");
+      if (housed.length >= GREENHOUSE_SLOT_CAP) throw new GreenhouseFullError();
     }
     const unit: StoredStackAcresUnit = {
       id: entry.id ?? randomUUID(),

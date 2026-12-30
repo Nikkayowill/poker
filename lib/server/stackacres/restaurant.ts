@@ -485,7 +485,7 @@ export async function collectStackAcresRestaurantTill(token: string, now = new D
     pay = restaurantTillPay(current.till);
     const full = farmNow >= current.till.openedAt + SERVICE.tillDays * STACKACRES_DAY_MS;
     if (pay <= 0 && !full) throw new StackAcresRequestError("Nothing in the till yet.", 409);
-    const shift = { ...current.shift, served: 0, lost: 0 };
+    const shift = { ...current.shift, served: 0, lost: 0, hungry: { food: 0, slow: 0 } };
     if (venue === "bakery" && !shift.employee) shift.caseSales = { count: 0, takings: 0 };
     return { till: { takings: 0, wages: 0, openedAt: farmNow }, collected: current.collected + pay, shift };
   }, venue, true, till.write);

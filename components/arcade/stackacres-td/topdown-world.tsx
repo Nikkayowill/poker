@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { serverNow } from "@/lib/stackacres/server-clock";
-import type { FishingDepth } from "@/lib/stackacres/fishing";
+import type { FishingWater, FishingDepth } from "@/lib/stackacres/fishing";
 import { BELT_TOOLS, WATER_TOOLS } from "@/lib/stackacres/toolbelt";
 import type { FishingMiss } from "@/lib/stackacres/fishing-feedback";
-import { FishingMissCard } from "../stackacres/stackacres-catch-card";
+import { FishingMissCard, LegendReleaseCard } from "../stackacres/stackacres-catch-card";
 import { FishingSetup } from "./fishing-setup";
 import { liveCareStreak, unitName } from "@/lib/stackacres/barn";
 import { isLivestock } from "@/lib/stackacres/catalogue";
@@ -69,6 +69,10 @@ function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
       : null),
   }));
 }
+
+type CastResult =
+  | { readonly miss: FishingMiss; readonly legend: boolean }
+  | { readonly released: FishingWater; readonly accuracy: number };
 
 type ScenePush = {
   [K in keyof TopdownScene]: K extends `set${string}` ? K : never;
@@ -139,7 +143,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
    *  walked with the stick, and the Use key settles him to aim. `aiming` puts them away for the shot itself. */
   const [choosingGear, setChoosingGear] = useState<CastOut | null>(null);
   const [depth, setDepth] = useState<FishingDepth>("midwater");
-  const [retry, setRetry] = useState<FishingMiss | null>(null);
+  /** The card once the line is in: what got away, or the legend he tagged. A landed fish has the farm's own card. */
+  const [castResult, setCastResult] = useState<CastResult | null>(null);
   const [castLocked, setCastLocked] = useState(false);
   const [hunting, setHunting] = useState<HuntingWeapon | null>(null);
   /** Something on the stalk is close enough for what he carries. */
@@ -309,12 +314,12 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onHouseTap: (at) => p().onHouseTap(at),
           onBedTap: (at) => p().onBedTap(at),
           onMirrorTap: () => p().onMirrorTap(),
-          onViewMoved: () => { setRetry(null); p().onViewMoved(); },
+          onViewMoved: () => { setCastResult(null); p().onViewMoved(); },
           onPlaceEntered: (name) => {
             p().onPlaceEntered(name);
           },
           onInputLocked: setCastLocked,
-          onChoosingGear: (cast) => { setRetry(null); setChoosingGear(cast); },
+          onChoosingGear: (cast) => { setCastResult(null); setChoosingGear(cast); },
           onHuntLeft: () => endHunt("left"),
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
@@ -484,7 +489,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
             request.onClosed?.();
             return;
           }
-          let escaped: FishingMiss | null = null;
+          const legend = request.legend ?? false;
+          let result: CastResult | null = null;
           launchFishingGauge(
             game,
             {
@@ -505,20 +511,26 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
               fontFamily,
             },
             {
-              onLanded: (_, accuracy) => request.onLanded?.(accuracy),
-              onEscaped: (_, miss) => { escaped = miss; request.onEscaped?.(); },
+              onLanded: (_, accuracy) => {
+                if (legend) result = { released: request.water, accuracy };
+                request.onLanded?.(accuracy);
+              },
+              onEscaped: (_, miss) => { result = { miss, legend }; request.onEscaped?.(); },
               // The water hides the whole farm, so the farm needn't be drawn under it.
               onCovered: (covered) => {
                 if (gameRef.current === game) sceneRef.current?.sys.setVisible(!covered);
               },
               onClosed: () => {
-                if (escaped && gameRef.current === game) setRetry(escaped);
+                if (result && gameRef.current === game) setCastResult(result);
                 request.onClosed?.();
               },
             },
           );
         })();
       },
+      missLegend: (gear) => setCastResult({
+        miss: { gear, title: "Missed the fin", hint: "Let go while the cast meter is in the gold." }, legend: true,
+      }),
       startRoundUp: () => sceneRef.current?.startRoundUp() ?? 0,
       ringBell: () => sceneRef.current?.ringBell(),
       roundUpCount: () => sceneRef.current?.roundUpCount() ?? { together: 0, total: 0 },
@@ -560,14 +572,14 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
 
   useInputMode();
   const cancel = useCallback(() => {
-    if (retry) {
-      setRetry(null);
+    if (castResult) {
+      setCastResult(null);
       return;
     }
     endHunt("left");
     sceneRef.current?.cancel();
     propsRef.current.onCancel();
-  }, [endHunt, retry]);
+  }, [endHunt, castResult]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
   const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
   const aimCast = useCallback((push: Point | null) => {
@@ -707,9 +719,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   return (
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
-      {retry && !castLocked && (
-        <FishingMissCard miss={retry} derby={props.angler.book.derby} onDone={() => setRetry(null)} onRecast={() => sceneRef.current?.castAgain()} />
-      )}
+      {castResult && !castLocked && ("miss" in castResult ? (
+        <FishingMissCard miss={castResult.miss} derby={castResult.legend ? null : props.angler.book.derby}
+          onDone={() => setCastResult(null)} onRecast={() => sceneRef.current?.castAgain(castResult.legend)} />
+      ) : (
+        <LegendReleaseCard water={castResult.released} accuracy={castResult.accuracy} book={props.angler.book}
+          onDone={() => setCastResult(null)} onRecast={() => sceneRef.current?.castAgain(true)} />
+      ))}
       {choosingGear && (
         <FishingSetup
           cast={choosingGear}

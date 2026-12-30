@@ -10,7 +10,7 @@ interface RestaurantManagerContext {
   hasOpenOrders: boolean;
   employeeShift: boolean;
   /** An owner's business since the till was last emptied. Left out on a paid shift. */
-  business?: { served: number; lost: number; pay: number };
+  business?: { served: number; lost: number; pay: number; why?: string | null; warning?: string | null };
 }
 
 /** A paid worker or an owner covering an otherwise understaffed kitchen may take a station. */
@@ -33,17 +33,17 @@ export function managerFixLabel(context: RestaurantManagerContext): string | nul
 /** What the staff did while the owner was out, or null when nobody came in. */
 function businessReport({ business }: RestaurantManagerContext): string | null {
   if (!business || business.served + business.lost === 0) return null;
-  const { served, lost, pay } = business;
+  const { served, lost, pay, why } = business;
   const guests = `${served} ${served === 1 ? "guest" : "guests"} served`;
   const left = lost > 0 ? `, and ${lost} left without eating` : "";
-  return `Since you last emptied the till: ${guests}${left}.${pay > 0 ? ` There is ${pay.toLocaleString("en-US")} Gold in it.` : ""}`;
+  return `Since you last emptied the till: ${guests}${left}.${lost > 0 && why ? ` ${why}` : ""}${pay > 0 ? ` There is ${pay.toLocaleString("en-US")} Gold in it.` : ""}`;
 }
 
 export function managerGreeting(context: RestaurantManagerContext): string {
   const report = businessReport(context);
   if (report) {
     const next = managerCanWork(context) ? "Nobody is on the stove, so take the next order yourself."
-      : context.status.fix ? `We can't open again yet. ${context.status.fix}` : "";
+      : context.status.fix ? `We can't open again yet. ${context.status.fix}` : context.business?.warning;
     return ["Welcome back.", report, next].filter(Boolean).join(" ");
   }
   if (context.status.fix && !managerCanWork(context)) return `Welcome in. I am Marlowe, the manager. We can't open yet. ${context.status.fix}`;

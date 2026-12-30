@@ -32,6 +32,7 @@ import {
   type DishId,
   type ShiftId,
 } from "@/lib/stackacres/restaurant-menu";
+import { awayForecast, fridgeWarning, whyGuestsLeft } from "@/lib/stackacres/restaurant-guests";
 import { ROLE_LABELS, SERVICE, guestsFor, hoursFor, paceOf, STAFF_ROLES, crewPace, tipRate, type StaffRole } from "@/lib/stackacres/restaurant-shift";
 import { storePerson, type StorePerson } from "@/lib/stackacres-td/store-cast";
 import { BakeryBook } from "./bakery-book";
@@ -154,7 +155,9 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
   const bakery = state.shift.venue === "bakery";
   const caseReady = bakery && !status.fix && !state.staff.some(hire => hire.role === "cook");
   const slow = !caseReady && status.fix === null && pace.heldBy !== "closed" && pace.perHour < busiest;
-  const advice = status.fix ?? (slow && pace.heldBy !== "closed" ? HELD_BY[pace.heldBy] : null);
+  const low = status.fix || full ? null : fridgeWarning(awayForecast(state, now));
+  const why = state.shift.lost > 0 ? whyGuestsLeft(state.shift) : null;
+  const advice = status.fix ?? low ?? (slow && pace.heldBy !== "closed" ? HELD_BY[pace.heldBy] : null);
 
   const empty = async () => {
     setPaid(null);
@@ -233,6 +236,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
             <dd>{count(wages)}</dd>
           </div>
         </dl>
+        {why && <p className="sa-grocery-note is-warn">{why}</p>}
         <div className="sa-grocery-meter">
           <span>Ambiance</span>
           <div className="sa-grocery-bar is-appeal" aria-hidden="true">

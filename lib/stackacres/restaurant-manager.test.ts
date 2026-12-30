@@ -36,6 +36,8 @@ describe("restaurant manager dialogue", () => {
     expect(managerGreeting({ ...ready, business: { served: 0, lost: 0, pay: 0 } })).toContain("I am Marlowe");
     const bare = { ...ready, business, status: { title: "Lunch", fix: "The fridge can't make anything on the lunch menu.", where: "fridge" as const } };
     expect(managerGreeting(bare)).toContain("We can't open again yet. The fridge");
+    expect(managerGreeting({ ...ready, business: { ...business, why: "The wait was too long.", warning: "The fridge won't last." } }))
+      .toBe("Welcome back. Since you last emptied the till: 24 guests served, and 4 left without eating. The wait was too long. There is 1,677 Gold in it. The fridge won't last.");
   });
 
   it("points a new shift at the prep board", () => {

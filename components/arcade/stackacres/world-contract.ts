@@ -236,6 +236,8 @@ export interface StackAcresWorldApi {
   /** Escaped takes the cast's input lock off; landed keeps it until `revealCatch`. */
   endFishingCast: (outcome: FishingCastOutcome) => void;
   castAgain: () => void;
+  /** A cast at a legend that came down wide of it. Costs nothing, and the card offers the same water again. */
+  missLegend: (gear: FishingGear) => void;
   dismissCatch: () => void;
   /** A landed fish jumping into his hands. Null brings the line in empty and gives him his controls back. */
   revealCatch: (fish: RevealedFish | null) => void;

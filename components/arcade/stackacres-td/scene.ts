@@ -4030,13 +4030,15 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   /** A cast, from the power bar to whatever the gauge answers. The world owns him from here: input is locked. */
-  castAgain(): void {
+  /** Straight back to the water on the side he was facing, still after the legend if that is what he lost. */
+  castAgain(legend = false): void {
     if (!this.booted || this.travelling || this.isWalking() || !this.nearWater) return;
     const previous = this.cast?.side;
     if (this.cast?.phase === "show") this.finishCast();
     if (!this.cast && !this.acting) {
       this.beginCast();
       if (previous) this.setCastSide(previous);
+      if (legend) this.trackLegend(true);
     }
   }
 

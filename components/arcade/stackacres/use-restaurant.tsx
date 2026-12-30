@@ -10,6 +10,7 @@ import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { inService, restaurantStatus, restaurantTillPay, settleRestaurant, type RestaurantState, type RestaurantStatus, type RestaurantView } from "@/lib/stackacres/restaurant";
 import { COOK_MIN_MS, type CookStep } from "@/lib/stackacres/restaurant-cooking";
 import { restaurantPlan } from "@/lib/stackacres/restaurant-layout";
+import { awayForecast, fridgeWarning, whyGuestsLeft } from "@/lib/stackacres/restaurant-guests";
 import { managerCanWork, managerFixLabel, managerGreeting, managerShiftOffer } from "@/lib/stackacres/restaurant-manager";
 import { dishLabel, platePicture, type Venue } from "@/lib/stackacres/restaurant-menu";
 import { roundNote } from "@/lib/stackacres/cooking-feedback";
@@ -155,9 +156,10 @@ export function useRestaurant({
     hasOpenOrders: Boolean(live?.shift.tickets.length || live?.shift.waiting.length),
     employeeShift: Boolean(live?.shift.employee),
     business: live && !live.shift.employee
-      ? { served: live.shift.served, lost: live.shift.lost, pay: restaurantTillPay(live.till) }
+      ? { served: live.shift.served, lost: live.shift.lost, pay: restaurantTillPay(live.till), why: whyGuestsLeft(live.shift),
+          warning: managerTalk === "greeting" ? fridgeWarning(awayForecast(live, now)) : null }
       : undefined,
-  }), [now, live]);
+  }), [now, live, managerTalk]);
   // Worded as the room stands now, so a clock or a fridge that moves on is not talked about as it was.
   const managerLine = managerTalk && MANAGER_LINES[managerTalk](managerContext);
   const askManagerForShift = useCallback(() => {

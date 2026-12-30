@@ -36,8 +36,11 @@ export function moveFocus(screen: HTMLElement, way: Way): boolean {
 const ARROWS: Readonly<Record<string, Way>> = { ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right" };
 /** The timed kitchen games. Their keys answer a press of Space, not a click, and the focus must stay on them. */
 export const TIMED_GAME = ".sa-cook-round, .sa-kitchen-heat-stage";
-/** Things that already do something of their own with the arrow keys. */
-const OWNS_ARROWS = `input, select, textarea, [contenteditable="true"], [role="tab"], [role="radio"], [role="slider"], [role="textbox"], [role="menuitem"], [role="option"], ${TIMED_GAME}`;
+/**
+ * Things the browser itself moves with the arrow keys. A row of tabs is not here: where it handles an arrow it says
+ * so by claiming the key, and the directions it leaves alone still walk out of the row.
+ */
+const OWNS_ARROWS = `input, select, textarea, [contenteditable="true"], [role="slider"], [role="textbox"], [role="menuitem"], [role="option"], ${TIMED_GAME}`;
 
 /**
  * Keeps the keyboard inside whichever sheet is open, lets the arrow keys walk its buttons, and hands the keyboard

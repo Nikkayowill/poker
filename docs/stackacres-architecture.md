@@ -149,6 +149,10 @@ found, what was fixed and what is still unknown.
   draws and its `.json` says where it sits in the 80 by 80 cell. Read frames through the `.json`, never by grid
   arithmetic, except `farmer` and `iris`, which stay grids. The opening film has its own grid copy of Ray. A stylesheet cannot read the `.json`, so a
   character shown from one must be added to the script's grid list.
+- **The map's art is asked for by hash, and kept** (`lib/stackacres-td/art-version.ts`). `next.config.ts` hashes
+  every file under `public/stackacres-td` at build time; the scene's loader adds `?v=<hash>` to what it loads, and
+  only a request with `v` is answered as safe to keep. Production builds only. Art loaded some other way should go
+  through `versionedArt` too. Never set a long cache on an address that does not change with its file.
 - **A running Web Animation keeps its element alive after the element is removed**, and whatever its handlers
   reach. An endless one must be cancelled when its element goes (`gate-pointers.ts`). One was keeping the whole
   map, its pictures and its WebGL context alive after every return to the home screen.

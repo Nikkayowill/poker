@@ -359,9 +359,26 @@ save picker.
 - The hunting quarry sheet (129 KB, 3.3 MB unpacked) and the fishing sounds load with the farm, before either is
   used. Small next to the ground picture, so left.
 
-**The larger cost is on a return visit, and it was not changed.** Files under `public/` are served to be checked
-with the server every time. A returning player's browser asks about each of roughly 140 pictures, sounds and
-descriptions again and is told each is unchanged. See the recommendations.
+**The larger cost was on a return visit.** Files under `public/` are served to be checked with the server every
+time; the live site answers `cache-control: public, max-age=0, must-revalidate`. A returning player's browser asked
+about each of the map's pictures and descriptions again and was told each was unchanged.
+
+The map now asks for each of its files as `file?v=<a hash of the file>`, and the server marks an answer to a
+request carrying `v` as safe to keep for a year (`lib/stackacres-td/art-version.ts`, `next.config.ts`). The hashes
+are taken at build time from the files being deployed. The address changes exactly when the file does, so a kept
+copy cannot be stale and a picture always matches the `.json` beside it. The path is unchanged, so a file with no
+hash, or a server that ignored the rule, behaves exactly as before. It is on in production builds only.
+
+- **Measured in the dev build with it switched on** (`STACKACRES_ART_VERSIONS=1`): on a second visit 72 of the
+  map's 85 art files needed no request at all, where before every one was re-checked.
+- **Checked on a local production build:** a hashed request answers `max-age=31536000, immutable`; the same file
+  asked for plainly, the audio and the pages answer as they did.
+- **Not checked on Vercel.** After the first deploy, run
+  `curl -sI 'https://www.stackchips.app/stackacres-td/common/sprites.png?v=x' | grep -i cache-control`. It should
+  say `immutable`. If it says `max-age=0` the rule is not being applied there and nothing is worse than before.
+- **Not covered:** the thirteen art files loaded outside the map's own loader (wardrobe layers, portraits, the hunt
+  and fishing scenes) and the sounds. They are still re-checked.
+- It adds a list of 633 short hashes to the map's script, 6.7 KB compressed.
 
 ## The server
 
@@ -408,12 +425,10 @@ For each: device, OS, browser or installed app, and whether it was smooth, hitch
 
 ## Recommendations, in order
 
-1. **Serve the art from an address that changes with each deploy, and let browsers keep it.** Today each return
-   visit re-checks about 140 files. Put the build's id in the path the map loads from (`ASSETS` in
-   `scene-settings.ts`), rewrite that path to the files, and send `Cache-Control: immutable` for it in production
-   only. A long cache without a changing address must not be used: a stale picture beside its fresh `.json` draws
-   garbage. Needs checking on Vercel across both domains, which is why it was not done here. It also cuts edge
-   requests, which matter on the free plan.
+1. **Confirm the art cache on Vercel, then extend it.** The map's own files are now asked for by hash and kept
+   (see Network). Check the header on the live site after the first deploy. Then do the same for the sounds and
+   for the art loaded outside the map's loader, through `versionedArt`. Never give a long cache to an address
+   that does not change with the file: a stale picture beside its fresh `.json` draws garbage.
 2. **Pack the livestock and hunt sheets**, about 6 MB between them, once their art has settled. Livestock needs
    `body-room.test.ts` to read the cell size from `sourceSize` instead of the frame.
 3. **Stop the farm screen re-rendering on every square walked.** Keep the square ahead out of the screen's state

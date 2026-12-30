@@ -241,6 +241,7 @@ import { gridRouter } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
 import { CityFrameBudget } from "./city-view";
 import { SceneryGrid } from "./scenery-grid";
+import { versionedArt } from "@/lib/stackacres-td/art-version";
 import { WindSway } from "./wind-sway";
 import { CitySigns } from "./city-signs";
 import { LandmarkLabel } from "./landmark-label";
@@ -490,6 +491,11 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   preload(): void {
+    // Every file this loader is given, now or later, is asked for by its hash where there is one, so a browser can
+    // keep it between visits (art-version.ts).
+    this.load.on(Phaser.Loader.Events.ADD, (_key: string, _type: string, _loader: unknown, file: { url?: unknown }) => {
+      if (typeof file.url === "string") file.url = versionedArt(file.url);
+    });
     for (const area of AREAS) {
       if (LOADS_WITH[area] === "homestead") {
         this.load.once(`filecomplete-json-area:${area}`, (_key: string, _type: string, data: AreaSpec) => this.queueAreaArt(area, data));

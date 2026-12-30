@@ -201,6 +201,9 @@ the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md
   no graphics card. **Nothing has been checked on a phone**: the list of what to try is in
   [the audit](stackacres-performance-audit.md), and how to measure is in
   [Measuring StackAcres](stackacres-performance-benchmarks.md).
+- A returning player's browser no longer re-checks the map's art with the server: each file is asked for by a
+  hash of itself and kept. Off in dev. **After the first deploy, check it on the live site**; the command is in
+  the audit's Network section.
 - After regenerating art, run the three scripts `art/stackacres-td/PIPELINE.md` names (`trim_characters.py`,
   `shrink_water_masks.py`, `repack_atlases.py`) or their tests fail.
 - After changing how the map is mounted or torn down, run

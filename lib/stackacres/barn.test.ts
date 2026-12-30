@@ -12,6 +12,7 @@ import {
   careYieldBonus,
   freshAnimalCare,
   liveCareStreak,
+  newAnimalId,
   type AnimalCare,
 } from "./barn";
 import { hungerWindowMs } from "./units";
@@ -131,3 +132,25 @@ describe("Ray's care gifts", () => {
   });
 });
 
+
+describe("naming a new animal", () => {
+  it("passes over ids whose name somebody here already has, given or not", () => {
+    const names = (id: string) => animalNameFor(id, "hen");
+    const ids = Array.from({ length: 400 }, (_, i) => `hen-${i}`);
+    const pool = [...new Set(ids.map(names))];
+    const byName = (name: string) => ids.find((id) => names(id) === name)!;
+    // Everyone but one is on the farm, one of them as a cow the player named.
+    const [free, called, ...others] = pool;
+    const farm = [
+      ...others.map((name) => ({ id: byName(name), stock: "hen" as const })),
+      { id: "cow", stock: "cattle" as const, life: { name: called, idle: null, bonus: 0, grown: 1, coat: "plain" as const } },
+    ];
+    let next = 0;
+    expect(names(newAnimalId("hen", farm, () => ids[next++]))).toBe(free);
+  });
+
+  it("still answers when every name is taken", () => {
+    const farm = Array.from({ length: 400 }, (_, i) => ({ id: `hen-${i}`, stock: "hen" as const }));
+    expect(newAnimalId("hen", farm, () => "hen-7")).toBe("hen-7");
+  });
+});

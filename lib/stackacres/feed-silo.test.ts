@@ -18,7 +18,7 @@ const cattleHunger = CATTLE.hungerMs ?? 0;
 
 function unit(id: string, stock: "hen" | "cattle" | "hog" | "steer", overrides: Partial<SiloUnit> = {}): SiloUnit {
   const def = STACKACRES_CATALOGUE[stock];
-  return { id, stock, status: "working", lastFedAt: iso(0), readyAt: iso(def.durationMs), ...overrides };
+  return { id, stock, status: "working", lastFedAt: iso(0), startedAt: iso(0), readyAt: iso(def.durationMs), ...overrides };
 }
 
 const BUILT = at(-24 * 60 * 60 * 1000);
@@ -88,9 +88,28 @@ describe("the Feed Silo's daily allowance", () => {
 });
 
 describe("a Silo built after the hunger", () => {
-  it("does not feed a hunger from before it was built", () => {
-    const builtLate = at(cattleHunger + 60_000);
-    const plan = planSiloFeeding([unit("c", "cattle")], { cattle_feed: 5 }, 0, 48, at(cattleHunger + 120_000), builtLate);
-    expect(plan.servings).toBe(0);
+  const LATE = 60 * 60 * 1000;
+
+  it("feeds it as of the build, and the hungry time before it is lost as by hand", () => {
+    const built = at(cattleHunger + LATE);
+    const plan = planSiloFeeding([unit("c", "cattle")], { cattle_feed: 5, straw: 5 }, 0, 48, at(cattleHunger + LATE + 1000), built);
+    expect(plan.feedings).toEqual([
+      { unitId: "c", sources: ["cattle_feed"], fedAts: [built.toISOString()], clock: { startedAt: null, readyAt: iso(CATTLE.durationMs + LATE) } },
+    ]);
+  });
+
+  it("does not pay a hen for the cycles that spoiled before the build", () => {
+    // Ten minutes into the fourth cycle, so two minutes hungry in it.
+    const cycle = 3 * HEN.durationMs;
+    const built = at(cycle + henHunger + 2 * 60_000);
+    const plan = planSiloFeeding([unit("h", "hen")], { wheat: 5 }, 0, 48, built, built);
+    expect(plan.feedings).toEqual([
+      { unitId: "h", sources: ["wheat"], fedAts: [built.toISOString()], clock: { startedAt: iso(cycle), readyAt: iso(cycle + HEN.durationMs + 2 * 60_000) } },
+    ]);
+  });
+
+  it("feeds nobody who is not hungry yet in the cycle they are in", () => {
+    const built = at(3 * HEN.durationMs + 60_000);
+    expect(planSiloFeeding([unit("h", "hen")], { wheat: 5 }, 0, 48, built, built).servings).toBe(0);
   });
 });

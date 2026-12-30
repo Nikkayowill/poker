@@ -28,6 +28,7 @@
 import { cleanDisplayName } from "@/lib/profile/display-name";
 import { stackacresStockPrice } from "./market";
 import { calendar, seasons } from "./regional";
+import type { Ribbon } from "./stud-and-fair";
 
 export type KeptAnimal = "hen" | "pig" | "cattle";
 
@@ -221,6 +222,7 @@ interface RememberedAnimal {
   readonly years: number;
   readonly young: number;
   readonly generation: number;
+  readonly parents: readonly [string, string] | null;
 }
 
 export interface HerdBook {
@@ -229,6 +231,44 @@ export interface HerdBook {
   readonly animals: readonly HerdRecord[];
   /** The ones that have gone, newest first. */
   readonly remembered: readonly RememberedAnimal[];
+  /** Farm fair results, newest first, or null while the stud and the fair are not open. */
+  readonly ribbons: readonly Ribbon[] | null;
+  /** Every pair of coat letters the farm has had, those long gone included. Null where the book does not keep them. */
+  readonly coats: readonly CoatHad[] | null;
+}
+
+export interface CoatHad {
+  readonly stock: string;
+  readonly coat: CoatPair;
+}
+
+export interface CoatRow {
+  readonly stock: KeptAnimal;
+  readonly coats: readonly { readonly coat: Coat; readonly seen: boolean }[];
+  /** Animals here known to carry a coat this farm has not shown yet, which is the way to it. */
+  readonly carriers: readonly { readonly unitId: string; readonly coat: Coat }[];
+}
+
+/** Whether the page may say what this one carries: its young are what give it away. */
+export function knownToCarry(record: Pick<HerdRecord, "coat" | "young">): Coat | null {
+  return record.young > 0 ? carriedCoat(record.coat) : null;
+}
+
+/** The coats each kind has shown on this farm, or null where the book does not keep them. */
+export function coatsShown(book: Pick<HerdBook, "animals" | "coats">): CoatRow[] | null {
+  if (!book.coats) return null;
+  const had = [...book.coats, ...book.animals];
+  return (Object.keys(KIND_WORDS) as KeptAnimal[]).map((stock) => {
+    const seen = new Set(had.filter((one) => one.stock === stock).map((one) => coatOf(one.coat)));
+    return {
+      stock,
+      coats: COATS.map((coat) => ({ coat, seen: seen.has(coat) })),
+      carriers: book.animals.flatMap((animal) => {
+        const coat = animal.stock === stock ? knownToCarry(animal) : null;
+        return coat && !seen.has(coat) ? [{ unitId: animal.unitId, coat }] : [];
+      }),
+    };
+  });
 }
 
 type LifeStage = "young" | "prime" | "old" | "resting";
@@ -314,6 +354,8 @@ export interface MatchWhen {
   readonly growDay: number;
   /** Whether each has had the player's time today. */
   readonly tended: (unitId: string) => boolean;
+  /** Whether it goes back with its batch. A rented one has no life here and no young to leave behind. */
+  readonly rented: (unitId: string) => boolean;
   /** For messages: what each is called. */
   readonly nameOf: (record: HerdRecord) => string;
 }
@@ -322,6 +364,7 @@ export interface MatchWhen {
 export function soloProblem(a: HerdRecord, when: MatchWhen): string | null {
   if (!isKeptAnimal(a.stock)) return "Hogs and steers are raised for the sale barn.";
   const name = when.nameOf(a);
+  if (when.rented(a.unitId)) return `${name} is rented, so it can't have young.`;
   const stage = stageOf(a, when.days);
   if (stage === "young") return `${name} is still growing up.`;
   if (stage !== "prime") return `${name} is past having young.`;

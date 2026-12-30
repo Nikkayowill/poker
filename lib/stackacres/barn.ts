@@ -77,6 +77,17 @@ export function unitName(unit: Pick<StackAcresUnitRow, "id" | "stock" | "life">)
   return unit.life?.name ?? animalNameFor(unit.id, unit.stock);
 }
 
+/**
+ * An id for a new animal whose first name nobody else on the farm has. The name comes from the id, so a taken one
+ * means another id. With every name in use, two share one.
+ */
+export function newAnimalId(stock: StackAcresStock, farm: readonly Pick<StackAcresUnitRow, "id" | "stock" | "life">[], makeId: () => string): string {
+  const taken = new Set(farm.filter((unit) => isLivestock(unit.stock)).map(unitName));
+  let id = makeId();
+  for (let tries = 0; tries < 200 && taken.has(animalNameFor(id, stock)); tries += 1) id = makeId();
+  return id;
+}
+
 /** One animal's stored care, as it sits on the unit row. */
 export interface AnimalCare {
   caredOn: string | null;

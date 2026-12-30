@@ -9,6 +9,7 @@ import { acreGateMessage, type AcreGate } from "./acres";
 import { PATH_KIND_DEFS, PATH_NEEDS_STONE, PATH_NOT_HERE, type PathKind } from "./cobblestone";
 import { BUILDING_IN_THE_WAY } from "./building-ground";
 import { OVERGROWN_SQUARE } from "./crop-field-obstacles";
+import { ANIMAL_IN_THE_WAY } from "./herd";
 import { SPRINKLER_DEFS, SPRINKLER_NOT_HERE, sprinklerNeeds, type Sprinkler, type SprinklerKind } from "./sprinklers";
 
 export const BELT_TOOLS = ["hand", "hoe", "can", "seeds", "fence", "sprinkler", "path"] as const;
@@ -95,6 +96,8 @@ export interface BeltTarget {
   bedded: boolean;
   armed?: boolean;
   fenced: boolean;
+  /** A herd animal or a dog is standing here. */
+  occupied?: boolean;
   sprinkler?: Sprinkler | null;
   pathed?: boolean;
   /** A building or the greenhouse stands here. */
@@ -212,6 +215,7 @@ function fenceAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (target.bedded) return blocked("There's a bed here.");
   if (target.sprinkler) return blocked("There's a sprinkler there.");
   if (target.pathed) return blocked("There's a path there.");
+  if (target.occupied) return blocked(ANIMAL_IN_THE_WAY);
   const unowned = unownedGround(target);
   if (unowned) return unowned;
   if (ctx.wood < FENCE_WOOD_COST) return blocked(FENCE_NEEDS_WOOD);
@@ -247,6 +251,7 @@ function sprinklerAction(target: BeltTarget, ctx: BeltContext): BeltAction {
   if (target.bedded) return blocked("There's a bed here.");
   if (target.fenced) return blocked("There's a fence there.");
   if (target.pathed) return blocked("There's a path there.");
+  if (target.occupied) return blocked(ANIMAL_IN_THE_WAY);
   const unowned = unownedGround(target);
   if (unowned) return unowned;
   const kind = ctx.sprinklerKind ?? "wooden";

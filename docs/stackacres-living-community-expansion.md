@@ -212,8 +212,8 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 5. Farm visitors.
 6. Owner's welcome in the three businesses.
 7. Carrying and meeting, then ten pairs.
-9. The town book.
-10. One celebration, measured on a phone before the other three.
+8. The town book.
+9. One celebration, measured on a phone before the other three.
 
 ## Decisions for Kayo
 

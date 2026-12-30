@@ -3,7 +3,7 @@ import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
 import { puddlesStanding } from "@/lib/stackacres-td/ambient";
-import { breathShows, fallOf, frostLying, lyingAfter, RAIN_FALL, readSkyKey, smokeRate, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
+import { breathShows, fallOf, frostLying, groundIsDusty, lyingAfter, RAIN_FALL, readSkyKey, smokeRate, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
 import { ColdBreath, type Breather } from "./cold-breath";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
@@ -262,6 +262,9 @@ import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
 import { ACTIONS, AREA_RAYS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
 
+
+/** Dry earth, lifted: the path's own colours, a shade paler. */
+const STEP_DUST = [0xf7e8c8, 0xecd6ac, 0xfff2d6] as const;
 
 export class TopdownScene extends Phaser.Scene {
   private readonly callbacks: TopdownCallbacks;
@@ -1552,9 +1555,11 @@ export class TopdownScene extends Phaser.Scene {
         : localFrame === 1 || localFrame === 3;
       if (!contactFrame) return;
       if (own) {
-        footstepSound(this.surfaceAt(sprite.x, sprite.y), step++);
+        const surface = this.surfaceAt(sprite.x, sprite.y);
+        footstepSound(surface, step++);
         if (this.rain.inPuddle(sprite.x, sprite.y)) puddleStepSound();
         if (!this.reducedMotion) this.rain.step(sprite.x, sprite.y, this.time.now);
+        if (surface === "dirt" && !this.area.indoor && groundIsDusty(this.sky)) this.stepDust({ x: sprite.x, y: sprite.y });
         return;
       }
       if (!sprite.visible) return;
@@ -3381,6 +3386,23 @@ export class TopdownScene extends Phaser.Scene {
         );
       },
     });
+  }
+
+  /** The puff a boot raises from baked earth: three specks that lift a little and are gone. */
+  private stepDust(at: Point): void {
+    if (this.reducedMotion) return;
+    for (let i = 0; i < 3; i++) {
+      const speck = this.keep(this.add.rectangle(at.x + (i - 1) * 3, at.y, 2, 2, STEP_DUST[i % STEP_DUST.length]).setDepth(at.y - 0.5).setAlpha(0.85));
+      this.tweens.add({
+        targets: speck,
+        x: speck.x + (i - 1) * 3,
+        y: at.y - 4 - Math.random() * 3,
+        alpha: 0,
+        duration: 380 + Math.random() * 140,
+        ease: "Quad.easeOut",
+        onComplete: () => speck.destroy(),
+      });
+    }
   }
 
   private dustAt(at: Point, colours: readonly number[]): void {

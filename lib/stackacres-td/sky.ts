@@ -182,3 +182,8 @@ export function skyMark(sky: Sky, night: boolean): SkyMark {
   if (night) return "moon";
   return sky === "frost" || sky === "heat" ? sky : "sun";
 }
+
+/** Whether a boot raises dust from bare earth: in a heatwave, when the ground has baked dry. */
+export function groundIsDusty(sky: Sky): boolean {
+  return sky === "heat";
+}

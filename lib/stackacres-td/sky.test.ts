@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, gloomOf, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, gloomOf, groundIsDusty, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -171,5 +171,12 @@ describe("the mark on the farm clock", () => {
     expect(skyMark("heat", false)).toBe("heat");
     expect(skyMark("frost", true)).toBe("moon");
     expect(skyMark("heat", true)).toBe("moon");
+  });
+});
+
+describe("dust underfoot", () => {
+  it("rises only when the ground has baked in a heatwave", () => {
+    expect(groundIsDusty("heat")).toBe(true);
+    for (const sky of ["fair", "rain", "storm", "snow", "frost"] as const) expect(groundIsDusty(sky)).toBe(false);
   });
 });

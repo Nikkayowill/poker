@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeCritters, mistAt, MOTH_REACH, mothAt, mothsOut, puddleOn, wispAlpha } from "./ambient";
+import { activeCritters, emberAt, mistAt, MOTH_REACH, mothAt, mothsOut, puddleOn, wispAlpha } from "./ambient";
 
 describe("who is out", () => {
   it("sends everything with wings to cover in the rain, and leaves the fish rising", () => {
@@ -68,5 +68,22 @@ describe("puddles in the rain", () => {
         expect(puddle.dy).toBeLessThanOrEqual(8);
       }
     }
+  });
+});
+
+describe("sparks off a fire", () => {
+  it("climb from the flames, stay close and go out", () => {
+    for (let ms = 0; ms < 6000; ms += 40) {
+      const { dx, dy, alpha } = emberAt(2.3, ms);
+      expect(dy).toBeLessThanOrEqual(0);
+      expect(dy).toBeGreaterThanOrEqual(-18);
+      expect(Math.abs(dx)).toBeLessThanOrEqual(4);
+      expect(alpha).toBeGreaterThanOrEqual(0);
+      expect(alpha).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("leave one after another", () => {
+    expect(emberAt(1, 3000).dy).not.toBeCloseTo(emberAt(2, 3000).dy, 1);
   });
 });

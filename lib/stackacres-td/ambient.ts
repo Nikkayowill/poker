@@ -122,3 +122,20 @@ export function puddleOn(tx: number, ty: number): { dx: number; dy: number; wide
   if (h % PUDDLE_ONE_IN !== 0) return null;
   return { dx: (h >>> 8) % 3, dy: 4 + ((h >>> 12) % 5), wide: ((h >>> 16) & 1) === 1 };
 }
+
+const EMBER_LIFE_MS = 1500;
+const EMBER_RISE = 18;
+
+/**
+ * A spark off a fire: where it is above the flames and how bright, as it climbs, drifts and goes out. Each `seed` runs
+ * its own clock, so a fire's sparks leave one after another.
+ */
+export function emberAt(seed: number, timeMs: number): { dx: number; dy: number; alpha: number } {
+  const life = EMBER_LIFE_MS * (0.8 + 0.4 * (((seed * 7.13) % 1) + 1) % 1);
+  const t = ((timeMs + seed * 617) % life) / life;
+  return {
+    dx: Math.sin(seed * 4.1 + t * 5) * (1 + t * 3),
+    dy: -t * EMBER_RISE,
+    alpha: t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85,
+  };
+}

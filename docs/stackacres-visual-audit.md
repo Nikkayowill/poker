@@ -47,6 +47,7 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | The two pier lanterns threw their light on bare grass 40 px below | A map light can say how far below it the ground is (`drop`) |
 | The Deep Woods were lit exactly like the open yard | Sun shafts are 40% heavier there, as through a canopy (`AREA_RAYS`) |
 | Rain left the ground looking dry | Small puddles collect on bare earth and paving, always on the same tiles, and drops ring in them. Never on beds, grass or under anything |
+| Placed fires burned without a spark | Three sparks climb off each campfire and cooking fire after dark. Faint by design |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and

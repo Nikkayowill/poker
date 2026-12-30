@@ -2,7 +2,7 @@ import { inView, type CityView } from "./city-view";
 import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
 import { brightness, daylightAt, indoorDaylightAt, overcastAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
-import { mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
+import { emberAt, mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
 import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
 import type { PropSpec } from "./scene-settings";
@@ -26,6 +26,8 @@ const POOL_WIDTH = { outdoors: 72, indoors: 80 };
 const INDOOR_LAMP_GLOW = 0.55;
 const MOTHS_PER_LAMP = 2;
 const MOTH_COLOUR = 0xfff0c4;
+const EMBERS_PER_FIRE = 3;
+const EMBER_COLOUR = 0xffd98a;
 
 const GLOW: Record<GlowKind, { frame: string; alpha: number; flicker: number }> = {
   window: { frame: "glow_window", alpha: 0.9, flicker: 0 },
@@ -37,7 +39,7 @@ type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 
 export class DaylightLayer {
   private overlay: Phaser.GameObjects.Rectangle | null = null;
-  private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number; moths: Phaser.GameObjects.Rectangle[] }[] = [];
+  private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number; moths: Phaser.GameObjects.Rectangle[]; embers: Phaser.GameObjects.Rectangle[] }[] = [];
   /** Glows of lamps and fires the player set out, which come and go while the map stays up. */
   private placed: { glow: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image | null }[] = [];
   private sunbeams: Phaser.GameObjects.Image[] = [];
@@ -108,7 +110,7 @@ export class DaylightLayer {
     return this.windows.addPool(x, foot === undefined ? y + POOL_DROP[where] : foot + 1, POOL_WIDTH[where]);
   }
 
-  private addGlow(kind: GlowKind, x: number, y: number, seed: number, strength = 1, foot?: number): Phaser.GameObjects.Image {
+  private addGlow(kind: GlowKind, x: number, y: number, seed: number, strength = 1, foot?: number, fire = false): Phaser.GameObjects.Image {
     const image = this.keep(this.scene.add.image(0, 0, "common", GLOW[kind].frame));
     image
       .setOrigin(0, 0)
@@ -123,23 +125,28 @@ export class DaylightLayer {
             this.keep(this.scene.add.rectangle(x, y, 1, 1, MOTH_COLOUR).setDepth(DAYLIGHT_DEPTH + 2).setVisible(false)),
           )
         : [];
-    this.glows.push({ image, kind, strength, seed, head: { x, y }, foot, moths });
+    const embers = fire
+      ? Array.from({ length: EMBERS_PER_FIRE }, () =>
+          this.keep(this.scene.add.rectangle(x, y, 1, 1, EMBER_COLOUR).setDepth(DAYLIGHT_DEPTH + 2).setVisible(false)),
+        )
+      : [];
+    this.glows.push({ image, kind, strength, seed, head: { x, y }, foot, moths, embers });
     return image;
   }
 
   /** `foot` is where the piece stands, so that something taller set down in front of it can hide its light. */
-  setPlacedLights(lights: readonly { kind: GlowKind; x: number; y: number; foot: number }[]): void {
+  setPlacedLights(lights: readonly { kind: GlowKind; x: number; y: number; foot: number; fire?: boolean }[]): void {
     if (lights.length === 0 && this.placed.length === 0) return;
     const gone = new Set(this.placed.map(({ glow }) => glow));
-    for (const { image, moths } of this.glows) if (gone.has(image)) for (const moth of moths) moth.destroy();
+    for (const { image, moths, embers } of this.glows) if (gone.has(image)) for (const speck of [...moths, ...embers]) speck.destroy();
     this.glows = this.glows.filter(({ image }) => !gone.has(image));
     for (const { glow, pool } of this.placed) {
       glow.destroy();
       if (pool) this.windows.removePool(pool);
     }
     // Seeded by where it stands, so moving one lamp leaves the others' flicker alone.
-    this.placed = lights.map(({ kind, x, y, foot }) => ({
-      glow: this.addGlow(kind, x, y, x * 0.13 + y * 0.29, 1, foot),
+    this.placed = lights.map(({ kind, x, y, foot, fire }) => ({
+      glow: this.addGlow(kind, x, y, x * 0.13 + y * 0.29, 1, foot, fire),
       pool: kind === "window" ? null : this.addPool(x, y, foot),
     }));
     this.resample();
@@ -184,7 +191,7 @@ export class DaylightLayer {
       if (this.sampledAt === timeMs) {
         for (const glow of this.glows) {
           glow.image.setVisible(false);
-          for (const moth of glow.moths) moth.setVisible(false);
+          for (const speck of [...glow.moths, ...glow.embers]) speck.setVisible(false);
         }
       }
       return;
@@ -210,6 +217,14 @@ export class DaylightLayer {
         if (!moth.visible) return;
         const { dx, dy } = mothAt(glow.seed + i * 2.6, timeMs);
         moth.setPosition(Math.round(glow.head.x + dx), Math.round(glow.head.y + dy));
+      });
+      // Sparks show against the dark; by day the flames are enough.
+      const sparking = shown && !reducedMotion && !this.rainy && this.light.lamps >= 0.3;
+      glow.embers.forEach((ember, i) => {
+        ember.setVisible(sparking);
+        if (!sparking) return;
+        const { dx, dy, alpha } = emberAt(glow.seed + i * 1.37, timeMs);
+        ember.setPosition(Math.round(glow.head.x + dx), Math.round(glow.head.y - 3 + dy)).setAlpha(alpha * this.light.lamps);
       });
       if (!shown) continue;
       const spec = GLOW[glow.kind];

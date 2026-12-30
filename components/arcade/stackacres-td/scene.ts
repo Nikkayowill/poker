@@ -5123,10 +5123,12 @@ export class TopdownScene extends Phaser.Scene {
     this.placeBuildings();
     this.daylight.setPlacedLights(
       this.empireBuildings.flatMap(({ id, kind, area, tx, ty }) => {
-        const light = isYardDecor(kind) ? YARD_DECOR[kind].light : undefined;
+        if (!isYardDecor(kind)) return [];
+        const { light } = YARD_DECOR[kind];
         if (!light || area !== this.areaName || id === this.buildGhost?.movingId) return [];
         const base = this.buildingBase(kind, tx, ty);
-        return [{ kind: light.kind, x: base.x, y: base.y - light.up, foot: base.y }];
+        // The pieces that burn are the ones whose flames are animated.
+        return [{ kind: light.kind, x: base.x, y: base.y - light.up, foot: base.y, fire: yardDecorFrames(kind).length > 1 }];
       }),
     );
     if (!this.area.indoor) this.retrackSeeThrough();

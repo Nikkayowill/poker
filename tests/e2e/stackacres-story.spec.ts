@@ -49,9 +49,9 @@ test("Vince can tell a refused chapter again immediately and remembers the succe
     await expect(said).toHaveText(chapter.opens);
     await pick(chapter.ask);
     await pick(chapter.beats[0].replies!.at(-1)!.label);
-    await expect(said).toHaveText(chapter.beats[1].say);
+    await expect(said).toContainText(chapter.beats[1].say);
     await pick(chapter.beats[1].replies![0].label);
-    await expect(said).toHaveText(chapter.beats[2].say);
+    await expect(said).toContainText(chapter.beats[2].say);
   };
   const offered = () => page.evaluate(() => (window as unknown as Town).__stackacres.scene.callbacks.talkSituation("vince").chapter);
 

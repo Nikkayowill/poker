@@ -37,6 +37,13 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - The Workshop opens its workbench room and returns the farmer to the placed door. The Barn opens animal care. The Bigger Barn machine continues to provide the capacity upgrade.
 - The export uses the original town detail sprites for the flowers and pier planter. Extract `public/stackacres-td/areas/city/props.json` and `props.png` from `8827d842` into a temporary directory and pass it as the third argument to `farmyard.py`.
 
+## Save and payment reliability · `claude/inspiring-cannon-zs4v70`
+
+- A resend that arrives while the first request is still saving is marked `stillSaving`. The screen keeps the key, so a second press cannot buy twice.
+- A sale that cannot be paid no longer holds up other payouts.
+- `pnpm test:acres:db` builds a throwaway Postgres and runs every SQL test. Findings, open risks and what is unverified: [audit](stackacres-reliability-audit.md), [matrix](stackacres-reliability-matrix.md), [recovery testing](stackacres-recovery-testing.md).
+- Still to do by hand: delete and remake a farm on the live site, and close a real phone in the middle of a save.
+
 ## Where it stands, 28 December
 
 - Rows 8 to 48 are merged, through #1007, except those marked with an open branch.

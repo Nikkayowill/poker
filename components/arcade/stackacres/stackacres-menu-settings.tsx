@@ -2,6 +2,7 @@
 
 import { toggleSound } from "@/lib/audio/ui-sounds";
 import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
+import { StackAcresFullscreenRow } from "./fullscreen-controls";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
 function SoundRow({ label, on, onToggle }: { label: string; on: boolean; onToggle: () => void }) {
@@ -24,6 +25,7 @@ export function StackAcresMenuSettings({ soundEnabled, onToggleSound, musicOn, o
     <div>
       <SoundRow label="Sound effects" on={soundEnabled} onToggle={() => { toggleSound(); onToggleSound(); }} />
       <SoundRow label="Farm music" on={musicOn} onToggle={onToggleMusic} />
+      <StackAcresFullscreenRow />
       <StackAcresKeyboardSettings />
     </div>
   );

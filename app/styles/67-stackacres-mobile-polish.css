@@ -49,3 +49,8 @@
 
 /* An animal's name opens its page. */
 [data-sa-input="touch"] .sa-barn-name { min-height: 44px; }
+
+/* Full screen, for a mouse. A thumb gets the whole screen from the home screen icon instead. */
+[data-sa-input="touch"] .sa-theme .sa-fullscreen-toggle { display: none; }
+.sa-theme .sa-fullscreen-toggle { display: grid; place-items: center; padding: 0; cursor: pointer; }
+.sa-fullscreen-icon { width: 18px; height: 18px; flex: none; }

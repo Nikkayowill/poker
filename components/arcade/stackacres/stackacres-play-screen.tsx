@@ -15,6 +15,7 @@ import { ProfileModal } from "@/components/profile/profile-modal";
 import type { PlayerProfile } from "@/lib/profile/types";
 import { HomeScreenButton } from "@/components/pwa/stackacres-home-screen";
 import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
+import { StackAcresFullscreenRow } from "./fullscreen-controls";
 import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
 import { StackAcresAccount } from "./stackacres-account";
 import { StackAcresLake } from "./stackacres-lake";
@@ -478,6 +479,7 @@ function StackAcresSettingsPanel({
             <span className="sa-settings-row-label">Player profile</span>
             <span className="sa-settings-row-value">Edit</span>
           </button>
+          <StackAcresFullscreenRow />
           <StackAcresKeyboardSettings />
           <button type="button" className="sa-settings-row" onClick={onCredits}>
             <StackAcresPixelIcon name="journal" />

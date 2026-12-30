@@ -28,6 +28,12 @@ describe("desktop farm controls", () => {
     expect(bindings).toMatchObject({ up: "KeyA", left: "KeyW" });
     expect(actionForKey("ArrowUp", assignKey(DEFAULT_BINDINGS, "use", "ArrowUp").bindings)).toBe("use");
   });
+  it("puts full screen on F, and leaves an older save that walks with F alone", () => {
+    expect(actionForKey("KeyF", DEFAULT_BINDINGS)).toBe("fullscreen");
+    const old = JSON.stringify({ up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "KeyF" });
+    expect(parseBindings(old)).toMatchObject({ use: "KeyF", fullscreen: "" });
+    expect(movementForKeys(new Set(["KeyF"]), DEFAULT_BINDINGS)).toBeNull();
+  });
   it("keeps an older save that used a digit for a control", () => {
     const old = JSON.stringify({ up: "KeyI", left: "KeyJ", down: "KeyK", right: "KeyL", use: "Digit2" });
     expect(parseBindings(old)).toMatchObject({ up: "KeyI", use: "Digit2", tool1: "Digit1", tool2: "" });

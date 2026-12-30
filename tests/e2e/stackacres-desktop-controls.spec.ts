@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { grantAccess, grassRun, standAt, unlockAdmin } from "./farm";
+import { admitGuest, grantAccess, grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
 
 type FarmWindow = Window & { __stackacres: { scene: {
   farmerPoint(): { x: number; y: number };
@@ -128,7 +128,46 @@ test.describe("mobile landscape controls", () => {
     await page.waitForFunction(() => !!(window as unknown as FarmWindow).__stackacres);
     await expect(page.locator(".sa-play-screen")).toHaveCount(0);
     await expect(page.locator(".sa-joystick")).toBeVisible();
+    // A phone gets the whole screen from its home screen icon, not from a key in the corner.
+    await expect(page.locator(".sa-fullscreen-toggle")).toBeHidden();
     await expect(page.getByRole("button", { name: "Controls settings", exact: true })).toBeHidden();
     await expect(page.getByRole("button", { name: "Move up", exact: true })).toBeHidden();
   });
+});
+
+test("full screen: the key, F and Settings turn it on, the title keeps it, leaving the farm ends it", async ({ context, page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await admitGuest(context);
+  await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
+  await page.goto("/games/stackacres");
+  const full = () => page.evaluate(() => !!document.fullscreenElement);
+  await expect(page.locator(".sa-play-go")).toBeVisible();
+  await page.keyboard.press("f");
+  await expect.poll(full).toBe(true);
+  await pickSaveOne(page);
+  await page.waitForFunction(() => !!(window as unknown as FarmWindow).__stackacres);
+  expect(await full()).toBe(true);
+
+  await page.getByRole("button", { name: "Leave full screen", exact: true }).click();
+  await expect.poll(full).toBe(false);
+  await page.getByRole("button", { name: "Full screen", exact: true }).click();
+  await expect.poll(full).toBe(true);
+
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Full screen ?On$/ }).click();
+  await expect.poll(full).toBe(false);
+  await page.getByRole("button", { name: /^Full screen ?Off$/ }).click();
+  await expect.poll(full).toBe(true);
+  await page.keyboard.press("Escape");
+
+  // The title is still part of the game.
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Return to home screen" }).click();
+  await page.getByRole("button", { name: "Go to the home screen" }).click();
+  await expect(page.locator(".sa-play-go")).toBeVisible();
+  expect(await full()).toBe(true);
+  await page.getByRole("button", { name: "Back to StackChips" }).click();
+  await expect(page).not.toHaveURL(/stackacres/);
+  await expect.poll(full).toBe(false);
 });

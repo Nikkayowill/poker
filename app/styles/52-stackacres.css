@@ -220,7 +220,8 @@
 
 /* Gold keeps the plain tag; the coin icon says what it is. */
 
-.sa-music-toggle {
+.sa-music-toggle,
+.sa-fullscreen-toggle {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -468,6 +469,7 @@
 .sa-theme .floor-back,
 .sa-theme .htp-trigger,
 .sa-music-toggle,
+.sa-fullscreen-toggle,
 .sa-belt-slot,
 .sa-use-key,
 .sa-kit-key,
@@ -484,6 +486,7 @@
 .sa-theme .floor-back:active,
 .sa-theme .htp-trigger:active,
 .sa-music-toggle:active,
+.sa-fullscreen-toggle:active,
 .sa-belt-slot:active,
 .sa-buy-btn:not(:disabled):active,
 .sa-gel-token:not(:disabled):active,
@@ -499,6 +502,7 @@
 .sa-theme .floor-back:focus-visible,
 .sa-theme .htp-trigger:focus-visible,
 .sa-music-toggle:focus-visible,
+.sa-fullscreen-toggle:focus-visible,
 .sa-belt-slot:focus-visible,
 .sa-use-key:focus-visible,
 .sa-kit-key:focus-visible,
@@ -3309,7 +3313,8 @@
 
   .sa-theme .floor-bar { padding-bottom: 6px; }
   .sa-theme .gold-balance.floor-wallet,
-  .sa-music-toggle { font-size: 13.5px; }
+  .sa-music-toggle,
+  .sa-fullscreen-toggle { font-size: 13.5px; }
   .sa-theme .floor-back,
   .sa-theme .htp-trigger { font-size: 13.5px; }
 
@@ -3993,7 +3998,8 @@
 .sa-theme .htp-trigger,
 .sa-theme .gold-balance.floor-wallet,
 .sa-energy,
-.sa-music-toggle {
+.sa-music-toggle,
+.sa-fullscreen-toggle {
   border: 10px solid transparent;
   border-image: var(--sa-9-chip) 5 fill / 10px stretch;
   border-radius: 0;
@@ -4006,10 +4012,12 @@
 .sa-theme .htp-trigger,
 .sa-theme .gold-balance.floor-wallet,
 .sa-energy { padding: 0 4px 2px; }
-.sa-music-toggle { padding: 0 0 2px; }
+.sa-music-toggle,
+.sa-fullscreen-toggle { padding: 0 0 2px; }
 .sa-theme .floor-back:active,
 .sa-theme .htp-trigger:active,
-.sa-music-toggle:active {
+.sa-music-toggle:active,
+.sa-fullscreen-toggle:active {
   border-image-source: var(--sa-9-chip-down);
   box-shadow: none;
   transform: translateY(1px);
@@ -4187,7 +4195,8 @@
   .sa-theme .htp-trigger,
   .sa-theme .gold-balance.floor-wallet,
   .sa-energy { min-height: 40px; }
-  .sa-music-toggle { width: 40px; min-height: 40px; }
+  .sa-music-toggle,
+  .sa-fullscreen-toggle { width: 40px; min-height: 40px; }
 }
 
 /* The Resource Guide: a list of what you hold, then one item's uses and sources. */
@@ -4474,12 +4483,14 @@
 .sa-theme .gold-balance.floor-wallet,
 .sa-energy,
 .sa-music-toggle,
+.sa-fullscreen-toggle,
 .sa-clock {
   box-sizing: border-box;
   height: var(--hud-u);
   min-height: var(--hud-u);
 }
-.sa-music-toggle { width: var(--hud-u); }
+.sa-music-toggle,
+.sa-fullscreen-toggle { width: var(--hud-u); }
 
 /* The clock is a tag in the row like Energy and Gold, not a glass pill under it. */
 .sa-clock {

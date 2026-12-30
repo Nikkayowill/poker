@@ -153,6 +153,8 @@ import { StackAcresLeaveFarm } from "./stackacres-leave-farm";
 import { StackAcresMenuSettings } from "./stackacres-menu-settings";
 import { useFarmSound } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
+import { StackAcresFullscreenKey } from "./fullscreen-controls";
+import { useFullscreenKey } from "./use-fullscreen";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
@@ -330,6 +332,8 @@ export function StackAcresFarm() {
     (notice: string | null = null) => setVisit((now) => (now.id === visit.id ? { id: now.id + 1, notice } : now)),
     [visit.id],
   );
+  // Here, not on the screen below: going back to the title is still inside the game and stays full screen.
+  useFullscreenKey();
   return (
     <>
       <HomeScreenHost />
@@ -2527,6 +2531,7 @@ function StackAcresFarmScreen({
             {/* A profile that never arrived is "not known yet", not zero. */}
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
+          <StackAcresFullscreenKey />
           <button type="button" className="sa-music-toggle" aria-label="More" title="Farm menu"
             aria-haspopup="dialog" aria-expanded={showFarmMenu} onClick={() => { journalSound(); setShowFarmMenu(true); }}>
             <StackAcresPixelIcon name="more" />

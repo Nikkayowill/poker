@@ -48,7 +48,9 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
         if (!event.repeat) onToolKey(slot);
         return;
       }
-      if (!actionForKey(event.code, bindings)) return;
+      // Full screen has its own listener, which works on the title and while a cast hides these controls.
+      const action = actionForKey(event.code, bindings);
+      if (!action || action === "fullscreen") return;
       event.preventDefault();
       if (event.repeat) return;
       held.add(event.code);

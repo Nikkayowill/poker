@@ -156,10 +156,12 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
     return { id: "sow", label: "Plant your new seed", hint: `Dig a bed at home for each one.${input.seedStock.wheat ? " Wheat grows without watering." : " Water it before bed."}`, place: HOME };
   }
   if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: "Your bed is in the house. Crops grow at 6 AM.", place: HOUSE };
+  // Seed bought today grows tonight, so the shop comes before an early bed.
+  if (noSeed && crops.length <= STARTER_SEED_COUNT) {
+    return { id: "seed", label: "Buy more seed", hint: `Your pouch is empty. Cora sells seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE };
+  }
   if (!picked && earlyNight(input.hour, crops)) {
     return { id: "early", label: "Turn in early", hint: `Your beds are in. Just this once, you can sleep before dark. Not tired? ${input.loafStep ?? "Fish off the dock."}`, place: HOUSE };
   }
-  return noSeed && crops.length <= STARTER_SEED_COUNT
-    ? { id: "seed", label: "Buy more seed", hint: `Your pouch is empty. Cora sells seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE }
-    : { id: "wait", label: "Your crops grow overnight", hint: `You can sleep from 6 PM. Until then: ${input.loafStep ?? "fish off the dock or look round town."}` };
+  return { id: "wait", label: "Your crops grow overnight", hint: `You can sleep from 6 PM. Until then: ${input.loafStep ?? "fish off the dock or look round town."}` };
 }

@@ -64,6 +64,8 @@ it("offers the early bedtime from noon, never before", () => {
   const day = { state: after("letter", "clear", "dig", "plant", "water", "sell"), units: beds, seedStock: {} };
   expect(at({ ...day, hour: 11 })?.id).toBe("wait");
   expect(at({ ...day, hour: 12 })).toMatchObject({ id: "early", place: { tag: HOUSE_GOAL } });
+  // With only the first beds in, seed for tonight comes first.
+  expect(at({ ...day, units: beds.slice(0, 3), hour: 14 })?.id).toBe("seed");
 });
 
 describe("the next step", () => {

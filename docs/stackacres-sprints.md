@@ -56,6 +56,12 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
 - In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
 
+## Economy model and money text · `claude/epic-faraday-tj1xlh`
+
+- `pnpm run simulate:acres` models crops, animals, businesses and ten kinds of player from the game's own rules. See [the model](stackacres-economic-simulation.md), [audit](stackacres-economic-audit.md), [progression](stackacres-progression-analysis.md) and [recommendations](stackacres-balance-recommendations.md).
+- Five money messages corrected: the Market's hourly estimate, sale barn and town order payouts after land upkeep, a land requirement that did not exist, and moving crop prices. No balance value changed. Not yet checked on screen.
+- For Kayo to decide: a ceiling on crop Gold, passive limits across the three farm saves, and the land fee for a hen pen with no hens.
+
 ## Verification for StackAcres
 
 - Keep routine local verification under five minutes. Run unit tests for the changed behavior. Use `pnpm test:acres` for saves, retries, access and payments. Cover deterministic rules in Vitest.

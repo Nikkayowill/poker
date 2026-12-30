@@ -1,0 +1,101 @@
+# StackAcres economic audit, 30 December 2026
+
+Where Gold comes from, where it goes, what was wrong and what is risky. Read from the code on main at `eac387bb`.
+Figures come from `pnpm run simulate:acres` ([how it works](stackacres-economic-simulation.md)). Nothing here was
+measured on live players, and no production data was read or changed.
+
+## Where Gold moves
+
+```
+StackChips wallet (one per owner, shared by up to 3 farm save slots)
+   |
+   |-- spend (ledgered) --> seed, rented animals, feed            [destroyed]
+   |                        animals bought outright, capacity     [destroyed, asset kept]
+   |                        machines, buildings, tools, land      [destroyed, asset kept]
+   |                        Market, Bakery, Restaurant, Lounge    [destroyed, asset kept]
+   |                        city homes, staff hiring, wages       [destroyed]
+   |                        revival projects                      [destroyed]
+   |                        land maintenance (taken off payouts)  [destroyed]
+   |
+   '<- credit (receipts) -- produce and animal sales              [created]
+                            Market, kitchen and Lounge tills      [created, held until collected]
+                            Market produce sales                  [created]
+                            paid kitchen shifts                   [created]
+                            city home rent                        [created, held up to 24h]
+                            Supply Board, farm board, supply bus  [created]
+```
+
+Almost nothing is a transfer between players. A farm sale creates Gold and a farm purchase destroys it. A refund
+returns what was spent. A till or unpaid rent is not Gold yet: it is owed, and capped.
+
+## Sources
+
+| Source | Needs the player | Limit |
+|---|---|---|
+| Crop sales | Sow and harvest | None on quantity. Beds are free and unlimited |
+| Hogs and steers | Buy, feed, sell | Herd cap (6 each) |
+| Owned hens, sheep, cows | Feed, collect | Herd cap, plus 2 with the Bigger Barn |
+| Fishing, hunting | Every action | Energy |
+| Paid kitchen shifts | Every order | 6 a farm day per venue not owned |
+| Farm board | Do the job | Once a day each, weekly for the long job |
+| Supply Board | Deliver | None found: a new contract can be taken straight away |
+| Market | Restock, or nothing | Till holds 24 hours |
+| Bakery, Restaurant | Fill the fridge | Fridge 300, till holds 96 farm days (one real day) |
+| Lantern Lounge | Stock meals | 48 serves a day |
+| City homes | Nothing | 17 homes at 600 a day each, 24 hour cap |
+
+## Sinks
+
+One-off: buildings, machines, tools, land, businesses, homes, owned animals, capacity. Repeating: seed, rented
+animals, feed, wages, market animals, land maintenance. Every repeating sink is small beside the income it
+supports, apart from seed. There is no sink that grows with wealth.
+
+## Is it consistent?
+
+The arithmetic is. The model reproduces the server's figures for a hand-watered carrot from sowing to sale, a
+sprinkled eggplant, and a fed hog and steer through the sale barn (`lib/stackacres-economy/economy.test.ts`).
+The uniform 1.25x Supply Board premium matches the code (`lib/stackacres/contracts.ts`), rounded down once per
+contract. The balance is not: see the [recommendations](stackacres-balance-recommendations.md).
+
+## Inconsistencies and risks
+
+| # | What | Where | Kind |
+|---|---|---|---|
+| 1 | A sprinkled crop farm can create hundreds of thousands of Gold a real day, far above every other StackChips source | `catalogue.ts`, `sprinklers.ts` | Balance, high |
+| 2 | An empty Market with its opening crew pays 1,578 a real day with no stock | `grocery-economy.ts` | Intended ("Packaged staples keep earning"), but a pure faucet |
+| 3 | Passive limits are per farm, and one wallet owns three farms | `stackacres-save-slot-context.ts` | Policy, needs a decision |
+| 4 | A kitchen supplied by Market delivery and left unattended loses 1,200 to 1,836 a day | `restaurant-menu.ts` markups | Balance and information |
+| 5 | A farm with an open crop field is charged land maintenance for the hen pen even with no hens. A single carrot bed pays 130 a day | `sectors.ts` `unlockedPlotCount` | Unclear intent |
+| 6 | Hand-watering a bed on a rainy day can still earn the care bonus if rain has not been stamped on it yet | `server/stackacres/watering.ts` | Minor, order dependent |
+| 7 | Wallow (45,000) and Ox Fields (100,000) clear costs are never charged or shown | `sectors.ts` | Dead values |
+| 8 | A sprinkled radish sells for exactly its seed price | `catalogue.ts`, `items.ts` | Balance, low |
+| 9 | When hunger runs out at the moment a batch finishes, one more feed is needed (cow 3, not 2) | `units.ts` | Correct behaviour, easy to mis-plan |
+
+Items 4 and 6 are worth a look by whoever owns persistence or kitchens. Nothing found lets a player spend Gold
+they do not have or be paid twice; this audit did not test transaction safety, which belongs to the reliability
+work.
+
+## Corrected in this change
+
+Display only. No price, yield, rate or payout changed.
+
+| Where | Said | Now |
+|---|---|---|
+| Market till, "Hourly estimate at full stock" | Every item at 6 Gold. With opening staff it showed +151 an hour. Empty shelves make about 66, eggplant about 1,160 | What the next hour rings up with the current shelves, using the till's own settlement |
+| Sale barn message | The full price, though land upkeep had been taken from it | Also says how much went to upkeep, as item sales do |
+| Town order receipt | The full reward, same | Also says how much went to upkeep |
+| Uncleared land sheet | "Settle N Gold of land maintenance" as an unmet requirement | Removed. Clearing never checked it |
+| Journal resource guide | "Sell for 25 Gold each" for crops whose town price moves up to 12% | "Sell for about 25 Gold each" |
+
+Seen in code and tests only, not on screen.
+
+Also missing rather than wrong, and left alone: the land maintenance fee is announced when buying an acre but
+not when opening the crop field or adding animal room, and "a day" means a 15-minute farm day in some places
+(hired hand, paid orders) and a real day in others (till, fee, passes).
+
+## Not checked
+
+- Live data: what real players earn, own or abandon.
+- Lounge, Market and kitchen tills against the database (only the pure rules and the memory store).
+- The revival projects and influence discounts are read, not modelled.
+- Bloodlines and breeding results are not modelled; they change which animals a player has, not their sale rules.

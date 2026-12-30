@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FOOT, approachFootprint, approachSpot, findPath, footClear, footprintOf, lineClear, steer, steppedClear, tileKey, type Grid } from "./movement";
+import { FOOT, approachFootprint, approachSpot, footprintOf, findPath, footClear, lineClear, steer, steppedClear, tileKey, type Grid } from "./movement";
 
 function grid(rows: string[]): Grid {
   const blocked = new Set<string>();

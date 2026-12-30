@@ -5,6 +5,7 @@
 import { type Dispatch, type SetStateAction, useCallback, useRef } from "react";
 import { type CastOut, type StackAcresWorldApi, type TapPoint } from "./world-contract";
 import { type Bite, castTier, isFishingNight, rollBite } from "@/lib/stackacres/fishing";
+import { recordDaily, utcFishingDay } from "@/lib/stackacres/daily-fishing";
 import { HEIRLOOM_UNLOCK, LEGEND_UNLOCK, LEGENDS, onFeedingSpot, recordOuting, recordTag, waterCount } from "@/lib/stackacres/fishing-trips";
 import { kindsCaught } from "@/lib/stackacres/fish-log";
 import { levelForXp } from "@/lib/stackacres/skills";
@@ -117,7 +118,7 @@ export function useFishingCatch({
         return;
       }
       panelSound();
-      let landing: Promise<unknown> | null = null;
+      let landing: Promise<{ caught: LandedFish | null; day: number }> | null = null;
       let accuracy = 0;
       const fight = (known: { bite: Bite; hookedAt?: number }) => {
         if (!mountedRef.current) return;
@@ -136,7 +137,12 @@ export function useFishingCatch({
             accuracy = result;
             worldRef.current?.endFishingCast("landed");
             landedFishRef.current = null;
-            landing = act({ action: "catch-fish", ...conditions, cast: cast.power, castId });
+            landing = act({ action: "catch-fish", ...conditions, cast: cast.power, castId }).then(({ ok }) => {
+              // The flight and reveal can cross midnight after the server settles this cast.
+              const caught = ok ? landedFishRef.current : null;
+              landedFishRef.current = null;
+              return { caught, day: utcFishingDay(serverNow()) };
+            });
           },
           onEscaped: () => {
             worldRef.current?.endFishingCast("escaped");
@@ -158,21 +164,22 @@ export function useFishingCatch({
             }
             // `act` never rejects. A refusal or a lost connection leaves no
             // fish, and the line comes in empty.
-            void landing.then(() => {
-              const caught = landedFishRef.current;
-              landedFishRef.current = null;
+            void landing.then(({ caught, day }) => {
               if (!mountedRef.current) return;
               worldRef.current?.revealCatch(
                 caught && {
                   species: caught.species,
                   onShown: () => {
                     const run = scoreCatch(fishingRun, caught.species, cast.power, accuracy, precision);
-                    updateBook((b) => recordOuting(b, {
-                      fish: caught, accuracy,
-                      moment: {
-                        bank: cast.bank, day: cast.day, rain: cast.rain, hour: cast.hour, gear: cast.gear,
-                        depth: cast.depth, length: caught.length, bait: conditions.bait, precision,
-                      },
+                    updateBook((b) => ({
+                      ...recordOuting(b, {
+                        fish: caught, accuracy,
+                        moment: {
+                          bank: cast.bank, day: cast.day, rain: cast.rain, hour: cast.hour, gear: cast.gear,
+                          depth: cast.depth, length: caught.length, bait: conditions.bait, precision,
+                        },
+                      }),
+                      daily: recordDaily(b.daily, day, caught),
                     }));
                     setFishingRun(run);
                     setCatchCard({ fish: caught, tip: depthTip(cast.spot, cast.depth, cast.power) });

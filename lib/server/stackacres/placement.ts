@@ -42,6 +42,7 @@ import {
 } from "../stackacres-guard-dog-store";
 import { ANIMAL_IN_THE_WAY, HERD_PLACEMENT_MESSAGES, herdKey, herdSquares, isHerdStock } from "@/lib/stackacres/herd";
 import { herdGroundCheck, type HerdGroundProblem, herdLandings } from "@/lib/stackacres/herd-ground";
+import { herdMoved } from "@/lib/stackacres/herd-risk";
 import { cropFieldObstacleOnMapTile, OVERGROWN_SQUARE } from "@/lib/stackacres/crop-field-obstacles";
 import {
   DOG_PLACEMENT_MESSAGES,
@@ -74,6 +75,7 @@ import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { acreById, acreGate, acreGateMessage, acrePrice, isAcreId } from "@/lib/stackacres/acres";
 import { handOverCareGift } from "./animals";
 import {
+  herdAwayFor,
   refusal,
   snapshots,
   StackAcresRequestError,
@@ -159,7 +161,7 @@ export async function placeStackAcresAnimal(
   const profile = await ensureProfile(token);
   const area = input.area ?? "homestead";
   const mapTx = area === "empire" ? FAR_FIELD_MAP_X + input.tx : input.tx;
-  const { units, dogs, problemAt } = await herdGroundFor(profile.id, area);
+  const { units, fences, dogs, problemAt } = await herdGroundFor(profile.id, area);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
   await requireLivestockBuilding(profile.id, unit.stock);
@@ -170,7 +172,8 @@ export async function placeStackAcresAnimal(
     throw await refusal(profile.id, now, HERD_GROUND_MESSAGES[problem], problem === "off_yard" ? 400 : 409);
   }
 
-  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: mapTx, ty: input.ty });
+  const missing = await herdAwayFor(profile.id, units, now, fences, dogs);
+  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, { tx: mapTx, ty: input.ty }, herdMoved(unit, missing.has(unit.id), now.getTime()));
   if (outcome === "missing") throw new StackAcresRequestError("That isn't one of your animals.", 404);
   if (outcome === "taken") {
     throw await refusal(profile.id, now, HERD_PLACEMENT_MESSAGES.occupied);
@@ -195,7 +198,7 @@ async function herdGroundFor(profileId: string, area: "homestead" | "empire") {
     area,
   );
   const fits = (tx: number, ty: number, held: ReadonlySet<string>) => problemAt(tx, ty, held) === null;
-  return { units, dogs, problemAt, fits };
+  return { units, fences, dogs, problemAt, fits };
 }
 
 /** How far from its parent a young one may be set down, in squares. */
@@ -246,7 +249,8 @@ export async function settleStackAcresHerd(
   const profile = await ensureProfile(token);
   const area = input.area ?? "homestead";
   const offset = area === "empire" ? FAR_FIELD_MAP_X : 0;
-  const { units, dogs, fits } = await herdGroundFor(profile.id, area);
+  const { units, fences, dogs, fits } = await herdGroundFor(profile.id, area);
+  const missing = await herdAwayFor(profile.id, units, now, fences, dogs);
 
   const byId = new Map(units.map((unit) => [unit.id, unit]));
   const moving = new Map<string, { unit: StoredStackAcresUnit; tx: number; ty: number }>();
@@ -278,7 +282,7 @@ export async function settleStackAcresHerd(
       outcome:
         move.unit.mapTx === move.tx && move.unit.mapTy === move.ty
           ? ("ok" as const)
-          : await setStackAcresUnitPosition(profile.id, move.unit.id, { tx: move.tx, ty: move.ty }),
+          : await setStackAcresUnitPosition(profile.id, move.unit.id, { tx: move.tx, ty: move.ty }, herdMoved(move.unit, missing.has(move.unit.id), now.getTime())),
     })),
   );
   const settled = outcomes.filter(({ outcome }) => outcome === "ok").map(({ move }) => move.unit);
@@ -310,7 +314,8 @@ export async function pickUpStackAcresAnimal(
   const units = await listStackAcresUnits(profile.id);
   const unit = units.find((candidate) => candidate.id === input.unitId);
   if (!unit || !isHerdStock(unit.stock)) throw new StackAcresRequestError("That isn't one of your animals.", 404);
-  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, null);
+  const missing = await herdAwayFor(profile.id, units, now);
+  const outcome = await setStackAcresUnitPosition(profile.id, unit.id, null, herdMoved(unit, missing.has(unit.id), now.getTime()));
   if (outcome === "missing") throw new StackAcresRequestError("That isn't one of your animals.", 404);
   return view(profile, now);
 }

@@ -74,6 +74,7 @@ What holds it back:
 | An animal could be set down on a sprinkler, and a bed dug under one, though the first batch had stopped a sprinkler going on an animal | Animal stuck inside a solid piece | Refused both ways, in one rule for the server and the browser (`herd-ground.ts`) |
 | In a round-up, one animal beaten to a square kept its own without holding it, so a third could be sent there and end up standing nowhere | Only from a request naming one square twice, which the game never sends | Whoever stays put holds their square |
 | Setting an animal down, fencing it in or taking a fence away did not show at once who that sends off or brings home. The browser also ignored dogs, brush, sprinklers and paths when showing something placed, and a seventh Greenhouse bed | Things appeared, then vanished | Same rules as the server; the parity test now also covers the herd, fences, paths, the Greenhouse, rows of beds and the Mill (210 farms, no mismatch) |
+| An animal moved to open ground at midday could "wander off in the night" at once | Loss for a move with no night in it | Safe until the next night (Kayo agreed). One already missing stays missing however it is moved, or that would bring it home free. Needs migration `20261230180423_stackacres_herd_moved.sql`, applied before the code goes live |
 | A full pen could suggest sending away the very animal whose young was waiting for a place, and her card stopped saying it was there | The young one lost for good, unwarned | She is never the one suggested, her card keeps saying it, and saying goodbye warns first |
 | The Feed Silo skips hogs and steers, yet its card said it "could feed everyone", and two tips said it feeds only hens | 12,000 Gold spent on a wrong idea of it | The card and both tips say who it feeds. The Workshop's own line is reworded on the economy branch (#1054) |
 | Watering several beds that rain had just wet was refused | An error for a fair tap | Nothing happens and no water goes, as for one bed |
@@ -114,7 +115,7 @@ can still be welcomed, since the pairing was paid for.
 | Feed Grinder starts flour from 3 Wheat on any Collect | Kayo | Deliberate and tested, with no setting; it can take wheat meant for hens |
 | Since #1050 a farm with no Log Shelter must build the Workshop (500 Gold, 24 Wood, 12 Stone) to reach its machines | Kayo | Merged while this was in progress; please confirm it is intended. Not tried in play |
 | Buildings and yard pieces can still be set down on an animal's square; the animal steps out | Buildings | |
-| Moving an animal to open ground can make it "wander off in the night" the moment it is set down, at midday | Kayo | Who is missing follows from where things stand now, so one move can trigger last night's roll (1 in 5). Letting a move wait for the next night means storing when it was moved, which needs a migration |
+| Taking a fence down can make an animal inside it "wander off in the night" at once | Kayo | A move no longer does; a fence still does, since it is what holds the pen |
 | Grandparent and grandchild may pair | Kayo | Only parent/child and siblings are barred |
 | A young animal is hungry the day it grows up | Kayo | |
 | Open-pen settle does not check sprinklers or acre ownership | Persistence | Only a hand-made request can reach it |

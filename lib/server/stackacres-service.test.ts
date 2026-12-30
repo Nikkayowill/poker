@@ -4379,6 +4379,26 @@ describe("the herd stands where the player puts it", () => {
       expect((refusal as StackAcresRequestError).message).toContain("comes straight home");
     });
 
+    it("keeps one moved today until the next night, but a missing one stays missing however it is moved", async () => {
+      const { token, unit, square } = await placedSheep();
+      const night = awayNight(unit.id, square);
+      const beside = { tx: square.tx + 1, ty: square.ty };
+      const awayNow = (view: StackAcresView) => view.units.find((u) => u.id === unit.id)?.away ?? null;
+
+      const missing = awayNow(await readStackAcres(token, night));
+      expect(missing).not.toBeNull();
+      expect(awayNow(await placeStackAcresAnimal(token, { unitId: unit.id, ...beside }, night))).toBe(missing);
+      await pickUpStackAcresAnimal(token, { unitId: unit.id }, night);
+      expect(awayNow(await placeStackAcresAnimal(token, { unitId: unit.id, ...square }, night))).toBe(missing);
+
+      const other = await placedSheep();
+      const bad = awayNight(other.unit.id, other.square);
+      // Safe in hand through the night, then set down on open ground at midday.
+      await pickUpStackAcresAnimal(other.token, { unitId: other.unit.id }, new Date(bad.getTime() - DAY));
+      const down = await placeStackAcresAnimal(other.token, { unitId: other.unit.id, ...other.square }, bad);
+      expect(down.units.find((u) => u.id === other.unit.id)?.away ?? null).toBeNull();
+    });
+
     it("takes nothing from the player: the animal and Gold are as they were", async () => {
       const { token, unit, square } = await placedSheep();
       const night = awayNight(unit.id, square);

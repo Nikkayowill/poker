@@ -97,7 +97,7 @@ function looksLike(unit: StackAcresUnitSnapshot, now: Date, day: number, comfort
   const crop = !isLivestock(unit.stock);
   return {
     state: shown.state, away: shown.away ?? null, permanent: unit.permanent, housedIn: unit.housedIn,
-    soilSlot: unit.soilSlot, square: [unit.mapTx ?? null, unit.mapTy ?? null], careBonus: unit.careBonus ?? 0, careStreak: unit.careStreak ?? 0, caredOn: unit.caredOn ?? null, feedBonus: unit.feedBonus ?? 0,
+    soilSlot: unit.soilSlot, square: [unit.mapTx ?? null, unit.mapTy ?? null], moved: [unit.movedOn ?? null, unit.movedLost ?? false], careBonus: unit.careBonus ?? 0, careStreak: unit.careStreak ?? 0, caredOn: unit.caredOn ?? null, feedBonus: unit.feedBonus ?? 0,
     ...(crop
       ? { growDays: shown.growDays, daysGrown: shown.daysGrown, progress: shown.progress?.toFixed(3), wet: shown.isWatered }
       : { hungryAt: shown.hungryAt, readyAt: shown.readyAt, startedAt: shown.startedAt }),

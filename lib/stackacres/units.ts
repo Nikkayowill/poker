@@ -46,6 +46,8 @@ export interface StackAcresUnitRow {
   housedIn: "greenhouse" | null;
   mapTx?: number | null;
   mapTy?: number | null;
+  movedOn?: string | null;
+  movedLost?: boolean;
   caredOn?: string | null;
   careStreak?: number;
   careBonus?: number;
@@ -106,6 +108,8 @@ export interface StackAcresUnitSnapshot {
   housedIn: "greenhouse" | null;
   mapTx?: number | null;
   mapTy?: number | null;
+  movedOn?: string | null;
+  movedLost?: boolean;
   caredOn?: string | null;
   careStreak?: number;
   careBonus?: number;
@@ -272,6 +276,8 @@ export function toStackAcresUnitSnapshots(
       soilSlot: row.soilSlot,
       mapTx: row.mapTx ?? null,
       mapTy: row.mapTy ?? null,
+      movedOn: row.movedOn ?? null,
+      movedLost: row.movedLost ?? false,
       thirstyAt: null,
     };
     if (row.status === "mucked") {

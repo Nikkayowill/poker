@@ -82,6 +82,16 @@ export function herdRisk(shelter: HerdShelter): number {
   return 0;
 }
 
+export type HerdMoved = Required<Pick<HerdUnit, "movedOn" | "movedLost">>;
+
+const dayOf = (nowMs: number) => new Date(nowMs).toISOString().slice(0, 10);
+
+/** What to remember of moving an animal. One that was missing stays so, however often it is moved that day. */
+export function herdMoved(unit: HerdUnit, missing: boolean, nowMs: number): HerdMoved {
+  const movedOn = dayOf(nowMs);
+  return { movedOn, movedLost: missing || (unit.movedOn === movedOn && unit.movedLost === true) };
+}
+
 export function herdAway(
   units: readonly HerdUnit[],
   fences: ReadonlySet<string>,
@@ -92,11 +102,14 @@ export function herdAway(
   const placed = units.filter(isPlaced);
   if (placed.length === 0) return away;
   const night = herdNight(nowMs);
+  const today = dayOf(nowMs);
   for (const unit of placed) {
     // Neither a fence nor a dog can go on the Far Field, so nothing wanders off from there.
     if ((unit.mapTx as number) >= FAR_FIELD_MAP_X) continue;
     // Nothing wanders off on the day it arrives: the player has not had a night to fence it in.
     if (unit.startedAt !== undefined && herdNight(Date.parse(unit.startedAt)) === night) continue;
+    // Nor on the day it is moved, unless it had gone already.
+    if (unit.movedOn === today && !unit.movedLost) continue;
     const risk = herdRisk(herdShelter(unit, fences, placed, dogs));
     if (risk === 0) continue;
     const roll = herdNightRoll(unit.id, night);

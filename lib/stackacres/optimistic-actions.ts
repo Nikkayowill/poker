@@ -64,7 +64,7 @@ import { stockZone } from "./world";
 import { addToInventory, removeFromInventory, type StackAcresInventory } from "./inventory";
 import { buyerTakes } from "./town-buyers";
 import { acreGate } from "./acres";
-import { herdAway } from "./herd-risk";
+import { herdAway, herdMoved, type HerdMoved } from "./herd-risk";
 import { isHoeableSoilTile, isWildSoilTile, mapToSoilTile, soilToMapTile } from "./hoeable";
 import { herdKey, herdSquares, isHerdStock } from "./herd";
 import { herdGroundCheck, herdLandings, type HerdGround } from "./herd-ground";
@@ -199,6 +199,10 @@ function withHerdAway(ctx: FarmPredictContext, units: readonly StackAcresUnitSna
     const now = away.get(unit.id) ?? null;
     return now === (unit.away ?? null) ? unit : { ...unit, away: now };
   });
+}
+
+function movedOf(ctx: FarmPredictContext, unit: StackAcresUnitSnapshot): HerdMoved {
+  return herdMoved(unit, unit.away != null, ctx.nowMs);
 }
 
 /** What a changed fence does to the herd, or nothing. */
@@ -824,7 +828,7 @@ export function predictStackAcresAction(
       const mapTx = area === "empire" ? FAR_FIELD_MAP_X + body.tx : body.tx;
       const problemAt = herdGroundCheck(herdGroundOf(ctx), area);
       if (problemAt(mapTx, body.ty, new Set([...herdSquares(ctx.units, unit.id), ...dogSquares(ctx.guardDogs)]))) return null;
-      return { units: withHerdAway(ctx, ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx, mapTy: body.ty } : u))) };
+      return { units: withHerdAway(ctx, ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx, mapTy: body.ty, ...movedOf(ctx, u) } : u))) };
     }
     case "settle-herd": {
       // Whoever fits is shown settled and looked after at once. The server checks each square again and skips
@@ -845,7 +849,8 @@ export function predictStackAcresAction(
       const units = ctx.units.map((unit) => {
         const move = landed.get(unit.id);
         if (!move) return unit;
-        const here = { ...unit, mapTx: move.tx, mapTy: move.ty };
+        const stayed = unit.mapTx === move.tx && unit.mapTy === move.ty;
+        const here = stayed ? unit : { ...unit, mapTx: move.tx, mapTy: move.ty, ...movedOf(ctx, unit) };
         return unit.state === "mucked" || unit.caredOn === today ? here : optimisticallyCaredUnit(here, today);
       });
       return landed.size > 0 ? { units: withHerdAway(ctx, units) } : null;
@@ -853,7 +858,7 @@ export function predictStackAcresAction(
     case "pick-up-animal": {
       const unit = ctx.units.find((u) => u.id === body.unitId);
       if (!unit || !isHerdStock(unit.stock)) return null;
-      return { units: withHerdAway(ctx, ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx: null, mapTy: null } : u))) };
+      return { units: withHerdAway(ctx, ctx.units.map((u) => (u.id === unit.id ? { ...u, mapTx: null, mapTy: null, ...movedOf(ctx, u) } : u))) };
     }
     case "work-land": {
       const obstacle = landObstacle(body.obstacleId);

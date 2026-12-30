@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { saveStickSide, useStickSide } from "./use-handedness";
 import { assignKey, BINDINGS_CHANGED, BINDINGS_STORAGE_KEY, CONTROL_LABELS, DEFAULT_BINDINGS, isBindableKey, keyLabel, readBindings, type ControlAction } from "@/lib/stackacres-td/keyboard-controls";
 
 export function StackAcresKeyboardSettings() {
@@ -52,5 +53,17 @@ export function StackAcresKeyboardSettings() {
       <button type="button" className="sa-settings-row" onClick={() => save({ ...DEFAULT_BINDINGS })}>Reset controls</button>
       <p role="status">{message}</p>
     </section>
+  );
+}
+
+/** For a touch screen: which thumb gets the stick. */
+export function StackAcresStickSideSetting() {
+  const { side, offered } = useStickSide();
+  if (!offered) return null;
+  return (
+    <button type="button" className="sa-settings-row" aria-label={`Thumb stick: ${side} side`} onClick={() => saveStickSide(side === "left" ? "right" : "left")}>
+      <span className="sa-settings-row-label">Thumb stick</span>
+      <span className="sa-settings-row-value">{side === "left" ? "Left side" : "Right side"}</span>
+    </button>
   );
 }

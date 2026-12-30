@@ -12,6 +12,7 @@ Nothing below has been checked on real hardware. Emulated Chromium covered layou
 | Installed: the farm is still signed in, and leaving returns where expected | ☐ | ☐ |
 | Walk along a row of crops with the stick: he stays on the row, and angled walking still feels free | ☐ | ☐ |
 | Hold the stick and press Bag, Map and menu with the other thumb | ☐ | ☐ |
+| Settings, Thumb stick, Right side: play a farm day, a kitchen shift and a cast with the stick under the right thumb | ☐ | ☐ |
 | Hold the stick while a screen opens: he stops | ☐ | ☐ |
 | Pinch and drag the map; no page zoom, text selection or long-press menu | ☐ | ☐ |
 | Pinch and double tap on a menu, the bag and the top keys: the page itself never zooms | ☐ | ☐ |

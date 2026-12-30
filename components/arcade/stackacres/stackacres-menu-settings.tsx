@@ -1,7 +1,7 @@
 "use client";
 
 import { toggleSound } from "@/lib/audio/ui-sounds";
-import { StackAcresKeyboardSettings } from "../stackacres-td/keyboard-settings";
+import { StackAcresKeyboardSettings, StackAcresStickSideSetting } from "../stackacres-td/keyboard-settings";
 import { StackAcresFullscreenRow } from "./fullscreen-controls";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 
@@ -26,6 +26,7 @@ export function StackAcresMenuSettings({ soundEnabled, onToggleSound, musicOn, o
       <SoundRow label="Sound effects" on={soundEnabled} onToggle={() => { toggleSound(); onToggleSound(); }} />
       <SoundRow label="Farm music" on={musicOn} onToggle={onToggleMusic} />
       <StackAcresFullscreenRow />
+      <StackAcresStickSideSetting />
       <StackAcresKeyboardSettings />
     </div>
   );

@@ -123,6 +123,18 @@
 [data-sa-pad] .sa-shell .sa-kit-key::before { content: "X"; }
 [data-sa-pad] .sa-theme .htp-trigger::before { content: "Y"; }
 [data-sa-pad] .sa-theme .sa-music-toggle::before { content: "Start"; left: auto; right: -9px; }
+/* The same buttons as their own makers print them (lib/stackacres-td/gamepad-controls.ts, PAD_NAMES). */
+[data-sa-pad="playstation"] .sa-shell .sa-use-key::before { content: "✕"; }
+[data-sa-pad="playstation"] .sa-shell .sa-kit-key::before { content: "□"; }
+[data-sa-pad="playstation"] .sa-theme .htp-trigger::before { content: "△"; }
+[data-sa-pad="playstation"] .sa-theme .sa-music-toggle::before { content: "Options"; }
+[data-sa-pad="nintendo"] .sa-shell .sa-use-key::before { content: "B"; }
+[data-sa-pad="nintendo"] .sa-shell .sa-kit-key::before { content: "Y"; }
+[data-sa-pad="nintendo"] .sa-theme .htp-trigger::before { content: "X"; }
+[data-sa-pad="nintendo"] .sa-theme .sa-music-toggle::before { content: "+"; }
+/* Shapes have no pixel letters of their own. */
+[data-sa-pad="playstation"] .sa-shell :is(.sa-use-key, .sa-kit-key)::before,
+[data-sa-pad="playstation"] .sa-theme .htp-trigger::before { font-family: system-ui, sans-serif; font-size: 12px; }
 [data-sa-pad] .sa-theme :is(.htp-trigger, .sa-music-toggle) { position: relative; }
 
 /* What each controller button does, in Settings. */

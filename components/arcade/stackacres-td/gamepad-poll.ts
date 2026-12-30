@@ -1,5 +1,6 @@
+import { useSyncExternalStore } from "react";
 import { notePadUse } from "@/lib/stackacres/haptics";
-import { readPad, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
+import { padFamily, readPad, type PadFamily, type PadRead } from "@/lib/stackacres-td/gamepad-controls";
 
 type Listener = (read: PadRead) => void;
 
@@ -35,7 +36,7 @@ function tick(): void {
   if (read.active) {
     notePadUse(performance.now());
     // The stylesheet shows what each button does, and draws the menu cursor, while this is set.
-    document.documentElement.dataset.saPad = "";
+    document.documentElement.dataset.saPad = padFamily(pad.id);
   }
   for (const listener of [...listeners]) listener(read);
 }
@@ -70,4 +71,20 @@ export function watchPad(listener: Listener): () => void {
       before = [];
     }
   };
+}
+
+function onPlugged(changed: () => void): () => void {
+  window.addEventListener("gamepadconnected", changed);
+  window.addEventListener("gamepaddisconnected", changed);
+  return () => {
+    window.removeEventListener("gamepadconnected", changed);
+    window.removeEventListener("gamepaddisconnected", changed);
+  };
+}
+const familyNow = (): PadFamily => padFamily(firstPad()?.id ?? "");
+const xboxOnServer = (): PadFamily => "xbox";
+
+/** Whose buttons to name in Settings: the connected controller's, or an Xbox pad's while there is none. */
+export function usePadFamily(): PadFamily {
+  return useSyncExternalStore(onPlugged, familyNow, xboxOnServer);
 }

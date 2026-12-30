@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { menuStep, nearestThatWay, readPad } from "./gamepad-controls";
+import { PAD_NAMES, menuStep, nearestThatWay, padFamily, padHelp, readPad } from "./gamepad-controls";
 
 const buttons = (...down: number[]) => Array.from({ length: 17 }, (_, index) => down.includes(index));
 const REST = buttons();
@@ -84,5 +84,20 @@ describe("moving through a menu with the stick", () => {
   it("starts on the first button when the cursor is on none", () => {
     expect(nearestThatWay(grid, -1, "down")).toBe(0);
     expect(nearestThatWay([], -1, "down")).toBe(-1);
+  });
+});
+
+describe("whose buttons are on the controller", () => {
+  it("knows the three families by the name a controller gives, and takes anything else for an Xbox pad", () => {
+    expect(padFamily("Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 02fd)")).toBe("xbox");
+    expect(padFamily("DualSense Wireless Controller (STANDARD GAMEPAD Vendor: 054c Product: 0ce6)")).toBe("playstation");
+    expect(padFamily("Pro Controller (STANDARD GAMEPAD Vendor: 057e Product: 2009)")).toBe("nintendo");
+    expect(padFamily("")).toBe("xbox");
+  });
+  it("names the button under the thumb, which a Nintendo pad letters the other way", () => {
+    expect(PAD_NAMES.xbox.use).toBe("A");
+    expect(PAD_NAMES.nintendo.use).toBe("B");
+    expect(PAD_NAMES.playstation.cancel).toBe("○");
+    expect(padHelp("nintendo").find(([, does]) => does.startsWith("Cancel"))?.[0]).toBe("A");
   });
 });

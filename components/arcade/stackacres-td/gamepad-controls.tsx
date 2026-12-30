@@ -3,13 +3,10 @@
 import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
 import { watchPad } from "./gamepad-poll";
+import { pressHudKey } from "./hud-keys";
 import { inputBlocked } from "./input-blocked";
 import { focusable, moveFocus } from "./focus-moves";
 
-/** The keys round the map a controller presses for the player. */
-const KEYS = { kit: ".sa-kit-key", map: ".htp-trigger", menu: ".sa-music-toggle" } as const;
-
-const press = (selector: string) => document.querySelector<HTMLElement>(selector)?.click();
 const same = (a: Point | null, b: Point | null) => a === b || (!!a && !!b && a.x === b.x && a.y === b.y);
 
 /**
@@ -120,7 +117,7 @@ export function StackAcresGamepad({ onStick, onUseHeld, onToolStep, onZoom, onLo
         else if (button === "kit" || button === "map" || button === "menu") {
           // The stick is let go first, as a thumb is when a screen comes up over it.
           letGo();
-          press(KEYS[button]);
+          pressHudKey(button);
         }
       }
     });

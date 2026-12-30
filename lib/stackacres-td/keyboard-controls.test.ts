@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actionForKey, assignKey, DEFAULT_BINDINGS, movementForKeys, parseBindings, zoomForKey } from "./keyboard-controls";
+import { actionForKey, assignKey, DEFAULT_BINDINGS, movementForKeys, hudKeyForKey, parseBindings, zoomForKey } from "./keyboard-controls";
 
 describe("desktop farm controls", () => {
   it("supports WASD and arrows, including overlapping keys", () => {
@@ -42,6 +42,16 @@ describe("desktop farm controls", () => {
     expect(zoomForKey("KeyW", DEFAULT_BINDINGS)).toBe(0);
     const old = JSON.stringify({ up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "Minus" });
     expect(parseBindings(old)).toMatchObject({ use: "Minus", zoomOut: "", zoomIn: "Equal" });
+  });
+  it("opens the kit, the map and the farm menu from the keyboard, unless an older save uses those keys", () => {
+    expect(hudKeyForKey("KeyQ", DEFAULT_BINDINGS)).toBe("kit");
+    expect(hudKeyForKey("KeyM", DEFAULT_BINDINGS)).toBe("map");
+    expect(hudKeyForKey("KeyJ", DEFAULT_BINDINGS)).toBe("menu");
+    expect(hudKeyForKey("KeyW", DEFAULT_BINDINGS)).toBeNull();
+    const old = JSON.stringify({ up: "KeyW", left: "KeyQ", down: "KeyS", right: "KeyD", use: "KeyM" });
+    const kept = parseBindings(old);
+    expect(kept).toMatchObject({ left: "KeyQ", use: "KeyM", kit: "", map: "", menu: "KeyJ" });
+    expect(hudKeyForKey("KeyQ", kept)).toBeNull();
   });
   it("keeps an older save that used a digit for a control", () => {
     const old = JSON.stringify({ up: "KeyI", left: "KeyJ", down: "KeyK", right: "KeyL", use: "Digit2" });

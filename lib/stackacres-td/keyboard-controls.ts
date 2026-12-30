@@ -4,6 +4,7 @@ export const CONTROL_LABELS = {
   up: "Move up", left: "Move left", down: "Move down", right: "Move right", use: "Use / interact",
   tool1: "Hand", tool2: "Hoe", tool3: "Watering can", tool4: "Seed pouch",
   tool5: "Fence", tool6: "Sprinkler", tool7: "Paths", tool8: "Rod", tool9: "Cast net",
+  kit: "Kit", map: "Map", menu: "Farm menu",
   zoomIn: "Zoom in", zoomOut: "Zoom out", fullscreen: "Full screen",
 } as const;
 export type ControlAction = keyof typeof CONTROL_LABELS;
@@ -12,6 +13,7 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "KeyE",
   tool1: "Digit1", tool2: "Digit2", tool3: "Digit3", tool4: "Digit4",
   tool5: "Digit5", tool6: "Digit6", tool7: "Digit7", tool8: "Digit8", tool9: "Digit9",
+  kit: "KeyQ", map: "KeyM", menu: "KeyJ",
   zoomIn: "Equal", zoomOut: "Minus", fullscreen: "KeyF",
 };
 export const BINDINGS_STORAGE_KEY = "stackacres.keyboard.v1";
@@ -74,6 +76,12 @@ export function actionForKey(code: string, bindings: KeyBindings): ControlAction
   // An action with no key is saved as "", which must not match a key press that carries no code.
   if (!code) return undefined;
   return ACTIONS.find((action) => bindings[action] === code) ?? FALLBACKS[code];
+}
+/** The keys round the map that a key or a controller button can press for the player. */
+export type HudKey = "kit" | "map" | "menu";
+export function hudKeyForKey(code: string, bindings: KeyBindings): HudKey | null {
+  const action = actionForKey(code, bindings);
+  return action === "kit" || action === "map" || action === "menu" ? action : null;
 }
 /** Which way a key zooms the map: 1 in, -1 out, 0 if it does neither. */
 export function zoomForKey(code: string, bindings: KeyBindings): -1 | 0 | 1 {

@@ -2,7 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { saveStickSide, useStickSide } from "./use-stick-side";
-import { PAD_HELP } from "@/lib/stackacres-td/gamepad-controls";
+import { padHelp } from "@/lib/stackacres-td/gamepad-controls";
+import { usePadFamily } from "./gamepad-poll";
 import { assignKey, BINDINGS_CHANGED, BINDINGS_STORAGE_KEY, CONTROL_LABELS, DEFAULT_BINDINGS, isBindableKey, keyLabel, readBindings, type ControlAction } from "@/lib/stackacres-td/keyboard-controls";
 
 export function StackAcresKeyboardSettings() {
@@ -53,13 +54,7 @@ export function StackAcresKeyboardSettings() {
       ))}
       <button type="button" className="sa-settings-row" onClick={() => save({ ...DEFAULT_BINDINGS })}>Reset controls</button>
       <p role="status">{message}</p>
-      <h3>Controller</h3>
-      <p>Plug one in or pair it, then press any button on it.</p>
-      <dl className="sa-pad-help">
-        {PAD_HELP.map(([button, does]) => (
-          <div key={button}><dt>{button}</dt><dd>{does}</dd></div>
-        ))}
-      </dl>
+      <ControllerHelp />
     </section>
   );
 }
@@ -73,5 +68,21 @@ export function StackAcresStickSideSetting() {
       <span className="sa-settings-row-label">Thumb stick</span>
       <span className="sa-settings-row-value">{side === "left" ? "Left side" : "Right side"}</span>
     </button>
+  );
+}
+
+/** What each controller button does, named as the controller in the hand names them. */
+function ControllerHelp() {
+  const family = usePadFamily();
+  return (
+    <>
+      <h3>Controller</h3>
+      <p>Plug one in or pair it, then press any button on it.</p>
+      <dl className="sa-pad-help">
+        {padHelp(family).map(([button, does]) => (
+          <div key={does}><dt>{button}</dt><dd>{does}</dd></div>
+        ))}
+      </dl>
+    </>
   );
 }

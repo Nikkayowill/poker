@@ -85,19 +85,39 @@ export function menuStep(stick: Point | null): "up" | "down" | "left" | "right" 
   return null;
 }
 
+/** Whose buttons are printed on the controller. The same button sits in the same place on all three. */
+export type PadFamily = "xbox" | "playstation" | "nintendo";
+
+/** Read from the name a controller gives the browser, which carries its maker's number. Anything unknown is an Xbox pad. */
+export function padFamily(id: string): PadFamily {
+  if (/054c|dualsense|dualshock|playstation|ps[345]/i.test(id)) return "playstation";
+  if (/057e|nintendo|switch|joy-?con/i.test(id)) return "nintendo";
+  return "xbox";
+}
+
+/** What is printed on each button this game uses, by where it sits. A Nintendo pad swaps the letters round. */
+export const PAD_NAMES: Readonly<Record<PadFamily, Readonly<Record<"use" | "cancel" | "kit" | "map" | "menu", string>>>> = {
+  xbox: { use: "A", cancel: "B", kit: "X", map: "Y", menu: "Start" },
+  playstation: { use: "✕", cancel: "○", kit: "□", map: "△", menu: "Options" },
+  nintendo: { use: "B", cancel: "A", kit: "Y", map: "X", menu: "+" },
+};
+
 /** The lines Settings shows, in the order a hand finds them. */
-export const PAD_HELP: readonly (readonly [string, string])[] = [
-  ["Left stick or direction pad", "Walk, and step through menus"],
-  ["Direction pad", "With the kit, the bag or a placing bar open: choose from it"],
-  ["A", "Use, and press the lit button in a menu"],
-  ["B", "Cancel or close"],
-  ["X", "Kit, and turn the pan at the stove"],
-  ["Y", "Map, and whistle on a hunt"],
-  ["Right stick", "Look round the map"],
-  ["Bumpers", "Change tool"],
-  ["Triggers", "Zoom out and in"],
-  ["Start", "Farm menu"],
-];
+export function padHelp(family: PadFamily): readonly (readonly [string, string])[] {
+  const name = PAD_NAMES[family];
+  return [
+    ["Left stick or direction pad", "Walk, and step through menus"],
+    ["Direction pad", "With the kit, the bag or a placing bar open: choose from it"],
+    [name.use, "Use, and press the lit button in a menu"],
+    [name.cancel, "Cancel or close"],
+    [name.kit, "Kit, and turn the pan at the stove"],
+    [name.map, "Map, and whistle on a hunt"],
+    ["Right stick", "Look round the map"],
+    ["Bumpers", "Change tool"],
+    ["Triggers", "Zoom out and in"],
+    [name.menu, "Farm menu"],
+  ];
+}
 
 export interface Box {
   readonly left: number;

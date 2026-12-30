@@ -2,8 +2,9 @@
 
 import { useEffect } from "react";
 import type { Point } from "@/lib/stackacres-td/movement";
+import { pressHudKey } from "./hud-keys";
 import { inputBlocked, watchUi } from "./input-blocked";
-import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
+import { actionForKey, BINDINGS_CHANGED, isShortcut, movementForKeys, readBindings, hudKeyForKey, toolSlotForKey, zoomForKey } from "@/lib/stackacres-td/keyboard-controls";
 
 /** The keys round the map that a mouse clicks between strokes of farm work. */
 const CLICK_KEYS = ".sa-kit-key, .sa-belt-slot, .sa-fullscreen-toggle";
@@ -50,6 +51,16 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onZoo
       if (slot !== null) {
         event.preventDefault();
         if (!event.repeat) onToolKey(slot);
+        return;
+      }
+      const hudKey = hudKeyForKey(event.code, bindings);
+      if (hudKey) {
+        event.preventDefault();
+        if (!event.repeat) {
+          // Let go first, as a hand does when a screen comes up.
+          release();
+          pressHudKey(hudKey);
+        }
         return;
       }
       const zoom = zoomForKey(event.code, bindings);

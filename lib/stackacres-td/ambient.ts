@@ -107,3 +107,18 @@ export function wispAlpha(age: number, life: number): number {
   if (age <= 0 || age >= life) return 0;
   return Math.sin((Math.PI * age) / life);
 }
+
+/** One tile in this many collects a puddle when it rains. */
+const PUDDLE_ONE_IN = 15;
+
+/**
+ * Whether rain pools on this tile, and where in it. The same tile always answers the same, so a puddle is still there
+ * when the farmer walks away and comes back. `null` for the tiles that stay dry.
+ */
+export function puddleOn(tx: number, ty: number): { dx: number; dy: number; wide: boolean } | null {
+  let h = (Math.imul(tx | 0, 374761393) + Math.imul(ty | 0, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = (h ^ (h >>> 13)) >>> 0;
+  if (h % PUDDLE_ONE_IN !== 0) return null;
+  return { dx: (h >>> 8) % 3, dy: 4 + ((h >>> 12) % 5), wide: ((h >>> 16) & 1) === 1 };
+}

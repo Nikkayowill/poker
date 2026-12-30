@@ -809,7 +809,13 @@ export class TopdownScene extends Phaser.Scene {
 
   private buildRain(): void {
     const { width, height, tile, indoor, ambient } = this.area;
-    this.rain.build(this.rainy, indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile);
+    this.rain.build(this.rainy, indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile, (tx, ty) => {
+      // Rain stands on bare earth and paving that somebody could walk on, never in a bed or under a wall.
+      const at = { x: (tx + 0.5) * tile, y: (ty + 0.5) * tile };
+      if (tx < 0 || ty < 0 || tx >= width || ty >= height || !footClear(this.grid, at) || hasSoilTile(this.soilMap, tx, ty)) return false;
+      const surface = this.surfaceAt(at.x, at.y);
+      return surface === "dirt" || surface === "stone";
+    });
   }
 
   /** What the player built or set down that stands tall enough to hide a wall behind it. */

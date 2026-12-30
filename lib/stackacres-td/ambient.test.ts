@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeCritters, mistAt, MOTH_REACH, mothAt, mothsOut, wispAlpha } from "./ambient";
+import { activeCritters, mistAt, MOTH_REACH, mothAt, mothsOut, puddleOn, wispAlpha } from "./ambient";
 
 describe("who is out", () => {
   it("sends everything with wings to cover in the rain, and leaves the fish rising", () => {
@@ -45,5 +45,28 @@ describe("morning mist on the water", () => {
     expect(wispAlpha(10_000, 10_000)).toBe(0);
     expect(wispAlpha(5_000, 10_000)).toBeCloseTo(1);
     expect(wispAlpha(2_000, 10_000)).toBeLessThan(wispAlpha(4_000, 10_000));
+  });
+});
+
+describe("puddles in the rain", () => {
+  it("lie on about one tile in fifteen, and always the same ones", () => {
+    let wet = 0;
+    for (let tx = 0; tx < 60; tx += 1) for (let ty = 0; ty < 60; ty += 1) if (puddleOn(tx, ty)) wet += 1;
+    expect(wet).toBeGreaterThan(160);
+    expect(wet).toBeLessThan(330);
+    expect(puddleOn(7, 31)).toEqual(puddleOn(7, 31));
+  });
+
+  it("start near the top left of their own tile", () => {
+    for (let tx = 0; tx < 80; tx += 1) {
+      for (let ty = 0; ty < 80; ty += 1) {
+        const puddle = puddleOn(tx, ty);
+        if (!puddle) continue;
+        expect(puddle.dx).toBeGreaterThanOrEqual(0);
+        expect(puddle.dx).toBeLessThanOrEqual(2);
+        expect(puddle.dy).toBeGreaterThanOrEqual(4);
+        expect(puddle.dy).toBeLessThanOrEqual(8);
+      }
+    }
   });
 });

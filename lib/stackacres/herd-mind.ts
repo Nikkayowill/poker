@@ -52,7 +52,7 @@ export type HerdTemper = (typeof HERD_TEMPERS)[number];
 export const TEMPER_LINES: Readonly<Record<HerdTemper, string>> = {
   bold: "Bold. Leads the way and minds nobody.",
   shy: "Shy. Move slowly and give it room.",
-  greedy: "Greedy. First to the trough, every time.",
+  greedy: "Greedy. First to you when it's hungry.",
   lazy: "Lazy. Happiest lying down.",
   curious: "Curious. Comes to see what you're doing.",
 };
@@ -205,6 +205,15 @@ export interface RoundUp {
   /** The animals being moved. Everyone else keeps living. */
   readonly ids: ReadonlySet<string>;
   readonly dogs: HerdDog[];
+  /** How well the dogs know the job, 0 to 1 (`dogSkill`). Absent is a dog on its first day. */
+  readonly skill?: number;
+}
+
+/** Round-ups a dog works before it is as good as it gets. */
+const DOG_LEARNS_OVER = 10;
+
+export function dogSkill(roundUps: number): number {
+  return Math.max(0, Math.min(1, roundUps / DOG_LEARNS_OVER));
 }
 
 export interface HerdSurroundings {
@@ -231,6 +240,8 @@ const STAND_REACH = 30;
 /** How far off an animal notices him coming. */
 const GREET_REACH = 96;
 const BEG_REACH = 130;
+/** A greedy one smells you coming from this much further off, and hurries. */
+const GREEDY_NOSE = 1.6;
 const GREET_AGAIN_MS = 25_000;
 /** Bubbles are a glance, not a siren. */
 const CUE_EVERY_MS = 9_000;
@@ -254,13 +265,56 @@ function begin(a: HerdAnimal, act: HerdAct, until: number): void {
   if (act !== "amble" && act !== "greet" && act !== "beg") a.target = null;
 }
 
-function clearWalk(from: HerdPoint, to: HerdPoint, open: HerdSurroundings["open"]): boolean {
+/**
+ * Whether it may step from one point to the next. Both squares beside a diagonal step have to be open too, or it
+ * would slip between two fence pieces that only touch at a corner, out of a pen the server counts as closed.
+ */
+function canStep(fromX: number, fromY: number, x: number, y: number, open: HerdSurroundings["open"]): boolean {
+  return open(x, y) && open(x, fromY) && open(fromX, y);
+}
+
+/** `open`, for a step taken from wherever it is standing at the time of asking. */
+function openFrom(a: { x: number; y: number }, open: HerdSurroundings["open"]): HerdSurroundings["open"] {
+  return (x, y) => canStep(a.x, a.y, x, y, open);
+}
+
+export function clearWalk(from: HerdPoint, to: HerdPoint, open: HerdSurroundings["open"]): boolean {
   const steps = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / 4);
+  let px = from.x;
+  let py = from.y;
   for (let i = 1; i <= steps; i++) {
     const t = i / steps;
-    if (!open(from.x + (to.x - from.x) * t, from.y + (to.y - from.y) * t)) return false;
+    const x = from.x + (to.x - from.x) * t;
+    const y = from.y + (to.y - from.y) * t;
+    if (!canStep(px, py, x, y, open)) return false;
+    px = x;
+    py = y;
   }
   return true;
+}
+
+/** How far round it looks for somewhere to stand, in map px. */
+const UNSTICK_REACH = 48;
+
+/**
+ * Something was put down on top of it: a fence, a building. No step from there is allowed, so it would stand in it
+ * for ever. It is moved to the closest open ground, on the side nearest home.
+ */
+function unstick(a: HerdAnimal, open: HerdSurroundings["open"]): void {
+  if (open(a.x, a.y)) return;
+  for (let reach = 4; reach <= UNSTICK_REACH; reach += 4) {
+    let best: HerdPoint | null = null;
+    for (let turn = 0; turn < 16; turn++) {
+      const x = a.x + Math.cos((turn * Math.PI) / 8) * reach;
+      const y = a.y + Math.sin((turn * Math.PI) / 8) * reach;
+      if (!open(x, y)) continue;
+      if (!best || Math.hypot(x - a.home.x, y - a.home.y) < Math.hypot(best.x - a.home.x, best.y - a.home.y)) best = { x, y };
+    }
+    if (best) {
+      Object.assign(a, { x: best.x, y: best.y, vx: 0, vy: 0, target: null });
+      return;
+    }
+  }
 }
 
 function inside(box: HerdBox, x: number, y: number): boolean {
@@ -321,7 +375,7 @@ function nearSideOf(a: HerdAnimal, to: HerdPoint, open: HerdSurroundings["open"]
     const t = ((d - stopShort) * (i / steps)) / d;
     const x = a.x + dx * t;
     const y = a.y + dy * t;
-    if (!inside(a.roam, x, y) || !open(x, y)) break;
+    if (!inside(a.roam, x, y) || !canStep(last?.x ?? a.x, last?.y ?? a.y, x, y, open)) break;
     last = { x, y };
   }
   return last && Math.hypot(last.x - a.x, last.y - a.y) > 5 ? last : null;
@@ -356,7 +410,8 @@ function walk(a: HerdAnimal, bodies: readonly Body[], speed: number, dt: number,
   if (left < 0.5) return stop();
   const wx = (dx / left) * step;
   const wy = (dy / left) * step;
-  const taken = stepRound(a, bodies, wx, wy, open, sideOf(a.id)) ?? (squeezes ? stepRound(a, [], wx, wy, open, sideOf(a.id), 1) : null);
+  const step1 = openFrom(a, open);
+  const taken = stepRound(a, bodies, wx, wy, step1, sideOf(a.id)) ?? (squeezes ? stepRound(a, [], wx, wy, step1, sideOf(a.id), 1) : null);
   if (!taken) return stop();
   a.x += taken.x;
   a.y += taken.y;
@@ -398,7 +453,8 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
   }
 
   // Hungry beats everything but sleep: over to the near side to ask, and a bubble while he is about.
-  if (a.hungry && near < BEG_REACH && a.act !== "beg") {
+  const greedy = a.temper === "greedy";
+  if (a.hungry && near < BEG_REACH * (greedy ? GREEDY_NOSE : 1) && a.act !== "beg") {
     a.target = nearSideOf(a, farmer, around.open, 26);
     begin(a, "beg", now + 2600 + random() * 1600);
   } else if (
@@ -411,7 +467,7 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
   }
 
   if (a.act === "beg" || a.act === "greet") {
-    const arrived = walk(a, bodies, a.act === "greet" ? kind.run * 0.62 : kind.amble * 1.9, dt, around.open);
+    const arrived = walk(a, bodies, a.act === "greet" ? kind.run * 0.62 : kind.amble * (a.temper === "greedy" ? 3 : 1.9), dt, around.open);
     if (arrived) {
       lookToward(a.facing, dx, dy, dt);
       cue(a, a.act === "beg" ? "hungry" : "love", now, out);
@@ -556,7 +612,7 @@ function drive(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body
     // The bell means come: while it rings, the farmer is not something to run from.
     push(around.farmer.x, around.farmer.y, zone, STILL_PRESSURE + (1 - STILL_PRESSURE) * clamp(around.farmerSpeed / PUSH_SPEED, 0, 1));
   }
-  for (const dog of up.dogs) push(dog.x, dog.y, DOG_ZONE, 0.9);
+  for (const dog of up.dogs) push(dog.x, dog.y, DOG_ZONE * (1 + 0.25 * (up.skill ?? 0)), 0.9);
 
   let cx = 0;
   let cy = 0;
@@ -620,13 +676,14 @@ function drive(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body
   if (a.vx !== 0 || a.vy !== 0) {
     const fromX = a.x;
     const fromY = a.y;
-    const taken = stepRound(a, bodies, a.vx * dt, a.vy * dt, around.open, sideOf(a.id));
+    const step = openFrom(a, around.open);
+    const taken = stepRound(a, bodies, a.vx * dt, a.vy * dt, step, sideOf(a.id));
     if (taken) {
       a.x += taken.x;
       a.y += taken.y;
     } else {
       // A fence, or a corner: along it, unless that is through somebody.
-      slide(a, dt, around.open);
+      slide(a, dt, step);
       const { x, y } = a;
       a.x = fromX;
       a.y = fromY;
@@ -742,7 +799,7 @@ function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], bodie
     hy = hy / left + oy * 1.1;
   }
   const h = Math.hypot(hx, hy) || 1;
-  const speed = left < 6 ? 0 : Math.min(DOG_SPEED, left * 3.2);
+  const speed = left < 6 ? 0 : Math.min(DOG_SPEED * (1 + 0.25 * (up.skill ?? 0)), left * 3.2);
   const blend = Math.min(1, 7 * dt);
   dog.vx += ((hx / h) * speed - dog.vx) * blend;
   dog.vy += ((hy / h) * speed - dog.vy) * blend;
@@ -775,6 +832,7 @@ export function stepHerd(herd: readonly HerdAnimal[], around: HerdSurroundings, 
   const bodies: Body[] = [...herd, { x: around.farmer.x, y: around.farmer.y, facing: { x: 0, y: 1 }, shape: FARMER }];
   if (up) up.dogs.forEach((dog, i) => stepDog(dog, i, herd, bodies, around, up, dt));
   for (const a of herd) {
+    unstick(a, around.open);
     if (up?.ids.has(a.id)) {
       if (a.act !== "drive") cue(a, "startled", around.now, out);
       drive(a, herd, bodies, around, up, dt);

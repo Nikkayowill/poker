@@ -47,6 +47,8 @@ import {
   nameStackAcresAnimalFor,
   pairStackAcresAnimalsFor,
   welcomeStackAcresYoungFor,
+  visitStackAcresStudFor,
+  enterStackAcresFairFor,
   settleStackAcresHerd,
   eatStackAcresFoodAction,
   buyStackAcresLounge,
@@ -74,6 +76,7 @@ import {
   stockStackAcresRestaurant,
   stockStackAcresLounge,
   settleStackAcresRain,
+  runStackAcresSiloFor,
   sleepStackAcres,
   beginStackAcresDay,
   retireStackAcresStock,
@@ -218,6 +221,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("name-animal"), unitId: unitIdSchema, name: z.string().max(80) }),
   z.object({ action: z.literal("pair-animals"), unitId: unitIdSchema, withId: unitIdSchema }),
   z.object({ action: z.literal("welcome-young"), unitId: unitIdSchema }),
+  z.object({ action: z.literal("visit-stud"), unitId: unitIdSchema }),
+  z.object({ action: z.literal("enter-fair"), unitId: unitIdSchema }),
   z.object({ action: z.literal("feed-pen"), zone: z.enum(PEN_ZONE_IDS) }),
   // Set for a group-water drop; capped like `collect`.
   z.object({
@@ -329,6 +334,7 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("sleep") }),
   z.object({ action: z.literal("begin-day") }),
   z.object({ action: z.literal("settle-rain") }),
+  z.object({ action: z.literal("run-silo") }),
   z.object({ action: z.literal("place-machine"), kind: z.enum(MACHINE_KINDS) }),
   z.object({ action: z.literal("work") }),
   z.object({
@@ -462,6 +468,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return pairStackAcresAnimalsFor(token, action, now);
     case "welcome-young":
       return welcomeStackAcresYoungFor(token, action, now);
+    case "visit-stud":
+      return visitStackAcresStudFor(token, action, now);
+    case "enter-fair":
+      return enterStackAcresFairFor(token, action, now);
     case "feed-pen":
       return feedStackAcresPen(token, action.zone, now);
     case "water":
@@ -536,6 +546,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return beginStackAcresDay(token, now);
     case "settle-rain":
       return settleStackAcresRain(token, now);
+    case "run-silo":
+      return runStackAcresSiloFor(token, now);
     case "buy-hunting-tag":
       return buyStackAcresHuntingTag(token, now);
     case "start-hunt":

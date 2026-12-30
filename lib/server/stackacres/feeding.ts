@@ -187,11 +187,12 @@ export async function runFeedSilo(profileId: string, now: Date): Promise<number>
     }
     if (spent.length === 0) continue;
 
-    // Fed at its hunger moment and ready_at left alone: no time is lost.
+    // Fed at its hunger moment and ready_at left alone, so no time is lost, unless it was hungry before the build.
     const fedAt = new Date(feeding.fedAts[spent.length - 1]);
     let written: StoredStackAcresUnit | null = null;
     try {
-      written = await feedStackAcresUnit(unit, fedAt, new Date(unit.readyAt), null, 0);
+      const startedAt = feeding.clock?.startedAt ? new Date(feeding.clock.startedAt) : null;
+      written = await feedStackAcresUnit(unit, fedAt, new Date(feeding.clock?.readyAt ?? unit.readyAt), startedAt, 0);
     } catch (error) {
       console.error("stackacres.silo_feed_failed", { profileId, unitId: unit.id, error });
     }

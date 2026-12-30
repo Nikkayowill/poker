@@ -7,7 +7,7 @@ import { BELT_TOOLS, WATER_TOOLS } from "@/lib/stackacres/toolbelt";
 import type { FishingMiss } from "@/lib/stackacres/fishing-feedback";
 import { FishingMissCard } from "../stackacres/stackacres-catch-card";
 import { FishingSetup } from "./fishing-setup";
-import { liveCareStreak } from "@/lib/stackacres/barn";
+import { liveCareStreak, unitName } from "@/lib/stackacres/barn";
 import { isLivestock } from "@/lib/stackacres/catalogue";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -64,6 +64,7 @@ function toSceneUnits(units: StackAcresUnitSnapshot[]): StackAcresSceneUnit[] {
           trust: liveCareStreak({ caredOn: unit.caredOn ?? null, careStreak: unit.careStreak ?? 0, careBonus: 0 }, today),
           grown: unit.life?.grown,
           coat: unit.life?.coat,
+          name: unitName(unit),
         }
       : null),
   }));

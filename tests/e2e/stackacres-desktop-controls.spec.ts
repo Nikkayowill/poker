@@ -152,6 +152,18 @@ test("full screen: the key, F and Settings turn it on, the title keeps it, leavi
   await expect.poll(full).toBe(false);
   await page.getByRole("button", { name: "Full screen", exact: true }).click();
   await expect.poll(full).toBe(true);
+  // Space farms. It must not press the key the mouse was just on.
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(400);
+  expect(await full()).toBe(true);
+
+  // Nor the kit: it stays open under Space.
+  await page.locator(".sa-kit-key").click();
+  await expect(page.locator(".sa-kit-key")).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(400);
+  await expect(page.locator(".sa-kit-key")).toHaveAttribute("aria-expanded", "true");
+  await page.locator(".sa-kit-key").click();
 
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("tab", { name: "Settings" }).click();

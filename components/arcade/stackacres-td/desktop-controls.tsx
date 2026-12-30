@@ -63,8 +63,15 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
     };
     const refresh = () => { release(); bindings = readBindings(); };
     const guard = () => { if (document.hidden || inputBlocked()) release(); };
+    // Space also presses whatever button has the focus. A mouse click on the kit or a tool leaves it focused, so
+    // hand the focus back; a key pressed from the keyboard (no click count) keeps it.
+    const letGo = (event: MouseEvent) => {
+      const key = (event.target as Element | null)?.closest?.(".sa-kit-key, .sa-belt-slot");
+      if (event.detail > 0 && key instanceof HTMLElement && key === document.activeElement) key.blur();
+    };
     const observer = new MutationObserver(guard);
     observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["role", "aria-modal", "open"] });
+    window.addEventListener("click", letGo);
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
     window.addEventListener("blur", release);
@@ -75,6 +82,7 @@ export function StackAcresDesktopControls({ onStick, onUseHeld, onToolKey, onCan
     return () => {
       release();
       observer.disconnect();
+      window.removeEventListener("click", letGo);
       window.removeEventListener("keydown", down);
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", release);

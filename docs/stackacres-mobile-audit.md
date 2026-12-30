@@ -35,6 +35,7 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 8 | P2 | A PC player had no way to fill the screen from inside the game | Browser viewport only | A key by the farm menu, a row in Settings, and F |
 | 9 | P3 | The bag showed two rows on a short phone | 415 px of content in 141 | 281 px in 141, about three rows, targets still 44 px or more |
 | 10 | P3 | The hunting guide told touch players to "press C" | Shown on touch | Hidden on touch |
+| 11 | P2 | On PC, Space after clicking the kit key pressed that key again instead of farming (there before this work, and found while reviewing full screen) | Kit closed, or full screen left | The mouse click hands focus back. Keyboard users keep theirs |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),
 [restaurant](screenshots/stackacres-mobile-polish/restaurant.png), [gym](screenshots/stackacres-mobile-polish/gym.png),

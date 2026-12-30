@@ -33,6 +33,8 @@ describe("desktop farm controls", () => {
     const old = JSON.stringify({ up: "KeyW", left: "KeyA", down: "KeyS", right: "KeyD", use: "KeyF" });
     expect(parseBindings(old)).toMatchObject({ use: "KeyF", fullscreen: "" });
     expect(movementForKeys(new Set(["KeyF"]), DEFAULT_BINDINGS)).toBeNull();
+    // Some on-screen keyboards send no code at all, which is not the unbound action.
+    expect(actionForKey("", parseBindings(old))).toBeUndefined();
   });
   it("keeps an older save that used a digit for a control", () => {
     const old = JSON.stringify({ up: "KeyI", left: "KeyJ", down: "KeyK", right: "KeyL", use: "Digit2" });

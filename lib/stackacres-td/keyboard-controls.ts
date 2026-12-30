@@ -70,6 +70,8 @@ export function assignKey(bindings: KeyBindings, action: ControlAction, code: st
   return { bindings: { ...bindings, [action]: code, ...(swapped ? { [swapped]: bindings[action] } : {}) }, swapped };
 }
 export function actionForKey(code: string, bindings: KeyBindings): ControlAction | undefined {
+  // An action with no key is saved as "", which must not match a key press that carries no code.
+  if (!code) return undefined;
   return ACTIONS.find((action) => bindings[action] === code) ?? FALLBACKS[code];
 }
 export function toolSlotForKey(code: string, bindings: KeyBindings): number | null {

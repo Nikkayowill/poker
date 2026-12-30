@@ -105,6 +105,7 @@ import { giftGreeting } from "@/lib/stackacres/greetings";
 import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { HousingSheet } from "./HousingSheet";
 import type { CityHome } from "@/lib/stackacres/housing";
+import type { CropSales } from "@/lib/stackacres/crop-pay";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { GYM_STATIONS, hasEnergyFor, workOutBlock, workOutBlockMessage, type GymStationId } from "@/lib/stackacres/fitness";
 import { RevivalSheet } from "./RevivalSheet";
@@ -393,6 +394,8 @@ function StackAcresFarmScreen({
   const [revival, setRevival] = useState<RevivalStages>(FRESH_REVIVAL);
   const [rentDueMs, setRentDueMs] = useState<number | null>(null);
   const [cityHomes, setCityHomes] = useState<CityHome[]>([]);
+  const [homesElsewhere, setHomesElsewhere] = useState(0);
+  const [cropSales, setCropSales] = useState<CropSales | null>(null);
   const [homeOpen, setHomeOpen] = useState<CityHome | null>(null);
   const [revivalOpen, setRevivalOpen] = useState<InstitutionId | null>(null);
   const [rainyDays, setRainyDays] = useState<readonly number[]>([]);
@@ -933,6 +936,8 @@ function StackAcresFarmScreen({
     if (data.house) setHouse(data.house);
     if (data.rentDueMs !== undefined) setRentDueMs(data.rentDueMs);
     if (data.cityHomes) setCityHomes(data.cityHomes);
+    if (data.homesElsewhere !== undefined) setHomesElsewhere(data.homesElsewhere);
+    if (data.cropSales) setCropSales(data.cropSales);
     const nextRevival = data.revival;
     if (nextRevival) {
       setRevival((now) => (INSTITUTION_IDS.every((id) => now[id] === nextRevival[id]) ? now : nextRevival));
@@ -2926,6 +2931,8 @@ function StackAcresFarmScreen({
           )}
           flour={flour}
           market={{ profile: profile?.id ?? "", day: growDay }}
+          cropSales={cropSales}
+          nowMs={nowMs}
           buyer={townBuyer}
           soldVegetable={firstDays.state?.soldVegetable}
           inventory={processing.inventory}
@@ -3067,6 +3074,7 @@ function StackAcresFarmScreen({
           key={homeOpen}
           home={homeOpen}
           owned={cityHomes}
+          elsewhere={homesElsewhere}
           unlocked={revival.shelter >= 1}
           gold={profile?.unlimitedGold ? null : gold}
           busy={isPending(`buy-home:${homeOpen}`)}

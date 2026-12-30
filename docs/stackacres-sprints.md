@@ -62,7 +62,8 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - Money messages corrected, and rates that follow the calendar now say real hour or real day. [What changed](stackacres-economic-audit.md#corrected-in-this-change).
 - Land upkeep changed on 30 December: Kayo approved dropping the hen room and empty pen fees and left the rest to the engineer. Land upkeep is 40 Gold a real day per bought acre, and hens and the crop field no longer add to it.
 - Grown animals age by the batches they give, not by days played, so a cow is worth the same however her owner plays. Kayo approved the rule on 30 December. Hens give 140 batches, sheep 120 and cows 96: the engineer's numbers. **Apply `20261230190000_stackacres_age_by_batches.sql` before deploying.** Until then no grown animal ages.
-- For Kayo to decide: [paying less for crops after 50,000 Gold a day](stackacres-balance-recommendations.md), and 17 homes per player rather than per farm. Both are recommended there, neither is built.
+- [x] Crops pay 60% at the counters after 50,000 Gold a real day, and 17 homes is the most one player can own, both across all of a player's farms. [Approved by Kayo](stackacres-balance-recommendations.md). **Apply `20261230210000_stackacres_player_limits.sql` before deploying:** selling at the counters fails without it. The old `record_stackacres_sale` can be dropped once this is live.
+- To check after launch: real daily crop sales in `stackacres_crop_sale_days`, and whether 50,000 is the right line.
 - [x] Hogs and steers keep their usual meals in the Bigger Barn, so they reach full weight. Approved by Kayo.
 - [x] The repair sheet says which goods count for the shelter and what a farm needs before the board asks for them.
 - [x] The Farm Board only draws jobs the farm can do, and says when unclaimed Gold is lost.

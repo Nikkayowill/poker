@@ -54,11 +54,11 @@ describe("the town in the economy model", () => {
   });
 });
 
-describe("the what-if limit on crop Gold", () => {
+describe("the limit on crop Gold", () => {
   const rule = (full: number, share: number) => ({ ...prices, "rule.cropFullGold": full, "rule.cropShareAfter": share });
 
-  it("is off, so today's figures are untouched", () => {
-    expect(sellCrops(1_000, 44, 24, 0, prices)).toEqual({ units: 1_000, gold: 44_000 });
+  it("can be turned off", () => {
+    expect(sellCrops(1_000, 44, 24, 0, rule(0, 1))).toEqual({ units: 1_000, gold: 44_000 });
   });
 
   it("pays in full up to the line and a share after it, counting what was sold before", () => {

@@ -10,14 +10,14 @@ the scenario's play; a farm day is 15 minutes.
 |---|---|--:|--:|--:|--:|--:|
 | New farmer | 20, 1 | 9 | 66 | not in 183 days | 77k | 288k |
 | Casual | 30, 2 | 4 | 16 | 47 | 600k | 3.2M |
-| Dedicated farmer | 120, 4 | 1 | 3 | 7 | 1.57M | 9.4M |
+| Dedicated farmer | 120, 4 | 1 | 6 | 18 | 193k | 2.8M |
 | Livestock | 60, 4 | 3 | 11 | 42 | 294k | 1.5M |
-| Fisherman | 60, 2 | 4 | 52 | not in 61 days | 41k | 197k |
+| Fisherman | 60, 2 | 5 | 52 | not in 61 days | 37k | 186k |
 | Chef | 60, 2 | 2 | 13 | 48 | 212k | 1.3M |
-| Business owner | 45, 3 | 2 | 35 | not in 82 days | 96k | 953k |
-| Entrepreneur | 90, 3 | 1 | 8 | 18 | 209k | 3.7M |
-| Passive investor | 15, 1 | 4 | 54 | 149 | 49k | 2.8M |
-| Optimizer | 120, 6 | 1 | 1 | 8 | 1.52M | 13.8M |
+| Business owner | 45, 3 | 2 | 36 | not in 82 days | 96k | 949k |
+| Entrepreneur | 90, 3 | 1 | 11 | 26 | 158k | 2.4M |
+| Passive investor | 15, 1 | 4 | 55 | 150 | 27k | 2.8M |
+| Optimizer | 120, 6 | 1 | 2 | 14 | 100k | 4.7M |
 
 Balances dip after big purchases. "First holds" is the first time the wallet reached the figure.
 
@@ -33,7 +33,7 @@ Balances dip after big purchases. "First holds" is the first time the wallet rea
 | Above 1M | Nothing new in the farm | No |
 
 The one-off things listed in the shops and town come to about 1 million Gold, plus revival projects and extra
-animal room. A player who farms crops seriously passes that in one to three weeks of real time. After it the only
+animal room. A player who farms crops seriously passes that in two to four weeks of real time. After it the only
 farm sinks are seed, feed, wages and acre upkeep.
 
 ## When things become affordable
@@ -52,7 +52,7 @@ farm sinks are seed, feed, wages and acre upkeep.
 | Paid kitchen shift | 59 to 79 | 6 orders a farm day per unowned venue |
 | Hunting | 11 to 20 | Energy, and three tags a game week |
 | Fishing | 10 to 40 | Energy |
-| Crops | far higher once sprinkled | Visits, not minutes |
+| Crops | far higher once sprinkled | Visits, not minutes. 60% pay after 50,000 Gold a real day |
 
 Shifts, hunting and fishing matter early and stop mattering once crops are laid out. Crops are the pressure: a
 player who wants Gold has one best answer. Animals are second (hogs and steers), businesses third.

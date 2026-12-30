@@ -111,6 +111,8 @@ export interface StackAcresResponse {
   community?: CommunitySupply;
   revival?: RevivalStages;
   cityHomes?: CityHome[];
+  homesElsewhere?: number;
+  cropSales?: import("@/lib/stackacres/crop-pay").CropSales;
   rentDueMs?: number | null;
   rentPaid?: number;
   influence?: number;

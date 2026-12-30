@@ -42,7 +42,7 @@ returns what was spent. A till or unpaid rent is not Gold yet: it is owed, and c
 | Market | Restock, or nothing | Till holds 24 hours |
 | Bakery, Restaurant | Fill the fridge | Fridge 300, till holds 96 farm days (one real day) |
 | Lantern Lounge | Stock meals | 48 serves a day |
-| City homes | Nothing | 17 homes at 600 a day each, 24 hour cap |
+| City homes | Nothing | 17 homes a player at 600 a day each, 24 hour cap |
 
 ## Sinks
 
@@ -63,7 +63,7 @@ contract. The balance is not: see the [recommendations](stackacres-balance-recom
 |---|---|---|---|
 | 1 | A sprinkled crop farm can create hundreds of thousands of Gold a real day, far above every other StackChips source | `catalogue.ts`, `sprinklers.ts` | Balance, high |
 | 2 | An empty Market with its opening crew pays 1,578 a real day with no stock | `grocery-economy.ts` | Intended ("Packaged staples keep earning"), but a pure faucet |
-| 3 | Passive limits are per farm, and one wallet owns three farms | `stackacres-save-slot-context.ts` | Policy, needs a decision |
+| 3 | Passive limits are per farm, and one wallet owns three farms | `stackacres-save-slot-context.ts` | Decided: homes are per player, tills per farm |
 | 4 | A kitchen supplied by Market delivery and left unattended loses 1,200 to 1,836 a day | `restaurant-menu.ts` markups | Balance and information |
 | 5 | A farm with an open crop field was charged land maintenance for the hen pen even with no hens, 130 a day | `upkeep.ts` | Removed with the rest of the hen and crop field fee |
 | 6 | Hand-watering a bed on a rainy day can still earn the care bonus if rain has not been stamped on it yet | `server/stackacres/watering.ts` | Minor, order dependent |

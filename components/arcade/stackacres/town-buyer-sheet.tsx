@@ -17,6 +17,8 @@ import {
   type MachineItemId,
 } from "@/lib/stackacres/machine-items";
 import { TOWN_BUYERS, itemsBoughtBy, type TownBuyerId } from "@/lib/stackacres/town-buyers";
+import { cropPayNote, cropSaleGold, type CropSales } from "@/lib/stackacres/crop-pay";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { marketQuote } from "@/lib/stackacres/regional-supply";
 import { isStackAcresCrop, type StackAcresMarketLivestock, type StackAcresStock, stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import {
@@ -55,9 +57,14 @@ export function TownBuyerSheet({
   onClose,
   saleBarn,
   renderStock,
+  cropSales,
+  nowMs,
 }: {
   renderStock: (tab: StoreTab) => ReactNode;
   market: { profile: string; day: number };
+  /** Crops sold at the counters today, on all of the player's farms. */
+  cropSales: CropSales | null;
+  nowMs: number;
   buyer: TownBuyerId;
   soldVegetable?: boolean;
   inventory: StackAcresInventory;
@@ -74,6 +81,16 @@ export function TownBuyerSheet({
   const def = TOWN_BUYERS[buyer];
   const takes = itemsBoughtBy(buyer);
   const held = takes.filter((item) => inventoryQuantity(inventory, item) > 0);
+
+  const now = new Date(nowMs);
+  const soldToday = cropSales?.day === stackacresExchangeDay(now) ? cropSales.gold : 0;
+  const listPrice = (item: MachineItemId) =>
+    isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
+  const fetches = (item: MachineItemId, quantity: number) =>
+    isStackAcresCrop(item) ? cropSaleGold(listPrice(item), quantity, soldToday) : listPrice(item) * quantity;
+  const cropsHeld = held.filter(isStackAcresCrop);
+  const payNote = cropsHeld.length === 0 ? null
+    : cropPayNote(soldToday, cropsHeld.reduce((sum, item) => sum + listPrice(item) * inventoryQuantity(inventory, item), 0), now);
 
   const sell = async (item: MachineItemId, quantity: number) => {
     const result = await onSell(buyer, item, quantity);
@@ -130,11 +147,11 @@ export function TownBuyerSheet({
             {takes.length > 0 && held.length === 0 && (
               <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>
             )}
+            {payNote && <p className="sa-sheet-note">{payNote}</p>}
             {held.length > 0 && (
               <div className="sa-stock-cards sa-sell-cards">
                 {held.map((item) => {
                   const count = inventoryQuantity(inventory, item);
-                  const price = isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
                   return (
                     <div key={item} className="sa-stock-card">
                       <h3>
@@ -144,7 +161,7 @@ export function TownBuyerSheet({
                       <p className="sa-stock-yield">
                         <span className="sa-store-cost">
                           <StackAcresPixelIcon name="coin" />
-                          {price.toLocaleString()}
+                          {fetches(item, 1).toLocaleString()}
                         </span>{" "}
                         each
                       </p>
@@ -174,7 +191,7 @@ export function TownBuyerSheet({
                             <span>Sell all {count}</span>
                             <span className="sa-store-cost">
                               <StackAcresPixelIcon name="coin" />
-                              {(price * count).toLocaleString()}
+                              {fetches(item, count).toLocaleString()}
                             </span>
                           </button>
                         )}

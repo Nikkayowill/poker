@@ -2,6 +2,7 @@
  * Every Gold figure the economy model reads, taken from the game's own modules. A what-if override changes this
  * copy only; the game's rules are never written to.
  */
+import { CROP_FULL_PAY_GOLD, CROP_PAY_AFTER_PERCENT } from "@/lib/stackacres/crop-pay";
 import { STACKACRES_CATALOGUE, STACKACRES_CROPS, STACKACRES_FEED } from "@/lib/stackacres/catalogue";
 import { EMPIRE_BUILDINGS } from "@/lib/stackacres/empire-buildings";
 import { STACKACRES_TOOL_TIER_DEFS } from "@/lib/stackacres/equipment";
@@ -47,9 +48,9 @@ export function authoritativePrices(): Prices {
   prices["price.cat"] = HOMESTEAD_CAT_GOLD;
   // A rule rather than a price, here so a what-if can change it the same way.
   prices["rule.sprinklerCap"] = SPRINKLER_CAP;
-  // What-if only, and off: crop Gold a real day the town pays in full, and the share of the price it pays after that.
-  prices["rule.cropFullGold"] = 0;
-  prices["rule.cropShareAfter"] = 1;
+  // Crop Gold a real day the town pays in full, and the share of the price after that. 0 turns the limit off.
+  prices["rule.cropFullGold"] = CROP_FULL_PAY_GOLD;
+  prices["rule.cropShareAfter"] = CROP_PAY_AFTER_PERCENT / 100;
   return prices;
 }
 

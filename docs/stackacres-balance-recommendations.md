@@ -1,12 +1,18 @@
 # StackAcres balance recommendations, 30 December 2026
 
-Nothing below is applied, except the land upkeep change, marked as such. Each needs the owner's approval, and several would lower what honest players earn. Figures
+Nothing below is applied unless its heading says Applied. Each needs the owner's approval, and several would lower what honest players earn. Figures
 are model results ([method](stackacres-economic-simulation.md)), not measured play.
 
 No P0 (Gold created wrongly or lost) and no P1 (a blocker or a wrong calculation still standing) was found. The
 wrong figures that were found are fixed and listed in the [audit](stackacres-economic-audit.md#corrected-in-this-change).
 
-## P2 · 1. Crop income has no ceiling
+## Applied · 1. Crops pay less after 50,000 Gold a day
+
+Approved by Kayo on 30 December. The town counters pay a player full price for the first 50,000 Gold of crops each real day (UTC),
+counted across their farms, then 60% (`crop-pay.ts`, `record_stackacres_sale_v2`). The counter says so once the line is near.
+Only crops sold at a counter count: animal goods, cooked food, orders, the truck and the Market are untouched. Cooking crops is a way
+round it, but a slow one: 200 greens make 450 Gold of salad. The rest of this section is the case as it was put, with the old figures.
+
 
 - **Rule and value:** beds are free, sprinklers cost stone only, cap 60 (up to 1,440 beds), one tap harvests, town
   buyers take any quantity.
@@ -41,7 +47,10 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Confidence:** high that income is very large, medium on totals (they depend on assumed play).
 - **Approval:** owner. Read real daily sale totals per account first.
 
-## P2 · 2. Passive limits are per farm, the wallet is per owner
+## Applied · 2. Seventeen homes a player, not a farm
+
+Approved by Kayo on 30 December (`HOME_LIMIT`). Anyone already over it keeps every home and its rent. Market tills stay per farm.
+
 
 - **Rule and value:** 17 homes pay up to 10,200 a day, an empty Market 1,578; three save slots, one wallet.
 - **Source:** `housing.ts`, `grocery-economy.ts`, `stackacres-save-slot-context.ts`.
@@ -152,9 +161,9 @@ weight on time. The most either can sell for has not changed.
 
 ## The four that matter most
 
-1. Decide a ceiling for crop Gold.
+1. Read real daily crop sales (`stackacres_crop_sale_days`) and move the 50,000 line if it is in the wrong place.
 2. Watch whether owners still lose money on delivery now both figures are shown.
-3. Decide whether passive limits are per farm or per owner.
+3. Done: homes are per player.
 4. Add something worth saving for above 1M, or accept that the farm ends there (new content, out of scope now).
 
 ## To check later

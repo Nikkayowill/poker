@@ -163,6 +163,7 @@ import { readStackAcresHouse } from "../stackacres-house-store";
 import type { HousePlacement } from "@/lib/stackacres/house-layout";
 import { readRestaurant } from "../stackacres-restaurant-store";
 import { readStackAcresRevival } from "../stackacres-revival-store";
+import { playerLimitsOrNone } from "../stackacres-player-limits";
 import { readCityHomes } from "../stackacres-housing-store";
 import { readRecentBuses } from "../stackacres-supply-bus-store";
 import { WOOD_NODE_IDS, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
@@ -496,7 +497,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   // Field migration, 20260928232207, says why). The `fallback` slot below is the per-table reads used when there is
   // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, storedHouse, recentBuses] = await Promise.all([
+  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, storedHouse, recentBuses, limits] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     supabase
       ? Promise.resolve(null)
@@ -550,6 +551,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
       return null;
     }),
+    playerLimitsOrNone(profile.id, day),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -711,6 +713,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     community: { ...communitySupplyFrom(filledSupply), lastDelivery: filledSupply.at(-1) },
     revival,
     ...housing,
+    ...limits,
     influence,
     greenhouse,
     cropFieldsUnlocked,

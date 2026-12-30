@@ -1,4 +1,4 @@
-import { has, morning, type Persona } from "../types";
+import { delivered, has, morning, not, owns, stage, type Persona } from "../types";
 
 /** Mateo (stored as `maya`): town baker. */
 export const MAYA: Persona = {
@@ -16,6 +16,8 @@ export const MAYA: Persona = {
     "Burnt one tray today. We don't talk about it.",
     "Life is like sourdough. Feed it every day.",
     "You rush the dough, you get a brick. Give people time to rise.",
+    { say: "The shelter gets warm rolls and has a warm room to eat them in. That's you, my friend.", when: stage("shelter", 1) },
+    { say: "The ovens are yours now. Treat them like family. Feed them, and don't slam the door.", when: owns("bakery") },
   ],
   needs: [
     { say: "Eggs! Beautiful. Fresh eggs make a crust sing.", when: has("eggs") },
@@ -27,11 +29,23 @@ export const MAYA: Persona = {
   ],
   story: [
     "My grandmother baked for half her building. I bake for the whole town.",
-    "I bought this bakery with pocket change and stubbornness.",
+    { say: "I bought this bakery with pocket change and stubbornness.", when: not(owns("bakery")) },
     { say: "She taught me: bread is how you say you care.", minTalks: 3 },
     { say: "Elsie has real talent. One day the bakery's hers too. I'll make sure.", minTalks: 5 },
-    { say: "You keep this town fed, my friend. That is the best thing a person can do.", minTalks: 8 },
+    { say: "You keep this town fed, my friend. That is the best thing a person can do.", when: delivered(10), minTalks: 8 },
   ],
   gift: ["For me?! You spoil me! Let me see!", "A gift! My heart! Show me, show me!"],
+  friend: {
+    hello: ["My favourite farmer! The kettle's on, sit!", "There they are! I put a loaf aside for you!"],
+    close: ["You! In! Sit! You're family, you don't wait at the counter!"],
+    home: ["You're home! Stop everything! Somebody cut the bread!"],
+    story: ["My grandmother would have fed you until you couldn't stand. I try to do her proud."],
+  },
+  thanks: {
+    loved: ["This is going straight in the morning dough! You're an angel!", "Look at this! Perfect! The ovens are going to sing!"],
+    liked: ["Somebody baked for the baker! Do you know how rare that is?"],
+    neutral: ["Ha! For me? Wonderful! Not eggs, but wonderful!"],
+    already: "Enough! You've been too good to me today already! Tomorrow, my friend!",
+  },
   bye: ["The ovens are calling! Go, go!", "Back to the dough!", "I need a nap. Bye!", "Come by early. The first loaf is the best one."],
 };

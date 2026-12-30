@@ -8,6 +8,7 @@ import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
 import type { Topic } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
+import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { type NpcId } from "@/lib/stackacres/friendship";
 import { isCityHome } from "@/lib/stackacres/housing";
 import { GYM_STATIONS, isGymStationId, type GymStationId } from "@/lib/stackacres/fitness";
@@ -574,6 +575,7 @@ export class TopdownScene extends Phaser.Scene {
     this.water = new WaterFilm(this, (object) => this.keep(object));
     this.anglers = new AnglerRig(this, (object) => this.keep(object));
     this.people = new PeopleLife(this, (object) => this.keep(object), STANDING);
+    this.people.closeTo = (name) => this.isCloseTo(name);
     this.livestock = new Livestock(this, (object) => this.keep(object));
     this.rain = new RainLayer(this, (object) => this.keep(object));
     this.walkers = new NpcWalkers(new Map<string, AreaSpecForRoutines>(this.specs), STANDING);
@@ -582,6 +584,7 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers.setGreenhouse(this.greenhouse);
     this.walkers.setRainyDays(this.rainyDays);
     this.walkers.setRevival(this.revival);
+    this.walkers.supplied = () => this.callbacks.talkSituation("").community;
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
     this.choices = new TownChoices((open) => this.callbacks.onTownChoices(open));
     this.landmarks = new LandmarkLabel(this.host, (p) => this.mapToCss(p), () => this.reducedMotion);
@@ -695,7 +698,7 @@ export class TopdownScene extends Phaser.Scene {
       this.reducedMotion,
       this.pending?.kind === "npc" ? this.pending.name : null,
       (name) => {
-        this.people.emote(name, greeting(name, this.daylight.hour()), time, this.player);
+        this.people.emote(name, greeting(this.isCloseTo(name), this.daylight.hour()), time, this.player);
       },
       (name, partner, text, ms) => {
         const node = this.npcSprites.get(name);
@@ -5715,10 +5718,7 @@ export class TopdownScene extends Phaser.Scene {
     const anchor = () => (node.sprite.visible ? { x: node.sprite.x, y: node.sprite.y } : null);
     this.choicesAt = this.time.now;
     const persona = PEOPLE[name];
-    if (!persona) {
-      this.openTownTalkChoices(name, anchor);
-      return true;
-    }
+    if (!persona) return false;
     const day = this.routineDay();
     const memory = recall(this.saveKey, name, day);
     const talk = new Conversation(
@@ -5745,8 +5745,10 @@ export class TopdownScene extends Phaser.Scene {
               show(talk.ask(topic));
               return;
             }
-            show(talk.ask("gift"));
-            this.callbacks.onGiftTo(name as NpcId);
+            const { line } = talk.ask("gift");
+            remember(this.saveKey, name, afterTalk(memory, talk.said, day));
+            this.choices.close();
+            this.callbacks.onGiftTo(name as NpcId, line);
           },
         })),
       );
@@ -5755,23 +5757,12 @@ export class TopdownScene extends Phaser.Scene {
     return true;
   }
 
-  startTalk(name: string): boolean {
-    return this.openTownChoices(name);
+  private isCloseTo(name: string): boolean {
+    return name === "ray" || this.callbacks.talkSituation(name).points >= FRIEND_FROM;
   }
 
-  private openTownTalkChoices(name: string, anchor: () => { x: number; y: number } | null): void {
-    const next = (): void => {
-      const answer = this.walkers.answerFarmer(name, "chat");
-      this.choicesAt = this.time.now;
-      if (!answer) {
-        this.choices.close();
-        return;
-      }
-      this.callbacks.onTownTalk({ name, text: answer.text, ms: 2200 + answer.text.length * 55 });
-      if (answer.done) this.choices.close();
-    };
-    this.choices.open(name, anchor, [{ label: "Next", onPick: next }]);
-    next();
+  startTalk(name: string): boolean {
+    return this.openTownChoices(name);
   }
 
   private updateSupplyBus(): void {

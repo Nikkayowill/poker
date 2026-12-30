@@ -1,4 +1,4 @@
-import { below, rainy, type Persona } from "../types";
+import { below, rainy, stage, type Persona } from "../types";
 
 export const HUGO: Persona = {
   asks: { general: "What have you seen?", story: "How old is this town?" },
@@ -15,6 +15,7 @@ export const HUGO: Persona = {
     "Tomas nods at me. I nod back. Best friend I've got.",
     "The mill wheel never stops. Same as the river.",
     "Young Felix runs past every hour. I've timed him. He's slower on Mondays.",
+    { say: "Heard the gym doors open again. Hadn't heard that sound in years.", when: stage("gym", 1) },
   ],
   needs: [
     "I need nothing. The town needs hot food and warm beds. Think of them.",
@@ -28,6 +29,5 @@ export const HUGO: Persona = {
     { say: "I've seen this town thin out and come back. It does that.", minTalks: 3 },
     { say: "You remind me of the fellows who built the bridge. Stubborn. Good.", minTalks: 6 },
   ],
-  gift: ["For me? Hm. Let's see.", "Aye. A present. Hand it here."],
   bye: ["Aye. Off you go.", "Mind the bridge. It's older than it looks.", "Hm. Good talking.", "Sit again sometime."],
 };

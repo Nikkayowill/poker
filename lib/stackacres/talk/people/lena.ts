@@ -28,6 +28,5 @@ export const LENA: Persona = {
     { say: "I'm learning though. Elsie is teaching me to fold dough. Slowly.", minTalks: 3 },
     { say: "You're easy to be around. Like a warm loaf.", minTalks: 6 },
   ],
-  gift: ["For me? Is it edible? Okay, show me.", "A gift! Don't tease. What is it?"],
   bye: ["Bye! I'm off to the bakery. Again.", "See you! Save me a crust.", "Gotta run. Bread waits for no one.", "Later! Come by when it's fresh."],
 };

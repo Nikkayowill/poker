@@ -1,4 +1,4 @@
-import { has, type Persona } from "../types";
+import { has, stage, type Persona } from "../types";
 
 export const LUIS: Persona = {
   asks: { general: "How's the garden?", needs: "What should I grow?" },
@@ -6,7 +6,7 @@ export const LUIS: Persona = {
     first: ["Ah, hello. I'm Luis. Come, see the beds. Dirt on your boots? Good sign.", "Hola. New farmer? Welcome. Slow down a minute."],
     regular: ["Ah, hello. Come, see the beds.", "Hey, farmer. Dirt under your nails too?", "Good to see you. The beans say hi.", "Hola. Slow down a minute."],
     again: ["Back again? The tomatoes are glad.", "Twice today! They'll start expecting you."],
-    away: ["There you are. The beds missed you. I watered yours a little. Hope that's okay.", "A few days! Tell me everything. How are your plants?"],
+    away: ["There you are. The beds here missed you. So did I, a little.", "A few days! Tell me everything. How are your plants?"],
   },
   general: [
     "Tomatoes like to be talked to. I'm serious.",
@@ -15,6 +15,7 @@ export const LUIS: Persona = {
     "Eggplant is shy at first. Then it shows off.",
     "A salad from your own garden tastes different. Better.",
     "Straw keeps the soil warm. A free blanket for the beds.",
+    { say: "The Market has a whole row for local vegetables. I walked past it four times.", when: stage("grocery", 1) },
   ],
   needs: [
     { say: "Tomatoes! Bring those to the Supply Board. Families need them.", when: has("tomato", "broccoli", "celery", "green_bean", "eggplant") },
@@ -32,5 +33,17 @@ export const LUIS: Persona = {
     { say: "Ray and Dev and you. This is the best garden crew I've had.", minTalks: 8 },
   ],
   gift: ["For me? Gracias. Let me see.", "A gift! You're kind. Let me look."],
+  friend: {
+    hello: ["Ah, my friend. Come, I want to show you something growing.", "There you are. I was just telling the beans about you."],
+    close: ["Mi amigo. Sit in the dirt with me a minute."],
+    home: ["You're home. Everything grows better with you around. I'm serious."],
+    story: ["In all those years on the road I never kept a friend past one season. Look at us."],
+  },
+  thanks: {
+    loved: ["Look at the colour on that. Somebody was patient with it. Gracias.", "Ah, this is beautiful. You can taste good soil. Gracias."],
+    liked: ["Useful and kind. Gracias. You think of everything."],
+    neutral: ["Gracias. That's good of you. You know I'm a tomato man, though."],
+    already: "You already gave me something today. Let it settle, like seed. Tomorrow.",
+  },
   bye: ["Go on. Your crops miss you.", "Back to the weeding.", "Grow something good today.", "Hasta luego, farmer."],
 };

@@ -41,5 +41,17 @@ export const KIKO: Persona = {
     { say: "You have made this town my home. Thank you, my friend.", minTalks: 9 },
   ],
   gift: ["For me? You are too kind. Let me see.", "A gift! My friend. Thank you. Show me."],
+  friend: {
+    hello: ["Ah, my good friend. My day is already better.", "There is my friend! Stand tall, let me see you."],
+    close: ["You are family here. Family does not need to knock."],
+    home: ["You are home! Good. Rest today. Tomorrow we begin again."],
+    story: ["I tell my nieces and nephews about you. The youngest thinks you are very tall."],
+  },
+  thanks: {
+    loved: ["This is what strong people eat. You know me well!", "Beautiful. My body thanks you. So do I."],
+    liked: ["Very good. Simple, honest fuel. Thank you."],
+    neutral: ["Thank you, my friend. A kind heart is also strong. So is spinach."],
+    already: "One gift is enough for one day. Even kindness needs a rest day.",
+  },
   bye: ["Go well. Drink water.", "One rep, one day. See you, my friend.", "Shoulders back as you walk away. Good.", "Come train with us soon."],
 };

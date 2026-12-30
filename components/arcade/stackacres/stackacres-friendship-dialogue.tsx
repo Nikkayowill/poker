@@ -4,6 +4,7 @@ import { isSpeaker } from "@/lib/stackacres/speech";
 import { useEffect, useRef } from "react";
 import {
   KEEPSAKE_CATALOGUE,
+  giftPoints,
   giftPreference,
   isGiftableItem,
   type GiftOutcome,
@@ -11,6 +12,8 @@ import {
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
+import { closenessLine, grewCloser } from "@/lib/stackacres/closeness";
+import { alreadyGifted, thanksFor } from "@/lib/stackacres/talk/gifts";
 import { machineItemIcon, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -27,6 +30,7 @@ interface StackAcresFriendshipDialogueProps {
     | { phase: "greeting"; line: string }
     | {
         phase: "result";
+        item: MachineItemId;
         outcome: GiftOutcome | "insufficient-item";
         grantedKeepsake: KeepsakeId | null;
       };
@@ -37,7 +41,7 @@ interface StackAcresFriendshipDialogueProps {
 }
 
 function friendshipProgressLine(friendship: StackAcresFriendshipView, npcLabel: string): string {
-  if (!friendship.hasLadder) return `${friendship.points} friendship ${friendship.points === 1 ? "point" : "points"} with ${npcLabel}.`;
+  if (!friendship.hasLadder) return closenessLine(npcLabel, friendship.points);
   if (!friendship.nextRungTitle) return `Every keepsake ${npcLabel} keeps is now yours.`;
   const remaining = Math.max(0, friendship.nextRungPoints! - friendship.points);
   return remaining <= 0
@@ -65,9 +69,12 @@ export function StackAcresFriendshipDialogue({
 
   useEscape(onClose);
 
-  const heldItems = (Object.keys(inventory) as MachineItemId[]).filter(
-    (item) => isGiftableItem(item) && (inventory[item] ?? 0) > 0,
-  );
+  // What they would like best comes first, so the right gift is never below the fold.
+  const heldItems = (Object.keys(inventory) as MachineItemId[])
+    .filter((item) => isGiftableItem(item) && (inventory[item] ?? 0) > 0)
+    .sort((a, b) => giftPoints(npc, b) - giftPoints(npc, a));
+
+  const closer = result.phase === "result" && result.outcome === "gifted" && grewCloser(npc, result.item, friendship.points);
 
   return (
     <div className="sa-gift-dialogue-card" role="dialog" aria-label={`Talk to ${npcLabel}`}>
@@ -140,10 +147,10 @@ export function StackAcresFriendshipDialogue({
             name={npcLabel}
             line={
               result.outcome === "already-gifted-today"
-                ? `You have already given ${npcLabel} something today. Come back tomorrow.`
+                ? alreadyGifted(npc)
                 : result.outcome === "insufficient-item"
                   ? "That's already gone. Check what you're still holding."
-                  : `${npcLabel} is glad to have it.`
+                  : thanksFor(npc, result.item, friendship.points)
             }
             gesture={{ kind: result.outcome === "gifted" ? "nod" : "shake", nonce: 1 }}
           />
@@ -153,7 +160,7 @@ export function StackAcresFriendshipDialogue({
               {KEEPSAKE_CATALOGUE[result.grantedKeepsake].label}. {KEEPSAKE_CATALOGUE[result.grantedKeepsake].blurb}
             </p>
           )}
-          <p className="sa-gift-dialogue-progress">{friendshipProgressLine(friendship, npcLabel)}</p>
+          <p className={`sa-gift-dialogue-progress${closer ? " is-closer" : ""}`}>{friendshipProgressLine(friendship, npcLabel)}</p>
           {friendship.keepsakesHeld.length > 0 && (
             <p className="sa-gift-dialogue-keepsakes-held" aria-label="Keepsakes held">
               {friendship.keepsakesHeld.map((id) => (

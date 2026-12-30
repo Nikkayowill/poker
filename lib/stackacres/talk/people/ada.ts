@@ -17,6 +17,7 @@ export const ADA: Persona = {
     "Mateo slips me day-old bread. Still good.",
     "Everyone here talks too much. Except Umar.",
     "I don't do lectures. I do biscuits.",
+    { say: "The gym smells like feet. I go every day.", when: stage("gym", 1) },
   ],
   needs: [
     { say: "Is that stew? Don't wave it around if it's not for me.", when: has("stew", "pot_pie") },
@@ -35,5 +36,17 @@ export const ADA: Persona = {
     { say: "Honestly? This town's the first place I've wanted to stay.", minTalks: 9 },
   ],
   gift: ["For me? If this is charity I'm walking away. Okay, let me see.", "You didn't have to. Fine. Show me."],
+  friend: {
+    hello: ["Oh, it's you. Good. I mean, whatever.", "Saved you half a biscuit. Don't make it weird."],
+    close: ["There you are. I was about to be bored."],
+    home: ["You came back. People say they will. You did."],
+    story: ["I put your name on my form. Emergency contact. It's just a form."],
+  },
+  thanks: {
+    loved: ["This is actually my favourite. How'd you know? Never mind. Thanks.", "Okay. That's really good. There's something in my eye. Shut up."],
+    liked: ["That's decent. Thanks. I mean it."],
+    neutral: ["Uh. Sure. Thanks. I'm more of a biscuits person."],
+    already: "You already gave me something today. I'm not a charity. Come back tomorrow.",
+  },
   bye: ["Okay. Bye.", "I'm done talking now.", "See you. Or not. Whatever.", "Thanks. For stopping."],
 };

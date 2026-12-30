@@ -3,6 +3,10 @@ import { FRESH_REVIVAL } from "../revival";
 import { mulberry32 } from "@/lib/seeded-random";
 import { Conversation } from "./conversation";
 import { afterTalk, FRESH_MEMORY, recall, remember } from "./memory";
+import { FRIENDSHIP_NPCS, NPC_GIFT_CATALOGUE, type NpcId } from "../friendship";
+import type { MachineItemId } from "../machine-items";
+import { NPC_ROUTINES } from "@/lib/stackacres-td/npc-schedules";
+import { alreadyGifted, pleasedToSee, thanksFor } from "./gifts";
 import { PEOPLE } from "./people";
 import type { Line, TalkContext, Topic } from "./types";
 
@@ -14,6 +18,7 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   fitness: 0,
   community: { shelter: 0, grocery: 0 },
   holding: {},
+  owns: { market: false, restaurant: false, bakery: false },
   points: 0,
   giftedToday: false,
   wanted: 0,
@@ -114,6 +119,122 @@ describe("a conversation", () => {
     const end = c.ask("bye");
     expect(end.done).toBe(true);
     expect(PEOPLE.vince.bye.map(text)).toContain(end.line);
+  });
+});
+
+describe("friendship", () => {
+  const opens = (name: string, over: Partial<TalkContext>) => Array.from({ length: 30 }, (_, s) => convo(name, over, [], s + 1).open().line);
+  const startsWithOneOf = (line: string, bucket: readonly Line[]) => bucket.map(text).some((said) => line.startsWith(said));
+
+  it("never introduces them to someone who has already had gifts from the farmer, even on a new phone", () => {
+    for (const npc of FRIENDSHIP_NPCS) {
+      const first = PEOPLE[npc].hello.first;
+      for (const points of [1, 9, 80]) {
+        expect(opens(npc, { talks: 0, lastDay: null, points }).filter((line) => startsWithOneOf(line, first)), npc).toEqual([]);
+      }
+      expect(opens(npc, { talks: 0, points: 0 }).every((line) => startsWithOneOf(line, first)), npc).toBe(true);
+    }
+  });
+
+  it("greets a friend as one, and nobody else", () => {
+    for (const npc of FRIENDSHIP_NPCS) {
+      const { friend } = PEOPLE[npc];
+      const met = { talks: 3, lastDay: 4 };
+      expect(opens(npc, { ...met, points: 8 }).some((line) => startsWithOneOf(line, [...friend!.hello, ...friend!.close])), npc).toBe(false);
+      expect(opens(npc, { ...met, points: 9 }).some((line) => startsWithOneOf(line, friend!.hello)), npc).toBe(true);
+      expect(opens(npc, { ...met, points: 9 }).some((line) => startsWithOneOf(line, friend!.close)), npc).toBe(false);
+      expect(opens(npc, { ...met, points: 24 }).some((line) => startsWithOneOf(line, friend!.close)), npc).toBe(true);
+      expect(opens(npc, { talks: 3, lastDay: 1, day: 200, points: 9 }).every((line) => startsWithOneOf(line, friend!.home)), npc).toBe(true);
+    }
+  });
+
+  it("does not repeat a greeting two days running", () => {
+    for (const [name, who] of Object.entries(PEOPLE)) {
+      let memory = FRESH_MEMORY;
+      let before = "";
+      const count = who.hello.regular.length;
+      expect(count, name).toBeGreaterThan(2);
+      for (let day = 1; day <= 12; day++) {
+        const c = new Conversation(who, ctx({ day, points: 30, talks: memory.talks, lastDay: memory.lastDay }), memory.seen, mulberry32(day));
+        const said = c.open().line;
+        expect(said, `${name} on day ${day}`).not.toBe(before);
+        before = said;
+        memory = afterTalk(memory, c.said, day);
+      }
+    }
+  });
+
+  it("answers a gift in the giver's hearing: by how much they like it, never the same twice running", () => {
+    for (const npc of FRIENDSHIP_NPCS) {
+      const likes = NPC_GIFT_CATALOGUE[npc].preferences;
+      const loved = (Object.keys(likes) as MachineItemId[]).filter((item) => likes[item] === "loved");
+      expect(thanksFor(npc, loved[0], 3), npc).not.toBe(thanksFor(npc, loved[0], 6));
+      const said = [thanksFor(npc, loved[0], 3), thanksFor(npc, "straw", 1), alreadyGifted(npc), pleasedToSee(npc, 0.99)];
+      expect(said.every((line) => line.length > 5), npc).toBe(true);
+      expect(new Set(said).size, npc).toBe(4);
+    }
+  });
+
+  it("drops a true hint about a favourite when a gift misses", () => {
+    const root = (item: MachineItemId) => item.split("_").pop()!.replace(/s$/, "");
+    for (const npc of FRIENDSHIP_NPCS) {
+      const likes = NPC_GIFT_CATALOGUE[npc].preferences;
+      const loved = (Object.keys(likes) as MachineItemId[]).filter((item) => likes[item] === "loved");
+      const line = PEOPLE[npc].thanks!.neutral[0].toLowerCase();
+      expect(loved.some((item) => line.includes(root(item))), `${npc}: ${line}`).toBe(true);
+    }
+  });
+});
+
+describe("only what really happened", () => {
+  const everything = (over: Partial<TalkContext>) =>
+    Object.values(PEOPLE)
+      .flatMap((who) => [...Object.values(who.hello).flat(), ...who.general, ...who.needs, ...who.story])
+      .filter((line) => typeof line === "string" || !line.when || line.when(ctx({ talks: 99, ...over })))
+      .map(text)
+      .join(" | ");
+  const DONE = /you did that|you're the reason|you keep this town fed|thanks to you|that's you, my friend|make my job easier|new shelter supports|keep the station running/i;
+
+  it("thanks the farmer for nothing on a new farm", () => {
+    expect(everything({})).not.toMatch(DONE);
+    expect(everything({})).not.toMatch(/watered yours|kept your beds/i);
+  });
+
+  it("notices each repair, and each business, only once it is real", () => {
+    const LINES = {
+      shelter: /soup on\. That's how a town/, grocery: /whole row for local vegetables/, gym: /smells like feet/, safety: /slept sound since the station/i,
+    } as const;
+    for (const id of ["shelter", "grocery", "gym", "safety"] as const) {
+      expect(everything({}), id).not.toMatch(LINES[id]);
+      expect(everything({ revival: { ...FRESH_REVIVAL, [id]: 1 } }), id).toMatch(LINES[id]);
+    }
+    const none = { market: false, restaurant: false, bakery: false };
+    expect(everything({ owns: none })).toMatch(/I bought this bakery/);
+    expect(everything({ owns: none })).not.toMatch(/you're the boss|ovens are yours|have a restaurant now/);
+    const all = everything({ owns: { market: true, restaurant: true, bakery: true } });
+    expect(all).not.toMatch(/I bought this bakery/);
+    for (const line of [/you're the boss/, /ovens are yours/, /have a restaurant now/]) expect(all).toMatch(line);
+  });
+
+  it("never says good evening before noon or good morning at night", () => {
+    const hellos = (hour: number) =>
+      Object.values(PEOPLE).flatMap((who) => who.hello.regular).filter((line) => typeof line === "string" || !line.when || line.when(ctx({ hour, rainy: true }))).map(text).join(" | ");
+    expect(hellos(9)).not.toMatch(/\b(evening|afternoon|late one)\b/i);
+    expect(hellos(14)).not.toMatch(/\b(evening|morning)\b/i);
+    expect(hellos(23)).not.toMatch(/\b(mornin|afternoon|evening)/i);
+  });
+});
+
+describe("who can talk", () => {
+  it("gives everyone with a day in town a voice, so no tap is met with silence", () => {
+    expect(Object.keys(NPC_ROUTINES).filter((name) => !PEOPLE[name])).toEqual([]);
+  });
+
+  it("has gift lines for everyone who takes gifts, and for nobody else", () => {
+    for (const [name, who] of Object.entries(PEOPLE)) {
+      const takes = (FRIENDSHIP_NPCS as readonly string[]).includes(name as NpcId);
+      expect([Boolean(who.gift), Boolean(who.thanks), Boolean(who.friend)], name).toEqual([takes, takes, takes]);
+    }
   });
 });
 

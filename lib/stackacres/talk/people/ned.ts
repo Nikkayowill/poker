@@ -4,7 +4,7 @@ export const NED: Persona = {
   asks: { general: "How's the mending?", needs: "Need thread?" },
   hello: {
     first: ["Hm. New farmer. Ned. I mend things. That sleeve could use me.", "Ah. A customer or a loiterer. Which?"],
-    regular: ["Hello. Hold still. That button's loose.", "Hm. Afternoon. Your hem's uneven.", "Ah. You. Good. I need an opinion on this stitch."],
+    regular: ["Hello. Hold still. That button's loose.", "Hm. Your hem's uneven.", "Ah. You. Good. I need an opinion on this stitch."],
     again: ["Back? Let me see that cuff again.", "Twice today. You're keeping me honest."],
     away: ["Hm. You've been away. Your coat misses me.", "Ah. A familiar face. And a worn-out collar."],
   },
@@ -28,6 +28,5 @@ export const NED: Persona = {
     { say: "Every stitch I take is somebody's good day tomorrow.", minTalks: 3 },
     { say: "You wear your clothes like you mean it. I respect that.", minTalks: 6 },
   ],
-  gift: ["For me? Hm. Unnecessary. Let me see.", "A gift. I'll examine the stitching."],
   bye: ["Hm. Back to the needle.", "Mind that sleeve.", "Good day. Tell me if anything tears.", "Right. See you around."],
 };

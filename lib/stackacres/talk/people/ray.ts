@@ -1,9 +1,9 @@
-import { below, has, morning, stage, type Persona } from "../types";
+import { below, delivered, has, morning, stage, type Persona } from "../types";
 
 export const RAY: Persona = {
   asks: { general: "How's the farm, Ray?", story: "Tell me about Preston" },
   hello: {
-    first: ["Mm. There you are.", "Morning. You found the place."],
+    first: ["Mm. There you are.", "Good. You found the place."],
     regular: ["Mm. Chores done?", "Good to see you.", { say: "Early. Good. Sun's not high yet.", when: morning }, "You look like you've been working. Good."],
     again: ["Mm. Back already.", "Forget something?"],
     away: ["Been a few days. Farm noticed.", "Mm. Thought you'd got lost."],
@@ -15,6 +15,7 @@ export const RAY: Persona = {
     "Dev knows soil. We argue about it. Best part of my week.",
     "Vince and I talk engines. It's mostly nodding.",
     "The old place looks better than it has in years. Don't tell it I said so.",
+    { say: "Walked past the shelter. Lights on, soup on. That's how a town ought to look.", when: stage("shelter", 1) },
   ],
   needs: [
     { say: "Is that stew? Hold it there. I'll take it off your hands.", when: has("stew", "meat_pie", "venison_stew", "fish_chowder") },
@@ -28,8 +29,20 @@ export const RAY: Persona = {
     "We sold what we raised. Honest living. Never rich. Never hungry.",
     { say: "Raised steers and hens as a boy. My father taught me one rule. Feed them before you feed yourself.", minTalks: 3 },
     { say: "I'm older now. Rely on you more than I let on.", minTalks: 5 },
-    { say: "Funny thing. Seeing the farm feed neighbours again. It's what I wanted.", minTalks: 8 },
+    { say: "Funny thing. Seeing the farm feed neighbours again. It's what I wanted.", when: delivered(1), minTalks: 8 },
   ],
   gift: ["Hm. For me? Let's have a look.", "You didn't have to. Mm. Show me."],
+  friend: {
+    hello: ["Mm. There's a face I like seeing.", "Come sit. The work will keep a minute."],
+    close: ["Kettle's on. I poured two."],
+    home: ["Mm. You're home. That's all I wanted to know."],
+    story: ["My father would have liked you. He didn't like many."],
+  },
+  thanks: {
+    loved: ["Mm. Now that's what I like. Thank you.", "Reminds me of my mother's table. That's high praise."],
+    liked: ["That's good. I'll have it with my tea."],
+    neutral: ["Mm. Kind of you. A stew never goes wrong with me, for next time."],
+    already: "You've done plenty for me today. Tomorrow's another day.",
+  },
   bye: ["Mm. Back to it.", "Good talk. Don't be late for supper.", "Right. See you tomorrow.", "Mind the weather."],
 };

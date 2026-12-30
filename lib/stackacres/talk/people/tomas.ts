@@ -4,7 +4,7 @@ export const TOMAS: Persona = {
   asks: { general: "Quiet up your way?", story: "What do you do all day?" },
   hello: {
     first: ["Hm. New farmer. Tomas. I'm the one with the clothesline.", "Oh. Hello. You've found me. Nobody finds me."],
-    regular: ["Hm. Hello.", "Oh. It's you. Fine.", "Afternoon. Not much going on. As planned.", { say: "Rain. The washing's wet again. Wonderful.", when: rainy }],
+    regular: ["Hm. Hello.", "Oh. It's you. Fine.", "Not much going on. As planned.", { say: "Rain. The washing's wet again. Wonderful.", when: rainy }],
     again: ["Back? Quiet up here. Stay a minute.", "Twice in a day. I'll have to tidy."],
     away: ["Hm. You've been away. Thought maybe you'd moved.", "Oh. You. It's been days. Nice surprise."],
   },
@@ -28,6 +28,5 @@ export const TOMAS: Persona = {
     { say: "Quiet isn't lonely, if you pick it yourself.", minTalks: 3 },
     { say: "I like you. You don't fill every silence.", minTalks: 6 },
   ],
-  gift: ["For me? Hm. Unexpected. Let me see.", "Oh. A gift. Alright."],
   bye: ["Right. Back to my washing.", "Mind the road.", "Hm. Good talk. Short.", "Bye, then. Don't be a stranger."],
 };

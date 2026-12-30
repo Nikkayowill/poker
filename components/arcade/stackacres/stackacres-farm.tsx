@@ -100,7 +100,7 @@ import {
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
-import { giftGreeting } from "@/lib/stackacres/greetings";
+import { pleasedToSee } from "@/lib/stackacres/talk/gifts";
 import { INSTITUTION_IDS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { HousingSheet } from "./HousingSheet";
 import type { CityHome } from "@/lib/stackacres/housing";
@@ -1725,12 +1725,13 @@ function StackAcresFarmScreen({
         fitness: levelForXp(skills.fitness),
         community,
         holding: processing.inventory,
+        owns: { market: grocery?.owned ?? false, restaurant: restaurantView?.owned ?? false, bakery: bakeryView?.owned ?? false },
         points: view?.points ?? 0,
         giftedToday: view?.giftedToday ?? false,
         wanted,
       };
     },
-    [friendship, processing.inventory, rainy, revival, community, skills.fitness],
+    [friendship, processing.inventory, rainy, revival, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {
@@ -1743,11 +1744,13 @@ function StackAcresFarmScreen({
     );
   }, []);
   const onWorldTownChoices = useCallback((open: TownTalkChoices | null) => setTownChoices(open), []);
-  const onWorldGiftTo = useCallback((npc: NpcId) => {
+  const onWorldGiftTo = useCallback((npc: NpcId, line = pleasedToSee(npc, Math.random())) => {
     // The map hands over a name it has only cast to a friend's. Someone with no gift lines would crash the page.
     if (!isNpcId(npc)) return;
     setTownChoices(null);
-    setGiftDialogue({ npc, phase: "greeting", line: giftGreeting(npc, Math.random()) });
+    // The gift card carries on the conversation, so their other card goes: one person never talks from two cards.
+    setTownTalk((prev) => prev.filter((talk) => talk.name !== npc));
+    setGiftDialogue({ npc, phase: "greeting", line });
   }, []);
 
   useEffect(() => {

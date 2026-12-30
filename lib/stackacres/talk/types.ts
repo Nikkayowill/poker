@@ -7,6 +7,8 @@ import type { CommunitySupply, InstitutionId, SupplyInstitution } from "../insti
 import type { MachineItemId } from "../machine-items";
 import { REVIVAL_STAGES, type RevivalStages } from "../revival";
 
+export type Business = "market" | "restaurant" | "bakery";
+
 export interface TalkContext {
   hour: number;
   day: number;
@@ -15,6 +17,8 @@ export interface TalkContext {
   fitness: number;
   community: CommunitySupply;
   holding: Readonly<Partial<Record<MachineItemId, number>>>;
+  /** Businesses the farmer has bought. */
+  owns: Readonly<Record<Business, boolean>>;
   points: number;
   giftedToday: boolean;
   wanted: number;
@@ -41,7 +45,17 @@ export interface Persona {
   general: readonly Line[];
   needs: readonly Line[];
   story: readonly Line[];
-  gift: readonly Line[];
+  /** Taking a wrapped-up something before seeing what it is. Only for those who take gifts, as is all below. */
+  gift?: readonly Line[];
+  /** Kept for someone who has earned their friendship. */
+  friend?: {
+    hello: readonly Line[];
+    close: readonly Line[];
+    /** For a friend who has been away for days. */
+    home: readonly Line[];
+    story: readonly Line[];
+  };
+  thanks?: { loved: readonly [string, string]; liked: readonly [string]; neutral: readonly [string]; already: string };
   bye: readonly Line[];
 }
 
@@ -83,6 +97,16 @@ export const all =
   (...whens: When[]): When =>
   (c) =>
     whens.every((when) => when(c));
+/** Goods the farmer has sent the town through the Supply Board. */
+export const delivered =
+  (units: number): When =>
+  (c) =>
+    c.community.shelter + c.community.grocery >= units;
+export const owns =
+  (business: Business): When =>
+  (c) =>
+    c.owns[business];
 export const rainy: When = (c) => c.rainy;
-export const morning: When = (c) => c.hour < 11;
-export const evening: When = (c) => c.hour >= 17.5;
+export const morning: When = (c) => c.hour >= 5 && c.hour < 11;
+export const evening: When = (c) => c.hour >= 17.5 && c.hour < 21.5;
+export const late: When = (c) => c.hour >= 21.5 || c.hour < 5;

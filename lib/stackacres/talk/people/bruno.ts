@@ -33,5 +33,17 @@ export const BRUNO: Persona = {
     { say: "You're a real friend, you know that? Didn't have many before.", minTalks: 8 },
   ],
   gift: ["For me? You're making my whole week.", "No way. Okay, let's see."],
+  friend: {
+    hello: ["Hey, you. I was hoping you'd walk by.", "There's my friend. Bench has room."],
+    close: ["Best part of my walk is running into you."],
+    home: ["Hey. You're back. The bench wasn't the same."],
+    story: ["I used to have a full calendar and nobody to talk to. Now it's the other way round."],
+  },
+  thanks: {
+    loved: ["Oh, this is my favourite. You really pay attention.", "Okay, that's the whole day made. Split it with me?"],
+    liked: ["Nice. I'll have this by the river."],
+    neutral: ["Hey, thanks. That's thoughtful. Bread's the way to my heart, though."],
+    already: "You already got me something today. I'm still enjoying it. Tomorrow, maybe.",
+  },
   bye: ["Alright, I'm off to the docks.", "Catch you later. No hurry.", "Good chat. Seriously.", "Bakery's calling. Later."],
 };

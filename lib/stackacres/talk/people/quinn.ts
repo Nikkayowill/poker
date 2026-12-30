@@ -1,4 +1,4 @@
-import { collecting, has, repairable, stage, type Persona } from "../types";
+import { collecting, delivered, has, owns, repairable, stage, type Persona } from "../types";
 
 export const QUINN: Persona = {
   asks: { general: "How's the store?", needs: "What's low?" },
@@ -15,6 +15,7 @@ export const QUINN: Persona = {
     "Cheese. Never enough cheese.",
     "The Supply Board is the town's grocery list.",
     "Thin margins, full shelves. That's the job.",
+    { say: "So you're the boss now. The rule stands. Same smile for every shopper.", when: owns("market") },
   ],
   needs: [
     { say: "Peppers, tomatoes, broccoli? Those go first. Hand them over.", when: has("tomato", "bell_pepper", "broccoli", "pepper", "green_bean", "celery", "eggplant") },
@@ -29,8 +30,20 @@ export const QUINN: Persona = {
     "Big stores threw out good food every night. I quit over it.",
     "Fair price for every shopper. That's the rule.",
     { say: "Used to manage a supermarket. Never felt useful. Now I do.", minTalks: 3 },
-    { say: "You're the reason I've got stock. I don't say it often. Thanks.", minTalks: 6 },
+    { say: "You're the reason I've got stock. I don't say it often. Thanks.", when: delivered(10), minTalks: 6 },
   ],
   gift: ["For me? Is it fresh? Okay, let me see.", "A gift. That's unnecessary. Show me anyway."],
+  friend: {
+    hello: ["Oh good, it's you. For you I've got three minutes.", "Hey. Put the clipboard down, Quinn. There. Hello."],
+    close: ["You're the only person I stop counting for."],
+    home: ["You're back. I didn't say I was worried. The clipboard did."],
+    story: ["I don't make friends easily. I make lists. You're on a very short one."],
+  },
+  thanks: {
+    loved: ["That's top shelf. I'm taking this one home.", "Fresh. Properly fresh. You know how to talk to me."],
+    liked: ["Good. That won't last the evening. Thanks."],
+    neutral: ["Unexpected. Kind, though. Thanks. I do have a weakness for cheese."],
+    already: "That's one today already. I've logged it. Tomorrow.",
+  },
   bye: ["Right. Deliveries.", "Back to the counter.", "Bring me tomatoes. Bye.", "Shelves won't stock themselves."],
 };

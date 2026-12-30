@@ -33,5 +33,17 @@ export const GEMMA: Persona = {
     { say: "You remind me why I do this. People trying. That's all I need.", minTalks: 6 },
   ],
   gift: ["For me? Let's see if it's well made.", "A gift. How lovely. Show me."],
+  friend: {
+    hello: ["There's my favourite pair of muddy boots.", "Come here. Loose thread. There. Now, hello."],
+    close: ["Sit by me while I hem. I like the company, when it's yours."],
+    home: ["There you are! Let me look at you. Yes. Still our farmer."],
+    story: ["I keep a drawer of cloth for people I like. There's a piece in there with your name on it."],
+  },
+  thanks: {
+    loved: ["Feel that. That's quality. You've an eye, you know.", "Oh, this is lovely. Someone's going to be warm this winter."],
+    liked: ["How kind. I'll have it with my tea, away from the good cloth."],
+    neutral: ["That's thoughtful of you. If you ever have spare wool, I'd dance."],
+    already: "You've spoiled me once today already. Tomorrow, if you must.",
+  },
   bye: ["Off you go. Shoulders back.", "Back to the machine.", "Bring me wool and we'll talk again.", "Stay warm, farmer."],
 };

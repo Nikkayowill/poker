@@ -1,4 +1,4 @@
-import { has, type Persona } from "../types";
+import { has, stage, type Persona } from "../types";
 
 export const YUSUF: Persona = {
   asks: { general: "How's the grill?", needs: "Need anything?" },
@@ -26,10 +26,22 @@ export const YUSUF: Persona = {
   ],
   story: [
     "Big cities missed too much. Here I know everyone's name.",
-    "Rhea and Vince keep the station running. I keep them fed.",
+    { say: "Rhea and Vince keep the station running. I keep them fed.", when: stage("safety", 1) },
     { say: "I chose a small town on purpose. Fewer people fall through the cracks.", minTalks: 3 },
-    { say: "I keep a first-aid kit at the shelter. It's well stocked. Thanks to you.", minTalks: 6 },
+    { say: "I keep a first-aid kit at the shelter. Nobody there waits for a bandage.", minTalks: 6 },
   ],
   gift: ["For me? How kind. Let me look.", "A gift. Thank you, friend. Show me."],
+  friend: {
+    hello: ["My friend. You look well. I checked.", "Ah, good. I kept the warm seat by the grill for you."],
+    close: ["You don't need to be hurt to visit. But you know that by now."],
+    home: ["You're home, and in one piece. Sit. Eat. Then talk."],
+    story: ["In the city I knew a thousand names and nobody's supper. I know yours, more or less."],
+  },
+  thanks: {
+    loved: ["Ah, wonderful! This goes on the grill right now.", "This is perfect. You have a good heart. I mean medically, too."],
+    liked: ["Very kind. Good for the body, this."],
+    neutral: ["Thank you, friend. Kindness counts as medicine. So do peppers."],
+    already: "One gift a day is a healthy dose. Come back tomorrow.",
+  },
   bye: ["Stay hydrated. I mean it.", "Off you go. Mind your fingers with that hoe.", "Grill's hot. Gotta go.", "Take care of yourself, friend."],
 };

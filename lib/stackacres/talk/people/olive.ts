@@ -28,6 +28,5 @@ export const OLIVE: Persona = {
     { say: "I've baked for every wedding in this town. And a few funerals.", minTalks: 4 },
     { say: "You grow what I bake. Between us, we feed this place.", minTalks: 7 },
   ],
-  gift: ["For me, love? Oh, how kind.", "A gift. Let me see."],
   bye: ["Off you go, love. Mind the heat.", "Come by early. The first loaf is the best.", "Bye now. Eat something warm.", "Take a roll for the road."],
 };

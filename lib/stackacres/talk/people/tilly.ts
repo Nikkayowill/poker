@@ -28,6 +28,5 @@ export const TILLY: Persona = {
     { say: "When it's quiet, I like to sit by the wheel and just listen.", minTalks: 3 },
     { say: "You grow it, I grind it, they bake it. I like being a link.", minTalks: 6 },
   ],
-  gift: ["For me? A gift?! Oh, I'll open it right now!", "Oh! A present! Let me see!"],
   bye: ["Bye! Mind the wheel!", "Come back when you've got wheat!", "Bye bye! Wash the flour off!", "See you at the mill!"],
 };

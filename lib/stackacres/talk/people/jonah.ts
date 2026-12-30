@@ -1,4 +1,4 @@
-import { has, morning, type Persona } from "../types";
+import { has, morning, stage, type Persona } from "../types";
 
 export const JONAH: Persona = {
   asks: { general: "Catching anything?", needs: "Need a hand?" },
@@ -15,6 +15,8 @@ export const JONAH: Persona = {
     "Folks think I'm slow. I just like gettin' it right.",
     "Ray says I'm a fast learner. Slow talker, fast learner.",
     "Bruno swings by the quay. We don't say much. Best kind of company.",
+    { say: "They serve my catfish at the shelter! At a real table and everything!", when: stage("shelter", 1) },
+    { say: "Kito let me try the gym. I pulled somethin'. Worth it.", when: stage("gym", 1) },
   ],
   needs: [
     { say: "Is that corn? Save me an ear. Save your radishes for bait.", when: has("corn") },
@@ -33,5 +35,17 @@ export const JONAH: Persona = {
     { say: "Someday I wanna help Ray with the animals. I'd be real good at it.", minTalks: 8 },
   ],
   gift: ["For me?! Well I'll be! Lemme see!", "Aw, shucks. You shouldn't have! ...Lemme look."],
+  friend: {
+    hello: ["Hey, it's my buddy! I saved ya a spot on the dock.", "Partner! I told the river you'd be by."],
+    close: ["There's my best pal! Fish can wait a minute."],
+    home: ["You're home! I told 'em you'd come back. I told everybody."],
+    story: ["Never had a fishin' buddy before. Not one that came back the next day."],
+  },
+  thanks: {
+    loved: ["Aw, that's my favourite! How'd ya know?!", "Well I'll be! I'm eatin' this right here on the dock!"],
+    liked: ["Hey, thanks! That'll do real nice."],
+    neutral: ["Well, thank ya kindly! Ain't no fish fry, but it's the thought!"],
+    already: "Ya already gave me one today! You keep that. See me tomorrow!",
+  },
   bye: ["Well, fish ain't gonna catch themselves!", "See ya 'round, partner!", "Gotta git. River's callin'.", "You come fishin' sometime, hear?"],
 };

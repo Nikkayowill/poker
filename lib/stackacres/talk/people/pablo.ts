@@ -1,4 +1,4 @@
-import { collecting, has, rainy, type Persona } from "../types";
+import { collecting, has, owns, rainy, stage, type Persona } from "../types";
 
 export const PABLO: Persona = {
   asks: { general: "What's the word?", needs: "Any odds for me?" },
@@ -15,6 +15,8 @@ export const PABLO: Persona = {
     "Know when to walk away. Best rule there is.",
     "Numbers don't lie. People do, a little.",
     "Meat pie and a good story. That's my evening.",
+    { say: "Had good odds the station would never open. Happiest bet I ever lost.", when: stage("safety", 1) },
+    { say: "Word is you own the Market. Word is correct. I started it.", when: owns("market") },
   ],
   needs: [
     { say: "Is that cloth? Gemma would trade a coat for that. Just saying.", when: has("cloth") },
@@ -31,5 +33,17 @@ export const PABLO: Persona = {
     { say: "You're good people. I can read people. You're good people.", minTalks: 8 },
   ],
   gift: ["For me? Now we're talking. Lemme see.", "A gift. I accept. Show me."],
+  friend: {
+    hello: ["My favourite sure thing. How are you?", "Told the lounge you'd turn up. Somebody owes me a coin."],
+    close: ["You're the one person I don't bet against."],
+    home: ["You're back. I had long odds on that. Glad I took them."],
+    story: ["I used to know a hundred drivers by voice. Not one ever asked how I was. You do."],
+  },
+  thanks: {
+    loved: ["Now that's a winning hand. Thank you, farmer.", "Jackpot. I'm not sharing this with Bruno."],
+    liked: ["Solid. I'll take it. Thanks."],
+    neutral: ["Hey, a gift's a gift. Next time, bet on cheese."],
+    already: "You already played your hand today. Same table tomorrow.",
+  },
   bye: ["Alright, the lounge awaits.", "Gemma's waving. Gotta haul.", "Catch you later. Odds are good.", "Stay sharp, farmer."],
 };

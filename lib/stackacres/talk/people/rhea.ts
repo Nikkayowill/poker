@@ -15,6 +15,7 @@ export const RHEA: Persona = {
     "Ada used to glare at me. Now she nods. Progress.",
     "I check the benches every round. Just in case.",
     "Rolls from the bakery at end of shift. The shelter gets them.",
+    { say: "I walked my whole round last night and every bench was empty. Every one.", when: stage("shelter", 2) },
   ],
   needs: [
     { say: "Is that stew? Hot stew after a cold round. Nothing better.", when: has("stew") },
@@ -29,8 +30,20 @@ export const RHEA: Persona = {
     "I grew up two streets over. Took the badge to look out for folks.",
     "Tickets don't help anyone sleep. Beds do.",
     { say: "People expect a cop to push them out. I'd rather connect them to a bed.", minTalks: 3 },
-    { say: "You make my job easier. When people have food and warmth, trouble drops.", minTalks: 6 },
+    { say: "You make my job easier. When people have food and warmth, trouble drops.", when: stage("shelter", 1), minTalks: 6 },
   ],
   gift: ["For me? You didn't have to. Let me see.", "Thanks. Let's see what you've got."],
+  friend: {
+    hello: ["Hey, you. My round just got better.", "There's my friend. Walk with me a bit?"],
+    close: ["I always check your road last. That way I end the day smiling."],
+    home: ["You're home safe. Good. That's the news I like."],
+    story: ["People tell me their worries all day. You're one of the few who asks for mine."],
+  },
+  thanks: {
+    loved: ["Oh, that's exactly what this shift needed. Thank you.", "You're looking after me now? I could get used to it."],
+    liked: ["That's kind. I'll have it on my break."],
+    neutral: ["Thanks. I appreciate you thinking of me. Biscuits always work, by the way."],
+    already: "You've been generous once today. Keep it. See me tomorrow.",
+  },
   bye: ["Alright. Back on my rounds.", "Stay safe out there.", "Holler if you need me.", "Take care, farmer."],
 };

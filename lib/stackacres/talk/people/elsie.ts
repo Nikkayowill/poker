@@ -1,4 +1,4 @@
-import { has, rainy, type Persona } from "../types";
+import { has, rainy, stage, type Persona } from "../types";
 
 export const ELSIE: Persona = {
   asks: { general: "How are you, Elsie?", story: "What do you like?" },
@@ -16,6 +16,8 @@ export const ELSIE: Persona = {
     "Dev likes it when I just sit with him. I like it too.",
     "I'm watching a show about a girl who runs a bakery on the moon. It's very good.",
     "I like games where you farm. You do it for real. That's interesting.",
+    { say: "The Market put the flour at the right height. I can reach all of it now.", when: stage("grocery", 1) },
+    { say: "The gym is loud. But I can hear people laughing, so it's a good loud.", when: stage("gym", 1) },
   ],
   needs: [
     { say: "Are those eggs? Eggs at room temperature mix better. People skip that.", when: has("eggs") },
@@ -33,5 +35,17 @@ export const ELSIE: Persona = {
     { say: "You're easy to talk to. That isn't true of most people.", minTalks: 7 },
   ],
   gift: ["For me? Oh. Okay. I'll look carefully.", "A present? I didn't expect that. Thank you. Let me see."],
+  friend: {
+    hello: ["Oh, good. It's you. You're on my list of easy people.", "Hi. Biscuit moved over so you can sit."],
+    close: ["Hi. I was hoping it would be you, and it is."],
+    home: ["You came back. I kept a list of things to tell you. There are nine."],
+    story: ["I practise conversations sometimes. I don't have to practise ours."],
+  },
+  thanks: {
+    loved: ["This is one of my favourite things. You remembered exactly.", "Oh. Oh, this is very good. I'm going to eat it slowly."],
+    liked: ["Thank you. I can bake with this. That makes it a good present."],
+    neutral: ["Thank you. I don't know what to do with it yet. I always know what to do with bread."],
+    already: "You gave me one today already. One is the right number. Tomorrow is a new number.",
+  },
   bye: ["Okay. I'm going to the bakery now.", "Bye. That was nice. Actually nice.", "I need a quiet minute. Bye.", "See you. I'll tell Biscuit you said hi."],
 };

@@ -1,4 +1,4 @@
-import { has, morning, rainy, type Persona } from "../types";
+import { has, morning, rainy, stage, type Persona } from "../types";
 
 export const DEV: Persona = {
   asks: { general: "How goes it, Dev?", needs: "Any farm tips?" },
@@ -16,6 +16,8 @@ export const DEV: Persona = {
     "A blanket and a stew. That's a good night.",
     "Vince and I fixed a tractor once. Mostly.",
     "Elsie sits with me sometimes. Doesn't say much. Good company.",
+    { say: "Slept sound since the station opened. Nice to have someone else on watch.", when: stage("safety", 1) },
+    { say: "Saw folks eating at the shelter. Sitting down, at a table. That matters.", when: stage("shelter", 1) },
   ],
   needs: [
     "Water every bed, every day. No shortcuts.",
@@ -33,5 +35,17 @@ export const DEV: Persona = {
     { say: "Not many people stop to talk to an old soldier. You do. Noted.", minTalks: 6 },
   ],
   gift: ["A gift? For me? Hand it over before I get sentimental.", "Hm. Let's see what you've got."],
+  friend: {
+    hello: ["There's my best recruit.", "Farmer. Pull up a crate. That's an order."],
+    close: ["Good. You're here. Now it's a proper day."],
+    home: ["You're back. All accounted for, then. Good."],
+    story: ["I don't call many people a friend. Takes me years. You were quicker."],
+  },
+  thanks: {
+    loved: ["Now that's proper kit. You did your homework.", "Hm. Haven't had one that good in years. Thank you."],
+    liked: ["Solid. Useful. Thank you."],
+    neutral: ["Hm. Appreciated. A potato would have done, you know."],
+    already: "One gift per day. Regulations. Mine. Report back tomorrow.",
+  },
   bye: ["Dismissed. Go farm.", "Right. Back to the beds.", "Carry on, farmer.", "Good talk. Short. Like it should be."],
 };

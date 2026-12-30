@@ -1,4 +1,4 @@
-import { type Persona } from "../types";
+import { stage, type Persona } from "../types";
 
 export const FELIX: Persona = {
   asks: { general: "Where to today?", story: "Why so fast?" },
@@ -15,6 +15,7 @@ export const FELIX: Persona = {
     "Kito says I'd be a good runner. I'm thinking about it.",
     "I run Ned's mending to people. And Olive's loaves. And anything, really.",
     "The bridge is exactly forty-two steps. I counted. Twice.",
+    { say: "The gym has a treadmill! You run and you don't go anywhere! I love it! I hate it!", when: stage("gym", 2) },
   ],
   needs: [
     "I can carry things! Orders for the Supply Board? I'll run them over.",
@@ -28,6 +29,5 @@ export const FELIX: Persona = {
     { say: "I get restless when it's quiet. Running makes my head calm.", minTalks: 3 },
     { say: "You never tell me to slow down. That's why I like you.", minTalks: 6 },
   ],
-  gift: ["For me?! What is it?! Show me!", "A present! Hurry, I can't wait!"],
   bye: ["Bye! Race you later!", "Gotta go gotta go gotta go!", "See you! I'll be faster next time!", "Bye bye bye!"],
 };

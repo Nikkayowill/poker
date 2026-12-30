@@ -1,4 +1,4 @@
-import { has, rainy, type Persona } from "../types";
+import { has, rainy, stage, type Persona } from "../types";
 
 export const MABEL: Persona = {
   asks: { general: "How are your knees?", story: "Tell me about the old days" },
@@ -15,6 +15,8 @@ export const MABEL: Persona = {
     "Hugo and I sit on the green some afternoons. He talks, I nod.",
     "Cora's seed stall used to be a handcart, you know.",
     "I know how every vegetable on this square should feel in the hand.",
+    { say: "They've put a proper floor in the Market, dear. My knees sent their thanks.", when: stage("grocery", 1) },
+    { say: "I sat in the shelter kitchen and peeled potatoes. Nobody let me leave without soup.", when: stage("shelter", 1) },
   ],
   needs: [
     { say: "Are those tomatoes? Oh, they're lovely. Mine never come out half as plump.", when: has("tomato", "potato", "corn") },
@@ -29,6 +31,5 @@ export const MABEL: Persona = {
     { say: "This square was mud when I first came. Then they laid the stone.", minTalks: 3 },
     { say: "You've been kind to an old woman who talks too much. I'll remember it.", minTalks: 6 },
   ],
-  gift: ["For me, dear? You shouldn't have. Let me see.", "Oh my. A present. Show me."],
   bye: ["Off you go, dear. Mind the cobbles.", "Lovely talking. Take your time.", "Goodbye, dear. Come by the stalls.", "I'll see you Saturday. And every other day."],
 };

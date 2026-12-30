@@ -16,6 +16,7 @@ export const UMA: Persona = {
     "Spinach from the churchyard bed. Best in town.",
     "Elsie and Dev sat with me all morning. Good company.",
     "Fresh bread and quiet. That is enough.",
+    { say: "You can hear laughing from the chapel in the evenings now. Old walls like that.", when: stage("shelter", 2) },
   ],
   needs: [
     { say: "Spinach, lettuce, radish? Those would feed a whole church supper.", when: has("spinach", "lettuce", "radish") },
@@ -34,5 +35,17 @@ export const UMA: Persona = {
     { say: "I opened the church basement for meals. A good kitchen makes a good church.", minTalks: 8 },
   ],
   gift: ["For me? How kind. Let me see.", "A gift. Thank you. I'll look."],
+  friend: {
+    hello: ["Ah, my friend. The bench has been waiting for you.", "Good, it is you. I have a story I was saving."],
+    close: ["Sit. We do not even need to talk. That is the best kind of friend."],
+    home: ["You are home. I kept the lamp by the gate lit a little longer."],
+    story: ["I taught hundreds of students. A few became friends. It is good to find another so late."],
+  },
+  thanks: {
+    loved: ["How lovely. This is just what my little kitchen was missing.", "Ah. You chose this with care. I can tell. Thank you."],
+    liked: ["Thank you. A simple kindness is still a kindness."],
+    neutral: ["How thoughtful. I will find a place for it. Fresh bread is also always welcome."],
+    already: "You have been kind to me already today. Let me enjoy that one first.",
+  },
   bye: ["Go gently.", "Off you go. Mind the steps.", "Come back for tea.", "I'll write this one in my book. A good chat."],
 };

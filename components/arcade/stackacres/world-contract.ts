@@ -322,7 +322,7 @@ export interface StackAcresWorldCallbacks {
   onHomeTap?: (home: import("@/lib/stackacres/housing").CityHome) => void;
   onRevivalTap: (institution: InstitutionId) => void;
   onGymTap: (station: GymStationId, at: TapPoint) => void;
-  onGiftTo: (npc: NpcId) => void;
+  onGiftTo: (npc: NpcId, line?: string) => void;
   talkSituation: (npc: string) => TalkSituation;
   onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;

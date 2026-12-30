@@ -956,8 +956,12 @@
 
 .sa-gift-dialogue-close {
   position: absolute;
-  right: 8px;
-  top: 6px;
+  /* As on the story card: without this the speech covers the X and takes the tap. */
+  z-index: 1;
+  right: -4px;
+  top: -8px;
+  width: 44px;
+  height: 44px;
   border: 0;
   background: none;
   font-size: 16px;
@@ -1031,6 +1035,11 @@
   margin: 0 0 8px;
   font-size: 12px;
   color: var(--sa-ink-soft);
+}
+
+.sa-gift-dialogue-progress.is-closer {
+  font-weight: 800;
+  color: var(--sa-ink);
 }
 
 .sa-gift-dialogue-keepsakes-held {

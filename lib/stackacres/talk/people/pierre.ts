@@ -1,4 +1,4 @@
-import { has, type Persona } from "../types";
+import { has, owns, stage, type Persona } from "../types";
 
 export const PIERRE: Persona = {
   asks: { general: "How's the kitchen?", needs: "What do you need?" },
@@ -15,6 +15,8 @@ export const PIERRE: Persona = {
     "Bruno says a long walk clears the mind. I say a good soup does the same.",
     "Gemma got me a clean jacket. I felt like a chef again. Don't tell her I said so.",
     "Salt, fat, acid, heat. The rest is conversation.",
+    { say: "The shelter has a proper kitchen now. I have opinions about the spoons.", when: stage("shelter", 2) },
+    { say: "You have a restaurant now. People to feed. Do not waste it on bad soup.", when: owns("restaurant") },
   ],
   needs: [
     { say: "Tomatoes. Bell peppers. Cheese. Trout. These I will cook. Bring them.", when: has("tomato", "bell_pepper", "cheese", "trout", "prime_venison") },
@@ -31,5 +33,17 @@ export const PIERRE: Persona = {
     { say: "You believe in me a little. Maybe more than I do. Thank you.", minTalks: 8 },
   ],
   gift: ["For me? Hm. Let us see if it is worthy.", "Ah. A gift. Show me. Slowly."],
-  bye: ["Go. The stove is calling.", "A bientot. Or whatever. Bye.", "Come hungry next time.", "Eat something real today."],
+  friend: {
+    hello: ["Ah, my friend. Come, taste this. Be honest.", "You. Good. I was about to salt something and I need a witness."],
+    close: ["For you, the kitchen is always open. Even when it is closed."],
+    home: ["You are back. Sit. You will eat first, then you will explain."],
+    story: ["When you put something good in my hands, I remember why I started."],
+  },
+  thanks: {
+    loved: ["Look at this. Look at it! Tonight I cook properly.", "Ah. You chose well. This I will not hide under a sauce."],
+    liked: ["Good. Honest food. I can work with this."],
+    neutral: ["Hm. Thank you. It is not a tomato, but thank you."],
+    already: "One gift a day. More, and I get sentimental. Tomorrow.",
+  },
+  bye: ["Go. The stove is calling.", "Until next time. Or whatever. Bye.", "Come hungry next time.", "Eat something real today."],
 };

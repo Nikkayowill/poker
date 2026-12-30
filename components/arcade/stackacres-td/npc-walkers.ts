@@ -1,5 +1,5 @@
 import Phaser from "phaser";
-import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
+import { INSTITUTION_IDS, type CommunitySupply } from "@/lib/stackacres/institutions";
 import { FRESH_REVIVAL, type RevivalStages } from "@/lib/stackacres/revival";
 import { preparePaths, type Grid, type Point } from "@/lib/stackacres-td/movement";
 import { offTheRoad } from "@/lib/stackacres-td/town-car";
@@ -7,7 +7,7 @@ import { inView, type CityView } from "./city-view";
 import type { Fisher } from "./angler-rig";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
 import { composeChat, talkers, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
-import { TownTalk, type Ask, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
+import { TownTalk, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
 import {
   areaMapOf,
   daySeed,
@@ -122,17 +122,8 @@ export class NpcWalkers {
     return tail || undefined;
   }
 
-  answerFarmer(name: string, ask: Ask): { text: string; done: boolean } | null {
-    const me = this.lastShown.find((p) => p.name === name);
-    const nearby: Nearby[] = me
-      ? this.lastShown
-          .filter((p) => p.name !== name && Math.hypot(p.x - me.x, p.y - me.y) < NEARBY_REACH)
-          .map((p) => ({ name: p.name, doing: p.doing, place: this.placeOf(p.name, this.lastDay, this.lastHour) }))
-      : [];
-    return this.townTalk.answer(name, ask, this.momentFor(name, nearby, true));
-  }
-
   private momentFor(name: string, nearby: Nearby[], farmerNear: boolean, partner?: string): Moment {
+    const supplied = this.supplied();
     return {
       hour: this.lastHour,
       day: this.lastDay,
@@ -142,8 +133,13 @@ export class NpcWalkers {
       metToday: partner ? this.townTalk.metTimes(name, partner) : 0,
       shelvesBare: this.shelvesBare,
       rainy: this.rainyDays.has(this.lastDay),
+      revival: this.revival,
+      delivered: supplied.shelter + supplied.grocery,
     };
   }
+
+  /** Set by the scene: what the farmer has sent the town through the Supply Board. */
+  supplied: () => CommunitySupply = () => ({ shelter: 0, grocery: 0 });
 
   shelvesBare = false;
 

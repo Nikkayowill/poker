@@ -2173,8 +2173,8 @@ function StackAcresFarmScreen({
   // The first chapter's goal is at no building only while its kitchen is up and the wheat is still in the ground.
   const loafGrowing = journal.chapters[0]?.goal?.at === null;
   const goal = useMemo(
-    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, jobs: farmBoard?.lines }),
-    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, farmBoard],
+    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, jobs: farmBoard?.lines, openSeeds, day: growDay }),
+    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, farmBoard, openSeeds, growDay],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {

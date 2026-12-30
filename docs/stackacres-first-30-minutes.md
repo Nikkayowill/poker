@@ -39,6 +39,8 @@ P0 stops a new farmer or loses something. P1 leaves them lost. P2 is friction. P
 | P3 | "Pull the weeds" puts CHOP on the button | Fixed: it says PULL |
 | P3 | Inside the house, the Oven step still says "Head to the House" | Fixed: it names the stove |
 | P3 | Influence is not explained in the farm menu | Fixed: the Board tab says what it takes off town prices |
+| P2 | The mornings while the wheat grows had little direction | Fixed: the tag also covers the other beds, selling what they grew, and a quick crop from Cora that is ripe before the wheat. No prices or grow times changed |
+| P3 | A job to talk to Ray or catch a fish did not say where | Fixed: a sign leads to Ray wherever his day has taken him, and to the dock |
 | P3 | Deleting a named farm asks about "Farm 1" | Fixed: it uses the name |
 
 No P0 was found.

@@ -115,6 +115,11 @@ export class NpcWalkers {
     this.townTalk.setDay(day);
   }
 
+  /** The area someone's day has them in now, whether or not it is the one on screen. */
+  areaOf(name: string): string | undefined {
+    return this.pose(name, this.lastDay, this.lastHour, true)?.area;
+  }
+
   private placeOf(name: string, day: number, hour: number): string | undefined {
     if (!this.schedule.routines[name]) return undefined;
     const kept = stationNameOn((d) => this.plan(name, d), day * 24 + hour);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_DAYS_ITEMS, firstDaysMark, firstDaysStart, type FirstDaysState } from "./first-days";
-import { HOUSE_GOAL, WEED_GOAL, WORKSHOP_GOAL, farmGoal, type FarmGoalInput } from "./goal";
+import { DOCK_GOAL, HOUSE_GOAL, RAY_GOAL, WEED_GOAL, WORKSHOP_GOAL, farmGoal, type FarmGoalInput } from "./goal";
 import { layoutMap } from "./map-layout";
 import city from "@/public/stackacres-td/areas/city/area.json";
 
@@ -47,9 +47,34 @@ describe("while the wheat grows", () => {
       expect(offered(code), code).toBe("wheat");
     }
     for (const code of ["easy_chop_3", "steady_mine_10", "steady_fish_3", "easy_visit_ray"]) expect(offered(code), code).toBe(`job:${code}`);
-    const ripe = Array.from({ length: 3 }, () => bed("ready"));
-    expect(offered("easy_harvest_3", [wheat, ...ripe])).toBe("job:easy_harvest_3");
-    expect(offered("easy_water_5", [wheat, ...Array.from({ length: 5 }, () => bed("dry"))])).toBe("job:easy_water_5");
+  });
+
+  it("tends the other beds before any job, and sows before bed", () => {
+    const jobs = [job()];
+    expect(at({ ...waiting, units: [wheat, bed("dry"), bed("ready")], jobs })).toMatchObject({ id: "ripe", label: "Pick your Radishes" });
+    expect(at({ ...waiting, units: [wheat, bed("dry")], hour: 20, jobs })?.id).toBe("dry");
+    expect(at({ ...waiting, seedStock: { eggplant: 2 }, hour: 20, jobs })?.id).toBe("sow");
+  });
+
+  it("suggests a quick crop, while there is time for town and it can beat the wheat", () => {
+    const stall = { ...waiting, openSeeds: ["corn", "broccoli", "carrot", "wheat"] as const, day: 0, jobs: [job()] };
+    expect(at(stall)).toMatchObject({ id: "quick-crop", hint: expect.stringContaining("Cora sells Carrot seed.") });
+    const jobInstead = (over: Partial<FarmGoalInput>, why: string) => expect(at({ ...stall, ...over })?.id, why).toBe("job:easy_fish_1");
+    jobInstead({ hour: 17 }, "too late for town");
+    jobInstead({ units: [{ ...wheat, daysGrown: 0 }] }, "just back from town");
+    jobInstead({ units: [wheat, bed("working")] }, "a quick crop is in");
+    jobInstead({ units: [{ ...wheat, daysGrown: 3 }] }, "the wheat is up first");
+  });
+
+  it("sells the fresh produce but keeps the bait and the bread", () => {
+    expect(at({ ...waiting, inventory: { radish: 6, wheat: 2 }, jobs: [job()] })?.id).toBe("job:easy_fish_1");
+    expect(at({ ...waiting, inventory: { radish: 6, eggplant: 3 } })).toMatchObject({ id: "sell", label: "Sell your Eggplants in town" });
+  });
+
+  it("shows the way to a job that happens in one spot", () => {
+    expect(at({ ...waiting, jobs: [job()] })?.place?.tag).toBe(DOCK_GOAL);
+    expect(at({ ...waiting, jobs: [job({ code: "easy_visit_ray" })] })?.place?.tag).toBe(RAY_GOAL);
+    expect(at({ ...waiting, jobs: [job({ code: "easy_chop_3" })] })?.place).toBeUndefined();
   });
 
   it("names the Farm Board, which is where the game keeps jobs and pay", () => {

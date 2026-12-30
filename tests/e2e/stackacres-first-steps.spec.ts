@@ -29,7 +29,7 @@ async function farmAt(context: BrowserContext, page: Page, done: readonly string
 const farm = async (context: BrowserContext) =>
   (await (await context.request.get("/api/stackacres")).json()) as {
     profile: { id: string; goldBalance: number };
-    units: { id: string }[];
+    units: { id: string; stock: string }[];
     inventory: Record<string, number>;
   };
 
@@ -163,10 +163,18 @@ test("while the wheat grows, the tag offers a paid job and counts the mornings",
   await act(context, { action: "place-machine", kind: "oven" });
   await act(context, { action: "begin-day" });
   await act(context, { action: "buy-seed", crop: "wheat", quantity: 1 });
-  const bed = mapToSoilTile(grassRun(1)[0].tx, grassRun(1)[0].ty);
-  await act(context, { action: "place-soil-tile", ...bed });
-  await act(context, { action: "stock", stock: "wheat", ...bed });
+  // Ray's seeds go in beside it and are watered: a dry bed or a seed in hand would come before any job.
+  const beds = new Map(grassRun(8).map((t) => mapToSoilTile(t.tx, t.ty)).map((t) => [`${t.tx}:${t.ty}`, t]));
+  const stocks = ["wheat", "radish", "radish", "radish"];
+  expect(beds.size).toBeGreaterThanOrEqual(stocks.length);
+  for (const [i, bed] of [...beds.values()].slice(0, stocks.length).entries()) {
+    await act(context, { action: "place-soil-tile", ...bed });
+    await act(context, { action: "stock", stock: stocks[i], ...bed });
+  }
+  for (const { id: unitId, stock } of (await farm(context)).units) if (stock === "radish") await act(context, { action: "water", unitId });
 
+  // The Carrots are sold.
+  await give(context, id, "carrot", -((await farm(context)).inventory.carrot ?? 0));
   await openSave(page, { hour: 9 });
   await expect(goal(page)).toContainText(/Your wheat is ripe in \d mornings/);
   // Which jobs came up depends on the farm, and one it cannot do today is left out.
@@ -176,4 +184,19 @@ test("while the wheat grows, the tag offers a paid job and counts the mornings",
   await goal(page).getByRole("button", { name: "Open the Farm Board" }).click();
   await expect(page.getByRole("tab", { name: "Board" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: /Farm Board/ })).toBeVisible();
+});
+
+test("Ray's sign walks the farmer over to him, and is gone once they meet", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page, { hour: 10 });
+  await standAt(page, "homestead", { x: 980, y: 690 });
+  // Which jobs a farm draws is not up to the test, so the goal is set by hand once the farm has settled.
+  await expect(async () => {
+    await page.evaluate(() => (window as unknown as { __stackacres: { scene: { setTownGoal(tag: string): void } } }).__stackacres.scene.setTownGoal("ray"));
+    await expect(sign(page, "ray")).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: 20_000 });
+  // He is on the move, and his sign with him.
+  await sign(page, "ray").dispatchEvent("click");
+  await expect(page.getByRole("button", { name: "Give a gift" })).toBeVisible({ timeout: 20_000 });
+  await expect(sign(page, "ray")).toHaveCount(0);
 });

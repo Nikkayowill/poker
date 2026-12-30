@@ -1,4 +1,4 @@
-import { below, collecting, has, heard, rainy, repairable, stage, type Persona } from "../types";
+import { below, collecting, has, hasDog, heard, rainy, repairable, stage, type Persona } from "../types";
 
 export const ADA: Persona = {
   asks: { general: "You alright?", story: "What's your deal?" },
@@ -63,7 +63,7 @@ export const ADA: Persona = {
   },
   visit: {
     call: "Hey. It's Ada. Your gate was open. I'm not snooping. I'm looking.",
-    hello: ["So this is it. It's bigger than I thought. Quieter, too. I get why you like it.", { say: "You've got eggs on you. From here? Okay. That's actually cool.", when: has("eggs") }],
+    hello: ["So this is it. It's bigger than I thought. Quieter, too. I get why you like it.", { say: "You've got eggs on you. From here? Okay. That's actually cool.", when: has("eggs") }, { say: "You've got a dog. Does it bite? I'm not scared. Just asking.", when: hasDog }],
   },
   gatherings: {
     planting: "They hand out seeds at this thing. I took some. Don't know why. Might plant them.",

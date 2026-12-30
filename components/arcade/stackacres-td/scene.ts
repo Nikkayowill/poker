@@ -710,7 +710,7 @@ export class TopdownScene extends Phaser.Scene {
       this.reducedMotion,
       this.pending?.kind === "npc" ? this.pending.name : null,
       (name) => {
-        this.people.emote(name, greeting(this.isCloseTo(name), this.daylight.hour()), time, this.player);
+        this.people.emote(name, greeting(this.isCloseTo(name), this.daylight.hour(), this.callbacks.talkSituation(name).chapter !== null), time, this.player);
       },
       (name, partner, text, ms) => {
         const node = this.npcSprites.get(name);

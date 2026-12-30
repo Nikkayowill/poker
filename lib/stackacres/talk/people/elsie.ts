@@ -59,7 +59,7 @@ export const ELSIE: Persona = {
   },
   visit: {
     call: "Hello. It's Elsie. I'm at your gate. It was eleven hundred steps from the road. About.",
-    hello: ["It's quiet here. A good quiet. I counted two birds and one of you.", { say: "You have flour. Made here? I'd like to see where. Not now. I've used up my new things for the day.", when: has("flour") }],
+    hello: ["It's quiet here. A good quiet. I counted two birds and one of you.", { say: "You have flour. Made here? I'd like to see where. Not now. I've used up my new things for the day.", when: has("flour") }, { say: "Where is your cat? I have a message from Biscuit. It's private.", when: hasCat }],
   },
   gatherings: {
     planting: "I got radish seeds. Radishes come up in twenty-five days. I'll count.",

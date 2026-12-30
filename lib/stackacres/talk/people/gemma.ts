@@ -57,7 +57,7 @@ export const GEMMA: Persona = {
   },
   visit: {
     call: "Coo-ee! Gemma, at your gate, love. I've come to see where my wool starts.",
-    hello: ["Look at all this! And you in those boots. I'll measure you for proper ones, don't argue.", { say: "Is that wool? Off your own sheep? Let me feel. Oh, that's lovely. That's a coat already.", when: has("wool") }],
+    hello: ["Look at all this! And you in those boots. I'll measure you for proper ones, don't argue.", { say: "Is that wool? Off your own sheep? Let me feel. Oh, that's lovely. That's a coat already.", when: has("wool") }, { say: "There they are! {sheep}! Oh, look at that wool, still on the hoof.", when: keeps("sheep") }],
   },
   gatherings: {
     planting: "Aprons on, sleeves up, the lot of them. Spring suits this town.",

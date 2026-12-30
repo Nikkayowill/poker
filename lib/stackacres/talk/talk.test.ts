@@ -503,7 +503,7 @@ describe("what the town knows of the farm", () => {
 
   it("never asks after what the farm doesn't have", () => {
     const braces = Object.entries(PEOPLE).flatMap(([name, who]) =>
-      [...who.hello.first, ...who.hello.regular, ...who.hello.again, ...who.hello.away, ...who.general, ...who.needs, ...who.story, ...(who.friend ? Object.values(who.friend).flat() : [])]
+      [...who.hello.first, ...who.hello.regular, ...who.hello.again, ...who.hello.away, ...who.general, ...who.needs, ...who.story, ...(who.friend ? Object.values(who.friend).flat() : []), ...(who.visit?.hello ?? [])]
         .filter((line) => text(line).includes("{"))
         .map((line) => ({ name, line })),
     );

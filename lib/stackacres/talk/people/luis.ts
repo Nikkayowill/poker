@@ -59,7 +59,7 @@ export const LUIS: Persona = {
   },
   visit: {
     call: "Hola! Luis, at your gate. I came to see how your ground is doing.",
-    hello: ["Ah. Good soil. Dark. You've been feeding it. You can't hide that from me.", { say: "Those tomatoes are yours? Look at the colour. Somebody out here has patience.", when: has("tomato") }],
+    hello: ["Ah. Good soil. Dark. You've been feeding it. You can't hide that from me.", { say: "Those tomatoes are yours? Look at the colour. Somebody out here has patience.", when: has("tomato") }, "You keep animals as well. {animal}, is it? Good. Their muck is half of why your soil is dark."],
   },
   gatherings: {
     planting: "My favourite supper. Everything is still possible. Nothing has bolted yet.",

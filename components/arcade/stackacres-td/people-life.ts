@@ -22,8 +22,10 @@ interface Npc {
   driven: boolean;
 }
 
-export function greeting(close: boolean, hour: number): EmoteKind {
+/** `waiting` is someone with a part of their own story ready to tell: they have something to say, and show it. */
+export function greeting(close: boolean, hour: number, waiting = false): EmoteKind {
   if (hour >= 22 || hour < 5) return "sleep";
+  if (waiting) return "exclaim";
   if (close) return "heart";
   return "note";
 }

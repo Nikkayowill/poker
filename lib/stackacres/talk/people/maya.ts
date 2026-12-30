@@ -60,7 +60,7 @@ export const MAYA: Persona = {
   },
   visit: {
     call: "HELLO! It's Mateo! At your gate! I closed the bakery for an hour! Don't tell anyone!",
-    hello: ["So THIS is where my flour is born! Look at it! I'm going to cry in your field!", { say: "Wheat! Yours! Do you know what this becomes? Everything! It becomes everything!", when: has("wheat") }],
+    hello: ["So THIS is where my flour is born! Look at it! I'm going to cry in your field!", { say: "Wheat! Yours! Do you know what this becomes? Everything! It becomes everything!", when: has("wheat") }, { say: "{hens}! The source of all eggs! I want to thank each one personally!", when: keeps("hen") }],
   },
   gatherings: {
     planting: "The first loaf of spring! Smell it! It smells like starting over!",

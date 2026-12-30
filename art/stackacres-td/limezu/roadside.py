@@ -283,7 +283,8 @@ exits = [{"to": "homestead", "x": W * T - 10, "y": GATE_ROWS[0] * T, "w": 10, "h
          {"to": "city", "x": 0, "y": GATE_ROWS[0] * T, "w": 10, "h": (GATE_ROWS[1] - GATE_ROWS[0] + 1) * T, "spawn": CITY_LANDING}]
 SPAWN = {"x": W * T - 40, "y": int(mid_row)}
 zones = [{"tag": "bus-stop", "x": STOP_SLOT[0] * T, "y": STOP_SLOT[1] * T, "w": (STOP_SLOT[2] - STOP_SLOT[0]) * T, "h": (STOP_SLOT[3] - STOP_SLOT[1]) * T}]
-lights = [{"kind": "lamp", "x": r["lx"] + r["im"].width // 2, "y": r["ty"] + 6} for r in [lamp, *town_lamps] if r]
+# On the bulb, which hangs left of the post.
+lights = [{"kind": "lamp", "x": r["lx"] + r["im"].width // 2 - 8, "y": r["ty"] + 18} for r in [lamp, *town_lamps] if r]
 meadow = [[int(x), int(y)] for y, x in zip(*np.where(~road & ~pad & ~ring & (crown == 0) & (N3 > .5)))]
 area = {"name": "roadside", "width": W, "height": H, "tile": T, "frames": 1, "spawn": SPAWN, "props": props, "npcs": [],
         "blocked": blocked, "indoor": False, "zones": zones, "exits": exits, "lights": lights, "emitters": [],

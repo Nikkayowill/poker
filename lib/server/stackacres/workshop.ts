@@ -100,6 +100,12 @@ export async function placeStackAcresMachine(
     landed: async () => (await listStackAcresMachines(profile.id)).some((machine) => machine.id === id),
     giveBack: refundMaterials,
   });
+  // The Silo is paid for and up by now, so a failed first feeding waits for the next write.
+  if (kind === "feed_silo") {
+    await runFeedSilo(profile.id, now).catch((error: unknown) => {
+      console.error("stackacres.silo_first_feed_failed", { profileId: profile.id, error });
+    });
+  }
 
   return viewAfresh(token, now);
 }

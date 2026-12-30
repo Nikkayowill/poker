@@ -24,6 +24,7 @@ import { HIRED_HAND_NAME, HIRED_HAND_QUIT } from "@/lib/stackacres/hired-hand";
 import { STARTER_SEED_CROP, starterSeedHint } from "@/lib/stackacres/starter-seeds";
 import { STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import { COAT_WORDS, coatOf, isKeptAnimal, KIND_WORDS } from "@/lib/stackacres/bloodlines";
+import { PLACE_WORDS } from "@/lib/stackacres/stud-and-fair";
 import { WEAPON_LABELS } from "@/lib/stackacres/hunting";
 import { isClearableSector } from "@/lib/stackacres/land-clearing";
 import { sectorLabel } from "@/lib/stackacres/sectors";
@@ -495,7 +496,11 @@ export function useFarmActions({
         // see happen, and it happens exactly three times in a farm's life.
         const careGift = body.action === "care" ? data.cared?.gift : body.action === "settle-herd" ? data.herdSettled?.gift : null;
         if (careGift) setRayLine({ text: careGift.line, mood: "happy", nonce: Date.now() });
-        if (body.action === "pair-animals" && data.paired) {
+        if (body.action === "enter-fair" && data.shown) {
+          goldSound();
+          toast(`${data.shown.name}: ${PLACE_WORDS[data.shown.place].toLowerCase()} at the farm fair`);
+        }
+        if ((body.action === "pair-animals" || body.action === "visit-stud") && data.paired) {
           const { names, days } = data.paired;
           goldSound();
           toast(`${names[0]} is expecting, in ${days} farm days`);

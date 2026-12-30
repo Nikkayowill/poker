@@ -134,7 +134,7 @@ import {
   stackAcresSoilTileFromBatchRow,
   type StoredSoilTile,
 } from "../stackacres-soil-store";
-import { type CropDays, cropDaysOf, growsByDays, plantingDays, sownCrop, waterCrop } from "@/lib/stackacres/crop-days";
+import { type CropDays, cropDaysOf, growsByDays, plantingDays, sownCrop, waterCrop, enrichmentHelps } from "@/lib/stackacres/crop-days";
 import { cropStress, isRainyDay, rainyDaysAround } from "@/lib/stackacres/weather";
 import { animalRoom, barnComfort, unitName } from "@/lib/stackacres/barn";
 import { herdAway, type HerdAway } from "@/lib/stackacres/herd-risk";
@@ -795,7 +795,7 @@ export async function assignSoilSlot(
   const tileRow = soilSlotTile(soil, slot);
   if (!tileRow) return plain;
 
-  const enriched = isSoilTileEnriched(tileRow);
+  const enriched = isSoilTileEnriched(tileRow) && enrichmentHelps(stock);
   return {
     slot,
     growthMultiplier: enrichedGrowthMultiplier(enriched),

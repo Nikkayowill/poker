@@ -243,7 +243,9 @@ import {
 import { RestaurantFloor } from "@/lib/stackacres-td/restaurant-floor";
 import { gridRouter } from "@/lib/stackacres-td/work-board";
 import type { AreaExit, AreaSpecForRoutines } from "@/lib/stackacres-td/npc-routine";
-import { CityFrameBudget, cullScenery } from "./city-view";
+import { CityFrameBudget } from "./city-view";
+import { SceneryGrid } from "./scenery-grid";
+import { versionedArt } from "@/lib/stackacres-td/art-version";
 import { WindSway } from "./wind-sway";
 import { CitySigns } from "./city-signs";
 import { LandmarkLabel } from "./landmark-label";
@@ -482,7 +484,9 @@ export class TopdownScene extends Phaser.Scene {
   private readonly saveKey: string;
   private readonly touch: boolean;
   private readonly cityBudget = new CityFrameBudget();
-  private readonly cityView = new Phaser.Geom.Rectangle();
+  /** What the camera will show this frame, in map units, worked out in `placeCamera`. */
+  private readonly view = new Phaser.Geom.Rectangle();
+  private scenery!: SceneryGrid;
 
   constructor(callbacks: TopdownCallbacks, host: HTMLElement, options: { saveKey: string; touch?: boolean }) {
     super("stackacres-td");
@@ -493,6 +497,11 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   preload(): void {
+    // Every file this loader is given, now or later, is asked for by its hash where there is one, so a browser can
+    // keep it between visits (art-version.ts).
+    this.load.on(Phaser.Loader.Events.ADD, (_key: string, _type: string, _loader: unknown, file: { url?: unknown }) => {
+      if (typeof file.url === "string") file.url = versionedArt(file.url);
+    });
     for (const area of AREAS) {
       if (LOADS_WITH[area] === "homestead") {
         this.load.once(`filecomplete-json-area:${area}`, (_key: string, _type: string, data: AreaSpec) => this.queueAreaArt(area, data));
@@ -571,6 +580,7 @@ export class TopdownScene extends Phaser.Scene {
       stopTapGuard();
       motion.removeEventListener("change", onMotion);
     });
+    this.scenery = new SceneryGrid(this.cameras.main.id);
     this.daylight = new DaylightLayer(this, (object) => this.keep(object));
     if (this.clockSource) this.daylight.setSource(this.clockSource);
     this.sunlight = new SunlightLayer(this, (object) => this.keep(object), this.wind);
@@ -671,7 +681,7 @@ export class TopdownScene extends Phaser.Scene {
     this.warmPlaces(time);
     this.regrowNodes(time);
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
-    const cityView = this.areaName === "city" ? this.cityView : undefined;
+    const cityView = this.areaName === "city" ? this.view : undefined;
     this.smoke.update(time, this.reducedMotion, cityView, smokeRate(this.sky, this.season));
     this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
       this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
@@ -1167,7 +1177,8 @@ export class TopdownScene extends Phaser.Scene {
     const top = this.snap(at.y - viewH / 2);
     // Phaser zooms about the camera's centre, so scroll is the left edge shifted by the zoomed-away margin. worldView
     // is still last frame's here.
-    if (this.areaName === "city") this.cityView.setTo(left, top, viewW, viewH);
+    this.view.setTo(left, top, viewW, viewH);
+    this.scenery.update(this.view);
     cam.setScroll(left + viewW / 2 - cam.width / 2, top + viewH / 2 - cam.height / 2);
   }
 
@@ -1218,6 +1229,8 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private dropPlace(place: TopdownArea): void {
+    // The reflections drawn for a place's water are made here, not loaded, so the list below does not hold them.
+    for (const area of AREAS) if (LOADS_WITH[area] === place) this.water.release(`water:${area}`);
     this.placesLoaded.delete(place);
     for (const key of this.placeTextures(place)) if (this.textures.exists(key)) this.textures.remove(key);
     for (const name of PLACE_CHARACTERS[place] ?? []) this.cache.json.remove(name);
@@ -1250,6 +1263,7 @@ export class TopdownScene extends Phaser.Scene {
     this.animated = [];
     this.falls = [];
     this.propImages = [];
+    this.scenery.clear();
     for (const tween of this.growing.values()) tween.stop();
     this.growing.clear();
     this.landKinds.clear();
@@ -1364,18 +1378,13 @@ export class TopdownScene extends Phaser.Scene {
         this.wind.add(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle);
         // Interleaving hundreds of ADD copies with normal props flushes WebGL at every switch.
         if (name !== "city" || !this.touch) {
-          this.sunlight.lightCanopy(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle, name === "city");
+          const lit = this.sunlight.lightCanopy(canopy, spec.x, spec.y, spec.sway.amp, spec.sway.rustle);
+          if (lit && !this.area.indoor) this.scenery.add(lit);
         }
       } else if (spec.passable && !spec.flat) {
         this.wind.add(image, spec.x, spec.y, 0, true);
       }
       if (name === "city") this.citySigns.add(this.host, spec, this.area.exits, () => image.visible && image.alpha > 0.9);
-      // The two places with over a thousand props. On the Far Field about one prop in seven is near the screen.
-      if (name === "city" || name === "empire") {
-        cullScenery(image);
-        if (canopy) cullScenery(canopy);
-        for (const strip of cut?.extras ?? []) cullScenery(strip);
-      }
       if (spec.falls) {
         this.falls.push(
           this.keep(
@@ -1461,6 +1470,8 @@ export class TopdownScene extends Phaser.Scene {
     const furniture = name === "farmhouse" ? this.house.filter(isPlacedInHouse).map(({ kind, tx, ty }) => ({ kind, x: tx * this.area.tile, y: ty * this.area.tile })) : [];
     this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages, furniture);
     this.life.build(this.area.ambient);
+    // Once every prop has its final picture and anchor: the looping ones were just given theirs.
+    if (!this.area.indoor) this.cullStillScenery();
     this.water.build(this.area.water, `water:${name}`, `ground:${name}:0`, this.reflectable(), name === "city" ? 1 : 2);
 
     if (name !== "city") this.applyGates();
@@ -1491,6 +1502,16 @@ export class TopdownScene extends Phaser.Scene {
         if (LOADS_WITH[exit.to] === place) near = Math.min(near, Math.hypot(exit.x + exit.w / 2 - spawn.x, exit.y + exit.h / 2 - spawn.y));
       }
       if (near > WARM_RELEASE_REACH) this.dropPlace(place);
+    }
+  }
+
+  /** Outdoors a map holds one to two thousand pictures and the screen shows a hundred or so of them. */
+  private cullStillScenery(): void {
+    for (const { image, canopy, treeShade, extras } of this.propImages) {
+      this.scenery.add(image);
+      if (canopy) this.scenery.add(canopy);
+      if (treeShade) this.scenery.add(treeShade);
+      for (const strip of extras ?? []) this.scenery.add(strip);
     }
   }
 
@@ -1645,7 +1666,8 @@ export class TopdownScene extends Phaser.Scene {
         this.add.image(image.x, image.y, sheet, template.sway.frame).setOrigin(0, 0).setScale(template.scale).setDepth(placement.y + 0.5),
       );
       this.wind.add(canopy, placement.x, placement.y, template.sway.amp, template.sway.rustle);
-      this.sunlight.lightCanopy(canopy, placement.x, placement.y, template.sway.amp, template.sway.rustle);
+      const lit = this.sunlight.lightCanopy(canopy, placement.x, placement.y, template.sway.amp, template.sway.rustle);
+      if (lit) this.scenery.add(lit);
     } else {
       this.wind.add(image, placement.x, placement.y, 0, true);
     }

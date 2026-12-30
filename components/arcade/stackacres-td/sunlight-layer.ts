@@ -1,7 +1,6 @@
 import Phaser from "phaser";
 import { sunlightAt, type Sunlight } from "@/lib/stackacres-td/daylight";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
-import { cullScenery } from "./city-view";
 import { standWhere, type WindSway } from "./wind-sway";
 
 const CLOUD_DEPTH = 8_900;
@@ -115,8 +114,9 @@ export class SunlightLayer {
     }
   }
 
-  lightCanopy(canopy: Phaser.GameObjects.Image, x: number, y: number, amp: number, rustle: boolean, cull = false): void {
-    if (this.indoor) return;
+  /** Returns the sunlit copy it lays over the crown, which stands as still as the crown does, or null indoors. */
+  lightCanopy(canopy: Phaser.GameObjects.Image, x: number, y: number, amp: number, rustle: boolean): Phaser.GameObjects.Image | null {
+    if (this.indoor) return null;
     const lit = this.keep(
       standWhere(this.scene.add.image(0, 0, canopy.texture.key, canopy.frame.name), canopy)
         .setDepth(canopy.depth + 0.1)
@@ -125,9 +125,9 @@ export class SunlightLayer {
         .setAlpha(0),
     );
     lit.setCrop(0, 0, canopy.frame.width, Math.round(canopy.frame.height * CANOPY_LIT));
-    if (cull) cullScenery(lit);
     this.wind.add(lit, x, y, amp, rustle);
     this.canopies.push({ lit, canopy });
+    return lit;
   }
 
   /** How hard the sun is today beside a fair day: a heatwave's shafts are heavy, a winter's thin. */

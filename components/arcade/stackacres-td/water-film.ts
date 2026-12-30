@@ -36,6 +36,27 @@ const RIVER_SOFTEN = 0.35;
 const REFLECT_TINT = 0x8fb4d6;
 const REFLECT_ALPHA = 0.9;
 
+interface MirrorBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Room around the reflections, in mask pixels, so the box seldom has to be remade. */
+const MIRROR_MARGIN = 64;
+
+/** The box around the reflections, on even pixels and inside the mask. Outside the mask nothing was ever drawn.
+ *  Even, because Phaser makes a drawn-to picture an even size and an odd box would be stretched to fill it. */
+export function mirrorBox(around: { left: number; top: number; right: number; bottom: number }, width: number, height: number): MirrorBox {
+  const even = (n: number, up: boolean) => (up ? Math.ceil(n / 2) : Math.floor(n / 2)) * 2;
+  const x = Math.max(0, even(around.left - MIRROR_MARGIN, false));
+  const y = Math.max(0, even(around.top - MIRROR_MARGIN, false));
+  const right = Math.min(even(width, true), even(around.right + MIRROR_MARGIN, true));
+  const bottom = Math.min(even(height, true), even(around.bottom + MIRROR_MARGIN, true));
+  return { x, y, w: Math.max(2, right - x), h: Math.max(2, bottom - y) };
+}
+
 interface KeptFilm {
   shader: Phaser.GameObjects.Shader;
   reflection: Phaser.GameObjects.Shader | null;
@@ -52,6 +73,10 @@ export class WaterFilm {
   private maskKey = "";
   private groundKey = "";
   private kept: KeptFilm | null = null;
+  /** Where each area's reflections sit on its mask, in mask pixels, by the picture's key. */
+  private readonly mirrorBoxes = new Map<string, MirrorBox>();
+  /** The same box for the area on screen, in the ground pixels the shader counts in. */
+  private mirrorAt: MirrorBox = { x: 0, y: 0, w: 1, h: 1 };
   private readonly webgl: boolean;
 
   constructor(
@@ -70,14 +95,22 @@ export class WaterFilm {
     this.water = water ?? null;
     this.maskKey = maskKey;
     if (!water || !this.webgl) return;
-    if (maskKey === KEPT_MASK && this.kept && this.textureStillThere(maskKey, groundKey)) {
-      this.groundKey = groundKey;
-      this.reflect(water, maskKey, standing);
-      this.base = this.kept.base;
-      this.shader = this.kept.shader.setVisible(true);
-      return;
+    if (maskKey === KEPT_MASK && this.kept) {
+      if (this.textureStillThere(maskKey, groundKey)) {
+        this.groundKey = groundKey;
+        this.reflect(water, maskKey, standing);
+        this.base = this.kept.base;
+        this.shader = this.kept.shader.setVisible(true);
+        return;
+      }
+      // Its pictures were unloaded and loaded again, so it reads ones that are gone. Make it anew, and destroy the old
+      // one: nothing else will, it is not one of the map's own objects.
+      this.kept.shader.destroy();
+      this.kept.reflection?.destroy();
+      this.kept = null;
     }
-    this.kept = null;
+    // Another place's water leaves the Homestead's film alone. It used to be forgotten here, hidden but never
+    // destroyed, and a new one compiled on the way home: one more shader left behind for every trip to town.
     const sheet = filmSheetSize();
     const ground = textureSize(this.scene, groundKey);
     if (!ground) return;
@@ -96,6 +129,8 @@ export class WaterFilm {
       groundSize: { type: "2f", value: { x: ground.x * 2 / groundScale, y: ground.y * 2 / groundScale } },
       clock: { type: "1f", value: 0 },
       still: { type: "1f", value: 0 },
+      mirrorOrigin: { type: "2f", value: { x: 0, y: 0 } },
+      mirrorSize: { type: "2f", value: { x: 1, y: 1 } },
     });
     this.base = base;
     this.reflect(water, maskKey, standing);
@@ -108,22 +143,61 @@ export class WaterFilm {
     }
   }
 
+  /**
+   * Draws what stands at the water's edge, upside down, into a picture the shader reads.
+   *
+   * That picture used to be as big as the whole mask: on the Homestead 3,584 by 2,688, which is 37 MB of memory,
+   * for reflections that fill a quarter of one per cent of it. It is now only as big as the box around the
+   * reflections, and the shader is told where on the mask that box sits.
+   */
   private reflect(water: WaterSpec, maskKey: string, standing: readonly ReflectSource[]): void {
     const key = `${maskKey}:reflect`;
     const scale = water.scale ?? 2;
-    const width = water.w * scale;
-    const height = water.h * scale;
-    let target = this.scene.textures.exists(key) ? (this.scene.textures.get(key) as Phaser.Textures.DynamicTexture) : null;
-    if (!target) target = this.scene.textures.addDynamicTexture(key, width, height);
-    if (!target) return;
-    target.clear();
+    const full = { w: water.w * scale, h: water.h * scale };
     const wet = this.waterProbe(maskKey, water);
-    if (!wet) return;
-    for (const item of standing) {
-      if (!REFLECT_PROBES.some((dy) => wet(item.x + 0, item.foot + dy, item))) continue;
+    const stamps: { item: ReflectSource; x: number; y: number }[] = [];
+    let left = Infinity;
+    let top = Infinity;
+    let right = -Infinity;
+    let bottom = -Infinity;
+    for (const item of wet ? standing : []) {
+      if (!REFLECT_PROBES.some((dy) => wet!(item.x + 0, item.foot + dy, item))) continue;
       const frame = this.scene.textures.getFrame(item.texture, item.frame);
       if (!frame) continue;
-      target.stamp(item.texture, item.frame, (item.x - water.x) * scale, (mirrorAnchorY(item.y, item.foot) - water.y) * scale, {
+      const x = (item.x - water.x) * scale;
+      const y = (mirrorAnchorY(item.y, item.foot) - water.y) * scale;
+      stamps.push({ item, x, y });
+      // Flipped, so it hangs upward from `y`.
+      left = Math.min(left, x);
+      right = Math.max(right, x + frame.realWidth * item.scale * scale);
+      top = Math.min(top, y - frame.realHeight * item.scale * scale);
+      bottom = Math.max(bottom, y);
+    }
+    const wanted = stamps.length === 0
+      ? { x: 0, y: 0, w: 2, h: 2 }
+      : mirrorBox({ left, top, right, bottom }, full.w, full.h);
+    const held = this.mirrorBoxes.get(key);
+    let target = this.scene.textures.exists(key) ? (this.scene.textures.get(key) as Phaser.Textures.DynamicTexture) : null;
+    // Kept while it still covers everything: a tree felled or grown back rarely moves the box.
+    const box = target && held && held.x <= wanted.x && held.y <= wanted.y && held.x + held.w >= wanted.x + wanted.w && held.y + held.h >= wanted.y + wanted.h
+      ? held : wanted;
+    if (box !== held) {
+      if (target) this.scene.textures.remove(key);
+      target = this.scene.textures.addDynamicTexture(key, box.w, box.h);
+      this.mirrorBoxes.set(key, box);
+      // The Homestead's film outlives the map: point it at the new picture.
+      for (const quad of this.kept && maskKey === KEPT_MASK ? [this.kept.shader, this.kept.reflection] : []) {
+        quad?.setSampler2D("iChannel3", key, 3);
+      }
+    }
+    if (!target) return;
+    // The shader counts in ground pixels, two to a map unit, whatever the mask's own scale; and Phaser rounds the
+    // picture up to an even size, so go by what was really made.
+    const toGround = 2 / scale;
+    this.mirrorAt = { x: box.x * toGround, y: box.y * toGround, w: target.width * toGround, h: target.height * toGround };
+    target.clear();
+    for (const { item, x, y } of stamps) {
+      target.stamp(item.texture, item.frame, x - box.x, y - box.y, {
         originX: 0,
         originY: 0,
         scaleX: item.scale * scale,
@@ -134,10 +208,20 @@ export class WaterFilm {
     }
   }
 
+  /** Lets go of the reflections drawn for a mask whose map has been unloaded. They are drawn again on the way back. */
+  release(maskKey: string): void {
+    const key = `${maskKey}:reflect`;
+    if (maskKey === this.maskKey && this.shader) return;
+    this.mirrorBoxes.delete(key);
+    if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
+  }
+
   private waterProbe(maskKey: string, water: WaterSpec): ((x: number, y: number, item: ReflectSource) => boolean) | null {
     if (!this.scene.textures.exists(maskKey)) return null;
     const image = this.scene.textures.get(maskKey).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
-    const scale = water.scale ?? 2;
+    // The mask's own pixels to a map unit, read off the picture: it is stored at the size the water was drawn
+    // (shrink_water_masks.py), which is coarser than the two to a unit the reflections are drawn at.
+    const scale = image.width / water.w;
     const canvas = document.createElement("canvas");
     canvas.width = image.width;
     canvas.height = image.height;
@@ -170,7 +254,7 @@ export class WaterFilm {
   }
 
   private quad(base: Phaser.Display.BaseShader, water: WaterSpec, y: number): Phaser.GameObjects.Shader {
-    return this.scene.add
+    const made = this.scene.add
       .shader(base, water.x, y, water.w, water.h, [this.maskKey, "water-film", this.groundKey, `${this.maskKey}:reflect`], {
         minFilter: "nearest",
         magFilter: "nearest",
@@ -178,6 +262,20 @@ export class WaterFilm {
         wrapT: "clamp_to_edge",
       })
       .setOrigin(0, 0);
+    // Phaser 3.90 means to let go of a shader's uniform handles when the shader is destroyed, but walks its
+    // uniforms as a list when they are kept by name, so it lets go of none. The renderer keeps every handle, and
+    // each handle keeps its compiled program: three dead programs stayed behind for every trip through town and
+    // the Far Field. Done here by hand, after Phaser's own clean-up.
+    const renderer = this.scene.sys.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
+    made.once(Phaser.GameObjects.Events.DESTROY, () => {
+      const uniforms = made.uniforms as Record<string, { uniformLocation?: Phaser.Renderer.WebGL.Wrappers.WebGLUniformLocationWrapper | null }>;
+      for (const uniform of Object.values(uniforms)) {
+        if (!uniform.uniformLocation) continue;
+        renderer.deleteUniformLocation(uniform.uniformLocation);
+        uniform.uniformLocation = null;
+      }
+    });
+    return made;
   }
 
   update(timeMs: number, reducedMotion: boolean, view?: CityView): void {
@@ -198,6 +296,10 @@ export class WaterFilm {
       shader.setUniform("foamMix.value", foamMix(ms));
       shader.setUniform("clock.value", clock);
       shader.setUniform("still.value", reducedMotion ? 1 : 0);
+      shader.setUniform("mirrorOrigin.value.x", this.mirrorAt.x);
+      shader.setUniform("mirrorOrigin.value.y", this.mirrorAt.y);
+      shader.setUniform("mirrorSize.value.x", this.mirrorAt.w);
+      shader.setUniform("mirrorSize.value.y", this.mirrorAt.h);
     }
   }
 }
@@ -227,6 +329,8 @@ uniform float foamMix;
 uniform float soften;
 uniform float clock;
 uniform float still;
+uniform vec2 mirrorOrigin;
+uniform vec2 mirrorSize;
 
 varying vec2 fragCoord;
 
@@ -315,7 +419,12 @@ void main() {
     // Reflections: whatever stands at the water's edge, upside down under its feet, rippling sideways and
     // broken into rows. It is premultiplied, so it adds its own colour and lets the water show through the rest.
     float shake = floor(sin(gp.y * 0.5 + clock * 0.0024 + gp.x * 0.02) * 1.5 * (1.0 - still) + 0.5);
-    vec4 mirrored = texture2D(iChannel3, vec2((px.x + shake + 0.5) / maskSize.x, 1.0 - (px.y + 0.5) / maskSize.y));
+    // The reflections' picture covers only the box they fall in; outside it there is nothing to add. It is read
+    // from the far end of the mask, as it always has been.
+    vec2 mirrorUv = (vec2(px.x + shake + 0.5, maskSize.y - (px.y + 0.5)) - mirrorOrigin) / mirrorSize;
+    vec4 mirrored = mirrorUv.x < 0.0 || mirrorUv.x > 1.0 || mirrorUv.y < 0.0 || mirrorUv.y > 1.0
+      ? vec4(0.0)
+      : texture2D(iChannel3, mirrorUv);
     float rows = mod(px.y, 2.0) < 1.0 ? 1.0 : 0.7;
     colour = colour * (1.0 - 0.6 * rows * mirrored.a) + mirrored.rgb * 0.6 * rows;
 

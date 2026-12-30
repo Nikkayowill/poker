@@ -140,26 +140,41 @@ is only credited as a refund"; they read every module in `lib/server/stackacres/
 
 ## Making it faster
 
-Measure before and after; do not guess.
+Measure before and after; do not guess. [Measuring StackAcres](stackacres-performance-benchmarks.md) has the
+commands and what each number means. [The audit of 30 December](stackacres-performance-audit.md) has what was
+found, what was fixed and what is still unknown.
 
 - **The map and the screen.** `tests/e2e/stackacres-perf-probe.spec.ts` only runs when `PERF_OUT` names a file:
   `STACKACRES_BROWSER=1 PERF_OUT=/tmp/perf.json pnpm exec playwright test stackacres-perf-probe --trace off`.
-  It writes what the farm downloads, a CPU profile standing still and walking, and how often each farm function
-  and component runs a second. Compare two runs; the numbers are from the dev build.
+  It writes frame times, Phaser's own update and render time, what is drawn, how much memory the pictures take,
+  what the farm downloads, and with the profiler on, where the time goes. Compare two sets of runs with
+  `pnpm perf:acres:compare`. The numbers are from the dev build.
+- **What is left behind.** `tests/e2e/stackacres-perf-lifecycle.spec.ts` walks the same rounds over and over and
+  counts what the page still holds; `PERF_MINUTES=30` plays one long session.
 - **The database.** `pg_stat_statements` on the live project says what is slow. On 2026-12-29 nothing was: the
   whole-farm read (`stackacres_read_batch`) took about 5 ms inside the database and the rest 1 to 2 ms.
-- **What the first measurement found (2026-12-29).** The farm's own code is a small part of a frame; most of the
-  time is Phaser drawing. Walking re-renders the farm screen about five times a second, once for each new square
-  in front of the farmer; that is by design. The one real hotspot was butterflies with no meadow near the view
-  rescanning every meadow tile on every frame, now fixed in `ambient-life.ts`.
-- **The city and the Far Field (2026-12-29).** `PERF_AREAS=city,empire` measures them too. Scenery that is off
-  screen is skipped (`cullScenery` in `city-view.ts`), now on the Far Field as well as in the city, where about
-  one prop in seven is near the screen. The check works out an image's size once, not on every frame, and goes
-  by where the image is drawn: tree crowns are anchored at the trunk, and by their anchor alone they were being
-  skipped while still in view. The probe's `wrongly-skipped-*` list should stay empty.
+- **The farm's own code is a small part of a frame.** About one millisecond standing still; most of the rest is
+  the graphics card drawing. Walking re-renders the farm screen about five times a second, once for each new
+  square in front of the farmer; that is by design.
+- **Scenery off screen is not drawn** (`scenery-grid.ts`). Still scenery is sorted into squares when a map is
+  built, and switched on and off as the screen crosses them, in every outdoor place. A new prop gets this for
+  free by being in `propImages`. Anything that travels must not be added to the grid: give it `cullScenery` in
+  `city-view.ts`, which asks every frame. The probe's `wrongly-skipped-*` list should stay empty.
+- **Character sheets are packed** (`art/stackacres-td/limezu/trim_characters.py`). A frame is cut to the pixels it
+  draws and its `.json` says where it sits in the 80 by 80 cell. Read frames through the `.json`, never by grid
+  arithmetic, except `farmer` and `iris`, which stay grids. The opening film has its own grid copy of Ray. A stylesheet cannot read the `.json`, so a
+  character shown from one must be added to the script's grid list.
+- **The map's art is asked for by hash, and kept** (`lib/stackacres-td/art-version.ts`). `next.config.ts` hashes
+  every file under `public/stackacres-td` at build time; the scene's loader adds `?v=<hash>` to what it loads, and
+  only a request with `v` is answered as safe to keep. Production builds only. Art loaded some other way should go
+  through `versionedArt` too. Never set a long cache on an address that does not change with its file.
+- **A running Web Animation keeps its element alive after the element is removed**, and whatever its handlers
+  reach. An endless one must be cancelled when its element goes (`gate-pointers.ts`). One was keeping the whole
+  map, its pictures and its WebGL context alive after every return to the home screen.
 - **Measured and left.** Rain re-sorts every object each frame, because each splash is drawn in front of or
   behind things by where it lands. Wildlife on the Far Field does the same while it walks. Rounding its depth
-  was tried and measured: no gain, so it was put back.
+  was tried and measured: no gain, so it was put back. Reusing rain's splash images was tried and measured: no
+  gain, so it was taken out.
 - **The lever left for a busy day.** A farm view is one batch call plus about fifteen separate table reads for
   tables newer than the batch. Folding them into `stackacres_read_batch` would cut requests, not time, so it was
   left until traffic asks for it.

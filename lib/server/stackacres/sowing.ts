@@ -41,6 +41,7 @@ import { adjustStackAcresSeedStock, readStackAcresSeedStock } from "../stackacre
 import { SEED_SELLER_NAME, SEED_SELLER_WHERE } from "@/lib/stackacres/seed-seller";
 import { sowStackAcresCrop } from "../stackacres-sow-store";
 import { listStackAcresSoilTiles } from "../stackacres-soil-store";
+import { enrichmentHelps } from "@/lib/stackacres/crop-days";
 import { enrichedGrowthMultiplier, isSoilTileEnriched } from "@/lib/stackacres/soil-enrich";
 import { STARTER_CARROT_COUNT, STARTER_SEED_COUNT, STARTER_SEED_CROP, STARTER_SEEDS_LEDGER_KEY } from "@/lib/stackacres/starter-seeds";
 import {
@@ -355,6 +356,8 @@ export async function stockStackAcresGroup(
   );
 
   let plantedCount = 0;
+  let outOfSeed = false;
+  let bedsFound = 0;
   const seenTiles = new Set<string>();
   for (const tile of input.tiles) {
     // A tile sent twice must not cost two seeds.
@@ -363,10 +366,12 @@ export async function stockStackAcresGroup(
     seenTiles.add(tileKey);
 
     const slot = soilSlotForTile(soil, tile.tx, tile.ty);
-    if (slot === null || takenSlots.has(slot)) continue;
+    if (slot === null) continue;
+    bedsFound += 1;
+    if (takenSlots.has(slot)) continue;
 
     const tileRow = soilSlotTile(soil, slot);
-    const enriched = tileRow ? isSoilTileEnriched(tileRow) : false;
+    const enriched = tileRow ? isSoilTileEnriched(tileRow) && enrichmentHelps(stock) : false;
     const growthMultiplier = enrichedGrowthMultiplier(enriched);
 
     // Seed, unit, enrichment and revision commit together per bed, so a refusal spends nothing.
@@ -393,7 +398,10 @@ export async function stockStackAcresGroup(
       if (plantedCount === 0) throw error;
       break;
     }
-    if (sown.kind === "no-seed") break;
+    if (sown.kind === "no-seed") {
+      outOfSeed = true;
+      break;
+    }
     if (sown.kind === "slot-taken") continue;
     adoptCommittedRevision(sown.revision);
     takenSlots.add(slot);
@@ -401,7 +409,12 @@ export async function stockStackAcresGroup(
   }
 
   if (plantedCount === 0) {
-    throw await refusal(profile.id, now, `${def.label}'s bed just filled. Try tapping bare ground again.`);
+    const why = outOfSeed
+      ? `You have no ${def.label} seeds. ${SEED_SELLER_NAME} sells them at ${SEED_SELLER_WHERE}.`
+      : bedsFound === 0
+        ? `${def.label} needs a bed to go into. Hoe a bed on clear ground by the house first.`
+        : `${def.label}'s bed just filled. Try tapping bare ground again.`;
+    throw await refusal(profile.id, now, why);
   }
 
   await waterIrrigatedCrops(profile.id, now);

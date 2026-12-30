@@ -5,6 +5,7 @@ import "server-only";
  */
 
 import { ensureProfile } from "../profile-store";
+import { runFeedSilo } from "./feeding";
 import { readStackAcresClockOffset, writeStackAcresClockOffset } from "../stackacres-clock-store";
 import { canSleepAt, gameHourAt, growDayAt, NOT_SLEEPY, offsetAfterSleep } from "@/lib/stackacres/clock";
 import { readStackAcresHiredHand } from "../stackacres-hired-hand-store";
@@ -59,5 +60,7 @@ export async function beginStackAcresDay(token: string, now = new Date()): Promi
   if (offset === 0 && !(await readStackAcresHiredHand(profile.id))) {
     await writeStackAcresClockOffset(profile.id, 0, offsetAfterSleep(now.getTime(), 0), now);
   }
+  // Asked for while the farm is open, so what the Silo owes from time away is fed as the player arrives.
+  await runFeedSilo(profile.id, now).catch((error: unknown) => console.error("stackacres.silo_run_failed", { profileId: profile.id, error }));
   return view(profile, now);
 }

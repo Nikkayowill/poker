@@ -244,6 +244,10 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 - Where the code lives: [the architecture guide](stackacres-architecture.md).
 - Allowed exceptions to the no new gameplay rule: the [fishing overhaul](stackacres-fishing.md) (asked for by Kayo on 27 December), [regional agriculture](regional-agriculture.md) (#942), [kitchens](stackacres-kitchen-expansion.md) (#945, #949, #951) and placing and moving things (row 49, asked for by Kayo on 28 December).
 
+## Professions explain themselves · `claude/confident-meitner-67qq5y`
+
+Fishing, hunting, the bakery, the restaurant, home cooking and the owned businesses were played before and after. Results now say why, refused shots and expired orders are no longer silent, and item uses are read from the rules. No price, score, chance, window, energy cost or unlock changed. [Audit](stackacres-profession-audit.md), [where goods go](stackacres-profession-connections.md), [tests for people](stackacres-profession-playtests.md). Waiting for Kayo: five decisions at the end of the audit, and a go on a real phone.
+
 ## Bakery recipe bench and service movement · codex/bakery-gameplay
 
 Requested gameplay exception to the launch freeze; baking only. [Research, behavior and economy](bakery-gameplay.md). Adds an ingredient assembly bench before pouring, slower bakery arrivals independent of café chair count, customer ordering waypoints, crowd-aware bakery movement, route failure recovery and protected ordering access. Cooking remains separate. Validation results are recorded in the pull request.

@@ -359,6 +359,9 @@ Rented animals no longer breed or age, the herd stays inside fences, the Feed Si
 - [ ] Play it on a real phone.
 
 Second batch, `feat/stackacres-agri-2`: the dog and herd no longer turn back and forth on a round-up, and a full pen says how to make room, with the existing extra place for sale on the animal's page. The seed picker shows how long each seed takes and warns of a bad season or bad weather, a crop hurt by weather says so, and Greenhouse beds count in days. Young animals keep by their mothers, nobody gets stuck inside another animal, and Ray's tip mentions a waiting young one and the pairing season. The Feed Silo reports what it fed and what is short, and Earl says when a seed runs out. Herds draw in at dusk and in the rain, and the Farm menu lists the beds first. Animal cards say when a pen is open, too big or crowded. The Greenhouse waters, collects and sows all its beds at once, and the farm fair shows its marks. No price, yield or timer changed.
+Payment recovery · `codex/astra-night-herd` · If a sire visit, pairing or fair entry loses its reply and the herd book cannot confirm it, the server keeps the debit and asks the player to reload. A verified failure refunds once. In-memory tests cover lost replies, retries and competing purchases, including two visits for the same animal.
+
+Follow-up · `codex/astra-night-herd` · Competing requests now claim the pairing or fair entry before spending Gold. Tested lost refusals, exact fees and a full legacy pen through the next generation. The memory store now admits one birth at a time per farm and lists each coat pair once per kind.
 
 [Audit](stackacres-agricultural-audit.md), [simulation](stackacres-agricultural-simulation.md), [what was built](stackacres-agricultural-expansion.md).
 

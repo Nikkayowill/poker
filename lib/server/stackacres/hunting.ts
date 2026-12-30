@@ -47,6 +47,9 @@ import type { StackAcresActionResult } from "./runner";
 /** How long the woods stay quiet after the arrows go wide. */
 const HUNT_SPOOKED_QUIET_MS = 60_000;
 
+/** After leaving, or losing them, without a shot. Shorter than a miss, so letting them be is never the worse choice. */
+const HUNT_LEFT_QUIET_MS = 20_000;
+
 /** After a young one or a wounding hit. */
 const HUNT_FOUL_QUIET_MS = 5 * 60_000;
 
@@ -142,7 +145,7 @@ export async function startStackAcresHunt(
   // could drop a bad shot unreported and start again at once.
   if (hunt.attempt && now.getTime() - hunt.attempt.startedAtMs <= HUNT_ATTEMPT_LIFETIME_MS) {
     await writeStackAcresHunt(profile.id, hunt.version, walkedAwayFrom(hunt, now), now).catch(() => false);
-    throw await refusal(profile.id, now, woodsAreStill(HUNT_SPOOKED_QUIET_MS));
+    throw await refusal(profile.id, now, woodsAreStill(HUNT_LEFT_QUIET_MS));
   }
 
   const [skills, inventory, clockOffset] = await Promise.all([
@@ -294,12 +297,12 @@ export async function takeStackAcresShot(
 
 /** The hunt with its open trail closed and the woods quiet for as long as a miss leaves them. */
 function walkedAwayFrom<T extends { attempt: unknown; quietUntilMs: number }>(hunt: T, now: Date): T {
-  return { ...hunt, attempt: null, quietUntilMs: Math.max(hunt.quietUntilMs, now.getTime() + HUNT_SPOOKED_QUIET_MS) };
+  return { ...hunt, attempt: null, quietUntilMs: Math.max(hunt.quietUntilMs, now.getTime() + HUNT_LEFT_QUIET_MS) };
 }
 
 /**
- * Leaving a trail, or losing the animals. It costs the stalk's energy, already spent, and the wait a miss costs:
- * the server cannot tell a hunter who let them be from a browser that saw its shot go wrong and did not say so.
+ * Leaving a trail, or losing the animals. It costs the stalk's energy, already spent, and a short wait. The server
+ * cannot tell a hunter who let them be from a browser that hid a bad shot, but the energy is the real price either way.
  */
 export async function abandonStackAcresHunt(token: string, attemptId: string | undefined, now = new Date()): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);

@@ -246,7 +246,7 @@ The other three edits on this list (seed pouch, shed trim and Ray's portrait) sh
 
 ## Professions explain themselves · `claude/confident-meitner-67qq5y`
 
-Fishing, hunting, the bakery, the restaurant, home cooking and the owned businesses were played before and after. Results now say why, refused shots and expired orders are no longer silent, and item uses are read from the rules. No price, score, chance, window, energy cost or unlock changed. [Audit](stackacres-profession-audit.md), [where goods go](stackacres-profession-connections.md), [tests for people](stackacres-profession-playtests.md). Waiting for Kayo: five decisions at the end of the audit, and a go on a real phone.
+Fishing, hunting, the bakery, the restaurant, home cooking and the owned businesses were played before and after. Results now say why, refused shots and expired orders are no longer silent, and item uses are read from the rules. Cooking well by hand at home now gives 5 or 10 energy, leaving a hunt quiets the woods for 20 seconds instead of 60, known bakes can be scooped in one tap, and the Lounge says what it served. No price, score, chance or unlock changed. [Audit](stackacres-profession-audit.md), [where goods go](stackacres-profession-connections.md), [tests for people](stackacres-profession-playtests.md). Waiting for Kayo: a go on a real phone.
 
 ## Bakery recipe bench and service movement · codex/bakery-gameplay
 

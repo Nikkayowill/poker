@@ -41,11 +41,11 @@ export const FOUL_WORDS: Readonly<Record<ShotFoul, string>> = {
   wounded: "It ran off hurt.",
 };
 
-/** How a trail ended without a shot. Leaving costs what a miss costs, so it is said here and not found out later. */
+/** How a trail ended without a shot. The short wait is said here and not found out later. */
 export const LOST_WORDS = {
-  gone: "They got away. Nothing was hurt. The woods need a minute to settle.",
-  charged: "It ran you off! Give it more room. The woods need a minute to settle.",
-  left: "You let them be. The woods need a minute to settle.",
+  gone: "They got away. Nothing was hurt. The woods will settle shortly.",
+  charged: "It ran you off! Give it more room. The woods will settle shortly.",
+  left: "You let them be. The woods will settle shortly.",
   nowhere: "No fresh tracks here. Try another part of the woods.",
 } as const;
 

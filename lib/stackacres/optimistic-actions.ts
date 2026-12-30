@@ -100,6 +100,8 @@ import {
   type StackAcresMachineSnapshot,
 } from "./machines";
 import { RECIPE_CATALOGUE, isInstantRecipe } from "./recipes";
+import { handCookScore, tasteEnergy } from "./hand-cooking";
+import { isDish } from "./restaurant-menu";
 
 export type MachineView = StackAcresMachineSnapshot & { canStart: boolean };
 
@@ -653,8 +655,11 @@ export function predictStackAcresAction(
         inventory = removeFromInventory(inventory, input.item, input.quantity * batches);
         if (!inventory) return null;
       }
+      const taste = body.hand && batches === 1 && isDish(body.recipe) ? tasteEnergy(handCookScore(body.recipe, body.hand)) : 0;
+      const tasted = taste > 0 ? applyEnergyDelta(ctx.energy, taste, new Date(ctx.nowMs)) : null;
+      const energy = tasted ? { energy: tasted } : {};
       if (isInstantRecipe(body.recipe)) {
-        return processingPatch(ctx, { inventory: addToInventory(inventory, def.output.item, def.output.quantity * batches) });
+        return { ...energy, ...processingPatch(ctx, { inventory: addToInventory(inventory, def.output.item, def.output.quantity * batches) }) };
       }
       const working: MachineView = {
         ...machine,
@@ -666,10 +671,10 @@ export function predictStackAcresAction(
         done: false,
         progress: 0,
       };
-      return processingPatch(ctx, {
+      return { ...energy, ...processingPatch(ctx, {
         inventory,
         machines: ctx.machines.map((candidate) => (candidate.id === machine.id ? working : candidate)),
-      });
+      }) };
     }
     case "eat": {
       const now = new Date(ctx.nowMs);

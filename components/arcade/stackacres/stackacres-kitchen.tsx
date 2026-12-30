@@ -1,6 +1,7 @@
 "use client";
 
 import { isDish, type DishId } from "@/lib/stackacres/restaurant-menu";
+import { TASTES, type HandCooked } from "@/lib/stackacres/hand-cooking";
 import { Fragment, useState } from "react";
 import { ENERGY_MAX, FOOD_ENERGY, FOOD_ITEMS, type FoodItem } from "@/lib/stackacres/energy";
 import { MACHINE_CATALOGUE, isMachineDone, machineProgress, type MachineKind } from "@/lib/stackacres/machines";
@@ -62,7 +63,7 @@ export interface StackAcresKitchenProps {
   goldBalance: number | null;
   busy: (intent: string) => boolean;
   onBuild: (kind: MachineKind) => Promise<KitchenResult>;
-  onMake: (recipe: RecipeId, batches?: number) => Promise<KitchenResult>;
+  onMake: (recipe: RecipeId, batches?: number, hand?: HandCooked) => Promise<KitchenResult>;
   onCollect: () => Promise<KitchenResult>;
   onEat: (item: FoodItem) => Promise<KitchenResult>;
 }
@@ -302,7 +303,7 @@ function KitchenRecipe({ recipe, flour, inventory, inUse, busy, onMake, onHandCo
       {isDish(recipe) && onHandCook && (
         <button type="button" className="sa-restaurant-pick" disabled={pending} aria-describedby={preview}
           onClick={() => onHandCook(recipe, !ready || inUse)}>
-          {ready && !inUse ? "Cook by hand" : "Practice free"}
+          {ready && !inUse ? <>Cook by hand <small>· up to +{TASTES[0].energy} energy</small></> : "Practice free"}
         </button>
       )}
       {preview && batches > 1 && <FlourImpact choices={flour} amount={flourFor(recipe, batches)} id={`${preview}-all`} />}

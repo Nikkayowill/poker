@@ -90,6 +90,7 @@ import { flourChoices } from "@/lib/stackacres/flour-choice";
 import { emptyInventory } from "@/lib/stackacres/inventory";
 import type { MachineKind } from "@/lib/stackacres/machines";
 import type { RecipeId } from "@/lib/stackacres/recipes";
+import type { HandCooked } from "@/lib/stackacres/hand-cooking";
 import {
   FRIENDSHIP_NPCS,
   NPC_GIFT_CATALOGUE,
@@ -1983,8 +1984,8 @@ function StackAcresFarmScreen({
     [workshopAct],
   );
   const onProcessRecipe = useCallback(
-    async (recipe: RecipeId, batches = 1) => {
-      const answer = await workshopAct(batches > 1 ? { action: "process", recipe, batches } : { action: "process", recipe });
+    async (recipe: RecipeId, batches = 1, hand?: HandCooked) => {
+      const answer = await workshopAct({ action: "process", recipe, ...(batches > 1 && { batches }), ...(hand && { hand }) });
       if (answer.ok && recipe === "fish_chowder") updateBook((b) => ({ ...b, chowders: b.chowders + batches }));
       return answer;
     },
@@ -2676,6 +2677,7 @@ function StackAcresFarmScreen({
           )}
           {loungeOpen && (
             <CityLounge
+              saveRef={anglerSave}
               gold={profile?.unlimitedGold ? Number.POSITIVE_INFINITY : profile?.goldBalance ?? null}
               energy={energyAt(energy, new Date(nowMs))}
               inventory={processing.inventory}

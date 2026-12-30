@@ -121,6 +121,8 @@ import { AIM_WINDOW_MS, SETTLE_MS, driftFor, dropAt, flightMsFor, heartFor, reso
 import { MISS_WORDS } from "@/lib/stackacres/hunt-words";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR, growDayAt } from "@/lib/stackacres/clock";
 import { sownCrop } from "@/lib/stackacres/crop-days";
+import { handCookScore, tasteEnergy } from "@/lib/stackacres/hand-cooking";
+import { chopBeats, plateOrder } from "@/lib/stackacres/restaurant-cooking";
 import { ENERGY_MAX, ENERGY_REGEN_CAP, FISHING_CAST_ENERGY, HUNTING_STALK_ENERGY, TOO_TIRED_TO_FISH, TOO_TIRED_TO_HUNT, energyAt } from "@/lib/stackacres/energy";
 import { AXE_SWING_ENERGY } from "@/lib/stackacres/axe";
 import {
@@ -3232,6 +3234,25 @@ describe("Chapter 1: the bread basket", () => {
     expect(done.inventory.bread).toBe(2);
   });
 
+  it("gives a taste of energy for a dish cooked well by hand, scored from the presses", async () => {
+    const { token, id } = await funded();
+    await placeStackAcresMachine(token, "counter", T0);
+    await placeStackAcresMachine(token, "mill", T0);
+    for (const [item, n] of [["lettuce", 6], ["spinach", 3], ["radish", 3]] as const) await adjustStackAcresInventory(id, item, n);
+    const start = { level: 60, updatedAt: T0.toISOString() };
+    await writeStackAcresEnergy(id, (await readStackAcresEnergy(id))?.version ?? 0, start);
+    const seed = 1234;
+    const good = { seed, rounds: [chopBeats(seed), [], plateOrder(seed + 2)] };
+    const earned = tasteEnergy(handCookScore("salad", good));
+    expect(earned).toBeGreaterThan(0);
+    expect((await processStackAcresRecipeAction(token, "salad", T0, 1, good)).energy.level).toBe(60 + earned);
+    // Nothing for a round nobody played, for a dish made with a tap, or for a batch.
+    expect((await processStackAcresRecipeAction(token, "salad", T0, 1, { seed, rounds: [] })).energy.level).toBe(60 + earned);
+    const plain = await processStackAcresRecipeAction(token, "salad", T0);
+    expect(plain.energy.level).toBe(60 + earned);
+    expect(plain.inventory.salad).toBe(3);
+  });
+
   it("marks bread as made on the first loaf collected, not on building or baking", async () => {
     const { token, id } = await funded();
     await placeStackAcresMachine(token, "mill", T0);
@@ -4738,7 +4759,7 @@ describe("hunting", () => {
     expect(await hasTags(id)).toBe(1);
   });
 
-  it("gives up a stalk for its energy and the wait a miss costs, and keeps the tag", async () => {
+  it("gives up a stalk for its energy and a short wait, and keeps the tag", async () => {
     const { token, id } = await hunter();
     await buyStackAcresHuntingTag(token, T0);
     const { shot, later } = await deerInSight(token);
@@ -4746,12 +4767,12 @@ describe("hunting", () => {
     await expect(takeStackAcresShot(token, shot, later)).rejects.toMatchObject({ status: 409 });
     expect(await hasTags(id)).toBe(1);
 
-    // The woods are quiet for a minute, as after a miss: a shot seen to go wrong cannot be dropped and tried again.
+    // The woods stay quiet for a moment, so a trail cannot be dropped and rolled again at once.
     const spent = energyAt(await readStackAcresEnergy(id), later);
-    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 59_000))).rejects.toThrow("The woods are still");
+    await expect(startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 19_000))).rejects.toThrow("The woods are still");
     expect(energyAt(await readStackAcresEnergy(id), later)).toBe(spent);
     woodsRoll("deer");
-    const again = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 61_000));
+    const again = await startStackAcresHunt(token, { assist: false, weapon: "bow" }, new Date(later.getTime() + 21_000));
     randomSpy?.mockRestore();
     expect(again.huntStarted).toBeDefined();
   });

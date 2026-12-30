@@ -10,7 +10,7 @@ Give each person one activity on a new save, with energy full and no recipe lear
 | Hunting | "Bring something home." | 8 min | Slows down near the animal. Understands the review. What they do when the woods are still | "Why did you hit or miss?" "What did that hunt cost you?" |
 | Bakery | "Get one customer their order." | 6 min | Fixes a wrong scoop alone. Finishes the dough. Hits both oven stripes | "What cost you points?" "How do the stars work?" |
 | Restaurant | "Serve one guest." | 6 min | Holds and stirs together. Takes or refuses the finish on purpose | "Why that many stars?" "What did this guest care about?" |
-| Home cooking | "Make something and eat it." | 6 min | Finds what is missing and where to get it | "Did it matter how well you cooked?" |
+| Home cooking | "Make something and eat it." | 6 min | Finds what is missing and where to get it | "What did cooking well get you?" |
 
 For the bakery and restaurant, then say: "That's the end of the task. You have four minutes to do anything, including stop." Record whether they take another order, as in the bakery pilot.
 

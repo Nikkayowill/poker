@@ -8,6 +8,6 @@ it("says how long the woods stay quiet", () => {
   expect(woodsAreStill(4.2 * 60_000)).toContain("about 5 minutes.");
 });
 
-it("owns up to the quiet minute after every trail that ends without a shot", () => {
-  for (const why of ["gone", "charged", "left"] as const) expect(LOST_WORDS[why]).toContain("a minute to settle");
+it("owns up to the short wait after every trail that ends without a shot", () => {
+  for (const why of ["gone", "charged", "left"] as const) expect(LOST_WORDS[why]).toContain("will settle shortly");
 });

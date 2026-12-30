@@ -2,7 +2,7 @@
 
 30 December 2026. Covers fishing, hunting, the bakery, the restaurant, home cooking, and the Market and Lounge as businesses. Where goods go is in [profession connections](stackacres-profession-connections.md). How to test with people is in [profession playtests](stackacres-profession-playtests.md).
 
-Nothing here changes a Gold value, score, chance, timing window, energy cost or unlock. Findings that would are listed as decisions for Kayo.
+No Gold value, score, chance, timing window, energy cost or unlock changes. Kayo then asked for more in line with the genre and what is fun, and the rules that did change are listed under [What changed after the audit](#what-changed-after-the-audit).
 
 **How it was played.** Scripts drove the real game in Chromium with real pointer and key input, on a local server with no database. That measures time, wording and correctness. It cannot say what is fun or clear to a person: no human played, and no physical phone was used. Statements about feel are judgement.
 
@@ -45,7 +45,7 @@ P1 means a player is told something false or loses something with no explanation
 | P2 | Lounge | Did not say serving had stopped, or how much was collected | Says the kitchen is empty or the till is full, and the amount |
 | P2 | Workshop | The Feed Grinder takes 3 Wheat by itself, unannounced | Said on its card |
 | P2 | Items guide | Left out the fridges, Market and Lounge | "Stock a business you own", and that goods stay there |
-| P2 | Home cooking | Gave a score that does nothing | Says a home dish is as good at any score |
+| P2 | Home cooking | Gave a score that does nothing | A good score earns energy. See below |
 | P2 | Home kitchen | A missing crop had no source | "Grow it in a bed" |
 | P3 | Fishing | Selling directions on every catch | On a new kind only |
 | P3 | Bakery | Mastery stars unexplained. Marlowe greeted a paid worker at every return. The guest could blame the turn for an early pull | Explained in the book. Once per visit to the farm. Names the part that was further off |
@@ -61,22 +61,27 @@ Before is on the left of each pair: [mixing](screenshots/stackacres-professions/
 | | One round | Where skill shows | Records | What still drags |
 |---|---|---|---|---|
 | Fishing | 12 to 20 seconds. The bite takes 5 to 7 | Depth, distance, holding the box | Fish log, best run, derby, tags | The wait for the bite is most of a short fight |
-| Hunting | About 25 seconds with the walk skipped | Approach, then the moment and the lead | Field journal, on this device only | A miss costs energy and a minute's wait |
-| Bakery | 17 to 24 seconds, 22 to 31 presses | Pour, dough, two oven stripes, placing | 15 recipes, stars, a picture of the best | One tap per scoop on recipes you have mastered |
+| Hunting | About 25 seconds with the walk skipped | Approach, then the moment and the lead | Field journal, on this device only | A miss costs energy and a minute's wait. Leaving costs 20 seconds |
+| Bakery | 17 to 24 seconds, 22 to 31 presses | Pour, dough, two oven stripes, placing | 15 recipes, stars, a picture of the best | The dough and oven are the same length however good you are |
 | Restaurant | 23 to 31 seconds, no wait between orders | Beat, heat, memory, a gamble | Stars for 12 dishes, streak, clues | The same three rounds for every dish |
-| Home cooking | One tap, or three short rounds | None that counts | None | Cooking by hand earns nothing extra |
-| Market, Lounge | A visit | Choosing what to stock | Totals only | No list of what sold while you were away |
+| Home cooking | One tap, or three short rounds | Score earns a taste | None | The three rounds repeat |
+| Market, Lounge | A visit | Choosing what to stock | Totals, and what the Lounge served | The Market does not list what sold |
 
 Times are a script's. A person will be slower.
 
-## For Kayo to decide
+## What changed after the audit
 
-These change rules, rewards or scope, so none was done.
+| | Rule | Why, and its limit |
+|---|---|---|
+| Home cooking | A dish cooked by hand at 65% or better gives 5 energy, and at 90% gives 10 | Playing well should beat pressing a button. It is one or two casts' worth, never Gold or extra food. It uses up ingredients, one dish at a time, and the server scores the presses again |
+| Hunting | Leaving, or losing the animals, quiets the woods for 20 seconds. It was 60, the same as a miss | Letting an animal go is part of hunting and should not be punished like a bad shot. The energy is still spent. A changed browser could hide a bad shot this way, but it still pays the energy |
+| Bakery | "Add it all" once you know any flavour of that bake | Repeats of a solved step should get shorter. The scoops never scored |
+| Lounge | "Served since you last looked: 4 Bread and 2 Cakes." | Coming back should show what happened. Kept on this device |
 
-1. **Cooking by hand at home does nothing.** Either the score should matter a little or the button should say it is for practice.
-2. **Leaving a hunt costs the same as missing.** The server cannot tell a careful hunter from one hiding a bad shot. It is now said plainly, but it still discourages patience.
-3. **An expired paid order uses one of the day's six.** It may be kinder to hand it back once.
-4. **Scooping mastered recipes.** A "same as last time" button would remove up to six taps an order.
-5. **A record of sales while away**, for the Market and Lounge.
+**Gold:** none enters or leaves through any of these.
+
+**Left alone on purpose.** An expired paid order still uses one of the day's six. In shop games a guest you miss is gone, and that is the pressure that makes serving one feel good. The game now says so when it happens.
+
+**Still open.** The Market counts produce by the unit and not by kind, so it cannot list what sold without a change to what is saved.
 
 The hunting journal is kept on the device while fishing is kept with the account. Changing phones loses it.

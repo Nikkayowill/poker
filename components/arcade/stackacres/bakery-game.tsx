@@ -120,11 +120,11 @@ function useTimer(limit: number, onLimit: () => void) {
   };
 }
 
-type StationProps = { previous?: BakeryVisit; order: BakeryOrder; bake: Bake; done: (inputs: number[], feedback: string) => void };
+type StationProps = { known: boolean; previous?: BakeryVisit; order: BakeryOrder; bake: Bake; done: (inputs: number[], feedback: string) => void };
 
 const SLIP_MS = 200;
 
-function Mix({ order, previous, done }: StationProps) {
+function Mix({ order, known, previous, done }: StationProps) {
   const [scoops, setScoops] = useState<number[]>([]);
   const [assembled, setAssembled] = useState(false);
   const [mix, choose] = useState<number>();
@@ -152,7 +152,7 @@ function Mix({ order, previous, done }: StationProps) {
   }}/>;
   const problem = scoopProblem(order.dish, scoops);
   if (!assembled) return <>
-    <p>Build the recipe, one scoop at a time.</p>
+    <p>{known ? "You know this one. Add it all, or scoop it yourself." : "Build the recipe, one scoop at a time."}</p>
     <div className={styles.recipeCard}>
       <strong>{dishLabel(order.dish)} · recipe card</strong>
       {dishInputs(order.dish).map(({ item, quantity }) => <span key={item}>
@@ -171,7 +171,9 @@ function Mix({ order, previous, done }: StationProps) {
       scoops.length ? `${scoops.map(i => machineItemNoun(BAKERY_PANTRY[i], 1)).join(" · ")}` : "Add the ingredients shown on the card.")}</p>
     <div className={styles.actions}>
       <button disabled={!scoops.length} aria-label="Undo ingredient" onClick={() => setScoops(scoops.slice(0, -1))}><Undo2/></button>
-      <button className={styles.action} disabled={!matchesBakeryRecipe(order.dish, scoops)} onClick={() => setAssembled(true)}>Mix this batch</button>
+      {known && !scoops.length
+        ? <button className={styles.action} onClick={() => { setScoops(bakeryAssembly(order.dish)); kitchenPlateSound(0, true); }}>Add it all</button>
+        : <button className={styles.action} disabled={!matchesBakeryRecipe(order.dish, scoops)} onClick={() => setAssembled(true)}>Mix this batch</button>}
     </div>
   </>;
   return <>
@@ -359,7 +361,7 @@ export function BakeryGame({ ticket, recipes, previous, seed, step, seconds, onD
         {!result.saved ? "Finishing…" : !onNext ? "Back to shop" :
           step === "prep" ? "Go to oven" : step === "cook" ? "Decorate" : `Take to ${displayName(order.guest)}`}
       </button>
-    </> : seconds ? <Station order={order} previous={previous} bake={ticket.bake ?? {}} done={done}/> :
+    </> : seconds ? <Station order={order} known={recipes.some(r => r.dish === ticket.dish)} previous={previous} bake={ticket.bake ?? {}} done={done}/> :
       claimed ? <><p>Time’s up. Try this station again.</p><button className={styles.action} onClick={onClose}>Back to shop</button></> :
       <p>Getting the order…</p>}
   </Shop>;

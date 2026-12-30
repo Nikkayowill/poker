@@ -270,3 +270,10 @@ farm day, so about seven. That is arithmetic from the measured figures; the stre
 
 The coop, two of its four fence pieces, the hens and the pig's purchase were done by touch. The other two fence pieces, the
 Gold and the passing of time were set by script.
+
+## The opening on a small phone
+
+The screens a new player meets were opened at 667 × 375, an emulated size. At Cora's stall, the General Store's Feed tab and
+the Sale Barn the Buy key was below the edge or cut off; all three now show it without scrolling, and a browser test holds
+them there. At 844 × 390 Cora's cards also show what each crop is for. The farm view, Farm menu, jobs board, Ray's letter,
+build list, Workshop and kitchen needed nothing. The store's Tools and Hunting tabs still need a scroll to reach their keys.

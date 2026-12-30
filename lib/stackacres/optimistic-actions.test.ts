@@ -713,7 +713,7 @@ describe("predictStackAcresAction: collect", () => {
   });
 
   it("removes a crop that ripened on this device's clock since the list last moved", () => {
-    const ripened = unit({ id: "c1", stock: "carrot", state: "working", progress: 0.9, hungryAt: null });
+    const ripened = unit({ id: "c1", stock: "carrot", state: "working", progress: 0.9, hungryAt: null, readyAt: new Date(NOW.getTime() - 60_000).toISOString() });
     const stillGrowing = unit({
       id: "c2",
       stock: "carrot",

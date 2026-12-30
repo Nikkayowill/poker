@@ -54,12 +54,15 @@ export function useGamepadMenus(): void {
     };
 
     return watchPad((read) => {
-      // First, and whatever is on screen now: a key held when its game ended must still come up.
-      if (held && !read.use) {
-        sendKey("keyup", " ", "Space", held);
-        held = null;
-      }
       const screen = screenInHand();
+      // First, and whatever is on screen now: a key held when its game ended must still come up. Then the click,
+      // as a keyboard's Space gives one when it comes up, and only if the button is still there to take it.
+      if (held && !read.use) {
+        const key = held;
+        held = null;
+        sendKey("keyup", " ", "Space", key);
+        if (key.isConnected && screen?.contains(key)) key.click();
+      }
       const fresh = screen !== lastScreen;
       lastScreen = screen;
       if (!screen) {
@@ -86,13 +89,13 @@ export function useGamepadMenus(): void {
           if (stove) sendKey("keydown", "f", "KeyF");
         }
         else if (button === "use") {
+          // A is the Space key to whatever is lit: down now, up when A comes up. A button that is tapped answers
+          // the click that follows, and one that is held (pouring, heating, chopping) answers the key itself.
           const lit = document.activeElement;
-          if (lit instanceof HTMLElement && lit.closest(TIMED_GAME)) {
-            // Held for as long as A is, since some of these games heat while the key is down.
+          if (lit instanceof HTMLElement && screen.contains(lit)) {
             sendKey("keydown", " ", "Space", lit);
             held = lit;
-          } else if (lit instanceof HTMLElement && screen.contains(lit)) lit.click();
-          else move(screen, "down");
+          } else move(screen, "down");
         }
       }
     });

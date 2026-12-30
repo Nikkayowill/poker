@@ -126,7 +126,7 @@ test("the stick walks dead straight, the buttons work the keys round the map, an
   await expect(page.locator(".sa-use-key")).toBeHidden();
 });
 
-test("in a menu the stick moves to the nearest button, and a button still held from the menu is not a fresh Use", async ({ context }) => {
+test("in a menu the stick moves to the nearest button, and the press that shuts it is not also a swing of the tool", async ({ context }) => {
   const page = await openFarmWithPad(context);
   await press(page, RIGHT_BUMPER);
   const beds = await bedsDug(page);
@@ -144,13 +144,15 @@ test("in a menu the stick moves to the nearest button, and a button still held f
   await push(page, [0, 0, 0, 0]);
   expect(await farmer(page)).toEqual(stood);
 
-  // Back up to the cross and shut the menu with A, which stays down as a thumb does.
+  // Back up to the cross. A is Space to a button: nothing while it is down, the press when it comes up.
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).focus();
   await hold(page, A);
+  await page.waitForTimeout(300);
+  expect(await dialogs(page), "the button was pressed before A came up").toBe(1);
+  await lift(page, A);
   await expect.poll(() => dialogs(page)).toBe(0);
   await page.waitForTimeout(700);
   expect(await bedsDug(page), "the press that shut the menu also swung the hoe").toBe(beds);
-  await lift(page, A);
 });
 
 test("unplugging mid-walk stops him, and a wheel or a flight stick is left alone", async ({ context }) => {

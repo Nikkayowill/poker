@@ -56,5 +56,9 @@ export const LUIS: Persona = {
   repairs: {
     grocery: "You paid for {round} on the Market. More shelf for the garden boxes. The beans send their regards.",
   },
+  visit: {
+    call: "Hola! Luis, at your gate. I came to see how your ground is doing.",
+    hello: ["Ah. Good soil. Dark. You've been feeding it. You can't hide that from me.", { say: "Those tomatoes are yours? Look at the colour. Somebody out here has patience.", when: has("tomato") }],
+  },
   bye: ["Go on. Your crops miss you.", "Back to the weeding.", "Grow something good today.", "Hasta luego, farmer."],
 };

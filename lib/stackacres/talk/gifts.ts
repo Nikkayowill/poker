@@ -18,6 +18,11 @@ export function thanksFor(npc: NpcId, item: MachineItemId, points: number): stri
   return lines[points % lines.length] ?? "";
 }
 
+/** What a friend from town calls out on reaching the farm, or nothing for someone who never comes. */
+export function visitCall(name: string): string {
+  return PEOPLE[name]?.visit?.call ?? "";
+}
+
 export function alreadyGifted(npc: NpcId): string {
   return PEOPLE[npc].thanks?.already ?? "";
 }

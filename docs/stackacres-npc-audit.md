@@ -89,6 +89,7 @@ How often you have talked is kept on the device, not on the server. Clearing the
 | 13 | With someone standing below the Market door, tapping the door did not let the farmer in. Five people stood there on ordinary days | Seen | Fixed |
 | 14 | Nobody noticed the later repairs. Not one line marked the Market's third stage or the station's second and third, each costing up to 20,000 Gold | Read, counted | Fixed |
 | 15 | You can buy sixteen townspeople's homes and collect their rent. Not one of them mentioned it | Read | Fixed |
+| 16 | Marlowe introduced himself on every visit to the restaurant and bakery, and asked their owner to "check in" like a new hire | Read | Fixed |
 
 ## What changed
 
@@ -107,6 +108,10 @@ How often you have talked is kept on the device, not on the server. Clearing the
 **They thank you for a repair.** In the week after you pay for one, the people it matters to say so, once each, and again for the next round. Sixteen people have their own words. It reads the date the game has always kept, so there is no database change.
 
 **Your tenants know you.** Buy someone's home and they have something to say about their new landlord, each in their own way.
+
+**Your businesses know their owner.** Marlowe introduces himself once. To the owner he reports what the till is really holding, and now and then has a word about the Market he sold you. The Market's speaker announces its owner once a farm day, with what the tills have taken.
+
+**Friends come out to the farm.** On about one ordinary day in three, one friend from town walks out, stands inside the west gate from mid-morning to early afternoon, and calls to say so. Talk to them there and they talk about the farm, and about what you are carrying if it is something they care for. They never come on church day, market day or in the rain, and only friends come.
 
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 
@@ -150,7 +155,8 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Elsie changes place at midnight UTC**, the day after her last scene, which can be mid-morning in the game.
 - **Small talk is remembered on the device.** Friendship, gifts and stories survive a new phone. Which everyday lines you have heard does not.
 - **Buying the Market, restaurant or bakery has no date kept**, so people know you own it but not when you bought it.
-- **Repair thanks and tenant lines** have passed their automated checks and have not been seen in a browser.
+- **Repair thanks, tenant lines and the owner's welcome** have passed their automated checks and have not been seen in a browser. A visit was: Luis walked out, called from the gate and talked, with the visit forced for the check.
+- **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.
 - **Only Elsie's story changes where someone stands.** The other seventeen change what is said.
 - **The eleven neighbours and four shopkeepers have no story.**
 - **Seventeen friendships have no keepsake.** That is a design decision for Kayo.

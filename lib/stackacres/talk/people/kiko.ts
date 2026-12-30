@@ -61,5 +61,9 @@ export const KIKO: Persona = {
   repairs: {
     gym: "You paid for {round} at the gym, my friend. A strong town needs a strong room. I will make it worth it.",
   },
+  visit: {
+    call: "My friend! It is Kito, at your gate. I walked out. The road is good training.",
+    hello: ["This is where your strength comes from. Earth, water, lifting. It is the oldest gym there is.", { say: "Spinach? From this ground? Now I understand everything about you.", when: has("spinach") }],
+  },
   bye: ["Go well. Drink water.", "One rep, one day. See you, my friend.", "Shoulders back as you walk away. Good.", "Come train with us soon."],
 };

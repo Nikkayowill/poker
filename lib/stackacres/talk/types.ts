@@ -16,6 +16,8 @@ export interface TalkContext {
   rainy: boolean;
   revival: RevivalStages;
   repaired: RepairedDaysAgo;
+  /** They have walked out to the farm, and are being talked to there. */
+  visiting: boolean;
   /** The farmer has bought the home this person lives in. */
   landlord: boolean;
   fitness: number;
@@ -36,7 +38,7 @@ export interface TalkContext {
   lastDay: number | null;
 }
 
-export type TalkSituation = Omit<TalkContext, "hour" | "day" | "talks" | "lastDay">;
+export type TalkSituation = Omit<TalkContext, "hour" | "day" | "talks" | "lastDay" | "visiting">;
 
 export type When = (c: TalkContext) => boolean;
 
@@ -83,6 +85,8 @@ export interface Persona {
     story: readonly Line[];
   };
   thanks?: { loved: readonly [string, string]; liked: readonly [string]; neutral: readonly [string]; already: string };
+  /** For a friend who lives in town: what they call from the farm's gate, and what they say out there. */
+  visit?: { call: string; hello: readonly Line[] };
   /** Said once in the week after the farmer pays for a repair. `{round}` is which one, such as "the first repairs". */
   repairs?: Partial<Record<InstitutionId, string>>;
   /** Said once about a real gift, `{gift}` being what it was: one they loved, and the first of all, a week on. */

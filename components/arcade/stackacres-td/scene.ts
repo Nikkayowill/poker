@@ -7,6 +7,7 @@ import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
 import { SCENES } from "@/lib/stackacres/talk/scenes";
+import { visitCall } from "@/lib/stackacres/talk/gifts";
 import type { Reply } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
@@ -587,6 +588,7 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers.setRevival(this.revival);
     this.walkers.supplied = () => this.callbacks.talkSituation("").community;
     this.walkers.chaptersOf = (name) => this.callbacks.storyChapters(name);
+    this.walkers.visitorOn = (day) => this.callbacks.visitorOn(day);
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
     this.choices = new TownChoices((open) => this.callbacks.onTownChoices(open));
     this.landmarks = new LandmarkLabel(this.host, (p) => this.mapToCss(p), () => this.reducedMotion);
@@ -718,6 +720,7 @@ export class TopdownScene extends Phaser.Scene {
       this.ownedHomes, this.revival.shelter >= 1,
     );
     this.updateTownChoices(time);
+    this.announceVisitor(time);
     this.updateSupplyBus();
     this.updateGatePointers();
     // A cast holds its poses as still frames (the rod out, a fish held up), so
@@ -1317,14 +1320,7 @@ export class TopdownScene extends Phaser.Scene {
     this.trackSeeThrough();
     if (name === "city") this.applyGates();
     this.groundUnderfoot.clear();
-    const spawnNpc = (name: string, x: number, y: number, driven: boolean) => {
-      const sprite = this.keep(this.add.sprite(x, y, name, STANDING.down).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y));
-      this.anims.createFromAseprite(name, undefined, sprite);
-      this.bindFootsteps(sprite, false);
-      this.people.addNpc(name, sprite, driven);
-      const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
-      this.npcSprites.set(name, { sprite, shadow });
-    };
+    const spawnNpc = (name: string, x: number, y: number, driven: boolean) => this.spawnNpc(name, x, y, driven);
     for (const npc of this.area.npcs) if (!keepsRoutine(npc.name)) spawnNpc(npc.name, npc.x, npc.y, false);
     for (const name of this.walkers.names()) {
       if (!this.textures.exists(name)) continue;
@@ -5727,7 +5723,7 @@ export class TopdownScene extends Phaser.Scene {
     const { chapter } = situation;
     const talk = new Conversation(
       persona,
-      { ...situation, hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay },
+      { ...situation, visiting: this.areaName === "homestead" && this.callbacks.visitorOn(day) === name, hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay },
       memory.seen,
       Math.random,
       chapter === null ? null : (SCENES[name as NpcId]?.[chapter - 1] ?? null),
@@ -5764,6 +5760,52 @@ export class TopdownScene extends Phaser.Scene {
     };
     show(talk.open());
     return true;
+  }
+
+  private spawnNpc(name: string, x: number, y: number, driven: boolean): void {
+    const sprite = this.keep(this.add.sprite(x, y, name, STANDING.down).setOrigin(0.5, CHARACTER_ORIGIN_Y).setDepth(y));
+    this.anims.createFromAseprite(name, undefined, sprite);
+    this.bindFootsteps(sprite, false);
+    this.people.addNpc(name, sprite, driven);
+    const shadow = this.keep(this.add.ellipse(x + 1, y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
+    this.npcSprites.set(name, { sprite, shadow });
+  }
+
+  /**
+   * The farm loads only the people who live on it. A visitor's sheet is fetched when they are due, and they are
+   * drawn once it has come. False until then.
+   */
+  private visitorDrawn(name: string): boolean {
+    if (this.npcSprites.has(name)) return true;
+    if (!this.textures.exists(name)) {
+      if (this.load.isLoading()) return false;
+      this.load.aseprite(name, `${ASSETS}/characters/${name}.png`, `${ASSETS}/characters/${name}.json`);
+      this.load.start();
+      return false;
+    }
+    const pose = this.walkers.pose(name, this.routineDay(), this.routineHour(), this.reducedMotion);
+    if (!pose) return false;
+    this.spawnNpc(name, pose.x, pose.y, true);
+    return true;
+  }
+
+  private visitorCheckedAt = 0;
+  private visitorAnnouncedOn = -1;
+
+  /** A friend who has walked out to the farm calls from the gate, once, so the farmer knows to go and look. */
+  private announceVisitor(time: number): void {
+    if (this.areaName !== "homestead" || time - this.visitorCheckedAt < 1000) return;
+    this.visitorCheckedAt = time;
+    const day = Math.floor(this.routineDay());
+    if (this.visitorAnnouncedOn === day) return;
+    const name = this.callbacks.visitorOn(day);
+    if (!name || !this.visitorDrawn(name)) return;
+    const sprite = this.npcSprites.get(name)?.sprite;
+    if (!sprite?.visible || sprite.anims.currentAnim?.key.startsWith("walk")) return;
+    const text = visitCall(name);
+    if (!text) return;
+    this.visitorAnnouncedOn = day;
+    this.callbacks.onTownTalk({ name, text, ms: 4000 + text.length * 55 });
   }
 
   private isCloseTo(name: string): boolean {

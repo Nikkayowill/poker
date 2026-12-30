@@ -56,5 +56,9 @@ export const QUINN: Persona = {
   repairs: {
     grocery: "You paid for {round} on the Market. I've logged it under 'things I didn't have to beg for'. Thank you.",
   },
+  visit: {
+    call: "Quinn, at your gate. Supplier visit. I've three minutes. Maybe ten.",
+    hello: ["I like to see where my stock starts. Tidy rows. I approve. It's going on the clipboard.", { say: "Eggs, laid here? Fresh today? That's what I tell customers. Nice to see it's true.", when: has("eggs") }],
+  },
   bye: ["Right. Deliveries.", "Back to the counter.", "Bring me tomatoes. Bye.", "Shelves won't stock themselves."],
 };

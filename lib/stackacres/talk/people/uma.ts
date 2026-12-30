@@ -57,5 +57,9 @@ export const UMA: Persona = {
   repairs: {
     shelter: "You paid for {round} on the shelter. I have written the date in my notebook, and your name beside it.",
   },
+  visit: {
+    call: "Good day. It is Umar, at your gate. I thought the walk would do me good, and it has.",
+    hello: ["A farm that feeds a town. I have read about such places. It is better to stand in one.", { say: "Radishes from this ground? My wife swore by them. You have made an old man's day.", when: has("radish") }],
+  },
   bye: ["Go gently.", "Off you go. Mind the steps.", "Come back for tea.", "I'll write this one in my book. A good chat."],
 };

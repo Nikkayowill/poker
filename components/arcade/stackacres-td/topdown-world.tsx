@@ -281,6 +281,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onGiftTo: (npc, line) => p().onGiftTo(npc, line),
           talkSituation: (npc) => p().talkSituation(npc),
           storyChapters: (npc) => p().storyChapters(npc),
+          visitorOn: (day) => p().visitorOn(day),
           onStoryHeard: (npc, chapter) => p().onStoryHeard(npc, chapter),
           onHomeTap: (home) => p().onHomeTap?.(home),
           onRevivalTap: (institution) => p().onRevivalTap(institution),

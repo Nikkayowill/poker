@@ -158,6 +158,8 @@ import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
 import { chapterReady, chaptersSettled, STORY_CHAPTERS } from "@/lib/stackacres/story-chapters";
+import { visitorOn, VISITORS } from "@/lib/stackacres/visitors";
+import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
@@ -1723,6 +1725,8 @@ function StackAcresFarmScreen({
     () => Object.fromEntries(Object.keys(STORY_CHAPTERS).map((npc) => [npc, chaptersSettled(friendship[npc as NpcId])])) as Partial<Record<NpcId, number>>,
     [friendship],
   );
+  const friendsInTown = useMemo(() => VISITORS.filter((npc) => friendship[npc].points >= FRIEND_FROM), [friendship]);
+  const visitorToday = useCallback((day: number) => visitorOn(day, friendsInTown), [friendsInTown]);
   const storyChapters = useCallback((npc: string) => (isNpcId(npc) ? (stories[npc] ?? 0) : 0), [stories]);
   const onStoryHeard = useCallback(
     (npc: NpcId, chapter: number) => {
@@ -2664,6 +2668,7 @@ function StackAcresFarmScreen({
               onGiftTo={onWorldGiftTo}
               talkSituation={talkSituation}
               storyChapters={storyChapters}
+              visitorOn={visitorToday}
               onStoryHeard={onStoryHeard}
               onHomeTap={setHomeOpen}
               cityHomes={cityHomes}

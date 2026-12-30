@@ -1,6 +1,7 @@
 /** The rest of the Town Square's people: fifteen more who keep a loose day about the square. */
 
 import type { InstitutionId } from "@/lib/stackacres/institutions";
+import { VISIT_FROM, VISIT_TO } from "@/lib/stackacres/visitors";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
 
@@ -44,6 +45,9 @@ const PLACES: Record<string, Spot[]> = {
   precinct: [spot(1744, 1078, "up", "idle", 10_000)],
   shelter: [spot(1134, 284, "up", "idle", 10_000), spot(1194, 284, "left", "idle", 10_000), spot(1102, 264, "right", "idle", 12_000)],
 };
+
+/** Just inside the farm's west gate, and to one side of it so the way in stays clear. */
+const FARM_GATE: Spot = spot(88, 640, "right", "idle", 14_000);
 
 const HOMES: Spot[] = [
   spot(240, 1224, "up", "idle", 60_000),
@@ -198,6 +202,9 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
         return { institution: variant.institution, atLeast: variant.atLeast, steps: stepsOf(variant.day) };
       });
     }
+    // The middle of the day is given over to the walk out to the farm and back.
+    stations[`${name}-visit`] = { area: "homestead", spots: [FARM_GATE] };
+    routines[name].visit = [...routines[name].steps.filter((step) => step.hour < VISIT_FROM || step.hour >= VISIT_TO), { hour: VISIT_FROM, station: `${name}-visit` }].sort((a, b) => a.hour - b.hour);
     const settled = PEOPLE[name].settled;
     if (settled) {
       visits.clear();

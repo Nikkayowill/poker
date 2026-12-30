@@ -66,6 +66,8 @@ export class Conversation {
 
   open(): Turn {
     if (this.scene) return { line: this.say(this.scene.opens), replies: ["scene", "bye"], done: false };
+    const { visit } = this.persona;
+    if (this.ctx.visiting && visit) return { line: this.pick(visit.hello) ?? visit.call, replies: this.replies(), done: false };
     const thanks = this.repairThanks();
     if (thanks) return { line: this.say(thanks), replies: this.replies(), done: false };
     const recalled = this.recall();

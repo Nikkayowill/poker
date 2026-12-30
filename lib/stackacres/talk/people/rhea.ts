@@ -58,5 +58,9 @@ export const RHEA: Persona = {
     shelter: "You paid for {round} on the shelter. That's fewer people on my benches at night. Thank you.",
     safety: "You paid for {round} at the station. I've a desk that doesn't wobble now. I may frame the receipt.",
   },
+  visit: {
+    call: "Rhea, at your gate. Nothing's wrong. I'm off duty. I wanted to see the place.",
+    hello: ["It's peaceful out here. I can see why you don't cause me any trouble.", { say: "Bread from your own flour? I'd have brought some from the bakery. I'll leave that with you.", when: has("bread") }],
+  },
   bye: ["Alright. Back on my rounds.", "Stay safe out there.", "Holler if you need me.", "Take care, farmer."],
 };

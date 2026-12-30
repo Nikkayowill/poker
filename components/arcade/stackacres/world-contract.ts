@@ -327,6 +327,8 @@ export interface StackAcresWorldCallbacks {
   onGiftTo: (npc: NpcId, line?: string) => void;
   talkSituation: (npc: string) => TalkSituation;
   storyChapters: (npc: string) => number;
+  /** Which friend walks out to the farm on this farm day, if any. */
+  visitorOn: (day: number) => string | null;
   onStoryHeard: (npc: NpcId, chapter: number) => void;
   onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;

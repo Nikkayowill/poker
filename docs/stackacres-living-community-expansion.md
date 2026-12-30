@@ -153,6 +153,8 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 
 ## G. Farm visitors
 
+**Built so far.** One friend on about one ordinary day in three, to the west gate and back, with a call on arrival and their own lines out there. Not built: walking up to a particular crop or building, and remembering the last visit.
+
 **What the player gets.** Someone from town walks up to your gate because they wanted to see you.
 
 **Example.** Luis arrives, looks at your actual tomatoes and says what he thinks. If you grow none, he brings advice, not praise.
@@ -170,6 +172,8 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 **Complexity.** Medium. Players can move the Barn and Workshop, so visitors must ask where a building is, never assume.
 
 ## H. Business recognition
+
+**Built so far.** Marlowe greets the owner as the owner with the till's real figure, and the Market's speaker announces its owner. Not built: customers mentioning what you sold today.
 
 **What the player gets.** The town treats your shop as yours.
 
@@ -209,8 +213,8 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 2. Done in #1053: all eighteen stories. **Play them.**
 3. Done in #1053: thanks for each repair, and tenants who know their landlord.
 4. Shelter and Market: what each stage looks and sounds like.
-5. Farm visitors.
-6. Owner's welcome in the three businesses.
+5. Done in #1053: farm visitors, as far as the gate.
+6. Done in #1053: owner's welcome in the three businesses.
 7. Carrying and meeting, then ten pairs.
 8. The town book.
 9. One celebration, measured on a phone before the other three.

@@ -53,5 +53,9 @@ export const YUSUF: Persona = {
     shelter: "You paid for {round} on the shelter. A warm room prevents more than I can cure. Thank you, my friend.",
     safety: "You paid for {round} at the station. My kit has a home now. So, I think, do I.",
   },
+  visit: {
+    call: "My friend! It is Yusuf, at your gate. No one is hurt. I only came to visit.",
+    hello: ["Good air out here. I would prescribe it, if I could carry it back.", { say: "Peppers! Grown here? My friend, we must talk about a fish I have in mind.", when: has("pepper", "bell_pepper") }],
+  },
   bye: ["Stay hydrated. I mean it.", "Off you go. Mind your fingers with that hoe.", "Grill's hot. Gotta go.", "Take care of yourself, friend."],
 };

@@ -54,5 +54,9 @@ export const GEMMA: Persona = {
   repairs: {
     shelter: "You paid for {round} on the shelter. I've a coat waiting for every new bed. You keep me busy, love.",
   },
+  visit: {
+    call: "Coo-ee! Gemma, at your gate, love. I've come to see where my wool starts.",
+    hello: ["Look at all this! And you in those boots. I'll measure you for proper ones, don't argue.", { say: "Is that wool? Off your own sheep? Let me feel. Oh, that's lovely. That's a coat already.", when: has("wool") }],
+  },
   bye: ["Off you go. Shoulders back.", "Back to the machine.", "Bring me wool and we'll talk again.", "Stay warm, farmer."],
 };

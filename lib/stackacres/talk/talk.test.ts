@@ -21,6 +21,7 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   revival: FRESH_REVIVAL,
   repaired: NEVER_REPAIRED,
   landlord: false,
+  visiting: false,
   fitness: 0,
   community: { shelter: 0, grocery: 0 },
   holding: {},
@@ -334,6 +335,16 @@ describe("thanks for a repair", () => {
 
   it("waits until they have met", () => {
     expect(convo("vince", { revival: { ...FRESH_REVIVAL, safety: 1 }, repaired: { ...NEVER_REPAIRED, safety: 0 } }).open().line).not.toContain("You paid for");
+  });
+});
+
+describe("a friend visiting the farm", () => {
+  it("talks about the farm out there, and as usual in town", () => {
+    const out = convo("luis", { points: 12, talks: 3, lastDay: 4, visiting: true }).open().line;
+    expect(out).toBe("Ah. Good soil. Dark. You've been feeding it. You can't hide that from me.");
+    expect(convo("luis", { points: 12, talks: 3, lastDay: 4 }).open().line).not.toBe(out);
+    const seen = [out];
+    expect(convo("luis", { points: 12, talks: 3, lastDay: 4, visiting: true, holding: { tomato: 2 } }, seen).open().line).toContain("Those tomatoes are yours?");
   });
 });
 

@@ -51,5 +51,9 @@ export const PABLO: Persona = {
     loved: "Odds of anyone bringing me {gift}? Long. I'd have lost that bet. Glad to.",
     first: "First thing you gave me was {gift}. I had you down as a one-time visitor. Bad odds.",
   },
+  visit: {
+    call: "Farmer! Pablo, at your gate. I had long odds on finding the place. I win.",
+    hello: ["So this is where the goods come from. I'd have bet on smaller. Good for you.", { say: "Corn off this ground? I'd put money on this farm. Small money. But money.", when: has("corn") }],
+  },
   bye: ["Alright, the lounge awaits.", "Gemma's waving. Gotta haul.", "Catch you later. Odds are good.", "Stay sharp, farmer."],
 };

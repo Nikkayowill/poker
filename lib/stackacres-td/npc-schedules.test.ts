@@ -5,6 +5,7 @@ import { tileKey } from "./movement";
 import { areaMapOf, daySeed, ownStations, planDay, poseAt, type AreaMap, type AreaSpecForRoutines } from "./npc-routine";
 import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
+import { VISITORS, VISIT_TO } from "@/lib/stackacres/visitors";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 
 const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead", "roadside"];
@@ -54,6 +55,29 @@ describe("the townsfolk's routines", () => {
       previous = pose;
     }
     expect([...stood].some((at) => at.startsWith("178"))).toBe(true);
+  });
+
+  it.each([...VISITORS])("%s walks out to the farm gate and home again without stepping onto anything, or jumping", (name) => {
+    const routine = NPC_ROUTINES[name];
+    const plan = planDay(routine, OWN.get(name)!, areas, STACKACRES_HOUR_MS, undefined, 2, false, undefined, 0, true);
+    let previous = poseAt(plan, 0);
+    let atGate: number | null = null;
+    let leftFarm: number | null = null;
+    for (let s = 0; s < 24 * 3600; s += 20) {
+      const hour = s / 3600;
+      const pose = poseAt(plan, hour);
+      const when = `${name} in ${pose.area} at ${hour.toFixed(3)}h`;
+      if (pose.area === previous.area) expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), when).toBeLessThanOrEqual((routine.speed * 20 * 3_600_000) / STACKACRES_HOUR_MS + 0.5);
+      expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), when).toBe(true);
+      if (pose.area === "homestead" && pose.doing !== "walk") atGate ??= hour;
+      if (atGate !== null && pose.area === "city") leftFarm ??= hour;
+      previous = pose;
+    }
+    // There by late morning with time to be found, and back in town well before bed.
+    expect(atGate, `${name} reaches the gate`).not.toBeNull();
+    expect(atGate!).toBeLessThan(VISIT_TO - 1);
+    expect(leftFarm, `${name} gets home`).not.toBeNull();
+    expect(leftFarm!).toBeLessThan(19);
   });
 
   it("ends every weekday variant at the station the everyday routine ends at", () => {

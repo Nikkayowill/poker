@@ -54,5 +54,9 @@ export const BRUNO: Persona = {
   repairs: {
     grocery: "You paid for {round} on the Market, I hear. It's my favourite stop on the loop. Thanks for that.",
   },
+  visit: {
+    call: "Hey! It's Bruno, at your gate. I added the farm to my loop. Just this once.",
+    hello: ["Nice walk out. Nobody timing it. Your place smells like dirt and bread. That's a compliment.", { say: "Is that bread? Made out here? Okay, I'm adding the farm to the loop for good.", when: has("bread") }],
+  },
   bye: ["Alright, I'm off to the docks.", "Catch you later. No hurry.", "Good chat. Seriously.", "Bakery's calling. Later."],
 };

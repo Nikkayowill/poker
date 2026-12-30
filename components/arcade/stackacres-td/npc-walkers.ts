@@ -141,6 +141,19 @@ export class NpcWalkers {
   /** Set by the scene: what the farmer has sent the town through the Supply Board. */
   supplied: () => CommunitySupply = () => ({ shelter: 0, grocery: 0 });
 
+  /** Set by the scene: who is walking out to the farm on this day, if anyone. */
+  visitorOn: (day: number) => string | null = () => null;
+
+  /** Asked for every person on every frame, so the answer is kept for a second. */
+  private visitor(day: number): string | null {
+    const now = performance.now();
+    if (this.visitKept && this.visitKept.day === day && now - this.visitKept.at < 1000) return this.visitKept.name;
+    this.visitKept = { day, at: now, name: this.visitorOn(day) };
+    return this.visitKept.name;
+  }
+
+  private visitKept: { day: number; at: number; name: string | null } | null = null;
+
   /** Set by the scene: how much of someone's own story has changed their day. */
   chaptersOf: (name: string) => number = () => 0;
 
@@ -236,7 +249,8 @@ export class NpcWalkers {
     }
     const routine = this.schedule.routines[name];
     const chapters = routine.settled ? this.chaptersOf(name) : 0;
-    const key = `${name}:${day}:${chapters}`;
+    const visiting = this.varied && routine.visit !== undefined && this.visitor(day) === name;
+    const key = `${name}:${day}:${chapters}:${visiting ? 1 : 0}`;
     const kept = this.plans.get(key);
     if (kept && (kept.ground === this.ground || this.planned >= PLAN_MS_PER_FRAME)) return kept.plan;
     const began = performance.now();
@@ -252,7 +266,7 @@ export class NpcWalkers {
     this.ownStations ??= ownStations(this.schedule.routines, this.schedule.stations, areas);
     for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
     if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
-    const plan = planDay(routine, this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined, this.varied ? chapters : 0);
+    const plan = planDay(routine, this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined, this.varied ? chapters : 0, visiting);
     this.plans.delete(key);
     this.plans.set(key, { plan, ground: this.ground });
     this.planned += performance.now() - began;

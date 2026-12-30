@@ -57,5 +57,9 @@ export const MAYA: Persona = {
   repairs: {
     shelter: "You paid for {round} on the shelter! More tables, more breakfasts! I'm doubling the dough!",
   },
+  visit: {
+    call: "HELLO! It's Mateo! At your gate! I closed the bakery for an hour! Don't tell anyone!",
+    hello: ["So THIS is where my flour is born! Look at it! I'm going to cry in your field!", { say: "Wheat! Yours! Do you know what this becomes? Everything! It becomes everything!", when: has("wheat") }],
+  },
   bye: ["The ovens are calling! Go, go!", "Back to the dough!", "I need a nap. Bye!", "Come by early. The first loaf is the best one."],
 };

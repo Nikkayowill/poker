@@ -56,5 +56,9 @@ export const ELSIE: Persona = {
     loved: "I wrote about {gift} in my notebook. It got a whole page.",
     first: "The first thing you gave me was {gift}. I remember firsts.",
   },
+  visit: {
+    call: "Hello. It's Elsie. I'm at your gate. It was eleven hundred steps from the road. About.",
+    hello: ["It's quiet here. A good quiet. I counted two birds and one of you.", { say: "You have flour. Made here? I'd like to see where. Not now. I've used up my new things for the day.", when: has("flour") }],
+  },
   bye: ["Okay. I'm going to the bakery now.", "Bye. That was nice. Actually nice.", "I need a quiet minute. Bye.", "See you. I'll tell Biscuit you said hi."],
 };

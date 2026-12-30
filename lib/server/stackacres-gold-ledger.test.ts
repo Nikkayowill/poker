@@ -3,11 +3,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import { HIRED_HAND_BEDS_TO_HIRE, HIRED_HAND_DAILY_WAGE } from "@/lib/stackacres/hired-hand";
+import { ACRES } from "@/lib/stackacres/acres";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
-import { SECTOR_LADDER } from "@/lib/stackacres/sectors";
 import { SOIL_TILE, soilTileAt } from "@/lib/stackacres/soil";
 import { CROP_FIELD_BEDS } from "@/lib/stackacres/world";
 import { adjustGold, ensureProfile } from "./profile-store";
+import { __grantStackAcresAcreForTest, __resetStackAcresAcresForTest } from "./stackacres-acre-store";
 import { __resetStackAcresHiredHandForTest } from "./stackacres-hired-hand-store";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { __resetStackAcresRevisionsForTest } from "./stackacres-revision-store";
@@ -27,13 +28,11 @@ import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "./st
 import {
   __resetStackAcresForTest,
   adjustStackAcresFeed,
-  createStackAcresUnit,
   readStackAcresFeed,
   readStackAcresToolTier,
   recordStackAcresCat,
   recordStackAcresCropFieldsUnlocked,
   takeStackAcresUpkeep,
-  recordStackAcresSectorCleared,
   upgradeStackAcresToolTier,
 } from "./stackacres-store";
 
@@ -123,6 +122,7 @@ beforeEach(() => {
   __resetStackAcresForTest();
   __resetStackAcresSoilTilesForTest();
   __resetStackAcresHiredHandForTest();
+  __resetStackAcresAcresForTest();
   __resetStackAcresSeedStockForTest();
   __resetStackAcresIntentsForTest();
   __resetStackAcresRevisionsForTest();
@@ -193,8 +193,7 @@ describe("farm Gold spends and the nightly orphan sweep", () => {
   it("leaves nothing to refund after the farm's upkeep is paid on open", async () => {
     const token = await farm(500_000);
     const profile = await ensureProfile(token);
-    for (const sector of SECTOR_LADDER) await recordStackAcresSectorCleared(profile.id, sector, T0);
-    await createStackAcresUnit(profile.id, { stock: "hen", stake: 0, yieldQuantity: 4, startedAt: T0, readyAt: T0, lastFedAt: T0, lastWateredAt: null, permanent: true });
+    __grantStackAcresAcreForTest(profile.id, ACRES[0].id, "bought");
     const paid = await payStackAcresUpkeep(token, T0);
     expect(paid.upkeepCharged).toBeGreaterThan(0);
     expect(sweepRefund()).toBe(0);
@@ -203,8 +202,7 @@ describe("farm Gold spends and the nightly orphan sweep", () => {
   it("refunds a lost upkeep charge once, not again overnight", async () => {
     const token = await farm(500_000);
     const profile = await ensureProfile(token);
-    for (const sector of SECTOR_LADDER) await recordStackAcresSectorCleared(profile.id, sector, T0);
-    await createStackAcresUnit(profile.id, { stock: "hen", stake: 0, yieldQuantity: 4, startedAt: T0, readyAt: T0, lastFedAt: T0, lastWateredAt: null, permanent: true });
+    __grantStackAcresAcreForTest(profile.id, ACRES[0].id, "bought");
     const before = await gold(token);
     vi.mocked(takeStackAcresUpkeep).mockResolvedValueOnce(0);
     expect((await payStackAcresUpkeep(token, T0)).upkeepCharged).toBe(0);

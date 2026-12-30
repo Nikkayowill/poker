@@ -25,7 +25,7 @@ One rule can be changed the same way as prices: `rule.sprinklerCap` (60).
 ## What comes from the game, and what is assumed
 
 From the code: prices, yields, grow days, seasons, stress, hunger, herd caps, recipes, machine costs, Market,
-kitchen and Lounge settlement, rent, land maintenance, fishing catches, hunting yields, board rewards.
+kitchen and Lounge settlement, rent, fishing catches, hunting yields, board rewards.
 
 Assumed (`lib/stackacres-economy/assumptions.ts` and `profiles.ts`): how long each action takes, how many minutes
 and visits each of the ten scenarios plays, their skill, what they buy and in what order, and that sprinklers
@@ -44,6 +44,7 @@ cover 75% of their best shape.
   amount.
 - Sheep and cows need straw, so their wheat beds are planted first.
 - Region is not a choice: a farm sits in one region and the other two are its suppliers, so there is no region filter.
+- Nobody buys an acre, so land upkeep is never charged.
 - Bus orders, revival projects, bloodlines, breeding, energy food and dice are not modelled.
 - Wealth counts lasting purchases at cost. Nothing is assumed to be resaleable.
 

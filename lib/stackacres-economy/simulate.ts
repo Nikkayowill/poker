@@ -1,7 +1,7 @@
 /**
  * A day-by-day model of one player's farm. It is not a replay of taps: each real day the player has a budget of
  * active time, and the model spends it on the profile's activities using the game's prices, grow days, weather,
- * market quotes, upkeep and settlement functions. Deterministic for a given seed.
+ * market quotes and settlement functions. Deterministic for a given seed.
  */
 import { STRAW_PER_WHEAT_BED } from "@/lib/stackacres/items";
 import { hashString, mulberry32 } from "@/lib/seeded-random";
@@ -12,8 +12,6 @@ import { isSeedUnlocked } from "@/lib/stackacres/seed-unlocks";
 import { marketQuote } from "@/lib/stackacres/regional-supply";
 import { outdoorDays } from "@/lib/stackacres/regional";
 import { effectiveGrowDays } from "@/lib/stackacres/crop-days";
-import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
-import { unlockedPlotCount } from "@/lib/stackacres/sectors";
 import { cropStress, isRainyDay } from "@/lib/stackacres/weather";
 import { baseYieldQuantity } from "@/lib/stackacres/items";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
@@ -67,7 +65,7 @@ export const INCOME_SOURCES = [
   "crops", "animals", "fishing", "hunting", "shift", "board", "market", "kitchen", "lounge", "rent",
 ] as const;
 export type IncomeSource = (typeof INCOME_SOURCES)[number];
-export const SINKS = ["seeds", "animals", "upkeep", "investments"] as const;
+export const SINKS = ["seeds", "animals", "investments"] as const;
 export type Sink = (typeof SINKS)[number];
 const PASSIVE: readonly IncomeSource[] = ["market", "kitchen", "lounge", "rent"];
 
@@ -227,11 +225,6 @@ export function simulate(s: Scenario): SimResult {
       cash -= gold;
       dayOut += gold;
     };
-
-    // Land fee, taken once a real day and never past the wallet.
-    // The crop fields count toward it, and the hen pen once there is a hen; hogs, steers, sheep and cattle do not.
-    const plots = unlockedPlotCount(herd.hen > 0 ? [{ stock: "hen" }] : [], true);
-    pay("upkeep", Math.min(cash, stackacresUpkeepFee(plots, 0)));
 
     // What waited while the player was away.
     if (owned.market) earn("market", marketEmpty * fraction);

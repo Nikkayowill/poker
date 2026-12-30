@@ -9,13 +9,13 @@ the scenario's play; a farm day is 15 minutes.
 | Scenario | Plays (min a day, visits) | Real day it first holds 10k | 100k | 1M | Gold after 100 farm days | after 365 |
 |---|---|--:|--:|--:|--:|--:|
 | New farmer | 20, 1 | 9 | 66 | not in 183 days | 77k | 288k |
-| Casual | 30, 2 | 4 | 16 | 48 | 594k | 3.2M |
+| Casual | 30, 2 | 4 | 16 | 47 | 600k | 3.2M |
 | Dedicated farmer | 120, 4 | 1 | 3 | 7 | 1.57M | 9.4M |
-| Livestock | 60, 4 | 3 | 11 | 42 | 291k | 1.6M |
+| Livestock | 60, 4 | 3 | 11 | 42 | 294k | 1.6M |
 | Fisherman | 60, 2 | 4 | 52 | not in 61 days | 41k | 197k |
 | Chef | 60, 2 | 2 | 13 | 48 | 204k | 1.3M |
 | Business owner | 45, 3 | 2 | 35 | not in 82 days | 96k | 953k |
-| Entrepreneur | 90, 3 | 1 | 8 | 18 | 211k | 3.7M |
+| Entrepreneur | 90, 3 | 1 | 8 | 18 | 213k | 3.7M |
 | Passive investor | 15, 1 | 4 | 54 | 149 | 49k | 2.8M |
 | Optimizer | 120, 6 | 1 | 1 | 8 | 1.52M | 13.8M |
 
@@ -34,7 +34,7 @@ Balances dip after big purchases. "First holds" is the first time the wallet rea
 
 The one-off things listed in the shops and town come to about 1 million Gold, plus revival projects and extra
 animal room. A player who farms crops seriously passes that in one to three weeks of real time. After it the only
-farm sinks are seed, feed, wages and land maintenance.
+farm sinks are seed, feed, wages and acre upkeep.
 
 ## When things become affordable
 

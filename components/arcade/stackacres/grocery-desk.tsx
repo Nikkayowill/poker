@@ -6,6 +6,8 @@ import { Coins, Store, UserPlus, Users, X, type LucideIcon } from "lucide-react"
 import { STACKACRES_CATALOGUE, STACKACRES_CROPS, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { regions, type Region } from "@/lib/stackacres/regional";
 import { offer } from "@/lib/stackacres/regional-supply";
+import { untilNextExchangeDay } from "@/lib/stackacres/exchange";
+import { serverNow } from "@/lib/stackacres/server-clock";
 import type { OrderIntent, Reorder } from "@/lib/stackacres/grocery-orders";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { hireEffect, noPostFor, type GroceryView } from "@/lib/stackacres/grocery";
@@ -442,7 +444,7 @@ function HiringTab({ grocery, walletGold, unlimitedGold, act }: { grocery: Groce
 
   return (
     <div>
-      <p className="sa-grocery-intro">Townsfolk looking for work today. New faces turn up tomorrow.</p>
+      <p className="sa-grocery-intro">Townsfolk looking for work today. New faces turn up in {untilNextExchangeDay(new Date(serverNow()))}.</p>
       {applicants.length === 0 && <p className="sa-grocery-note">Nobody else is looking for work right now.</p>}
       <ul className="sa-grocery-applicants">
         {applicants.map((person) => {

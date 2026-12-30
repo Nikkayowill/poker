@@ -31,7 +31,7 @@ function ctx(overrides: Partial<FarmPredictContext> = {}): FarmPredictContext {
     toolTier: "trowel",
     cutters: ["scythe"],
     sectors: [],
-    upkeep: { plots: 0, fee: 0, paidToday: 0, due: 0 },
+    upkeep: { fee: 0, paidToday: 0, due: 0 },
     influence: 0,
     contract: null,
     greenhouse: { tx: 40, ty: 20 },

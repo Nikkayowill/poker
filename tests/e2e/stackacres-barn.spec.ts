@@ -155,7 +155,7 @@ test("the badge counts what still wants something and clears when nothing does",
       await openBarn(page, 1);
     }
   }
-  await expect(sheet.getByText("Everyone has had your time today.")).toBeVisible();
+  await expect(sheet.getByText(/^Everyone has had your time today\./)).toBeVisible();
   await sheet.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: /^more$/i }).click();
   await expect(page.getByRole("button", { name: "Animals", exact: true })).toBeVisible();

@@ -16,9 +16,9 @@ describe("stackacresExchangeDay", () => {
 
 describe("untilNextExchangeDay", () => {
   it("counts to the moment the day turns, rounding up so it is never promised early", () => {
-    expect(untilNextExchangeDay(new Date("2026-12-30T00:00:00.000Z"))).toBe("about 24 hours");
-    expect(untilNextExchangeDay(new Date("2026-12-30T18:30:00.000Z"))).toBe("about 6 hours");
-    expect(untilNextExchangeDay(new Date("2026-12-30T23:59:59.999Z"))).toBe("about 1 hour");
+    expect(untilNextExchangeDay(new Date("2026-12-30T00:00:00.000Z"))).toBe("about 24 real hours");
+    expect(untilNextExchangeDay(new Date("2026-12-30T18:30:00.000Z"))).toBe("about 6 real hours");
+    expect(untilNextExchangeDay(new Date("2026-12-30T23:59:59.999Z"))).toBe("about 1 real hour");
     expect(stackacresExchangeDay(new Date("2026-12-31T00:00:00.000Z"))).toBe("2026-12-31");
   });
 });

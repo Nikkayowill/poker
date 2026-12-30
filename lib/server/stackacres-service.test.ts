@@ -6,6 +6,8 @@ import { WOOD_FELL_BONUS_BY_THICKNESS, WOOD_PER_HIT_BY_THICKNESS } from "@/lib/s
 
 const payFor = (tree: string) => 3 * WOOD_PER_HIT_BY_THICKNESS[treeThickness(tree)] + WOOD_FELL_BONUS_BY_THICKNESS[treeThickness(tree)];
 const TREE_PAYS = payFor("homestead-1");
+import { ACRES } from "@/lib/stackacres/acres";
+import { __grantStackAcresAcreForTest } from "./stackacres-acre-store";
 import { supplyInstitutionOf } from "@/lib/stackacres/institutions";
 import { readdirSync, readFileSync } from "fs";
 import { join } from "path";
@@ -186,17 +188,13 @@ import {
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import {
   SECTOR_LADDER,
-  CROP_FIELDS_UPKEEP_PLOTS,
-  unlockedPlotCount,
   type SectorId,
 } from "@/lib/stackacres/sectors";
 import {
-  STACKACRES_STOCK,
   STACKACRES_YIELDS,
   itemSellPrice,
   yieldValue,
 } from "@/lib/stackacres/items";
-import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import { MACHINE_CAP, MACHINE_CATALOGUE, MACHINE_KINDS } from "@/lib/stackacres/machines";
 import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
@@ -236,7 +234,6 @@ const HEN_YIELD = STACKACRES_YIELDS.hen;
 /** A middling, unbaited daytime cast into the lake. */
 const CAST = { water: "lake", night: false, bait: false, cast: 0.5 } as const;
 
-const MAX_PLOTS = STACKACRES_STOCK.length * (STACKACRES_BASE_CAP + STACKACRES_MAX_EXTRA_CAP);
 
 const FUNDED_BEDS = 144;
 const FUNDED_BED_ROW = 12;
@@ -245,12 +242,10 @@ async function funded(
   gold = 500_000,
   {
     land = [...SECTOR_LADDER],
-    settled = true,
     cropFieldsUnlocked = true,
     beds = true,
   }: {
     land?: SectorId[];
-    settled?: boolean;
     cropFieldsUnlocked?: boolean;
     beds?: boolean;
   } = {},
@@ -261,13 +256,6 @@ async function funded(
   if (delta !== 0) await adjustGold(profile.id, delta);
   for (const sector of land) await recordStackAcresSectorCleared(profile.id, sector, T0);
   if (cropFieldsUnlocked) await recordStackAcresCropFieldsUnlocked(profile.id, T0);
-  if (settled) {
-    await raiseStackAcresUpkeep(
-      profile.id,
-      stackacresExchangeDay(T0),
-      stackacresUpkeepFee(MAX_PLOTS),
-    );
-  }
   for (const crop of STACKACRES_CROPS) await adjustStackAcresSeedStock(profile.id, crop, 1000);
   await adjustStackAcresInventory(profile.id, "wood", 1000);
   await adjustStackAcresInventory(profile.id, "stone", 1000);
@@ -1204,33 +1192,30 @@ describe("harvesting", () => {
 describe("Land Maintenance", () => {
   const DAY = stackacresExchangeDay(T0);
 
-  const unpaid = (gold = 500_000) => funded(gold, { settled: false });
-
-  /** A farm that owes the day's fee: an open crop field and one hen, with `gold` in hand after buying it. */
+  /** A farm that owes the day's fee: four bought acres. */
   const owing = async (gold = 500_000) => {
-    const farm = await unpaid(gold + HEN.seedCost);
-    await stockStackAcres(farm.token, { stock: "hen" }, T0);
+    const farm = await funded(gold);
+    for (const { id } of ACRES.slice(0, 4)) __grantStackAcresAcreForTest(farm.id, id, "bought");
     return farm;
   };
 
-  it("charges nothing for the hen pen until a hen lives there, and again once it is empty", async () => {
-    const { token, id } = await unpaid();
-    expect((await readStackAcres(token, HEN_READY)).upkeep).toMatchObject({ fee: 0, due: 0 });
+  it("charges nothing for hens, more hen room or an open crop field", async () => {
+    const { token, id } = await funded();
+    for (let i = 0; i < 2; i += 1) await expandStackAcresCapacity(token, "hen", T0);
+    for (let i = 0; i < STACKACRES_BASE_CAP + 2; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
+    const view = await readStackAcres(token, HEN_READY);
+    expect(view.cropFieldsUnlocked).toBe(true);
+    expect(view.upkeep).toEqual({ fee: 0, paidToday: 0, due: 0 });
+
     await adjustStackAcresInventory(id, "eggs", 100);
     const before = await balance(token);
     const sold = await sellStackAcresItem(token, { buyer: "general-store", item: "eggs", quantity: 100, key: crypto.randomUUID() }, HEN_READY);
     expect(await balance(token)).toBe(before + sold.sold.gold);
     expect((await payStackAcresUpkeep(token, HEN_READY)).upkeepCharged).toBe(0);
-
-    const stocked = await stockStackAcres(token, { stock: "hen" }, T0);
-    expect(stocked.upkeep.fee).toBe(stackacresUpkeepFee(STACKACRES_BASE_CAP + CROP_FIELDS_UPKEEP_PLOTS));
-    const emptied = await harvestAll(token, HEN_READY);
-    expect(emptied.units.some((unit) => unit.stock === "hen")).toBe(false);
-    expect(emptied.upkeep.fee).toBe(0);
   });
 
   it("never comes out of a harvest", async () => {
-    const { token, id } = await unpaid();
+    const { token, id } = await owing();
     for (let i = 0; i < 3; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     const before = await balance(token);
 
@@ -1311,7 +1296,7 @@ describe("Land Maintenance", () => {
   });
 
   it("is a no-op for a farm at the free base", async () => {
-    const { token, id } = await funded(500_000, { land: [], cropFieldsUnlocked: false, settled: false });
+    const { token, id } = await funded(500_000, { land: [], cropFieldsUnlocked: false });
     const before = await balance(token);
     const eggPrice = itemSellPrice("eggs");
     await adjustStackAcresInventory(id, "eggs", 3);
@@ -1343,7 +1328,7 @@ describe("Land Maintenance", () => {
   });
 
   it("never runs at all on a farm that never sells anything, however long it runs or however big the bill", async () => {
-    const { token, id } = await unpaid(1_000_000);
+    const { token, id } = await owing(1_000_000);
     for (let i = 0; i < STACKACRES_BASE_CAP; i += 1) await stockStackAcres(token, { stock: "hen" }, T0);
     const fee = (await readStackAcres(token, HEN_READY)).upkeep.fee;
     expect(fee).toBeGreaterThan(0);
@@ -1358,23 +1343,6 @@ describe("Land Maintenance", () => {
     expect(await readStackAcresUpkeep(id, DAY)).toBe(0);
     expect(await readStackAcresUpkeep(id, stackacresExchangeDay(muchLater))).toBe(0);
     expect(await balance(token)).toBe(1_000_000 - HEN.seedCost * STACKACRES_BASE_CAP);
-  });
-
-  it("is assessed on every unit standing, mucked ones included", async () => {
-    const { token } = await funded();
-    await stockStackAcres(token, { stock: "hen" }, T0);
-    await stockStackAcres(token, { stock: "hen" }, T0);
-    const random = vi.spyOn(Math, "random").mockReturnValue(0);
-    try {
-      await harvestAll(token, HEN_READY);
-    } finally {
-      random.mockRestore();
-    }
-    const view = await readStackAcres(token, HEN_READY);
-    expect(view.units.every((u) => u.state === "mucked")).toBe(true);
-    expect(view.upkeep.plots).toBe(
-      unlockedPlotCount(view.units, view.cropFieldsUnlocked),
-    );
   });
 
   it("comes out of Gold once a day when the farm opens, and the day's sales then land in full", async () => {
@@ -2154,7 +2122,7 @@ describe("retiring bought stock", () => {
 
 describe("clearing land", () => {
   async function greenfield(gold = 500_000) {
-    return funded(gold, { land: [], settled: false });
+    return funded(gold, { land: [] });
   }
 
   it("no longer holds sheep and cattle behind their old districts", async () => {

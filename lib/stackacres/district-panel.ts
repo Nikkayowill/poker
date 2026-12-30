@@ -20,8 +20,7 @@ import { baseYieldQuantity, itemLabel, yieldItemOf } from "./items";
 import { STRAW_SHORT, mealsLine, requiresBedding, shelfFeedFor } from "./feeding";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { StackAcresUnitSnapshot } from "./units";
-import { isSectorUnlocked, sectorLabel, unlockedPlotCount, type SectorId } from "./sectors";
-import { stackacresUpkeepFee } from "./upkeep";
+import { isSectorUnlocked, sectorLabel, type SectorId } from "./sectors";
 import { isHerdStock } from "./herd";
 import { stockZone, stocksInZone } from "./world";
 import type { ZoneId } from "./zones";
@@ -83,8 +82,6 @@ export interface BuyOption {
   gives: string | null;
   /** What it eats and how often. Null for a crop. */
   eats: string | null;
-  /** What the first of its kind adds to the daily land fee, so it is seen before the Gold is spent. */
-  landFeeRise: number;
   /** What has to be built before one can move in, or null. */
   home: string | null;
   outrightCost: number | null;
@@ -103,7 +100,6 @@ export function buyOptionsForZone(
     henHome?: string | null;
     /** Whether the Bigger Barn is built. */
     hasBarn?: boolean;
-    cropFieldsUnlocked?: boolean;
   },
 ): BuyOption[] {
   return stocksInZone(zone).filter(isActiveStock).map((stock) => {
@@ -127,11 +123,6 @@ export function buyOptionsForZone(
       seedReason: why(def.seedCost),
       gives: good && `Gives ${itemLabel(good, baseYieldQuantity(stock))}, ready ${readyIn(def.durationMs)} after it moves in.`,
       eats: mealsLine(stock, inventoryQuantity(context.inventory ?? {}, "straw"), barnComfort(context.hasBarn ?? false)),
-      landFeeRise:
-        owned > 0
-          ? 0
-          : stackacresUpkeepFee(unlockedPlotCount([...context.units, { stock }], context.cropFieldsUnlocked ?? false)) -
-            stackacresUpkeepFee(unlockedPlotCount(context.units, context.cropFieldsUnlocked ?? false)),
       home: stock === "hen" ? (context.henHome ?? null) : null,
       outrightCost,
       outrightReason: outrightCost === null ? null : why(outrightCost),

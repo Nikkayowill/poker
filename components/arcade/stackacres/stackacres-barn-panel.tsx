@@ -1,5 +1,6 @@
 "use client";
 
+import { untilNextExchangeDay } from "@/lib/stackacres/exchange";
 import { GUARD_DOG_GOLD } from "@/lib/stackacres/guard-dog";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { useCallback, useMemo, useState } from "react";
@@ -229,7 +230,7 @@ export function StackAcresBarnPanel({
             ? "The barn is empty. Hens, sheep, cows and pigs appear here after purchase."
             : waiting > 0
               ? `${waiting} of your ${cards.length} animals haven't had your time today.`
-              : "Everyone has had your time today."}
+              : `Everyone has had your time today. They'll want more in ${untilNextExchangeDay(new Date(now))}.`}
         </p>
 
         {cards.length > 0 && (

@@ -1,16 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  CROP_FIELDS_UPKEEP_PLOTS,
   HOME_SECTOR,
   SECTOR_LADDER,
   STACKACRES_SECTORS,
   sectorClearCheck,
   sectorLabel,
-  unlockedPlotCount,
   unlockedSectors,
   type SectorId,
 } from "./sectors";
-import { STACKACRES_UPKEEP_FREE_PLOTS, stackacresUpkeepFee } from "./upkeep";
 import {
   type StackAcresStock,
 } from "./catalogue";
@@ -76,30 +73,5 @@ describe("sectorClearCheck", () => {
       unitCount: 99,
     });
     expect(open.ok).toBe(true);
-  });
-});
-
-describe("unlockedPlotCount", () => {
-  const hen = { stock: "hen" } as const;
-
-  it("counts the hen pen once a hen lives there, however many there are", () => {
-    expect(unlockedPlotCount([], false)).toBe(0);
-    expect(unlockedPlotCount([hen], false)).toBe(STACKACRES_UPKEEP_FREE_PLOTS);
-    expect(unlockedPlotCount([hen, hen, hen, hen], false)).toBe(STACKACRES_UPKEEP_FREE_PLOTS);
-  });
-
-  it("does not charge for herd or market animals, or for crops", () => {
-    expect(unlockedPlotCount([{ stock: "pig" }, { stock: "cattle" }, { stock: "hog" }, { stock: "steer" }, { stock: "carrot" }], false)).toBe(0);
-  });
-
-  it("charges Crop Fields as one flat sector, only once its standalone flag is set", () => {
-    expect(unlockedPlotCount([], true)).toBe(CROP_FIELDS_UPKEEP_PLOTS);
-    expect(unlockedPlotCount([hen], true)).toBe(STACKACRES_UPKEEP_FREE_PLOTS + CROP_FIELDS_UPKEEP_PLOTS);
-  });
-
-  it("starts the land fee only when a farm has both hens and an open crop field", () => {
-    const fee = (units: readonly (typeof hen)[], field: boolean) => stackacresUpkeepFee(unlockedPlotCount(units, field));
-    expect([fee([], false), fee([hen], false), fee([], true)]).toEqual([0, 0, 0]);
-    expect(fee([hen], true)).toBe(130);
   });
 });

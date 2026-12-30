@@ -6,12 +6,10 @@ import { __resetStackAcresRevisionsForTest } from "@/lib/server/stackacres-revis
 import { __resetStackAcresSeedStockForTest, adjustStackAcresSeedStock } from "@/lib/server/stackacres-seed-store";
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "@/lib/server/stackacres-soil-store";
 import {
-  expandStackAcresCapacity,
   feedStackAcres,
   fulfillStackAcresTownContract,
   harvestStackAcres,
   shipStackAcresLivestock,
-  payStackAcresUpkeep,
   placeStackAcresSprinklerPiece,
   readStackAcres,
   requestStackAcresContract,
@@ -24,17 +22,15 @@ import {
   __resetStackAcresForTest,
   adjustStackAcresInventory,
   createStackAcresMachine,
-  createStackAcresUnit,
   recordStackAcresCropFieldsUnlocked,
 } from "@/lib/server/stackacres-store";
 import { adjustGold, ensureProfile } from "@/lib/server/profile-store";
 import { STACKACRES_CATALOGUE, type StackAcresCrop } from "@/lib/stackacres/catalogue";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, WAKE_HOUR } from "@/lib/stackacres/clock";
 import { __setTrowelCritChanceForTest } from "@/lib/stackacres/equipment";
-import { unlockedPlotCount } from "@/lib/stackacres/sectors";
-import { acreGate } from "@/lib/stackacres/acres";
+import { ACRES, acreGate } from "@/lib/stackacres/acres";
+import { __grantStackAcresAcreForTest } from "@/lib/server/stackacres-acre-store";
 import { isHoeableSoilTile, soilToMapTile } from "@/lib/stackacres/hoeable";
-import { stackacresUpkeepFee } from "@/lib/stackacres/upkeep";
 import { STARTING_CREW } from "@/lib/stackacres-td/store-cast";
 import { groceryRates, hourEstimate } from "@/lib/stackacres/grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity } from "@/lib/stackacres/grocery-layout";
@@ -81,10 +77,6 @@ async function farm(crop: StackAcresCrop) {
   return { token, id: profile.id };
 }
 
-/** A hen of its own: with the crop field open, she is what starts the land fee. */
-const addHen = (id: string) =>
-  createStackAcresUnit(id, { stock: "hen", stake: 0, yieldQuantity: 4, startedAt: T0, readyAt: day(9), lastFedAt: T0, lastWateredAt: null, permanent: true });
-
 function unitOf(view: StackAcresView, crop: StackAcresCrop) {
   const unit = view.units.find((u) => u.stock === crop);
   if (!unit) throw new Error(`no ${crop}`);
@@ -113,10 +105,8 @@ describe("the model against the real farm actions", () => {
     const before = (await ensureProfile(token)).goldBalance;
     const sale = await sellStackAcresItem(token, { item: "carrot", quantity, buyer: "general-store", key: randomUUID() }, day(unit.growDays!));
     expect(sale.sold.gold).toBe(quantity * row.sell);
-    // No hens, so the open crop field is inside the three free plots and the whole sale is kept.
-    const fee = stackacresUpkeepFee(unlockedPlotCount(sale.units, true));
+    // An open crop field costs nothing to keep, so the whole sale is the player's.
     expect((await ensureProfile(token)).goldBalance - before).toBe(quantity * row.sell);
-    expect(fee).toBe(0);
   });
 
   it("matches a sprinkled crop that grows with nobody there", async () => {
@@ -227,24 +217,10 @@ describe("the model's own arithmetic", () => {
 });
 
 describe("money shown to the player", () => {
-  it("leaves the daily land fee alone when more hen room is bought", async () => {
-    const { token, id } = await farm("carrot");
-    await adjustStackAcresInventory(id, "wood", 100);
-    await addHen(id);
-    const before = await readStackAcres(token, day(1));
-    expect(before.upkeep.fee).toBeGreaterThan(0);
-    await expandStackAcresCapacity(token, "hen", day(1));
-    const after = await expandStackAcresCapacity(token, "hen", day(1));
-    expect(after.capacity.hen).toBe(2);
-    expect(after.upkeep.fee).toBe(before.upkeep.fee);
-    // What is taken is the same figure as what is shown.
-    expect((await payStackAcresUpkeep(token, day(1))).upkeepCharged).toBe(before.upkeep.fee);
-  });
-
   it("says how much of an order's reward the land fee kept, and the wallet gets the rest", async () => {
     const { token, id } = await farm("carrot");
     await createStackAcresMachine(id, "mill", T0);
-    await addHen(id);
+    __grantStackAcresAcreForTest(id, ACRES[0].id, "bought");
     const { contract } = await requestStackAcresContract(token, day(1));
     await adjustStackAcresInventory(id, contract!.item, contract!.quantity);
     const before = (await ensureProfile(token)).goldBalance;

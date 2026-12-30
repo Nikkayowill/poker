@@ -65,7 +65,7 @@ contract. The balance is not: see the [recommendations](stackacres-balance-recom
 | 2 | An empty Market with its opening crew pays 1,578 a real day with no stock | `grocery-economy.ts` | Intended ("Packaged staples keep earning"), but a pure faucet |
 | 3 | Passive limits are per farm, and one wallet owns three farms | `stackacres-save-slot-context.ts` | Policy, needs a decision |
 | 4 | A kitchen supplied by Market delivery and left unattended loses 1,200 to 1,836 a day | `restaurant-menu.ts` markups | Balance and information |
-| 5 | A farm with an open crop field was charged land maintenance for the hen pen even with no hens, 130 a day | `sectors.ts` `unlockedPlotCount` | Fixed, approved by Kayo |
+| 5 | A farm with an open crop field was charged land maintenance for the hen pen even with no hens, 130 a day | `upkeep.ts` | Removed with the rest of the hen and crop field fee |
 | 6 | Hand-watering a bed on a rainy day can still earn the care bonus if rain has not been stamped on it yet | `server/stackacres/watering.ts` | Minor, order dependent |
 | 7 | Wallow (45,000) and Ox Fields (100,000) clear costs are never charged or shown | `sectors.ts` | Dead values |
 | 8 | A sprinkled radish sells for exactly its seed price | `catalogue.ts`, `items.ts` | Balance, low |
@@ -77,7 +77,7 @@ work.
 
 ## Corrected in this change
 
-Display only, apart from the two land fee changes noted below, which Kayo approved.
+Display only, apart from the land fee change noted below, which Kayo approved in part and delegated for the rest.
 
 | Where | Said | Now |
 |---|---|---|
@@ -93,8 +93,8 @@ removed requirement was not screenshotted; the clearing browser test passed.
 
 Later passes:
 
-- Buying hen room no longer raises the daily land fee, and an empty hen pen no longer counts toward it. The shop says
-  what the first hen adds.
+- Land upkeep is now 40 Gold a real day per bought acre and nothing else. Hens and the crop field used to add a fee
+  that no screen explained.
 - The "Land upkeep paid" notice says how often it is charged.
 - Each kitchen dish shows its delivered ingredient cost beside its selling price.
 - The kitchen Till says how many more guests the food will feed, when it runs out and what the till holds then
@@ -109,8 +109,8 @@ Later passes:
   follow the calendar, but a farm hour is about 37 seconds, so "25 Gold per hour" could be read 96 times too high. The
   spent pass said "Pass again tomorrow", which sleeping did not bring; it now counts the hours left.
 
-Also missing rather than wrong, and left alone: the land maintenance fee is announced when buying an acre but
-not before opening the crop field. Tending animals and gifts also turn over on the real day but still say "today".
+Gifts, time with animals, new job applicants and Lounge snacks also turn over on the real day. They said "tomorrow" or
+"today" and now give the hours left.
 
 ## Not checked
 

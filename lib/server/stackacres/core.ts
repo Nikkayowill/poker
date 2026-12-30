@@ -18,7 +18,7 @@ import {
   STACKACRES_CROPS,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
-import { isSectorUnlocked, type SectorId, sectorLabel, unlockedPlotCount, unlockedSectors } from "@/lib/stackacres/sectors";
+import { isSectorUnlocked, type SectorId, sectorLabel, unlockedSectors } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepFee, type StackAcresUpkeepState, upkeepState } from "@/lib/stackacres/upkeep";
 import type { StackAcresToolTier } from "@/lib/stackacres/equipment";
 import type { AxeLevel } from "@/lib/stackacres/axe";
@@ -698,7 +698,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     capacity,
     sectors,
     // Reported, never charged: a read must not move a purse.
-    upkeep: upkeepState(unlockedPlotCount(units, cropFieldsUnlocked), upkeepPaid, boughtAcreCount(ownedAcres)),
+    upkeep: upkeepState(boughtAcreCount(ownedAcres), upkeepPaid),
     tool,
     axe,
     cutters,
@@ -843,12 +843,7 @@ export async function readLand(
 
 /** Today's full land fee for this farm, before anything already paid toward it. */
 export async function landFee(profileId: string): Promise<number> {
-  const [units, cropFieldsUnlocked, acres] = await Promise.all([
-    listStackAcresUnits(profileId),
-    readStackAcresCropFieldsUnlocked(profileId),
-    listStackAcresAcres(profileId),
-  ]);
-  return stackacresUpkeepFee(unlockedPlotCount(units, cropFieldsUnlocked), boughtAcreCount(acres));
+  return stackacresUpkeepFee(boughtAcreCount(await listStackAcresAcres(profileId)));
 }
 
 async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {

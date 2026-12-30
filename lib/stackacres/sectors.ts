@@ -3,7 +3,6 @@
  * the work is never locked out. The server and the client run the same functions.
  */
 
-import { STACKACRES_BASE_CAP, type StackAcresStock } from "./catalogue";
 import type { StackAcresUnitSnapshot } from "./units";
 import { stockZone } from "./world";
 import { STACKACRES_ZONES, type ZoneId } from "./zones";
@@ -132,15 +131,4 @@ export function sectorClearCheck(
     requirements,
     wild: false,
   };
-}
-
-export const CROP_FIELDS_UPKEEP_PLOTS = STACKACRES_BASE_CAP;
-
-/**
- * The ground the land fee counts: the hen pen once a hen lives there, and the crop field once it is open. Room bought
- * for more animals is paid for once and never raises the fee.
- */
-export function unlockedPlotCount(units: readonly { stock: StackAcresStock }[], cropFieldsUnlocked: boolean): number {
-  const henPen = units.some((unit) => unit.stock === "hen") ? STACKACRES_BASE_CAP : 0;
-  return henPen + (cropFieldsUnlocked ? CROP_FIELDS_UPKEEP_PLOTS : 0);
 }

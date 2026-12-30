@@ -11,6 +11,8 @@ import {
   type NpcId,
   type StackAcresFriendshipView,
 } from "@/lib/stackacres/friendship";
+import { untilNextExchangeDay } from "@/lib/stackacres/exchange";
+import { serverNow } from "@/lib/stackacres/server-clock";
 import { machineItemIcon, machineItemNoun, type MachineItemId } from "@/lib/stackacres/machine-items";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -140,7 +142,7 @@ export function StackAcresFriendshipDialogue({
             name={npcLabel}
             line={
               result.outcome === "already-gifted-today"
-                ? `You have already given ${npcLabel} something today. Come back tomorrow.`
+                ? `You have already given ${npcLabel} something today. Come back in ${untilNextExchangeDay(new Date(serverNow()))}.`
                 : result.outcome === "insufficient-item"
                   ? "That's already gone. Check what you're still holding."
                   : `${npcLabel} is glad to have it.`

@@ -24,7 +24,7 @@ import {
   unitName,
 } from "@/lib/stackacres/barn";
 import { ensureProfile } from "../profile-store";
-import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
+import { stackacresExchangeDay, untilNextExchangeDay } from "@/lib/stackacres/exchange";
 import {
   keepStackAcresHerd,
   nameStackAcresAnimal,
@@ -108,13 +108,13 @@ export async function careForStackAcresAnimal(
   };
   const name = await animalNameOf(profile.id, unit);
   if (hasCaredToday(stored, today)) {
-    throw await refusal(profile.id, now, `${name} has already had your time today.`);
+    throw await refusal(profile.id, now, `${name} has already had your time today. Come back in ${untilNextExchangeDay(now)}.`);
   }
 
   const next = applyCare(stored, today);
   const tended = await careStackAcresUnit(unit, next);
   if (!tended) {
-    throw await refusal(profile.id, now, `${name} has already had your time today.`);
+    throw await refusal(profile.id, now, `${name} has already had your time today. Come back in ${untilNextExchangeDay(now)}.`);
   }
 
   const gift = await handOverCareGift(profile.id, next.careStreak);

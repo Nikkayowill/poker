@@ -3,6 +3,7 @@
  * can buy.
  */
 
+import { untilNextExchangeDay } from "./exchange";
 import { FOOD_ENERGY, type FoodItem } from "./energy";
 import { machineItemSellPrice, type MachineItemId } from "./machine-items";
 
@@ -27,7 +28,8 @@ export const LOUNGE_FULL_OF_ENERGY = "You're full of energy already.";
 
 /** Without a last order, Gold bought endless energy and endless casts, which paid the Gold back with more on top. */
 export const LOUNGE_SNACKS_A_DAY = 6;
-export const LOUNGE_LAST_ORDERS = "The barkeep's done serving you for today. Eat in your kitchen, or sleep once it's evening.";
+export const loungeLastOrders = (now: Date) =>
+  `The barkeep's done serving you for ${untilNextExchangeDay(now)}. Eat in your kitchen, or sleep once it's evening.`;
 
 export const LOUNGE_PRICE = 40_000;
 

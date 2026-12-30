@@ -328,7 +328,7 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
     rows.push({
       key: "feed_silo",
       label: "The Feed Silo",
-      detail: `${silo.autoFeedsLeft} of ${FEED_SILO_DAILY_FEEDS} feeds left today`,
+      detail: `${silo.autoFeedsLeft} of ${FEED_SILO_DAILY_FEEDS} feeds left this real day`,
       fill: silo.autoFeedsLeft / FEED_SILO_DAILY_FEEDS,
       ready: false,
     });

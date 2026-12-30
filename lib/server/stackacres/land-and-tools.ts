@@ -12,7 +12,6 @@ import {
   listStackAcresUnits,
   readStackAcresAxeLevel,
   readStackAcresCapacity,
-  readStackAcresCropFieldsUnlocked,
   readStackAcresCutters,
   readStackAcresGreenhouse,
   readStackAcresInfluence,
@@ -26,7 +25,6 @@ import {
   listStackAcresLandObstacleStates,
 } from "../stackacres-store";
 import { listStackAcresAcres } from "../stackacres-acre-store";
-import { unlockedPlotCount } from "@/lib/stackacres/sectors";
 import { boughtAcreCount } from "@/lib/stackacres/acres";
 import {
   GREENHOUSE_PROBLEM_MESSAGES,
@@ -85,17 +83,11 @@ export async function payStackAcresUpkeep(
 ): Promise<StackAcresView & { upkeepCharged: number }> {
   const profile = await ensureProfile(token);
   const day = stackacresUpkeepDay(now);
-  const [upkeepPaid, units, cropFieldsUnlocked, acres] = await Promise.all([
+  const [upkeepPaid, acres] = await Promise.all([
     readStackAcresUpkeep(profile.id, day),
-    listStackAcresUnits(profile.id),
-    readStackAcresCropFieldsUnlocked(profile.id),
     listStackAcresAcres(profile.id),
   ]);
-  const due = stackacresUpkeepDue(
-    unlockedPlotCount(units, cropFieldsUnlocked),
-    upkeepPaid,
-    boughtAcreCount(acres),
-  );
+  const due = stackacresUpkeepDue(boughtAcreCount(acres), upkeepPaid);
   const charge = profile.unlimitedGold ? due : Math.min(due, Math.max(0, profile.goldBalance));
   if (charge <= 0) return { ...(await view(profile, now)), upkeepCharged: 0 };
 

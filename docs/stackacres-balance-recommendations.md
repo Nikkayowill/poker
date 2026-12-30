@@ -1,6 +1,6 @@
 # StackAcres balance recommendations, 30 December 2026
 
-Nothing below is applied, except the two land fee changes, marked as such. Each needs the owner's approval, and several would lower what honest players earn. Figures
+Nothing below is applied, except the land upkeep change, marked as such. Each needs the owner's approval, and several would lower what honest players earn. Figures
 are model results ([method](stackacres-economic-simulation.md)), not measured play.
 
 No P0 (Gold created wrongly or lost) and no P1 (a blocker or a wrong calculation still standing) was found. The
@@ -56,19 +56,17 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Unintended:** none known.
 - **Confidence:** high. **Approval:** owner, for the wording and layout.
 
-## Approved and applied · The land fee and hens
+## Applied · Land upkeep is per acre only
 
-Kayo approved both on 30 December 2026. The fee now counts the crop field once it is open and the hen pen once a hen
-lives there (`unlockedPlotCount` in `sectors.ts`). It is unchanged for a farm with both: 130 a day, plus any acres.
+On 30 December 2026 Kayo dropped the hen room fee, then the empty pen fee, then left the remaining
+hen and crop field fee to the engineer on the work, who removed it. Upkeep is now 40 Gold a real day for each bought acre (`upkeep.ts`). Hens, hen room and the crop field are
+free to keep.
 
-- **Hen room** no longer raises the fee. Each extra slot used to add 70, 80, then 87 a day, while an owned hen clears
-  32 a batch.
-- **An empty hen pen** no longer counts, so a crop farm with no hens and no acres pays nothing. It used to pay 130 from
-  the first carrot bed. In the model the new farmer goes from 18,801 to 21,053 after 30 farm days and from 263,796 to
-  287,887 after 365. Players who buy hens early barely change. The chef is within 5% over 100 and 365 farm days, a
-  little lower, because the extra Gold changes when it buys things.
-- **What follows from it:** with a crop field open, the first hen now starts the 130 a day. One hen visited twice a day
-  clears 64, so a single hen on a crop farm loses Gold, and three clear 192. The shop says so before the hen is bought.
+- **Why:** a hen visited twice a day clears 64, and the first one on a crop farm started a fee of 130, so one or two
+  hens lost Gold. No other animal added to it. An acre is a choice whose cost is shown before it is bought.
+- **Outcome:** the new farmer goes from 18,801 to 21,053 after 30 farm days and from 263,796 to 287,887 after 365.
+  Nobody else moves by more than a few percent over 365, except the fisherman, up from 179,270 to 197,314.
+- **What it removes:** 130 a day from a farm with a hen and an open crop field, or 367 if it had also bought every hen slot. That sink was small beside income.
 
 ## P3 · 5. Sprinkled radish earns nothing
 

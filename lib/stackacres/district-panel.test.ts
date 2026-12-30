@@ -87,14 +87,6 @@ describe("occupiedCountFor", () => {
 });
 
 describe("buyOptionsForZone", () => {
-  it("says what the first hen adds to the land fee, and only the first", () => {
-    const rise = (units: StackAcresUnitSnapshot[], cropFieldsUnlocked: boolean) =>
-      buyOptionsForZone("henhaven", { units, gold: 9_999, capacity: {}, cropFieldsUnlocked }).find((o) => o.stock === "hen")!.landFeeRise;
-    expect(rise([], true)).toBe(130);
-    expect(rise([], false)).toBe(0);
-    expect(rise([unit()], true)).toBe(0);
-  });
-
   it("never offers to expand a kind that isn't full yet", () => {
     // Regression: this used to check only whether extra slots were maxed, so a brand-new farm offered "Expand
     // capacity".

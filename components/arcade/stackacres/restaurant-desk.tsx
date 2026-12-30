@@ -6,6 +6,8 @@ import { Coins, Refrigerator, UserPlus, Users, UtensilsCrossed, X, type LucideIc
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKACRES_DAY_MS } from "@/lib/stackacres/clock";
 import type { Action } from "@/lib/stackacres/farm-actions";
+import { untilNextExchangeDay } from "@/lib/stackacres/exchange";
+import { serverNow } from "@/lib/stackacres/server-clock";
 import type { GroceryView } from "@/lib/stackacres/grocery";
 import type { LoungeView } from "@/lib/stackacres/lounge";
 import { hiringFee, hourlyWage } from "@/lib/stackacres/grocery-crew";
@@ -498,7 +500,7 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
   }, [view.state]);
   return (
     <div>
-      <p className="sa-grocery-intro">Townsfolk looking for work today, shared by both kitchens and the Market. New faces turn up tomorrow.</p>
+      <p className="sa-grocery-intro">Townsfolk looking for work today, shared by both kitchens and the Market. New faces turn up in {untilNextExchangeDay(new Date(serverNow()))}.</p>
       {full && <p className="sa-grocery-note is-warn">Every job here is filled.</p>}
       {applicants.length === 0 && <p className="sa-grocery-note">Nobody else is looking for work right now.</p>}
       <ul className="sa-grocery-applicants">

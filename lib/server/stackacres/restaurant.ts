@@ -134,7 +134,7 @@ export async function workStackAcresKitchen(token: string, now = new Date(), ven
   // A paid shift is worked in the house's own room, which a worker never arranges.
   state.layout = newRestaurant(profile.id, at, venue).layout;
   const next = nextPaidOrder(state, at);
-  if (!next) throw await refusal(profile.id, now, "All paid orders are done. Come back tomorrow.");
+  if (!next) throw await refusal(profile.id, now, "All paid orders are done. More come next farm day.");
   const { day, index: orders, id, guest, dish } = next;
   const plan = shiftInput(state).plan;
   const occupied = new Set(state.shift.tickets.map(t => t.seat));

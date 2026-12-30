@@ -1855,16 +1855,6 @@
   margin-top: 2px;
 }
 
-/* A livestock pen whose land is not cleared yet: the animal's badge greyed
-   beside its name, and a button that opens that land's clearing sheet. */
-.sa-locked-pen h3 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.sa-locked-pen h3 > * { filter: grayscale(1); }
-.sa-locked-pen .sa-cta { margin-top: 12px; }
-
 /* ---- the equipment rack ---------------------------------------------- */
 
 /* What is currently in hand, above the shelf's one buyable rung. */
@@ -2662,11 +2652,7 @@
 
 /* Motion in the DOM layer is the toast, the drawer, the sheet and the splash prompt; the map's own
    motion (animals, the ripe bob) is switched off inside the scene from the same media query. */
-/* ---- uncleared land --------------------------------------------------- */
-
-/* Three of the four districts start under wild growth (lib/stackacres/ sectors.ts). */
-
-/* The clearing offer. */
+/* The small heading over a sheet's title. */
 .sa-clear-kicker {
   display: flex;
   align-items: center;
@@ -2679,104 +2665,8 @@
   text-transform: uppercase;
 }
 
-.sa-clear-blurb {
-  margin: 12px 0 0;
-  color: var(--sa-ink-soft);
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.4;
-  text-wrap: pretty;
-}
-
-/* What is under the growth. The one line on this sheet that is selling
-   something, so it gets the ink and the weight the blurb above it does not. */
-.sa-clear-promise {
-  margin: 8px 0 0;
-  color: var(--sa-ink);
-  font-size: 16px;
-  font-weight: 800;
-  line-height: 1.35;
-  text-wrap: pretty;
-}
-
-/* The corn tint, like every other Gold price on this surface. */
-.sa-clear-price {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  margin: 14px 0 0;
-  padding: 11px 14px;
-  border: 2px solid var(--sa-paint-line);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-tint-corn);
-  box-shadow: var(--sa-paint-rim-sm);
-  color: var(--sa-lit-corn);
-}
-
-.sa-clear-price strong {
-  font-size: 22px;
-  font-weight: 800;
-  font-variant-numeric: tabular-nums;
-}
-
-.sa-clear-price span {
-  font-size: 14px;
-  font-weight: 700;
-}
-
 /* A pen slot's timber, beside its Gold, on the Expand button. */
 .sa-buy-price .is-short { color: var(--sa-ink); font-weight: 800; }
-
-/* The checklist. Every line comes from `sectorClearCheck`, which the server
-   calls too -- see the modal's own header on why the wording lives there. */
-.sa-clear-reqs {
-  list-style: none;
-  margin: 12px 0 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.sa-clear-req {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 2px solid var(--sa-paint-line-soft);
-  border-radius: var(--sa-r-block);
-  background: var(--sa-paint-fill-quiet);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2);
-  color: var(--sa-ink);
-  font-size: 14px;
-  font-weight: 700;
-  line-height: 1.3;
-  text-wrap: pretty;
-}
-
-/* Met lines go leaf, unmet lines stay plain. Colour is carried by the MARK rather than by the
-   row's own text, so an unmet requirement never reads as an error -- it is a thing still to do,
-   and most of them are met in the ordinary course of playing. */
-.sa-clear-req.is-met { background: var(--sa-tint-leaf); }
-
-.sa-clear-req-mark {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  flex: none;
-  border: 2px solid var(--sa-paint-line-soft);
-  border-radius: var(--sa-r-chip);
-  background: var(--sa-paint-fill-quiet);
-  color: var(--sa-ink);
-}
-
-.sa-clear-req.is-met .sa-clear-req-mark {
-  background: var(--sa-tint-leaf);
-  box-shadow: inset 0 0 0 1px var(--sa-leaf);
-  color: var(--sa-lit-leaf);
-}
 
 .sa-contracts-standing {
   display: flex;

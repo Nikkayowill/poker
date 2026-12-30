@@ -8,10 +8,11 @@ import { Heart } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { cantFeedLine, penLines } from "@/lib/stackacres/barn-sheet";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, marketAnimalPrice } from "@/lib/stackacres/catalogue";
-import { herdAwayLine } from "@/lib/stackacres/herd-risk";
+import { PEN_TILE_CAP, herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { marketWeightOf, maxMarketWeight } from "@/lib/stackacres/sale-barn";
 import {
   BARN_STATUS_LABELS,
+  CARE_BONUS_CAP,
   animalRoom,
   MOOD_LABELS,
   animalMoodFor,
@@ -87,9 +88,13 @@ export function barnCardsFor(
         status: barnStatusFor(animal, now, today),
         moodLabel: MOOD_LABELS[animalMoodFor(animal, today)],
         streak,
-        bonus: care.careBonus,
+        bonus: isMarketLivestock(unit.stock) ? 0 : care.careBonus,
         // What today's tend would be worth: the streak it lands on, not the one showing now.
-        bonusIfTended: careYieldBonus(tended ? streak : streak + 1),
+        // One raised for sale is paid by weight, one growing up or resting has no batch to add to, and a batch only
+        // holds so much.
+        bonusIfTended: isMarketLivestock(unit.stock) || unit.life?.idle
+          ? 0
+          : Math.max(0, Math.min(careYieldBonus(tended ? streak : streak + 1), CARE_BONUS_CAP - care.careBonus)),
         canTend: !tended && unit.state !== "mucked",
         hungryAt: unit.hungryAt,
         idle: unit.life?.idle ?? null,
@@ -290,7 +295,7 @@ export function StackAcresBarnPanel({
                   )}
                 </div>
                 <div className="sa-barn-care">
-                  {card.streak > 0 && <span className="sa-barn-streak">{card.streak} day streak</span>}
+                  {card.streak > 0 && <span className="sa-barn-streak">{card.streak} real-day streak</span>}
                   {card.bonus > 0 && <span className="sa-barn-bonus">+{card.bonus} this batch</span>}
                   <button
                     type="button"
@@ -337,7 +342,7 @@ export function StackAcresBarnPanel({
             )}
             {onBuyDog && (
               <div className="sa-barn-pet">
-                <p className="sa-sheet-note">A dog keeps animals within {GUARD_DOG_RANGE} squares of it home at night. You pay when you set it down.</p>
+                <p className="sa-sheet-note">A dog keeps animals within {GUARD_DOG_RANGE} squares of it home at night, unless their pen is crowded. A pen wants two squares for each animal and holds up to {PEN_TILE_CAP}. You pay when you set it down.</p>
                 <button type="button" className="sa-sheet-close" onClick={contain(onBuyDog)}>
                   Place a dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
                 </button>
@@ -350,7 +355,7 @@ export function StackAcresBarnPanel({
           {hasBarn
             ? "Your Bigger Barn keeps everyone comfortable, so they stay fed for longer."
             : "Build the Bigger Barn in the Workshop and they will stay fed for longer, with room for more."}
-          {" Tending costs nothing. Come back every day and their produce improves, up to a point."}
+          {" Tending costs nothing. Come back every real day and hens, sheep and cows give more, up to a point."}
           {book && " Tap a name to see its life and family."}
         </p>
         {book && <CoatsShown book={book} units={units} />}

@@ -17,6 +17,12 @@ export function requiresBedding(stock: StackAcresStock): boolean {
 
 export const STRAW_SHORT = "Straw goes with the feed, and you have none. Harvest Wheat to get some.";
 
+/** Meals an animal eats while one batch grows. Its clock stops while it is hungry, so being late adds none. */
+export function mealsToGrow(stock: StackAcresStock, comfort = 1): number {
+  const { durationMs, hungerMs } = STACKACRES_CATALOGUE[stock];
+  return hungerMs === null ? 0 : Math.floor(durationMs / (hungerMs * comfort));
+}
+
 /** How often it eats and what, for the shop to say before anyone pays. */
 export function mealsLine(stock: StackAcresStock, straw: number, comfort = 1): string | null {
   const { hungerMs } = STACKACRES_CATALOGUE[stock];

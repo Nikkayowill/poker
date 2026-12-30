@@ -53,8 +53,8 @@ export function SupplyBusSheet({
             {location === "city"
               ? "The truck has reached Town Square. Its farm goods are being unloaded for the town."
               : bus.full
-              ? `Loaded and ready. It goes at the end of the day, and the town's shelves stay full. ${pay}`
-              : `Leaves at ${clockLabel(BUS_LEAVES_HOUR)}, in about ${minutesLeft} min. You're paid when it goes, for whatever is on it. ${pay} It also keeps the town's shelves full.`}
+              ? `Loaded and ready. It goes at the end of the day. ${pay}`
+              : `Leaves at ${clockLabel(BUS_LEAVES_HOUR)}, in about ${minutesLeft} min. You're paid when it goes, for whatever is on it. ${pay}`}
           </p>
           <div className="sa-stock-cards">
             {bus.lines.map((line) => {
@@ -100,7 +100,7 @@ export function SupplyBusSheet({
           )}
           {location === "homestead" && groceryOwned && (
             <section className="sa-panel-section" aria-label="Ship to your Market">
-              <p className="sa-sheet-note">{forMarket.length > 0 ? "Or put your own goods on your Market's shelves." : "Nothing in the barn your Market could sell."}</p>
+              <p className="sa-sheet-note">{forMarket.length > 0 ? "Or put your own goods on your Market's shelves. They sell over the next days and can't be taken back." : "Nothing in the barn your Market could sell."}</p>
               <div className="sa-stock-cards">
                 {forMarket.map((item) => {
                   const quantity = inventoryQuantity(inventory, item);

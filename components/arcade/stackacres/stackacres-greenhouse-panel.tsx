@@ -1,5 +1,6 @@
 "use client";
 
+import { GLASS_GROWTH_LINE } from "@/lib/stackacres/crop-days";
 import { useMemo } from "react";
 import { X } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -11,7 +12,6 @@ import {
 } from "@/lib/stackacres/catalogue";
 import {
   GREENHOUSE_ALLOWED_STOCK,
-  GREENHOUSE_GROWTH_MULTIPLIER,
   GREENHOUSE_SLOT_CAP,
   greenhouseSlotLayouts,
 } from "@/lib/stackacres/greenhouse";
@@ -47,7 +47,6 @@ export function slotsFor(units: readonly StackAcresUnitSnapshot[]): GreenhouseSl
   });
 }
 
-export const GREENHOUSE_FASTER_PERCENT = Math.round((1 - GREENHOUSE_GROWTH_MULTIPLIER) * 100);
 
 const GREENHOUSE_NO_SEED = `You're out of seed. ${SEED_SELLER_NAME} sells it at ${SEED_SELLER_WHERE}.`;
 
@@ -190,9 +189,7 @@ function GrowScreen({
   return (
     <>
       <p className="sa-checklist-intro">
-        {growing} of {GREENHOUSE_SLOT_CAP} slots growing. Sealed from the weather outside, and
-        {" "}
-        {GREENHOUSE_FASTER_PERCENT}% faster than the open field.
+        {growing} of {GREENHOUSE_SLOT_CAP} slots growing. {GLASS_GROWTH_LINE}
       </p>
       {thirsty && water < 1 && <p className="sa-checklist-intro">{GREENHOUSE_CAN_EMPTY}</p>}
       <ul className="sa-checklist-items sa-greenhouse-slots">

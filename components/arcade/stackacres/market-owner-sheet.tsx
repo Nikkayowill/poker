@@ -12,6 +12,7 @@ import {
   loanTerms,
   tillShareLabel,
 } from "@/lib/stackacres/market-deal";
+import { newMarketDay } from "@/lib/stackacres/grocery-lines";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { Gesture } from "@/lib/stackacres/speech";
 import { StackAcresSpeech } from "./stackacres-speech";
@@ -34,6 +35,7 @@ export function MarketOwnerSheet({
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
   const [step, setStep] = useState<Step>("hello");
   const [busy, setBusy] = useState(false);
+  const [picked, setPicked] = useState<number | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
   const [said, setSaid] = useState<string>(OWNER_LINES.hello);
   const [gesture, setGesture] = useState<{ kind: Gesture; nonce: number } | null>(null);
@@ -86,6 +88,9 @@ export function MarketOwnerSheet({
 
           {step === "price" && (
             <div className="sa-market-owner-choices">
+              <p className="sa-grocery-note">
+                It clears about {goldLabel(newMarketDay())} a real day as it stands, after wages. Stocking it with your own goods earns more.
+              </p>
               {afford(MARKET_PRICE) ? (
                 <SwipeToPay label={`Swipe to pay ${MARKET_PRICE.toLocaleString()} in cash`} busy={busy} onConfirm={() => void buy({ action: "market-buy", payment: "cash" })} />
               ) : (
@@ -113,7 +118,8 @@ export function MarketOwnerSheet({
                         type="button"
                         className="sa-market-owner-term"
                         disabled={busy || !afford(down)}
-                        onClick={() => void buy({ action: "market-buy", payment: "loan", down })}
+                        aria-pressed={picked === down}
+                        onClick={() => setPicked(down)}
                       >
                         <strong>{down === 0 ? "Nothing down" : `${goldLabel(down)} down`}</strong>
                         <span>
@@ -124,7 +130,15 @@ export function MarketOwnerSheet({
                   );
                 })}
               </ul>
-              <p className="sa-grocery-note">{tillShareLabel()} of what each till pays out goes to the loan. The rest is yours, and you can pay it down any time.</p>
+              {picked !== null && afford(picked) && (
+                <SwipeToPay
+                  key={picked}
+                  label={picked === 0 ? `Swipe to owe ${loanTerms(0).owed.toLocaleString()}` : `Swipe to pay ${picked.toLocaleString()} and owe ${loanTerms(picked).owed.toLocaleString()}`}
+                  busy={busy}
+                  onConfirm={() => void buy({ action: "market-buy", payment: "loan", down: picked })}
+                />
+              )}
+              <p className="sa-grocery-note">{tillShareLabel()} of what each till pays out goes to the loan. The rest is yours, and there&apos;s no deadline. Paying early doesn&apos;t lower the interest.</p>
               <button type="button" className="sa-market-owner-back" onClick={() => go("price", OWNER_LINES.price)}>
                 Back
               </button>

@@ -1,3 +1,4 @@
+import { isRainyDay } from "@/lib/stackacres/weather";
 import { RIFLE_HUNTING_LEVEL, WEAPON_PRICES, isBigGame } from "@/lib/stackacres/hunting";
 import { biteFor } from "./stackacres-fishing";
 import { randomUUID } from "crypto";
@@ -211,7 +212,7 @@ __setTrowelCritChanceForTest(0);
 vi.mock("@/lib/secure-random", () => ({ secureRandom: () => Math.random() }));
 vi.mock("@/lib/stackacres/weather", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/stackacres/weather")>()),
-  isRainyDay: () => false,
+  isRainyDay: vi.fn(() => false),
 }));
 
 vi.mock("./stackacres-store", async (importOriginal) => {
@@ -836,6 +837,34 @@ describe("group-watering a >=2x2 block", () => {
     const stillDry = ids.filter((unitId) => view.units.find((u) => u.id === unitId)?.state === "dry");
     expect(stillDry).toHaveLength(1);
     expect(await readStackAcresWater(id)).toBe(0);
+  });
+});
+
+describe("watering by hand before the rain has landed", () => {
+  const wetAt = new Date(T0.getTime() + 1000);
+  afterEach(() => vi.mocked(isRainyDay).mockReturnValue(false));
+
+  it("is a free no-op, the same as a moment later", async () => {
+    const { token, id } = await funded();
+    const unitId = unitOf(await stockStackAcres(token, { stock: "carrot" }, T0), "carrot").id;
+    vi.mocked(isRainyDay).mockReturnValue(true);
+
+    const view = await waterStackAcres(token, unitId, wetAt);
+    expect(unitOf(view, "carrot").state).not.toBe("dry");
+    expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY);
+    expect((await getStackAcresUnit(id, unitId))?.careBonus ?? 0).toBe(0);
+  });
+
+  it("covers a whole block too, without refusing", async () => {
+    const { token, id } = await funded();
+    await stockStackAcres(token, { stock: "carrot" }, T0);
+    const { units } = await stockStackAcres(token, { stock: "carrot" }, T0);
+    const ids = units.filter((unit) => unit.stock === "carrot").map((unit) => unit.id);
+    vi.mocked(isRainyDay).mockReturnValue(true);
+
+    const view = await waterStackAcresGroup(token, ids, wetAt);
+    expect(view.units.filter((unit) => ids.includes(unit.id) && unit.state === "dry")).toEqual([]);
+    expect(await readStackAcresWater(id)).toBe(WATER_CAPACITY);
   });
 });
 

@@ -3,6 +3,7 @@ import {
   INFLUENCE_TIERS,
   applyInfluenceDiscount,
   crossedInfluenceTier,
+  influenceDiscountLine,
   influenceTier,
   nextInfluenceTier,
 } from "./influence-tiers";
@@ -59,5 +60,12 @@ describe("applyInfluenceDiscount", () => {
   it("applies the top rung's discount past its threshold", () => {
     expect(applyInfluenceDiscount(10_000, 750)).toBe(8_500);
     expect(applyInfluenceDiscount(10_000, 999_999)).toBe(8_500);
+  });
+});
+
+describe("influenceDiscountLine", () => {
+  it("names only what the server takes the discount off", () => {
+    expect(influenceDiscountLine(INFLUENCE_TIERS[0])).toBe("No discount yet.");
+    expect(influenceDiscountLine(INFLUENCE_TIERS[4])).toBe("15% off shovels and feed.");
   });
 });

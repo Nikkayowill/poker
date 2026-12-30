@@ -2,24 +2,23 @@
 
 import { buySound, panelSound } from "@/lib/audio/stackacres-sfx";
 import { Lock, Sparkles } from "lucide-react";
-import { applyInfluenceDiscount, influenceTier, nextInfluenceTier } from "@/lib/stackacres/influence-tiers";
+import { applyInfluenceDiscount, influenceDiscountLine, influenceTier, nextInfluenceTier } from "@/lib/stackacres/influence-tiers";
 import { BuyOnce, BuyQuantityControls, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresBuySection } from "./stackacres-district-panel";
-import { STOCK_ICON } from "./stock-icon";
 import { groundFeedLines } from "@/lib/stackacres/feed-worth";
 import { STACKACRES_FEED, STACKACRES_FEED_SHIPMENTS_PER_PURCHASE, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import { evaluateStackAcresShopLock, type StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { HUNTING_WEAPONS, RIFLE_HUNTING_LEVEL, WEAPON_PRICES } from "@/lib/stackacres/hunting";
 import { levelForXp } from "@/lib/stackacres/skills";
 import { HUNTING_TAG_PRICE, tagWorthLines } from "@/lib/stackacres/hunting-tags";
-import { type Dispatch, Fragment, type SetStateAction } from "react";
+import { Fragment } from "react";
 import { STACKACRES_EQUIPMENT, STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
 import { batchFor, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import { nextToolTier, stackacresToolTierDef, toolGainLine, toolUpgradePrice } from "@/lib/stackacres/equipment";
 import { isStackAcresBuyableCutter, type StackAcresCutter, stackacresCutterDef } from "@/lib/stackacres/cutters";
 import { type PainterName } from "./stackacres-art";
-import type { BuyOption, LockedLivestock } from "@/lib/stackacres/district-panel";
+import type { BuyOption } from "@/lib/stackacres/district-panel";
 import { type HuntView } from "@/lib/stackacres/hunt-types";
 import { type Action } from "@/lib/stackacres/farm-actions";
 
@@ -31,8 +30,6 @@ export interface TownStockProps {
   onSeed: (stock: StackAcresStock) => void;
   onBuyOutright: (stock: StackAcresStock) => void;
   onExpand: (stock: StackAcresStock) => void;
-  lockedPens: LockedLivestock[];
-  setClearing: Dispatch<SetStateAction<"farmstead" | "henhaven" | "oxfields" | "wallow" | null>>;
   feed: number;
   shopProgress: StackAcresShopProgress;
   gold: number;
@@ -60,8 +57,6 @@ export function TownStock({
   onSeed,
   onBuyOutright,
   onExpand,
-  lockedPens,
-  setClearing,
   feed,
   shopProgress,
   gold,
@@ -89,7 +84,7 @@ export function TownStock({
           <Sparkles size={14} aria-hidden="true" />
           <strong>{tier.label}</strong>
           <span>
-            {tier.discountBps > 0 ? `${tier.discountBps / 100}% off tools, cutters and feed.` : "No discount yet."}
+            {influenceDiscountLine(tier)}
             {next && ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
           </span>
         </p>
@@ -108,29 +103,6 @@ export function TownStock({
               onExpand={onExpand}
             />
           </div>
-          {lockedPens.length > 0 && (
-            <div className="sa-stock-cards">
-              {lockedPens.map((pen) => (
-                <div key={pen.stock} className="sa-stock-card is-locked sa-locked-pen">
-                  <h3>
-                    <StackAcresIcon name={STOCK_ICON[pen.stock]} size={20} />
-                    {pen.label}
-                  </h3>
-                  <p className="sa-lock-hint">
-                    <Lock size={13} aria-hidden="true" />
-                    <span>Clear {pen.sectorLabel} to keep these</span>
-                  </p>
-                  <button
-                    type="button"
-                    className="sa-cta"
-                    onClick={() => { panelSound(); setClearing(pen.sector); }}
-                  >
-                    Unlock {pen.sectorLabel}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
         </>
       )}
 

@@ -34,6 +34,9 @@ export function effectiveGrowDays(stock: StackAcresStock, multiplier = 1): numbe
   return Math.max(1, Math.round(base * multiplier));
 }
 
+/** Growth is counted in whole days, so glass saves a day or two on most crops and none on the quickest. */
+export const GLASS_GROWTH_LINE = "Most crops ripen a farm day or two sooner under glass, safe from the weather. A one-day crop doesn't. You still water them.";
+
 /**
  * Whether an enriched bed would bring this crop on any sooner. Growth is counted in whole days, so on a one or two
  * day crop it saves nothing, and the bed keeps what the beans put in it for one that can use it.

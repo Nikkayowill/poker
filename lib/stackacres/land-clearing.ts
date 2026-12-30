@@ -196,10 +196,6 @@ export function landClearingProgress(
   return { cleared, total, done: cleared >= total };
 }
 
-export function landClearingLine(progress: { cleared: number; total: number }): string {
-  return `${progress.cleared} of ${progress.total} cleared`;
-}
-
 export function landObstacleStateOf(
   snapshots: readonly LandObstacleSnapshot[],
   obstacle: LandObstacle,

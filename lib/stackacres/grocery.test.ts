@@ -15,6 +15,8 @@ import {
   type GroceryPlacement,
 } from "./grocery-layout";
 import { hireEffect, noPostFor } from "./grocery";
+import { growDayAt } from "./clock";
+import { settleGrocery } from "./grocery-orders";
 
 const ROOM = room as unknown as { blocked: [number, number][]; zones: { tag: string; x: number; y: number }[] };
 const moved = (id: string, tx: number | null, ty: number | null) => {
@@ -133,6 +135,25 @@ describe("what the store earns", () => {
     expect(hireEffect(otto, { ...shop, stock: {} })).toBe(-216);
     expect(hireEffect(otto, { ...shop, stock: { eggplant: 100_000 } })).toBeGreaterThan(20_000);
     expect(hireEffect(cole, { ...shop, stock: {} })).toBeGreaterThan(1_000);
+  });
+
+  it("counts what standing orders will bring in, as the server settles them", () => {
+    const now = new Date("2026-09-30T00:00:00Z");
+    const till = { takings: 3_000, wages: 0, since: now.toISOString(), openedAt: now.toISOString() };
+    const crops = ["corn", "tomato", "eggplant", "carrot"] as const;
+    const day = growDayAt(now.getTime(), 0);
+    const shop = {
+      staff: [...STARTING_CREW], layout: [...DEFAULT_GROCERY_LAYOUT], stock: {}, till, supplierProfile: "a-shop", clockOffset: 0,
+      supply: { pending: [], automatic: crops.map((crop) => ({ crop, region: "valley" as const, quantity: 5 })), day, spent: 0 },
+    };
+    const otto = STORE_PEOPLE.find((p) => p.name === "otto")!;
+    const later = new Date(now.getTime() + 24 * 3_600_000);
+    const net = (staff: string[]) => {
+      const end = settleGrocery({ ...shop, staff, collected: 0, loanOwed: 0, version: 0 }, "a-shop", later, 0).till;
+      return end.takings - end.wages;
+    };
+    expect(hireEffect(otto, shop, now)).toBe(Math.round(net([...STARTING_CREW, "otto"]) - net([...STARTING_CREW])));
+    expect(hireEffect(otto, shop, now)).not.toBe(hireEffect(otto, { ...shop, supply: undefined }, now));
   });
 
   it("fills the till by the hour, and holds a day", () => {

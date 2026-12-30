@@ -1,5 +1,5 @@
 /**
- * Land you do not own yet, and what it costs. Unlocks are derived as well as stored, so a farm that already did
+ * Which land is open to a farm. Unlocks are derived as well as stored, so a farm that already did
  * the work is never locked out. The server and the client run the same functions.
  */
 
@@ -21,44 +21,29 @@ const SECTOR_IDS: readonly SectorId[] = [...HOME_SECTORS, ...SECTOR_LADDER];
 interface SectorDef {
   id: SectorId;
   state: SectorState;
-  clearCost: number;
   requires: SectorId | null;
-  requiresUnits: number;
-  promise: string;
 }
 
 export const STACKACRES_SECTORS: Readonly<Record<SectorId, SectorDef>> = {
   farmstead: {
     id: "farmstead",
     state: "home",
-    clearCost: 0,
     requires: null,
-    requiresUnits: 0,
-    promise: "Home. The barn, the pond and the yard.",
   },
   henhaven: {
     id: "henhaven",
     state: "home",
-    clearCost: 0,
     requires: null,
-    requiresUnits: 0,
-    promise: "Yours already. Every hen you keep stands here.",
   },
   wallow: {
     id: "wallow",
     state: "claimable",
-    clearCost: 45_000,
     requires: null,
-    requiresUnits: 4,
-    promise: "Cleared, this is where your sheep live.",
   },
   oxfields: {
     id: "oxfields",
     state: "claimable",
-    clearCost: 100_000,
     requires: "wallow",
-    requiresUnits: 6,
-    promise: "Cleared, this is where your cows live.",
   },
 };
 
@@ -83,52 +68,4 @@ export function unlockedSectors(
 
 export function isSectorUnlocked(id: SectorId, unlocked: readonly SectorId[]): boolean {
   return unlocked.includes(id);
-}
-
-interface SectorRequirement {
-  label: string;
-  met: boolean;
-}
-
-interface SectorClearCheck {
-  id: SectorId;
-  cost: number;
-  ok: boolean;
-  requirements: SectorRequirement[];
-  wild: boolean;
-}
-
-export function sectorClearCheck(
-  id: SectorId,
-  context: { unlocked: readonly SectorId[]; unitCount: number },
-): SectorClearCheck {
-  const def = STACKACRES_SECTORS[id];
-  if (def.state === "wild") {
-    return { id, cost: def.clearCost, ok: false, requirements: [], wild: true };
-  }
-  if (isSectorUnlocked(id, context.unlocked)) {
-    return { id, cost: def.clearCost, ok: false, requirements: [], wild: false };
-  }
-
-  const requirements: SectorRequirement[] = [];
-  if (def.requires) {
-    requirements.push({
-      label: `Clear ${sectorLabel(def.requires)} first`,
-      met: isSectorUnlocked(def.requires, context.unlocked),
-    });
-  }
-  if (def.requiresUnits > 0) {
-    requirements.push({
-      label: `Keep ${def.requiresUnits} crops or animals going (you have ${context.unitCount})`,
-      met: context.unitCount >= def.requiresUnits,
-    });
-  }
-
-  return {
-    id,
-    cost: def.clearCost,
-    ok: requirements.every((requirement) => requirement.met),
-    requirements,
-    wild: false,
-  };
 }

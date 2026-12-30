@@ -165,6 +165,11 @@ export function readTill(till: GroceryTill, rates: Pick<GroceryRates, "takingsPe
   return { takings, wages, pay: Math.max(0, Math.floor(takings - wages)), full: now.getTime() >= fullAt, fullAt: new Date(fullAt).toISOString() };
 }
 
+/**
+ * Rings up everything since the last settlement. Whole goods are counted from when the till opened, not from the last
+ * settlement, so settling every few minutes sells the same as settling once: a fridge sells about two an hour, and
+ * rounding each quarter hour down on its own would sell none at all.
+ */
 export function settleTill(
   till: GroceryTill,
   stock: GroceryStock,
@@ -172,13 +177,17 @@ export function settleTill(
   now: Date,
 ): { till: GroceryTill; stock: GroceryStock } {
   const until = Math.min(now.getTime(), Date.parse(till.openedAt) + GROCERY_ECONOMY.tillHoldsHours * HOUR_MS);
-  const hours = Math.max(0, until - Date.parse(till.since)) / HOUR_MS;
-  const units = Math.floor(rates.soldPerHour * hours);
+  const opened = Date.parse(till.openedAt);
+  const from = Math.min(until, Math.max(opened, Date.parse(till.since)));
+  const hours = Math.max(0, until - from) / HOUR_MS;
+  const wholeGoods = (perHour: number) =>
+    Math.max(0, Math.floor((perHour * (until - opened)) / HOUR_MS) - Math.floor((perHour * (from - opened)) / HOUR_MS));
+  const units = wholeGoods(rates.soldPerHour);
   let retailPremium = 0;
   const nextStock = { ...stock };
   let remaining = units;
   const capacityLeft = Object.fromEntries(
-    Object.entries(rates.stockCapacityPerHour).map(([bin, rate]) => [bin, Math.floor(rate * hours)]),
+    Object.entries(rates.stockCapacityPerHour).map(([bin, rate]) => [bin, wholeGoods(rate)]),
   ) as Record<GroceryStockBin, number>;
   for (const [rawItem, rawQuantity] of Object.entries(nextStock)) {
     if (remaining <= 0 || !rawQuantity) continue;

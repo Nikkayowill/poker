@@ -25,6 +25,11 @@ export function influenceTier(total: number): InfluenceTierDef {
   return current;
 }
 
+/** Hoes, watering cans and axes are full price at every tier. */
+export function influenceDiscountLine(tier: InfluenceTierDef): string {
+  return tier.discountBps > 0 ? `${tier.discountBps / 100}% off shovels and feed.` : "No discount yet.";
+}
+
 export function nextInfluenceTier(total: number): InfluenceTierDef | null {
   return INFLUENCE_TIERS.find((tier) => total < tier.threshold) ?? null;
 }

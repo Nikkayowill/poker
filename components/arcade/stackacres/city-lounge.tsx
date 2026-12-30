@@ -8,7 +8,7 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { machineItemLabel, machineItemNoun } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, machineItemNoun, machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import {
   LOUNGE_ECONOMY,
   LOUNGE_MEALS,
@@ -109,6 +109,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <h3>The Lantern Lounge</h3>
               <p className="sa-lounge-muted">
                 Marlowe will sell you the place. Stock its kitchen with cooked meals and it serves {lounge.servesPerHour} a real hour while you&apos;re away. The takings wait in the till.
+                {" "}{LOUNGE_MEALS.map((meal) => `${machineItemNoun(meal, 1)} sells for ${fmt(lounge.prices[meal])} Gold here, ${fmt(machineItemSellPrice(meal))} in town`).join(". ")}.
               </p>
             </div>
             <div className="sa-lounge-actions">
@@ -130,7 +131,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-kicker">Your Lounge</p>
               <h3>The kitchen</h3>
               <p className="sa-lounge-muted">
-                It serves {lounge.servesPerHour} meals a real hour from what you stock, in the order listed. The till holds {LOUNGE_ECONOMY.tillHoldsHours} real hours of takings.
+                It serves {lounge.servesPerHour} meals a real hour from what you stock, in the order listed. Meals can&apos;t be taken back. The till holds {LOUNGE_ECONOMY.tillHoldsHours} real hours of takings.
               </p>
             </div>
             <div className="sa-lounge-till">

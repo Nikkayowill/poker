@@ -399,7 +399,7 @@ export function BakeryReceipt({ state, now, ticket, onAction, onClose }: {
         </> : <>
           <Check aria-hidden/>
           <strong>Shift complete</strong>
-          <span>More orders tomorrow</span>
+          <span>More orders next farm day</span>
         </>}
       </div>}
     </div>

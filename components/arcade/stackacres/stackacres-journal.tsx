@@ -173,7 +173,7 @@ function SupplyBusCard({ bus }: { bus: JournalBus }) {
           {view.last.status === "full"
             ? `The last one left full: ${view.last.paid.toLocaleString()} Gold`
             : view.bareShelves
-              ? "The last one left short, so the town's shelves are bare. Fill this one."
+              ? "The last one left short, so the Market looks bare. A full one pays more."
               : "The last one left short."}
         </span>
       )}

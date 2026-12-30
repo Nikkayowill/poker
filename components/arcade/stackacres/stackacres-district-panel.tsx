@@ -65,13 +65,15 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
                 </span>
               </button>
             )}
-            {option.expand && (
+            {option.expand && option.expand.cost >= SWIPE_FROM_GOLD && option.expand.reason === null ? (
+              <BuyOnce what="room for one more" price={option.expand.cost} pending={isPending(`expand-capacity:${option.stock}`)} onBuy={() => onExpand(option.stock)} />
+            ) : option.expand && (
               <button
                 type="button"
                 className="sa-buy-btn is-expand"
                 disabled={
                   isPending(`expand-capacity:${option.stock}`) ||
-                  option.expand.timber.have < option.expand.timber.need
+                  option.expand.reason !== null
                 }
                 onClick={() => onExpand(option.stock)}
               >
@@ -84,6 +86,7 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
                       {option.expand.timber.need} Wood ({option.expand.timber.have})
                     </span>
                   )}
+                  {option.expand.reason && ` · ${option.expand.reason}`}
                 </span>
               </button>
             )}

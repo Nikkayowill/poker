@@ -154,6 +154,9 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
   const bakery = state.shift.venue === "bakery";
   const caseReady = bakery && !status.fix && !state.staff.some(hire => hire.role === "cook");
   const away = awayForecast(state);
+  const caseEmpties = SHIFT_IDS.some((shift) => state.menu[shift].some((dish) => platesLeft(state.fridge, dish) > 0))
+    ? "the case is empty, and with no cook the fridge stays as it is"
+    : "the case is empty";
   const foodGoes = away !== null && away.runsOut && away.guests > 0 ? away : null;
   // More hands only help while there is food left for them to serve.
   const slow = !caseReady && !foodGoes && status.fix === null && pace.heldBy !== "closed" && pace.perHour < busiest;
@@ -186,7 +189,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
         {foodGoes && !advice ? (
           <p>
             Leave now and {caseReady ? "the case" : "the crew"} feeds {count(foodGoes.guests)} more {foodGoes.guests === 1 ? "guest" : "guests"} in{" "}
-            {realWait(foodGoes.fedUntil - now)}. Then the food is gone.
+            {realWait(foodGoes.fedUntil - now)}. Then {caseReady ? caseEmpties : "the food is gone"}.
             {foodGoes.payWhenFull < foodGoes.payThen && ` The till holds ${count(foodGoes.payThen)} Gold at that point, and wages shrink it after.`}
           </p>
         ) : <p>{advice ?? (caseReady ? "Pickup guests can buy from the case while you’re away, even without a cook." : "The crew can feed everyone who comes in.")}</p>}
@@ -219,7 +222,7 @@ function TillTab({ state, businesses, now, act, onTab, onArrange }: Pick<Restaur
           <span style={{ width: `${filled * 100}%` }} />
         </div>
         <p className={clsx("sa-grocery-note", full && "is-warn")}>
-          {full ? "The till is full, so the doors are shut. Empty it to open again." : "It holds 24 real hours of takings, then the doors shut until you empty it."}
+          {full ? "The till is full, so the doors are shut. Empty it to open again." : "It holds 24 real hours of takings, then the doors shut until you empty it. Sleeping skips the kitchen ahead too: guests, wages and the till."}
         </p>
         {!bakery && <>{collectButton}{feedback}</>}
       </section>
@@ -349,7 +352,7 @@ function FridgeTab({ state, inventory, flour, gold, unlimitedGold, act }: Pick<R
   return (
     <div>
       <p className="sa-grocery-intro">
-        {total} of {MENU_RULES.fridgeHolds} in the fridge. Bring food from the farm, or have the Market deliver it for more than it sells for.
+        {total} of {MENU_RULES.fridgeHolds} in the fridge. Bring food from the farm, or have the Market deliver it for more than it sells for. It can&apos;t be taken back out.
         Expect {due} guests a farm day, which is 15 real minutes. Each orders one dish.
       </p>
       {losing && <p className="sa-grocery-note is-warn">{losing}</p>}
@@ -437,7 +440,7 @@ function StaffTab({ state, focus, act }: Pick<RestaurantDeskProps, "state" | "fo
     <div>
       <p className="sa-grocery-intro">
         {state.staff.length} of {RESTAURANT_MAX_STAFF} jobs filled. Wages come to <strong>{count(wagesPerRealHour(state.staff))} Gold a real hour</strong>, paid
-        from the till.
+        from the till. When you sleep, the hours you skip are paid too.
       </p>
       {state.staff.length === 0 && (
         <p className="sa-grocery-note is-warn">Nobody works here yet. Without a cook, food only gets made while you&apos;re in the kitchen.</p>
@@ -472,6 +475,7 @@ function StaffTab({ state, focus, act }: Pick<RestaurantDeskProps, "state" | "fo
                     <button type="button" className="sa-sheet-close" onClick={() => setAsking(null)}>
                       Keep
                     </button>
+                    <p className="sa-grocery-note">Hiring {first} again costs {count(hiringFee(person))} Gold.</p>
                   </>
                 ) : (
                   <>
@@ -549,7 +553,7 @@ function HiringTab({ view, state, gold, unlimitedGold, act }: Pick<RestaurantDes
               <p className="sa-grocery-note">
                 With this hire · {wagesPerRealHour(crew)} Gold a real hour · {capacity.perHour.toFixed(1)} guests per game hour away
               </p>
-              {!!payNow && (
+              {payNow !== null && (
                 <p className={clsx("sa-grocery-note", pays < payNow && "is-warn")}>
                   Left until the till fills, with the food you have · {count(pays)} Gold, against {count(payNow)} now
                 </p>

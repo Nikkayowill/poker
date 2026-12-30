@@ -140,6 +140,35 @@ Later passes:
 Gifts, time with animals, new job applicants and Lounge snacks also turn over on the real day. They said "tomorrow" or
 "today" and now give the hours left.
 
+### Second pass over every business and farm screen
+
+- **Money bug.** A Market with a standing order sold no milk, cheese, eggs, bread or flour. Orders settle the till every
+  farm dawn, a quarter of a real hour, and each settlement rounded down on its own: a fridge sells 2.4 an hour, so 0.6
+  became 0 every time. In the worked example (50 Milk, 400 Carrots, 23 real hours) the till took 5,175 Gold instead of
+  15,962. Whole goods are now counted from when the till opened, so settling often or once sells the same.
+- **Hand watering on a rainy day** paid +1 crop if the tap beat the rain to the server, and nothing a moment later. The
+  rain now lands first.
+- The Market's hiring figures ignored goods on order, and said a clerk loses Gold when they earn it.
+- Market Service said 100% with bare produce islands. It now counts the sales that are lost.
+- "Needs a Produce Island" showed when the island was there and the clerk was not.
+- Deliveries to the Market say how long they take to sell. The Market, kitchens and Lounge say goods can't be taken back.
+- The Market can be had for nothing down. The journal and the desk told players to save 100,000 Gold first. The loan says
+  that paying early saves no interest, and signing it takes a swipe.
+- Buying a kitchen ends its paid shifts. The sale sheet now says so, with what they were worth.
+- Kitchens run on farm time, so sleeping skips wages and the till ahead too. The desk says so.
+- The Influence discount covers shovels and feed, not hoes, cans or axes.
+- Tending a hog or steer showed a bonus that is never paid, and "Tend (+2)" showed when the batch was already full.
+- The Bigger Barn lowers what a hog or steer weighs when grown. Its card and the sale barn say so.
+- The Feed Silo card says which animals it feeds and its daily limit before it is built.
+- The Greenhouse promised 30% on every crop. Days are whole, so it is a day or two, and nothing on a one-day crop.
+- Pairing and the visiting sire say how long the wait is and the 10% chance of a worse trait.
+- The axe card counts Forestry and Fitness, and says when a Steel Axe is no faster.
+- A second stove is not needed for a second cook, and "tomorrow" on paid shifts was the next farm day.
+- A crowded pen is not helped by a dog or a fence. The dog, placing and "wandered off" lines say what is.
+
+One audit claim was checked and thrown out: hogs and steers are not locked on a new farm. The screens for clearing
+the Wallow and Ox Fields could never open and are gone.
+
 ## Not checked
 
 - Live data: what real players earn, own or abandon.

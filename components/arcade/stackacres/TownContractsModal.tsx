@@ -35,6 +35,7 @@ import {
 import {
   crossedInfluenceTier,
   influenceTier,
+  influenceDiscountLine,
   nextInfluenceTier,
   type InfluenceTierDef,
 } from "@/lib/stackacres/influence-tiers";
@@ -350,11 +351,7 @@ export function TownContractsModal({
           <p key={rungUp.nonce} className="sa-rung-up" role="status">
             <Sparkles size={16} aria-hidden="true" />
             <strong>{rungUp.tier.label}</strong>
-            {/* Names only the three things the server discounts (tools, cutters, feed): the banner must not promise more than the till honours. */}
-            <span>
-              Tools, cutters and feed are now{" "}
-              {rungUp.tier.discountBps / 100}% off.
-            </span>
+            <span>{influenceDiscountLine(rungUp.tier)}</span>
           </p>
         )}
 
@@ -510,9 +507,7 @@ export function TownContractsModal({
             <p className="sa-contracts-standing sa-town-favor">
               <strong>{tier.label}</strong>
               <span>
-                {tier.discountBps > 0
-                  ? `${tier.discountBps / 100}% off tools, cutters and feed.`
-                  : "No discount yet."}
+                {influenceDiscountLine(tier)}
                 {next &&
                   ` ${(next.threshold - influence).toLocaleString()} more Influence to ${next.label}.`}
               </span>
@@ -521,8 +516,8 @@ export function TownContractsModal({
         })()}
 
         <p className="sa-sheet-note">
-          A delivery pays in Gold and earns Town Influence, which lowers Ray&apos;s prices on tools,
-          cutters and feed. One order is open at a time, and it keeps until you fill it. You can
+          A delivery pays in Gold and earns Town Influence, which lowers Ray&apos;s prices on shovels
+          and feed. One order is open at a time, and it keeps until you fill it. You can
           pass on one order each real day.
         </p>
       </section>

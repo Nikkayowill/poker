@@ -6,7 +6,7 @@ import { Pencil } from "lucide-react";
 import { liveCareStreak, unitName } from "@/lib/stackacres/barn";
 import {
   AT_THE_END, COAT_WORDS, KIND_WORDS, LIVES, NAME_MAX, STAGE_WORDS, TRAITS, TRAIT_MAX, TRAIT_WORDS,
-  ageLabel, ageOf, animalNameFrom, betterChance, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeBatches, matchProblem, pairingPrice, seasonName, primeBatchesLeft, soloProblem, stageOf,
+  ageLabel, ageOf, animalNameFrom, WORSE_PERCENT, betterChance, pairingTermsLine, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeBatches, matchProblem, pairingPrice, seasonName, primeBatchesLeft, soloProblem, stageOf,
   type HerdBook, type HerdRecord, type MatchWhen,
 } from "@/lib/stackacres/bloodlines";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -210,7 +210,7 @@ function Show({ record, book, unit, growDay, today, gold, busy, onEnter }: {
   const thisSeason = ribbons.find((ribbon) => ribbon.season === fairSeasonOf(growDay));
   return (
     <section className="sa-animal-part">
-      <p><strong>{CONDITION_WORDS[conditionOf(streak)]}.</strong>{next !== null && ` ${next} more ${next === 1 ? "day" : "days"} of your time running to do better.`}</p>
+      <p><strong>{CONDITION_WORDS[conditionOf(streak)]}.</strong>{next !== null && ` Tend it ${next} more real ${next === 1 ? "day" : "days"} running to do better.`}</p>
       {ribbons.length > 0 && <p>{ribbons.map((ribbon) => PLACE_WORDS[ribbon.place]).join(", ")} at the farm fair.</p>}
       {book.ribbons && (problem ? !thisSeason && <p className="sa-animal-quiet">{problem}</p> : (
         <>
@@ -274,7 +274,7 @@ function Match({ record, book, units, growDay, today, gold, busy, penFull, onPai
           {partner && (
             <>
               {penFull && <p>The pen is full. The {words.young} will wait until you make a space.</p>}
-              <p>Each trait follows one parent, with about a {Math.round(betterChance(record.traits, partner.traits, false) * 100)}% chance to come out better.</p>
+              <p>Each trait follows one parent, with about a {Math.round(betterChance(record.traits, partner.traits, false) * 100)}% chance to come out better and {WORSE_PERCENT}% to come out worse. {pairingTermsLine(record.stock)}</p>
               <PayKey price={price} disabled={gold < price} busy={busy} tap={`Pair them, ${price.toLocaleString()} Gold`}
                 swipe={`Swipe to pair them for ${price.toLocaleString()}`} onPay={() => onPair(partner.unitId)} />
             </>
@@ -285,6 +285,7 @@ function Match({ record, book, units, growDay, today, gold, busy, penFull, onPai
         <div className="sa-animal-stud">
           <p>{stud.name}, a {COAT_WORDS[coatOf(stud.coat)].toLowerCase()} {SIRE_WORDS[stud.stock]}, is doing the rounds this year. Unrelated to anyone, and gone again after his visit.</p>
           <p className="sa-animal-quiet">{TRAITS.map((key) => `${TRAIT_WORDS[key].name} ${stud.traits[key]}`).join(" · ")}</p>
+          <p className="sa-animal-quiet">Each trait follows one parent, with about a {Math.round(betterChance(record.traits, stud.traits, false) * 100)}% chance to come out better and {WORSE_PERCENT}% to come out worse. {pairingTermsLine(record.stock)}</p>
           <PayKey quiet price={studPrice(stud.stock)} disabled={gold < studPrice(stud.stock)} busy={busy}
             tap={`Send for ${stud.name}, ${studPrice(stud.stock).toLocaleString()} Gold`}
             swipe={`Swipe to send for ${stud.name}, ${studPrice(stud.stock).toLocaleString()}`} onPay={onVisitStud} />

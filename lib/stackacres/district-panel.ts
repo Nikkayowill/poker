@@ -3,9 +3,9 @@
  * stale action. Gold affordability is deliberately left to the server.
  */
 
+import { stocksInZone } from "./world";
 import {
   STACKACRES_CATALOGUE,
-  STACKACRES_LIVESTOCK,
   STACKACRES_MAX_EXTRA_CAP,
   isLivestock,
   isMarketLivestock,
@@ -22,9 +22,6 @@ import { isKeptAnimal } from "./bloodlines";
 import { STRAW_SHORT, mealsLine, requiresBedding, shelfFeedFor } from "./feeding";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { StackAcresUnitSnapshot } from "./units";
-import { isSectorUnlocked, sectorLabel, type SectorId } from "./sectors";
-import { isHerdStock } from "./herd";
-import { stockZone, stocksInZone } from "./world";
 import type { ZoneId } from "./zones";
 
 type UnitRowAction =
@@ -90,7 +87,8 @@ export interface BuyOption {
   home: string | null;
   outrightCost: number | null;
   outrightReason: string | null;
-  expand: { cost: number; timber: { need: number; have: number } } | null;
+  /** `reason` is why it can't be bought yet. */
+  expand: { cost: number; timber: { need: number; have: number }; reason: string | null } | null;
 }
 
 export function buyOptionsForZone(
@@ -115,6 +113,7 @@ export function buyOptionsForZone(
     const outrightCost = stackacresStockOwnableOutright(stock) ? stackacresStockPrice(stock) : null;
     const why = (cost: number) =>
       atCap ? "No room for another" : context.gold < cost ? `Need ${(cost - context.gold).toLocaleString()} more Gold` : null;
+    const room = roomForOneMore(stock, context.gold, inventoryQuantity(context.inventory ?? {}, "wood"));
     const good = isLivestock(stock) ? yieldItemOf(stock) : null;
     return {
       stock,
@@ -133,38 +132,23 @@ export function buyOptionsForZone(
       outrightReason: outrightCost === null ? null : why(outrightCost),
       expand:
         isLivestock(stock) && atCap && extraSlots < STACKACRES_MAX_EXTRA_CAP
-          ? {
-              cost: stackacresCapacityPrice(stock),
-              timber: {
-                need: stackacresCapacityMaterials(stock).reduce((total, material) => total + material.quantity, 0),
-                have: inventoryQuantity(context.inventory ?? {}, "wood"),
-              },
-            }
+          ? room
           : null,
     };
   });
 }
 
+function roomForOneMore(stock: StackAcresStock, gold: number, wood: number): BuyOption["expand"] {
+  if (!isLivestock(stock)) return null;
+  const cost = stackacresCapacityPrice(stock);
+  const need = stackacresCapacityMaterials(stock).reduce((total, material) => total + material.quantity, 0);
+  const reason = gold < cost
+    ? `Need ${(cost - gold).toLocaleString()} more Gold`
+    : wood < need ? `Need ${(need - wood).toLocaleString()} more Wood` : null;
+  return { cost, timber: { need, have: wood }, reason };
+}
+
 function readyIn(ms: number): string {
   const minutes = Math.round(ms / 60_000);
   return minutes < 60 ? `${minutes} real minutes` : `${Math.round(minutes / 60)} real hours`;
-}
-
-export interface LockedLivestock {
-  stock: StackAcresStock;
-  label: string;
-  sector: SectorId;
-  sectorLabel: string;
-}
-
-export function lockedLivestock(unlocked: readonly SectorId[]): LockedLivestock[] {
-  return STACKACRES_LIVESTOCK.filter(isActiveStock)
-    .filter((stock) => !isHerdStock(stock))
-    .filter((stock) => !isSectorUnlocked(stockZone(stock), unlocked))
-    .map((stock) => ({
-      stock,
-      label: STACKACRES_CATALOGUE[stock].label,
-      sector: stockZone(stock),
-      sectorLabel: sectorLabel(stockZone(stock)),
-    }));
 }

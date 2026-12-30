@@ -176,6 +176,14 @@ export function betterChance(a: Traits, b: Traits, wellCared: boolean): number {
   return BETTER + GENTLE_BETTER * (a.gentle + b.gentle) + (wellCared ? CARED_BETTER : 0);
 }
 
+/** What a pairing asks for after the Gold, said before it is paid. */
+export function pairingTermsLine(stock: KeptAnimal): string {
+  const { carryDays, growDays } = LIVES[stock];
+  return `Due in ${carryDays} farm days, then ${growDays} more to grow up. Only days you spend on the farm count.`;
+}
+
+export const WORSE_PERCENT = Math.round(WORSE * 100);
+
 /** A young one out of two parents. */
 export function youngOf(
   a: { traits: Traits; coat: CoatPair },
@@ -380,7 +388,7 @@ export function soloProblem(a: HerdRecord, when: MatchWhen): string | null {
     const days = daysToSeason(a.stock, when.growDay);
     return `${KIND_WORDS[a.stock].many} pair up in ${seasonName(a.stock).toLowerCase()}. That's in ${days} farm ${days === 1 ? "day" : "days"}.`;
   }
-  if (!when.tended(a.unitId)) return `Give ${name} your time today first.`;
+  if (!when.tended(a.unitId)) return `Tend ${name} today first.`;
   return null;
 }
 

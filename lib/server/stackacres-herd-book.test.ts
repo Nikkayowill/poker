@@ -152,7 +152,7 @@ describe("having young", () => {
     const [hen] = await sheep(id, 1, "hen");
     await expect(pairStackAcresAnimalsFor(token, { unitId: a.id, withId: hen.id }, AUTUMN)).rejects.toThrow(/same kind/);
     const [stranger] = await sheep(id, 1);
-    await expect(pairStackAcresAnimalsFor(token, { unitId: a.id, withId: stranger.id }, AUTUMN)).rejects.toThrow(/your time today/);
+    await expect(pairStackAcresAnimalsFor(token, { unitId: a.id, withId: stranger.id }, AUTUMN)).rejects.toThrow(/Tend .+ today first/);
     expect(await gold()).toBe(before);
     await adjustGold(id, -before + 10);
     await expect(pairStackAcresAnimalsFor(token, { unitId: a.id, withId: b.id }, AUTUMN)).rejects.toThrow(/costs/);

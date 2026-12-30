@@ -29,7 +29,7 @@ export function StackAcresDaySummary({ data, onClose }: { data: StackAcresDaySum
       <section className="sa-day-summary" role="dialog" aria-modal="true" aria-labelledby="sa-day-summary-title">
         <p className="sa-day-summary-kicker">The farm settles in</p>
         <h2 id="sa-day-summary-title">Good night, farmer</h2>
-        <p className="sa-day-summary-subtitle">Here&apos;s how today turned out.</p>
+        <p className="sa-day-summary-subtitle">Since you last slept or opened the farm.</p>
         <div className="sa-day-summary-lines">
           <SummaryLine label="Crops watered" value={String(data.watered)} />
           <SummaryLine label="Crops ready to harvest" value={String(data.ready)} />

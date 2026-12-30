@@ -161,3 +161,17 @@ describe("buyOptionsForZone", () => {
   });
 });
 
+describe("one more place in a full pen", () => {
+  const room = (gold: number, wood: number) => {
+    const units = Array.from({ length: 8 }, (_, i) => unit({ id: `s${i}`, stock: "pig" }));
+    const inventory = { wood };
+    return buyOptionsForZone("wallow", { units, gold, capacity: {}, inventory }).find((option) => option.stock === "pig")!.expand!;
+  };
+
+  it("says what is short before it is pressed", () => {
+    const { cost, timber } = room(1_000_000, 1_000);
+    expect(room(cost, timber.need).reason).toBeNull();
+    expect(room(cost - 1, timber.need).reason).toBe("Need 1 more Gold");
+    expect(room(cost, timber.need - 2).reason).toBe("Need 2 more Wood");
+  });
+});

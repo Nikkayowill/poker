@@ -117,6 +117,23 @@ free to keep.
 - **Affects:** light players. **Unintended:** cheaper items drain less Gold. **Confidence:** medium.
   **Approval:** owner. Only the tag was simulated as an alternative.
 
+## P3 · 6b. The Bigger Barn makes hogs and steers worth less when grown
+
+The Barn stretches the time between meals by half. For hens, sheep and cows that only saves feed. A hog or steer gains
+one weight for each fattening meal, so fewer meals means a lighter animal on the day it is grown:
+
+| | Meals before grown | Worth when grown |
+|---|---|---|
+| Hog, no Barn | 4 | 1,000 Gold |
+| Hog, with Barn | 2 | 800 Gold |
+| Steer, no Barn | 4 | 3,400 Gold |
+| Steer, with Barn | 2 | 3,000 Gold |
+
+Nothing is lost for good: kept longer, it reaches the full weight (a hog at 3 real hours, a steer at 18). The screens now
+say this. **Recommendation:** leave hogs and steers on their ordinary meal times when there is a Barn. It is one
+condition, it makes an 18,000 Gold building good for every animal, and it adds at most 200 Gold a hog and 400 a steer.
+Kayo's decision; nothing has been changed.
+
 ## P3 · 7. Market price barely matters
 
 - **Rule and value:** 100,000 (`market-deal.ts`), or nothing down on a loan.

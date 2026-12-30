@@ -1,5 +1,7 @@
 "use client";
 
+import { barnComfort } from "@/lib/stackacres/barn";
+import { mealsLine } from "@/lib/stackacres/feeding";
 import { STORE_TABS, type StoreTab } from "./shop-parts";
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
@@ -36,6 +38,7 @@ interface SaleBarnProps {
   units: readonly (MarketAnimalRow & { state: string; away?: unknown })[];
   capacity: Readonly<Partial<Record<StackAcresStock, number>>>;
   hasBarn: boolean;
+  straw: number;
   gold: number;
   onBuyFeeder: (stock: StackAcresMarketLivestock) => Promise<{ ok: true } | { ok: false; message: string }>;
   onShip: () => Promise<{ ok: true; shipped?: StackAcresShipment } | { ok: false; message: string }>;
@@ -192,6 +195,7 @@ function SaleBarnPanel({
   units,
   capacity,
   hasBarn,
+  straw,
   gold,
   onBuyFeeder,
   onShip,
@@ -252,7 +256,7 @@ function SaleBarnPanel({
         </div>
       </div>}
       <div className="sa-stock-cards">
-        {feederOffers().map((offer) => {
+        {feederOffers(hasBarn).map((offer) => {
           const pen = pens.find((candidate) => candidate.stock === offer.stock);
           const full = pen !== undefined && pen.owned >= pen.cap;
           const short = gold < offer.price;
@@ -269,6 +273,7 @@ function SaleBarnPanel({
                 </span>
               </p>
               <p className="sa-stock-terms">{offer.blurb}</p>
+              <p className="sa-stock-terms">{mealsLine(offer.stock, straw, barnComfort(hasBarn))}</p>
               {pen && (
                 <p className="sa-stock-terms">
                   You have {pen.owned} of {pen.cap} {stackacresStockNoun(offer.stock, pen.cap)}.

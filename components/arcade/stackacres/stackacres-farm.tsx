@@ -1,5 +1,6 @@
 "use client";
 
+import { inventoryQuantity } from "@/lib/stackacres/inventory";
 import { serverNow, syncServerClock } from "@/lib/stackacres/server-clock";
 import {
   dropCachedStackAcresView,
@@ -72,7 +73,7 @@ import {
   type StackAcresMarketLivestock,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
-import { buyOptionsForZone, lockedLivestock, type BuyOption } from "@/lib/stackacres/district-panel";
+import { buyOptionsForZone, type BuyOption } from "@/lib/stackacres/district-panel";
 import { HOME_SECTOR, isSectorUnlocked, type SectorId } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepDay, upkeepState, type StackAcresUpkeepState } from "@/lib/stackacres/upkeep";
 import { withLocalClockUnit, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
@@ -158,7 +159,6 @@ import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
-import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
 import { StackAcresRayLetter } from "./stackacres-first-days";
 import { STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
@@ -217,8 +217,6 @@ import { chapterFinishedBy, chapterMadeBy, type Chapter, type ChapterGoal } from
 import { StackAcresChapterCard } from "./stackacres-chapters";
 import { StackAcresJournalSheet } from "./stackacres-journal";
 import {
-  isClearableSector,
-  landClearingProgress,
   type LandObstacleSnapshot,
 } from "@/lib/stackacres/land-clearing";
 import { journalView, type JournalInput } from "@/lib/stackacres/journal";
@@ -501,7 +499,6 @@ function StackAcresFarmScreen({
     inventory: emptyInventory(),
     machines: [],
   }));
-  const [clearing, setClearing] = useState<SectorId | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [offline, setOffline] = useState(() => typeof navigator !== "undefined" && !navigator.onLine);
   /** Counts presses refused while offline, so the banner can flash for each one. */
@@ -1196,13 +1193,6 @@ function StackAcresFarmScreen({
     }
   }, [drainFarm, onBackToTitle]);
 
-  const clearingProgress = useMemo(
-    () =>
-      clearing && isClearableSector(clearing)
-        ? landClearingProgress(clearing, landObstacles)
-        : { cleared: 0, total: 0 },
-    [clearing, landObstacles],
-  );
 
   // The way to the first loaf, until it is baked. Ray says it once a visit, and once unasked when his list is done.
   const loafStep = useRef<string | null>(null);
@@ -2079,7 +2069,7 @@ function StackAcresFarmScreen({
     if (busWasUnsettled.current && !supplyBus.unsettled && supplyBus.last) {
       const { status, paid } = supplyBus.last;
       setLastCollect({
-        text: status === "full" ? `The town truck left full: +${paid.toLocaleString()} Gold.` : `The town truck left short: +${paid.toLocaleString()} Gold. The town's shelves will run bare.`,
+        text: status === "full" ? `The town truck left full: +${paid.toLocaleString()} Gold.` : `The town truck left short: +${paid.toLocaleString()} Gold. The Market looks bare until the next one. Sales don't change.`,
         nonce: Date.now(),
       });
     }
@@ -2213,7 +2203,6 @@ function StackAcresFarmScreen({
         ),
     [sectors, liveUnits, gold, capacity, hasBarn, processing.inventory, empire.buildings, fences],
   );
-  const lockedPens = useMemo(() => lockedLivestock(sectors), [sectors]);
 
   const seedWheelItems = useMemo<SeedWheelItem[]>(() => {
     const crops = STACKACRES_CROPS.filter((crop) => (seedStock[crop] ?? 0) > 0 || crop === seed);
@@ -2916,8 +2905,6 @@ function StackAcresFarmScreen({
               onSeed={onSeed}
               onBuyOutright={onBuyOutright}
               onExpand={onExpand}
-              lockedPens={lockedPens}
-              setClearing={setClearing}
               feed={feed}
               shopProgress={shopProgress}
               gold={gold}
@@ -2947,7 +2934,7 @@ function StackAcresFarmScreen({
           onClose={() => { panelSound(); setTownBuyer(null); }}
           saleBarn={
             townBuyer === "sale-barn"
-              ? { units: liveUnits, capacity, hasBarn, gold, onBuyFeeder, onShip: onShipLivestock }
+              ? { units: liveUnits, capacity, hasBarn, straw: inventoryQuantity(processing.inventory, "straw"), gold, onBuyFeeder, onShip: onShipLivestock }
               : undefined
           }
         />
@@ -3056,16 +3043,6 @@ function StackAcresFarmScreen({
         />
       )}
 
-      {clearing && (
-        <StackAcresSectorModal
-          sector={clearing}
-          unlocked={sectors}
-          unitCount={units.length}
-          progress={clearingProgress}
-          onClose={() => { panelSound(); setClearing(null); }}
-        />
-      )}
-
       {step === "movie" && <StackAcresIntro look={wornLook} muted={farmSound.muted} onDone={() => setMoviePending(false)} />}
       {firstDays.letterOpen && <StackAcresRayLetter onClose={() => {
         panelSound();
@@ -3157,6 +3134,8 @@ function StackAcresFarmScreen({
           onProcess={onProcessRecipe}
           onWork={onWork}
           axe={axe}
+          forestry={levelForXp(skills.forestry)}
+          fitness={levelForXp(skills.fitness)}
           onUpgradeAxe={onUpgradeAxe}
           greenhouse={greenhouse}
           onRaiseGreenhouse={

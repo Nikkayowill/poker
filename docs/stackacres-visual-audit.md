@@ -41,6 +41,8 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | Dust, chips and sparks ignored reduced motion | They respect it |
 | One sound could be asked for twice in the same instant | Repeats within 45 ms are dropped |
 | Lit windows, ground light and a placed lamp's glow showed through a barn or silo built in front of them | A piece the player sets down hides the light behind it, and the light returns when the piece is moved |
+| Rain landed on a pond exactly as it did on a path | A drop on open water spreads as a ring |
+| Street lamps at night were still pictures | Two moths circle each lit street lamp. None in rain, at fires, indoors or with reduced motion |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and

@@ -2,6 +2,7 @@ import { inView, type CityView } from "./city-view";
 import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
 import { brightness, daylightAt, indoorDaylightAt, overcastAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
+import { mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
 import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
 import type { PropSpec } from "./scene-settings";
@@ -22,6 +23,8 @@ const POOL_DROP = { outdoors: 40, indoors: 8 };
 const POOL_WIDTH = { outdoors: 72, indoors: 80 };
 
 const INDOOR_LAMP_GLOW = 0.55;
+const MOTHS_PER_LAMP = 2;
+const MOTH_COLOUR = 0xfff0c4;
 
 const GLOW: Record<GlowKind, { frame: string; alpha: number; flicker: number }> = {
   window: { frame: "glow_window", alpha: 0.9, flicker: 0 },
@@ -33,7 +36,7 @@ type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 
 export class DaylightLayer {
   private overlay: Phaser.GameObjects.Rectangle | null = null;
-  private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number }[] = [];
+  private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number; moths: Phaser.GameObjects.Rectangle[] }[] = [];
   /** Glows of lamps and fires the player set out, which come and go while the map stays up. */
   private placed: { glow: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image | null }[] = [];
   private sunbeams: Phaser.GameObjects.Image[] = [];
@@ -112,7 +115,14 @@ export class DaylightLayer {
       .setDepth(DAYLIGHT_DEPTH + 1)
       .setBlendMode(Phaser.BlendModes.ADD)
       .setAlpha(0);
-    this.glows.push({ image, kind, strength, seed, head: { x, y }, foot });
+    // Street lamps draw moths. Fires and lanterns would singe them, and nothing flies indoors.
+    const moths =
+      kind === "lamp" && !this.indoor
+        ? Array.from({ length: MOTHS_PER_LAMP }, () =>
+            this.keep(this.scene.add.rectangle(x, y, 1, 1, MOTH_COLOUR).setDepth(DAYLIGHT_DEPTH + 2).setVisible(false)),
+          )
+        : [];
+    this.glows.push({ image, kind, strength, seed, head: { x, y }, foot, moths });
     return image;
   }
 
@@ -120,6 +130,7 @@ export class DaylightLayer {
   setPlacedLights(lights: readonly { kind: GlowKind; x: number; y: number; foot: number }[]): void {
     if (lights.length === 0 && this.placed.length === 0) return;
     const gone = new Set(this.placed.map(({ glow }) => glow));
+    for (const { image, moths } of this.glows) if (gone.has(image)) for (const moth of moths) moth.destroy();
     this.glows = this.glows.filter(({ image }) => !gone.has(image));
     for (const { glow, pool } of this.placed) {
       glow.destroy();
@@ -169,23 +180,37 @@ export class DaylightLayer {
     }
     this.windows.update(this.light.lamps, inFront, view);
     if (view && this.light.lamps === 0) {
-      if (this.sampledAt === timeMs) for (const glow of this.glows) glow.image.setVisible(false);
+      if (this.sampledAt === timeMs) {
+        for (const glow of this.glows) {
+          glow.image.setVisible(false);
+          for (const moth of glow.moths) moth.setVisible(false);
+        }
+      }
       return;
     }
     let covers: readonly Cover[] | null = null;
+    const flying = !reducedMotion && mothsOut(this.light.lamps, this.rainy);
     for (const glow of this.glows) {
+      let shown = true;
       if (glow.foot !== undefined && this.light.lamps > 0) {
         covers ??= inFront();
         if (lampHidden(glow.head, glow.foot, covers)) {
           glow.image.setAlpha(0);
-          continue;
+          shown = false;
         }
       }
-      if (view) {
+      if (shown && view) {
         const { image } = glow;
         image.setVisible(inView(view, image.x, image.y, image.width, image.height));
-        if (!image.visible) continue;
+        shown = image.visible;
       }
+      glow.moths.forEach((moth, i) => {
+        moth.setVisible(shown && flying);
+        if (!moth.visible) return;
+        const { dx, dy } = mothAt(glow.seed + i * 2.6, timeMs);
+        moth.setPosition(Math.round(glow.head.x + dx), Math.round(glow.head.y + dy));
+      });
+      if (!shown) continue;
       const spec = GLOW[glow.kind];
       const flicker =
         reducedMotion || spec.flicker === 0

@@ -68,3 +68,21 @@ export function fishFrame(ageMs: number, frames: number): number | null {
   const i = Math.floor(ageMs / FISH_FRAME_MS);
   return i < frames ? i : null;
 }
+
+/** How far from the bulb a moth strays, in pixels. */
+export const MOTH_REACH = 9;
+
+/** Where a moth is round a lamp just now, measured from the bulb: a lazy loop with a quick flutter on top. */
+export function mothAt(seed: number, timeMs: number): { dx: number; dy: number } {
+  const t = timeMs / 1000;
+  const loop = MOTH_REACH - 3;
+  return {
+    dx: Math.cos(t * 1.7 + seed) * loop + Math.sin(t * 7.3 + seed * 2) * 1.5,
+    dy: Math.sin(t * 2.3 + seed * 1.3) * loop * 0.6 + Math.cos(t * 9.1 + seed) * 1.5,
+  };
+}
+
+/** Moths come to a lamp once it is properly lit, and not in the rain. */
+export function mothsOut(lamps: number, rainy: boolean): boolean {
+  return !rainy && lamps >= 0.7;
+}

@@ -762,7 +762,7 @@ export class TopdownScene extends Phaser.Scene {
     this.rainy = rainy;
     this.daylight?.setRainy(rainy);
     setAmbienceRain(rainy);
-    if (this.booted) this.rain.build(rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
+    if (this.booted) this.buildRain();
   }
 
   setMillRunning(running: boolean): void {
@@ -805,6 +805,11 @@ export class TopdownScene extends Phaser.Scene {
   private canStandAt(from: Point): (p: Point) => boolean {
     const tight = !footClear(this.grid, from);
     return (p) => footClear(this.grid, p) || (tight && lineClear(this.grid, p, p));
+  }
+
+  private buildRain(): void {
+    const { width, height, tile, indoor, ambient } = this.area;
+    this.rain.build(this.rainy, indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile);
   }
 
   /** What the player built or set down that stands tall enough to hide a wall behind it. */
@@ -1372,7 +1377,7 @@ export class TopdownScene extends Phaser.Scene {
       (spec) => drawn.get(spec)?.alpha ?? 1,
     );
     this.smoke.build(this.area.emitters);
-    this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
+    this.buildRain();
     setAmbienceRain(this.rainy);
     const furniture = name === "farmhouse" ? this.house.filter(isPlacedInHouse).map(({ kind, tx, ty }) => ({ kind, x: tx * this.area.tile, y: ty * this.area.tile })) : [];
     this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages, furniture);

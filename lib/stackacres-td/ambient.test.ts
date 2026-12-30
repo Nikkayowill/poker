@@ -1,0 +1,31 @@
+import { describe, expect, it } from "vitest";
+import { activeCritters, MOTH_REACH, mothAt, mothsOut } from "./ambient";
+
+describe("who is out", () => {
+  it("sends everything with wings to cover in the rain, and leaves the fish rising", () => {
+    expect(activeCritters(12).has("butterflies")).toBe(true);
+    const wet = activeCritters(12, true);
+    expect(wet.has("butterflies")).toBe(false);
+    expect(wet.has("birds")).toBe(false);
+    expect(wet.has("fish")).toBe(true);
+    expect(activeCritters(23, true).has("fireflies")).toBe(false);
+  });
+});
+
+describe("moths at a lamp", () => {
+  it("stay near the bulb and keep moving", () => {
+    const spots = Array.from({ length: 400 }, (_, i) => mothAt(3.1, i * 50));
+    for (const { dx, dy } of spots) expect(Math.hypot(dx, dy)).toBeLessThanOrEqual(MOTH_REACH);
+    expect(new Set(spots.map(({ dx, dy }) => `${Math.round(dx)},${Math.round(dy)}`)).size).toBeGreaterThan(20);
+  });
+
+  it("fly out of step with each other", () => {
+    expect(mothAt(1, 5000)).not.toEqual(mothAt(3.6, 5000));
+  });
+
+  it("come once the lamp is lit, and not in the rain", () => {
+    expect(mothsOut(1, false)).toBe(true);
+    expect(mothsOut(0.4, false)).toBe(false);
+    expect(mothsOut(1, true)).toBe(false);
+  });
+});

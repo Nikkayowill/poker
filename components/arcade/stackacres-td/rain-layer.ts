@@ -14,6 +14,17 @@ const MAX_DROPS = 320;
 const SPLASH_FRAME_MS = 70;
 
 const DROP_ROWS = [0.2, 0.36, 0.52, 0.66, 0.8, 0.9];
+const RING = ["rain-ring-0", "rain-ring-1", "rain-ring-2", "rain-ring-3"];
+/** Over the water film and under everything that floats or stands in the water. */
+const RING_DEPTH = -9;
+const RING_FRAME_MS = 110;
+const RING_ROWS: readonly (readonly string[])[] = [
+  [".#.", "#.#", ".#."],
+  ["..###..", "##...##", "..###.."],
+  ["..#####..", "##.....##", "#.......#", "##.....##", "..#####.."],
+  ["..##...##..", "#.........#", "...........", "#.........#", "..##...##.."],
+];
+const RING_ALPHA = [0.9, 0.8, 0.6, 0.35];
 const SPLASH_ROWS: readonly (readonly string[])[] = [
   ["..#..", ".#.#."],
   [".#.#.", "#...#"],
@@ -31,6 +42,8 @@ interface Drop {
 interface Splash {
   image: Phaser.GameObjects.Image;
   born: number;
+  /** A drop on open water spreads as a ring instead of bouncing. */
+  ring: boolean;
 }
 
 export class RainLayer {
@@ -38,14 +51,19 @@ export class RainLayer {
   private splashes: Splash[] = [];
   private overcast: Phaser.GameObjects.Rectangle | null = null;
   private on = false;
+  private water: ReadonlySet<string> = new Set();
+  private tile = 16;
 
   constructor(
     private readonly scene: Phaser.Scene,
     private readonly keep: Keep,
   ) {}
 
-  build(rainy: boolean, indoor: boolean, mapWidth: number, mapHeight: number): void {
+  /** `water` is the area's open water, as "tx,ty" tiles of `tile` pixels. */
+  build(rainy: boolean, indoor: boolean, mapWidth: number, mapHeight: number, water: ReadonlySet<string> = new Set(), tile = 16): void {
     this.clear();
+    this.water = water;
+    this.tile = tile;
     this.on = rainy && !indoor;
     if (!this.on) return;
     this.ensureTextures();
@@ -81,12 +99,14 @@ export class RainLayer {
 
     for (let i = this.splashes.length - 1; i >= 0; i--) {
       const splash = this.splashes[i];
-      const frame = Math.floor((time - splash.born) / SPLASH_FRAME_MS);
-      if (frame >= SPLASH.length) {
+      const frames = splash.ring ? RING : SPLASH;
+      const frame = Math.floor((time - splash.born) / (splash.ring ? RING_FRAME_MS : SPLASH_FRAME_MS));
+      if (frame >= frames.length) {
         splash.image.destroy();
         this.splashes.splice(i, 1);
       } else {
-        splash.image.setTexture(SPLASH[frame]);
+        splash.image.setTexture(frames[frame]);
+        if (splash.ring) splash.image.setAlpha(RING_ALPHA[frame]);
       }
     }
   }
@@ -115,8 +135,11 @@ export class RainLayer {
 
   private splash(x: number, y: number, time: number): void {
     if (this.splashes.length > 60) return;
-    const image = this.keep(this.scene.add.image(Math.round(x), Math.round(y), SPLASH[0]).setOrigin(0.5, 1).setDepth(y - 6).setAlpha(0.7));
-    this.splashes.push({ image, born: time });
+    const ring = this.water.has(`${Math.floor(x / this.tile)},${Math.floor(y / this.tile)}`);
+    const image = ring
+      ? this.keep(this.scene.add.image(Math.round(x), Math.round(y), RING[0]).setDepth(RING_DEPTH).setAlpha(RING_ALPHA[0]))
+      : this.keep(this.scene.add.image(Math.round(x), Math.round(y), SPLASH[0]).setOrigin(0.5, 1).setDepth(y - 6).setAlpha(0.7));
+    this.splashes.push({ image, born: time, ring });
   }
 
   private clearDrops(): void {
@@ -146,9 +169,15 @@ export class RainLayer {
         canvas.refresh();
       }
     }
-    SPLASH.forEach((key, i) => {
+    this.stamp(SPLASH, SPLASH_ROWS);
+    this.stamp(RING, RING_ROWS);
+  }
+
+  private stamp(keys: readonly string[], art: readonly (readonly string[])[]): void {
+    const textures = this.scene.textures;
+    keys.forEach((key, i) => {
       if (textures.exists(key)) return;
-      const rows = SPLASH_ROWS[i];
+      const rows = art[i];
       const canvas = textures.createCanvas(key, rows[0].length, rows.length);
       if (!canvas) return;
       const ctx = canvas.getContext();

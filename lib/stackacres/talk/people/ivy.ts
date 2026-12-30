@@ -1,4 +1,4 @@
-import { all, collecting, has, repairable, stage, type Persona } from "../types";
+import { all, collecting, has, heard, repairable, stage, type Persona } from "../types";
 
 /** Beara (stored as `ivy`): civil engineering student, farmhand and friend. */
 export const IVY: Persona = {
@@ -10,6 +10,7 @@ export const IVY: Persona = {
     away: ["You're back! I've drawn three diagrams since you left.", "Hi! I nearly redesigned your whole irrigation while you were gone. Nearly."],
   },
   general: [
+    { say: "I said no to the city. My professor sighed for a full minute. I timed it.", when: heard("ivy", 4) },
     "I fixed the coop hinge. You're welcome!",
     "Got a puzzle for me? Or a biscuit? Either works.",
     "I'm mapping the town's drains. For fun.",

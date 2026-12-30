@@ -10,6 +10,7 @@ export const MAYA: Persona = {
     away: ["Where have you been?! The bread has been waiting!", "A few days! I almost burnt a tray with worry. Almost."],
   },
   general: [
+    { say: "Pierre used my bread for his shelter supper! He called it 'acceptable'. From Pierre, that's a medal!", when: heard("pierre", 4) },
     "You knead it, you rest it, you trust it. Like people.",
     "Elsie's scones? Perfect. I told her. She went red.",
     "Coffee number four. Don't count.",

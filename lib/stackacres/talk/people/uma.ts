@@ -1,4 +1,4 @@
-import { below, collecting, has, rainy, stage, type Persona } from "../types";
+import { below, collecting, has, heard, rainy, stage, type Persona } from "../types";
 
 /** Umar (stored as `uma`): church caretaker. */
 export const UMA: Persona = {
@@ -10,6 +10,7 @@ export const UMA: Persona = {
     away: ["Ah, you've been away. I kept your bench warm.", "A few days! The beds noticed. And so did I."],
   },
   general: [
+    { say: "Ray has been practising his bass part. He says the cows are an honest audience.", when: heard("ray", 2) },
     { say: "The shelter is finished. I have read a great deal of history. Very little of it ends this well.", when: stage("shelter", 3) },
     "This well was dug before the church. Most people don't know that.",
     "I keep pressed leaves in my notebook. A whole year of autumns.",

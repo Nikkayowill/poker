@@ -1,4 +1,4 @@
-import { has, stage, type Persona } from "../types";
+import { has, heard, stage, type Persona } from "../types";
 
 export const LUIS: Persona = {
   asks: { general: "How's the garden?", needs: "What should I grow?" },
@@ -9,6 +9,7 @@ export const LUIS: Persona = {
     away: ["There you are. The beds here missed you. So did I, a little.", "A few days! Tell me everything. How are your plants?"],
   },
   general: [
+    { say: "Beara's channel kept my low beds dry in the hard rain. I owe that girl a great many tomatoes.", when: heard("ivy", 3) },
     { say: "The Market takes every box the garden sends now. Nothing wilts in the back any more.", when: stage("grocery", 3) },
     "Tomatoes like to be talked to. I'm serious.",
     "Umar and I trade seeds. His beans, my peppers.",

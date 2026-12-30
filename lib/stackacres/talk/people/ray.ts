@@ -1,4 +1,4 @@
-import { evening, below, delivered, has, heard, morning, stage, type Persona } from "../types";
+import { below, delivered, evening, has, heard, morning, stage, type Persona } from "../types";
 
 export const RAY: Persona = {
   asks: { general: "How's the farm, Ray?", story: "Tell me about Preston" },
@@ -9,6 +9,8 @@ export const RAY: Persona = {
     away: ["Been a few days. Farm noticed.", "Mm. Thought you'd got lost."],
   },
   general: [
+    { say: "Jonah came up and did the feed with me. Good hands on that boy. Told him so.", when: heard("jonah", 4) },
+    { say: "Heard you practising the call. Better. The hens only looked a little embarrassed.", when: heard("ray", 4) },
     { say: "Shelter's finished, I hear. Mm. That's the farm doing what it was for.", when: stage("shelter", 3) },
     { say: "Vince told me a thing he'd been carrying. Took him long enough. He's all right.", when: heard("vince", 3) },
     "Hay's in. Good week.",

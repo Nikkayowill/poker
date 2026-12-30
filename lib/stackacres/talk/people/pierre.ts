@@ -1,4 +1,4 @@
-import { has, owns, stage, type Persona } from "../types";
+import { has, heard, owns, stage, type Persona } from "../types";
 
 export const PIERRE: Persona = {
   asks: { general: "How's the kitchen?", needs: "What do you need?" },
@@ -9,6 +9,7 @@ export const PIERRE: Persona = {
     away: ["Ah, you're alive. I was starting to wonder about the tomatoes.", "A few days gone. The kitchen noticed."],
   },
   general: [
+    { say: "I keep the menu in my pocket. Five dishes. I take it out and look at it. Do not tell anyone.", when: heard("pierre", 4) },
     "A kitchen needs people to feed.",
     "Real tomatoes. Finally.",
     "Yusuf and I argue about spice. He is wrong, and very loud.",

@@ -1,4 +1,4 @@
-import { collecting, has, morning, repairable, stage, type Persona } from "../types";
+import { collecting, has, heard, morning, repairable, stage, type Persona } from "../types";
 
 export const BRUNO: Persona = {
   asks: { general: "How's the slow life?" },
@@ -9,6 +9,7 @@ export const BRUNO: Persona = {
     away: ["There you are. Thought you'd moved to the city.", "Hey stranger. Missed having someone to talk to."],
   },
   general: [
+    { say: "Pierre and I talk, some days. We both know how fast a good thing burns down.", when: heard("pierre", 2) },
     { say: "The Market's busier since the second fix-up. I go a bit sooner now. Still slow. Just sooner.", when: stage("grocery", 2) },
     "Turns out I don't need much. Bread, a walk, a bench.",
     "I work from the bench sometimes. Best office I've had.",

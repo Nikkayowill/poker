@@ -1,4 +1,4 @@
-import { has, morning, stage, type Persona } from "../types";
+import { has, heard, not, morning, stage, type Persona } from "../types";
 
 export const JONAH: Persona = {
   asks: { general: "Catching anything?", needs: "Need a hand?" },
@@ -9,6 +9,7 @@ export const JONAH: Persona = {
     away: ["Where ya been, partner? River's been lonesome.", "There ya are! I was fixin' to send a search party. A real small one."],
   },
   general: [
+    { say: "Calves know me now, up at Ray's. One follows me like a dog. I call him Radish.", when: heard("jonah", 4) },
     "River don't care who you are. That's why I like it.",
     "Caught one so big it near caught me back.",
     "Yusuf's pepper fish made me cry. Good cryin'.",
@@ -32,7 +33,7 @@ export const JONAH: Persona = {
     "Trout's like a mule. Gotta be patient or it won't budge.",
     { say: "Wasn't easy after we lost the farm. But the river took me in.", minTalks: 3 },
     { say: "You take time to show me stuff. Most don't. That means a lot.", minTalks: 5 },
-    { say: "Someday I wanna help Ray with the animals. I'd be real good at it.", minTalks: 8 },
+    { say: "Someday I wanna help Ray with the animals. I'd be real good at it.", when: not(heard("jonah", 3)), minTalks: 8 },
   ],
   gift: ["For me?! Well I'll be! Lemme see!", "Aw, shucks. You shouldn't have! ...Lemme look."],
   friend: {

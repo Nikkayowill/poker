@@ -5,6 +5,10 @@ import type { NpcId } from "./friendship";
 const STEPS = [9, 24, 45, 75] as const;
 
 export const STORY_CHAPTERS: Readonly<Partial<Record<NpcId, readonly number[]>>> = {
+  ray: STEPS,
+  ivy: STEPS,
+  pierre: STEPS,
+  jonah: STEPS,
   elsie: STEPS,
   vince: STEPS,
 };

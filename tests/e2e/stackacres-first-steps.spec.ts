@@ -157,6 +157,12 @@ test("while the wheat grows, the tag offers a paid job and counts the mornings",
   await act(context, { action: "stock", stock: "wheat", ...bed });
 
   await openSave(page, { hour: 9 });
-  await expect(goal(page)).toHaveAttribute("data-goal", /^(job|paid):/);
   await expect(goal(page)).toContainText(/Your wheat is ripe in \d mornings/);
+  // Which jobs came up depends on the farm, and one it cannot do today is left out.
+  const step = await goal(page).getAttribute("data-goal");
+  test.skip(step === "wheat", "neither of today's jobs can be done on this farm yet");
+  expect(step).toMatch(/^job:(easy|steady)_(chop|mine|fish|visit)/);
+  await goal(page).getByRole("button", { name: "Open the Farm Board" }).click();
+  await expect(page.getByRole("tab", { name: "Board" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: /Farm Board/ })).toBeVisible();
 });

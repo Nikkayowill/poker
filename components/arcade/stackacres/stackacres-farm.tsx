@@ -543,7 +543,7 @@ function StackAcresFarmScreen({
   /** The server's time, never the phone's: every timer it is held against came from the server. */
   const [nowMs, setNowMs] = useState(serverNow);
   const [showMap, setShowMap] = useState(false);
-  const [showFarmMenu, setShowFarmMenu] = useState(false);
+  const [showFarmMenu, setShowFarmMenu] = useState<"today" | "board" | false>(false);
   // A changing dismiss handler would refocus Close on every farm update.
   const closeFarmMenu = useCallback(() => {
     panelSound();
@@ -2503,7 +2503,7 @@ function StackAcresFarmScreen({
             <StackAcresPixelIcon name="map" /> Map
           </button>
           {goal && farmFree && !arranging && !huntGame.active && (
-            <StackAcresGoalTag goal={goal} onSeeList={() => { journalSound(); setShowFarmMenu(true); }} />
+            <StackAcresGoalTag goal={goal} onSeeList={() => { journalSound(); setShowFarmMenu(goal.opens ?? "today"); }} />
           )}
         </div>
         <div className="sa-hud">
@@ -2548,7 +2548,7 @@ function StackAcresFarmScreen({
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
           <button type="button" className="sa-music-toggle" aria-label="More" title="Farm menu"
-            aria-haspopup="dialog" aria-expanded={showFarmMenu} onClick={() => { journalSound(); setShowFarmMenu(true); }}>
+            aria-haspopup="dialog" aria-expanded={showFarmMenu !== false} onClick={() => { journalSound(); setShowFarmMenu("today"); }}>
             <StackAcresPixelIcon name="more" />
           </button>
         </div>
@@ -3032,6 +3032,7 @@ function StackAcresFarmScreen({
 
       {showFarmMenu && (
         <StackAcresJournalSheet
+          opensAt={showFarmMenu}
           tools={menuTools}
           inventory={processing.inventory}
           settings={<StackAcresMenuSettings soundEnabled={soundEnabled} onToggleSound={toggleAppSound}

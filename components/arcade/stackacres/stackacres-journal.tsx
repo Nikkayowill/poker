@@ -284,8 +284,10 @@ export function StackAcresJournalSheet({
   settings,
   onClaimBoard,
   firstDays,
+  opensAt = "today",
   onClose,
 }: {
+  opensAt?: "today" | "board";
   view: JournalView;
   angler: Angler;
   tools: ReactNode;
@@ -296,7 +298,7 @@ export function StackAcresJournalSheet({
   onClose: () => void;
 }) {
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(onClose);
-  const [section, setSection] = useState<JournalTab | "flour">("today");
+  const [section, setSection] = useState<JournalTab | "flour">(opensAt);
   const tab = section === "flour" ? "items" : section;
   const itemsTab = useRef<HTMLButtonElement>(null);
   const ready: Partial<Record<JournalTab, boolean>> = {

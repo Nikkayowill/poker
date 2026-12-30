@@ -53,7 +53,7 @@ export function StackAcresGoalTag({ goal, onSeeList }: { goal: FarmGoal; onSeeLi
       {open && (
         <div ref={note} className={styles.note}>
           <span role="status">{goal.hint}</span>{" "}
-          <button type="button" aria-label="See the whole list" onClick={() => { setOpen(false); onSeeList(); }}>Full list</button>
+          <button type="button" aria-label={goal.opens ? "Open the Farm Board" : "See the whole list"} onClick={() => { setOpen(false); onSeeList(); }}>{goal.opens ? "Farm Board" : "Full list"}</button>
         </div>
       )}
     </div>

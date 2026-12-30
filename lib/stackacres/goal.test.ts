@@ -14,7 +14,7 @@ const watered = after("letter", "clear", "dig", "plant", "water");
 const growing = [bed("working")];
 
 const job = (over: object = {}) =>
-  ({ code: "easy_fish_1", slot: "easy", label: "Catch 1 fish", goldReward: 60, claimable: false, claimed: false, ...over }) as NonNullable<FarmGoalInput["jobs"]>[number];
+  ({ code: "easy_fish_1", slot: "easy", label: "Catch 1 fish", progress: 0, target: 1, goldReward: 60, claimable: false, claimed: false, ...over }) as NonNullable<FarmGoalInput["jobs"]>[number];
 const wheat = { stock: "wheat", state: "working", isWatered: true, growDays: 4, daysGrown: 1 } as FarmGoalInput["units"][number];
 
 describe("while the wheat grows", () => {
@@ -32,6 +32,24 @@ describe("while the wheat grows", () => {
   it("goes quiet when the jobs are done, and leaves the week's long job out", () => {
     expect(at({ ...waiting, jobs: [job({ claimed: true }), job({ slot: "long" })] })?.id).toBe("wheat");
     expect(at({ ...waiting, hour: 20, jobs: [job()] })?.id).toBe("sleep");
+  });
+
+  it("never offers a job the farm cannot do while it waits", () => {
+    const offered = (code: string, units = [wheat]) => at({ ...waiting, units, jobs: [job({ code, label: code })] })?.id;
+    for (const code of ["steady_harvest_10", "easy_harvest_3", "easy_water_5", "steady_flour_2", "steady_bread_1", "easy_forage_2", "easy_collect_2"]) {
+      expect(offered(code), code).toBe("wheat");
+    }
+    for (const code of ["easy_chop_3", "steady_mine_10", "steady_fish_3", "easy_visit_ray"]) expect(offered(code), code).toBe(`job:${code}`);
+    const ripe = Array.from({ length: 3 }, () => bed("ready"));
+    expect(offered("easy_harvest_3", [wheat, ...ripe])).toBe("job:easy_harvest_3");
+    expect(offered("easy_water_5", [wheat, ...Array.from({ length: 5 }, () => bed("dry"))])).toBe("job:easy_water_5");
+  });
+
+  it("names the Farm Board, which is where the game keeps jobs and pay", () => {
+    expect(at({ ...waiting, jobs: [job()] })).toMatchObject({ opens: "board" });
+    const paid = at({ ...waiting, jobs: [job({ claimable: true })] });
+    expect(paid).toMatchObject({ opens: "board", hint: expect.stringContaining("Farm Board") });
+    expect(at({ ...waiting })?.opens).toBeUndefined();
   });
 
   it("gives way to the loaf once there is something to do about it", () => {

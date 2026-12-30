@@ -130,7 +130,7 @@ Five people who have never seen the game, each on their own phone, without help.
 Kayo asked for these, so they are built. No prices, rewards or growth times changed.
 
 1. **A first sale that feels like one.** The first time a new farm sells at the General Store, Iris says something about Ray's old farm and the first Gold lands beside her.
-2. **Something to do while the Wheat grows.** Once the Feed Grinder and Oven are up, the tag offers one of the day's jobs from the Journal with its pay, sends the farmer for pay that is waiting, and counts the mornings until the Wheat is ripe. It uses the jobs that were already there. A visitor or a daytime event is still worth trying.
+2. **Something to do while the Wheat grows.** Once the Feed Grinder and Oven are up, the tag offers one of the day's Farm Board jobs that can be done that day, with its pay, sends the farmer for pay that is waiting, and counts the mornings until the Wheat is ripe. It uses the jobs that were already there. A visitor or a daytime event is still worth trying.
 3. **One early bedtime.** When every bed is sown that day and needs nothing more, a new farm can sleep from noon. The server allows it once per farm (`early-night.ts`), marked in the same ledger as Ray's seeds.
 4. **Ray, the morning after the first loaf.** He could smell it from his porch, and he names the Stew Pot next.
 5. **A kinder night summary.** Buildings are listed by name, with their Gold as "put into the farm" and not as spending. "Crops watered 0" no longer shows: the count is kept only while the farm is open, so a reload zeroes it. That is the likely cause of the wrong 0 seen once, but it was not reproduced.

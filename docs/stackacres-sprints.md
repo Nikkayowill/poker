@@ -201,6 +201,7 @@ the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md
   no graphics card. **Nothing has been checked on a phone**: the list of what to try is in
   [the audit](stackacres-performance-audit.md), and how to measure is in
   [Measuring StackAcres](stackacres-performance-benchmarks.md).
+- Walking no longer re-renders the farm screen on every square, only when the Use key would do something else.
 - A returning player's browser no longer re-checks the map's art with the server: each file is asked for by a
   hash of itself and kept. Off in dev. **After the first deploy, check it on the live site**; the command is in
   the audit's Network section.

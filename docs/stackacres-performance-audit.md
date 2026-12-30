@@ -235,6 +235,34 @@ to town equals the count after four. The lifecycle probe now reports live progra
 The same snapshots explain the heap creep of the long session. Most of what grew was the debugger's own record of
 network requests, which exists only because the probe attaches it; a player's browser does not keep it.
 
+### 9. Entering a place sent its pictures to the graphics card all over again
+
+**Seen.** Going back into town blocked the main thread for 122 ms, and the Far Field for 79, with everything already
+loaded. A profile put 67 ms of the city's in `texImage2D`, under the water layer.
+
+**Cause.** The water's shader is given its pictures with sampling options (sharp, held at the edges). Given any
+options, Phaser uploads the picture again in full: mask, film and ground, 14 MB of ground in the city and 19 on the
+Far Field. The options asked for what the pictures already had. Leaving them out is not enough, because Phaser
+starts every channel with options of its own (`repeat`), which uploads again and leaves the ground smoothed.
+
+**Change.** `water-film.ts` clears each channel's options before attaching its picture, and gives options only to a
+picture that lacks the settings (one that is a power of two each way). It also remembers which pixels of a mask are
+wet instead of reading the mask back on every entry, 10 ms in the city.
+
+**Result.** Time the main thread is held on entering, medians of five:
+
+| Place | Before | After |
+|---|---|---|
+| City | 122 ms (118 to 145) | 37 ms (34 to 51) |
+| Far Field | 79 ms (76 to 87) | 34 ms (30 to 37) |
+| Homestead, farmhouse | no change | |
+
+What is left of the city's is mostly opening the grocery's working day, 25 ms.
+
+**Checked.** Fifteen night screenshots match the commit before pixel for pixel. A third test in
+`stackacres-leaving-frees-the-map.spec.ts` fails if going back into town uploads a map-sized picture; it fails on
+the old code.
+
 ## Tried and dropped
 
 **Reusing rain's splash images.** Rain lands about 230 splashes a second, each an image made and destroyed.
@@ -257,9 +285,9 @@ Main-thread milliseconds per frame, dev build, medians.
 
 - **Standing still**, the game's own work is about one millisecond of a sixteen-millisecond frame on this
   processor. The interiors are a fraction of that.
-- **Walking** adds two things. The scene's update rises by 0.1 to 0.3 ms. The farm's React screen re-renders five
-  to six times a second, once for each new square in front of the farmer; that is by design, since the Use key
-  says what the square offers. Standing still it re-renders about once a second, for the clock.
+- **Walking** adds two things. The scene's update rises by 0.1 to 0.3 ms. The farm's React screen re-renders when
+  a new square changes what the Use key would do, one to two times a second on open ground (see React and the map).
+  Standing still it re-renders about once a second, for the clock.
 - **Rain** roughly doubles the main-thread work on the Homestead: three hundred drops to move and draw, and a
   re-sort of every object each frame because each splash is drawn in front of or behind things by where it lands.
 - **The Far Field** re-sorts about thirty times a second while wildlife walks. Rounding its depth was tried
@@ -323,21 +351,33 @@ screen alone would have left about 35 MB and ten WebGL contexts behind.
 
 ## React and the map
 
-Measured in the dev build by counting how often each component function runs.
+The farm screen is one component of about 3,200 lines and every state change re-runs all of it. While walking, the
+state that changed was the square ahead, set by the map on every new square. The screen makes two things of it: the
+Use key's plan (`resolveSmartAction`), and whether there is a square at all. Most steps change neither.
 
-| | Standing | Walking |
+**Change.** `components/arcade/stackacres/square-ahead.ts` holds the square outside React's state. The screen reads
+its plan with `useSyncExternalStore` and renders again only when the plan differs. The plan is still worked out
+afresh from the current square on every render, whatever caused it, so the key cannot show a plan for an old
+square or an old farm.
+
+**Result.** Walking the Homestead, three alternating runs each side, dev build:
+
+| | Before | After |
 |---|---|---|
-| `StackAcresFarmScreen` | 0.6 to 0.8 a second | 5 to 6 a second |
-| `StackAcresTopdownWorld`, the joystick, the Use key, the dialog dock | the same | the same |
+| Farm screen renders a second | 5.2 to 5.7 | 1.2 to 1.8 |
+| Squares walked a second | 4.7 to 4.8 | 4.7 |
+| Main thread busy, ms a second | 146 (144 to 148) | 99 (99 to 102) |
+| Long tasks in nine seconds | 1, 1, 2 | 2, 1, 1 |
 
-The farm screen is one component of about 3,200 lines and every state change re-runs all of it. While walking,
-the state that changes is `front`, the square ahead, set by the map on every new square. It feeds one thing: the
-plan for the Use key (`resolveSmartAction`), which is usually unchanged from the square before.
+React is several times slower in dev than in production, so the milliseconds saved for a player are fewer; the
+renders saved are the same.
 
-In the dev build that is the largest single cost while walking, about 60 ms a second, but most of it is React's
-development checks, which production does not run. **It was not changed.** The file is being edited by several
-people at once, the saving could not be measured in production here, and a mistake would show a stale Use key.
-See the recommendations.
+The first version made long tasks worse, 1 to 4 before and 11 to 16 after: a change seen through
+`useSyncExternalStore` renders at once, which put the render inside the map's own frame. The screen is now told
+after the frame.
+
+**Checked.** Unit tests in `lib/stackacres/square-ahead.test.ts`, and the browser specs for the Use key, the
+toolbelt, the corner markers, instant watering, desktop controls and fishing.
 
 ## Network
 
@@ -418,7 +458,7 @@ None of this has been seen on a phone. In order of what matters:
    behind each time, and browsers allow only so many live contexts before they drop the oldest.
 4. **A thirty-minute session**: does it warm, slow or reload the tab.
 5. **Backgrounding and returning** after a minute and after ten.
-6. **The walk itself.** Does the farmer hitch as each new square comes up? That is the React re-render above, and
+6. **The walk itself.** Does the farmer hitch as each new square comes up? That would be the React re-render, now rarer, and
    only a real phone on the production build can say.
 
 For each: device, OS, browser or installed app, and whether it was smooth, hitched or failed.
@@ -431,8 +471,8 @@ For each: device, OS, browser or installed app, and whether it was smooth, hitch
    that does not change with the file: a stale picture beside its fresh `.json` draws garbage.
 2. **Pack the livestock and hunt sheets**, about 6 MB between them, once their art has settled. Livestock needs
    `body-room.test.ts` to read the cell size from `sourceSize` instead of the frame.
-3. **Stop the farm screen re-rendering on every square walked.** Keep the square ahead out of the screen's state
-   and re-render only when the Use key's plan changes. Measure it on a phone on the production build first.
+3. **Stop the one-second clock re-running the whole farm screen.** What needs it is a few countdowns and the
+   energy figure; they could read the clock themselves, as `use-server-now.ts` does for sheets.
 4. **Reflections are drawn in the wrong place.** The shader reads the reflections' picture from the far end of the
    mask, so each reflection appears mirrored across the middle of the map instead of under the thing reflected.
    That is how it has always been and this work kept it exactly. One line in `water-film.ts` fixes it; it changes
@@ -446,7 +486,7 @@ For each: device, OS, browser or installed app, and whether it was smooth, hitch
   `characters.py` or a test fails. Reflections are in the wrong place (recommendation 4). New still scenery is
   culled for free if it goes through `propImages`; anything that travels must not be added to the grid.
 - **Mobile controls.** Nothing here changes input. The gate pointers behave the same; they now stop their
-  animation when removed. Walking's React re-render is the one input-adjacent finding.
+  animation when removed. The Use key's plan reaches the screen just after the map's frame, as it did before.
 - **Professions.** The fishing and hunting scenes were not measured. The hunt's quarry sheet and the fishing
   sounds load with the farm.
 - **Saves and QA.** No route, store, action or query was touched. The read-budget test passes unchanged.

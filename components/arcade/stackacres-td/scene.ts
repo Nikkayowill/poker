@@ -489,8 +489,8 @@ export class TopdownScene extends Phaser.Scene {
   private readonly saveKey: string;
   private readonly touch: boolean;
   private readonly cityBudget = new CityFrameBudget();
-  /** What the camera will show this frame, in map units, worked out in `placeCamera`. */
-  private readonly view = new Phaser.Geom.Rectangle();
+  /** What the camera will show this frame, in map units, in every place and not only the city. Set in `placeCamera`. */
+  private readonly cityView = new Phaser.Geom.Rectangle();
   private scenery!: SceneryGrid;
 
   constructor(callbacks: TopdownCallbacks, host: HTMLElement, options: { saveKey: string; touch?: boolean }) {
@@ -686,7 +686,7 @@ export class TopdownScene extends Phaser.Scene {
     this.warmPlaces(time);
     this.regrowNodes(time);
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
-    const cityView = this.areaName === "city" ? this.view : undefined;
+    const cityView = this.areaName === "city" ? this.cityView : undefined;
     this.smoke.update(time, this.reducedMotion, cityView, smokeRate(this.sky, this.season));
     this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
       this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag), this.daylight.sunHour());
@@ -1188,8 +1188,8 @@ export class TopdownScene extends Phaser.Scene {
     const top = this.snap(at.y - viewH / 2);
     // Phaser zooms about the camera's centre, so scroll is the left edge shifted by the zoomed-away margin. worldView
     // is still last frame's here.
-    this.view.setTo(left, top, viewW, viewH);
-    this.scenery.update(this.view);
+    this.cityView.setTo(left, top, viewW, viewH);
+    this.scenery.update(this.cityView);
     cam.setScroll(left + viewW / 2 - cam.width / 2, top + viewH / 2 - cam.height / 2);
   }
 

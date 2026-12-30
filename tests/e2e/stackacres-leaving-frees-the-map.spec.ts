@@ -53,3 +53,30 @@ test("a trip to town and back leaves no compiled shader behind", async ({ contex
   for (let trip = 0; trip < 3; trip++) await round();
   expect(await alive(cdp, "WebGLProgram.prototype"), "compiled shader programs alive").toBe(settled);
 });
+
+test("going back into a place sends none of its pictures to the graphics card again", async ({ context, page }) => {
+  test.setTimeout(240_000);
+  await admitGuest(context);
+  await page.addInitScript(() => {
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    window.localStorage.setItem("sa-ray-welcomed", "1");
+    const w = window as unknown as { __sent: string[] };
+    w.__sent = [];
+    const send = WebGLRenderingContext.prototype.texImage2D as (...args: unknown[]) => void;
+    WebGLRenderingContext.prototype.texImage2D = function (this: WebGLRenderingContext, ...args: unknown[]) {
+      const source = args[args.length - 1];
+      if (source instanceof HTMLImageElement || source instanceof HTMLCanvasElement) w.__sent.push(`${source.width}x${source.height}`);
+      send.apply(this, args);
+    } as typeof WebGLRenderingContext.prototype.texImage2D;
+  });
+  await enterFarm(page);
+  for (const place of ["city", "grocery"]) await goTo(page, place);
+  await page.evaluate(() => { (window as unknown as { __sent: string[] }).__sent = []; });
+  // Its water's shader reads the ground, the mask and the film. Handing Phaser sampling options for them, or leaving
+  // its own defaults in place, uploads each again in full: 14 MB of ground, and a visible stop at the door.
+  await goTo(page, "city");
+  const sent = await page.evaluate(() => (window as unknown as { __sent: string[] }).__sent);
+  // The forest past the map's edge is a new canvas of 100,000 pixels for each map, so the line is drawn above that.
+  const large = sent.filter((size) => { const [w, h] = size.split("x").map(Number); return w * h > 500_000; });
+  expect(large, "large pictures uploaded again").toEqual([]);
+});

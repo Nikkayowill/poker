@@ -12,6 +12,8 @@ Nothing below has been checked on real hardware. Emulated Chromium covered layou
 | Hold the stick and press Bag, Map and menu with the other thumb | ☐ | ☐ |
 | Hold the stick while a screen opens: he stops | ☐ | ☐ |
 | Pinch and drag the map; no page zoom, text selection or long-press menu | ☐ | ☐ |
+| Pinch and double tap on a menu, the bag and the top keys: the page itself never zooms | ☐ | ☐ |
+| A second-finger tap on Bag opens it once, and does not shut it again | ☐ | ☐ |
 | Edge swipe (back gesture) near the stick and the Use key | ☐ | ☐ |
 | Name a farm or animal with the keyboard up: the field and confirm stay visible | ☐ | ☐ |
 | Lock the screen while walking, then unlock: he is standing still | ☐ | ☐ |
@@ -30,4 +32,9 @@ Full screen was checked only in headless Chromium, which does not change the scr
 | Key, F and Settings fill the screen and come back | ☐ | ☐ | ☐ |
 | A tap of Escape closes a menu and stays full screen; holding it leaves | ☐ | n/a | n/a |
 | The farm stays sharp and smooth on a large monitor | ☐ | ☐ | ☐ |
+| The wheel zooms the map one step a click; a trackpad pinch zooms the map, not the page | ☐ | ☐ | ☐ |
+| A Magic Mouse or trackpad swipe does not make the zoom jump about | n/a | n/a | ☐ |
 | A touchscreen laptop: key shows with the mouse, hides with touch | ☐ | ☐ | n/a |
+| One slow click of the wheel zooms one step | ☐ | ☐ | ☐ |
+
+On an iPad with a trackpad or mouse: full screen from Settings, and whether iPadOS's own exit button covers the Map key.

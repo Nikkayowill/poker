@@ -36,6 +36,8 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 9 | P3 | The bag showed two rows on a short phone | 415 px of content in 141 | 281 px in 141, about three rows, targets still 44 px or more |
 | 10 | P3 | The hunting guide told touch players to "press C" | Shown on touch | Hidden on touch |
 | 11 | P2 | On PC, Space after clicking the kit key pressed that key again instead of farming (there before this work, and found while reviewing full screen) | Kit closed, or full screen left | The mouse click hands focus back. Keyboard users keep theirs |
+| 12 | P2 | A mouse had no way to zoom the map; only two fingers could | No zoom on PC | The wheel, or a trackpad pinch, zooms a whole step at a time |
+| 13 | P2 | iPhone and iPad ignore the site's no-zoom setting, so a pinch over a menu would zoom the whole page with no way to pan back | By research, not reproduced: [WebKit's iOS 10 notes](https://webkit.org/?p=7367) | Blocked on the farm and its title only, by `touch-action` and Safari's gesture event. The map's own pinch is unchanged |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),
 [restaurant](screenshots/stackacres-mobile-polish/restaurant.png), [gym](screenshots/stackacres-mobile-polish/gym.png),
@@ -57,6 +59,24 @@ Local, emulated, at 844 × 390: 60 rapid taps on the map, 8 three-finger bursts,
 openings and 6 rotations under a held stick left no stuck movement, stray dialog or page error. A 1366 × 768
 touchscreen with a mouse switched layout with whichever was used last, and the keyboard worked after a touch.
 Hoeing, sowing and watering by touch each reached the server. Harvest is covered by `stackacres-harvest`.
+
+## Written for browsers that were not run
+
+Only Chromium ran here, so these parts are written not to depend on its behaviour:
+
+- **Second finger.** Browsers differ on whether a finger that is not the first one down makes a click. The key is
+  pressed once either way: by the helper if no click comes, and a late click from the browser is then dropped.
+- **Full screen.** Falls back to Safari's older names (before 16.4, and some iPads), and copes with a browser that
+  returns no promise. It reappears if a mouse is plugged into a tablet.
+- **Lost lifts.** A touch whose lift never arrived is cleared when the phone's own touch list shows one finger down.
+  It does not rely on how a browser numbers fingers.
+- **Wheel.** A click of a real wheel is a step. A trackpad swipe, with its second of coasting, is one step. A pinch
+  adds up. Safari on a Mac sends a trackpad pinch as its own events, which the map also reads.
+- **Page zoom.** Blocked on the farm, its title and the account sheet. The shop window and legal pages keep it.
+
+A second agent read the branch for Safari and Firefox behaviour. It found the trackpad, slow-notch, Safari pinch and
+account sheet problems above before they shipped. Still unproven without hardware: on an iPad with a trackpad, full
+screen is offered and iPadOS draws its own exit control over the top left of the screen.
 
 ## Device matrix
 

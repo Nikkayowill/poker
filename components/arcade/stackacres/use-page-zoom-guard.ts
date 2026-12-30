@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 
-/** The farm and its title. The pages round them (the shop window, the legal pages) keep the browser's zoom. */
-const GAME = ".sa-shell, .sa-play-screen";
+/** The farm, its title and the account sheet over it. The shop window and the legal pages keep the browser's zoom. */
+const GAME = ".sa-shell:not(.sa-shop-shell), .sa-play-screen, .sa-account-overlay";
 
 /**
  * Stops a pinch from zooming the whole page while the farm is up. The site asks for that in its viewport tag, which

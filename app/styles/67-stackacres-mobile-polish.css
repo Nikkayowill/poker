@@ -68,7 +68,7 @@
 
 /* No pinch or double tap zooms the page under the farm: lists still scroll, and the map keeps its own pinch. The
    first line is for a browser that does not know the second (use-page-zoom-guard.ts covers Safari). */
-.sa-theme :is(.sa-shell, .sa-play-screen) {
+.sa-theme :is(.sa-shell:not(.sa-shop-shell), .sa-play-screen, .sa-account-overlay) {
   touch-action: manipulation;
   touch-action: pan-x pan-y;
 }

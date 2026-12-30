@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampCentre, ease, nearestWholeZoom, nudgeIntoView, roomCentreY, roomZoom, steppedZoom, wheelZoomSteps } from "./camera";
+import { WHEEL_REST, clampCentre, ease, nearestWholeZoom, nudgeIntoView, pinchScaleStep, roomCentreY, roomZoom, steppedZoom, type WheelState, wheelZoomSteps } from "./camera";
 
 const OLD_FIELDS = { w: 44 * 16, h: 40 * 16 };
 
@@ -101,24 +101,46 @@ describe("nudgeIntoView", () => {
 });
 
 describe("mouse wheel zoom", () => {
-  it("steps in on a click up and out on a click down, whatever unit the browser counts in", () => {
-    expect(wheelZoomSteps(0, -100, 0, false)).toEqual({ carry: 0, steps: 1 });
-    expect(wheelZoomSteps(0, 100, 0, false)).toEqual({ carry: 0, steps: -1 });
-    expect(wheelZoomSteps(0, 3, 1, false).steps).toBe(-1);
-    expect(wheelZoomSteps(0, 1, 2, false).steps).toBe(-1);
+  const turn = (state: WheelState, deltaY: number, at: number, more: { lines?: boolean; pinch?: boolean } = {}) =>
+    wheelZoomSteps(state, { deltaY, at, lines: more.lines ?? false, pinch: more.pinch ?? false });
+
+  it("steps in on a click up and out on a click down, every click", () => {
+    const up = turn(WHEEL_REST, -100, 0);
+    expect(up.steps).toBe(1);
+    expect(turn(up.state, -100, 20).steps).toBe(1);
+    expect(turn(WHEEL_REST, 100, 0).steps).toBe(-1);
+    expect(turn(WHEEL_REST, 3, 0, { lines: true }).steps).toBe(-1);
+    expect(turn(WHEEL_REST, -5000, 0).steps).toBe(1);
   });
-  it("adds a slow trackpad up, and starts again when it turns back", () => {
-    const first = wheelZoomSteps(0, -10, 0, true);
-    expect(first.steps).toBe(0);
-    const second = wheelZoomSteps(first.carry, -10, 0, true);
-    expect(second.steps).toBe(0);
-    expect(wheelZoomSteps(second.carry, -10, 0, true).steps).toBe(1);
-    expect(wheelZoomSteps(second.carry, 10, 0, true)).toEqual({ carry: 10 / 24, steps: 0 });
+  it("takes a whole trackpad swipe, coasting and all, as one step", () => {
+    let state = WHEEL_REST;
+    let steps = 0;
+    for (let event = 0; event < 80; event += 1) {
+      const result = turn(state, 12, event * 16);
+      state = result.state;
+      steps += result.steps;
+    }
+    expect(steps).toBe(-1);
+    // After a pause the next swipe counts again, and so does turning back at once.
+    expect(turn(state, 12, 80 * 16 + 400).steps).toBe(-1);
+    expect(turn(state, -12, 80 * 16 + 16).steps).toBe(1);
   });
-  it("never jumps more than a step, and ignores a wheel that says nothing", () => {
-    expect(wheelZoomSteps(0, -5000, 0, false).steps).toBe(1);
-    expect(wheelZoomSteps(0.4, 0, 0, false)).toEqual({ carry: 0.4, steps: 0 });
-    expect(wheelZoomSteps(0, Number.NaN, 0, false).steps).toBe(0);
+  it("answers one slow, small notch straight away", () => {
+    expect(turn(WHEEL_REST, -4, 1000).steps).toBe(1);
+  });
+  it("adds a pinch up, since a pinch does not coast", () => {
+    let state = WHEEL_REST;
+    const steps: number[] = [];
+    for (let event = 0; event < 9; event += 1) {
+      const result = turn(state, -10, event * 16, { pinch: true });
+      state = result.state;
+      steps.push(result.steps);
+    }
+    expect(steps).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  });
+  it("ignores a wheel that says nothing", () => {
+    expect(turn(WHEEL_REST, 0, 0)).toEqual({ state: WHEEL_REST, steps: 0 });
+    expect(turn(WHEEL_REST, Number.NaN, 0).steps).toBe(0);
   });
   it("moves to the next whole zoom and stops at the ends", () => {
     const range = { min: 1, max: 5 };
@@ -127,5 +149,11 @@ describe("mouse wheel zoom", () => {
     expect(steppedZoom(2.5, -1, range)).toBe(2);
     expect(steppedZoom(5, 1, range)).toBe(5);
     expect(steppedZoom(1, -1, range)).toBe(1);
+  });
+  it("steps a Safari pinch once it has opened or closed by a quarter", () => {
+    expect(pinchScaleStep(1, 1.1)).toBe(0);
+    expect(pinchScaleStep(1, 1.3)).toBe(1);
+    expect(pinchScaleStep(1.3, 1)).toBe(-1);
+    expect(pinchScaleStep(1, 0)).toBe(0);
   });
 });

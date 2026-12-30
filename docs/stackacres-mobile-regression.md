@@ -29,7 +29,8 @@ changing the HUD or its CSS.
 STACKACRES_BROWSER=1 MOBILE_MATRIX=1 pnpm exec playwright test stackacres-mobile --trace off
 ```
 
-`stackacres-desktop-controls` also covers full screen: the key, F, the Settings row, staying on at the title and
+`stackacres-mobile` also checks that a late browser click cannot press a key twice, that Safari's pinch event is
+stopped and that a list still scrolls under a finger. `stackacres-desktop-controls` covers wheel zoom and full screen: the key, F, the Settings row, staying on at the title and
 ending on leaving the farm, and no key on a phone.
 
 Related specs worth running after input changes: `stackacres-desktop-controls`, `stackacres-toolbelt-touch`,

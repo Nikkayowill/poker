@@ -209,9 +209,6 @@ export const REACH = 26;
 
 export const TAP_SLOP = 14;
 
-/** A wheel left alone this long starts counting from nothing. */
-export const WHEEL_IDLE_MS = 300;
-
 export const CAMERA_RETURN_RATE = 0.18;
 
 export const HOVER_LOOK_MS = 70;

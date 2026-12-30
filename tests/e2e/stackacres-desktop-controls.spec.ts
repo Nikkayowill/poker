@@ -211,6 +211,29 @@ test("the mouse wheel zooms the map a whole step at a time, and the page stays p
   await expect.poll(async () => (await view()).zoom).toBe(start.zoom);
   expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1);
 
+  // A trackpad swipe is a stream of small events that coasts on. The whole of it is one step.
+  await page.waitForTimeout(300);
+  // Sent in one go from inside the page: this machine draws too slowly to space them a frame apart as a trackpad does.
+  await page.locator(".sa-world").evaluate((host) => {
+    for (let event = 0; event < 40; event += 1) host.dispatchEvent(new WheelEvent("wheel", { deltaY: -9, bubbles: true, cancelable: true }));
+  });
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom + 1);
+  await page.waitForTimeout(300);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom);
+
+  // Safari on a Mac sends a trackpad pinch as its own events.
+  const pinch = (type: string, scale: number) => page.locator(".sa-world").evaluate((host, sent) => {
+    host.dispatchEvent(Object.assign(new Event(sent.type, { bubbles: true, cancelable: true }), { scale: sent.scale }));
+  }, { type, scale });
+  await pinch("gesturestart", 1);
+  await pinch("gesturechange", 1.1);
+  await pinch("gesturechange", 1.3);
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom + 1);
+  await pinch("gesturechange", 1.0);
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom);
+  await page.waitForTimeout(300);
+
   // Out as far as it goes, and no further.
   for (let turn = 0; turn < start.zoom - start.min + 2; turn += 1) {
     await page.mouse.wheel(0, 100);

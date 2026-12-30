@@ -215,3 +215,18 @@ test("a pinch cannot zoom the page under the farm, and a list still scrolls unde
   expect(await page.evaluate(() => window.visualViewport?.scale ?? 1)).toBe(1);
   await context.close();
 });
+
+test("a touch that lost its lift does not turn the next tap into half a pinch", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: PHONE, hasTouch: true, isMobile: true });
+  const page = await openPhoneFarm(context);
+  // What a call or an app switch leaves behind: a finger the map still counts, with no lift to come.
+  const goal = await page.evaluate(() => {
+    const scene = (window as unknown as { __stackacres: { scene: { touches: Map<number, { x: number; y: number }>; pos: { x: number; y: number }; clientPointFor(x: number, y: number): { x: number; y: number } } } }).__stackacres.scene;
+    scene.touches.set(999, { x: 5, y: 5 });
+    return scene.clientPointFor(scene.pos.x + 96, scene.pos.y);
+  });
+  const before = await farmerX(page);
+  await page.touchscreen.tap(goal.x, goal.y);
+  await expect.poll(() => farmerX(page), { message: "the tap walked him nowhere" }).toBeGreaterThan(before + 16);
+  await context.close();
+});

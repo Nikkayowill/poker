@@ -24,21 +24,30 @@ export function skyOf(rainy: boolean, { temperature, condition }: Forecast): Sky
 
 const SKIES: readonly Sky[] = ["fair", "rain", "storm", "snow", "frost", "heat"];
 
-/** The sky and season as one word for the map, such as `storm:2`, and back again. Anything unknown is a fair spring. */
-export function skyKey(sky: Sky, season: number): string {
-  return `${sky}:${season}`;
+/**
+ * Today's sky, the season and yesterday's sky as one word for the map, such as `storm:2:fair`, and back again.
+ * Yesterday matters for what is still lying about this morning. Anything unknown is a fair spring after a fair day.
+ */
+export function skyKey(sky: Sky, season: number, before: Sky = "fair"): string {
+  return `${sky}:${season}:${before}`;
 }
 
-export function readSkyKey(key: string): { sky: Sky; season: number } {
-  const [sky, season] = key.split(":");
+export function readSkyKey(key: string): { sky: Sky; season: number; before: Sky } {
+  const [sky, season, before] = key.split(":");
   const index = Number(season);
-  return {
-    sky: (SKIES as readonly string[]).includes(sky) ? (sky as Sky) : "fair",
-    season: Number.isInteger(index) && index >= 0 && index <= 3 ? index : 0,
-  };
+  const known = (word: string | undefined): Sky => ((SKIES as readonly string[]).includes(word ?? "") ? (word as Sky) : "fair");
+  return { sky: known(sky), season: Number.isInteger(index) && index >= 0 && index <= 3 ? index : 0, before: known(before) };
+}
+
+/** What a day under this sky leaves lying for the next morning, if anything. */
+export function lyingAfter(sky: Sky): Lying | null {
+  return fallOf(sky)?.lies ?? null;
 }
 
 /** What falls from each sky, if anything. */
+/** What a wet sky leaves on the ground. */
+export type Lying = "puddle" | "drift";
+
 export interface Fall {
   kind: "rain" | "snow";
   /** How many drops there are beside ordinary rain. */
@@ -49,18 +58,18 @@ export interface Fall {
   slant: number;
   /** How dark the cloud is, as the alpha of the grey laid over the map. */
   cloud: number;
-  /** Rain lies in puddles; snow does not. */
-  puddles: boolean;
+  /** What it leaves lying on the ground: rain stands in puddles, snow gathers in small drifts. */
+  lies: Lying;
 }
 
-export const RAIN_FALL: Fall = { kind: "rain", density: 1, speed: 230, slant: -0.165, cloud: 0.2, puddles: true };
+export const RAIN_FALL: Fall = { kind: "rain", density: 1, speed: 230, slant: -0.165, cloud: 0.2, lies: "puddle" };
 
 export function fallOf(sky: Sky): Fall | null {
   if (sky === "rain") return RAIN_FALL;
   // A storm drives harder and at more of a slant, under a darker sky.
-  if (sky === "storm") return { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, puddles: true };
+  if (sky === "storm") return { kind: "rain", density: 1.5, speed: 300, slant: -0.36, cloud: 0.3, lies: "puddle" };
   // Snow comes down slowly and nearly straight, under a pale sky.
-  if (sky === "snow") return { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, puddles: false };
+  if (sky === "snow") return { kind: "snow", density: 0.85, speed: 34, slant: -0.25, cloud: 0.1, lies: "drift" };
   return null;
 }
 

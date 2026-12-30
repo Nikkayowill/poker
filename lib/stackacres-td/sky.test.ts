@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, frostLying, gradedLight, leafFallRate, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, frostLying, gradedLight, leafFallRate, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -35,10 +35,11 @@ describe("the sky the forecast gives", () => {
   });
 
   it("goes to the map as one word and comes back whole", () => {
-    expect(readSkyKey(skyKey("storm", 2))).toEqual({ sky: "storm", season: 2 });
-    expect(readSkyKey(skyKey("fair", calendar(30).season))).toEqual({ sky: "fair", season: 2 });
-    expect(readSkyKey("hail:9")).toEqual({ sky: "fair", season: 0 });
-    expect(readSkyKey("")).toEqual({ sky: "fair", season: 0 });
+    expect(readSkyKey(skyKey("storm", 2, "snow"))).toEqual({ sky: "storm", season: 2, before: "snow" });
+    expect(readSkyKey(skyKey("fair", calendar(30).season))).toEqual({ sky: "fair", season: 2, before: "fair" });
+    expect(readSkyKey("storm:1")).toEqual({ sky: "storm", season: 1, before: "fair" });
+    expect(readSkyKey("hail:9:sleet")).toEqual({ sky: "fair", season: 0, before: "fair" });
+    expect(readSkyKey("")).toEqual({ sky: "fair", season: 0, before: "fair" });
   });
 });
 
@@ -56,12 +57,19 @@ describe("what falls", () => {
     expect(storm.cloud).toBeGreaterThan(rain.cloud);
   });
 
-  it("is slow, sparse and leaves no puddles when it is snow", () => {
+  it("leaves puddles after rain or a storm, drifts after snow and nothing after a dry day", () => {
+    expect(lyingAfter("rain")).toBe("puddle");
+    expect(lyingAfter("storm")).toBe("puddle");
+    expect(lyingAfter("snow")).toBe("drift");
+    for (const sky of ["fair", "frost", "heat"] as const) expect(lyingAfter(sky)).toBeNull();
+  });
+
+  it("is slow and sparse and lies in drifts when it is snow", () => {
     const snow = fallOf("snow")!;
     expect(snow.kind).toBe("snow");
     expect(snow.speed).toBeLessThan(fallOf("rain")!.speed / 4);
-    expect(snow.puddles).toBe(false);
-    expect(fallOf("rain")!.puddles).toBe(true);
+    expect(snow.lies).toBe("drift");
+    expect(fallOf("rain")!.lies).toBe("puddle");
   });
 });
 

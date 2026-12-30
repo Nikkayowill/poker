@@ -2663,7 +2663,7 @@ function StackAcresFarmScreen({
               millRunning={millMachine?.status === "working" && millMachine.readyAt !== null}
               rainy={rainy}
               rainyDays={rainyDays}
-              sky={skyKey(skyOf(rainy, forecast(profile?.id ?? "", growDay)), calendar(growDay).season)}
+              sky={skyKey(skyOf(rainy, forecast(profile?.id ?? "", growDay)), calendar(growDay).season, skyOf(rainyDays.includes(growDay - 1), forecast(profile?.id ?? "", growDay - 1)))}
               revival={revival}
               onSignpostTap={onWorldSignpostTap}
               rayLetter={firstDays.letterOnStep}

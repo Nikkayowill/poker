@@ -1,7 +1,7 @@
 import type Phaser from "phaser";
 import { puddleOn, showerAt } from "@/lib/stackacres-td/ambient";
 import { easedTowards, WEATHER_TURN_MS } from "@/lib/stackacres-td/daylight";
-import type { Fall } from "@/lib/stackacres-td/sky";
+import type { Fall, Lying } from "@/lib/stackacres-td/sky";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
@@ -30,6 +30,7 @@ const RING_ROWS: readonly (readonly string[])[] = [
 ];
 const RING_ALPHA = [0.9, 0.8, 0.6, 0.35];
 const PUDDLE = ["rain-puddle-0", "rain-puddle-1"];
+const DRIFT = ["snow-drift-0", "snow-drift-1"];
 /** On the ground and under everything that stands on it. */
 const PUDDLE_DEPTH = -4.6;
 const PUDDLE_ROWS: readonly (readonly string[])[] = [
@@ -45,6 +46,8 @@ const PUDDLE_ROWS: readonly (readonly string[])[] = [
     ".......rrrrrrr.......",
   ],
 ];
+/** Lying snow: white, brightest along its top, with a blue shadow under its near edge. */
+const DRIFT_INK: Record<string, string> = { "#": "rgba(236, 243, 252, 0.9)", o: "rgba(255, 255, 255, 0.98)", r: "rgba(150, 172, 206, 0.7)" };
 /** Standing water, a line of sky caught along its top, and the darker lip nearest the eye. */
 const PUDDLE_INK: Record<string, string> = { "#": "rgba(74, 112, 160, 0.4)", o: "rgba(214, 234, 250, 0.6)", r: "rgba(34, 54, 88, 0.45)" };
 const SPLASH_ROWS: readonly (readonly string[])[] = [
@@ -84,7 +87,9 @@ export class RainLayer {
   private wet = 0;
   private size = { w: 0, h: 0 };
   private water: ReadonlySet<string> = new Set();
-  private pools: (tx: number, ty: number) => boolean = () => false;
+  private pools: (tx: number, ty: number, lying: Lying) => boolean = () => false;
+  /** What is lying just now: puddles or drifts. They are not mixed. */
+  private lying: Lying = "puddle";
   /** By tile: the puddle lying there, or `null` once it is known to stay dry. */
   private puddles = new Map<string, Phaser.GameObjects.Image | null>();
   private puddled = "";
@@ -99,7 +104,7 @@ export class RainLayer {
 
   /** `fall` is what the sky is dropping, if anything. `water` is the area's open water, as "tx,ty" tiles of `tile`
    *  pixels. */
-  build(fall: Fall | null, indoor: boolean, mapWidth: number, mapHeight: number, water: ReadonlySet<string> = new Set(), tile = 16, pools: (tx: number, ty: number) => boolean = () => false): void {
+  build(fall: Fall | null, indoor: boolean, mapWidth: number, mapHeight: number, water: ReadonlySet<string> = new Set(), tile = 16, pools: (tx: number, ty: number, lying: Lying) => boolean = () => false): void {
     this.clear();
     this.pools = pools;
     this.water = water;
@@ -124,17 +129,22 @@ export class RainLayer {
     this.falling = this.fall;
   }
 
-  /** `damp` is how much water yesterday's rain has left standing, from 0 to 1: puddles outlast the rain that made
-   *  them. */
-  update(time: number, delta: number, view: Phaser.Geom.Rectangle, reducedMotion: boolean, damp = 0): void {
+  /** `damp` is how much yesterday's weather has left lying, from 0 to 1, and `left` what it is: puddles and drifts
+   *  outlast the rain and snow that made them. */
+  update(time: number, delta: number, view: Phaser.Geom.Rectangle, reducedMotion: boolean, damp = 0, left: Lying = "puddle"): void {
     const on = this.fall !== null;
     if (this.wet !== (on ? 1 : 0)) {
       this.wet = reducedMotion ? (on ? 1 : 0) : easedTowards(this.wet, on, Math.min(delta, 100), WEATHER_TURN_MS);
     }
     const fall = this.falling;
     const falling = this.wet > 0 && fall !== null;
-    // Rain lies in puddles while it falls; snow lies nowhere. Either way yesterday's may still be drying.
-    const standing = this.outdoors ? Math.max(fall?.puddles ? this.wet : 0, damp) : 0;
+    // What falls lies while it falls, and yesterday's may still be going. Today's wins where the two differ.
+    const standing = this.outdoors ? Math.max(falling ? this.wet : 0, damp) : 0;
+    const lying = falling ? fall.lies : left;
+    if (lying !== this.lying) {
+      this.clearPuddles();
+      this.lying = lying;
+    }
     if (!falling && standing <= 0) {
       if (this.overcast || this.puddles.size > 0 || this.drops.length > 0) this.clearAll();
       return;
@@ -234,10 +244,10 @@ export class RainLayer {
         if (!spot || this.puddles.has(key)) continue;
         this.puddles.set(
           key,
-          this.pools(tx, ty)
+          this.pools(tx, ty, this.lying)
             ? this.keep(
                 this.scene.add
-                  .image(tx * this.tile + spot.dx, ty * this.tile + spot.dy, PUDDLE[spot.wide ? 1 : 0])
+                  .image(tx * this.tile + spot.dx, ty * this.tile + spot.dy, (this.lying === "drift" ? DRIFT : PUDDLE)[spot.wide ? 1 : 0])
                   .setOrigin(0, 0)
                   .setDepth(PUDDLE_DEPTH)
                   .setAlpha(standing),
@@ -250,7 +260,7 @@ export class RainLayer {
 
   /** Whether this spot is standing water just now: a boot that lands here splashes. */
   inPuddle(x: number, y: number): boolean {
-    if (this.standing < 0.5) return false;
+    if (this.standing < 0.5 || this.lying !== "puddle") return false;
     const image = this.puddles.get(`${Math.floor(x / this.tile)},${Math.floor(y / this.tile)}`);
     return !!image && x >= image.x && x < image.x + image.width && y >= image.y && y < image.y + image.height;
   }
@@ -345,21 +355,23 @@ export class RainLayer {
     });
     this.stamp(SPLASH, SPLASH_ROWS);
     this.stamp(RING, RING_ROWS);
-    PUDDLE.forEach((key, i) => {
-      if (textures.exists(key)) return;
-      const rows = PUDDLE_ROWS[i];
-      const canvas = textures.createCanvas(key, rows[0].length, rows.length);
-      if (!canvas) return;
-      const ctx = canvas.getContext();
-      rows.forEach((row, y) => {
-        for (let x = 0; x < row.length; x++) {
-          if (row[x] === ".") continue;
-          ctx.fillStyle = PUDDLE_INK[row[x]];
-          ctx.fillRect(x, y, 1, 1);
-        }
+    for (const [keys, ink] of [[PUDDLE, PUDDLE_INK], [DRIFT, DRIFT_INK]] as const) {
+      keys.forEach((key, i) => {
+        if (textures.exists(key)) return;
+        const rows = PUDDLE_ROWS[i];
+        const canvas = textures.createCanvas(key, rows[0].length, rows.length);
+        if (!canvas) return;
+        const ctx = canvas.getContext();
+        rows.forEach((row, y) => {
+          for (let x = 0; x < row.length; x++) {
+            if (row[x] === ".") continue;
+            ctx.fillStyle = ink[row[x]];
+            ctx.fillRect(x, y, 1, 1);
+          }
+        });
+        canvas.refresh();
       });
-      canvas.refresh();
-    });
+    }
   }
 
   private stamp(keys: readonly string[], art: readonly (readonly string[])[]): void {

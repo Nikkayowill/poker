@@ -76,12 +76,13 @@ was already true (`lib/stackacres-td/sky.ts`).
 | The forecast says | The map now shows |
 |---|---|
 | Storm | Half again as many drops, faster and at twice the slant, under a darker sky. Drips come closer together |
-| Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, no splashes and no puddles, and no dripping sound |
+| Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, with no splashes and no dripping sound. It settles in small white drifts on paths, paving and grass, which lie through the next morning and melt as puddles dry |
 | Frost | Points of frost that glint on open grass from before dawn to mid-morning, and the farmer's breath shows |
 | Heatwave | Harder sun shafts and a slightly warmer, harder light |
 | Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. No butterflies, dragonflies or fireflies in winter |
 
-The trees stay green and no snow lies on the ground in winter: that needs seasonal art, which is not in the clone.
+The trees stay green and roofs stay bare in winter, and the drifts are small patches, not a white ground: real
+winter needs seasonal art, which is not in the clone.
 
 ## Before and after
 

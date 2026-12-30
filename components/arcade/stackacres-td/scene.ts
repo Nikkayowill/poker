@@ -3,7 +3,7 @@ import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
 import { puddlesStanding } from "@/lib/stackacres-td/ambient";
-import { breathShows, fallOf, RAIN_FALL, readSkyKey, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
+import { breathShows, fallOf, lyingAfter, RAIN_FALL, readSkyKey, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
 import { ColdBreath } from "./cold-breath";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
@@ -692,7 +692,7 @@ export class TopdownScene extends Phaser.Scene {
     const speed = delta > 0 && covered < 40 ? (covered * 1000) / delta : 0;
     this.updateLivestock(time, delta, speed);
     this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
-    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, this.puddlesLeft());
+    this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, this.puddlesLeft(), lyingAfter(this.skyBefore) ?? "puddle");
     this.breath.update(
       time,
       !this.area.indoor && !this.reducedMotion && this.player.visible && breathShows(this.sky),
@@ -828,12 +828,14 @@ export class TopdownScene extends Phaser.Scene {
   private puddlesLeft(): number {
     const hour = this.daylight.hour();
     const today = this.routineDay() - (hour < WAKE_HOUR ? 1 : 0);
-    return puddlesStanding(this.rainy && this.sky !== "snow", this.rainyDays.includes(today - 1), hour, WAKE_HOUR);
+    // Today's own rain or snow is the rain layer's to lay. This is only what yesterday left.
+    return puddlesStanding(false, this.rainyDays.includes(today - 1), hour, WAKE_HOUR);
   }
 
   /** The day's sky and season as one word, such as `storm:2`: what the forecast calls today, for the map to show. */
   setSky(key: string): void {
-    const { sky, season } = readSkyKey(key);
+    const { sky, season, before } = readSkyKey(key);
+    this.skyBefore = before;
     if (sky === this.sky && season === this.season) return;
     this.sky = sky;
     this.season = season;
@@ -847,6 +849,8 @@ export class TopdownScene extends Phaser.Scene {
 
   private sky: Sky = "fair";
   private season = 0;
+  /** Yesterday's sky, for whether it is puddles or drifts still lying this morning. */
+  private skyBefore: Sky = "fair";
 
   /** What is falling just now. The server says whether it is a wet day; the forecast says what kind. */
   private fallNow(): Fall | null {
@@ -861,12 +865,13 @@ export class TopdownScene extends Phaser.Scene {
 
   private buildRain(): void {
     const { width, height, tile, indoor, ambient } = this.area;
-    this.rain.build(this.fallNow(), indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile, (tx, ty) => {
-      // Rain stands on bare earth and paving that somebody could walk on, never in a bed or under a wall.
+    this.rain.build(this.fallNow(), indoor, width * tile, height * tile, new Set(ambient.pond.map(([tx, ty]) => `${tx},${ty}`)), tile, (tx, ty, lying) => {
+      // Rain stands on bare earth and paving that somebody could walk on, never in a bed or under a wall. Snow gathers
+      // on grass as well.
       const at = { x: (tx + 0.5) * tile, y: (ty + 0.5) * tile };
       if (tx < 0 || ty < 0 || tx >= width || ty >= height || !footClear(this.grid, at) || hasSoilTile(this.soilMap, tx, ty)) return false;
       const surface = this.surfaceAt(at.x, at.y);
-      return surface === "dirt" || surface === "stone";
+      return surface === "dirt" || surface === "stone" || (lying === "drift" && surface === "grass");
     });
   }
 

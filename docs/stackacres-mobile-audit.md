@@ -1,5 +1,7 @@
 # StackAcres mobile and input audit
 
+For every control as it now stands, see [the controls reference](stackacres-controls.md).
+
 December 2026. Measured in Chromium with emulated touch. No physical phone, no WebKit and no Firefox were
 available, so nothing here says how Safari or a real handset behaves. See the
 [device checklist](stackacres-physical-device-checklist.md) and [regression notes](stackacres-mobile-regression.md).

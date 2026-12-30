@@ -693,6 +693,7 @@ export function predictStackAcresAction(
       if (ctx.built?.has(`${body.tx},${body.ty}`)) return null;
       if (ctx.fences.some((piece) => piece.tx === body.tx && piece.ty === body.ty)) return null;
       if (ctx.fences.length >= FENCE_CAP) return null;
+      if (herdSquares(ctx.units).has(herdKey(body.tx, body.ty))) return null;
       const bed = mapToSoilTile(body.tx, body.ty);
       if (ctx.soilTiles.some((tile) => tile.tx === bed.tx && tile.ty === bed.ty)) return null;
       const inventory = removeFromInventory(ctx.inventory, "wood", FENCE_WOOD_COST);

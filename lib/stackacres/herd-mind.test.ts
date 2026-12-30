@@ -233,3 +233,29 @@ describe("rounding up", () => {
 it("gives every kind a flight zone wider than the room it keeps", () => {
   for (const kind of Object.values(HERD_KINDS)) expect(kind.flightZone).toBeGreaterThan(kind.room);
 });
+
+describe("fences it cannot be tricked past", () => {
+  // Two pieces touching only at a corner, with the animal inside the angle. The server counts that as closed.
+  const SQUARE = 16;
+  const corner = new Set(["13,12", "12,13"]);
+  const open = (x: number, y: number) => !corner.has(`${Math.floor(x / SQUARE)},${Math.floor(y / SQUARE)}`);
+
+  it("is not driven through two pieces that only meet at a corner", () => {
+    const sheep = animal({ x: 200, y: 200 });
+    // He comes at it from up and left, so it flees down and right, at the join.
+    const scene = around({ open, farmer: { x: 170, y: 170 }, farmerSpeed: 80 });
+    scene.roundUp = roundUp([sheep]);
+    run([sheep], scene, 4000, seeded(3), (s) => {
+      s.farmer = { x: Math.min(sheep.x - 24, 200), y: Math.min(sheep.y - 24, 200) };
+    });
+    expect(Math.floor(sheep.x / SQUARE) >= 13 && Math.floor(sheep.y / SQUARE) >= 13).toBe(false);
+  });
+
+  it("steps off a square something was put down on", () => {
+    const sheep = animal({ x: 196, y: 200, home: { x: 170, y: 200 } });
+    const scene = around({ open: (x, y) => !(Math.floor(x / SQUARE) === 12 && Math.floor(y / SQUARE) === 12) });
+    run([sheep], scene, 100);
+    expect(scene.open(sheep.x, sheep.y)).toBe(true);
+    expect(sheep.x).toBeLessThan(192);
+  });
+});

@@ -61,6 +61,8 @@ export function unplacedHerd<T extends HerdUnit>(units: readonly T[]): T[] {
   return units.filter((unit) => isHerdStock(unit.stock) && !isPlaced(unit)).sort((a, b) => a.id.localeCompare(b.id));
 }
 
+export const ANIMAL_IN_THE_WAY = "There's an animal standing there.";
+
 export function herdSquares(units: readonly HerdUnit[], exceptId: string | null = null): Set<string> {
   const squares = new Set<string>();
   for (const unit of units) {

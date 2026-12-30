@@ -2,6 +2,7 @@ import type Phaser from "phaser";
 import type { Coat } from "@/lib/stackacres/bloodlines";
 import type { StackAcresLivestock } from "@/lib/stackacres/catalogue";
 import {
+  clearWalk,
   HERD_KINDS,
   largestBunch,
   newHerdAnimal,
@@ -166,6 +167,8 @@ export class Livestock {
   private roundUp: RoundUp | null = null;
   /** Everyone stands on the square they were set on: the player is moving them by hand. */
   private standing = false;
+  /** The ground as of the last frame. */
+  private open: OpenAt | null = null;
   /** prefers-reduced-motion, as of the last frame. */
   private still = false;
   private breeds: Record<string, BreedMeta> | null = null;
@@ -282,7 +285,10 @@ export class Livestock {
     if (!mind) return false;
     mind.home = { x: at.x, y: at.y };
     mind.roam = roam;
-    if (this.still || Math.hypot(mind.x - at.x, mind.y - at.y) > WALK_HOME_REACH) this.fadeIn(id, at);
+    // A fence in the way would stop it outside its pen for good, so that one is put home instead.
+    const open = this.open;
+    const blocked = open !== null && !clearWalk(mind, at, (x, y) => open(x, y, false));
+    if (this.still || blocked || Math.hypot(mind.x - at.x, mind.y - at.y) > WALK_HOME_REACH) this.fadeIn(id, at);
     else {
       mind.act = "amble";
       mind.target = { x: at.x, y: at.y };
@@ -423,6 +429,7 @@ export class Livestock {
     const { farmer } = around;
     const dt = Math.min(delta, 100) / 1000;
     this.still = reducedMotion;
+    this.open = open;
     this.updateResidents(time, delta, around, open, reducedMotion);
     const dogs = this.roundUp?.dogs;
     for (const [key, a] of this.animals) {

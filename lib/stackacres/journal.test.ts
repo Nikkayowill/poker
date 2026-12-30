@@ -6,6 +6,7 @@ import {
 } from "./journal";
 import { CHAPTERS } from "./chapters";
 import { firstDaysMark, type FirstDaysState } from "./first-days";
+import { farmGoal } from "./goal";
 import { emptyInventory, type StackAcresInventory } from "./inventory";
 import type { MachineKind } from "./machines";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -110,15 +111,34 @@ describe("Ray's first days on the farm", () => {
 
   it("leaves urgent work ahead of starter advice", () => {
     expect(now(watered, { units: [growing, unit("hungry", "hen")] }).kind).toBe("hungry");
+    expect(now(watered, { inventory: { carrot: 3 }, contract: order("carrot", 2) }).kind).toBe("contract");
     expect(now(picked, { inventory: { radish: 2 }, contract: order("radish", 2) }).kind).toBe("contract");
     expect(now(complete, { units: [unit("ready")] }).kind).toBe("harvest");
   });
 
-  it("sends Ray's carrots to town while the first seeds grow, unless it is getting late", () => {
-    const day = now(watered, { inventory: { carrot: 3 } }, 11);
-    expect(day.kind).toBe("sell");
-    expect(day.line).toMatch(/^Crops grow at 6 AM\. .*3 Carrots.*west road/);
-    expect(now(watered, { inventory: { carrot: 3 } }, 17).kind).toBe("grow");
+  it("keeps Ray and the tag on the remaining radishes before the trip to sell carrots", () => {
+    const advice = (radish: number, hour = 11) => {
+      const units = Array.from({ length: 3 - radish }, (_, i) => ({ ...growing, id: `bed-${i}` }));
+      const input = { units, inventory: { carrot: 3 }, seedStock: { radish } };
+      const goal = farmGoal({ ...input, state: watered, hour, loafStep: null });
+      return { goal: goal?.id, ray: now(watered, input, hour) };
+    };
+    const first = advice(2);
+    expect(first).toMatchObject({ goal: "rest", ray: { kind: "grow" } });
+    expect(first.ray.line).toMatch(/Plant.*2 radish seeds/);
+    expect(first.ray.line).not.toContain("General Store");
+    expect(advice(1).ray.line).toMatch(/Plant.*last radish seed\b/);
+    const town = advice(0);
+    expect(town).toMatchObject({ goal: "sell", ray: { kind: "sell" } });
+    expect(town.ray.line).toMatch(/^Crops grow at 6 AM\. .*3 Carrots.*west road/);
+    expect(advice(0, 16).ray.kind).toBe("grow");
+  });
+
+  it("counts rain, ignores other seed and lets a harvest go to town even after dark", () => {
+    const carrots = { inventory: { carrot: 3 } };
+    expect(now(planted, carrots).line).toMatch(/Plant.*2 radish seeds/);
+    expect(now(watered, { ...carrots, seedStock: { wheat: 4 } }).kind).toBe("sell");
+    expect(now(picked, { inventory: { radish: 2 } }, 19).kind).toBe("sell");
   });
 });
 

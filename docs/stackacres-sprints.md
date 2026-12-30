@@ -261,3 +261,7 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 - [x] A sign leads to the first weed, which was off the screen, and the tag only offers jobs the farm can do that day.
 - [ ] Five first-time players on their own phones. Only emulated so far.
 - [ ] For the map: rows 45 and 46, columns 16 to 35, look bare but refuse beds and buildings.
+
+## First morning · `codex/astra-night-guide`
+
+- Ray, the journal and the goal tag now agree on planting the remaining radish seeds before selling the carrots. Reproduced at 11 AM and covered by focused unit tests, including urgent chores and the 4 PM cutoff for the first trip.

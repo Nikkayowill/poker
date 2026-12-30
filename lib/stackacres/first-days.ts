@@ -2,10 +2,10 @@
 
 import type { Point } from "@/lib/stackacres-td/movement";
 import type { Action } from "./farm-actions";
-import { STARTER_SEED_COUNT } from "./starter-seeds";
+import { STARTER_SEED_COUNT, STARTER_SEED_CROP } from "./starter-seeds";
 import { GENERAL_STORE_LOCATION, townBuyerFor } from "./town-buyers";
 import type { RayMood } from "./ray-portrait";
-import { STACKACRES_CROPS, isStackAcresCrop, type StackAcresCrop } from "./catalogue";
+import { STACKACRES_CROPS, isStackAcresCrop, type SeedStock, type StackAcresCrop } from "./catalogue";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { StackAcresUnitSnapshot } from "./units";
 
@@ -90,12 +90,19 @@ export function firstDaysNext(state: FirstDaysState): FirstDaysItem | null {
 /** Town and back takes most of an afternoon, so after this the bed is the better idea. */
 const LAST_TOWN_TRIP_HOUR = 16;
 
-/** A crop to take to town. Ray leaves carrots so there is something to sell while the first seeds grow, and
- * once a crop has been picked the hour no longer matters. */
-export function sellBeforeNight(state: FirstDaysState, inventory: StackAcresInventory, hour: number): StackAcresCrop | null {
+/** Once the beds are tended, finish Ray's pouch before taking his carrots to town.
+ * After the first harvest the farmer can sell at any hour, even with seed left. */
+export function firstCropStep(
+  state: FirstDaysState, seedStock: SeedStock, inventory: StackAcresInventory, hour: number,
+): { kind: "plant"; seeds: number } | { kind: "sell"; crop: StackAcresCrop } | null {
   if (firstDaysDone(state, "sell")) return null;
-  if (!firstDaysDone(state, "pick") && (hour < 6 || hour >= LAST_TOWN_TRIP_HOUR)) return null;
-  return STACKACRES_CROPS.find((crop) => inventoryQuantity(inventory, crop) > 0 && townBuyerFor(crop)) ?? null;
+  if (!firstDaysDone(state, "pick")) {
+    const seeds = seedStock[STARTER_SEED_CROP] ?? 0;
+    if (seeds > 0) return { kind: "plant", seeds };
+    if (hour < 6 || hour >= LAST_TOWN_TRIP_HOUR) return null;
+  }
+  const crop = STACKACRES_CROPS.find((item) => inventoryQuantity(inventory, item) > 0 && townBuyerFor(item));
+  return crop ? { kind: "sell", crop } : null;
 }
 
 /** Ray's words for the next step while a new player is still finding the yard. After that his usual tips know more. */

@@ -6,13 +6,13 @@
 import { canSleepAt } from "./clock";
 import { earlyNight } from "./early-night";
 import { isLivestock, type SeedStock, type StackAcresCrop } from "./catalogue";
-import { FIRST_DAYS_ITEMS, firstDaysChecklist, firstDaysComplete, firstDaysDone, firstDaysNext, sellBeforeNight, type FirstDaysState } from "./first-days";
+import { FIRST_DAYS_ITEMS, firstCropStep, firstDaysChecklist, firstDaysComplete, firstDaysDone, firstDaysNext, type FirstDaysState } from "./first-days";
 import { farmBoardEntry, type FarmBoardLine } from "./farm-board";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import { machineItemNoun } from "./machine-items";
 import { RECIPE_CATALOGUE } from "./recipes";
 import { SEED_SELLER_WHERE } from "./seed-seller";
-import { STARTER_SEED_COUNT, STARTER_SEED_CROP } from "./starter-seeds";
+import { STARTER_SEED_COUNT } from "./starter-seeds";
 import { TOWN_BUYERS, townBuyerFor, type TownBuyerId } from "./town-buyers";
 import type { StackAcresUnitSnapshot } from "./units";
 
@@ -144,13 +144,13 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
     if (crops.some((unit) => unit.state === "dry")) {
       return { id: "dry", label: "Water your other beds", hint: "Every bed needs a drink to grow. The well fills your can.", place: HOME };
     }
-    const starters = input.seedStock[STARTER_SEED_CROP] ?? 0;
-    if (starters > 0 && !firstDaysDone(state, "sell")) {
-      return { id: "rest", label: "Plant the rest of your seed", hint: starters === 1 ? "One left. Dig a bed for it, then water it." : `You have ${starters} left. Dig a bed for each one, then water it.` };
-    }
   }
-  const produce = sellBeforeNight(state, input.inventory, input.hour);
-  if (produce) {
+  const step = firstCropStep(state, input.seedStock, input.inventory, input.hour);
+  if (step?.kind === "plant") {
+    return { id: "rest", label: "Plant the rest of your seed", hint: step.seeds === 1 ? "One left. Dig a bed for it, then water it." : `You have ${step.seeds} left. Dig a bed for each one, then water it.` };
+  }
+  if (step?.kind === "sell") {
+    const produce = step.crop;
     const id = townBuyerFor(produce)!;
     const buyer = TOWN_BUYERS[id];
     return {

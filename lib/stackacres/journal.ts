@@ -21,7 +21,7 @@ import { RECIPE_CATALOGUE } from "./recipes";
 import { machineItemLabel } from "./machine-items";
 import { canSleepAt, clockLabel } from "./clock";
 import { earlyNight } from "./early-night";
-import { firstDaysComplete, firstDaysDone, firstDaysTip, sellBeforeNight, type FirstDaysState } from "./first-days";
+import { firstCropStep, firstDaysComplete, firstDaysDone, firstDaysTip, type FirstDaysState } from "./first-days";
 import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE, type BusPhase, type StackAcresSupplyBusView } from "./supply-bus";
 import type { MachineKind, StackAcresMachineSnapshot } from "./machines";
@@ -435,20 +435,28 @@ function firstDaysCue(input: JournalInput, milestone: JournalCue | null): Journa
     return milestone && !input.made.has("bread") ? { ...milestone, kind: "loaf" } : null;
   }
   if (!firstDaysDone(state, "plant")) return null;
-  if (!firstDaysDone(state, "pick")) {
+  const picked = firstDaysDone(state, "pick");
+  if (!picked) {
     const crop = input.units.find((unit) => !isLivestock(unit.stock) && unit.state === "ready");
     if (crop) return cue("harvest", `Your ${stackacresStockNoun(crop.stock, 1)} is ripe. Tap the plant to pick it.`);
     const growing = input.units.some(
       (unit) => !isLivestock(unit.stock) && unit.state === "working" && unit.isWatered && unit.growDays != null,
     );
     if (!growing) return null;
-    const early = sellBeforeNight(state, input.inventory, hour);
-    if (early) return cue("sell", `Crops grow at 6 AM. ${sellLine(early, input.inventory)}`);
-    const sleep = canSleepAt(hour) || earlyNight(hour, input.units) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
-    return cue("grow", `Crops grow at 6 AM. ${sleep}.`);
   }
-  const crop = sellBeforeNight(state, input.inventory, hour);
-  return crop && cue("sell", sellLine(crop, input.inventory));
+  const step = firstCropStep(state, input.seedStock, input.inventory, hour);
+  if (step?.kind === "sell") {
+    const line = sellLine(step.crop, input.inventory);
+    return cue("sell", picked ? line : `Crops grow at 6 AM. ${line}`);
+  }
+  if (picked) return null;
+  const sleep = canSleepAt(hour) || earlyNight(hour, input.units) ? "You can sleep in the house now" : "You can sleep in the house from 6 PM";
+  const night = `Crops grow at 6 AM. ${sleep}.`;
+  if (step?.kind === "plant") {
+    const left = step.seeds === 1 ? "radish seed" : `${step.seeds} radish seeds`;
+    return cue("grow", `Plant and water your last ${left}. ${night}`);
+  }
+  return cue("grow", night);
 }
 
 function sellLine(crop: StackAcresCrop, inventory: StackAcresInventory): string {

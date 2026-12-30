@@ -83,6 +83,8 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 
 ## C. Friendships between them
 
+**Built so far.** Ten written pairs in `lib/stackacres-td/town-pairs.ts`, four steps each plus lines that follow the stories. Not built: pairs drifting towards each other's bench.
+
 **What the player gets.** A town that goes on without you. Pierre and Yusuf argue about pepper for a week, then cook together.
 
 **Already there.** Paired chats, who has met whom today, lines that name each other, a favourite topic per pair.
@@ -215,7 +217,7 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 4. Shelter and Market: what each stage looks and sounds like.
 5. Done in #1053: farm visitors, as far as the gate.
 6. Done in #1053: owner's welcome in the three businesses.
-7. Carrying and meeting, then ten pairs.
+7. Done in #1053: ten pairs of friends, and one new meeting (Dev and Elsie at the well). Not done: carrying things, which needs art.
 8. The town book.
 9. One celebration, measured on a phone before the other three.
 

@@ -5,6 +5,7 @@ import type { Chat, Line } from "./npc-talk";
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import { calendar } from "@/lib/stackacres/regional";
 import type { RevivalStages } from "@/lib/stackacres/revival";
+import { pairExchanges, pairStory } from "./town-pairs";
 
 type Period = "dawn" | "morning" | "midday" | "afternoon" | "evening" | "night";
 
@@ -36,6 +37,8 @@ export interface Moment {
   /** What the farmer has done for the town so far. */
   revival?: RevivalStages;
   delivered?: number;
+  /** How much of someone's own story has settled, for what pairs of friends say to each other. */
+  chapters?: (name: string) => number;
 }
 
 type Voice = "warm" | "brisk" | "dry" | "shy" | "bright" | "gruff" | "gentle" | "wry";
@@ -552,6 +555,10 @@ export class TownTalk {
     const kinds = this.kindsFor(opener, replier, moment).filter((kind) => kind !== this.lastKind.get(key));
     const kind = this.pick(kinds.length > 0 ? kinds : ["period"]);
     this.lastKind.set(key, kind);
+    if (kind === "pair") {
+      const told = this.pairChat(a, b, moment);
+      if (told) return told;
+    }
 
     const plain: [string, string][] = [];
     const op = (who: string, text: string) => plain.push([who, text]);
@@ -621,8 +628,30 @@ export class TownTalk {
     return { topic: "town", lines, duration: at };
   }
 
+  /** Their own words, said as written: no voice is laid over them. */
+  private pairChat(a: string, b: string, moment: Moment): Chat | null {
+    const story = pairStory(a, b);
+    if (!story) return null;
+    const exchanges = pairExchanges(story, moment.day, moment.chapters ?? (() => 0));
+    const last = this.lastPair.get(pairKey(a, b));
+    const fresh = exchanges.filter((exchange) => exchange[0].text !== last);
+    const exchange = this.pick(fresh.length > 0 ? fresh : exchanges);
+    this.lastPair.set(pairKey(a, b), exchange[0].text);
+    const lines: Line[] = [];
+    let at = 0;
+    for (const { who, text } of exchange) {
+      lines.push({ who, text: this.say(who, text, false), at });
+      at += 1300 + text.length * 32;
+    }
+    this.noteMet(a, b);
+    return { topic: "town", lines, duration: at };
+  }
+
+  private lastPair = new Map<string, string>();
+
   private kindsFor(a: string, b: string, moment: Moment): string[] {
     const kinds = ["period", "work", "work"];
+    if (pairStory(a, b)) kinds.push("pair", "pair", "pair", "pair", "pair");
     if (moment.place && PLACES[moment.place]) kinds.push("place", "place", "place");
     if (this.thirdParty(moment, [a, b])) kinds.push("gossip", "gossip", "gossip");
     if (((Math.floor(moment.day) % 7) + 7) % 7 === 6) kinds.push("market", "market", "market", "market");

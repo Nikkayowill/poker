@@ -113,6 +113,8 @@ How often you have talked is kept on the device, not on the server. Clearing the
 
 **Friends come out to the farm.** On about one ordinary day in three, one friend from town walks out, stands inside the west gate from mid-morning to early afternoon, and calls to say so. Talk to them there and they talk about the farm, and about what you are carrying if it is something they care for. They never come on church day, market day or in the rain, and only friends come.
 
+**Townspeople have friends of their own.** Ten pairs have their own running exchanges: Mateo and Elsie, Yusuf and Pierre, Dev and Elsie, Ray and Umar and six more. Each pair's talk moves on a step every real day, and picks up what a story you have heard has changed. You hear it by standing near them. A test checks that every pair really does cross paths, and Dev now stops at the well at midday, where Elsie sits.
+
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 
 **Friends show a heart** when you walk up. Before, only Ray did.
@@ -156,6 +158,7 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Small talk is remembered on the device.** Friendship, gifts and stories survive a new phone. Which everyday lines you have heard does not.
 - **Buying the Market, restaurant or bakery has no date kept**, so people know you own it but not when you bought it.
 - **Repair thanks, tenant lines and the owner's welcome** have passed their automated checks and have not been seen in a browser. A visit was: Luis walked out, called from the gate and talked, with the visit forced for the check.
+- **The pairs' exchanges** have passed their automated checks and have not been listened to in a browser.
 - **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.
 - **Only Elsie's story changes where someone stands.** The other seventeen change what is said.
 - **The eleven neighbours and four shopkeepers have no story.**

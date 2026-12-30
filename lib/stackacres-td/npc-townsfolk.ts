@@ -94,7 +94,7 @@ const PEOPLE: Record<string, Person> = {
   },
   dev: {
     speed: 46,
-    day: [[7, "bridge"], [9, "shops", ["cross"]], [11, "southbank", ["green"]], [13.5, "playground", ["cross"]], [16, "allotments", ["beds"]], [19, "inn", ["cross"]], [21.5, "home"]],
+    day: [[7, "bridge"], [9, "shops", ["cross"]], [11, "southbank", ["green"]], [12, "well", ["bench"]], [13.5, "playground", ["cross"]], [16, "allotments", ["beds"]], [19, "inn", ["cross"]], [21.5, "home"]],
     temperament: { react: [180, 340], attention: [2500, 4800], fidget: [2000, 4800], chatty: 0.65, tempo: 1.1 },
   },
   elsie: {

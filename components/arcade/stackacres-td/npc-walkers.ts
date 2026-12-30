@@ -135,6 +135,7 @@ export class NpcWalkers {
       rainy: this.rainyDays.has(this.lastDay),
       revival: this.revival,
       delivered: supplied.shelter + supplied.grocery,
+      chapters: this.chaptersOf,
     };
   }
 

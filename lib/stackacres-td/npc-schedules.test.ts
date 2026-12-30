@@ -6,6 +6,7 @@ import { areaMapOf, daySeed, ownStations, planDay, poseAt, type AreaMap, type Ar
 import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { VISITORS, VISIT_TO } from "@/lib/stackacres/visitors";
+import { PAIR_STORIES } from "./town-pairs";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 
 const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead", "roadside"];
@@ -78,6 +79,22 @@ describe("the townsfolk's routines", () => {
     expect(atGate!).toBeLessThan(VISIT_TO - 1);
     expect(leftFarm, `${name} gets home`).not.toBeNull();
     expect(leftFarm!).toBeLessThan(19);
+  });
+
+  it("brings every pair of friends within talking distance of each other, some day of the month", () => {
+    const never: string[] = [];
+    for (const { a, b } of PAIR_STORIES) {
+      let met = false;
+      for (let day = 0; day < 28 && !met; day++) {
+        const [first, second] = [a, b].map((name) => planDay(NPC_ROUTINES[name], OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, day), day));
+        for (let hour = 5; hour < 22 && !met; hour += 0.1) {
+          const [one, other] = [poseAt(first, hour), poseAt(second, hour)];
+          met = one.area === other.area && !one.indoors && !other.indoors && one.doing !== "walk" && other.doing !== "walk" && Math.hypot(one.x - other.x, one.y - other.y) < 64;
+        }
+      }
+      if (!met) never.push(`${a} and ${b}`);
+    }
+    expect(never).toEqual([]);
   });
 
   it("ends every weekday variant at the station the everyday routine ends at", () => {

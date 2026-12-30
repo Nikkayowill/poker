@@ -806,7 +806,8 @@ starts = dict(mabel=(763,734),cora=(911,722),priya=(1016,722),lena=(1010,639),
 area['npcs'] = [dict(name=n,x=x,y=y) for n,(x,y) in starts.items()]
 for p in props:
     if p['frame']=='district-Street_Lamp_2':
-        area['lights'].append(dict(kind='lamp',x=p['x'],y=p['y']-46))
+        # On the bulb, which hangs left of the post. A big tree hides the lamp at 1240, so it gets no glow.
+        if p['x']!=1240: area['lights'].append(dict(kind='lamp',x=p['x']-8,y=p['y']-40))
 
 # Keep walkable scenery in decor. Solid props use the native props sheet
 # and the city's cached alpha hit masks. Never duplicate a shared frame.

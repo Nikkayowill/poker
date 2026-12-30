@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { publicErrorMessage } from "@/lib/server/public-error";
 import { isCronAuthorized } from "@/lib/server/admin-auth";
 import { enforceRateLimit } from "@/lib/server/rate-limit";
 import { reconcileOrphanedGoldDebits } from "@/lib/server/profile-store";
@@ -20,29 +19,33 @@ export async function GET(request: NextRequest) {
   if (!isCronAuthorized(request)) {
     return NextResponse.json({ error: "Not authorized." }, { status: 401 });
   }
-  try {
-    // Duels first: this confirms debits whose match was written but never linked, which keeps the pass below from
-    // refunding an ante in a live pot.
-    const duels = await sweepDuelEscrow().catch((error: unknown) => {
-      console.error("cron.reconcile.duel_sweep_failed", { error });
-      return null;
+  // Duels first: this confirms debits whose match was written but never linked, which keeps the pass below from
+  // refunding an ante in a live pot.
+  const duels = await sweepDuelEscrow().catch((error: unknown) => {
+    console.error("cron.reconcile.duel_sweep_failed", { error });
+    return null;
+  });
+  // Without the duel sweep the orphan pass could refund an ante in a live pot. Skip it: a refund is only ever
+  // late, never wrong.
+  const refunds = duels
+    ? await reconcileOrphanedGoldDebits(15).catch((error: unknown) => {
+        console.error("cron.reconcile.orphan_pass_failed", { error });
+        return null;
+      })
+    : null;
+  // Farm payments are owed by their own receipts, so they are paid whatever happened above, and each kind runs even
+  // if the other fails: a sale that can't be paid must not hold up every till and contract.
+  const [sales, payouts] = await Promise.allSettled([settlePendingStackAcresSales(), settlePendingStackAcresPayouts()]);
+  if (sales.status === "rejected" || payouts.status === "rejected") {
+    console.error("cron.reconcile.payments_waiting", {
+      sales: sales.status === "rejected" ? sales.reason : undefined,
+      payouts: payouts.status === "rejected" ? payouts.reason : undefined,
     });
-    // Without the duel sweep the orphan pass could refund an ante in a live pot. Skip it: a refund is only ever
-    // late, never wrong.
-    if (!duels) return NextResponse.json({ error: "Duel sweep failed; orphan pass skipped." }, { status: 500 });
-    const result = await reconcileOrphanedGoldDebits(15);
-    // Each runs even if the other fails: a sale that can't be paid must not hold up every till and contract.
-    const [sales, payouts] = await Promise.allSettled([settlePendingStackAcresSales(), settlePendingStackAcresPayouts()]);
-    if (sales.status === "rejected" || payouts.status === "rejected") {
-      console.error("cron.reconcile.payments_waiting", {
-        sales: sales.status === "rejected" ? sales.reason : undefined,
-        payouts: payouts.status === "rejected" ? payouts.reason : undefined,
-      });
-      return NextResponse.json({ error: "Some farm payments are still waiting." }, { status: 500 });
-    }
-    return NextResponse.json({ ...result, duels, sales: sales.value, payouts: payouts.value });
-  } catch (error) {
-    const message = publicErrorMessage(error, "Could not run the stake reconciliation sweep.");
-    return NextResponse.json({ error: message }, { status: 500 });
   }
+  if (!duels) return NextResponse.json({ error: "Duel sweep failed; orphan pass skipped." }, { status: 500 });
+  if (!refunds) return NextResponse.json({ error: "Could not run the stake reconciliation sweep." }, { status: 500 });
+  if (sales.status === "rejected" || payouts.status === "rejected") {
+    return NextResponse.json({ error: "Some farm payments are still waiting." }, { status: 500 });
+  }
+  return NextResponse.json({ ...refunds, duels, sales: sales.value, payouts: payouts.value });
 }

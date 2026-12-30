@@ -47,6 +47,9 @@ It is now a 500, which is shown. Reproduced in `stackacres-unconfirmed-purchase.
 
 ### Smaller faults
 
+- The nightly job paid no farm sales or payouts when the poker duel sweep or the refund scan failed first, and one
+  refund that failed stopped the refunds after it.
+
 - Closing the page dropped any press still waiting behind an earlier one. A destroyed page now sends them at once.
   The server may refuse one that lands early. Not tried on a real phone.
 

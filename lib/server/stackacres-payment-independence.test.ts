@@ -6,12 +6,14 @@ const sales = vi.hoisted(() => vi.fn());
 const payouts = vi.hoisted(() => vi.fn());
 vi.mock("./stackacres-sale-store", () => ({ settlePendingStackAcresSales: sales }));
 vi.mock("./stackacres-payout-store", () => ({ settlePendingStackAcresPayouts: payouts }));
+const duels = vi.hoisted(() => vi.fn());
+const refunds = vi.hoisted(() => vi.fn());
 vi.mock("./profile-store", () => ({
-  reconcileOrphanedGoldDebits: async () => ({ found: 0, refunded: 0 }),
+  reconcileOrphanedGoldDebits: refunds,
   selectFarmSave: async () => "farm",
   ensurePlayerAndFarmSave: async () => ({ farmProfileId: "farm" }),
 }));
-vi.mock("./pvp-match-service", () => ({ sweepDuelEscrow: async () => ({}) }));
+vi.mock("./pvp-match-service", () => ({ sweepDuelEscrow: duels }));
 vi.mock("./rate-limit", () => ({ enforceRateLimit: async () => null }));
 vi.mock("./admin-auth", () => ({ isCronAuthorized: () => true }));
 vi.mock("@/app/api/stackacres/write-gate", () => ({ farmWriteGate: async () => ({ token: "token" }) }));
@@ -23,6 +25,36 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   sales.mockReset().mockRejectedValue(new Error("Some sales are still waiting to be paid."));
   payouts.mockReset().mockResolvedValue({ found: 1, paid: 1 });
+  duels.mockReset().mockResolvedValue({});
+  refunds.mockReset().mockResolvedValue({ found: 0, refunded: 0 });
+});
+
+describe("the nightly job's other work failing", () => {
+  const run = () => nightly(new NextRequest("http://localhost/api/cron/reconcile-stale-stakes"));
+
+  it("still pays farm sales and payouts when the duel sweep fails, and skips the refund pass", async () => {
+    sales.mockResolvedValue({ found: 1, paid: 1 });
+    duels.mockRejectedValue(new Error("duels down"));
+    expect((await run()).status).toBe(500);
+    expect(refunds).not.toHaveBeenCalled();
+    expect(sales).toHaveBeenCalledTimes(1);
+    expect(payouts).toHaveBeenCalledTimes(1);
+  });
+
+  it("still pays farm sales and payouts when the refund pass fails", async () => {
+    sales.mockResolvedValue({ found: 1, paid: 1 });
+    refunds.mockRejectedValue(new Error("scan failed"));
+    expect((await run()).status).toBe(500);
+    expect(sales).toHaveBeenCalledTimes(1);
+    expect(payouts).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers with the counts when everything ran", async () => {
+    sales.mockResolvedValue({ found: 2, paid: 2 });
+    const response = await run();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ found: 0, refunded: 0, sales: { paid: 2 }, payouts: { paid: 1 } });
+  });
 });
 
 describe("a sale that cannot be paid", () => {

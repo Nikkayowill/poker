@@ -95,14 +95,22 @@ export class WaterFilm {
     this.water = water ?? null;
     this.maskKey = maskKey;
     if (!water || !this.webgl) return;
-    if (maskKey === KEPT_MASK && this.kept && this.textureStillThere(maskKey, groundKey)) {
-      this.groundKey = groundKey;
-      this.reflect(water, maskKey, standing);
-      this.base = this.kept.base;
-      this.shader = this.kept.shader.setVisible(true);
-      return;
+    if (maskKey === KEPT_MASK && this.kept) {
+      if (this.textureStillThere(maskKey, groundKey)) {
+        this.groundKey = groundKey;
+        this.reflect(water, maskKey, standing);
+        this.base = this.kept.base;
+        this.shader = this.kept.shader.setVisible(true);
+        return;
+      }
+      // Its pictures were unloaded and loaded again, so it reads ones that are gone. Make it anew, and destroy the old
+      // one: nothing else will, it is not one of the map's own objects.
+      this.kept.shader.destroy();
+      this.kept.reflection?.destroy();
+      this.kept = null;
     }
-    this.kept = null;
+    // Another place's water leaves the Homestead's film alone. It used to be forgotten here, hidden but never
+    // destroyed, and a new one compiled on the way home: one more shader left behind for every trip to town.
     const sheet = filmSheetSize();
     const ground = textureSize(this.scene, groundKey);
     if (!ground) return;

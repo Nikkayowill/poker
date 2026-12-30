@@ -8,6 +8,7 @@ import clsx from "clsx";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
 import type { FarmBoardLine } from "@/lib/stackacres/farm-board";
 import type { JournalBus, JournalCue, JournalMarket, JournalStep, JournalView } from "@/lib/stackacres/journal";
+import { influenceTier, townFavorLine } from "@/lib/stackacres/influence-tiers";
 import { clockLabel } from "@/lib/stackacres/clock";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { BUS_LEAVES_HOUR, TRUCK_WHERE } from "@/lib/stackacres/supply-bus";
@@ -404,13 +405,16 @@ export function StackAcresJournalSheet({
           {tab === "board" && (
             <div role="tabpanel" id="sa-journal-panel-board" aria-labelledby="sa-journal-tab-board" className="sa-journal-panel">
               <p className="sa-sheet-note">
-                Claim Farm Board jobs here for Gold and Influence. For town deliveries, open the Supply Board at the sign on Country Road or Post Office counter.
+                Claim your Gold here when a job is done. For town deliveries, open the Supply Board at the sign on Country Road or Post Office counter.
               </p>
               {view.bus && <SupplyBusCard bus={view.bus} />}
               {view.board.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">
                   <h3 id="sa-journal-board">Farm Board · Today</h3>
                   <BoardLines lines={view.board} onClaim={onClaimBoard} />
+                  <p className="sa-journal-foot">
+                    <strong>{influenceTier(view.influence).label}</strong> · {townFavorLine(view.influence)}
+                  </p>
                 </section>
               )}
               {!view.bus && view.board.length === 0 && <p className="sa-journal-foot">Nothing on the board yet. Check back after a bit of work.</p>}

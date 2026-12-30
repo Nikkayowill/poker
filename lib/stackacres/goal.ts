@@ -105,29 +105,31 @@ function pickRipe(crop: StackAcresCrop): FarmGoal {
   return { id: "ripe", label: `Pick your ${machineItemNoun(crop, 2)}`, hint: "Ripe and ready. Tap a plant to pick it.", place: HOME };
 }
 
+/** Ray's list is done: from sowing the wheat to the first bread. */
+function loafGoal(input: FarmGoalInput, crops: FarmGoalInput["units"], noSeed: boolean): FarmGoal | null {
+  if (!input.loafStep) return null;
+  const wheat = crops.filter((unit) => unit.stock === "wheat");
+  if (input.loafGrowing && !input.loafMaking) {
+    if (wheat.some((unit) => unit.state === "ready")) return pickRipe("wheat");
+    const waiting = whileWheatGrows(input, crops, wheat);
+    if (waiting) return waiting;
+  }
+  const holds = (item: "wheat" | "flour", needed: number) => inventoryQuantity(input.inventory, item) >= needed;
+  const started = input.loafMaking || wheat.length > 0
+    || holds("wheat", RECIPE_CATALOGUE.flour.inputs[0].quantity) || holds("flour", RECIPE_CATALOGUE.bread.inputs[0].quantity);
+  if (!started && noSeed) {
+    return { id: "wheat-seed", label: "Buy wheat seed", hint: `Bread starts with wheat, and it grows without watering. Cora sells the seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE };
+  }
+  const place = LOAF_PLACES[input.loafAt ?? ""];
+  return { id: "loaf", label: "Bake your first loaf", hint: input.loafStep, ...(place && { place }) };
+}
+
 export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   if (!input.state || input.state.hidden) return null;
   const state = firstDaysChecklist(input.state, input.units);
   const crops = input.units.filter((unit) => !isLivestock(unit.stock));
   const noSeed = !Object.values(input.seedStock).some((held) => held && held > 0);
-
-  if (firstDaysComplete(state)) {
-    if (!input.loafStep) return null;
-    const wheatNeeded = RECIPE_CATALOGUE.flour.inputs[0].quantity;
-    const wheat = crops.filter((unit) => unit.stock === "wheat");
-    const noWheat = inventoryQuantity(input.inventory, "wheat") < wheatNeeded
-      && inventoryQuantity(input.inventory, "flour") < RECIPE_CATALOGUE.bread.inputs[0].quantity
-      && !(input.seedStock.wheat && input.seedStock.wheat > 0)
-      && wheat.length === 0;
-    if (input.loafGrowing && !input.loafMaking) {
-      if (wheat.some((unit) => unit.state === "ready")) return pickRipe("wheat");
-      const waiting = whileWheatGrows(input, crops, wheat);
-      if (waiting) return waiting;
-    }
-    return noWheat && noSeed && !input.loafMaking
-      ? { id: "wheat-seed", label: "Buy wheat seed", hint: `Bread starts with wheat, and it grows without watering. Cora sells the seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE }
-      : { id: "loaf", label: "Bake your first loaf", hint: input.loafStep, ...(LOAF_PLACES[input.loafAt ?? ""] && { place: LOAF_PLACES[input.loafAt ?? ""] }) };
-  }
+  if (firstDaysComplete(state)) return loafGoal(input, crops, noSeed);
 
   // Someone who planted without pulling a weed has moved past the weeds.
   const last = FIRST_DAYS_ITEMS.findLastIndex((item) => firstDaysDone(state, item.id));

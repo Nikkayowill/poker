@@ -38,8 +38,8 @@ P0 stops a new farmer or loses something. P1 leaves them lost. P2 is friction. P
 | P2 | An open note covers a sign that points up and to the left | Fixed: the sign waits below the note |
 | P3 | "Pull the weeds" puts CHOP on the button | Fixed: it says PULL |
 | P3 | Inside the house, the Oven step still says "Head to the House" | Fixed: it names the stove |
-| P3 | Influence is not explained in the farm menu | Open |
-| P3 | Slots called "Farm 1" and "Empty slot 2" | Open |
+| P3 | Influence is not explained in the farm menu | Fixed: the Board tab says what it takes off town prices |
+| P3 | Deleting a named farm asks about "Farm 1" | Fixed: it uses the name |
 
 No P0 was found.
 

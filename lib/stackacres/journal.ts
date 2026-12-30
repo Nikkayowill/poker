@@ -138,6 +138,7 @@ export interface JournalView {
   readonly chapters: readonly JournalChapter[];
   readonly standing: number;
   readonly standingMax: number;
+  readonly influence: number;
   readonly reach: readonly JournalReachStep[];
   readonly nextMilestoneOpens: readonly string[];
   readonly board: readonly FarmBoardLine[];
@@ -569,6 +570,7 @@ export function journalView(input: JournalInput): JournalView {
     chapters,
     standing: 1 + stackacresMilestone(input.progress),
     standingMax: 1 + STACKACRES_QUEST_FLAGS.length,
+    influence: input.progress.influence,
     reach: journalReach(input),
     nextMilestoneOpens: milestone >= STACKACRES_QUEST_FLAGS.length ? [] : opensAtMilestone(milestone + 1),
     board: input.farmBoard?.lines ?? [],

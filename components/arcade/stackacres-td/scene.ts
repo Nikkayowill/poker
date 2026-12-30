@@ -169,6 +169,8 @@ import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackacres/world";
 import { isLivestock } from "@/lib/stackacres/catalogue";
+import { WHEEL_REST, type WheelState, pinchScaleStep, steppedZoom, wheelZoomSteps } from "@/lib/stackacres-td/camera";
+import { GESTURE_OWNS_PINCH_MS } from "./scene-settings";
 import { herdKey, isHerdMapTile, isHerdStock } from "@/lib/stackacres/herd";
 import { SETTLE_MAX, settleSquares, type HerdMove } from "@/lib/stackacres/herd-settle";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
@@ -256,8 +258,6 @@ import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
 import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
-import { WHEEL_REST, type WheelState, pinchScaleStep, steppedZoom, wheelZoomSteps } from "@/lib/stackacres-td/camera";
-import { GESTURE_OWNS_PINCH_MS } from "./scene-settings";
 
 
 export class TopdownScene extends Phaser.Scene {

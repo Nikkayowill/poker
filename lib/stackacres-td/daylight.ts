@@ -176,3 +176,18 @@ export function awakeAt(hour: number, sleeps: { bed: number; rise: number } | nu
   if (since < rise) return 0;
   return Math.min(1, (since - rise) / SWITCHING);
 }
+
+/** How long the weather takes to turn, in milliseconds: rain comes on and clears over this, never at a stroke. */
+export const WEATHER_TURN_MS = 6000;
+
+/** Part of the way from one light to another: `t` of 0 is the first, 1 the second. */
+export function mixLight(from: Daylight, to: Daylight, t: number): Daylight {
+  const mix = (a: number, b: number) => a + (b - a) * t;
+  return { r: mix(from.r, to.r), g: mix(from.g, to.g), b: mix(from.b, to.b), lamps: mix(from.lamps, to.lamps) };
+}
+
+/** One frame's step of something easing between 0 and 1 over `overMs`, towards `on`. */
+export function easedTowards(level: number, on: boolean, deltaMs: number, overMs: number): number {
+  const step = Math.max(0, deltaMs) / overMs;
+  return on ? Math.min(1, level + step) : Math.max(0, level - step);
+}

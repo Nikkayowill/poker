@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { awakeAt, bedtimeAt, brightness, daylightAt, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, overcastAt, ownHours } from "./daylight";
+import { awakeAt, bedtimeAt, brightness, daylightAt, easedTowards, mixLight, WEATHER_TURN_MS, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, overcastAt, ownHours } from "./daylight";
 
 describe("the light through a day", () => {
   it("warms toward sunset and is at its coolest at night", () => {
@@ -133,5 +133,27 @@ describe("a town going to bed", () => {
     const late = { bed: 25, rise: 6 };
     expect(awakeAt(0.5, late)).toBe(1);
     expect(awakeAt(1.5, late)).toBe(0);
+  });
+});
+
+describe("the weather turning", () => {
+  it("brings rain on over a few seconds and clears it the same way, without overshooting", () => {
+    let level = 0;
+    for (let ms = 0; ms < WEATHER_TURN_MS / 2; ms += 50) level = easedTowards(level, true, 50, WEATHER_TURN_MS);
+    expect(level).toBeCloseTo(0.5);
+    for (let ms = 0; ms < WEATHER_TURN_MS; ms += 50) level = easedTowards(level, true, 50, WEATHER_TURN_MS);
+    expect(level).toBe(1);
+    for (let ms = 0; ms < WEATHER_TURN_MS * 2; ms += 50) level = easedTowards(level, false, 50, WEATHER_TURN_MS);
+    expect(level).toBe(0);
+  });
+
+  it("passes through every light between a clear noon and a wet one", () => {
+    const clear = daylightAt(12);
+    const wet = overcastAt(clear);
+    expect(mixLight(clear, wet, 0)).toEqual(clear);
+    expect(mixLight(clear, wet, 1)).toEqual(wet);
+    const half = mixLight(clear, wet, 0.5);
+    expect(brightness(half)).toBeLessThan(brightness(clear));
+    expect(brightness(half)).toBeGreaterThan(brightness(wet));
   });
 });

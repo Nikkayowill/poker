@@ -129,8 +129,9 @@ export class SunlightLayer {
     this.canopies.push({ lit, canopy });
   }
 
-  /** `overcast` is a rainy day: no shafts and no lit treetops, only the cloud shade, moving. */
-  update(timeMs: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, overcast = false): void {
+  /** `overcast` is how far rain has come on, from 0 to 1: at 1 there are no shafts and no lit treetops, only the
+   *  cloud shade, moving. */
+  update(timeMs: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, overcast = 0): void {
     if (this.indoor) return;
     const delta = Math.min(100, timeMs - this.lastTime);
     this.lastTime = timeMs;
@@ -138,7 +139,7 @@ export class SunlightLayer {
       this.sampledAt = timeMs;
       this.sun = sunlightAt(hour);
     }
-    const shine = overcast ? 0 : 1;
+    const shine = 1 - overcast;
     for (const { lit, canopy } of this.canopies) {
       const glow = CANOPY_ALPHA * this.sun.canopy * canopy.alpha * shine;
       // The first sets whether it is drawn at all, the second its corners.

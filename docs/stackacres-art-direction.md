@@ -22,6 +22,8 @@ How the farm should look and move. Sources and export steps are in [the art pipe
   A building whose glass is another colour needs its panes listed in `MARKED_WINDOWS`.
 - Warm light is amber (ground pool `0xff8c2e`, alpha about 0.26). Higher washes out pale paving.
 - Rain uses `overcastAt`: cooler, a little darker, lamps at least 0.4, no shafts.
+- A game day is 15 real minutes, so players see every change of light and weather happen. Nothing may snap:
+  weather turns over `WEATHER_TURN_MS`, and the hour-to-colour keys are eased.
 
 ## Movement
 

@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { puddleOn } from "@/lib/stackacres-td/ambient";
+import { easedTowards, WEATHER_TURN_MS } from "@/lib/stackacres-td/daylight";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 
 type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
@@ -69,7 +70,12 @@ export class RainLayer {
   private drops: Drop[] = [];
   private splashes: Splash[] = [];
   private overcast: Phaser.GameObjects.Rectangle | null = null;
-  private on = false;
+  /** Outdoors, where rain can fall at all. */
+  private outdoors = false;
+  private raining = false;
+  /** How far the rain has come on, from 0 to 1. Everything here fades with it. */
+  private wet = 0;
+  private size = { w: 0, h: 0 };
   private water: ReadonlySet<string> = new Set();
   private pools: (tx: number, ty: number) => boolean = () => false;
   /** By tile: the puddle lying there, or `null` once it is known to stay dry. */
@@ -88,25 +94,43 @@ export class RainLayer {
     this.pools = pools;
     this.water = water;
     this.tile = tile;
-    this.on = rainy && !indoor;
-    if (!this.on) return;
-    this.ensureTextures();
-    this.overcast = this.keep(
-      this.scene.add
-        .rectangle(-160, -160, mapWidth + 320, mapHeight + 320, 0x34465e, 0.2)
-        .setOrigin(0, 0)
-        .setDepth(OVERCAST_DEPTH),
-    );
+    this.outdoors = !indoor;
+    this.size = { w: mapWidth, h: mapHeight };
+    this.raining = rainy && this.outdoors;
+    // Walking into a place where it is already raining, the rain is simply there.
+    this.wet = this.raining ? 1 : 0;
+  }
+
+  /** The weather turning while the farmer stands in it: rain comes on, or clears, over a few seconds. */
+  setRaining(rainy: boolean): void {
+    this.raining = rainy && this.outdoors;
   }
 
   update(time: number, delta: number, view: Phaser.Geom.Rectangle, reducedMotion: boolean): void {
-    if (!this.on) return;
+    if (this.wet !== (this.raining ? 1 : 0)) {
+      this.wet = reducedMotion ? (this.raining ? 1 : 0) : easedTowards(this.wet, this.raining, Math.min(delta, 100), WEATHER_TURN_MS);
+      for (const puddle of this.puddles.values()) puddle?.setAlpha(this.wet);
+    }
+    if (this.wet <= 0) {
+      if (this.overcast) this.clearAll();
+      return;
+    }
+    if (!this.overcast) {
+      this.ensureTextures();
+      this.overcast = this.keep(
+        this.scene.add
+          .rectangle(-160, -160, this.size.w + 320, this.size.h + 320, 0x34465e, 0.2)
+          .setOrigin(0, 0)
+          .setDepth(OVERCAST_DEPTH),
+      );
+    }
+    this.overcast.setAlpha(this.wet);
     this.layPuddles(view);
     if (reducedMotion) {
       if (this.drops.length > 0 || this.splashes.length > 0) this.clearDrops();
       return;
     }
-    const want = Math.min(MAX_DROPS, Math.round((view.width * view.height) / VIEW_PER_DROP));
+    const want = Math.round(Math.min(MAX_DROPS, (view.width * view.height) / VIEW_PER_DROP) * this.wet);
     while (this.drops.length < want) this.drops.push(this.spawn(view, true));
     while (this.drops.length > want) this.drops.pop()?.image.destroy();
 
@@ -164,7 +188,8 @@ export class RainLayer {
                 this.scene.add
                   .image(tx * this.tile + spot.dx, ty * this.tile + spot.dy, PUDDLE[spot.wide ? 1 : 0])
                   .setOrigin(0, 0)
-                  .setDepth(PUDDLE_DEPTH),
+                  .setDepth(PUDDLE_DEPTH)
+                  .setAlpha(this.wet),
               )
             : null,
         );
@@ -174,14 +199,14 @@ export class RainLayer {
 
   /** Whether this spot is standing water just now: a boot that lands here splashes. */
   inPuddle(x: number, y: number): boolean {
-    if (!this.on) return false;
+    if (this.wet < 0.5) return false;
     const image = this.puddles.get(`${Math.floor(x / this.tile)},${Math.floor(y / this.tile)}`);
     return !!image && x >= image.x && x < image.x + image.width && y >= image.y && y < image.y + image.height;
   }
 
   /** The farmer's boot coming down on wet ground. */
   step(x: number, y: number, time: number): void {
-    if (this.on) this.splash(x, y + 1, time);
+    if (this.wet >= 0.5) this.splash(x, y + 1, time);
   }
 
   private spawn(view: Phaser.Geom.Rectangle, anywhere: boolean): Drop {
@@ -223,12 +248,17 @@ export class RainLayer {
     this.puddled = "";
   }
 
-  private clear(): void {
+  private clearAll(): void {
     this.clearDrops();
     this.clearPuddles();
     this.overcast?.destroy();
     this.overcast = null;
-    this.on = false;
+  }
+
+  private clear(): void {
+    this.clearAll();
+    this.raining = false;
+    this.wet = 0;
   }
 
   private ensureTextures(): void {

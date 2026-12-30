@@ -1,7 +1,7 @@
 import { inView, type CityView } from "./city-view";
 import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
-import { brightness, daylightAt, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, overcastAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
+import { brightness, daylightAt, easedTowards, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, mixLight, overcastAt, tintColor, WEATHER_TURN_MS, type Daylight } from "@/lib/stackacres-td/daylight";
 import { emberAt, mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
 import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
@@ -52,6 +52,9 @@ export class DaylightLayer {
   private readonly webgl: boolean;
   private indoor = false;
   private rainy = false;
+  /** How far the rain has come on, from 0 to 1: the light follows it and does not jump. */
+  private rain = 0;
+  private lastMs = 0;
   private readonly windows: NightWindows;
 
   constructor(
@@ -175,10 +178,17 @@ export class DaylightLayer {
     this.resample();
   }
 
-  /** A rainy day: cooler and greyer outdoors, and lamps come on early. */
-  setRainy(rainy: boolean): void {
+  /** A rainy day: cooler and greyer outdoors, and lamps come on early. It turns over a few seconds, or at once with
+   *  `snap`, as on walking into a place where it is already raining. */
+  setRainy(rainy: boolean, snap = false): void {
     this.rainy = rainy;
+    if (snap) this.rain = rainy ? 1 : 0;
     this.resample();
+  }
+
+  /** How far the rain has come on, for the layers that fade with it. */
+  rainLevel(): number {
+    return this.rain;
   }
 
   resample(): void {
@@ -187,10 +197,15 @@ export class DaylightLayer {
 
   update(timeMs: number, reducedMotion: boolean, inFront: () => readonly Cover[], view?: CityView): void {
     if (!this.overlay) return;
+    if (this.rain !== (this.rainy ? 1 : 0)) {
+      this.rain = reducedMotion ? (this.rainy ? 1 : 0) : easedTowards(this.rain, this.rainy, Math.min(100, timeMs - this.lastMs), WEATHER_TURN_MS);
+      this.resample();
+    }
+    this.lastMs = timeMs;
     if (timeMs - this.sampledAt >= SAMPLE_MS) {
       this.sampledAt = timeMs;
       this.light = this.indoor ? indoorDaylightAt(this.hour()) : daylightAt(this.hour());
-      if (this.rainy) this.light = this.indoor ? indoorOvercastAt(this.light) : overcastAt(this.light);
+      if (this.rain > 0) this.light = mixLight(this.light, this.indoor ? indoorOvercastAt(this.light) : overcastAt(this.light), this.rain);
       if (this.webgl) this.overlay.setFillStyle(tintColor(this.light), 1);
       else this.overlay.setFillStyle(0x1c2350, (1 - brightness(this.light)) * 0.9);
       for (const beam of this.sunbeams) beam.setAlpha((1 - this.light.lamps) * SUNBEAM_ALPHA);

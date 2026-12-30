@@ -676,7 +676,7 @@ export class TopdownScene extends Phaser.Scene {
         if (image.frame.name !== frame) image.setFrame(frame);
       }
     }
-    this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.rainy);
+    this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.daylight.rainLevel());
     if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, this.rainy);
     this.water.update(time, this.reducedMotion, cityView);
     // What he really covered since the last frame, in px a second: the animals go by this. A jump is not a dash.
@@ -763,7 +763,7 @@ export class TopdownScene extends Phaser.Scene {
     this.rainy = rainy;
     this.daylight?.setRainy(rainy);
     setAmbienceRain(rainy);
-    if (this.booted) this.buildRain();
+    if (this.booted) this.rain.setRaining(rainy);
   }
 
   setMillRunning(running: boolean): void {
@@ -1372,7 +1372,7 @@ export class TopdownScene extends Phaser.Scene {
     this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
     this.setPlayerAt(spawn);
     this.resetCamera();
-    this.daylight.setRainy(this.rainy);
+    this.daylight.setRainy(this.rainy, true);
     const drawn = new Map(this.propImages.map(({ spec, image }) => [spec, image]));
     this.daylight.build(
       this.area.width * this.area.tile,

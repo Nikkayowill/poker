@@ -35,15 +35,16 @@ wardrobe folder. It adds the two darkest skin tones, which the pack does not dra
 Run `python3 -I art/stackacres-td/limezu/trim_characters.py .` last of the character steps. `characters.py`
 draws every frame in an 80 by 80 cell that is mostly empty, and a sheet of them takes 4 to 7 MB of memory once
 unpacked. This packs each townsperson's sheet down to the pixels it draws (about 0.3 MB) and checks every frame
-against the original. `farmer`, `ray` and `iris` stay as grids, because a stylesheet or the opening film shows a
-cell of each by position. `lib/stackacres-td/character-sheets.test.ts` fails if a
+against the original. `farmer` and `iris` stay as grids, because a stylesheet shows a cell of each by position.
+The opening film draws Ray from its own grid copy, `public/stackacres/films/ray.png`: refresh that copy from his
+new sheet before packing if his drawing changed. `lib/stackacres-td/character-sheets.test.ts` fails if a
 regenerated sheet is left unpacked.
 
 Run `python3 -I art/stackacres-td/limezu/shrink_water_masks.py .` after any export that writes a `water.png`
 (`homestead.py`, `farfield.py`, `waterfront.mjs`). The exports save the water mask doubled to match the ground,
 and the water itself is drawn a square at a time, so the Homestead's mask was 37 MB of memory for what fits in a
 picture 112 by 84. The script shrinks a mask only as far as it loses nothing and leaves the city's, which has real
-detail. The map reads the mask's scale off the picture. `lib/stackacres-td/water-masks.test.ts` fails if a mask is
+detail. The map reads the mask's scale off the picture. `lib/stackacres-td/water-mask.test.ts` fails if a mask is
 left at full size.
 
 Run `python3 -I art/stackacres-td/limezu/repack_atlases.py .` after `buildings.py`, which lays the buildings in one

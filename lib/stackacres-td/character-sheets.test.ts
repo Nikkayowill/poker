@@ -3,8 +3,8 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 const FOLDER = path.join(process.cwd(), "public/stackacres-td/characters");
-/** Read as a plain grid of cells by the wardrobe, two stylesheets and the opening film. See trim_characters.py. */
-const KEPT_AS_GRID = new Set(["farmer", "ray", "iris"]);
+/** Read as a plain grid of cells by the wardrobe and two stylesheets. See trim_characters.py. */
+const KEPT_AS_GRID = new Set(["farmer", "iris"]);
 const CELL = 80;
 const MB = 1048576;
 
@@ -31,7 +31,7 @@ const unpacked = (name: string) => {
 };
 
 describe("the character sheets", () => {
-  it("are packed tightly, all but the three read as a grid", () => {
+  it("are packed tightly, all but the two read as a grid", () => {
     expect(names.length).toBeGreaterThan(40);
     for (const name of names) {
       if (KEPT_AS_GRID.has(name)) continue;
@@ -43,8 +43,8 @@ describe("the character sheets", () => {
 
   it("stay within what a phone can hold when the whole town is loaded", () => {
     const total = names.reduce((sum, name) => sum + unpacked(name), 0);
-    // 274 MB before packing, 34 MB after, more than half of that the three grid sheets.
-    expect(total).toBeLessThan(40 * MB);
+    // 274 MB before packing, 28 MB after, nearly half of that the two grid sheets.
+    expect(total).toBeLessThan(34 * MB);
   });
 
   it("say where each cut-down frame belongs in its cell", () => {
@@ -67,5 +67,15 @@ describe("the character sheets", () => {
         expect(frame.trimmed, where).toBe(!KEPT_AS_GRID.has(name));
       }
     }
+  });
+});
+
+describe("the opening film's own picture of Ray", () => {
+  it("is a plain grid of 80 by 80 cells, whatever happens to the map's sheet of him", () => {
+    // stackacres-intro.tsx draws him cell by cell from this file. It must never be the packed sheet.
+    const { width, height } = pngSize(path.join(process.cwd(), "public/stackacres/films/ray.png"));
+    expect(width % CELL).toBe(0);
+    expect(height % CELL).toBe(0);
+    expect(width).toBe(1440);
   });
 });

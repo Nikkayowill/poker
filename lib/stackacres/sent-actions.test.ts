@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RESEND_WITHIN_MS, actionToSend, canResend } from "./sent-actions";
+import { RESEND_WITHIN_MS, STILL_SAVING_WITHIN_MS, actionToSend, canResend } from "./sent-actions";
 
 const seeds = (quantity: number) => ({ action: "buy-seed", crop: "carrot", quantity });
 const held = { body: seeds(1), key: "first", at: 1_000 };
@@ -22,5 +22,12 @@ describe("pressing again after an answer was lost", () => {
 
   it("doesn't trust an age from a clock that was set back", () => {
     expect(canResend(held, held.at - 1)).toBe(false);
+  });
+
+  it("holds an action the server is still saving for a shorter time, so a dead one cannot trap the player", () => {
+    const saving = { ...held, stillSaving: true as const };
+    expect(STILL_SAVING_WITHIN_MS).toBeLessThan(RESEND_WITHIN_MS);
+    expect(actionToSend(saving, seeds(1), next, saving.at + STILL_SAVING_WITHIN_MS - 1)).toBe(saving);
+    expect(actionToSend(saving, seeds(1), next, saving.at + STILL_SAVING_WITHIN_MS).key).toBe("second");
   });
 });

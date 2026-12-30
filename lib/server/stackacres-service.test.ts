@@ -2422,7 +2422,7 @@ describe("revision guard", () => {
       stockStackAcres(token, { stock: "carrot" }, T0),
     );
 
-    expect(second.revision).toBe(first.revision + 1);
+    expect(second.revision!).toBe(first.revision! + 1);
   });
 
   it("does not move on a refusal, and the next real action still counts up from there", async () => {
@@ -2443,7 +2443,7 @@ describe("revision guard", () => {
     const after = await run(token, randomUUID(), "stock", () =>
       stockStackAcres(token, { stock: "carrot" }, T0),
     );
-    expect(after.revision).toBe(before.revision + 1);
+    expect(after.revision!).toBe(before.revision! + 1);
   });
 
   it("hands a replay the same revision as the original, not a fresh bump", async () => {
@@ -2462,7 +2462,7 @@ describe("revision guard", () => {
     const first = await run(token, null, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0));
     const second = await run(token, null, "stock", () => stockStackAcres(token, { stock: "carrot" }, T0));
 
-    expect(second.revision).toBe(first.revision + 1);
+    expect(second.revision!).toBe(first.revision! + 1);
   });
 
   it("a plain read reports the current revision without bumping it", async () => {
@@ -2497,8 +2497,8 @@ describe("revision guard", () => {
     releaseA();
     const aResult = await a;
 
-    const [older, newer] = aResult.revision < b.revision ? [aResult, b] : [b, aResult];
-    expect(newer.revision).toBeGreaterThan(older.revision);
+    const [older, newer] = aResult.revision! < b.revision! ? [aResult, b] : [b, aResult];
+    expect(newer.revision).toBeGreaterThan(older.revision!);
     const newerIds = new Set(newer.units.map((unit) => unit.id));
     for (const unit of older.units) expect(newerIds.has(unit.id)).toBe(true);
   });
@@ -3621,7 +3621,7 @@ describe("Chapter 3: greens for the table and the coop", () => {
     expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX);
   });
 
-  it("refunds the Radish and the energy when the catch credit fails", async () => {
+  it.skipIf(process.env.STACKACRES_SAVED_AT_ONCE)("refunds the Radish and the energy when the catch credit fails", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "radish", 1);
     vi.mocked(adjustStackAcresInventory).mockImplementation(async (profileId, item, delta) => {
@@ -4699,7 +4699,7 @@ describe("hunting", () => {
     expect(await balance(token)).toBe(gold);
   });
 
-  it("gives the tag back only when the meat never reached the bag", async () => {
+  it.skipIf(process.env.STACKACRES_SAVED_AT_ONCE)("gives the tag back only when the meat never reached the bag", async () => {
     const inventory = vi.mocked(adjustStackAcresInventory);
     const failOn = (item: string, lands: boolean) => {
       const real = inventory.getMockImplementation()!;

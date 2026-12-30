@@ -4,6 +4,7 @@
 
 import { type Dispatch, type SetStateAction, useCallback, useEffect, useRef } from "react";
 import { type Action, intentOf, newIntentKey, purchaseCueText, unitsBeingCollected } from "@/lib/stackacres/farm-actions";
+import { waitingSends } from "@/lib/stackacres/waiting-sends";
 import { BATCH_FLUSH_ATTEMPTS, DEFAULT_RETRY_AFTER_SECONDS, REFUSAL_REPEAT_MS, type Replay, settleable } from "./farm-screen-shared";
 import type { FarmActionResult } from "./farm-action-result";
 import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, predictedStoneSwing, predictedTreeSwing, predictLandSwing, predictStackAcresAction, unitIdsIn, withResolvedUnitIds } from "@/lib/stackacres/optimistic-actions";
@@ -43,6 +44,8 @@ import type { GiftDialogueState } from "./farm-screen-shared";
 
 /** How many creates a tap on a made-up unit may wait for. Bounded, so a busy farm never holds a tap forever. */
 const PROVISIONAL_WAIT_PASSES = 3;
+const STILL_SAVING = "Still saving that one. Give it a moment.";
+const STILL_SAVING_REFRESH_MS = 3000;
 
 interface UseFarmActionsInput {
   offline: boolean;
@@ -165,6 +168,7 @@ export function useFarmActions({
     return withResolvedUnitIds(body, (id) => (isOptimisticUnitId(id) ? real.get(id) ?? null : id));
   }, [mountedRef, unitsRef]);
   const swingTailsRef = useRef(new Map<string, Promise<void>>());
+  const waitingRef = useRef(waitingSends());
   /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
   const swingSeqRef = useRef(0);
   const pendingKeysRef = useRef(new Map<string, SentAction<Action>>());
@@ -277,8 +281,8 @@ export function useFarmActions({
       let answered = false;
       let sent: SentAction<Action> | undefined;
       try {
-        if (options?.after) await Promise.allSettled([options.after]);
-        if (swingAhead) await swingAhead;
+        if (options?.after) await waitingRef.current.after(options.after);
+        if (swingAhead) await waitingRef.current.after(swingAhead);
         if (provisional) {
           const resolved = await settleProvisionalTargets(requested);
           if (!resolved) {
@@ -340,6 +344,18 @@ export function useFarmActions({
           answered = true;
           window.location.reload();
           return { ok: false, message: "Your pass expired. Reloading." };
+        }
+        // Not an answer yet: this farm was read before the first request finished. The key is kept, so the same
+        // press asks after it again instead of buying a second one.
+        if (response.ok && data.stillSaving) {
+          sent = { ...sent, stillSaving: true };
+          pendingKeysRef.current.set(intent, sent);
+          uncertainActionsRef.current.set(intent, sent);
+          applyResponse(data, ownClaims);
+          if (purchaseCue) setLastCollect(null);
+          window.setTimeout(() => void refresh(), STILL_SAVING_REFRESH_MS);
+          if (mountedRef.current) setError(STILL_SAVING);
+          return { ok: false, message: STILL_SAVING };
         }
         answered = true;
         if (!mountedRef.current) return { ok: false, message: "Left the farm." };
@@ -684,7 +700,8 @@ export function useFarmActions({
       }
       if (uncertainActionsRef.current.size) {
         await refresh();
-        setError("Some farm actions could not be confirmed. Check your connection and try again.");
+        const saving = [...uncertainActionsRef.current.values()].every((sent) => sent.stillSaving);
+        setError(saving ? STILL_SAVING : "Some farm actions could not be confirmed. Check your connection and try again.");
         return false;
       }
       if (expired) await refresh();
@@ -702,7 +719,11 @@ export function useFarmActions({
       if (document.visibilityState === "hidden") flushFarmQueues();
       else if (!transitionInProgressRef.current) void drainFarm();
     };
-    const onPageHide = () => flushFarmQueues();
+    const onPageHide = (event: PageTransitionEvent) => {
+      flushFarmQueues();
+      // A cached page can come back and send these in their turn. A destroyed one cannot.
+      if (!event.persisted) waitingRef.current.sendNow();
+    };
     document.addEventListener("visibilitychange", onVisibility);
     window.addEventListener("pagehide", onPageHide);
     return () => {

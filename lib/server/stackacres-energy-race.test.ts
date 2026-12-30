@@ -60,7 +60,7 @@ describe("swings that arrive together", () => {
     expect((await readStackAcresEnergy(id))?.level).toBe(ENERGY_MAX - 4 * AXE_SWING_ENERGY);
   });
 
-  it("refuses quietly when the energy never gets written, with the farm to repaint", async () => {
+  it.skipIf(process.env.STACKACRES_SAVED_AT_ONCE)("refuses quietly when the energy never gets written, with the farm to repaint", async () => {
     const { token, id } = await farmer();
     energyWritesLostAfter(0);
     const refused = await workStackAcresLand(token, LAND_OBSTACLES.cropfields[0].id, T0).then(

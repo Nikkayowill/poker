@@ -24,9 +24,11 @@ import {
   getOrCreateStackAcresWoodNode,
   getStackAcresUnit,
   listStackAcresLandObstacleStates,
+  pickStackAcresForageAtOnce,
   readStackAcresAxeLevel,
   readStackAcresEnergy,
   recordStackAcresSectorCleared,
+  swingStackAcresLandAtOnce,
   type StoredForageNode,
   type StoredStackAcresEnergy,
   type StoredWoodNode,
@@ -44,7 +46,7 @@ import { applyEnergyDelta, energyAt, type StackAcresEnergyAnchor } from "@/lib/s
 import { drainedEnergy } from "@/lib/stackacres/fitness";
 import { swingAtWoodNode, WOOD_HITS_TO_FELL } from "@/lib/stackacres/wood";
 import { isStoneNodeId, swingAtStoneNode } from "@/lib/stackacres/stone-nodes";
-import { forageEnergyGain, type ForageNodeId, isForageNodeId, pickForageNode } from "@/lib/stackacres/forage";
+import { forageEnergyGain, type ForageNodeId, type ForageNodeState, isForageNodeId, pickForageNode } from "@/lib/stackacres/forage";
 import {
   adoptCommittedRevision,
   ENERGY_BUSY,
@@ -64,7 +66,7 @@ import {
   viewAfresh,
   lost,
 } from "./core";
-import { creditGoods, payForChange, undoUnlessSaved } from "./payments";
+import { creditGoods, payForChange, savedAtOnce, undoUnlessSaved } from "./payments";
 import type { StackAcresActionResult } from "./runner";
 
 /** An obstacle with no row has never been touched, so it is standing. */
@@ -72,14 +74,56 @@ export function clearedObstacleIds(states: Readonly<Record<string, LandObstacleS
   return new Set(Object.entries(states).filter(([, state]) => state.clearedAt !== null).map(([id]) => id));
 }
 
+type LandSwing = NonNullable<ReturnType<typeof swingAtLandObstacle>>;
+
+/** The whole swing in one save. "apart" when this database can't, and then nothing was written. */
+async function landSwingAtOnce(
+  profileId: string,
+  current: Awaited<ReturnType<typeof getOrCreateStackAcresLandObstacle>>,
+  swing: LandSwing,
+  energy: number,
+  now: Date,
+): Promise<"landed" | "stale" | "apart"> {
+  for (let attempt = 0; attempt < ENERGY_WRITE_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await energyRetryPause(attempt);
+    const stored = await readStackAcresEnergy(profileId);
+    const next = applyEnergyDelta(stored, -energy, now);
+    if (!next) throw await refusal(profileId, now, TOO_TIRED_TO_CLEAR, 400);
+    const tried = await savedAtOnce("land_swing", { profileId, obstacleId: current.obstacleId }, (key) =>
+      swingStackAcresLandAtOnce(current, swing.nextState, swing, { expectedVersion: stored?.version ?? 0, next }, swingXp(swing.cleared), key),
+    );
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that swing. Try again.", 503);
+    if (!tried.saved) return "apart";
+    if (tried.saved.kind === "energy-stale") continue;
+    if (tried.saved.kind === "stale") return "stale";
+    adoptCommittedRevision(tried.saved.revision);
+    return "landed";
+  }
+  throw await refusal(profileId, now, ENERGY_BUSY);
+}
+
+/** Clearing land counts as chopping and mining for the farm board and the travellers. */
+async function recordSwingGoods(profileId: string, swing: LandSwing, now: Date): Promise<void> {
+  if (swing.item === "wood") await recordFarmEvents(profileId, [{ kind: "wood-chopped", count: swing.quantity }], now);
+  if (swing.item === "stone") await recordFarmEvents(profileId, [{ kind: "stone-mined", count: swing.quantity }], now);
+}
+
 /** Saves one swing at a rock, tree or scrub and answers with the goods it paid. Null when another tap got there first. */
 async function landSwing(
   profileId: string,
   current: Awaited<ReturnType<typeof getOrCreateStackAcresLandObstacle>>,
-  swing: NonNullable<ReturnType<typeof swingAtLandObstacle>>,
+  swing: LandSwing,
   energy: number,
   now: Date,
 ): Promise<number | null> {
+  const together = await landSwingAtOnce(profileId, current, swing, energy, now);
+  if (together === "stale") return null;
+  if (together === "landed") {
+    if (!swing.item || swing.quantity <= 0) return 0;
+    await recordSwingGoods(profileId, swing, now);
+    return swing.quantity;
+  }
+
   if (!(await moveStackAcresEnergy(profileId, -energy, now))) throw await refusal(profileId, now, TOO_TIRED_TO_CLEAR, 400);
 
   const rest = () => moveStackAcresEnergy(profileId, energy, now).catch(lost("swing energy"));
@@ -98,11 +142,7 @@ async function landSwing(
 
   const given =
     swing.item && swing.quantity > 0 && (await creditGoods(profileId, [{ item: swing.item, quantity: swing.quantity }])) !== null;
-  if (given) {
-    // Clearing land counts as chopping and mining for the farm board and the travellers.
-    if (swing.item === "wood") await recordFarmEvents(profileId, [{ kind: "wood-chopped", count: swing.quantity }], now);
-    if (swing.item === "stone") await recordFarmEvents(profileId, [{ kind: "stone-mined", count: swing.quantity }], now);
-  }
+  if (given) await recordSwingGoods(profileId, swing, now);
   await grantSkillXp(profileId, "forestry", swingXp(swing.cleared));
   return given ? swing.quantity : 0;
 }
@@ -230,6 +270,28 @@ export async function mineStackAcresStoneNode(
   };
 }
 
+/** The bush and its energy in one save. "apart" when this database can't, and then nothing was written. */
+async function pickAtOnce(current: StoredForageNode, next: ForageNodeState, now: Date): Promise<number | "stale" | "apart"> {
+  const { profileId, nodeId } = current;
+  for (let attempt = 0; attempt < ENERGY_WRITE_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await energyRetryPause(attempt);
+    const stored = await readStackAcresEnergy(profileId);
+    const gain = forageEnergyGain(energyAt(stored, now));
+    const energy = gain > 0 ? applyEnergyDelta(stored, gain, now) : null;
+    if (!energy) return "stale";
+    const tried = await savedAtOnce("forage_pick", { profileId, nodeId }, (key) =>
+      pickStackAcresForageAtOnce(current, next, { expectedVersion: stored?.version ?? 0, next: energy }, key),
+    );
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that pick. Try again.", 503);
+    if (!tried.saved) return "apart";
+    if (tried.saved.kind === "energy-stale") continue;
+    if (tried.saved.kind === "stale") return "stale";
+    adoptCommittedRevision(tried.saved.revision);
+    return gain;
+  }
+  throw await refusal(profileId, now, ENERGY_BUSY);
+}
+
 /** Retry-safe: the pick is version-guarded, so a duplicate finds nothing to update and gives no energy. */
 export async function gatherStackAcresForage(
   token: string,
@@ -249,6 +311,13 @@ export async function gatherStackAcresForage(
   const picked = pickForageNode(current, now);
   if (!picked) {
     return { ...(await view(profile, now)), foraged: null };
+  }
+
+  const together = await pickAtOnce(current, picked.nextState, now);
+  if (together === "stale") return { ...(await view(profile, now)), foraged: null };
+  if (together !== "apart") {
+    await recordFarmEvents(profile.id, [{ kind: "forage-picked", count: picked.berries }], now);
+    return { ...(await view(profile, now)), foraged: { nodeId, berries: picked.berries, energy: together } };
   }
 
   const written = await writeStackAcresForagePick(current, picked.nextState);

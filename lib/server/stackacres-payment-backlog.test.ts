@@ -10,11 +10,12 @@ vi.mock("./supabase-admin", () => ({
   adminClient: () => ({
     from: (table: string) => {
       let id: string | undefined;
+      let from = 0;
       let limit = 500;
       let patch: { paid_at: string } | undefined;
       const query = {
         select: () => query, is: () => query, order: () => query,
-        limit: (value: number) => { limit = value; return query; },
+        range: (start: number, end: number) => { from = start; limit = end - start + 1; return query; },
         eq: (key: string, value: string) => { if (key === "id") id = value; return query; },
         update: (value: { paid_at: string }) => { patch = value; return query; },
         maybeSingle: async () => ({ data: { owner_profile_id: "wallet" }, error: null }),
@@ -24,7 +25,7 @@ vi.mock("./supabase-admin", () => ({
             return Promise.resolve(resolve({ data: null, error: null }));
           }
           if (table !== "stackacres_save_slots") fixture.reads++;
-          return Promise.resolve(resolve({ data: fixture.rows.filter((row) => !row.paid_at).slice(0, limit), error: null }));
+          return Promise.resolve(resolve({ data: fixture.rows.filter((row) => !row.paid_at).slice(from, from + limit), error: null }));
         },
       };
       return query;

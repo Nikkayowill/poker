@@ -41,7 +41,8 @@ farm screen (React) ──intent──▶ /api/stackacres/actions ──▶ serv
 6. That function applies the rules from `lib/stackacres/` and writes through a store in `lib/server/`. Every
    answer is the whole farm view (`StackAcresView`, built by `view` in `lib/server/stackacres/core.ts`).
 7. The screen replaces its guess with the answer. If the request is lost it is retried with the same key
-   (`action-retry.ts`, `sent-actions.ts`). Queued actions finish before the player can sleep or leave.
+   (`action-retry.ts`, `sent-actions.ts`). A resend that arrives while the first is still running is answered
+   `stillSaving`, and the key is kept. Queued actions finish before the player can sleep or leave.
 
 Another device learns of a change through a Supabase broadcast that carries only a revision number
 (`lib/stackacres/farm-channel.ts`); it then refetches. The broadcast never carries farm data.
@@ -129,6 +130,7 @@ where Gold enters and where it leaves.
 |---|---|
 | `pnpm exec tsc --noEmit`, `pnpm lint`, `pnpm test` | Always. CI runs these and a build |
 | `pnpm test:acres` | Changes to saves, retries, access or payments |
+| `pnpm test:acres:db` | Changes to migrations, save slots, payments or Gold. See [recovery testing](stackacres-recovery-testing.md) |
 | `pnpm test:acres:integrity` | Serious risk to saves or money. Browser tests on the in-memory server, five minutes at most |
 | `STACKACRES_BROWSER=1 pnpm exec playwright test <one spec>` | One browser spec, when a change needs it |
 

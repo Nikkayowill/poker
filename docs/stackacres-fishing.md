@@ -61,6 +61,9 @@ clock. A fish that gets away has still cost its cast.
 
 It was free to ask before 2026-12-29, and a script could ask until a rare fish came up and land only that one.
 
+The bait, the fish and the XP are saved together under the cast's id (`land_homestead_fish`), so a cast lands one fish
+even when its answer was lost and it is sent again.
+
 `catch-fish` works out the same fish again when it is landed. The roll depends on the farm, its fishing XP and a
 two-minute window, so asking again does not give another roll. If the first answer never arrives, the fight still
 runs, the landing pays for the cast, and the fish on the card can differ from the one in the fight. A page opened

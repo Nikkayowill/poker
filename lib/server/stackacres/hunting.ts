@@ -7,7 +7,7 @@ import "server-only";
 import { ensureProfile } from "../profile-store";
 import { afterBuyingTag, gameWeekOf, HUNTING_TAG_PRICE, tagLimitMessage } from "@/lib/stackacres/hunting-tags";
 import { readStackAcresHunt, writeStackAcresHunt } from "../stackacres-hunt-store";
-import { adjustStackAcresInventory, readStackAcresInventory } from "../stackacres-store";
+import { adjustStackAcresInventory, readStackAcresInventory, settleStackAcresHuntAtOnce } from "../stackacres-store";
 import {
   harvestYield,
   type HuntingWeapon,
@@ -31,6 +31,7 @@ import { type Arrow, arrowsProblem, HUNT_MIN_STALK_MS, resolveArrows, type ShotP
 import { FOUL_WORDS, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import {
+  adoptCommittedRevision,
   farmGameDay,
   grantSkillXp,
   moveStackAcresEnergy,
@@ -41,7 +42,7 @@ import {
   viewAfresh,
   lost,
 } from "./core";
-import { payForChange, undoUnlessSaved } from "./payments";
+import { payForChange, savedAtOnce, undoUnlessSaved } from "./payments";
 import type { StackAcresActionResult } from "./runner";
 
 /** How long the woods stay quiet after the arrows go wide. */
@@ -236,6 +237,18 @@ export async function takeStackAcresShot(
       now,
     );
   const lost = async () => await refusal(profile.id, now, "That shot was already settled.");
+  const bigGame = isBigGame(species);
+  /** The trail closing, the tag and what comes home in one save. Null when this database can't. */
+  const settleAtOnce = async (quietMs: number, goods: readonly { item: MachineItemId; quantity: number }[], xp: number) => {
+    const quietUntilMs = quietMs > 0 ? now.getTime() + quietMs : hunt.quietUntilMs;
+    const tried = await savedAtOnce("hunt_shot", { profileId: profile.id, species }, (key) =>
+      settleStackAcresHuntAtOnce(profile.id, hunt.version, quietUntilMs, { tag: bigGame, goods, xp }, key),
+    );
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that shot. Look in your pack before you hunt again.", 500);
+    if (tried.saved === "moved") throw await lost();
+    if (tried.saved) adoptCommittedRevision(tried.saved.revision);
+    return tried.saved;
+  };
 
   const scored = { zone: landed.zone, species, stalk: input.stalk, shot: landed.score };
   if (landed.zone === "miss") {
@@ -247,9 +260,10 @@ export async function takeStackAcresShot(
   }
 
   if (landed.foul) {
-    if (!(await settle(HUNT_FOUL_QUIET_MS))) throw await lost();
     // It was taken all the same, so the tag goes with it.
-    const spent = isBigGame(species) && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) !== null;
+    const together = await settleAtOnce(HUNT_FOUL_QUIET_MS, [], 0);
+    if (!together && !(await settle(HUNT_FOUL_QUIET_MS))) throw await lost();
+    const spent = together ? together.tag : bigGame && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) !== null;
     const where = landed.foul === "wounded" && landed.part ? `${PART_WORDS[landed.part]} ` : "";
     const words = `${where}${FOUL_WORDS[landed.foul]}${spent ? " Your tag is spent." : ""}`;
     return { ...(await view(profile, now)), shot: { ...scored, foul: landed.foul, spooked: words, xp: 0 } };
@@ -257,19 +271,20 @@ export async function takeStackAcresShot(
 
   // Every hit that is not a heart or lung shot was a foul, above.
   const quality = landed.zone as ShotQuality;
-  if (!(await settle(0))) throw await lost();
-
-  if (isBigGame(species)) {
-    const left = await adjustStackAcresInventory(profile.id, "hunting_tag", -1);
-    if (left === null) {
-      return {
-        ...(await view(profile, now)),
-        shot: { ...scored, spooked: "You had no tag left, so you let it go.", xp: 0 },
-      };
-    }
-  }
-
   let harvest = harvestYield(species, quality);
+  const xp = huntingXp(species, quality);
+  const noTag = async () => ({
+    ...(await view(profile, now)),
+    shot: { ...scored, spooked: "You had no tag left, so you let it go.", xp: 0 },
+  });
+
+  const home = [{ item: harvest.item, quantity: harvest.quantity }, { item: "pelt" as const, quantity: harvest.pelts }];
+  const together = await settleAtOnce(0, home.filter(({ quantity }) => quantity > 0), xp);
+  if (together) return bigGame && !together.tag ? noTag() : { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
+
+  if (!(await settle(0))) throw await lost();
+  if (bigGame && (await adjustStackAcresInventory(profile.id, "hunting_tag", -1)) === null) return noTag();
+
   const bagged = async (item: MachineItemId) => ((await readStackAcresInventory(profile.id))[item] ?? 0) > (held[item] ?? 0);
   // A fox or a coyote is taken for its pelt alone, so there the pelt is the write that has to land.
   const [first, count] = harvest.quantity > 0 ? [harvest.item, harvest.quantity] : (["pelt", harvest.pelts] as const);
@@ -277,7 +292,7 @@ export async function takeStackAcresShot(
     await adjustStackAcresInventory(profile.id, first, count);
   } catch (error) {
     await undoUnlessSaved(error, () => bagged(first), async () => {
-      if (isBigGame(species)) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
+      if (bigGame) await adjustStackAcresInventory(profile.id, "hunting_tag", 1);
     });
   }
   if (harvest.quantity > 0 && harvest.pelts > 0) {
@@ -289,7 +304,6 @@ export async function takeStackAcresShot(
       if (!(await bagged("pelt").catch(() => false))) harvest = { ...harvest, pelts: 0 };
     }
   }
-  const xp = huntingXp(species, quality);
   await grantSkillXp(profile.id, "hunting", xp);
   return { ...(await view(profile, now)), shot: { ...scored, harvest, xp } };
 }

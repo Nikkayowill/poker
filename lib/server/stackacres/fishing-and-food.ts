@@ -20,17 +20,20 @@ import {
   isFoodItem,
   TOO_TIRED_TO_FISH,
 } from "@/lib/stackacres/energy";
-import { adjustStackAcresInventory, eatStackAcresFood as eatStackAcresFoodRow, readStackAcresEnergy } from "../stackacres-store";
+import { adjustStackAcresInventory, eatStackAcresFood as eatStackAcresFoodRow, landStackAcresFishAtOnce, readStackAcresEnergy } from "../stackacres-store";
 import { type Bite, FISHING_BAIT_ITEM, FISHING_DEPTHS, FISHING_WATERS, type FishingDepth, type FishingWater, isFishingNight } from "@/lib/stackacres/fishing";
 import { readStackAcresSkillXp } from "../stackacres-skill-store";
 import { catchNews } from "@/lib/stackacres/fish-log";
 import { SKILL_XP } from "@/lib/stackacres/skills";
 import { recordStackAcresCatch } from "../stackacres-fish-log-store";
 import { MACHINE_ITEM_CATALOGUE } from "@/lib/stackacres/machine-items";
+import { savedAtOnce } from "./payments";
 import {
+  adoptCommittedRevision,
   fishLogOrEmpty,
   fitnessDrain,
   grantSkillXp,
+  markActionFinished,
   moveStackAcresEnergy,
   recordFarmEvents,
   refusal,
@@ -54,6 +57,7 @@ type PaidCast = z.infer<typeof paidCastSchema>;
 
 const biteKey = (castId: string) => `bite:${castId}`;
 const landKey = (castId: string) => `land:${castId}`;
+const NO_BAIT = "You have no radishes for bait.";
 const LINE_BUSY = "The line is still settling. Try again.";
 
 /** Day or night by the farm's own clock, never the browser's word for it. */
@@ -119,6 +123,37 @@ export async function biteStackAcresFish(
   return { bite: biteFor(profile.id, skills.fishing, cast, cast.hookedAt), hookedAt: cast.hookedAt };
 }
 
+type Catch = Bite & { news: "new" | "record" | null };
+
+/**
+ * The bait, the fish and the XP. Keyed by the cast, so one cast lands one fish even when its answer was lost and the
+ * landing is sent again; the catch that landed is the one answered.
+ */
+async function bagFish(profileId: string, caught: Catch, bait: boolean, castId: string | undefined, now: Date): Promise<Catch> {
+  const tried = await savedAtOnce(
+    "fish_land",
+    { profileId, species: caught.species },
+    (key) => landStackAcresFishAtOnce(profileId, caught, bait ? FISHING_BAIT_ITEM : null, SKILL_XP.fish, key),
+    castId && `fish:${castId}`,
+  );
+  if (!tried) throw new StackAcresRequestError("Couldn't confirm that catch. Try again.", 503);
+  if (tried.saved === "no-bait") throw await refusal(profileId, now, NO_BAIT);
+  if (tried.saved) {
+    adoptCommittedRevision(tried.saved.revision);
+    return tried.saved.caught;
+  }
+
+  if (bait && (await adjustStackAcresInventory(profileId, FISHING_BAIT_ITEM, -1)) === null) throw await refusal(profileId, now, NO_BAIT);
+  try {
+    await adjustStackAcresInventory(profileId, caught.species, 1);
+  } catch (error) {
+    if (bait) await adjustStackAcresInventory(profileId, FISHING_BAIT_ITEM, 1).catch(lost("bait"));
+    throw error;
+  }
+  await grantSkillXp(profileId, "fishing", SKILL_XP.fish);
+  return caught;
+}
+
 /**
  * The fish is worked out again here (./stackacres-fishing.ts), never taken from the client. A cast with an id is
  * held to what it was paid for at the bite: its water, depth, bait, power and the minute it bit. One without an id
@@ -137,7 +172,8 @@ export async function catchStackAcresFish(
     if (landing.kind !== "fresh") throw await refusal(profile.id, now, "That fish is already in the bag.");
   }
   let refundEnergy: (() => Promise<void>) | null = null;
-  let landed: Bite & { news: "new" | "record" | null };
+  /** The fish is in the bag: nothing goes back, and this cast lands no more. */
+  let landed = false;
   try {
     let cast: PaidCast;
     if (castId) {
@@ -150,39 +186,27 @@ export async function catchStackAcresFish(
       };
       cast = { ...asked, night: await fishingNight(profile.id, now), hookedAt: now.getTime() };
     }
-    const { bait } = cast;
-    if (bait) {
-      const baitLeft = await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, -1);
-      if (baitLeft === null) throw await refusal(profile.id, now, "You have no radishes for bait.");
-    }
-    let bite: Bite;
-    let news: "new" | "record" | null;
-    try {
-      const [skills, log] = await Promise.all([readStackAcresSkillXp(profile.id), fishLogOrEmpty(profile.id)]);
-      bite = biteFor(profile.id, skills.fishing, cast, cast.hookedAt);
-      news = catchNews(log, bite.species, bite.length);
-      await adjustStackAcresInventory(profile.id, bite.species, 1);
-    } catch (error) {
-      if (bait) await adjustStackAcresInventory(profile.id, FISHING_BAIT_ITEM, 1).catch(lost("bait"));
-      throw error;
-    }
-    const { species } = bite;
-    if (castId) await completeStackAcresIntent(profile.id, landKey(castId), null);
+    const [skills, log] = await Promise.all([readStackAcresSkillXp(profile.id), fishLogOrEmpty(profile.id)]);
+    const bite = biteFor(profile.id, skills.fishing, cast, cast.hookedAt);
+    const { news, ...caught } = await bagFish(profile.id, { ...bite, news: catchNews(log, bite.species, bite.length) }, cast.bait, castId, now);
+    landed = true;
+    markActionFinished();
+    const { species } = caught;
+    // Left unfinished, the claim still says no to a second landing.
+    if (castId) await completeStackAcresIntent(profile.id, landKey(castId), null).catch((error) => console.error("stackacres.landing_unmarked", { profileId: profile.id, error }));
     await Promise.all([
       recordFarmEvents(profile.id, [{ kind: "fish-caught", species }], now),
-      grantSkillXp(profile.id, "fishing", SKILL_XP.fish),
       // The fish is in the bag either way. A hiccup here only costs a line in the log.
-      recordStackAcresCatch(profile.id, species, bite.length).catch((error) => console.error("stackacres.fish_log_failed", { profileId: profile.id, species, error })),
+      recordStackAcresCatch(profile.id, species, caught.length).catch((error) => console.error("stackacres.fish_log_failed", { profileId: profile.id, species, error })),
     ]);
-    landed = { ...bite, news };
+    return { ...(await view(profile, now)), fishCaught: { ...caught, news } };
   } catch (error) {
+    if (landed) throw error;
     // Energy paid in this call goes back; energy paid at the bite was for seeing the fish, and stays spent.
     if (refundEnergy) await refundEnergy();
     if (castId) await releaseStackAcresIntent(profile.id, landKey(castId));
     throw error;
   }
-  // Read back outside the refund above: the fish is landed, so a failed read must not give the cast back.
-  return { ...(await view(profile, now)), fishCaught: landed };
 }
 
 /** The food debit and the energy credit are one transaction (`eat_homestead_food`). */

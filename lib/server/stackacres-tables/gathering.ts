@@ -167,29 +167,40 @@ export async function commitStackAcresWoodSwingSpendingEnergy(
   };
 }
 
+const memoryCreditKeys = farmMemory("CreditKeys", () => new Map<string, number>());
+
 /**
  * Pays a harvest's whole tally and bumps the revision in one transaction (`credit_homestead_harvest`).
- * Either every item lands or none does, so a failed call can simply be tried again without paying
- * anything twice. Returns the revision the commit produced.
+ * Either every item lands or none does. A call that got no answer may still have landed: tried again with the same
+ * `key`, it shelves nothing more and answers the first revision. Returns the revision the commit produced.
  */
 export async function creditStackAcresHarvest(
   profileId: string,
   credits: readonly { item: MachineItemId; quantity: number }[],
+  key?: string,
 ): Promise<number> {
   const supabase = adminClient();
   if (!supabase) {
+    const landed = key === undefined ? undefined : memoryCreditKeys.get(`${profileId}:${key}`);
+    if (landed !== undefined) return landed;
     for (const { item, quantity } of credits) {
       if (!isMachineItem(item) || !Number.isInteger(quantity) || quantity <= 0 || quantity > 10_000) {
         throw new Error("Could not pay that harvest: invalid harvest credit");
       }
     }
     for (const { item, quantity } of credits) await adjustStackAcresInventory(profileId, item, quantity);
-    return bumpStackAcresRevision(profileId);
+    const revision = await bumpStackAcresRevision(profileId);
+    if (key !== undefined) memoryCreditKeys.set(`${profileId}:${key}`, revision);
+    return revision;
   }
-  const { data, error } = await supabase.rpc("credit_homestead_harvest", {
-    p_profile_id: profileId,
-    p_credits: credits.map(({ item, quantity }) => ({ item, quantity })),
-  });
+  const lines = credits.map(({ item, quantity }) => ({ item, quantity }));
+  if (key !== undefined) {
+    const once = await supabase.rpc("credit_homestead_harvest_once", { p_profile_id: profileId, p_credits: lines, p_key: key });
+    if (!once.error) return Number(once.data);
+    // PGRST202: this database does not have the keyed function yet. The unkeyed one shelves the same goods.
+    if (once.error.code !== "PGRST202") throw new Error(`Could not pay that harvest: ${once.error.message}`);
+  }
+  const { data, error } = await supabase.rpc("credit_homestead_harvest", { p_profile_id: profileId, p_credits: lines });
   if (error) throw new Error(`Could not pay that harvest: ${error.message}`);
   return Number(data);
 }
@@ -227,7 +238,7 @@ export async function listStackAcresWoodNodeStates(
 
 const memoryLandObstacles = farmMemory("LandObstacles", () => new Map<string, StoredLandObstacle>());
 
-interface StoredLandObstacle extends LandObstacleState {
+export interface StoredLandObstacle extends LandObstacleState {
   profileId: string;
   obstacleId: string;
   version: number;

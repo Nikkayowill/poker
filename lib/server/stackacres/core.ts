@@ -252,7 +252,7 @@ export interface StackAcresView {
   hunt: HuntView;
   clock: { offsetMs: number; serverNowMs: number; fresh: boolean };
   /** Higher than any response for an action that finished earlier, so the client can drop stale answers. */
-  revision: number;
+  revision?: number;
   empire: EmpireSnapshot;
   grocery: GroceryView | null;
   lounge: LoungeView;
@@ -486,8 +486,10 @@ export async function viewAfresh(token: string, now: Date): Promise<StackAcresVi
 export async function view(profile: PlayerProfile, now: Date): Promise<StackAcresView> {
   markActionFinished();
   const scope = revisionScope.getStore();
-  const revision =
-    (scope && scope.profileId === profile.id ? await bumpRevisionOnce(scope) : null) ?? 0;
+  // Left off when the bump failed: the browser drops a number it has already shown, but takes an answer with none.
+  // A read is outside any action and is numbered by its caller.
+  const counted = scope && scope.profileId === profile.id ? await bumpRevisionOnce(scope) : 0;
+  const revision = counted ?? undefined;
   const day = stackacresExchangeDay(now);
   const supabase = adminClient();
 

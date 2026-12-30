@@ -26,6 +26,22 @@ export {
 } from "./stackacres-tables/units";
 export { stackAcresUnitFromBatchRow } from "./stackacres-tables/units";
 export {
+  type MealPlan,
+  type StockedVenue,
+  holdStackAcresGoods,
+  pickStackAcresForageAtOnce,
+  returnStrandedStackAcresGoods,
+  settleStackAcresHeldGoods,
+  settleStackAcresHuntAtOnce,
+  startStackAcresMachineAtOnce,
+  stockStackAcresVenueAtOnce,
+  waterStackAcresUnitsAtOnce,
+  feedStackAcresUnitAtOnce,
+  landStackAcresFishAtOnce,
+  swingStackAcresLandAtOnce,
+} from "./stackacres-tables/at-once";
+export { type HarvestUnitPlan, harvestStackAcresUnitsAtOnce } from "./stackacres-tables/harvest";
+export {
   stackAcresCapacityFromBatchRows,
   readStackAcresCapacity,
   adjustStackAcresCapacity,
@@ -88,6 +104,7 @@ export {
   createStackAcresMachine,
   startStackAcresMachine,
   collectStackAcresMachine,
+  collectStackAcresMachineAtOnce,
   writeStackAcresSiloFeeds,
 } from "./stackacres-tables/machines";
 export {

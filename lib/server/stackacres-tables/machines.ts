@@ -215,6 +215,38 @@ export async function collectStackAcresMachine(
   return data ? machineFromRow(data as MachineDbRow) : null;
 }
 
+/**
+ * Empties a finished machine and shelves what its row says it made, in one transaction
+ * (`collect_homestead_machine`). Tried again under the same `key`, it changes nothing and answers the same.
+ * "moved": another request got to the row first. Null when there is no such function to call: in memory, or on a
+ * database that does not have it yet.
+ */
+export async function collectStackAcresMachineAtOnce(
+  current: StoredMachine,
+  now: Date,
+  item: string,
+  key: string,
+): Promise<{ quantity: number } | "moved" | null> {
+  const supabase = adminClient();
+  if (!supabase) return null;
+  const { data, error } = await supabase.rpc("collect_homestead_machine", {
+    p_profile_id: current.profileId,
+    p_machine_id: current.id,
+    p_version: current.version,
+    p_now: now.toISOString(),
+    p_item: item,
+    p_key: key,
+  });
+  if (error) {
+    // PGRST202: this database does not have the function yet.
+    if (error.code === "PGRST202") return null;
+    throw new Error(`Could not collect that machine's run: ${error.message}`);
+  }
+  const answer = data as { settled?: unknown; quantity?: unknown } | null;
+  if (!answer || typeof answer.settled !== "boolean") throw new Error("Could not collect that machine's run: no answer");
+  return answer.settled ? { quantity: Number(answer.quantity) } : "moved";
+}
+
 /** Null means another request moved the row first, and the caller must not feed. */
 export async function writeStackAcresSiloFeeds(
   current: StoredMachine,

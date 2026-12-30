@@ -1,16 +1,23 @@
 /** The server forgets a key after ten minutes. Past this, sending it again could count as a new action. */
 export const RESEND_WITHIN_MS = 8 * 60_000;
+/**
+ * How long an action the server said it was still saving is held. A request that died on the server answers
+ * "still saving" until its key expires, and the player must not wait that out to leave or to try again.
+ */
+export const STILL_SAVING_WITHIN_MS = 2 * 60_000;
 
 export interface SentAction<T> {
   readonly body: T;
   readonly key: string;
   /** When it first went out, by this device's clock. */
   readonly at: number;
+  /** The server has it and had not finished when last asked. */
+  readonly stillSaving?: true;
 }
 
 export function canResend(sent: SentAction<unknown>, now: number): boolean {
   const age = now - sent.at;
-  return age >= 0 && age < RESEND_WITHIN_MS;
+  return age >= 0 && age < (sent.stillSaving ? STILL_SAVING_WITHIN_MS : RESEND_WITHIN_MS);
 }
 
 /**

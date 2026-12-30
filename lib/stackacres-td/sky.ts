@@ -156,3 +156,9 @@ export function frostLying(sky: Sky, hour: number): number {
 export function breathShows(sky: Sky): boolean {
   return sky === "frost" || sky === "snow";
 }
+
+/** How far the lamps are turned up at midday under each wet sky: a storm is dark enough to light most of the town,
+ *  and snow throws back enough light that few are needed. */
+export function gloomOf(sky: Sky): number {
+  return sky === "storm" ? 0.65 : sky === "snow" ? 0.3 : 0.4;
+}

@@ -75,7 +75,7 @@ was already true (`lib/stackacres-td/sky.ts`).
 
 | The forecast says | The map now shows |
 |---|---|
-| Storm | Half again as many drops, faster and at twice the slant, under a darker sky. Drips come closer together |
+| Storm | Half again as many drops, faster and at twice the slant, under a darker sky: dark enough at midday that most windows and the street lamps come on. Drips come closer together |
 | Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, with no splashes and no dripping sound. It settles in small white drifts on paths, paving and grass, which lie through the next morning and melt as puddles dry |
 | Frost | Points of frost that glint on open grass from before dawn to mid-morning, and the farmer's breath shows |
 | Heatwave | Harder sun shafts and a slightly warmer, harder light |

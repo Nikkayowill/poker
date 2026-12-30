@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, gloomOf, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -134,5 +134,12 @@ describe("the small signs of the season", () => {
     expect(breathShows("frost")).toBe(true);
     expect(breathShows("snow")).toBe(true);
     expect(breathShows("rain")).toBe(false);
+  });
+});
+
+describe("how dark a wet day is", () => {
+  it("lights more lamps in a storm than in rain, and fewer under snow", () => {
+    expect(gloomOf("storm")).toBeGreaterThan(gloomOf("rain"));
+    expect(gloomOf("snow")).toBeLessThan(gloomOf("rain"));
   });
 });

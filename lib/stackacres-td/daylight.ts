@@ -61,8 +61,8 @@ export function indoorDaylightAt(hour: number): Daylight {
 }
 
 /** The same hour under rain clouds: cooler, a little darker, and dim enough that lamps are lit. */
-export function overcastAt(light: Daylight): Daylight {
-  return { r: light.r * 0.82, g: light.g * 0.87, b: light.b * 0.97, lamps: Math.max(light.lamps, OVERCAST_LAMPS) };
+export function overcastAt(light: Daylight, lamps = OVERCAST_LAMPS): Daylight {
+  return { r: light.r * 0.82, g: light.g * 0.87, b: light.b * 0.97, lamps: Math.max(light.lamps, lamps) };
 }
 
 const OVERCAST_LAMPS = 0.4;

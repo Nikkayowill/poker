@@ -3,7 +3,7 @@ import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
 import { brightness, daylightAt, easedTowards, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, mixLight, overcastAt, tintColor, WEATHER_TURN_MS, type Daylight } from "@/lib/stackacres-td/daylight";
 import { emberAt, mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
-import { castOn, gradeOf, mixGrade, NO_GRADE, type Grade, type Sky } from "@/lib/stackacres-td/sky";
+import { castOn, gloomOf, gradeOf, mixGrade, NO_GRADE, type Grade, type Sky } from "@/lib/stackacres-td/sky";
 import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
 import type { PropSpec } from "./scene-settings";
@@ -56,6 +56,8 @@ export class DaylightLayer {
   /** How far the rain has come on, from 0 to 1: the light follows it and does not jump. */
   private rain = 0;
   private lastMs = 0;
+  /** How far the lamps are turned up under today's cloud, when it is wet. */
+  private gloom = gloomOf("rain");
   /** The cast the season and the sky give the light outdoors. It turns from one to the next as the weather does. */
   private grade: { from: Grade; to: Grade; t: number } = { from: NO_GRADE, to: NO_GRADE, t: 1 };
   private readonly windows: NightWindows;
@@ -192,6 +194,7 @@ export class DaylightLayer {
   /** The day's sky and season, for the cast of the light outdoors. It turns over a few seconds, or at once with
    *  `snap`. */
   setSky(sky: Sky, season: number, snap = false): void {
+    this.gloom = gloomOf(sky);
     const to = gradeOf(sky, season);
     const now = mixGrade(this.grade.from, this.grade.to, this.grade.t);
     this.grade = { from: now, to, t: snap ? 1 : 0 };
@@ -221,7 +224,7 @@ export class DaylightLayer {
     if (timeMs - this.sampledAt >= SAMPLE_MS) {
       this.sampledAt = timeMs;
       this.light = this.indoor ? indoorDaylightAt(this.hour()) : daylightAt(this.hour());
-      if (this.rain > 0) this.light = mixLight(this.light, this.indoor ? indoorOvercastAt(this.light) : overcastAt(this.light), this.rain);
+      if (this.rain > 0) this.light = mixLight(this.light, this.indoor ? indoorOvercastAt(this.light) : overcastAt(this.light, this.gloom), this.rain);
       if (!this.indoor) this.light = castOn(this.light, mixGrade(this.grade.from, this.grade.to, this.grade.t));
       if (this.webgl) this.overlay.setFillStyle(tintColor(this.light), 1);
       else this.overlay.setFillStyle(0x1c2350, (1 - brightness(this.light)) * 0.9);

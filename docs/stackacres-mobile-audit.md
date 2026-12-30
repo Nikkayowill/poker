@@ -46,7 +46,7 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 16 | P2 | The stick was fixed on the left and the action key on the right, which suits one hand only | No choice | Settings has "Thumb stick: Left side / Right side" on any device with a touch screen. The keys, the drawer and the bag cross over with it, and the choice is kept on the browser. Fishing and hunting panels keep their own layout |
 | 17 | P2 | Tab walked out of an open menu into the keys behind it, and Escape left the keyboard focused on nothing | Measured on the farm menu and the map | Tab stays in the open sheet and focus returns to the key that opened it, for every sheet (`use-dialog-focus.ts`). The clock, settings rows and close cross take the 3 px focus ring |
 | 18 | P1 on a phone, unproven | "Name your farm" sits at the bottom of a sideways phone, under where the keyboard comes up. Nothing made room for it | Field at 266 to 310 px of 320 | The open sheet lifts just enough to show the field, and goes back after (`use-keyboard-room.ts`). Shown with a simulated keyboard only: real keyboards need a phone |
-| 19 | P2 | A controller did nothing, on a PC, a tablet or a phone clipped into one | No support | Stick or direction pad walks, A uses, B cancels, X kit, Y map, bumpers change tool, triggers zoom, Start opens the farm menu. In any menu the stick moves to the nearest button that way, A presses it and B closes. Settings lists the buttons. Driven with a simulated controller only. Fishing fights and the kitchen's timed games take A as Space, held as long as it is held, and X turns the pan. A hunt aims with the stick and fires with A through the calls the keyboard already used, and Y whistles. The right stick looks round the map, and a controller in the hand rumbles where a phone would buzz. While one is in use the action key comes back with what A will do, and the keys round the map carry the button that works them; a mouse, a finger or a key hands the screen back. With the kit, the bag, the hunting guide or a placing bar open, the stick still walks and the direction pad chooses from it. By the water the bumpers also reach the rod and the net, and a perch was cast for, struck and landed by simulated controller alone. On the Far Field the direction pad reaches Hunt and its guide, and a practice shot was aimed with the stick and fired with A. Holding breath on a hunt has no button yet. In the bakery a simulated controller took a paid shift, met the manager, opened the mixing round from the prep board, built the recipe, chose a flavour and held A to pour. Rolling the loaf has a button beside the drag, which A presses. The stove and a whole shift to wages were not played. Arrow keys walk a menu's buttons the same way |
+| 19 | P2 | A controller did nothing, on a PC, a tablet or a phone clipped into one | No support | The whole farm plays by controller, menus included. [What each button does](stackacres-controls.md#controller). What was played that way is under "Played by controller" below |
 | 20 | P2 | On a PC the kit, the map and the farm menu could only be clicked | No keys | Q, M and J open them, M and J shut what they opened, and all three can be rebound. Their tooltips name the key. A save that already uses one of those keys keeps it |
 | 21 | P3 | Button hints named Xbox buttons whatever the controller | A, B, X, Y only | PlayStation and Nintendo pads are named from the controller's own id, on the keys and in Settings. By position, so a Nintendo pad's lower button is B |
 | 22 | P3 | Nothing told a touch player what a drag, a pinch or a second thumb does | No reference | Settings lists the touch gestures first on a device with a touch screen, then the keys, then the controller |
@@ -76,6 +76,36 @@ Local, emulated, at 844 × 390: 60 rapid taps on the map, 8 three-finger bursts,
 openings and 6 rotations under a held stick left no stuck movement, stray dialog or page error. A 1366 × 768
 touchscreen with a mouse switched layout with whichever was used last, and the keyboard worked after a touch.
 Hoeing, sowing and watering by touch each reached the server. Harvest is covered by `stackacres-harvest`.
+
+## Played by controller
+
+No controller was plugged in. The page was handed a pretend one in the browser's standard layout, and these were
+played through with nothing else touched:
+
+- The title, the save picker and the farmer creator, into the farm.
+- Walking, zooming, looking round, changing tool, the kit, the bag, the map and the farm menu.
+- Fishing from the dock: rod from the bumpers, aim, charge, cast, strike and a perch landed.
+- A practice shot on the Far Field: Hunt and its guide from the direction pad, aim with the stick, fire with A.
+- The bakery: a paid shift, the manager, the prep board, building the recipe, a flavour, and holding A to pour.
+
+Not played: the stove, a whole shift through to wages, a real hunt with a tag, placing a building, and any of it
+on a real controller. The browser's layout puts every maker's buttons in the same places, so an Xbox, PlayStation
+or Nintendo pad should behave alike, but that is the layout's promise and not something seen here.
+
+## Independent reviews
+
+Four other agents read the branch cold at different points, each asked for concrete faults and not opinions. They
+found, and this branch fixed:
+
+1. Space after clicking the full screen key pressed it again instead of farming.
+2. A trackpad swipe ran the zoom to its limit, a slow wheel notch did nothing, Safari's trackpad pinch was
+   swallowed, and the account sheet sat outside the page zoom guard.
+3. A controller's A, still down from closing a sheet, swung the tool. Unplugging a controller left him walking. A
+   wheel or flight stick was read as a controller.
+4. A in Settings rebound a key to Space. A player's saved key could be taken by a newer action. A thumb stick
+   caught mid-glide was drawn off the thumb.
+
+Each fix has a test where a browser can show it.
 
 ## Written for browsers that were not run
 

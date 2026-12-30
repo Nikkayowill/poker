@@ -8,6 +8,7 @@ import type { MachineItemId } from "../machine-items";
 import { NPC_ROUTINES } from "@/lib/stackacres-td/npc-schedules";
 import { alreadyGifted, pleasedToSee, thanksFor } from "./gifts";
 import { PEOPLE } from "./people";
+import { TOWN_NEWS } from "./town";
 import type { Line, TalkContext, Topic } from "./types";
 
 const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
@@ -222,6 +223,13 @@ describe("only what really happened", () => {
     expect(hellos(9)).not.toMatch(/\b(evening|afternoon|late one)\b/i);
     expect(hellos(14)).not.toMatch(/\b(evening|morning)\b/i);
     expect(hellos(23)).not.toMatch(/\b(mornin|afternoon|evening)/i);
+  });
+});
+
+describe("directions", () => {
+  it("never places anything by a building the player can move", () => {
+    const all = [...TOWN_NEWS, ...Object.values(PEOPLE).flatMap((who) => [...who.general, ...who.needs, ...who.story])].map(text).join(" | ");
+    expect(all).not.toMatch(/\b(by|beside|behind|between|near|next to) your (house and your )?(barn|workshop|coop)|ray's shop/i);
   });
 });
 

@@ -17,7 +17,7 @@ export const TILLY: Persona = {
     "I sneeze once an hour. Flour. Always flour.",
   ],
   needs: [
-    { say: "Wheat! Use the Feed Grinder at your Workshop for flour, or sell the wheat at the Grain Elevator.", when: has("wheat") },
+    { say: "Wheat! If you've a Workshop, the Feed Grinder makes it flour. Or sell it at the Grain Elevator.", when: has("wheat") },
     { say: "Flour already? You're ahead of me.", when: has("flour") },
     "The mill turns wheat into flour. The bakers turn flour into bread. It all starts with you.",
     "More wheat means more flour means more bread for the shelter. That's the whole chain.",

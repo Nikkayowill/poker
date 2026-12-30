@@ -27,5 +27,5 @@ export const TOWN_NEWS: readonly Line[] = [
   { say: "Market day. The whole square's out.", when: marketDay },
   { say: "Rain keeps the square quiet. Good day to fill a few orders, though.", when: rainy },
   "Somebody's always at the well. Best spot in town for news.",
-  "The town posts what it needs on the Supply Board. It's the sign between your house and your barn, and the Post Office has one too.",
+  "The town posts what it needs on the Supply Board. There's one on your farm, and the Post Office has one too.",
 ];

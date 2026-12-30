@@ -76,7 +76,8 @@ How often you have talked is kept on the device, not on the server. Clearing the
 | 9 | Passers-by asked "Have you seen the new farmer?" for ever | Read and seen | Fixed |
 | 10 | Nobody noticed that you had bought the Market, the restaurant or the bakery | Read | Fixed |
 | 11 | Tapping Hank after ten at night did nothing | Seen | Fixed |
-| 12 | Repairs changed a few people's lines and nobody else's | Read | Improved |
+| 12 | The Supply Board was "between your house and your barn", and players can now move the Barn | Read | Fixed |
+| 13 | Repairs changed a few people's lines and nobody else's | Read | Improved |
 
 ## What changed
 

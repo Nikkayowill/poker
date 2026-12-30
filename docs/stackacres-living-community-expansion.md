@@ -19,7 +19,7 @@ Three rules for everything below:
 | 1 | [A. Character memory](#a-character-memory) | Medium | Yes | Nothing |
 | 2 | [B. Personal storylines](#b-personal-storylines) | Large | Shares A's | A |
 | 3 | [E. Community transformation](#e-community-transformation) | Medium | No | Art |
-| 4 | [G. Farm visitors](#g-farm-visitors) | Medium | Small | A, movable buildings (#1050) |
+| 4 | [G. Farm visitors](#g-farm-visitors) | Medium | Small | A |
 | 5 | [H. Business recognition](#h-business-recognition) | Small | No | Nothing |
 | 6 | [D. Purposeful routines](#d-purposeful-routines) | Medium | No | Nothing |
 | 7 | [C. Friendships between them](#c-friendships-between-them) | Medium | No | B |
@@ -159,7 +159,7 @@ The first two matter most. Everything else is better once people can remember.
 
 **Old saves.** Visits begin at the next friend's free day.
 
-**Complexity.** Medium. It depends on #1050, which lets players move the Barn and Workshop: visitors must ask where a building is, never assume.
+**Complexity.** Medium. Players can move the Barn and Workshop, so visitors must ask where a building is, never assume.
 
 ## H. Business recognition
 
@@ -201,7 +201,7 @@ Each is worth having without the next.
 2. Twenty lines that use it, for Ray, Elsie, Vince and Luis.
 3. Elsie's storyline. **Stop here and play it.**
 4. Shelter and Market: what each stage looks and sounds like.
-5. Farm visitors, after #1050 has landed.
+5. Farm visitors.
 6. Owner's welcome in the three businesses.
 7. Carrying and meeting, then ten pairs.
 8. Remaining storylines, two people at a time.

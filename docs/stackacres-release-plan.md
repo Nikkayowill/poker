@@ -11,7 +11,7 @@ Heads and findings are in the [integration review](stackacres-integration-review
 
 | Step | PR | First | Check after the deploy | Pause if |
 |---|---|---|---|---|
-| 1 | this pull request (includes 1057 `b12314fc` and 1063 `d3854bf5`) | nothing | Walk every map; night, rain and snow on a phone; the cache header | Stutter, heat, anything missing or garbled |
+| 1 | this pull request (includes 1057 `0f0da5b6` and 1063 `cfc7fa0b`) | nothing | Walk every map; night, rain and snow on a phone; the cache header | Stutter, heat, anything missing or garbled |
 | 2 | 1060 `f7ecbcde` | patch 9; **apply its three migrations** | Buy seed, sell at a counter, pick a crop, sleep | A purchase or harvest counted twice |
 | 3 | 1054 `8b3dfa6c` | F26; confirm F12, F21; **apply `20261230190000`** | Night fees; an old animal's page | Fees or ages differ from the text |
 | 4 | 1065 `d794c50b` | patch 10; resolve the 1054 conflicts; freeze OK | A round-up; a full pen | Animals stick or jitter |

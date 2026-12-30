@@ -6,15 +6,15 @@ has not been reviewed.**
 
 ## Verdict
 
-**1057 and 1063 are combined into this pull request**, at `b12314fc` and `d3854bf5`, so merging it ships them with the fixes
+**1057 and 1063 are combined into this pull request**, at `0f0da5b6` and `cfc7fa0b`, so merging it ships them with the fixes
 below. Do not merge them separately first. The rest need a patch, a fix from their author, a migration or an owner
 decision. Order and checks are in the [release plan](stackacres-release-plan.md); the
 player's view is in the [game director review](stackacres-game-director-review.md), written on the first pass.
 
 | Colour | PR | Reviewed head | Decision | Before merging |
 |---|---|---|---|---|
-| GREEN | 1057 night windows, rain, snow, storms | `b12314fc` | IN THIS PULL REQUEST | listen to the rain and splash |
-| GREEN | 1063 draw less, hold less, stop the leak | `d3854bf5` | IN THIS PULL REQUEST | check the cache header after deploy |
+| GREEN | 1057 night windows, rain, snow, storms | `0f0da5b6` | IN THIS PULL REQUEST | listen to the rain and splash |
+| GREEN | 1063 draw less, hold less, stop the leak | `cfc7fa0b` | IN THIS PULL REQUEST | check the cache header after deploy |
 | YELLOW | 1060 slow saves and payouts | `f7ecbcde` | CHANGES_REQUIRED | patch 9; three migrations first (F25) |
 | YELLOW | 1056 first thirty minutes | `f3a0c91c` | CHANGES_REQUIRED | patch 2; confirm the Stew Pot price (F22) |
 | YELLOW | 1054 economy model and money text | `8b3dfa6c` | CHANGES_REQUIRED | F26; migration first; confirm F12, F21 |
@@ -63,6 +63,9 @@ F8 (P3, 1054): restaurant text says "real hour" while kitchens run on farm time.
 
 1057 and 1063 conflicted in one place in `scene.ts`: 1063 renamed `cityView` to `view`, 1057 added a smoke rate. Both are
 kept. No migration, price, timer or rule changes.
+
+Their last commits (storm wind, frost, season day length for light only, drawing and re-render savings) were **not given a
+separate review**: types, 5,496 unit tests and a few browser specs were run on them.
 
 - After the deploy, run the header check in the Network section of `docs/stackacres-performance-audit.md`; it has not
   been run on Vercel.

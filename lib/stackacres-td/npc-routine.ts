@@ -35,37 +35,85 @@ interface RoutineStep {
   carry?: string;
 }
 
+/** Hours of a day given over to something else, from `from` up to `to`. The rest of the day is left as it was. */
+export interface Laid {
+  from: number;
+  to: number;
+  steps: RoutineStep[];
+}
+
 export interface Routine {
   speed: number;
   steps: RoutineStep[];
+  /** A whole day of their own, by day of the week. */
   weekly?: Partial<Record<number, RoutineStep[]>>;
+  /** What the town does on a day of the week, laid over whatever day they would have had. */
+  outings?: Partial<Record<number, Laid & { dryOnly: boolean }>>;
   rainy?: RoutineStep[];
   revived?: readonly { institution: InstitutionId; atLeast: number; steps: RoutineStep[] }[];
-  /** Their day when the town gathers, for each gathering. */
-  gatherings?: Partial<Record<GatheringId, RoutineStep[]>>;
+  /** Where and when they join each of the town's gatherings. */
+  gatherings?: Partial<Record<GatheringId, { from: number; to: number; station: string }>>;
   /** Where they stand when they walk out to see the farm. The visit is laid over whatever day they would have had. */
   visit?: string;
-  /** Their ordinary day once this chapter of their own story has been heard. */
-  settled?: { chapter: number; steps: RoutineStep[] };
+  /** The hours of their day that change once this chapter of their own story has been heard. */
+  settled?: Laid & { chapter: number };
 }
 
-/** A day with its middle given over to the walk out to the farm and back. */
-function visitDay(steps: RoutineStep[], station: string): RoutineStep[] {
-  return [...steps.filter((step) => step.hour < VISIT_FROM || step.hour >= VISIT_TO), { hour: VISIT_FROM, station }].sort((a, b) => a.hour - b.hour);
+/** The day with some of its hours given over to something else. */
+export function lay(day: RoutineStep[], over: Laid): RoutineStep[] {
+  if (over.from <= 0 && over.to >= 24) return over.steps;
+  return [...day.filter((step) => step.hour < over.from || step.hour >= over.to), ...over.steps].sort((a, b) => a.hour - b.hour);
 }
 
+/** The day with the town's gathering in it, ending where they always sleep, at their usual hour or when it is over. */
+export function gatherDay(day: RoutineStep[], at: { from: number; to: number; station: string }): RoutineStep[] {
+  const last = [...day].sort((a, b) => a.hour - b.hour).at(-1)!;
+  const after = day.filter((step) => step.hour >= at.to && step.hour < last.hour);
+  return [...day.filter((step) => step.hour < at.from), { hour: at.from, station: at.station }, ...after, { hour: Math.max(at.to, last.hour), station: last.station }].sort((a, b) => a.hour - b.hour);
+}
+
+const visitOf = (station: string): Laid => ({ from: VISIT_FROM, to: VISIT_TO, steps: [{ hour: VISIT_FROM, station }] });
+
+/**
+ * Where someone goes on a day. Their usual day comes first: the one they started with, or the one a repair gave them,
+ * with the hours their own story changed laid over it. Market day, church, a gathering or a visit is then laid over
+ * that, so none of them undoes what the farmer did for the town or for them.
+ */
 export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages, chapters = 0, visiting = false): RoutineStep[] {
   if (day === undefined) return routine.steps;
   if (rainy && routine.rainy) return routine.rainy;
+  const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
+  const base = revived?.steps ?? routine.steps;
+  const usual = routine.settled && chapters >= routine.settled.chapter ? lay(base, routine.settled) : base;
+  const weekday = ((Math.floor(day) % 7) + 7) % 7;
+  const outing = routine.outings?.[weekday];
   // Rain puts a gathering off for everyone, whether or not they have a rainy day of their own.
   const gathering = rainy ? null : gatheringOnDay(day);
-  const gathered = gathering && routine.gatherings?.[gathering.id];
-  if (gathered) return gathered;
-  const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
+  const at = gathering && routine.gatherings?.[gathering.id];
+  if (at) return gatherDay(outing ? lay(usual, outing) : (routine.weekly?.[weekday] ?? usual), at);
+  if (outing) return rainy && outing.dryOnly ? usual : lay(usual, outing);
+  const weekly = routine.weekly?.[weekday];
   if (weekly) return weekly;
-  const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
-  const usual = routine.settled && chapters >= routine.settled.chapter ? routine.settled.steps : (revived?.steps ?? routine.steps);
-  return visiting && routine.visit ? visitDay(usual, routine.visit) : usual;
+  return visiting && routine.visit ? lay(usual, visitOf(routine.visit)) : usual;
+}
+
+/** Every kind of day someone can have, for working out when they may be at each of their stations. */
+function daysOf(routine: Routine): RoutineStep[][] {
+  const bases = [routine.steps, ...(routine.revived ?? []).map((variant) => variant.steps)];
+  const usuals = routine.settled ? bases.flatMap((base) => [base, lay(base, routine.settled!)]) : bases;
+  const gatherings = Object.values(routine.gatherings ?? {});
+  const outings = Object.values(routine.outings ?? {}).flatMap((outing) => outing ?? []);
+  const market = outings.find((outing) => outing.dryOnly);
+  return [
+    ...usuals,
+    ...(routine.rainy ? [routine.rainy] : []),
+    ...Object.values(routine.weekly ?? {}).map((steps) => steps ?? []),
+    ...usuals.flatMap((usual) => [
+      ...outings.map((outing) => lay(usual, outing)),
+      ...(routine.visit ? [lay(usual, visitOf(routine.visit))] : []),
+      ...gatherings.map((at) => gatherDay(market ? lay(usual, market) : (routine.weekly?.[6] ?? usual), at)),
+    ]),
+  ];
 }
 
 export interface AreaExit {
@@ -418,9 +466,9 @@ interface Hours {
 /** When someone may be at each of their stations, on any kind of day. A step starts up to 20 minutes either side. */
 function stationHours(routine: Routine): Map<string, Hours[]> {
   const hours = new Map<string, Hours[]>();
-  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps), routine.settled?.steps, routine.visit ? visitDay(routine.steps, routine.visit) : undefined, ...Object.values(routine.gatherings ?? {})];
+  const days = daysOf(routine);
   for (const day of days) {
-    const steps = [...(day ?? [])].sort((a, b) => a.hour - b.hour);
+    const steps = [...day].sort((a, b) => a.hour - b.hour);
     steps.forEach((step, i) => {
       const from = step.hour - 1 / 3;
       const to = (steps[i + 1]?.hour ?? 24) + 1 / 3;

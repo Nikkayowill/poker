@@ -10,6 +10,7 @@ export const KIKO: Persona = {
     away: ["A few days away! The body forgets. Let us start easy.", "My friend! Where have you been? Come, stretch."],
   },
   general: [
+    { say: "In the afternoon I teach the small ones. They do not listen. They are magnificent.", when: heard("kiko", 4) },
     { say: "You hunt now, I hear. It is patience training. The hardest kind.", when: practised("hunting", 3) },
     { say: "Ada is very good with the small ones. She says nothing and they follow her. This is a gift.", when: heard("ada", 4) },
     "Small steps every day. That is how a mountain moves.",

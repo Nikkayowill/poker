@@ -9,6 +9,7 @@ export const BRUNO: Persona = {
     away: ["There you are. Thought you'd moved to the city.", "Hey stranger. Missed having someone to talk to."],
   },
   general: [
+    { say: "I do Quinn's sheets at noon, then I walk down to the docks. It's the first schedule I've ever liked.", when: heard("bruno", 4) },
     { say: "Pierre and I talk, some days. We both know how fast a good thing burns down.", when: heard("pierre", 2) },
     { say: "The Market's busier since the second fix-up. I go a bit sooner now. Still slow. Just sooner.", when: stage("grocery", 2) },
     "Turns out I don't need much. Bread, a walk, a bench.",

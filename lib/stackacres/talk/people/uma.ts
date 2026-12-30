@@ -11,6 +11,7 @@ export const UMA: Persona = {
     away: ["Ah, you've been away. I kept your bench warm.", "A few days! The beds noticed. And so did I."],
   },
   general: [
+    { say: "I take the notebook to a bench in the afternoon. History walks past, and sometimes it sits down.", when: heard("uma", 4) },
     { say: "Luis's lemon tree has flowered. He told me in a whisper, the way one reports a miracle.", when: heard("luis", 4) },
     { say: "Ray has been practising his bass part. He says the cows are an honest audience.", when: heard("ray", 2) },
     { say: "The shelter is finished. I have read a great deal of history. Very little of it ends this well.", when: stage("shelter", 3) },

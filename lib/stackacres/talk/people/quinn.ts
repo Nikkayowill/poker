@@ -9,6 +9,7 @@ export const QUINN: Persona = {
     away: ["Haven't seen you in days. Shelves have. Greens are gone.", "There you are. I've been checking the board for you."],
   },
   general: [
+    { say: "I take a break at three. Sitting down. In public. It's on the clipboard.", when: heard("quinn", 4) },
     { say: "Rhea sent me a lad to stack shelves. He counts everything twice. I've never been so happy.", when: heard("rhea", 4) },
     { say: "Bruno fixed my delivery sheets. They're adequate. They're excellent. Don't tell him I said excellent.", when: heard("bruno", 4) },
     { say: "Second round of work on the Market is done. More shelf, more people, same fair prices.", when: stage("grocery", 2) },

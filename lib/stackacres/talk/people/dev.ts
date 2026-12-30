@@ -9,6 +9,7 @@ export const DEV: Persona = {
     away: ["Gone a few days. Hope the beds didn't dry out.", "There you are. Thought you'd deserted."],
   },
   general: [
+    { say: "Mornings I'm at the allotments with Luis. I talk, he writes. We're on drainage.", when: heard("dev", 4) },
     { say: "Your farming's come on. I can tell from how you carry a hoe. You've stopped fighting it.", when: practised("farming", 5) },
     { say: "You handle stock like you've done it for years. Calm hands. Can't be taught, that.", when: practised("husbandry", 5) },
     { say: "Luis keeps a lemon tree behind the compost. He thinks I don't know its name. It's Abuela.", when: heard("luis", 2) },

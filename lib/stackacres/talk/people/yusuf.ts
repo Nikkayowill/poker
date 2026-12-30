@@ -9,6 +9,7 @@ export const YUSUF: Persona = {
     away: ["A few days away. Hope nothing's bruised.", "There you are. I was starting to wonder."],
   },
   general: [
+    { say: "Late in the day I walk the quay, then the benches. Everybody is accounted for. Then I can eat.", when: heard("yusuf", 4) },
     { say: "Pierre cooked for the shelter. Twelve plates. He says it was nothing. I saw his hands.", when: heard("pierre", 4) },
     { say: "I keep my kit at the station now. A real shelf for it, with a door that shuts.", when: stage("safety", 2) },
     "First aid is mostly just paying attention.",

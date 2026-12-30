@@ -9,6 +9,7 @@ export const LUIS: Persona = {
     away: ["There you are. The beds here missed you. So did I, a little.", "A few days! Tell me everything. How are your plants?"],
   },
   general: [
+    { say: "I sit on the bench before supper now. I do nothing. I am learning it slowly, like English.", when: heard("luis", 4) },
     { say: "People ask me about growing things. Lately I tell them, go and ask the farmer.", when: practised("farming", 8) },
     { say: "Quinn has a column called 'spare' now. She showed it to me like a picture of a grandchild.", when: heard("quinn", 4) },
     { say: "Dev talks, I write. Forty pages of everything he knows. My hand hurts. I would not stop for anything.", when: heard("dev", 3) },

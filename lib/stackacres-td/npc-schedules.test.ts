@@ -7,6 +7,8 @@ import { NPC_ROUTINES, NPC_STATIONS } from "./npc-schedules";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { VISITORS, VISIT_TO } from "@/lib/stackacres/visitors";
 import { GATHERINGS } from "@/lib/stackacres/gatherings";
+import { INSTITUTION_IDS } from "@/lib/stackacres/institutions";
+import { REVIVAL_MAX_STAGE, type RevivalStages } from "@/lib/stackacres/revival";
 import { PAIR_STORIES } from "./town-pairs";
 import { closedForGathering, DRESSING, dressingTiles } from "./gathering-dressing";
 import { YARD_DECOR } from "@/lib/stackacres/yard-decor";
@@ -27,6 +29,7 @@ const openAt = (area: string, x: number, y: number) => {
   return tx >= 0 && ty >= 0 && tx < grid.width && ty < grid.height && !grid.blocked.has(tileKey(tx, ty));
 };
 
+const FULL_REVIVAL = Object.fromEntries(INSTITUTION_IDS.map((id) => [id, REVIVAL_MAX_STAGE])) as RevivalStages;
 const OWN = ownStations(NPC_ROUTINES, NPC_STATIONS, areas, closedForGathering);
 
 describe("the townsfolk's routines", () => {
@@ -158,7 +161,7 @@ describe("the townsfolk's routines", () => {
 
     it("sends everyone home to the bed they always sleep in", () => {
       const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((a, b) => a.hour - b.hour).at(-1)!.station;
-      for (const name of people) expect(last(NPC_ROUTINES[name].gatherings![gathering.id]!), name).toBe(last(NPC_ROUTINES[name].steps));
+      for (const name of people) expect(last(stepsFor(NPC_ROUTINES[name], gathering.day)), name).toBe(last(NPC_ROUTINES[name].steps));
     });
   });
 
@@ -219,7 +222,7 @@ describe("the townsfolk's routines", () => {
 
   it("walks everyone whose story has changed their day through the new one, ending where they always sleep", () => {
     const changed = Object.entries(NPC_ROUTINES).filter(([, routine]) => routine.settled);
-    expect(changed.map(([name]) => name).sort()).toEqual(["elsie", "jonah", "maya", "pablo"]);
+    expect(changed.map(([name]) => name).sort()).toEqual(["ada", "bruno", "dev", "elsie", "gemma", "jonah", "kiko", "luis", "maya", "pablo", "quinn", "rhea", "uma", "vince", "yusuf"]);
     for (const [name, routine] of changed) {
       const plan = planDay(routine, OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, 2), 2, false, undefined, routine.settled!.chapter);
       let previous = poseAt(plan, 0);
@@ -231,7 +234,7 @@ describe("the townsfolk's routines", () => {
         previous = pose;
       }
       const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((x, y) => x.hour - y.hour).at(-1)!.station;
-      expect(last(routine.settled!.steps), name).toBe(last(routine.steps));
+      expect(last(stepsFor(routine, 2, false, undefined, 4)), name).toBe(last(routine.steps));
     }
     // Pablo carries on more of his round than he did.
     const carries = (steps: readonly { carry?: string }[]) => steps.filter((step) => step.carry).length;
@@ -271,11 +274,16 @@ describe("the townsfolk's routines", () => {
     expect(blocking).toEqual([]);
   });
 
-  it("never stands two people inside one another", () => {
+  it.each([
+    ["on a new farm", undefined, 0],
+    ["with every repair done", FULL_REVIVAL, 0],
+    ["with every repair done and every story told", FULL_REVIVAL, 4],
+    ["with every story told and nothing repaired", undefined, 4],
+  ] as const)("never stands two people inside one another %s", (_, revival, chapters) => {
     const people = Object.keys(NPC_ROUTINES);
     const fused = new Set<string>();
     for (let day = 1; day <= 7; day++) {
-      const plans = people.map((name) => planDay(NPC_ROUTINES[name], OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, day), day));
+      const plans = people.map((name) => planDay(NPC_ROUTINES[name], OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, day), day, false, revival, chapters));
       for (let hour = 0; hour < 24; hour += 0.25) {
         const standing = plans.map((plan, i) => ({ name: people[i], ...poseAt(plan, hour) })).filter((pose) => pose.doing !== "walk" && !pose.indoors);
         standing.forEach((a, i) => {

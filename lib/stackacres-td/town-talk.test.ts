@@ -58,4 +58,14 @@ describe("what people say about the day", () => {
     expect(heard(17, 12)).toMatch(/hot to think|shade/i);
     expect(heard(45, 18)).not.toMatch(/morning/i);
   });
+
+  it("greets people at a gathering as arriving, not as heading home", () => {
+    const hellos = (day: number) => {
+      const t = talk(3);
+      return Array.from({ length: 80 }, () => t.greeting("mabel", "hugo", moment({ day, hour: 19 }))[0]?.text ?? "").join(" | ");
+    };
+    expect(hellos(41)).toMatch(/You made it|There you are|Good to see you|Budge up/);
+    expect(hellos(41)).not.toMatch(/Heading home|Nearly done|Market day/);
+    expect(hellos(40)).toMatch(/Heading home|Nearly done|Evening/);
+  });
 });

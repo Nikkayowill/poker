@@ -178,7 +178,7 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Repair thanks, tenant lines and the owner's welcome** have passed their automated checks and have not been seen in a browser. A visit was: Luis walked out, called from the gate and talked, with the visit forced for the check.
 - **The pairs' exchanges** have passed their automated checks and have not been listened to in a browser.
 - **River day has no boats**, though people talk about racing them. It is held on the paving beside the river.
-- **There is nothing to do at a gathering** but be there and talk.
+- **At a gathering you are welcomed, and that is all there is to do.** Walk up and the host calls you in, and the people round about look up, one after another. There is no game to play there.
 - **Ray, Beara and Pierre carry nothing.** Their sheets have no hands-out walk.
 - **A carried thing is not set down** where it was taken. It is simply no longer in their hands.
 - **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.

@@ -510,16 +510,18 @@ export class TownTalk {
     const other = cap(b);
     const again = moment.metToday > 0;
     const marketDay = ((Math.floor(moment.day) % 7) + 7) % 7 === 6;
+    // At a gathering nobody is heading home or nearly done for the day: they have all just got here.
+    const gathered = gatheringNow(moment.day, moment.hour, moment.rainy ?? false) !== null;
     const lines: string[] = again
       ? [`Back again, ${other}?`, "We keep running into each other.", `${other}. Twice in one day.`]
-      : {
+      : gathered ? [`${other}! You made it.`, `There you are, ${other}.`, `Good to see you, ${other}.`, "Budge up, would you?"] : {
           dawn: [`Up early, ${other}.`, "Morning. Early one.", `${other}! Barely light.`],
           morning: [`Morning, ${other}.`, "Morning!", `Good morning, ${other}.`, `Morning. Lovely out, ${other}.`],
           midday: [`${other}. Had lunch yet?`, "Midday already.", `Hello, ${other}.`],
           afternoon: [`Afternoon, ${other}.`, `${other}. Keeping busy?`, "Afternoon!"],
           evening: [`Evening, ${other}.`, "Evening. Heading home?", `${other}. Nearly done for the day.`],
         }[period];
-    if (marketDay && !again) lines.push(`Busy day, ${other}!`, "Market day. Mind the crowd.");
+    if (marketDay && !again && !gathered) lines.push(`Busy day, ${other}!`, "Market day. Mind the crowd.");
     const first = this.say(a, this.pick(forWeather(lines, moment), a), false);
     const out = [{ who: a, text: first }];
     if (this.random() < 0.75) {

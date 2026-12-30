@@ -113,3 +113,9 @@ export function closedForGathering(on: string): { tx: number; ty: number }[] {
   return on in DRESSING ? dressingTiles(on as GatheringId) : [];
 }
 
+/** The middle of what is set out for a gathering, in map pixels: where the farmer walks up to join it. */
+export function gatheringHeart(id: GatheringId): { x: number; y: number } {
+  const tiles = DRESSING[id].pieces.map(({ kind, tx, ty }) => ({ x: (tx + YARD_DECOR[kind].w / 2) * TILE, y: (ty + YARD_DECOR[kind].h / 2) * TILE }));
+  return { x: tiles.reduce((sum, at) => sum + at.x, 0) / tiles.length, y: tiles.reduce((sum, at) => sum + at.y, 0) / tiles.length };
+}
+

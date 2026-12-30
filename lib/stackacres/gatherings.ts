@@ -17,6 +17,8 @@ export interface Gathering {
   to: number;
   /** What anyone might tell the farmer the day before, on the day before it starts, and if rain has put it off. */
   news: { before: string; today: string; rained: string };
+  /** Who calls the farmer in when they walk up, and what they call. */
+  welcome: { host: string; line: string };
   /** What people there say to each other. */
   open: readonly string[];
   reply: readonly string[];
@@ -35,6 +37,7 @@ export const GATHERINGS: readonly Gathering[] = [
       today: "Planting supper in the square tonight, from five. The whole town comes.",
       rained: "Rain's put off the planting supper. Good for the seed, at least.",
     },
+    welcome: { host: "luis", line: "Ah, there you are! Make room, everyone. The farmer eats with us." },
     open: ["Got your seeds?", "First greens of the year.", "Smell that? Spring.", "What are you putting in?", "Frost's done, I reckon.", "Swap you beans for peas."],
     reply: ["Beans. Always beans.", "About time, too.", "Don't jinx it.", "Done. Shake on it.", "More than I've room for.", "Same as last year, and proud of it."],
   },
@@ -48,6 +51,7 @@ export const GATHERINGS: readonly Gathering[] = [
       today: "It's river day. Everyone's down by the water from eleven.",
       rained: "Rain on river day. They've called it off till next summer.",
     },
+    welcome: { host: "jonah", line: "Hey! Farmer's here! C'mon, get your feet in, the water's fine!" },
     open: ["Feet in?", "Who's winning the boats?", "Hot enough for you?", "Fish is nearly done.", "Mind the splashers.", "Best day of the summer."],
     reply: ["Up to the knees.", "The little red one.", "Don't start.", "I can smell it from here.", "Too late. I'm soaked.", "Every year."],
   },
@@ -61,6 +65,7 @@ export const GATHERINGS: readonly Gathering[] = [
       today: "Harvest supper in the square tonight, from five. Bring nothing but yourself.",
       rained: "Rain's put off the harvest supper. It'll keep till next year.",
     },
+    welcome: { host: "maya", line: "THE FARMER! Budge up, everyone! Somebody cut them some bread!" },
     open: ["Whole town at one table.", "Pass that down, would you?", "Best supper of the year.", "Who made the pie?", "Save me a place by the bread.", "Look at all of us."],
     reply: ["Same as every year. Thank goodness.", "There's more at the far end.", "I've eaten for three.", "I'm not saying. Have another slice.", "Sit. There's room.", "Good harvest, this one."],
   },
@@ -74,6 +79,7 @@ export const GATHERINGS: readonly Gathering[] = [
       today: "It's the Long Night. Everyone's in the square from half past five.",
       rained: "Too wet for the Long Night. Winter can see itself out this year.",
     },
+    welcome: { host: "uma", line: "Come in by the fire, my friend. We kept a place for you." },
     open: ["Cold enough?", "Not long till spring now.", "Pass the kettle.", "Who's still awake?", "Look at that sky.", "Another winter done."],
     reply: ["I can't feel my feet.", "I'll believe it when I see it.", "Mind, it's hot.", "All of us. That's the point.", "Clear as glass.", "And we're all still here."],
   },

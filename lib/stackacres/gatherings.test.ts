@@ -40,4 +40,13 @@ describe("the town's gatherings", () => {
   it("have talk short enough for a speech bubble", () => {
     for (const gathering of GATHERINGS) for (const line of [...gathering.open, ...gathering.reply]) expect(line.length, line).toBeLessThanOrEqual(40);
   });
+
+  it("have a host who lives here to call the farmer in, each a different one", () => {
+    for (const { id, welcome } of GATHERINGS) {
+      expect(NPC_ROUTINES[welcome.host]?.gatherings?.[id], `${welcome.host} is at ${id}`).toBeDefined();
+      expect(PEOPLE[welcome.host], welcome.host).toBeDefined();
+      expect(welcome.line).toMatch(/farmer|my friend/i);
+    }
+    expect(new Set(GATHERINGS.map((gathering) => gathering.welcome.host)).size).toBe(GATHERINGS.length);
+  });
 });

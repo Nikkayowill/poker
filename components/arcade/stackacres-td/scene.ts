@@ -8,8 +8,8 @@ import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
 import { SCENES } from "@/lib/stackacres/talk/scenes";
 import { visitCall } from "@/lib/stackacres/talk/gifts";
-import type { GatheringId } from "@/lib/stackacres/gatherings";
-import { DRESSING, dressedFor, dressingTiles } from "@/lib/stackacres-td/gathering-dressing";
+import { gatheringNow, type GatheringId } from "@/lib/stackacres/gatherings";
+import { DRESSING, dressedFor, dressingTiles, gatheringHeart } from "@/lib/stackacres-td/gathering-dressing";
 import { FARM_GATE } from "@/lib/stackacres-td/npc-townsfolk";
 import type { Reply } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
@@ -266,6 +266,9 @@ import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_
 
 /** How near the gate a visitor must be before they call, and how long before a sheet that failed to load is asked for again. */
 const GATE_REACH = 44;
+/** How near the middle of a gathering the farmer comes before they are welcomed, and how far the welcome spreads. */
+const GATHERING_JOIN_REACH = 72;
+const GATHERING_GREET_REACH = 150;
 const VISITOR_SHEET_RETRY_MS = 60_000;
 
 export class TopdownScene extends Phaser.Scene {
@@ -729,6 +732,7 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName === "city" && time - this.dressCheckedAt > 1000) {
       this.dressCheckedAt = time;
       if (this.dressSquare()) this.applyGates();
+      this.welcomeToGathering();
     }
     this.updateSupplyBus();
     this.updateGatePointers();
@@ -5861,6 +5865,34 @@ export class TopdownScene extends Phaser.Scene {
     }
     this.placeLights();
     return true;
+  }
+
+  private welcomedOn = -1;
+
+  /**
+   * The first time the farmer walks up to a gathering, the host calls them in and the people round about look up:
+   * a heart from friends, a note from the rest, one after another.
+   */
+  private welcomeToGathering(): void {
+    const day = Math.floor(this.routineDay());
+    if (this.welcomedOn === day) return;
+    const gathering = gatheringNow(day, this.routineHour(), this.rainyDays.includes(day));
+    if (!gathering || this.dressed !== gathering.id) return;
+    const heart = gatheringHeart(gathering.id);
+    if (Math.hypot(this.pos.x - heart.x, this.pos.y - heart.y) > GATHERING_JOIN_REACH) return;
+    this.welcomedOn = day;
+    const { host, line } = gathering.welcome;
+    this.callbacks.onTownTalk({ name: host, text: line, ms: 3500 + line.length * 55 });
+    const near = [...this.npcSprites.entries()]
+      .filter(([, node]) => node.sprite.visible)
+      .map(([name, node]) => ({ name, far: Math.hypot(node.sprite.x - this.pos.x, node.sprite.y - this.pos.y) }))
+      .filter(({ far }) => far < GATHERING_GREET_REACH)
+      .sort((a, b) => a.far - b.far);
+    near.forEach(({ name }, i) => {
+      this.time.delayedCall(i * 140, () => {
+        if (this.areaName === "city") this.people.emote(name, this.isCloseTo(name) ? "heart" : "note", this.time.now, this.player);
+      });
+    });
   }
 
   private visitorSheetTriedAt = new Map<string, number>();

@@ -165,6 +165,46 @@ describe("living", () => {
     expect(inside / looks).toBeLessThan(0.01);
   });
 
+  /** How far each is from the closest of its own kind, on average, once they have had a while. */
+  const apart = (over: Partial<HerdSurroundings>, open: HerdSurroundings["open"] = () => true) => {
+    let sum = 0;
+    let least = Number.POSITIVE_INFINITY;
+    const roam = { x: 100, y: 100, w: 200, h: 140 };
+    for (const seed of [1, 2, 3, 4]) {
+      const r = seeded(seed);
+      const herd = [[110, 110], [285, 115], [112, 230], [288, 228], [200, 170]].map(([x, y], n) => newHerdAnimal({ id: `g${seed}-${n}`, kind: "pig", at: { x, y }, roam }));
+      run(herd, around({ ...over, open }), 90_000, r);
+      for (const a of herd) {
+        const mates = herd.filter((other) => other !== a);
+        sum += Math.min(...mates.map((other) => Math.hypot(other.x - a.x, other.y - a.y))) / 20;
+        least = Math.min(least, ...mates.map((other) => clearance(a, other)));
+        expect(open(a.x, a.y)).toBe(true);
+      }
+    }
+    return { mean: sum, least };
+  };
+
+  it("draws in to its own kind for the night and in the rain, without lying on anybody", () => {
+    const day = apart({ hour: 12 });
+    const night = apart({ hour: 23 });
+    const rain = apart({ hour: 12, raining: true });
+    expect(night.mean).toBeLessThan(35);
+    expect(night.least).toBeGreaterThan(0.75);
+    expect(night.mean).toBeLessThan(day.mean * 0.75);
+    expect(rain.mean).toBeLessThan(day.mean * 0.8);
+  });
+
+  it("finds a way to lie by one with a tree between them", () => {
+    const roam = { x: 100, y: 100, w: 200, h: 140 };
+    const herd = [150, 221].map((x, n) => newHerdAnimal({ id: `h${n}`, kind: "pig", at: { x, y: 170 }, roam }));
+    run(herd, around({ hour: 23, open: (x, y) => Math.hypot(x - 186, y - 170) > 6 }), 40_000);
+    expect(Math.hypot(herd[0].x - herd[1].x, herd[0].y - herd[1].y)).toBeLessThan(50);
+  });
+
+  it("does not leave its own pen to do it", () => {
+    apart({ hour: 23 }, (x) => Math.abs(x - 240) > 6);
+  });
+
   it("still gets to him with another one stood in the way", () => {
     const a = animal();
     const b = animal({ x: 226 }, "pig", "bold", 1);

@@ -144,6 +144,8 @@ export interface HerdAnimal {
   squeezes: boolean;
   /** Before this it does not set off after her again. */
   followAfter: number;
+  /** Not before this does it look again for its own kind to lie down by. */
+  gatherAfter: number;
   /** Before this it will not come over to greet him again. */
   greetAfter: number;
   /** Before this it shows no new bubble. */
@@ -185,6 +187,7 @@ export function newHerdAnimal({ id, kind, at, roam }: NewHerdAnimal): HerdAnimal
     pace: 1,
     squeezes: false,
     followAfter: 0,
+    gatherAfter: 0,
     greetAfter: 0,
     cueAfter: 0,
     waitUntil: 0,
@@ -284,6 +287,19 @@ const FOLLOW_EVERY_MS = 1_200;
 /** It trots after her rather than ambles, and runs when it plays. */
 const TROT = 1.9;
 const FRISK = 2.8;
+
+/** How long before one that has gone to its own kind looks round for them again. */
+const GATHER_EVERY_MS = 25_000;
+const GATHER_AT_NIGHT_MS = 60_000;
+/** From how far off it will go and join them, in map px. */
+const GATHER_REACH = 220;
+/** The rings it looks for a place in round the one they gather by, in map px past touching. */
+const GATHER_RINGS = [3, 15, 27] as const;
+
+/** Evening, night or rain: a herd draws in then, and nobody strolls far. */
+function drawsIn(around: HerdSurroundings): boolean {
+  return around.raining || around.hour >= 19.5 || isNight(around.hour);
+}
 
 function isNight(hour: number): boolean {
   return hour >= 21 || hour < 5.5;
@@ -418,6 +434,39 @@ function nearSideOf(a: HerdAnimal, to: HerdPoint, open: HerdSurroundings["open"]
     last = { x, y };
   }
   return last && Math.hypot(last.x - a.x, last.y - a.y) > 5 ? last : null;
+}
+
+/**
+ * Where to lie down with its own kind, or null when it is with them, or there is nobody it can walk to. They all
+ * gather by the first of them in id order, who stays put, so two never set off after each other.
+ */
+function placeAmong(a: HerdAnimal, herd: readonly HerdAnimal[], open: HerdSurroundings["open"]): HerdPoint | null {
+  let first: HerdAnimal = a;
+  let clear: HerdAnimal = a;
+  for (const other of herd) {
+    if (other.kind !== a.kind || other.motherId !== null || other.id >= a.id) continue;
+    if (Math.hypot(other.x - a.x, other.y - a.y) > GATHER_REACH) continue;
+    if (other.id < first.id) first = other;
+    if (other.id < clear.id && clearWalk(a, other, open)) clear = other;
+  }
+  // One it can walk straight to, before one behind a tree or a fence, where there may still be a place on this side.
+  if (clear !== a) first = clear;
+  if (first === a) return null;
+  const touching = a.shape.side[0] + first.shape.side[0];
+  if (Math.hypot(first.x - a.x, first.y - a.y) <= touching + GATHER_RINGS[2] + 4) return null;
+  const toward = Math.atan2(a.y - first.y, a.x - first.x);
+  for (const ring of GATHER_RINGS) {
+    // The side it comes from first, then round either way.
+    for (let turn = 0; turn < 12; turn++) {
+      const angle = toward + ((turn % 2 === 0 ? 1 : -1) * Math.ceil(turn / 2) * Math.PI) / 6;
+      const x = first.x + Math.cos(angle) * (touching + ring);
+      const y = first.y + Math.sin(angle) * (touching + ring) * 0.8;
+      if (inside(a.roam, x, y) && !crowdedAt(herd, a, x, y) && clearWalk(a, { x, y }, open)) return { x, y };
+    }
+  }
+  // They are past the edge of its own ground: as near as that lets it come.
+  const near = nearSideOf(a, first, open, touching + GATHER_RINGS[0]);
+  return near && Math.hypot(near.x - a.x, near.y - a.y) > 12 && !crowdedAt(herd, a, near.x, near.y) ? near : null;
 }
 
 function lying(a: HerdAnimal): boolean {
@@ -588,6 +637,20 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
   }
   if (now < a.until) return;
 
+  // The light going, or rain coming on: over to its own kind before it settles.
+  const drawnIn = drawsIn(around);
+  if (drawnIn && a.motherId === null && now >= a.gatherAfter) {
+    // Asleep too: its mate may have settled further off since. Seldom, so one that can get no nearer still rests.
+    a.gatherAfter = now + (isNight(around.hour) ? GATHER_AT_NIGHT_MS : GATHER_EVERY_MS);
+    const spot = placeAmong(a, herd, around.open);
+    if (spot) {
+      a.target = spot;
+      begin(a, "amble", now + AMBLE_MS);
+      a.pace = 1.4;
+      return;
+    }
+  }
+
   // Done with what it was doing. Bed at night, cover in the rain, otherwise whatever suits its temper.
   if (isNight(around.hour)) {
     if (a.act !== "sleep") cue(a, "asleep", now, out);
@@ -612,7 +675,7 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
   } else if (roll < resting + grazing) {
     begin(a, "graze", now + 2_500 + random() * 4_500);
   } else if (roll < 0.93) {
-    const spot = pickSpot(a, herd, around, random, a.temper === "bold" || a.temper === "curious" ? 60 : 44);
+    const spot = pickSpot(a, herd, around, random, drawnIn ? 14 : a.temper === "bold" || a.temper === "curious" ? 60 : 44);
     if (spot) {
       a.target = spot;
       begin(a, "amble", now + AMBLE_MS);

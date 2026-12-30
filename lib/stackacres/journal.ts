@@ -37,6 +37,7 @@ import {
   type StackAcresQuestFlag,
   type StackAcresShopProgress,
 } from "./shop-locks";
+import { fieldReports } from "./field-report";
 import type { HerdNews } from "./herd-news";
 import type { StackAcresUnitSnapshot } from "./units";
 import { SKILL_IDS, skillProgress, type SkillProgress, type SkillXp } from "./skills";
@@ -237,6 +238,8 @@ export interface JournalInput {
   readonly bus?: JournalBus | null;
   readonly skills?: SkillXp;
   readonly herdNews?: readonly HerdNews[];
+  /** How many beds are dug outdoors. */
+  readonly beds?: number;
 }
 
 function journalChapters(input: JournalInput): JournalChapter[] {
@@ -307,7 +310,13 @@ const readyCount = (nodes: readonly { readonly ready: boolean }[]) =>
   nodes.filter((node) => node.ready).length;
 
 function journalWaiting(input: JournalInput): JournalWaiting[] {
-  const rows: JournalWaiting[] = [];
+  const rows: JournalWaiting[] = fieldReports(input.units, input.beds).map(({ place, detail, ready }) => ({
+    key: place,
+    label: place === "beds" ? "The beds" : "The Greenhouse",
+    detail,
+    fill: null,
+    ready,
+  }));
 
   for (const [place, label] of [["Workshop", "The Workshop"], ["House", "The kitchen"]] as const) {
     if (!roomHasMachines(input.machines, place)) continue;

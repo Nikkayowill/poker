@@ -2154,6 +2154,7 @@ function StackAcresFarmScreen({
       community,
       revival,
       herdNews: herdNews(herdBook, liveUnits, growDay),
+      beds: soilTiles.length,
     }),
     [
       gold,
@@ -2166,6 +2167,7 @@ function StackAcresFarmScreen({
       liveUnits,
       herdBook,
       growDay,
+      soilTiles.length,
       farmBoard,
       shopProgress,
       woodNodes,

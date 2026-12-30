@@ -276,11 +276,13 @@ describe("what filled up while you were away", () => {
       progress: 1,
       autoFeedsLeft: null,
     };
-    const [finished] = journalView(farm({ machines: [mill] })).waiting;
+    const workshopRows = (machine: typeof mill) => journalView(farm({ machines: [machine] })).waiting.filter((row) => row.key === "runs-Workshop");
+    const [finished, ...others] = workshopRows(mill);
+    expect(others).toEqual([]);
     expect(finished).toMatchObject({ label: "The Workshop", detail: "1 finished, waiting to be taken", ready: true });
 
     const still = { ...mill, readyAt: "2026-09-21T13:00:00.000Z", done: false };
-    expect(journalView(farm({ machines: [still] })).waiting[0]).toMatchObject({
+    expect(workshopRows(still)[0]).toMatchObject({
       detail: "1 still running",
       ready: false,
     });

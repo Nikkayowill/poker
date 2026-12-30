@@ -8,6 +8,8 @@ import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
 import { SCENES } from "@/lib/stackacres/talk/scenes";
 import { visitCall } from "@/lib/stackacres/talk/gifts";
+import type { GatheringId } from "@/lib/stackacres/gatherings";
+import { DRESSING, dressedFor, dressingTiles } from "@/lib/stackacres-td/gathering-dressing";
 import type { Reply } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
@@ -676,7 +678,7 @@ export class TopdownScene extends Phaser.Scene {
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion, cityView);
     if (!this.reducedMotion) {
-      for (const { image, frames, phase } of this.movingDecor) {
+      for (const { image, frames, phase } of [...this.movingDecor, ...this.dressingMoving]) {
         const frame = frames[Math.floor(time / DECOR_FRAME_MS + phase) % frames.length];
         if (image.frame.name !== frame) image.setFrame(frame);
       }
@@ -721,6 +723,10 @@ export class TopdownScene extends Phaser.Scene {
     );
     this.updateTownChoices(time);
     this.announceVisitor(time);
+    if (this.areaName === "city" && time - this.dressCheckedAt > 1000) {
+      this.dressCheckedAt = time;
+      if (this.dressSquare()) this.applyGates();
+    }
     this.updateSupplyBus();
     this.updateGatePointers();
     // A cast holds its poses as still frames (the rod out, a fish held up), so
@@ -1358,6 +1364,11 @@ export class TopdownScene extends Phaser.Scene {
     this.drawSprinklers();
     this.drawPaths();
     this.drawBuildings();
+    // What stood in the last area went with it. After the buildings, which reset the placed lights.
+    this.dressed = null;
+    this.dressingImages = [];
+    this.dressingMoving = [];
+    if (this.dressSquare()) this.applyGates();
     this.drawGhost();
     this.drawGroceryGhost();
     this.drawRestaurantGhost();
@@ -1594,6 +1605,7 @@ export class TopdownScene extends Phaser.Scene {
       if (visible) for (const [tx, ty] of spec.blocks) blocked.add(tileKey(tx, ty));
     }
     for (const t of this.busRig?.tiles(this.area.tile) ?? []) blocked.add(tileKey(t.tx, t.ty));
+    if (this.areaName === "city" && this.dressed) for (const t of dressingTiles(this.dressed)) blocked.add(tileKey(t.tx, t.ty));
     if (this.areaName === "homestead") {
       for (const piece of this.fences) blocked.add(tileKey(piece.tx, piece.ty));
       if (this.buildMode) for (const dog of this.guardDogs) blocked.add(tileKey(dog.tx, dog.ty));
@@ -5792,6 +5804,37 @@ export class TopdownScene extends Phaser.Scene {
     const pose = this.walkers.pose(name, this.routineDay(), this.routineHour(), this.reducedMotion);
     if (!pose) return false;
     this.spawnNpc(name, pose.x, pose.y, true);
+    return true;
+  }
+
+  private dressed: GatheringId | null = null;
+  private dressCheckedAt = 0;
+  private dressingImages: Phaser.GameObjects.Image[] = [];
+  private dressingMoving: { image: Phaser.GameObjects.Image; frames: readonly string[]; phase: number }[] = [];
+
+  /**
+   * Sets out the square for a gathering, or clears it away. True when what stands there has changed, so the ground
+   * people can walk on has too.
+   */
+  private dressSquare(): boolean {
+    const day = Math.floor(this.routineDay());
+    const now = this.areaName === "city" ? dressedFor(day, this.routineHour(), this.rainyDays.includes(day)) : null;
+    if (now === this.dressed) return false;
+    for (const image of this.dressingImages) if (image.active) image.destroy();
+    this.dressingImages = [];
+    this.dressingMoving = [];
+    this.dressed = now;
+    const lights: { kind: "lamp" | "lantern"; x: number; y: number }[] = [];
+    for (const { kind, tx, ty } of now ? DRESSING[now].pieces : []) {
+      const def = YARD_DECOR[kind];
+      const base = { x: (tx + def.w / 2) * this.area.tile, y: (ty + def.h) * this.area.tile };
+      const image = this.keep(this.add.image(base.x, base.y, "yard-decor", kind).setOrigin(0.5, 1).setDepth(def.flat ? -4 : base.y));
+      this.dressingImages.push(image);
+      const frames = yardDecorFrames(kind);
+      if (frames.length > 1) this.dressingMoving.push({ image, frames, phase: (tx * 7 + ty * 3) % frames.length });
+      if (def.light) lights.push({ kind: def.light.kind, x: base.x, y: base.y - def.light.up });
+    }
+    this.daylight.setPlacedLights(lights);
     return true;
   }
 

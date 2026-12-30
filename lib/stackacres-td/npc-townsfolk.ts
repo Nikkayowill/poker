@@ -2,6 +2,7 @@
 
 import type { InstitutionId } from "@/lib/stackacres/institutions";
 import { GATHERINGS } from "@/lib/stackacres/gatherings";
+import { DRESSING } from "./gathering-dressing";
 import { VISIT_FROM, VISIT_TO } from "@/lib/stackacres/visitors";
 import type { Temperament } from "./npc-mind";
 import type { Chore, Dir, Routine, Spot, Station } from "./npc-routine";
@@ -297,9 +298,11 @@ export function withGatherings(routines: Record<string, Routine>, stations: Reco
     GATHERINGS.forEach((gathering, nth) => {
       const key = `${name}-gathering-${gathering.id}`;
       if (stations[key]) throw new Error(`${key} is already somebody's station`);
-      // A different pair of spots each time, so nobody has a fixed place at every gathering.
-      const at = (who * 5 + nth * 7) % SQUARE_SPOTS.length;
-      outStations[key] = { area: "city", on: gathering.id, spots: [SQUARE_SPOTS[at], SQUARE_SPOTS[(at + 11) % SQUARE_SPOTS.length]].map((spot) => ({ ...spot, chore: "idle" as const, seat: undefined })) };
+      // The places about the tables, blankets or fires come first, then the rest of the square. Each person gets a
+      // different pair each time, so nobody has a fixed place at every gathering.
+      const places = [...DRESSING[gathering.id].stand.map(({ x, y, facing }) => spot(x, y, facing, "idle", 11_000)), ...SQUARE_SPOTS];
+      const at = (who * 5 + nth * 7) % places.length;
+      outStations[key] = { area: "city", on: gathering.id, spots: [places[at], places[(at + 11) % places.length]].map((place) => ({ ...place, chore: "idle" as const, seat: undefined })) };
       const from = stations[last.station].area === "city" ? gathering.from : gathering.from - 1.5;
       const after = day.filter((step) => step.hour >= gathering.to && step.hour < last.hour);
       days[gathering.id] = [...day.filter((step) => step.hour < from), { hour: from, station: key }, ...after, { hour: Math.max(gathering.to, last.hour), station: last.station }].sort((a, b) => a.hour - b.hour);

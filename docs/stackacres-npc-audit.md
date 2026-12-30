@@ -119,7 +119,11 @@ How often you have talked is kept on the device, not on the server. Clearing the
 
 **The town gathers four times a farm year.** On the last day of each season the whole town comes to the square for a few hours: the planting supper in spring, river day in summer, the harvest supper in autumn, and the Long Night at winter's end. Ray, Beara and Pierre walk in from the farm. All thirty-three have their own line at each one, the news mentions it the day before and on the day, and rain puts it off until next year. Nothing is earned and nothing is lost by missing one.
 
-![Thirty-three people in the square at the harvest supper](screenshots/stackacres-living-community/harvest-supper.webp)
+The square is set out for each one from first light, with pieces the yard-decor sheet already had: a row of tables for the two suppers, blankets and a cooking fire for river day, two campfires ringed with lanterns for the Long Night. People stand at the tables, on the blankets and round the fires. The pieces are solid, so nobody walks through a table, and they are cleared away half an hour after.
+
+| The harvest supper | The Long Night |
+|---|---|
+| ![A row of tables with people either side](screenshots/stackacres-living-community/harvest-supper.webp) | ![Two campfires ringed with lanterns](screenshots/stackacres-living-community/long-night.webp) |
 
 Measured over two hours of the harvest supper: 33 people in town, 1 rapid turn, 17 chats, and people hid each other for 11 seconds in all, against 17 over a whole ordinary morning. A test holds every gathering to the same limits.
 
@@ -169,7 +173,8 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Buying the Market, restaurant or bakery has no date kept**, so people know you own it but not when you bought it.
 - **Repair thanks, tenant lines and the owner's welcome** have passed their automated checks and have not been seen in a browser. A visit was: Luis walked out, called from the gate and talked, with the visit forced for the check.
 - **The pairs' exchanges** have passed their automated checks and have not been listened to in a browser.
-- **The gatherings have no tables, boats or lanterns.** People gather and talk. Dressing the square needs art. River day is held in the square, beside the river.
+- **River day has no boats**, though people talk about racing them. It is held on the paving beside the river.
+- **There is nothing to do at a gathering** but be there and talk.
 - **A visitor stays by the gate.** They do not walk up to a crop or a building, because players can put those anywhere.
 - **Only Elsie's story changes where someone stands.** The other seventeen change what is said.
 - **The eleven neighbours and four shopkeepers have no story.**

@@ -444,7 +444,13 @@ function strolls(grid: Grid, from: Point): Set<string> {
  * Everyone's own copy of the stations. Several people use the same bench or shop front, and without this they stand
  * inside one another. Whoever comes first in `routines` keeps the spot, and the rest stand beside it.
  */
-export function ownStations(routines: Record<string, Routine>, stations: Record<string, Station>, areas: Record<string, AreaMap>): Map<string, Record<string, Station>> {
+export function ownStations(
+  routines: Record<string, Routine>,
+  stations: Record<string, Station>,
+  areas: Record<string, AreaMap>,
+  /** Squares closed on one kind of day only, by what is set out for it. Nobody is stood aside onto one. */
+  closedOn: (on: string) => readonly { tx: number; ty: number }[] = () => [],
+): Map<string, Record<string, Station>> {
   const taken: { who: string; area: string; on?: string; x: number; y: number; hours: Hours[] }[] = [];
   const own = new Map<string, Record<string, Station>>();
   for (const [who, routine] of Object.entries(routines)) {
@@ -454,8 +460,10 @@ export function ownStations(routines: Record<string, Routine>, stations: Record<
     for (const [name, onAnyDay] of stationHours(routine)) {
       const station = stations[name];
       const hours = station?.on ? onAnyDay : (everyday.get(name) ?? onAnyDay);
-      const grid = areas[station?.area]?.grid;
-      if (!station || !grid) continue;
+      const base = areas[station?.area]?.grid;
+      if (!station || !base) continue;
+      const closed = station.on ? closedOn(station.on) : [];
+      const grid = closed.length > 0 ? { ...base, blocked: new Set([...base.blocked, ...closed.map(({ tx, ty }) => tileKey(tx, ty))]) } : base;
       // Hours alone can't tell a gathering from an ordinary day: both fill the square at five. They never share a day.
       const others = taken.filter((t) => t.who !== who && t.area === station.area && t.on === station.on && t.hours.some((a) => hours.some((b) => a.from < b.to && b.from < a.to)));
       const free = (p: Point) => others.every((t) => gapBetween(t, p) >= 1);

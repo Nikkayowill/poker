@@ -8,6 +8,7 @@ import type { Fisher } from "./angler-rig";
 import { Mind, NOTICE_REACH, GREET_REACH, pickChat, facingToward, type Other } from "@/lib/stackacres-td/npc-mind";
 import { composeChat, talkers, type Chat, type Topic } from "@/lib/stackacres-td/npc-talk";
 import { TownTalk, type Moment, type Nearby } from "@/lib/stackacres-td/town-talk";
+import { closedForGathering } from "@/lib/stackacres-td/gathering-dressing";
 import {
   areaMapOf,
   daySeed,
@@ -264,7 +265,7 @@ export class NpcWalkers {
       }
       areas[area] = base;
     }
-    this.ownStations ??= ownStations(this.schedule.routines, this.schedule.stations, areas);
+    this.ownStations ??= ownStations(this.schedule.routines, this.schedule.stations, areas, closedForGathering);
     for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
     if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
     const plan = planDay(routine, this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined, this.varied ? chapters : 0, visiting);

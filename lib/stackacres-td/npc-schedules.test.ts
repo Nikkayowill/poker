@@ -8,6 +8,8 @@ import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { VISITORS, VISIT_TO } from "@/lib/stackacres/visitors";
 import { GATHERINGS } from "@/lib/stackacres/gatherings";
 import { PAIR_STORIES } from "./town-pairs";
+import { closedForGathering, DRESSING, dressingTiles } from "./gathering-dressing";
+import { YARD_DECOR } from "@/lib/stackacres/yard-decor";
 import { cropFieldObstaclePlacements } from "@/lib/stackacres/crop-field-obstacles";
 
 const areaNames = [...new Set(Object.values(NPC_STATIONS).map((station) => station.area)), "homestead", "roadside"];
@@ -25,7 +27,7 @@ const openAt = (area: string, x: number, y: number) => {
   return tx >= 0 && ty >= 0 && tx < grid.width && ty < grid.height && !grid.blocked.has(tileKey(tx, ty));
 };
 
-const OWN = ownStations(NPC_ROUTINES, NPC_STATIONS, areas);
+const OWN = ownStations(NPC_ROUTINES, NPC_STATIONS, areas, closedForGathering);
 
 describe("the townsfolk's routines", () => {
   it.each(Object.keys(NPC_ROUTINES))("%s walks the whole day without stepping onto anything, or jumping", (name) => {
@@ -100,7 +102,29 @@ describe("the townsfolk's routines", () => {
 
   describe.each(GATHERINGS.map((gathering) => [gathering.id, gathering] as const))("on the day of the %s gathering", (_, gathering) => {
     const people = Object.keys(NPC_ROUTINES);
-    const plans = new Map(people.map((name) => [name, planDay(NPC_ROUTINES[name], OWN.get(name)!, areas, STACKACRES_HOUR_MS, daySeed(name, gathering.day), gathering.day)]));
+    // The square as it is that day: the tables, fires and the rest stand where people could otherwise walk.
+    const dressed: Record<string, AreaMap> = { ...areas, city: { ...areas.city, grid: { ...areas.city.grid, blocked: new Set([...areas.city.grid.blocked, ...dressingTiles(gathering.id).map(({ tx, ty }) => tileKey(tx, ty))]) } } };
+    const openAt = (area: string, x: number, y: number) => {
+      const { grid } = dressed[area];
+      const [tx, ty] = [Math.floor(x / grid.tile), Math.floor(y / grid.tile)];
+      return tx >= 0 && ty >= 0 && tx < grid.width && ty < grid.height && !grid.blocked.has(tileKey(tx, ty));
+    };
+    const plans = new Map(people.map((name) => [name, planDay(NPC_ROUTINES[name], OWN.get(name)!, dressed, STACKACRES_HOUR_MS, daySeed(name, gathering.day), gathering.day)]));
+
+    it("is set out on open ground that nobody stands on any other day, with room to stand beside every piece", () => {
+      const tiles = dressingTiles(gathering.id);
+      const closed = new Set(tiles.map(({ tx, ty }) => tileKey(tx, ty)));
+      expect(closed.size).toBe(tiles.length);
+      for (const { tx, ty } of tiles) expect(areas.city.grid.blocked.has(tileKey(tx, ty)), `${tx},${ty} is free to build on`).toBe(false);
+      for (const { kind } of DRESSING[gathering.id].pieces) expect(YARD_DECOR[kind], kind).toBeDefined();
+      for (const [name, mine] of OWN) {
+        for (const [key, station] of Object.entries(mine)) {
+          if (station.area !== "city" || (station.on && station.on !== gathering.id)) continue;
+          for (const spot of station.spots) expect(closed.has(tileKey(Math.floor(spot.x / 16), Math.floor(spot.y / 16))), `${name} at ${key}`).toBe(false);
+        }
+      }
+      for (const { x, y } of DRESSING[gathering.id].stand) expect(openAt("city", x, y), `standing at ${x},${y}`).toBe(true);
+    });
 
     it("everyone gets through the whole day without stepping onto anything, or jumping", () => {
       for (const name of people) {

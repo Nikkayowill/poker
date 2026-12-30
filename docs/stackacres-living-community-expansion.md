@@ -137,7 +137,7 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 
 ## F. Seasonal celebrations
 
-**Built so far.** Four gatherings, one a season, described in `lib/stackacres/gatherings.ts`: lines for all thirty-three at each, news and overheard talk. A fifth is one more entry there and a line per person. Not built: tables, boats and lanterns, a thing to do together, and a record of having been.
+**Built so far.** Four gatherings, one a season, described in `lib/stackacres/gatherings.ts`: lines for all thirty-three at each, news and overheard talk. A fifth is one more entry there and a line per person. The square is dressed from `lib/stackacres-td/gathering-dressing.ts`. Not built: toy boats, a thing to do together, and a record of having been.
 
 **What the player gets.** Four evenings a farm year worth turning up for: planting supper, river day, harvest table, lantern night.
 
@@ -223,7 +223,7 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 6. Done in #1053: owner's welcome in the three businesses.
 7. Done in #1053: ten pairs of friends, and one new meeting (Dev and Elsie at the well). Not done: carrying things, which needs art.
 8. Done in #1053: the town book, read aloud by Umar.
-9. Done in #1053: all four gatherings, with no new art. Dressing the square is not built.
+9. Done in #1053: all four gatherings, with the square dressed for each from art the game already had.
 
 ## Decisions for Kayo
 

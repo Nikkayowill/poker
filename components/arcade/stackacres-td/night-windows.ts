@@ -1,5 +1,6 @@
 import type Phaser from "phaser";
 import { findPanes, groundCovered, paneShowing, paneStrips, type Cover, type PaneRect } from "@/lib/stackacres-td/window-glass";
+import { lightsAt, litLevel } from "@/lib/stackacres-td/daylight";
 import { inView, type CityView } from "./city-view";
 import type { PropSpec } from "./scene-settings";
 
@@ -21,12 +22,19 @@ interface Lit {
   pane: PaneRect;
   /** The building it is set in. Whoever stands below its feet is in front of it. */
   building: PropSpec;
+  /** The lamps level at which this room's light comes on. */
+  wake: number;
 }
 
 interface Pool {
   image: Phaser.GameObjects.Image;
   alpha: number;
+  /** As for a window. `null` is a light that simply follows the lamps, as the ones indoors do. */
+  wake: number | null;
 }
+
+/** Houses light up through the evening, a room at a time; the first well before dark. */
+const HOUSE_LIGHTS = { early: 0.12, late: 0.5, roomApart: 0.1 };
 
 /**
  * The light a town gives off after dark: the glass of each window glowing in its own shape, and soft pools of it on
@@ -72,7 +80,7 @@ export class NightWindows {
     return done;
   }
 
-  addPool(x: number, y: number, width: number, alpha = LAMP_POOL_ALPHA): Phaser.GameObjects.Image {
+  addPool(x: number, y: number, width: number, alpha = LAMP_POOL_ALPHA, wake: number | null = null): Phaser.GameObjects.Image {
     this.ensurePoolTexture();
     const image = this.keep(
       this.scene.add
@@ -83,7 +91,7 @@ export class NightWindows {
         .setBlendMode("ADD")
         .setAlpha(0),
     );
-    this.pools.push({ image, alpha });
+    this.pools.push({ image, alpha, wake });
     return image;
   }
 
@@ -95,24 +103,26 @@ export class NightWindows {
 
   update(lamps: number, inFront: () => readonly Cover[], view?: CityView): void {
     let covers: readonly Cover[] | null = null;
-    for (const { image, alpha } of this.pools) {
-      let seen = lamps > 0 && (!view || inView(view, image.x - image.displayWidth / 2, image.y - image.displayHeight / 2, image.displayWidth, image.displayHeight));
+    for (const { image, alpha, wake } of this.pools) {
+      const level = wake === null ? lamps : litLevel(lamps, wake);
+      let seen = level > 0 && (!view || inView(view, image.x - image.displayWidth / 2, image.y - image.displayHeight / 2, image.displayWidth, image.displayHeight));
       if (seen) {
         covers ??= inFront();
         seen = !groundCovered(image, covers);
       }
       image.setVisible(seen);
-      if (seen) image.setAlpha(lamps * alpha);
+      if (seen) image.setAlpha(level * alpha);
     }
-    for (const { image, pane, building } of this.lit) {
-      const seen = lamps > 0 && (!view || inView(view, pane.x, pane.y, pane.w, pane.h));
+    for (const { image, pane, building, wake } of this.lit) {
+      const level = litLevel(lamps, wake);
+      const seen = level > 0 && (!view || inView(view, pane.x, pane.y, pane.w, pane.h));
       if (!seen) {
         image.setVisible(false);
         continue;
       }
       covers ??= inFront();
       const showing = paneShowing(pane, building.y, covers);
-      image.setVisible(showing > 0).setAlpha(Math.min(1, lamps * 1.1) * this.alphaOf(building));
+      image.setVisible(showing > 0).setAlpha(level * this.alphaOf(building));
       if (showing < pane.h) image.setCrop(0, 0, pane.w, showing);
       else if (image.isCropped) image.setCrop();
     }
@@ -164,7 +174,9 @@ export class NightWindows {
       panes.forEach((pane, i) => paneStrips(pane).forEach((strip, j) => canvas.add(`pane${i}-${j}`, 0, strip.x, strip.y, strip.w, strip.h)));
       (canvas.customData as { panes: PaneRect[] }).panes = panes;
     }
+    const house = lightsAt(building.x, building.y, HOUSE_LIGHTS.early, HOUSE_LIGHTS.late);
     panes.forEach((pane, i) => {
+      const wake = house + ((i * 0.37) % 1) * HOUSE_LIGHTS.roomApart;
       paneStrips(pane).forEach((strip, j) => {
         const image = this.keep(
           this.scene.add
@@ -173,9 +185,9 @@ export class NightWindows {
             .setDepth(this.depth + 0.5)
             .setAlpha(0),
         );
-        this.lit.push({ image, pane: { ...strip, x: left + strip.x, y: top + strip.y }, building });
+        this.lit.push({ image, pane: { ...strip, x: left + strip.x, y: top + strip.y }, building, wake });
       });
-      if (building.h - (pane.y + pane.h) <= SPILL_REACH) this.addPool(left + pane.x + pane.w / 2, building.y + 6, pane.w + 30, WINDOW_POOL_ALPHA);
+      if (building.h - (pane.y + pane.h) <= SPILL_REACH) this.addPool(left + pane.x + pane.w / 2, building.y + 6, pane.w + 30, WINDOW_POOL_ALPHA, wake);
     });
     return panes.length > 0;
   }

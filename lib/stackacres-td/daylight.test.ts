@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brightness, daylightAt, indoorDaylightAt, overcastAt } from "./daylight";
+import { brightness, daylightAt, indoorDaylightAt, lightsAt, litLevel, overcastAt } from "./daylight";
 
 describe("the light through a day", () => {
   it("warms toward sunset and is at its coolest at night", () => {
@@ -33,5 +33,32 @@ describe("the light through a day", () => {
     expect(room.r).toBeGreaterThan(room.b);
     expect(brightness(room)).toBeLessThan(brightness(indoorDaylightAt(12)));
     expect(brightness(room)).toBeGreaterThan(brightness(daylightAt(23)));
+  });
+});
+
+describe("a town lighting up", () => {
+  it("has each light come on at its own moment, the same one every evening", () => {
+    const wakes = [
+      [10, 20],
+      [300, 44],
+      [812, 380],
+      [1700, 684],
+      [96, 1340],
+    ].map(([x, y]) => lightsAt(x, y, 0.12, 0.6));
+    for (const wake of wakes) {
+      expect(wake).toBeGreaterThanOrEqual(0.12);
+      expect(wake).toBeLessThanOrEqual(0.6);
+    }
+    expect(new Set(wakes.map((wake) => wake.toFixed(2))).size).toBeGreaterThan(3);
+    expect(lightsAt(300, 44, 0.12, 0.6)).toBe(wakes[1]);
+  });
+
+  it("is dark before its moment, lit soon after, and every light is on by nightfall", () => {
+    expect(litLevel(0.2, 0.4)).toBe(0);
+    expect(litLevel(0.47, 0.4)).toBeGreaterThan(0);
+    expect(litLevel(0.47, 0.4)).toBeLessThan(1);
+    expect(litLevel(0.6, 0.4)).toBe(1);
+    expect(litLevel(1, 0.6)).toBe(1);
+    expect(litLevel(0, 0.12)).toBe(0);
   });
 });

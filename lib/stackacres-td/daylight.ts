@@ -108,3 +108,23 @@ export function sunlightAt(hour: number): Sunlight {
   const mix = (x: number, y: number) => x + (y - x) * t;
   return { rays: mix(a.rays, b.rays), clouds: mix(a.clouds, b.clouds), canopy: mix(a.canopy, b.canopy) };
 }
+
+/** How much further the evening must draw in, once a light's own moment has come, before it is fully on. */
+const LIGHTING_UP = 0.15;
+
+/**
+ * When in the evening one light comes on, as the `lamps` level it waits for, somewhere from `early` to `late`. It is
+ * fixed by where the light stands, so a town lights up window by window, the same way every night, and goes dark in
+ * the same order at dawn.
+ */
+export function lightsAt(x: number, y: number, early: number, late: number): number {
+  let h = (Math.imul(Math.round(x), 374761393) + Math.imul(Math.round(y), 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+  h = (h ^ (h >>> 13)) >>> 0;
+  return early + (h / 4294967296) * (late - early);
+}
+
+/** How brightly a light that comes on at `wake` burns when the lamps stand at `lamps`: off, coming on, or lit. */
+export function litLevel(lamps: number, wake: number): number {
+  return Math.max(0, Math.min(1, (lamps - wake) / LIGHTING_UP));
+}

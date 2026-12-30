@@ -16,6 +16,7 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 - One multiply tint over the view. Light is added above it (`DAYLIGHT_DEPTH + 1`). Do not stack more full-screen filters.
 - Night outdoors is blue and readable, never black. Indoors it is lamplight: warm and a little dim. Crops, people and tap targets must stay legible.
 - Light comes from something drawn: glass, a lamp, a fire. No glow without a source.
+- Lights do not switch on together. Each has its own moment in the evening, fixed by where it stands.
 - Windows glow in the shape of their glass (`lib/stackacres-td/window-glass.ts` finds blue-grey panes in building
   art). A new building gets this by having a window light and glass in that colour range.
 - Warm light is amber (ground pool `0xff8c2e`, alpha about 0.26). Higher washes out pale paving.

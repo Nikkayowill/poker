@@ -48,6 +48,7 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 | The Deep Woods were lit exactly like the open yard | Sun shafts are 40% heavier there, as through a canopy (`AREA_RAYS`) |
 | Rain left the ground looking dry | Small puddles collect on bare earth and paving, always on the same tiles, and drops ring in them. Never on beds, grass or under anything |
 | Placed fires burned without a spark | Three sparks climb off each campfire and cooking fire after dark. Faint by design |
+| Every window and lamp in town came on together, in step with the clock | Each room and lamp has its own moment (`lightsAt` in `daylight.ts`): the town lights up window by window from about 19:00, and goes dark in the same order at dawn |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and
@@ -100,6 +101,7 @@ gave the same object count, so lights are not doubled.
 - Some indoor lamp glows have no drawn fitting under them.
 - A lamp's glow still draws over a tree that stands in front of it. Only placed pieces hide light.
 - Pale town paving is still very bright at midday.
+- The town street lamp sprite has a pale yellow disc drawn into it, so it shows a halo at noon.
 
 ## Missing source art
 

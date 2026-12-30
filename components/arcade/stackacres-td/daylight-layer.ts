@@ -1,7 +1,7 @@
 import { inView, type CityView } from "./city-view";
 import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
-import { brightness, daylightAt, indoorDaylightAt, overcastAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
+import { brightness, daylightAt, indoorDaylightAt, lightsAt, litLevel, overcastAt, tintColor, type Daylight } from "@/lib/stackacres-td/daylight";
 import { emberAt, mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
 import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
@@ -24,6 +24,8 @@ const POOL_DROP = { outdoors: 40, indoors: 8 };
 const POOL_WIDTH = { outdoors: 72, indoors: 80 };
 
 const INDOOR_LAMP_GLOW = 0.55;
+/** Street lamps come on close together, as off one timer, a little after the first windows. */
+const LAMP_LIGHTS = { early: 0.28, late: 0.42 };
 const MOTHS_PER_LAMP = 2;
 const MOTH_COLOUR = 0xfff0c4;
 const EMBERS_PER_FIRE = 3;
@@ -39,7 +41,7 @@ type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 
 export class DaylightLayer {
   private overlay: Phaser.GameObjects.Rectangle | null = null;
-  private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number; moths: Phaser.GameObjects.Rectangle[]; embers: Phaser.GameObjects.Rectangle[] }[] = [];
+  private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; strength: number; seed: number; head: { x: number; y: number }; foot?: number; wake: number | null; moths: Phaser.GameObjects.Rectangle[]; embers: Phaser.GameObjects.Rectangle[] }[] = [];
   /** Glows of lamps and fires the player set out, which come and go while the map stays up. */
   private placed: { glow: Phaser.GameObjects.Image; pool: Phaser.GameObjects.Image | null }[] = [];
   private sunbeams: Phaser.GameObjects.Image[] = [];
@@ -107,7 +109,12 @@ export class DaylightLayer {
   /** A lamp on the map is known only by its head; one the player set down says where it stands. */
   private addPool(x: number, y: number, foot?: number): Phaser.GameObjects.Image {
     const where = this.indoor ? "indoors" : "outdoors";
-    return this.windows.addPool(x, foot === undefined ? y + POOL_DROP[where] : foot + 1, POOL_WIDTH[where]);
+    return this.windows.addPool(x, foot === undefined ? y + POOL_DROP[where] : foot + 1, POOL_WIDTH[where], undefined, this.wakeAt(x, y));
+  }
+
+  /** When a light at this spot comes on of an evening. Indoors they follow the lamps as one. */
+  private wakeAt(x: number, y: number): number | null {
+    return this.indoor ? null : lightsAt(x, y, LAMP_LIGHTS.early, LAMP_LIGHTS.late);
   }
 
   private addGlow(kind: GlowKind, x: number, y: number, seed: number, strength = 1, foot?: number, fire = false): Phaser.GameObjects.Image {
@@ -130,7 +137,7 @@ export class DaylightLayer {
           this.keep(this.scene.add.rectangle(x, y, 1, 1, EMBER_COLOUR).setDepth(DAYLIGHT_DEPTH + 2).setVisible(false)),
         )
       : [];
-    this.glows.push({ image, kind, strength, seed, head: { x, y }, foot, moths, embers });
+    this.glows.push({ image, kind, strength, seed, head: { x, y }, foot, wake: this.wakeAt(x, y), moths, embers });
     return image;
   }
 
@@ -232,7 +239,8 @@ export class DaylightLayer {
         reducedMotion || spec.flicker === 0
           ? 0
           : spec.flicker * Math.abs(Math.sin(timeMs / 170 + glow.seed) * Math.sin(timeMs / 530 + glow.seed * 3));
-      glow.image.setAlpha(this.light.lamps * spec.alpha * glow.strength * (1 - flicker));
+      const level = glow.wake === null ? this.light.lamps : litLevel(this.light.lamps, glow.wake);
+      glow.image.setAlpha(level * spec.alpha * glow.strength * (1 - flicker));
     }
   }
 }

@@ -41,6 +41,21 @@ describe("the townsfolk's routines", () => {
     }
   });
 
+  it("walks Elsie's day at her own spot by the bakery without stepping onto anything, or jumping", () => {
+    const routine = NPC_ROUTINES.elsie;
+    const plan = planDay(routine, OWN.get("elsie")!, areas, 3_600_000, undefined, 2, false, undefined, routine.settled!.chapter);
+    let previous = poseAt(plan, 0);
+    const stood = new Set<string>();
+    for (let s = 0; s < 24 * 3600; s += 10) {
+      const pose = poseAt(plan, s / 3600);
+      expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), `at ${(s / 3600).toFixed(3)}h`).toBeLessThanOrEqual(routine.speed * 10 + 0.5);
+      expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), `at ${(s / 3600).toFixed(3)}h`).toBe(true);
+      if (pose.doing !== "walk") stood.add(`${Math.round(pose.x)},${Math.round(pose.y)}`);
+      previous = pose;
+    }
+    expect([...stood].some((at) => at.startsWith("178"))).toBe(true);
+  });
+
   it("ends every weekday variant at the station the everyday routine ends at", () => {
     const last = (steps: readonly { hour: number; station: string }[]) => [...steps].sort((a, b) => a.hour - b.hour).at(-1)!.station;
     for (const [name, routine] of Object.entries(NPC_ROUTINES)) {
@@ -55,6 +70,23 @@ describe("the townsfolk's routines", () => {
     };
     expect(at(4)).toEqual(at(4));
     expect(at(4)).not.toEqual(at(5));
+  });
+
+  // Squarely below a door is what kept the farmer out of the Market. Beside one, as Ray stands by his, does not.
+  it("stands nobody squarely below a door, where they would keep the farmer out", () => {
+    const blocking: string[] = [];
+    for (const name of Object.keys(NPC_ROUTINES)) {
+      for (const [station, { area, spots }] of Object.entries(OWN.get(name)!)) {
+        for (const exit of areas[area].exits ?? []) {
+          for (const spot of spots) {
+            if (spot.indoors) continue;
+            const across = spot.x >= exit.x && spot.x <= exit.x + exit.w;
+            if (across && spot.y > exit.y && spot.y < exit.y + exit.h + 32) blocking.push(`${station} at ${spot.x},${spot.y}, below the door to ${exit.to}`);
+          }
+        }
+      }
+    }
+    expect(blocking).toEqual([]);
   });
 
   it("never stands two people inside one another", () => {

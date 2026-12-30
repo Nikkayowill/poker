@@ -21,7 +21,8 @@ const PLACES: Record<string, Spot[]> = {
   pitch: [spot(1785, 671, "down", "idle", 14_000)], // Elsie's own, beside the bakery door
   table: [spot(1707, 677, "up", "idle", 10_000)],
   inn: [spot(883, 381, "down"), spot(905, 385, "left"), spot(924, 404, "right", "idle", 12_000), spot(899, 395, "right", "idle", 12_000)],
-  grocery: [spot(1566, 671, "down"), spot(1590, 671, "left"), spot(1586, 673, "up"), spot(1538, 669, "down")],
+  // Clear of the Market door: someone standing below it kept the farmer out.
+  grocery: [spot(1618, 671, "down"), spot(1602, 671, "left"), spot(1636, 673, "up"), spot(1528, 669, "down")],
   hall: [spot(1099, 575, "up"), spot(1119, 575, "up"), spot(1149, 575, "down")],
   road: [spot(918, 424, "down"), spot(898, 424, "left"), spot(902, 404, "right"), spot(958, 404, "left"), spot(845, 429, "down"), spot(822, 427, "right")],
   quay: [spot(746, 828, "right", "idle", 9_000), spot(790, 834, "right", "harvest", 4_000), spot(718, 812, "right", "idle", 12_000)],

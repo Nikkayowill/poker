@@ -368,6 +368,17 @@ describe("goods whose bed or machine is already used up", () => {
     expect((await readStackAcresInventory(id)).cattle_feed).toBe(4);
   });
 
+  it("shelves what a machine made once when the first try landed without an answer", async () => {
+    const { token, id } = await ready(nothing);
+    await farm.placeStackAcresMachine(token, "mill", NOON);
+    await adjustStackAcresInventory(id, "corn", 1);
+    await farm.processStackAcresRecipeAction(token, "cattle_feed", NOON);
+    Object.assign(broken, { write: "creditStackAcresHarvest", lands: true });
+    await farm.workStackAcres(token, new Date(NOON.getTime() + HOUR));
+    expect(broken.write).toBeNull();
+    expect((await readStackAcresInventory(id)).cattle_feed).toBe(4);
+  });
+
   it("starts a machine once and keeps its ingredients when the answer is lost", async () => {
     const { token, id } = await ready(nothing);
     await farm.placeStackAcresMachine(token, "mill", NOON);

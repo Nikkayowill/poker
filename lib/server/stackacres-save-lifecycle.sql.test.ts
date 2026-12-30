@@ -159,3 +159,28 @@ describe.skipIf(!CONTAINER)("the Gold ledger behind farm purchases on real Postg
     expect(await orphans(id)).toBe("0");
   });
 });
+
+describe.skipIf(!CONTAINER)("shelving a harvest on real Postgres", () => {
+  const wheat = (farm: string) => psql(`select coalesce(sum(quantity), 0) from homestead_processing_inventory where profile_id = '${farm}' and item = 'wheat'`);
+  const shelve = (farm: string, key: string) =>
+    psql(`select credit_homestead_harvest_once('${farm}', '[{"item":"wheat","quantity":3}]', '${key}')`);
+
+  it("shelves one credit once however many tries carry its key, and answers the same revision", async () => {
+    const farm = await newPlayer();
+    const tries = await Promise.all(Array.from({ length: 6 }, () => shelve(farm, "retry-key-1")));
+    expect(new Set(tries).size).toBe(1);
+    expect(await wheat(farm)).toBe("3");
+    expect(await shelve(farm, "retry-key-2")).not.toBe(tries[0]);
+    expect(await wheat(farm)).toBe("6");
+  });
+
+  it("shelves nothing and keeps no key when a line is invalid, and forgets keys a day old", async () => {
+    const farm = await newPlayer();
+    await expect(psql(`select credit_homestead_harvest_once('${farm}', '[{"item":"wheat","quantity":0}]', 'retry-key-3')`)).rejects.toThrow();
+    expect(await psql(`select count(*) from homestead_credit_keys where profile_id = '${farm}'`)).toBe("0");
+    await shelve(farm, "retry-key-4");
+    await psql(`update homestead_credit_keys set created_at = now() - interval '2 days' where profile_id = '${farm}'`);
+    await shelve(farm, "retry-key-5");
+    expect(await psql(`select string_agg(key, ',') from homestead_credit_keys where profile_id = '${farm}'`)).toBe("retry-key-5");
+  });
+});

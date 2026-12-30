@@ -45,6 +45,14 @@ When a purchase failed and the server could not tell whether it had landed, the 
 was a 503 warning. The browser resends a 503, and the resend was answered as finished, so the screen showed success.
 It is now a 500, which is shown. Reproduced in `stackacres-unconfirmed-purchase.test.ts`.
 
+### A harvest could be shelved twice (serious)
+
+Shelving a harvest, a machine's output or a swing's wood is tried three times. A try that landed without an answer
+was tried again, and the goods went on the shelf a second or third time. Each credit now carries a key, and the
+database shelves a key once (`credit_homestead_harvest_once`, a new migration). Until the migration is applied the
+code uses the old function and behaves as before. Goods handed back after a failed action are still retried
+without a key. Reproduced in `stackacres-lost-answers.test.ts` and on Postgres.
+
 ### Smaller faults
 
 - The nightly job paid no farm sales or payouts when the poker duel sweep or the refund scan failed first, and one

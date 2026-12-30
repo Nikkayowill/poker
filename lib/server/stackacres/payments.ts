@@ -102,8 +102,10 @@ export async function creditGoods(
   profileId: string,
   credits: readonly { readonly item: MachineItemId; readonly quantity: number }[],
 ): Promise<number | null> {
+  // One key for all three tries, so a try that landed without an answer is not shelved again.
+  const key = randomUUID();
   return threeTries(
-    () => creditStackAcresHarvest(profileId, credits),
+    () => creditStackAcresHarvest(profileId, credits, key),
     (attempt, error) => console.error("stackacres.harvest_credit_failed", { profileId, credits, attempt, error }),
   );
 }

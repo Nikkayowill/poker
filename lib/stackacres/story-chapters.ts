@@ -14,6 +14,14 @@ export const STORY_CHAPTERS: Readonly<Partial<Record<NpcId, readonly number[]>>>
   dev: STEPS,
   kiko: STEPS,
   elsie: STEPS,
+  gemma: STEPS,
+  rhea: STEPS,
+  yusuf: STEPS,
+  luis: STEPS,
+  pablo: STEPS,
+  quinn: STEPS,
+  maya: STEPS,
+  uma: STEPS,
   vince: STEPS,
 };
 

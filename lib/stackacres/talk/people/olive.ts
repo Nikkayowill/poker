@@ -1,4 +1,4 @@
-import { has, morning, type Persona } from "../types";
+import { has, heard, morning, type Persona } from "../types";
 
 export const OLIVE: Persona = {
   asks: { general: "Been up long?", needs: "How's the baking?" },
@@ -9,6 +9,7 @@ export const OLIVE: Persona = {
     away: ["Oh, you've been away! The oven missed you.", "There you are, love. I was beginning to worry."],
   },
   general: [
+    { say: "Mateo slept till six. We took the first bake. The bread was fine and so was he. Don't tell him it was easy.", when: heard("maya", 4) },
     "Loaf came out better than yesterday's. I'll take it.",
     "Flour's the whole game.",
     "Mateo does cakes, I do loaves. We never fight. Much.",

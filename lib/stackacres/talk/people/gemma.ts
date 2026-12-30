@@ -9,6 +9,7 @@ export const GEMMA: Persona = {
     away: ["Where've you been? You look like you slept in a hedge.", "Gone a while. Your jacket missed me."],
   },
   general: [
+    { say: "Pablo runs my deliveries to the minute now. He calls the handcart 'the fleet'.", when: heard("pablo", 4) },
     { say: "Ada asked for more hangers. I gave her twelve and didn't say a word. I wanted to say several.", when: heard("ada", 3) },
     "Good wool beats fancy fabric every time.",
     "Pablo hauls the heavy bolts. Complains, but he hauls them.",

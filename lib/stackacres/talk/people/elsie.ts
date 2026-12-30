@@ -9,6 +9,7 @@ export const ELSIE: Persona = {
     away: ["You weren't here for a few days. I noticed.", "Hi. It's been four days. Or more. I wasn't counting. I was a little."],
   },
   general: [
+    { say: "Mateo fell asleep in the dough. I didn't laugh. I wanted to. It was a very good shape.", when: heard("maya", 3) },
     { say: "Dev told you about the fog. Good. Now there are two of us who know how to sit.", when: heard("dev", 2) },
     "I named the bakery cat Biscuit. She's orange, so it fits.",
     "Biscuit sat on my lap for eleven minutes today.",

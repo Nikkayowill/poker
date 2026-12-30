@@ -9,6 +9,8 @@ export const ADA: Persona = {
     away: ["Thought you'd quit on this town. Everyone does.", "Oh. You're alive. Cool."],
   },
   general: [
+    { say: "Gemma's coats have a secret pocket. I'm not telling you where. That's the whole point.", when: heard("gemma", 2) },
+    { say: "Rhea leaves bread on the bridge wall for some kid. She thinks nobody's noticed. Everybody's noticed.", when: heard("rhea", 3) },
     { say: "Kito showed me his nieces' and nephews' drawings. One's a goat. He thinks it's him.", when: heard("kiko", 2) },
     { say: "The shelter's done. All of it. It doesn't feel like a place you end up any more. Whatever. It's nice.", when: stage("shelter", 3) },
     { say: "Kito put me on the treadmill. I hate it. I went back twice.", when: stage("gym", 2) },

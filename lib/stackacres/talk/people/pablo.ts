@@ -9,6 +9,7 @@ export const PABLO: Persona = {
     away: ["Haven't seen you in days. I put money on you being busy. I won.", "There you are. Missed you. Statistically."],
   },
   general: [
+    { say: "Gemma's lad got the job. That's eight, she says. I've stopped giving odds against her.", when: heard("gemma", 4) },
     { say: "Bruno plays to a number and stops. I respect it. It's terrible for my income.", when: heard("bruno", 3) },
     "You hear things at the inn. Most of them true.",
     "Jonah tells a fish story like a pro.",

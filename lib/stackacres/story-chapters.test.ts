@@ -14,7 +14,6 @@ describe("whose story comes next", () => {
     expect(chapterReady("elsie", at(75, 1))).toBe(2);
     expect(chapterReady("elsie", at(23, 1))).toBeNull();
     expect(chapterReady("elsie", at(999, 4))).toBeNull();
-    expect(chapterReady("gemma", at(999, 0))).toBeNull();
   });
 
   it("offers nothing to a save that could not record it", () => {

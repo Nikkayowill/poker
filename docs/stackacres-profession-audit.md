@@ -14,12 +14,12 @@ No Gold value, score, chance, timing window, energy cost or unlock changes. Kayo
 | Bakery | 12 paid orders, all five doughs | 6 paid orders, plus one left to expire |
 | Restaurant | 12 paid orders, all 12 dishes | 18 paid orders, 6 at 667×375 |
 | Rifle hunts | Not played | 9, by day, at night and in rain: 6 brought home (a bear, 2 boar, an elk, a deer, a raccoon), 1 wounded, 2 missed. A boar's charge as well. Boar and bear were made common for the test, then put back |
-| Harbour | Not played | Net and rod casts from the pier, 2 crab pots set, soaked and tagged. Blue Lantern tagged, lost and missed |
+| Harbour | Not played | Net and rod casts from the pier, 2 crab pots set, soaked and tagged. Blue Lantern tagged, lost and missed. Old Ironback, in the lake, tagged |
 | Staffed business | Not played | The restaurant and the bakery, each left to hired staff for one farm day |
 | Home kitchen | Read only | 1 hand-cooked bread, 1 stew |
 | Market, Lounge, Workshop | Read only | Bought, stocked and refused at 667×375, 932×430, 1024×768 and 1366×768 |
 
-**Not played:** Old Ironback, the lake's legend. It runs on the same code as Blue Lantern. Owning the restaurant and cooking a lunch order is covered by the existing browser test, which passes.
+Owning the restaurant and cooking a lunch order is covered by the existing browser test, which passes.
 
 The game asks an upright phone to turn sideways, so 375×667, 390×844 and 430×932 show that request and not the activities.
 
@@ -82,6 +82,7 @@ Times are a script's. A person will be slower.
 | Harbour pot | "Ready to haul. Pull while the marker is in the gold." | It still said the pot was soaking when it was ready |
 | Legends | A release gets a card with the portrait, the count and your best. "Try again" after losing one stays on its trail, and so does a cast that misses the gold | A herring got a card and the rarest fight got half a second of small text. "Try again" cast for an ordinary fish and charged energy |
 | Restaurant and bakery | The owner is told why guests left: an empty fridge or a long wait. The desk and Marlowe warn when the fridge will not last a farm day | The desk said the crew could feed everyone with three plates left. The warning plays the next day with the real rules, so it is exact unless something changes. No rule or price moved |
+| Fridge | Each ingredient says how many more it needs to last a farm day, the short ones first. "Bring a day's food from the farm" fetches them all, and "A day" sets every button to the exact amount | It gave what one plate of each dish takes and left the sums to the player. Flour the town has ordered stays in the barn. Nothing is bought unless the player presses Buy |
 | Marlowe | "Welcome back. Since you last emptied the till: 24 guests served, and 4 left without eating." | An owner coming back learns what the staff did. Marlowe also reads the room as it is this second. Before, a shift could be offered while the fridge was empty |
 | Bakery | "Add it all" once you know any flavour of that bake | Repeats of a solved step should get shorter. The scoops never scored |
 | Lounge | "Served since you last looked: 4 Bread and 2 Cakes." | Coming back should show what happened. Kept on this device |

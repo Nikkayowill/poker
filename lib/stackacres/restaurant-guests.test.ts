@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS } from "./clock";
 import { newRestaurant, settleRestaurant, type RestaurantState } from "./restaurant";
-import { awayForecast, fridgeWarning, whyGuestsLeft } from "./restaurant-guests";
+import { awayForecast, fridgeForADay, fridgeWarning, whyGuestsLeft } from "./restaurant-guests";
 
 function staffed(change: Partial<RestaurantState> = {}): RestaurantState {
   return {
@@ -49,6 +49,16 @@ describe("leaving the staff to it", () => {
     const { served, lost, hungry } = settleRestaurant(state, STACKACRES_DAY_MS).shift;
     expect(ahead).toEqual({ guests: served + lost, food: hungry!.food });
     expect(fridgeWarning(ahead)).toBe(`The fridge won't last if you leave it. ${ahead.food} of the next ${ahead.guests} guests would find nothing to eat.`);
+  });
+
+  it("knows what the fridge needs to feed them all", () => {
+    for (const seed of ["one", "two", "three"]) {
+      const state: RestaurantState = { ...staffed({ menu: { lunch: ["salad", "coleslaw", "bread"], dinner: ["stew", "pot_pie", "bread"] } }), seed: newRestaurant(seed, 0).seed };
+      const need = fridgeForADay(state, 0);
+      const stocked = { ...state, fridge: Object.fromEntries(need) };
+      expect(awayForecast(stocked, 0).food).toBe(0);
+      expect(settleRestaurant(stocked, STACKACRES_DAY_MS).shift.served).toBe(settleRestaurant({ ...state, fridge: Object.fromEntries([...need].map(([item]) => [item, 900])) }, STACKACRES_DAY_MS).shift.served);
+    }
   });
 
   it("says nothing about a fridge that will last", () => {

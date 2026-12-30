@@ -1,5 +1,7 @@
 import { STACKACRES_DAY_MS } from "./clock";
+import type { MachineItemId } from "./machine-items";
 import { settleRestaurant, type RestaurantState } from "./restaurant";
+import { SHIFT_IDS, dishInputs, type Fridge } from "./restaurant-menu";
 import type { Shift } from "./restaurant-shift";
 
 /** Why guests left without eating, for the owner. Null when none did, or the till is older than the count. */
@@ -23,9 +25,29 @@ export interface AwayForecast {
  * hours the staff will, and the doors shut when the till is full just as they do then.
  */
 export function awayForecast(state: RestaurantState, now: number): AwayForecast {
+  const { shift } = leftAlone(state, now);
+  return { guests: shift.served + shift.lost, food: shift.hungry?.food ?? 0 };
+}
+
+function leftAlone(state: RestaurantState, now: number): RestaurantState {
   const shift = { ...state.shift, presentUntil: Math.min(state.shift.presentUntil, now), served: 0, lost: 0, hungry: { food: 0, slow: 0 } };
-  const after = settleRestaurant({ ...state, shift }, now + STACKACRES_DAY_MS).shift;
-  return { guests: after.served + after.lost, food: after.hungry?.food ?? 0 };
+  return settleRestaurant({ ...state, shift }, now + STACKACRES_DAY_MS);
+}
+
+/** More of everything than a day can use. */
+const PLENTY = 10_000;
+
+/**
+ * What the fridge must hold for the staff to get through the next farm day, by ingredient. One plate of every dish on
+ * the menu is kept on top of what is cooked, so no dish drops off and sends its guests to another.
+ */
+export function fridgeForADay(state: RestaurantState, now: number): ReadonlyMap<MachineItemId, number> {
+  const need = new Map<MachineItemId, number>();
+  for (const { item, quantity } of SHIFT_IDS.flatMap((shift) => state.menu[shift].flatMap(dishInputs))) need.set(item, (need.get(item) ?? 0) + quantity);
+  const fridge: Fridge = Object.fromEntries([...need.keys()].map((item) => [item, PLENTY]));
+  const after = leftAlone({ ...state, fridge }, now).fridge;
+  for (const [item, spare] of need) need.set(item, spare + PLENTY - (after[item] ?? 0));
+  return need;
 }
 
 /** Said before the owner leaves, while the fridge can still be filled. */

@@ -35,8 +35,19 @@ export function useGamepadMenus(): void {
     let lastScreen: HTMLElement | null = null;
 
     const move = (screen: HTMLElement, way: Way) => {
-      // In a timed kitchen game the stick must not wander off the key being hammered.
-      if (document.activeElement?.closest(TIMED_GAME)) return;
+      // In a timed kitchen game the stick must not wander off the key being hammered. Where the game has a key
+      // for each hand (chopping, kneading), left and right are those two keys.
+      const game = document.activeElement?.closest<HTMLElement>(TIMED_GAME);
+      if (game) {
+        const keys = game.querySelectorAll<HTMLElement>(".sa-cook-key");
+        const key = keys.length === 2 && (way === "left" || way === "right") ? keys[way === "left" ? 0 : 1] : null;
+        if (key) {
+          key.focus();
+          sendKey("keydown", " ", "Space", key);
+          sendKey("keyup", " ", "Space", key);
+        }
+        return;
+      }
       // Focus given by a script shows no ring of its own. The stylesheet draws the cursor while a controller is in
       // the hand (gamepad-poll.ts sets that).
       moveFocus(screen, way);

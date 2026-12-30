@@ -117,6 +117,7 @@ export function padHelp(family: PadFamily): readonly (readonly [string, string])
     ["Left stick or direction pad", "Walk, and step through menus"],
     ["Direction pad", "With the kit, the bag or a placing bar open: choose from it"],
     [name.use, "Use, and press the lit button in a menu"],
+    ["Left and right in the kitchen", "The two keys, where a dish is chopped or kneaded with both hands"],
     [name.cancel, "Cancel or close"],
     [name.kit, "Kit, and turn the pan at the stove"],
     [name.map, "Map, and whistle on a hunt"],

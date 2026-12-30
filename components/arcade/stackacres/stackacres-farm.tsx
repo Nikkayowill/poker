@@ -157,6 +157,7 @@ import { StackAcresFullscreenKey, StackAcresTurnButton } from "./fullscreen-cont
 import { useFullscreenKey } from "./use-fullscreen";
 import { usePageZoomGuard } from "./use-page-zoom-guard";
 import { useDialogFocus } from "./use-dialog-focus";
+import { useKeyboardRoom } from "./use-keyboard-room";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
@@ -338,6 +339,7 @@ export function StackAcresFarm() {
   useFullscreenKey();
   usePageZoomGuard();
   useDialogFocus();
+  useKeyboardRoom();
   return (
     <>
       <HomeScreenHost />

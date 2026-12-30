@@ -1,0 +1,133 @@
+# StackAcres townspeople: audit and first pass
+
+30 December 2026 · `claude/lucid-rubin-af696e`. What the town's people are like, what was wrong, what this pull request changed, and what is left. New ideas that need approval are in [the living community plan](stackacres-living-community-expansion.md).
+
+Each finding says how it was found: **seen** in a browser on a practice farm, **measured** by stepping the real town frame by frame, or **read** in the code.
+
+## Who lives here
+
+Thirty-three people keep a day in the world. Eighteen take gifts and have friendship points. Mr. Marlowe, his two guards and Earl the hired hand appear for one job each and have no conversation of their own.
+
+Where someone stands changes when a repair opens a place for them. Where they talk does not depend on any building staying put.
+
+| Person | Role | Where they are | Voice | Tied to | Loves (gifts) |
+|---|---|---|---|---|---|
+| Ray | Homestead elder, old owner of the land | Homestead: well, greenhouse, hens, porch. Church on Sundays | Gruff, few words, proud | Umar (choir), Dev, Vince | Stew, meat pie, venison stew, chowder, milk |
+| Beara (`ivy`) | Civil engineering student, farmhand | Homestead greenhouse and hens. Town on market day | Eager, quick, draws everything | Elsie, Pierre, Vince | Cake, biscuits |
+| Pierre | Cook between kitchens | Homestead yard. Town on market day | Proud, wounded, blunt about food | Yusuf (spice), Bruno, Gemma | Tomato, bell pepper, prime venison, trout, cheese |
+| Jonah | Fisherman who lost the family farm | Quay, bridge, inn | Loud, warm, unsure of himself | Ray, Yusuf, Bruno | Fish fry, chowder, meat pie, venison stew, biscuits |
+| Ada | Seventeen, on her own | Hall, then the shelter once repaired | Prickly, watchful, kind in secret | Rhea, Kito, Mateo, Gemma, Umar | Pot pie, biscuits, cake, stew, wool blanket |
+| Bruno | Left a wealthy family for a slow life | Bakery, bridge, inn | Relaxed, honest | Pablo (cards), Mateo, Pierre | Cake, biscuits, bread, fish fry, chowder |
+| Dev | Old soldier and farmer | Bridge, playground, allotments | Drill sergeant, soft underneath | Ray, Luis, Vince, Elsie | Pot pie, stew, potato, corn, wool blanket |
+| Elsie | Baker in waiting | Churchyard, church, well | Precise, literal, quiet | Mateo, Dev, Biscuit the cat | Cake, biscuits, bread |
+| Gemma | Tailor for the shelter's coats | Stalls, tailor, inn | Bossy and tender | Pablo, Ada, Pierre, Ned | Cloth, wool blanket, cured pelt, wool |
+| Kito (`kiko`) | Trainer waiting on the gym | Green, playground, then the gym | Formal, generous, never mocks | Bruno, Ada | Venison, trout, fish fry, spinach, broccoli, bell pepper |
+| Rhea | Police officer on foot | Bridge, stalls, quay, then the station | Calm listener | Vince, Ada, Mateo | Biscuits, bread, cake, stew |
+| Vince | Firefighter | Road, inn, then the firehall | Worrier who hides it as teasing | Ray, Dev, Beara | Meat pie, venison stew, pot pie, milk |
+| Yusuf | Medic who cooks fish | Stalls, bridge, then the firehall | Gentle, always checking | Pierre, Jonah, Rhea, Vince | Fish fry, chowder, trout, peppers |
+| Luis | Gardener, once a migrant picker | Allotments, Market, inn | Slow, tender with plants | Umar, Dev, Ray | Tomato, broccoli, green bean, celery, eggplant, salad |
+| Pablo | Out-of-work freight dispatcher | Road, tailor, inn | Talks in odds, lonely under it | Bruno, Gemma, Jonah | Meat pie, biscuits, cheese |
+| Quinn | Runs the Market floor | Notice board, hall, Market | Clipped, fair, no waste | The whole supply side | Tomato, bell pepper, broccoli, corn, eggs, cheese |
+| Mateo (`maya`) | Town baker | Bakery, bench | Loud, loving, sleepless | Elsie, Lena, Olive | Flour, eggs, milk |
+| Umar (`uma`) | Church caretaker, history teacher | Churchyard, beds, well | Soft, unhurried | Ray, Luis, Elsie, Winnie | Spinach, lettuce, radish, bread |
+| Cora | Seed seller | Her stall, dawn to ten | Warm, funny about hope | Mabel, Luis | none |
+| Hank | Livestock dealer | Sale barn rail, inn | Fast talker who loves animals | Gus | none |
+| Iris | General Store keeper | Store, lunch, home | Curious, bright, tidy | Priya, Gemma, Hugo | none |
+| Gus | Grain buyer | Quay | Near silent, secretly reads poems | Hank, Tilly | none |
+| Mabel | Forty years at the stalls | Stalls, board | Gentle, nostalgic | Hugo, Lena, Cora | none |
+| Priya | Plans big suppers | Stalls | Breathless, generous | Lena, Iris | none |
+| Lena | Bread lover | Bakery | Cheerful, self-mocking | Mateo, Olive, Elsie | none |
+| Tomas | Lives where nobody walks | His road, clothesline | Dry, private | Hugo, Sam | none |
+| Sam | Innkeeper | Inn | Easy host, remembers orders | Pablo, Pierre, Tomas | none |
+| Felix | Runs everyone's errands | Everywhere, quickly | All speed | Ned, Kito, Hugo | none |
+| Ned | Mender | Tailor | Exacting, dry | Gemma, Felix | none |
+| Olive | Loaf baker | Bakery | Early, motherly | Mateo, Lena, Tilly | none |
+| Hugo | Old mill hand | West green | Blunt, observant | Mabel, Tomas, Felix | none |
+| Winnie | Tends the churchyard | Churchyard | Tender, widowed | Umar, Elsie | none |
+| Tilly | Miller | Mill | Bubbly, floury | Gus, Olive, Mateo | none |
+
+Everyone talks about their own work, the needs of the town, their past and the news. "Tied to" lists people they mention by name. The four shopkeepers buy from or sell to the farm. Ray, Beara and Pierre live on the Homestead. The restored institutions each involve somebody: Ada and Umar the shelter, Quinn the Market, Kito the gym, Rhea, Vince and Yusuf the station.
+
+### Who was underdeveloped
+
+- **Cora, Hank, Iris and Gus** are who a player deals with most, and they had no conversation. Tapping them gave a random line and a **Next** button.
+- **The eleven neighbours** (Mabel to Tilly) had a full voice, but nothing they said changed with the town.
+- **Pierre** speaks Italian on the Homestead porch ("Sì", "My nonna") and said "A bientot" in conversation. The French goodbye is gone. Which he is, if either, is Kayo's call.
+- **Mateo, Olive and Elsie** all bake. They stay apart by trade: cakes, loaves, and a baker who is not ready to say she is one.
+
+## How friendship works
+
+Unchanged by this work: one gift per person per UTC day. Loved is 3 points, liked 2, anything else 1. Only Beara has rewards, four keepsakes at 9, 24, 45 and 75 points. Points live on the server.
+
+How often you have talked is kept on the device, not on the server. Clearing the browser or changing phone loses it.
+
+## What was wrong
+
+| # | Problem | How found | Now |
+|---|---|---|---|
+| 1 | Two people squeezed together made someone spin left and right on every frame, for up to several seconds | Measured | Fixed |
+| 2 | Every gift got the same reply, in the third person, from their own mouth: "Luis is glad to have it." | Seen | Fixed |
+| 3 | The × on the gift card could not be pressed. The speech covered it | Seen | Fixed |
+| 4 | Giving a gift opened a second card for the same person, with an unrelated line | Seen | Fixed |
+| 5 | Friendship changed nothing anyone said. For 17 of 18 people the only sign was a number | Read | Fixed |
+| 6 | On a new phone a close friend introduced themselves again | Read, now tested | Fixed |
+| 7 | People thanked you for things you had not done, or claimed things that had not happened: watered your beds, built shelter supports before any repair, ran a station that was shut | Read | Fixed |
+| 8 | "Evening, farmer" in the morning. "Afternoon" at any hour | Read | Fixed |
+| 9 | Passers-by asked "Have you seen the new farmer?" for ever | Read and seen | Fixed |
+| 10 | Nobody noticed that you had bought the Market, the restaurant or the bakery | Read | Fixed |
+| 11 | Tapping Hank after ten at night did nothing | Seen | Fixed |
+| 12 | Repairs changed a few people's lines and nobody else's | Read | Improved |
+
+## What changed
+
+**Friends talk like friends.** At 9 points someone greets you as a friend, at 24 as a close one. After a real day away, a friend welcomes you home. Each of the eighteen has their own words for all of this, and one more thing to tell you about themselves. The steps are the ones Beara's keepsakes already use. No points, prices or rewards moved.
+
+**Gifts get an answer.** Each person has their own reply to something they love, something they like and something that misses. A miss hints at a real favourite, and a test holds the hint to the gift list. Two loved gifts in a row get different words. What they like best is listed first.
+
+**The points mean something.** "2 friendship points with Luis" is now "Luis is getting to know you. 7 more friendship points until you're friends." The line stands out on the gift that crosses a step.
+
+**People say only what is true.** Thanks for deliveries need deliveries. Lines about a repair need the repair. Lines about your Market, restaurant or bakery need you to own it.
+
+**The shopkeepers are people.** Cora, Hank, Iris and Gus each have a voice, a past and opinions of each other. Cora's card still opens with **Buy seed**. Their lines name no building that players can move.
+
+**Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
+
+**Friends show a heart** when you walk up. Before, only Ray did.
+
+## Before and after
+
+| Before | After |
+|---|---|
+| ![Two cards, a third-person reply and a bare number](screenshots/stackacres-living-community/gift-before.webp) | ![One card, his own words and what comes next](screenshots/stackacres-living-community/gift-after.webp) |
+
+A friend's greeting, with Elsie's points set to 30 for the picture:
+
+![Elsie says: Oh, good. It's you. You're on my list of easy people.](screenshots/stackacres-living-community/friend-after.webp)
+
+### Movement, measured
+
+The same twelve stretches of town life, 4.5 game hours each, across nine different days. All 33 people, 33 ms a frame, no farmer present.
+
+| | Before | After |
+|---|---|---|
+| Turned while walking, less than a quarter second after the last turn | 2,071 | 2 |
+| Stepped back over their last step | 2,315 | 439 |
+| Time people hid each other | 17.5 s | 16.8 s |
+| Time inside a wall | 5.4 s | 6.1 s |
+| Longest single step, leaving out Pierre arriving on the town map | 6 px | 8 px |
+| Chats started | 497 | 495 |
+
+The totals add up every person over about 34 minutes of town time. Two other fixes were tried and dropped because people hid each other more. Routes, schedules and the time spent planning them are untouched. The fix is a few sums per person per frame.
+
+Nobody blocked a doorway for long except Tomas and Bruno, whose spot outside the Market is near its door for up to 47 seconds. Players walk round them. It was left alone.
+
+## Still open
+
+- **Tight squeezes are calmer, not gone.** Three people in a gap one person wide can still shuffle a little.
+- **Conversation memory is on the device.** Friendship survives a new phone. What you have already heard does not.
+- **Nobody remembers a particular event.** They know the shelter is repaired. They do not recall the day, or the gift you gave last week.
+- **Seventeen friendships have no reward beyond words.** That is a design decision for Kayo.
+- **The eleven neighbours and four shopkeepers take no gifts.**
+- **Only Ray, Cora, Marlowe, Beara and Pierre have portraits.**
+- **Restoration looks** were checked by handing the scene the repair stages, not by earning them in play.
+- **Rain, crowds and night** were seen on desktop. Nobody has tried this on a real phone.

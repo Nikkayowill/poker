@@ -166,6 +166,20 @@ The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `li
 - The next walk starts with a gravel contact at 21.75 seconds. Ray joins at 22.5. Both are still before Ray speaks again. The last footfall starts at 25.25 seconds.
 - Ray talks from 19.2 to 48 seconds. The theme’s 169-frame phrase from 30.76 seconds plays twice more under him, quieter, and everything after it moves by `TALK_SECONDS`.
 
+## Townspeople who know you · `claude/lucid-rubin-af696e`
+
+Polish to what people already say and do. No points, prices, rewards or save data changed.
+
+- Friends greet you as friends, from points they already have, also on a new phone. Each of the eighteen answers a gift in their own words.
+- Cora, Hank, Iris and Gus can hold a conversation. Everyone answers at night.
+- Thanks, repairs and businesses are mentioned only when the save shows them.
+- The gift card's × works, and one person no longer talks from two cards.
+- People squeezed together no longer spin on the spot. The crowd test watches for it.
+
+Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). Larger ideas, **not approved and not built**: [the living community plan](stackacres-living-community-expansion.md).
+
+Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
+
 ## Cleanup for the next engineer · claude/peaceful-archimedes-v4xxuw
 
 The 7,500-line server file is now 22 modules by feature in `lib/server/stackacres/`, moved by a script with no logic changed. The 2,800-line store file is 11 modules by table in `lib/server/stackacres-tables/` the same way, and Ray's Shop, Cora's seed stall and the response types came out of the farm screen, and so did the action sender, field work and the fishing catch as hooks; the farm screen went from 5,260 to 3,270 lines. Every store keeps its in-memory table through one helper, give-backs that fail are logged, and the actions route names its repeated rules once. A purchase whose change failed and could not be read back was refunded; the Gold now stays spent, as the rule says. Failures in the save-slot routes, the key sweep and the herd book are logged. Leaving an area mid-cast no longer leaves the float's animation running. Removed, at Kayo's call: the Lucky Poker Dice, which could be found but never used; the hidden spots, which no map had; and the travelers' quest storyline (Beara's two quests, her keepsake and the visitors list in the journal), so Beara is now an ordinary neighbour who is always about. Wheat plots and the four retired machines (Fermenting Vat, Preserves Cellar, Farm Kitchen, Smelter) went too, after a check that no live farm holds one. Also removed: bed moving, which lost its control with the old renderer; 38 images nothing loads; an always-on Market flag; duplicate sheet, Escape and map-callback code. New [architecture guide](stackacres-architecture.md); two documents about the deleted isometric farm are gone and five stale plans say what shipped. Branch pushes no longer use a Vercel build (`vercel.json`).

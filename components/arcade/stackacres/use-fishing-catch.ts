@@ -24,6 +24,12 @@ import type { FishingBook } from "@/lib/stackacres/fishing-trips";
 import type { FishingRun } from "@/lib/stackacres/fishing-score";
 import type { RefObject } from "react";
 
+export interface CatchCardState {
+  fish: LandedFish;
+  tip: string | null;
+  settlementDay: number;
+}
+
 interface UseFishingCatchInput {
   tapAnchorRef: RefObject<TapPoint | null>;
   fishLog: Readonly<Partial<Record<"bluegill" | "perch" | "trout" | "bass" | "carp" | "walleye" | "catfish" | "pike" | "eel" | "koi" | "sturgeon" | "herring" | "mackerel" | "flounder" | "striped_bass" | "snapper" | "pufferfish" | "squid" | "tuna" | "marlin", FishLogEntry>>>;
@@ -38,7 +44,7 @@ interface UseFishingCatchInput {
   act: (body: Action, options?: { after?: Promise<unknown>; replay?: Replay; }) => Promise<FarmActionResult>;
   setFishingRun: Dispatch<SetStateAction<FishingRun>>;
   fishingRun: FishingRun;
-  setCatchCard: Dispatch<SetStateAction<{ fish: LandedFish; tip: string | null; } | null>>;
+  setCatchCard: Dispatch<SetStateAction<CatchCardState | null>>;
   anglerSaveRef: RefObject<string>;
   baitOnHookRef: RefObject<boolean>;
   farmFetch: (path: string, init?: RequestInit) => Promise<Response>;
@@ -141,7 +147,20 @@ export function useFishingCatch({
               // The flight and reveal can cross midnight after the server settles this cast.
               const caught = ok ? landedFishRef.current : null;
               landedFishRef.current = null;
-              return { caught, day: utcFishingDay(serverNow()) };
+              const day = utcFishingDay(serverNow());
+              if (caught && mountedRef.current) {
+                updateBook((b) => ({
+                  ...recordOuting(b, {
+                    fish: caught, accuracy,
+                    moment: {
+                      bank: cast.bank, day: cast.day, rain: cast.rain, hour: cast.hour, gear: cast.gear,
+                      depth: cast.depth, length: caught.length, bait: conditions.bait, precision,
+                    },
+                  }),
+                  daily: recordDaily(b.daily, day, caught),
+                }));
+              }
+              return { caught, day };
             });
           },
           onEscaped: () => {
@@ -171,18 +190,8 @@ export function useFishingCatch({
                   species: caught.species,
                   onShown: () => {
                     const run = scoreCatch(fishingRun, caught.species, cast.power, accuracy, precision);
-                    updateBook((b) => ({
-                      ...recordOuting(b, {
-                        fish: caught, accuracy,
-                        moment: {
-                          bank: cast.bank, day: cast.day, rain: cast.rain, hour: cast.hour, gear: cast.gear,
-                          depth: cast.depth, length: caught.length, bait: conditions.bait, precision,
-                        },
-                      }),
-                      daily: recordDaily(b.daily, day, caught),
-                    }));
                     setFishingRun(run);
-                    setCatchCard({ fish: caught, tip: depthTip(cast.spot, cast.depth, cast.power) });
+                    setCatchCard({ fish: caught, settlementDay: day, tip: depthTip(cast.spot, cast.depth, cast.power) });
                     if (run.best > fishingRun.best) {
                       try {
                         localStorage.setItem(`sa-fishing-best:${anglerSaveRef.current}`, String(run.best));

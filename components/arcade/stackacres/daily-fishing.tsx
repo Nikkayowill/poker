@@ -54,7 +54,7 @@ export function DailyFishingCard({ book, log }: { book: FishingBook; log: FishLo
         </div>
       </div>
       <div className={styles.row}>
-        <span>{WATER_LABEL[water]}{water === "lake" ? ", creek or Far Field" : " or river"}</span>
+        <span>{WATER_LABEL[water]}</span>
         <span>Try {DEPTH_LABEL[FISH_DEPTH[species]]}</span>
       </div>
       <div className={styles.row}>

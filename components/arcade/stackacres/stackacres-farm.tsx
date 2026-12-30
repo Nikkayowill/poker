@@ -301,7 +301,7 @@ import { useFieldWork } from "./use-field-work";
 import { StackAcresPlacingStrip } from "./stackacres-placing-strip";
 import { useHouseArrange } from "./house-arrange";
 import { STARTING_HOUSE_LAYOUT, type HousePlacement } from "@/lib/stackacres/house-layout";
-import { useFishingCatch } from "./use-fishing-catch";
+import { useFishingCatch, type CatchCardState } from "./use-fishing-catch";
 import { useFarmActions } from "./use-farm-actions";
 import { useFarmRefresh } from "./use-farm-refresh";
 
@@ -778,7 +778,7 @@ function StackAcresFarmScreen({
   const angler = { book, log: fishLog, update: updateBook };
   const anglerSave = useRef("");
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());
-  const [catchCard, setCatchCard] = useState<{ fish: LandedFish; tip: string | null } | null>(null);
+  const [catchCard, setCatchCard] = useState<CatchCardState | null>(null);
   /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
   const lastHarvests = useRef(new Map<string, { crit: boolean; units: StackAcresUnitSnapshot[] }>());
   /** The idempotency key of each action whose fate is unknown (a dropped connection). Pressing again reuses it, so it
@@ -2411,7 +2411,7 @@ function StackAcresFarmScreen({
           tip={catchCard.tip}
           run={fishingRun}
           derby={book.derby}
-          dailyResult={<DailyFishingResult book={book} fish={catchCard.fish} />}
+          dailyResult={book.daily?.day === catchCard.settlementDay && <DailyFishingResult book={book} fish={catchCard.fish} />}
           onDone={() => world.current?.dismissCatch()}
           onRecast={() => world.current?.castAgain()}
         />

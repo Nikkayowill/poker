@@ -64,7 +64,7 @@ export const FISHING_WATERS = ["lake", "harbour"] as const;
 export type FishingWater = (typeof FISHING_WATERS)[number];
 
 export const WATER_LABEL: Readonly<Record<FishingWater, string>> = {
-  lake: "Homestead & Far Field",
+  lake: "Homestead lake, creek & Far Field",
   harbour: "City river & harbour",
 };
 

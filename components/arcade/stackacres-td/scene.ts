@@ -3769,10 +3769,10 @@ export class TopdownScene extends Phaser.Scene {
     const distance = (p: Point) => Math.hypot(p.x - from.x, p.y - from.y);
     // Resolve the actual stance first, even inside a pier's tap zone. A rod-only
     // bank still opens the kit so the player can switch out of the net.
-    if (distance(this.pos) <= CAST_MAX_REACH + this.area.tile) {
-      const options = this.castOptionsAt(this.pos);
-      if (directions(options, "rod").length) return this.beginCast(options, tap);
-    }
+    // Even a tap beyond casting range is just a bearing when we're already
+    // at the water. Power and the local lane still decide the landing.
+    const options = this.castOptionsAt(this.pos);
+    if (directions(options, "rod").length) return this.beginCast(options, tap);
     if (tap && this.stick) {
       this.floatAt(this.mapToCss(tap), "Can't reach that from here", "deny");
       return;

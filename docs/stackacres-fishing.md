@@ -32,9 +32,18 @@ Only the latest day with a match, its species and the best length in millimetres
 
 ## How the landing works
 
-The fishing mask uses connected water in each map’s `ambient.pond`. It leaves out small decorative patches and the planks of the Homestead dock. The City map already excludes its pier. Walking still uses the map’s collision and route checks. At aim time the game checks the entire tool footprint, including the float bob and the bite dip, against open water and moored boats. A place too small for the net can still fit a rod. A blocked direction has no throw.
+The fishing mask keeps patches of at least 16 edge-connected tiles in each map’s `ambient.pond`. It removes the Homestead dock and the Far Field bridges and pier. The City map already excludes its pier. That leaves four stretches on the Homestead, five in the City and three in the Far Field. The smallest has 35 open tiles.
+
+Walking still uses the map’s collision and route checks. A tap on distant water from a legal stance picks a direction. Power and the available water beside the farmer determine where the cast lands. At aim time the game checks the entire tool footprint, including the float bob and the bite dip, against open water and moored boats. A place too small for the net can still fit a rod. A blocked direction has no throw.
 
 The landing ring and splash use the same list of clear positions. A full north throw from the dock reaches the farthest valid point along the centre of the throw. The camera accounts for the actual height of the bottom controls. Check the near and far ends of the power bar with both tools in portrait and landscape.
+
+## Local playtest
+
+- `cast-water.test.ts` checks paths from fresh spawns and legal rod and net landings on all twelve stretches.
+- `stackacres-shore-fishing.spec.ts` places a farmer at map pixels (808, 760) on the Homestead, (488, 248) in the City and (696, 376) in the Far Field. Tap the water north, east and west respectively. The City checks also approach from (456, 248), aim both ways at the pier from (792, 920) and use the keyboard to retry a net cast from (648, 296).
+- `stackacres-daily-fishing.spec.ts` uses a local farm and book route. It controls the UTC clock and lifetime log for the saved-book check. For the derby it plays the net gauge and supplies different bite and landing responses to verify that only the confirmed fish counts.
+- On a physical phone, try both orientations. Land the target twice without fixtures, reopen the farm on another device and check the longer record. Leave the log open through midnight UTC and check the next species. Check a refused landing and a tag leave today’s record alone.
 
 ## Plan an outing
 

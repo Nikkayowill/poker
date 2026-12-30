@@ -67,6 +67,7 @@ test.describe("water taps on a landscape phone", () => {
       await expect(kit.getByRole("button", { name: "Rod", exact: true })).toHaveAttribute("aria-pressed", "true");
       await kit.getByRole("button", { name: "Done" }).tap();
       expect(await read(page)).toMatchObject({ ...here, phase: "aim", side: bank.side, gear: "rod" });
+      await page.screenshot({ path: test.info().outputPath(`phone-${bank.area}.png`) });
 
       // Reel in when the float lands, without waiting for the server or a random bite delay.
       const [bite] = await Promise.all([
@@ -93,6 +94,23 @@ test.describe("water taps on a landscape phone", () => {
   }
 });
 
+test("the City pier keeps its default but a water click can aim the other way without walking", async ({ context, page }) => {
+  await admitGuest(context);
+  await openSave(page);
+  const pos = { x: 792, y: 920 };
+  await standAt(page, "city", pos);
+  const aim = fishing(page);
+  // This stance is within reach of the east anchor and has a legal west lane.
+  for (const [x, side] of [[812, "right"], [680, "left"]] as const) {
+    const point = await worldPoint(page, { x, y: pos.y });
+    await page.mouse.click(point.x, point.y);
+    await expect(aim).toBeVisible();
+    expect(await read(page)).toMatchObject({ pos, walking: false, phase: "aim", gear: "rod", side });
+    await aim.getByRole("button", { name: "Back", exact: true }).click();
+    await expect(aim).toBeHidden();
+  }
+});
+
 test("City keyboard net turns at the river, cancels, then retries a real miss on the same bank", async ({ context, page }) => {
   await admitGuest(context);
   await openSave(page, { hour: 11 });
@@ -114,6 +132,7 @@ test("City keyboard net turns at the river, cancels, then retries a real miss on
   await expect(aim.getByRole("status")).toContainText("North");
   await page.keyboard.press("KeyA");
   await expect(aim.getByRole("status")).toContainText("West");
+  await page.screenshot({ path: test.info().outputPath("desktop-city-net.png") });
   await page.keyboard.press("Escape");
   await expect(aim).toBeHidden();
   expect(await read(page)).toMatchObject({ ...here, phase: null });

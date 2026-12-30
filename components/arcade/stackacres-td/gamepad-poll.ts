@@ -23,6 +23,7 @@ function tick(): void {
   const pad = firstPad();
   if (!pad || listeners.size === 0) {
     before = [];
+    delete document.documentElement.dataset.saPad;
     return;
   }
   frame = requestAnimationFrame(tick);
@@ -31,8 +32,17 @@ function tick(): void {
   const buttons = pad.buttons.map((button) => button.pressed);
   const read = readPad({ axes: pad.axes, buttons }, before);
   before = buttons;
-  if (read.active) notePadUse(performance.now());
+  if (read.active) {
+    notePadUse(performance.now());
+    // The stylesheet shows what each button does, and draws the menu cursor, while this is set.
+    document.documentElement.dataset.saPad = "";
+  }
   for (const listener of [...listeners]) listener(read);
+}
+
+/** A mouse, a finger or a key takes over from the controller. The key presses sent on its behalf are not that. */
+function handBack(event: Event): void {
+  if (event.isTrusted) delete document.documentElement.dataset.saPad;
 }
 
 function start(): void {
@@ -48,6 +58,8 @@ export function watchPad(listener: Listener): () => void {
   if (!wired) {
     wired = true;
     window.addEventListener("gamepadconnected", start);
+    window.addEventListener("pointerdown", handBack, true);
+    window.addEventListener("keydown", handBack, true);
   }
   start();
   return () => {

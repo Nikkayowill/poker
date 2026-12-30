@@ -88,11 +88,42 @@
   outline-offset: 3px;
 }
 
-/* A controller steers menus by moving the focus, so while it does the focus is always drawn (use-gamepad-menus.ts). */
+/* A controller steers menus by moving the focus, so while one is in the hand the focus is always drawn
+   (gamepad-poll.ts sets the mark). */
 [data-sa-pad] .sa-theme :is(button, a, input, select, summary, [tabindex]):focus {
   outline: 3px solid var(--sa-corn);
   outline-offset: 3px;
 }
+
+/* No finger and no pointer says what a press will do, so the action key comes back beside the kit, each with the
+   button that works it. */
+[data-sa-input="mouse"][data-sa-pad] .sa-shell .sa-use-key { display: flex; }
+[data-sa-input="mouse"][data-sa-pad] .sa-shell .sa-kit-key { right: calc(var(--hud-right) + var(--kit-key) + 8px); }
+[data-sa-pad] .sa-shell :is(.sa-use-key, .sa-kit-key)::before,
+[data-sa-pad] .sa-theme :is(.htp-trigger, .sa-music-toggle)::before {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 2px solid var(--sa-cream, #f7efd8);
+  border-radius: 10px;
+  background: var(--kit-ink, #3a3552);
+  color: var(--sa-cream, #f7efd8);
+  font: 700 11px/1 var(--sa-font-pixel);
+  letter-spacing: 0;
+  pointer-events: none;
+}
+[data-sa-pad] .sa-shell .sa-use-key::before { content: "A"; }
+[data-sa-pad] .sa-shell .sa-kit-key::before { content: "X"; }
+[data-sa-pad] .sa-theme .htp-trigger::before { content: "Y"; }
+[data-sa-pad] .sa-theme .sa-music-toggle::before { content: "Start"; left: auto; right: -9px; }
+[data-sa-pad] .sa-theme :is(.htp-trigger, .sa-music-toggle) { position: relative; }
 
 /* What each controller button does, in Settings. */
 .sa-pad-help { display: grid; gap: 4px; margin: 0; }

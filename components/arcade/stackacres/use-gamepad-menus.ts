@@ -40,21 +40,12 @@ export function useGamepadMenus(): void {
     const move = (screen: HTMLElement, way: Way) => {
       // In a timed kitchen game the stick must not wander off the key being hammered.
       if (document.activeElement?.closest(TIMED_GAME)) return;
+      // Focus given by a script shows no ring of its own. The stylesheet draws the cursor while a controller is in
+      // the hand (gamepad-poll.ts sets that).
       moveFocus(screen, way);
-      // Focus given by a script shows no ring unless the last input was a key, and the ring is the cursor here.
-      // The stylesheet draws one while this is set (67-stackacres-mobile-polish.css).
-      document.documentElement.dataset.saPad = "";
     };
 
-    // A mouse, a finger or a key takes over from the controller, and the browser's own ring rules with it.
-    const handBack = (event?: Event) => {
-      // The key presses this sends for the controller are not a keyboard taking over.
-      if (event && !event.isTrusted) return;
-      delete document.documentElement.dataset.saPad;
-    };
-    window.addEventListener("pointerdown", handBack, true);
-    window.addEventListener("keydown", handBack, true);
-    const stop = watchPad((read) => {
+    return watchPad((read) => {
       // First, and whatever is on screen now: a key held when its game ended must still come up.
       if (held && !read.use) {
         sendKey(held, "keyup", " ");
@@ -93,11 +84,5 @@ export function useGamepadMenus(): void {
         }
       }
     });
-    return () => {
-      stop();
-      window.removeEventListener("pointerdown", handBack, true);
-      window.removeEventListener("keydown", handBack, true);
-      handBack();
-    };
   }, []);
 }

@@ -113,6 +113,7 @@ import { startFishingRun } from "@/lib/stackacres/fishing-score";
 import { useFishingBook } from "./use-fishing-book";
 import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
 import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";
+import { DailyFishingResult } from "./daily-fishing";
 import {
   NO_SKILL_XP,
   levelForXp,
@@ -2404,7 +2405,17 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {catchCard && <StackAcresCatchCard fish={catchCard.fish} tip={catchCard.tip} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
+      {catchCard && (
+        <StackAcresCatchCard
+          fish={catchCard.fish}
+          tip={catchCard.tip}
+          run={fishingRun}
+          derby={book.derby}
+          dailyResult={<DailyFishingResult book={book} fish={catchCard.fish} />}
+          onDone={() => world.current?.dismissCatch()}
+          onRecast={() => world.current?.castAgain()}
+        />
+      )}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">

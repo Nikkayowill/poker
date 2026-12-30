@@ -18,7 +18,7 @@ const SKILL_LABELS: Readonly<Record<SkillId, string>> = {
 const SKILL_BLURBS: Readonly<Record<SkillId, string>> = {
   farming: "Learned by watering and bringing in crops.",
   forestry: "Learned with the axe and the pick.",
-  fishing: "Learned at the dock.",
+  fishing: "Learned by landing fish from a bank, dock or pier.",
   husbandry: "Learned by feeding and collecting from animals.",
   hunting: "Learned in the Deep Woods, one clean shot at a time.",
   fitness: "Trained at the Community Gym. The fitter you are, the less hard work wears you out.",

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { FISH, FISH_RARITIES, RARITY_LABEL, fishLengthLabel, fishSizeShare, rarityStars, type Bite, type FishRarity } from "@/lib/stackacres/fishing";
 import type { FishingMiss } from "@/lib/stackacres/fishing-feedback";
 import { StackAcresMuiIcon } from "./stackacres-mui-icon";
@@ -59,11 +60,12 @@ export function FishingMissCard({ miss, derby = null, ...actions }: CastActions 
   );
 }
 
-export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastActions & {
+export function StackAcresCatchCard({ fish, tip, run, derby, dailyResult, ...actions }: CastActions & {
   fish: LandedFish;
   tip: string | null;
   run: FishingRun;
   derby: Derby | null;
+  dailyResult?: ReactNode;
 }) {
   const def = FISH[fish.species];
   const trophy = isTrophy(fish.species, fish.length);
@@ -85,6 +87,7 @@ export function StackAcresCatchCard({ fish, tip, run, derby, ...actions }: CastA
           </span>
         </div>
         <span>Worth {MACHINE_ITEM_CATALOGUE[fish.species].sellPrice} Gold</span>
+        {dailyResult}
       </div>
       <div className="sa-catch-score">
         <b>+{run.gained} pts</b>

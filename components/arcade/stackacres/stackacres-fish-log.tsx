@@ -5,9 +5,11 @@ import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/in
 import { GENERAL_STORE_LOCATION } from "@/lib/stackacres/town-buyers";
 import { DEPTH_LABEL, FISH_DEPTH, FISH, FISHING_WATERS, FISH_SPECIES, WATER_LABEL, fishInWater, fishLengthLabel } from "@/lib/stackacres/fishing";
 import { isTrophy, JONAH_PAGES, pageCount, kindsCaught } from "@/lib/stackacres/fish-log";
-import { BANKS, LEGENDS, LEGEND_UNLOCK, memoryOf, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
+import { LEGENDS, LEGEND_UNLOCK, memoryOf, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
 import { clockLabel } from "@/lib/stackacres/clock";
 import { BELT_TOOL_DEFS } from "@/lib/stackacres/toolbelt";
+import { DailyFishingCard } from "./daily-fishing";
+import { fishingBankLabel } from "./fishing-bank-label";
 import { RarityStars } from "./stackacres-catch-card";
 
 const WHEN = { any: "Day or night", day: "By day", night: "After dark" } as const;
@@ -26,6 +28,7 @@ export function StackAcresFishLog({ angler: { log, book, update }, inventory }: 
         Open Items and choose a fish to see recipes and orders. To sell, take the west road from the farm
         to the General Store {GENERAL_STORE_LOCATION}. Tap the counter inside.
       </p>
+      <DailyFishingCard book={book} log={log} />
       <section className="sa-journal-block" aria-label="Jonah’s notebook">
         <h3>Jonah’s notebook</h3>
         {JONAH_PAGES.map(({ title, fish, note }) => {
@@ -66,7 +69,7 @@ export function StackAcresFishLog({ angler: { log, book, update }, inventory }: 
                   {held && <strong>{isTrophy(species, held.best) ? "Trophy" : "Best"} {fishLengthLabel(held.best)}</strong>}
                   {held && <span>{inventoryQuantity(inventory, species)} in Items</span>}
                   {held && <em>{def.note}</em>}
-                  {memory && <span>{BANKS[memory.bank]} · {clockLabel(memory.hour)} · {DEPTH_LABEL[memory.depth]} · {BELT_TOOL_DEFS[memory.gear].label}</span>}
+                  {memory && <span>{fishingBankLabel(memory.bank, water)} · {clockLabel(memory.hour)} · {DEPTH_LABEL[memory.depth]} · {BELT_TOOL_DEFS[memory.gear].label}</span>}
                   {held && <button type="button" className="sa-fish-pin" aria-pressed={book.pinned === species}
                     onClick={() => update((b) => ({ ...b, pinned: species }))}>
                     {book.pinned === species ? "On display" : "Pin at home"}

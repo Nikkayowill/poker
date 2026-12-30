@@ -1,11 +1,12 @@
 import { FISH, FISHING_WATERS, FISH_SPECIES, DEPTH_LABEL, fishLengthLabel } from "@/lib/stackacres/fishing";
-import { BANKS, HEIRLOOM_UNLOCK, LEGENDS, LEGEND_UNLOCK, POT_SITES, memoryOf, tagLine, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
+import { HEIRLOOM_UNLOCK, LEGENDS, LEGEND_UNLOCK, POT_SITES, memoryOf, tagLine, waterCount, type Angler } from "@/lib/stackacres/fishing-trips";
 import { kindsCaught } from "@/lib/stackacres/fish-log";
 import { clockLabel } from "@/lib/stackacres/clock";
 import { calendar } from "@/lib/stackacres/regional";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import { RECIPE_CATALOGUE } from "@/lib/stackacres/recipes";
+import { fishingBankLabel } from "./fishing-bank-label";
 
 export function TrophyRoom({ angler: { log, book, update }, inventory, onCook }: {
   angler: Angler;
@@ -25,7 +26,7 @@ export function TrophyRoom({ angler: { log, book, update }, inventory, onCook }:
           <strong>{FISH[pinned].label} · {fishLengthLabel(entry.best)}</strong>
           <span>{entry.caught} landed · Personal best</span>
           {memory && date && <>
-            <span>{BANKS[memory.bank]} · {date.name} {date.date} · {clockLabel(memory.hour)} · {memory.rain ? "Rain" : "Clear"}</span>
+            <span>{fishingBankLabel(memory.bank, FISH[pinned].water)} · {date.name} {date.date} · {clockLabel(memory.hour)} · {memory.rain ? "Rain" : "Clear"}</span>
             <span>{memory.gear === "net" ? "Cast net" : "Rod"} · {DEPTH_LABEL[memory.depth]} · {memory.bait ? "Radish" : "No bait"}{memory.precision && " · On the shoal"}</span>
           </>}
           <label>Display

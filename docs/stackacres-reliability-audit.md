@@ -65,6 +65,19 @@ uses the separate writes as before. Tested on Postgres, and against the old path
 Collecting a finished machine had the same gap and is closed the same way (`collect_homestead_machine`, a third
 migration).
 
+### Clearing land, fishing and feeding could take and not give (moderate)
+
+Each took its energy, bait, straw or feed in one write and gave the goods, the fish or the meal in another. A server
+that died between them kept the cost and gave nothing. A fish that landed without an answer also gave its bait and
+energy back and let the same cast land another. Found by reading the code; not seen to happen. Each is now one
+database function (`swing_homestead_land`, `land_homestead_fish`, `feed_homestead_unit`, all in a fourth migration),
+with the same fallback until it is applied. A fish is keyed by its cast, so a cast lands one fish however often it
+is sent. The Feed Silo feeds through the same function, and a Silo meal nobody can confirm stays on its daily count.
+Tested on Postgres and against the old path (`stackacres-small-actions-at-once.test.ts`).
+
+Even without the migration, a fish already in the bag no longer gives its energy back when reading the farm
+afterwards fails.
+
 ### Smaller faults
 
 - The nightly job paid no farm sales or payouts when the poker duel sweep or the refund scan failed first, and one

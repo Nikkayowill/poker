@@ -25,6 +25,12 @@ export {
   clearStackAcresMuck,
 } from "./stackacres-tables/units";
 export { stackAcresUnitFromBatchRow } from "./stackacres-tables/units";
+export {
+  type MealPlan,
+  feedStackAcresUnitAtOnce,
+  landStackAcresFishAtOnce,
+  swingStackAcresLandAtOnce,
+} from "./stackacres-tables/at-once";
 export { type HarvestUnitPlan, harvestStackAcresUnitsAtOnce } from "./stackacres-tables/harvest";
 export {
   stackAcresCapacityFromBatchRows,

@@ -278,3 +278,133 @@ describe.skipIf(!CONTAINER)("collecting a machine in one transaction on real Pos
     expect([await state(running), await state(theirs)]).toEqual(["working|1|3|f", "working|1|3|f"]);
   });
 });
+
+describe.skipIf(!CONTAINER)("small farm actions in one transaction on real Postgres", () => {
+  const NOW = "2026-12-30T12:00:00Z";
+  const held = (farm: string, item: string) => psql(`select coalesce(sum(quantity), 0) from homestead_processing_inventory where profile_id = '${farm}' and item = '${item}'`);
+  const sacks = (farm: string) => psql(`select coalesce(sum(servings), 0) from homestead_feed where profile_id = '${farm}'`);
+  const give = (farm: string, item: string, quantity: number) => psql(`select adjust_homestead_processing_inventory('${farm}', '${item}', ${quantity})`);
+  const xp = (farm: string, skill: string) => psql(`select coalesce(sum(xp), 0) from homestead_skills where profile_id = '${farm}' and skill = '${skill}'`);
+  const ask = (sql: string) => psql(`select ${sql}`).then((answer) => JSON.parse(answer) as Record<string, unknown> & { status: string });
+  const four = <T>(run: () => Promise<T>) => Promise.all(Array.from({ length: 4 }, run));
+
+  describe("a swing at the land", () => {
+    const energy = (farm: string) => psql(`select level, version from homestead_energy where profile_id = '${farm}'`);
+    const rock = (farm: string) => psql(`select hits_remaining, version from homestead_land_obstacles where profile_id = '${farm}'`);
+    async function field() {
+      const farm = await newPlayer();
+      await psql(`insert into homestead_land_obstacles (profile_id, obstacle_id, hits_remaining, version) values ('${farm}', 'rock-1', 3, 1)`);
+      return farm;
+    }
+    const swing = (farm: string, key: string, { version = 1, energyVersion = 0, quantity = 2 } = {}) =>
+      ask(`swing_homestead_land('${farm}', 'rock-1', ${version}, 2, null, 'stone', ${quantity}, ${energyVersion}, 95, '${NOW}', 3, '${key}')`);
+
+    it("costs and gives once however often it is tried", async () => {
+      const farm = await field();
+      const tries = await four(() => swing(farm, "swing-key-1"));
+      expect(new Set(tries.map((answer) => JSON.stringify(answer))).size).toBe(1);
+      expect(tries[0].status).toBe("landed");
+      expect([await rock(farm), await energy(farm), await held(farm, "stone"), await xp(farm, "forestry")]).toEqual(["2|2", "95|1", "2", "3"]);
+    });
+
+    it("writes nothing when the energy or the rock changed first, or the swing is invalid", async () => {
+      const farm = await field();
+      expect((await swing(farm, "swing-key-2", { energyVersion: 4 })).status).toBe("energy-stale");
+      expect((await swing(farm, "swing-key-2", { version: 9 })).status).toBe("stale");
+      await expect(swing(farm, "swing-key-2", { quantity: -1 })).rejects.toThrow();
+      expect([await rock(farm), await energy(farm), await held(farm, "stone"), await xp(farm, "forestry")]).toEqual(["3|1", "", "0", "0"]);
+      // None of those kept the key.
+      expect((await swing(farm, "swing-key-2")).status).toBe("landed");
+    });
+  });
+
+  describe("a landed fish", () => {
+    const land = (farm: string, key: string, species = "bass", bait = "'radish'") =>
+      ask(`land_homestead_fish('${farm}', '${species}', ${bait}, '{"species":"${species}","length":310,"news":"new"}', 5, '${key}')`);
+
+    it("lands one fish for one bait, and answers the first catch whatever a later try says it was", async () => {
+      const farm = await newPlayer();
+      await give(farm, "radish", 2);
+      const first = await land(farm, "fish:cast-1");
+      expect(first).toMatchObject({ status: "landed", catch: { species: "bass", length: 310, news: "new" } });
+      expect(await four(() => land(farm, "fish:cast-1", "trout"))).toEqual([first, first, first, first]);
+      expect([await held(farm, "bass"), await held(farm, "trout"), await held(farm, "radish"), await xp(farm, "fishing")]).toEqual(["1", "0", "1", "5"]);
+    });
+
+    it("takes nothing without bait, and needs none for a plain cast", async () => {
+      const farm = await newPlayer();
+      expect((await land(farm, "fish:cast-2")).status).toBe("no-bait");
+      expect(await held(farm, "bass")).toBe("0");
+      expect((await land(farm, "fish:cast-2", "bass", "null")).status).toBe("landed");
+      expect(await held(farm, "bass")).toBe("1");
+    });
+
+    it("takes no bait for something that isn't a fish the farm can hold", async () => {
+      const farm = await newPlayer();
+      await give(farm, "radish", 1);
+      await expect(land(farm, "fish:cast-3", "kraken")).rejects.toThrow();
+      expect(await held(farm, "radish")).toBe("1");
+    });
+  });
+
+  describe("a meal", () => {
+    async function animal(farm: string, stock: string) {
+      const id = randomUUID();
+      await psql(`insert into homestead_units (id, profile_id, stock, status, stake, yield_quantity, started_at, ready_at, last_fed_at, permanent)
+        values ('${id}', '${farm}', '${stock}', 'working', 5, 2, '2026-12-29T12:00:00Z', '2026-12-30T10:00:00Z', '2026-12-29T12:00:00Z', true)`);
+      return id;
+    }
+    const meal = (source: string, { quantity = 1, straw = 0, bonus = 0, fedAt = NOW } = {}) => ({ fed_at: fedAt, feed_bonus: bonus, straw, take: [{ source, quantity }] });
+    const feed = (farm: string, unit: string, meals: object[], key: string, version = 1) =>
+      ask(`feed_homestead_unit('${farm}', '${unit}', ${version}, '2026-12-30T14:00:00Z', null, '${JSON.stringify(meals)}', '${key}')`);
+    const row = (unit: string) =>
+      psql(`select version, feed_bonus, to_char(last_fed_at at time zone 'utc', 'DD HH24'), to_char(ready_at at time zone 'utc', 'DD HH24'), to_char(started_at at time zone 'utc', 'DD HH24') from homestead_units where id = '${unit}'`);
+    const UNFED = "1|0|29 12|30 10|29 12";
+
+    it("eats the first meal there is enough for, once however often it is tried", async () => {
+      const farm = await newPlayer();
+      const hen = await animal(farm, "hen");
+      await psql(`select adjust_homestead_feed('${farm}', 5)`);
+      const tries = await four(() => feed(farm, hen, [meal("spinach", { bonus: 1 }), meal("feed"), meal("wheat")], "meal-key-1"));
+      expect(tries.every((answer) => answer.status === "fed" && answer.meal === 1)).toBe(true);
+      expect([await sacks(farm), await row(hen)]).toEqual(["4", "2|0|30 12|30 14|29 12"]);
+    });
+
+    it("takes the straw with the feed, and a smaller meal when the larger is not all there", async () => {
+      const farm = await newPlayer();
+      const sheep = await animal(farm, "pig");
+      await psql(`select adjust_homestead_feed('${farm}', 9)`);
+      await give(farm, "straw", 2);
+      const sizes = [3, 2, 1].map((quantity) => meal("feed", { quantity, straw: quantity, fedAt: `2026-12-30T0${quantity}:00:00Z` }));
+      expect(await feed(farm, sheep, sizes, "meal-key-2")).toMatchObject({ status: "fed", meal: 1 });
+      expect([await sacks(farm), await held(farm, "straw"), await row(sheep)]).toEqual(["7", "0", "2|0|30 02|30 14|29 12"]);
+    });
+
+    it("says what is short and takes nothing", async () => {
+      const [strawless, feedless] = [await newPlayer(), await newPlayer()];
+      const [first, second] = [await animal(strawless, "pig"), await animal(feedless, "pig")];
+      await psql(`select adjust_homestead_feed('${strawless}', 1)`);
+      await give(feedless, "straw", 1);
+      expect((await feed(strawless, first, [meal("feed", { straw: 1 })], "meal-key-3")).status).toBe("no-bedding");
+      expect((await feed(feedless, second, [meal("feed", { straw: 1 })], "meal-key-3")).status).toBe("no-feed");
+      expect([await sacks(strawless), await held(feedless, "straw"), await row(first), await row(second)]).toEqual(["1", "1", UNFED, UNFED]);
+    });
+
+    it("leaves alone an animal that changed and another farm's, and refuses a meal of nothing", async () => {
+      const [farm, other] = [await newPlayer(), await newPlayer()];
+      const [mine, theirs] = [await animal(farm, "hen"), await animal(other, "hen")];
+      await psql(`select adjust_homestead_feed('${farm}', 5)`);
+      expect((await feed(farm, mine, [meal("feed")], "meal-key-4", 2)).status).toBe("moved-on");
+      expect((await feed(farm, theirs, [meal("feed")], "meal-key-4")).status).toBe("moved-on");
+      await expect(feed(farm, mine, [{ fed_at: NOW, feed_bonus: 0, straw: 0, take: [] }], "meal-key-4")).rejects.toThrow();
+      await expect(feed(farm, mine, [meal("feed", { quantity: -3 })], "meal-key-4")).rejects.toThrow();
+      expect([await sacks(farm), await row(mine), await row(theirs)]).toEqual(["5", UNFED, UNFED]);
+    });
+  });
+
+  it("is closed to anyone but the server", async () => {
+    const open = await psql(`select count(*) from pg_proc p, unnest(array['anon', 'authenticated']) as r(name)
+      where p.proname in ('swing_homestead_land', 'land_homestead_fish', 'feed_homestead_unit') and has_function_privilege(r.name, p.oid, 'execute')`);
+    expect(open).toBe("0");
+  });
+});

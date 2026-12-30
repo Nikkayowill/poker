@@ -238,7 +238,7 @@ export async function listStackAcresWoodNodeStates(
 
 const memoryLandObstacles = farmMemory("LandObstacles", () => new Map<string, StoredLandObstacle>());
 
-interface StoredLandObstacle extends LandObstacleState {
+export interface StoredLandObstacle extends LandObstacleState {
   profileId: string;
   obstacleId: string;
   version: number;

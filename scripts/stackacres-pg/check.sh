@@ -56,7 +56,7 @@ STACKACRES_PG_MIGRATED_CONTAINER=migrated pnpm exec vitest run \
   lib/server/stackacres-payout.sql.test.ts lib/server/stackacres-save-lifecycle.sql.test.ts || failed=1
 
 # Each of these rebuilds `public` from a few migrations, so each gets an empty database.
-for test in atomic-commit atomic-commit.tester atomic-sow atomic-swing harvest-credit sale; do
+for test in atomic-commit atomic-commit.tester atomic-sow atomic-swing harvest-credit sale stud-fair; do
   db="t_${test//[.-]/_}"
   sql -c "create database $db"
   echo "== $test"

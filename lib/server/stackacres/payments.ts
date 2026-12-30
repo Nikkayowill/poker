@@ -42,6 +42,23 @@ export async function threeTries<T>(run: () => Promise<T>, failed: (attempt: num
   return null;
 }
 
+/**
+ * One of the database's all-or-nothing saves, tried three times under one key: a try that landed without an answer
+ * is answered again, not made again. Null when no try was answered. `saved` is null when the database has no such
+ * function, and then nothing was written.
+ */
+export async function savedAtOnce<T>(
+  what: string,
+  about: Record<string, unknown>,
+  save: (key: string) => Promise<T | null>,
+  key: string = randomUUID(),
+): Promise<{ saved: T | null } | null> {
+  return threeTries(
+    async () => ({ saved: await save(key) }),
+    (attempt, error) => console.error(`stackacres.${what}_failed`, { ...about, attempt, error }),
+  );
+}
+
 const SIDE_BY_SIDE = 8;
 
 /**

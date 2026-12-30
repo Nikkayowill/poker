@@ -18,9 +18,11 @@ checks and launch gates specs (`pnpm test:acres:integrity`). No row has been ver
 | Crop planting | Farm | `homestead_units`, seed stock | Yes | Yes | Yes | |
 | Harvest and goods | Farm | `homestead_processing_inventory` | Yes | Yes | Part | Browser: double-tapped harvest |
 | Trees, stone and land swings | Farm | node tables, energy, skills | Yes | Yes | No | |
-| Machines and processing | Farm | `homestead_machines` | Yes | No | Yes | Browser: the Mill |
+| Landing a fish | Farm | `homestead_processing_inventory`, skills | Yes | Yes | No | |
+| Feeding, by hand and by the Silo | Farm | `homestead_units`, feed, inventory | Yes | Yes | No | Postgres: the meal, not the Silo's daily count |
+| Machines and processing | Farm | `homestead_machines` | Yes | Part | Yes | Postgres: collecting. Browser: the Mill |
 | Buying and tending animals | Farm | `homestead_units` | Yes | No | Yes | |
-| Names, bloodlines, retirement | Farm | `homestead_herd_book` | Yes | No | No | [#1055](https://github.com/Nikkayowill/poker/pull/1055) changes it |
+| Names, bloodlines, retirement | Farm | `homestead_herd_book` | Yes | Part | No | Postgres: visiting sires and fair ribbons |
 | House furniture | Farm | `homestead_house` | Yes | Part | No | Postgres: cleared by a delete only |
 | Movable buildings and yard pieces | Farm | `empire_buildings` | Yes | Part | No | Postgres: cleared by a delete only |
 | Direct sales | Farm and account | sale receipts | Yes | Yes | Yes | |

@@ -41,6 +41,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 - A resend that arrives while the first request is still saving is marked `stillSaving`. The screen keeps the key, so a second press cannot buy twice.
 - A sale that cannot be paid no longer holds up other payouts.
+- Harvesting, collecting a machine, clearing land, landing a fish and feeding are each saved whole or not at all, once migrations `20261230130000` to `20261230133000` are applied. Until then the old separate writes run.
 - `pnpm test:acres:db` builds a throwaway Postgres and runs every SQL test. Findings, open risks and what is unverified: [audit](stackacres-reliability-audit.md), [matrix](stackacres-reliability-matrix.md), [recovery testing](stackacres-recovery-testing.md).
 - Still to do by hand: delete and remake a farm on the live site, and close a real phone in the middle of a save.
 

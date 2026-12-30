@@ -68,8 +68,7 @@ import {
   viewAfresh,
 } from "./core";
 import { runFeedSilo } from "./feeding";
-import { creditGoods, finishPendingPayments, payReceipt, recordPayout, sideBySide, threeTries } from "./payments";
-import { randomUUID } from "node:crypto";
+import { creditGoods, finishPendingPayments, payReceipt, recordPayout, savedAtOnce, sideBySide } from "./payments";
 import { stockStackAcres } from "./sowing";
 import { STRAW_PER_WHEAT_BED } from "@/lib/stackacres/items";
 
@@ -211,20 +210,19 @@ export async function harvestStackAcres(
         enrichSlot: row.soilSlot !== null && enrichesSoil(row.stock) ? row.soilSlot : null,
       };
     });
-    const key = randomUUID();
-    // Unlike the writes below, a failed try here has changed nothing, so it is simply tried again.
-    const tried = await threeTries(
-      async () => ({ done: await harvestStackAcresUnitsAtOnce(profile.id, now, plan, key) }),
-      (attempt, error) => console.error("stackacres.harvest_at_once_failed", { profileId: profile.id, units: batch.length, attempt, error }),
+    const tried = await savedAtOnce("harvest_at_once", { profileId: profile.id, units: batch.length }, (key) =>
+      harvestStackAcresUnitsAtOnce(profile.id, now, plan, key),
     );
-    if (!tried) throw new StackAcresRequestError("The harvest could not be saved. Nothing was picked. Try again.", 503);
-    if (!tried.done) return false;
+    // It may have landed with every answer lost, so this does not say that nothing was picked.
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that harvest. Try again.", 503);
+    const { saved } = tried;
+    if (!saved) return false;
     for (const { unit, muckFee } of plan()) {
-      if (!tried.done.settled.has(unit.id)) continue;
+      if (!saved.settled.has(unit.id)) continue;
       picked.push(unit);
       if (muckFee !== null) mucked += 1;
     }
-    shelvedAt = tried.done.revision;
+    shelvedAt = saved.revision;
     return true;
   };
   if (await atOnce(ready)) {

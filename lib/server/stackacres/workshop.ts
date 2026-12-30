@@ -53,7 +53,7 @@ import {
   returnItems,
   spendStackAcresMaterials,
   undoUnlessSaved,
-  threeTries,
+  savedAtOnce,
 } from "./payments";
 
 export async function placeStackAcresMachine(
@@ -197,15 +197,13 @@ export async function workStackAcres(
       const runs = machine.recipeId && machine.unitsProcessing > 0 ? RECIPE_CATALOGUE[machine.recipeId].output.item : null;
       // With the database function the machine empties and its goods are shelved together. A failed try has
       // changed nothing, so the machine is simply still done on the next poll.
-      const key = randomUUID();
       const together = runs
-        ? await threeTries(
-            async () => ({ done: await collectStackAcresMachineAtOnce(machine, now, runs, key) }),
-            (attempt, error) => console.error("stackacres.machine_collect_failed", { profileId: profile.id, machineId: machine.id, attempt, error }),
+        ? await savedAtOnce("machine_collect", { profileId: profile.id, machineId: machine.id }, (key) =>
+            collectStackAcresMachineAtOnce(machine, now, runs, key),
           )
-        : { done: null };
-      if (!together || together.done === "moved") continue;
-      if (!together.done) {
+        : { saved: null };
+      if (!together || together.saved === "moved") continue;
+      if (!together.saved) {
         const settled = await collectStackAcresMachine(machine, now);
         if (!settled) continue;
         if (!machine.recipeId || machine.unitsProcessing <= 0) {
@@ -219,8 +217,8 @@ export async function workStackAcres(
       const recipe = machine.recipeId;
       if (!recipe) continue;
       const output = RECIPE_CATALOGUE[recipe].output.item;
-      const credited = together.done ? together.done.quantity : machine.unitsProcessing;
-      if (!together.done && (await creditGoods(profile.id, [{ item: output, quantity: credited }])) === null) continue;
+      const credited = together.saved ? together.saved.quantity : machine.unitsProcessing;
+      if (!together.saved && (await creditGoods(profile.id, [{ item: output, quantity: credited }])) === null) continue;
       machinesCollected += 1;
       processedEvents.push({ kind: "processed", recipe, count: credited });
       goal = (await recordChapterGoal(profile.id, output)) ?? goal;

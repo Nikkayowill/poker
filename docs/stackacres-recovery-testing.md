@@ -40,7 +40,11 @@ Failure switches stay in tests. There are none in the app.
 
 **Signs of a payment still owed:** the player sees "Your payout is saved and will be paid shortly.", or a delete
 fails. The logs show `stackacres.payout_unfinished`, `stackacres.payout_failed`,
-`stackacres.sale_payment_failed`, `stackacres.pending_payments_failed` or `cron.reconcile.payments_waiting`. A harvest that could not be saved at all shows as `stackacres.harvest_at_once_failed`; nothing was picked.
+`stackacres.sale_payment_failed`, `stackacres.pending_payments_failed` or `cron.reconcile.payments_waiting`. An action the database
+gave no answer to shows once per try: `stackacres.harvest_at_once_failed`, `stackacres.machine_collect_failed`,
+`stackacres.land_swing_failed`, `stackacres.fish_land_failed`, `stackacres.meal_failed` or
+`stackacres.silo_meal_failed`. Three in a row for one action means nobody knows whether it was saved. It was saved
+whole or not at all, so the farm itself shows which.
 A refund that is late shows as
 `gold.orphan_refund_failed`, `cron.reconcile.orphan_pass_failed` or `cron.reconcile.duel_sweep_failed`.
 

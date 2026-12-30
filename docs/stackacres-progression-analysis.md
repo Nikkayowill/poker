@@ -50,7 +50,7 @@ farm sinks are seed, feed, wages and acre upkeep.
 | Activity | Gold per active minute, beginner to expert | Limit |
 |---|--:|---|
 | Paid kitchen shift | 59 to 79 | 6 orders a farm day per unowned venue |
-| Hunting | 10 to 19 | Energy, and three tags a game week |
+| Hunting | 11 to 20 | Energy, and three tags a game week |
 | Fishing | 10 to 40 | Energy |
 | Crops | far higher once sprinkled | Visits, not minutes |
 

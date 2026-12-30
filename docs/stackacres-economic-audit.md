@@ -126,9 +126,9 @@ Later passes:
   Lounge and homes did. The Pets sheet also says a cat earns nothing and what a dog guards.
 - Ground Cattle Feed costs about half what a sack does and only it (or Corn, for hogs) adds sale weight. The Feed shelf
   now says so.
-- A Hunting Tag costs 50 Gold and an ordinary deer sells for 44. The Store now says what each kind of game
-  sells for. The model never charged for tags or stopped at three a week, so it had hunting at up to 65 Gold a minute.
-  It is 10 to 19.
+- A Hunting Tag cost 50 Gold and an ordinary deer sells for 44. Kayo approved a tag at 40 on 2026-12-30, and the Store
+  says what each kind of game sells for. The model never charged for tags or stopped at three a week, so it had hunting at up to 65 Gold a minute.
+  It was 10 to 19 with the tag at 50 and is 11 to 20 at 40.
 - A city home costs 20,000 and now says rent pays it back in about 34 real days.
 - The Fridge tab said "guests a day" for a farm day of 15 real minutes. It now says so.
 - Rent, wages, tills, Lounge servings, silo feeds, acre upkeep and order passes say "real hour" or "real day". They

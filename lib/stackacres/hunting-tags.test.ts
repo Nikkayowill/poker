@@ -61,12 +61,13 @@ describe("the weekly cap", () => {
 });
 
 describe("what a tag can bring in", () => {
-  it("says an ordinary deer sells for less than the tag, and stops saying so if that changes", () => {
+  it("costs less than any animal it lets you take, and would say so if that changed", () => {
     expect(quarryGold("deer", "clean")).toBe(44);
+    expect(HUNTING_TAG_PRICE).toBeLessThan(44);
     expect(tagWorthLines(HUNTING_TAG_PRICE)).toEqual([
-      "A deer sells for 44 Gold, or 68 with the prime cut from a heart shot. Without it, the tag costs more than the deer.",
+      "A deer sells for 44 Gold, or 68 with the prime cut from a heart shot.",
       "Boar, elk and bear sell for 64 to 68, or 100 to 104 with it.",
     ]);
-    expect(tagWorthLines(40)[0]).not.toContain("costs more");
+    expect(tagWorthLines(50)[0]).toContain("Without it, the tag costs more than the deer.");
   });
 });

@@ -3,7 +3,7 @@
 import { QUARRY_CATALOGUE, QUARRY_SPECIES, harvestYield, type QuarrySpecies, type ShotQuality } from "./hunting";
 import { machineItemSellPrice } from "./machine-items";
 
-export const HUNTING_TAG_PRICE = 50;
+export const HUNTING_TAG_PRICE = 40;
 
 export const HUNTING_TAGS_PER_WEEK = 3;
 
@@ -51,7 +51,7 @@ export function quarryGold(species: QuarrySpecies, quality: ShotQuality): number
   return quantity * machineItemSellPrice(item) + pelts * machineItemSellPrice("pelt");
 }
 
-/** What a tag can bring in, said where it is sold: an ordinary deer is worth less than the tag. */
+/** What a tag can bring in, said where it is sold. */
 export function tagWorthLines(tagPrice: number): string[] {
   const heavy = QUARRY_SPECIES.filter((species) => QUARRY_CATALOGUE[species].heavy);
   const range = (quality: ShotQuality) => {

@@ -111,11 +111,11 @@ free to keep.
 | Kitchen Counter, 800 | 400 batches of its best recipe | Same |
 | Golden Spade 250,000, Iron Shovel 45,000 | 909 and 273 days at 2,000 Gold of harvest a day, each over the tool before it. The Workshop now says how many rounds of the player's own farm pay for it | None if they are meant for heavy farmers |
 | Greenhouse | No gain over free open beds for two visits a day, in season | None; it matters out of season |
-| Hunting Tag, 50 | An ordinary deer sells for 44, and Easy aim never gives the prime cut that makes it 68. The Store now says so | A tag at 40, or none if hunting is meant to be a pastime |
+| Hunting Tag, was 50 | An ordinary deer sells for 44, and Easy aim never gives the prime cut that makes it 68 | Done: 40, approved 2026-12-30. Hunting pays at most 0.9 Gold a minute more |
 | Rented hen, 35 | Loses 3 a batch with shop feed | Rent of 32 would break even |
 
 - **Affects:** light players. **Unintended:** cheaper items drain less Gold. **Confidence:** medium.
-  **Approval:** owner. None of these was simulated as an alternative.
+  **Approval:** owner. Only the tag was simulated as an alternative.
 
 ## P3 · 7. Market price barely matters
 

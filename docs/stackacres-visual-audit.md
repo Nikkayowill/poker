@@ -1,0 +1,99 @@
+# StackAcres visual audit
+
+Pass of 30 December 2026, on `claude/upbeat-carson-04hs6k`. Companion notes:
+[art direction](stackacres-art-direction.md) and [audio audit](stackacres-audio-audit.md).
+
+## How it was checked
+
+A local practice farm (`pnpm practice`) driven by Playwright in headless Chromium, with the dev hooks
+`setClock`, `placeFarmer`, `setRainy` and `setEmpireBuildings`. Frame rates come from software rendering.
+Nothing here was checked on a physical phone, played by hand, or listened to.
+
+**Locations:** Homestead, town, Country Road, Deep Woods, farmhouse, workshop, general store, grocery,
+restaurant, gym, lounge, post office, grain elevator, sale barn, empire yard. The bakery floor, the greenhouse
+and the coop were not captured. The `barn` interior has no way in that I found, and forcing it with the dev hook
+throws in `enterArea`, on `main` too.
+
+**Times and weather:** Homestead and town at 05:30, 07:00, 12:00, 17:00, 18:48, 20:00, 23:00, and in rain at 12:00
+and 21:00. Interiors at midday, several at night.
+
+**Screen sizes:** 844×390, 932×430, 1366×768 and 1920×1080 show the farm. 375×667, 390×844, 430×932 and 768×1024 show
+the "turn sideways" screen, which is the designed portrait behaviour. No page errors at any of the eight.
+
+## Strengths
+
+- The LimeZu sheets are consistent and dense. Town frontages and the newer interiors read as real places.
+- Layered daylight (tint, shafts, cloud shade, lit canopies), wind, critters and chimney smoke were already there.
+- Harvest and tool feedback, see-through buildings and the dissolve between areas were already good.
+
+## Problems confirmed, and what changed
+
+| Problem | Change |
+|---|---|
+| At night, "windows" glowed as round blobs on roofs and signs, and the glass itself stayed dark | The glass is found in each building's own art and lit in its own shape, with a soft pool on the ground (`night-windows.ts`, `window-glass.ts`) |
+| A glow floated in the Homestead yard with no lamp under it | Removed from the area and from `homestead.py` |
+| Sun shafts and sunlit treetops showed through rain | Rain cools the light, hides shafts and canopy light, and turns lamps on |
+| Butterflies, birds and fireflies flew in rain, and birdsong played | Fliers take cover; drips replace birds, crickets and owls |
+| Footsteps in rain left nothing | Small splash at the farmer's feet |
+| Sunset looked much like midday; midday shafts washed out paving | Warmer late-afternoon keys, fainter shafts, fainter still on city paving |
+| Indoor lamp glows were strong orbs | Turned down to 55% |
+| Dust, chips and sparks ignored reduced motion | They respect it |
+| One sound could be asked for twice in the same instant | Repeats within 45 ms are dropped |
+
+Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and
+fires get the same ground pool, and it goes when the piece is moved or stored.
+
+## Before and after
+
+Each picture has `main` on top and this branch below, at 932×430.
+
+| | |
+|---|---|
+| Town at night | ![town night](screenshots/stackacres-visual-polish/town-night.png) |
+| Homestead at night | ![homestead night](screenshots/stackacres-visual-polish/homestead-night.png) |
+| Sunset | ![sunset](screenshots/stackacres-visual-polish/homestead-sunset.png) |
+| Town in rain | ![town rain](screenshots/stackacres-visual-polish/town-rain.png) |
+| Rain at night | ![rain at night](screenshots/stackacres-visual-polish/homestead-rain-night.png) |
+| Farmhouse at night | ![farmhouse](screenshots/stackacres-visual-polish/farmhouse-night.png) |
+
+The town at night is the largest change. Sunset and the farmhouse are slight.
+
+## Performance
+
+Headless software rendering at 932×430, two runs each, measured before the rebase onto #1049–#1051.
+These compare the branch with its base and say nothing about a real phone.
+
+| Scene | Base fps | Branch fps |
+|---|---|---|
+| Homestead noon | 28.4 / 28.0 | 28.5 / 28.4 |
+| Homestead night | 42.6 / 43.6 | 43.0 / 43.1 |
+| Town noon | 41.0 / 41.0 | 41.6 / 41.5 |
+| Town night | 55.9 / 56.9 | about 55.4 |
+| Town night, rain | 41.5 / 42.9 | 40.9 / 41.1 |
+
+The town at night costs about 380 more display objects (about 1,090 to 1,470) and 36 more textures, one small canvas
+per building with windows. Area entry time did not change (about 1.65 s for town). Leaving town and coming back
+gave the same object count, so lights are not doubled.
+
+## Still open
+
+- Grocery, restaurant, gym and lounge draw at 1× and look tiny on a desktop, because room zoom is a whole number.
+  2× with a following camera, or 1.5×, would fix it. Both change how managed floors are laid out and tapped.
+- Interiors sit on a flat dark field. A wall shadow or a street edge would frame them.
+- Player-built barns and workshops have no lit windows: the pass lights map props, and those are placed pieces.
+- Some indoor lamp glows have no drawn fitting under them.
+- A placed fire's glow draws over a tree that stands in front of it.
+- Pale town paving is still very bright at midday.
+
+## Missing source art
+
+The paid packs are not in the clone, so no sheet could be re-exported. Wanted: lit-window variants of the placeable
+buildings, ceiling and table lamp sprites for the interiors, a puddle set, and an edge tile for the dark field.
+
+## Next, by value
+
+1. Larger interiors on desktop and tablet.
+2. Lit windows on player-built buildings.
+3. Real weather audio, from the briefs in the audio audit.
+4. Frames and fixtures for interiors.
+5. A measurement on a mid-range Android phone before adding more effects.

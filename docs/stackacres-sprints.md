@@ -194,6 +194,16 @@ the address is added in Vercel: see [the switch-on steps](stackacres-own-site.md
 
 Not needed for the web launch. Check landscape, background and resume on a physical device. Native purchases stay hidden. See [native release checks](native-app-launch-readiness.md).
 
+## Visual polish · `claude/upbeat-carson-04hs6k`
+
+Cosmetic only: no rules, prices or saves change.
+
+- [x] Windows glow in the shape of their glass at night, with light on the ground; the floating yard glow is gone.
+- [x] Rain looks and sounds like rain: no sun shafts, lamps on, fliers gone, splashes, drips.
+- [x] Warmer sunset, fainter midday shafts, reduced motion honoured by particle bursts.
+- [x] [Visual audit](stackacres-visual-audit.md), [art direction](stackacres-art-direction.md) and [audio audit](stackacres-audio-audit.md).
+- [ ] Play it by hand on a phone, with sound on. Nothing was listened to or run on a device.
+
 ## Open pull requests
 
 | PR | What | Next step |

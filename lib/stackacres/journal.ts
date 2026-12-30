@@ -213,6 +213,8 @@ export interface JournalBus {
 
 export interface JournalInput {
   readonly workshop?: "unbuilt" | "stored" | "placed";
+  /** The Chicken Coop, and what hens still need before they can move in (`henHomeMissing`). */
+  readonly coop?: { readonly state: "unbuilt" | "stored" | "placed"; readonly missing: string | null };
   readonly gold: number;
   readonly community?: CommunitySupply;
   readonly revival?: RevivalStages;
@@ -402,6 +404,21 @@ function listOf(parts: readonly string[]): string {
   return parts.length <= 1 ? (parts[0] ?? "") : `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
+/** A silo is no use before there are hens, and hens will not come before there is a coop. */
+function firstHenCue({ coop, gold, inventory }: JournalInput): JournalCue {
+  if (coop?.state === "stored") return cue("build", "Hens come next. Put your stored Chicken Coop back up from Bag → Build & arrange.", "The Homestead");
+  if (coop?.state === "unbuilt") {
+    const def = EMPIRE_BUILDINGS.coop;
+    const lines = costLines(def.gold, def.materials, gold, inventory);
+    if (!lines[0].met) return cue("gather", `Hens come next, and they need a Chicken Coop. You're ${(def.gold - gold).toLocaleString("en-US")} Gold away.`);
+    const short = lines.find((line) => !line.met);
+    if (short) return cue("gather", `You need ${short.need - short.have} more ${short.label} for the Chicken Coop. ${short.source}.`);
+    return cue("build", "You can put up a Chicken Coop now. Choose a spot in Bag → Build & arrange.", "The Homestead");
+  }
+  if (coop?.missing) return cue("build", coop.missing, "The Homestead");
+  return cue("build", `Your coop is ready for its first hen. A hen is ${STACKACRES_CATALOGUE.hen.seedCost} Gold under Sale Barn → Livestock.`, "Town Square");
+}
+
 function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue | null {
   const goal = chapters.find((chapter) => chapter.current)?.goal;
   const step = nextBuilding(chapters);
@@ -419,7 +436,7 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   if (goal) return cue("make", goal.line, place ?? null);
   if (!step) return null;
   if (step.kind === "feed_silo" && !input.units.some((unit) => isLivestock(unit.stock))) {
-    return cue("build", "The Feed Silo feeds hens while you're away. Find hens under Sale Barn → Livestock.");
+    return firstHenCue(input);
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);

@@ -353,3 +353,18 @@ describe("the road to the Market", () => {
   });
 });
 
+describe("after the first stew", () => {
+  const cooked = { built: new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]), made: new Set(["bread", "stew"] as const) };
+  const says = (patch: Partial<JournalInput>) => journalView(farm({ ...cooked, ...patch })).now.line;
+  const none = { state: "unbuilt", missing: "Hens need a Chicken Coop." } as const;
+
+  it("leads to the first hen in the order the farm needs, never to a Sale Barn that will refuse", () => {
+    expect(says({ coop: none, gold: 787 })).toBe("Hens come next, and they need a Chicken Coop. You're 1,713 Gold away.");
+    expect(says({ coop: none, gold: 2_500, inventory: { wood: 25 } })).toBe("You need 12 more Straw for the Chicken Coop. Pick Wheat to get some.");
+    expect(says({ coop: none, gold: 2_500, inventory: { wood: 25, straw: 12 } })).toContain("Build & arrange");
+    expect(says({ coop: { state: "stored", missing: "x" } })).toContain("stored Chicken Coop");
+    expect(says({ coop: { state: "placed", missing: "Your Chicken Coop needs 4 pieces of fence." } })).toContain("4 pieces of fence");
+    expect(says({ coop: { state: "placed", missing: null } })).toContain("35 Gold under Sale Barn");
+    expect(says({ coop: { state: "placed", missing: null }, units: [unit("working"), unit("working", "hen")] })).toContain("Feed Silo");
+  });
+});

@@ -559,7 +559,7 @@
 .sa-theme :is(.sa-sale-ways, .sa-lounge-actions, .sa-contracts) .sa-swipe { display: block; }
 .sa-lounge-actions .sa-swipe { grid-column: 1 / -1; }
 /* The Arrange key sat on top of the middle answer while somebody was talking. */
-.sa-theme:has(.sa-story-dialogue-card) .sa-build-open { display: none; }
+.sa-theme:has(.sa-story-dialogue-card, .sa-dock-card) .sa-build-open { display: none; }
 /* Stock bins are named by their ids, which are lowercase. */
 .sa-grocery-card .sa-stock-card h3::first-letter { text-transform: uppercase; }
 /* Ray's words scroll and the way out stays in view under them. */

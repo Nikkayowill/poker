@@ -99,7 +99,7 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
   const hide = useCallback(() => setState((now) => (now ? { ...now, hidden: true } : now)), []);
   const show = useCallback(() => setState((now) => (now ? { ...now, hidden: false } : now)), []);
 
-  const praiseLoaf = useCallback(() => setState((now) => (now ? { ...now, loafPraised: true } : now)), []);
+  const praise = useCallback((dish: "loafPraised" | "stewPraised") => setState((now) => (now ? { ...now, [dish]: true } : now)), []);
 
   return {
     state,
@@ -110,6 +110,6 @@ export function useStackAcresFirstDays({ profileId, save, starterClaimed, claimS
     noteAction,
     hide,
     show,
-    praiseLoaf,
+    praise,
   };
 }

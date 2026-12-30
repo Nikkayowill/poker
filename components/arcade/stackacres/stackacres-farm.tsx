@@ -166,7 +166,7 @@ import { STARTER_SEED_CROP } from "@/lib/stackacres/starter-seeds";
 import { useStackAcresFirstDays } from "./use-stackacres-first-days";
 import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
-import { firstDaysChecklist, firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting, RAY_ON_BREAD } from "@/lib/stackacres/first-days";
+import { firstDaysChecklist, firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting, RAY_ON_BREAD, RAY_ON_STEW } from "@/lib/stackacres/first-days";
 import { earlyNight } from "@/lib/stackacres/early-night";
 import { DayTally, type DayTallyData } from "@/lib/stackacres/day-tally";
 import { farmGoal } from "@/lib/stackacres/goal";
@@ -2139,9 +2139,14 @@ function StackAcresFarmScreen({
   }, [rainy, growDay, liveUnits, hasStarted, offline, act]);
   const workshops = empire.buildings.filter(building => building.kind === "woodshed");
   const workshop = workshops.some(isPlaced) ? "placed" : workshops.length ? "stored" : "unbuilt";
+  const coop = useMemo(() => {
+    const coops = empire.buildings.filter((building) => building.kind === "coop");
+    return { state: coops.some(isPlaced) ? "placed" as const : coops.length ? "stored" as const : "unbuilt" as const, missing: henHomeMissing(empire.buildings, fences) };
+  }, [empire.buildings, fences]);
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,
+      coop,
       inventory: processing.inventory,
       workshop,
       built: builtKinds,
@@ -2173,7 +2178,7 @@ function StackAcresFarmScreen({
       processing.inventory,
       processing.contract,
       processing.machines,
-      workshop, builtKinds, made,
+      workshop, coop, builtKinds, made,
       liveUnits,
       farmBoard,
       shopProgress,
@@ -2878,9 +2883,13 @@ function StackAcresFarmScreen({
                 setDaySummary(null);
                 dayEnding.current = null;
                 const { state } = firstDays;
-                if (state && !state.hidden && !state.loafPraised && made.has("bread")) {
-                  firstDays.praiseLoaf();
-                  if (!made.has("stew")) setRayLine({ text: RAY_ON_BREAD, mood: "happy", nonce: Date.now() });
+                if (!state || state.hidden) return;
+                if (!state.loafPraised && made.has("bread") && !made.has("stew")) {
+                  firstDays.praise("loafPraised");
+                  setRayLine({ text: RAY_ON_BREAD, mood: "happy", nonce: Date.now() });
+                } else if (!state.stewPraised && made.has("stew")) {
+                  firstDays.praise("stewPraised");
+                  if (coop.state === "unbuilt" && !liveUnits.some((unit) => isLivestock(unit.stock))) setRayLine({ text: RAY_ON_STEW, mood: "happy", nonce: Date.now() });
                 }
               }}
             />

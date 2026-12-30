@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { has, landlord, type Persona } from "../types";
 
 export const PRIYA: Persona = {
@@ -9,6 +10,7 @@ export const PRIYA: Persona = {
     away: ["There you are! I've been cooking the same three dishes. Tell me you've got new ingredients.", "Welcome back! Wait, did you hear? I'm hosting a supper."],
   },
   general: [
+    { say: "I tried your {sold} at Iris's before I bought any. It's a rule. Then I bought some. That's the review.", when: sold("cooked", "larder") },
     { say: "You bought my house! I've a list of things that drip. It's a short list. Mostly it's lovely.", when: landlord },
     "I try every stall before I buy a thing. It's a rule.",
     "My list is longer than my arm. I measured.",

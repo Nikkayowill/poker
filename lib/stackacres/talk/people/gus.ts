@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { has, landlord, rainy, stage, type Persona } from "../types";
 
 /** Gus weighs and buys grain. */
@@ -10,6 +11,7 @@ export const GUS: Persona = {
     away: ["Hm. Thought the river had you.", "You've been gone. Didn't like it. Don't repeat that."],
   },
   general: [
+    { say: "Tested your {sold}. Dry, clean, honest. I've put it with the good stuff.", when: sold("grain") },
     { say: "You own my place now. Rent's fair. That's all I ask of anybody.", when: landlord },
     "Damp grain's a liar. Heavy today, rotten tomorrow.",
     "Tilly waves at every barge. Every one. I've started doing it too.",

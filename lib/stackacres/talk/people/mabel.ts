@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { has, heard, keeps, landlord, rainy, stage, type Persona } from "../types";
 
 export const MABEL: Persona = {
@@ -9,6 +10,8 @@ export const MABEL: Persona = {
     away: ["Oh, you've been away, dear. The stalls felt quiet.", "There you are! I was starting to worry."],
   },
   general: [
+    { say: "I had your {sold} for my supper, dear. Iris put some by for me. I didn't leave a crumb.", when: sold("cooked") },
+    { say: "I got some of your {sold} from Iris. It's all in the pot with a bit of salt. You can't rush a pot.", when: sold("garden") },
     "I heard {lost} has gone up to the high meadow, dear. You'll miss that one. They're never just stock, whatever the men say.",
     { say: "Is it true you keep sheep now? I do love a sheep. So calm about everything.", when: keeps("sheep") },
     { say: "So you're my landlord now, dear. I've had six. You're the first who says hello.", when: landlord },

@@ -160,6 +160,7 @@ import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacre
 import { chapterReady, chaptersSettled, STORY_CHAPTERS } from "@/lib/stackacres/story-chapters";
 import { visitorOn, VISITORS } from "@/lib/stackacres/visitors";
 import { farmKnown } from "@/lib/stackacres/talk/farm-known";
+import type { Sold } from "@/lib/stackacres/talk/sold";
 import { gatheringNotice } from "@/lib/stackacres/gatherings";
 import { peoplePage } from "@/lib/stackacres/people-page";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
@@ -558,6 +559,7 @@ function StackAcresFarmScreen({
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
   const [showSeedSeller, setShowSeedSeller] = useState(false);
   const [townBuyer, setTownBuyer] = useState<TownBuyerId | null>(null);
+  const [lastSold, setLastSold] = useState<Sold | null>(null);
   const [showMill, setShowMill] = useState(false);
   const [ownerOpen, setOwnerOpen] = useState(false);
   useEffect(() => {
@@ -1759,6 +1761,7 @@ function StackAcresFarmScreen({
         landlord: isCityHome(npc) && cityHomes.includes(npc),
         homes: cityHomes.length,
         farm: farmHeardOf,
+        sold: lastSold,
         friends: friendCount,
         fitness: levelForXp(skills.fitness),
         community,
@@ -1773,7 +1776,7 @@ function StackAcresFarmScreen({
         stories,
       };
     },
-    [friendship, friendCount, farmHeardOf, stories, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
+    [friendship, friendCount, farmHeardOf, lastSold, stories, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {
@@ -2044,11 +2047,14 @@ function StackAcresFarmScreen({
     [workshopAct],
   );
   const onSell = useCallback(
-    (buyer: TownBuyerId, item: MachineItemId, quantity: number) => {
+    async (buyer: TownBuyerId, item: MachineItemId, quantity: number) => {
       sellSound();
-      return workshopAct({ action: "sell", buyer, item, quantity });
+      const result = await workshopAct({ action: "sell", buyer, item, quantity });
+      // Only a sale that went through is anything for the town to talk about.
+      if (result.ok) setLastSold({ item, day: gameDayNow() });
+      return result;
     },
-    [workshopAct],
+    [workshopAct, gameDayNow],
   );
   const onBuyFeeder = useCallback(
     (stock: StackAcresMarketLivestock) => {

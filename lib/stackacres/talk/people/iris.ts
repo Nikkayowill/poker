@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { below, has, landlord, morning, rainy, stage, type Persona } from "../types";
 
 /** Iris keeps the General Store. */
@@ -10,6 +11,7 @@ export const IRIS: Persona = {
     away: ["There you are! I kept looking up every time the bell rang.", "You've been away! Quick, tell me everything."],
   },
   general: [
+    { say: "Your {sold} went up on the shelf and came straight back down. I'd call that a good sign.", when: sold("garden", "larder", "cooked", "fish") },
     { say: "You bought my building! I tidied before you could look. I tidy anyway, but still.", when: landlord },
     "I can tell what someone's cooking from three things in their basket.",
     "I alphabetised the jars. Then I found out nobody else thinks in alphabetical.",

@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { below, landlord, rainy, stage, type Persona } from "../types";
 
 export const HUGO: Persona = {
@@ -9,6 +10,7 @@ export const HUGO: Persona = {
     away: ["Been a while. The green was quiet.", "Aye, there you are. I wondered."],
   },
   general: [
+    { say: "Ate your {sold}. Finished the lot. At my age that's applause.", when: sold("cooked") },
     { say: "Landlord, is it. I've outlived four. No offence meant. Some meant.", when: landlord },
     "Plenty to see if you sit still long enough.",
     "I used to know every face in this square. Fewer now. More, I suppose, too.",

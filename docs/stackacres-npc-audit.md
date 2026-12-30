@@ -136,6 +136,8 @@ A gathering moves nobody on any other day. Building them turned up one bug worth
 
 **The town knows your farm.** Hank asks after an animal by its name. Ray notices one born on his old ground, and one you named yourself. Mabel and Winnie say a word for one you have lost. Jonah has heard how long your biggest fish was. Elsie's cat knows about yours, Vince approves of your dog, and Dev can tell your farming has come on. Fourteen people have lines like these, and the animals, ribbons and catches go in Umar's book. Every name and number is read from the save: a line that needs something the farm doesn't have is never said, and a test holds each one to that.
 
+**Customers mention what you sold.** Sell something at the general store or the grain elevator, and thirteen people may bring it up by name that farm day or the next: Mabel had it for supper, Gemma got to the wool first. Reloading the game clears it.
+
 **There is a People page.** The farm menu had nowhere to see a friendship. It now lists all eighteen, closest first: where they stand with you, how far to the next step, where to find them, the last thing you brought that they loved, and how much of their story is told. A dot on the tab says someone has more to tell you, and out in the world that person shows an exclamation mark when you walk up.
 
 ![The People page of the farm menu](screenshots/stackacres-living-community/people-page.webp)
@@ -186,6 +188,15 @@ The totals add up every person over about 34 minutes of town time. Two other fix
 - **Actual:** it times out at the default 5 seconds. It took 5.1 seconds on GitHub's runner for one commit of this pull request, and 5.3 here. Its neighbour, "does not count a sleeping guardian as one of the horde", does the same less often.
 - **Why now:** this pull request adds about twelve seconds of town simulation tests, which run alongside it.
 - **Recommended owner:** whoever keeps StackDead. Giving that one test a longer limit would settle it. It was left alone here, being another department's test.
+
+**A milling test that is wrong about lucky harvests.**
+
+- **System:** the save and payment browser checks, `pnpm test:acres:integrity`.
+- **File:** `tests/e2e/stackacres-launch-checks.spec.ts`, "double taps on sowing, harvesting and milling each land once".
+- **To reproduce:** repeat it 60 times. It failed 4 of 60 here, each time with 6 wheat. The other 56 harvests gave 4.
+- **Expected by the test:** 6 wheat makes two batches from two taps at once.
+- **Actual:** one batch. Flour takes 20 seconds and there is one mill, so the second tap is refused and its wheat is kept. The game is right.
+- **Recommended owner:** whoever keeps the integrity checks. `expect(made).toBe(1)` is both correct and stricter.
 
 ## Still open
 

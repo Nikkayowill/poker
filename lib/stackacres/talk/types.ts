@@ -3,6 +3,7 @@
  * in.
  */
 
+import type { Sold } from "./sold";
 import type { CommunitySupply, InstitutionId, SupplyInstitution } from "../institutions";
 import type { NpcId, RememberedGift } from "../friendship";
 import type { GatheringId } from "../gatherings";
@@ -21,6 +22,8 @@ export interface TalkContext {
   repaired: RepairedDaysAgo;
   /** The animals, catches and skills the town has heard about. */
   farm: FarmKnown;
+  /** The last thing the farmer sold in town, if they have sold anything since opening the game. */
+  sold: Sold | null;
   /** Homes in town the farmer has bought, and how many people count the farmer a friend. */
   homes: number;
   friends: number;

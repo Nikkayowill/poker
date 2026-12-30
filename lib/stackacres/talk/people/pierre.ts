@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { has, heard, owns, stage, type Persona } from "../types";
 
 export const PIERRE: Persona = {
@@ -9,6 +10,7 @@ export const PIERRE: Persona = {
     away: ["Ah, you're alive. I was starting to wonder about the tomatoes.", "A few days gone. The kitchen noticed."],
   },
   general: [
+    { say: "I saw your {sold} at the general store. Good colour. I looked twice. You may be proud.", when: sold("garden") },
     { say: "Yusuf puts lemon in everything when I am not looking. I am always looking. I let him.", when: heard("yusuf", 3) },
     { say: "I keep the menu in my pocket. Five dishes. I take it out and look at it. Do not tell anyone.", when: heard("pierre", 4) },
     "A kitchen needs people to feed.",

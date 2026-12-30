@@ -235,7 +235,6 @@ Each could be its own small pull request.
 - **A changed day for Ray, Beara and Pierre,** who keep hand-written days on the farm.
 - **Two people arriving together on purpose.** Pairs meet where their days already cross.
 - **A sound for each repair stage.**
-- **Customers who mention what you sold them today.**
 - **Toy boats on river day,** and anything to do at a gathering beyond being welcomed.
 - **Dev on a foggy day.** He talks about them on clear ones. Showing one needs its own design, and care.
 - **Portraits** for more than Ray, Cora, Marlowe, Beara and Pierre.

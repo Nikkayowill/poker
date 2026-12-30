@@ -12,6 +12,7 @@ import { farmFills, farmKnown, UNKNOWN_FARM } from "./farm-known";
 import { animalNameFor } from "../barn";
 import { giftWords } from "./gift-words";
 import { PEOPLE } from "./people";
+import { machineItemNoun } from "../machine-items";
 import { SCENES } from "./scenes";
 import { TOWN_NEWS } from "./town";
 import { bookPages } from "./town-book";
@@ -25,6 +26,7 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   repaired: NEVER_REPAIRED,
   landlord: false,
   farm: UNKNOWN_FARM,
+  sold: null,
   homes: 0,
   friends: 0,
   visiting: false,
@@ -46,6 +48,36 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
 const convo = (name: string, over: Partial<TalkContext> = {}, seen: string[] = [], seed = 1) =>
   new Conversation(PEOPLE[name], ctx(over), seen, mulberry32(seed));
 const text = (line: Line) => (typeof line === "string" ? line : line.say);
+
+describe("what people say about a sale", () => {
+  const ask = (name: string, sold: TalkContext["sold"], day: number) => {
+    const heard = new Set<string>();
+    for (let seed = 1; seed < 30; seed++) {
+      const talk = convo(name, { sold, day, talks: 3, lastDay: day - 1 }, [], seed);
+      talk.open();
+      heard.add(talk.ask("general").line);
+    }
+    return [...heard].join(" | ");
+  };
+
+  it("names what was sold, that day and the next, and only things they would have an interest in", () => {
+    const line = "Your carrots went up on the shelf and came straight back down.";
+    expect(ask("iris", { item: "carrot", day: 5 }, 5.4)).toContain(line);
+    expect(ask("iris", { item: "carrot", day: 5 }, 6.9)).toContain(line);
+    expect(ask("iris", { item: "carrot", day: 5 }, 7)).not.toContain("came straight back down");
+    expect(ask("iris", { item: "wood", day: 5 }, 5)).not.toContain("came straight back down");
+    expect(ask("iris", null, 5)).not.toContain("came straight back down");
+    expect(ask("gus", { item: "wheat", day: 5 }, 5)).toContain("Tested your wheat.");
+  });
+
+  it("reads as a sentence whatever was sold", () => {
+    for (const item of ["spinach", "tomato", "eggs", "biscuits", "bread", "wool"] as const) {
+      const said = Object.keys(PEOPLE).map((name) => ask(name, { item, day: 5 }, 5)).join(" | ");
+      expect(said, item).toContain(machineItemNoun(item, 2).toLowerCase());
+      expect(said).not.toMatch(/[{}]/);
+    }
+  });
+});
 
 describe("what people say about the repairs", () => {
   const NEEDS_DOING = {
@@ -511,7 +543,7 @@ describe("what the town knows of the farm", () => {
     for (const { name, line } of braces) {
       const fits = (over: Partial<TalkContext>) => typeof line === "string" || !line.when || line.when(ctx(over));
       expect(fits({}) ? farmFills(text(line), UNKNOWN_FARM, 3) : null, `${name}: ${text(line)}`).toBeNull();
-      const filled = farmFills(text(line), farm, 3);
+      const filled = farmFills(text(line), farm, 3, "carrots");
       expect(filled, `${name}: ${text(line)}`).not.toBeNull();
       expect(filled).not.toMatch(/[{}]/);
     }

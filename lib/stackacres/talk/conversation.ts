@@ -5,6 +5,7 @@ import type { InstitutionId } from "../institutions";
 import { gatheringNow } from "../gatherings";
 import { TOWN_NEWS } from "./town";
 import { farmFills } from "./farm-known";
+import { soldWord } from "./sold";
 import { bookPages, pageKey } from "./town-book";
 import { giftWords } from "./gift-words";
 import type { Line, Persona, Reply, Scene, TalkContext, Topic } from "./types";
@@ -228,7 +229,7 @@ export class Conversation {
 
   /** The line as it would be said, with the farm's own names and numbers in it. Null when the farm can't supply one. */
   private worded(line: Line): string | null {
-    return farmFills(text(line), this.ctx.farm, this.ctx.day);
+    return farmFills(text(line), this.ctx.farm, this.ctx.day, soldWord(this.ctx.sold, this.ctx.day));
   }
 
   private pick(bucket: readonly Line[]): string | null {

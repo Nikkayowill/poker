@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { has, landlord, type Persona } from "../types";
 
 export const NED: Persona = {
@@ -9,6 +10,7 @@ export const NED: Persona = {
     away: ["Hm. You've been away. Your coat misses me.", "Ah. A familiar face. And a worn-out collar."],
   },
   general: [
+    { say: "Iris has something of yours in from the flock. {sold}, she said. Lovely to the touch. A person could hem that with their eyes shut.", when: sold("cloth") },
     { say: "You own my house. I mended the curtains before you could see them. Professional pride.", when: landlord },
     "A good hem is an art. Nobody notices. That's the point.",
     "My needle's got a mind of its own.",

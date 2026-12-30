@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { has, landlord, type Persona } from "../types";
 
 export const TILLY: Persona = {
@@ -9,6 +10,7 @@ export const TILLY: Persona = {
     away: ["Where were you?! The wheel missed you.", "Oh, hi! Long time, no flour."],
   },
   general: [
+    { say: "I could smell your {sold} from the mill! Well, I couldn't. But I heard, and I imagined very hard!", when: sold("cooked") },
     { say: "You're my landlord! The house is always floury. That's not damage, that's character!", when: landlord },
     "I like the sound of the mill. It's like the town's heartbeat.",
     "Flour dust gets into everything. My hair. My tea. My dreams.",

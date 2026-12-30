@@ -128,9 +128,9 @@ export function farmWords(farm: FarmKnown, day: number): Readonly<Record<string,
 const BRACES = /\{(\w+)\}/g;
 
 /** The line with the farm's words put in, or null when it asks for one the farm can't supply. */
-export function farmFills(line: string, farm: FarmKnown, day: number): string | null {
+export function farmFills(line: string, farm: FarmKnown, day: number, sold?: string): string | null {
   if (!line.includes("{")) return line;
-  const words = farmWords(farm, day);
+  const words = sold ? { ...farmWords(farm, day), sold } : farmWords(farm, day);
   let missing = false;
   const filled = line.replace(BRACES, (_, key: string, at: number) => {
     if (words[key] === undefined) missing = true;

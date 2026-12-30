@@ -1,3 +1,4 @@
+import { sold } from "../sold";
 import { has, heard, landlord, morning, type Persona } from "../types";
 
 export const LENA: Persona = {
@@ -9,6 +10,7 @@ export const LENA: Persona = {
     away: ["There you are! I've been surviving on bread.", "You've been gone ages! Mateo made something new. Come on."],
   },
   general: [
+    { say: "Iris had your {sold} in! I bought some, then I went back and bought the rest!", when: sold("garden", "cooked") },
     { say: "You own my place! Does that mean you'll look at the oven? It only does bread. I'm not complaining.", when: landlord },
     { say: "Elsie has her own spot at the bakery now! I was first in line. I was the line.", when: heard("elsie", 4) },
     "Someone has to taste everything first. I volunteered.",

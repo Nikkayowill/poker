@@ -10,7 +10,8 @@ import type { PropSpec } from "./scene-settings";
 type GlowKind = "window" | "lamp" | "lantern";
 
 export type LightPoint =
-  | { kind: GlowKind; x: number; y: number }
+  /** `drop` is how far below the light meets the ground, when the map knows it is not a street lamp's height. */
+  | { kind: GlowKind; x: number; y: number; drop?: number }
   | { kind: "sun"; x: number; y: number; frame: string; scale: number };
 
 export const DAYLIGHT_DEPTH = 9_000;
@@ -96,7 +97,7 @@ export class DaylightLayer {
       if (paned.has(light)) return;
       // Indoors a lamp's glow often has no lamp drawn under it, so it is left to the pool to say where the light is.
       this.addGlow(light.kind, light.x, light.y, i * 1.7, indoor && light.kind === "lamp" ? INDOOR_LAMP_GLOW : 1);
-      if (light.kind !== "window") this.addPool(light.x, light.y);
+      if (light.kind !== "window") this.addPool(light.x, light.y, light.drop === undefined ? undefined : light.y + light.drop - 1);
     });
     this.resample();
   }

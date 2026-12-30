@@ -20,7 +20,7 @@ import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres
 import { gustAt } from "@/lib/stackacres-td/wind";
 import { fishFrame as catchFrame } from "@/lib/stackacres-td/fish-catch";
 import { easedTowards } from "@/lib/stackacres-td/daylight";
-import { frostLying, leafFallRate, leafTint, type Sky } from "@/lib/stackacres-td/sky";
+import { frostLying, leafFallRate, leafTint, mistiness, type Sky } from "@/lib/stackacres-td/sky";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { newHeading, turned, type Heading } from "@/lib/stackacres/quarry-view";
@@ -189,7 +189,7 @@ export class AmbientLife {
     this.updateFish(time, active.has("fish"));
     this.updateShoals(time, delta, !reducedMotion, view);
     this.updateLeaves(time, active.has("leaves"), view);
-    this.updateMist(time, delta, reducedMotion ? 0 : mistAt(hour, rainy), view);
+    this.updateMist(time, delta, reducedMotion ? 0 : mistAt(hour, rainy) * mistiness(season), view);
     this.updateFrost(time, frostLying(sky, hour), reducedMotion, view);
     if (field) this.updateWildlife(time, delta, reducedMotion, field);
   }

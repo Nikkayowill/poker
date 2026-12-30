@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, gloomOf, groundIsDusty, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, gloomOf, groundIsDusty, mistiness, sunHour, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -183,5 +183,44 @@ describe("dust underfoot", () => {
   it("rises only when the ground has baked in a heatwave", () => {
     expect(groundIsDusty("heat")).toBe(true);
     for (const sky of ["fair", "rain", "storm", "snow", "frost"] as const) expect(groundIsDusty(sky)).toBe(false);
+  });
+});
+
+describe("the length of the day", () => {
+  const lamps = (hour: number, season: number) => daylightAt(sunHour(hour, season)).lamps;
+
+  it("leaves spring exactly as the clock has it", () => {
+    for (const hour of [0, 5.5, 12, 18.4, 23.9]) expect(sunHour(hour, 0)).toBeCloseTo(hour);
+  });
+
+  it("keeps noon at noon and midnight dark in every season", () => {
+    for (const season of [0, 1, 2, 3]) {
+      expect(sunHour(12, season)).toBe(12);
+      expect(lamps(0, season)).toBe(1);
+      expect(lamps(23.99, season)).toBe(1);
+      expect(lamps(12, season)).toBe(0);
+    }
+  });
+
+  it("brings dusk on sooner in winter and holds it off in summer", () => {
+    expect(lamps(18, 3)).toBeGreaterThan(lamps(18, 0));
+    expect(lamps(19.5, 1)).toBeLessThan(lamps(19.5, 0));
+    expect(lamps(7, 3)).toBeGreaterThan(lamps(7, 0));
+  });
+
+  it("never jumps: a minute on the clock is a small step of light", () => {
+    for (const season of [1, 2, 3]) {
+      for (let hour = 0; hour < 24; hour += 1 / 60) {
+        expect(Math.abs(lamps(hour + 1 / 60, season) - lamps(hour, season))).toBeLessThan(0.05);
+      }
+    }
+  });
+});
+
+describe("morning mist through the year", () => {
+  it("is heaviest in autumn and thinnest in summer", () => {
+    expect(mistiness(2)).toBeGreaterThan(mistiness(0));
+    expect(mistiness(1)).toBeLessThan(mistiness(0));
+    expect(mistiness(0)).toBe(1);
   });
 });

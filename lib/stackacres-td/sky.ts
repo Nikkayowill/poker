@@ -188,3 +188,23 @@ export function skyMark(sky: Sky, night: boolean): SkyMark {
 export function groundIsDusty(sky: Sky): boolean {
   return sky === "heat";
 }
+
+/** How long the day is beside spring's: longer in summer, shorter in autumn, shortest in winter. */
+const DAY_LENGTH = [1, 1.08, 0.96, 0.86] as const;
+
+/**
+ * The hour the sun keeps in this season, for anything that follows the light and not the clock. Noon is noon all
+ * year; the hours either side are drawn in or let out about it, so a winter dusk comes more than an hour sooner and a
+ * summer one half an hour later. Midnight stays night. The farm's own clock, and everything that runs to it, is not
+ * touched: shops open and people rise at the same hours all year.
+ */
+export function sunHour(hour: number, season: number): number {
+  const h = ((hour % 24) + 24) % 24;
+  const warped = 12 + (h - 12) / (DAY_LENGTH[season] ?? 1);
+  return ((warped % 24) + 24) % 24;
+}
+
+/** How thick the morning mist lies beside spring's: thin in summer, heaviest in autumn. */
+export function mistiness(season: number): number {
+  return [1, 0.5, 1.35, 1.15][season] ?? 1;
+}

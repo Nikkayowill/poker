@@ -3,7 +3,7 @@ import Phaser from "phaser";
 import { gameHourAt } from "@/lib/stackacres/clock";
 import { brightness, daylightAt, easedTowards, indoorDaylightAt, indoorOvercastAt, lightsAt, litLevel, mixLight, overcastAt, tintColor, WEATHER_TURN_MS, type Daylight } from "@/lib/stackacres-td/daylight";
 import { emberAt, mothAt, mothsOut } from "@/lib/stackacres-td/ambient";
-import { castOn, gloomOf, gradeOf, mixGrade, NO_GRADE, type Grade, type Sky } from "@/lib/stackacres-td/sky";
+import { castOn, gloomOf, gradeOf, mixGrade, NO_GRADE, sunHour, type Grade, type Sky } from "@/lib/stackacres-td/sky";
 import { NightWindows } from "./night-windows";
 import { lampHidden, type Cover } from "@/lib/stackacres-td/window-glass";
 import type { PropSpec } from "./scene-settings";
@@ -58,6 +58,7 @@ export class DaylightLayer {
   private lastMs = 0;
   /** How far the lamps are turned up under today's cloud, when it is wet. */
   private gloom = gloomOf("rain");
+  private season = 0;
   /** The cast the season and the sky give the light outdoors. It turns from one to the next as the weather does. */
   private grade: { from: Grade; to: Grade; t: number } = { from: NO_GRADE, to: NO_GRADE, t: 1 };
   private readonly windows: NightWindows;
@@ -173,6 +174,11 @@ export class DaylightLayer {
     return this.override ?? this.source();
   }
 
+  /** The hour by the sun: the clock's, drawn in or let out for the season's length of day. Light follows this. */
+  sunHour(): number {
+    return sunHour(this.hour(), this.season);
+  }
+
   setSource(source: () => number): void {
     this.source = source;
     this.resample();
@@ -195,6 +201,7 @@ export class DaylightLayer {
    *  `snap`. */
   setSky(sky: Sky, season: number, snap = false): void {
     this.gloom = gloomOf(sky);
+    this.season = season;
     const to = gradeOf(sky, season);
     const now = mixGrade(this.grade.from, this.grade.to, this.grade.t);
     this.grade = { from: now, to, t: snap ? 1 : 0 };
@@ -223,7 +230,7 @@ export class DaylightLayer {
     this.lastMs = timeMs;
     if (timeMs - this.sampledAt >= SAMPLE_MS) {
       this.sampledAt = timeMs;
-      this.light = this.indoor ? indoorDaylightAt(this.hour()) : daylightAt(this.hour());
+      this.light = this.indoor ? indoorDaylightAt(this.sunHour()) : daylightAt(this.sunHour());
       if (this.rain > 0) this.light = mixLight(this.light, this.indoor ? indoorOvercastAt(this.light) : overcastAt(this.light, this.gloom), this.rain);
       if (!this.indoor) this.light = castOn(this.light, mixGrade(this.grade.from, this.grade.to, this.grade.t));
       if (this.webgl) this.overlay.setFillStyle(tintColor(this.light), 1);

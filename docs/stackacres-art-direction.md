@@ -31,6 +31,8 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 - A sky is one of fair, rain, storm, snow, frost or heat (`sky.ts`). Each differs in something a player can name:
   how hard it falls, whether it lies, what the light does.
 - A season is a cast on the light of a few parts in a hundred, never a filter you would notice on its own.
+- Two hours exist: the clock's, which shops, people and rules keep, and the sun's (`sunHour`), which the season
+  stretches. Anything that follows the light asks for the sun's.
 
 ## Movement
 

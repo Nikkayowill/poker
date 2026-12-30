@@ -679,7 +679,7 @@ export class TopdownScene extends Phaser.Scene {
     const cityView = this.areaName === "city" ? this.cityView : undefined;
     this.smoke.update(time, this.reducedMotion, cityView, smokeRate(this.sky, this.season));
     this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
-      this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
+      this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag), this.daylight.sunHour());
     this.drops.update(time, delta);
     this.daylight.update(time, this.reducedMotion, () => [this.pos, ...this.peopleOnFoot(), ...this.piecesStanding()], cityView);
     if (!this.reducedMotion) {
@@ -688,8 +688,8 @@ export class TopdownScene extends Phaser.Scene {
         if (image.frame.name !== frame) image.setFrame(frame);
       }
     }
-    this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.daylight.rainLevel());
-    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, { rainy: this.rainy, sky: this.sky, season: this.season });
+    this.sunlight.update(time, this.daylight.sunHour(), this.reducedMotion, this.cameras.main.worldView, this.daylight.rainLevel());
+    if (!this.area.indoor) this.life.update(time, this.daylight.sunHour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, { rainy: this.rainy, sky: this.sky, season: this.season });
     this.water.update(time, this.reducedMotion, cityView);
     // What he really covered since the last frame, in px a second: the animals go by this. A jump is not a dash.
     const covered = Math.hypot(this.pos.x - this.farmerWas.x, this.pos.y - this.farmerWas.y);
@@ -701,7 +701,7 @@ export class TopdownScene extends Phaser.Scene {
     // and failing that whatever yesterday's rain left.
     const left = this.puddlesLeft();
     const leftAs = lyingAfter(this.skyBefore) ?? "puddle";
-    const rime = left > 0 && leftAs === "drift" ? 0 : frostLying(this.sky, this.daylight.hour());
+    const rime = left > 0 && leftAs === "drift" ? 0 : frostLying(this.sky, this.daylight.sunHour());
     this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, rime > 0 ? rime : left, rime > 0 ? "rime" : leftAs);
     const cold = !this.area.indoor && !this.reducedMotion && breathShows(this.sky);
     this.breath.update(time, cold, cold ? this.breathers() : []);

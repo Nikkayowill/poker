@@ -63,8 +63,10 @@ Settings use PlayStation's shapes or Nintendo's letters when that is the control
 | Triggers | Zoom. On a hunt, hold the left one to hold a breath |
 | Start | Farm menu |
 
-A fish is fought with A. In the kitchen A is the key under the cursor, held for as long as it is held, and left
-and right are the two keys where a dish is chopped or kneaded.
+In a menu A is the Space key to whatever is lit: down on the press, up and a click on the release. So a button
+that is held (pouring, heating) and one that is tapped both work, and a fish is fought the same way. In the
+kitchen's timed games the cursor stays on the key being worked, and left and right are the two keys where a dish
+is chopped or kneaded.
 
 ## Settings
 

@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { RESEND_WITHIN_MS, STILL_SAVING_WITHIN_MS, actionToSend, canResend, throttleSettlesAction } from "./sent-actions";
+import { intentOf } from "./farm-actions";
+import { RESEND_WITHIN_MS, STILL_SAVING_WITHIN_MS, actionToSend, canResend, retryIdentity, throttleSettlesAction } from "./sent-actions";
 
 const seeds = (quantity: number) => ({ action: "buy-seed", crop: "carrot", quantity });
 const held = { body: seeds(1), key: "first", at: 1_000 };
 const next = () => "second";
+
+describe("shop requests sharing a Buy button", () => {
+  it.each([
+    { action: "buy-feed", itemId: "feed_sack", quantity: 1 },
+    { action: "buy-seed", crop: "wheat", quantity: 1 },
+  ] as const)("keeps $action quantities separate while locking the whole row", (one) => {
+    const two = { ...one, quantity: 2 };
+    const intent = intentOf(one);
+    expect(intentOf(two)).toBe(intent);
+    expect(retryIdentity(intent, two)).not.toBe(retryIdentity(intent, one));
+    expect(retryIdentity(intent, { ...one })).toBe(retryIdentity(intent, one));
+  });
+});
 
 describe("a rate limit before key lookup", () => {
   it("settles a fresh refusal but leaves an automatic retry unconfirmed", () => {

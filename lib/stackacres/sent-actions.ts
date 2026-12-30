@@ -1,3 +1,5 @@
+import type { Action } from "./farm-actions";
+
 /** The server forgets a key after ten minutes. Past this, sending it again could count as a new action. */
 export const RESEND_WITHIN_MS = 8 * 60_000;
 /**
@@ -13,6 +15,11 @@ export interface SentAction<T> {
   readonly at: number;
   /** The server has it and had not finished when last asked. */
   readonly stillSaving?: true;
+}
+
+/** Feed and seed orders lock the whole shop row, but each quantity needs its own unresolved key. */
+export function retryIdentity(intent: string, body: Action): string {
+  return body.action === "buy-feed" || body.action === "buy-seed" ? `${intent}:${body.quantity}` : intent;
 }
 
 export function canResend(sent: SentAction<unknown>, now: number): boolean {

@@ -41,6 +41,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 - A first 429 refuses a new purchase. After a lost reply or `stillSaving`, a 429 keeps the original key for Buy and for retries before leaving. The save-drain browser checks cover one Wheat seed and one Gold debit.
 - Purchase receipts wait for confirmation. Retrying a Feed Sack after a refresh no longer previews a second debit or doubles the servings. The browser check follows the purchase through lost replies, a throttled retry, confirmation and reload.
+- Feed and seed orders keep a separate retry key for each quantity. A refused two-sack order leaves the one-sack key intact, and leaving the farm retries each unresolved order.
 
 ## Save and payment reliability · `claude/inspiring-cannon-zs4v70`
 

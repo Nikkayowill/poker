@@ -174,7 +174,7 @@ async function wheatStall(page: Page, context: BrowserContext) {
     const farm = await view(context);
     return { gold: farm.profile.goldBalance, wheat: farm.seedStock.wheat ?? 0 };
   };
-  return { buy, sheet, balance, before: await balance() };
+  return { buy, sheet, wheat, balance, before: await balance() };
 }
 
 const throttled = { status: 429, headers: { "Retry-After": "1" } };
@@ -215,7 +215,8 @@ for (const retry of ["Buy", "leave"] as const) {
       if (keys.length <= 3) return route.fulfill(throttled);
       await route.continue();
     });
-    await buy.click();
+    // Activate the focused button once while the shop opens. A second click could mask a lost request.
+    await buy.press("Enter");
     await expect(page.getByText("Too many taps. Give it 1s.")).toBeVisible();
     expect(keys[0]).toBeTruthy();
     expect(keys).toHaveLength(retry === "Buy" ? 3 : 2);
@@ -239,7 +240,7 @@ for (const retry of ["Buy", "leave"] as const) {
   });
 }
 
-test("a feed purchase confirms once after exhausted retries, a throttled drain and a successful replay", async ({ page, context }) => {
+async function feedStore(page: Page, context: BrowserContext) {
   await admitGuest(context);
   await openSave(page);
   const store = page.getByRole("dialog", { name: "General Store" });
@@ -248,8 +249,77 @@ test("a feed purchase confirms once after exhausted retries, a throttled drain a
     await store.getByRole("tab", { name: "Feed" }).click();
   };
   await openFeed();
-  const buy = store.locator(".sa-stock-card", { hasText: "Feed Sack" }).getByRole("button", { name: /^Buy 1,/ });
-  const before = await view(context);
+  const card = store.locator(".sa-stock-card", { hasText: "Feed Sack" });
+  const buy = card.getByRole("button", { name: /^Buy 1,/ });
+  return { store, card, buy, openFeed, before: await view(context) };
+}
+
+test("refusing two sacks keeps the unresolved one-sack purchase for the next Buy", async ({ page, context }) => {
+  const { card, buy, before } = await feedStore(page, context);
+  const keys: string[] = [];
+  await page.route("**/api/stackacres/actions", async (route) => {
+    const body = route.request().postDataJSON();
+    if (body.action !== "buy-feed") return route.continue();
+    keys.push(body.key);
+    if (keys.length === 1) {
+      expect((await route.fetch()).ok()).toBe(true);
+      return route.abort("failed");
+    }
+    if (body.quantity === 2) return route.fulfill({ status: 429, headers: { "Retry-After": "2" } });
+    if (keys.length === 2) return route.fulfill(throttled);
+    await route.continue();
+  });
+  await buy.click();
+  await expect(page.getByText("Too many taps. Give it 1s.")).toBeVisible();
+  await card.getByRole("button", { name: "Increase quantity" }).click();
+  await card.getByRole("button", { name: /^Buy 2,/ }).click();
+  await expect(page.getByText("Too many taps. Give it 2s.")).toBeVisible();
+  await card.getByRole("button", { name: "Decrease quantity" }).click();
+  await buy.click();
+  await expect(page.getByText("Feed delivered!", { exact: true })).toBeVisible();
+  expect(keys[0]).toBeTruthy();
+  expect(keys[2]).not.toBe(keys[0]);
+  expect(keys).toEqual([keys[0], keys[0], keys[2], keys[0]]);
+  const sack = STACKACRES_FEED.feed_sack;
+  expect(await view(context)).toMatchObject({
+    feed: before.feed + sack.servings,
+    profile: { goldBalance: before.profile.goldBalance - sack.cost },
+  });
+});
+
+test("leaving drains both unresolved quantities of the same seed under their own keys", async ({ page, context }) => {
+  const { sheet, wheat, buy, balance, before } = await wheatStall(page, context);
+  const requests: { quantity: number; key: string }[] = [];
+  let leaving = false;
+  await page.route("**/api/stackacres/actions", async (route) => {
+    const { action, quantity, key } = route.request().postDataJSON();
+    if (action !== "buy-seed") return route.continue();
+    requests.push({ quantity, key });
+    if (leaving) return route.continue();
+    // Each purchase lands, loses its reply and gets throttled on automatic retry.
+    if (route.request().headers()["x-action-attempt"] === "2") {
+      return route.fulfill({ status: 429, headers: { "Retry-After": String(quantity) } });
+    }
+    expect((await route.fetch()).ok()).toBe(true);
+    await route.abort("failed");
+  });
+  await buy.click();
+  await expect(page.getByText("Too many taps. Give it 1s.")).toBeVisible();
+  await wheat.getByRole("button", { name: "Increase quantity" }).click();
+  await wheat.getByRole("button", { name: /^Buy 2,/ }).click();
+  await expect(page.getByText("Too many taps. Give it 2s.")).toBeVisible();
+  leaving = true;
+  await sheet.getByRole("button", { name: "Close" }).click();
+  await leave(page);
+  await expect(page.getByRole("button", { name: "Play", exact: true })).toBeVisible();
+  const [one, , two] = requests;
+  expect(one.key).not.toBe(two.key);
+  expect(requests).toEqual([one, one, two, two, one, two]);
+  expect(await balance()).toEqual({ gold: before.gold - 3 * STACKACRES_CATALOGUE.wheat.seedCost, wheat: before.wheat + 3 });
+});
+
+test("a feed purchase confirms once after exhausted retries, a throttled drain and a successful replay", async ({ page, context }) => {
+  const { store, buy, openFeed, before } = await feedStore(page, context);
   const sack = STACKACRES_FEED.feed_sack;
   const gold = before.profile.goldBalance - sack.cost;
   const feed = before.feed + sack.servings;

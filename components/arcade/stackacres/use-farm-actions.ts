@@ -10,7 +10,7 @@ import { createsStackAcresUnit, type FarmPredictContext, isOptimisticUnitId, pre
 import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-queue";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
 import { type ClaimKey, type FarmFields, guessClaims, GuessClaims, isClaimOnUnit, type LayMode } from "@/lib/stackacres/pending-guesses";
-import { actionToSend, canResend, isResend, type SentAction, throttleSettlesAction } from "@/lib/stackacres/sent-actions";
+import { actionToSend, canResend, isResend, retryIdentity, type SentAction, throttleSettlesAction } from "@/lib/stackacres/sent-actions";
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { cacheStackAcresView, type StackAcresResponse } from "./farm-response";
 import { collectSound, goldSound, panelSound, refusedSound, tendSound } from "@/lib/audio/stackacres-sfx";
@@ -168,8 +168,8 @@ export function useFarmActions({
   const swingTailsRef = useRef(new Map<string, Promise<void>>());
   /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
   const swingSeqRef = useRef(0);
-  // A repeat press and a queue drain must both retry the same unresolved request.
-  const uncertainActionsRef = useRef(new Map<string, SentAction<Action>>());
+  // Keep the original in-flight intent for the drain, even when several orders share a button.
+  const uncertainActionsRef = useRef(new Map<string, Replay>());
   const drainInProgressRef = useRef<Promise<boolean> | null>(null);
   /** A line across the top of the farm. The nonce makes the same words show again. */
   const markInFlight = useCallback((intent: string) => {
@@ -232,7 +232,8 @@ export function useFarmActions({
       const guessedFrom = buildPredictContext();
       // A refresh may already include the goods and debit. Never preview them again on replay.
       const purchaseCue = purchaseCueText(requested);
-      const previous = options?.replay?.sent ?? uncertainActionsRef.current.get(pressIntent);
+      let retryId = retryIdentity(pressIntent, requested);
+      const previous = options?.replay?.sent ?? uncertainActionsRef.current.get(retryId)?.sent;
       const repeatPurchase = purchaseCue && previous && isResend(previous, requested, Date.now());
       const patch = repeatPurchase ? null : predictStackAcresAction(requested, guessedFrom);
       const optimisticApplied = patch !== null;
@@ -294,6 +295,7 @@ export function useFarmActions({
           body = resolved;
           clearInFlight(pressIntent);
           intent = intentOf(body);
+          retryId = retryIdentity(intent, body);
           if (inFlightRef.current.has(intent)) {
             ownsIntent = false;
             return { ok: false, message: "That is already on its way." };
@@ -312,7 +314,7 @@ export function useFarmActions({
           }
         }
         // A key held from an attempt that never came back makes this a retry; otherwise this is a new intent.
-        const held = uncertainActionsRef.current.get(intent);
+        const held = uncertainActionsRef.current.get(retryId)?.sent;
         sent = options?.replay?.sent ?? actionToSend(held, body, newIntentKey, Date.now());
         const { key } = sent;
         const { response, data, attempts } = await sendActionWithRetry<Partial<StackAcresResponse>>(
@@ -574,8 +576,8 @@ export function useFarmActions({
         }
         if (ownsIntent) clearInFlight(intent);
         // Queued swings have distinct intents, so only a drain can retry one.
-        if (answered) uncertainActionsRef.current.delete(intent);
-        else if (sent) uncertainActionsRef.current.set(intent, sent);
+        if (answered) uncertainActionsRef.current.delete(retryId);
+        else if (sent) uncertainActionsRef.current.set(retryId, { intent, sent });
         tapAnchorRef.current = null;
       }
     },
@@ -682,16 +684,18 @@ export function useFarmActions({
       // leaving, so a false rollback does not become the last thing the player sees.
       // A confirmed refusal settles it too. A rate-limited replay still needs an answer.
       let expired = false;
-      for (const [intent, sent] of [...uncertainActionsRef.current]) {
-        if (canResend(sent, Date.now())) await act(sent.body, { replay: { intent, sent } });
+      for (const [retryId, replay] of [...uncertainActionsRef.current]) {
+        // A press may have settled this order while another was being replayed.
+        if (uncertainActionsRef.current.get(retryId) !== replay) continue;
+        if (canResend(replay.sent, Date.now())) await act(replay.sent.body, { replay });
         else {
-          uncertainActionsRef.current.delete(intent);
+          uncertainActionsRef.current.delete(retryId);
           expired = true;
         }
       }
       if (uncertainActionsRef.current.size) {
         await refresh();
-        const saving = [...uncertainActionsRef.current.values()].every((sent) => sent.stillSaving);
+        const saving = [...uncertainActionsRef.current.values()].every(({ sent }) => sent.stillSaving);
         setError(saving ? STILL_SAVING : "Some farm actions could not be confirmed. Check your connection and try again.");
         return false;
       }

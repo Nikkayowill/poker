@@ -439,6 +439,19 @@ function keptHenCue({ coop, gold, inventory, units }: JournalInput): JournalCue 
   return cue("build", `There's room in your coop for a hen. Rent one for ${STACKACRES_CATALOGUE.hen.seedCost} Gold a batch under Sale Barn → Livestock, and feed it Spinach for an extra egg.`, "Town Square");
 }
 
+/** The Feed Silo takes a very long time to save for. Until then Ray names the next thing the farm can reach (`journalReach`). */
+function whileSavingCue(input: JournalInput, silo: JournalStep): JournalCue | null {
+  if (silo.lines[0].met) return null;
+  const next = journalReach(input).find((reach) => !reach.done);
+  if (!next) return null;
+  // The Progress page's words for new land leave out that it is bought first, by using the Hoe on it.
+  const land = next.flag === "crop_fields_unlocked" && next.lines.length > 0;
+  const goal = land ? "buy an acre at the south end and dig a bed there. Your Hoe shows the price" : next.label.charAt(0).toLowerCase() + next.label.slice(1);
+  const short = next.lines.filter((line) => !line.met).map((line) => `${(line.need - line.have).toLocaleString("en-US")} more ${line.label}`);
+  const now = short.length > 0 ? ` You need ${listOf(short)}.` : next.lines.length > 0 ? " You have enough for it now." : "";
+  return cue("gather", `Next: ${goal}.${now} The ${silo.lines[0].need.toLocaleString("en-US")} Gold Feed Silo can wait.`);
+}
+
 function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue | null {
   const goal = chapters.find((chapter) => chapter.current)?.goal;
   const step = nextBuilding(chapters);
@@ -457,6 +470,10 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   if (!step) return null;
   if (step.kind === "feed_silo" && !input.units.some((unit) => unit.stock === "hen" && unit.permanent)) {
     return keptHenCue(input);
+  }
+  if (step.kind === "feed_silo") {
+    const nearer = whileSavingCue(input, step);
+    if (nearer) return nearer;
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);

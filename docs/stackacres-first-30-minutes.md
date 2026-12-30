@@ -275,6 +275,14 @@ With a rented hen in the coop and 446 Gold, Ray said "The Feed Silo still wants 
 left out, and he dropped the subject whenever the rented hen left. He now goes one step at a time: rent a hen, buy one to keep
 (1,250), then the silo. Whenever a building is short of both, he names the Gold along with the material.
 
+### After the first kept hen
+
+Twelve days were played by script with one kept hen on bought feed and ten beds of Carrots, no fishing and no jobs. The farm
+gained about 60 Gold a day, so 12,000 for the Silo is far out of reach on farming alone. Fishing and the jobs board pay much
+more than that; they were not part of this run. While the Silo is unaffordable Ray now names the next goal on the Progress page
+(new land, a first sheep, the Greenhouse, a first cow) and what is still missing for it. He goes back to the Silo when they are
+done or the Gold is there. **For whoever owns prices:** 12,000 is nearly five times the coop, the next dearest thing on this path.
+
 ### From the first stew to the coop, played by script
 
 Ten beds of Carrots, watered and sold every day, starting from 787 Gold. No fishing and no jobs.

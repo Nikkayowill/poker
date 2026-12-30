@@ -132,7 +132,7 @@ describe("the one line", () => {
     const built = new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]);
     const made = new Set(["bread", "stew"] as const);
     expect(journalView(farm({ built, made })).milestoneStep).toContain("Livestock");
-    expect(journalView(farm({ built, made, units: [{ ...unit("working", "hen"), permanent: true }] })).milestoneStep).toContain("Stone");
+    expect(journalView(farm({ built, made, units: [{ ...unit("working", "hen"), permanent: true }] })).milestoneStep).toContain("12,000 Gold");
   });
 
   it("tells a farm with seed and nothing planted to sow first, before any building", () => {
@@ -386,6 +386,18 @@ describe("after the first stew", () => {
     expect(says({ coop: ready, units: rented, gold: 1_250 })).toContain("You can buy one to keep for 1,250 Gold");
     expect(says({ coop: ready, gold: 1_250 })).toContain("Buy one to keep for 1,250 Gold");
     const kept = [unit("working"), { ...unit("working", "hen"), permanent: true }];
-    expect(says({ coop: ready, units: kept, gold: 446, inventory: { stone: 4 } }), "the Gold is named with the Stone").toContain("The Feed Silo still wants 16 more Stone and 11,554 more Gold.");
+    expect(says({ coop: ready, units: kept, gold: 446, inventory: { stone: 4 } }), "new land first").toBe(
+      "Next: dig a bed on cleared land beyond the Homestead yard. The 12,000 Gold Feed Silo can wait.",
+    );
+    const price = { gold: 300, wood: 15, stone: 5 };
+    expect(says({ coop: ready, units: kept, gold: 446, inventory: { wood: 15, stone: 4 }, acrePrice: price })).toBe(
+      "Next: buy an acre at the south end and dig a bed there. Your Hoe shows the price. You need 1 more Stone. The 12,000 Gold Feed Silo can wait.",
+    );
+    const reached = { sectors: ["henhaven"], influence: 8, greenhouseBuilt: false, cropFieldsUnlocked: true } as const;
+    expect(says({ coop: ready, units: kept, gold: 446, progress: reached })).toContain("rent or buy a Sheep. You have enough for it now.");
+    expect(says({ coop: ready, units: kept, gold: 100, progress: reached })).toContain("rent or buy a Sheep. You need 70 more Gold.");
+    const done = { ...reached, sectors: ["henhaven", "wallow", "oxfields"], greenhouseBuilt: true } as const;
+    expect(says({ coop: ready, units: kept, gold: 446, inventory: { stone: 4 }, progress: done }), "the Gold is named with the Stone").toContain("The Feed Silo still wants 16 more Stone and 11,554 more Gold.");
+    expect(says({ coop: ready, units: kept, gold: 12_000, inventory: { stone: 20 } })).toContain("You can put up the Feed Silo now.");
   });
 });

@@ -12,7 +12,7 @@ import { queuedSwingIntent, queuedSwingTarget } from "@/lib/stackacres/swing-que
 import { enrichedLine } from "@/lib/stackacres/soil-enrich";
 import { swingFloatText } from "@/lib/stackacres/swing-preview";
 import { type ClaimKey, type FarmFields, guessClaims, GuessClaims, isClaimOnUnit, type LayMode } from "@/lib/stackacres/pending-guesses";
-import { actionToSend, canResend, type SentAction } from "@/lib/stackacres/sent-actions";
+import { actionToSend, canResend, isResend, retryIdentity, type SentAction, throttleSettlesAction } from "@/lib/stackacres/sent-actions";
 import { sendActionWithRetry } from "@/lib/stackacres/action-retry";
 import { cacheStackAcresView, type StackAcresResponse } from "./farm-response";
 import { collectSound, goldSound, panelSound, refusedSound, tendSound } from "@/lib/audio/stackacres-sfx";
@@ -174,8 +174,8 @@ export function useFarmActions({
   const waitingRef = useRef(waitingSends());
   /** Numbers each queued swing, so swings at one target never share an in-flight mark or a retry key. */
   const swingSeqRef = useRef(0);
-  const pendingKeysRef = useRef(new Map<string, SentAction<Action>>());
-  const uncertainActionsRef = useRef(new Map<string, SentAction<Action>>());
+  // Keep the original in-flight intent for the drain, even when several orders share a button.
+  const uncertainActionsRef = useRef(new Map<string, Replay>());
   const drainInProgressRef = useRef<Promise<boolean> | null>(null);
   /** A line across the top of the farm. The nonce makes the same words show again. */
   const markInFlight = useCallback((intent: string) => {
@@ -217,8 +217,7 @@ export function useFarmActions({
         }
         return { ok: false, message };
       }
-      // Everything the press changes on screen happens before the first await; only the request waits for a sowing or
-      // a bed still in the air.
+      // Show the guess before the first await. Only the request waits for a sowing or a bed still in the air.
       const provisional = unitIdsIn(requested).some(isOptimisticUnitId);
       // Swings at one target queue rather than drop (lib/stackacres/swing-queue.ts).
       const swingTarget = options?.replay ? null : queuedSwingTarget(requested);
@@ -237,7 +236,12 @@ export function useFarmActions({
       // Assume the server says yes. The guess is held until this action lets go in `finally`, which also undoes it on
       // a refusal.
       const guessedFrom = buildPredictContext();
-      const patch = predictStackAcresAction(requested, guessedFrom);
+      // A refresh may already include the goods and debit. Never preview them again on replay.
+      const purchaseCue = purchaseCueText(requested);
+      let retryId = retryIdentity(pressIntent, requested);
+      const previous = options?.replay?.sent ?? uncertainActionsRef.current.get(retryId)?.sent;
+      const repeatPurchase = purchaseCue && previous && isResend(previous, requested, Date.now());
+      const patch = repeatPurchase ? null : predictStackAcresAction(requested, guessedFrom);
       const optimisticApplied = patch !== null;
       if (swingAhead && !patch) {
         tapAnchorRef.current = null;
@@ -271,8 +275,6 @@ export function useFarmActions({
       );
       heldGuessesRef.current.claim(ownClaims);
       if (patch) layFarm(patch, { base: "prev", keys: new Set(guessed) });
-      const purchaseCue = purchaseCueText(requested);
-      if (purchaseCue) toast(purchaseCue);
       const createGate = createsStackAcresUnit(requested) ? settleable() : null;
       if (createGate) pendingUnitCreatesRef.current.add(createGate.promise);
       let body: Action = requested;
@@ -299,6 +301,7 @@ export function useFarmActions({
           body = resolved;
           clearInFlight(pressIntent);
           intent = intentOf(body);
+          retryId = retryIdentity(intent, body);
           if (inFlightRef.current.has(intent)) {
             ownsIntent = false;
             return { ok: false, message: "That is already on its way." };
@@ -317,10 +320,10 @@ export function useFarmActions({
           }
         }
         // A key held from an attempt that never came back makes this a retry; otherwise this is a new intent.
-        sent = options?.replay?.sent ?? actionToSend(pendingKeysRef.current.get(intent), body, newIntentKey, Date.now());
+        const held = uncertainActionsRef.current.get(retryId)?.sent;
+        sent = options?.replay?.sent ?? actionToSend(held, body, newIntentKey, Date.now());
         const { key } = sent;
-        pendingKeysRef.current.set(intent, sent);
-        const { response, data } = await sendActionWithRetry<Partial<StackAcresResponse>>(
+        const { response, data, attempts } = await sendActionWithRetry<Partial<StackAcresResponse>>(
           (attempt, signal) =>
             farmFetch("/api/stackacres/actions", {
               method: "POST",
@@ -330,13 +333,15 @@ export function useFarmActions({
               headers: { "Content-Type": "application/json", "X-Action-Attempt": String(attempt) },
               body: JSON.stringify({ ...body, key }),
             }),
+          {
+            onStillSaving: () => {
+              if (sent && !sent.stillSaving) sent = { ...sent, stillSaving: true };
+            },
+          },
         );
         if (response.status === 429) {
-          // Rejected before it reached the farm, so the server applied
-          // nothing. The guess goes back when this action lets go in
-          // `finally`.
-          answered = true;
-          if (waits) window.setTimeout(() => void refresh(), 0);
+          answered = throttleSettlesAction(sent, options?.replay?.sent ?? held, attempts);
+          if (waits || (!answered && !options?.replay)) window.setTimeout(() => void refresh(), 0);
           const header = Number(response.headers.get("Retry-After"));
           const seconds = Number.isFinite(header) && header > 0 ? header : DEFAULT_RETRY_AFTER_SECONDS;
           const tooFast = `Too many taps. Give it ${seconds}s.`;
@@ -351,11 +356,7 @@ export function useFarmActions({
         // Not an answer yet: this farm was read before the first request finished. The key is kept, so the same
         // press asks after it again instead of buying a second one.
         if (response.ok && data.stillSaving) {
-          sent = { ...sent, stillSaving: true };
-          pendingKeysRef.current.set(intent, sent);
-          uncertainActionsRef.current.set(intent, sent);
           applyResponse(data, ownClaims);
-          if (purchaseCue) setLastCollect(null);
           window.setTimeout(() => void refresh(), STILL_SAVING_REFRESH_MS);
           if (mountedRef.current) setError(STILL_SAVING);
           return { ok: false, message: STILL_SAVING };
@@ -372,7 +373,6 @@ export function useFarmActions({
             },
             ownClaims,
           );
-          if (purchaseCue) setLastCollect(null);
           if (!data.round) {
             setError(data.error ?? "That did not go through.");
           } else if (body.action === "collect") {
@@ -386,6 +386,8 @@ export function useFarmActions({
           // A banner already says it when the refusal came without a farm to paint.
           return { ok: false, message: data.error ?? "That did not go through.", unsaid: Boolean(data.round && data.error) };
         }
+        // Only a confirmed purchase gets a receipt, including when its first reply was lost.
+        if (purchaseCue) toast(purchaseCue);
         const levelUps = data.skills && skillXpSeenRef.current ? levelUpsBetween(skillXpSeenRef.current, data.skills) : [];
         const confirmedBefore = confirmedFarmRef.current.units ?? [];
         const goldBefore = confirmedFarmRef.current.profile?.goldBalance;
@@ -577,7 +579,6 @@ export function useFarmActions({
         if (levelUps.length > 0) toast(levelUpLine(levelUps[0]));
         return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, loungePaid: data.loungePaid, shipped: data.shipped, siloLine: data.silo?.line ?? undefined };
       } catch {
-        if (sent) uncertainActionsRef.current.set(intent, sent);
         window.setTimeout(() => void refresh(), 0);
         const unreachable = "Could not reach the farm. Check your connection.";
         if (mountedRef.current) setError(unreachable);
@@ -596,13 +597,13 @@ export function useFarmActions({
           if (swingTailsRef.current.get(swingTarget) === swingGate.promise) swingTailsRef.current.delete(swingTarget);
         }
         if (ownsIntent) clearInFlight(intent);
-        // A queued swing's key is its own: the next press is a new swing, never a retry of this one.
-        if (answered) uncertainActionsRef.current.delete(intent);
-        if (answered || swingTarget) pendingKeysRef.current.delete(intent);
+        // Queued swings have distinct intents, so only a drain can retry one.
+        if (answered) uncertainActionsRef.current.delete(retryId);
+        else if (sent) uncertainActionsRef.current.set(retryId, { intent, sent });
         tapAnchorRef.current = null;
       }
     },
-    [offline, swingTailsRef, swingSeqRef, inFlightRef, setError, tapAnchorRef, buildPredictContext, markInFlight, heldGuessesRef, layFarm, toast, pendingUnitCreatesRef, mountedRef, setOfflineNudge, worldRef, pendingKeysRef, skillXpSeenRef, confirmedFarmRef, applyResponse, noteFirstDaysActionRef, daySummaryOpenRef, setDaySummary, dayTally, unitsFromLastCreateRef, setRayLine, beginHuntRef, settleHuntRef, settleProvisionalTargets, clearInFlight, refresh, farmFetch, setLastCollect, slotRef, unitsRef, setCelebrate, lastHarvestsRef, setPickedCutter, landedFishRef, setGiftDialogue, uncertainActionsRef, settleGuess]
+    [offline, swingTailsRef, swingSeqRef, inFlightRef, setError, tapAnchorRef, buildPredictContext, markInFlight, heldGuessesRef, layFarm, toast, pendingUnitCreatesRef, mountedRef, setOfflineNudge, worldRef, skillXpSeenRef, confirmedFarmRef, applyResponse, noteFirstDaysActionRef, daySummaryOpenRef, setDaySummary, dayTally, unitsFromLastCreateRef, setRayLine, beginHuntRef, settleHuntRef, settleProvisionalTargets, clearInFlight, refresh, farmFetch, setLastCollect, slotRef, unitsRef, setCelebrate, lastHarvestsRef, setPickedCutter, landedFishRef, setGiftDialogue, uncertainActionsRef, settleGuess]
   );
 
   const act = useCallback((body: Action, options?: { after?: Promise<unknown>; replay?: Replay }) => {
@@ -703,19 +704,20 @@ export function useFarmActions({
       } while (unansweredRef.current.size || batchWindowsRef.current.size);
       // A lost reply may already be committed. Retry the same intent key before
       // leaving, so a false rollback does not become the last thing the player sees.
-      // Any answer settles it, a refusal included: performAction drops it from the map.
+      // A confirmed refusal settles it too. A rate-limited replay still needs an answer.
       let expired = false;
-      for (const [intent, sent] of [...uncertainActionsRef.current]) {
-        if (canResend(sent, Date.now())) await act(sent.body, { replay: { intent, sent } });
+      for (const [retryId, replay] of [...uncertainActionsRef.current]) {
+        // A press may have settled this order while another was being replayed.
+        if (uncertainActionsRef.current.get(retryId) !== replay) continue;
+        if (canResend(replay.sent, Date.now())) await act(replay.sent.body, { replay });
         else {
-          uncertainActionsRef.current.delete(intent);
-          pendingKeysRef.current.delete(intent);
+          uncertainActionsRef.current.delete(retryId);
           expired = true;
         }
       }
       if (uncertainActionsRef.current.size) {
         await refresh();
-        const saving = [...uncertainActionsRef.current.values()].every((sent) => sent.stillSaving);
+        const saving = [...uncertainActionsRef.current.values()].every(({ sent }) => sent.stillSaving);
         setError(saving ? STILL_SAVING : "Some farm actions could not be confirmed. Check your connection and try again.");
         return false;
       }
@@ -727,7 +729,7 @@ export function useFarmActions({
     const clear = () => { drainInProgressRef.current = null; };
     void pending.then(clear, clear);
     return pending;
-  }, [act, batchWindowsRef, drainInProgressRef, flushFarmQueues, pendingKeysRef, refresh, setError, unansweredRef, uncertainActionsRef]);
+  }, [act, batchWindowsRef, drainInProgressRef, flushFarmQueues, refresh, setError, unansweredRef, uncertainActionsRef]);
 
   useEffect(() => {
     const onVisibility = () => {

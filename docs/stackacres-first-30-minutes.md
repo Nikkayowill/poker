@@ -241,7 +241,7 @@ The script stopped to look around, and some fixes went in while it ran, so compa
 
 ## The morning after the first stew
 
-Played from 787 Gold, what the scripted farm had left: coop, fence, first hen, by touch at 844 × 390 in an emulated phone browser.
+Played on from the first stew, which left the scripted farm 787 Gold: coop, fence, first hens and a pig, at 844 × 390 in an emulated phone browser.
 
 | Before | Now |
 | --- | --- |
@@ -263,5 +263,10 @@ Measured in the running game, one batch each. No value was changed.
 | Feeder Pig, four sack servings, two hours | 250 + 64 | 600 | earns 286 |
 
 A new player buys a 2,500 Gold coop and the obvious way to run it loses money. Ray's tip now names Spinach and suggests a
-pig while saving, which works with today's prices. At about 180 Gold a farm day, 787 to 2,500 is nine or ten farm days
-from crops alone. The pig figures suggest that raising pigs would shorten that; the whole stretch has not been played.
+pig while saving, which works with today's prices.
+
+At about 180 Gold a farm day, 787 to 2,500 is nine or ten farm days from crops alone. Two pigs on sack feed add about 70 a
+farm day, so about seven. That is arithmetic from the measured figures; the stretch has not been played through.
+
+The coop, two of its four fence pieces, the hens and the pig's purchase were done by touch. The other two fence pieces, the
+Gold and the passing of time were set by script.

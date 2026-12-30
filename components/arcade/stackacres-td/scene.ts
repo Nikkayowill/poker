@@ -1128,10 +1128,10 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private dropPlace(place: TopdownArea): void {
+    // The reflections drawn for a place's water are made here, not loaded, so the list below does not hold them.
+    for (const area of AREAS) if (LOADS_WITH[area] === place) this.water.release(`water:${area}`);
     this.placesLoaded.delete(place);
     for (const key of this.placeTextures(place)) if (this.textures.exists(key)) this.textures.remove(key);
-    // The reflections drawn for a place's water are made here, not loaded, so the list above does not hold them.
-    for (const area of AREAS) if (LOADS_WITH[area] === place) this.water.release(`water:${area}`);
     for (const name of PLACE_CHARACTERS[place] ?? []) this.cache.json.remove(name);
   }
 

@@ -6,7 +6,7 @@ Pass of 30 December 2026, on `claude/upbeat-carson-04hs6k`. Companion notes:
 ## How it was checked
 
 A local practice farm (`pnpm practice`) driven by Playwright in headless Chromium, with the dev hooks
-`setClock`, `placeFarmer`, `setRainy` and `setEmpireBuildings`. Frame rates come from software rendering.
+`setClock`, `placeFarmer`, `setRainy`, `setSky` and `setEmpireBuildings`. Frame rates come from software rendering.
 Nothing here was checked on a physical phone, played by hand, or listened to.
 
 **Locations:** Homestead, town, Country Road, Deep Woods, farmhouse, workshop, general store, grocery,
@@ -15,7 +15,9 @@ and the coop were not captured. The `barn` interior has no way in that I found, 
 throws in `enterArea`, on `main` too.
 
 **Times and weather:** Homestead and town at 05:30, 07:00, 12:00, 17:00, 18:48, 20:00, 23:00, and in rain at 12:00
-and 21:00. Interiors at midday, several at night.
+and 21:00. Interiors at midday, several at night. Later passes added the town through dusk (18:40 to 21:00), the
+small hours (22:00 to 03:00) and dawn (04:30 to 07:30); every part of town at 23:00; a storm, snow, frost and a
+heatwave at noon; and each season at noon. A game day is 15 real minutes, so all of these go by while playing.
 
 **Screen sizes:** 844×390, 932×430, 1366×768 and 1920×1080 show the farm. 375×667, 390×844, 430×932 and 768×1024 show
 the "turn sideways" screen, which is the designed portrait behaviour. No page errors at any of the eight.
@@ -28,40 +30,62 @@ the "turn sideways" screen, which is the designed portrait behaviour. No page er
 
 ## Problems confirmed, and what changed
 
+### Light at night
+
 | Problem | Change |
 |---|---|
 | At night, "windows" glowed as round blobs on roofs and signs, and the glass itself stayed dark | The glass is found in each building's own art and lit in its own shape, with a soft pool on the ground (`night-windows.ts`, `window-glass.ts`) |
-| A glow floated in the Homestead yard with no lamp under it | Removed from the area and from `homestead.py` |
-| Sun shafts and sunlit treetops showed through rain | Rain cools the light, hides shafts and canopy light, and turns lamps on |
-| Butterflies, birds and fireflies flew in rain, and birdsong played | Fliers take cover; drips replace birds, crickets and owls |
-| Footsteps in rain left nothing | Small splash at the farmer's feet |
-| Sunset looked much like midday; midday shafts washed out paving | Warmer late-afternoon keys, fainter shafts, fainter still on city paving |
-| Indoor lamp glows were strong orbs | Turned down to 55% |
-| Rooms at night had a cold lavender wash under lit lamps, while the same windows glowed amber from the street | Indoor night light is warm and a little dim (`INDOOR_NIGHT` in `daylight.ts`). A taste call that touches every room: easy to revert |
-| Dust, chips and sparks ignored reduced motion | They respect it |
-| One sound could be asked for twice in the same instant | Repeats within 45 ms are dropped |
-| Lit windows, ground light and a placed lamp's glow showed through a barn or silo built in front of them | A piece the player sets down hides the light behind it, and the light returns when the piece is moved |
-| Rain landed on a pond exactly as it did on a path | A drop on open water spreads as a ring |
-| Street lamps at night were still pictures | Two moths circle each lit street lamp. None in rain, at fires, indoors or with reduced motion |
-| Dawn looked like any other hour on the water | Thin mist lies on ponds and the creek from before first light and is gone by 08:00. None in rain or with reduced motion |
-| The two pier lanterns threw their light on bare grass 40 px below | A map light can say how far below it the ground is (`drop`) |
-| The Deep Woods were lit exactly like the open yard | Sun shafts are 40% heavier there, as through a canopy (`AREA_RAYS`) |
-| Rain left the ground looking dry | Small puddles collect on bare earth and paving, always on the same tiles, and drops ring in them. Never on beds, grass or under anything |
-| Placed fires burned without a spark | Three sparks climb off each campfire and cooking fire after dark. Faint by design |
-| Every window and lamp in town came on together, in step with the clock | Each room and lamp has its own moment (`lightsAt` in `daylight.ts`): the town lights up window by window from about 19:00, and goes dark in the same order at dawn |
-| All 21 lit street lamps and signs switched on at 18:00 sharp and off at 07:00 | Each comes on up to 45 minutes later and goes off up to 30 minutes earlier, by where it stands (`ownHours`) |
 | Six window lights hung a round glow on shuttered houses, a balcony rail and the mill | A window with no glass to light stays dark |
 | Orange slivers glowed on Lena's blue iron house and the mill barn, where glints were taken for glass | Anything under 3 px across is not a pane |
-| A room looked the same on a wet day as on a dry one | Indoors in rain is a shade dimmer with the lamps on low. Slight |
-| Every house in town was lit from dusk to dawn | Each room in a town house goes dark at its own bedtime, 22:30 to 01:30, and is lit again from 05:00 to 06:30. About one in six stays on all night. Shops, the inn, the stations and the farmhouse keep their lights (`bedtimeAt`) |
 | Olive's House stayed dark: its glass is the slate of its walls, so colour could not find it | Its windows are marked by hand (`MARKED_WINDOWS` in `night-windows.ts`). The chapel's rose window, in panes too small to pass, is marked the same way |
 | The fire engine parked in the station had a lit windscreen, and the plaque on the step glowed | Marked as not windows (`NOT_WINDOWS`) |
-| A game day is 15 real minutes, so rain began and ended at 06:00 in front of the player, at a stroke: grey sky, drops and lamps all at once | The weather turns over six seconds. Sky, light, drops, puddles and sun shafts fade together. Walking into a place where it already rains, it is simply raining |
-| Butterflies, the dragonfly and fireflies blinked out at their hour and when rain began | They fade over about two seconds |
-| After a night's sleep into a wet day, the farmer woke dry and watched the rain fade in | Weather set while the screen is dark is simply there on waking |
-| Puddles vanished with the last raindrop | They outlast the rain: a wet day leaves them standing at dawn and they dry over the next two and a half game hours, in every area alike (`puddlesStanding`) |
-| Rain fell at one unchanging rate | It comes in waves, between a little over half strength and full, over ten to twenty seconds. Not checked on screen beyond the unit test |
+| A glow floated in the Homestead yard with no lamp under it | Removed from the area and from `homestead.py` |
+| The two pier lanterns threw their light on bare grass 40 px below | A map light can say how far below it the ground is (`drop`) |
 | The light of a placed campfire fell 32 px below the fire | Placed lamps and fires light the ground where they stand |
+| Lit windows, ground light and a placed lamp's glow showed through a barn or silo built in front of them | A piece the player sets down hides the light behind it, and the light returns when the piece is moved |
+| Every window and lamp in town came on together, in step with the clock | Each room and lamp has its own moment (`lightsAt` in `daylight.ts`): the town lights up window by window from about 19:00, and goes dark in the same order at dawn |
+| All 21 lit street lamps and signs switched on at 18:00 sharp and off at 07:00 | Each comes on up to 45 minutes later and goes off up to 30 minutes earlier, by where it stands (`ownHours`) |
+| Every house in town was lit from dusk to dawn | Each room in a town house goes dark at its own bedtime, 22:30 to 01:30, and is lit again from 05:00 to 06:30. About one in six stays on all night. Shops, the inn, the stations and the farmhouse keep their lights (`bedtimeAt`) |
+| Rooms at night had a cold lavender wash under lit lamps, while the same windows glowed amber from the street | Indoor night light is warm and a little dim (`INDOOR_NIGHT` in `daylight.ts`). A taste call that touches every room: easy to revert |
+| Indoor lamp glows were strong orbs | Turned down to 55% |
+
+### Rain and what it leaves
+
+| Problem | Change |
+|---|---|
+| Sun shafts and sunlit treetops showed through rain | Rain cools the light, hides shafts and canopy light, and turns lamps on |
+| A game day is 15 real minutes, so rain began and ended at 06:00 in front of the player, at a stroke: grey sky, drops and lamps all at once | The weather turns over six seconds. Sky, light, drops, puddles and sun shafts fade together. Walking into a place where it already rains, it is simply raining |
+| After a night's sleep into a wet day, the farmer woke dry and watched the rain fade in | Weather set while the screen is dark is simply there on waking |
+| Rain fell at one unchanging rate | It comes in waves, between a little over half strength and full, over ten to twenty seconds. |
+| Rain landed on a pond exactly as it did on a path | A drop on open water spreads as a ring |
+| Rain left the ground looking dry | Small puddles collect on bare earth and paving, always on the same tiles, and drops ring in them. Never on beds, grass or under anything |
+| Puddles vanished with the last raindrop | They outlast the rain: a wet day leaves them standing at dawn and they dry over the next two and a half game hours, in every area alike (`puddlesStanding`) |
+| Footsteps in rain left nothing | Small splash at the farmer's feet |
+| A room looked the same on a wet day as on a dry one | Indoors in rain is a shade dimmer with the lamps on low. Slight |
+
+### Daylight
+
+| Problem | Change |
+|---|---|
+| Sunset looked much like midday; midday shafts washed out paving | Warmer late-afternoon keys, fainter shafts, fainter still on city paving |
+| The Deep Woods were lit exactly like the open yard | Sun shafts are 40% heavier there, as through a canopy (`AREA_RAYS`) |
+
+### Small life
+
+| Problem | Change |
+|---|---|
+| Butterflies, birds and fireflies flew in rain, and birdsong played | Fliers take cover; drips replace birds, crickets and owls |
+| Butterflies, the dragonfly and fireflies blinked out at their hour and when rain began | They fade over about two seconds |
+| Street lamps at night were still pictures | Two moths circle each lit street lamp. None in rain, at fires, indoors or with reduced motion |
+| Dawn looked like any other hour on the water | Thin mist lies on ponds and the creek from before first light and is gone by 08:00. None in rain or with reduced motion |
+| Placed fires burned without a spark | Three sparks climb off each campfire and cooking fire after dark. Faint by design |
+
+### Feel and sound
+
+| Problem | Change |
+|---|---|
+| Dust, chips and sparks ignored reduced motion | They respect it |
+| One sound could be asked for twice in the same instant | Repeats within 45 ms are dropped |
 
 Lit windows are cut away behind people and fade with a see-through house. Player-placed lamp posts, lanterns and
 fires get the same ground pool, and it goes when the piece is moved or stored.
@@ -142,16 +166,22 @@ gave the same object count, so lights are not doubled.
 - Some indoor lamp glows have no drawn fitting under them.
 - A lamp's glow still draws over a tree that stands in front of it. Only placed pieces hide light.
 - Pale town paving is still very bright at midday.
+- Winter keeps green trees and bare roofs. Snow lies in patches, not as a white ground.
+- A storm has no thunder and no lightning: there is no sound for one, and a flash is ruled out.
+- Breath is hard to see against pale paving.
+- The mark on the clock for storm, snow, frost and heat was not seen on screen in each state: the practice farm's
+  own forecast decides it. The choice is unit-tested.
 
 ## Missing source art
 
 The paid packs are not in the clone, so no sheet could be re-exported. Wanted: lit-window variants of the placeable
-buildings, ceiling and table lamp sprites for the interiors, a puddle set, and an edge tile for the dark field.
+buildings, ceiling and table lamp sprites for the interiors, a puddle set, an edge tile for the dark field, and
+autumn and winter trees, snow-covered roofs and ground for the seasons the forecast already has.
 
 ## Next, by value
 
-1. Larger interiors, once #1058 settles room zoom.
-2. Night art for player-built buildings: a lit window or a lantern by the door.
-3. Real weather audio, from the briefs in the audio audit.
-4. Frames and fixtures for interiors.
-5. A measurement on a mid-range Android phone before adding more effects.
+1. A measurement on a mid-range Android phone in rain, a storm and snow, now that weather draws the most.
+2. Seasonal art: autumn and winter trees and a snow ground. The forecast and the light are ready for it.
+3. Real weather audio, from the briefs in the audio audit: rain with body, thunder, snow underfoot.
+4. Larger interiors, once #1058 settles room zoom, and frames and fixtures for them.
+5. Night art for player-built buildings: a lit window or a lantern by the door.

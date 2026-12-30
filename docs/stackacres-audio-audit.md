@@ -44,6 +44,8 @@ All mono, 44.1 kHz MP3, no lead-in silence, peak about −6 dBFS, made or licens
 | Rain, leaves | 4 takes, 1–2 s | Drops tapping broad leaves |
 | Wet footsteps | 6 takes, 0.2 s | Soft boot in shallow water |
 | Thunder, far | 3 takes, 3 s | Low and soft, no crack |
+| Storm gusts | 3 takes, 2 s | Wind through trees in single gusts, to play only in a storm |
+| Snow underfoot | 6 takes, 0.25 s | A boot compressing fresh snow, for steps on a drift |
 | Cow, hen, sheep | 3 more each | Calm, close |
 | Fire | 3 takes, 1 s | Single crackles for placed campfires and the hearth |
 | Shop door bell | 0.6 s | A small brass bell for town shops |

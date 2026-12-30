@@ -1,6 +1,6 @@
 /** Builds the whole report object for a set of profiles, horizons and seeds. */
 import { ASSUMPTIONS } from "./assumptions";
-import { animalRows, cropRows } from "./farm";
+import { animalRows, cropRows, lifetimeRows } from "./farm";
 import { housingPerDay, loanRows, loungeRows, marketDays, bestKitchen, HOME_COUNT } from "./businesses";
 import { investmentRows } from "./investments";
 import { machineRows, recipeRows } from "./making";
@@ -81,6 +81,7 @@ export function buildReport(options: RunOptions = DEFAULT_OPTIONS) {
     profiles: profiles.map((p) => ({ id: p.id, label: p.label, minutesPerDay: p.minutesPerDay, sessions: p.sessions, skill: p.skill })),
     crops: cropRows(prices),
     animals: animalRows(prices).map(({ cyclesPerRealDay, ...row }) => ({ ...row, perDayTwoSessions: row.profit * cyclesPerRealDay(2) })),
+    lifetimes: lifetimeRows(prices),
     recipes: recipeRows(prices),
     machines: machineRows(prices),
     investments: investmentRows(prices),

@@ -22,7 +22,7 @@ export function mealsLine(stock: StackAcresStock, straw: number, comfort = 1): s
   const { hungerMs } = STACKACRES_CATALOGUE[stock];
   if (hungerMs === null) return null;
   const minutes = (hungerMs * comfort) / 60_000;
-  const often = `Eats 1 feed${requiresBedding(stock) ? " and 1 Straw" : ""} every ${minutes < 60 ? `${minutes} minutes` : `${minutes / 60} hours`}, and stops while it's hungry.`;
+  const often = `Eats 1 feed${requiresBedding(stock) ? " and 1 Straw" : ""} every ${minutes < 60 ? `${minutes} real minutes` : `${minutes / 60} real hours`}, and stops while it's hungry.`;
   return requiresBedding(stock) && straw < 1 ? `${often} Harvest Wheat to get Straw.` : often;
 }
 

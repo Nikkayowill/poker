@@ -33,6 +33,7 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
               {option.eats && ` ${option.eats}`}
             </p>
           )}
+          {option.keeps && <p className="sa-stock-terms">{option.keeps}</p>}
           {option.home && <p className="sa-build-short">{option.home}</p>}
           <div className="sa-buy-actions">
             <button

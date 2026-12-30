@@ -17,6 +17,8 @@ import { animalRoom, barnComfort } from "./barn";
 import { stackacresStockOwnableOutright, stackacresStockPrice } from "./market";
 import { isActiveStock } from "./scope";
 import { baseYieldQuantity, itemLabel, yieldItemOf } from "./items";
+import { keepLine } from "./animal-worth";
+import { isKeptAnimal } from "./bloodlines";
 import { STRAW_SHORT, mealsLine, requiresBedding, shelfFeedFor } from "./feeding";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -78,10 +80,12 @@ export interface BuyOption {
   seedCost: number;
   seedAfford: boolean;
   seedReason: string | null;
-  /** "Gives 4 Eggs, ready 15 minutes after it moves in." Null for a crop. */
+  /** "Gives 4 Eggs, ready 15 real minutes after it moves in." Null for a crop. */
   gives: string | null;
   /** What it eats and how often. Null for a crop. */
   eats: string | null;
+  /** What one bought to keep is good for, or null for a kind that can only be rented. */
+  keeps: string | null;
   /** What has to be built before one can move in, or null. */
   home: string | null;
   outrightCost: number | null;
@@ -123,6 +127,7 @@ export function buyOptionsForZone(
       seedReason: why(def.seedCost),
       gives: good && `Gives ${itemLabel(good, baseYieldQuantity(stock))}, ready ${readyIn(def.durationMs)} after it moves in.`,
       eats: mealsLine(stock, inventoryQuantity(context.inventory ?? {}, "straw"), barnComfort(context.hasBarn ?? false)),
+      keeps: isKeptAnimal(stock) && outrightCost !== null ? keepLine(stock) : null,
       home: stock === "hen" ? (context.henHome ?? null) : null,
       outrightCost,
       outrightReason: outrightCost === null ? null : why(outrightCost),
@@ -142,7 +147,7 @@ export function buyOptionsForZone(
 
 function readyIn(ms: number): string {
   const minutes = Math.round(ms / 60_000);
-  return minutes < 60 ? `${minutes} minutes` : `${Math.round(minutes / 60)} hours`;
+  return minutes < 60 ? `${minutes} real minutes` : `${Math.round(minutes / 60)} real hours`;
 }
 
 export interface LockedLivestock {

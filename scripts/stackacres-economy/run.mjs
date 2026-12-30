@@ -62,6 +62,10 @@ function markdown(report) {
   for (const i of report.investments) {
     lines.push(`| ${i.investment} | ${gold(i.cost)} | ${gold(i.netPerDay)} | ${i.paybackDays === null ? "never" : i.paybackDays.toFixed(1)} | ${i.annualRoi === null ? "-" : `${Math.round(i.annualRoi * 100)}%`} |`);
   }
+  lines.push("", "| Bought to keep | Price | Played as | Real days until it retires | Batches | Gold over its life |", "|---|--:|---|--:|--:|--:|");
+  for (const l of report.lifetimes) {
+    lines.push(`| ${l.label} | ${gold(l.price)} | ${l.routine} | ${Math.round(l.realDays)} | ${Math.round(l.batches)} | ${gold(l.net)} |`);
+  }
   return lines.join("\n") + "\n";
 }
 
@@ -92,7 +96,7 @@ async function main() {
     write("report.json", JSON.stringify(report, null, 1));
     write("summary.md", markdown(report));
     write("report.html", dashboardHtml(report));
-    for (const key of ["summary", "crops", "animals", "investments", "professions", "recipes", "machines", "market", "kitchens"]) {
+    for (const key of ["summary", "crops", "animals", "lifetimes", "investments", "professions", "recipes", "machines", "market", "kitchens"]) {
       write(`${key}.csv`, csv(report[key]));
     }
     write("results.csv", csv(report.results.map((run) => ({

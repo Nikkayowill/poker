@@ -212,6 +212,10 @@ function render() {
   section("animals", "Animals", "One batch, fed every time the animal gets hungry. Rented stock pays its entry price again each batch.",
     table(["Animal", "Entry", "Batch minutes", "Feeds", "Feed cost", "Revenue", "Profit per batch", "Per day, 2 visits"], D.animals.map(function (a) {
       return [a.label, a.entry, a.cycleMinutes, a.feeds, a.feedCost, a.revenue, a.profit, a.perDayTwoSessions];
+    })) +
+    "<p>A bought animal retires. It ages with every farm day played, while its batches run on real time, so long sittings earn less from each one. The last column is its whole life after feed and its price.</p>" +
+    table(["Bought to keep", "Price", "Played as", "Real days until it retires", "Batches", "Gold over its life"], D.lifetimes.map(function (l) {
+      return [l.label, l.price, l.routine, Math.round(l.realDays), Math.round(l.batches), Math.round(l.net)];
     })));
 
   section("professions", "Active earnings", "Gold per minute of play. Actions per farm day are capped by energy or paid orders.",

@@ -42,6 +42,8 @@ cover 75% of their best shape.
 - Kitchens use the one best dish the farm can supply, and stay shut if it would lose.
 - Supply Board orders, contracts and gathering earn nothing in the scenarios. Stone for sprinklers is a fixed daily
   amount.
+- Bought animals age, give one less when old and retire. One is replaced at full price only if another would earn it
+  back. Breeding, the visiting sire and the fair are not modelled.
 - Sheep and cows need straw, so their wheat beds are planted first.
 - Region is not a choice: a farm sits in one region and the other two are its suppliers, so there is no region filter.
 - Nobody buys an acre, so land upkeep is never charged.

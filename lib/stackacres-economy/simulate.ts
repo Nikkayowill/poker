@@ -21,7 +21,9 @@ import { HITS_TO_BREAK, REGROW_MS, STONE_NODE_IDS, STONE_PER_SWING } from "@/lib
 import { MENU_RULES } from "@/lib/stackacres/restaurant-menu";
 import { GROCERY_ECONOMY } from "@/lib/stackacres/grocery-economy";
 import { ASSUMPTIONS } from "./assumptions";
-import { animalRows, herdCap } from "./farm";
+import { stageAfter } from "@/lib/stackacres/animal-worth";
+import type { KeptAnimal } from "@/lib/stackacres/bloodlines";
+import { animalRows, herdCap, lifetimeOf } from "./farm";
 import { bestKitchen, housingPerDay, loungeRows, marketDay, HOME_COUNT } from "./businesses";
 import { farmBoardPerDay, fishingPerCast, huntingPerStalk, shiftOrderPay, weaponPrice, type Skill } from "./professions";
 import { cropIds, type Prices } from "./prices";
@@ -175,7 +177,10 @@ export function simulate(s: Scenario): SimResult {
   const sinks = Object.fromEntries(SINKS.map((k) => [k, 0])) as Record<Sink, number>;
   const reached = Object.fromEntries(THRESHOLDS.map((t) => [t, null])) as SimResult["reached"];
   const built = new Set<MachineKind>();
-  const herd = { hen: 0, pig: 0, cattle: 0 };
+  /** Animals bought together, and the farm day they came. They age and retire (./farm.ts lifetimeOf). */
+  let herd: { kind: KeptAnimal; count: number; since: number }[] = [];
+  let growDay = 0;
+  const working = (kind: KeptAnimal) => herd.reduce((sum, group) => sum + (group.kind === kind ? group.count : 0), 0);
   const owned = { market: false, bakery: false, restaurant: false, lounge: false, homes: 0, sprinklers: 0 };
   let tool: StackAcresToolTier = "trowel";
   let cash = s.startGold;
@@ -193,7 +198,7 @@ export function simulate(s: Scenario): SimResult {
   const kitchens = new Map<string, number>();
   // One fridge holds 300, so eggs and milk count only when the herd can lay or give that much in a day.
   const herdMakes = (kind: "hen" | "cattle") =>
-    herd[kind] * baseYieldQuantity(kind) * animals.find((a) => a.animal === kind && a.mode === "own")!.cyclesPerRealDay(profile.sessions, sessionMinutes);
+    working(kind) * baseYieldQuantity(kind) * animals.find((a) => a.animal === kind && a.mode === "own")!.cyclesPerRealDay(profile.sessions, sessionMinutes);
   const farmGrows = (item: string) => {
     if (item === "eggs") return herdMakes("hen") >= MENU_RULES.fridgeHolds / 2;
     if (item === "milk") return herdMakes("cattle") >= MENU_RULES.fridgeHolds / 4;
@@ -211,7 +216,7 @@ export function simulate(s: Scenario): SimResult {
   for (let d = 0; d < realDays; d++) {
     const played = Math.min(farmDaysPerRealDay, s.farmDays - d * farmDaysPerRealDay);
     const fraction = played / farmDaysPerRealDay;
-    const growDay = Math.floor(d * farmDaysPerRealDay);
+    growDay = Math.floor(d * farmDaysPerRealDay);
     let dayIn = 0;
     let dayOut = 0;
     const earn = (source: IncomeSource, gold: number) => {
@@ -260,11 +265,21 @@ export function simulate(s: Scenario): SimResult {
     const orders = Math.min((seconds * profile.time.shift) / ASSUMPTIONS.seconds.paidOrder, 6 * venues * played);
     earn("shift", orders * shiftOrderPay(profile.skill));
 
+    // A retired animal makes room, and is replaced at full price only where another would earn it back.
+    herd = herd.flatMap((group) => {
+      if (stageAfter(group.kind, growDay - group.since) !== "resting") return [group];
+      const row = animals.find((a) => a.animal === group.kind && a.mode === "own")!;
+      const cost = row.entry * group.count;
+      if (cash < cost || lifetimeOf(row, profile.sessions, profile.minutesPerDay, farmDaysPerRealDay).net <= 0) return [];
+      pay("animals", cost);
+      return [{ ...group, since: growDay }];
+    });
+
     // Owned herd. Sheep and cows take a straw at every feed and straw only comes off wheat, so wheat beds are
     // set aside first. A herd the beds cannot keep in straw goes unfed for the difference.
     const herdBatches = (kind: "hen" | "pig" | "cattle") => {
       const row = animals.find((a) => a.animal === kind && a.mode === "own")!;
-      return { row, batches: herd[kind] * row.cyclesPerRealDay(profile.sessions, sessionMinutes) * fraction };
+      return { row, batches: working(kind) * row.cyclesPerRealDay(profile.sessions, sessionMinutes) * fraction };
     };
     const straw = (["pig", "cattle"] as const).reduce((total, kind) => {
       const { row, batches } = herdBatches(kind);
@@ -277,11 +292,13 @@ export function simulate(s: Scenario): SimResult {
       earn("crops", wheatBeds * baseYieldQuantity("wheat") * prices["sell.wheat"]);
     }
     for (const kind of ["hen", "pig", "cattle"] as const) {
-      if (!herd[kind]) continue;
+      if (!working(kind)) continue;
       const { row, batches } = herdBatches(kind);
+      const old = herd.filter((group) => group.kind === kind && stageAfter(kind, growDay - group.since) === "old")
+        .reduce((sum, group) => sum + group.count, 0) / working(kind);
       const fed = batches * (row.strawNeeded > 0 ? strawCover : 1);
       pay("animals", Math.min(cash, fed * row.feedCost));
-      earn("animals", fed * row.revenue);
+      earn("animals", fed * (row.revenue - old * (row.revenue / baseYieldQuantity(kind))));
     }
     // Market animals are bought, fed and sold again each cycle.
     for (const kind of ["hog", "steer"] as const) {
@@ -340,7 +357,7 @@ export function simulate(s: Scenario): SimResult {
       if (next.kind === "machine") built.add(next.id);
       else if (next.kind === "tool") tool = next.id;
       else if (next.kind === "sprinklers") owned.sprinklers = Math.min(prices["rule.sprinklerCap"], owned.sprinklers + next.count);
-      else if (next.kind === "animal") herd[next.id] += next.count;
+      else if (next.kind === "animal") herd.push({ kind: next.id, count: next.count, since: growDay });
       else if (next.kind === "home") owned.homes = Math.min(HOME_COUNT, owned.homes + next.count);
       else owned[next.kind] = true;
     }

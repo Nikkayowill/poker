@@ -1,4 +1,7 @@
 /** Crops and animals: what one cycle costs and brings in, at list prices. */
+import { stageAfter, workingDays } from "@/lib/stackacres/animal-worth";
+import type { KeptAnimal } from "@/lib/stackacres/bloodlines";
+import { ASSUMPTIONS } from "./assumptions";
 import { BARN_CAPACITY_BONUS, CARE_BONUS_CAP } from "@/lib/stackacres/barn";
 import {
   marketAnimalPrice,
@@ -178,6 +181,55 @@ export function animalRows(prices: Prices, comfort = 1): AnimalRow[] {
     });
   }
   return rows;
+}
+
+export interface LifetimeRow {
+  animal: KeptAnimal;
+  label: string;
+  price: number;
+  routine: string;
+  /** Real days before it retires. */
+  realDays: number;
+  batches: number;
+  /** Gold over its whole life, after feed and its price. */
+  net: number;
+}
+
+/**
+ * What one bought animal makes before it retires. It ages a day for each farm day played, while a batch runs on real
+ * time, so a long sitting ages a cow by several days and still collects one batch.
+ */
+export function lifetimeOf(row: AnimalRow, sessions: number, minutesPerDay: number, farmDaysPerRealDay: number) {
+  const kind = row.animal as KeptAnimal;
+  const perRealDay = row.cyclesPerRealDay(sessions, minutesPerDay / sessions);
+  // Coming back at all counts a farm day, however short the visit.
+  const farmDays = Math.max(farmDaysPerRealDay, sessions);
+  const days = workingDays(kind);
+  const old = Array.from({ length: days }, (_, d) => d).filter((d) => stageAfter(kind, d) === "old").length;
+  const batchesPerFarmDay = perRealDay / farmDays;
+  const oneUnit = row.revenue / baseYieldQuantity(kind);
+  return {
+    realDays: days / farmDays,
+    batches: days * batchesPerFarmDay,
+    net: batchesPerFarmDay * (days * row.profit - old * oneUnit) - row.entry,
+  };
+}
+
+const ROUTINES = [
+  { label: "2 visits of 15 minutes", sessions: 2, minutes: 30 },
+  { label: "4 visits of 15 minutes", sessions: 4, minutes: 60 },
+  { label: "4 visits of 30 minutes", sessions: 4, minutes: 120 },
+  { label: "1 visit of 2 hours", sessions: 1, minutes: 120 },
+] as const;
+
+export function lifetimeRows(prices: Prices): LifetimeRow[] {
+  return animalRows(prices).filter((row) => row.mode === "own").flatMap((row) => ROUTINES.map(({ label, sessions, minutes }) => ({
+    animal: row.animal as KeptAnimal,
+    label: row.label.replace(" (owned)", ""),
+    price: row.entry,
+    routine: label,
+    ...lifetimeOf(row, sessions, minutes, minutes / ASSUMPTIONS.minutesPerFarmDay),
+  })));
 }
 
 export function herdCap(hasBarn: boolean): number {

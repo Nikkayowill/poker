@@ -5,7 +5,8 @@
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_TOOL_TIER_DEFS } from "@/lib/stackacres/equipment";
 import { GREENHOUSE_BUILD_COST, GREENHOUSE_SLOT_CAP } from "@/lib/stackacres/greenhouse";
-import { animalRows, cropRows, herdCap } from "./farm";
+import { ASSUMPTIONS } from "./assumptions";
+import { animalRows, cropRows, herdCap, lifetimeOf } from "./farm";
 import { bestKitchen, crewHiringCost, housingPerDay, loungeRows, marketDay } from "./businesses";
 import { machineRows, recipeRows } from "./making";
 import { cropIds, type Prices } from "./prices";
@@ -31,11 +32,11 @@ export interface InvestmentRow {
   basis: string;
 }
 
-function row(investment: string, group: InvestmentRow["group"], cost: number, netPerDay: number, basis: string): InvestmentRow {
+function row(investment: string, group: InvestmentRow["group"], cost: number, netPerDay: number, basis: string, lastsDays = 365): InvestmentRow {
   return {
     investment, group, cost, netPerDay, basis,
     paybackDays: netPerDay > 0 ? cost / netPerDay : null,
-    annualRoi: cost > 0 ? (netPerDay * 365) / cost : null,
+    annualRoi: cost > 0 ? (netPerDay * Math.min(365, lastsDays)) / cost : null,
   };
 }
 
@@ -44,7 +45,8 @@ export function investmentRows(prices: Prices, routine: Routine = DEFAULT_ROUTIN
   const animals = animalRows(prices);
   for (const animal of animals.filter((a) => a.mode === "own")) {
     rows.push(row(animal.label.replace(" (owned)", ""), "animal", animal.entry, animal.profit * animal.cyclesPerRealDay(routine.sessions),
-      `${routine.sessions} batches a day at most, fed from bought feed`));
+      `${routine.sessions} batches a day at most, fed from bought feed. It retires, so a year's return stops there`,
+      lifetimeOf(animal, routine.sessions, routine.sessions * 15, (routine.sessions * 15) / ASSUMPTIONS.minutesPerFarmDay).realDays));
   }
 
   for (const animal of animals.filter((a) => a.mode === "market")) {

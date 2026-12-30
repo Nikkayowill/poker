@@ -56,6 +56,31 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Unintended:** none known.
 - **Confidence:** high. **Approval:** owner, for the wording and layout.
 
+## P2 · 4. A cow loses Gold for the players who play most
+
+- **Rule and value:** a bought animal ages one day for each farm day played, and retires after 210 (hen), 322 (sheep)
+  or 420 (cow). A cow's batch takes 24 real hours. A farm day is 15 real minutes, or less with sleep.
+- **Source:** `bloodlines.ts` (`LIVES`, `AT_THE_END`), `catalogue.ts`. Retiring is Kayo's choice; the spans are marked
+  there as proposals.
+- **Problem:** age follows play and batches follow real time. A long sitting ages a cow by many days and collects one
+  batch, so the same 33,500 returns a profit to a casual owner and a loss to a keen one.
+- **Reproduce:** `pnpm run simulate:acres`, last table. Gold over the animal's life, after feed and its price:
+
+| | 2 visits of 15 min | 4 of 15 min | 4 of 30 min | 1 of 2 hours |
+|---|--:|--:|--:|--:|
+| Hen (1,750) | 2,282 | 2,282 | 2,282 | 2,282 |
+| Sheep (8,500) | 15,356 | 15,356 | 4,753 | -3,199 |
+| Cow (33,500) | 51,200 | 28,100 | -2,700 | -20,667 |
+
+- **Left out:** a care streak adds up to 2 a batch, 240 for a cow. It turns 4 visits of 30 minutes into a gain of about
+  5,700 and still leaves 1 visit of 2 hours about 17,000 behind. Raising a calf (13,400) costs less than buying.
+- **Proposed:** age an animal by the batches it gives, so a cow is worth the same however her owner plays. Longer spans
+  would also help, but keep the difference between players.
+- **Unintended:** counting batches means an unfed animal never ages, and breeding ages would need the same count.
+- **Done already:** the shop says how many batches pay for one and how long it works. Nothing else changed.
+- **Confidence:** high on the rule, medium on the totals, which assume 10 minutes of play a farm day.
+- **Approval:** owner.
+
 ## Applied · Land upkeep is per acre only
 
 On 30 December 2026 Kayo dropped the hen room fee, then the empty pen fee, then left the remaining
@@ -101,12 +126,13 @@ free to keep.
 - **Affects:** market owners. **Now:** doubling it changes the casual player's 365-day Gold by 5%.
 - **Proposed:** leave it; the loan is what makes the Market reachable. **Confidence:** medium. **Approval:** owner.
 
-## The four that matter most
+## The five that matter most
 
 1. Decide a ceiling for crop Gold.
 2. Watch whether owners still lose money on delivery now both figures are shown.
-3. Decide whether passive limits are per farm or per owner.
-4. Add something worth saving for above 1M, or accept that the farm ends there (new content, out of scope now).
+3. Decide how animals age, since a cow loses Gold for the keenest owners.
+4. Decide whether passive limits are per farm or per owner.
+5. Add something worth saving for above 1M, or accept that the farm ends there (new content, out of scope now).
 
 ## To check later
 

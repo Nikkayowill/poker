@@ -87,6 +87,13 @@ describe("occupiedCountFor", () => {
 });
 
 describe("buyOptionsForZone", () => {
+  it("says what one bought to keep is good for, and nothing for one that is only rented", () => {
+    const keeps = (zone: "henhaven" | "oxfields", stock: string) =>
+      buyOptionsForZone(zone, { units: [], gold: 0, capacity: {} }).find((option) => option.stock === stock)?.keeps;
+    expect(keeps("henhaven", "hen")).toBe("One you keep pays for itself in about 55 batches. It works at least 210 farm days that you play, then retires.");
+    expect(keeps("oxfields", "steer") ?? null).toBeNull();
+  });
+
   it("never offers to expand a kind that isn't full yet", () => {
     // Regression: this used to check only whether extra slots were maxed, so a brand-new farm offered "Expand
     // capacity".
@@ -106,13 +113,13 @@ describe("buyOptionsForZone", () => {
     expect(hen.seedReason).toBe("Need 15 more Gold");
     expect(hen.outrightReason).toBe("Need 1,730 more Gold");
     expect(hen.home).toBe("Hens need a Chicken Coop.");
-    expect(hen.gives).toMatch(/^Gives .*Eggs?, ready 15 minutes after it moves in\.$/);
+    expect(hen.gives).toMatch(/^Gives .*Eggs?, ready 15 real minutes after it moves in\.$/);
     const [sheep] = buyOptionsForZone("wallow", { units: [], gold: 1_000_000, capacity: {}, henHome: "Hens need a Chicken Coop." });
     expect([sheep.home, sheep.seedReason, sheep.outrightReason]).toEqual([null, null, null]);
-    expect(hen.eats).toBe("Eats 1 feed every 8 minutes, and stops while it's hungry.");
-    expect(sheep.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry. Harvest Wheat to get Straw.");
+    expect(hen.eats).toBe("Eats 1 feed every 8 real minutes, and stops while it's hungry.");
+    expect(sheep.eats).toBe("Eats 1 feed and 1 Straw every 2 real hours, and stops while it's hungry. Harvest Wheat to get Straw.");
     const [stocked] = buyOptionsForZone("wallow", { units: [], gold: 0, capacity: {}, inventory: { straw: 3 } });
-    expect(stocked.eats).toBe("Eats 1 feed and 1 Straw every 2 hours, and stops while it's hungry.");
+    expect(stocked.eats).toBe("Eats 1 feed and 1 Straw every 2 real hours, and stops while it's hungry.");
   });
 
   it("counts the Bigger Barn's room, and says how long animals go between meals with it", () => {
@@ -121,8 +128,8 @@ describe("buyOptionsForZone", () => {
     const [withBarn] = buyOptionsForZone("henhaven", { units, gold: 100_000, capacity: {}, hasBarn: true });
     expect([without.cap, without.seedReason]).toEqual([3, "No room for another"]);
     expect([withBarn.cap, withBarn.seedReason]).toEqual([5, null]);
-    expect(without.eats).toContain("every 8 minutes");
-    expect(withBarn.eats).toContain("every 12 minutes");
+    expect(without.eats).toContain("every 8 real minutes");
+    expect(withBarn.eats).toContain("every 12 real minutes");
   });
 
   it("a purchased extra slot raises the cap and clears atCap", () => {

@@ -11,7 +11,7 @@ the scenario's play; a farm day is 15 minutes.
 | New farmer | 20, 1 | 9 | 66 | not in 183 days | 77k | 288k |
 | Casual | 30, 2 | 4 | 16 | 47 | 600k | 3.2M |
 | Dedicated farmer | 120, 4 | 1 | 3 | 7 | 1.57M | 9.4M |
-| Livestock | 60, 4 | 3 | 11 | 42 | 294k | 1.6M |
+| Livestock | 60, 4 | 3 | 11 | 42 | 294k | 1.5M |
 | Fisherman | 60, 2 | 4 | 52 | not in 61 days | 41k | 197k |
 | Chef | 60, 2 | 2 | 13 | 48 | 204k | 1.3M |
 | Business owner | 45, 3 | 2 | 35 | not in 82 days | 96k | 953k |
@@ -79,6 +79,10 @@ visits a day, because open beds are free and unlimited.
 | Cow, owned (33,500) | 912 | 37 |
 | Hog (250) | 630 | |
 | Steer (1,000) | 2,368 | |
+
+A bought animal retires after 210 farm days of play (hen), 322 (sheep) or 420 (cow). A hen or sheep pays for itself well
+before that in short visits. A cow does not for someone who plays in long sittings
+([figures](stackacres-balance-recommendations.md)).
 
 Hogs and steers are far the best return on Gold: six of either pay for themselves within a real day.
 

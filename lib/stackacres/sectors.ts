@@ -3,7 +3,7 @@
  * the work is never locked out. The server and the client run the same functions.
  */
 
-import { STACKACRES_BASE_CAP, STACKACRES_STOCK, capFor, isStackAcresCrop, type StackAcresStock } from "./catalogue";
+import { STACKACRES_BASE_CAP, STACKACRES_STOCK, isStackAcresCrop } from "./catalogue";
 import { isHerdStock } from "./herd";
 import type { StackAcresUnitSnapshot } from "./units";
 import { stockZone } from "./world";
@@ -137,17 +137,14 @@ export function sectorClearCheck(
 
 export const CROP_FIELDS_UPKEEP_PLOTS = STACKACRES_BASE_CAP;
 
-export function unlockedPlotCount(
-  unlocked: readonly SectorId[],
-  capacity: Readonly<Partial<Record<StackAcresStock, number>>>,
-  cropFieldsUnlocked: boolean,
-): number {
+/** The ground the land fee counts. Room bought for more animals is paid for once and never raises the fee. */
+export function unlockedPlotCount(unlocked: readonly SectorId[], cropFieldsUnlocked: boolean): number {
   const stockTotal = STACKACRES_STOCK.reduce((total, stock) => {
     if (isStackAcresCrop(stock)) return total;
     if (isHerdStock(stock)) return total;
     const zone = stockZone(stock);
     if (!isSectorUnlocked(zone, unlocked)) return total;
-    return total + capFor(capacity[stock] ?? 0);
+    return total + STACKACRES_BASE_CAP;
   }, 0);
   return stockTotal + (cropFieldsUnlocked ? CROP_FIELDS_UPKEEP_PLOTS : 0);
 }

@@ -231,7 +231,7 @@ export function simulate(s: Scenario): SimResult {
     // Land fee, taken once a real day and never past the wallet.
     // Hens' house and the crop fields count toward it; hogs, steers, sheep and cattle do not.
     const feeSectors: SectorId[] = prices["rule.feeEmptyHenPen"] || herd.hen > 0 ? ["farmstead", "henhaven"] : ["farmstead"];
-    const plots = unlockedPlotCount(feeSectors, {}, true);
+    const plots = unlockedPlotCount(feeSectors, true);
     pay("upkeep", Math.min(cash, stackacresUpkeepFee(plots, 0)));
 
     // What waited while the player was away.

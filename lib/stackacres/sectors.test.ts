@@ -83,27 +83,20 @@ describe("sectorClearCheck", () => {
 
 describe("unlockedPlotCount", () => {
   it("counts only slots standing on cleared ground", () => {
-    const home = unlockedPlotCount([...HOME_SECTORS], {}, false);
+    const home = unlockedPlotCount([...HOME_SECTORS], false);
     expect(home).toBe(capFor(0));
     expect(home).toBe(STACKACRES_UPKEEP_FREE_PLOTS);
   });
 
-  it("does not charge for sheep or cattle", () => {
-    const home = unlockedPlotCount([...HOME_SECTORS], {}, false);
-    expect(unlockedPlotCount([...HOME_SECTORS, "wallow", "oxfields"], { pig: 3, cattle: 3 }, false)).toBe(home);
-  });
-
-  it("ignores capacity bought for a kind whose land is still wild", () => {
-    expect(unlockedPlotCount([HOME_SECTOR], { cattle: 3 }, false)).toBe(
-      unlockedPlotCount([HOME_SECTOR], {}, false),
-    );
+  it("does not charge for sheep or cattle land", () => {
+    expect(unlockedPlotCount([...HOME_SECTORS, "wallow", "oxfields"], false)).toBe(unlockedPlotCount([...HOME_SECTORS], false));
   });
 
   it("charges Crop Fields as one flat sector, not once per crop kind, only once its standalone flag is set", () => {
     // Regression guard: the Farmstead is never locked, so a sector-only check would bill Crop Fields to a farm
     // that never opened them.
-    const locked = unlockedPlotCount([...HOME_SECTORS], {}, false);
-    const unlocked = unlockedPlotCount([...HOME_SECTORS], {}, true);
+    const locked = unlockedPlotCount([...HOME_SECTORS], false);
+    const unlocked = unlockedPlotCount([...HOME_SECTORS], true);
     expect(unlocked).toBe(locked + CROP_FIELDS_UPKEEP_PLOTS);
   });
 });

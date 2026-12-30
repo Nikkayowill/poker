@@ -698,7 +698,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     capacity,
     sectors,
     // Reported, never charged: a read must not move a purse.
-    upkeep: upkeepState(unlockedPlotCount(sectors, capacity, cropFieldsUnlocked), upkeepPaid, boughtAcreCount(ownedAcres)),
+    upkeep: upkeepState(unlockedPlotCount(sectors, cropFieldsUnlocked), upkeepPaid, boughtAcreCount(ownedAcres)),
     tool,
     axe,
     cutters,
@@ -843,13 +843,12 @@ export async function readLand(
 
 /** Today's full land fee for this farm, before anything already paid toward it. */
 export async function landFee(profileId: string): Promise<number> {
-  const [{ sectors }, capacity, cropFieldsUnlocked, acres] = await Promise.all([
+  const [{ sectors }, cropFieldsUnlocked, acres] = await Promise.all([
     readLand(profileId),
-    readStackAcresCapacity(profileId),
     readStackAcresCropFieldsUnlocked(profileId),
     listStackAcresAcres(profileId),
   ]);
-  return stackacresUpkeepFee(unlockedPlotCount(sectors, capacity, cropFieldsUnlocked), boughtAcreCount(acres));
+  return stackacresUpkeepFee(unlockedPlotCount(sectors, cropFieldsUnlocked), boughtAcreCount(acres));
 }
 
 async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {

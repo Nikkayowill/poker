@@ -85,15 +85,14 @@ export async function payStackAcresUpkeep(
 ): Promise<StackAcresView & { upkeepCharged: number }> {
   const profile = await ensureProfile(token);
   const day = stackacresUpkeepDay(now);
-  const [upkeepPaid, { sectors }, capacity, cropFieldsUnlocked, acres] = await Promise.all([
+  const [upkeepPaid, { sectors }, cropFieldsUnlocked, acres] = await Promise.all([
     readStackAcresUpkeep(profile.id, day),
     readLand(profile.id),
-    readStackAcresCapacity(profile.id),
     readStackAcresCropFieldsUnlocked(profile.id),
     listStackAcresAcres(profile.id),
   ]);
   const due = stackacresUpkeepDue(
-    unlockedPlotCount(sectors, capacity, cropFieldsUnlocked),
+    unlockedPlotCount(sectors, cropFieldsUnlocked),
     upkeepPaid,
     boughtAcreCount(acres),
   );

@@ -1350,7 +1350,7 @@ describe("Land Maintenance", () => {
     const view = await readStackAcres(token, HEN_READY);
     expect(view.units.every((u) => u.state === "mucked")).toBe(true);
     expect(view.upkeep.plots).toBe(
-      unlockedPlotCount(view.sectors, view.capacity, view.cropFieldsUnlocked),
+      unlockedPlotCount(view.sectors, view.cropFieldsUnlocked),
     );
   });
 

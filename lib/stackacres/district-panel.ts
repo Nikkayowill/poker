@@ -24,7 +24,6 @@ import { isSectorUnlocked, sectorLabel, type SectorId } from "./sectors";
 import { isHerdStock } from "./herd";
 import { stockZone, stocksInZone } from "./world";
 import type { ZoneId } from "./zones";
-import { stackacresUpkeepFee } from "./upkeep";
 
 type UnitRowAction =
   | { kind: "collect" }
@@ -87,8 +86,7 @@ export interface BuyOption {
   home: string | null;
   outrightCost: number | null;
   outrightReason: string | null;
-  /** `feeRise` is what one more slot adds to the daily land fee, so it is seen before the Gold is spent. */
-  expand: { cost: number; timber: { need: number; have: number }; feeRise: number } | null;
+  expand: { cost: number; timber: { need: number; have: number } } | null;
 }
 
 export function buyOptionsForZone(
@@ -102,8 +100,6 @@ export function buyOptionsForZone(
     henHome?: string | null;
     /** Whether the Bigger Barn is built. */
     hasBarn?: boolean;
-    /** The plots the land fee counts now (`upkeep.plots`). */
-    upkeepPlots?: number;
   },
 ): BuyOption[] {
   return stocksInZone(zone).filter(isActiveStock).map((stock) => {
@@ -134,11 +130,6 @@ export function buyOptionsForZone(
         isLivestock(stock) && atCap && extraSlots < STACKACRES_MAX_EXTRA_CAP
           ? {
               cost: stackacresCapacityPrice(stock),
-              // Herd animals' room is not counted by the land fee (`unlockedPlotCount`).
-              feeRise:
-                isHerdStock(stock) || context.upkeepPlots === undefined
-                  ? 0
-                  : stackacresUpkeepFee(context.upkeepPlots + 1) - stackacresUpkeepFee(context.upkeepPlots),
               timber: {
                 need: stackacresCapacityMaterials(stock).reduce((total, material) => total + material.quantity, 0),
                 have: inventoryQuantity(context.inventory ?? {}, "wood"),

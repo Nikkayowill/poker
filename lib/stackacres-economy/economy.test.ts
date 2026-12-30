@@ -11,6 +11,7 @@ import {
   fulfillStackAcresTownContract,
   harvestStackAcres,
   shipStackAcresLivestock,
+  payStackAcresUpkeep,
   placeStackAcresSprinklerPiece,
   readStackAcres,
   requestStackAcresContract,
@@ -37,7 +38,6 @@ import { STARTING_CREW } from "@/lib/stackacres-td/store-cast";
 import { groceryRates, hourEstimate } from "@/lib/stackacres/grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity } from "@/lib/stackacres/grocery-layout";
 import { resourceUses } from "@/lib/stackacres/resource-guide";
-import { buyOptionsForZone } from "@/lib/stackacres/district-panel";
 import { marketDay } from "./businesses";
 import { recipeRows } from "./making";
 import { animalRows, cropRows, cyclesPerDay, feedsPerCycle } from "./farm";
@@ -109,7 +109,7 @@ describe("the model against the real farm actions", () => {
     const sale = await sellStackAcresItem(token, { item: "carrot", quantity, buyer: "general-store", key: randomUUID() }, day(unit.growDays!));
     expect(sale.sold.gold).toBe(quantity * row.sell);
     // Opening the Crop Fields puts the farm past its three free plots, so the day's land fee comes off the sale.
-    const fee = stackacresUpkeepFee(unlockedPlotCount(["farmstead", "henhaven"], {}, true));
+    const fee = stackacresUpkeepFee(unlockedPlotCount(["farmstead", "henhaven"], true));
     expect((await ensureProfile(token)).goldBalance - before).toBe(Math.max(0, quantity * row.sell - fee));
   });
 
@@ -221,17 +221,18 @@ describe("the model's own arithmetic", () => {
 });
 
 describe("money shown to the player", () => {
-  it("shows the same land fee rise for a hen slot as the server then charges", async () => {
+  it("leaves the daily land fee alone when more hen room is bought", async () => {
     const { token, id } = await farm("carrot");
     await adjustStackAcresInventory(id, "wood", 100);
     const before = await readStackAcres(token, day(1));
+    expect(before.upkeep.fee).toBeGreaterThan(0);
+    await expandStackAcresCapacity(token, "hen", day(1));
     const after = await expandStackAcresCapacity(token, "hen", day(1));
-    const hens = [0, 1, 2].map((i) => ({ id: `${i}`, stock: "hen" })) as never;
-    const [option] = buyOptionsForZone("henhaven", { units: hens, gold: 0, capacity: {}, upkeepPlots: before.upkeep.plots });
-    expect(option.expand!.feeRise).toBeGreaterThan(0);
-    expect(after.upkeep.fee - before.upkeep.fee).toBe(option.expand!.feeRise);
+    expect(after.capacity.hen).toBe(2);
+    expect(after.upkeep.fee).toBe(before.upkeep.fee);
+    // What is taken is the same figure as what is shown.
+    expect((await payStackAcresUpkeep(token, day(1))).upkeepCharged).toBe(before.upkeep.fee);
   });
-
 
   it("says how much of an order's reward the land fee kept, and the wallet gets the rest", async () => {
     const { token, id } = await farm("carrot");

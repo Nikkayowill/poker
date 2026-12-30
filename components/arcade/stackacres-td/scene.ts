@@ -103,6 +103,7 @@ import {
   axeSound,
   doorSound,
   footstepSound,
+  puddleStepSound,
   castSwishSound,
   chargePower,
   chargeStart,
@@ -1477,6 +1478,7 @@ export class TopdownScene extends Phaser.Scene {
       if (!contactFrame) return;
       if (own) {
         footstepSound(this.surfaceAt(sprite.x, sprite.y), step++);
+        if (this.rain.inPuddle(sprite.x, sprite.y)) puddleStepSound();
         if (!this.reducedMotion) this.rain.step(sprite.x, sprite.y, this.time.now);
         return;
       }

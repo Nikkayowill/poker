@@ -172,7 +172,9 @@ export class RainLayer {
     }
   }
 
-  private inPuddle(x: number, y: number): boolean {
+  /** Whether this spot is standing water just now: a boot that lands here splashes. */
+  inPuddle(x: number, y: number): boolean {
+    if (!this.on) return false;
     const image = this.puddles.get(`${Math.floor(x / this.tile)},${Math.floor(y / this.tile)}`);
     return !!image && x >= image.x && x < image.x + image.width && y >= image.y && y < image.y + image.height;
   }

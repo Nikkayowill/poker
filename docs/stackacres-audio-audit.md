@@ -23,13 +23,15 @@ Judgements about how a sound sounds still need ears.
 - Rain is audible: two streams of separate drips replace birds, crickets, owls, crows and pigeons, with a slower
   drip indoors (none in the grocery). No noise bed.
 - The same effect asked for twice within 45 ms plays once.
+- A boot that lands in a puddle plays `water-splash` at 0.12, under the footstep itself (0.2 to 0.26) and well under
+  the fishing plop (0.3). **The level was set from those numbers, not by ear**, so it is the first thing to check.
 
 ## Problems left
 
 - The `pig` sample key plays the sheep bleat (the stored animal id `pig` is a sheep). Correct, but a trap.
 - Rain has no body: drips say "wet", not "raining".
 - Cow and hen have one or two takes each, so repeats will show.
-- Footsteps do not change on wet ground.
+- Footsteps do not change on wet ground, apart from the splash in a puddle.
 
 ## Briefs for original recordings
 

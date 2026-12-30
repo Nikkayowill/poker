@@ -119,6 +119,11 @@ export function footstepSound(surface: StepSurface, step: number, loudness = 1) 
 
 const lastTake = [0, 0];
 
+/** A boot in a puddle, over the step itself and quieter than it. Set by reading the levels round it, not by ear. */
+export function puddleStepSound() {
+  playFarmSample("water-splash", 0.12, 0.3);
+}
+
 export function scannerBeepSound() {
   playFarmVoice("scanner-beep", 1);
 }

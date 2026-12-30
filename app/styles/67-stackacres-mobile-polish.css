@@ -183,3 +183,34 @@
 @media (prefers-reduced-motion: reduce) {
   .sa-shell .sa-joystick:not(.is-held) { transition: none; }
 }
+
+/* Back to the farmer: there only after a drag, a pinch or the wheel has taken the view off him (topdown-world.tsx).
+   Bottom centre, between the thumbs, where a placing bar would be and never is at the same time. */
+.sa-shell .sa-recentre {
+  position: absolute;
+  left: 50%;
+  bottom: var(--hud-bottom);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: var(--hud-u);
+  height: var(--hud-u);
+  padding: 0;
+  translate: -50% 0;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  background: none;
+  color: var(--sa-ink);
+  image-rendering: pixelated;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: sa-recentre-in 160ms var(--sa-ease-out, ease-out);
+}
+.sa-shell .sa-recentre:active { border-image-source: var(--sa-9-chip-down); translate: -50% 1px; }
+.sa-shell .sa-recentre:focus-visible { outline: 3px solid var(--sa-corn); outline-offset: 3px; }
+.sa-shell .sa-recentre svg { width: 18px; height: 18px; }
+[data-sa-input="touch"] .sa-shell .sa-recentre::after { content: ""; position: absolute; inset: -12px; }
+@keyframes sa-recentre-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sa-shell .sa-recentre { animation: none; } }
+/* A fish on the line and a hunt have the whole screen. */
+.sa-shell:is(.is-fishing, .is-hunting) .sa-recentre { display: none; }

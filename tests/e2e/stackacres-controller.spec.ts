@@ -342,6 +342,39 @@ test.describe("on a phone", () => {
     expect(await page.evaluate(() => (window as unknown as { __buzzes: number }).__buzzes), "it buzzed with vibration off").toBe(0);
   });
 
+  test("after a drag takes the view off him, a key offers the way back", async ({ context, page }) => {
+    await admitGuest(context);
+    await page.addInitScript(() => {
+      HTMLMediaElement.prototype.play = () => Promise.resolve();
+      window.localStorage.setItem("sa-ray-welcomed", "1");
+    });
+    await page.goto("/games/stackacres");
+    await page.locator(".sa-play-go").tap({ timeout: 60_000 });
+    await page.getByRole("button", { name: /Open farm save 1|Start a new farm in save slot 1/ }).tap({ timeout: 30_000 });
+    await page.waitForFunction(() => "__stackacres" in window, null, { timeout: 60_000 });
+    const back = page.getByRole("button", { name: "Back to the farmer" });
+    await expect(back).toHaveCount(0);
+    // The loading picture stays up a moment over the map, and takes any touch meant for it.
+    await expect(page.locator(".sa-loading")).toBeHidden();
+
+    const hand = await page.context().newCDPSession(page);
+    const touch = (type: "touchStart" | "touchMove" | "touchEnd", x?: number) =>
+      hand.send("Input.dispatchTouchEvent", { type, touchPoints: x === undefined ? [] : [{ id: 1, x, y: 150 }] });
+    await touch("touchStart", 380);
+    for (const x of [350, 320, 290, 260]) await touch("touchMove", x);
+    await touch("touchEnd");
+    await expect(back).toBeVisible();
+    // Clear of the thumb controls on either side of it.
+    const key = (await back.boundingBox())!;
+    const stick = (await page.locator(".sa-joystick").boundingBox())!;
+    expect(key.x).toBeGreaterThan(stick.x + stick.width);
+    expect(key.y + key.height).toBeLessThanOrEqual(320);
+
+    await back.tap();
+    await expect(back).toHaveCount(0);
+    await expect.poll(() => following(page), { timeout: 10_000 }).toBe(true);
+  });
+
   test("large buttons are larger, and still whole and apart on the smallest phone", async ({ context, page }) => {
     await admitGuest(context);
     await page.addInitScript(() => {

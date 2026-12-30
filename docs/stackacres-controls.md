@@ -15,6 +15,7 @@ a controller adds its button names to the keys. Nothing has to be chosen.
 | Tap the ground or a thing | Walk there, or use it |
 | Drag the map | Look round. Walking brings the view back |
 | Pinch | Zoom, a whole step at a time |
+| Tap the key that appears between the thumbs | Put the view back on him, at the zoom the place opened with |
 | A second thumb on a key | Works while the first holds the stick |
 | Tap the kit key | Tools, seeds and the bag |
 

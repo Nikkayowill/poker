@@ -2249,6 +2249,15 @@ export class TopdownScene extends Phaser.Scene {
     this.panBy(dxCss, dyCss);
   }
 
+  /**
+   * Whether the player has taken the view off him or changed its zoom, and it is not already on its way back.
+   * While placing or casting the view is moved for the player, and that is not theirs to put back.
+   */
+  get viewIsOff(): boolean {
+    if (!this.booted || this.travelling || this.cast || this.buildMode || this.returning) return false;
+    return !this.following || (this.zoomedByPlayer && this.zoomTarget !== this.followZoom());
+  }
+
   /** Puts the view back as the area opened: on him, at its own zoom. Eased, so the map does not jump. */
   resetView(): void {
     if (!this.booted || this.travelling || this.cast) return;

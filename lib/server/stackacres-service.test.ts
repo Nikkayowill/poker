@@ -3494,12 +3494,12 @@ describe("Chapter 1: the bread basket", () => {
 });
 
 describe("Chapter 2: the kitchen garden", () => {
-  it("builds the Stew Pot for 1,500 Gold and cooks 2 Potato, 2 Carrot and 1 Onion into 1 Stew", async () => {
+  it("builds the Stew Pot for 1,000 Gold and cooks 2 Potato, 2 Carrot and 1 Onion into 1 Stew", async () => {
     const { token, id } = await funded();
     const before = await balance(token);
     const view = await placeStackAcresMachine(token, "stew_pot", T0);
-    expect(MACHINE_CATALOGUE.stew_pot.placeCost).toBe(1_500);
-    expect(await balance(token)).toBe(before - 1_500);
+    expect(MACHINE_CATALOGUE.stew_pot.placeCost).toBe(1_000);
+    expect(await balance(token)).toBe(before - 1_000);
     expect(view.machines.find((machine) => machine.kind === "stew_pot")).toMatchObject({ status: "idle" });
 
     await adjustStackAcresInventory(id, "potato", 3);

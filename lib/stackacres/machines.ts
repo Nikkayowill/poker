@@ -28,7 +28,7 @@ export const MACHINE_CATALOGUE: Readonly<Record<MachineKind, MachineDef>> = {
   dairy: { label: "Cream Separator", placeCost: 700 },
   loom: { label: "Loom", placeCost: 350, materials: [{ item: "wood", quantity: 25 }] },
   oven: { label: "Oven", placeCost: 500 },
-  stew_pot: { label: "Stew Pot", placeCost: 1_500 },
+  stew_pot: { label: "Stew Pot", placeCost: 1_000 },
   counter: { label: "Kitchen Counter", placeCost: 800 },
   feed_silo: { label: "Feed Silo", placeCost: 12_000, materials: [{ item: "stone", quantity: 20 }] },
   barn: { label: "Bigger Barn", placeCost: 18_000, materials: [{ item: "wood", quantity: 40 }] },

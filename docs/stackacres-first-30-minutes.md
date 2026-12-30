@@ -68,7 +68,7 @@ No P0 was found.
 - **The west gate.** A farmer headed out through a gate the truck is waiting in now squeezes past.
 - **Doormats** work as doors.
 
-No price, reward, growth time or save format changed.
+One price changed, with Kayo's approval: the Stew Pot is 1,000 Gold, down from 1,500. No reward, growth time or save format changed.
 
 ## After
 
@@ -151,7 +151,7 @@ One afternoon was also played in the browser by a scripted steady player, from 9
 
 **How far off the Stew Pot is.** With 1,179 Gold to go, and the same ten beds, a farm makes roughly 57 Gold a day from Carrots and Bread. Fishing every afternoon brings that to about 180 for the steady player and 113 for the beginner: 7 and 10 more farm days, or about 50 and 80 real minutes at 7.5 waking minutes a day. Farm Board pay, up to 240 Gold a real day, and extra beds shorten it. This is an estimate, not a playthrough.
 
-A lower price is suggested in `stackacres-stew-pot-price.md`. Nothing has been changed.
+The price was lowered to 1,000 Gold afterwards, with Kayo's approval. The figures above are for 1,500; `stackacres-stew-pot-price.md` has both.
 
 **Selling the catch.** Only the catch card said where fish are sold. Ray's tag now says "Sell your fish in town" once the fishing is over (too tired for three more casts, or the next morning) and the catch is worth 30 Gold or more. It never comes up between casts. Played by script on the day-four farm: the tag offered 186 Gold, its signs led into the General Store, the counter paid 186, and the tag moved on to Cora's seed while the farmer was still in town.
 
@@ -184,7 +184,7 @@ Five people who have never seen the game, each on their own phone, without help.
 
 ## For the other agents
 
-- **Economy.** The first sale is 15 Gold against a starting 2,000, so it hardly registers. Building the Workshop, Feed Grinder and Oven costs 1,200 Gold, 39 Wood and 12 Stone before the first Bread. The general store buys the Wood that this needs. Radish, the starter crop, cannot be bought again until the 800 Gold Kitchen Counter. No values were changed here.
+- **Economy.** The first sale is 15 Gold against a starting 2,000, so it hardly registers. Building the Workshop, Feed Grinder and Oven costs 1,200 Gold, 39 Wood and 12 Stone before the first Bread. The general store buys the Wood that this needs. Radish, the starter crop, cannot be bought again until the 800 Gold Kitchen Counter. The Stew Pot's price is the only value changed here.
 - **Mobile controls (Agent 6).** Town signs share a layer with the top bar. They were moved beneath it here, so new overlays should start above 2. The portrait notice is the whole experience for anyone who holds the phone upright.
 - **Map and building.** See the band of ground above. When a tapped spot is refused, sliding the piece to the nearest spot that fits would save guessing: it already opens on one.
 

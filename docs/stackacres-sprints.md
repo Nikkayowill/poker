@@ -67,6 +67,8 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 The double-tap check grows enough Wheat for two batches even without a critical harvest. One idle Feed Grinder accepts one start, refuses the other, spends 3 Wheat and produces 1 Flour. The contract check verifies two batches in sequence, one at a time.
 
+The opt-in first loaf check starts with ripe Wheat and 15 Wood. It uses the controls to harvest, build both machines for 700 Gold, grind and bake. Reopening Farm 1 checks the finished runs and the two Bread in the House. Run `STACKACRES_BROWSER=1 CHRONO_DELOREAN_MODE=1 pnpm exec playwright test stackacres-first-loaf.spec.ts --workers=1`.
+
 ## To do, in order
 
 | # | Work | Branch | State |

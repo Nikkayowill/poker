@@ -1,25 +1,14 @@
 import { expect, test, type BrowserContext } from "./fixtures";
 import { farmFixture, grantAccess, setGold, unlockAdmin } from "./farm";
-import { STACKACRES_DAY_MS } from "../../lib/stackacres/clock";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "../../lib/stackacres/homestead-ground";
-import type { StackAcresMachineSnapshot } from "../../lib/stackacres/machines";
+import { act, advance, enableClock, grant, must, read, WHEAT_RIPENS_MS, type Farm } from "./stackacres-api";
 
 const BEDS: { tx: number; ty: number }[] = [];
 for (let my = 0; my < HOMESTEAD_MAP_HEIGHT && BEDS.length < 12; my += 1) {
   for (let mx = 0; mx < HOMESTEAD_MAP_WIDTH && BEDS.length < 12; mx += 1) {
     if (isHoeableMapTile(mx, my) && !isWildMapTile(mx, my)) BEDS.push(mapToSoilTile(mx, my));
   }
-}
-
-const WHEAT_RIPENS_MS = 5 * STACKACRES_DAY_MS;
-
-interface Farm {
-  profile: { goldBalance: number };
-  inventory: Record<string, number>;
-  machines: StackAcresMachineSnapshot[];
-  contract: { id: string; item: string; quantity: number; goldReward: number; status: string } | null;
-  units: { id: string; stock: string }[];
 }
 
 async function admit(context: BrowserContext): Promise<string> {
@@ -32,40 +21,11 @@ async function admit(context: BrowserContext): Promise<string> {
   return profile.id;
 }
 
-const act = (context: BrowserContext, data: Record<string, unknown>) => context.request.post("/api/stackacres/actions", { data });
-
-async function must(context: BrowserContext, data: Record<string, unknown>) {
-  const response = await act(context, data);
-  expect(response.ok(), `${String(data.action)} -> ${response.status()} ${await response.text()}`).toBe(true);
-  return response;
-}
-
-async function read(context: BrowserContext): Promise<Farm> {
-  const response = await context.request.get("/api/stackacres");
-  expect(response.ok()).toBe(true);
-  return (await response.json()) as Farm;
-}
-
 function onlyMill(farm: Farm) {
   const mills = farm.machines.filter((machine) => machine.kind === "mill");
   expect(mills).toHaveLength(1);
   return mills[0];
 }
-
-async function grant(context: BrowserContext, profileId: string, item: string, delta: number) {
-  const response = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item, delta } });
-  expect(response.ok(), `grant ${item} -> ${response.status()} ${await response.text()}`).toBe(true);
-}
-
-async function enableClock(context: BrowserContext) {
-  const adminCookies = (await context.cookies()).filter((cookie) => cookie.path === "/api/admin");
-  await context.addCookies(adminCookies.map((cookie) => ({ ...cookie, path: "/api/dev" })));
-  const status = await context.request.get("/api/dev/chrono-delorean");
-  test.skip(!status.ok(), "Start the server with CHRONO_DELOREAN_MODE=1 to move its clock");
-}
-
-const advance = (context: BrowserContext, ms: number) =>
-  context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs: ms } });
 
 test("the Mill takes 15 Wood once, survives a refresh, and a double tap builds one", async ({ context }) => {
   const id = await admit(context);

@@ -34,6 +34,13 @@ describe("while the wheat grows", () => {
     expect(at({ ...waiting, hour: 20, jobs: [job()] })?.id).toBe("sleep");
   });
 
+  it("says to pick the wheat on the morning it is ripe", () => {
+    const ripe = [{ ...wheat, state: "ready" }] as FarmGoalInput["units"];
+    expect(at({ ...waiting, units: ripe, jobs: [job()] })).toMatchObject({ id: "ripe", label: "Pick your Wheat" });
+    // Enough is in the barn already: the grinder is the next step, not the rest of the field.
+    expect(at({ ...waiting, units: ripe, loafGrowing: false })?.id).toBe("loaf");
+  });
+
   it("never offers a job the farm cannot do while it waits", () => {
     const offered = (code: string, units = [wheat]) => at({ ...waiting, units, jobs: [job({ code, label: code })] })?.id;
     for (const code of ["steady_harvest_10", "easy_harvest_3", "easy_water_5", "steady_flour_2", "steady_bread_1", "easy_forage_2", "easy_collect_2"]) {
@@ -54,7 +61,7 @@ describe("while the wheat grows", () => {
 
   it("gives way to the loaf once there is something to do about it", () => {
     expect(at({ ...waiting, loafGrowing: false, jobs: [job()] })?.id).toBe("loaf");
-    expect(at({ ...waiting, units: [wheat, { ...wheat, state: "ready" }], jobs: [job()] })?.id).toBe("loaf");
+    expect(at({ ...waiting, units: [wheat, { ...wheat, state: "ready" }], jobs: [job()] })?.id).toBe("ripe");
     expect(at({ ...waiting, loafMaking: true, jobs: [job()] })?.id).toBe("loaf");
   });
 });

@@ -101,6 +101,10 @@ function whileWheatGrows(input: FarmGoalInput, crops: FarmGoalInput["units"], wh
     : { id: "wheat", label: "Your wheat is growing", hint: `${ripe} Until then the day is yours.` };
 }
 
+function pickRipe(crop: StackAcresCrop): FarmGoal {
+  return { id: "ripe", label: `Pick your ${machineItemNoun(crop, 2)}`, hint: "Ripe and ready. Tap a plant to pick it.", place: HOME };
+}
+
 export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   if (!input.state || input.state.hidden) return null;
   const state = firstDaysChecklist(input.state, input.units);
@@ -115,8 +119,11 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
       && inventoryQuantity(input.inventory, "flour") < RECIPE_CATALOGUE.bread.inputs[0].quantity
       && !(input.seedStock.wheat && input.seedStock.wheat > 0)
       && wheat.length === 0;
-    const waiting = input.loafGrowing && !input.loafMaking && !wheat.some((unit) => unit.state === "ready") && whileWheatGrows(input, crops, wheat);
-    if (waiting) return waiting;
+    if (input.loafGrowing && !input.loafMaking) {
+      if (wheat.some((unit) => unit.state === "ready")) return pickRipe("wheat");
+      const waiting = whileWheatGrows(input, crops, wheat);
+      if (waiting) return waiting;
+    }
     return noWheat && noSeed && !input.loafMaking
       ? { id: "wheat-seed", label: "Buy wheat seed", hint: `Bread starts with wheat, and it grows without watering. Cora sells the seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE }
       : { id: "loaf", label: "Bake your first loaf", hint: input.loafStep, ...(LOAF_PLACES[input.loafAt ?? ""] && { place: LOAF_PLACES[input.loafAt ?? ""] }) };
@@ -131,7 +138,7 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
 
   if (!picked) {
     const ripe = crops.find((unit) => unit.state === "ready");
-    if (ripe) return { id: "ripe", label: `Pick your ${machineItemNoun(ripe.stock as StackAcresCrop, 2)}`, hint: "They're ripe. Tap a plant to pick it.", place: HOME };
+    if (ripe) return pickRipe(ripe.stock as StackAcresCrop);
     if (crops.some((unit) => unit.state === "dry")) {
       return { id: "dry", label: "Water your other beds", hint: "Every bed needs a drink to grow. The well fills your can.", place: HOME };
     }

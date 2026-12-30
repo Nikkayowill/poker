@@ -100,8 +100,8 @@ The first five minutes are now full. The thin part comes after the town trip: a 
 
 ## Checks
 
-- More than 5,350 unit tests, the save, access and payment tests (`pnpm test:acres`), the 17 save-integrity browser tests, type check, lint and production build all pass.
-- 29 focused browser tests cover the opening, letter, list, town buyers, seed seller, signs and tour. Four are new (`stackacres-first-steps.spec.ts`): the letter's pages, the signs to a first sale with a double tap, and the signs into a player-built Workshop and back to the house.
+- More than 5,360 unit tests, the save, access and payment tests (`pnpm test:acres`), the 17 save-integrity browser tests, type check, lint and production build all pass.
+- 29 focused browser tests cover the opening, letter, list, town buyers, seed seller, signs and tour. The new ones (`stackacres-first-steps.spec.ts`) include the letter's pages, the sign to the first weed, the signs to a first sale with a double tap, and the signs into a player-built Workshop and back to the house.
 - Opening, tour and tag checked at 667×375, 844×390, 932×430, 1366×768 and 1920×1080. Nothing overlapped or scrolled sideways. At 375×667, 390×844, 430×932 and 768×1024 held upright, the notice to turn the device shows.
 - On desktop: Escape skips the film, D and the arrow keys walk, Enter folds the tag, and the mouse opens the letter. Reopening the save, and turning the window upright and back, kept the same step.
 - Not checked: sound, the film's restart, a long spell in the background, a filled Supply Board order, and any real device.
@@ -148,3 +148,18 @@ A new replay with those five in place found faults in this work, now fixed:
 - After a noon sale the tag said "Turn in early" to a farmer standing in town with an empty pouch. Wheat sown that evening is a day sooner, so buying seed now comes first.
 - While Wheat grew, the tag could offer a job the farm could not do, such as picking ten crops with none ripe. It now offers only jobs that can be done that day.
 - It sent the farmer to "the Journal" for pay, a name the game never shows. The note's button now opens the Farm Board itself.
+- On the morning the Wheat was ripe it still said to grow some. It now says "Pick your Wheat".
+
+| Replay with everything in place | Farm time | Gold |
+|---|---|---|
+| First weed, one tap on its sign | 6:20 AM, day one | 2,000 |
+| First sale | 2:00 PM | 2,015 |
+| Wheat planted | 6:40 PM | 2,003 |
+| First harvest, list finished | 6:20 AM, day two | 2,003 |
+| Workshop | 9:50 AM | 1,503 |
+| Oven | 3:10 PM | 803 |
+| Farm Board job paid, 180 Gold | 3:50 PM | 983 |
+| Wheat ripe | 6:00 AM, day five | 983 |
+| **First Bread** | **12:50 PM, day five** | **983** |
+
+The script stopped to look around, and some fixes went in while it ran, so compare the farm days and Gold, not the minutes. The early bedtime was not used in this run. The farm still reaches Bread on day five, with 180 Gold more from the job.

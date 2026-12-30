@@ -132,7 +132,7 @@ describe("the one line", () => {
     const built = new Set<MachineKind>(["mill", "oven", "stew_pot", "counter"]);
     const made = new Set(["bread", "stew"] as const);
     expect(journalView(farm({ built, made })).milestoneStep).toContain("Livestock");
-    expect(journalView(farm({ built, made, units: [unit("working", "hen")] })).milestoneStep).toContain("Stone");
+    expect(journalView(farm({ built, made, units: [{ ...unit("working", "hen"), permanent: true }] })).milestoneStep).toContain("Stone");
   });
 
   it("tells a farm with seed and nothing planted to sow first, before any building", () => {
@@ -253,8 +253,8 @@ describe("the one line", () => {
 
   it("gives the chip the first sentence and the sheet the whole line", () => {
     const gather = journalView(farm()).now;
-    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood. Chop the trees on the Homestead. It grinds your wheat into flour, and flour makes bread.");
-    expect(gather.short).toBe("The Feed Grinder still wants 15 more Wood.");
+    expect(gather.line).toBe("The Feed Grinder still wants 15 more Wood and 200 more Gold. Chop the trees on the Homestead. It grinds your wheat into flour, and flour makes bread.");
+    expect(gather.short).toBe("The Feed Grinder still wants 15 more Wood and 200 more Gold.");
     const build = journalView(farm({ gold: 200, inventory: holding("wood", 15) })).now;
     expect(build.short).toBe("You can put up the Feed Grinder now.");
     expect(build.where).toBe("Workshop");
@@ -377,6 +377,15 @@ describe("after the first stew", () => {
     expect(says({ coop: { state: "stored", missing: "x" } })).toContain("stored Chicken Coop");
     expect(says({ coop: { state: "placed", missing: "Your Chicken Coop needs 4 pieces of fence." } })).toContain("4 pieces of fence");
     expect(says({ coop: { state: "placed", missing: null } })).toContain("Rent one for 25 Gold a batch");
-    expect(says({ coop: { state: "placed", missing: null }, units: [unit("working"), unit("working", "hen")] })).toContain("Feed Silo");
+  });
+
+  it("goes from a rented hen to one that stays, and only then to the Feed Silo", () => {
+    const ready = { state: "placed", missing: null } as const;
+    const rented = [unit("working"), unit("working", "hen")];
+    expect(says({ coop: ready, units: rented, gold: 446 })).toBe("A rented hen leaves after one batch. One to keep is 1,250 Gold, and you're 804 away.");
+    expect(says({ coop: ready, units: rented, gold: 1_250 })).toContain("You can buy one to keep for 1,250 Gold");
+    expect(says({ coop: ready, gold: 1_250 })).toContain("Buy one to keep for 1,250 Gold");
+    const kept = [unit("working"), { ...unit("working", "hen"), permanent: true }];
+    expect(says({ coop: ready, units: kept, gold: 446, inventory: { stone: 4 } }), "the Gold is named with the Stone").toContain("The Feed Silo still wants 16 more Stone and 11,554 more Gold.");
   });
 });

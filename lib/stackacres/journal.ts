@@ -10,6 +10,7 @@ import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, ty
 import type { FarmBoardLine, FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
 import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_FEED, type SeedStock, type StackAcresCrop, stackacresStockNoun } from "./catalogue";
+import { stackacresStockPrice } from "./market";
 import { unitName } from "./barn";
 import { FEED_SHORT, STRAW_SHORT, requiresBedding, shelfFeedFor } from "./feeding";
 import { herdAwayLine } from "./herd-risk";
@@ -408,8 +409,8 @@ function listOf(parts: readonly string[]): string {
 
 const PIG_AND_ITS_FEED = STACKACRES_CATALOGUE.hog.seedCost + STACKACRES_FEED.feed_sack.cost;
 
-/** A silo is no use before there are hens, and hens will not come before there is a coop. */
-function firstHenCue({ coop, gold, inventory, units }: JournalInput): JournalCue {
+/** A silo is no use before there is a hen that stays, and no hen comes before there is a coop. */
+function keptHenCue({ coop, gold, inventory, units }: JournalInput): JournalCue {
   if (coop?.state === "stored") return cue("build", "Hens come next. Put your stored Chicken Coop back up from Bag → Build & arrange.", "The Homestead");
   if (coop?.state === "unbuilt") {
     const def = EMPIRE_BUILDINGS.coop;
@@ -422,7 +423,18 @@ function firstHenCue({ coop, gold, inventory, units }: JournalInput): JournalCue
     if (short) return cue("gather", `You need ${short.need - short.have} more ${short.label} for the Chicken Coop. ${short.source}.`);
     return cue("build", "You can put up a Chicken Coop now. Choose a spot in Bag → Build & arrange.", "The Homestead");
   }
+  const keep = stackacresStockPrice("hen");
+  const keepLine = `${keep.toLocaleString("en-US")} Gold`;
+  if (units.some((unit) => unit.stock === "hen")) {
+    const leaves = "A rented hen leaves after one batch.";
+    return gold < keep
+      ? cue("gather", `${leaves} One to keep is ${keepLine}, and you're ${(keep - gold).toLocaleString("en-US")} away.`)
+      : cue("build", `${leaves} You can buy one to keep for ${keepLine} under Sale Barn → Livestock.`, "Town Square");
+  }
   if (coop?.missing) return cue("build", coop.missing, "The Homestead");
+  if (gold >= keep) {
+    return cue("build", `There's room in your coop for a hen. Buy one to keep for ${keepLine} under Sale Barn → Livestock, and feed it Spinach for an extra egg.`, "Town Square");
+  }
   // One Spinach costs less than a serving of bought feed and adds an egg.
   return cue("build", `There's room in your coop for a hen. Rent one for ${STACKACRES_CATALOGUE.hen.seedCost} Gold a batch under Sale Barn → Livestock, and feed it Spinach for an extra egg.`, "Town Square");
 }
@@ -443,14 +455,15 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   }
   if (goal) return cue("make", goal.line, place ?? null);
   if (!step) return null;
-  if (step.kind === "feed_silo" && !input.units.some((unit) => unit.stock === "hen")) {
-    return firstHenCue(input);
+  if (step.kind === "feed_silo" && !input.units.some((unit) => unit.stock === "hen" && unit.permanent)) {
+    return keptHenCue(input);
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);
   const short = step.lines.find((line, index) => index > 0 && !line.met && line.source !== null);
-  if (short) return cue("gather", `The ${step.name} still wants ${short.need - short.have} more ${short.label}. ${short.source}.${why}`);
   const gold = step.lines[0];
+  const goldShort = gold.met ? "" : ` and ${(gold.need - gold.have).toLocaleString("en-US")} more Gold`;
+  if (short) return cue("gather", `The ${step.name} still wants ${short.need - short.have} more ${short.label}${goldShort}. ${short.source}.${why}`);
   return cue("gather", `The ${step.name} is ${(gold.need - gold.have).toLocaleString()} Gold away. ${gold.source}.${why}`, step.place);
 }
 

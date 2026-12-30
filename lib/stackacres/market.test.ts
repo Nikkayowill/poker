@@ -16,7 +16,7 @@ describe("the round trip", () => {
   });
 });
 
-/** An animal arrives fed, so its first meal falls due one hunger window later. */
+/** The fewest meals a batch can take: an animal arrives fed, and is collected before it is hungry again. */
 function feedBill(stock: (typeof STACKACRES_STOCK)[number]): number {
   const { durationMs, hungerMs } = STACKACRES_CATALOGUE[stock];
   const sack = STACKACRES_FEED.feed_sack;

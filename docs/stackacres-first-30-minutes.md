@@ -265,8 +265,16 @@ Measured in the running game, one batch each, before the change below.
 A new player bought a 2,500 Gold coop and the obvious way to run it lost money. Ray's tip now names Spinach and suggests a
 pig while saving, which still holds.
 
-Kayo approved a rent of 25 on 30 December 2026, so the first row now earns 7. See `stackacres-hen-rent.md`. Ray's
+Kayo approved a rent of 25 on 30 December 2026, so the first row now earns 7, but
+only if the eggs are collected within a minute or two. Later than that the hen wants a second feed first and the batch loses
+9. A fix is proposed in `stackacres-hen-rent.md`. Ray's
 line read "Your coop is ready" again each time a rented hen left; it now says there is room for one, and that the rent is by the batch.
+
+### From the first hen to the Feed Silo
+
+With a rented hen in the coop and 446 Gold, Ray said "The Feed Silo still wants 16 more Stone". It costs 12,000 Gold, which he
+left out, and he dropped the subject whenever the rented hen left. He now goes one step at a time: rent a hen, buy one to keep
+(1,250), then the silo. Whenever a building is short of both, he names the Gold along with the material.
 
 ### From the first stew to the coop, played by script
 

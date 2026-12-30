@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, gloomOf, groundIsDusty, mistiness, sunHour, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, gloomOf, groundIsDusty, insectsAbout, mistiness, sunHour, skyMark, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -222,5 +222,14 @@ describe("morning mist through the year", () => {
     expect(mistiness(2)).toBeGreaterThan(mistiness(0));
     expect(mistiness(1)).toBeLessThan(mistiness(0));
     expect(mistiness(0)).toBe(1);
+  });
+});
+
+describe("insects through the year", () => {
+  it("crowds the spring with butterflies and the summer nights with fireflies", () => {
+    expect(insectsAbout(0).butterflies).toBeGreaterThan(insectsAbout(1).butterflies);
+    expect(insectsAbout(1).fireflies).toBeGreaterThan(insectsAbout(0).fireflies);
+    expect(insectsAbout(2).butterflies).toBeLessThan(insectsAbout(1).butterflies);
+    expect(insectsAbout(3)).toEqual({ butterflies: 0, fireflies: 0 });
   });
 });

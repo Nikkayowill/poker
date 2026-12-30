@@ -105,7 +105,7 @@ was already true (`lib/stackacres-td/sky.ts`).
 | Heatwave | Harder sun shafts and a slightly warmer, harder light. No chimney smokes, and the farmer's boots raise a little dust from bare earth |
 | Any of them | The mark beside the farm clock, which was a sun by day and a moon by night whatever the weather, is the day's sky (`sky-icon.tsx`). Only the fair-weather sun was seen on screen; the others come from the same icon set |
 | The season | The length of the day. Noon stays noon and the clock is untouched, but the light draws in about it: in winter dusk comes more than an hour sooner and dawn later, in summer dusk holds off half an hour. Street lamps, lit windows, mist, frost and what flies all go by the light (`sunHour`). Shops and people keep the clock |
-| Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. No butterflies, dragonflies or fireflies in winter. Morning mist is heaviest in autumn and thin in summer |
+| Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. Butterflies crowd the spring and fireflies the summer nights; autumn has half of each and winter none, nor dragonflies. Morning mist is heaviest in autumn and thin in summer |
 
 I tried turning the trees with a seasonal tint and took it out: it turned the Deep Woods' pines brown, since a
 tint cannot tell an evergreen from an oak, and the town's trees are drawn another way and did not turn at all.

@@ -20,7 +20,7 @@ import { footClear, wildlifeStep, type Grid, type Point } from "@/lib/stackacres
 import { gustAt } from "@/lib/stackacres-td/wind";
 import { fishFrame as catchFrame } from "@/lib/stackacres-td/fish-catch";
 import { easedTowards } from "@/lib/stackacres-td/daylight";
-import { frostLying, leafFallRate, leafTint, mistiness, type Sky } from "@/lib/stackacres-td/sky";
+import { frostLying, insectsAbout, leafFallRate, leafTint, mistiness, type Sky } from "@/lib/stackacres-td/sky";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 import { SHADOW_SMOOTHNESS, sortAt } from "./depth";
 import { newHeading, turned, type Heading } from "@/lib/stackacres/quarry-view";
@@ -123,6 +123,8 @@ export class AmbientLife {
   private frost: { image: Phaser.GameObjects.Rectangle; born: number; life: number }[] = [];
   /** How often leaves come down beside an ordinary day: more in autumn, few in winter. */
   private leafRate = 1;
+  /** How many butterflies and fireflies this season has beside an ordinary count. Counted when they first come out. */
+  private about = { butterflies: 1, fireflies: 1 };
   private leafTint: number | null = null;
   /** How far a storm carries a leaf sideways for each pixel it falls: the way the rain is driven. */
   private leafBlow = 0;
@@ -179,6 +181,7 @@ export class AmbientLife {
     const { rainy, sky, season } = weather;
     const active = reducedMotion ? new Set() : activeCritters(hour, rainy, season);
     this.leafRate = leafFallRate(season, sky);
+    this.about = insectsAbout(season);
     this.leafTint = leafTint(season);
     this.leafBlow = sky === "storm" ? STORM_LEAF_BLOW : 0;
 
@@ -307,7 +310,7 @@ export class AmbientLife {
 
   private updateButterflies(time: number, delta: number, on: boolean, view: Phaser.Geom.Rectangle): void {
     if (on && this.butterflies.length === 0 && this.meadowTiles.length > 0) {
-      for (let i = 0; i < BUTTERFLIES; i++) {
+      for (let i = 0; i < Math.round(BUTTERFLIES * this.about.butterflies); i++) {
         const kind = BUTTERFLY_KINDS[i % BUTTERFLY_KINDS.length];
         this.butterflies.push(this.wanderer(this.meadowTiles, `butterfly_${kind}_0`, i * 2.3, view, CRITTERS));
         this.butterflies[i].image.setDepth(FLYER_DEPTH).setData("kind", kind);
@@ -353,7 +356,7 @@ export class AmbientLife {
 
   private updateFireflies(time: number, delta: number, on: boolean, view: Phaser.Geom.Rectangle): void {
     if (on && this.fireflies.length === 0 && this.meadowTiles.length > 0) {
-      for (let i = 0; i < FIREFLIES; i++) {
+      for (let i = 0; i < Math.round(FIREFLIES * this.about.fireflies); i++) {
         const w = this.wanderer(this.meadowTiles, "firefly", i * 1.9, view);
         w.image.setDepth(DAYLIGHT_DEPTH + 2).setBlendMode(Phaser.BlendModes.ADD);
         this.fireflies.push({ ...w, on: 900 + Math.random() * 700, off: 1200 + Math.random() * 1800 });

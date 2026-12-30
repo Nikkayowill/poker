@@ -208,3 +208,16 @@ export function sunHour(hour: number, season: number): number {
 export function mistiness(season: number): number {
   return [1, 0.5, 1.35, 1.15][season] ?? 1;
 }
+
+/** How many butterflies and fireflies there are beside an ordinary count: butterflies crowd the spring, fireflies the
+ *  summer nights, and autumn thins both. Winter has neither. */
+export function insectsAbout(season: number): { butterflies: number; fireflies: number } {
+  return (
+    [
+      { butterflies: 1.5, fireflies: 0.7 },
+      { butterflies: 1, fireflies: 1.6 },
+      { butterflies: 0.5, fireflies: 0.5 },
+      { butterflies: 0, fireflies: 0 },
+    ][season] ?? { butterflies: 1, fireflies: 1 }
+  );
+}

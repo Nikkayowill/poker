@@ -85,7 +85,7 @@ export function useFishingCatch({
         const legend = LEGENDS[cast.water];
         if (!precision || waterCount(fishLog, cast.water) < LEGEND_UNLOCK) {
           worldRef.current?.endFishingCast("escaped");
-          worldRef.current?.floatAt(at, "Missed the fin · Release in gold", "hint");
+          worldRef.current?.missLegend(cast.gear);
           return;
         }
         let tagged = false;
@@ -101,10 +101,7 @@ export function useFishingCatch({
           onClosed: () => {
             setFighting(false);
             if (!tagged) worldRef.current?.endFishingCast("escaped");
-            else {
-              worldRef.current?.revealCatch(null);
-              worldRef.current?.floatAt(at, `${legend.name} · Released`, "gain");
-            }
+            else worldRef.current?.revealCatch(null);
           },
         });
         return;

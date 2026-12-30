@@ -28,7 +28,7 @@ import { drainedEnergy } from "@/lib/stackacres/fitness";
 import { HUNTING_STALK_ENERGY, TOO_TIRED_TO_HUNT } from "@/lib/stackacres/energy";
 import { randomInt, randomUUID } from "node:crypto";
 import { type Arrow, arrowsProblem, HUNT_MIN_STALK_MS, resolveArrows, type ShotParams } from "@/lib/stackacres/hunt-shot";
-import { FOUL_WORDS, MISS_WORDS, PART_WORDS } from "@/lib/stackacres/hunt-words";
+import { FOUL_WORDS, MISS_WORDS, PART_WORDS, woodsAreStill } from "@/lib/stackacres/hunt-words";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import {
   adoptCommittedRevision,
@@ -48,12 +48,13 @@ import type { StackAcresActionResult } from "./runner";
 /** How long the woods stay quiet after the arrows go wide. */
 const HUNT_SPOOKED_QUIET_MS = 60_000;
 
+/** After leaving, or losing them, without a shot. Shorter than a miss, so letting them be is never the worse choice. */
+const HUNT_LEFT_QUIET_MS = 20_000;
+
 /** After a young one or a wounding hit. */
 const HUNT_FOUL_QUIET_MS = 5 * 60_000;
 
 const HUNT_ATTEMPT_LIFETIME_MS = 10 * 60_000;
-
-const WOODS_ARE_STILL = "The woods are still. Give it a moment.";
 
 /** The tag goes on the shelf only after the week's count is written; if the shelf fails, Gold and count go back. */
 export async function buyStackAcresHuntingTag(
@@ -139,13 +140,13 @@ export async function startStackAcresHunt(
     throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. The General Store sells it, under Hunting.`);
   }
   if (hunt.quietUntilMs > now.getTime()) {
-    throw await refusal(profile.id, now, WOODS_ARE_STILL);
+    throw await refusal(profile.id, now, woodsAreStill(hunt.quietUntilMs - now.getTime()));
   }
   // A trail still open was walked away from without a word: the same as leaving it, below. Without this a browser
   // could drop a bad shot unreported and start again at once.
   if (hunt.attempt && now.getTime() - hunt.attempt.startedAtMs <= HUNT_ATTEMPT_LIFETIME_MS) {
     await writeStackAcresHunt(profile.id, hunt.version, walkedAwayFrom(hunt, now), now).catch(() => false);
-    throw await refusal(profile.id, now, WOODS_ARE_STILL);
+    throw await refusal(profile.id, now, woodsAreStill(HUNT_LEFT_QUIET_MS));
   }
 
   const [skills, inventory, clockOffset] = await Promise.all([
@@ -310,12 +311,12 @@ export async function takeStackAcresShot(
 
 /** The hunt with its open trail closed and the woods quiet for as long as a miss leaves them. */
 function walkedAwayFrom<T extends { attempt: unknown; quietUntilMs: number }>(hunt: T, now: Date): T {
-  return { ...hunt, attempt: null, quietUntilMs: Math.max(hunt.quietUntilMs, now.getTime() + HUNT_SPOOKED_QUIET_MS) };
+  return { ...hunt, attempt: null, quietUntilMs: Math.max(hunt.quietUntilMs, now.getTime() + HUNT_LEFT_QUIET_MS) };
 }
 
 /**
- * Leaving a trail, or losing the animals. It costs the stalk's energy, already spent, and the wait a miss costs:
- * the server cannot tell a hunter who let them be from a browser that saw its shot go wrong and did not say so.
+ * Leaving a trail, or losing the animals. It costs the stalk's energy, already spent, and a short wait. The server
+ * cannot tell a hunter who let them be from a browser that hid a bad shot, but the energy is the real price either way.
  */
 export async function abandonStackAcresHunt(token: string, attemptId: string | undefined, now = new Date()): Promise<StackAcresActionResult> {
   const profile = await ensureProfile(token);

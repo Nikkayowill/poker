@@ -77,6 +77,7 @@ export interface StackAcresResponse {
   bakery?: RestaurantView;
   house?: HousePlacement[];
   restaurantPaid?: number;
+  loungePaid?: number;
   shipped?: StackAcresShipment;
   capacity: Partial<Record<StackAcresStock, number>>;
   sectors: SectorId[];

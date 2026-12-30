@@ -73,7 +73,14 @@
 .sa-theme .sa-restaurant-stock-keys > .sa-cta { margin-top: 0; }
 @media (max-height: 460px) {
   .sa-restaurant-stock-keys { grid-auto-flow: column; align-items: center; }
+  /* Two rows of text and a row of buttons, where the buttons used to squeeze the text into a column of single words. */
+  .sa-restaurant-dish.is-stock { grid-template-columns: 32px 1fr; align-content: start; gap: 4px 10px; }
+  .is-stock > .sa-restaurant-stock-keys { grid-column: 1 / -1; grid-auto-columns: 1fr; }
 }
+.is-stock .sa-restaurant-dish-facts span { white-space: nowrap; }
+.sa-restaurant-load { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 12px; margin-bottom: 8px; }
+.sa-restaurant-load > .sa-restaurant-picks { margin: 0; }
+.sa-theme .sa-restaurant-load > .sa-cta { min-height: 44px; margin: 0; }
 .sa-restaurant-dish-facts {
   display: flex;
   align-items: center;

@@ -20,6 +20,7 @@ export function BakeryBook({ state, stock, busy, open = false }: {
       <BookOpen size={18}/> Recipe book · {recipes.length}/{BAKED_DISHES.length * 3}
       {stock && <span>Display case · {display.length}/{size}</span>}
     </summary>
+    <p><small>Mastery: ★ 50% · ★★ 75% · ★★★ 95%, from your best average across mix, bake and decorate.</small></p>
     <p>{stock ? "Use fridge stock now. Get paid at pickup while the dish is on the menu." :
       "Mix, bake and decorate with different flavours. Keep your recipes and upgrades when you buy the bakery."}</p>
     {!stock && perks}

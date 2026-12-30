@@ -39,7 +39,10 @@ import {
   scaledInputs,
 } from "@/lib/stackacres/recipes";
 import type { FarmEvent } from "@/lib/stackacres/farm-events";
+import { type HandCooked, handCookScore, tasteEnergy } from "@/lib/stackacres/hand-cooking";
+import { isDish } from "@/lib/stackacres/restaurant-menu";
 import {
+  moveStackAcresEnergy,
   recordFarmEvents,
   refusal,
   StackAcresRequestError,
@@ -314,6 +317,7 @@ export async function processStackAcresRecipeAction(
   recipeInput: string,
   now = new Date(),
   batches = 1,
+  hand?: HandCooked,
 ): Promise<StackAcresView & { processed: ProcessRecipeResult }> {
   if (!isRecipeId(recipeInput)) throw new StackAcresRequestError("Not a real recipe.", 400);
   const profile = await ensureProfile(token);
@@ -328,5 +332,8 @@ export async function processStackAcresRecipeAction(
       now,
     );
   }
+  // Scored again here from the presses. The dish is already made, so a taste that fails to land never undoes it.
+  const taste = hand && batches === 1 && isDish(processed.recipe) ? tasteEnergy(handCookScore(processed.recipe, hand)) : 0;
+  if (taste > 0) await moveStackAcresEnergy(profile.id, taste, now).catch((error) => console.error("stackacres.taste_failed", { profileId: profile.id, error }));
   return { ...(await view(profile, now)), processed };
 }

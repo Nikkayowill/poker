@@ -574,13 +574,13 @@ export function useFarmActions({
           }
         }
         if (levelUps.length > 0) toast(levelUpLine(levelUps[0]));
-        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, shipped: data.shipped, siloLine: data.silo?.line ?? undefined };
+        return { ok: true, reward: data.contractReward, groceryPaid: data.groceryPaid, groceryToLoan: data.groceryToLoan, restaurantPaid: data.restaurantPaid, loungePaid: data.loungePaid, shipped: data.shipped, siloLine: data.silo?.line ?? undefined };
       } catch {
         if (sent) uncertainActionsRef.current.set(intent, sent);
         window.setTimeout(() => void refresh(), 0);
         const unreachable = "Could not reach the farm. Check your connection.";
         if (mountedRef.current) setError(unreachable);
-        return { ok: false, message: unreachable };
+        return { ok: false, message: unreachable, unanswered: Boolean(sent) };
       } finally {
         // Lets go of the guess. After a success this changes nothing (its
         // answer is already on screen); otherwise it puts back what the last

@@ -89,6 +89,7 @@ import { flourChoices } from "@/lib/stackacres/flour-choice";
 import { emptyInventory } from "@/lib/stackacres/inventory";
 import { withMachineClock, type MachineKind } from "@/lib/stackacres/machines";
 import type { RecipeId } from "@/lib/stackacres/recipes";
+import type { HandCooked } from "@/lib/stackacres/hand-cooking";
 import {
   FRIENDSHIP_NPCS,
   NPC_GIFT_CATALOGUE,
@@ -141,6 +142,7 @@ import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
 import { StackAcresGreenhousePanel } from "./stackacres-greenhouse-panel";
 import { TownContractsModal } from "./TownContractsModal";
+import { orderProgress } from "@/lib/stackacres/order-help";
 import type { FarmActionResult } from "./farm-action-result";
 import { WorkshopModal } from "./WorkshopModal";
 import type { WorkshopActionResult } from "./workshop-action-result";
@@ -2027,8 +2029,8 @@ function StackAcresFarmScreen({
     [workshopAct],
   );
   const onProcessRecipe = useCallback(
-    async (recipe: RecipeId, batches = 1) => {
-      const answer = await workshopAct(batches > 1 ? { action: "process", recipe, batches } : { action: "process", recipe });
+    async (recipe: RecipeId, batches = 1, hand?: HandCooked) => {
+      const answer = await workshopAct({ action: "process", recipe, ...(batches > 1 && { batches }), ...(hand && { hand }) });
       if (answer.ok && recipe === "fish_chowder") updateBook((b) => ({ ...b, chowders: b.chowders + batches }));
       return answer;
     },
@@ -2408,9 +2410,11 @@ function StackAcresFarmScreen({
     actRef.current = act;
   }, [act]);
 
+  const orderFor = (item: MachineItemId) => orderProgress(processing.contract, item, processing.inventory);
   const huntGame = useHuntGame({
     world, act, save: anglerSave, assist: huntAssist, weapon, level: levelForXp(skills.hunting),
     toast: (text) => setLastCollect({ text, nonce: Date.now() }),
+    orderFor,
   });
   useEffect(() => {
     beginHunt.current = huntGame.begin;
@@ -2511,7 +2515,7 @@ function StackAcresFarmScreen({
           {placeTag.name}
         </div>
       )}
-      {catchCard && <StackAcresCatchCard fish={catchCard.fish} tip={catchCard.tip} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
+      {catchCard && <StackAcresCatchCard fish={catchCard.fish} tip={catchCard.tip} order={orderFor(catchCard.fish.species)} run={fishingRun} derby={book.derby} onDone={() => world.current?.dismissCatch()} onRecast={() => world.current?.castAgain()} />}
       {huntGame.ui}
       {onEmpireMap && !build.buildMode && !huntGame.active && (
         <div className="sa-empire-hud" role="group" aria-label="Far Field">
@@ -2534,7 +2538,9 @@ function StackAcresFarmScreen({
                 <span>You need a bow or a rifle. The General Store sells both, under Hunting.</span>
               ) : weapon === "bow" ? (
                 <span>Bow: hold to draw, drag to aim, let go to loose. It needs you much closer than a rifle does.</span>
-              ) : null}
+              ) : (
+                <span>Rifle: tap to raise the scope and drag to aim. Hold your breath to steady it, then fire. Far shots drop, so use the lower marks.</span>
+              )}
               {ownedWeapons.bow && ownedWeapons.rifle && (
                 <div className="sa-hunt-weapons" role="radiogroup" aria-label="What to carry">
                   {HUNTING_WEAPONS.map((each) => (
@@ -2585,6 +2591,8 @@ function StackAcresFarmScreen({
           serverNowMs={serverNow}
           onArrange={onDeskArrange}
           onClose={() => setDesk(null)}
+          saveRef={anglerSave}
+          orderFor={orderFor}
         />
       )}
       <header className="floor-bar">
@@ -2788,6 +2796,7 @@ function StackAcresFarmScreen({
           )}
           {loungeOpen && (
             <CityLounge
+              saveRef={anglerSave}
               gold={profile?.unlimitedGold ? Number.POSITIVE_INFINITY : profile?.goldBalance ?? null}
               energy={energyAt(energy, new Date(nowMs))}
               inventory={processing.inventory}
@@ -3008,6 +3017,7 @@ function StackAcresFarmScreen({
       {townBuyer && (
         <TownBuyerSheet
           key={townBuyer}
+          orderFor={orderFor}
           renderStock={storeTab => (
             <TownStock
               storeTab={storeTab}
@@ -3058,6 +3068,7 @@ function StackAcresFarmScreen({
       {busOpen && supplyBus && (
         <SupplyBusSheet
           bus={supplyBus}
+          orderFor={orderFor}
           location={busOpen}
           hour={clockHour}
           isPending={isPending}
@@ -3102,6 +3113,7 @@ function StackAcresFarmScreen({
       )}
       {showHouse && (
         <StackAcresHouse
+          orderFor={orderFor}
           flour={flour}
           angler={angler}
           onClose={() => { panelSound(); setShowHouse(false); }}

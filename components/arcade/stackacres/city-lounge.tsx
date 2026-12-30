@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState, type RefObject } from "react";
 import { X } from "lucide-react";
 import { useFarmSite } from "@/components/shell/use-farm-site";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -14,6 +14,7 @@ import {
   LOUNGE_SNACKS,
   LOUNGE_SNACKS_A_DAY,
   LOUNGE_SNACK_ITEMS,
+  loungeKitchenNote,
   loungeSnackEnergy,
   type LoungeMeal,
   type LoungeSnack,
@@ -21,6 +22,7 @@ import {
 } from "@/lib/stackacres/lounge";
 import type { FarmActionResult } from "./farm-action-result";
 import { SwipeToPay } from "./swipe-to-pay";
+import { useGoneSince } from "./use-gone-since";
 
 type LoungeProps = {
   gold: number | null;
@@ -29,15 +31,20 @@ type LoungeProps = {
   lounge: LoungeView | null;
   act: (action: Action) => Promise<FarmActionResult>;
   onClose: () => void;
+  /** Which farm this is, so what it served is remembered for each. */
+  saveRef: RefObject<string>;
   compact?: boolean;
 };
 
 const fmt = (amount: number) => amount.toLocaleString();
 
-export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClose, compact = false }: LoungeProps) {
+export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClose, saveRef, compact = false }: LoungeProps) {
   const [cardOpen, setCardOpen] = useState(compact);
   const [notice, setNotice] = useState("The room hums with low conversation.");
   const [busy, setBusy] = useState(false);
+  const kitchen = lounge?.owned ? lounge.stock : null;
+  const readKitchen = useMemo(() => (kitchen ? () => kitchen : null), [kitchen]);
+  const served = useGoneSince("lounge", saveRef, readKitchen);
   const back = useCallback(() => (cardOpen && !compact ? setCardOpen(false) : onClose()), [cardOpen, compact, onClose]);
   const { closeButtonRef } = useModalDismiss(back);
 
@@ -46,6 +53,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
     const result = await act(action);
     setBusy(false);
     setNotice(result.ok ? done : result.message);
+    return result;
   }
 
   const buySnack = (item: LoungeSnack) =>
@@ -53,9 +61,18 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
   const buyLounge = () => run({ action: "lounge-buy" }, "The Lounge is yours. Stock the kitchen and it serves while you're away.");
   const stock = (item: LoungeMeal, quantity: number) =>
     run({ action: "lounge-stock", item, quantity }, `${machineItemLabel(item, quantity)} went into the kitchen.`);
-  const collect = () => run({ action: "lounge-collect" }, "You emptied the till.");
+  const collect = async () => {
+    const result = await run({ action: "lounge-collect" }, "You emptied the till.");
+    // The till keeps filling while it is open, so the amount is what the farm paid and not what was on screen.
+    if (result.ok && result.loungePaid) setNotice(`You took ${fmt(result.loungePaid)} Gold from the till.`);
+  };
 
   const canAfford = (price: number) => wallet !== null && wallet >= price;
+
+  const kitchenBare = !!lounge && LOUNGE_MEALS.every((meal) => !(lounge.stock[meal] ?? 0));
+  const lasts = lounge && loungeKitchenNote(lounge);
+  const stopped = kitchenBare ? "The kitchen is empty, so nothing is being served. Stock a meal below."
+    : lounge?.till.full ? "The till is full, so serving has stopped. Empty it to start again." : null;
 
   return (
     <div className={`sa-lounge${compact ? " is-compact" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sa-lounge-title">
@@ -115,6 +132,10 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-muted">
                 It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings.
               </p>
+              {served && <p className="sa-lounge-muted">Served since you last looked: {served}.</p>}
+              {stopped && <p className="sa-lounge-muted" role="status"><strong>{stopped}</strong></p>}
+              {lasts && <p className="sa-lounge-muted">{lasts}</p>}
+              <p className="sa-lounge-muted">Meals put in the kitchen stay there.</p>
             </div>
             <div className="sa-lounge-till">
               <span>In the till <strong>{fmt(lounge.till.pay)} Gold</strong>{lounge.till.full ? " · full" : ""}</span>

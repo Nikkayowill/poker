@@ -23,7 +23,6 @@ import {
   machineItemIcon,
   machineItemLabel,
   machineItemNoun,
-  machineItemPurpose,
   type MachineItemId,
   type MachineProcessedItem,
 } from "@/lib/stackacres/machine-items";
@@ -44,6 +43,7 @@ import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_WORKSHOP_SHELF_ITEMS, isActiveMachine } from "@/lib/stackacres/scope";
 import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
 import { whoBuysLine } from "@/lib/stackacres/town-buyers";
+import { itemPurposeLine } from "@/lib/stackacres/resource-guide";
 import { StackAcresIcon } from "./stackacres-icon";
 import type { PainterName } from "./stackacres-art";
 import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
@@ -198,7 +198,7 @@ function icon(item: MachineItemId): PainterName {
 const SILO_LINE = "Feeds hungry animals from your barn while you're away";
 
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
-  mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
+  mill: `Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes. When it is idle it starts ${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat by itself.`,
   dairy: "Skims your Milk to make Cheese.",
   loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
   feed_silo: SILO_LINE,
@@ -401,7 +401,7 @@ export function WorkshopModal({
                       <StackAcresIcon name={icon(item)} size={20} />
                       <span className="sa-workshop-shelf-copy">
                         <span className="sa-workshop-shelf-name">{machineItemLabel(item, quantity)}</span>
-                        <span className="sa-workshop-shelf-purpose">{machineItemPurpose(item)}</span>
+                        <span className="sa-workshop-shelf-purpose">{itemPurposeLine(item)}</span>
                         <span className="sa-workshop-shelf-purpose">{whoBuysLine(item)}</span>
                       </span>
                     </li>

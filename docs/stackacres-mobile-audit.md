@@ -70,13 +70,14 @@ Only Chromium ran here, so these parts are written not to depend on its behaviou
   returns no promise. It reappears if a mouse is plugged into a tablet.
 - **Lost lifts.** A touch whose lift never arrived is cleared when the phone's own touch list shows one finger down.
   It does not rely on how a browser numbers fingers.
-- **Wheel.** A click of a real wheel is a step. A trackpad swipe, with its second of coasting, is one step. A pinch
-  adds up. Safari on a Mac sends a trackpad pinch as its own events, which the map also reads.
+- **Wheel.** A click of a real wheel is a step. A trackpad swipe, slow or fast and with its second of coasting,
+  is one step, and a sideways swipe is ignored. A pinch adds up. Safari on a Mac sends a trackpad pinch as its own events, which the map also reads.
 - **Page zoom.** Blocked on the farm, its title and the account sheet. The shop window and legal pages keep it.
 
-A second agent read the branch for Safari and Firefox behaviour. It found the trackpad, slow-notch, Safari pinch and
+Two further agents read the branch for Safari and Firefox behaviour. It found the trackpad, slow-notch, Safari pinch and
 account sheet problems above before they shipped. Still unproven without hardware: on an iPad with a trackpad, full
-screen is offered and iPadOS draws its own exit control over the top left of the screen.
+screen is offered and iPadOS draws its own exit control over the top left of the screen. A notched wheel that
+sends under 50 pixels a click (very high display scaling) steps once per quick run of clicks, not once per click.
 
 ## Device matrix
 

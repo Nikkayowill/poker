@@ -22,6 +22,12 @@ export function isGlass(r: number, g: number, b: number, a: number): boolean {
   return hue >= 190 && hue <= 232;
 }
 
+/** Unlit slate glass: grey leaning blue and dark. Walls and roofs are painted in it too, so it is only looked for
+ *  inside a window somebody marked. */
+export function isDarkGlass(r: number, g: number, b: number, a: number): boolean {
+  return a >= 200 && Math.abs(r - g) < 10 && b - r >= 12 && b < 125;
+}
+
 const MIN_PIXELS = 9;
 /** Thinner than this is a glint on corrugated iron or a slat, not a pane. */
 const MIN_SIDE = 3;
@@ -34,7 +40,12 @@ const ABOVE = 0.3;
 const MULLION = 3;
 
 /** The windows in an RGBA picture: its connected patches of glass that are the size and shape of a window. */
-export function findPanes(data: Uint8ClampedArray, width: number, height: number): { panes: PaneRect[]; mask: Uint8Array } {
+export function findPanes(
+  data: Uint8ClampedArray,
+  width: number,
+  height: number,
+  known: readonly PaneRect[] = [],
+): { panes: PaneRect[]; mask: Uint8Array } {
   const glass = new Uint8Array(width * height);
   for (let i = 0; i < glass.length; i += 1) glass[i] = isGlass(data[i * 4], data[i * 4 + 1], data[i * 4 + 2], data[i * 4 + 3]) ? 1 : 0;
   const mask = new Uint8Array(width * height);
@@ -71,6 +82,19 @@ export function findPanes(data: Uint8ClampedArray, width: number, height: number
     if (w > MAX_W || h > MAX_H || Math.min(w, h) < MIN_SIDE || top < height * ABOVE) continue;
     for (const at of patch) mask[at] = 1;
     found.push({ x: left, y: top, w, h });
+  }
+  // Windows a person pointed out, for a house whose glass is too like its walls to be told by colour alone.
+  for (const pane of known) {
+    let any = false;
+    for (let y = Math.max(0, pane.y); y < Math.min(height, pane.y + pane.h); y += 1) {
+      for (let x = Math.max(0, pane.x); x < Math.min(width, pane.x + pane.w); x += 1) {
+        const p = (y * width + x) * 4;
+        if (!isDarkGlass(data[p], data[p + 1], data[p + 2], data[p + 3])) continue;
+        mask[y * width + x] = 1;
+        any = true;
+      }
+    }
+    if (any) found.push({ ...pane });
   }
   return { panes: joinPanes(found), mask };
 }

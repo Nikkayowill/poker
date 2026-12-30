@@ -16,6 +16,18 @@ const LAMP_POOL_ALPHA = 0.26;
 /** Only windows this near the ground throw light on it. */
 const SPILL_REACH = 44;
 
+/** Windows the finder cannot tell by colour, marked by hand in their picture's own pixels. Olive's house is slate
+ *  glass in a slate wall: its four upstairs panes and the long window on the side. */
+const MARKED_WINDOWS: Readonly<Record<string, readonly PaneRect[]>> = {
+  "district-home-olive": [
+    { x: 62, y: 138, w: 20, h: 12 },
+    { x: 84, y: 138, w: 20, h: 12 },
+    { x: 142, y: 138, w: 20, h: 12 },
+    { x: 164, y: 138, w: 20, h: 12 },
+    { x: 153, y: 178, w: 50, h: 7 },
+  ],
+};
+
 interface Lit {
   image: Phaser.GameObjects.Image;
   /** In map units. */
@@ -164,7 +176,7 @@ export class NightWindows {
       ctx.globalCompositeOperation = "source-over";
       const image = ctx.getImageData(0, 0, building.w, building.h);
       const { data } = image;
-      const found = findPanes(data, building.w, building.h);
+      const found = findPanes(data, building.w, building.h, MARKED_WINDOWS[building.frame]);
       for (let i = 0; i < found.mask.length; i += 1) {
         const p = i * 4;
         if (!found.mask[i]) {

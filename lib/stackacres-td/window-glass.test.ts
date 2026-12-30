@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { findPanes, groundCovered, isGlass, lampHidden, joinPanes, paneShowing, paneStrips } from "./window-glass";
+import { findPanes, groundCovered, isDarkGlass, isGlass, lampHidden, joinPanes, paneShowing, paneStrips } from "./window-glass";
 
 const GLASS = [143, 163, 199] as const;
 const ROOF = [172, 74, 58] as const;
@@ -57,6 +57,33 @@ describe("what is too thin to be a window", () => {
       { x: 20, y: 20, w: 6, h: 8, colour: GLASS },
     ]);
     expect(findPanes(data, 40, 40).panes).toEqual([{ x: 20, y: 20, w: 6, h: 8 }]);
+  });
+});
+
+describe("a house whose glass is the colour of its walls", () => {
+  const SLATE = [58, 58, 80] as const;
+  const FRAME = [120, 80, 60] as const;
+
+  it("is not lit by colour alone", () => {
+    const data = picture(40, 40, [{ x: 10, y: 20, w: 12, h: 8, colour: SLATE }]);
+    expect(findPanes(data, 40, 40).panes).toEqual([]);
+  });
+
+  it("is lit where a window was marked, glass only and not the frame across it", () => {
+    const data = picture(40, 40, [
+      { x: 10, y: 20, w: 12, h: 8, colour: SLATE },
+      { x: 10, y: 23, w: 12, h: 1, colour: FRAME },
+    ]);
+    const { panes, mask } = findPanes(data, 40, 40, [{ x: 10, y: 20, w: 12, h: 8 }]);
+    expect(panes).toEqual([{ x: 10, y: 20, w: 12, h: 8 }]);
+    expect(mask[20 * 40 + 12]).toBe(1);
+    expect(mask[23 * 40 + 12]).toBe(0);
+    expect(isDarkGlass(...FRAME, 255)).toBe(false);
+  });
+
+  it("ignores a mark with no glass under it", () => {
+    const data = picture(40, 40, [{ x: 10, y: 20, w: 12, h: 8, colour: FRAME }]);
+    expect(findPanes(data, 40, 40, [{ x: 10, y: 20, w: 12, h: 8 }]).panes).toEqual([]);
   });
 });
 

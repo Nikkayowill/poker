@@ -19,6 +19,7 @@ How the farm should look and move. Sources and export steps are in [the art pipe
 - Lights do not switch on together. Each has its own moment in the evening, fixed by where it stands.
 - Windows glow in the shape of their glass (`lib/stackacres-td/window-glass.ts` finds blue-grey panes in building
   art). A new building gets this by having a window light and glass in that colour range.
+  A building whose glass is another colour needs its panes listed in `MARKED_WINDOWS`.
 - Warm light is amber (ground pool `0xff8c2e`, alpha about 0.26). Higher washes out pale paving.
 - Rain uses `overcastAt`: cooler, a little darker, lamps at least 0.4, no shafts.
 

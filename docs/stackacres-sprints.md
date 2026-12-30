@@ -63,6 +63,10 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - For serious risks, use the relevant extra checks. `pnpm test:acres:integrity` exercises save interruptions, permissions and duplicate transactions with the in-memory server. It stops at the first failure or five minutes. Investigate the specific failure. For schema or payment changes, also verify the affected SQL cases on disposable Postgres.
 - Other StackAcres browser specs are opt-in diagnostics. Run a specific one only when requested, for example `STACKACRES_BROWSER=1 pnpm exec playwright test stackacres-city.spec.ts`. A full browser run is no longer a sprint or PR requirement.
 
+## Milling integrity · `codex/astra-night-mill`
+
+The double-tap check grows enough Wheat for two batches even without a critical harvest. One idle Feed Grinder accepts one start, refuses the other, spends 3 Wheat and produces 1 Flour. The contract check verifies two batches in sequence, one at a time.
+
 ## To do, in order
 
 | # | Work | Branch | State |

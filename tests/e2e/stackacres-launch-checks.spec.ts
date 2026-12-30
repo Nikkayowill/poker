@@ -3,6 +3,7 @@ import { farmFixture, grantAccess, setGold, unlockAdmin } from "./farm";
 import { STACKACRES_DAY_MS } from "../../lib/stackacres/clock";
 import { isHoeableMapTile, isWildMapTile, mapToSoilTile } from "../../lib/stackacres/hoeable";
 import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "../../lib/stackacres/homestead-ground";
+import type { StackAcresMachineSnapshot } from "../../lib/stackacres/machines";
 
 const BEDS: { tx: number; ty: number }[] = [];
 for (let my = 0; my < HOMESTEAD_MAP_HEIGHT && BEDS.length < 12; my += 1) {
@@ -16,7 +17,7 @@ const WHEAT_RIPENS_MS = 5 * STACKACRES_DAY_MS;
 interface Farm {
   profile: { goldBalance: number };
   inventory: Record<string, number>;
-  machines: { kind: string }[];
+  machines: StackAcresMachineSnapshot[];
   contract: { id: string; item: string; quantity: number; goldReward: number; status: string } | null;
   units: { id: string; stock: string }[];
 }
@@ -43,6 +44,12 @@ async function read(context: BrowserContext): Promise<Farm> {
   const response = await context.request.get("/api/stackacres");
   expect(response.ok()).toBe(true);
   return (await response.json()) as Farm;
+}
+
+function onlyMill(farm: Farm) {
+  const mills = farm.machines.filter((machine) => machine.kind === "mill");
+  expect(mills).toHaveLength(1);
+  return mills[0];
 }
 
 async function grant(context: BrowserContext, profileId: string, item: string, delta: number) {
@@ -147,13 +154,15 @@ test("crops ripen and the Mill finishes while the player is away, and a contract
   const harvested = await read(context);
   expect(harvested.inventory.wheat ?? 0, "the crop ripened while away").toBeGreaterThanOrEqual(wheatNeeded);
 
-  for (let batch = 0; batch < order!.quantity; batch += 1) {
+  let milled = harvested;
+  for (let batch = 1; batch <= order!.quantity; batch += 1) {
     await must(context, { action: "process", recipe: "flour" });
     expect((await advance(context, 60 * 1000)).ok()).toBe(true);
     await must(context, { action: "work" });
+    milled = await read(context);
+    expect(milled.inventory.wheat ?? 0).toBe(harvested.inventory.wheat - 3 * batch);
+    expect(milled.inventory.flour, "each completed batch adds one Flour").toBe(batch);
   }
-  const milled = await read(context);
-  expect(milled.inventory.flour ?? 0, "the Mill finished while away").toBeGreaterThanOrEqual(order!.quantity);
 
   const flourBefore = milled.inventory.flour ?? 0;
   const goldBefore = milled.profile.goldBalance;
@@ -221,22 +230,36 @@ test("double taps on sowing, harvesting and milling each land once", async ({ co
   const planted = (await read(context)).units.filter((unit) => unit.stock === "wheat");
   expect(planted).toHaveLength(1);
 
+  // Guarantee enough Wheat for two batches even without a critical harvest.
+  await must(context, { action: "place-soil-tile", ...BEDS[1] });
+  await must(context, { action: "stock", stock: "wheat", ...BEDS[1] });
   expect((await advance(context, WHEAT_RIPENS_MS)).ok()).toBe(true);
   const picks = await Promise.all([
     act(context, { action: "collect", unitIds: [planted[0].id] }),
     act(context, { action: "collect", unitIds: [planted[0].id] }),
   ]);
   expect(picks.filter((pick) => pick.ok()), "one harvest pays").toHaveLength(1);
-  const wheat = (await read(context)).inventory.wheat ?? 0;
-  expect(wheat).toBeGreaterThanOrEqual(3);
+  expect((await read(context)).inventory.wheat ?? 0).toBeGreaterThanOrEqual(3);
+  await must(context, { action: "collect" });
+  const harvested = await read(context);
+  const wheat = harvested.inventory.wheat ?? 0;
+  expect(wheat).toBeGreaterThanOrEqual(6);
+  expect(onlyMill(harvested).status).toBe("idle");
 
   const batches = await Promise.all([
     act(context, { action: "process", recipe: "flour" }),
     act(context, { action: "process", recipe: "flour" }),
   ]);
-  const made = batches.filter((batch) => batch.ok()).length;
-  expect(made, "no more batches than the Wheat pays for").toBe(Math.min(2, Math.floor(wheat / 3)));
+  expect(batches.map((batch) => batch.status()).sort(), "one start and one conflict").toEqual([200, 409]);
+  const running = await read(context);
+  expect(running.inventory.wheat ?? 0).toBe(wheat - 3);
+  expect(running.inventory.flour ?? 0).toBe(0);
+  expect(onlyMill(running)).toMatchObject({ status: "working", recipeId: "flour", unitsProcessing: 1 });
+
   expect((await advance(context, 60 * 1000)).ok()).toBe(true);
   await must(context, { action: "work" });
-  expect((await read(context)).inventory.flour ?? 0).toBe(made);
+  const milled = await read(context);
+  expect(milled.inventory.wheat ?? 0).toBe(wheat - 3);
+  expect(milled.inventory.flour).toBe(1);
+  expect(onlyMill(milled).status).toBe("idle");
 });

@@ -40,7 +40,6 @@ import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recip
 import { barnComfort } from "@/lib/stackacres/barn";
 import { FEED_SILO_DAILY_FEEDS, siloOutlook } from "@/lib/stackacres/feed-silo";
 import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
-import { barnFatteningLine } from "@/lib/stackacres/sale-barn";
 import { BARN_CAPACITY_BONUS } from "@/lib/stackacres/barn";
 import { STACKACRES_WORKSHOP_SHELF_ITEMS, isActiveMachine } from "@/lib/stackacres/scope";
 import { machineOfKind, workDue } from "@/lib/stackacres/workshop";
@@ -196,14 +195,14 @@ function icon(item: MachineItemId): PainterName {
   return machineItemIcon(item) as PainterName;
 }
 
-const SILO_LINE = "Feeds your hens, sheep and cows from the barn while you're away. Hogs and steers are fed by hand.";
+const SILO_LINE = "Feeds hungry animals from your barn while you're away";
 
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: "Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes.",
   dairy: "Skims your Milk to make Cheese.",
   loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
   feed_silo: SILO_LINE,
-  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals. ${barnFatteningLine()}`,
+  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals.`,
 };
 
 const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {

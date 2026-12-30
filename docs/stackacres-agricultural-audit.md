@@ -69,9 +69,9 @@ What holds it back:
 | The farm fair gave a place and no reason, and old ribbons showed only on the animal that won them | 150 Gold spent blind | The page shows the judges' marks, the place it would take and what would raise it. Ribbons are listed by season, and Ray mentions a likely first or second as the season closes |
 | An animal at the end of its working life stopped giving without a word | Produce fell away and a place in the pen stayed taken | Its page counts the days left, Ray says when it rests, and warns a week ahead if none of its kind is younger |
 | Earl picked Greenhouse beds and left them empty, though he "waters, picks and sows your beds" | A bare Greenhouse and a day's wage for it | He sows them again from the player's seed, as he does outdoors |
-| The Bigger Barn halves the meals a hog or steer has before sale, so the 18,000 Gold barn lowers a hog's best price from 1,000 to 800 and a steer's from 3,400 to 3,000. The game still quoted the higher ones. Plain feed adding no weight was not said either | Gold lost with no way to know why | The sale barn and barn cards quote what can really be reached, the Workshop says it before the barn is bought, and a card warns when plain feed is all there is. **Whether the barn should cost this at all is Kayo's to decide** |
+| Plain feed fills a hog or steer but adds no weight, and nothing said so | Gold lost with no way to know why | Its card warns when plain feed is all there is. The Bigger Barn also halves the meals it gains by; that fix is the economy branch's (#1054) |
 | A full pen could suggest sending away the very animal whose young was waiting for a place, and her card stopped saying it was there | The young one lost for good, unwarned | She is never the one suggested, her card keeps saying it, and saying goodbye warns first |
-| The Feed Silo skips hogs and steers, yet its card said it "could feed everyone", and two tips said it feeds only hens | 12,000 Gold spent on a wrong idea of it | The Workshop, the card and both tips say who it feeds and who it doesn't |
+| The Feed Silo skips hogs and steers, yet its card said it "could feed everyone", and two tips said it feeds only hens | 12,000 Gold spent on a wrong idea of it | The card and both tips say who it feeds. The Workshop's own line is reworded on the economy branch (#1054) |
 | Watering several beds that rain had just wet was refused | An error for a fair tap | Nothing happens and no water goes, as for one bed |
 | Earl left a bed bare when its seed ran out, and never said | Empty beds while his wage went on | He says which seed is gone |
 | Feed Silo ran only inside another action | A returning player saw hungry animals the Silo owed | Runs once when the player comes back |
@@ -122,3 +122,16 @@ between animals and crops, and whether radish should return more than its seed.
 
 For professions: husbandry XP already comes from feeding, which the Silo takes over. Give it from tending,
 births and first-of-a-coat too, so automation does not end the skill.
+
+## Shared with the economy branch (#1054)
+
+Both branches touch the herd, so whichever merges second has these to settle:
+
+- **Ageing.** #1054 ages grown animals by the batches they give, not by farm days. `workingDaysLeft` in
+  `lib/stackacres/bloodlines.ts`, the "rest" news in `herd-news.ts` and the days left on the animal page count days, and
+  must count batches instead.
+- **Meal times.** #1054 moves `hungerWindowMs` to `barn.ts` and gives it the animal. `siloOutlook` in `feed-silo.ts` calls the
+  old one.
+- **Watering beds that are already wet.** Keep this branch's check, which covers every wet bed, and #1054's rain, which
+  comes before it.
+- **Wording.** Take #1054's Workshop lines for the Feed Silo and the Bigger Barn. Keep this branch's Silo outlook under them.

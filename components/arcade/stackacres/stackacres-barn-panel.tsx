@@ -66,7 +66,6 @@ export function barnCardsFor(
   units: readonly StackAcresUnitSnapshot[],
   now: Date,
   today: string,
-  hasBarn = false,
 ): BarnAnimalCard[] {
   return units
     .filter((unit) => isLivestock(unit.stock) && unit.state !== "mucked")
@@ -102,8 +101,7 @@ export function barnCardsFor(
               const weight = marketWeightOf({ ...unit, stock: unit.stock });
               return {
                 weight,
-                // One fattened before the barn went up can be past what the barn allows.
-                maxWeight: Math.max(weight, maxMarketWeight(unit.stock, hasBarn)),
+                maxWeight: maxMarketWeight(unit.stock),
                 gold: marketAnimalPrice(unit.stock, weight),
                 ready: unit.state === "ready",
                 food: unit.stock === "hog" ? "corn or cattle feed" : "cattle feed",
@@ -202,7 +200,7 @@ export function StackAcresBarnPanel({
 }: StackAcresBarnPanelProps) {
   const close = useCallback(() => onClose(), [onClose]);
   const { closeButtonRef, onBackdropMouseDown } = useModalDismiss(close, !busy);
-  const live = useMemo(() => barnCardsFor(units, now, today, hasBarn), [units, now, today, hasBarn]);
+  const live = useMemo(() => barnCardsFor(units, now, today), [units, now, today]);
 
   const [frozenOrder] = useState(() =>
     barnCardsFor(units, now, today).map((card) => card.unitId),

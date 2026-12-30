@@ -23,16 +23,16 @@ describe("what the sale barn pays", () => {
   it("adds what feed put on, and never more than four", () => {
     expect(shippedLine(row("hog", 3))).toMatchObject({ weight: 9, gold: 900 });
     expect(shippedLine(row("hog", 9))).toMatchObject({ weight: 10, gold: 1_000 });
-    expect(maxMarketWeight("hog", false)).toBe(10);
-    expect(maxMarketWeight("steer", false)).toBe(17);
+    expect(maxMarketWeight("hog")).toBe(10);
+    expect(maxMarketWeight("steer")).toBe(17);
   });
 
   it("makes a feeder worth buying: even an unfed one sells for more than it cost", () => {
-    for (const offer of feederOffers(false)) {
+    for (const offer of feederOffers()) {
       expect(yieldValue(offer.stock)).toBeGreaterThan(offer.price);
       expect(offer.price).toBe(STACKACRES_CATALOGUE[offer.stock].seedCost);
     }
-    expect(feederOffers(false).map((offer) => [offer.label, offer.price])).toEqual([
+    expect(feederOffers().map((offer) => [offer.label, offer.price])).toEqual([
       ["Feeder Pig", 250],
       ["Calf", 1_000],
     ]);

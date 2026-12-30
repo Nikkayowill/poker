@@ -91,8 +91,11 @@ The till, sale barn, order receipt and guide wording were checked on screen in a
 sale and order replies there were stand-ins, because a ready hog and a stocked order take hours to reach. The
 removed requirement was not screenshotted; the clearing browser test passed.
 
-Also missing rather than wrong, and left alone: the land maintenance fee is announced when buying an acre but
-not when opening the crop field or adding animal room, and "a day" means a 15-minute farm day in some places
+A later pass also added the daily land fee rise to "Make room for one more" for hens (it was not mentioned), and
+said how often land upkeep is charged in the "Land upkeep paid" notice.
+
+Also missing rather than wrong, and left alone: the land maintenance fee is announced when buying an acre or
+hen room but not before opening the crop field, and "a day" means a 15-minute farm day in some places
 (hired hand, paid orders) and a real day in others (till, fee, passes).
 
 ## Not checked

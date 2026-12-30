@@ -2190,9 +2190,9 @@ function StackAcresFarmScreen({
       Array.from(new Set(STACKACRES_LIVESTOCK.map(stockZone)))
         .filter((zone) => isSectorUnlocked(zone, sectors) || stocksInZone(zone).some(isHerdStock))
         .flatMap((zone) =>
-          buyOptionsForZone(zone, { units: liveUnits, gold, capacity, inventory: processing.inventory, henHome: henHomeMissing(empire.buildings, fences), hasBarn }),
+          buyOptionsForZone(zone, { units: liveUnits, gold, capacity, inventory: processing.inventory, henHome: henHomeMissing(empire.buildings, fences), hasBarn, upkeepPlots: upkeep.plots }),
         ),
-    [sectors, liveUnits, gold, capacity, hasBarn, processing.inventory, empire.buildings, fences],
+    [sectors, liveUnits, gold, capacity, hasBarn, processing.inventory, empire.buildings, fences, upkeep.plots],
   );
   const lockedPens = useMemo(() => lockedLivestock(sectors), [sectors]);
 

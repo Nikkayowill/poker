@@ -80,6 +80,7 @@ export function StackAcresBuySection({ options, isPending, onSeed, onBuyOutright
                       {option.expand.timber.need} Wood ({option.expand.timber.have})
                     </span>
                   )}
+                  {option.expand.feeRise > 0 && ` · land fee +${option.expand.feeRise.toLocaleString()} a day`}
                 </span>
               </button>
             )}

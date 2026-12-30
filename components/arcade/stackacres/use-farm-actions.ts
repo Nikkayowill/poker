@@ -426,7 +426,7 @@ export function useFarmActions({
           }
         }
         if (body.action === "pay-upkeep" && data.upkeepCharged) {
-          toast(`Land upkeep paid: ${data.upkeepCharged.toLocaleString()} Gold`);
+          toast(`Land upkeep paid: ${data.upkeepCharged.toLocaleString()} Gold. Open land is charged once each real day you play.`);
         }
         if (body.action === "upgrade-tool" && data.upgraded) {
           goldSound();

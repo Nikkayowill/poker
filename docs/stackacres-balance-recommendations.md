@@ -67,6 +67,19 @@ wrong figures that were found are fixed and listed in the [audit](stackacres-eco
 - **Unintended:** removes a sink; a player could keep the fee off by never owning a hen.
 - **Confidence:** high on the behaviour, low on whether it is intended. **Approval:** owner.
 
+## P2 · 4b. An extra hen slot can cost more in land fee than the hen earns
+
+- **Rule and value:** a slot costs 2,000 Gold and 5 Wood, and each one raises the daily fee: +70, +80, then +87 with the
+  crop field open (130 to 200, 280, 367).
+- **Source:** `sectors.ts` (`unlockedPlotCount`), `upkeep.ts`, `catalogue.ts`.
+- **Problem:** an owned hen clears 32 a batch. With two 15-minute visits a day that is 64, less than the first slot's fee.
+- **Reproduce:** `economy.test.ts`, "shows the same land fee rise for a hen slot as the server then charges".
+- **Affects:** players who fill the hen pen. Herd animals' room does not raise the fee.
+- **Now:** the rise is shown on the button (fixed here). The numbers are unchanged.
+- **Proposed:** leave hen room out of the fee, as herd room already is. **Outcome:** a fourth hen earns its 64 or more.
+  Arithmetic, not simulated.
+- **Unintended:** removes a sink. **Confidence:** high on the figures. **Approval:** owner.
+
 ## P3 · 5. Sprinkled radish earns nothing
 
 - **Rule and value:** seed 2, sells 2, yields 1.

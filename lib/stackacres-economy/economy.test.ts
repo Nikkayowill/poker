@@ -6,6 +6,7 @@ import { __resetStackAcresRevisionsForTest } from "@/lib/server/stackacres-revis
 import { __resetStackAcresSeedStockForTest, adjustStackAcresSeedStock } from "@/lib/server/stackacres-seed-store";
 import { __resetStackAcresSoilTilesForTest, placeStackAcresSoilTile } from "@/lib/server/stackacres-soil-store";
 import {
+  expandStackAcresCapacity,
   feedStackAcres,
   fulfillStackAcresTownContract,
   harvestStackAcres,
@@ -36,6 +37,7 @@ import { STARTING_CREW } from "@/lib/stackacres-td/store-cast";
 import { groceryRates, hourEstimate } from "@/lib/stackacres/grocery-economy";
 import { DEFAULT_GROCERY_LAYOUT, layoutCapacity } from "@/lib/stackacres/grocery-layout";
 import { resourceUses } from "@/lib/stackacres/resource-guide";
+import { buyOptionsForZone } from "@/lib/stackacres/district-panel";
 import { marketDay } from "./businesses";
 import { recipeRows } from "./making";
 import { animalRows, cropRows, cyclesPerDay, feedsPerCycle } from "./farm";
@@ -219,6 +221,18 @@ describe("the model's own arithmetic", () => {
 });
 
 describe("money shown to the player", () => {
+  it("shows the same land fee rise for a hen slot as the server then charges", async () => {
+    const { token, id } = await farm("carrot");
+    await adjustStackAcresInventory(id, "wood", 100);
+    const before = await readStackAcres(token, day(1));
+    const after = await expandStackAcresCapacity(token, "hen", day(1));
+    const hens = [0, 1, 2].map((i) => ({ id: `${i}`, stock: "hen" })) as never;
+    const [option] = buyOptionsForZone("henhaven", { units: hens, gold: 0, capacity: {}, upkeepPlots: before.upkeep.plots });
+    expect(option.expand!.feeRise).toBeGreaterThan(0);
+    expect(after.upkeep.fee - before.upkeep.fee).toBe(option.expand!.feeRise);
+  });
+
+
   it("says how much of an order's reward the land fee kept, and the wallet gets the rest", async () => {
     const { token, id } = await farm("carrot");
     await createStackAcresMachine(id, "mill", T0);

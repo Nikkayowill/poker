@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { stackacresUpkeepFee } from "./upkeep";
 import { buyOptionsForZone, occupiedCountFor, unitRowAction } from "./district-panel";
 import type { StackAcresUnitSnapshot } from "./units";
 
@@ -87,6 +88,14 @@ describe("occupiedCountFor", () => {
 });
 
 describe("buyOptionsForZone", () => {
+  it("says what one more hen slot adds to the daily land fee, and nothing for herd animals", () => {
+    const full = (stock: "hen" | "pig") => [0, 1, 2].map((i) => ({ id: `${stock}${i}`, stock })) as never;
+    const [hen] = buyOptionsForZone("henhaven", { units: full("hen"), gold: 0, capacity: {}, upkeepPlots: 6 });
+    expect(hen.expand?.feeRise).toBe(stackacresUpkeepFee(7) - stackacresUpkeepFee(6));
+    const [sheep] = buyOptionsForZone("wallow", { units: full("pig"), gold: 0, capacity: {}, upkeepPlots: 6 });
+    expect(sheep.expand?.feeRise).toBe(0);
+  });
+
   it("never offers to expand a kind that isn't full yet", () => {
     // Regression: this used to check only whether extra slots were maxed, so a brand-new farm offered "Expand
     // capacity".

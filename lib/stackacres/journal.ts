@@ -213,9 +213,9 @@ export interface JournalBus {
 
 export interface JournalInput {
   readonly workshop?: "unbuilt" | "stored" | "placed";
-  /** The Chicken Coop, and what hens still need before they can move in (`henHomeMissing`). */
   /** Servings of bought feed left. */
   readonly feed?: number;
+  /** The Chicken Coop, and what hens still need before they can move in (`henHomeMissing`). */
   readonly coop?: { readonly state: "unbuilt" | "stored" | "placed"; readonly missing: string | null };
   readonly gold: number;
   readonly community?: CommunitySupply;
@@ -423,8 +423,8 @@ function firstHenCue({ coop, gold, inventory, units }: JournalInput): JournalCue
     return cue("build", "You can put up a Chicken Coop now. Choose a spot in Bag → Build & arrange.", "The Homestead");
   }
   if (coop?.missing) return cue("build", coop.missing, "The Homestead");
-  // A hen on bought feed costs more than its four eggs sell for. One Spinach is cheaper and adds an egg.
-  return cue("build", `Your coop is ready. Rent a hen for ${STACKACRES_CATALOGUE.hen.seedCost} Gold under Sale Barn → Livestock, and feed it Spinach for an extra egg.`, "Town Square");
+  // One Spinach costs less than a serving of bought feed and adds an egg.
+  return cue("build", `There's room in your coop for a hen. Rent one for ${STACKACRES_CATALOGUE.hen.seedCost} Gold a batch under Sale Barn → Livestock, and feed it Spinach for an extra egg.`, "Town Square");
 }
 
 function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue | null {

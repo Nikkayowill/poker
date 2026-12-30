@@ -13,6 +13,10 @@ with what the goods sell for and left out feed. With feed counted, the hen was t
 | **Hen at 25 (now)** | 25 | 16 | 48 | **earns 7** |
 | Feeder Pig, 2 hours | 250 | 64 | 600 | earns 286 |
 
+A lucky harvest, about one in 17, gives two eggs more. That adds 1.4 Gold to the average batch and is not in this table; a hen
+at 35 still lost Gold on average. After the change one hen was rented, fed and collected in the running game: 25 paid, one
+serving eaten. It happened to be a lucky one, 6 eggs for 72.
+
 The hen at 35 and the pig were measured in the running game. A sheep (170 for 240 of fleece) and a cow (670 for 960
 of milk) have room for their feed at 16 a serving; that is from the price tables, not played.
 

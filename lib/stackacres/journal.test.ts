@@ -376,7 +376,7 @@ describe("after the first stew", () => {
     expect(says({ coop: none, gold: 2_500, inventory: { wood: 25, straw: 12 } })).toContain("Build & arrange");
     expect(says({ coop: { state: "stored", missing: "x" } })).toContain("stored Chicken Coop");
     expect(says({ coop: { state: "placed", missing: "Your Chicken Coop needs 4 pieces of fence." } })).toContain("4 pieces of fence");
-    expect(says({ coop: { state: "placed", missing: null } })).toContain("Rent a hen for 25 Gold");
+    expect(says({ coop: { state: "placed", missing: null } })).toContain("Rent one for 25 Gold a batch");
     expect(says({ coop: { state: "placed", missing: null }, units: [unit("working"), unit("working", "hen")] })).toContain("Feed Silo");
   });
 });

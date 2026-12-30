@@ -265,7 +265,8 @@ Measured in the running game, one batch each, before the change below.
 A new player bought a 2,500 Gold coop and the obvious way to run it lost money. Ray's tip now names Spinach and suggests a
 pig while saving, which still holds.
 
-Kayo approved a rent of 25 on 30 December 2026, so the first row now earns 7. See `stackacres-hen-rent.md`.
+Kayo approved a rent of 25 on 30 December 2026, so the first row now earns 7. See `stackacres-hen-rent.md`. Ray's
+line read "Your coop is ready" again each time a rented hen left; it now says there is room for one, and that the rent is by the batch.
 
 ### From the first stew to the coop, played by script
 

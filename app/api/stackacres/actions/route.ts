@@ -18,6 +18,7 @@ import { MAX_INSTANT_BATCHES, MAX_RUN_BATCHES, RECIPE_IDS } from "@/lib/stackacr
 import { FOOD_ITEMS } from "@/lib/stackacres/energy";
 import { LOUNGE_SNACK_ITEMS } from "@/lib/stackacres/lounge";
 import { COOK_STEPS, MAX_PRESSES } from "@/lib/stackacres/restaurant-cooking";
+import { HOUSE_ITEM_KINDS } from "@/lib/stackacres/house-layout";
 import { RESTAURANT_ITEM_KINDS } from "@/lib/stackacres/restaurant-layout";
 import { DISH_IDS, MENU_RULES, SHIFT_IDS } from "@/lib/stackacres/restaurant-menu";
 import { STAFF_ROLES } from "@/lib/stackacres/restaurant-shift";
@@ -51,6 +52,9 @@ import {
   buyStackAcresLounge,
   buyStackAcresLoungeRefreshment,
   collectStackAcresLoungeTill,
+  addStackAcresHouseItem,
+  clearStackAcresHouse,
+  placeStackAcresHouseItem,
   assignStackAcresRestaurantWorker,
   attendStackAcresRestaurant,
   buyStackAcresRestaurant,
@@ -288,6 +292,9 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("lounge-buy") }),
   z.object({ action: z.literal("lounge-stock"), item: z.string().max(32), quantity }),
   z.object({ action: z.literal("lounge-collect") }),
+  z.object({ action: z.literal("house-add"), kind: z.enum(HOUSE_ITEM_KINDS), ...roomTile }),
+  z.object({ action: z.literal("house-place"), id: z.string().min(1).max(48), to: z.object(roomTile).nullable() }),
+  z.object({ action: z.literal("house-clear") }),
   z.object({ action: z.literal("restaurant-work"), venue }),
   z.object({ action: z.literal("restaurant-buy"), venue }),
   z.object({ action: z.literal("restaurant-hire"), venue, name: shortName, role: z.enum(STAFF_ROLES) }),
@@ -479,6 +486,12 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return stockStackAcresLounge(token, { item: action.item, quantity: action.quantity }, now);
     case "lounge-collect":
       return collectStackAcresLoungeTill(token, now);
+    case "house-add":
+      return addStackAcresHouseItem(token, { kind: action.kind, tx: action.tx, ty: action.ty }, now);
+    case "house-place":
+      return placeStackAcresHouseItem(token, { id: action.id, to: action.to }, now);
+    case "house-clear":
+      return clearStackAcresHouse(token, now);
     case "restaurant-work":
       return workStackAcresKitchen(token, now, action.venue);
     case "restaurant-buy":

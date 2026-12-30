@@ -25,6 +25,8 @@ type Keep = <T extends Phaser.GameObjects.GameObject>(object: T) => T;
 export class DaylightLayer {
   private overlay: Phaser.GameObjects.Rectangle | null = null;
   private glows: { image: Phaser.GameObjects.Image; kind: GlowKind; seed: number }[] = [];
+  /** Glows of lamps and fires the player set out, which come and go while the map stays up. */
+  private placed: Phaser.GameObjects.Image[] = [];
   private sunbeams: Phaser.GameObjects.Image[] = [];
   private override: number | null = null;
   private source: () => number = () => gameHourAt(Date.now(), 0);
@@ -47,6 +49,7 @@ export class DaylightLayer {
     );
     if (this.webgl) this.overlay.setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.glows = [];
+    this.placed = [];
     this.sunbeams = [];
     const atlas = this.scene.textures.exists(propsKey) ? this.scene.textures.get(propsKey) : null;
     lights.forEach((light, i) => {
@@ -65,15 +68,30 @@ export class DaylightLayer {
         );
         return;
       }
-      const image = this.keep(this.scene.add.image(0, 0, "common", GLOW[light.kind].frame));
-      image
-        .setOrigin(0, 0)
-        .setPosition(light.x - Math.floor(image.width / 2), light.y - Math.floor(image.height / 2))
-        .setDepth(DAYLIGHT_DEPTH + 1)
-        .setBlendMode(Phaser.BlendModes.ADD)
-        .setAlpha(0);
-      this.glows.push({ image, kind: light.kind, seed: i * 1.7 });
+      this.addGlow(light.kind, light.x, light.y, i * 1.7);
     });
+    this.resample();
+  }
+
+  private addGlow(kind: GlowKind, x: number, y: number, seed: number): Phaser.GameObjects.Image {
+    const image = this.keep(this.scene.add.image(0, 0, "common", GLOW[kind].frame));
+    image
+      .setOrigin(0, 0)
+      .setPosition(x - Math.floor(image.width / 2), y - Math.floor(image.height / 2))
+      .setDepth(DAYLIGHT_DEPTH + 1)
+      .setBlendMode(Phaser.BlendModes.ADD)
+      .setAlpha(0);
+    this.glows.push({ image, kind, seed });
+    return image;
+  }
+
+  setPlacedLights(lights: readonly { kind: GlowKind; x: number; y: number }[]): void {
+    if (lights.length === 0 && this.placed.length === 0) return;
+    const gone = new Set(this.placed);
+    this.glows = this.glows.filter(({ image }) => !gone.has(image));
+    for (const image of gone) image.destroy();
+    // Seeded by where it stands, so moving one lamp leaves the others' flicker alone.
+    this.placed = lights.map(({ kind, x, y }) => this.addGlow(kind, x, y, x * 0.13 + y * 0.29));
     this.resample();
   }
 

@@ -3687,6 +3687,7 @@
 .sa-build-cost > span.is-short { color: var(--sa-ember-ink); }
 .sa-build-cost .sa-px { width: 18px; height: 18px; }
 .sa-build-stored { font-weight: 700; }
+.sa-build-note { margin: 0 0 8px; font-size: 13px; }
 .sa-build-item .sa-cta { min-height: 44px; padding: 0 6px 2px; font-size: 14px; }
 
 /* ---- the city grocery (grocery-desk.tsx, grocery-arrange.tsx) ----------- */

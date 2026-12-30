@@ -107,6 +107,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     groceryGhost,
     restaurant,
     restaurantGhost,
+    house,
+    houseGhost,
     fishingGear,
     smartLit,
     marketForSale,
@@ -315,7 +317,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onHuntLeft: () => endHunt("left"),
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
-          onBuildTap: (tile) => p().onBuildTap(tile),
+          onBuildTap: (tile, pieceId) => p().onBuildTap(tile, pieceId),
           onJobBoardTap: () => p().onJobBoardTap(),
           onStoreDeskTap: (tab) => p().onStoreDeskTap(tab),
           onStaffTap: (name, at) => p().onStaffTap(name, at),
@@ -375,6 +377,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
       scene.setGroceryGhost(now.groceryGhost);
       scene.setRestaurant(now.restaurant);
       scene.setRestaurantGhost(now.restaurantGhost);
+      scene.setHouse(now.house);
+      scene.setHouseGhost(now.houseGhost);
       scene.setFishingGear(now.fishingGear);
       scene.setSmartHighlight(now.smartLit);
       scene.setMarketForSale(now.marketForSale);
@@ -657,6 +661,8 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   useScenePush(sceneRef, "setFishingDepth", depth);
   useScenePush(sceneRef, "setRestaurant", restaurant);
   useScenePush(sceneRef, "setRestaurantGhost", restaurantGhost);
+  useScenePush(sceneRef, "setHouse", house);
+  useScenePush(sceneRef, "setHouseGhost", houseGhost);
   useLayoutEffect(() => {
     if (celebrate) sceneRef.current?.celebrate([celebrate.unitId]);
   }, [celebrate]);

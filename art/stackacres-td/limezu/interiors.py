@@ -421,9 +421,8 @@ def flanked(b, table, seat, foot, gap=1):
 
 # ======================================================================================= the farmhouse
 def farmhouse():
-    """A one-room studio, 18 x 8 tiles of floor, in three bays of 6 tiles with an axis each: the kitchen, the sitting
-    bay on the front door's axis, and the bed bay. Every piece is centred on a bay's axis or
-    on a tile's centre, pairs are mirror images, and the back wall carries the furniture so the floor stays open."""
+    """The player's house: one bare room, 18 x 8 tiles of floor with checked tiles in the kitchen corner. Everything in it is
+    a piece the player can move, from house_pieces; lib/stackacres/house-layout.ts says where each one starts."""
     b = Building("farmhouse", 20, 11)
     b.room((0, 0, 19, 10), floor_tile(0, 192), wall_kit(0, 0))
     b.door([(9, 10), (10, 10)])                             # the front door, tiles 9-10
@@ -432,47 +431,62 @@ def farmhouse():
     for ty in range(2, 10):                                 # checked tiles under the kitchen bay
         for tx in range(1, 7):
             b.canvas.alpha_composite(TILES.crop(((tx % 2) * T, (ty % 2) * T, (tx % 2) * T + T, (ty % 2) * T + T)), (tx * T, ty * T))
-    k = lambda n: single("kitchen", n); lv = lambda n: single("living", n); bd = lambda n: single("bedroom", n)
-    at = lambda *a, **kw: centred(b, *a, **kw)
-    wall = dict(block=False, wall=True)
-    KITCHEN, SITTING, BED = 4 * T, 10 * T, 16 * T          # bay axes; the bays are tiles 1-6, 7-12 and 13-18
-    # ---- kitchen: fridge, counter, sink and stove in one run on the back wall, a table for two on its axis
-    at(obj("rack_utensils"), 3 * T, 1, **wall); at(obj("win_panes"), 5 * T, 1, **wall)
-    at(k(158), 1 * T + 8, 2)                                # fridge, tile 1
-    at(topped(k(121), (obj("bread_a"), -7, 5)), 3 * T, 2)          # counter with a loaf on it, tiles 2-3
-    at(k(122), 5 * T, 2)                                    # counter with the sink, tiles 4-5
-    at(k(148), 6 * T + 8, 2, tag="farmhouse")               # the stove, tile 6, clear of the tool belt: tap to cook
-    dining = obj("rug_bluegold"); b.decal(dining, (KITCHEN - dining.getbbox()[2] / 2) / T, 6.45)
-    table = at(topped(k(310), (obj("plates_a"), -6, 13), (obj("fruit_a"), 6, 12)), KITCHEN, 6, rows=2)
-    tl, tr = table["lx"], table["lx"] + table["im"].width
-    chair = k(280); cw = chair.getbbox()[2] - chair.getbbox()[0]
-    b.put(chair, (tl - 1 - cw) / T, 6); b.put(chair, (tr + 1) / T, 6, flip=True)
-    # ---- sitting bay: the fire on the door's axis with a bookcase either side, two chairs facing each other
-    # across a coffee table on the rug
-    for side in (-1, 1): at(obj("bookcase_a"), SITTING + side * 2 * T, 2, flip=side > 0)
-    at(obj("fireplace"), SITTING, 2, rows=1)
-    rug = obj("rug_ornate"); rw = rug.getbbox()[2]
-    b.decal(rug, (SITTING - rw / 2) / T, 7)
-    coffee = at(topped(lv(33), (obj("bookpile_b"), -6, 9), (obj("vase_b"), 7, 9)), SITTING, 6, rows=1)
-    arm = obj("arm_yellow2"); aw = arm.getbbox()[2]
-    b.put(arm, (coffee["lx"] - 2 - aw) / T, 6); b.put(arm, (coffee["lx"] + coffee["im"].width + 2) / T, 6, flip=True)
-    # ---- bed bay: the bed on its axis under the window, a nightstand and lamp either side, wardrobe and glass at the ends
-    at(obj("swag_brown"), BED, 1, **wall)
-    at(bd(246), BED, 3, tag="bed", rows=2)
-    for side in (-1, 1):
-        at(topped(obj("night_a"), (obj("tablelamp_c"), 0, 6)), BED + side * 1.5 * T, 2, flip=side > 0)
-    at(bd(523), BED - 2.5 * T, 2)                           # wardrobe, tile 13
-    at(obj("mirror_stand"), BED + 2.5 * T, 2, tag="mirror")
-    b.decal(obj("rug_round_orange"), (BED - obj("rug_round_orange").getbbox()[2] / 2) / T, 4.7)
-    # ---- the front: the mat on the doorway, a plant either side of the door and in each corner
-    mat = obj("mat_red"); b.decal(mat, (SITTING - mat.getbbox()[2] / 2) / T, 9)
-    for x in (SITTING - 1.5 * T, SITTING + 1.5 * T): at(obj("plant_c"), x, 9)
-    for x in (1 * T + 8, 18 * T + 8): at(obj("plant_a"), x, 9)
     exits = [{"to": "homestead", "x": 9 * T, "y": 10 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 305, "y": 360}}]
-    spawn = {"x": SITTING, "y": 9 * T + 6}
-    lights = [{"kind": "lamp", "x": SITTING, "y": 3 * T}, {"kind": "lamp", "x": BED - 24, "y": 2 * T + 8},
-              {"kind": "lamp", "x": BED + 24, "y": 2 * T + 8}, {"kind": "lamp", "x": KITCHEN, "y": 5 * T}]
-    return b, exits, spawn, lights
+    return b, exits, {"x": 10 * T, "y": 9 * T + 6}, [{"kind": "lamp", "x": 4 * T, "y": 5 * T}]
+
+def house_pieces(out):
+    """Every piece the player's house can hold: pieces.png and pieces.json are the pictures, piece-plans.json says how each
+    sits on its squares. A floor piece stands in the middle of its squares on the bottom edge of the last row, a rug is
+    centred over its squares, a wall piece hangs on the back wall. Seats have a picture for each way they face."""
+    k = lambda n: single("kitchen", n); lv = lambda n: single("living", n); bd = lambda n: single("bedroom", n)
+    cut = lambda sheet, *box: img(f"{MINT}/Theme_Sorter/{sheet}_16x16.png").crop(box)
+    flip = lambda s: s.transpose(Image.FLIP_LEFT_RIGHT)
+    chair, arm, wood = k(280), obj("arm_yellow2"), cut("1_Generic", 32, 181, 48, 207)
+    slim = Image.new("RGBA", (18, 48))                      # the pack draws this one to stand between two others, with no side edges
+    slim.alpha_composite(bd(523), (1, 0))
+    for ex in (0, 17): slim.paste((58, 58, 80, 255), (ex, 8, ex + 1, 45))
+    floor = {"fridge": (k(158), 1, 1), "counter": (topped(k(121), (obj("bread_a"), -7, 5)), 2, 1), "sink": (k(122), 2, 1), "stove": (k(148), 1, 1),
+             "table": (topped(k(310), (obj("plates_a"), -6, 13), (obj("fruit_a"), 6, 12)), 2, 2), "table-check": (cut("12_Kitchen", 57, 336, 87, 374), 2, 2),
+             "table-big": (cut("1_Generic", 13, 81, 51, 118), 3, 2), "coffee-table": (topped(lv(33), (obj("bookpile_b"), -6, 9), (obj("vase_b"), 7, 9)), 2, 1),
+             "chair-r": (chair, 1, 1), "chair-l": (flip(chair), 1, 1), "armchair-r": (arm, 1, 1), "armchair-l": (flip(arm), 1, 1),
+             "wood-chair": (wood, 1, 1), "stool": (cut("1_Generic", 1, 284, 14, 297), 1, 1), "bench": (obj("bench_a"), 2, 1),
+             "sofa": (cut("2_LivingRoom", 16, 453, 64, 480), 3, 1), "bookcase": (obj("bookcase_a"), 2, 1), "fireplace": (obj("fireplace"), 2, 1),
+             "wood-stove": (cut("2_LivingRoom", 144, 672, 176, 712), 2, 1), "clock": (obj("clock"), 1, 1), "floor-lamp": (obj("floorlamp_b"), 1, 1), "globe": (obj("globe"), 1, 1),
+             "bed": (bd(246), 2, 2), "bed-blue": (cut("4_Bedroom", 118, 81, 138, 121), 2, 2), "bed-green": (cut("4_Bedroom", 131, 333, 157, 373), 2, 2),
+             "bunk-bed": (cut("4_Bedroom", 4, 1383, 44, 1424), 3, 2), "crib": (cut("4_Bedroom", 1, 398, 32, 432), 2, 1),
+             "nightstand": (topped(obj("night_a"), (obj("tablelamp_c"), 0, 6)), 1, 1), "wardrobe": (slim, 1, 1), "wardrobe-wide": (obj("cupboard_a"), 2, 1),
+             "cupboard": (obj("cupboard_b"), 2, 1), "vanity": (cut("2_LivingRoom", 34, 76, 62, 106), 2, 1), "sideboard": (cut("2_LivingRoom", 52, 181, 77, 202), 2, 1),
+             "mirror": (obj("mirror_stand"), 1, 1), "dollhouse": (cut("4_Bedroom", 142, 288, 175, 320), 2, 1),
+             "plant-small": (obj("plant_c"), 1, 1), "plant-tall": (obj("plant_a"), 1, 1), "plant-bushy": (obj("plant_i"), 1, 1), "palm": (cut("2_LivingRoom", 213, 0, 236, 31), 1, 1), "vase": (obj("vase_a"), 1, 1),
+             "bathtub": (cut("3_Bathroom", 230, 230, 254, 283), 2, 2), "toilet": (cut("3_Bathroom", 113, 7, 127, 41), 1, 1), "bath-sink": (cut("3_Bathroom", 113, 96, 144, 124), 2, 1),
+             "washer": (cut("3_Bathroom", 198, 12, 218, 41), 1, 1), "laundry": (cut("3_Bathroom", 228, 17, 246, 35), 1, 1), "screen": (cut("3_Bathroom", 64, 11, 112, 41), 3, 1),
+             "rod-rack": (cut("9_Fishing", 116, 199, 140, 235), 2, 1), "aquarium": (cut("9_Fishing", 4, 407, 28, 430), 2, 1),
+             "christmas-tree": (cut("15_Christmas", 17, 12, 47, 47), 2, 1), "nutcracker": (cut("15_Christmas", 161, 66, 176, 96), 1, 1)}
+    wall = {"utensils": (obj("rack_utensils"), 2), "window": (obj("win_panes"), 2), "window-red": (cut("1_Generic", 99, 695, 124, 715), 2),
+            "curtain-brown": (obj("swag_brown"), 2), "curtain-red": (obj("curtain_red"), 2), "painting-sunset": (obj("paint_sunset"), 2), "painting-field": (obj("paint_d"), 1),
+            "painting-fish": (obj("fish_painting_b"), 2), "map": (obj("map"), 2), "tools": (cut("1_Generic", 0, 876, 30, 896), 2),
+            "wreath": (cut("15_Christmas", 176, 7, 192, 24), 1), "stocking": (cut("15_Christmas", 147, 10, 157, 25), 1)}
+    rugs = {"rug-blue": (obj("rug_bluegold"), 4, 3), "rug-red": (obj("rug_red"), 4, 3), "rug-purple": (obj("rug_ornate"), 4, 4), "rug-orange": (obj("rug_round_orange"), 2, 2),
+            "rug-round": (obj("rug_oval"), 4, 3), "rug-pink": (cut("4_Bedroom", 8, 353, 41, 383), 2, 2), "rug-green": (cut("1_Generic", 96, 387, 128, 413), 2, 2),
+            "mat-red": (obj("mat_red"), 2, 1), "bath-mat": (cut("3_Bathroom", 3, 490, 29, 508), 2, 1)}
+    named, plans = [], {}
+    def add(kind, spr, place):
+        spr = spr.crop(spr.getbbox()); w, h = spr.size
+        named.append((kind, spr)); plans[kind] = [{"frame": kind, "w": w, "h": h, "scale": 1, **place(w, h)}]
+    for kind, (spr, w, h) in floor.items(): add(kind, spr, lambda sw, sh: {"x": w * T // 2, "y": h * T, "ax": sw // 2, "ay": sh})
+    for kind, (spr, w) in wall.items(): add(kind, spr, lambda sw, sh: {"x": w * T // 2, "y": T - 1, "ax": sw // 2, "ay": sh - 1 + {"utensils": 0, "window": 0, "curtain-brown": 0, "curtain-red": -3}.get(kind, 4)})
+    for kind, (spr, w, h) in rugs.items(): add(kind, spr, lambda sw, sh: {"x": (w * T - sw) // 2, "y": (h * T - sh) // 2, "ax": 0, "ay": 0, "flat": True})
+    WIDE, x, y, row, frames, sheet = 512, 0, 0, 0, {}, None
+    for kind, im in sorted(named, key=lambda n: -n[1].height):
+        if x + im.width + 2 > WIDE: x, y, row = 0, y + row + 2, 0
+        frames[kind] = {"frame": {"x": x, "y": y, "w": im.width, "h": im.height}, "rotated": False, "trimmed": False,
+                        "spriteSourceSize": {"x": 0, "y": 0, "w": im.width, "h": im.height}, "sourceSize": {"w": im.width, "h": im.height}}
+        x += im.width + 2; row = max(row, im.height)
+    sheet = Image.new("RGBA", (WIDE, y + row))
+    for kind, im in named: sheet.alpha_composite(im, (frames[kind]["frame"]["x"], frames[kind]["frame"]["y"]))
+    sheet.save(os.path.join(out, "pieces.png"), optimize=True)
+    json.dump({"frames": frames, "meta": {"image": "pieces.png", "size": {"w": sheet.width, "h": sheet.height}}}, open(os.path.join(out, "pieces.json"), "w"), separators=(",", ":"))
+    json.dump(plans, open(os.path.join(out, "piece-plans.json"), "w"), separators=(",", ":"), sort_keys=True)
 
 def fence(b, x0, x1, y, gaps=()):
     """a run of wooden stall rail along row y from x0 to x1, open at the gap columns"""
@@ -1535,3 +1549,4 @@ for name, make in ROOMS.items():
         continue
     export(*made)
     if name == "grocery": grocery_decor(os.path.join(OUTROOT, "grocery"))
+    if name == "farmhouse": house_pieces(os.path.join(OUTROOT, "farmhouse"))

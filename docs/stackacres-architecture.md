@@ -92,6 +92,7 @@ All in `lib/server/stackacres/`. `core` imports no sibling; the rest import `cor
 | `town-life.ts` | Gifts, the gym, rent, homes, town repairs |
 | `grocery.ts`, `restaurant.ts`, `lounge.ts` | The three businesses a player can own |
 | `fishing-and-food.ts`, `hunting.ts` | The catch and eating; the hunt |
+| `house.ts` | The furniture in the player's house |
 | `hired-hand.ts`, `day.ts` | Earl; sleep and rain |
 
 ## Adding or changing an action
@@ -154,7 +155,7 @@ Measure before and after; do not guess.
 |---|---|
 | homestead | The game's old name. Nearly every table is `homestead_*`; do not rename them. Also the home map area |
 | td | Top-down, the map. Not tower defense |
-| empire | The stored id of the Far Field area and its buildings (`empire-buildings.ts`, `empire_buildings`) |
+| empire | The stored id of the Far Field area and its buildings (`empire-buildings.ts`, `empire_buildings`). Trees and yard pieces (`yard-decor.ts`) share that table |
 | zones, sectors, districts | One thing under three names: the four rectangles of the Homestead (`zones.ts`). A sector is a zone seen as land to open; district is the word in the UI |
 | acres | Eight 6 by 6 blocks of wild land around the Homestead that can be bought (`acres.ts`) |
 | unit | One row for one bed's crop or one animal (`units.ts`, `homestead_units`) |

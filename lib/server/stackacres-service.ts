@@ -121,6 +121,7 @@ export {
   dropStackAcresCooking,
   collectStackAcresRestaurantTill,
 } from "./stackacres/restaurant";
+export { addStackAcresHouseItem, clearStackAcresHouse, placeStackAcresHouseItem } from "./stackacres/house";
 export {
   workStackAcresLand,
   chopStackAcresWoodTree,

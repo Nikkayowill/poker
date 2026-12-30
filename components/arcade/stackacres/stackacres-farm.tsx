@@ -298,6 +298,8 @@ import { useStoredPreference } from "@/components/use-stored-preference";
 import { type GiftDialogueState } from "./farm-screen-shared";
 import { useFieldWork } from "./use-field-work";
 import { StackAcresPlacingStrip } from "./stackacres-placing-strip";
+import { useHouseArrange } from "./house-arrange";
+import { STARTING_HOUSE_LAYOUT, type HousePlacement } from "@/lib/stackacres/house-layout";
 import { useFishingCatch } from "./use-fishing-catch";
 import { useFarmActions } from "./use-farm-actions";
 import { useFarmRefresh } from "./use-farm-refresh";
@@ -377,6 +379,7 @@ function StackAcresFarmScreen({
   const [bakeryView, setBakeryView] = useState<RestaurantView | null>(null);
   const [venue, setVenue] = useState<Venue>("restaurant");
   const [enteringKitchen, setEnteringKitchen] = useState(false);
+  const [house, setHouse] = useState<readonly HousePlacement[]>(STARTING_HOUSE_LAYOUT);
   const [restaurantView, setRestaurantView] = useState<RestaurantView | null>(null);
   const [desk, setDesk] = useState<{ tab: DeskTab; focus: string | null } | null>(null);
   const [feed, setFeed] = useState(0);
@@ -927,6 +930,7 @@ function StackAcresFarmScreen({
     if (data.lounge) setLounge(data.lounge);
     if (data.restaurant) setRestaurantView(data.restaurant);
     if (data.bakery) setBakeryView(data.bakery);
+    if (data.house) setHouse(data.house);
     if (data.rentDueMs !== undefined) setRentDueMs(data.rentDueMs);
     if (data.cityHomes) setCityHomes(data.cityHomes);
     const nextRevival = data.revival;
@@ -1384,10 +1388,12 @@ function StackAcresFarmScreen({
   const arriveInLounge = useRef(urlAsks("lounge"));
   const [loungeCompact, setLoungeCompact] = useState(false);
   const [onHomesteadMap, setOnHomesteadMap] = useState(true);
+  const [atHome, setAtHome] = useState(false);
   const settleIn = useCallback((name: string) => {
     setOnHomesteadMap(name === "The Homestead");
     if (name !== "The Homestead") setBelt((held) => (isHomesteadTool(held) ? "hand" : held));
     setOnEmpireMap(name === "The Far Field");
+    setAtHome(name === "Your House");
     setHuntGuide(false);
     setOnGroceryMap(name === "The Market");
     const kitchen = name === "The Restaurant" || name === "The Bakery";
@@ -1521,7 +1527,9 @@ function StackAcresFarmScreen({
     farmerTile,
   });
 
-  const arranging = build.buildMode || arrange.buildMode || restaurant.buildMode || herdPlace.buildMode || greenhousePlace.buildMode;
+  const houseArrange = useHouseArrange({ active: atHome, covered: showHouse, saved: house, act, farmerTile });
+
+  const arranging = houseArrange.buildMode || build.buildMode || arrange.buildMode || restaurant.buildMode || herdPlace.buildMode || greenhousePlace.buildMode;
   const roundUp = useHerdRoundUp({ active: onHomesteadMap || onEmpireMap, busy: herdPlace.buildMode || build.buildMode || greenhousePlace.buildMode, area: onEmpireMap ? "empire" : "homestead", units: liveUnits, dogs: guardDogs.length, world, act });
 
   /** Right click or Escape over the farm: put away whatever is half started. Sheets and dialogs close themselves. */
@@ -1533,6 +1541,7 @@ function StackAcresFarmScreen({
     build.cancel();
     arrange.cancel();
     restaurant.cancel();
+    houseArrange.cancel();
     herdPlace.cancel();
     roundUp.cancel();
     greenhousePlace.cancel();
@@ -2450,6 +2459,7 @@ function StackAcresFarmScreen({
       )}
       {build.controls}
       {arrange.controls}
+      {houseArrange.controls}
       {restaurant.ui}
       {herdPlace.controls}
       {roundUp.controls}
@@ -2562,7 +2572,9 @@ function StackAcresFarmScreen({
               buildMode={arranging}
               buildGhost={build.ghost}
               onBuildTap={
-                onGroceryMap
+                atHome
+                  ? houseArrange.onBuildTap
+                  : onGroceryMap
                   ? arrange.onBuildTap
                   : onRestaurantMap
                   ? restaurant.onBuildTap
@@ -2579,6 +2591,8 @@ function StackAcresFarmScreen({
               onStaffTap={onStaffTap}
               restaurant={onRestaurantMap || enteringKitchen ? restaurant.scene : restaurantView?.owned ? restaurantView.state : null}
               restaurantGhost={restaurant.ghost}
+              house={houseArrange.layout}
+              houseGhost={houseArrange.ghost}
               onRestaurantTap={(what) => {
                 if (what === "bakery") {
                   setVenue("bakery");

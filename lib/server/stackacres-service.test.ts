@@ -1899,6 +1899,10 @@ describe("the currency wall", () => {
       "grocery-take-over",
       "hand-chores",
       "hire-hand",
+      // Moves no Gold either way: the furniture in the player's own house is free.
+      "house-add",
+      "house-clear",
+      "house-place",
       "load-supply-bus",
       "lounge-buy",
       "lounge-collect",

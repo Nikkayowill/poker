@@ -1,6 +1,6 @@
 # StackAcres game director review, 30 December 2026
 
-Judgements below are one reviewer's opinion unless a test or measurement is named. No person other than the builders has
+Written on the first pass, before the later commits to six branches. Judgements below are one reviewer's opinion unless a test or measurement is named. No person other than the builders has
 played this, so nothing here says whether people come back. See the [integration review](stackacres-integration-review.md).
 
 ## Combined experience

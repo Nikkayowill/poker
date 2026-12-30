@@ -317,7 +317,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
           onHuntLeft: () => endHunt("left"),
           onNearWater: (near) => p().onNearWater(near),
           onFront: (probe) => p().onFront(probe),
-          onBuildTap: (tile) => p().onBuildTap(tile),
+          onBuildTap: (tile, pieceId) => p().onBuildTap(tile, pieceId),
           onJobBoardTap: () => p().onJobBoardTap(),
           onStoreDeskTap: (tab) => p().onStoreDeskTap(tab),
           onStaffTap: (name, at) => p().onStaffTap(name, at),

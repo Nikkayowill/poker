@@ -162,6 +162,9 @@ export const CHARACTERS = ["farmer", "ray", "pierre", "ivy", "earl"];
 /** The map can't stand without these. Anything else missing leaves a gap in the picture, not a dead farm. */
 export const CORE_ART = ["common", "buildings", "farmer"];
 
+/** One drawing of a campfire, a fountain or the washing. */
+export const DECOR_FRAME_MS = 150;
+
 export const POSTMAN = "postman";
 
 export const PLACE_CHARACTERS: Partial<Record<TopdownArea, readonly string[]>> = {

@@ -5,11 +5,13 @@ import empireArea from "@/public/stackacres-td/areas/empire/area.json";
 import { FAR_FIELD_TIMBER } from "./far-field-timber";
 import { isHomesteadGrass } from "./homestead-grass";
 import type { MaterialCost } from "./machine-items";
+import { isYardDecor, YARD_DECOR, YARD_DECOR_CAP, YARD_DECOR_KINDS, type YardDecorKind } from "./yard-decor";
 
 // The grocery is not here on purpose: it stands in the city, already running, and is bought through its manager
 // (docs/stackacres-second-map-direction.md).
-export const EMPIRE_BUILDING_KINDS = ["coop", "barn", "pen", "greenhouse", "fence", "doghouse", "stall", "woodshed", "scarecrow", "tractor", "silo"] as const;
-export type EmpireBuildingKind = (typeof EMPIRE_BUILDING_KINDS)[number];
+const BUILDING_KINDS = ["coop", "barn", "pen", "greenhouse", "fence", "doghouse", "stall", "woodshed", "scarecrow", "tractor", "silo"] as const;
+export type EmpireBuildingKind = (typeof BUILDING_KINDS)[number] | YardDecorKind;
+export const EMPIRE_BUILDING_KINDS: readonly EmpireBuildingKind[] = [...BUILDING_KINDS, ...YARD_DECOR_KINDS];
 export const BUILDING_AREAS = ["homestead", "empire"] as const;
 export type BuildingArea = (typeof BUILDING_AREAS)[number];
 
@@ -58,7 +60,16 @@ function yardPiece(label: string, blurb: string, w: number, h: number, wood: num
   };
 }
 
+/** Free until there are prices for them. */
+const YARD_DECOR_DEFS = Object.fromEntries(
+  YARD_DECOR_KINDS.map((kind): [YardDecorKind, EmpireBuildingDef] => {
+    const { label, w, h } = YARD_DECOR[kind];
+    return [kind, { label, blurb: "", w, h, gold: 0, materials: [], doorDx: null, areas: ["homestead"], soldIn: ["homestead"] }];
+  }),
+) as Record<YardDecorKind, EmpireBuildingDef>;
+
 export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildingDef>> = {
+  ...YARD_DECOR_DEFS,
   scarecrow: yardPiece("Scarecrow", "Field decoration in a straw hat.", 3, 2, 10, 100),
   woodshed: yardPiece("Log Shelter", "Use the Workshop from your timber pile.", 4, 3, 24, 500, 2),
   stall: yardPiece("Market Stall", "Buy seeds here between plantings.", 5, 4, 30, 750, 2),
@@ -131,6 +142,20 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     soldIn: ["homestead", "empire"],
   },
 };
+
+export function isFree(kind: EmpireBuildingKind): boolean {
+  const { gold, materials } = EMPIRE_BUILDINGS[kind];
+  return gold === 0 && materials.length === 0;
+}
+
+export function yardIsFull(placed: readonly PlacedEmpireBuilding[]): boolean {
+  return placed.filter((building) => isYardDecor(building.kind)).length >= YARD_DECOR_CAP;
+}
+
+/** A blanket on the grass is walked over. Everything else is solid. */
+export function isWalkedOver(kind: EmpireBuildingKind): boolean {
+  return isYardDecor(kind) && YARD_DECOR[kind].flat === true;
+}
 
 /** The Homestead has its own fence, bought with Wood from the bag, so the Gold one is sold only on the Far Field. */
 export function isSoldIn(kind: EmpireBuildingKind, area: BuildingArea): boolean {
@@ -281,18 +306,19 @@ export function layoutFingerprint(buildings: readonly EmpireBuilding[]): string 
     .join(",");
 }
 
-type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "grass" | "unowned";
+type PlacementProblem = "edge" | "blocked" | "bridge" | "bed" | "overlap" | "door" | "path" | "grass" | "unowned" | "full";
 
 export const PLACEMENT_MESSAGES: Readonly<Record<PlacementProblem, string>> = {
   edge: "It doesn't fit there.",
   blocked: "Something's in the way.",
   bridge: "Keep the way through here clear.",
   bed: "Something is standing there. Clear it first.",
-  overlap: "Another building is there.",
+  overlap: "Something else is standing there.",
   door: "Leave room in front of the door.",
   path: "That would block a door or you in.",
-  grass: "Homestead buildings go on clear ground.",
+  grass: "That goes on clear ground.",
   unowned: "This ground isn't yours yet.",
+  full: `That's as many trees and yard pieces as one farm can hold (${YARD_DECOR_CAP}).`,
 };
 
 /**
@@ -314,6 +340,7 @@ export function placementProblemForArea(
   const def = EMPIRE_BUILDINGS[kind];
   if (!def.areas.includes(area)) return "blocked";
   const others = placed.filter((building) => (building.area ?? "empire") === area && building.id !== movingId);
+  if (isYardDecor(kind) && yardIsFull(others)) return "full";
   const taken = new Set<string>();
   for (const other of others) for (const t of buildingTiles(other.kind, other.tx, other.ty)) taken.add(key(t.tx, t.ty));
 
@@ -330,7 +357,9 @@ export function placementProblemForArea(
   if (tiles.some((t) => taken.has(key(t.tx, t.ty)))) return "overlap";
   if (door && (beds.has(key(door.tx, door.ty)) || blocked.has(key(door.tx, door.ty)) || covered.has(key(door.tx, door.ty)) || taken.has(key(door.tx, door.ty)))) return "door";
 
-  for (const t of tiles) taken.add(key(t.tx, t.ty));
+  if (isWalkedOver(kind)) return null;
+  const solid = new Set(tiles.map((t) => key(t.tx, t.ty)));
+  for (const other of others) if (!isWalkedOver(other.kind)) for (const t of buildingTiles(other.kind, other.tx, other.ty)) solid.add(key(t.tx, t.ty));
   const reached = new Set<string>([key(spawn.tx, spawn.ty)]);
   const queue: Tile[] = [spawn];
   for (let head = 0; head < queue.length; head++) {
@@ -339,7 +368,7 @@ export function placementProblemForArea(
       const nx = x + dx;
       const ny = y + dy;
       const k = key(nx, ny);
-      if (nx < 0 || ny < 0 || nx >= width || ny >= height || reached.has(k) || blocked.has(k) || taken.has(k)) continue;
+      if (nx < 0 || ny < 0 || nx >= width || ny >= height || reached.has(k) || blocked.has(k) || solid.has(k)) continue;
       reached.add(k);
       queue.push({ tx: nx, ty: ny });
     }

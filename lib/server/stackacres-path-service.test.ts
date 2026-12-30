@@ -133,7 +133,7 @@ describe("cobblestone paths the player lays", () => {
     await expect(buyEmpireBuilding(token, { kind: "pen", ...at }, T0)).rejects.toThrow("Something is standing there. Clear it first.");
     await removeStackAcresPathPiece(token, piece, T0);
     await expect(buyEmpireBuilding(token, { kind: "pen", ...at }, T0)).resolves.toBeDefined();
-    await expect(placeStackAcresPathPiece(token, piece, T0)).rejects.toThrow("A building is in the way.");
+    await expect(placeStackAcresPathPiece(token, piece, T0)).rejects.toThrow("Something you placed is in the way.");
   });
 
   it("lays the other tiles free, and picking one up mints no Stone", async () => {

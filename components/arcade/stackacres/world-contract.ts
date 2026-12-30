@@ -296,7 +296,8 @@ export interface TownTalkChoices {
 
 /** What the map tells the farm screen. The Phaser scene takes the same callbacks, so they are declared once. */
 export interface StackAcresWorldCallbacks {
-  onBuildTap: (tile: Tile) => void;
+  /** `pieceId` is the building or yard piece drawn under the tap, whose picture can hang over other squares. */
+  onBuildTap: (tile: Tile, pieceId?: string | null) => void;
   onJobBoardTap: () => void;
   onStoreDeskTap: (tab: "till" | "stock") => void;
   onStaffTap: (name: string, at: TapPoint) => void;

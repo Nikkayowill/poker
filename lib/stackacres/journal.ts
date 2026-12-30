@@ -236,6 +236,8 @@ export interface JournalInput {
   readonly skills?: SkillXp;
 }
 
+const PLACE_WORKSHOP = "Place your stored Workshop for free from Bag → Build & arrange.";
+
 function journalChapters(input: JournalInput): JournalChapter[] {
   let currentFound = false;
   return CHAPTERS.map((chapter) => {
@@ -245,7 +247,10 @@ function journalChapters(input: JournalInput): JournalChapter[] {
       opens: seedsOpenedLine(kind, input.built),
     }));
     const done = isChapterDone(chapter, input.built, input.made);
-    const goal = !done && chapter.makes && steps.every((step) => step.built) ? chapterGoalCue(chapter.makes, input.inventory, input.machines) : null;
+    const goal = !done && chapter.makes && steps.every((step) => step.built) ? chapterGoalCue(chapter.makes, input) : null;
+    if (goal?.at && buildPlace(goal.at) === "Workshop" && input.workshop === "stored") {
+      goal.line = `${PLACE_WORKSHOP} ${goal.line}`;
+    }
     const current = !done && !currentFound;
     if (current) currentFound = true;
     return { number: chapter.number, title: chapter.title, blurb: chapter.blurb, done, current, steps, goal };
@@ -405,7 +410,7 @@ function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]):
   const step = nextBuilding(chapters);
   const place = goal ? goal.at && buildPlace(goal.at) : step?.place;
   if (place === "Workshop" && input.workshop === "stored") {
-    return cue("build", "Place your stored Workshop for free from Bag → Build & arrange.", "The Homestead");
+    return cue("build", PLACE_WORKSHOP, "The Homestead");
   }
   if (place === "Workshop" && input.workshop === "unbuilt") {
     const { gold, materials } = EMPIRE_BUILDINGS.woodshed;
@@ -482,7 +487,11 @@ function candidateCues(input: JournalInput, milestone: JournalCue | null): Journ
   const gone = input.units.find((unit) => unit.away);
   if (gone?.away) cues.push(cue("away", herdAwayLine(`Your ${stackacresStockNoun(gone.stock, 1)} ${unitName(gone)}`, gone.away, input.nowMs), "The pens"));
 
-  for (const waiting of buildingCues(input)) cues.push(cue("collect", waiting.line, waiting.where));
+  for (const waiting of buildingCues(input)) {
+    cues.push(waiting.where === "Workshop" && input.workshop === "stored"
+      ? cue("collect", `${PLACE_WORKSHOP} Then collect the finished goods inside.`, "The Homestead")
+      : cue("collect", waiting.line, waiting.where));
+  }
 
   const bus = input.bus;
   if (bus && bus.phase.kind === "here" && !bus.view.full) {

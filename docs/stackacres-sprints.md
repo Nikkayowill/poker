@@ -265,3 +265,4 @@ Follow-up on the same bakery branch: distinct bread/biscuit/cake/pie dough work 
 ## First morning · `codex/astra-night-guide`
 
 - Ray, the journal and the goal tag now agree on planting the remaining radish seeds before selling the carrots. Reproduced at 11 AM and covered by focused unit tests, including urgent chores and the 4 PM cutoff for the first trip.
+- First loaf directions check wheat seed and growing or ripe beds, use the live finish time for the Feed Grinder and Oven, and explain how to place a stored Workshop before collection. Tested with mixed seed, missed mornings and occupied machines.

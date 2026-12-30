@@ -17,14 +17,16 @@ describe("chapterFinishedBy", () => {
 });
 
 describe("chapterGoalCue", () => {
+  const farm = { machines: [], units: [], seedStock: {}, nowMs: 0 };
+
   it("walks bread from wheat to the Oven", () => {
-    expect(chapterGoalCue("bread", { wheat: 1 }, []).line).toBe("The Feed Grinder still needs 2 Wheat for flour. Grow it in your beds.");
-    expect(chapterGoalCue("bread", { wheat: 3 }, []).line).toBe("Grind your wheat into flour at the Feed Grinder.");
-    expect(chapterGoalCue("bread", { flour: 1 }, []).line).toBe("Bake bread at the Oven.");
+    expect(chapterGoalCue("bread", { ...farm, inventory: { wheat: 1 } }).line).toContain("The Feed Grinder still needs 2 Wheat for flour.");
+    expect(chapterGoalCue("bread", { ...farm, inventory: { wheat: 3 } }).line).toBe("Grind your wheat into flour at the Feed Grinder.");
+    expect(chapterGoalCue("bread", { ...farm, inventory: { flour: 1 } }).line).toBe("Bake bread at the Oven.");
   });
 
   it("asks for only the stew crops still missing", () => {
-    expect(chapterGoalCue("stew", { potato: 2, carrot: 2 }, []).line).toBe("Stew still needs 1 Onion. Grow them in your beds.");
-    expect(chapterGoalCue("stew", { potato: 2, carrot: 2, onion: 1 }, []).at).toBe("stew_pot");
+    expect(chapterGoalCue("stew", { ...farm, inventory: { potato: 2, carrot: 2 } }).line).toBe("Stew still needs 1 Onion. Grow them in your beds.");
+    expect(chapterGoalCue("stew", { ...farm, inventory: { potato: 2, carrot: 2, onion: 1 } }).at).toBe("stew_pot");
   });
 });

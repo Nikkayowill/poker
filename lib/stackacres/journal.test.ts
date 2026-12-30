@@ -6,10 +6,11 @@ import {
 } from "./journal";
 import { CHAPTERS } from "./chapters";
 import { firstDaysMark, type FirstDaysState } from "./first-days";
-import { farmGoal } from "./goal";
+import { farmGoal, HOUSE_GOAL, WORKSHOP_GOAL } from "./goal";
 import { emptyInventory, type StackAcresInventory } from "./inventory";
-import type { MachineKind } from "./machines";
-import type { StackAcresUnitSnapshot } from "./units";
+import { toMachineSnapshot, type MachineKind } from "./machines";
+import { RECIPE_CATALOGUE } from "./recipes";
+import { optimisticallyStockedUnit, withLocalClockUnit, type StackAcresUnitSnapshot } from "./units";
 import { STACKACRES_CATALOGUE, type StackAcresStock } from "./catalogue";
 import type { StackAcresUnitState } from "./units";
 import type { StackAcresContractRow } from "./contracts";
@@ -139,6 +140,74 @@ describe("Ray's first days on the farm", () => {
     expect(now(planted, carrots).line).toMatch(/Plant.*2 radish seeds/);
     expect(now(watered, { ...carrots, seedStock: { wheat: 4 } }).kind).toBe("sell");
     expect(now(picked, { inventory: { radish: 2 } }, 19).kind).toBe("sell");
+  });
+
+  const bread = (patch: Partial<JournalInput>) => {
+    const input = farm({ firstDays: { state: complete, hour: 11 }, units: [], built: new Set(["mill", "oven"]), workshop: "placed", ...patch });
+    const journal = journalView(input);
+    const goal = farmGoal({
+      ...input, state: complete, hour: 11, loafStep: journal.chapters[0].current ? journal.milestoneStep : null, loafAt: journal.milestoneAt,
+      loafGrowing: journal.chapters[0].goal?.at === null,
+      loafMaking: input.machines.some(({ recipeId }) => recipeId === "flour" || recipeId === "bread"),
+    });
+    return { journal, goal };
+  };
+
+  it("points to the wheat seller with only carrot seed, then home with wheat seed", () => {
+    const buy = bread({ seedStock: { carrot: 2 } });
+    expect(buy.goal).toMatchObject({ id: "wheat-seed", place: { tag: "stall:2" } });
+    expect(buy.journal.now.line).toContain("Cora");
+    const sow = bread({ seedStock: { carrot: 2, wheat: 1 } });
+    expect(sow.goal).toMatchObject({ id: "sow", place: { tag: "home" } });
+    expect(sow.journal.now.line).toMatch(/plant.*wheat/i);
+  });
+
+  it("recognises the wheat already in the ground and ready after missed mornings", () => {
+    const wheat = optimisticallyStockedUnit({ id: "bed", stock: "wheat", permanent: false, inGreenhouse: false, nowMs: FRESH.nowMs, day: 1 });
+    expect(bread({ units: [wheat] }).journal.milestoneStep).toMatch(/wheat is growing/i);
+    const ripe = withLocalClockUnit(wheat, FRESH.nowMs, 1 + wheat.growDays! + 2);
+    const harvest = bread({ units: [ripe] });
+    expect(harvest.goal?.id).toBe("ripe");
+    expect(harvest.journal.milestoneStep).toMatch(/pick.*wheat/i);
+    const grind = bread({ inventory: { wheat: ripe.yieldQuantity } });
+    expect(grind.goal).toMatchObject({ place: { tag: WORKSHOP_GOAL } });
+    expect(grind.goal?.hint).toContain("Grind your wheat");
+  });
+
+  function run(recipeId: "flour" | "bread" | "cattle_feed" | "cake") {
+    const recipe = RECIPE_CATALOGUE[recipeId];
+    const started = new Date(FRESH.nowMs - recipe.processingMs);
+    return toMachineSnapshot({
+      id: recipe.machine, kind: recipe.machine, status: "working", recipeId, startedAt: started.toISOString(),
+      readyAt: new Date(FRESH.nowMs).toISOString(), unitsProcessing: recipe.output.quantity, autoFeedDay: null, autoFeeds: 0, version: 1,
+    }, started);
+  }
+
+  it.each([["flour", WORKSHOP_GOAL], ["bread", HOUSE_GOAL]] as const)("updates the %s direction at completion without another snapshot", (recipe, tag) => {
+    const machines = [run(recipe)];
+    expect(bread({ machines, nowMs: FRESH.nowMs - 1 }).goal?.hint).not.toContain(`Collect your ${recipe}`);
+    const ready = bread({ machines });
+    expect(ready.journal.now.kind).toBe("collect");
+    expect(ready.goal?.place?.tag).toBe(tag);
+    expect(ready.goal?.hint).toContain(`Collect your ${recipe}`);
+  });
+
+  it("puts a stored Workshop back before directing the farmer to finished flour", () => {
+    const machines = [run("flour")];
+    const stored = bread({ machines, workshop: "stored" });
+    expect(stored.goal?.place).toBeUndefined();
+    expect(stored.journal.now.line).toContain("Place your stored Workshop");
+    expect(stored.journal.chapters[0].goal?.line).toContain("Place your stored Workshop");
+    expect(bread({ machines, workshop: "placed" }).goal?.place?.tag).toBe(WORKSHOP_GOAL);
+  });
+
+  it.each([
+    ["cattle_feed", { wheat: 3 }, "Feed Grinder"],
+    ["cake", { flour: 1 }, "Oven"],
+  ] as const)("waits for %s to finish before asking to collect it and start the next recipe", (recipe, inventory, name) => {
+    const machines = [run(recipe)];
+    expect(bread({ machines, inventory, nowMs: FRESH.nowMs - 1 }).goal?.hint).toContain(`${name} is busy`);
+    expect(bread({ machines, inventory }).goal?.hint).toContain(`Collect what's in the ${name}`);
   });
 });
 

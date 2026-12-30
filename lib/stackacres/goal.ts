@@ -4,13 +4,14 @@
  */
 
 import { canSleepAt } from "./clock";
+import { wheatStep } from "./chapters";
 import { earlyNight } from "./early-night";
 import { isLivestock, type SeedStock, type StackAcresCrop } from "./catalogue";
 import { FIRST_DAYS_ITEMS, firstCropStep, firstDaysChecklist, firstDaysComplete, firstDaysDone, firstDaysNext, type FirstDaysState } from "./first-days";
 import { farmBoardEntry, type FarmBoardLine } from "./farm-board";
-import { inventoryQuantity, type StackAcresInventory } from "./inventory";
+import type { StackAcresInventory } from "./inventory";
 import { machineItemNoun } from "./machine-items";
-import { RECIPE_CATALOGUE } from "./recipes";
+import { canStartRecipe } from "./recipes";
 import { SEED_SELLER_WHERE } from "./seed-seller";
 import { STARTER_SEED_COUNT } from "./starter-seeds";
 import { TOWN_BUYERS, townBuyerFor, type TownBuyerId } from "./town-buyers";
@@ -108,17 +109,17 @@ function pickRipe(crop: StackAcresCrop): FarmGoal {
 /** Ray's list is done: from sowing the wheat to the first bread. */
 function loafGoal(input: FarmGoalInput, crops: FarmGoalInput["units"], noSeed: boolean): FarmGoal | null {
   if (!input.loafStep) return null;
-  const wheat = crops.filter((unit) => unit.stock === "wheat");
-  if (input.loafGrowing && !input.loafMaking) {
-    if (wheat.some((unit) => unit.state === "ready")) return pickRipe("wheat");
-    const waiting = whileWheatGrows(input, crops, wheat);
-    if (waiting) return waiting;
-  }
-  const holds = (item: "wheat" | "flour", needed: number) => inventoryQuantity(input.inventory, item) >= needed;
-  const started = input.loafMaking || wheat.length > 0
-    || holds("wheat", RECIPE_CATALOGUE.flour.inputs[0].quantity) || holds("flour", RECIPE_CATALOGUE.bread.inputs[0].quantity);
-  if (!started && noSeed) {
-    return { id: "wheat-seed", label: "Buy wheat seed", hint: `Bread starts with wheat, and it grows without watering. Cora sells the seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE };
+  if (!input.loafMaking && !canStartRecipe(input.inventory, "bread") && !canStartRecipe(input.inventory, "flour")) {
+    const step = wheatStep(input);
+    if (step === "buy" && (noSeed || input.loafGrowing)) {
+      return { id: "wheat-seed", label: "Buy wheat seed", hint: `Bread starts with wheat, and it grows without watering. Cora sells the seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE };
+    }
+    if (input.loafGrowing) {
+      if (step === "sow") return { id: "sow", label: "Plant your wheat seed", hint: input.loafStep, place: HOME };
+      if (step === "pick") return pickRipe("wheat");
+      const waiting = whileWheatGrows(input, crops, crops.filter((unit) => unit.stock === "wheat"));
+      if (waiting) return waiting;
+    }
   }
   const place = LOAF_PLACES[input.loafAt ?? ""];
   return { id: "loaf", label: "Bake your first loaf", hint: input.loafStep, ...(place && { place }) };

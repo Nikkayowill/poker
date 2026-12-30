@@ -3,8 +3,10 @@
 import type { StackAcresInventory } from "./inventory";
 import { inventoryQuantity } from "./inventory";
 import { machineItemLabel } from "./machine-items";
-import { MACHINE_CATALOGUE, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
+import { isMachineDone, MACHINE_CATALOGUE, type MachineKind, type StackAcresMachineSnapshot } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
+import type { SeedStock } from "./catalogue";
+import type { StackAcresUnitSnapshot } from "./units";
 
 export const CHAPTER_GOALS = ["bread", "stew"] as const;
 
@@ -86,8 +88,40 @@ export interface GoalCue {
   at: MachineKind | null;
 }
 
-export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory, machines: readonly StackAcresMachineSnapshot[]): GoalCue {
+interface WheatSupply {
+  units: readonly Pick<StackAcresUnitSnapshot, "stock" | "state">[];
+  seedStock: SeedStock;
+}
+
+/** The grinder is short of wheat. Check the beds before asking for another planting. */
+export function wheatStep({ units, seedStock }: WheatSupply) {
+  if (units.some((unit) => unit.stock === "wheat" && unit.state === "ready")) return "pick";
+  if (units.some((unit) => unit.stock === "wheat" && unit.state === "working")) return "growing";
+  return (seedStock.wheat ?? 0) > 0 ? "sow" : "buy";
+}
+
+const WHEAT_TIP = {
+  pick: "Pick your ripe wheat.",
+  growing: "Your wheat is growing. Pick it when it's ripe.",
+  sow: "Plant your wheat seed at home. It grows without watering.",
+  buy: "Buy wheat seed from Cora at the Farmers’ Market in town.",
+};
+
+interface ChapterInput extends WheatSupply {
+  inventory: StackAcresInventory;
+  machines: readonly StackAcresMachineSnapshot[];
+  nowMs: number;
+}
+
+export function chapterGoalCue(goal: ChapterGoal, input: ChapterInput): GoalCue {
+  const { inventory, machines, nowMs } = input;
   const running = (kind: MachineKind) => machines.find((machine) => machine.kind === kind && machine.status !== "idle");
+  const done = (machine: StackAcresMachineSnapshot) => isMachineDone(machine, new Date(nowMs));
+  const occupied = (machine: StackAcresMachineSnapshot, next: string): GoalCue => {
+    const name = MACHINE_CATALOGUE[machine.kind].label;
+    const line = done(machine) ? `Collect what's in the ${name}, then ${next}.` : `The ${name} is busy. Collect what's in it when it's done, then ${next}.`;
+    return { line, at: machine.kind };
+  };
   const short = (recipe: "bread" | "flour" | "stew") =>
     RECIPE_CATALOGUE[recipe].inputs
       .map((input) => ({ item: input.item, quantity: input.quantity - inventoryQuantity(inventory, input.item) }))
@@ -105,19 +139,20 @@ export function chapterGoalCue(goal: ChapterGoal, inventory: StackAcresInventory
 
   const oven = running("oven");
   if (oven?.recipeId === "bread") {
-    return { line: oven.done ? "Collect your bread from the Oven." : "Your bread is baking. Collect it from the Oven when it's done.", at: "oven" };
+    return { line: done(oven) ? "Collect your bread from the Oven." : "Your bread is baking. Collect it from the Oven when it's done.", at: "oven" };
   }
   if (short("bread").length === 0) {
-    return { line: oven ? "Collect what's in the Oven, then bake bread." : "Bake bread at the Oven.", at: "oven" };
+    return oven ? occupied(oven, "bake bread") : { line: "Bake bread at the Oven.", at: "oven" };
   }
   // Never "the Mill": that is Tilly's building in the city.
   const grinder = MACHINE_CATALOGUE.mill.label;
   const mill = running("mill");
   if (mill?.recipeId === "flour") {
-    return { line: mill.done ? `Collect your flour from the ${grinder}.` : `The ${grinder} is grinding your flour. Collect it when it's done.`, at: "mill" };
+    return { line: done(mill) ? `Collect your flour from the ${grinder}.` : `The ${grinder} is grinding your flour. Collect it when it's done.`, at: "mill" };
   }
   const wheat = short("flour");
-  return wheat.length === 0
-    ? { line: `Grind your wheat into flour at the ${grinder}.`, at: "mill" }
-    : { line: `The ${grinder} still needs ${amounts(wheat)} for flour. Grow it in your beds.`, at: null };
+  if (wheat.length > 0) {
+    return { line: `The ${grinder} still needs ${amounts(wheat)} for flour. ${WHEAT_TIP[wheatStep(input)]}`, at: null };
+  }
+  return mill ? occupied(mill, "grind your wheat") : { line: `Grind your wheat into flour at the ${grinder}.`, at: "mill" };
 }

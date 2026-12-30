@@ -3,7 +3,7 @@
  * stored (no row means stage 0).
  */
 
-import { INSTITUTION_IDS, INSTITUTION_LABELS, type CommunitySupply, type InstitutionId, type SupplyInstitution } from "./institutions";
+import { INSTITUTION_IDS, INSTITUTION_LABELS, SUPPLY_GOODS, type CommunitySupply, type InstitutionId, type SupplyInstitution } from "./institutions";
 import { machineItemLabel, type MachineItemId } from "./machine-items";
 
 export const REVIVAL_MAX_STAGE = 3;
@@ -99,7 +99,7 @@ export function repairBlockMessage(block: RepairBlock, institution: InstitutionI
       return `The ${label} is fully restored.`;
     case "gate":
       return block.gate.kind === "deliveries"
-        ? `The ${label} needs ${block.gate.units.toLocaleString()} goods delivered through your Supply Board orders first. So far: ${block.have.toLocaleString()}.`
+        ? `The ${label} needs ${block.gate.units.toLocaleString()} goods delivered through your Supply Board orders first. So far: ${block.have.toLocaleString()}. ${SUPPLY_GOODS[block.gate.to]}`
         : `Restore the ${INSTITUTION_LABELS[block.gate.of]} to stage ${block.gate.atLeast} first.`;
     case "material":
       return `This repair needs ${machineItemLabel(block.material.item, block.material.quantity)}. You have ${block.have.toLocaleString()}.`;

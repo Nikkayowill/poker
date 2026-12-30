@@ -442,12 +442,17 @@ export function predictStackAcresAction(
     }
     case "water": {
       const ids = body.unitIds && body.unitIds.length > 1 ? body.unitIds : [body.unitId];
-      const targets = ctx.units.filter((u) => ids.includes(u.id));
-      if (targets.length === 0 || ctx.water < 1) return null;
+      // On a wet day the server lets the rain land first: every thirsty bed outdoors, at no cost and with no bonus.
+      const rained = new Set(ctx.rainy ? ctx.units.filter((u) => u.state === "dry" && u.housedIn !== "greenhouse").map((u) => u.id) : []);
+      const targets = ctx.units.filter((u) => ids.includes(u.id) && !rained.has(u.id));
       const wateredCount = Math.min(targets.length, ctx.water);
+      if (wateredCount < 1 && (targets.length > 0 || rained.size === 0)) return null;
       const watered = new Set(targets.slice(0, wateredCount).map((u) => u.id));
       return {
-        units: ctx.units.map((u) => (watered.has(u.id) ? optimisticallyWateredUnit(u, ctx.day) : u)),
+        units: ctx.units.map((u) => {
+          if (rained.has(u.id)) return { ...optimisticallyWateredUnit(u, ctx.day), careBonus: u.careBonus };
+          return watered.has(u.id) ? optimisticallyWateredUnit(u, ctx.day) : u;
+        }),
         water: ctx.water - wateredCount,
       };
     }

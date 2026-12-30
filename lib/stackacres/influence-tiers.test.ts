@@ -3,6 +3,7 @@ import {
   INFLUENCE_TIERS,
   applyInfluenceDiscount,
   crossedInfluenceTier,
+  influenceDiscountLine,
   influenceTier,
   nextInfluenceTier,
   townFavorLine,
@@ -63,8 +64,15 @@ describe("applyInfluenceDiscount", () => {
   });
 });
 
+describe("influenceDiscountLine", () => {
+  it("names only what the server takes the discount off", () => {
+    expect(influenceDiscountLine(INFLUENCE_TIERS[0])).toBe("No discount yet.");
+    expect(influenceDiscountLine(INFLUENCE_TIERS[4])).toBe("15% off shovels and feed.");
+  });
+});
+
 it("says what the town takes off now, and what more Influence is worth", () => {
-  expect(townFavorLine(0)).toBe("25 more Influence gets you 3% off tools, cutters and feed in town.");
-  expect(townFavorLine(31)).toBe("3% off tools, cutters and feed in town. 69 more Influence makes it 6%.");
-  expect(townFavorLine(750)).toBe("15% off tools, cutters and feed in town.");
+  expect(townFavorLine(0)).toBe("No discount yet. 25 more Influence to Familiar Face makes it 3%.");
+  expect(townFavorLine(31)).toBe("3% off shovels and feed. 69 more Influence to Trusted Supplier makes it 6%.");
+  expect(townFavorLine(750)).toBe("15% off shovels and feed.");
 });

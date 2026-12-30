@@ -8,8 +8,9 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { STACKCHIPS_ORIGIN } from "@/lib/stackacres/site";
 import type { Action } from "@/lib/stackacres/farm-actions";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
-import { machineItemLabel, machineItemNoun } from "@/lib/stackacres/machine-items";
+import { machineItemLabel, machineItemNoun, machineItemSellPrice } from "@/lib/stackacres/machine-items";
 import {
+  LOUNGE_ECONOMY,
   LOUNGE_MEALS,
   LOUNGE_SNACKS,
   LOUNGE_SNACKS_A_DAY,
@@ -20,6 +21,8 @@ import {
   type LoungeSnack,
   type LoungeView,
 } from "@/lib/stackacres/lounge";
+import { realWait } from "@/lib/stackacres/restaurant-forecast";
+import { serverNow } from "@/lib/stackacres/server-clock";
 import type { FarmActionResult } from "./farm-action-result";
 import { SwipeToPay } from "./swipe-to-pay";
 import { useGoneSince } from "./use-gone-since";
@@ -37,6 +40,20 @@ type LoungeProps = {
 };
 
 const fmt = (amount: number) => amount.toLocaleString();
+
+/** What the kitchen earns from here, so a day of cheap meals ahead of the cakes is seen before leaving. */
+function aheadLine({ ahead, till, stock }: LoungeView): string {
+  if (!ahead) {
+    if (till.full) return "The till is full, so nobody is being served. Empty it to start serving again.";
+    return LOUNGE_MEALS.some((meal) => (stock[meal] ?? 0) > 0)
+      ? "The till fills before the next meal goes out. Empty it to keep serving."
+      : "The kitchen is empty. Stock a meal to start serving.";
+  }
+  const wait = realWait(Date.parse(ahead.servedBy) - serverNow());
+  const earns = `Leave now and it serves ${fmt(ahead.meals)} more in ${wait}. The till holds ${fmt(ahead.pay)} Gold then.`;
+  const left = LOUNGE_MEALS.filter((meal) => ahead.left[meal]).map((meal) => `${fmt(ahead.left[meal]!)} ${machineItemNoun(meal, ahead.left[meal]!)}`);
+  return left.length === 0 ? `${earns} After that the food is gone.` : `${earns} That fills it, with ${left.join(", ")} still waiting for the next till.`;
+}
 
 export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClose, saveRef, compact = false }: LoungeProps) {
   const [cardOpen, setCardOpen] = useState(compact);
@@ -69,10 +86,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
 
   const canAfford = (price: number) => wallet !== null && wallet >= price;
 
-  const kitchenBare = !!lounge && LOUNGE_MEALS.every((meal) => !(lounge.stock[meal] ?? 0));
-  const lasts = lounge && loungeKitchenNote(lounge);
-  const stopped = kitchenBare ? "The kitchen is empty, so nothing is being served. Stock a meal below."
-    : lounge?.till.full ? "The till is full, so serving has stopped. Empty it to start again." : null;
+  const shortfall = lounge && loungeKitchenNote(lounge);
 
   return (
     <div className={`sa-lounge${compact ? " is-compact" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sa-lounge-title">
@@ -90,7 +104,7 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
           <div>
             <p className="sa-lounge-kicker">Barkeep Marlowe</p>
             <h3>The bar</h3>
-            <p className="sa-lounge-muted">{energy >= 100 ? "You're full of energy. Come back for a bite when it runs low." : `Energy: ${energy}/100. A snack lifts it as soon as you pay, up to ${LOUNGE_SNACKS_A_DAY} a day.`}</p>
+            <p className="sa-lounge-muted">{energy >= 100 ? "You're full of energy. Come back for a bite when it runs low." : `Energy: ${energy}/100. A snack lifts it as soon as you pay, up to ${LOUNGE_SNACKS_A_DAY} a real day.`}</p>
           </div>
           <div className="sa-lounge-actions">
             {LOUNGE_SNACK_ITEMS.map((item) => (
@@ -108,7 +122,8 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-kicker">For sale</p>
               <h3>The Lantern Lounge</h3>
               <p className="sa-lounge-muted">
-                Marlowe will sell you the place. Stock its kitchen with cooked meals and it serves {lounge.servesPerHour} an hour while you&apos;re away. The takings wait in the till.
+                Marlowe will sell you the place. Stock its kitchen with cooked meals and it serves {lounge.servesPerHour} a real hour while you&apos;re away. The takings wait in the till.
+                {" "}{LOUNGE_MEALS.map((meal) => `${machineItemNoun(meal, 1)} sells for ${fmt(lounge.prices[meal])} Gold here, ${fmt(machineItemSellPrice(meal))} in town`).join(". ")}.
               </p>
             </div>
             <div className="sa-lounge-actions">
@@ -130,17 +145,15 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
               <p className="sa-lounge-kicker">Your Lounge</p>
               <h3>The kitchen</h3>
               <p className="sa-lounge-muted">
-                It serves {lounge.servesPerHour} meals an hour from what you stock, in the order listed. The till holds a day of takings.
+                It serves {lounge.servesPerHour} meals a real hour from what you stock, in the order listed. Meals can&apos;t be taken back. The till holds {LOUNGE_ECONOMY.tillHoldsHours} real hours of takings.
               </p>
               {served && <p className="sa-lounge-muted">Served since you last looked: {served}.</p>}
-              {stopped && <p className="sa-lounge-muted" role="status"><strong>{stopped}</strong></p>}
-              {lasts && <p className="sa-lounge-muted">{lasts}</p>}
-              <p className="sa-lounge-muted">Meals put in the kitchen stay there.</p>
             </div>
             <div className="sa-lounge-till">
               <span>In the till <strong>{fmt(lounge.till.pay)} Gold</strong>{lounge.till.full ? " · full" : ""}</span>
               <button type="button" disabled={busy || lounge.till.pay <= 0} onClick={() => void collect()}>Empty the till</button>
             </div>
+            <p className="sa-lounge-muted" role="status">{aheadLine(lounge)}{shortfall && ` ${shortfall}`}</p>
             <ul className="sa-lounge-stock">
               {LOUNGE_MEALS.map((meal) => {
                 const inKitchen = lounge.stock[meal] ?? 0;

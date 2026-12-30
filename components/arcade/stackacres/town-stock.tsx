@@ -3,21 +3,22 @@
 import { buySound, panelSound } from "@/lib/audio/stackacres-sfx";
 import { Lock, Sparkles } from "lucide-react";
 import { applyInfluenceDiscount, influenceTier, townFavorLine } from "@/lib/stackacres/influence-tiers";
-import { BuyQuantityControls, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
+import { BuyOnce, BuyQuantityControls, StoreCost, StoreShelf, type StoreTab } from "./shop-parts";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresBuySection } from "./stackacres-district-panel";
-import { STOCK_ICON } from "./stock-icon";
+import { groundFeedLines } from "@/lib/stackacres/feed-worth";
 import { STACKACRES_FEED, STACKACRES_FEED_SHIPMENTS_PER_PURCHASE, type StackAcresStock } from "@/lib/stackacres/catalogue";
 import { evaluateStackAcresShopLock, type StackAcresShopProgress } from "@/lib/stackacres/shop-locks";
 import { HUNTING_WEAPONS, RIFLE_HUNTING_LEVEL, WEAPON_PRICES } from "@/lib/stackacres/hunting";
 import { levelForXp } from "@/lib/stackacres/skills";
-import { HUNTING_TAG_PRICE } from "@/lib/stackacres/hunting-tags";
-import { type Dispatch, Fragment, type SetStateAction } from "react";
+import { HUNTING_TAG_PRICE, tagWorthLines } from "@/lib/stackacres/hunting-tags";
+import { Fragment } from "react";
 import { STACKACRES_EQUIPMENT, STACKACRES_EQUIPMENT_DEFS } from "@/lib/stackacres/hoes";
-import { nextToolTier, stackacresToolTierDef, toolUpgradePrice } from "@/lib/stackacres/equipment";
+import { batchFor, type StackAcresUnitSnapshot } from "@/lib/stackacres/units";
+import { nextToolTier, stackacresToolTierDef, toolGainLine, toolUpgradePrice } from "@/lib/stackacres/equipment";
 import { isStackAcresBuyableCutter, type StackAcresCutter, stackacresCutterDef } from "@/lib/stackacres/cutters";
 import { type PainterName } from "./stackacres-art";
-import type { BuyOption, LockedLivestock } from "@/lib/stackacres/district-panel";
+import type { BuyOption } from "@/lib/stackacres/district-panel";
 import { type HuntView } from "@/lib/stackacres/hunt-types";
 import { type Action } from "@/lib/stackacres/farm-actions";
 
@@ -29,8 +30,6 @@ export interface TownStockProps {
   onSeed: (stock: StackAcresStock) => void;
   onBuyOutright: (stock: StackAcresStock) => void;
   onExpand: (stock: StackAcresStock) => void;
-  lockedPens: LockedLivestock[];
-  setClearing: Dispatch<SetStateAction<"farmstead" | "henhaven" | "oxfields" | "wallow" | null>>;
   feed: number;
   shopProgress: StackAcresShopProgress;
   gold: number;
@@ -58,8 +57,6 @@ export function TownStock({
   onSeed,
   onBuyOutright,
   onExpand,
-  lockedPens,
-  setClearing,
   feed,
   shopProgress,
   gold,
@@ -101,29 +98,6 @@ export function TownStock({
               onExpand={onExpand}
             />
           </div>
-          {lockedPens.length > 0 && (
-            <div className="sa-stock-cards">
-              {lockedPens.map((pen) => (
-                <div key={pen.stock} className="sa-stock-card is-locked sa-locked-pen">
-                  <h3>
-                    <StackAcresIcon name={STOCK_ICON[pen.stock]} size={20} />
-                    {pen.label}
-                  </h3>
-                  <p className="sa-lock-hint">
-                    <Lock size={13} aria-hidden="true" />
-                    <span>Clear {pen.sectorLabel} to keep these</span>
-                  </p>
-                  <button
-                    type="button"
-                    className="sa-cta"
-                    onClick={() => { panelSound(); setClearing(pen.sector); }}
-                  >
-                    Unlock {pen.sectorLabel}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
         </>
       )}
 
@@ -186,6 +160,7 @@ export function TownStock({
               );
             })}
           </div>
+          {groundFeedLines().map((line) => <p key={line} className="sa-sheet-note">{line}</p>)}
         </>
       )}
 
@@ -238,6 +213,7 @@ export function TownStock({
                 Lets you trail big game (deer, boar, elk, bear) in the Deep Woods or Far Field. Boar, elk and bear need the rifle. Small game needs no tag. A miss keeps the tag.
                 A clean shot uses it, and so does a bad one.
               </p>
+              {tagWorthLines(hunt?.tagPrice ?? HUNTING_TAG_PRICE).map((line) => <p key={line} className="sa-stock-terms">{line}</p>)}
               <p className="sa-stock-yield">
                 <StoreCost amount={hunt?.tagPrice ?? HUNTING_TAG_PRICE} />
               </p>
@@ -308,17 +284,14 @@ export function TownStock({
                       <p className="sa-stock-yield">
                         <StoreCost amount={def.gold} />
                       </p>
-                      <button
-                        type="button"
-                        className="sa-cta"
-                        disabled={isPending(`buy-equipment:${kind}`) || !enoughGold}
-                        onClick={() => {
+                      {enoughGold ? (
+                        <BuyOnce price={def.gold} pending={isPending(`buy-equipment:${kind}`)} onBuy={() => {
                           buySound();
                           ask({ action: "buy-equipment", kind });
-                        }}
-                      >
-                        {!enoughGold ? needGold(def.gold) : "Buy"}
-                      </button>
+                        }} />
+                      ) : (
+                        <button type="button" className="sa-cta" disabled>{needGold(def.gold)}</button>
+                      )}
                     </>
                   )}
                 </div>
@@ -372,19 +345,17 @@ export function TownStock({
                           <span>{lock.lockHint}</span>
                         </p>
                       )}
-                      <button
-                        type="button"
-                        className="sa-cta"
-                        disabled={!lock.isUnlocked || isPending("buy-cutter") || !affordable}
-                        aria-describedby={lock.lockHint ? hintId : undefined}
-                        onClick={() => {
+                      {lock.isUnlocked && affordable ? (
+                        <BuyOnce price={price} pending={isPending("buy-cutter")} onBuy={() => {
                           if (!isStackAcresBuyableCutter(id)) return;
                           buySound();
                           ask({ action: "buy-cutter", cutter: id });
-                        }}
-                      >
-                        {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
-                      </button>
+                        }} />
+                      ) : (
+                        <button type="button" className="sa-cta" disabled aria-describedby={lock.lockHint ? hintId : undefined}>
+                          {lock.isUnlocked ? needGold(price) : "Locked"}
+                        </button>
+                      )}
                     </>
                   )}
                 </div>
@@ -400,9 +371,10 @@ export function TownStock({
 }
 
 export function SpadeUpgrade({
-  toolTier, gold, influence, shopProgress, ask, isPending, needGold,
+  toolTier, units, gold, influence, shopProgress, ask, isPending, needGold,
 }: Pick<TownStockProps, "gold" | "influence" | "shopProgress" | "ask" | "isPending" | "needGold"> & {
   toolTier: "trowel" | "iron-shovel" | "golden-spade";
+  units: readonly StackAcresUnitSnapshot[];
 }) {
   return (
     <>
@@ -437,6 +409,7 @@ export function SpadeUpgrade({
         const affordable =
           gold >= price;
         const lock = evaluateStackAcresShopLock(def, shopProgress);
+        const batches = units.filter((unit) => !unit.life?.idle).map((unit) => ({ stock: unit.stock, quantity: batchFor(unit) }));
         return (
           <div className="sa-stock-cards">
             <div className={lock.isUnlocked ? "sa-stock-card" : "sa-stock-card is-locked"}>
@@ -444,6 +417,7 @@ export function SpadeUpgrade({
               <img src={def.sprite} alt="" className="sa-tool-art" width={72} height={72} />
               <h3>{def.label}</h3>
               <p className="sa-stock-terms">{def.blurb}</p>
+              <p className="sa-stock-terms">{toolGainLine(toolTier, next, price, batches)}</p>
               <p className="sa-stock-yield">
                 {price < listPrice && (
                   <span className="sa-stock-was">{listPrice.toLocaleString()}</span>
@@ -456,15 +430,13 @@ export function SpadeUpgrade({
                   <span>{lock.lockHint}</span>
                 </p>
               )}
-              <button
-                type="button"
-                className="sa-cta"
-                disabled={!lock.isUnlocked || isPending("upgrade-tool") || !affordable}
-                aria-describedby={lock.lockHint ? "sa-lock-hint-tool" : undefined}
-                onClick={() => { buySound(); ask({ action: "upgrade-tool" }); }}
-              >
-                {!lock.isUnlocked ? "Locked" : affordable ? "Buy" : needGold(price)}
-              </button>
+              {lock.isUnlocked && affordable ? (
+                <BuyOnce price={price} pending={isPending("upgrade-tool")} onBuy={() => { buySound(); ask({ action: "upgrade-tool" }); }} />
+              ) : (
+                <button type="button" className="sa-cta" disabled aria-describedby={lock.lockHint ? "sa-lock-hint-tool" : undefined}>
+                  {lock.isUnlocked ? needGold(price) : "Locked"}
+                </button>
+              )}
             </div>
           </div>
         );

@@ -4,7 +4,7 @@ import {
   AXE_LEVEL_DEFS,
   AXE_SWING_ENERGY,
   nextAxeLevel,
-  swingsToFell,
+  skilledAxeDamage,
   type AxeLevel,
   type AxePayment,
 } from "@/lib/stackacres/axe";
@@ -17,7 +17,8 @@ import { BuildCostLines } from "./build-cost-lines";
 import { buildCost, buildShortfall, costSummary } from "@/lib/stackacres/build-cost";
 import { GREENHOUSE_SLOT_CAP, greenhouseBuildCheck } from "@/lib/stackacres/greenhouse";
 import type { GreenhouseSite } from "@/lib/stackacres/greenhouse-site";
-import { GREENHOUSE_FASTER_PERCENT } from "./stackacres-greenhouse-panel";
+import { GLASS_GROWTH_LINE } from "@/lib/stackacres/crop-days";
+import { drainedEnergy } from "@/lib/stackacres/fitness";
 import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
 import {
   machineItemIcon,
@@ -35,6 +36,7 @@ import {
 } from "@/lib/stackacres/machines";
 import type { MachineView } from "@/lib/stackacres/optimistic-actions";
 import { seedsOpenedLine } from "@/lib/stackacres/seed-unlocks";
+import { recipeWorthLine } from "@/lib/stackacres/recipe-uses";
 import { RECIPE_CATALOGUE, RECIPE_VERB, batchesAvailable, isInstantRecipe, recipesForMachine, type RecipeId } from "@/lib/stackacres/recipes";
 import { barnComfort } from "@/lib/stackacres/barn";
 import { FEED_SILO_DAILY_FEEDS, siloOutlook } from "@/lib/stackacres/feed-silo";
@@ -50,6 +52,7 @@ import { SheetScrim, contain, formatCountdown } from "./sheet-scrim";
 import { type WorkshopActionResult } from "./workshop-action-result";
 import { useServerNow } from "./use-server-now";
 import { ActionNote, type ActionNoteText } from "./action-note";
+import { PayKey } from "./shop-parts";
 
 export interface WorkSummary {
   readonly machinesStarted: number;
@@ -74,25 +77,36 @@ interface WorkshopModalProps {
   onProcess: (recipe: RecipeId, batches?: number) => Promise<WorkshopActionResult>;
   onWork: () => Promise<WorkshopActionResult>;
   axe: AxeLevel;
+  /** Skill levels, which cut the swings and the energy. */
+  forestry: number;
+  fitness: number;
   onUpgradeAxe: (pay: AxePayment) => Promise<WorkshopActionResult>;
   greenhouse: GreenhouseSite | null;
   onRaiseGreenhouse: (() => void) | null;
   onClose: () => void;
 }
 
-function swingsLine(level: AxeLevel): string {
-  const swings = swingsToFell(WOOD_HITS_TO_FELL, level);
+function swingsWith(level: AxeLevel, forestry: number): number {
+  return Math.ceil(WOOD_HITS_TO_FELL / skilledAxeDamage(WOOD_HITS_TO_FELL, level, forestry));
+}
+
+function swingsLine(level: AxeLevel, forestry: number): string {
+  const swings = swingsWith(level, forestry);
   return `${swings} swing${swings === 1 ? "" : "s"}`;
 }
 
 function AxeCard({
   axe,
+  forestry,
+  fitness,
   inventory,
   gold,
   pending,
   onUpgrade,
 }: {
   axe: AxeLevel;
+  forestry: number;
+  fitness: number;
   inventory: StackAcresInventory;
   gold: number;
   pending: boolean;
@@ -109,12 +123,14 @@ function AxeCard({
     <article className="sa-stock-card sa-workshop-machine">
       <h3>{AXE_LEVEL_DEFS[axe].label}</h3>
       <p className="sa-workshop-job">
-        Fells a tree in {swingsLine(axe)}. Every swing uses {AXE_SWING_ENERGY} energy.
+        Fells a tree in {swingsLine(axe, forestry)}. Every swing uses {drainedEnergy(AXE_SWING_ENERGY, fitness)} energy.
       </p>
       {def && next ? (
         <>
           <p className="sa-stock-wanted">
-            A {def.label} fells one in {swingsLine(next)}, for the same Wood.
+            {swingsWith(next, forestry) < swingsWith(axe, forestry)
+              ? `A ${def.label} fells one in ${swingsLine(next, forestry)}, for the same Wood.`
+              : `A ${def.label} is no faster for you on yard trees. Your Forestry already does the work.`}
           </p>
           <button
             type="button"
@@ -161,7 +177,7 @@ function GreenhouseCard({
     <article className="sa-stock-card sa-workshop-machine">
       <h3>Greenhouse</h3>
       <p className="sa-workshop-job">
-        Crops grow {GREENHOUSE_FASTER_PERCENT}% faster under glass, rain or shine, up to {GREENHOUSE_SLOT_CAP} at once.
+        Holds {GREENHOUSE_SLOT_CAP} beds. {GLASS_GROWTH_LINE}
       </p>
       {greenhouse ? (
         <p className="sa-stock-yield">Standing in your yard. Tap it to tend the beds.</p>
@@ -195,14 +211,14 @@ function icon(item: MachineItemId): PainterName {
   return machineItemIcon(item) as PainterName;
 }
 
-const SILO_LINE = "Feeds hungry animals from your barn while you're away";
+const SILO_LINE = `Feeds your hens, sheep and cows from your stores while you're away, up to ${FEED_SILO_DAILY_FEEDS} meals a real day. Not hogs or steers.`;
 
 const MACHINE_JOB: Partial<Record<MachineKind, string>> = {
   mill: `Grinds Corn into Cattle Feed for your animals, and Wheat into Flour for bread and cakes. When it is idle it starts ${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat by itself.`,
   dairy: "Skims your Milk to make Cheese.",
   loom: "Weaves Fleeces into Cloth, and Cloth into a Wool Blanket.",
   feed_silo: SILO_LINE,
-  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals.`,
+  barn: `Room for ${BARN_CAPACITY_BONUS} more of each animal, and they all go half as long again between meals. Hogs and steers keep their usual meal times.`,
 };
 
 const ITEM_SOURCE: Partial<Record<MachineItemId, string>> = {
@@ -245,6 +261,7 @@ function RecipeLine({ recipe, inventory }: { recipe: RecipeId; inventory: StackA
         {machineItemLabel(def.output.item, def.output.quantity)}
         <em> · {pace}</em>
       </span>
+      <em className="sa-workshop-recipe-worth">{recipeWorthLine(recipe)}</em>
     </p>
   );
 }
@@ -272,6 +289,8 @@ export function WorkshopModal({
   onProcess,
   onWork,
   axe,
+  forestry,
+  fitness,
   onUpgradeAxe,
   greenhouse,
   onRaiseGreenhouse,
@@ -413,6 +432,8 @@ export function WorkshopModal({
             <p className="sa-group-label">Your axe</p>
             <AxeCard
               axe={axe}
+              forestry={forestry}
+              fitness={fitness}
               inventory={inventory}
               gold={unlimitedGold ? Number.POSITIVE_INFINITY : goldBalance}
               pending={isPending("upgrade-axe")}
@@ -444,20 +465,22 @@ export function WorkshopModal({
                       {opens && <p className="sa-stock-wanted">{opens}</p>}
                       <BuildCostLines cost={cost} />
                       {short && <p className="sa-build-short">{short}</p>}
-                      <button
-                        type="button"
-                        className="sa-cta"
-                        disabled={isPending(placeIntent) || !cost.affordable}
-                        onClick={contain(() => void handlePlace(kind))}
-                      >
-                        {cost.affordable ? (
-                          <>Build · {costSummary(cost)}</>
-                        ) : (
-                          <>
-                            <Lock size={14} aria-hidden="true" /> {costSummary(cost)} to build
-                          </>
-                        )}
-                      </button>
+                      <PayKey
+                        price={def.placeCost}
+                        disabled={!cost.affordable}
+                        busy={isPending(placeIntent)}
+                        tap={
+                          cost.affordable ? (
+                            <>Build · {costSummary(cost)}</>
+                          ) : (
+                            <>
+                              <Lock size={14} aria-hidden="true" /> {costSummary(cost)} to build
+                            </>
+                          )
+                        }
+                        swipe={`Swipe to build for ${def.placeCost.toLocaleString()}`}
+                        onPay={() => void handlePlace(kind)}
+                      />
                     </article>
                   );
                 }
@@ -471,7 +494,7 @@ export function WorkshopModal({
                       <h3>{def.label}</h3>
                       <p className="sa-workshop-job">{SILO_LINE}</p>
                       <p className="sa-stock-yield">
-                        {left} of {FEED_SILO_DAILY_FEEDS} auto-feeds left today
+                        {left} of {FEED_SILO_DAILY_FEEDS} auto-feeds left this real day
                       </p>
                       {outlook && <p className="sa-workshop-job">{outlook}</p>}
                     </article>

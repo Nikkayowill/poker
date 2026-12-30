@@ -68,6 +68,7 @@ import {
   view,
   viewAfresh,
 } from "./core";
+import { ageByBatch } from "../stackacres-herd-book-service";
 import { runFeedSilo } from "./feeding";
 import { creditGoods, finishPendingPayments, payReceipt, recordPayout, savedAtOnce, sideBySide } from "./payments";
 import { stockStackAcres } from "./sowing";
@@ -310,6 +311,7 @@ export async function harvestStackAcres(
   for (const row of settled) settledByStock.set(row.stock, (settledByStock.get(row.stock) ?? 0) + 1);
   const animalsCollected = settled.filter((row) => isHerdStock(row.stock)).length;
   await Promise.all([
+    ageByBatch(profile.id, settled),
     recordStackAcresHarvests(harvestEntries(profile.id, settled, actual.lines, now)),
     recordFarmEvents(
       profile.id,

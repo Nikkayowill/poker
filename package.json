@@ -19,7 +19,8 @@
     "perf:acres:compare": "node scripts/stackacres-perf-compare.mjs",
     "test:db": "vitest run lib/server/seated-tables.test.ts lib/server/gold-ledger.db.test.ts",
     "test:smoke": "playwright test --grep @smoke",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "simulate:acres": "node scripts/stackacres-economy/run.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",

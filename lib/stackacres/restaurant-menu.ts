@@ -57,6 +57,28 @@ export function deliveryPrice(item: MachineItemId): number | null {
   return isIngredient(item) && DELIVERED.has(item) ? Math.ceil(machineItemSellPrice(item) * MENU_RULES.deliveryMarkup) : null;
 }
 
+/** What one plate's ingredients cost delivered, or null when the Market doesn't carry one of them. */
+export function deliveredCost(dish: DishId): number | null {
+  let total = 0;
+  for (const { item, quantity } of dishInputs(dish)) {
+    const each = deliveryPrice(item);
+    if (each === null) return null;
+    total += each * quantity;
+  }
+  return total;
+}
+
+/** What a menu loses when its food is delivered, or null when nothing on it would. Fish and game are never delivered. */
+export function deliveryLossLine(menu: readonly DishId[]): string | null {
+  const losing = [...new Set(menu)].flatMap((dish) => {
+    const cost = deliveredCost(dish);
+    return cost !== null && cost > dishPrice(dish)
+      ? [`${dishLabel(dish)} costs ${cost.toLocaleString()} and sells for ${dishPrice(dish).toLocaleString()}`]
+      : [];
+  });
+  return losing.length === 0 ? null : `Delivered food loses Gold, before tips. ${losing.join(". ")}.`;
+}
+
 export type Fridge = Partial<Record<MachineItemId, number>>;
 
 export function fridgeTotal(fridge: Fridge): number {

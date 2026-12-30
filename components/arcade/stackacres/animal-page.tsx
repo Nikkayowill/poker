@@ -6,7 +6,7 @@ import { Pencil } from "lucide-react";
 import { liveCareStreak, unitName } from "@/lib/stackacres/barn";
 import {
   AT_THE_END, COAT_WORDS, KIND_WORDS, LIVES, NAME_MAX, STAGE_WORDS, TRAITS, TRAIT_MAX, TRAIT_WORDS,
-  ageLabel, ageOf, animalNameFrom, betterChance, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeSpan, matchProblem, pairingPrice, seasonName, seasonsLeft, soloProblem, stageOf,
+  ageLabel, ageOf, animalNameFrom, WORSE_PERCENT, betterChance, pairingTermsLine, coatOf, closeKin, isKeptAnimal, knownToCarry, lifeBatches, matchProblem, pairingPrice, seasonName, primeBatchesLeft, soloProblem, stageOf,
   type HerdBook, type HerdRecord, type MatchWhen,
 } from "@/lib/stackacres/bloodlines";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
@@ -16,6 +16,7 @@ import {
   CONDITION_WORDS, FAIR_ENTRY_FEE, PLACE_WORDS, SIRE_WORDS, conditionOf, daysToNextCondition, fairAdvice, fairMarks, fairPlace, fairProblem, fairSeasonOf, studPrice, studProblem, visitingStud,
 } from "@/lib/stackacres/stud-and-fair";
 import { nameIn } from "./herd-book-lists";
+import { PayKey } from "./shop-parts";
 
 /**
  * One animal's page in the herd book: its name, how far through its life it is,
@@ -135,19 +136,22 @@ function Life({ record, days }: { record: HerdRecord; days: number }) {
   if (!isKeptAnimal(record.stock)) return null;
   const stage = stageOf(record, days);
   const age = ageOf(record, days);
-  const span = lifeSpan(record.stock, record.traits.hardy);
-  const left = seasonsLeft(record, days);
+  const whole = lifeBatches(record.stock, record.traits.hardy);
+  const left = primeBatchesLeft(record);
+  // Growing up fills the bar once, and the working life fills it again.
+  const share = stage === "young" ? age / LIVES[record.stock].growDays : Math.min(1, record.batches / whole);
   return (
     <section className="sa-animal-part">
       <p><strong>{STAGE_WORDS[stage]}.</strong> {ageLabel(age)}.</p>
-      <div className={clsx("sa-animal-life", `is-${stage}`)} role="img" aria-label={`${Math.min(100, Math.round((age / span) * 100))}% through its life`}>
-        <b style={{ width: `${Math.min(100, (age / span) * 100)}%` }} />
+      <div className={clsx("sa-animal-life", `is-${stage}`)} role="img" aria-label={stage === "young" ? `${Math.round(share * 100)}% grown` : `${record.batches} of ${whole} batches given`}>
+        <b style={{ width: `${share * 100}%` }} />
       </div>
       <p className="sa-animal-quiet">
         {stage === "young" && `Grown in ${LIVES[record.stock].growDays - age} farm days.`}
-        {stage === "prime" && (left > 0 ? `About ${left} more ${seasonName(record.stock).toLowerCase()}${left === 1 ? "" : "s"} to have young in.` : "The last of its best days.")}
-        {stage === "old" && `Gives one less in every batch now, and rests in ${span - age} ${span - age === 1 ? "day" : "days"}.`}
-        {" "}Only days you spend on the farm count.
+        {stage === "young" && " Only days you spend on the farm count."}
+        {stage !== "young" && `Has given ${record.batches} of ${whole} batches. `}
+        {stage === "prime" && `It can have young, in ${seasonName(record.stock).toLowerCase()}, for ${left} more.`}
+        {stage === "old" && `One less in every batch now, and rests after ${whole - record.batches} more.`}
       </p>
     </section>
   );
@@ -212,7 +216,7 @@ function Show({ record, book, unit, growDay, today, gold, busy, onEnter }: {
   const thisSeason = ribbons.find((ribbon) => ribbon.season === fairSeasonOf(growDay));
   return (
     <section className="sa-animal-part">
-      <p><strong>{CONDITION_WORDS[conditionOf(streak)]}.</strong>{next !== null && ` ${next} more ${next === 1 ? "day" : "days"} of your time running to do better.`}</p>
+      <p><strong>{CONDITION_WORDS[conditionOf(streak)]}.</strong>{next !== null && ` Tend it ${next} more real ${next === 1 ? "day" : "days"} running to do better.`}</p>
       {ribbons.length > 0 && <p>{ribbons.map((ribbon) => PLACE_WORDS[ribbon.place]).join(", ")} at the farm fair.</p>}
       {book.ribbons && (problem ? !thisSeason && <p className="sa-animal-quiet">{problem}</p> : (
         <>
@@ -230,13 +234,14 @@ function Show({ record, book, unit, growDay, today, gold, busy, onEnter }: {
 
 function MakeRoom({ pen, young, one, gold, busy, onMakeRoom }: { pen: FullPen; young: string; one: string; gold: number; busy: boolean; onMakeRoom: () => void }) {
   const { buy, others } = pen;
+  const wood = buy && buy.timber.need > 0 ? ` and ${buy.timber.need} Wood (you have ${buy.timber.have})` : "";
   return (
     <div className="sa-animal-room">
       <p>The pen is full. The {young} will wait, and nothing is lost by waiting.{others.length > 0 && ` ${others.join(" ")}`}</p>
       {buy && (
-        <button type="button" className="sa-sheet-close" disabled={busy || gold < buy.cost || buy.timber.have < buy.timber.need} onClick={onMakeRoom}>
-          Make room for one more {one}, {buy.cost.toLocaleString()} Gold{buy.timber.need > 0 && ` and ${buy.timber.need} Wood (you have ${buy.timber.have})`}
-        </button>
+        <PayKey quiet price={buy.cost} disabled={gold < buy.cost || buy.timber.have < buy.timber.need} busy={busy}
+          tap={`Make room for one more ${one}, ${buy.cost.toLocaleString()} Gold${wood}`}
+          swipe={`Swipe to make room for one more ${one}, ${buy.cost.toLocaleString()}${wood}`} onPay={onMakeRoom} />
       )}
     </div>
   );
@@ -295,10 +300,9 @@ function Match({ record, book, units, growDay, today, gold, busy, pen, onPair, o
           {partner && (
             <>
               {pen && <MakeRoom pen={pen} young={words.young} one={words.one} gold={gold} busy={busy} onMakeRoom={onMakeRoom} />}
-              <p>Each trait follows one parent, with about a {Math.round(betterChance(record.traits, partner.traits, false) * 100)}% chance to come out better.</p>
-              <button type="button" className="sa-cta" disabled={busy || gold < price} onClick={() => onPair(partner.unitId)}>
-                Pair them, {price.toLocaleString()} Gold
-              </button>
+              <p>Each trait follows one parent, with about a {Math.round(betterChance(record.traits, partner.traits, false) * 100)}% chance to come out better and {WORSE_PERCENT}% to come out worse. {pairingTermsLine(record.stock)}</p>
+              <PayKey price={price} disabled={gold < price} busy={busy} tap={`Pair them, ${price.toLocaleString()} Gold`}
+                swipe={`Swipe to pair them for ${price.toLocaleString()}`} onPay={() => onPair(partner.unitId)} />
             </>
           )}
         </>
@@ -307,9 +311,10 @@ function Match({ record, book, units, growDay, today, gold, busy, pen, onPair, o
         <div className="sa-animal-stud">
           <p>{stud.name}, a {COAT_WORDS[coatOf(stud.coat)].toLowerCase()} {SIRE_WORDS[stud.stock]}, is doing the rounds this year. Unrelated to anyone, and gone again after his visit.</p>
           <p className="sa-animal-quiet">{TRAITS.map((key) => `${TRAIT_WORDS[key].name} ${stud.traits[key]}`).join(" · ")}</p>
-          <button type="button" className="sa-sheet-close" disabled={busy || gold < studPrice(stud.stock)} onClick={onVisitStud}>
-            Send for {stud.name}, {studPrice(stud.stock).toLocaleString()} Gold
-          </button>
+          <p className="sa-animal-quiet">Each trait follows one parent, with about a {Math.round(betterChance(record.traits, stud.traits, false) * 100)}% chance to come out better and {WORSE_PERCENT}% to come out worse. {pairingTermsLine(record.stock)}</p>
+          <PayKey quiet price={studPrice(stud.stock)} disabled={gold < studPrice(stud.stock)} busy={busy}
+            tap={`Send for ${stud.name}, ${studPrice(stud.stock).toLocaleString()} Gold`}
+            swipe={`Swipe to send for ${stud.name}, ${studPrice(stud.stock).toLocaleString()}`} onPay={onVisitStud} />
         </div>
       )}
       {stud && !alone && noStud && <p className="sa-animal-quiet">{noStud}</p>}

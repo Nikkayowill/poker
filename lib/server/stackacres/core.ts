@@ -18,7 +18,7 @@ import {
   STACKACRES_CROPS,
   type StackAcresStock,
 } from "@/lib/stackacres/catalogue";
-import { isSectorUnlocked, type SectorId, sectorLabel, unlockedPlotCount, unlockedSectors } from "@/lib/stackacres/sectors";
+import { isSectorUnlocked, type SectorId, sectorLabel, unlockedSectors } from "@/lib/stackacres/sectors";
 import { stackacresUpkeepFee, type StackAcresUpkeepState, upkeepState } from "@/lib/stackacres/upkeep";
 import type { StackAcresToolTier } from "@/lib/stackacres/equipment";
 import type { AxeLevel } from "@/lib/stackacres/axe";
@@ -164,6 +164,7 @@ import { readStackAcresHouse } from "../stackacres-house-store";
 import type { HousePlacement } from "@/lib/stackacres/house-layout";
 import { readRestaurant } from "../stackacres-restaurant-store";
 import { readStackAcresRevival } from "../stackacres-revival-store";
+import { playerLimitsOrNone } from "../stackacres-player-limits";
 import { readCityHomes } from "../stackacres-housing-store";
 import { readRecentBuses } from "../stackacres-supply-bus-store";
 import { WOOD_NODE_IDS, type WoodNodeId } from "@/lib/stackacres/tree-nodes";
@@ -499,7 +500,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
   // Field migration, 20260928232207, says why). The `fallback` slot below is the per-table reads used when there is
   // no batch (memory mode, or the RPC failed); with a batch it does nothing.
   // Equipment, sprinklers and skills are read on their own too: their tables are newer than the batch RPC.
-  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, storedHouse, recentBuses] = await Promise.all([
+  const [batch, fallback, equipment, storedHand, sprinklers, skills, paths, storedHunt, storedLounge, storedRestaurant, storedBakery, filledSupply, revival, housing, storedHerd, fishLog, storedHouse, recentBuses, limits] = await Promise.all([
     supabase ? readStackAcresBatch(profile.id, day) : Promise.resolve(null),
     supabase
       ? Promise.resolve(null)
@@ -553,6 +554,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
       console.error("stackacres.supply_bus_view_failed", { profileId: profile.id, error });
       return null;
     }),
+    playerLimitsOrNone(profile.id, day),
   ]);
 
   let rows: StoredStackAcresUnit[];
@@ -701,7 +703,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     capacity,
     sectors,
     // Reported, never charged: a read must not move a purse.
-    upkeep: upkeepState(unlockedPlotCount(sectors, capacity, cropFieldsUnlocked), upkeepPaid, boughtAcreCount(ownedAcres)),
+    upkeep: upkeepState(boughtAcreCount(ownedAcres), upkeepPaid),
     tool,
     axe,
     cutters,
@@ -714,6 +716,7 @@ export async function view(profile: PlayerProfile, now: Date): Promise<StackAcre
     community: { ...communitySupplyFrom(filledSupply), lastDelivery: filledSupply.at(-1) },
     revival,
     ...housing,
+    ...limits,
     influence,
     greenhouse,
     cropFieldsUnlocked,
@@ -846,13 +849,7 @@ export async function readLand(
 
 /** Today's full land fee for this farm, before anything already paid toward it. */
 export async function landFee(profileId: string): Promise<number> {
-  const [{ sectors }, capacity, cropFieldsUnlocked, acres] = await Promise.all([
-    readLand(profileId),
-    readStackAcresCapacity(profileId),
-    readStackAcresCropFieldsUnlocked(profileId),
-    listStackAcresAcres(profileId),
-  ]);
-  return stackacresUpkeepFee(unlockedPlotCount(sectors, capacity, cropFieldsUnlocked), boughtAcreCount(acres));
+  return stackacresUpkeepFee(boughtAcreCount(await listStackAcresAcres(profileId)));
 }
 
 async function readShopProgress(profileId: string): Promise<StackAcresShopProgress> {

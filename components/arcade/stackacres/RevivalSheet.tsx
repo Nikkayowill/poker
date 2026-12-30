@@ -3,7 +3,7 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { Check, Hammer } from "lucide-react";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
-import { INSTITUTION_LABELS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
+import { INSTITUTION_LABELS, SUPPLY_GOODS, type CommunitySupply, type InstitutionId } from "@/lib/stackacres/institutions";
 import { machineItemLabel, type MachineItemId } from "@/lib/stackacres/machine-items";
 import {
   REVIVAL_MAX_STAGE,
@@ -17,6 +17,8 @@ import { repairGives } from "@/lib/stackacres/revival-gives";
 import type { FarmActionResult } from "./farm-action-result";
 import { contain } from "./sheet-scrim";
 import { ActionNote, type ActionNoteText } from "./action-note";
+import { SWIPE_FROM_GOLD } from "./shop-parts";
+import { SwipeToPay } from "./swipe-to-pay";
 
 function gateLine(gate: StageGate, have: number): string {
   if (gate.kind === "deliveries") {
@@ -119,9 +121,14 @@ export function RevivalSheet({ institution, stages, community, held, gold, busy,
                 </Need>
               ))}
             </ul>
-            <button type="button" className="sa-cta sa-contracts-ask" disabled={working || busy || block !== null} onClick={contain(() => void repair())}>
-              Repair it
-            </button>
+            {next.stage.gate.kind === "deliveries" && !gate.met && <p className="sa-sheet-note">{SUPPLY_GOODS[next.stage.gate.to]}</p>}
+            {block === null && next.stage.cost.gold >= SWIPE_FROM_GOLD ? (
+              <SwipeToPay label={`Swipe to repair for ${next.stage.cost.gold.toLocaleString()}`} busy={working || busy} onConfirm={() => void repair()} />
+            ) : (
+              <button type="button" className="sa-cta sa-contracts-ask" disabled={working || busy || block !== null} onClick={contain(() => void repair())}>
+                Repair it
+              </button>
+            )}
           </>
         ) : (
           <p className="sa-sheet-note">The {label} is fully restored.</p>

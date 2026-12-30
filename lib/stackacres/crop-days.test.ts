@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS, STACKACRES_HOUR_MS, growDayAt } from "./clock";
+import { STACKACRES_CROPS } from "./catalogue";
+import { GREENHOUSE_GROWTH_MULTIPLIER } from "./greenhouse";
+import { isActiveStock } from "./scope";
 import {
+  GLASS_GROWTH_LINE,
   cropDaysOf,
   cropProgress,
   daysGrownAt,
@@ -106,3 +110,13 @@ describe("effectiveGrowDays", () => {
   });
 });
 
+describe("what the Greenhouse promises", () => {
+  it("is true of every crop on sale: a day or two sooner, and nothing on a one-day crop", () => {
+    for (const crop of STACKACRES_CROPS.filter(isActiveStock)) {
+      const saved = effectiveGrowDays(crop) - effectiveGrowDays(crop, GREENHOUSE_GROWTH_MULTIPLIER);
+      if (effectiveGrowDays(crop) === 1) expect(saved, crop).toBe(0);
+      else expect([1, 2], crop).toContain(saved);
+    }
+    expect(GLASS_GROWTH_LINE).toContain("a farm day or two sooner");
+  });
+});

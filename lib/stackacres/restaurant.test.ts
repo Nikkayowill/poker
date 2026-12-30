@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { STACKACRES_DAY_MS as DAY, STACKACRES_HOUR_MS as HOUR } from "./clock";
 import { MAX_PRESSES, SECONDARY, foldSides, turnTimes, chopBeats, chopScore, cookScore, heatScore, heatStep, heatTarget, HEAT, plateOrder, plateScore } from "./restaurant-cooking";
 import { MAX_SEATS, RESTAURANT_ITEMS, STARTING_RESTAURANT_LAYOUT, missingToOpen, restaurantBlocked, restaurantLayoutProblem, restaurantPlan, RESTAURANT_ITEM_KINDS, withPiece } from "./restaurant-layout";
-import { DISH_IDS, INGREDIENTS, deliveryPrice, dishInputs, fridgeTotal, platesLeft, takeIngredients, type Fridge } from "./restaurant-menu";
+import { DISH_IDS, INGREDIENTS, deliveredCost, deliveryPrice, dishInputs, fridgeTotal, platesLeft, takeIngredients, type Fridge } from "./restaurant-menu";
 import { SERVICE, YOU, guestsFor, plateToPickUp, arrivalsOn, crewPace, pickDish, shiftAt, ticketFor, ticketPay, ticketStatus, wagesPerOpenHour, type RestaurantHire } from "./restaurant-shift";
 import { inService, newRestaurant, settleRestaurant, type RestaurantState } from "./restaurant";
 
@@ -17,6 +17,11 @@ function open(over: Partial<RestaurantState> = {}, from = at(10)): RestaurantSta
 const watched = (state: RestaurantState, until: number): RestaurantState => ({ ...state, shift: { ...state.shift, presentUntil: until } });
 
 describe("the menu", () => {
+  it("prices a delivered plate from its ingredients, and not at all when one isn't carried", () => {
+    expect(deliveredCost("bread")).toBe(deliveryPrice("flour")! * dishInputs("bread")[0].quantity);
+    expect(deliveredCost("fish_fry")).toBeNull();
+  });
+
   it("lets the owner run plates for a hired cook and leaves deliveries to a hired server", () => {
     for (const server of [true, false]) {
       const staff = CREW.filter((hire) => server || hire.role !== "server");

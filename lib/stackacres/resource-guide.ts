@@ -1,6 +1,6 @@
 /** The Resource Guide: for any item the player can hold, what it is, what uses it and where to get more. */
 
-import { STACKACRES_LIVESTOCK, isLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_LIVESTOCK, isLivestock, isStackAcresCrop, stackacresCapacityMaterials, type StackAcresStock } from "./catalogue";
 import { AXE_LEVELS, AXE_LEVEL_DEFS } from "./axe";
 import { CONTRACT_RUNGS } from "./contracts";
 import { FOOD_ENERGY, isFoodItem } from "./energy";
@@ -21,12 +21,18 @@ import {
 import { GENERAL_STORE_LOCATION, TOWN_BUYERS, townBuyerFor } from "./town-buyers";
 import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
 import { SOIL_ENRICH_USE_LABEL, isSoilEnrichingItem } from "./soil-enrich";
-import { groceryStockBin } from "./grocery-economy";
 import { isHerdStock } from "./herd";
-import { isLoungeMeal } from "./lounge";
 import { BAKED_DISHES, dishInputs, isIngredient } from "./restaurant-menu";
 import { HOME_SECTORS } from "./sectors";
 import { stockZone } from "./world";
+import { PATH_STONE_COST } from "./cobblestone";
+import { FENCE_WOOD_COST } from "./fences";
+import { GREENHOUSE_BUILD_COST } from "./greenhouse";
+import { GROCERY_ECONOMY, groceryStockBin } from "./grocery-economy";
+import { INSTITUTION_IDS, INSTITUTION_LABELS } from "./institutions";
+import { isLoungeMeal, loungeMealPrice } from "./lounge";
+import { REVIVAL_STAGES } from "./revival";
+import { SPRINKLER_DEFS, SPRINKLER_KINDS } from "./sprinklers";
 
 export type GuideItemId = MachineItemId;
 
@@ -35,6 +41,8 @@ export const GUIDE_ITEM_IDS: readonly GuideItemId[] = [...new Set<GuideItemId>(A
 type ResourceUseKind =
   | "recipe"
   | "build"
+  | "repair"
+  | "business"
   | "axe"
   | "empire"
   | "contract"
@@ -284,6 +292,30 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
     uses.push({ kind: "empire", label: `Build a ${EMPIRE_BUILDINGS[kind].label}`, detail: `Takes ${cost.quantity}` });
   }
 
+  const glass = Object.entries(GREENHOUSE_BUILD_COST).find(([material]) => material === item)?.[1];
+  if (glass) uses.push({ kind: "build", label: "Build the Greenhouse", detail: `Takes ${glass}` });
+  for (const kind of SPRINKLER_KINDS) {
+    const def = SPRINKLER_DEFS[kind];
+    const each = item === "wood" ? def.wood : item === "stone" ? def.stone : 0;
+    if (each > 0) uses.push({ kind: "build", label: `Make a ${def.label}`, detail: `Takes ${each}` });
+  }
+  if (item === "wood") uses.push({ kind: "build", label: "Put up fence from your Bag", detail: `Takes ${FENCE_WOOD_COST} a piece` });
+  if (item === "stone") uses.push({ kind: "build", label: "Lay cobblestone from your Bag", detail: `Takes ${PATH_STONE_COST} a piece` });
+  const room = STACKACRES_LIVESTOCK.flatMap((stock) => stackacresCapacityMaterials(stock).filter((cost) => cost.item === item).map((cost) => cost.quantity));
+  if (room.length > 0) uses.push({ kind: "build", label: "Make room for another animal", detail: `Takes ${Math.min(...room)} to ${Math.max(...room)}` });
+
+  const repairs = INSTITUTION_IDS.flatMap((id) => {
+    const amounts = REVIVAL_STAGES[id].flatMap(({ cost }) => cost.materials.filter((each) => each.item === item).map((each) => each.quantity));
+    return amounts.length > 0 ? [{ id, total: amounts.reduce((sum, each) => sum + each, 0) }] : [];
+  });
+  if (repairs.length > 0) {
+    uses.push({
+      kind: "repair",
+      label: `Repair ${repairs.length === INSTITUTION_IDS.length ? "the town" : `the ${repairs.map(({ id }) => INSTITUTION_LABELS[id]).join(" and ")}`}`,
+      detail: `Takes ${repairs.reduce((sum, { total }) => sum + total, 0).toLocaleString()} in all`,
+    });
+  }
+
   const rungs = CONTRACT_RUNGS.filter((rung) => rung.item === item);
   if (rungs.length > 0) {
     uses.push({ kind: "contract", label: "Town orders", detail: "Deliver it when requested on the Supply Board at the sign on Country Road or Post Office counter." });
@@ -299,7 +331,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
       kind: "gift",
       label:
         fans.length > 0
-          ? `Gift it: ${fans.map((npc) => NPC_GIFT_CATALOGUE[npc].label).join(", ")} like it`
+          ? `Gift it: ${fans.map((npc) => NPC_GIFT_CATALOGUE[npc].label).join(", ")} ${fans.length === 1 ? "likes" : "like"} it`
           : "Gift it to a neighbour",
       detail: "Builds friendship",
     });
@@ -315,6 +347,15 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
   if (item === FISHING_BAIT_ITEM) uses.push({ kind: "bait", label: "Fishing bait" });
   if (isSoilEnrichingItem(item)) uses.push({ kind: "soil", label: SOIL_ENRICH_USE_LABEL });
 
+  if (item === "stone") {
+    uses.push({ kind: "business", label: `Load it on the town truck for ${machineItemSellPrice(item)} Gold each`, detail: "It comes once you own the Market, and asks for different goods each time." });
+  }
+  if (isIngredient(item)) uses.push({ kind: "business", label: "Stock your own Restaurant or Bakery" });
+  if (isLoungeMeal(item)) uses.push({ kind: "business", label: `Serve it in your own Lounge for ${loungeMealPrice(item).toLocaleString()} Gold` });
+  if (groceryStockBin(item) !== null) {
+    uses.push({ kind: "business", label: "Sell it in your own Market", detail: `Shoppers pay ${GROCERY_ECONOMY.retailMultiplier} times its usual price` });
+  }
+
   const sellable = (STACKACRES_ITEMS as readonly string[]).includes(item) || item in MACHINE_ITEM_CATALOGUE;
   const buyerId = sellable ? townBuyerFor(item as MachineItemId) : null;
   if (buyerId !== null) {
@@ -323,7 +364,8 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
     const buyer = TOWN_BUYERS[buyerId];
     uses.push({
       kind: "sell",
-      label: `Sell for ${price.toLocaleString()} Gold each`,
+      // Crop prices of 10 or more move with the town's supply (regional-supply.ts `marketQuote`).
+      label: `Sell for ${isStackAcresCrop(item) && price >= 10 ? "about " : ""}${price.toLocaleString()} Gold each`,
       detail: buyerId === "general-store"
         ? `Take the west road from the farm. Tap the counter in the General Store ${GENERAL_STORE_LOCATION}.`
         : `${buyer.name} buys it at ${buyer.place} in town.`,

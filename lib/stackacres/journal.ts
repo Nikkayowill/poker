@@ -7,7 +7,7 @@ import { EMPIRE_BUILDINGS } from "./empire-buildings";
 import type { CommunitySupply } from "./institutions";
 import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
-import type { FarmBoardLine, FarmBoardView } from "./farm-board";
+import { boardChangesLine, type FarmBoardLine, type FarmBoardView } from "./farm-board";
 import { buildCost, buildPlace, costLines, costSummary, type BuildCost, type BuildLine } from "./build-cost";
 import { isLivestock, isMarketLivestock, STACKACRES_CATALOGUE, STACKACRES_FEED, type SeedStock, type StackAcresCrop, stackacresStockNoun } from "./catalogue";
 import { stackacresStockPrice } from "./market";
@@ -43,7 +43,7 @@ import { fieldReports } from "./field-report";
 import type { HerdNews } from "./herd-news";
 import type { StackAcresUnitSnapshot } from "./units";
 import { SKILL_IDS, skillProgress, type SkillProgress, type SkillXp } from "./skills";
-import { MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
+import { loanTerms, MARKET_PRICE, goldLabel, ownerVisit, tillShareLabel } from "./market-deal";
 
 export type JournalCueKind =
   | "hungry"
@@ -155,6 +155,7 @@ export interface JournalView {
   readonly reach: readonly JournalReachStep[];
   readonly nextMilestoneOpens: readonly string[];
   readonly board: readonly FarmBoardLine[];
+  readonly boardChanges: string | null;
   readonly bus: JournalBus | null;
   readonly market: JournalMarket | null;
   readonly skills: readonly SkillProgress[];
@@ -203,7 +204,7 @@ function journalMarket(input: JournalInput): JournalMarket | null {
     fill: Math.min(1, Math.max(0, input.gold / MARKET_PRICE)),
     steps: [
       { text: "Sell vegetables and fish at the General Store, grain at the Grain Elevator, or hogs and steers at the Sale Barn.", done: enough },
-      { text: `Save ${goldLabel(MARKET_PRICE)}, or enough to put something down on a loan.`, done: enough },
+      { text: `Save ${goldLabel(MARKET_PRICE)}, or ask him for a loan: nothing down, and you owe ${goldLabel(loanTerms(0).owed)}.`, done: enough },
       {
         text: visit.here
           ? "Mr. Marlowe is at the Market now. Go in and talk to him."
@@ -359,7 +360,7 @@ function journalWaiting(input: JournalInput): JournalWaiting[] {
     rows.push({
       key: "feed_silo",
       label: "The Feed Silo",
-      detail: `${silo.autoFeedsLeft} of ${FEED_SILO_DAILY_FEEDS} feeds left today`,
+      detail: `${silo.autoFeedsLeft} of ${FEED_SILO_DAILY_FEEDS} feeds left this real day`,
       fill: silo.autoFeedsLeft / FEED_SILO_DAILY_FEEDS,
       ready: false,
     });
@@ -660,6 +661,7 @@ export function journalView(input: JournalInput): JournalView {
     reach: journalReach(input),
     nextMilestoneOpens: milestone >= STACKACRES_QUEST_FLAGS.length ? [] : opensAtMilestone(milestone + 1),
     board: input.farmBoard?.lines ?? [],
+    boardChanges: boardChangesLine((input.farmBoard?.lines ?? []).filter((line) => !line.claimed), new Date(input.nowMs)),
     bus: input.bus ?? null,
     market: journalMarket(input),
     skills: SKILL_IDS.map((id) => skillProgress(id, input.skills?.[id] ?? 0)),

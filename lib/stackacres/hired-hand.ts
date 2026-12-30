@@ -4,7 +4,9 @@
  */
 
 import { STACKACRES_CATALOGUE, isStackAcresCrop, type StackAcresCrop } from "./catalogue";
-import { isStackAcresUnitDry, isStackAcresUnitReady, type StackAcresUnitRow } from "./units";
+import { STACKACRES_DAY_MS } from "./clock";
+import { itemSellPrice, yieldItemOf } from "./items";
+import { isStackAcresUnitDry, isStackAcresUnitReady, type StackAcresUnitRow, type StackAcresUnitSnapshot } from "./units";
 
 export const HIRED_HAND_NAME = "Earl";
 
@@ -18,8 +20,41 @@ export const HIRED_HAND_BEDS_PER_PASS = 4;
 
 export const HIRED_HAND_ALREADY = `${HIRED_HAND_NAME} already works for you.`;
 export const HIRED_HAND_NOT_ENOUGH_BEDS = `${HIRED_HAND_NAME} wants ${HIRED_HAND_BEDS_TO_HIRE} beds to work before he signs on.`;
-export const HIRED_HAND_CANT_PAY = `${HIRED_HAND_NAME} wants his first day's ${HIRED_HAND_DAILY_WAGE} Gold up front.`;
+export const HIRED_HAND_CANT_PAY = `${HIRED_HAND_NAME} wants ${HIRED_HAND_DAILY_WAGE} Gold up front for his first farm day.`;
 export const HIRED_HAND_QUIT = `${HIRED_HAND_NAME} quit. You couldn't pay his ${HIRED_HAND_DAILY_WAGE} Gold wage.`;
+
+/** He is paid by the farm day, so no label may say just "a day". */
+export const HIRED_HAND_WAGE_LABEL = `${HIRED_HAND_DAILY_WAGE} Gold a farm day`;
+
+type BedRow = Pick<StackAcresUnitSnapshot, "stock" | "yieldQuantity" | "growDays" | "permanent">;
+
+/**
+ * Gold a farm day from the crops in the ground, sold raw, less the seed for the next ones. No hand-watering bonus is
+ * counted, because a bed he waters earns none (lib/server/stackacres/hired-hand.ts).
+ */
+export function bedsEarnPerFarmDay(units: readonly BedRow[]): number {
+  let total = 0;
+  for (const { stock, yieldQuantity, growDays, permanent } of units) {
+    if (!isStackAcresCrop(stock)) continue;
+    const def = STACKACRES_CATALOGUE[stock];
+    const days = Math.max(1, growDays ?? def.growDays ?? 1);
+    total += (yieldQuantity * itemSellPrice(yieldItemOf(stock)!) - (permanent ? 0 : def.seedCost)) / days;
+  }
+  return Math.round(total);
+}
+
+/** What he does and all he costs, said before he is hired and while he works. */
+export function hiredHandTerms(units: readonly BedRow[]): string[] {
+  const earn = bedsEarnPerFarmDay(units);
+  const yours = !units.some((unit) => isStackAcresCrop(unit.stock))
+    ? "Nothing is growing in your beds right now."
+    : `The crops in your beds earn about ${earn.toLocaleString("en-US")} a farm day, sold as they are${earn < HIRED_HAND_DAILY_WAGE ? ". That is less than he costs." : "."}`;
+  return [
+    `${HIRED_HAND_NAME} waters, picks and replants your beds while your farm is open, using your seeds.`,
+    `He costs ${HIRED_HAND_WAGE_LABEL}, about ${Math.round(STACKACRES_DAY_MS / 60_000)} real minutes. ${yours}`,
+    "Beds he waters miss the extra crops you get for watering by hand.",
+  ];
+}
 
 export interface HiredHandView {
   name: string;

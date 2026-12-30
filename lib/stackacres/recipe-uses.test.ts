@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { otherUsesOf, recipeIngredients, recipesUsing, wantedForLine, whereToGet } from "./recipe-uses";
+import { otherUsesOf, recipeIngredients, recipeWorthLine, recipesUsing, wantedForLine, whereToGet } from "./recipe-uses";
 
 describe("wantedForLine", () => {
   it("lists every recipe when more than one wants the item", () => {
@@ -56,5 +56,17 @@ describe("cookableFirst", () => {
     const { cookableFirst } = await import("./recipe-uses");
     const { recipesForMachine } = await import("./recipes");
     expect(cookableFirst(recipesForMachine("oven"), {})).toEqual(recipesForMachine("oven"));
+  });
+});
+
+describe("what a batch is worth", () => {
+  it("sets what it sells for beside what goes in", () => {
+    expect(recipeWorthLine("cheese")).toBe("Sells for 400 Gold. What goes in sells for 360.");
+    expect(recipeWorthLine("stew")).toBe("Sells for 14 Gold. What goes in sells for 14.");
+    // Two loaves from one Flour.
+    expect(recipeWorthLine("bread")).toBe("Sells for 26 Gold. What goes in sells for 24.");
+  });
+  it("says about when a crop in it has a price that moves", () => {
+    expect(recipeWorthLine("cattle_feed")).toContain("sells for about 30.");
   });
 });

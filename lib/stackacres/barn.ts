@@ -4,7 +4,7 @@
  */
 
 import { hashString } from "@/lib/seeded-random";
-import { capFor, isLivestock, type StackAcresStock } from "./catalogue";
+import { STACKACRES_CATALOGUE, capFor, isLivestock, isMarketLivestock, type StackAcresStock } from "./catalogue";
 import { stackacresExchangeDay } from "./exchange";
 import type { StackAcresUnitRow } from "./units";
 
@@ -30,6 +30,16 @@ export function animalRoom(extraSlots: number, hasBarn: boolean): number {
 
 export function barnComfort(hasBarn: boolean): number {
   return hasBarn ? BARN_COMFORT_MULTIPLIER : 1;
+}
+
+/**
+ * How long an animal goes between meals, or null for a crop. Hogs and steers gain weight by the meal, so the Barn
+ * leaves their meal times alone: longer gaps would only make them lighter.
+ */
+export function hungerWindowMs(stock: StackAcresStock, comfort: number): number | null {
+  const { hungerMs } = STACKACRES_CATALOGUE[stock];
+  if (hungerMs === null || !Number.isFinite(comfort) || comfort <= 1 || isMarketLivestock(stock)) return hungerMs;
+  return Math.round(hungerMs * comfort);
 }
 
 /** Derived from the unit id so the browser and the server always give the same name. */

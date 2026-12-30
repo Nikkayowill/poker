@@ -27,6 +27,7 @@ export interface StoredHerdAnimal {
   expecting: { withId: string; dueOn: number } | null;
   bredYear: number | null;
   young: number;
+  batches: number;
   leftOn: number | null;
 }
 
@@ -64,6 +65,12 @@ export function __resetStackAcresHerdsForTest(): void {
   memoryHerds.clear();
 }
 
+/** Test seam only: gives one animal this many batches more, as if they had been collected. */
+export function __giveStackAcresBatchesForTest(profileId: string, unitId: string, batches: number): void {
+  const animal = memoryHerds.get(profileId)?.book.get(unitId);
+  if (animal) animal.batches += batches;
+}
+
 /** Test seam only: moves a farm's herd days on, as if the player had been there for them. */
 export function __ageStackAcresHerdForTest(profileId: string, days: number): void {
   const herd = memoryHerds.get(profileId);
@@ -98,6 +105,8 @@ function animalFrom(row: Raw): StoredHerdAnimal {
     expecting: withId !== null && dueOn !== null ? { withId, dueOn } : null,
     bredYear: int("bred_year"),
     young: Number(row.young),
+    // Absent until the migration that counts them is applied, and then no grown animal ages.
+    batches: Number(row.batches ?? 0),
     leftOn: int("left_on"),
   };
 }
@@ -156,7 +165,7 @@ export async function keepStackAcresHerd(profileId: string, day: number, arrival
       const unit = units.get(unitId);
       if (!unit || herd.book.has(unitId)) continue;
       herd.book.set(unitId, {
-        unitId, stock: unit.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0, leftOn: null,
+        unitId, stock: unit.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0, batches: 0, leftOn: null,
       });
     }
     for (const animal of herd.book.values()) {
@@ -174,6 +183,20 @@ export async function keepStackAcresHerd(profileId: string, day: number, arrival
     throw new Error(`Could not keep the herd book: ${error.message}`);
   }
   return herdFrom(data);
+}
+
+/** One more batch for each of these. One the book has not met is passed over: it is written in with none given. */
+export async function countStackAcresBatches(profileId: string, unitIds: readonly string[]): Promise<void> {
+  const supabase = adminClient();
+  if (!supabase) {
+    for (const unitId of unitIds) {
+      const animal = memoryHerds.get(profileId)?.book.get(unitId);
+      if (animal && animal.leftOn === null) animal.batches += 1;
+    }
+    return;
+  }
+  const { error } = await supabase.rpc("count_homestead_batches", { p_profile_id: profileId, p_units: unitIds });
+  if (error && !isMissing(error)) throw new Error(`Could not count the batches: ${error.message}`);
 }
 
 /** False when there is no such animal here. `name` is already cleaned, and null puts back the one it came with. */
@@ -245,7 +268,7 @@ export async function welcomeStackAcresYoung(
     });
     herd.book.set(unit.id, {
       unitId: unit.id, stock: unit.stock, name: null, bornOn: herd.days, traits: young.traits, coat: young.coat, parents: [carrier.id, withId],
-      generation: Math.max(parent.generation, other?.generation ?? 1) + 1, expecting: null, bredYear: null, young: 0, leftOn: null,
+      generation: Math.max(parent.generation, other?.generation ?? 1) + 1, expecting: null, bredYear: null, young: 0, batches: 0, leftOn: null,
     });
     parent.expecting = null;
     parent.young += 1;

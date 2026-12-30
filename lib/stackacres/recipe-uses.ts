@@ -2,8 +2,8 @@
 
 import { isStackAcresCrop } from "./catalogue";
 import { inventoryQuantity, type StackAcresInventory } from "./inventory";
-import type { MachineItemId } from "./machine-items";
-import { RECIPE_CATALOGUE, RECIPE_IDS, type RecipeId } from "./recipes";
+import { machineItemSellPrice, type MachineItemId } from "./machine-items";
+import { RECIPE_CATALOGUE, RECIPE_IDS, recipeRawGoldValue, type RecipeId } from "./recipes";
 import {
   SHELF_FEED_ORDERS,
   isHenFeedItem,
@@ -86,4 +86,16 @@ export function whereToGet(ingredient: RecipeIngredient): string | null {
 export function cookableFirst(recipes: readonly RecipeId[], inventory: StackAcresInventory): RecipeId[] {
   const ready = (recipe: RecipeId) => recipeIngredients(recipe, inventory).every((ingredient) => ingredient.missing === 0);
   return [...recipes].sort((a, b) => Number(ready(b)) - Number(ready(a)));
+}
+
+/** From this price up, what the town pays for a crop moves with its supply (./regional-supply.ts `marketQuote`). */
+const MOVING_PRICE = 10;
+
+/** What one batch sells for beside what goes into it, so nobody has to add it up to know whether making it pays. */
+export function recipeWorthLine(recipe: RecipeId): string {
+  const { inputs, output } = RECIPE_CATALOGUE[recipe];
+  const made = output.quantity * machineItemSellPrice(output.item);
+  const raw = recipeRawGoldValue(recipe) * output.quantity;
+  const moves = inputs.some(({ item }) => isStackAcresCrop(item) && machineItemSellPrice(item) >= MOVING_PRICE);
+  return `Sells for ${made.toLocaleString("en-US")} Gold. What goes in sells for ${moves ? "about " : ""}${raw.toLocaleString("en-US")}.`;
 }

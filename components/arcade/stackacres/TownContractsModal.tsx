@@ -17,7 +17,7 @@ import {
   type ContractPassMark,
   type StackAcresContractRow,
 } from "@/lib/stackacres/contracts";
-import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
+import { stackacresExchangeDay, untilNextExchangeDay } from "@/lib/stackacres/exchange";
 import { serverNow } from "@/lib/stackacres/server-clock";
 import { orderHelp } from "@/lib/stackacres/order-help";
 import {
@@ -28,11 +28,13 @@ import {
 import {
   machineItemIcon,
   machineItemLabel,
+  machineItemSellPrice,
   type MachineItemId,
 } from "@/lib/stackacres/machine-items";
 import {
   crossedInfluenceTier,
   influenceTier,
+  influenceDiscountLine,
   townFavorLine,
   type InfluenceTierDef,
 } from "@/lib/stackacres/influence-tiers";
@@ -82,7 +84,7 @@ interface TownContractsModalProps {
 }
 
 type Note =
-  | { tone: "paid"; delivery: FilledSupply; reward: { gold: number; influence: number } }
+  | { tone: "paid"; delivery: FilledSupply; reward: { gold: number; influence: number; upkeep?: number } }
   | { tone: "refused" | "pending"; text: string };
 
 type Payout = {
@@ -145,6 +147,7 @@ export function TownContractsModal({
   /** The order a pass was just spent on. Whatever order shows after it came from today's pass. */
   const [passedFrom, setPassedFrom] = useState<string | null>(null);
   const [today] = useState(() => stackacresExchangeDay(new Date(serverNow())));
+  const [passAgainIn] = useState(() => untilNextExchangeDay(new Date(serverNow())));
   const [passMark] = useState(readPassMark);
   const passSpent = contract !== null && (
     (passedFrom !== null && contract.id !== passedFrom) || passSpentOnOrder(passMark, contract.id, today)
@@ -347,11 +350,7 @@ export function TownContractsModal({
           <p key={rungUp.nonce} className="sa-rung-up" role="status">
             <Sparkles size={16} aria-hidden="true" />
             <strong>{rungUp.tier.label}</strong>
-            {/* Names only the three things the server discounts (tools, cutters, feed): the banner must not promise more than the till honours. */}
-            <span>
-              Tools, cutters and feed are now{" "}
-              {rungUp.tier.discountBps / 100}% off.
-            </span>
+            <span>{influenceDiscountLine(rungUp.tier)}</span>
           </p>
         )}
 
@@ -431,6 +430,11 @@ export function TownContractsModal({
                 ))}
               </ul>
 
+              {entry.status === "posted" && contract && contract.goldReward > 0 && (
+                <p className="sa-sheet-note">
+                  Sold in town, the same goods bring about {(contract.quantity * machineItemSellPrice(contract.item)).toLocaleString()} Gold.
+                </p>
+              )}
               {entry.status === "posted" && contract?.item === "flour" && entry.ready && (
                 <p className="sa-sheet-note">
                   {`After delivery · ${heldOf("flour") - contract.quantity} Flour left in the barn`}
@@ -477,7 +481,7 @@ export function TownContractsModal({
             disabled={working || passSpent}
             onClick={contain(() => void handlePassContract())}
           >
-            {passSpent ? "Passed once today. Pass again tomorrow." : "Pass on this one"}
+            {passSpent ? `Already passed one. You can pass again in ${passAgainIn}.` : "Pass on this one"}
           </button>
         )}
 
@@ -498,9 +502,9 @@ export function TownContractsModal({
         </p>
 
         <p className="sa-sheet-note">
-          A delivery pays in Gold and earns Town Influence, which lowers Ray&apos;s prices on tools,
-          cutters and feed. One order is open at a time, and it keeps until you fill it. You can
-          pass on one order a day.
+          A delivery pays in Gold and earns Town Influence, which lowers Ray&apos;s prices on shovels
+          and feed. One order is open at a time, and it keeps until you fill it. You can
+          pass on one order each real day.
         </p>
       </section>
     </SheetScrim>

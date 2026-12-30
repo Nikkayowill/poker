@@ -1,6 +1,7 @@
 "use client";
 
-import { GUARD_DOG_GOLD } from "@/lib/stackacres/guard-dog";
+import { untilNextExchangeDay } from "@/lib/stackacres/exchange";
+import { GUARD_DOG_GOLD, GUARD_DOG_RANGE } from "@/lib/stackacres/guard-dog";
 import { HOMESTEAD_CAT_GOLD } from "@/lib/stackacres/pets";
 import { useCallback, useMemo, useState } from "react";
 import { Heart } from "lucide-react";
@@ -8,11 +9,12 @@ import { useModalDismiss } from "@/components/use-modal-dismiss";
 import { cantFeedLine, penLines, plainFeedLine } from "@/lib/stackacres/barn-sheet";
 import { STACKACRES_CATALOGUE, isLivestock, isMarketLivestock, marketAnimalPrice } from "@/lib/stackacres/catalogue";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
-import { herdAwayLine } from "@/lib/stackacres/herd-risk";
+import { PEN_TILE_CAP, herdAwayLine } from "@/lib/stackacres/herd-risk";
 import { penTrouble, penTroubleLine } from "@/lib/stackacres/pen-trouble";
 import { marketWeightOf, maxMarketWeight } from "@/lib/stackacres/sale-barn";
 import {
   BARN_STATUS_LABELS,
+  CARE_BONUS_CAP,
   MOOD_LABELS,
   animalMoodFor,
   barnStatusFor,
@@ -28,6 +30,7 @@ import type { StackAcresUnitSnapshot } from "@/lib/stackacres/units";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
 import type { StackAcresInventory } from "@/lib/stackacres/inventory";
 import { KIND_WORDS, STAGE_WORDS, isKeptAnimal, stageOf, type HerdBook } from "@/lib/stackacres/bloodlines";
+import { BuyOnce } from "./shop-parts";
 import { AnimalPage, type AnimalPageProps } from "./animal-page";
 import { CoatsShown, Remembered, Ribbons } from "./herd-book-lists";
 import { StackAcresIcon } from "./stackacres-icon";
@@ -87,9 +90,13 @@ export function barnCardsFor(
         status: barnStatusFor(animal, now, today),
         moodLabel: MOOD_LABELS[animalMoodFor(animal, today)],
         streak,
-        bonus: care.careBonus,
+        bonus: isMarketLivestock(unit.stock) ? 0 : care.careBonus,
         // What today's tend would be worth: the streak it lands on, not the one showing now.
-        bonusIfTended: careYieldBonus(tended ? streak : streak + 1),
+        // One raised for sale is paid by weight, one growing up or resting has no batch to add to, and a batch only
+        // holds so much.
+        bonusIfTended: isMarketLivestock(unit.stock) || unit.life?.idle
+          ? 0
+          : Math.max(0, Math.min(careYieldBonus(tended ? streak : streak + 1), CARE_BONUS_CAP - care.careBonus)),
         canTend: !tended && unit.state !== "mucked",
         hungryAt: unit.hungryAt,
         idle: unit.life?.idle ?? null,
@@ -280,7 +287,7 @@ export function StackAcresBarnPanel({
             ? "The barn is empty. Hens, sheep, cows and pigs appear here after purchase."
             : waiting > 0
               ? `${waiting} of your ${cards.length} animals haven't had your time today.`
-              : "Everyone has had your time today."}
+              : `Everyone has had your time today. They'll want more in ${untilNextExchangeDay(new Date(now))}.`}
         </p>
         {cards.length > 0 && (
           <p className="sa-sheet-note">
@@ -313,7 +320,7 @@ export function StackAcresBarnPanel({
                   )}
                 </div>
                 <div className="sa-barn-care">
-                  {card.streak > 0 && <span className="sa-barn-streak">{card.streak} day streak</span>}
+                  {card.streak > 0 && <span className="sa-barn-streak">{card.streak} real-day streak</span>}
                   {card.bonus > 0 && <span className="sa-barn-bonus">+{card.bonus} this batch</span>}
                   <button
                     type="button"
@@ -354,23 +361,31 @@ export function StackAcresBarnPanel({
         {(onBuyCat || onBuyDog) && (
           <div className="sa-barn-pets">
             {onBuyCat && (
-              <button type="button" className="sa-sheet-close" disabled={catPurchaseDisabled} onClick={contain(onBuyCat)}>
-                Buy cat ({HOMESTEAD_CAT_GOLD.toLocaleString()} Gold)
-              </button>
+              <div className="sa-barn-pet">
+                <p className="sa-sheet-note">A cat is company. It wanders the yard and earns nothing.</p>
+                {gold >= HOMESTEAD_CAT_GOLD ? (
+                  <BuyOnce what="a cat" price={HOMESTEAD_CAT_GOLD} pending={catPurchaseDisabled} onBuy={onBuyCat} />
+                ) : (
+                  <button type="button" className="sa-cta" disabled>A cat costs {HOMESTEAD_CAT_GOLD.toLocaleString()} Gold</button>
+                )}
+              </div>
             )}
             {onBuyDog && (
-              <button type="button" className="sa-sheet-close" onClick={contain(onBuyDog)}>
-                Buy dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
-              </button>
+              <div className="sa-barn-pet">
+                <p className="sa-sheet-note">A dog keeps animals within {GUARD_DOG_RANGE} squares of it home at night, unless their pen is crowded. A pen wants two squares for each animal and holds up to {PEN_TILE_CAP}. You pay when you set it down.</p>
+                <button type="button" className="sa-sheet-close" onClick={contain(onBuyDog)}>
+                  Place a dog ({GUARD_DOG_GOLD.toLocaleString()} Gold)
+                </button>
+              </div>
             )}
           </div>
         )}
 
         <p className="sa-sheet-note">
           {hasBarn
-            ? "Your Bigger Barn keeps everyone comfortable, so they stay fed for longer."
-            : "Build the Bigger Barn in the Workshop and they will stay fed for longer, with room for more."}
-          {" Tending costs nothing. Come back every day and their produce improves, up to a point."}
+            ? "Your Bigger Barn keeps hens, sheep and cows fed for longer."
+            : "Build the Bigger Barn in the Workshop and hens, sheep and cows will stay fed for longer, with room for more of every animal."}
+          {" Tending costs nothing. Come back every real day and hens, sheep and cows give more, up to a point."}
           {book && " Tap a name to see its life and family."}
         </p>
         {book && <Ribbons book={book} growDay={growDay} />}

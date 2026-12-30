@@ -14,8 +14,9 @@ import {
   liveCareStreak,
   newAnimalId,
   type AnimalCare,
+  hungerWindowMs,
 } from "./barn";
-import { hungerWindowMs } from "./units";
+import { STACKACRES_CATALOGUE } from "./catalogue";
 
 const TODAY = "2026-09-30";
 const YESTERDAY = "2026-09-29";
@@ -111,13 +112,19 @@ describe("barn status", () => {
 });
 
 describe("the Barn's comfort", () => {
-  it("only ever widens a hunger window, never narrows it", () => {
-    const base = 8 * 60 * 1000;
-    expect(hungerWindowMs(base, 1)).toBe(base);
-    expect(hungerWindowMs(base, BARN_COMFORT_MULTIPLIER)).toBeGreaterThan(base);
-    expect(hungerWindowMs(base, 0)).toBe(base);
-    expect(hungerWindowMs(base, -5)).toBe(base);
-    expect(hungerWindowMs(base, Number.NaN)).toBe(base);
+  it("stretches the gap between meals for hens, sheep and cows, and never shortens it", () => {
+    for (const stock of ["hen", "pig", "cattle"] as const) {
+      const base = STACKACRES_CATALOGUE[stock].hungerMs!;
+      expect(hungerWindowMs(stock, BARN_COMFORT_MULTIPLIER)).toBe(base * 1.5);
+      for (const comfort of [1, 0, -5, Number.NaN]) expect(hungerWindowMs(stock, comfort)).toBe(base);
+    }
+  });
+
+  it("leaves hogs and steers on their usual meals, because each one adds weight", () => {
+    for (const stock of ["hog", "steer"] as const) {
+      expect(hungerWindowMs(stock, BARN_COMFORT_MULTIPLIER)).toBe(STACKACRES_CATALOGUE[stock].hungerMs);
+    }
+    expect(hungerWindowMs("carrot", BARN_COMFORT_MULTIPLIER)).toBeNull();
   });
 });
 

@@ -84,7 +84,7 @@ test("tending an animal answers straight away and does not charge anything", asy
 
   await expect(card.getByRole("button", { name: "Tended" })).toBeVisible({ timeout: 2_000 });
   await expect(card.locator(".sa-barn-status")).toHaveText("Content");
-  await expect(card.locator(".sa-barn-streak")).toHaveText("1 day streak");
+  await expect(card.locator(".sa-barn-streak")).toHaveText("1 real-day streak");
   await expect(card.locator(".sa-barn-name")).toHaveText(name ?? "");
 
   await expect(page.locator(".floor-wallet strong")).toHaveText(goldBefore ?? "");
@@ -109,7 +109,7 @@ test("a tend survives a reload, and the same day cannot be tended twice", async 
   const sameCard = reopened.locator(".sa-barn-card").first();
   await expect(sameCard.getByRole("button", { name: "Tended" })).toBeVisible();
   await expect(sameCard.getByRole("button", { name: "Tended" })).toBeDisabled();
-  await expect(sameCard.locator(".sa-barn-streak")).toHaveText("1 day streak");
+  await expect(sameCard.locator(".sa-barn-streak")).toHaveText("1 real-day streak");
 
   const second = await context.request.post("/api/stackacres/actions", {
     data: { action: "care", unitId: await firstUnitId(context) },
@@ -155,7 +155,7 @@ test("the badge counts what still wants something and clears when nothing does",
       await openBarn(page, 1);
     }
   }
-  await expect(sheet.getByText("Everyone has had your time today.")).toBeVisible();
+  await expect(sheet.getByText(/^Everyone has had your time today\./)).toBeVisible();
   await sheet.getByRole("button", { name: "Done" }).click();
   await page.getByRole("button", { name: /^more$/i }).click();
   await expect(page.getByRole("button", { name: "Animals", exact: true })).toBeVisible();

@@ -6,6 +6,7 @@ import { creditGoldByProfileLedgered, ensureProfile } from "./profile-store";
 import { __resetStackAcresFarmBoardMemory, readStackAcresFarmBoard } from "./stackacres-farm-board-store";
 import {
   claimFarmBoardReward,
+  farmBoardFacts,
   farmBoardPeriods,
   farmBoardView,
   recordFarmBoardEvents,
@@ -13,7 +14,7 @@ import {
 } from "./stackacres-farm-board-service";
 import { __resetStackAcresForTest, readStackAcresInfluence } from "./stackacres-store";
 
-const EMPTY: FarmBoardFacts = { machines: [], hasCrops: false, hasLivestock: false };
+const EMPTY: FarmBoardFacts = { machines: [], hasCrops: false, collects: false, feedsByHand: false };
 
 const MONDAY = new Date("2026-09-28T09:00:00.000Z");
 
@@ -95,7 +96,7 @@ describe("drawing a board for a farm", () => {
     const later = await board(profileId, new Date("2026-09-28T12:00:00.000Z"), {
       machines: ["mill", "oven"],
       hasCrops: true,
-      hasLivestock: true,
+      collects: true, feedsByHand: true,
     });
     expect(later.map((line) => line.code)).toEqual(drawn.map((line) => line.code));
   });
@@ -144,7 +145,7 @@ describe("reading never writes", () => {
   it("keeps the stored board when a later action finds different facts", async () => {
     const { profileId } = await newFarm();
     const first = await storedBoard(profileId, MONDAY);
-    const second = await storedBoard(profileId, MONDAY, { machines: ["mill", "oven"], hasCrops: true, hasLivestock: true });
+    const second = await storedBoard(profileId, MONDAY, { machines: ["mill", "oven"], hasCrops: true, collects: true, feedsByHand: true });
     expect(second.map((line) => line.code)).toEqual(first.map((line) => line.code));
   });
 
@@ -338,3 +339,10 @@ function eventFor(code: string, count: number): FarmEvent {
       return { kind: "contract-fulfilled" };
   }
 }
+
+it("counts hogs as fed but never collected from, and leaves hens to the Feed Silo", () => {
+  expect(farmBoardFacts(["hog"], {}, [])).toMatchObject({ collects: false, feedsByHand: true });
+  expect(farmBoardFacts(["hen"], {}, [])).toMatchObject({ collects: true, feedsByHand: true });
+  expect(farmBoardFacts(["hen"], {}, ["feed_silo"])).toMatchObject({ collects: true, feedsByHand: false });
+  expect(farmBoardFacts(["hen", "steer"], {}, ["feed_silo"])).toMatchObject({ collects: true, feedsByHand: true });
+});

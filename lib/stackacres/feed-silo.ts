@@ -4,7 +4,7 @@
  * The server runs it only inside a write, and off the stored row, not `effectiveStackAcresCycle`.
  */
 
-import { STACKACRES_CATALOGUE, isMarketLivestock, type StackAcresStock } from "./catalogue";
+import { isMarketLivestock, type StackAcresStock } from "./catalogue";
 import {
   requiresBedding,
   servingBonusEggs,
@@ -15,8 +15,9 @@ import {
   type ShelfFeedItem,
 } from "./feeding";
 import type { StackAcresInventory } from "./inventory";
+import { hungerWindowMs } from "./barn";
 import { stackacresExchangeDay } from "./exchange";
-import { effectiveStackAcresCycle, hungerWindowMs, type StackAcresUnitSnapshot } from "./units";
+import { effectiveStackAcresCycle, type StackAcresUnitSnapshot } from "./units";
 
 /** Kept in step by hand with the `homestead_machines_auto_feeds_check` constraint. */
 export const FEED_SILO_DAILY_FEEDS = 48;
@@ -101,8 +102,7 @@ export function planSiloFeeding(
   const states: PlanState[] = [];
   for (const unit of units) {
     if (isMarketLivestock(unit.stock)) continue;
-    const catalogueHungerMs = STACKACRES_CATALOGUE[unit.stock].hungerMs;
-    const hungerMs = catalogueHungerMs === null ? null : hungerWindowMs(catalogueHungerMs, comfort);
+    const hungerMs = hungerWindowMs(unit.stock, comfort);
     if (unit.status !== "working" || hungerMs === null || hungerMs <= 0 || !unit.lastFedAt) continue;
     const lastFedMs = Date.parse(unit.lastFedAt);
     const readyMs = Date.parse(unit.readyAt);
@@ -223,8 +223,8 @@ export function siloOutlook(units: readonly SiloAnimal[], stores: SiloStores, no
   const animals: SiloUnit[] = [];
   let endMs = nowMs;
   for (const unit of units) {
-    const catalogueHungerMs = STACKACRES_CATALOGUE[unit.stock].hungerMs;
-    if (!siloFeeds(unit) || unit.state === "ready" || catalogueHungerMs === null) continue;
+    const hungerMs = hungerWindowMs(unit.stock, comfort);
+    if (!siloFeeds(unit) || unit.state === "ready" || hungerMs === null) continue;
     const hungryMs = Date.parse(unit.hungryAt!);
     // One hungry now is fed as they leave, and its batch waits for the time it lost.
     const lostMs = Math.max(0, nowMs - hungryMs);
@@ -236,7 +236,7 @@ export function siloOutlook(units: readonly SiloAnimal[], stores: SiloStores, no
       status: "working",
       startedAt: unit.startedAt,
       readyAt: new Date(readyMs).toISOString(),
-      lastFedAt: new Date(hungryMs + lostMs - hungerWindowMs(catalogueHungerMs, comfort)).toISOString(),
+      lastFedAt: new Date(hungryMs + lostMs - hungerMs).toISOString(),
     });
     endMs = Math.max(endMs, readyMs);
   }
@@ -249,7 +249,7 @@ export function siloOutlook(units: readonly SiloAnimal[], stores: SiloStores, no
   const lastFed = new Map(plan.feedings.map((feeding) => [feeding.unitId, Date.parse(feeding.fedAts.at(-1)!)]));
   const short = animals.filter((unit) => {
     const fedMs = Math.max(lastFed.get(unit.id) ?? 0, Date.parse(unit.lastFedAt!));
-    return fedMs + hungerWindowMs(STACKACRES_CATALOGUE[unit.stock].hungerMs!, comfort) < Date.parse(unit.readyAt);
+    return fedMs + hungerWindowMs(unit.stock, comfort)! < Date.parse(unit.readyAt);
   });
   if (short.length === 0) return "If you left now, it could feed them all until their produce is ready.";
   const beddingUsed = plan.feedings.reduce((used, { unitId, sources }) => {

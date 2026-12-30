@@ -34,9 +34,11 @@ import {
   type StackAcresView,
   view,
   waterClockFor,
+  waterRainyCrops,
   lost,
 } from "./core";
 import { savedAtOnce, sideBySide } from "./payments";
+import { isRainyDay } from "@/lib/stackacres/weather";
 
 const CAN_IS_EMPTY = "Your watering can is empty. Fill it at the well.";
 
@@ -107,11 +109,26 @@ function canWater(row: StoredStackAcresUnit, day: number, irrigated: ReadonlySet
 }
 
 /**
+ * The beds as they stand after today's rain. Rain lands when something settles it, so a tap that beat it on a wet day
+ * used to be paid the hand-watering bonus the same tap a moment later was not.
+ */
+async function readBedsAfterRain(profileId: string, now: Date) {
+  const [equipment, rows, day] = await Promise.all([
+    readStackAcresEquipment(profileId),
+    listStackAcresUnits(profileId),
+    farmGrowDay(profileId, now),
+  ]);
+  if (!isRainyDay(profileId, day)) return [equipment, rows, day] as const;
+  await waterRainyCrops(profileId, now, day);
+  return [equipment, await listStackAcresUnits(profileId), day] as const;
+}
+
+/**
  * Waters a dry crop, spending one unit from the watering can.
  *
  * The mirror of `feedStackAcres` on the crop track, and the same guarantee:
  * ready_at moves forward by however long the soil stood dry, so neglected
- * time is never credited as work, and the yield is untouched.
+ * time is never credited as work. Each one also adds a produce (`manualWaterCareBonus`).
  *
  * The water is tipped out before the write it pays for and poured back if
  * that write fails, the same order feed keeps. Sprinklers water for free and
@@ -128,11 +145,7 @@ export async function waterStackAcres(
 ): Promise<StackAcresView> {
   const unitId = parseUnitId(unitIdInput);
   const profile = await ensureProfile(token);
-  const [equipment, rows, day] = await Promise.all([
-    readStackAcresEquipment(profile.id),
-    listStackAcresUnits(profile.id),
-    farmGrowDay(profile.id, now),
-  ]);
+  const [equipment, rows, day] = await readBedsAfterRain(profile.id, now);
   const capacity = waterCapacity(equipment);
 
   const unit = rows.find((row) => row.id === unitId);
@@ -189,11 +202,7 @@ export async function waterStackAcresGroup(
   const profile = await ensureProfile(token);
   const named = new Set(unitIdsInput.map((id) => parseUnitId(id)));
 
-  const [equipment, rows, day] = await Promise.all([
-    readStackAcresEquipment(profile.id),
-    listStackAcresUnits(profile.id),
-    farmGrowDay(profile.id, now),
-  ]);
+  const [equipment, rows, day] = await readBedsAfterRain(profile.id, now);
   const capacity = waterCapacity(equipment);
   const irrigated = await irrigatedUnitIdsFor(profile.id, rows);
   const dry = rows.filter((row) => named.has(row.id) && canWater(row, day, irrigated));

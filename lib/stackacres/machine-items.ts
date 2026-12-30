@@ -110,8 +110,7 @@ export const MACHINE_ITEM_CATALOGUE: Readonly<
   tuna: fishItem("tuna", 27),
   marlin: fishItem("marlin", 85),
   // What a clean harvest brings home (./hunting.ts). Priced so a deer or boar
-  // taken with a Hunting Tag (50 Gold, ./hunting-tags.ts) comes out a little
-  // ahead on average, with the weekly tag cap holding the total down. Rabbit
+  // taken with a Hunting Tag (./hunting-tags.ts) sells for more than the tag, with the weekly tag cap holding the total down. Rabbit
   // meat needs no tag and is worth just one piece a stalk.
   meat: { label: "Game Meat", plural: "Game Meat", icon: "ico-meat", sellPrice: 10 },
   prime_venison: { label: "Prime Venison", plural: "Prime Venison", icon: "ico-venison", sellPrice: 18 },

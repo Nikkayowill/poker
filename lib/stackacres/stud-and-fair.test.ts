@@ -5,7 +5,7 @@ import { fairAdvice, fairMarks, fairName, fairPlace, fairScore, fairSeasonOf } f
 const DAYS = 100;
 const sheep = (trait: number, over: Partial<HerdRecord> = {}): HerdRecord => ({
   unitId: "a", stock: "pig", name: "Ada", bornOn: DAYS - LIVES.pig.growDays - 1, traits: { giving: trait, hardy: trait, gentle: trait }, coat: "pp",
-  parents: null, generation: 1, expecting: null, bredYear: null, young: 0, ...over,
+  parents: null, generation: 1, expecting: null, bredYear: null, young: 0, batches: 0, ...over,
 });
 
 describe("the judges' card", () => {

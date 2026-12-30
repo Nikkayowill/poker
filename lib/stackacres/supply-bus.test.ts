@@ -12,6 +12,7 @@ import {
   manifestValue,
   roomFor,
   shelvesBare,
+  truckPayLine,
   type BusLine,
 } from "./supply-bus";
 
@@ -104,6 +105,14 @@ describe("loading and leaving", () => {
 
   it("pays nothing for an empty bus, and takes nothing", () => {
     expect(departure(freshBus(manifest))).toEqual({ status: "short", gold: 0, influence: 0 });
+  });
+
+  it("says what it pays as loaded and what a full load adds", () => {
+    // 10 wheat at 7 and 4 Flour at 24 are 166; a quarter more is 41.
+    expect(truckPayLine({ ...freshBus(manifest), loaded: { wheat: 10 } })).toBe(
+      "What is on it now pays 70 Gold. A full load pays 207 Gold and 30 Influence. That includes a bonus of 41 for filling it.",
+    );
+    expect(truckPayLine({ ...freshBus(manifest), loaded: { wheat: 10, flour: 4 } })).toBe("It pays 207 Gold and 30 Influence.");
   });
 
   it("leaves the shelves bare only after a short bus", () => {

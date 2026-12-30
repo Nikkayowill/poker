@@ -6,6 +6,8 @@ import { useState, type ReactNode } from "react";
 import type { PainterName } from "./stackacres-art";
 import { StackAcresIcon } from "./stackacres-icon";
 import { StackAcresPixelIcon } from "./stackacres-pixel-icon";
+import { contain } from "./sheet-scrim";
+import { SwipeToPay } from "./swipe-to-pay";
 
 export function StoreShelf({ icon, children }: { icon: PainterName; children: ReactNode }) {
   return (
@@ -34,6 +36,33 @@ export function StoreCost({ amount }: { amount: number }) {
       {amount.toLocaleString()}
     </span>
   );
+}
+
+/** From this many Gold up, one stray tap must not spend it. */
+export const SWIPE_FROM_GOLD = 10_000;
+
+/** A key that pays Gold: a tap when it is cheap, a swipe when it is not. While it can't be pressed it is a plain key. */
+export function PayKey({ price, tap, swipe, disabled = false, busy = false, quiet = false, onPay }: {
+  price: number;
+  /** What the plain key says, and what the swipe says. */
+  tap: ReactNode;
+  swipe: string;
+  disabled?: boolean;
+  busy?: boolean;
+  /** Drawn as a second choice beside a main key. */
+  quiet?: boolean;
+  onPay: () => void;
+}) {
+  if (disabled || price < SWIPE_FROM_GOLD) {
+    return <button type="button" className={quiet ? "sa-sheet-close" : "sa-cta"} disabled={disabled || busy} onClick={contain(onPay)}>{tap}</button>;
+  }
+  return <div className="sa-buy-swipe"><SwipeToPay label={swipe} busy={busy} onConfirm={onPay} /></div>;
+}
+
+/** Buys one thing the player can already pay for. */
+export function BuyOnce({ price, pending, what, onBuy }: { price: number; pending: boolean; what?: string; onBuy: () => void }) {
+  const buy = what ? `buy ${what}` : "buy";
+  return <PayKey price={price} busy={pending} tap={what ? `Buy ${what}` : "Buy"} swipe={`Swipe to ${buy} for ${price.toLocaleString()}`} onPay={onBuy} />;
 }
 
 export function BuyQuantityControls({

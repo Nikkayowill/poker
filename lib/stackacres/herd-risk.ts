@@ -126,5 +126,5 @@ const AWAY_WHY: Record<HerdAway, string> = {
 /** The roll lasts a real day, not a farm one, so the wait is told in real hours. */
 export function herdAwayLine(name: string, kind: HerdAway, nowMs: number): string {
   const hours = Math.ceil(((herdNight(nowMs) + 1) * DAY_MS - nowMs) / 3_600_000);
-  return `${name} ${AWAY_WHY[kind]}. Fence in its spot, marked with a question mark on the farm, and it comes straight home. Otherwise it's back within ${hours === 1 ? "the hour" : `${hours} hours`}.`;
+  return `${name} ${AWAY_WHY[kind]}. Fence in its spot, marked with a question mark on the farm, or if its pen is crowded give it two squares an animal, and it comes straight home. Otherwise it's back within ${hours === 1 ? "the hour" : `${hours} hours`}.`;
 }

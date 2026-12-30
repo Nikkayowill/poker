@@ -3,6 +3,7 @@
  * can buy.
  */
 
+import { untilNextExchangeDay } from "./exchange";
 import { FOOD_ENERGY, type FoodItem } from "./energy";
 import { machineItemSellPrice, type MachineItemId } from "./machine-items";
 
@@ -27,7 +28,8 @@ export const LOUNGE_FULL_OF_ENERGY = "You're full of energy already.";
 
 /** Without a last order, Gold bought endless energy and endless casts, which paid the Gold back with more on top. */
 export const LOUNGE_SNACKS_A_DAY = 6;
-export const LOUNGE_LAST_ORDERS = "The barkeep's done serving you for today. Eat in your kitchen, or sleep once it's evening.";
+export const loungeLastOrders = (now: Date) =>
+  `The barkeep's done serving you for ${untilNextExchangeDay(now)}. Eat in your kitchen, or sleep once it's evening.`;
 
 export const LOUNGE_PRICE = 40_000;
 
@@ -124,14 +126,37 @@ export function readLoungeTill(till: LoungeTill, now: Date): LoungeTillReading {
   return { takings: till.takings, pay: Math.floor(till.takings), full: now.getTime() >= fullAt, fullAt: new Date(fullAt).toISOString() };
 }
 
-/** How long the kitchen will keep serving, or null when it is empty or the till is full. */
-export function loungeKitchenNote({ stock, canServe, servesPerHour, till }: Pick<LoungeView, "stock" | "canServe" | "servesPerHour" | "till">): string | null {
+export interface LoungeForecast {
+  /** Meals served from here until the food goes or the till fills, whichever is first. */
+  meals: number;
+  /** When the last of them is served. */
+  servedBy: string;
+  /** What emptying the till pays then. */
+  pay: number;
+  /** Meals still in the kitchen once the till is full. They keep for the next till. */
+  left: LoungeStock;
+}
+
+/** What the kitchen earns if its owner walks out now, by running the till's own settlement forward. */
+export function loungeForecast(state: Pick<LoungeState, "stock" | "till">, now: Date): LoungeForecast | null {
+  const from = settleLounge(state, now);
+  if (loungeStockTotal(from.stock) === 0) return null;
+  const openedAt = from.till.takings === 0 ? from.till.since : from.till.openedAt;
+  const fullAt = Date.parse(openedAt) + LOUNGE_ECONOMY.tillHoldsHours * HOUR_MS;
+  const end = settleLounge(from, new Date(Math.max(fullAt, now.getTime())));
+  const meals = loungeStockTotal(from.stock) - loungeStockTotal(end.stock);
+  if (meals === 0) return null;
+  const servedBy = Date.parse(from.till.since) + (meals / LOUNGE_ECONOMY.servesPerHour) * HOUR_MS;
+  return { meals, servedBy: new Date(servedBy).toISOString(), pay: readLoungeTill(end.till, now).pay, left: end.stock };
+}
+
+/** What the kitchen is short of to serve until the till is full, or null when nothing is, or it is not serving. */
+export function loungeKitchenNote({ stock, canServe, till }: Pick<LoungeView, "stock" | "canServe" | "till">): string | null {
   const meals = loungeStockTotal(stock);
   if (meals === 0 || till.full) return null;
   const short = canServe - meals;
-  if (short <= 0) return "The kitchen has enough to serve until the till is full.";
-  const hours = Math.ceil(meals / servesPerHour);
-  return `The kitchen has enough for about ${hours === 1 ? "an hour" : `${hours} hours`}. ${short} more ${short === 1 ? "meal" : "meals"} would keep it serving until the till is full.`;
+  if (short <= 0) return null;
+  return `${short} more ${short === 1 ? "meal" : "meals"} would keep it serving until the till is full.`;
 }
 
 export interface LoungeView {
@@ -141,6 +166,7 @@ export interface LoungeView {
   /** Meals it could still serve before the till is full. */
   canServe: number;
   till: LoungeTillReading;
+  ahead: LoungeForecast | null;
   collected: number;
   servesPerHour: number;
   prices: Record<LoungeMeal, number>;
@@ -158,6 +184,7 @@ export function loungeView(state: LoungeState | null, now: Date): LoungeView {
     stock: settled.stock,
     canServe: till.full ? 0 : Math.floor(hoursOpen * LOUNGE_ECONOMY.servesPerHour),
     till,
+    ahead: loungeForecast(settled, now),
     collected: shown.collected,
     servesPerHour: LOUNGE_ECONOMY.servesPerHour,
     prices: Object.fromEntries(LOUNGE_MEALS.map((meal) => [meal, loungeMealPrice(meal)])) as Record<LoungeMeal, number>,

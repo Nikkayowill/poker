@@ -131,13 +131,5 @@ births and first-of-a-coat too, so automation does not end the skill.
 
 ## Shared with the economy branch (#1054)
 
-Both branches touch the herd, so whichever merges second has these to settle:
-
-- **Ageing.** #1054 ages grown animals by the batches they give, not by farm days. `workingDaysLeft` in
-  `lib/stackacres/bloodlines.ts`, the "rest" news in `herd-news.ts` and the days left on the animal page count days, and
-  must count batches instead.
-- **Meal times.** #1054 moves `hungerWindowMs` to `barn.ts` and gives it the animal. `siloOutlook` in `feed-silo.ts` calls the
-  old one.
-- **Watering beds that are already wet.** Keep this branch's check, which covers every wet bed, and #1054's rain, which
-  comes before it.
-- **Wording.** Take #1054's Workshop lines for the Feed Silo and the Bigger Barn. Keep this branch's Silo outlook under them.
+Settled when the two were merged: the "rest" news in `herd-news.ts` and the animal page count batches, the Silo
+outlook uses `hungerWindowMs` from `barn.ts`, and the browser's watering guess lets rain land first.

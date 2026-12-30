@@ -156,7 +156,7 @@ import { StackAcresPlayScreen } from "./stackacres-play-screen";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
-import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
+import { StackAcresDaySummary } from "./stackacres-day-summary";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
@@ -168,7 +168,7 @@ import { StackAcresIntro } from "./stackacres-intro";
 import { introOwed, openingStep } from "@/lib/stackacres/intro";
 import { firstDaysChecklist, firstDaysComplete, firstDaysNext, rayAfterList, rayGreeting, RAY_ON_BREAD } from "@/lib/stackacres/first-days";
 import { earlyNight } from "@/lib/stackacres/early-night";
-import { NEW_DAY } from "./stackacres-day-summary";
+import { DayTally, type DayTallyData } from "@/lib/stackacres/day-tally";
 import { farmGoal } from "@/lib/stackacres/goal";
 import { rayMoodGesture, type RayMood } from "@/lib/stackacres/ray-portrait";
 import { StackAcresMillCard } from "./stackacres-mill-card";
@@ -426,8 +426,16 @@ function StackAcresFarmScreen({
   const rainy = rainyDays.includes(growDay);
   const weatherDay = useRef<number | null>(null);
   const [sleepDialog, setSleepDialog] = useState<TapPoint | null>(null);
-  const [daySummary, setDaySummary] = useState<StackAcresDaySummaryData | null>(null);
-  const daySummaryRef = useRef<StackAcresDaySummaryData>({ ...NEW_DAY });
+  const [daySummary, setDaySummary] = useState<DayTallyData | null>(null);
+  /** From lights out until the summary closes, the day being summed up. The clock is already on the next one. */
+  const dayEnding = useRef<number | null>(null);
+  /** The player and their save, "" until the farm is read. */
+  const anglerSave = useRef("");
+  const tallyRef = useRef<DayTally | null>(null);
+  const dayTally = useCallback(() => {
+    tallyRef.current ??= new DayTally(() => ({ save: anglerSave.current || null, day: dayEnding.current ?? growDayNow() }));
+    return tallyRef.current;
+  }, [growDayNow]);
   const daySummaryOpen = useRef(false);
   const fieldRef = useRef<HTMLDivElement>(null);
   const [capacity, setCapacity] = useState<Partial<Record<StackAcresStock, number>>>({});
@@ -780,7 +788,6 @@ function StackAcresFarmScreen({
   const [fighting, setFighting] = useState(false);
   const { book, load: loadBook, update: updateBook } = useFishingBook(farmFetch);
   const angler = { book, log: fishLog, update: updateBook };
-  const anglerSave = useRef("");
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());
   const [catchCard, setCatchCard] = useState<{ fish: LandedFish; tip: string | null } | null>(null);
   /** What each solo collect's response said, by crop, for `triggerCascade` to read once `act` has resolved. */
@@ -1185,7 +1192,7 @@ function StackAcresFarmScreen({
     const timer = window.setInterval(() => setNowMs(serverNow()), 1000);
     return () => window.clearInterval(timer);
   }, [anyWorking]);
-  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, refresh, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, daySummaryRef, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, transitionInProgressRef: transitionInProgress, hasStarted, setPendingIntents });
+  const { drainFarm, act, ask, tapBatched } = useFarmActions({ offline, mountedRef: mounted, setOfflineNudge, setError, inFlightRef: inFlight, tapAnchorRef: tapAnchor, buildPredictContext, worldRef: world, heldGuessesRef: heldGuesses, layFarm, setLastCollect, refresh, farmFetch, applyResponse, skillXpSeenRef: skillXpSeen, confirmedFarmRef: confirmedFarm, slotRef, dayTally, noteFirstDaysActionRef: noteFirstDaysAction, daySummaryOpenRef: daySummaryOpen, setDaySummary, lastHarvestsRef: lastHarvests, unitsRef, setCelebrate, setPickedCutter, setRayLine, landedFishRef: landedFish, beginHuntRef: beginHunt, settleHuntRef: settleHunt, setGiftDialogue, actionsSentRef: actionsSent, unansweredRef: unanswered, batchWindowsRef: batchWindows, flushSowRef, transitionInProgressRef: transitionInProgress, hasStarted, setPendingIntents });
 
   const leaveFarm = useCallback(async () => {
     if (transitionInProgress.current) return;
@@ -1291,6 +1298,7 @@ function StackAcresFarmScreen({
       const from = clockRef.current.offsetMs;
       const morning = offsetAfterSleep(serverNow(), from);
       sleepingFrom.current = from;
+      dayEnding.current = growDayNow();
       clockRef.current = { ...clockRef.current, offsetMs: morning };
       syncClock();
       try {
@@ -1301,12 +1309,13 @@ function StackAcresFarmScreen({
           syncClock();
           window.setTimeout(() => void refresh(), 0);
         } else {
-          daySummaryRef.current.ready = (confirmedFarm.current.units ?? []).filter((unit) => unit.state === "ready").length;
+          dayTally().add({ ready: (confirmedFarm.current.units ?? []).filter((unit) => unit.state === "ready").length });
           daySummaryOpen.current = true;
-          setDaySummary({ ...daySummaryRef.current });
+          setDaySummary(dayTally().get());
         }
       } finally {
         sleepingFrom.current = null;
+        if (!daySummaryOpen.current) dayEnding.current = null;
       }
     };
     transitionInProgress.current = true;
@@ -1319,7 +1328,7 @@ function StackAcresFarmScreen({
       }
     };
     void finish();
-  }, [act, syncClock, refresh, drainFarm]);
+  }, [act, syncClock, refresh, drainFarm, dayTally, growDayNow]);
 
   const onEat = useCallback((item: FoodItem) => act({ action: "eat", item }), [act]);
   /** No optimistic patch: this moves Gold. */
@@ -2191,9 +2200,10 @@ function StackAcresFarmScreen({
   // The first chapter's goal is at no building only while its kitchen is up and the wheat is still in the ground.
   const loafGrowing = journal.chapters[0]?.goal?.at === null;
   const kitchen = useMemo(() => journal.chapters.flatMap((chapter) => chapter.steps).filter((step) => !step.built && step.place === "House"), [journal.chapters]);
+  const bareBeds = Math.max(0, soilTiles.length - liveUnits.filter((unit) => unit.soilSlot !== null).length);
   const goal = useMemo(
-    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, openSeeds, day: growDay }),
-    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, openSeeds, growDay],
+    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking, loafGrowing, loafBusy: journal.milestoneBusy, jobs: farmBoard?.lines, kitchen, openSeeds, bareBeds, day: growDay }),
+    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking, loafGrowing, journal.milestoneBusy, farmBoard, kitchen, openSeeds, bareBeds, growDay],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {
@@ -2863,7 +2873,7 @@ function StackAcresFarmScreen({
               onClose={() => {
                 daySummaryOpen.current = false;
                 setDaySummary(null);
-                daySummaryRef.current = { ...NEW_DAY };
+                dayEnding.current = null;
                 const { state } = firstDays;
                 if (state && !state.hidden && !state.loafPraised && made.has("bread")) {
                   firstDays.praiseLoaf();

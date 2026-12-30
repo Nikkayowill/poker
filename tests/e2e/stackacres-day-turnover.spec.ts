@@ -134,9 +134,13 @@ test("a day spent building reads as Gold put into the farm, not as a loss", asyn
     await house.locator(".sa-kitchen-card", { has: page.getByRole("heading", { name: "Kitchen Counter", exact: true }) }).getByRole("button", { name: /Build/ }).click();
     const milestone = page.getByRole("dialog", { name: "Fresh Greens" });
     await expect(milestone).toBeVisible({ timeout: 10_000 });
-    await page.keyboard.press("Escape");
+    await milestone.getByRole("button", { name: "Thanks, Ray" }).click();
     await expect(milestone).toHaveCount(0);
     if (await house.count()) await house.getByRole("button", { name: "Close" }).click();
+
+    // A page reloaded before bed still knows what the day was spent on.
+    await enterFarm(page);
+    await page.waitForTimeout(1500);
 
     await standAt(page, "farmhouse", BEDSIDE);
     await page.waitForTimeout(800);

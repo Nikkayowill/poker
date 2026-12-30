@@ -48,7 +48,9 @@ P0 stops a new farmer or loses something. P1 leaves them lost. P2 is friction. P
 | P3 | Inside the Workshop the tag said "Head to the Workshop" | Fixed: it names the workbench |
 | P1 | A finished machine still read "grinding" or "baking" on the tag and in the farm menu until the farm was read again. The page's clock stopped with the beds empty and energy full | Fixed: machines follow the live clock, and a running one keeps it going |
 | P2 | While the flour ground for two minutes the tag sent the farmer to stand at the bench, past ripe beds | Fixed: the beds come first until it is done |
-| P3 | The night summary forgets what was done before the page was reloaded that day | Open |
+| P3 | The night summary forgot what was done before the page was reloaded, and added days together when the farmer stayed up all night | Fixed: the tally is kept by farm and farm day in that browser |
+| P3 | Ray's note lay over the stove and the workbench for eight seconds, and a tap on it did nothing | Fixed: a tap puts it away |
+| P2 | With beds bare after a harvest and no jobs left, the tag said to save up | Fixed: it sends the farmer to Cora for cheap seed first |
 | P3 | Deleting a named farm asks about "Farm 1" | Fixed: it uses the name |
 
 No P0 was found.
@@ -108,14 +110,14 @@ The first five minutes are now full. The thin part comes after the town trip: a 
 | 30 minutes | The Wheat ripens on day five. A slower player is still on day two or three |
 | Coming back | The tag gives the same next step, worked out from the farm |
 
-**Replay on 30 December, following the tag at every step.** Scripted taps on an emulated 844×390 phone. The changes in the last nine rows above were made along the way, so it is one play through a farm being fixed, not a clean before and after.
+**Replay on 30 December, following the tag at every step.** Scripted taps on an emulated 844×390 phone. Most of what it turned up was fixed along the way, so it is one play through a farm being fixed, not a clean before and after.
 
 | Farm day | What the tag led to | Gold at the end |
 |---|---|---|
 | 1 | Weeds, three beds, the first sale, four Wheat, the early bedtime at noon | 2,003 |
 | 2 | First harvest, Workshop, Grinder and Oven by 1:20 PM, 240 Gold of job pay, Carrots planted | 1,040 |
 | 3 | Kitchen Counter, then the Lettuce it opened | 237 |
-| 4 | Carrots picked and sold for 60, Lettuce watered. Nothing more from 10 AM to 6 PM, about five real minutes | 297 |
+| 4 | Carrots picked and sold for 60, Lettuce watered. Nothing more from 10 AM to 6 PM, about five real minutes. The bare-beds step, added since, fills part of that | 297 |
 | 5 | Wheat ripe at 6 AM as promised, six Flour ground, the first Bread | 297 |
 
 Bread came out at 5:10 PM rather than 12:50 PM last time: the script waited on the tag, which missed the finished flour and bread until the fix. The flour was done by about 10:30 AM. Without the Counter the farm would have held 1,097 Gold, against 983 last time.

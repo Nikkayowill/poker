@@ -99,6 +99,21 @@ describe("while the wheat grows", () => {
     expect(at({ ...waiting, kitchen: kitchen(1_040), jobs: [job()] })?.id, "a paid job comes first").toBe("job:easy_fish_1");
   });
 
+  it("fills the beds a harvest left bare before it says to save up", () => {
+    const stew = { ...buildCost("stew_pot", 300, {}), built: false, opens: seedsOpenedLine("stew_pot") };
+    const lettuce = { ...bed("working"), stock: "lettuce" } as FarmGoalInput["units"][number];
+    const tomorrow = { ...wheat, daysGrown: 3 };
+    const bare = { ...waiting, units: [tomorrow, lettuce], bareBeds: 3, openSeeds: ["corn", "potato", "carrot", "wheat"] as const, day: 0, kitchen: [stew] };
+    expect(at(bare)).toMatchObject({ id: "bare-beds", label: "Fill your bare beds", hint: expect.stringMatching(/^Cora sells Carrot.* seed\. .*Your wheat is ripe tomorrow morning\.$/), place: { tag: "stall:2" } });
+    expect(at(bare)?.hint, "corn costs more than a new farm can spare").not.toContain("Corn");
+    expect(at({ ...bare, bareBeds: 1 })?.label).toBe("Fill your bare bed");
+    expect(at({ ...bare, bareBeds: 0 })?.id).toBe("kitchen:stew_pot");
+    expect(at({ ...bare, hour: 17 })?.id, "too late for town").toBe("kitchen:stew_pot");
+    expect(at({ ...bare, jobs: [job()] })?.id).toBe("job:easy_fish_1");
+    expect(at({ ...bare, seedStock: { carrot: 3 } })?.hint).toMatch(/^The beds you picked are ready for it\. Water it/);
+    expect(at({ ...bare, seedStock: { carrot: 4 } })?.hint).toMatch(/^Dig a bed at home/);
+  });
+
   it("sells the fresh produce but keeps the bait and the bread", () => {
     expect(at({ ...waiting, inventory: { radish: 6, wheat: 2 }, jobs: [job()] })?.id).toBe("job:easy_fish_1");
     expect(at({ ...waiting, inventory: { radish: 6, eggplant: 3 } })).toMatchObject({ id: "sell", label: "Sell your Eggplants in town" });

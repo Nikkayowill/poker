@@ -77,6 +77,9 @@ test("a sign clear of the note leads to the first weed, and ticks the job", asyn
   await sign(page, "garden-weed").click();
   // Walking up to it is also the first tug, which is all the list asks for.
   await expect(goal(page)).toHaveAttribute("data-goal", "dig", { timeout: 15_000 });
+  // The note may lie over what the farmer wants to tap, so a tap on it puts it away.
+  await goal(page).getByRole("status").click({ position: { x: 12, y: 8 } });
+  await expect(goal(page).getByRole("status")).toHaveCount(0);
 });
 
 test("the tag and signs lead to the first sale, and a double tap sells only what was tapped", async ({ context, page }) => {

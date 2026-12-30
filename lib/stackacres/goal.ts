@@ -56,6 +56,8 @@ export interface FarmGoalInput {
   readonly kitchen?: readonly JournalStep[];
   /** The seed Cora sells this farm. */
   readonly openSeeds?: readonly StackAcresCrop[];
+  /** Beds dug with nothing in them. */
+  readonly bareBeds?: number;
   /** The farm's day, for what will grow in this season. */
   readonly day?: number;
 }
@@ -107,6 +109,20 @@ function quickSeeds({ openSeeds = [], day = 0 }: FarmGoalInput, growing: readonl
   return others.length === 0 ? quick.slice(0, 2) : [];
 }
 
+/** The seed is a Gold or two, so filling a bed never sets the farm back. */
+const CHEAP_SEED_GOLD = 5;
+
+/** Beds left bare after a harvest, filled with whatever cheap seed ripens soonest, whether or not it beats the wheat. */
+function fillBeds({ bareBeds = 0, openSeeds = [], day = 0 }: FarmGoalInput, ripe: string): FarmGoal | null {
+  if (bareBeds < 1) return null;
+  const seeds = openSeeds
+    .filter((crop) => crop !== "wheat" && inSeason(crop, day) && STACKACRES_CATALOGUE[crop].seedCost <= CHEAP_SEED_GOLD)
+    .sort((a, b) => outdoorDays(a, day) - outdoorDays(b, day));
+  if (seeds.length === 0) return null;
+  const names = seeds.slice(0, 2).map((crop) => STACKACRES_CATALOGUE[crop].label).join(" and ");
+  return { id: "bare-beds", label: bareBeds === 1 ? "Fill your bare bed" : "Fill your bare beds", hint: `Cora sells ${names} seed. What you grow earns the Gold for your kitchen. ${ripe}`, place: SEED_PLACE };
+}
+
 /** The mornings between sowing the wheat and grinding it: the other beds, a quick crop, and the day's paid jobs. */
 function whileWheatGrows(input: FarmGoalInput, crops: FarmGoalInput["units"], wheat: FarmGoalInput["units"], noSeed: boolean): FarmGoal | null {
   const left = Math.min(...wheat.map((unit) => (unit.growDays ?? 0) - (unit.daysGrown ?? 0)));
@@ -122,15 +138,15 @@ function whileWheatGrows(input: FarmGoalInput, crops: FarmGoalInput["units"], wh
 
   const tending = tendBeds(crops);
   if (tending) return tending;
-  if (!noSeed && canSowAt(input.hour)) return sowSeed(input.seedStock);
+  if (!noSeed && canSowAt(input.hour)) return sowSeed(input);
   if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: `Your bed is in the house. ${ripe}`, place: HOUSE };
 
+  const settled = wheat.every((unit) => (unit.daysGrown ?? 0) >= 1);
   if (timeForTown(input.hour)) {
     // Radishes are bait, and the wheat is for the loaf.
     const produce = STACKACRES_CROPS.find((crop) => crop !== "wheat" && crop !== FISHING_BAIT_ITEM && inventoryQuantity(input.inventory, crop) > 0 && townBuyerFor(crop));
     if (produce) return sellInTown(produce);
     // Not on the day the wheat went in: the farmer has just come back from Cora's.
-    const settled = wheat.every((unit) => (unit.daysGrown ?? 0) >= 1);
     const seeds = settled ? quickSeeds(input, crops.map((unit) => unit.stock), left) : [];
     if (seeds.length > 0) {
       const names = seeds.map((crop) => STACKACRES_CATALOGUE[crop].label).join(" and ");
@@ -140,7 +156,11 @@ function whileWheatGrows(input: FarmGoalInput, crops: FarmGoalInput["units"], wh
 
   // The week's long job never fits in the wait.
   const job = jobs.find((line) => line.slot !== "long" && SAME_DAY_JOBS.has(farmBoardEntry(line.code)?.objective.kind ?? ""));
-  if (!job) return nextKitchenPiece(input.kitchen ?? [], ripe) ?? { id: "wheat", label: "Your wheat is growing", hint: `${ripe} Until then the day is yours.` };
+  if (!job) {
+    const piece = nextKitchenPiece(input.kitchen ?? [], ripe);
+    if (piece?.place) return piece;
+    return (settled && timeForTown(input.hour) && fillBeds(input, ripe)) || piece || { id: "wheat", label: "Your wheat is growing", hint: `${ripe} Until then the day is yours.` };
+  }
   const place = jobPlace(job);
   return { id: `job:${job.code}`, label: job.label, hint: `Today's job pays ${job.goldReward} Gold. ${ripe}`, opens: "board", ...(place && { place }) };
 }
@@ -174,8 +194,10 @@ function canSowAt(hour: number): boolean {
   return hour >= 6 && hour < SOW_BY_HOUR;
 }
 
-function sowSeed(seedStock: SeedStock): FarmGoal {
-  return { id: "sow", label: "Plant your new seed", hint: `Dig a bed at home for each one.${seedStock.wheat ? " Wheat grows without watering." : " Water it before bed."}`, place: HOME };
+function sowSeed({ seedStock, bareBeds = 0 }: FarmGoalInput): FarmGoal {
+  const seeds = Object.values(seedStock).reduce((sum, held) => sum + (held ?? 0), 0);
+  const where = bareBeds >= seeds ? "The beds you picked are ready for it." : "Dig a bed at home for each one.";
+  return { id: "sow", label: "Plant your new seed", hint: `${where}${seedStock.wheat ? " Wheat grows without watering." : " Water it before bed."}`, place: HOME };
 }
 
 function sellInTown(produce: StackAcresCrop): FarmGoal {
@@ -237,7 +259,7 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   const produce = sellBeforeNight(state, input.inventory, input.hour);
   if (produce) return sellInTown(produce);
   if (picked) return listed;
-  if (!noSeed && canSowAt(input.hour)) return sowSeed(input.seedStock);
+  if (!noSeed && canSowAt(input.hour)) return sowSeed(input);
   if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: "Your bed is in the house. Crops grow at 6 AM.", place: HOUSE };
   // Seed bought today grows tonight, so the shop comes before an early bed.
   if (noSeed && crops.length <= STARTER_SEED_COUNT) {

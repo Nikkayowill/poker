@@ -44,3 +44,4 @@ scripts/__pycache__/
 # CLAUDE.md is Kayo's own local project-notes file now, not a shared doc --
 # it stays on his machine instead of getting pushed.
 /CLAUDE.md
+.stackacres-economy/

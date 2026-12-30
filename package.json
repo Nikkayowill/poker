@@ -17,7 +17,8 @@
     "test:acres:integrity": "STACKACRES_BROWSER=1 CHRONO_DELOREAN_MODE=1 playwright test --global-timeout=300000 --max-failures=1 stackacres-save-drain.spec.ts stackacres-launch-checks.spec.ts stackacres-launch-gates.spec.ts",
     "test:db": "vitest run lib/server/seated-tables.test.ts lib/server/gold-ledger.db.test.ts",
     "test:smoke": "playwright test --grep @smoke",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "simulate:acres": "node scripts/stackacres-economy/run.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.5.0",

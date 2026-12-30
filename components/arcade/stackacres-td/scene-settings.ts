@@ -272,6 +272,9 @@ export const TURN_LEAN = 0.6;
 
 export const EXIT_TAP_GRACE = 8;
 
+/** How strong the sun shafts are over the town's pale paving. */
+export const PAVED_RAYS = 0.55;
+
 export interface PropSpec {
   frame: string;
   frames: string[];

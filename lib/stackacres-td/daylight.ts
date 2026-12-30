@@ -24,8 +24,9 @@ const KEYS: readonly Key[] = [
   { hour: 4.5, ...NIGHT },
   { hour: 6, r: 0.92, g: 0.78, b: 0.84, lamps: 0.45 },
   { hour: 7.5, ...DAY },
-  { hour: 16.5, ...DAY },
-  { hour: 18, r: 1, g: 0.9, b: 0.74, lamps: 0 },
+  { hour: 16, ...DAY },
+  { hour: 17.25, r: 1, g: 0.94, b: 0.82, lamps: 0 },
+  { hour: 18.4, r: 1, g: 0.85, b: 0.71, lamps: 0.1 },
   { hour: 19.5, r: 0.82, g: 0.7, b: 0.86, lamps: 0.55 },
   { hour: 21, ...NIGHT },
   { hour: 24, ...NIGHT },
@@ -58,6 +59,13 @@ export function indoorDaylightAt(hour: number): Daylight {
   };
 }
 
+/** The same hour under rain clouds: cooler, a little darker, and dim enough that lamps are lit. */
+export function overcastAt(light: Daylight): Daylight {
+  return { r: light.r * 0.82, g: light.g * 0.87, b: light.b * 0.97, lamps: Math.max(light.lamps, OVERCAST_LAMPS) };
+}
+
+const OVERCAST_LAMPS = 0.4;
+
 export function brightness(light: Daylight): number {
   return 0.299 * light.r + 0.587 * light.g + 0.114 * light.b;
 }
@@ -81,9 +89,9 @@ const SUN_KEYS: readonly SunKey[] = [
   { hour: 0, rays: 0, clouds: 0, canopy: 0 },
   { hour: 6, rays: 0, clouds: 0, canopy: 0 },
   { hour: 7.5, rays: 0.7, clouds: 0.6, canopy: 0.7 },
-  { hour: 9, rays: 1, clouds: 1, canopy: 1 },
-  { hour: 12.5, rays: 0.45, clouds: 1, canopy: 0.8 },
-  { hour: 16.5, rays: 0.9, clouds: 1, canopy: 1 },
+  { hour: 9, rays: 0.85, clouds: 1, canopy: 1 },
+  { hour: 12.5, rays: 0.2, clouds: 1, canopy: 0.7 },
+  { hour: 16.5, rays: 0.7, clouds: 1, canopy: 1 },
   { hour: 18.5, rays: 0.5, clouds: 0.5, canopy: 0.5 },
   { hour: 20, rays: 0, clouds: 0, canopy: 0 },
   { hour: 24, rays: 0, clouds: 0, canopy: 0 },

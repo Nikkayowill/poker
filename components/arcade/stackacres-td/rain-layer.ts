@@ -91,6 +91,11 @@ export class RainLayer {
     }
   }
 
+  /** The farmer's boot coming down on wet ground. */
+  step(x: number, y: number, time: number): void {
+    if (this.on) this.splash(x, y + 1, time);
+  }
+
   private spawn(view: Phaser.Geom.Rectangle, anywhere: boolean): Drop {
     const image = this.keep(this.scene.add.image(0, 0, DROP).setOrigin(0.5, 1).setDepth(DROP_DEPTH));
     image.setRotation(Math.atan2(-DRIFT, FALL));

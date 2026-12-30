@@ -197,7 +197,7 @@ import { SupplyBusRig } from "./supply-bus-rig";
 import { busPhaseAt } from "@/lib/stackacres/supply-bus";
 import { HOMESTEAD_PORCH, RAY_LETTER_AT } from "@/lib/stackacres/first-days";
 import { WorksiteCrew } from "./worksite-crew";
-import { setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
+import { setAmbienceRain, setAmbienceRoom } from "@/lib/audio/stackacres-ambience";
 import { SPEAKER_DUCK, roomMusicGain, roomOf } from "@/lib/stackacres/ambience-plan";
 import { duckStackAcresMusic, setStackAcresMusicRoomGain } from "@/lib/audio/stackacres-music";
 import { StoreAnnouncer } from "@/lib/stackacres-td/store-announcements";
@@ -255,7 +255,7 @@ import type { ForageNodeSnapshot } from "@/lib/stackacres/forage";
 import type { StoneNodeSnapshot } from "@/lib/stackacres/stone-nodes";
 import type { WoodNodeSnapshot } from "@/lib/stackacres/wood";
 import { treeNodeIdForProp } from "@/lib/stackacres/tree-nodes";
-import { ACTIONS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
+import { ACTIONS, PAVED_RAYS, ANIMAL_ARMS_LENGTH, ANIMAL_REACH, ANIMAL_WAIT_MS, AREAS, AREA_NAMES, ASSETS, type AreaSpec, BANK_TAP_REACH, BEEP_GAP_MS, BELL_MS, BEYOND, CAMERA_HOME_EPSILON, CAMERA_RETURN_RATE, CHARACTERS, CHARGE_MS, CHIP_COLOURS, CHIP_PIECES, CHOICES_IDLE_MS, CHOICES_REACH, CORE_ART, type CastRun, DECOR_FRAME_MS, DOCK_CAST_SPOT, DOCK_PLANKS, type Dir, EMPIRE_ENABLED, EXIT_TAP_GRACE, FALL_SPEED, FENCE_FRAME, FOREST_SCALE, FOREST_SHRINK, GHOST_BLOCKED_TINT, GREENHOUSE, GROCERY_SETTLE_MS, GYM_SESSION_MS, HEALTH_BAR_DEPTH, HEALTH_BAR_MS, HOVER_LOOK_MS, LEAF_COLOURS, LOADS_WITH, MARKET_OWNER_NAMES, MARKET_OWNER_SPOTS, MARKET_TUNING, NEAR_SHORE, NEAR_WATER, NPC_STEP_HEARD_PX, NPC_STEP_LOUDNESS, PA_CHECK_MS, PA_FIRST_MS, PA_GAP_MS, PA_WORDS_AFTER_MS, PIECES_LAND_ABOVE_FEET, PINNED_CLOCK_MS_PER_HOUR, PLACE_CHARACTERS, POSTMAN, PRODUCE_ART, type PropSpec, REACH, RECENT_SWING_MS, RESTAURANT_SYNC_MS, ROW_RIPPLE_MS, SEED_COLOURS, SLEEP_BEAT_MS, SLEEP_DARK_MS, SLEEP_FADE_MS, SLEEP_FADE_REDUCED_MS, SPOT_EDGE_CSS, STALL_AWAY, STALL_CLOSED, STALL_REACH, STANDING, TAP_LABEL_MS, TAP_SLOP, TRAVEL_DEPTH, TRAVEL_MS, TURN_LEAN, type Target, type TopdownCallbacks, type UnitNode, WALK_SPEED, WALK_TIMED_FOR, WARM_GATE_REACH, WARM_RELEASE_REACH, WARM_RETRY_MS, WATER_FRAME_MS, ZOOM_SETTLE_EPSILON, ZOOM_SETTLE_RATE, areaArt, factsOf, floatTexture, shrunk, waterOf } from "./scene-settings";
 
 
 export class TopdownScene extends Phaser.Scene {
@@ -667,15 +667,15 @@ export class TopdownScene extends Phaser.Scene {
     this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
       this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
     this.drops.update(time, delta);
-    this.daylight.update(time, this.reducedMotion, cityView);
+    this.daylight.update(time, this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView);
     if (!this.reducedMotion) {
       for (const { image, frames, phase } of this.movingDecor) {
         const frame = frames[Math.floor(time / DECOR_FRAME_MS + phase) % frames.length];
         if (image.frame.name !== frame) image.setFrame(frame);
       }
     }
-    this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView);
-    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined);
+    this.sunlight.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.rainy);
+    if (!this.area.indoor) this.life.update(time, this.daylight.hour(), this.reducedMotion, this.cameras.main.worldView, this.areaName === "empire" ? this.grid : undefined, this.rainy);
     this.water.update(time, this.reducedMotion, cityView);
     // What he really covered since the last frame, in px a second: the animals go by this. A jump is not a dash.
     const covered = Math.hypot(this.pos.x - this.farmerWas.x, this.pos.y - this.farmerWas.y);
@@ -759,6 +759,8 @@ export class TopdownScene extends Phaser.Scene {
   setRainy(rainy: boolean): void {
     if (rainy === this.rainy) return;
     this.rainy = rainy;
+    this.daylight?.setRainy(rainy);
+    setAmbienceRain(rainy);
     if (this.booted) this.rain.build(rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
   }
 
@@ -1222,7 +1224,7 @@ export class TopdownScene extends Phaser.Scene {
     setStackAcresMusicRoomGain(roomMusicGain(roomOf(name)));
     this.area = this.specs.get(name)!;
     // Before any tree is built: each canopy hands the sun its top as it is made.
-    this.sunlight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.indoor);
+    this.sunlight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.indoor, name === "city" ? PAVED_RAYS : 1);
 
     if (!this.area.indoor) {
       const w = this.area.width * this.area.tile;
@@ -1343,9 +1345,20 @@ export class TopdownScene extends Phaser.Scene {
     this.playerShadow = this.keep(this.add.ellipse(spawn.x + 1, spawn.y + 1, 13, 4, 0x140c1c, 0.28).setDepth(-1).setSmoothness(SHADOW_SMOOTHNESS));
     this.setPlayerAt(spawn);
     this.resetCamera();
-    this.daylight.build(this.area.width * this.area.tile, this.area.height * this.area.tile, this.area.lights, this.area.indoor, `props:${name}`);
+    this.daylight.setRainy(this.rainy);
+    const drawn = new Map(this.propImages.map(({ spec, image }) => [spec, image]));
+    this.daylight.build(
+      this.area.width * this.area.tile,
+      this.area.height * this.area.tile,
+      this.area.lights,
+      this.area.indoor,
+      `props:${name}`,
+      this.area.props,
+      (spec) => drawn.get(spec)?.alpha ?? 1,
+    );
     this.smoke.build(this.area.emitters);
     this.rain.build(this.rainy, this.area.indoor, this.area.width * this.area.tile, this.area.height * this.area.tile);
+    setAmbienceRain(this.rainy);
     const furniture = name === "farmhouse" ? this.house.filter(isPlacedInHouse).map(({ kind, tx, ty }) => ({ kind, x: tx * this.area.tile, y: ty * this.area.tile })) : [];
     this.loops.build(this.area.ground === "bakery" ? "bakery" : name, this.propImages, furniture);
     this.life.build(this.area.ambient);
@@ -1435,6 +1448,7 @@ export class TopdownScene extends Phaser.Scene {
       if (!contactFrame) return;
       if (own) {
         footstepSound(this.surfaceAt(sprite.x, sprite.y), step++);
+        if (!this.reducedMotion) this.rain.step(sprite.x, sprite.y, this.time.now);
         return;
       }
       if (!sprite.visible) return;
@@ -3065,6 +3079,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private fleck(at: Point): void {
+    if (this.reducedMotion) return;
     const side = Math.random() < 0.5 ? -1 : 1;
     const bit = this.keep(this.add.rectangle(at.x, at.y, 1, 1, DROP_COLOURS[0]).setDepth(-4.4));
     this.tweens.add({
@@ -3257,6 +3272,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private dustAt(at: Point, colours: readonly number[]): void {
+    if (this.reducedMotion) return;
     for (let i = 0; i < 8; i++) {
       const angle = (i / 8) * Math.PI * 2;
       const speck = this.keep(this.add.rectangle(at.x, at.y - 1, 1, 1, colours[i % colours.length]).setDepth(at.y + 0.3));
@@ -3312,6 +3328,7 @@ export class TopdownScene extends Phaser.Scene {
   }
 
   private hoeImpactAt(at: Point): void {
+    if (this.reducedMotion) return;
     const ring = this.keep(this.add.ellipse(at.x, at.y, 7, 3, 0xc58a55, 0.45).setDepth(at.y + 0.2));
     const clods = [-4, 0, 4].map((dx, index) =>
       this.keep(
@@ -5435,6 +5452,7 @@ export class TopdownScene extends Phaser.Scene {
       const node = this.unitNodes.get(id);
       if (!node) return;
       this.time.delayedCall(i * 60, () => {
+        if (this.reducedMotion) return;
         this.popUnit(id);
         for (let k = 0; k < 6; k++) {
           const angle = (Math.PI * 2 * k) / 6;

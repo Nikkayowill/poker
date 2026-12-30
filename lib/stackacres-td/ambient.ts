@@ -2,7 +2,8 @@
 
 type Critter = "butterflies" | "dragonfly" | "birds" | "leaves" | "fish" | "fireflies";
 
-export function activeCritters(hour: number): Set<Critter> {
+/** Who is out at this hour. Rain sends everything with wings to cover; the fish still rise. */
+export function activeCritters(hour: number, rainy = false): Set<Critter> {
   const h = ((hour % 24) + 24) % 24;
   const out = new Set<Critter>();
   if (h >= 7 && h < 19) {
@@ -13,6 +14,7 @@ export function activeCritters(hour: number): Set<Critter> {
   if (h >= 6 && h < 20.5) out.add("leaves");
   if (h >= 6 && h < 21) out.add("fish");
   if (h >= 20.5 || h < 5) out.add("fireflies");
+  if (rainy) for (const flier of ["butterflies", "dragonfly", "birds", "fireflies"] as const) out.delete(flier);
   return out;
 }
 

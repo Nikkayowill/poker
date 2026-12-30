@@ -3,6 +3,8 @@ import {
   AMBIENCE_BEDS,
   livestockCue,
   riverBedGain,
+  roomCues,
+  roomMix,
 } from "./ambience-plan";
 
 describe("ambienceMix", () => {
@@ -28,3 +30,24 @@ describe("riverBedGain", () => {
   });
 });
 
+
+describe("a rainy day", () => {
+  it("is heard as separate drops, with the birds and crickets gone", () => {
+    for (const tod of ["day", "dusk", "night"] as const) {
+      const cues = roomCues("outdoors", tod, true);
+      expect(cues.filter((cue) => cue.cue === "water-drop")).toHaveLength(2);
+      for (const quiet of ["bird-high", "bird-low", "cricket", "crow-caw", "owl-hoot", "pigeon-coo"]) {
+        expect(cues.map((cue) => cue.cue)).not.toContain(quiet);
+      }
+      expect(roomMix("outdoors", tod, true).insects).toBe(0);
+    }
+  });
+
+  it("is quieter indoors, and not heard in the grocery", () => {
+    const outside = Math.max(...roomCues("outdoors", "day", true).filter((c) => c.cue === "water-drop").map((c) => c.gain));
+    const inside = roomCues("house", "day", true).find((cue) => cue.cue === "water-drop");
+    expect(inside?.gain).toBeLessThan(outside);
+    expect(roomCues("grocery", "day", true).map((cue) => cue.cue)).toEqual(["fridge-hum"]);
+    expect(roomCues("house", "day")).toEqual([]);
+  });
+});

@@ -125,10 +125,10 @@ export class AmbientLife {
     this.wildlifeShown = on;
   }
 
-  update(time: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, field?: Grid): void {
+  update(time: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, field?: Grid, rainy = false): void {
     const delta = Math.min(100, time - this.lastTime);
     this.lastTime = time;
-    const active = reducedMotion ? new Set() : activeCritters(hour);
+    const active = reducedMotion ? new Set() : activeCritters(hour, rainy);
 
     this.updateButterflies(time, delta, active.has("butterflies"), view);
     this.updateDragonfly(time, delta, active.has("dragonfly"), view);

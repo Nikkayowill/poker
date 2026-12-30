@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vitest";
+import { findPanes, isGlass, joinPanes, paneShowing, paneStrips } from "./window-glass";
+
+const GLASS = [143, 163, 199] as const;
+const ROOF = [172, 74, 58] as const;
+
+function picture(width: number, height: number, patches: { x: number; y: number; w: number; h: number; colour: readonly number[] }[]) {
+  const data = new Uint8ClampedArray(width * height * 4);
+  for (const { x, y, w, h, colour } of patches) {
+    for (let py = y; py < y + h; py += 1) {
+      for (let px = x; px < x + w; px += 1) data.set([...colour, 255], (py * width + px) * 4);
+    }
+  }
+  return data;
+}
+
+describe("finding a building's windows", () => {
+  it("knows the packs' glass from a roof, a wall and a clear pixel", () => {
+    expect(isGlass(...GLASS, 255)).toBe(true);
+    expect(isGlass(...ROOF, 255)).toBe(false);
+    expect(isGlass(201, 138, 85, 255)).toBe(false);
+    expect(isGlass(...GLASS, 0)).toBe(false);
+  });
+
+  it("finds a window low on the wall, and nothing else", () => {
+    const data = picture(80, 80, [
+      { x: 0, y: 0, w: 80, h: 80, colour: ROOF },
+      { x: 20, y: 50, w: 12, h: 10, colour: GLASS },
+      // Too high to be a window, too big to be one, and too small to be one.
+      { x: 20, y: 5, w: 12, h: 10, colour: GLASS },
+      { x: 0, y: 62, w: 70, h: 18, colour: GLASS },
+      { x: 60, y: 40, w: 2, h: 2, colour: GLASS },
+    ]);
+    const { panes, mask } = findPanes(data, 80, 80);
+    expect(panes).toEqual([{ x: 20, y: 50, w: 12, h: 10 }]);
+    expect(mask[50 * 80 + 20]).toBe(1);
+    expect(mask[5 * 80 + 20]).toBe(0);
+  });
+
+  it("treats panes a mullion apart as one window", () => {
+    const joined = joinPanes([
+      { x: 0, y: 0, w: 6, h: 8 },
+      { x: 8, y: 0, w: 6, h: 8 },
+      { x: 30, y: 0, w: 6, h: 8 },
+    ]);
+    expect(joined).toEqual([
+      { x: 0, y: 0, w: 14, h: 8 },
+      { x: 30, y: 0, w: 6, h: 8 },
+    ]);
+  });
+});
+
+describe("somebody walking past a lit window", () => {
+  const pane = { x: 100, y: 200, w: 16, h: 12 };
+
+  it("covers only the part of a wide window they stand in front of", () => {
+    const strips = paneStrips({ x: 100, y: 200, w: 50, h: 12 });
+    expect(strips.reduce((sum, strip) => sum + strip.w, 0)).toBe(50);
+    expect(strips[0].x).toBe(100);
+    const covered = strips.filter((strip) => paneShowing(strip, 220, [{ x: 104, y: 236 }]) < strip.h);
+    expect(covered.length).toBeGreaterThan(0);
+    expect(covered.length).toBeLessThan(strips.length);
+  });
+
+  it("covers it from their head down when they stand in front", () => {
+    expect(paneShowing(pane, 220, [{ x: 108, y: 236 }])).toBe(6);
+    expect(paneShowing(pane, 220, [{ x: 108, y: 221 }])).toBe(0);
+  });
+
+  it("leaves it alone when they are behind the house, off to one side or too far down", () => {
+    expect(paneShowing(pane, 220, [{ x: 108, y: 210 }, { x: 160, y: 230 }, { x: 108, y: 300 }])).toBe(12);
+  });
+});

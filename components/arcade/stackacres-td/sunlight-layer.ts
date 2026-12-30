@@ -31,7 +31,7 @@ const CLOUD_SIZES: readonly [number, number][] = [
 const CLOUD_COUNT = CLOUD_SIZES.length;
 const CLOUD_SPEED = 16;
 const CLOUD_DRIFT_Y = 0.18;
-const RAY_ALPHA = 0.62;
+const RAY_ALPHA = 0.46;
 const CLOUD_ALPHA = 0.5;
 const CANOPY_ALPHA = 0.3;
 /** How far down a treetop the sun reaches. It fades out over that, so there is no line across the tree. */
@@ -59,6 +59,7 @@ export class SunlightLayer {
   private sampledAt = Number.NEGATIVE_INFINITY;
   private lastTime = 0;
   private indoor = false;
+  private rayStrength = 1;
   private readonly webgl: boolean;
 
   constructor(
@@ -69,9 +70,11 @@ export class SunlightLayer {
     this.webgl = scene.sys.game.renderer.type === Phaser.WEBGL;
   }
 
-  /** Called on entering an area, after the area's objects were cleared and before its props are built. */
-  build(mapWidth: number, mapHeight: number, indoor: boolean): void {
+  /** Called on entering an area, after the area's objects were cleared and before its props are built. `rayStrength`
+   *  thins the shafts where the ground is pale enough to bleach under them. */
+  build(mapWidth: number, mapHeight: number, indoor: boolean, rayStrength = 1): void {
     this.indoor = indoor;
+    this.rayStrength = rayStrength;
     this.rays = [];
     this.clouds = [];
     this.canopies = [];
@@ -126,7 +129,8 @@ export class SunlightLayer {
     this.canopies.push({ lit, canopy });
   }
 
-  update(timeMs: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle): void {
+  /** `overcast` is a rainy day: no shafts and no lit treetops, only the cloud shade, moving. */
+  update(timeMs: number, hour: number, reducedMotion: boolean, view: Phaser.Geom.Rectangle, overcast = false): void {
     if (this.indoor) return;
     const delta = Math.min(100, timeMs - this.lastTime);
     this.lastTime = timeMs;
@@ -134,8 +138,9 @@ export class SunlightLayer {
       this.sampledAt = timeMs;
       this.sun = sunlightAt(hour);
     }
+    const shine = overcast ? 0 : 1;
     for (const { lit, canopy } of this.canopies) {
-      const glow = CANOPY_ALPHA * this.sun.canopy * canopy.alpha;
+      const glow = CANOPY_ALPHA * this.sun.canopy * canopy.alpha * shine;
       // The first sets whether it is drawn at all, the second its corners.
       lit.setVisible(canopy.visible).setAlpha(glow).setAlpha(glow, glow, 0, 0).setScale(canopy.scaleX, canopy.scaleY);
     }
@@ -152,7 +157,7 @@ export class SunlightLayer {
       const sway = Math.sin(t / 7.3 + ray.phase * 2) * viewW * 0.02;
       ray.image.setPosition(screenLeft + at * viewW + sway, screenTop - viewH * 0.04);
       ray.image.setDisplaySize(viewW * width, viewH * 1.3);
-      ray.image.setAlpha(RAY_ALPHA * this.sun.rays * ray.weight * breath);
+      ray.image.setAlpha(RAY_ALPHA * this.sun.rays * ray.weight * breath * shine * this.rayStrength);
     });
     const jumped = Math.hypot(view.centerX - this.viewCentre.x, view.centerY - this.viewCentre.y) > view.width;
     this.viewCentre = { x: view.centerX, y: view.centerY };

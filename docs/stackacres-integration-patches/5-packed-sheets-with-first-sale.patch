@@ -1,0 +1,54 @@
+diff --git a/components/arcade/stackacres/first-sale.module.css b/components/arcade/stackacres/first-sale.module.css
+index a4444b3e..d8f54377 100644
+--- a/components/arcade/stackacres/first-sale.module.css
++++ b/components/arcade/stackacres/first-sale.module.css
+@@ -9,12 +9,12 @@
+   border-radius: 8px;
+   background: #fff5dd;
+ }
+-/* The 16 by 23 pixels of her that stand in the first frame of her town sprite, three times the size. */
++/* Her first frame, where it sits in the packed sheet, three times the size. */
+ .iris {
+   width: 16px;
+   height: 23px;
+   margin: 23px 16px;
+-  background: url(/stackacres-td/characters/iris.png) -32px -33px no-repeat;
++  background: url(/stackacres-td/characters/iris.png) -218px -2px no-repeat;
+   image-rendering: pixelated;
+   transform: scale(3);
+ }
+diff --git a/lib/stackacres-td/first-sale-portrait.test.ts b/lib/stackacres-td/first-sale-portrait.test.ts
+new file mode 100644
+index 00000000..fb028078
+--- /dev/null
++++ b/lib/stackacres-td/first-sale-portrait.test.ts
+@@ -0,0 +1,16 @@
++import { readFileSync } from "node:fs";
++import { describe, expect, it } from "vitest";
++
++/** The first-sale card cuts Iris out of her sheet by position, so repacking the sheet silently garbles her. */
++describe("Iris on the first-sale card", () => {
++  it("cuts her first frame out of her packed sheet", () => {
++    const css = readFileSync("components/arcade/stackacres/first-sale.module.css", "utf8");
++    const rule = /\.iris \{[^}]*\}/.exec(css)![0];
++    const [, x, y] = /iris\.png\) (-?\d+)px (-?\d+)px/.exec(rule)!;
++    const sheet = JSON.parse(readFileSync("public/stackacres-td/characters/iris.json", "utf8"));
++    const { frame } = sheet.frames["0"];
++    expect([-Number(x), -Number(y)]).toEqual([frame.x, frame.y]);
++    expect(rule).toContain(`width: ${frame.w}px`);
++    expect(rule).toContain(`height: ${frame.h}px`);
++  });
++});
+diff --git a/lib/stackacres-td/gate-pointers.test.ts b/lib/stackacres-td/gate-pointers.test.ts
+index 122d2955..cf6f017f 100644
+--- a/lib/stackacres-td/gate-pointers.test.ts
++++ b/lib/stackacres-td/gate-pointers.test.ts
+@@ -26,7 +26,7 @@ function fakePage() {
+     return el;
+   };
+   const made: ReturnType<typeof element>[] = [];
+-  vi.stubGlobal("document", { createElement: () => { const el = element(); made.push(el); return el; } });
++  vi.stubGlobal("document", { getElementById: () => null, createElement: () => { const el = element(); made.push(el); return el; } });
+   vi.stubGlobal("window", { localStorage: { getItem: () => null, setItem: () => {} } });
+   const host = { clientWidth: 800, clientHeight: 400, appendChild: () => {} } as unknown as HTMLElement;
+   return { host, animations, buttons: () => made.filter((el) => el.dataset.gatePointer !== undefined) };

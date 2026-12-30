@@ -30,7 +30,7 @@ The first two matter most. Everything else is better once people can remember.
 
 ## A. Character memory
 
-**Built so far.** The first gift and the latest loved gift, kept on the friendship row and written in the same step as the gift. Thanks for each repair, read from the date the game already kept. Tenants who know their landlord. No new table and no extra read. The town also knows the farm's animals by name, its cat and dog, its catches and the farmer's skills (`lib/stackacres/talk/farm-known.ts`). Still to do: the date a business was bought, the day you became friends, and small talk remembered on the server. What follows is the full plan.
+**Built so far.** The first gift and the latest loved gift, kept on the friendship row and written in the same step as the gift. Thanks for each repair, read from the date the game already kept. Tenants who know their landlord. Small talk has its own table, so it follows the account to another device. The town also knows the farm's animals by name, its cat and dog, its catches and the farmer's skills (`lib/stackacres/talk/farm-known.ts`). Still to do: the date a business was bought, the day you became friends, and small talk remembered on the server. What follows is the full plan.
 
 **What the player gets.** Someone mentions a thing you did together, weeks later.
 
@@ -231,7 +231,6 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 
 Each could be its own small pull request.
 
-- **Small talk remembered on the server.** Which everyday lines you have heard lives on the device. It needs a table of its own, since eleven neighbours and four shopkeepers are not in the friendship table.
 - **Two people arriving together on purpose.** Pairs meet where their days already cross.
 - **A sound for each repair stage.**
 - **Toy boats on river day,** and anything to do at a gathering beyond being welcomed.

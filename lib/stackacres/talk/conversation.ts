@@ -6,7 +6,8 @@ import { gatheringNow } from "../gatherings";
 import { TOWN_NEWS } from "./town";
 import { farmFills } from "./farm-known";
 import { soldWord } from "./sold";
-import { bookPages, pageKey } from "./town-book";
+import { bookPages } from "./town-book";
+import { lineKey } from "./memory";
 import { giftWords } from "./gift-words";
 import type { Line, Persona, Reply, Scene, TalkContext, Topic } from "./types";
 
@@ -48,16 +49,18 @@ const text = (line: Line) => (typeof line === "string" ? line : line.say);
 export class Conversation {
   private readonly asked = new Set<Topic>();
   readonly said: string[] = [];
+  private readonly seen: readonly string[];
   /** The next beat of the scene, or null once it is over or when there is none. */
   private beat: number | null = null;
 
   constructor(
     private readonly persona: Persona,
     private readonly ctx: TalkContext,
-    private readonly seen: readonly string[],
+    seen: readonly string[],
     private readonly random: () => number,
     private readonly scene: Scene | null = null,
   ) {
+    this.seen = seen.map(lineKey);
     if (scene) this.beat = 0;
   }
 
@@ -75,7 +78,7 @@ export class Conversation {
     const { visit, gatherings } = this.persona;
     const gathering = gatheringNow(this.ctx.day, this.ctx.hour, this.ctx.rainy);
     const there = gathering ? gatherings?.[gathering.id] : undefined;
-    if (there && !this.seen.includes(there)) return { line: this.say(there), replies: this.replies(), done: false };
+    if (there && !this.heard(there)) return { line: this.say(there), replies: this.replies(), done: false };
     if (this.ctx.visiting && visit) return { line: this.pick(visit.hello) ?? visit.call, replies: this.replies(), done: false };
     const thanks = this.repairThanks();
     if (thanks) return { line: this.say(thanks), replies: this.replies(), done: false };
@@ -111,6 +114,10 @@ export class Conversation {
     return points >= CLOSE_FROM ? [...known.hello, ...known.close] : known.hello;
   }
 
+  private heard(line: string): boolean {
+    return this.seen.includes(lineKey(line));
+  }
+
   /** Each round of repairs reads differently, so the second is thanked for as well as the first. */
   private repairThanks(): string | null {
     const { repairs } = this.persona;
@@ -120,7 +127,7 @@ export class Conversation {
       const round = ROUNDS[this.ctx.revival[id] - 1];
       if (days === null || days > REPAIR_THANKS_DAYS || !round) continue;
       const line = repairs[id]!.replace("{round}", round);
-      if (!this.seen.includes(line)) return line;
+      if (!this.heard(line)) return line;
     }
     return null;
   }
@@ -135,7 +142,7 @@ export class Conversation {
       loved && within(loved.daysAgo, LOVED_DAYS) ? recalls.loved.replace("{gift}", giftWords(loved.item)) : null,
       firstGift && within(firstGift.daysAgo, FIRST_DAYS) ? recalls.first.replace("{gift}", giftWords(firstGift.item)) : null,
     ];
-    return lines.find((line) => line !== null && !this.seen.includes(line)) ?? null;
+    return lines.find((line) => line !== null && !this.heard(line)) ?? null;
   }
 
   private say(line: string): string {
@@ -187,22 +194,17 @@ export class Conversation {
 
   private reading = false;
 
-  private heardPage(page: string): boolean {
-    const key = pageKey(page);
-    return this.seen.some((line) => pageKey(line) === key);
-  }
-
   /** The book is read in order, a page at a time, from wherever the farmer last got to. It can be asked for again. */
   private read(): Turn {
     const pages = bookPages(this.ctx).filter((page) => !this.said.includes(page));
-    const page = pages.find((each) => !this.heardPage(each)) ?? pages[0];
+    const page = pages.find((each) => !this.heard(each)) ?? pages[0];
     this.reading = true;
     return { line: this.say(page ?? this.persona.bye.map(text)[0]), replies: this.replies(), done: false };
   }
 
   private replies(): Topic[] {
     // The book comes first only while it holds a page the farmer hasn't heard, so it never crowds out the rest.
-    const unread = this.persona.book === true && bookPages(this.ctx).some((page) => !this.heardPage(page) && !this.said.includes(page));
+    const unread = this.persona.book === true && bookPages(this.ctx).some((page) => !this.heard(page) && !this.said.includes(page));
     const rest: Exclude<Topic, "bye">[] = ["needs", "general", "story", "town"];
     const order: Exclude<Topic, "bye">[] = unread ? ["book", ...rest] : [...rest, "book"];
     const open = order.filter((topic) => !this.asked.has(topic) && this.hasFresh(topic));
@@ -235,8 +237,8 @@ export class Conversation {
   private pick(bucket: readonly Line[]): string | null {
     const fitting = bucket.filter((line) => this.fits(line)).flatMap((line) => this.worded(line) ?? []).filter((line) => !this.said.includes(line));
     if (fitting.length === 0) return null;
-    const fresh = fitting.filter((line) => !this.seen.includes(line));
-    const pool = fresh.length > 0 ? fresh : [...fitting].sort((a, b) => this.seen.indexOf(a) - this.seen.indexOf(b)).slice(0, 1);
+    const fresh = fitting.filter((line) => !this.heard(line));
+    const pool = fresh.length > 0 ? fresh : [...fitting].sort((a, b) => this.seen.indexOf(lineKey(a)) - this.seen.indexOf(lineKey(b))).slice(0, 1);
     const line = pool[Math.floor(this.random() * pool.length)];
     this.said.push(line);
     return line;

@@ -5780,9 +5780,13 @@ export class TopdownScene extends Phaser.Scene {
       Math.random,
       chapter === null ? null : (SCENES[name as NpcId]?.[chapter - 1] ?? null),
     );
+    const keep = () => {
+      remember(this.saveKey, name, afterTalk(memory, talk.said, day));
+      this.callbacks.onTalkRemembered();
+    };
     const show = (turn: { line: string; replies: readonly Reply[]; done: boolean; told?: boolean }) => {
       this.choicesAt = this.time.now + turn.line.length * 55;
-      remember(this.saveKey, name, afterTalk(memory, talk.said, day));
+      keep();
       this.callbacks.onTownTalk({ name, text: turn.line, ms: 2200 + turn.line.length * 55 });
       if (turn.told && chapter !== null) {
         this.callbacks.onStoryHeard(name as NpcId, chapter);
@@ -5803,7 +5807,7 @@ export class TopdownScene extends Phaser.Scene {
               return;
             }
             const { line } = talk.ask("gift");
-            remember(this.saveKey, name, afterTalk(memory, talk.said, day));
+            keep();
             this.choices.close();
             this.callbacks.onGiftTo(name as NpcId, line);
           },

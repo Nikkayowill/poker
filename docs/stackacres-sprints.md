@@ -171,6 +171,7 @@ The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `li
 No points, prices or rewards changed.
 
 - Friends greet you as friends, from points they already have, also on a new phone. Each of the eighteen answers a gift in their own words.
+- What people have said to you follows the account to another device (`homestead_talk_memory`). Apply `20261230150000_stackacres_talk_memory.sql`; without it each device keeps its own memory.
 - Cora, Hank, Iris and Gus can hold a conversation. Everyone answers at night.
 - Thanks, repairs and businesses are mentioned only when the save shows them.
 - The gift card's × works, and one person no longer talks from two cards.

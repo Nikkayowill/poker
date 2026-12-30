@@ -111,6 +111,7 @@ import { type MachineItemId } from "@/lib/stackacres/machine-items";
 import { FISHING_BAIT_ITEM } from "@/lib/stackacres/fishing";
 import { startFishingRun } from "@/lib/stackacres/fishing-score";
 import { useFishingBook } from "./use-fishing-book";
+import { useTalkMemory } from "./use-talk-memory";
 import { EMPTY_FISH_LOG, type FishLog } from "@/lib/stackacres/fish-log";
 import { StackAcresCatchCard, type LandedFish } from "./stackacres-catch-card";
 import {
@@ -784,6 +785,7 @@ function StackAcresFarmScreen({
   /** A fight has the screen: everything pinned over the map steps aside. */
   const [fighting, setFighting] = useState(false);
   const { book, load: loadBook, update: updateBook } = useFishingBook(farmFetch);
+  const { load: loadTalk, talked: onTalkRemembered } = useTalkMemory(farmFetch, currentSave);
   const angler = { book, log: fishLog, update: updateBook };
   const anglerSave = useRef("");
   const [fishingRun, setFishingRun] = useState(() => startFishingRun());
@@ -928,6 +930,7 @@ function StackAcresFarmScreen({
       if (key !== anglerSave.current) {
         anglerSave.current = key;
         loadBook(key);
+        loadTalk(slotRef.current);
         try {
           setFishingRun(startFishingRun(Number(localStorage.getItem(`sa-fishing-best:${key}`))));
         } catch {
@@ -969,7 +972,7 @@ function StackAcresFarmScreen({
     if (data.farmBoard) setFarmBoard(data.farmBoard);
     if (data.supplyBus !== undefined) setSupplyBus(data.supplyBus);
     return true;
-  }, [acceptRevision, layFarm, loadBook, syncClock]);
+  }, [acceptRevision, layFarm, loadBook, loadTalk, syncClock]);
 
   useEffect(() => {
     if (!farmFree || !clockFresh) return;
@@ -2701,6 +2704,7 @@ function StackAcresFarmScreen({
               onTownBuyerTap={onWorldTownBuyerTap}
               onMarketOwnerTap={onWorldMarketOwnerTap}
               onTownTalk={onWorldTownTalk}
+              onTalkRemembered={onTalkRemembered}
               giving={giving}
               onTownChoices={onWorldTownChoices}
               onGiftTo={onWorldGiftTo}

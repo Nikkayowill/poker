@@ -3,7 +3,7 @@ import { FRESH_REVIVAL, NEVER_REPAIRED } from "../revival";
 import { CITY_HOMES } from "../housing";
 import { mulberry32 } from "@/lib/seeded-random";
 import { Conversation } from "./conversation";
-import { afterTalk, FRESH_MEMORY, recall, remember } from "./memory";
+import { afterTalk, FRESH_MEMORY, lineKey, recall, remember } from "./memory";
 import { FRIENDSHIP_NPCS, NPC_GIFT_CATALOGUE, type NpcId } from "../friendship";
 import type { MachineItemId } from "../machine-items";
 import { NPC_ROUTINES } from "@/lib/stackacres-td/npc-schedules";
@@ -618,11 +618,11 @@ describe("what they remember", () => {
       },
     });
     try {
-      remember("1:first", "Ray", { talks: 3, lastDay: 4, seen: ["old line"] });
-      expect(recall("2:second", "Ray", 5)).toEqual(FRESH_MEMORY);
-      remember("2:second", "Ray", afterTalk(FRESH_MEMORY, ["new line"], 1));
-      expect(recall("1:first", "Ray", 5).seen).toEqual(["old line"]);
-      expect(recall("2:second", "Ray", 1).seen).toEqual(["new line"]);
+      remember("1:first", "ray", { talks: 3, lastDay: 4, seen: ["old line"] });
+      expect(recall("2:second", "ray", 5)).toEqual(FRESH_MEMORY);
+      remember("2:second", "ray", afterTalk(FRESH_MEMORY, ["new line"], 1));
+      expect(recall("1:first", "ray", 5).seen).toEqual([lineKey("old line")]);
+      expect(recall("2:second", "ray", 1).seen).toEqual([lineKey("new line")]);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -641,7 +641,7 @@ describe("what they remember", () => {
     expect(memory.talks).toBe(30);
     expect(memory.lastDay).toBe(30);
     expect(memory.seen.length).toBeLessThanOrEqual(40);
-    expect(memory.seen[memory.seen.length - 1]).toBe("c30");
+    expect(memory.seen[memory.seen.length - 1]).toBe(lineKey("c30"));
   });
 });
 

@@ -322,6 +322,8 @@ export interface StackAcresWorldCallbacks {
   onTownBuyerTap: (buyer: TownBuyerId) => void;
   onMarketOwnerTap: () => void;
   onTownTalk: (talk: TownTalk) => void;
+  /** Someone in town has said something and this device has remembered it. */
+  onTalkRemembered: () => void;
   /** The gift card is open, so nobody else should call out over it. */
   giving: () => boolean;
   onTownChoices: (open: TownTalkChoices | null) => void;

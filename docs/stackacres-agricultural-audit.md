@@ -1,6 +1,6 @@
 # StackAcres agricultural audit
 
-30 December 2026 (UTC), from `origin/main` at `f18bb260`. Scope: crops, livestock, herds, breeding, feeding,
+30 December 2026 (UTC). Audited from `origin/main` at `f18bb260`, then rebased onto `eac387b7` (#1049, #1050, #1051). Scope: crops, livestock, herds, breeding, feeding,
 machines and automation. Companions: [simulation](stackacres-agricultural-simulation.md) and
 [expansion proposals](stackacres-agricultural-expansion.md).
 
@@ -82,12 +82,14 @@ can still be welcomed, since the pairing was paid for.
 | Permanent crops keep the grow time they were bought with | Economy | |
 | Feed Grinder starts flour from 3 Wheat on any Collect | Kayo | Deliberate and tested, with no setting; it can take wheat meant for hens |
 | "More machines" button does nothing | UI | |
-| Workshop PR #1050 may lock an existing farm out until the building is placed | Its author | From a partial read of the diff; please check |
+| Since #1050 a farm with no Log Shelter must build the Workshop (500 Gold, 24 Wood, 12 Stone) to reach its machines | Kayo | Merged while this was in progress; please confirm it is intended. Not tried in play |
+| Buildings and yard pieces can still be set down on an animal's square; the animal steps out | Buildings | |
 | Grandparent and grandchild may pair | Kayo | Only parent/child and siblings are barred |
 | A young animal is hungry the day it grows up | Kayo | |
 | Open-pen settle does not check sprinklers or acre ownership | Persistence | Only a hand-made request can reach it |
 | Round-up animals can flip direction at low frame rates; two-wide pens overlap | Art, performance | |
 | Weather yield warning is computed for the purchase day only | Economy | |
+| Two animals on one farm can be given the same default name (two hens both called Clover, seen in the browser) | Herd | Naming them is the only way to tell them apart |
 
 ## Recommendations
 

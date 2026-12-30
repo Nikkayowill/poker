@@ -23,5 +23,5 @@ export function penLines(
 /** Why a hungry one can't be fed from what is in the stores, or null when it can. */
 export function cantFeedLine(stock: StackAcresStock, inventory: StackAcresInventory, feed: number): string | null {
   if (planServings([stock], inventory, feed).fed > 0) return null;
-  return requiresBedding(stock) && (inventory.straw ?? 0) < 1 ? "No straw. Harvest Wheat." : "Out of feed. Ray sells it.";
+  return requiresBedding(stock) && (inventory.straw ?? 0) < 1 ? "No straw. Harvest Wheat." : "Out of feed. Iris sells it at the general store.";
 }

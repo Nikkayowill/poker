@@ -10,7 +10,7 @@ describe("the barn sheet", () => {
 
   it("says what is missing when a hungry one can't be fed", () => {
     expect(cantFeedLine("pig", {}, 5)).toBe("No straw. Harvest Wheat.");
-    expect(cantFeedLine("pig", { straw: 1 }, 0)).toBe("Out of feed. Ray sells it.");
+    expect(cantFeedLine("pig", { straw: 1 }, 0)).toBe("Out of feed. Iris sells it at the general store.");
     expect(cantFeedLine("pig", { straw: 1 }, 1)).toBeNull();
     expect(cantFeedLine("hen", { wheat: 1 }, 0)).toBeNull();
   });

@@ -3,8 +3,8 @@ import { serverNow } from "@/lib/stackacres/server-clock";
 import { LEGENDS, feedingSpot, legendSpot, onFeedingSpot } from "@/lib/stackacres/fishing-trips";
 import { WAKE_HOUR } from "@/lib/stackacres/clock";
 import { puddlesStanding } from "@/lib/stackacres-td/ambient";
-import { breathShows, fallOf, lyingAfter, RAIN_FALL, readSkyKey, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
-import { ColdBreath } from "./cold-breath";
+import { breathShows, fallOf, lyingAfter, RAIN_FALL, readSkyKey, smokeRate, sunStrength, type Fall, type Sky } from "@/lib/stackacres-td/sky";
+import { ColdBreath, type Breather } from "./cold-breath";
 import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
@@ -672,7 +672,7 @@ export class TopdownScene extends Phaser.Scene {
     this.regrowNodes(time);
     if (!this.reducedMotion) for (const fall of this.falls) fall.tilePositionY -= (delta / 1000) * FALL_SPEED / fall.tileScaleY;
     const cityView = this.areaName === "city" ? this.cityView : undefined;
-    this.smoke.update(time, this.reducedMotion, cityView);
+    this.smoke.update(time, this.reducedMotion, cityView, smokeRate(this.sky, this.season));
     this.loops.update(time, delta, this.daylight.hour(), this.reducedMotion, () => [this.pos, ...this.peopleOnFoot()], cityView,
       this.pos, tag => tag === "mall" || tag === "bakery" || this.canEnter(tag));
     this.drops.update(time, delta);
@@ -693,12 +693,8 @@ export class TopdownScene extends Phaser.Scene {
     this.updateLivestock(time, delta, speed);
     this.hunt?.update(time, delta, this.pos, speed, this.daylight.hour(), this.reducedMotion);
     this.rain.update(time, delta, this.cameras.main.worldView, this.reducedMotion, this.puddlesLeft(), lyingAfter(this.skyBefore) ?? "puddle");
-    this.breath.update(
-      time,
-      !this.area.indoor && !this.reducedMotion && this.player.visible && breathShows(this.sky),
-      this.pos,
-      this.facing === "left" ? -1 : this.facing === "right" ? 1 : 0,
-    );
+    const cold = !this.area.indoor && !this.reducedMotion && breathShows(this.sky);
+    this.breath.update(time, cold, cold ? this.breathers() : []);
     this.walkers.update(
       time,
       delta,
@@ -887,6 +883,20 @@ export class TopdownScene extends Phaser.Scene {
       pieces.push({ x: spec.x - spec.ax + spec.w / 2, y: spec.y, halfWidth: spec.w / 2, height: spec.h });
     }
     return pieces;
+  }
+
+  /** Whoever is in view and so might be seen breathing on a cold day. */
+  private breathers(): Breather[] {
+    const view = this.cameras.main.worldView;
+    const side = (facingLeft: boolean, facingRight: boolean) => (facingLeft ? -1 : facingRight ? 1 : 0);
+    const out: Breather[] = [];
+    if (this.player.visible) out.push({ key: "farmer", x: this.pos.x, y: this.pos.y, side: side(this.facing === "left", this.facing === "right") });
+    for (const [name, { sprite }] of this.npcSprites) {
+      if (!sprite.visible || !view.contains(sprite.x, sprite.y)) continue;
+      // Which way a townsperson faces is not kept here, so theirs rises straight up.
+      out.push({ key: name, x: sprite.x, y: sprite.depth, side: 0 });
+    }
+    return out;
   }
 
   private peopleOnFoot(): Point[] {

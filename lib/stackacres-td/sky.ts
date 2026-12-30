@@ -162,3 +162,10 @@ export function breathShows(sky: Sky): boolean {
 export function gloomOf(sky: Sky): number {
   return sky === "storm" ? 0.65 : sky === "snow" ? 0.3 : 0.4;
 }
+
+/** How hard the chimneys smoke beside a mild day: fires are banked up in the cold and let out in the heat. */
+export function smokeRate(sky: Sky, season: number): number {
+  if (sky === "heat") return 0;
+  if (sky === "frost" || sky === "snow") return 1.8;
+  return [1, 0.5, 1, 1.5][season] ?? 1;
+}

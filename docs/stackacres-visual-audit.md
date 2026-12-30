@@ -77,8 +77,8 @@ was already true (`lib/stackacres-td/sky.ts`).
 |---|---|
 | Storm | Half again as many drops, faster and at twice the slant, under a darker sky: dark enough at midday that most windows and the street lamps come on. Drips come closer together |
 | Rain at or below 0°C | Snow: slow, pale flakes that sway as they fall, with no splashes and no dripping sound. It settles in small white drifts on paths, paving and grass, which lie through the next morning and melt as puddles dry |
-| Frost | Points of frost that glint on open grass from before dawn to mid-morning, and the farmer's breath shows |
-| Heatwave | Harder sun shafts and a slightly warmer, harder light |
+| Frost | Points of frost that glint on open grass from before dawn to mid-morning. The farmer's breath shows, and so does that of every townsperson in view, each in their own time (it is hard to see against pale paving). Chimneys smoke nearly twice as hard |
+| Heatwave | Harder sun shafts and a slightly warmer, harder light. No chimney smokes |
 | Any of them | The mark beside the farm clock, which was a sun by day and a moon by night whatever the weather, is the day's sky (`sky-icon.tsx`). Only the fair-weather sun was seen on screen; the others come from the same icon set |
 | Autumn, winter, summer | A cast on the outdoor light of a few parts in a hundred: warm in autumn, cold in winter. Leaves fall three times as often in autumn and rarely in winter. No butterflies, dragonflies or fireflies in winter |
 

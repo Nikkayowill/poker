@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { calendar } from "../stackacres/regional";
 import { forecast } from "../stackacres/weather";
 import { brightness, daylightAt } from "./daylight";
-import { breathShows, fallOf, gloomOf, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
+import { breathShows, fallOf, gloomOf, smokeRate, frostLying, gradedLight, leafFallRate, leafTint, lyingAfter, readSkyKey, skyKey, skyOf, sunStrength } from "./sky";
 
 describe("the sky the forecast gives", () => {
   it("is rain, a storm or snow on a wet day, by what the forecast calls it and how cold it is", () => {
@@ -141,5 +141,14 @@ describe("how dark a wet day is", () => {
   it("lights more lamps in a storm than in rain, and fewer under snow", () => {
     expect(gloomOf("storm")).toBeGreaterThan(gloomOf("rain"));
     expect(gloomOf("snow")).toBeLessThan(gloomOf("rain"));
+  });
+});
+
+describe("the chimneys", () => {
+  it("smoke hardest in the cold, least in summer, and not at all in a heatwave", () => {
+    expect(smokeRate("frost", 3)).toBeGreaterThan(smokeRate("fair", 3));
+    expect(smokeRate("fair", 3)).toBeGreaterThan(smokeRate("fair", 0));
+    expect(smokeRate("fair", 1)).toBeLessThan(smokeRate("fair", 0));
+    expect(smokeRate("heat", 1)).toBe(0);
   });
 });

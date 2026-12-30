@@ -20,3 +20,14 @@ Nothing below has been checked on real hardware. Emulated Chromium covered layou
 | Music and sounds after an interruption, and with the silent switch on | ☐ | ☐ |
 | Restaurant and gym on the smallest phone: can you see and reach the stations? | ☐ | ☐ |
 | Twenty minutes of play: heat, frame rate, battery, any stuck control | ☐ | ☐ |
+
+## A real computer
+
+Full screen was checked only in headless Chromium, which does not change the screen size or show Escape hints.
+
+| Check | Chrome or Edge | Firefox | Safari on Mac |
+| --- | --- | --- | --- |
+| Key, F and Settings fill the screen and come back | ☐ | ☐ | ☐ |
+| A tap of Escape closes a menu and stays full screen; holding it leaves | ☐ | n/a | n/a |
+| The farm stays sharp and smooth on a large monitor | ☐ | ☐ | ☐ |
+| A touchscreen laptop: key shows with the mouse, hides with touch | ☐ | ☐ | n/a |

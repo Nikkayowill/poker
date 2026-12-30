@@ -29,6 +29,9 @@ changing the HUD or its CSS.
 STACKACRES_BROWSER=1 MOBILE_MATRIX=1 pnpm exec playwright test stackacres-mobile --trace off
 ```
 
+`stackacres-desktop-controls` also covers full screen: the key, F, the Settings row, staying on at the title and
+ending on leaving the farm, and no key on a phone.
+
 Related specs worth running after input changes: `stackacres-desktop-controls`, `stackacres-toolbelt-touch`,
 `stackacres-game-feel`, `stackacres-fishing-cast`, `stackacres-hunt`.
 
@@ -38,4 +41,6 @@ Related specs worth running after input changes: `stackacres-desktop-controls`, 
 - A second finger needs Chrome's `Input.dispatchTouchEvent`. Lift only that finger by naming it in `touchEnd`.
 - A new farm opens the farmer creator, which covers the map until it is closed.
 - Opening many farms quickly from one address hits the app's rate limit (429). Restart the practice server.
+- A dev server that reloads in a loop with "HMR hash mismatch" has a stale cache. Stop it, delete `.next/dev`, restart.
+- A new farm may show Ray's letter, which rightly blocks the keyboard until closed.
 - Use `.sa-play-go` for Play: the site's bottom bar also has a "Play" button on small phones.

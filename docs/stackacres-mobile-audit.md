@@ -14,7 +14,8 @@ available, so nothing here says how Safari or a real handset behaves. See the
 | Taps on the world | Listeners in `scene.ts` on the map's host: tap to walk or act, drag to pan, two fingers to zoom |
 | Keys around the map | Ordinary buttons. `use-second-finger-tap.ts` covers a second finger |
 | Mouse | Hover marks the square in front, left click uses, right click cancels |
-| Keyboard | `desktop-controls.tsx` and `lib/stackacres-td/keyboard-controls.ts`: WASD or arrows, Space to use, number keys for tools, rebindable |
+| Keyboard | `desktop-controls.tsx` and `lib/stackacres-td/keyboard-controls.ts`: WASD or arrows, E or Space to use, number keys for tools, F for full screen, rebindable |
+| Full screen | `use-fullscreen.ts`, offered where there is a mouse or trackpad and the browser allows it |
 | Ghost clicks | `world-tap-guard.ts` drops the mouse events a world tap would send to a panel it just opened |
 | Orientation | Portrait shows the turn-sideways screen. The installed web app asks for landscape, and the native build locks it |
 
@@ -31,6 +32,9 @@ P1 is serious friction, P2 a quality problem, P3 a refinement. No P0 (unplayable
 | 5 | P2 | The swipe-to-buy label sat under the thumb at the start of the swipe | Words hidden | Words clear of the thumb |
 | 6 | P3 | Small touch targets | Map, clock and menu keys 40 px; animal names in the barn 34 px | 44 px (hit area) |
 | 7 | P3 | A touch whose lift was lost (a call, an app switch) could make the next tap read as half a pinch | By reading the code, not reproduced | The next first finger clears it |
+| 8 | P2 | A PC player had no way to fill the screen from inside the game | Browser viewport only | A key by the farm menu, a row in Settings, and F |
+| 9 | P3 | The bag showed two rows on a short phone | 415 px of content in 141 | 281 px in 141, about three rows, targets still 44 px or more |
+| 10 | P3 | The hunting guide told touch players to "press C" | Shown on touch | Hidden on touch |
 
 Pictures (before on the left, after on the right, 568 × 320): [keys](screenshots/stackacres-mobile-polish/hud.png),
 [restaurant](screenshots/stackacres-mobile-polish/restaurant.png), [gym](screenshots/stackacres-mobile-polish/gym.png),
@@ -38,6 +42,20 @@ Pictures (before on the left, after on the right, 568 × 320): [keys](screenshot
 
 One trade-off from fix 2: on the smallest phones a big room no longer fits whole on screen. The camera follows the
 farmer, and a pinch still shows the whole floor.
+
+## Full screen on PC
+
+It takes the whole page, so menus and sheets still draw. It stays on when you go back to the farm's title and ends
+when you leave the farm. In Chrome and Edge, a tap of Escape still closes menus and holding it leaves full screen.
+Firefox and Safari leave full screen on the first Escape. Phones are not offered it: the home screen icon does that
+job, and iPhone Safari has no full screen. F stands aside at the stove, where it turns the pan.
+
+## Input stress and mixed input
+
+Local, emulated, at 844 × 390: 60 rapid taps on the map, 8 three-finger bursts, 10 cancelled pushes, 10 quick map
+openings and 6 rotations under a held stick left no stuck movement, stray dialog or page error. A 1366 × 768
+touchscreen with a mouse switched layout with whichever was used last, and the keyboard worked after a touch.
+Hoeing, sowing and watering by touch each reached the server. Harvest is covered by `stackacres-harvest`.
 
 ## Device matrix
 
@@ -60,9 +78,8 @@ bar, fishing setup and the start of a restaurant shift. These screens were check
 
 - Page zoom is off for the whole site (`app/layout.tsx`). That is shared with StackChips and is an accessibility
   cost. No accessibility conformance is claimed.
-- The bag at 568 × 320 shows about 160 px of 415 px and scrolls.
-- The hunting guide card only closes with "Keep exploring" at the bottom, and on touch still says "press C".
-- Some hints mention keyboard keys to touch players (Use and arranging).
+- The bag still scrolls on a short phone.
+- The hunting guide closes from its Hunt key or "Keep exploring"; it has no close cross.
 - `tests/e2e/farm.ts` finds the title's Play button by name, which also matches the site's bottom bar on the
   smallest phones. The new spec avoids it.
 - In headless Chromium, walking slows as the pixel count rises (large desktop windows, tablets, 3× phones).

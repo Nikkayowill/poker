@@ -22,7 +22,7 @@ function contractUnitValue(item: MachineItemId): number {
   return recipe ? recipeRawGoldValue(recipe) : machineItemSellPrice(item);
 }
 
-const CONTRACT_PREMIUM = 1.25;
+export const CONTRACT_PREMIUM = 1.25;
 
 const RUNG_INFLUENCE = [10, 25, 60] as const;
 

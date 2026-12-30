@@ -178,7 +178,7 @@ function SupplyBusCard({ bus }: { bus: JournalBus }) {
           {view.last.status === "full"
             ? `The last one left full: ${view.last.paid.toLocaleString()} Gold`
             : view.bareShelves
-              ? "The last one left short, so the town's shelves are bare. Fill this one."
+              ? "The last one left short, so the Market looks bare. A full one pays more."
               : "The last one left short."}
         </span>
       )}
@@ -415,6 +415,7 @@ export function StackAcresJournalSheet({
               {view.board.length > 0 && (
                 <section className="sa-journal-block" aria-labelledby="sa-journal-board">
                   <h3 id="sa-journal-board">Farm Board · Today</h3>
+                  {view.boardChanges && <p className="sa-sheet-note">{view.boardChanges}</p>}
                   <BoardLines lines={view.board} onClaim={onClaimBoard} />
                   <p className="sa-journal-foot">
                     <strong>{influenceTier(view.influence).label}</strong> · {townFavorLine(view.influence)}

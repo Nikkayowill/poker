@@ -6,6 +6,9 @@ import { creditGoldByProfileLedgered } from "./profile-store";
 import { currentStackAcresSaveSlot } from "./stackacres-save-slot-context";
 import { adjustStackAcresInventory, takeStackAcresUpkeep } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
+import { isStackAcresCrop } from "@/lib/stackacres/catalogue";
+import { CROP_FULL_PAY_GOLD, CROP_PAY_AFTER_PERCENT, cropSaleGold } from "@/lib/stackacres/crop-pay";
+import { addCropGoldInMemory, cropGoldInMemory } from "./stackacres-player-limits";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import { SETTLE_PAGE, settleOwed } from "./stackacres-settle";
 
@@ -52,7 +55,11 @@ async function recordInMemory(sale: SaleRequest): Promise<SaleRecord> {
     return same ? { kind: "replay", receipt: prior } : { kind: "conflict" };
   }
   if ((await adjustStackAcresInventory(sale.farmProfileId, sale.item, -sale.quantity)) === null) return { kind: "short" };
-  const gross = sale.price * sale.quantity;
+  const crop = isStackAcresCrop(sale.item);
+  const gross = crop
+    ? cropSaleGold(sale.price, sale.quantity, cropGoldInMemory(sale.farmProfileId, sale.day))
+    : sale.price * sale.quantity;
+  if (crop) addCropGoldInMemory(sale.farmProfileId, sale.day, gross);
   const upkeep = await takeStackAcresUpkeep(sale.farmProfileId, sale.day, sale.fee, gross);
   const receipt: SaleReceipt = {
     id: randomUUID(), profile_id: sale.farmProfileId, key: sale.key, buyer: sale.buyer, item: sale.item,
@@ -70,7 +77,8 @@ export async function recordStackAcresSale(sale: SaleRequest): Promise<SaleRecor
     queues.set(sale.farmProfileId, turn.catch(() => undefined));
     return turn;
   }
-  const { data, error } = await db.rpc("record_stackacres_sale", {
+  const crop = isStackAcresCrop(sale.item);
+  const { data, error } = await db.rpc("record_stackacres_sale_v2", {
     p_farm: sale.farmProfileId,
     p_generation: currentStackAcresSaveSlot()?.generation || null,
     p_key: sale.key,
@@ -80,6 +88,8 @@ export async function recordStackAcresSale(sale: SaleRequest): Promise<SaleRecor
     p_price: sale.price,
     p_day: sale.day,
     p_fee: sale.fee,
+    p_crop_full: crop ? CROP_FULL_PAY_GOLD : null,
+    p_crop_percent: crop ? CROP_PAY_AFTER_PERCENT : null,
   });
   if (error || !data) throw new Error(`Could not record that sale: ${error?.message ?? "no answer"}`);
   return data as SaleRecord;

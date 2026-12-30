@@ -405,7 +405,7 @@ describe("working before purchase", () => {
         expect(saved.shift.served).toBe(day * MAX_PAID_ORDERS + index + 1);
         expect(saved.shift.chef?.last.id).toBe(ticket);
       }
-      await expect(workStackAcresKitchen(token, new Date(start + MAX_PAID_ORDERS * 16_000))).rejects.toThrow(/tomorrow/);
+      await expect(workStackAcresKitchen(token, new Date(start + MAX_PAID_ORDERS * 16_000))).rejects.toThrow(/next farm day/);
     }
     expect(dishes).toEqual(new Set(DISH_IDS));
     const receipt = await collectStackAcresRestaurantTill(token, at(12, 1));
@@ -548,7 +548,7 @@ describe("working before purchase", () => {
     expect(await writeRestaurant(id, old.version, next)).toBe(true);
     expect(nextPaidOrder(next, at(13).getTime())).toBeNull();
     expect(nextPaidOrder(next, at(7, 1).getTime())).toMatchObject({ index: 0, dish: "bread" });
-    await expect(workStackAcresKitchen(token, at(13), "bakery")).rejects.toThrow(/tomorrow/);
+    await expect(workStackAcresKitchen(token, at(13), "bakery")).rejects.toThrow(/next farm day/);
     const fresh = await workStackAcresKitchen(token, at(7, 1), "bakery");
     expect(fresh.bakery.state?.shift.employee?.orders).toBe(1);
     expect(fresh.bakery.state?.till.takings).toBe(0);

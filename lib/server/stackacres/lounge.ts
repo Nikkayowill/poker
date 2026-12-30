@@ -9,7 +9,7 @@ import {
   isLoungeMeal,
   isLoungeSnack,
   LOUNGE_FULL_OF_ENERGY,
-  LOUNGE_LAST_ORDERS,
+  loungeLastOrders,
   LOUNGE_PRICE,
   LOUNGE_SNACKS,
   LOUNGE_SNACKS_A_DAY,
@@ -59,7 +59,7 @@ export async function buyStackAcresLoungeRefreshment(
     throw await refusal(profile.id, now, LOUNGE_FULL_OF_ENERGY);
   }
   const bought = await goldMovesSince(profile.id, LOUNGE_SNACK_SPEND, `${stackacresExchangeDay(now)}T00:00:00.000Z`);
-  if (bought.length >= LOUNGE_SNACKS_A_DAY) throw await refusal(profile.id, now, LOUNGE_LAST_ORDERS);
+  if (bought.length >= LOUNGE_SNACKS_A_DAY) throw await refusal(profile.id, now, loungeLastOrders(now));
   await payForChange(profile.id, now, {
     gold: price,
     reason: LOUNGE_SNACK_SPEND,

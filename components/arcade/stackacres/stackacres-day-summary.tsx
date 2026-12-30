@@ -23,7 +23,7 @@ export function StackAcresDaySummary({ data, onClose }: { data: DayTallyData; on
       <section className="sa-day-summary" role="dialog" aria-modal="true" aria-labelledby="sa-day-summary-title">
         <p className="sa-day-summary-kicker">The farm settles in</p>
         <h2 id="sa-day-summary-title">Good night, farmer</h2>
-        <p className="sa-day-summary-subtitle">Here&apos;s how today turned out.</p>
+        <p className="sa-day-summary-subtitle">Since you last slept or opened the farm.</p>
         <div className="sa-day-summary-lines">
           {/* The tally is this browser's, so on another device or after a day of rain a 0 would be wrong. */}
           {data.watered > 0 && <SummaryLine label="Crops watered" value={String(data.watered)} />}

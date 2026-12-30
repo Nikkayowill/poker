@@ -55,7 +55,7 @@ async function waitingBus() {
 
 async function finishedLine() {
   const farm = await newFarm();
-  const facts = { machines: [], hasCrops: false, hasLivestock: false };
+  const facts = { machines: [], hasCrops: false, collects: false, feedsByHand: false };
   await storeFarmBoardBeforeAction(farm.id, NOW, async () => facts);
   const line = (await farmBoardView(farm.id, facts, NOW)).lines.find((entry) => entry.slot === "easy")!;
   const { board, version } = (await readStackAcresFarmBoard(farm.id, "daily", "2026-09-28"))!;

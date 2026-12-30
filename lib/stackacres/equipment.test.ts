@@ -6,6 +6,8 @@ import {
   critBonusQuantity,
   nextToolTier,
   rollHarvestCrit,
+  toolExtraGold,
+  toolGainLine,
   toStackAcresToolTier,
   toolUpgradePrice,
   type StackAcresToolTier,
@@ -81,5 +83,25 @@ describe("critBonusQuantity", () => {
     for (const tier of STACKACRES_TOOL_TIERS) {
       expect(critBonusQuantity(1_000, tier), tier).toBeLessThanOrEqual(1_000);
     }
+  });
+});
+
+describe("what a better tool adds", () => {
+  const wheat = Array.from({ length: 10 }, () => ({ stock: "wheat" as const, quantity: 4 }));
+
+  it("averages the rich harvests, counted in whole produce as the server gives them", () => {
+    // Ten beds of 4 wheat at 7 Gold. A shovel adds 3 a bed, 15 times in 100; a trowel 2 a bed, 6 in 100.
+    expect(toolExtraGold("iron-shovel", wheat)).toBeCloseTo(31.5);
+    expect(toolExtraGold("trowel", wheat)).toBeCloseTo(8.4);
+  });
+  it("credits the next tool only with what it adds over the one in hand", () => {
+    expect(toolGainLine("trowel", "iron-shovel", 45_000, wheat)).toBe(
+      "If you picked everything on your farm once, it would add about 23 Gold over the Trowel. It pays for itself in about 1,948 rounds like that.",
+    );
+    expect(toolExtraGold("golden-spade", wheat)).toBeGreaterThan(toolExtraGold("iron-shovel", wheat));
+  });
+  it("promises nothing to a farm with nothing to pick, or one of hogs and steers sold whole", () => {
+    expect(toolGainLine("trowel", "iron-shovel", 45_000, [])).toContain("nothing growing");
+    expect(toolGainLine("trowel", "iron-shovel", 45_000, [{ stock: "hog", quantity: 200 }])).toContain("nothing growing");
   });
 });

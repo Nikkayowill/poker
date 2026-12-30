@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { STACKACRES_CATALOGUE } from "./catalogue";
-import { servingBonus, servingBonusWeight } from "./feeding";
+import { STACKACRES_CATALOGUE, STACKACRES_MARKET_ANIMALS } from "./catalogue";
+import { barnComfort } from "./barn";
+import { mealsToGrow, servingBonus, servingBonusWeight } from "./feeding";
 import { siloFeedOrder } from "./feed-silo";
 import { yieldValue } from "./items";
 import {
@@ -36,7 +37,19 @@ describe("what the sale barn pays", () => {
       ["Feeder Pig", 250],
       ["Calf", 1_000],
     ]);
-    expect(feederOffers()[0]!.eats, "a hungry pig stops growing, so say it before anyone pays").toBe("Eats 1 feed every 30 minutes, and stops while it's hungry.");
+    expect(feederOffers()[0]!.eats, "a hungry pig stops growing, so say it before anyone pays").toBe("Eats 1 feed every 30 real minutes, and stops while it's hungry.");
+  });
+});
+
+describe("a hog or a steer in the Bigger Barn", () => {
+  it("still eats enough before it is grown to reach its full weight", () => {
+    for (const stock of ["hog", "steer"] as const) {
+      const { baseWeight } = STACKACRES_MARKET_ANIMALS[stock];
+      for (const hasBarn of [false, true]) {
+        expect(baseWeight + mealsToGrow(stock, barnComfort(hasBarn)), stock).toBeGreaterThanOrEqual(maxMarketWeight(stock));
+      }
+    }
+    expect(feederOffers()[0].blurb).toBe("Ready to sell in 2 real hours. Worth 600 Gold, up to 1,000 if fed corn or cattle feed.");
   });
 });
 

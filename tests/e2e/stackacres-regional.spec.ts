@@ -22,7 +22,7 @@ test("an owner can order produce on the phone and stop recurring orders", async 
   await page.getByRole("tab", { name: "Stock" }).click({ timeout: 12000 });
   const orders = page.getByRole("region", { name: "Regional orders" });
   await orders.getByLabel("Produce").selectOption("tomato");
-  await orders.getByLabel("Supplier").selectOption("coast");
+  await orders.getByRole("combobox", { name: /^Supplier/ }).selectOption("coast");
   await orders.getByLabel("Units").selectOption("2");
   await orders.getByRole("checkbox").check();
   await orders.getByRole("button", { name: /Order for/ }).click();

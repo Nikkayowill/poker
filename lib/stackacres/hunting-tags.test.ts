@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import {
   HUNTING_TAGS_PER_WEEK,
+  HUNTING_TAG_PRICE,
   NO_TAGS_BOUGHT,
   afterBuyingTag,
   daysLeftInWeek,
   gameWeekOf,
+  quarryGold,
   tagsBoughtIn,
   tagsLeftIn,
+  tagWorthLines,
 } from "./hunting-tags";
 
 describe("gameWeekOf", () => {
@@ -54,5 +57,17 @@ describe("the weekly cap", () => {
 
   it("never reads a count from a later week as bought in this one", () => {
     expect(tagsBoughtIn({ week: 5, bought: 2 }, 4)).toBe(0);
+  });
+});
+
+describe("what a tag can bring in", () => {
+  it("costs less than any animal it lets you take, and would say so if that changed", () => {
+    expect(quarryGold("deer", "clean")).toBe(44);
+    expect(HUNTING_TAG_PRICE).toBeLessThan(44);
+    expect(tagWorthLines(HUNTING_TAG_PRICE)).toEqual([
+      "A deer sells for 44 Gold, or 68 with the prime cut from a heart shot.",
+      "Boar, elk and bear sell for 64 to 68, or 100 to 104 with it.",
+    ]);
+    expect(tagWorthLines(50)[0]).toContain("Without it, the tag costs more than the deer.");
   });
 });

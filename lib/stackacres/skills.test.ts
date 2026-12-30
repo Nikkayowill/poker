@@ -12,6 +12,9 @@ import {
 } from "./skills";
 import { AXE_LEVELS, skilledAxeDamage, swingsToFell } from "./axe";
 import { WOOD_HITS_TO_FELL } from "./wood";
+import { drainedEnergy } from "./fitness";
+import { RIFLE_HUNTING_LEVEL } from "./hunting";
+import { fishingBarBonus, forestrySwingsShaved } from "./skills";
 
 describe("the level curve", () => {
   it("is exact at each edge", () => {
@@ -79,5 +82,25 @@ describe("what a level changes", () => {
         expect(swings).toBeLessThanOrEqual(base);
       }
     }
+  });
+});
+
+describe("what each skill says a level is worth", () => {
+  const says = (skill: Parameters<typeof skillProgress>[0]) => skillProgress(skill, 0).blurb;
+
+  it("matches the rules", () => {
+    expect(forestrySwingsShaved(2)).toBe(0);
+    expect(forestrySwingsShaved(3)).toBe(1);
+    expect(says("forestry")).toContain("From level 3, trees take one swing less");
+    expect(RIFLE_HUNTING_LEVEL).toBe(4);
+    expect(says("hunting")).toContain("level 4 lets you buy the rifle");
+    expect(drainedEnergy(100, 1)).toBe(95);
+    expect(says("fitness")).toContain("5% off");
+    expect(fishingBarBonus(1)).toBeGreaterThan(0);
+    expect(says("fishing")).toContain("Each level makes your bar a little longer");
+  });
+
+  it("does not let Farming or Husbandry pass for a bonus", () => {
+    for (const skill of ["farming", "husbandry"] as const) expect(says(skill)).toContain("changes nothing else");
   });
 });

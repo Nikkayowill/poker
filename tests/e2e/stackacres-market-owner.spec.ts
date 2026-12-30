@@ -61,6 +61,14 @@ test("he is in the store on his days, gone on the others, and sells it on a loan
   await sheet.getByRole("button", { name: /A loan/ }).click();
   await expect(sheet).toContainText("You owe 125,000 Gold");
   await sheet.getByRole("button", { name: /Nothing down/ }).click();
+  // Choosing terms signs nothing. Dragging the thumb across does.
+  const sign = sheet.getByRole("button", { name: /^Swipe to owe 125,000/ });
+  await sign.scrollIntoViewIfNeeded();
+  const thumb = (await sign.boundingBox())!;
+  await page.mouse.move(thumb.x + thumb.width / 2, thumb.y + thumb.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(thumb.x + 900, thumb.y + thumb.height / 2, { steps: 8 });
+  await page.mouse.up();
   await expect(sheet).toContainText("You'll find me running the restaurant");
   await sheet.getByRole("button", { name: "Go see your Market" }).click();
 

@@ -104,8 +104,17 @@ test("the inherited farm has no pets until they are bought", async ({ context, p
   expect(await visiblePets(page)).toEqual([]);
   await page.getByRole("button", { name: "More", exact: true }).click();
   await page.getByRole("button", { name: "Pets", exact: true }).click({ timeout: 15_000 });
-  const buyCat = page.getByRole("button", { name: /Buy cat/ });
+  const buyCat = page.getByRole("button", { name: /^Swipe to buy a cat/ });
+  // A tap is not enough for something this dear. Dragging it across is.
   await buyCat.click();
+  await page.waitForTimeout(500);
+  expect((await read(context)).profile.goldBalance).toBe(before.profile.goldBalance);
+  const thumb = (await buyCat.boundingBox())!;
+  const thumbY = thumb.y + thumb.height / 2;
+  await page.mouse.move(thumb.x + thumb.width / 2, thumbY);
+  await page.mouse.down();
+  await page.mouse.move(thumb.x + 900, thumbY, { steps: 8 });
+  await page.mouse.up();
   await expect(buyCat).toHaveCount(0);
   await expect.poll(() => visiblePets(page)).toEqual(["cat"]);
   const withCat = await read(context);
@@ -114,7 +123,7 @@ test("the inherited farm has no pets until they are bought", async ({ context, p
   const retry = await view(context, { action: "buy-cat" });
   expect(retry.profile.goldBalance).toBe(withCat.profile.goldBalance);
 
-  await page.getByRole("button", { name: /Buy dog/ }).click();
+  await page.getByRole("button", { name: /Place a dog/ }).click();
   await expect(page.getByRole("toolbar", { name: "Herd" })).toContainText("buy a dog for 20,000 Gold");
   const x = (GRASS_A.tx + 0.5) * T;
   const y = (GRASS_A.ty + 0.5) * T;
@@ -222,17 +231,9 @@ test("a fed sheep gives Wool after its wait, and a second collect pays nothing",
   const moved = await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs: 5 * hour } });
   expect(moved.ok()).toBe(true);
 
-  expect((await act(context, { action: "collect", unitIds: [sheep.id] })).status()).toBe(409);
-  await act(context, { action: "buy-feed", itemId: "feed_sack", quantity: 1 });
-  const fedAgain = await act(context, { action: "feed", unitId: sheep.id });
-  expect(fedAgain.ok(), `second feed: ${fedAgain.status()} ${await fedAgain.text()}`).toBe(true);
+  // It finished its batch before its next meal fell due, so it waits to be collected (`finishedBeforeHungry`).
   const sheepNow = (await read(context)).units.find((unit) => unit.id === sheep.id);
-
-  let collected = await act(context, { action: "collect", unitIds: [sheep.id] });
-  if (collected.status() === 409) {
-    await context.request.post("/api/dev/chrono-delorean", { data: { op: "advance", deltaMs: 4 * hour } });
-    collected = await act(context, { action: "collect", unitIds: [sheep.id] });
-  }
+  const collected = await act(context, { action: "collect", unitIds: [sheep.id] });
   expect(collected.ok(), `collect: ${collected.status()} ${await collected.text()} (sheep ${JSON.stringify(sheepNow)})`).toBe(true);
   const wool = (await read(context)).inventory.wool ?? 0;
   expect(wool, `inventory after collecting: ${JSON.stringify((await read(context)).inventory)}`).toBeGreaterThan(0);

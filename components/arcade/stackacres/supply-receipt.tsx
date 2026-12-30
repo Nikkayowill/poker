@@ -23,7 +23,7 @@ export function SupplyReceipt({ delivery, community, revival, reward }: {
   delivery: FilledSupply;
   community: CommunitySupply;
   revival: RevivalStages;
-  reward?: { gold: number; influence: number };
+  reward?: { gold: number; influence: number; upkeep?: number };
 }) {
   const recipient = supplyInstitutionOf(delivery.item);
   const next = nextStage(revival, recipient);
@@ -47,6 +47,7 @@ export function SupplyReceipt({ delivery, community, revival, reward }: {
         <p><Check size={15} aria-hidden /> {next ? "Supply goal met. Repairs still need materials and Gold." : "All repairs complete."}</p>
       )}
       {reward && <p className={styles.reward}>{reward.gold.toLocaleString()} Gold · {reward.influence.toLocaleString()} Influence</p>}
+      {reward?.upkeep ? <p>{reward.upkeep.toLocaleString()} of it went to land upkeep.</p> : null}
     </section>
   );
 }

@@ -14,7 +14,7 @@ import {
   type HerdRecord,
 } from "@/lib/stackacres/bloodlines";
 import type { UnitLife } from "@/lib/stackacres/units";
-import { keepStackAcresHerd, readStackAcresHerd, type NewHerdAnimal, type StoredHerd, type StoredHerdAnimal } from "./stackacres-herd-book-store";
+import { countStackAcresBatches, keepStackAcresHerd, readStackAcresHerd, type NewHerdAnimal, type StoredHerd, type StoredHerdAnimal } from "./stackacres-herd-book-store";
 import type { StoredStackAcresUnit } from "./stackacres-store";
 
 /**
@@ -61,9 +61,21 @@ export async function keepHerd(profileId: string, herd: StoredHerd | null, rows:
   });
 }
 
+/**
+ * Ages everyone whose batch was just collected. The batch is already the player's, so a failure here is logged and
+ * the animal simply works one batch longer.
+ */
+export async function ageByBatch(profileId: string, collected: readonly StoredStackAcresUnit[]): Promise<void> {
+  const unitIds = collected.filter(livesHere).map((row) => row.id);
+  if (unitIds.length === 0) return;
+  await countStackAcresBatches(profileId, unitIds).catch((error: unknown) =>
+    console.error("stackacres.herd_batch_count_failed", { profileId, unitIds, error }),
+  );
+}
+
 function toRecord(animal: StoredHerdAnimal): HerdRecord {
-  const { unitId, stock, name, bornOn, traits, coat, parents, generation, expecting, bredYear, young } = animal;
-  return { unitId, stock, name, bornOn, traits, coat, parents, generation, expecting, bredYear, young };
+  const { unitId, stock, name, bornOn, traits, coat, parents, generation, expecting, bredYear, young, batches } = animal;
+  return { unitId, stock, name, bornOn, traits, coat, parents, generation, expecting, bredYear, young, batches };
 }
 
 /** Everyone in the book, and anyone it has not been told of yet as they will be written in. */
@@ -76,7 +88,7 @@ export function recordsOf(herd: StoredHerd, rows: readonly StoredStackAcresUnit[
       .filter((row) => livesHere(row) && !known.has(row.id))
       .map((row) => {
         const { unitId, age, traits, coat } = arrivalOf(row);
-        return { unitId, stock: row.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0 };
+        return { unitId, stock: row.stock, name: null, bornOn: herd.days - age, traits, coat, parents: null, generation: 1, expecting: null, bredYear: null, young: 0, batches: 0 };
       }),
   ];
 }

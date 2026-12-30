@@ -452,7 +452,7 @@ export function useFarmActions({
           }
         }
         if (body.action === "pay-upkeep" && data.upkeepCharged) {
-          toast(`Land upkeep paid: ${data.upkeepCharged.toLocaleString()} Gold`);
+          toast(`Land upkeep paid: ${data.upkeepCharged.toLocaleString()} Gold. Open land is charged once each real day you play.`);
         }
         if (body.action === "upgrade-tool" && data.upgraded) {
           goldSound();
@@ -471,7 +471,7 @@ export function useFarmActions({
         }
         if (body.action === "hire-hand" && data.hiredHand) {
           goldSound();
-          toast(`${HIRED_HAND_NAME} is on the farm. He waters, picks and sows your beds.`);
+          toast(`${HIRED_HAND_NAME} is on the farm. He waters, picks and replants your beds while your farm is open.`);
         }
         if (body.action === "hand-chores" && data.handChores) {
           const chores = data.handChores;
@@ -481,7 +481,7 @@ export function useFarmActions({
             const bare = outOfSeedLine(chores.outOfSeed);
             const said = [
               bare,
-              chores.wagePaid > 0 ? `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for the day` : null,
+              chores.wagePaid > 0 ? `Paid ${HIRED_HAND_NAME} ${chores.wagePaid} Gold for this farm day` : null,
             ].filter((line) => line !== null);
             if (said.length > 0) setLastCollect({ text: said.join(" "), hint: bare !== null, nonce: Date.now() });
           }

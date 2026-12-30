@@ -95,7 +95,7 @@ export function studById(unitId: string): Stud | null {
 export function studProblem(a: HerdRecord, when: MatchWhen): string | null {
   if (!isKeptAnimal(a.stock)) return soloProblem(a, when);
   const stud = visitingStud(a.stock, when.growDay);
-  const asRecord: HerdRecord = { ...stud, name: stud.name, bornOn: 0, parents: null, generation: 1, expecting: null, bredYear: null, young: 0 };
+  const asRecord: HerdRecord = { ...stud, name: stud.name, bornOn: 0, parents: null, generation: 1, expecting: null, bredYear: null, young: 0, batches: 0 };
   if (closeKin(a, asRecord)) return `${stud.name} is ${when.nameOf(a)}'s own family.`;
   return soloProblem(a, when);
 }

@@ -1,6 +1,6 @@
 /** What the herd book has that a player would be sorry to miss: a young one waiting, and a pairing season on. */
 import { liveCareStreak, unitName } from "./barn";
-import { FARM_YEAR, KIND_WORDS, LIVES, inSeason, isKeptAnimal, matchProblem, seasonName, workingDaysLeft, type HerdBook, type HerdRecord, type KeptAnimal, type MatchWhen } from "./bloodlines";
+import { FARM_YEAR, KIND_WORDS, LIVES, inSeason, isKeptAnimal, matchProblem, seasonName, workingBatchesLeft, type HerdBook, type HerdRecord, type KeptAnimal, type MatchWhen } from "./bloodlines";
 import { calendar } from "./regional";
 import { FAIR_ENTRY_FEE, PLACE_WORDS, fairPlace, fairProblem, fairScore } from "./stud-and-fair";
 import type { StackAcresUnitSnapshot } from "./units";
@@ -14,27 +14,21 @@ const SEASON_DAYS = FARM_YEAR / 4;
 /** A season is told of as it opens and again as it runs out, not every day of it. */
 const OPENING_DAYS = 3;
 const CLOSING_DAYS = 3;
-const REST_TOLD_DAYS = 3;
 /** Time enough to buy another. */
-const LAST_DAYS = 7;
+const LAST_BATCHES = 7;
 
-/** One that has just stopped giving, or is about to with nobody to take its place. Neither is said for long. */
-function restNews(animals: readonly HerdRecord[], days: number, nameOf: (record: HerdRecord) => string): HerdNews | null {
-  const rested = animals.find((record) => {
-    const left = workingDaysLeft(record, days);
-    return left <= 0 && left > -REST_TOLD_DAYS;
-  });
+/** One that has stopped giving, or is about to with nobody to take its place. */
+function restNews(animals: readonly HerdRecord[], nameOf: (record: HerdRecord) => string): HerdNews | null {
+  const rested = animals.find((record) => workingBatchesLeft(record) === 0);
   if (rested) {
     return { kind: "rest", line: `${nameOf(rested)} has earned a rest and won't give any more. Open Animals and tap ${nameOf(rested)} to keep it company or free its place.` };
   }
-  const last = animals.find((record) => {
-    const left = workingDaysLeft(record, days);
-    return left > 0 && left <= LAST_DAYS && !animals.some((other) => other.stock === record.stock && (other.expecting !== null || workingDaysLeft(other, days) > LAST_DAYS));
-  });
+  const last = animals.find((record) =>
+    workingBatchesLeft(record) <= LAST_BATCHES && !animals.some((other) => other.stock === record.stock && (other.expecting !== null || workingBatchesLeft(other) > LAST_BATCHES)));
   if (!last) return null;
-  const left = workingDaysLeft(last, days);
+  const left = workingBatchesLeft(last);
   const { one, many } = KIND_WORDS[last.stock as KeptAnimal];
-  return { kind: "rest", line: `${nameOf(last)} has ${left === 1 ? "a day" : `${left} days`} of work left, and you have no younger ${many.toLowerCase()}. It's a good time to buy another ${one}.` };
+  return { kind: "rest", line: `${nameOf(last)} has ${left === 1 ? "one batch" : `${left} batches`} left to give, and you have no younger ${many.toLowerCase()}. It's a good time to buy another ${one}.` };
 }
 
 export function herdNews(book: HerdBook | null, units: readonly StackAcresUnitSnapshot[], growDay: number, today?: string): HerdNews[] {
@@ -53,7 +47,7 @@ export function herdNews(book: HerdBook | null, units: readonly StackAcresUnitSn
     news.push({ kind: "young", line: `${nameOf(due)} has a ${young} waiting to be met. Open Animals and tap ${nameOf(due)}.` });
   }
 
-  const rest = restNews(animals, book.days, nameOf);
+  const rest = restNews(animals, nameOf);
   if (rest) news.push(rest);
 
   // 1 on the first day of a season, 14 on the last.

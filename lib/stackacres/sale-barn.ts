@@ -69,7 +69,7 @@ interface FeederOffer {
 
 function hoursLabel(ms: number): string {
   const hours = Math.round(ms / 3_600_000);
-  return hours === 1 ? "1 hour" : `${hours} hours`;
+  return hours === 1 ? "1 real hour" : `${hours} real hours`;
 }
 
 export function feederOffers(): FeederOffer[] {

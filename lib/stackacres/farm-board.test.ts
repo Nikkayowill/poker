@@ -3,6 +3,7 @@ import {
   FARM_BOARD_POOL,
   FARM_BOARD_SLOTS,
   advanceFarmBoard,
+  boardChangesLine,
   claimFarmBoard,
   drawFarmBoardCodes,
   drawFarmBoardSlot,
@@ -13,8 +14,8 @@ import {
 } from "./farm-board";
 import type { FarmEvent } from "./farm-events";
 
-const EMPTY: FarmBoardFacts = { machines: [], hasCrops: false, hasLivestock: false };
-const WORKING: FarmBoardFacts = { machines: ["mill", "oven"], hasCrops: true, hasLivestock: true };
+const EMPTY: FarmBoardFacts = { machines: [], hasCrops: false, collects: false, feedsByHand: false };
+const WORKING: FarmBoardFacts = { machines: ["mill", "oven"], hasCrops: true, collects: true, feedsByHand: true };
 
 const DAY = "2026-09-30";
 const WEEK = "2026-09-28";
@@ -42,6 +43,19 @@ describe("drawing a board", () => {
     expect(working).not.toContain("steady_stew_1");
     expect(working).toContain("steady_flour_2");
     expect(working).toContain("steady_bread_1");
+  });
+
+  it("asks for Bread only where the Flour for it can be made too", () => {
+    const oven = { ...EMPTY, machines: ["oven"] as const };
+    expect(eligibleFarmBoardEntries(oven).map((e) => e.code)).not.toContain("steady_bread_1");
+  });
+
+  it("asks to collect and to feed separately, since not every animal needs both", () => {
+    const asks = (facts: Partial<FarmBoardFacts>) => eligibleFarmBoardEntries({ ...EMPTY, ...facts }).map((e) => e.code);
+    expect(asks({ feedsByHand: true })).toContain("steady_feed_4");
+    expect(asks({ feedsByHand: true })).not.toContain("easy_collect_2");
+    expect(asks({ collects: true })).toContain("easy_collect_2");
+    expect(asks({ collects: true })).not.toContain("steady_feed_4");
   });
 
   it("still fills all three slots on a farm with nothing built", () => {
@@ -128,6 +142,15 @@ describe("claiming a finished line", () => {
 });
 
 describe("the board a player sees", () => {
+  it("says when unclaimed Gold goes", () => {
+    const now = new Date("2026-09-30T19:30:00.000Z");
+    const lines = [{ slot: "easy", periodEnd: "2026-10-01T00:00:00.000Z" }, { slot: "long", periodEnd: "2026-10-05T00:00:00.000Z" }] as const;
+    expect(boardChangesLine(lines, now)).toBe("Today's jobs change in about 5 real hours, and this week's in 5 real days. Take your Gold before then, or it's gone.");
+    expect(boardChangesLine(lines, new Date("2026-10-04T19:30:00.000Z"))).toMatch(/^Every job changes in about 5 real hours\./);
+    expect(boardChangesLine([], now)).toBeNull();
+  });
+
+
   it("clamps a count stored before a target was retuned downward", () => {
     const board = { codes: ["easy_chop_3"], counts: [99], claimed: [] };
     expect(farmBoardLines(board, "x")[0].progress).toBe(3);

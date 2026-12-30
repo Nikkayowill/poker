@@ -16,13 +16,13 @@ test("StackAcres runs on Gold alone: seeding debits it, and the sell/exchange ac
     expect(opened.ok()).toBe(true);
     const view = (await opened.json()) as {
       units: unknown[];
-      upkeep: { plots: number; fee: number; due: number };
+      upkeep: { fee: number; due: number };
       inventory: Record<string, number>;
       exchange?: unknown;
       bushels?: unknown;
     };
     expect(view.units).toEqual([]);
-    expect(view.upkeep).toMatchObject({ plots: 3, fee: 0, due: 0 });
+    expect(view.upkeep).toEqual({ paidToday: 0, fee: 0, due: 0 });
     expect(view.exchange).toBeUndefined();
     expect(view.bushels).toBeUndefined();
     expect(view.inventory).toEqual({});

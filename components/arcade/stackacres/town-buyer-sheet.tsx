@@ -1,5 +1,7 @@
 "use client";
 
+import { barnComfort } from "@/lib/stackacres/barn";
+import { mealsLine } from "@/lib/stackacres/feeding";
 import { STORE_TABS, type StoreTab } from "./shop-parts";
 import { useState, type ReactNode } from "react";
 import { X } from "lucide-react";
@@ -15,6 +17,8 @@ import {
   type MachineItemId,
 } from "@/lib/stackacres/machine-items";
 import { TOWN_BUYERS, itemsBoughtBy, type TownBuyerId } from "@/lib/stackacres/town-buyers";
+import { cropPayNote, cropSaleGold, type CropSales } from "@/lib/stackacres/crop-pay";
+import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
 import { marketQuote } from "@/lib/stackacres/regional-supply";
 import { isStackAcresCrop, type StackAcresMarketLivestock, type StackAcresStock, stackacresStockNoun } from "@/lib/stackacres/catalogue";
 import {
@@ -41,6 +45,7 @@ interface SaleBarnProps {
   units: readonly (MarketAnimalRow & { state: string; away?: unknown })[];
   capacity: Readonly<Partial<Record<StackAcresStock, number>>>;
   hasBarn: boolean;
+  straw: number;
   gold: number;
   feed: number;
   inventory: StackAcresInventory;
@@ -61,9 +66,14 @@ export function TownBuyerSheet({
   onClose,
   saleBarn,
   renderStock,
+  cropSales,
+  nowMs,
 }: {
   renderStock: (tab: StoreTab) => ReactNode;
   market: { profile: string; day: number };
+  /** Crops sold at the counters today, on all of the player's farms. */
+  cropSales: CropSales | null;
+  nowMs: number;
   buyer: TownBuyerId;
   soldVegetable?: boolean;
   /** Nothing has been sold off this new farm yet. */
@@ -87,6 +97,16 @@ export function TownBuyerSheet({
   const held = takes.filter((item) => inventoryQuantity(inventory, item) > 0);
 
   const [guard] = useState(shiftGuard);
+  const now = new Date(nowMs);
+  const soldToday = cropSales?.day === stackacresExchangeDay(now) ? cropSales.gold : 0;
+  const listPrice = (item: MachineItemId) =>
+    isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
+  const fetches = (item: MachineItemId, quantity: number) =>
+    isStackAcresCrop(item) ? cropSaleGold(listPrice(item), quantity, soldToday) : listPrice(item) * quantity;
+  const cropsHeld = held.filter(isStackAcresCrop);
+  const payNote = cropsHeld.length === 0 ? null
+    : cropPayNote(soldToday, cropsHeld.reduce((sum, item) => sum + listPrice(item) * inventoryQuantity(inventory, item), 0), now);
+
   const sell = async (item: MachineItemId, quantity: number) => {
     if (guard.settling()) return;
     // Selling the last of something takes its card away and moves the rest up: now, and again if the server refuses.
@@ -149,11 +169,11 @@ export function TownBuyerSheet({
             {takes.length > 0 && held.length === 0 && !welcome && (
               <p className="sa-stock-terms">Nothing on hand that {def.place} buys.</p>
             )}
+            {payNote && <p className="sa-sheet-note">{payNote}</p>}
             {held.length > 0 && (
               <div className="sa-stock-cards sa-sell-cards">
                 {held.map((item) => {
                   const count = inventoryQuantity(inventory, item);
-                  const price = isStackAcresCrop(item) ? marketQuote(market.profile, item, market.day).price : machineItemSellPrice(item);
                   // Flour has its own fuller note below.
                   const order = item === "flour" ? null : orderFor(item);
                   return (
@@ -165,7 +185,7 @@ export function TownBuyerSheet({
                       <p className="sa-stock-yield">
                         <span className="sa-store-cost">
                           <StackAcresPixelIcon name="coin" />
-                          {price.toLocaleString()}
+                          {fetches(item, 1).toLocaleString()}
                         </span>{" "}
                         each
                       </p>
@@ -196,7 +216,7 @@ export function TownBuyerSheet({
                             <span>Sell all {count}</span>
                             <span className="sa-store-cost">
                               <StackAcresPixelIcon name="coin" />
-                              {(price * count).toLocaleString()}
+                              {fetches(item, count).toLocaleString()}
                             </span>
                           </button>
                         )}
@@ -217,6 +237,7 @@ function SaleBarnPanel({
   units,
   capacity,
   hasBarn,
+  straw,
   gold,
   feed,
   inventory,
@@ -242,7 +263,8 @@ function SaleBarnPanel({
     onNote({
       tone: "paid",
       text: sold
-        ? `Sold ${sold.animals.map(shippedAnimalLabel).join(". ")}. ${sold.gold.toLocaleString()} Gold in all.`
+        ? `Sold ${sold.animals.map(shippedAnimalLabel).join(". ")}. ${sold.gold.toLocaleString()} Gold in all.` +
+          (sold.paid < sold.gold ? ` ${(sold.gold - sold.paid).toLocaleString()} went to land upkeep.` : "")
         : "Sold at the sale barn.",
     });
   };
@@ -293,7 +315,7 @@ function SaleBarnPanel({
                 </span>
               </h3>
               <p className="sa-stock-terms">{offer.blurb}</p>
-              {offer.eats && <p className="sa-stock-terms">{offer.eats}</p>}
+              <p className="sa-stock-terms">{mealsLine(offer.stock, straw, barnComfort(hasBarn))}</p>
               {pen && pen.owned > 0 && (
                 <p className="sa-stock-terms">
                   You have {pen.owned} of {pen.cap} {stackacresStockNoun(offer.stock, pen.cap)}.

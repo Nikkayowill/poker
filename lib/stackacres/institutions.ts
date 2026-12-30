@@ -32,6 +32,12 @@ const SHELTER_GOODS = new Set<MachineItemId>([
   "wool_blanket",
 ]);
 
+/** Which orders count for whom, and what a farm needs before the board asks for them. */
+export const SUPPLY_GOODS: Readonly<Record<SupplyInstitution, string>> = {
+  shelter: "Only cooked meals and wool blankets count. The board asks for meals once you have a Stew Pot, and for blankets once you have a Loom and sheep.",
+  grocery: "Crops, flour and fish count.",
+};
+
 export function supplyInstitutionOf(item: MachineItemId): SupplyInstitution {
   return SHELTER_GOODS.has(item) ? "shelter" : "grocery";
 }

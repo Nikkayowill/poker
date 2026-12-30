@@ -11,7 +11,7 @@ import {
 import type { MachineKind } from "./machines";
 import { RECIPE_CATALOGUE } from "./recipes";
 
-const BUS_EVERY_DAYS = 3;
+export const BUS_EVERY_DAYS = 3;
 export const BUS_ARRIVES_HOUR = 7;
 export const BUS_LEAVES_HOUR = 18;
 /** Where it is loaded. In town it is only unloaded. */
@@ -157,6 +157,16 @@ export function departure(bus: Pick<StoredBus, "manifest" | "loaded">): { status
     gold: loadedValue + Math.floor(manifestValue(bus.manifest) * BUS_BONUS_SHARE),
     influence: BUS_INFLUENCE_PER_LINE * bus.manifest.length,
   };
+}
+
+/** What the truck pays as it is loaded now, and what filling it adds. A short one pays the goods alone. */
+export function truckPayLine(bus: Pick<StoredBus, "manifest" | "loaded">): string {
+  const say = (n: number) => n.toLocaleString("en-US");
+  const now = departure(bus);
+  if (now.status === "full") return `It pays ${say(now.gold)} Gold and ${now.influence} Influence.`;
+  const full = departure({ manifest: bus.manifest, loaded: Object.fromEntries(bus.manifest.map((line) => [line.item, line.quantity])) });
+  const extra = full.gold - manifestValue(bus.manifest);
+  return `What is on it now pays ${say(now.gold)} Gold. A full load pays ${say(full.gold)} Gold and ${full.influence} Influence. That includes a bonus of ${say(extra)} for filling it.`;
 }
 
 export function freshBus(manifest: readonly BusLine[]): StoredBus {

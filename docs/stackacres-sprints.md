@@ -64,6 +64,20 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
 - In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
 
+## Economy model and money text · `claude/epic-faraday-tj1xlh`
+
+- `pnpm run simulate:acres` models crops, animals, businesses and ten kinds of player from the game's own rules. See [the model](stackacres-economic-simulation.md), [audit](stackacres-economic-audit.md), [progression](stackacres-progression-analysis.md) and [recommendations](stackacres-balance-recommendations.md).
+- Money messages corrected, and rates that follow the calendar now say real hour or real day. [What changed](stackacres-economic-audit.md#corrected-in-this-change).
+- Land upkeep changed on 30 December: Kayo approved dropping the hen room and empty pen fees and left the rest to the engineer. Land upkeep is 40 Gold a real day per bought acre, and hens and the crop field no longer add to it.
+- Grown animals age by the batches they give, not by days played, so a cow is worth the same however her owner plays. Kayo approved the rule on 30 December. Hens give 140 batches, sheep 120 and cows 96: the engineer's numbers. **Apply `20261230190000_stackacres_age_by_batches.sql` before deploying.** Until then no grown animal ages.
+- [x] Crops pay 60% at the counters after 50,000 Gold a real day, and 17 homes is the most one player can own, both across all of a player's farms. [Approved by Kayo](stackacres-balance-recommendations.md). **Apply `20261230210000_stackacres_player_limits.sql` before deploying:** selling at the counters fails without it. The old `record_stackacres_sale` can be dropped once this is live.
+- To check after launch: real daily crop sales in `stackacres_crop_sale_days`, and whether 50,000 is the right line.
+- [x] Hogs and steers keep their usual meals in the Bigger Barn, so they reach full weight. Approved by Kayo.
+- [x] The repair sheet says which goods count for the shelter and what a farm needs before the board asks for them.
+- [x] The Farm Board only draws jobs the farm can do, and says when unclaimed Gold is lost.
+- [x] The item guide lists every use of every good, and each skill says what a level is worth.
+- [x] The model repairs the chapel before it buys a home, and reports town repairs, orders and Influence savings.
+
 ## Verification for StackAcres
 
 - Keep routine local verification under five minutes. Run unit tests for the changed behavior. Use `pnpm test:acres` for saves, retries, access and payments. Cover deterministic rules in Vitest.

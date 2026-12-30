@@ -71,6 +71,19 @@ The browser is never trusted with Gold, goods, clocks or outcomes. Time comes fr
 | `supabase/migrations/` | Schema history. Add a new file; never edit an applied one |
 | `tests/e2e/stackacres-*.spec.ts` | Browser tests, run only when asked (see below) |
 
+### Light and weather on the map
+
+All cosmetic: none of it reads or changes the save. Each layer is built on entering an area and has its rules in a
+pure file beside the tests. The look they aim for is in [art direction](stackacres-art-direction.md).
+
+| Layer in `components/arcade/stackacres-td/` | Rules in `lib/stackacres-td/` | What it draws |
+|---|---|---|
+| `daylight-layer.ts` | `daylight.ts` | The tint for the hour, lamp glows, moths and sparks. When each light comes on |
+| `night-windows.ts` | `window-glass.ts` | Lit window glass found in the building art, light on the ground, and what hides them |
+| `sunlight-layer.ts` | `daylight.ts` | Sun shafts, cloud shade, sunlit treetops |
+| `rain-layer.ts` | `ambient.ts` | Rain, splashes, rings on water, puddles |
+| `ambient-life.ts` | `ambient.ts` | Butterflies, birds, fireflies, fish, leaves, morning mist |
+
 ### The service, module by module
 
 All in `lib/server/stackacres/`. `core` imports no sibling; the rest import `core` and usually `payments`.

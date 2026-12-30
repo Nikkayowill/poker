@@ -16,6 +16,9 @@ export interface TalkContext {
   rainy: boolean;
   revival: RevivalStages;
   repaired: RepairedDaysAgo;
+  /** Homes in town the farmer has bought, and how many people count the farmer a friend. */
+  homes: number;
+  friends: number;
   /** They have walked out to the farm, and are being talked to there. */
   visiting: boolean;
   /** The farmer has bought the home this person lives in. */
@@ -61,7 +64,7 @@ export interface Scene {
 /** What the farmer can pick: a topic, or one of the answers in a scene. */
 export type Reply = Topic | "scene" | "scene-second";
 
-export type Topic = "general" | "needs" | "town" | "story" | "gift" | "bye";
+export type Topic = "general" | "needs" | "town" | "story" | "book" | "gift" | "bye";
 
 export interface Persona {
   asks?: Partial<Record<Topic, string>>;
@@ -85,6 +88,8 @@ export interface Persona {
     story: readonly Line[];
   };
   thanks?: { loved: readonly [string, string]; liked: readonly [string]; neutral: readonly [string]; already: string };
+  /** Keeps the town's book, and will read from it. */
+  book?: boolean;
   /** For a friend who lives in town: what they call from the farm's gate, and what they say out there. */
   visit?: { call: string; hello: readonly Line[] };
   /** Said once in the week after the farmer pays for a repair. `{round}` is which one, such as "the first repairs". */

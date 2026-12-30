@@ -115,6 +115,8 @@ How often you have talked is kept on the device, not on the server. Clearing the
 
 **Townspeople have friends of their own.** Ten pairs have their own running exchanges: Mateo and Elsie, Yusuf and Pierre, Dev and Elsie, Ray and Umar and six more. Each pair's talk moves on a step every real day, and picks up what a story you have heard has changed. You hear it by standing near them. A test checks that every pair really does cross paths, and Dev now stops at the well at midday, where Elsie sits.
 
+**Umar keeps the town's book.** Ask him and he reads it a page at a time: each repair and when he wrote it down, what your farm has sent the shelter and the Market, what you own, how many friends you have, how many people have told you their whole story. Every page is worked out from the save, so it cannot say a thing that did not happen, and it needs nothing new stored. It comes forward again when there is a new page.
+
 **Passers-by keep up.** Once you have filled an order or paid for a repair you are "our farmer", and they credit the repairs that really happened.
 
 **Friends show a heart** when you walk up. Before, only Ray did.

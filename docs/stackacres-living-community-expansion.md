@@ -193,6 +193,8 @@ The arcs for all eighteen are in Kayo's persona list. Write each story from it.
 
 ## I. Community history
 
+**Built so far.** Umar reads the book from what the save shows. Not built: a book to open at the hall, dates for each repair stage rather than the latest, and pictures.
+
 **What the player gets.** A town book at the hall: the day the shelter roof went on, who helped, what it looked like before.
 
 **Already there.** Repair stages, the postcard camera, the Chapters card.
@@ -218,7 +220,7 @@ Each is worth having without the next. Kayo prefers fewer, larger pull requests,
 5. Done in #1053: farm visitors, as far as the gate.
 6. Done in #1053: owner's welcome in the three businesses.
 7. Done in #1053: ten pairs of friends, and one new meeting (Dev and Elsie at the well). Not done: carrying things, which needs art.
-8. The town book.
+8. Done in #1053: the town book, read aloud by Umar.
 9. One celebration, measured on a phone before the other three.
 
 ## Decisions for Kayo

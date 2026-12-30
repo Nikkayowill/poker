@@ -3,6 +3,7 @@ import { below, collecting, has, heard, rainy, stage, type Persona } from "../ty
 /** Umar (stored as `uma`): church caretaker. */
 export const UMA: Persona = {
   asks: { general: "How's the churchyard?", story: "Tell me a story" },
+  book: true,
   hello: {
     first: ["Ah, hello. You must be the farmer. I'm Umar. Lean in, I talk softly.", "Welcome. Sit a moment. The bench is warm."],
     regular: ["Ah, hello. Tea?", "Good to see you. Sit, the bench is warm.", "Hello, farmer. Lean in, I talk softly.", { say: "Ah. Rain on old stone. My favourite sound.", when: rainy }],

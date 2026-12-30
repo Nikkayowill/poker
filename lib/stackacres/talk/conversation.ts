@@ -3,6 +3,7 @@
 import { CLOSE_FROM, FRIEND_FROM, visitsShown } from "../closeness";
 import type { InstitutionId } from "../institutions";
 import { TOWN_NEWS } from "./town";
+import { bookPages } from "./town-book";
 import { giftWords } from "./gift-words";
 import type { Line, Persona, Reply, Scene, TalkContext, Topic } from "./types";
 
@@ -19,6 +20,7 @@ const ASK_LABELS: Readonly<Record<Topic, string>> = {
   needs: "Need anything?",
   town: "What's new?",
   story: "Tell me about you",
+  book: "Read me the book",
   gift: "Got something for you",
   bye: "See you",
 };
@@ -61,6 +63,7 @@ export class Conversation {
       if (!this.scene || !this.beat) return this.scene?.ask ?? "";
       return this.scene.beats[this.beat - 1].replies?.[topic === "scene" ? 0 : 1]?.label ?? "";
     }
+    if (topic === "book" && this.reading) return "Read on";
     return this.persona.asks?.[topic] ?? ASK_LABELS[topic];
   }
 
@@ -161,20 +164,36 @@ export class Conversation {
         return gift ?? [];
       case "town":
         return TOWN_NEWS;
+      case "book":
+        return this.persona.book ? bookPages(this.ctx) : [];
     }
   }
 
   ask(topic: Reply): Turn {
     if (topic === "scene" || topic === "scene-second") return this.tell(topic === "scene-second");
     if (topic === "bye") return { line: this.pick(this.persona.bye) ?? "", replies: [], done: true };
+    if (topic === "book") return this.read();
     this.asked.add(topic);
     const line = this.pick(this.bucket(topic)) ?? this.pick(this.persona.general);
     if (line === null) return { line: this.pick(this.persona.bye) ?? this.persona.bye.map(text)[0], replies: [], done: true };
     return { line, replies: topic === "gift" ? [] : this.replies(), done: topic === "gift" };
   }
 
+  private reading = false;
+
+  /** The book is read in order, a page at a time, from wherever the farmer last got to. It can be asked for again. */
+  private read(): Turn {
+    const pages = bookPages(this.ctx).filter((page) => !this.said.includes(page));
+    const page = pages.find((each) => !this.seen.includes(each)) ?? pages[0];
+    this.reading = true;
+    return { line: this.say(page ?? this.persona.bye.map(text)[0]), replies: this.replies(), done: false };
+  }
+
   private replies(): Topic[] {
-    const order: Exclude<Topic, "bye">[] = ["needs", "general", "story", "town"];
+    // The book comes first only while it holds a page the farmer hasn't heard, so it never crowds out the rest.
+    const unread = this.persona.book === true && bookPages(this.ctx).some((page) => !this.seen.includes(page) && !this.said.includes(page));
+    const rest: Exclude<Topic, "bye">[] = ["needs", "general", "story", "town"];
+    const order: Exclude<Topic, "bye">[] = unread ? ["book", ...rest] : [...rest, "book"];
     const open = order.filter((topic) => !this.asked.has(topic) && this.hasFresh(topic));
     if (this.canGift()) return [...open.slice(0, MAX_TOPICS - 1), "gift", "bye"];
     return [...open.slice(0, MAX_TOPICS), "bye"];

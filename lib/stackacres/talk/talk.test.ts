@@ -21,6 +21,8 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   revival: FRESH_REVIVAL,
   repaired: NEVER_REPAIRED,
   landlord: false,
+  homes: 0,
+  friends: 0,
   visiting: false,
   fitness: 0,
   community: { shelter: 0, grocery: 0 },
@@ -345,6 +347,67 @@ describe("a friend visiting the farm", () => {
     expect(convo("luis", { points: 12, talks: 3, lastDay: 4 }).open().line).not.toBe(out);
     const seen = [out];
     expect(convo("luis", { points: 12, talks: 3, lastDay: 4, visiting: true, holding: { tomato: 2 } }, seen).open().line).toContain("Those tomatoes are yours?");
+  });
+});
+
+describe("the town's book", () => {
+  const read = (over: Partial<TalkContext>, seen: string[] = []) => {
+    const talk = convo("uma", { talks: 3, lastDay: 4, ...over }, seen);
+    const pages: string[] = [];
+    let turn = talk.open();
+    while (turn.replies.includes("book") && pages.length < 20) {
+      turn = talk.ask("book");
+      pages.push(turn.line);
+    }
+    return pages;
+  };
+
+  it("has only a blank page for a farmer with nothing behind them", () => {
+    expect(read({})).toEqual(["The newest page is blank. I am keeping it for you."]);
+  });
+
+  it("reads what the save shows, in order, a page at a time, and then stops", () => {
+    const pages = read({
+      revival: { ...FRESH_REVIVAL, shelter: 2, grocery: 3 },
+      repaired: { ...NEVER_REPAIRED, shelter: 1, grocery: 12 },
+      community: { shelter: 31, grocery: 1 },
+      owns: { market: true, restaurant: false, bakery: false },
+      homes: 2,
+      friends: 5,
+      stories: { elsie: 4, vince: 3 },
+    });
+    expect(pages).toEqual([
+      "The shelter at the chapel had its second round of repairs, paid for by the farmer from Ray's place. I wrote that down yesterday.",
+      "The Market was fully restored, paid for by the farmer from Ray's place. I wrote that down 12 days ago.",
+      "Sent to the shelter through the Supply Board, from one farm: 31 goods. I count them. Somebody should.",
+      "Sent to the Market's shelves from the same farm: 1 delivery.",
+      "The Market changed hands. Mr. Marlowe sold it, and the farmer bought it.",
+      "2 homes in town now belong to the farmer, and the people in them have stayed in them.",
+      "By my count the farmer has 5 friends in this town. I count carefully.",
+      "1 person has told the farmer their whole story. I do not write down what was said. Only that they chose to.",
+      "That is where the book stops, for now. The next page is yours.",
+    ]);
+  });
+
+  it("picks up where the farmer last got to", () => {
+    const state = { revival: { ...FRESH_REVIVAL, shelter: 1 }, friends: 2 };
+    const talk = convo("uma", { talks: 3, lastDay: 4, ...state });
+    expect(talk.label("book")).toBe("Read me the book");
+    talk.ask("book");
+    expect(talk.label("book")).toBe("Read on");
+    const [first, second] = read(state);
+    expect(read(state, [first])[0]).toBe(second);
+  });
+
+  it("steps back once every page has been heard, and comes forward again for a new one", () => {
+    const state = { revival: { ...FRESH_REVIVAL, shelter: 1 }, friends: 2 };
+    const heard = read(state);
+    expect(convo("uma", { talks: 3, lastDay: 4, ...state }, heard).open().replies[0]).not.toBe("book");
+    expect(convo("uma", { talks: 3, lastDay: 4, ...state, friends: 3 }, heard).open().replies[0]).toBe("book");
+  });
+
+  it("is Umar's alone", () => {
+    expect(convo("luis", { talks: 3, lastDay: 4, friends: 5 }).open().replies).not.toContain("book");
   });
 });
 

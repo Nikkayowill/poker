@@ -1726,6 +1726,7 @@ function StackAcresFarmScreen({
     () => Object.fromEntries(Object.keys(STORY_CHAPTERS).map((npc) => [npc, chaptersSettled(friendship[npc as NpcId])])) as Partial<Record<NpcId, number>>,
     [friendship],
   );
+  const friendCount = useMemo(() => FRIENDSHIP_NPCS.filter((npc) => friendship[npc].points >= FRIEND_FROM).length, [friendship]);
   const friendsInTown = useMemo(() => VISITORS.filter((npc) => friendship[npc].points >= FRIEND_FROM), [friendship]);
   const visitorToday = useCallback((day: number) => visitorOn(day, friendsInTown), [friendsInTown]);
   const storyChapters = useCallback((npc: string) => (isNpcId(npc) ? (stories[npc] ?? 0) : 0), [stories]);
@@ -1748,6 +1749,8 @@ function StackAcresFarmScreen({
         revival,
         repaired,
         landlord: isCityHome(npc) && cityHomes.includes(npc),
+        homes: cityHomes.length,
+        friends: friendCount,
         fitness: levelForXp(skills.fitness),
         community,
         holding: processing.inventory,
@@ -1761,7 +1764,7 @@ function StackAcresFarmScreen({
         stories,
       };
     },
-    [friendship, stories, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
+    [friendship, friendCount, stories, processing.inventory, rainy, revival, repaired, cityHomes, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {

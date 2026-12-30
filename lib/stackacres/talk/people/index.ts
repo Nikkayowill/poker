@@ -5,9 +5,13 @@
 import type { Persona } from "../types";
 import { ADA } from "./ada";
 import { BRUNO } from "./bruno";
+import { CORA } from "./cora";
 import { DEV } from "./dev";
 import { ELSIE } from "./elsie";
 import { GEMMA } from "./gemma";
+import { GUS } from "./gus";
+import { HANK } from "./hank";
+import { IRIS } from "./iris";
 import { JONAH } from "./jonah";
 import { KIKO } from "./kiko";
 import { LUIS } from "./luis";
@@ -63,4 +67,8 @@ export const PEOPLE: Readonly<Record<string, Persona>> = {
   hugo: HUGO,
   winnie: WINNIE,
   tilly: TILLY,
+  cora: CORA,
+  hank: HANK,
+  iris: IRIS,
+  gus: GUS,
 };

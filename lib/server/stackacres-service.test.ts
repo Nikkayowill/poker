@@ -1978,6 +1978,8 @@ describe("the currency wall", () => {
       "grocery-store",
       "grocery-take-over",
       "hand-chores",
+      // Moves no Gold either way: a townsperson's story only remembers how far it got.
+      "hear-story",
       "hire-hand",
       // Moves no Gold either way: the furniture in the player's own house is free.
       "house-add",

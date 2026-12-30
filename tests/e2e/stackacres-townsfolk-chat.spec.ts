@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "./fixtures";
 import { admitGuest, openSave, standAt } from "./farm";
+import { thanksFor } from "@/lib/stackacres/talk/gifts";
 
 interface TopdownHandle {
   scene: {
@@ -7,6 +8,7 @@ interface TopdownHandle {
     setClock: (hour: number | null) => void;
     clientPointFor: (x: number, y: number) => { x: number; y: number };
     npcSprites: Map<string, { sprite: { visible: boolean; x: number; y: number } }>;
+    startTalk: (name: string) => boolean;
     travelling: boolean;
   };
 }
@@ -77,4 +79,32 @@ test("tapping a townsperson starts a conversation, and the farmer picks what to 
 
   await choices.first().click();
   await expect(said).not.toHaveText(first ?? "");
+});
+
+test("giving a gift: one card, thanks in their own words, and the X closes it", async ({ context, page }) => {
+  test.setTimeout(120_000);
+  const profileId = await admitGuest(context);
+  const wood = await context.request.post("/api/admin/stackacres-items", { data: { profileId, item: "wood", delta: 2 } });
+  expect(wood.ok(), await wood.text()).toBe(true);
+  await openSave(page, { hour: 11 });
+  await inTown(page, 11);
+
+  // Vince likes wood.
+  const vince = await page.evaluate(() => {
+    const { x, y } = (window as unknown as Handle).__stackacres.scene.npcSprites.get("vince")!.sprite;
+    return { x, y };
+  });
+  await standAt(page, "city", { x: vince.x - 14, y: vince.y + 8 });
+  await page.evaluate(() => (window as unknown as Handle).__stackacres.scene.startTalk("vince"));
+  await page.locator('[data-dock-card="town-vince"]').getByRole("button", { name: "Got something for you" }).click();
+
+  const card = page.getByRole("dialog", { name: "Talk to Vince" });
+  await expect(card).toBeVisible();
+  await expect(page.locator('[data-dock-card="town-vince"]')).toHaveCount(0);
+  await expect(card.locator(".sa-gift-dialogue-item").first()).toContainText(/Loved|Liked/);
+  await card.locator(".sa-gift-dialogue-item", { hasText: "Wood" }).first().click();
+  await expect(card.locator(".sa-speech-line .sr-only")).toHaveText(thanksFor("vince", "wood", 2));
+  await expect(card).toContainText("Vince is getting to know you. 7 more friendship points until you're friends.");
+  await card.getByRole("button", { name: "Close" }).click();
+  await expect(card).toHaveCount(0);
 });

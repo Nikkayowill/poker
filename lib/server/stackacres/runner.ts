@@ -115,6 +115,7 @@ const VIEW_KEYS: ReadonlySet<string> = new Set(
     contract: true,
     community: true,
     revival: true,
+    repairedDaysAgo: true,
     cityHomes: true,
     rentDueMs: true,
     influence: true,

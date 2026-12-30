@@ -558,7 +558,8 @@ export function useFarmActions({
           if (data.workedOut.leveledUp) toast(`Fitness is now level ${data.workedOut.level}. Hard work wears you out less.`);
         }
         if (body.action === "give-gift" && data.gift) {
-          setGiftDialogue((prev) => (prev ? { phase: "result", ...data.gift! } : null));
+          const { item } = body;
+          setGiftDialogue((prev) => (prev ? { phase: "result", item, ...data.gift! } : null));
           if (data.gift.outcome === "gifted") {
             panelSound();
             if (anchor) worldRef.current?.floatAt(anchor, "🎁", "gain");

@@ -1,4 +1,4 @@
-import { all, below, fitness, has, not, stage, type Persona } from "../types";
+import { all, below, fitness, has, heard, news, not, practised, stage, type Persona } from "../types";
 
 /** Kito (stored as `kiko`): trainer. */
 export const KIKO: Persona = {
@@ -10,6 +10,11 @@ export const KIKO: Persona = {
     away: ["A few days away! The body forgets. Let us start easy.", "My friend! Where have you been? Come, stretch."],
   },
   general: [
+    { say: "Felix led me all the way to the bridge. Don't tell him how hard I had to run.", when: news("felix", 4, 0) },
+    { say: "Felix nearly had me at the finish. I asked him for another race. I need it more than he does.", when: news("felix", 5, 1) },
+    { say: "In the afternoon I teach the small ones. They do not listen. They are magnificent.", when: heard("kiko", 4) },
+    { say: "You hunt now, I hear. It is patience training. The hardest kind.", when: practised("hunting", 3) },
+    { say: "Ada is very good with the small ones. She says nothing and they follow her. This is a gift.", when: heard("ada", 4) },
     "Small steps every day. That is how a mountain moves.",
     "Bruno did ten push-ups today. Ten! I am proud.",
     "Rest is part of training. Sleep well tonight.",
@@ -41,5 +46,34 @@ export const KIKO: Persona = {
     { say: "You have made this town my home. Thank you, my friend.", minTalks: 9 },
   ],
   gift: ["For me? You are too kind. Let me see.", "A gift! My friend. Thank you. Show me."],
+  friend: {
+    hello: ["Ah, my good friend. My day is already better.", "There is my friend! Stand tall, let me see you."],
+    close: ["You are family here. Family does not need to knock."],
+    home: ["You are home! Good. Rest today. Tomorrow we begin again."],
+    story: ["I tell my nieces and nephews about you. The youngest thinks you are very tall.", "Back home, my face was on the posters for my gym. Here I am only Kito. I find I prefer it.", "I arrived with five hundred dollars and good posture. One of these I still have."],
+  },
+  thanks: {
+    loved: ["This is what strong people eat. You know me well!", "Beautiful. My body thanks you. So do I."],
+    liked: ["Very good. Simple, honest fuel. Thank you."],
+    neutral: ["Thank you, my friend. A kind heart is also strong. So is spinach."],
+    already: "One gift is enough for one day. Even kindness needs a rest day.",
+  },
+  recalls: {
+    loved: "My friend, I still speak of {gift}. With respect.",
+    first: "You first came to me with {gift}. A strong beginning.",
+  },
+  repairs: {
+    gym: "You paid for {round} at the gym, my friend. A strong town needs a strong room. I will make it worth it.",
+  },
+  visit: {
+    call: "My friend! It is Kito, at your gate. I walked out. The road is good training.",
+    hello: ["This is where your strength comes from. Earth, water, lifting. It is the oldest gym there is.", { say: "Spinach? From this ground? Now I understand everything about you.", when: has("spinach") }],
+  },
+  gatherings: {
+    planting: "A new season, my friend. The ground begins again, and so may we.",
+    river: "My friend! We swam at dawn. The river is the best coach. It never flatters.",
+    harvest: "My friend! At the harvest supper we rest and we eat. This also is training. Sit, sit.",
+    longnight: "Even the longest winter ends, my friend. I have learned this more than once.",
+  },
   bye: ["Go well. Drink water.", "One rep, one day. See you, my friend.", "Shoulders back as you walk away. Good.", "Come train with us soon."],
 };

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { mulberry32 } from "@/lib/seeded-random";
+import { FRESH_REVIVAL } from "@/lib/stackacres/revival";
 import { TownTalk, type Moment } from "./town-talk";
 
 const moment = (over: Partial<Moment> = {}): Moment => ({ hour: 10, day: 3, nearby: [], farmerNear: false, metToday: 0, ...over });
@@ -22,6 +23,20 @@ describe("town talk", () => {
     expect(day(3)).not.toMatch(/[Mm]arket day/);
   });
 
+  it("calls the farmer new only until the town has had something from them, and credits only repairs that happened", () => {
+    const heard = (over: Partial<Moment>) => {
+      const t = talk(8);
+      return Array.from({ length: 300 }, () => words(t.chat("mabel", "hugo", moment({ farmerNear: true, day: 2, ...over })))).join(" ");
+    };
+    expect(heard({ revival: FRESH_REVIVAL, delivered: 0 })).toMatch(/new farmer/);
+    expect(heard({ revival: FRESH_REVIVAL, delivered: 0 })).not.toMatch(/our farmer|Supply Board|shelter/);
+    const known = heard({ revival: { ...FRESH_REVIVAL, shelter: 1 }, delivered: 6 });
+    expect(known).not.toMatch(/new farmer|fresh blood/);
+    expect(known).toMatch(/our farmer/);
+    expect(known).toMatch(/shelter fixed up/);
+    expect(known).not.toMatch(/Gym's open|station running|patched with tape/);
+  });
+
   it("counts who has met whom, and starts over on a new day", () => {
     const t = talk();
     t.setDay(1);
@@ -33,18 +48,7 @@ describe("town talk", () => {
   });
 });
 
-describe("answering the farmer", () => {
-  it("goes a little deeper each time he chats, then says goodbye", () => {
-    const t = talk(3);
-    const first = t.answer("mabel", "chat", moment({ place: "stalls" }));
-    const second = t.answer("mabel", "chat", moment());
-    const third = t.answer("mabel", "chat", moment());
-    const fourth = t.answer("mabel", "chat", moment());
-    expect([first?.done, second?.done, third?.done, fourth?.done]).toEqual([false, false, true, true]);
-    expect(third?.text).toContain("stalls");
-    expect(new Set([first?.text, second?.text, third?.text, fourth?.text]).size).toBe(4);
-  });
-
+describe("what people say about the day", () => {
   it("only grumbles about the heat in summer, and never says it's morning in the evening", () => {
     const heard = (day: number, hour: number) => {
       const t = talk(3);
@@ -53,5 +57,15 @@ describe("answering the farmer", () => {
     expect(heard(45, 12)).not.toMatch(/hot to think|shade|mind the sun/i);
     expect(heard(17, 12)).toMatch(/hot to think|shade/i);
     expect(heard(45, 18)).not.toMatch(/morning/i);
+  });
+
+  it("greets people at a gathering as arriving, not as heading home", () => {
+    const hellos = (day: number) => {
+      const t = talk(3);
+      return Array.from({ length: 80 }, () => t.greeting("mabel", "hugo", moment({ day, hour: 19 }))[0]?.text ?? "").join(" | ");
+    };
+    expect(hellos(41)).toMatch(/You made it|There you are|Good to see you|Budge up/);
+    expect(hellos(41)).not.toMatch(/Heading home|Nearly done|Market day/);
+    expect(hellos(40)).toMatch(/Heading home|Nearly done|Evening/);
   });
 });

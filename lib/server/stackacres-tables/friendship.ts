@@ -5,7 +5,7 @@ import "server-only";
  */
 
 import { farmMemory } from "../stackacres-memory";
-import type { NpcId } from "@/lib/stackacres/friendship";
+import { freshFriendship, giftPreference, type NpcId, type StoredFriendship, type StoredGift } from "@/lib/stackacres/friendship";
 import { adminClient } from "../supabase-admin";
 import type { MachineItemId } from "@/lib/stackacres/machine-items";
 import { memoryInventory } from "./inventory";
@@ -17,25 +17,28 @@ const memoryFriendship = farmMemory("Friendship", () => new Map<string, StoredFr
  * branch below. Keep them in step.
  */
 
-export interface StoredFriendshipRow {
-  points: number;
-  lastGiftedDay: string | null;
-  lastGreetedDay: string | null;
-  claimedRungs: readonly number[];
+export type StoredFriendshipRow = StoredFriendship;
+
+const FRESH_FRIENDSHIP: StoredFriendshipRow = freshFriendship();
+
+interface FriendshipDbRow {
+  npc: string;
+  points: number | string;
+  last_gifted_day: string | null;
+  last_greeted_day: string | null;
+  claimed_rungs: number[] | null;
+  // Missing until the migration that adds them has run.
+  first_gift?: string | null;
+  first_gift_day?: string | null;
+  loved_gift?: string | null;
+  loved_gift_day?: string | null;
+  story_chapter?: number | null;
+  story_day?: string | null;
 }
 
-const FRESH_FRIENDSHIP: StoredFriendshipRow = { points: 0, lastGiftedDay: null, lastGreetedDay: null, claimedRungs: [] };
+const giftOf = (item?: string | null, day?: string | null): StoredGift | null => (item && day ? { item, day } : null);
 
-export function stackAcresFriendshipFromBatchRows(
-  rows: {
-    npc: string;
-    points: number | string;
-    last_gifted_day: string | null;
-    last_greeted_day: string | null;
-    claimed_rungs: number[] | null;
-  }[],
-  npc: NpcId,
-): StoredFriendshipRow {
+export function stackAcresFriendshipFromBatchRows(rows: FriendshipDbRow[], npc: NpcId): StoredFriendshipRow {
   const row = rows.find((entry) => entry.npc === npc);
   if (!row) return FRESH_FRIENDSHIP;
   return {
@@ -43,6 +46,10 @@ export function stackAcresFriendshipFromBatchRows(
     lastGiftedDay: row.last_gifted_day,
     lastGreetedDay: row.last_greeted_day,
     claimedRungs: row.claimed_rungs ?? [],
+    firstGift: giftOf(row.first_gift, row.first_gift_day),
+    lovedGift: giftOf(row.loved_gift, row.loved_gift_day),
+    storyChapter: row.story_chapter ?? null,
+    storyDay: row.story_day ?? null,
   };
 }
 
@@ -50,27 +57,35 @@ export async function readStackAcresFriendship(profileId: string, npc: NpcId): P
   const supabase = adminClient();
   if (!supabase) return memoryFriendship.get(`${profileId}:${npc}`) ?? FRESH_FRIENDSHIP;
 
+  const { data, error } = await supabase.from("homestead_friendship").select("*").eq("profile_id", profileId).eq("npc", npc).maybeSingle();
+  if (error) throw new Error(`Could not read your standing with him: ${error.message}`);
+  return stackAcresFriendshipFromBatchRows(data ? [data as FriendshipDbRow] : [], npc);
+}
+
+/**
+ * Writes down that a chapter was heard. The guard is in the update itself, so a repeated or out-of-order request
+ * changes nothing and says so.
+ */
+export async function hearStackAcresStory(profileId: string, npc: NpcId, chapter: number, needed: number, today: string): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const key = `${profileId}:${npc}`;
+    const stored = memoryFriendship.get(key);
+    if (!stored || stored.points < needed || stored.storyChapter !== chapter - 1 || stored.storyDay === today) return false;
+    memoryFriendship.set(key, { ...stored, storyChapter: chapter, storyDay: today });
+    return true;
+  }
   const { data, error } = await supabase
     .from("homestead_friendship")
-    .select("points, last_gifted_day, last_greeted_day, claimed_rungs")
+    .update({ story_chapter: chapter, story_day: today, updated_at: new Date().toISOString() })
     .eq("profile_id", profileId)
     .eq("npc", npc)
-    .maybeSingle();
-  if (error) throw new Error(`Could not read your standing with him: ${error.message}`);
-  return stackAcresFriendshipFromBatchRows(
-    data
-      ? [
-          {
-            npc,
-            points: (data as { points: number | string }).points,
-            last_gifted_day: (data as { last_gifted_day: string | null }).last_gifted_day,
-            last_greeted_day: (data as { last_greeted_day: string | null }).last_greeted_day,
-            claimed_rungs: (data as { claimed_rungs: number[] | null }).claimed_rungs,
-          },
-        ]
-      : [],
-    npc,
-  );
+    .eq("story_chapter", chapter - 1)
+    .gte("points", needed)
+    .or(`story_day.is.null,story_day.lt.${today}`)
+    .select("npc");
+  if (error) throw new Error(`Could not write down that story: ${error.message}`);
+  return (data ?? []).length > 0;
 }
 
 interface GiftAttemptResult {
@@ -110,7 +125,15 @@ export async function giveStackAcresGift(
       }
     }
     const claimedRungs = grantedRung === null ? stored.claimedRungs : [...stored.claimedRungs, grantedRung];
-    memoryFriendship.set(key, { ...stored, points: newPoints, lastGiftedDay: today, claimedRungs });
+    const given = { item, day: today };
+    memoryFriendship.set(key, {
+      ...stored,
+      points: newPoints,
+      lastGiftedDay: today,
+      claimedRungs,
+      firstGift: stored.points === 0 ? given : stored.firstGift,
+      lovedGift: giftPreference(npc, item) === "loved" ? given : stored.lovedGift,
+    });
     return { points: newPoints, outcome: "gifted", grantedRung };
   }
 

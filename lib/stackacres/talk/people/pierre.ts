@@ -1,4 +1,5 @@
-import { has, type Persona } from "../types";
+import { sold } from "../sold";
+import { has, heard, owns, stage, type Persona } from "../types";
 
 export const PIERRE: Persona = {
   asks: { general: "How's the kitchen?", needs: "What do you need?" },
@@ -9,12 +10,18 @@ export const PIERRE: Persona = {
     away: ["Ah, you're alive. I was starting to wonder about the tomatoes.", "A few days gone. The kitchen noticed."],
   },
   general: [
+    { say: "I cook at the hall at noon now. Twelve plates, sometimes more. Nobody sends one back. I check.", when: heard("pierre", 4) },
+    { say: "I saw your {sold} at the general store. Good colour. I looked twice. You may be proud.", when: sold("garden") },
+    { say: "Yusuf puts lemon in everything when I am not looking. I am always looking. I let him.", when: heard("yusuf", 3) },
+    { say: "I keep the menu in my pocket. Five dishes. I take it out and look at it. Do not tell anyone.", when: heard("pierre", 4) },
     "A kitchen needs people to feed.",
     "Real tomatoes. Finally.",
     "Yusuf and I argue about spice. He is wrong, and very loud.",
     "Bruno says a long walk clears the mind. I say a good soup does the same.",
     "Gemma got me a clean jacket. I felt like a chef again. Don't tell her I said so.",
     "Salt, fat, acid, heat. The rest is conversation.",
+    { say: "The shelter has a proper kitchen now. I have opinions about the spoons.", when: stage("shelter", 2) },
+    { say: "You have a restaurant now. People to feed. Do not waste it on bad soup.", when: owns("restaurant") },
   ],
   needs: [
     { say: "Tomatoes. Bell peppers. Cheese. Trout. These I will cook. Bring them.", when: has("tomato", "bell_pepper", "cheese", "trout", "prime_venison") },
@@ -31,5 +38,27 @@ export const PIERRE: Persona = {
     { say: "You believe in me a little. Maybe more than I do. Thank you.", minTalks: 8 },
   ],
   gift: ["For me? Hm. Let us see if it is worthy.", "Ah. A gift. Show me. Slowly."],
-  bye: ["Go. The stove is calling.", "A bientot. Or whatever. Bye.", "Come hungry next time.", "Eat something real today."],
+  friend: {
+    hello: ["Ah, my friend. Come, taste this. Be honest.", "You. Good. I was about to salt something and I need a witness."],
+    close: ["For you, the kitchen is always open. Even when it is closed.", "Siediti. Sit. For a friend I cook without being asked."],
+    home: ["You are back. Sit. You will eat first, then you will explain."],
+    story: ["When you put something good in my hands, I remember why I started.", "After my restaurant closed I gambled, I smoked, I hid. Now I count tomatoes, not cards. It is better arithmetic.", "My nonna said never trust a thin sauce or a quiet kitchen. I was both, for a while."],
+  },
+  thanks: {
+    loved: ["Look at this. Look at it! Tonight I cook properly.", "Ah. You chose well. This I will not hide under a sauce."],
+    liked: ["Good. Honest food. I can work with this."],
+    neutral: ["Hm. Thank you. It is not a tomato, but thank you."],
+    already: "One gift a day. More, and I get sentimental. Tomorrow.",
+  },
+  recalls: {
+    loved: "I have thought about {gift}. I found nothing to complain about. I looked.",
+    first: "You came with {gift}, the first time. I thought, this one can be taught.",
+  },
+  gatherings: {
+    planting: "Spring greens, barely cooked. For once the town has done it correctly.",
+    river: "They fry the fish in the open air. It is chaos. It is also delicious.",
+    harvest: "I did not cook this. I have opinions. I am keeping them, because it is a party.",
+    longnight: "Hot soup, outdoors, in the cold. It tastes better. I do not know why. It annoys me.",
+  },
+  bye: ["Go. The stove is calling.", "Until next time. Or whatever. Bye.", "Come hungry next time.", "Eat something real today."],
 };

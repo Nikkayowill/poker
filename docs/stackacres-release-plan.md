@@ -13,12 +13,12 @@ Heads and findings are in the [integration review](stackacres-integration-review
 |---|---|---|---|---|
 | 1 | this pull request (includes 1057 `0f0da5b6` and 1063 `cfc7fa0b`) | nothing | Walk every map; night, rain and snow on a phone; the cache header | Stutter, heat, anything missing or garbled |
 | 2 | 1060 `f7ecbcde` | patch 9; **apply its three migrations** | Buy seed, sell at a counter, pick a crop, sleep | A purchase or harvest counted twice |
-| 3 | 1054 `8b3dfa6c` | F26; confirm F12, F21; **apply `20261230190000`** | Night fees; an old animal's page | Fees or ages differ from the text |
+| 3 | 1054 `8b3dfa6c` | F26; confirm F12, F21; **apply `20261230212413`** | Night fees; an old animal's page | Fees or ages differ from the text |
 | 4 | 1065 `d794c50b` | patch 10; resolve the 1054 conflicts; freeze OK | A round-up; a full pen | Animals stick or jitter |
 | 5 | 1056 `f3a0c91c` | patch 2; confirm the Stew Pot price | A new farm on the smallest phone: menu opens | Any HUD key off screen |
 | 6 | 1061 `4644eb7c` | patch 4; decide F13; resolve `city-lounge.tsx` | One hunt, one cooking round, the Lounge | A shot or order vanishes |
 | 7 | 1058 `c3c9bdd0` | patches 6 and 3; owner decision | Thumb stick on each side; a real controller | Farmer walks where not pointed |
-| 8 | 1053 `12f91fe5` | patch 7; F14, F9, F27; decide F2 and F7; **apply `20261230013000`** | Gift and talk on an old save and a new one | A gift refused without a reason |
+| 8 | 1053 `12f91fe5` | patch 7; F14, F9, F27; decide F2 and F7; **apply `20261230220859`** | Gift and talk on an old save and a new one | A gift refused without a reason |
 
 Steps 1 and 2 do not depend on each other. Patch 3 goes with whichever of 1056 and 1058 merges second. Conflict resolutions
 are in the review, written for this order. A head that has moved needs another look first.

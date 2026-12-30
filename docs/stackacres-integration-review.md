@@ -80,9 +80,9 @@ at the last successful check.
 
 | Migration | PR |
 |---|---|
-| `20261230013000_stackacres_townspeople_remember` | 1053 |
+| `20261230220859_stackacres_townspeople_remember` | 1053 |
 | `20261230061500`, `20261230073000`, `20261230081500` (harvest and machine collection) | 1060 |
-| `20261230190000_stackacres_age_by_batches` | 1054 |
+| `20261230212413_stackacres_age_by_batches` | 1054 |
 
 The first four are older than the last applied one.
 

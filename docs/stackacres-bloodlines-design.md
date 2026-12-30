@@ -92,7 +92,7 @@ The server decides everything here. It rolls what a young one is made of once, a
 - `lib/stackacres/bloodlines.ts`: every rule, pure and tested. The browser uses the same functions to show what is coming.
 - `lib/server/stackacres-herd-book-service.ts`: keeps the book up to date and lays it over the farm's animals, so feeding, collecting and drawing agree.
 - `supabase/migrations/20261227173828_stackacres_herd_book.sql`: two new tables, five functions. A birth writes the animal and its page together or not at all.
-- `supabase/migrations/20261230190000_stackacres_age_by_batches.sql`: one column and one function, to count batches. **Not applied yet.** Until it is, no grown animal ages, and the ones already here show as new.
+- `supabase/migrations/20261230212413_stackacres_age_by_batches.sql`: one column and one function, to count batches. **Not applied yet.** Until it is, no grown animal ages, and the ones already here show as new.
 
 **The migration is not applied.** It adds and changes nothing else, so old saves open as they did. Until it is applied, the game plays as it did before: no names, no ageing, no pairing.
 

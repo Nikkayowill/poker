@@ -265,8 +265,22 @@ Measured in the running game, one batch each. No value was changed.
 A new player buys a 2,500 Gold coop and the obvious way to run it loses money. Ray's tip now names Spinach and suggests a
 pig while saving, which works with today's prices.
 
-At about 180 Gold a farm day, 787 to 2,500 is nine or ten farm days from crops alone. Two pigs on sack feed add about 70 a
-farm day, so about seven. That is arithmetic from the measured figures; the stretch has not been played through.
+A lower rent is proposed in `stackacres-hen-rent.md`.
+
+### From the first stew to the coop, played by script
+
+Ten beds of Carrots, watered and sold every day, starting from 787 Gold. No fishing and no jobs.
+
+| | Gold on day 8 | Reaches 2,500 |
+| --- | --- | --- |
+| Crops only | 1,916 | about day 14 |
+| Crops and two pigs | 1,157, with both pigs ready to sell | day 10 |
+
+Crops alone brought in about 128 Gold a farm day. Adding the measured fishing (56 a day for a beginner, 122 for a steady
+player) puts crops alone at roughly day nine or day six. That last step is arithmetic, not play. Two pigs tie up about 600
+Gold until day eight or nine, so they get a player who does not fish to the coop sooner, make no real difference to a
+beginner who does, and slow down a steady one, who ends up with more Gold afterwards. An earlier version of this report
+said pigs would bring it down to about seven days for everyone; that was wrong.
 
 The coop, two of its four fence pieces, the hens and the pig's purchase were done by touch. The other two fence pieces, the
 Gold and the passing of time were set by script.

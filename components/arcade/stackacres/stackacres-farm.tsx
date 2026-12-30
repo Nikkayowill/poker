@@ -2163,9 +2163,10 @@ function StackAcresFarmScreen({
   const journal = useMemo(() => journalView(journalInput), [journalInput]);
   const loafNext = journal.chapters[0]?.current ? journal.milestoneStep : null;
   const loafAt = journal.milestoneAt;
+  const loafMaking = processing.machines.some((machine) => machine.status !== "idle" && (machine.recipeId === "flour" || machine.recipeId === "bread"));
   const goal = useMemo(
-    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt }),
-    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt],
+    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt, loafMaking }),
+    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt, loafMaking],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {

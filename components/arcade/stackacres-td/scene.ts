@@ -210,7 +210,7 @@ import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, HouseGhos
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER, SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
-import { WORKSHOP_GOAL } from "@/lib/stackacres/goal";
+import { HOUSE_GOAL, WORKSHOP_GOAL } from "@/lib/stackacres/goal";
 import { ownerIsInTown } from "@/lib/stackacres/market-deal";
 import {
   DEFAULT_GROCERY_LAYOUT,
@@ -2609,10 +2609,12 @@ export class TopdownScene extends Phaser.Scene {
     const free = this.booted && !this.travelling && !this.buildMode;
     const targets: GateTarget[] = [];
     // Home, or a building of the player's own standing there.
-    const atHome = this.townGoal === "home" || this.townGoal === WORKSHOP_GOAL;
+    const atHome = this.townGoal === "home" || this.townGoal === HOUSE_GOAL || this.townGoal === WORKSHOP_GOAL;
     const workshop = free && this.areaName === "homestead" && this.townGoal === WORKSHOP_GOAL ? this.workshopFront() : null;
     if (workshop) targets.push({ to: WORKSHOP_GOAL, label: EMPIRE_BUILDINGS.woodshed.label, at: workshop.anchor, out: { x: 0, y: 1 } });
-    const goal = workshop ? WORKSHOP_GOAL : atHome
+    const house = free && this.areaName === "homestead" && this.townGoal === HOUSE_GOAL ? this.gateSpot(HOUSE_GOAL) : null;
+    if (house) targets.push({ to: HOUSE_GOAL, label: "Home", at: house, out: { x: 0, y: -1 } });
+    const goal = workshop ? WORKSHOP_GOAL : house ? HOUSE_GOAL : atHome
       ? { roadside: "homestead", city: "roadside" }[this.areaName as string]
       : this.townGoal && { homestead: "roadside", roadside: "city", city: this.townGoal }[this.areaName as string];
     if (free && goal && this.areaName !== "homestead") {
@@ -2621,7 +2623,7 @@ export class TopdownScene extends Phaser.Scene {
       if (at && label) targets.push({ to: goal, label, at, out: goal in MAP_AREA_NAMES ? this.outwardOf(at) : { x: 0, y: 1 } });
     }
     // Two signs pointing the same way land on top of each other.
-    if (free && this.areaName === "homestead" && !workshop) {
+    if (free && this.areaName === "homestead" && !workshop && !house) {
       for (const exit of this.area.exits) {
         const label = TopdownScene.GATE_LABELS[exit.to];
         if (label && this.canEnter(exit.to as TopdownArea)) {

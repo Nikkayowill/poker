@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_DAYS_ITEMS, firstDaysMark, firstDaysStart, type FirstDaysState } from "./first-days";
-import { WORKSHOP_GOAL, farmGoal, type FarmGoalInput } from "./goal";
+import { HOUSE_GOAL, WORKSHOP_GOAL, farmGoal, type FarmGoalInput } from "./goal";
 import { layoutMap } from "./map-layout";
 import city from "@/public/stackacres-td/areas/city/area.json";
 
@@ -56,7 +56,13 @@ describe("the next step", () => {
   it("points at the Workshop when the loaf's next step is inside it", () => {
     expect(at({ state: all, seedStock: { wheat: 4 }, loafStep: "Put up the Oven.", loafAt: "Workshop" })?.place).toEqual({ name: "Workshop", tag: WORKSHOP_GOAL });
     expect(at({ state: all, seedStock: { wheat: 4 }, loafStep: "Choose a spot.", loafAt: "The Homestead" })?.place).toBeUndefined();
-    expect(at({ state: all, seedStock: { wheat: 4 }, loafStep: "Bake.", loafAt: "House" })?.place?.tag).toBe("home");
+    expect(at({ state: all, seedStock: { wheat: 4 }, loafStep: "Bake.", loafAt: "House" })?.place?.tag).toBe(HOUSE_GOAL);
+  });
+
+  it("does not send anyone for more wheat while the last of it is being ground", () => {
+    const empty = { state: all, units: [], seedStock: {}, inventory: {}, loafStep: "The Feed Grinder is grinding your flour." };
+    expect(at({ ...empty })?.id).toBe("wheat-seed");
+    expect(at({ ...empty, loafMaking: true })?.id).toBe("loaf");
   });
 
   it("spends the wait on what the first loaf needs", () => {

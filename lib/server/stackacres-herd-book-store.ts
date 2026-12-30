@@ -3,6 +3,7 @@ import { heldMemory } from "./stackacres-memory";
 
 import { randomUUID } from "node:crypto";
 import type { CoatPair, Traits } from "@/lib/stackacres/bloodlines";
+import type { Ribbon } from "@/lib/stackacres/stud-and-fair";
 import { createStackAcresUnit, getStackAcresUnit, listStackAcresUnits, type StoredStackAcresUnit } from "./stackacres-store";
 import { adminClient } from "./supabase-admin";
 
@@ -36,6 +37,8 @@ export interface StoredHerd {
   lastDay: number | null;
   animals: StoredHerdAnimal[];
   gone: StoredHerdAnimal[];
+  /** Farm fair results, newest first, or null while the stud and the fair are not open here. */
+  ribbons: Ribbon[] | null;
 }
 
 /** An animal the book has not met: how old it is, and what it is made of. */
@@ -50,6 +53,7 @@ interface MemoryHerd {
   days: number;
   lastDay: number | null;
   book: Map<string, StoredHerdAnimal>;
+  ribbons?: Ribbon[];
 }
 
 const memoryHerds = heldMemory("Herds", () => new Map<string, MemoryHerd>());
@@ -98,12 +102,13 @@ function animalFrom(row: Raw): StoredHerdAnimal {
 }
 
 function herdFrom(data: unknown): StoredHerd {
-  const raw = data as { days: number; last_day: number | string | null; animals: Raw[]; gone: Raw[] };
+  const raw = data as { days: number; last_day: number | string | null; animals: Raw[]; gone: Raw[]; ribbons?: Raw[] };
   return {
     days: Number(raw.days),
     lastDay: raw.last_day === null ? null : Number(raw.last_day),
     animals: raw.animals.map(animalFrom),
     gone: raw.gone.map(animalFrom),
+    ribbons: raw.ribbons?.map((row) => ({ season: Number(row.season), stock: String(row.stock), unitId: String(row.unit_id), name: String(row.name), place: Number(row.place) })) ?? null,
   };
 }
 
@@ -117,6 +122,7 @@ function fromMemory(herd: MemoryHerd | undefined): StoredHerd {
     lastDay: herd?.lastDay ?? null,
     animals: all.filter((animal) => animal.leftOn === null),
     gone: all.filter((animal) => animal.leftOn !== null && KEPT.has(animal.stock)).reverse().slice(0, GONE_SHOWN),
+    ribbons: [...(herd?.ribbons ?? [])].sort((a, b) => b.season - a.season || a.stock.localeCompare(b.stock)).slice(0, GONE_SHOWN),
   };
 }
 
@@ -261,4 +267,52 @@ export async function welcomeStackAcresYoung(
     throw new Error(`Could not bring the young one home: ${error.message}`);
   }
   return data === true ? { unitId } : "not-due";
+}
+
+/** Writes a pairing with the visiting sire that the caller has checked and been paid for. False when it can't be. */
+export async function pairStackAcresStud(profileId: string, carrierId: string, studId: string, carryDays: number, year: number): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const herd = memoryHerds.get(profileId);
+    const carrier = herd?.book.get(carrierId);
+    if (!herd || !carrier || carrier.leftOn !== null || carrier.expecting !== null || carrier.bredYear === year) return false;
+    if (herd.book.has(studId) || (await getStackAcresUnit(profileId, carrierId)) === null) return false;
+    carrier.bredYear = year;
+    carrier.expecting = { withId: studId, dueOn: herd.days + carryDays };
+    return true;
+  }
+  const { data, error } = await supabase.rpc("pair_homestead_stud", {
+    p_profile_id: profileId,
+    p_carrier: carrierId,
+    p_stud: studId,
+    p_carry_days: carryDays,
+    p_year: year,
+  });
+  if (error) throw new Error(`Could not send for him: ${error.message}`);
+  return data === true;
+}
+
+/** False when this kind has been entered this season, and nothing was written. */
+export async function enterStackAcresFair(profileId: string, entry: Ribbon & { score: number }): Promise<boolean> {
+  const supabase = adminClient();
+  if (!supabase) {
+    const herd = memoryHerds.get(profileId);
+    if (!herd) return false;
+    herd.ribbons ??= [];
+    if (herd.ribbons.some((ribbon) => ribbon.season === entry.season && ribbon.stock === entry.stock)) return false;
+    const { season, stock, unitId, name, place } = entry;
+    herd.ribbons.push({ season, stock, unitId, name, place });
+    return true;
+  }
+  const { data, error } = await supabase.rpc("enter_homestead_fair", {
+    p_profile_id: profileId,
+    p_season: entry.season,
+    p_stock: entry.stock,
+    p_unit_id: entry.unitId,
+    p_name: entry.name,
+    p_place: entry.place,
+    p_score: entry.score,
+  });
+  if (error) throw new Error(`Could not enter the fair: ${error.message}`);
+  return data === true;
 }

@@ -4,6 +4,7 @@ import {
   HERD_TEMPERS,
   bellPull,
   largestBunch,
+  dogSkill,
   newHerdAnimal,
   pressureAt,
   stepHerd,
@@ -257,5 +258,11 @@ describe("fences it cannot be tricked past", () => {
     run([sheep], scene, 100);
     expect(scene.open(sheep.x, sheep.y)).toBe(true);
     expect(sheep.x).toBeLessThan(192);
+  });
+});
+
+describe("a dog's practice", () => {
+  it("builds over ten round-ups and no further", () => {
+    expect([dogSkill(0), dogSkill(5), dogSkill(10), dogSkill(40)]).toEqual([0, 0.5, 1, 1]);
   });
 });

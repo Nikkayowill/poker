@@ -28,6 +28,7 @@
 import { cleanDisplayName } from "@/lib/profile/display-name";
 import { stackacresStockPrice } from "./market";
 import { calendar, seasons } from "./regional";
+import type { Ribbon } from "./stud-and-fair";
 
 export type KeptAnimal = "hen" | "pig" | "cattle";
 
@@ -221,6 +222,7 @@ interface RememberedAnimal {
   readonly years: number;
   readonly young: number;
   readonly generation: number;
+  readonly parents: readonly [string, string] | null;
 }
 
 export interface HerdBook {
@@ -229,6 +231,8 @@ export interface HerdBook {
   readonly animals: readonly HerdRecord[];
   /** The ones that have gone, newest first. */
   readonly remembered: readonly RememberedAnimal[];
+  /** Farm fair results, newest first, or null while the stud and the fair are not open. */
+  readonly ribbons: readonly Ribbon[] | null;
 }
 
 type LifeStage = "young" | "prime" | "old" | "resting";

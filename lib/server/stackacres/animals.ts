@@ -29,6 +29,8 @@ import {
   keepStackAcresHerd,
   nameStackAcresAnimal,
   pairStackAcresAnimals,
+  pairStackAcresStud,
+  enterStackAcresFair,
   type StoredHerd,
   welcomeStackAcresYoung,
 } from "../stackacres-herd-book-store";
@@ -44,6 +46,7 @@ import {
   yearOf,
   youngOf,
 } from "@/lib/stackacres/bloodlines";
+import { FAIR_ENTRY_FEE, fairPlace, fairProblem, fairScore, fairSeasonOf, studById, studPrice, studProblem, visitingStud } from "@/lib/stackacres/stud-and-fair";
 import { arrivalOf, keepHerd, readHerd, recordsOf } from "../stackacres-herd-book-service";
 import { STACKACRES_CATALOGUE } from "@/lib/stackacres/catalogue";
 import { baseYieldQuantity } from "@/lib/stackacres/items";
@@ -245,8 +248,10 @@ export async function welcomeStackAcresYoungFor(token: string, input: { unitId: 
   if (parent.expecting.dueOn > herd.days) {
     throw new StackAcresRequestError("Not yet. Give it a few more days.", 409, { round: await snapshots(profile.id, now) });
   }
-  const other = [...herd.animals, ...herd.gone].find((animal) => animal.unitId === parent.expecting!.withId) ?? parent;
-  const wellCared = [unitId, other.unitId].every((id) => {
+  const sire = studById(parent.expecting.withId);
+  const other = sire ?? [...herd.animals, ...herd.gone].find((animal) => animal.unitId === parent.expecting!.withId) ?? parent;
+  // A visiting sire was never here to be looked after, so it is the parent's own care that counts.
+  const wellCared = (sire ? [unitId] : [unitId, other.unitId]).every((id) => {
     const cared = rows.find((candidate) => candidate.id === id);
     return cared ? liveCareStreak({ caredOn: cared.caredOn ?? null, careStreak: cared.careStreak ?? 0, careBonus: 0 }, today) >= 7 : false;
   });
@@ -286,4 +291,76 @@ export async function handOverCareGift(profileId: string, streak: number): Promi
     console.error("stackacres.care_gift_failed", { profileId, error });
     return null;
   }
+}
+
+const NOT_OPEN = "That isn't open on this farm yet. Try again later.";
+
+/**
+ * Sends for this farm year's visiting sire. A SINK: the Gold leaves first and comes back if the pairing did not land.
+ */
+export async function visitStackAcresStudFor(token: string, input: { unitId: string }, now = new Date()): Promise<StackAcresActionResult> {
+  const unitId = parseUnitId(input.unitId);
+  const profile = await ensureProfile(token);
+  const today = stackacresExchangeDay(now);
+  const { rows, herd, records, growDay } = await openHerdBook(profile.id, now);
+  const a = records.get(unitId);
+  const row = rows.find((candidate) => candidate.id === unitId);
+  if (!a || !row || !isKeptAnimal(a.stock)) {
+    throw new StackAcresRequestError("Pick one of your own animals.", 404, { round: await snapshots(profile.id, now) });
+  }
+  if (!herd.ribbons) throw new StackAcresRequestError(NOT_OPEN, 503, { round: await snapshots(profile.id, now) });
+  const name = a.name ?? unitName({ id: unitId, stock: row.stock });
+  const problem = studProblem(a, { days: herd.days, growDay, tended: () => row.caredOn === today, rented: () => !row.permanent, nameOf: () => name });
+  if (problem) throw new StackAcresRequestError(problem, 409, { round: await snapshots(profile.id, now) });
+
+  const stud = visitingStud(a.stock, growDay);
+  const price = studPrice(a.stock);
+  const { carryDays } = LIVES[a.stock];
+  await payForChange(profile.id, now, {
+    gold: price,
+    reason: "stackacres_stud",
+    short: `A visit from ${stud.name} costs ${price.toLocaleString()} Gold.`,
+    change: async () => {
+      if (!(await pairStackAcresStud(profile.id, unitId, stud.unitId, carryDays, yearOf(growDay)))) {
+        throw new StackAcresRequestError("That moved on.", 409);
+      }
+    },
+    landed: async () =>
+      (await readHerd(profile.id))?.animals.find((animal) => animal.unitId === unitId)?.expecting?.withId === stud.unitId,
+  });
+  return { ...(await viewAfresh(token, now)), paired: { unitId, withId: stud.unitId, names: [name, stud.name], days: carryDays } };
+}
+
+/**
+ * Enters one animal in this season's farm fair and judges it there and then, on what the farm holds. A SINK: the
+ * entry fee is the only Gold, and the prize is a ribbon.
+ */
+export async function enterStackAcresFairFor(token: string, input: { unitId: string }, now = new Date()): Promise<StackAcresActionResult> {
+  const unitId = parseUnitId(input.unitId);
+  const profile = await ensureProfile(token);
+  const today = stackacresExchangeDay(now);
+  const { rows, herd, records, growDay } = await openHerdBook(profile.id, now);
+  const a = records.get(unitId);
+  const row = rows.find((candidate) => candidate.id === unitId);
+  if (!a || !row || !isKeptAnimal(a.stock)) {
+    throw new StackAcresRequestError("Pick one of your own animals.", 404, { round: await snapshots(profile.id, now) });
+  }
+  if (!herd.ribbons) throw new StackAcresRequestError(NOT_OPEN, 503, { round: await snapshots(profile.id, now) });
+  const name = a.name ?? unitName({ id: unitId, stock: row.stock });
+  const problem = fairProblem(a, herd.ribbons, { days: herd.days, growDay, rented: () => !row.permanent, nameOf: () => name });
+  if (problem) throw new StackAcresRequestError(problem, 409, { round: await snapshots(profile.id, now) });
+
+  const score = fairScore(a, herd.days, liveCareStreak({ caredOn: row.caredOn ?? null, careStreak: row.careStreak ?? 0, careBonus: 0 }, today));
+  const ribbon = { season: fairSeasonOf(growDay), stock: a.stock, unitId, name, place: fairPlace(score) };
+  await payForChange(profile.id, now, {
+    gold: FAIR_ENTRY_FEE,
+    reason: "stackacres_fair",
+    short: `Entering costs ${FAIR_ENTRY_FEE} Gold.`,
+    change: async () => {
+      if (!(await enterStackAcresFair(profile.id, { ...ribbon, score }))) throw new StackAcresRequestError("That moved on.", 409);
+    },
+    landed: async () =>
+      (await readHerd(profile.id))?.ribbons?.some((r) => r.season === ribbon.season && r.stock === ribbon.stock && r.unitId === unitId) === true,
+  });
+  return { ...(await viewAfresh(token, now)), shown: ribbon };
 }

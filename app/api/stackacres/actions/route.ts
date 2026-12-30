@@ -47,6 +47,8 @@ import {
   nameStackAcresAnimalFor,
   pairStackAcresAnimalsFor,
   welcomeStackAcresYoungFor,
+  visitStackAcresStudFor,
+  enterStackAcresFairFor,
   settleStackAcresHerd,
   eatStackAcresFoodAction,
   buyStackAcresLounge,
@@ -218,6 +220,8 @@ const bodySchema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("name-animal"), unitId: unitIdSchema, name: z.string().max(80) }),
   z.object({ action: z.literal("pair-animals"), unitId: unitIdSchema, withId: unitIdSchema }),
   z.object({ action: z.literal("welcome-young"), unitId: unitIdSchema }),
+  z.object({ action: z.literal("visit-stud"), unitId: unitIdSchema }),
+  z.object({ action: z.literal("enter-fair"), unitId: unitIdSchema }),
   z.object({ action: z.literal("feed-pen"), zone: z.enum(PEN_ZONE_IDS) }),
   // Set for a group-water drop; capped like `collect`.
   z.object({
@@ -458,6 +462,10 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return pairStackAcresAnimalsFor(token, action, now);
     case "welcome-young":
       return welcomeStackAcresYoungFor(token, action, now);
+    case "visit-stud":
+      return visitStackAcresStudFor(token, action, now);
+    case "enter-fair":
+      return enterStackAcresFairFor(token, action, now);
     case "feed-pen":
       return feedStackAcresPen(token, action.zone, now);
     case "water":

@@ -122,7 +122,7 @@ function whenHungry(hungryAt: string | null, now: Date): string {
   return `in ${Math.round(minutes / 60)}h`;
 }
 
-interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "gold" | "onName" | "onPair" | "onWelcome" | "onGoodbye"> {
+interface StackAcresBarnPanelProps extends Pick<AnimalPageProps, "growDay" | "gold" | "onName" | "onPair" | "onVisitStud" | "onEnterFair" | "onWelcome" | "onGoodbye"> {
   units: readonly StackAcresUnitSnapshot[];
   /** Names, ages and bloodlines. Null while there is no book, and then there are no pages to open. */
   book: HerdBook | null;
@@ -165,6 +165,8 @@ export function StackAcresBarnPanel({
   gold,
   onName,
   onPair,
+  onVisitStud,
+  onEnterFair,
   onWelcome,
   onGoodbye,
   now,
@@ -244,7 +246,7 @@ export function StackAcresBarnPanel({
           <AnimalPage
             key={open.id} unit={open} book={book} units={units} growDay={growDay} today={today} gold={gold} busy={busy}
             penFull={units.filter((unit) => unit.stock === open.stock).length >= animalRoom(capacity[open.stock] ?? 0, hasBarn)}
-            onName={onName} onPair={onPair} onWelcome={onWelcome} onGoodbye={(id) => { setOpenId(null); onGoodbye(id); }} onBack={() => setOpenId(null)}
+            onName={onName} onPair={onPair} onVisitStud={onVisitStud} onEnterFair={onEnterFair} onWelcome={onWelcome} onGoodbye={(id) => { setOpenId(null); onGoodbye(id); }} onBack={() => setOpenId(null)}
           />
         ) : (<>
         <p className="sa-sheet-note">

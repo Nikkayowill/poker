@@ -46,6 +46,8 @@ export {
   nameStackAcresAnimalFor,
   pairStackAcresAnimalsFor,
   welcomeStackAcresYoungFor,
+  visitStackAcresStudFor,
+  enterStackAcresFairFor,
 } from "./stackacres/animals";
 export {
   waterStackAcres,

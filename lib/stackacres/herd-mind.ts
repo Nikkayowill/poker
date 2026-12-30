@@ -52,7 +52,7 @@ export type HerdTemper = (typeof HERD_TEMPERS)[number];
 export const TEMPER_LINES: Readonly<Record<HerdTemper, string>> = {
   bold: "Bold. Leads the way and minds nobody.",
   shy: "Shy. Move slowly and give it room.",
-  greedy: "Greedy. First to the trough, every time.",
+  greedy: "Greedy. First to you when it's hungry.",
   lazy: "Lazy. Happiest lying down.",
   curious: "Curious. Comes to see what you're doing.",
 };
@@ -205,6 +205,15 @@ export interface RoundUp {
   /** The animals being moved. Everyone else keeps living. */
   readonly ids: ReadonlySet<string>;
   readonly dogs: HerdDog[];
+  /** How well the dogs know the job, 0 to 1 (`dogSkill`). Absent is a dog on its first day. */
+  readonly skill?: number;
+}
+
+/** Round-ups a dog works before it is as good as it gets. */
+const DOG_LEARNS_OVER = 10;
+
+export function dogSkill(roundUps: number): number {
+  return Math.max(0, Math.min(1, roundUps / DOG_LEARNS_OVER));
 }
 
 export interface HerdSurroundings {
@@ -231,6 +240,8 @@ const STAND_REACH = 30;
 /** How far off an animal notices him coming. */
 const GREET_REACH = 96;
 const BEG_REACH = 130;
+/** A greedy one smells you coming from this much further off, and hurries. */
+const GREEDY_NOSE = 1.6;
 const GREET_AGAIN_MS = 25_000;
 /** Bubbles are a glance, not a siren. */
 const CUE_EVERY_MS = 9_000;
@@ -442,7 +453,8 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
   }
 
   // Hungry beats everything but sleep: over to the near side to ask, and a bubble while he is about.
-  if (a.hungry && near < BEG_REACH && a.act !== "beg") {
+  const greedy = a.temper === "greedy";
+  if (a.hungry && near < BEG_REACH * (greedy ? GREEDY_NOSE : 1) && a.act !== "beg") {
     a.target = nearSideOf(a, farmer, around.open, 26);
     begin(a, "beg", now + 2600 + random() * 1600);
   } else if (
@@ -455,7 +467,7 @@ function live(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body[
   }
 
   if (a.act === "beg" || a.act === "greet") {
-    const arrived = walk(a, bodies, a.act === "greet" ? kind.run * 0.62 : kind.amble * 1.9, dt, around.open);
+    const arrived = walk(a, bodies, a.act === "greet" ? kind.run * 0.62 : kind.amble * (a.temper === "greedy" ? 3 : 1.9), dt, around.open);
     if (arrived) {
       lookToward(a.facing, dx, dy, dt);
       cue(a, a.act === "beg" ? "hungry" : "love", now, out);
@@ -600,7 +612,7 @@ function drive(a: HerdAnimal, herd: readonly HerdAnimal[], bodies: readonly Body
     // The bell means come: while it rings, the farmer is not something to run from.
     push(around.farmer.x, around.farmer.y, zone, STILL_PRESSURE + (1 - STILL_PRESSURE) * clamp(around.farmerSpeed / PUSH_SPEED, 0, 1));
   }
-  for (const dog of up.dogs) push(dog.x, dog.y, DOG_ZONE, 0.9);
+  for (const dog of up.dogs) push(dog.x, dog.y, DOG_ZONE * (1 + 0.25 * (up.skill ?? 0)), 0.9);
 
   let cx = 0;
   let cy = 0;
@@ -787,7 +799,7 @@ function stepDog(dog: HerdDog, index: number, herd: readonly HerdAnimal[], bodie
     hy = hy / left + oy * 1.1;
   }
   const h = Math.hypot(hx, hy) || 1;
-  const speed = left < 6 ? 0 : Math.min(DOG_SPEED, left * 3.2);
+  const speed = left < 6 ? 0 : Math.min(DOG_SPEED * (1 + 0.25 * (up.skill ?? 0)), left * 3.2);
   const blend = Math.min(1, 7 * dt);
   dog.vx += ((hx / h) * speed - dog.vx) * blend;
   dog.vy += ((hy / h) * speed - dog.vy) * blend;

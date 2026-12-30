@@ -125,3 +125,10 @@
 .sa-animal-gone { margin-top: 6px; color: var(--sa-ink-soft); font: 600 13px/1.4 var(--sa-font); }
 .sa-animal-gone summary { min-height: 44px; font-weight: 800; line-height: 44px; cursor: pointer; }
 .sa-animal-gone ul { display: grid; gap: 4px; margin: 0; padding: 0 0 6px 16px; }
+
+/* Family tree: one row a generation, names in chips. */
+.sa-animal-tree div { display: grid; grid-template-columns: 96px 1fr; align-items: baseline; gap: 8px; }
+.sa-animal-tree div > span { color: var(--sa-ink-soft); font-size: 12px; }
+.sa-animal-tree ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.sa-animal-tree li { border: 1px solid currentColor; border-radius: 6px; padding: 2px 8px; font-size: 13px; }
+.sa-animal-stud { display: grid; gap: 6px; }

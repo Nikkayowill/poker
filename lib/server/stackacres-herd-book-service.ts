@@ -111,6 +111,8 @@ export function herdBookView(herd: StoredHerd | null, rows: readonly StoredStack
       years: Math.floor(ageOf(animal, animal.leftOn ?? herd.days) / FARM_YEAR),
       young: animal.young,
       generation: animal.generation,
+      parents: animal.parents,
     })),
+    ribbons: herd.ribbons,
   };
 }

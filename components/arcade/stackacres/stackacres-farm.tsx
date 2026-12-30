@@ -3161,11 +3161,13 @@ function StackAcresFarmScreen({
           gold={gold}
           onName={(unitId, name) => { panelSound(); ask({ action: "name-animal", unitId, name }); }}
           onPair={(unitId, withId) => { ask({ action: "pair-animals", unitId, withId }); }}
+          onVisitStud={(unitId) => { ask({ action: "visit-stud", unitId }); }}
+          onEnterFair={(unitId) => { ask({ action: "enter-fair", unitId }); }}
           onWelcome={(unitId) => { ask({ action: "welcome-young", unitId }); }}
           onGoodbye={(unitId) => { panelSound(); ask({ action: "retire", unitId }); }}
           now={new Date(nowMs)}
           today={barnToday}
-          busy={["care", "pair-animals", "welcome-young", "retire"].some(pendingByPrefix)}
+          busy={["care", "pair-animals", "visit-stud", "enter-fair", "welcome-young", "retire"].some(pendingByPrefix)}
           hasBarn={hasBarn}
           capacity={capacity}
           feed={feed}

@@ -394,6 +394,7 @@ test.describe("on a phone", () => {
     expect(key.x).toBeGreaterThan(stick.x + stick.width);
     expect(key.y + key.height).toBeLessThanOrEqual(320);
 
+    await page.waitForTimeout(700); // Chrome swallows a tap that follows a swipe at once
     await back.tap();
     await expect(back).toHaveCount(0);
     await expect.poll(() => following(page), { timeout: 10_000 }).toBe(true);

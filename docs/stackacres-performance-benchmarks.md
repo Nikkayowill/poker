@@ -135,6 +135,8 @@ These are counts and facts, not timings, so they do not flake:
 | `lib/stackacres-td/scenery-grid.test.ts` | Scenery on screen being left out; the cull doing work when the screen has not moved to new squares |
 | `lib/stackacres-td/character-sheets.test.ts` | A character sheet regenerated and left unpacked (4 to 7 MB each instead of 0.3) |
 | `lib/stackacres-td/mirror-box.test.ts` | The reflection picture growing back to the whole mask, or landing on odd pixels |
+| `lib/stackacres-td/water-mask.test.ts` | A water mask of the wrong shape, or one left at full size after an export (37 MB instead of almost nothing) |
+| `lib/stackacres-td/buildings-sheet.test.ts` | The buildings sheet left as one row wider than a phone can load, or two buildings overlapping |
 | `lib/stackacres-td/gate-pointers.test.ts` | A removed pointer left animating, which kept the whole map alive |
 | `lib/stackacres-td/city-view-cull.test.ts` | The per-frame cull that travelling sprites still use |
 | `lib/server/stackacres-read-budget.test.ts` | A farm view growing more reads |

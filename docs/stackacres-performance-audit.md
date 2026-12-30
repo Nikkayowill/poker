@@ -33,9 +33,9 @@ That decides what the numbers can and cannot say.
 | Homestead, the same, walking | 2.0 ms | 0.9 ms | −55% |
 | Far Field, the same, walking | 1.3 ms | 0.9 ms | −31% |
 | Homestead, main thread busy while standing | 94 ms a second | 48 ms a second | −49% |
-| Picture memory held, Homestead | 177 MB | 133 MB | −25% |
-| Picture memory held, city | 484 MB | 217 MB | −55% |
-| Picture memory held, Far Field | 229 MB | 172 MB | −25% |
+| Picture memory held, Homestead | 177 MB | 86 MB | −52% |
+| Picture memory held, city | 484 MB | 170 MB | −65% |
+| Picture memory held, Far Field | 229 MB | 114 MB | −50% |
 | Time to enter the city the first time | 1,808 ms | 1,427 ms | −21% |
 | One move between places, town round | 403 ms | 243 ms | −40% |
 | Heap kept per round trip to the home screen | 3,561 KB | 220 KB | −94% |
@@ -113,22 +113,22 @@ in an 80 by 80 cell so a swung tool has room, and a townsperson's body is 16 by 
 
 **Change.** `art/stackacres-td/limezu/trim_characters.py` cuts each frame to the pixels it draws, shares one copy
 between identical frames, and packs them. The `.json` records where each frame belongs in its cell, which Phaser
-and the staff portraits already read. `farmer`, `ray` and `iris` stay as grids, because the wardrobe, two stylesheets and
-the opening film read them cell by cell.
+and the staff portraits already read. `farmer` and `iris` stay as grids, because the wardrobe and two stylesheets
+read them cell by cell. The opening film draws Ray cell by cell too, so it was given its own copy of his grid
+(`public/stackacres/films/ray.png`) and the map's sheet of him is packed.
 
-**Result.** 52 sheets: 255 MB unpacked down to 15 MB. City picture memory 484 MB to 240 MB, the first trip into
+**Result.** 53 sheets: 262 MB unpacked down to 15 MB. City picture memory 484 MB to 240 MB, the first trip into
 town 1,800 ms to 1,366 ms, and the downloads 57 KB smaller.
 
 `iris` was packed at first and put back. The onboarding work (#1056) shows her on the first-sale card by cutting one
 cell out of her sheet from a stylesheet, which cannot read the `.json`; packed, the card showed the wrong pixels. The
 integration review caught it. Keeping her sheet as a grid costs 4.5 MB in town and means neither change depends on
-the other. The city figures here are with her sheet as a grid; they were measured with it packed and adjusted by
-that sheet's size.
+the other.
 
 **Checked.** The script rebuilds every frame from the packed sheet and compares it with the original cell. In the
 browser, every frame of eleven characters stamped through Phaser matched the old sheet pixel for pixel.
 `lib/stackacres-td/character-sheets.test.ts` fails if a regenerated sheet is left unpacked, and holds the whole
-folder under 40 MB. The pipeline note in `art/stackacres-td/PIPELINE.md` says when to run the script.
+folder under 34 MB. The opening film was played with Ray's copy and draws him as before. The pipeline note in `art/stackacres-td/PIPELINE.md` says when to run the script.
 
 ### 3. The water's reflections had a picture the size of the whole map
 
@@ -140,15 +140,51 @@ after one trip to town its 9 MB picture stayed for the session.
 told where on the mask the box sits. It is reused while it still covers what is reflected. A place's reflections
 are released when the place is unloaded.
 
-**Result.** With the two changes above: Homestead 177 MB to 133 MB, city 484 MB to 217 MB, Far Field 229 MB to
-172 MB.
+**Result.** With the two changes above, as first measured: Homestead 177 MB to 133 MB, city 484 MB to 213 MB, Far
+Field 229 MB to 172 MB.
 
 **Checked.** Fifteen night screenshots, lakes and rivers on all three maps, match pixel for pixel, including the
 Homestead after its picture was removed and remade. Getting there found that Phaser makes a drawn-to picture an
 even size: an odd box was stretched to fill it and shifted reflections by a pixel across the river.
 `lib/stackacres-td/mirror-box.test.ts` pins that.
 
-### 4. Every visit to the farm left a whole game behind
+### 4. The water masks were stored at a thousand times their size
+
+**Seen.** After the changes above the Homestead's largest picture but one was its water mask: 3,584 by 2,688, 37 MB
+unpacked, holding one bit a pixel. The Far Field's was 11 MB.
+
+**Cause.** The exports save the mask doubled to match the ground picture, but the water is worked out a map square
+at a time. Halving the mask and doubling it back gave exactly the same picture, and went on doing so five times:
+the Homestead's whole mask is a picture 112 by 84 with every pixel repeated 1,024 times.
+
+**Change.** `art/stackacres-td/limezu/shrink_water_masks.py` halves a mask for as long as that loses nothing, and
+leaves the city's, which has real detail. The shader reads a mask by where a point lies across it, so it needed no
+change. The one place that reads the mask pixel by pixel, to decide what is reflected, takes the mask's scale from
+the picture.
+
+**Result.** Homestead 133 MB to 96 MB, Far Field 172 MB to 124 MB, city 217 MB to 180 MB.
+
+**Checked.** Fifteen night screenshots across the three maps match the commit before pixel for pixel.
+`lib/stackacres-td/water-mask.test.ts` already required each mask to be exactly its water box at the exported scale,
+to catch a mask of the wrong shape; it now requires that size divided evenly, the same across and down, and fails if
+an export leaves a mask at more than a pixel to a map unit.
+
+### 5. The buildings sheet was one row, 3,762 pixels wide
+
+**Seen.** `buildings`, 6.5 MB unpacked, three quarters of it empty, and wider than the 2,048 pixels the oldest
+phones can take as one picture.
+
+**Change.** `art/stackacres-td/limezu/repack_atlases.py` moves the twenty frames into a sheet 494 by 1,164. No frame
+is cut down, because `see-through.ts` reads a building's own pixels by its size.
+
+**Result.** 6.5 MB to 2.2 MB, on every map. With Ray's sheet packed as well: Homestead 96 MB to 86 MB, city 180 MB
+to 170 MB, Far Field 124 MB to 114 MB.
+
+**Checked.** The script compares every frame with the original after the move. Screenshots around the farmhouse
+match. `lib/stackacres-td/buildings-sheet.test.ts` holds the sheet under 2,048 a side and checks no two buildings
+overlap.
+
+### 6. Every visit to the farm left a whole game behind
 
 **Seen.** With the new lifecycle probe, a round trip to the home screen kept 3.5 MB of heap, 155 DOM nodes and 22
 listeners, every time, after a forced clean-up. Counting live objects through the browser's debugger: after four
@@ -170,7 +206,7 @@ removes. It holds an emptied event emitter and nothing else.
 **Checked.** `tests/e2e/stackacres-leaving-frees-the-map.spec.ts` fails on the old code and passes on the new.
 `lib/stackacres-td/gate-pointers.test.ts` checks the animation is cancelled on each way a pointer can go.
 
-### 5. The Homestead's water shader was thrown away on every trip to town
+### 7. The Homestead's water shader was thrown away on every trip to town
 
 **Seen.** The same probe: the Homestead held one more hidden `Shader` object after every trip to a place with
 water. `water-film.ts` keeps the Homestead's film because building it compiles a shader, but any other place's
@@ -214,12 +250,14 @@ Main-thread milliseconds per frame, dev build, medians.
 
 ### Where picture memory goes now
 
-The Homestead holds about 133 MB. Three pictures are 85 MB of it: the ground (3,584 by 2,688, 37 MB), the water
-mask at the same size (37 MB) and the reflections (11 MB). The Homestead is kept loaded everywhere, so every
-other place carries that 85 MB as well.
+The Homestead holds about 86 MB. The ground picture is 37 MB of it (3,584 by 2,688), the reflections 11 MB, the
+farmer's sheet 7.5 MB, livestock 6.3 MB, the flat decor layers 4.1 MB and the hunt's animals 3.3 MB. The Homestead
+is kept loaded everywhere, so every other place carries it as well.
 
-The water mask uses one colour channel of four, with two values. It is the largest saving left, and it is an art
-and shader change, not an engine one: see the recommendations.
+What is left to take is smaller and dearer. The livestock sheet is 62% empty and the hunt's 75%, about 6 MB
+between them, but an existing test reads livestock frame sizes and both are being drawn on by others. The farmer's
+sheet is 92% empty and has to stay a grid for the wardrobe. The reflections' picture is still mostly empty inside
+its box.
 
 ## Lifecycle
 
@@ -334,7 +372,7 @@ On this machine the frame rate is the rasteriser's, so these are relative and ab
 
 None of this has been seen on a phone. In order of what matters:
 
-1. **Does the city still fit in memory on an older phone?** It holds about 217 MB of pictures where it held 484.
+1. **Does the city still fit in memory on an older phone?** It holds about 170 MB of pictures where it held 484.
    Whether 484 was already crashing tabs is unknown. Open town on the oldest iPhone and Android to hand and walk
    its length.
 2. **Frame rate on the Homestead by day, in rain, and walking**, at the phone's real pixel density. The canvas
@@ -358,9 +396,8 @@ For each: device, OS, browser or installed app, and whether it was smooth, hitch
    only. A long cache without a changing address must not be used: a stale picture beside its fresh `.json` draws
    garbage. Needs checking on Vercel across both domains, which is why it was not done here. It also cuts edge
    requests, which matter on the free plan.
-2. **Halve the Homestead's water mask.** 37 MB for a picture holding one bit a pixel. Stored at one pixel per map
-   unit it is 9 MB and the shader already copes with that scale (the city's is). The shoreline's edge would be
-   drawn in whole map units instead of halves, which is a visible change and needs an artist's eye.
+2. **Pack the livestock and hunt sheets**, about 6 MB between them, once their art has settled. Livestock needs
+   `body-room.test.ts` to read the cell size from `sourceSize` instead of the frame.
 3. **Stop the farm screen re-rendering on every square walked.** Keep the square ahead out of the screen's state
    and re-render only when the Use key's plan changes. Measure it on a phone on the production build first.
 4. **Reflections are drawn in the wrong place.** The shader reads the reflections' picture from the far end of the

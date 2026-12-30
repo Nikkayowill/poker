@@ -22,14 +22,20 @@ import type { CastOut, HuntRequest, StackAcresSceneUnit } from "../stackacres/wo
 import type { StackAcresWorldProps } from "../stackacres/world-contract";
 import { StackAcresJoystick } from "./joystick";
 import { StackAcresDesktopControls } from "./desktop-controls";
+import type { ViewAsk } from "@/lib/stackacres-td/keyboard-controls";
+import { StackAcresGamepad } from "./gamepad-controls";
 import { StackAcresUseKey } from "./use-key";
 import { StackAcresIcon } from "../stackacres/stackacres-icon";
 import { useInputMode } from "./use-input-mode";
+import { useSecondFingerTap } from "./use-second-finger-tap";
 import { cityResolution } from "./city-view";
 import type { TopdownScene } from "./scene";
 
 /** hunt-aim-scene.ts's own key, spelled out so this file never imports Phaser to know it. */
 const HUNT_AIM_KEY = "stackacres-hunt-aim";
+
+/** How often the map is asked whether the view has been taken off the farmer. */
+const VIEW_CHECK_MS = 250;
 
 const MIN_TILES_ACROSS = 20;
 const MIN_TILES_DOWN = 13;
@@ -148,6 +154,13 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   const [depth, setDepth] = useState<FishingDepth>("midwater");
   /** The card once the line is in: what got away, or the legend he tagged. A landed fish has the farm's own card. */
   const [castResult, setCastResult] = useState<CastResult | null>(null);
+  // Whether the view is off him by the player's own doing, which is when the way back is offered. Looked at a few
+  // times a second: the map moves every frame, and this is one small button.
+  const [viewOff, setViewOff] = useState(false);
+  useEffect(() => {
+    const timer = window.setInterval(() => setViewOff(sceneRef.current?.viewIsOff ?? false), VIEW_CHECK_MS);
+    return () => window.clearInterval(timer);
+  }, []);
   const [castLocked, setCastLocked] = useState(false);
   const [hunting, setHunting] = useState<HuntingWeapon | null>(null);
   /** Something on the stalk is close enough for what he carries. */
@@ -576,6 +589,7 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   );
 
   useInputMode();
+  useSecondFingerTap();
   const cancel = useCallback(() => {
     if (castResult) {
       setCastResult(null);
@@ -586,6 +600,9 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
     propsRef.current.onCancel();
   }, [endHunt, castResult]);
   const onToolKey = useCallback((slot: number) => propsRef.current.onToolKey(slot), []);
+  const onToolStep = useCallback((way: -1 | 1) => propsRef.current.onToolStep(way), []);
+  const onLook = useCallback((dx: number, dy: number) => sceneRef.current?.lookBy(dx, dy), []);
+  const onZoom = useCallback((ask: ViewAsk) => (ask === "reset" ? sceneRef.current?.resetView() : sceneRef.current?.zoomBy(ask)), []);
   const abortCast = useCallback(() => sceneRef.current?.abortCharge(), []);
   const aimCast = useCallback((push: Point | null) => {
     if (!push) return;
@@ -726,6 +743,19 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
   return (
     <>
       <div ref={hostRef} className="sa-world sa-world-topdown" aria-hidden="true" />
+      {viewOff && !castLocked && !aiming && (
+        <button type="button" className="sa-recentre" aria-label="Back to the farmer" title="Back to the farmer"
+          onClick={(event) => {
+            // A mouse click would leave this focused, and the next Space would press it again instead of farming.
+            if (event.detail > 0) event.currentTarget.blur();
+            sceneRef.current?.resetView();
+            setViewOff(false);
+          }}>
+          <svg aria-hidden="true" viewBox="0 0 12 12" fill="currentColor" shapeRendering="crispEdges">
+            <path d="M5 0h2v3H5zM5 9h2v3H5zM0 5h3v2H0zM9 5h3v2H9zM5 5h2v2H5z" />
+          </svg>
+        </button>
+      )}
       {castResult && !castLocked && ("miss" in castResult ? (
         <FishingMissCard miss={castResult.miss} derby={castResult.legend ? null : props.angler.book.derby}
           onDone={() => setCastResult(null)} onRecast={() => sceneRef.current?.castAgain(castResult.legend)} />
@@ -759,8 +789,20 @@ export function StackAcresTopdownWorld(props: StackAcresWorldProps) {
         onUseHeld={onUseHeld}
         onAbortUse={choosingGear ? abortCast : undefined}
         onToolKey={choosingGear ? onTackleKey : onToolKey}
+        onZoom={onZoom}
         onCancel={cancel}
         hidden={castLocked && !choosingGear}
+      />
+      <StackAcresGamepad
+        onStick={choosingGear ? aimCast : onStick}
+        onUseHeld={onUseHeld}
+        onAbortUse={choosingGear ? abortCast : undefined}
+        onToolStep={onToolStep}
+        onZoom={onZoom}
+        onLook={onLook}
+        onCancel={cancel}
+        hidden={castLocked && !choosingGear}
+        aiming={aiming}
       />
       {!choosingGear && <StackAcresUseKey
         onHeld={onUseHeld}

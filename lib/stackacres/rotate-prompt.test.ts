@@ -6,6 +6,7 @@ describe("rotatePrompt", () => {
     const prompt = rotatePrompt({ mouse: false, wide: false });
     expect(prompt.title).toBe("Turn your phone sideways");
     expect(prompt.line).toContain("phone's rotation lock");
+    expect(prompt.turn).toBe("Turn it for me");
   });
 
   it("calls a tablet a tablet", () => {
@@ -18,6 +19,7 @@ describe("rotatePrompt", () => {
     for (const wide of [true, false]) {
       const prompt = rotatePrompt({ mouse: true, wide });
       expect(prompt.title).toBe("Make this window wider");
+      expect(prompt.turn).toBeNull();
       expect(`${prompt.title} ${prompt.line}`).not.toMatch(/phone|tablet|sideways|rotation/);
     }
   });

@@ -15,9 +15,67 @@ export function zoomRange(canvasW: number, canvasH: number, mapW: number, mapH: 
   return { min, max: Math.max(min, fitZoom + EXTRA_ZOOM_IN) };
 }
 
-export function roomZoom(canvasW: number, canvasH: number, mapW: number, mapH: number, fitZoom: number, step: 1 | 0.5 = 1): number {
+/** The zoom a room opens at: the whole of it where it fits, but never below `readable` (nor above the farm's own zoom). */
+export function roomZoom(canvasW: number, canvasH: number, mapW: number, mapH: number, fitZoom: number, step: 1 | 0.5 = 1, readable = 0): number {
   const fit = Math.min(canvasW / Math.max(1, mapW), canvasH / Math.max(1, mapH));
-  return clampZoom(Math.floor(fit / step) * step, zoomRange(canvasW, canvasH, mapW, mapH, fitZoom));
+  const whole = Math.floor(fit / step) * step;
+  return clampZoom(Math.max(whole, Math.min(readable, fitZoom)), zoomRange(canvasW, canvasH, mapW, mapH, fitZoom));
+}
+
+/** At least this much in one event is a click of a real wheel. Less is a trackpad, or a mouse that scrolls smoothly. */
+const WHEEL_CLICK_PX = 50;
+/** A trackpad pinch comes as a wheel with Ctrl held, a few pixels at a time and with no coasting. */
+const PINCH_NOTCH_PX = 30;
+/** Events closer together than this are one swipe, with the coasting a trackpad adds after the fingers lift. */
+const WHEEL_BURST_MS = 150;
+
+export interface WheelState {
+  /** What a pinch has added up to since its last step. */
+  carry: number;
+  /** When the last wheel event came, and which way it went. */
+  at: number;
+  way: number;
+  /** Whether this run of events began with a click of a real wheel. A trackpad swipe starts small and grows. */
+  clicks: boolean;
+}
+export const WHEEL_REST: WheelState = { carry: 0, at: Number.NEGATIVE_INFINITY, way: 0, clicks: false };
+
+/**
+ * Turns wheel movement into zoom steps: up is in, down is out, never more than one step an event.
+ *
+ * A click of a real wheel is a step. A swipe on a trackpad is hundreds of small events and a second of coasting, so
+ * the whole swipe is one step, taken at its first event. A pinch has no coasting, so it adds up.
+ */
+export function wheelZoomSteps(
+  state: WheelState,
+  wheel: { deltaY: number; lines: boolean; pinch: boolean; at: number },
+): { state: WheelState; steps: -1 | 0 | 1 } {
+  const way = Math.sign(wheel.deltaY);
+  if (!Number.isFinite(wheel.deltaY) || way === 0) return { state, steps: 0 };
+  const fresh = wheel.at - state.at > WHEEL_BURST_MS || way !== state.way;
+  const step = (way > 0 ? -1 : 1) as -1 | 1;
+  const big = wheel.lines || Math.abs(wheel.deltaY) >= WHEEL_CLICK_PX;
+  const clicks = fresh ? big : state.clicks;
+  const next = { carry: 0, at: wheel.at, way, clicks };
+  // The fast middle of a swipe is as big as a click, so only a run that began with a click steps on each one.
+  if (big && clicks) return { state: next, steps: step };
+  if (!wheel.pinch || big) return { state: next, steps: fresh ? step : 0 };
+  const carry = (fresh ? 0 : state.carry) + Math.abs(wheel.deltaY) / PINCH_NOTCH_PX;
+  return carry >= 1 ? { state: next, steps: step } : { state: { ...next, carry }, steps: 0 };
+}
+
+/** Safari on a Mac reports a trackpad pinch as a scale that grows from 1. This far past the last step is another. */
+const PINCH_SCALE_STEP = 1.25;
+
+export function pinchScaleStep(from: number, scale: number): -1 | 0 | 1 {
+  if (!(from > 0) || !(scale > 0)) return 0;
+  const ratio = scale / from;
+  return ratio >= PINCH_SCALE_STEP ? 1 : ratio <= 1 / PINCH_SCALE_STEP ? -1 : 0;
+}
+
+/** The next whole zoom in or out from wherever the view is, inside the range. */
+export function steppedZoom(zoom: number, steps: number, range: ZoomRange): number {
+  return clampZoom(steps > 0 ? Math.floor(zoom) + 1 : steps < 0 ? Math.ceil(zoom) - 1 : zoom, range);
 }
 
 export function clampZoom(zoom: number, range: ZoomRange): number {

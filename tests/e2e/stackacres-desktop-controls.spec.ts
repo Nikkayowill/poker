@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "./fixtures";
-import { grantAccess, grassRun, standAt, unlockAdmin } from "./farm";
+import { admitGuest, grantAccess, grassRun, pickSaveOne, standAt, unlockAdmin } from "./farm";
 
 type FarmWindow = Window & { __stackacres: { scene: {
   farmerPoint(): { x: number; y: number };
@@ -128,7 +128,121 @@ test.describe("mobile landscape controls", () => {
     await page.waitForFunction(() => !!(window as unknown as FarmWindow).__stackacres);
     await expect(page.locator(".sa-play-screen")).toHaveCount(0);
     await expect(page.locator(".sa-joystick")).toBeVisible();
+    // A phone gets the whole screen from its home screen icon, not from a key in the corner.
+    await expect(page.locator(".sa-fullscreen-toggle")).toBeHidden();
     await expect(page.getByRole("button", { name: "Controls settings", exact: true })).toBeHidden();
     await expect(page.getByRole("button", { name: "Move up", exact: true })).toBeHidden();
   });
+});
+
+test("full screen: the key, F and Settings turn it on, the title keeps it, leaving the farm ends it", async ({ context, page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await admitGuest(context);
+  await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
+  await page.goto("/games/stackacres");
+  const full = () => page.evaluate(() => !!document.fullscreenElement);
+  await expect(page.locator(".sa-play-go")).toBeVisible();
+  await page.keyboard.press("f");
+  await expect.poll(full).toBe(true);
+  await pickSaveOne(page);
+  await page.waitForFunction(() => !!(window as unknown as FarmWindow).__stackacres);
+  expect(await full()).toBe(true);
+
+  await page.getByRole("button", { name: "Leave full screen", exact: true }).click();
+  await expect.poll(full).toBe(false);
+  await page.getByRole("button", { name: "Full screen", exact: true }).click();
+  await expect.poll(full).toBe(true);
+  // Space farms. It must not press the key the mouse was just on.
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(400);
+  expect(await full()).toBe(true);
+
+  // Nor the kit: it stays open under Space.
+  await page.locator(".sa-kit-key").click();
+  await expect(page.locator(".sa-kit-key")).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Space");
+  await page.waitForTimeout(400);
+  await expect(page.locator(".sa-kit-key")).toHaveAttribute("aria-expanded", "true");
+  await page.locator(".sa-kit-key").click();
+
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("tab", { name: "Settings" }).click();
+  await page.getByRole("button", { name: /^Full screen ?On$/ }).click();
+  await expect.poll(full).toBe(false);
+  await page.getByRole("button", { name: /^Full screen ?Off$/ }).click();
+  await expect.poll(full).toBe(true);
+  await page.keyboard.press("Escape");
+
+  // The title is still part of the game.
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Return to home screen" }).click();
+  await page.getByRole("button", { name: "Go to the home screen" }).click();
+  await expect(page.locator(".sa-play-go")).toBeVisible();
+  expect(await full()).toBe(true);
+  await page.getByRole("button", { name: "Back to StackChips" }).click();
+  await expect(page).not.toHaveURL(/stackacres/);
+  await expect.poll(full).toBe(false);
+});
+
+test("the mouse wheel zooms the map a whole step at a time, and the page stays put", async ({ context, page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await admitGuest(context);
+  await page.addInitScript(() => localStorage.setItem("sa-ray-welcomed", "1"));
+  await page.goto("/games/stackacres");
+  await pickSaveOne(page);
+  await page.waitForFunction(() => !!(window as unknown as FarmWindow).__stackacres);
+  type Zoomed = { zoom: number; zooms: { min: number; max: number } };
+  const view = () => page.evaluate(() => {
+    const scene = (window as unknown as { __stackacres: { scene: Zoomed } }).__stackacres.scene;
+    return { zoom: scene.zoom, min: scene.zooms.min, max: scene.zooms.max };
+  });
+  await standAt(page, "homestead", { x: 496, y: 344 });
+  const start = await view();
+  expect(Number.isInteger(start.zoom)).toBe(true);
+  expect(start.max).toBeGreaterThan(start.zoom);
+  await page.mouse.move(720, 500);
+
+  await page.mouse.wheel(0, -100);
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom + 1);
+  // A trackpad pinch arrives as Ctrl and the wheel, which would zoom the whole page.
+  await page.keyboard.down("Control");
+  await page.mouse.wheel(0, 100);
+  await page.keyboard.up("Control");
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom);
+  expect(await page.evaluate(() => window.devicePixelRatio)).toBe(1);
+
+  // A trackpad swipe is a stream of small events that coasts on. The whole of it is one step.
+  await page.waitForTimeout(300);
+  // Sent in one go from inside the page: this machine draws too slowly to space them a frame apart as a trackpad does.
+  await page.locator(".sa-world").evaluate((host) => {
+    for (let event = 0; event < 40; event += 1) host.dispatchEvent(new WheelEvent("wheel", { deltaY: -9, bubbles: true, cancelable: true }));
+  });
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom + 1);
+  await page.waitForTimeout(300);
+  await page.mouse.wheel(0, 100);
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom);
+
+  // Safari on a Mac sends a trackpad pinch as its own events.
+  const pinch = (type: string, scale: number) => page.locator(".sa-world").evaluate((host, sent) => {
+    host.dispatchEvent(Object.assign(new Event(sent.type, { bubbles: true, cancelable: true }), { scale: sent.scale }));
+  }, { type, scale });
+  await pinch("gesturestart", 1);
+  await pinch("gesturechange", 1.1);
+  await pinch("gesturechange", 1.3);
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom + 1);
+  await pinch("gesturechange", 1.0);
+  await expect.poll(async () => (await view()).zoom).toBe(start.zoom);
+  await page.waitForTimeout(300);
+
+  // Out as far as it goes, and no further.
+  for (let turn = 0; turn < start.zoom - start.min + 2; turn += 1) {
+    await page.mouse.wheel(0, 100);
+    await page.waitForTimeout(350);
+  }
+  await expect.poll(async () => (await view()).zoom).toBe(start.min);
+  // He still walks, and the view still follows him.
+  const before = await position(page);
+  await page.keyboard.down("ArrowDown");
+  await expect.poll(async () => (await position(page)).y).toBeGreaterThan(before.y + 8);
+  await page.keyboard.up("ArrowDown");
 });

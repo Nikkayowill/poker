@@ -154,6 +154,15 @@ import { StackAcresLeaveFarm } from "./stackacres-leave-farm";
 import { StackAcresMenuSettings } from "./stackacres-menu-settings";
 import { useFarmSound } from "./stackacres-music-toggle";
 import { StackAcresPlayScreen } from "./stackacres-play-screen";
+import { StackAcresFullscreenKey, StackAcresTurnButton } from "./fullscreen-controls";
+import { useFullscreenKey } from "./use-fullscreen";
+import { usePageZoomGuard } from "./use-page-zoom-guard";
+import { useDialogFocus } from "./use-dialog-focus";
+import { useKeyboardRoom } from "./use-keyboard-room";
+import { useGamepadMenus } from "./use-gamepad-menus";
+import { useControlPrefsOnPage } from "../stackacres-td/control-prefs";
+import { useWakeLock } from "./use-wake-lock";
+import { useKeyLabel, withKey } from "../stackacres-td/use-key-label";
 import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/pwa/stackacres-home-screen";
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
@@ -184,6 +193,7 @@ import { StackAcresBag } from "./stackacres-bag";
 import {
   type BeltTool,
   BELT_TOOL_DEFS,
+  QUICK_TOOLS,
   BELT_TOOLS,
   WATER_TOOLS,
   isFishingGear,
@@ -344,6 +354,13 @@ export function StackAcresFarm() {
     (notice: string | null = null) => setVisit((now) => (now.id === visit.id ? { id: now.id + 1, notice } : now)),
     [visit.id],
   );
+  // Here, not on the screen below: going back to the title is still inside the game and stays full screen.
+  useFullscreenKey();
+  usePageZoomGuard();
+  useDialogFocus();
+  useKeyboardRoom();
+  useGamepadMenus();
+  useControlPrefsOnPage();
   return (
     <>
       <HomeScreenHost />
@@ -371,6 +388,7 @@ function RotateScreen() {
         </div>
         <h1>{prompt.title}</h1>
         <p>{prompt.line}</p>
+        {prompt.turn && <StackAcresTurnButton label={prompt.turn} />}
         <HomeScreenButton className="sa-a2hs-button is-primary" />
       </div>
     </div>
@@ -635,6 +653,9 @@ function StackAcresFarmScreen({
   // Nothing plays until a real gesture, which browsers require before audio may start.
   const [hasStarted, setHasStarted] = useState(false);
   useLandscapeLock(hasStarted);
+  useWakeLock(hasStarted);
+  const mapKey = useKeyLabel("map");
+  const menuKey = useKeyLabel("menu");
   // Whether Ray's seed pouch has been claimed. A cached copy never says, so an offline visit is never taken for a new
   // farm.
   const [starterClaimed, setStarterClaimed] = useState<boolean | null>(null);
@@ -1725,6 +1746,21 @@ function StackAcresFarmScreen({
     [nearWater, pinned, seed, pathKind, pickBeltTool, toggleHoeLift],
   );
 
+  const onToolStep = useCallback(
+    (way: -1 | 1) => {
+      // The everyday four, and by the water the rod and the net, which the number keys reach there too.
+      const round: readonly BeltTool[] = nearWater ? [...QUICK_TOOLS, ...WATER_TOOLS] : QUICK_TOOLS;
+      const held = round.indexOf(pinned);
+      // From a tool that is not on the round, either bumper comes back to the hand.
+      const next = round[held < 0 ? 0 : (held + way + round.length) % round.length]!;
+      pickBeltTool(next);
+      // An empty pouch asks which seed, as its number key does.
+      if (next === "seeds" && !seed) setSeedWheelOpen(true);
+      else setLastCollect({ text: BELT_TOOL_DEFS[next].label, nonce: Date.now() });
+    },
+    [pinned, nearWater, seed, pickBeltTool],
+  );
+
   const pickCutter = useCallback((next: StackAcresCutter) => {
     toolSound();
     setPickedCutter(next);
@@ -2532,7 +2568,7 @@ function StackAcresFarmScreen({
                 <strong>On the trail</strong>
                 <button className="sa-field-hunt" type="button" onClick={() => { setHuntGuide(false); huntGame.openJournal(); }}>Field journal</button>
               </div>
-              <span>Follow the tracks against the wind. Freeze when a head comes up. Aim first, then tap Call or press C to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
+              <span>Follow the tracks against the wind. Freeze when a head comes up. Aim first, then tap Call<span className="sa-key-hint"> or press C</span><span className="sa-pad-hint" data-pad-button="map" /> to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
               <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from the General Store" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
                 <span>You need a bow or a rifle. The General Store sells both, under Hunting.</span>
@@ -2597,7 +2633,7 @@ function StackAcresFarmScreen({
       )}
       <header className="floor-bar">
         <div className="floor-bar-left">
-          <button type="button" className="htp-trigger" onClick={openMap}>
+          <button type="button" className="htp-trigger" title={withKey("Map", mapKey)} onClick={openMap}>
             <StackAcresPixelIcon name="map" /> Map
           </button>
           {goal && farmFree && !arranging && !huntGame.active && (
@@ -2645,7 +2681,8 @@ function StackAcresFarmScreen({
             {/* A profile that never arrived is "not known yet", not zero. */}
             <strong>{profile?.unlimitedGold ? "∞" : profile ? profile.goldBalance.toLocaleString() : "—"}</strong>
           </span>
-          <button type="button" className="sa-music-toggle" aria-label="More" title="Farm menu"
+          <StackAcresFullscreenKey />
+          <button type="button" className="sa-music-toggle" aria-label="More" title={withKey("Farm menu", menuKey)}
             aria-haspopup="dialog" aria-expanded={showFarmMenu !== false} onClick={() => { journalSound(); setShowFarmMenu("today"); }}>
             <StackAcresPixelIcon name="more" />
           </button>
@@ -2727,6 +2764,7 @@ function StackAcresFarmScreen({
               offeredAcre={acreDeed.offered}
               onUseSquare={onUseSquare}
               onToolKey={onToolKey}
+              onToolStep={onToolStep}
               onCancel={onCancelControls}
               useKeyLabel={smart.word || "Use"}
               useKeyWord={smart.word}

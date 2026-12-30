@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampCentre, ease, nearestWholeZoom, nudgeIntoView, roomCentreY, roomZoom } from "./camera";
+import { WHEEL_REST, clampCentre, ease, nearestWholeZoom, nudgeIntoView, pinchScaleStep, roomCentreY, roomZoom, steppedZoom, type WheelState, wheelZoomSteps } from "./camera";
 
 const OLD_FIELDS = { w: 44 * 16, h: 40 * 16 };
 
@@ -67,6 +67,22 @@ it("fits the whole bakery on a landscape phone without dropping straight to 1x",
   expect(roomZoom(812, 375, 320, 224, 3)).toBe(1);
 });
 
+describe("roomZoom with a smallest readable zoom", () => {
+  // A 720 by 352 restaurant on a 568 by 320 phone at two device pixels to one.
+  it("holds a big room at a size the farmer can be seen at", () => {
+    expect(roomZoom(1136, 640, 720, 352, 3)).toBe(1);
+    expect(roomZoom(1136, 640, 720, 352, 3, 1, 2)).toBe(2);
+  });
+
+  it("leaves a room that already fits bigger than that alone", () => {
+    expect(roomZoom(1688, 780, 320, 176, 3, 1, 2)).toBe(roomZoom(1688, 780, 320, 176, 3));
+  });
+
+  it("never zooms past the farm's own", () => {
+    expect(roomZoom(1136, 640, 720, 352, 1, 1, 3)).toBe(1);
+  });
+});
+
 describe("nudgeIntoView", () => {
   const clear = { left: 24, top: 52, right: 820, bottom: 306 };
 
@@ -81,5 +97,73 @@ describe("nudgeIntoView", () => {
 
   it("shows the top of something too tall to fit", () => {
     expect(nudgeIntoView({ left: 100, top: 90, right: 164, bottom: 400 }, clear)).toEqual({ x: 0, y: 38 });
+  });
+});
+
+describe("mouse wheel zoom", () => {
+  const turn = (state: WheelState, deltaY: number, at: number, more: { lines?: boolean; pinch?: boolean } = {}) =>
+    wheelZoomSteps(state, { deltaY, at, lines: more.lines ?? false, pinch: more.pinch ?? false });
+
+  it("steps in on a click up and out on a click down, every click", () => {
+    const up = turn(WHEEL_REST, -100, 0);
+    expect(up.steps).toBe(1);
+    expect(turn(up.state, -100, 20).steps).toBe(1);
+    expect(turn(WHEEL_REST, 100, 0).steps).toBe(-1);
+    expect(turn(WHEEL_REST, 3, 0, { lines: true }).steps).toBe(-1);
+    expect(turn(WHEEL_REST, -5000, 0).steps).toBe(1);
+  });
+  it("takes a whole trackpad swipe, coasting and all, as one step", () => {
+    let state = WHEEL_REST;
+    let steps = 0;
+    for (let event = 0; event < 80; event += 1) {
+      const result = turn(state, 12, event * 16);
+      state = result.state;
+      steps += result.steps;
+    }
+    expect(steps).toBe(-1);
+    // After a pause the next swipe counts again, and so does turning back at once.
+    expect(turn(state, 12, 80 * 16 + 400).steps).toBe(-1);
+    expect(turn(state, -12, 80 * 16 + 16).steps).toBe(1);
+  });
+  it("takes a fast swipe as one step too, though its middle is as big as a click", () => {
+    let state = WHEEL_REST;
+    let steps = 0;
+    [3, 9, 30, 80, 140, 120, 70, 30, 12, 5, 2].forEach((deltaY, event) => {
+      const result = turn(state, deltaY, event * 16);
+      state = result.state;
+      steps += result.steps;
+    });
+    expect(steps).toBe(-1);
+  });
+  it("answers one slow, small notch straight away", () => {
+    expect(turn(WHEEL_REST, -4, 1000).steps).toBe(1);
+  });
+  it("adds a pinch up, since a pinch does not coast", () => {
+    let state = WHEEL_REST;
+    const steps: number[] = [];
+    for (let event = 0; event < 9; event += 1) {
+      const result = turn(state, -10, event * 16, { pinch: true });
+      state = result.state;
+      steps.push(result.steps);
+    }
+    expect(steps).toEqual([0, 0, 1, 0, 0, 1, 0, 0, 1]);
+  });
+  it("ignores a wheel that says nothing", () => {
+    expect(turn(WHEEL_REST, 0, 0)).toEqual({ state: WHEEL_REST, steps: 0 });
+    expect(turn(WHEEL_REST, Number.NaN, 0).steps).toBe(0);
+  });
+  it("moves to the next whole zoom and stops at the ends", () => {
+    const range = { min: 1, max: 5 };
+    expect(steppedZoom(3, 1, range)).toBe(4);
+    expect(steppedZoom(2.5, 1, range)).toBe(3);
+    expect(steppedZoom(2.5, -1, range)).toBe(2);
+    expect(steppedZoom(5, 1, range)).toBe(5);
+    expect(steppedZoom(1, -1, range)).toBe(1);
+  });
+  it("steps a Safari pinch once it has opened or closed by a quarter", () => {
+    expect(pinchScaleStep(1, 1.1)).toBe(0);
+    expect(pinchScaleStep(1, 1.3)).toBe(1);
+    expect(pinchScaleStep(1.3, 1)).toBe(-1);
+    expect(pinchScaleStep(1, 0)).toBe(0);
   });
 });

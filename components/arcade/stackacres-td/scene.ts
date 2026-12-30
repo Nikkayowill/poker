@@ -173,6 +173,8 @@ import type { SoilTier } from "@/lib/stackacres/soil-tiers";
 import { STACKACRES_HOUR_MS } from "@/lib/stackacres/clock";
 import { cropSpot, penFeedSpot, stockZone, type WorldPoint } from "@/lib/stackacres/world";
 import { isLivestock } from "@/lib/stackacres/catalogue";
+import { WHEEL_REST, type WheelState, pinchScaleStep, steppedZoom, wheelZoomSteps } from "@/lib/stackacres-td/camera";
+import { GESTURE_OWNS_PINCH_MS } from "./scene-settings";
 import { herdKey, isHerdMapTile, isHerdStock } from "@/lib/stackacres/herd";
 import { SETTLE_MAX, settleSquares, type HerdMove } from "@/lib/stackacres/herd-settle";
 import type { GuardDog } from "@/lib/stackacres/guard-dog";
@@ -384,6 +386,11 @@ export class TopdownScene extends Phaser.Scene {
   private pinch: { gap: number; zoom: number; anchor: Point } | null = null;
   /** The player has pinched, so a resize must re-clamp their zoom rather than yank it back to the follow zoom. */
   private zoomedByPlayer = false;
+  private wheel: WheelState = WHEEL_REST;
+  private gestureScale = 1;
+  private gestureAt = Number.NEGATIVE_INFINITY;
+  private followedAtDown = true;
+  private lastDownId = -1;
   private stick: Point | null = null;
   private stickWalking = false;
   private daylight!: DaylightLayer;
@@ -578,6 +585,9 @@ export class TopdownScene extends Phaser.Scene {
     this.host.addEventListener("pointercancel", this.onPointerCancel);
     this.host.addEventListener("pointerleave", this.onPointerLeave);
     this.host.addEventListener("contextmenu", this.onContextMenu);
+    this.host.addEventListener("wheel", this.onWheel, { passive: false });
+    this.host.addEventListener("touchstart", this.onTouchStart, { passive: true });
+    for (const type of ["gesturestart", "gesturechange"]) this.host.addEventListener(type, this.onGesture);
     const stopTapGuard = guardWorldTaps(window, this.host);
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
     this.reducedMotion = motion.matches;
@@ -592,6 +602,9 @@ export class TopdownScene extends Phaser.Scene {
       this.host.removeEventListener("pointercancel", this.onPointerCancel);
       this.host.removeEventListener("pointerleave", this.onPointerLeave);
       this.host.removeEventListener("contextmenu", this.onContextMenu);
+      this.host.removeEventListener("wheel", this.onWheel);
+      this.host.removeEventListener("touchstart", this.onTouchStart);
+      for (const type of ["gesturestart", "gesturechange"]) this.host.removeEventListener(type, this.onGesture);
       stopTapGuard();
       motion.removeEventListener("change", onMotion);
     });
@@ -2210,7 +2223,11 @@ export class TopdownScene extends Phaser.Scene {
         if (event.button === 2) this.callbacks.onCancel();
         return;
       }
+      // A button let go outside the window never said so. The mouse is alone on the map now.
+      for (const id of [...this.touches.keys()]) this.releaseTouch(id);
     } else this.clearHover();
+    this.lastDownId = event.pointerId;
+    this.followedAtDown = this.following;
     // Captured so a drag that leaves the canvas keeps panning instead of sticking mid-gesture.
     try {
       this.host.setPointerCapture(event.pointerId);
@@ -2356,6 +2373,84 @@ export class TopdownScene extends Phaser.Scene {
     this.tapAt(event.clientX, event.clientY, event.pointerType === "mouse");
   };
 
+  /** A mouse wheel or a trackpad pinch zooms as two fingers do, a whole step at a time. */
+  private onWheel = (event: WheelEvent): void => {
+    // Also keeps Ctrl and the wheel, which is how a trackpad pinch arrives, from zooming the whole page.
+    event.preventDefault();
+    // Firefox counts in lines only if this is read before the distance.
+    const lines = event.deltaMode !== 0;
+    // A sideways swipe wobbles up and down a little. Safari may also send a pinch both as a wheel and as a gesture.
+    if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) return;
+    if (event.ctrlKey && event.timeStamp - this.gestureAt < GESTURE_OWNS_PINCH_MS) return;
+    const { state, steps } = wheelZoomSteps(this.wheel, { deltaY: event.deltaY, lines, pinch: event.ctrlKey, at: event.timeStamp });
+    this.wheel = state;
+    this.zoomBy(steps);
+  };
+
+  /** Safari on a Mac sends a trackpad pinch as these, not as a wheel. Fingers on a touch screen pinch through `touches`. */
+  private onGesture = (event: Event): void => {
+    const scale = (event as Event & { scale?: number }).scale;
+    this.gestureAt = event.timeStamp;
+    if (event.type === "gesturestart" || typeof scale !== "number") {
+      this.gestureScale = 1;
+      return;
+    }
+    if (this.touches.size > 0) return;
+    const steps = pinchScaleStep(this.gestureScale, scale);
+    if (steps === 0) return;
+    this.gestureScale = scale;
+    this.zoomBy(steps);
+  };
+
+  /** Slides the view as a dragging finger does, for a controller's right stick. Walking brings it home. */
+  lookBy(dxCss: number, dyCss: number): void {
+    if (!this.booted || this.travelling || this.cast || this.touches.size > 0) return;
+    this.takeCamera();
+    this.panBy(dxCss, dyCss);
+  }
+
+  /**
+   * Whether the player has taken the view off him or changed its zoom, and it is not already on its way back.
+   * While placing or casting the view is moved for the player, and that is not theirs to put back.
+   */
+  get viewIsOff(): boolean {
+    if (!this.booted || this.travelling || this.cast || this.buildMode || this.returning) return false;
+    return !this.following || (this.zoomedByPlayer && this.zoomTarget !== this.followZoom());
+  }
+
+  /** Puts the view back as the area opened: on him, at its own zoom. Eased, so the map does not jump. */
+  resetView(): void {
+    if (!this.booted || this.travelling || this.cast) return;
+    this.zoomedByPlayer = false;
+    this.zoomTarget = this.followZoom();
+    this.homeCamera();
+  }
+
+  /** Zooms a whole step in or out, as the wheel, a pinch on a trackpad and the zoom keys all ask. */
+  zoomBy(steps: number): void {
+    if (steps === 0 || !this.booted || this.travelling || this.cast) return;
+    const next = steppedZoom(this.zoomTarget, steps, this.zooms);
+    if (next === this.zoomTarget) return;
+    this.zoomedByPlayer = true;
+    this.zoomTarget = next;
+  }
+
+  /**
+   * One finger on the whole screen, yet more than one counted here: the others lost their lift (a call, an app
+   * switch) and would make every press half a pinch. Asked of the touch list, which every phone keeps the same way.
+   */
+  private onTouchStart = (event: TouchEvent): void => {
+    if (event.touches.length !== 1 || this.touches.size < 2) return;
+    for (const id of [...this.touches.keys()]) if (id !== this.lastDownId) this.releaseTouch(id);
+    if (this.touches.size !== 1) return;
+    this.gesture = "none";
+    this.pinch = null;
+    // Counting two fingers took the view off him as a pinch does.
+    this.following = this.followedAtDown;
+    const finger = event.touches[0]!;
+    this.down = { x: finger.clientX, y: finger.clientY, t: event.timeStamp };
+  };
+
   private onPointerCancel = (event: PointerEvent): void => {
     this.releaseTouch(event.pointerId);
     if (this.cast?.chargeFrom != null && this.touches.size === 0) this.abortCharge();
@@ -2426,7 +2521,10 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName === "city" && !this.touch) return Math.max(1, Math.round(this.fitZoom * 0.8));
     if (!this.area.indoor) return this.fitZoom;
     const cam = this.cameras.main;
-    return roomZoom(cam.width, cam.height, this.area.width * this.area.tile, this.area.height * this.area.tile, this.fitZoom, this.area.ground === "bakery" ? 0.5 : 1);
+    // On a phone a big room would fit only by drawing him a few millimetres tall, so there the view follows him instead.
+    // Pinching out still shows the whole room.
+    const readable = this.touch ? Math.round(cam.width / Math.max(1, this.hostSize?.width ?? this.host.clientWidth)) : 0;
+    return roomZoom(cam.width, cam.height, this.area.width * this.area.tile, this.area.height * this.area.tile, this.fitZoom, this.area.ground === "bakery" ? 0.5 : 1, readable);
   }
 
   private cameraCentre(): Point {

@@ -23,3 +23,200 @@
 ) {
   touch-action: manipulation;
 }
+
+/* The shared Map key is pulled 14px up and down to widen a bare text link (22-arcade.css). Here it is a tag with its
+   own size, and the pull lifted it off the top of the screen. */
+.sa-theme .floor-bar-left .htp-trigger { margin: 0; }
+
+/* A held stick or key must never select words or open the browser's press-and-hold menu. */
+.sa-shell :is(button, .sa-world, .sa-joystick) {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* The top row stays slim on a phone, so under a finger each tag answers a little beyond its drawn edge. */
+[data-sa-input="touch"] .sa-theme :is(.htp-trigger, .sa-clock, .sa-music-toggle) {
+  position: relative;
+  /* The clock keeps the offsets of the corner it once hung in; they are inert only while it is static. */
+  inset: auto;
+}
+[data-sa-input="touch"] .sa-theme :is(.htp-trigger, .sa-clock, .sa-music-toggle)::after {
+  content: "";
+  position: absolute;
+  inset: -12px;
+}
+
+/* An animal's name opens its page. */
+[data-sa-input="touch"] .sa-barn-name { min-height: 44px; }
+
+/* Full screen, for a mouse. A thumb gets the whole screen from the home screen icon instead. */
+[data-sa-input="touch"] .sa-theme .sa-fullscreen-toggle { display: none; }
+.sa-theme .sa-fullscreen-toggle { display: grid; place-items: center; padding: 0; cursor: pointer; }
+.sa-fullscreen-icon { width: 18px; height: 18px; flex: none; }
+
+/* A key to press means nothing to a thumb. */
+[data-sa-input="touch"] .sa-key-hint { display: none; }
+
+/* A sideways phone leaves the bag about three rows tall: give the rows less air, and keep every line of them. */
+@media (max-height: 420px) {
+  .sa-shell .sa-bag { gap: 2px; padding-block: 0; }
+  .sa-shell .sa-bag .sa-bag-row { flex: none; min-height: 44px; padding-block: 0; border-width: 5px 8px 6px; border-image-width: 5px 8px 6px; }
+  .sa-shell .sa-bag .sa-bag-row.sa-bag-action { margin-bottom: 0; }
+  .sa-shell .sa-bag .sa-bag-text span { line-height: 1.15; }
+}
+
+/* No pinch or double tap zooms the page under the farm: lists still scroll, and the map keeps its own pinch. The
+   first line is for a browser that does not know the second (use-page-zoom-guard.ts covers Safari). */
+.sa-theme :is(.sa-shell:not(.sa-shop-shell), .sa-play-screen, .sa-account-overlay) {
+  touch-action: manipulation;
+  touch-action: pan-x pan-y;
+}
+
+/* The stick moved to the right thumb (control-prefs.ts): the keys, and what opens from them, cross to the left. */
+[data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-joystick { left: auto; right: var(--hud-right); }
+[data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-use-key { right: auto; left: var(--hud-left); }
+[data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-kit-key { right: auto; left: calc(var(--hud-left) + var(--kit-key) + 8px); }
+[data-sa-input="touch"][data-sa-stick="right"] .sa-shell .sa-kit-stack { right: auto; left: var(--hud-left); flex-direction: row; }
+[data-sa-input="touch"][data-sa-stick="right"] .sa-build-open { left: auto; right: calc(var(--hud-right) + var(--hud-thumb) + 8px); }
+
+/* The clock is a key too, and takes the same ring as the keys beside it. Likewise a row in a menu. */
+.sa-theme .sa-clock:focus-visible,
+.sa-theme .sa-settings-row:focus-visible,
+.sa-theme .modal-close:focus-visible {
+  outline: 3px solid var(--sa-corn);
+  outline-offset: 3px;
+}
+
+/* A controller steers menus by moving the focus, so while one is in the hand the focus is always drawn
+   (gamepad-poll.ts sets the mark). */
+[data-sa-pad] .sa-theme :is(button, a, input, select, summary, [tabindex]):focus {
+  outline: 3px solid var(--sa-corn);
+  outline-offset: 3px;
+}
+
+/* No finger and no pointer says what a press will do, so the action key comes back beside the kit, each with the
+   button that works it. */
+[data-sa-input="mouse"][data-sa-pad] .sa-shell .sa-use-key { display: flex; }
+[data-sa-input="mouse"][data-sa-pad] .sa-shell .sa-kit-key { right: calc(var(--hud-right) + var(--kit-key) + 8px); }
+[data-sa-pad] .sa-shell :is(.sa-use-key, .sa-kit-key)::before,
+[data-sa-pad] .sa-theme :is(.htp-trigger, .sa-music-toggle)::before {
+  position: absolute;
+  top: -9px;
+  left: -9px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border: 2px solid var(--sa-cream, #f7efd8);
+  border-radius: 10px;
+  background: var(--kit-ink, #3a3552);
+  color: var(--sa-cream, #f7efd8);
+  font: 700 11px/1 var(--sa-font-pixel);
+  letter-spacing: 0;
+  pointer-events: none;
+}
+[data-sa-pad] .sa-shell .sa-use-key::before { content: "A"; }
+[data-sa-pad] .sa-shell .sa-kit-key::before { content: "X"; }
+[data-sa-pad] .sa-theme .htp-trigger::before { content: "Y"; }
+[data-sa-pad] .sa-theme .sa-music-toggle::before { content: "Start"; left: auto; right: -9px; }
+/* The same buttons as their own makers print them (lib/stackacres-td/gamepad-controls.ts, PAD_NAMES). */
+[data-sa-pad="playstation"] .sa-shell .sa-use-key::before { content: "✕"; }
+[data-sa-pad="playstation"] .sa-shell .sa-kit-key::before { content: "□"; }
+[data-sa-pad="playstation"] .sa-theme .htp-trigger::before { content: "△"; }
+[data-sa-pad="playstation"] .sa-theme .sa-music-toggle::before { content: "Options"; }
+[data-sa-pad="nintendo"] .sa-shell .sa-use-key::before { content: "B"; }
+[data-sa-pad="nintendo"] .sa-shell .sa-kit-key::before { content: "Y"; }
+[data-sa-pad="nintendo"] .sa-theme .htp-trigger::before { content: "X"; }
+[data-sa-pad="nintendo"] .sa-theme .sa-music-toggle::before { content: "+"; }
+/* Confirm on the right-hand button (control-prefs.ts): the action key carries that button's name instead. */
+[data-sa-pad-confirm="right"][data-sa-pad] .sa-shell .sa-use-key::before { content: "B"; }
+[data-sa-pad-confirm="right"][data-sa-pad="playstation"] .sa-shell .sa-use-key::before { content: "○"; }
+[data-sa-pad-confirm="right"][data-sa-pad="nintendo"] .sa-shell .sa-use-key::before { content: "A"; }
+/* Shapes have no pixel letters of their own. */
+[data-sa-pad="playstation"] .sa-shell :is(.sa-use-key, .sa-kit-key)::before,
+[data-sa-pad="playstation"] .sa-theme .htp-trigger::before { font-family: system-ui, sans-serif; font-size: 12px; }
+[data-sa-pad] .sa-theme :is(.htp-trigger, .sa-music-toggle) { position: relative; }
+
+/* In a sentence that names a key, a controller in the hand is named its own button instead. */
+[data-sa-pad] .sa-key-hint { display: none; }
+[data-sa-pad] .sa-pad-hint[data-pad-button="map"]::after { content: " or press Y"; }
+[data-sa-pad="playstation"] .sa-pad-hint[data-pad-button="map"]::after { content: " or press △"; }
+[data-sa-pad="nintendo"] .sa-pad-hint[data-pad-button="map"]::after { content: " or press X"; }
+
+/* The touch and controller lists in Settings: a heading, then what each gesture or button does. */
+.sa-controls-help { margin-top: 14px; }
+.sa-controls-help > h3 { margin: 0 0 6px; }
+.sa-controls-help > p { margin: 0 0 8px; }
+.sa-pad-help { display: grid; gap: 4px; margin: 0 0 12px; }
+.sa-pad-help > div { display: flex; justify-content: space-between; gap: 16px; }
+/* The name keeps to one line where it can, and what it does takes the rest. */
+.sa-pad-help dt { flex: none; font-weight: 700; white-space: nowrap; }
+@media (max-width: 620px) { .sa-pad-help dt { flex: 0 1 46%; white-space: normal; } }
+.sa-pad-help dd { margin: 0; text-align: right; }
+
+/* Button size: Large, for bigger hands or weaker eyes (control-prefs.ts). Everything round the map is sized from
+   these few lengths, so the keys, the stick, the drawer and the room they are given all grow together. */
+[data-sa-input="touch"][data-sa-keys="large"] .sa-shell {
+  --hud-u: 52px;
+  --hud-thumb: 120px;
+  --kit-slot: 62px;
+  --kit-kit-key: 66px;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  [data-sa-input="touch"][data-sa-keys="large"] .sa-shell {
+    --hud-u: 48px;
+    --hud-thumb: 100px;
+    --kit-slot: 58px;
+    --kit-kit-key: 62px;
+  }
+}
+[data-sa-input="touch"][data-sa-keys="large"] .sa-theme :is(.htp-trigger, .sa-clock, .sa-energy, .gold-balance.floor-wallet) { font-size: 1.1em; }
+
+/* Stick centre: Follows your thumb (joystick.tsx). The stick is caught anywhere within FLOAT_REACH of where it
+   rests, slides to the thumb, and glides home when let go. */
+.sa-shell .sa-joystick { translate: var(--bx, 0px) var(--by, 0px); }
+.sa-shell .sa-joystick:not(.is-held) { transition: translate 140ms var(--sa-ease-out, ease-out), opacity var(--duration-fast, 120ms); }
+[data-sa-stick-style="floating"] .sa-shell .sa-joystick::before {
+  content: "";
+  position: absolute;
+  inset: -56px;
+  border-radius: 50%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sa-shell .sa-joystick:not(.is-held) { transition: none; }
+}
+
+/* Back to the farmer: there only after a drag, a pinch or the wheel has taken the view off him (topdown-world.tsx).
+   Bottom centre, between the thumbs, where a placing bar would be and never is at the same time. */
+.sa-shell .sa-recentre {
+  position: absolute;
+  left: 50%;
+  bottom: var(--hud-bottom);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: var(--hud-u);
+  height: var(--hud-u);
+  padding: 0;
+  translate: -50% 0;
+  border: 10px solid transparent;
+  border-image: var(--sa-9-chip) 5 fill / 10px stretch;
+  background: none;
+  color: var(--sa-ink);
+  image-rendering: pixelated;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: sa-recentre-in 160ms var(--sa-ease-out, ease-out);
+}
+.sa-shell .sa-recentre:active { border-image-source: var(--sa-9-chip-down); translate: -50% 1px; }
+.sa-shell .sa-recentre:focus-visible { outline: 3px solid var(--sa-corn); outline-offset: 3px; }
+.sa-shell .sa-recentre svg { width: 18px; height: 18px; }
+[data-sa-input="touch"] .sa-shell .sa-recentre::after { content: ""; position: absolute; inset: -12px; }
+@keyframes sa-recentre-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .sa-shell .sa-recentre { animation: none; } }
+/* A fish on the line and a hunt have the whole screen. */
+.sa-shell:is(.is-fishing, .is-hunting) .sa-recentre { display: none; }

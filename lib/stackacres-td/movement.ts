@@ -219,17 +219,39 @@ export function doorBehindMat<T extends { x: number; y: number; w: number; h: nu
 
 export const FOOT = { halfWidth: 5, halfHeight: 3 };
 
-const STICK_DEAD_ZONE = 0.2;
+/** How much of its reach a stick is pushed before it counts. */
+export const STICK_DEAD_ZONE = 0.2;
 
 const CORNER_ASSIST = (grid: Grid) => grid.tile + FOOT.halfWidth;
 const SUBSTEP = 4;
+
+/** A push this close to straight up, down, left or right is taken as straight, and this close to a diagonal as one. */
+const STRAIGHT_ASSIST = Math.PI / 12;
+const DIAGONAL_ASSIST = Math.PI / 30;
+const EIGHTH = Math.PI / 4;
+
+/**
+ * Straightens a heading that is nearly along a row or a column. A thumb resting a few degrees off would slide him a
+ * square sideways for every few he walks, and the square he works is the one in front of him. Between the bands
+ * the heading turns smoothly, so every direction can still be reached and none jumps under a moving thumb.
+ */
+export function assistHeading(angle: number): number {
+  const sector = Math.floor(angle / EIGHTH);
+  const within = angle - sector * EIGHTH;
+  // Even eighths start on a straight heading and end on a diagonal. Odd ones run the other way.
+  const [first, last] = sector % 2 === 0 ? [STRAIGHT_ASSIST, DIAGONAL_ASSIST] : [DIAGONAL_ASSIST, STRAIGHT_ASSIST];
+  const eased = within <= first ? 0 : within >= EIGHTH - last ? EIGHTH : ((within - first) / (EIGHTH - first - last)) * EIGHTH;
+  return sector * EIGHTH + eased;
+}
 
 /** Digital, not analog: a stick that throttled speed made him glide, because the walk cycle has one cadence. */
 export function stickVector(dx: number, dy: number, radius: number): Point | null {
   const reach = Math.hypot(dx, dy) / radius;
   if (reach < STICK_DEAD_ZONE) return null;
-  const length = Math.hypot(dx, dy);
-  return { x: dx / length, y: dy / length };
+  const heading = assistHeading(Math.atan2(dy, dx));
+  // Rounded so a straight push is exactly straight, with no sliver of drift left in the other axis.
+  const tidy = (value: number) => Math.round(value * 1e6) / 1e6 || 0;
+  return { x: tidy(Math.cos(heading)), y: tidy(Math.sin(heading)) };
 }
 
 export function footClear(grid: Grid, p: Point): boolean {

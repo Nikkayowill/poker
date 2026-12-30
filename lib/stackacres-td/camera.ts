@@ -15,9 +15,11 @@ export function zoomRange(canvasW: number, canvasH: number, mapW: number, mapH: 
   return { min, max: Math.max(min, fitZoom + EXTRA_ZOOM_IN) };
 }
 
-export function roomZoom(canvasW: number, canvasH: number, mapW: number, mapH: number, fitZoom: number, step: 1 | 0.5 = 1): number {
+/** The zoom a room opens at: the whole of it where it fits, but never below `readable` (nor above the farm's own zoom). */
+export function roomZoom(canvasW: number, canvasH: number, mapW: number, mapH: number, fitZoom: number, step: 1 | 0.5 = 1, readable = 0): number {
   const fit = Math.min(canvasW / Math.max(1, mapW), canvasH / Math.max(1, mapH));
-  return clampZoom(Math.floor(fit / step) * step, zoomRange(canvasW, canvasH, mapW, mapH, fitZoom));
+  const whole = Math.floor(fit / step) * step;
+  return clampZoom(Math.max(whole, Math.min(readable, fitZoom)), zoomRange(canvasW, canvasH, mapW, mapH, fitZoom));
 }
 
 export function clampZoom(zoom: number, range: ZoomRange): number {

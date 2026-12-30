@@ -2265,7 +2265,10 @@ export class TopdownScene extends Phaser.Scene {
     if (this.areaName === "city" && !this.touch) return Math.max(1, Math.round(this.fitZoom * 0.8));
     if (!this.area.indoor) return this.fitZoom;
     const cam = this.cameras.main;
-    return roomZoom(cam.width, cam.height, this.area.width * this.area.tile, this.area.height * this.area.tile, this.fitZoom, this.area.ground === "bakery" ? 0.5 : 1);
+    // On a phone a big room would fit only by drawing him a few millimetres tall, so there the view follows him instead.
+    // Pinching out still shows the whole room.
+    const readable = this.touch ? Math.round(cam.width / Math.max(1, this.hostSize?.width ?? this.host.clientWidth)) : 0;
+    return roomZoom(cam.width, cam.height, this.area.width * this.area.tile, this.area.height * this.area.tile, this.fitZoom, this.area.ground === "bakery" ? 0.5 : 1, readable);
   }
 
   private cameraCentre(): Point {

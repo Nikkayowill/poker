@@ -67,6 +67,22 @@ it("fits the whole bakery on a landscape phone without dropping straight to 1x",
   expect(roomZoom(812, 375, 320, 224, 3)).toBe(1);
 });
 
+describe("roomZoom with a smallest readable zoom", () => {
+  // A 720 by 352 restaurant on a 568 by 320 phone at two device pixels to one.
+  it("holds a big room at a size the farmer can be seen at", () => {
+    expect(roomZoom(1136, 640, 720, 352, 3)).toBe(1);
+    expect(roomZoom(1136, 640, 720, 352, 3, 1, 2)).toBe(2);
+  });
+
+  it("leaves a room that already fits bigger than that alone", () => {
+    expect(roomZoom(1688, 780, 320, 176, 3, 1, 2)).toBe(roomZoom(1688, 780, 320, 176, 3));
+  });
+
+  it("never zooms past the farm's own", () => {
+    expect(roomZoom(1136, 640, 720, 352, 1, 1, 3)).toBe(1);
+  });
+});
+
 describe("nudgeIntoView", () => {
   const clear = { left: 24, top: 52, right: 820, bottom: 306 };
 

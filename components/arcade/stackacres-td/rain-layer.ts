@@ -1,5 +1,5 @@
 import type Phaser from "phaser";
-import { puddleOn } from "@/lib/stackacres-td/ambient";
+import { puddleOn, showerAt } from "@/lib/stackacres-td/ambient";
 import { easedTowards, WEATHER_TURN_MS } from "@/lib/stackacres-td/daylight";
 import { DAYLIGHT_DEPTH } from "./daylight-layer";
 
@@ -149,7 +149,7 @@ export class RainLayer {
       this.drops = [];
       return;
     }
-    const want = Math.round(Math.min(MAX_DROPS, (view.width * view.height) / VIEW_PER_DROP) * this.wet);
+    const want = Math.round(Math.min(MAX_DROPS, (view.width * view.height) / VIEW_PER_DROP) * this.wet * showerAt(time));
     while (this.drops.length < want) this.drops.push(this.spawn(view, true));
     while (this.drops.length > want) this.drops.pop()?.image.destroy();
 

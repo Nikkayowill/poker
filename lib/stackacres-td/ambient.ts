@@ -153,3 +153,9 @@ export function puddlesStanding(raining: boolean, rainedYesterday: boolean, hour
   const since = (((hour - wakeHour) % 24) + 24) % 24;
   return Math.max(0, 1 - since / PUDDLES_DRY_HOURS);
 }
+
+/** How hard it is raining just now, from a light patter to a full shower: rain comes in waves and never stops. */
+export function showerAt(timeMs: number): number {
+  const wave = 0.5 + 0.5 * Math.sin(timeMs / 13_000) * Math.sin(timeMs / 5_300 + 1.3);
+  return 0.55 + 0.45 * wave;
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { activeCritters, emberAt, mistAt, MOTH_REACH, mothAt, mothsOut, puddleOn, puddlesStanding, wispAlpha } from "./ambient";
+import { activeCritters, emberAt, mistAt, MOTH_REACH, mothAt, mothsOut, puddleOn, puddlesStanding, showerAt, wispAlpha } from "./ambient";
 
 describe("who is out", () => {
   it("sends everything with wings to cover in the rain, and leaves the fish rising", () => {
@@ -104,5 +104,20 @@ describe("puddles after the rain", () => {
 
   it("are not there after a dry day", () => {
     expect(puddlesStanding(false, false, 6.2, 6)).toBe(0);
+  });
+});
+
+describe("rain coming in waves", () => {
+  it("eases and returns without ever stopping", () => {
+    const levels = Array.from({ length: 600 }, (_, i) => showerAt(i * 250));
+    for (const level of levels) {
+      expect(level).toBeGreaterThanOrEqual(0.55);
+      expect(level).toBeLessThanOrEqual(1);
+    }
+    expect(Math.max(...levels) - Math.min(...levels)).toBeGreaterThan(0.3);
+  });
+
+  it("changes slowly, not by the frame", () => {
+    expect(Math.abs(showerAt(10_000) - showerAt(10_033))).toBeLessThan(0.01);
   });
 });

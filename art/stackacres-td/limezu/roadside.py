@@ -7,8 +7,7 @@ files under ``public/stackacres-td/areas/roadside/``. Run it after homestead.py 
 
 36 x 18 tiles (a walk of about seven seconds at 72 px/s) between the Homestead's west edge and the City's east
 edge. The farm's dirt track comes in from the east, bends once, and turns to asphalt where it meets the town. A bus
-stop sits beside the middle of the road: a bench, a sign and a lamp on a paved pad, with the west half of the pad
-left bare for a shelter that comes later (STOP_SLOT).
+stop sits beside the middle of the road, with part of its paved pad left bare for a shelter (STOP_SLOT).
 
 It also points the Homestead's west gate and the City's east gate at this road instead of at each other (homestead.py
 and city.py write the same gates when they are re-run)."""
@@ -138,6 +137,11 @@ def put(sprite, cx, bottom, block=True, pad_=1, tag=None, flip=False):
 def tryput(fn, *a, **k):
     try: return put(fn(), *a, **k)
     except FileNotFoundError: return None
+def put_lamp(x, y):
+    rec = tryput(lambda: cityprop("Street_Lamp_2"), x, y, pad_=0)
+    if rec is not None:
+        # Keep the bulb with its post so clearing the shelter also removes its light.
+        rec["light"] = {"kind": "lamp", "x": rec["lx"] + rec["im"].width // 2 - 8, "y": rec["ty"] + 18}
 
 # the paddock: a post fence round three sides, hay, a scarecrow
 def fence_run(x0, x1, y):
@@ -155,15 +159,16 @@ tryput(lambda: prop("Sign_2"), 31.6, 7.0, pad_=0)
 put(prop("Sign_1"), 32.4, 11.8, tag="signpost")
 for (n, x, y) in [("Rock_Medium", 28.4, 13.6), ("Rock_Small", 29.4, 13.8), ("Rock_Big", 32.2, 13.0)]:
     tryput(lambda n=n: prop(n), x, y, pad_=0)
-# the bus stop: sign, bench, bin and lamp on the paved pad, the west half left bare for the shelter to come
+# the bus stop: only keep props that clear the reserved shelter
 tryput(lambda: prop("Sign_1"), 15.2, 7.4, pad_=0)
 tryput(lambda: cityprop("Bench_1"), 16.8, 7.4, block=False)
 tryput(lambda: cityprop("Trashbin_2"), 21.6, 7.6, pad_=0)
-lamp = tryput(lambda: cityprop("Street_Lamp_2"), 22.6, 7.8, pad_=0)
+put_lamp(22.6, 7.8)
 for (n, x, y) in [("Big_Yellow_Flower", 14.2, 8.8), ("Big_Red_Flower", 23.6, 8.8)]:
     tryput(lambda n=n: garden(n), x, y, block=False)
 # the town end: a lamp either side of the asphalt, a flower bed, a cart left on the verge
-town_lamps = [tryput(lambda: cityprop("Street_Lamp_2"), x, y, pad_=0) for (x, y) in [(5.6, 6.6), (5.6, 12.4)]]
+put_lamp(5.6, 6.6)
+put_lamp(5.6, 12.4)
 for (n, x, y) in [("Big_White_Flower", 3.4, 6.8), ("Big_Pink_Flower", 8.6, 12.8), ("Big_Sunflower", 9.6, 6.6)]:
     tryput(lambda n=n: garden(n), x, y, block=False)
 tryput(lambda: garden("Big_Wood_Cart_Full_2"), 11.0, 13.2, pad_=0)
@@ -283,8 +288,7 @@ exits = [{"to": "homestead", "x": W * T - 10, "y": GATE_ROWS[0] * T, "w": 10, "h
          {"to": "city", "x": 0, "y": GATE_ROWS[0] * T, "w": 10, "h": (GATE_ROWS[1] - GATE_ROWS[0] + 1) * T, "spawn": CITY_LANDING}]
 SPAWN = {"x": W * T - 40, "y": int(mid_row)}
 zones = [{"tag": "bus-stop", "x": STOP_SLOT[0] * T, "y": STOP_SLOT[1] * T, "w": (STOP_SLOT[2] - STOP_SLOT[0]) * T, "h": (STOP_SLOT[3] - STOP_SLOT[1]) * T}]
-# On the bulb, which hangs left of the post.
-lights = [{"kind": "lamp", "x": r["lx"] + r["im"].width // 2 - 8, "y": r["ty"] + 18} for r in [lamp, *town_lamps] if r]
+lights = [rec["light"] for rec in kept if "light" in rec]
 meadow = [[int(x), int(y)] for y, x in zip(*np.where(~road & ~pad & ~ring & (crown == 0) & (N3 > .5)))]
 area = {"name": "roadside", "width": W, "height": H, "tile": T, "frames": 1, "spawn": SPAWN, "props": props, "npcs": [],
         "blocked": blocked, "indoor": False, "zones": zones, "exits": exits, "lights": lights, "emitters": [],

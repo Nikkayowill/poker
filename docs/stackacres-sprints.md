@@ -56,6 +56,10 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 - For an exterior art rebuild, use a checkout of [Reldens Tile Map Generator 0.69.0](https://github.com/damian-pastorini/tile-map-generator/tree/5bbd9fd41ed64f03c920e92d1c6d4443863f9e72) with `npm ci --ignore-scripts` in that checkout. Its pathfinder routes 23 approaches and its graph check rejects isolated ground. It runs only during export.
 - In `art/stackacres-td/limezu`, start with a fresh `waterfront.mjs` export. Run `python3 -I city_districts.py <packs> <repo> <tile-map-generator checkout>`, then `python3 -I anims.py <packs> <repo> city` and `python3 -I overview.py <repo> city`.
 
+## Country Road lamps · `codex/astra-night-maps`
+
+The exporter now drops the glow whenever a lamp would block the space reserved for the bus shelter. `lamp-glow.test.ts` checks both shipped maps, including the town bulb hidden by the oak. Run `python3 -I -B art/stackacres-td/limezu/test_roadside.py` with Pillow and NumPy to test two lamp footprints without the paid packs.
+
 ## Verification for StackAcres
 
 - Keep routine local verification under five minutes. Run unit tests for the changed behavior. Use `pnpm test:acres` for saves, retries, access and payments. Cover deterministic rules in Vitest.

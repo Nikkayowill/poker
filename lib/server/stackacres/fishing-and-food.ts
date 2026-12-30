@@ -137,6 +137,7 @@ export async function catchStackAcresFish(
     if (landing.kind !== "fresh") throw await refusal(profile.id, now, "That fish is already in the bag.");
   }
   let refundEnergy: (() => Promise<void>) | null = null;
+  let landed: Bite & { news: "new" | "record" | null };
   try {
     let cast: PaidCast;
     if (castId) {
@@ -173,13 +174,15 @@ export async function catchStackAcresFish(
       // The fish is in the bag either way. A hiccup here only costs a line in the log.
       recordStackAcresCatch(profile.id, species, bite.length).catch((error) => console.error("stackacres.fish_log_failed", { profileId: profile.id, species, error })),
     ]);
-    return { ...(await view(profile, now)), fishCaught: { ...bite, news } };
+    landed = { ...bite, news };
   } catch (error) {
     // Energy paid in this call goes back; energy paid at the bite was for seeing the fish, and stays spent.
     if (refundEnergy) await refundEnergy();
     if (castId) await releaseStackAcresIntent(profile.id, landKey(castId));
     throw error;
   }
+  // Read back outside the refund above: the fish is landed, so a failed read must not give the cast back.
+  return { ...(await view(profile, now)), fishCaught: landed };
 }
 
 /** The food debit and the energy credit are one transaction (`eat_homestead_food`). */

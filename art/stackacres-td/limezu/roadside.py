@@ -151,6 +151,8 @@ for (n, x, y, b) in [("Scarecrow", 30.0, 5.4, True), ("Raw_Bale_Big", 32.6, 5.2,
 # the Homestead end: a letterbox on the verge and a signpost where the track leaves the yard
 tryput(lambda: postbox("Red_Mailbox_1_Front"), 33.0, 7.0, pad_=0)
 tryput(lambda: prop("Sign_2"), 31.6, 7.0, pad_=0)
+# Supply Board just south of the farm gate.
+put(prop("Sign_1"), 32.4, 11.8, tag="signpost")
 for (n, x, y) in [("Rock_Medium", 28.4, 13.6), ("Rock_Small", 29.4, 13.8), ("Rock_Big", 32.2, 13.0)]:
     tryput(lambda n=n: prop(n), x, y, pad_=0)
 # the bus stop: sign, bench, bin and lamp on the paved pad, the west half left bare for the shelter to come
@@ -172,7 +174,7 @@ for (n, x, y) in [("Fruit_Tree_Apple_Ripe_Big", 11.6, 6.0), ("Fruit_Tree_Peach_R
 # ---- trees: dense bands north and south, the road's own corridor left open
 exclude = occ | grow(road, 2) | grow(pad, 1)
 exclude[STOP_SLOT[1]:STOP_SLOT[3] + 1, STOP_SLOT[0] - 1:STOP_SLOT[2] + 1] = True
-exclude |= grow(paddock, 0)
+exclude |= paddock
 placed = []
 def free(x, y, r, gap=.4):
     if not (-2 <= x < W + 2 and 0 <= y < H + 4): return False

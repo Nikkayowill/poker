@@ -1,20 +1,5 @@
 import { expect, test, type APIRequestContext } from "./fixtures";
-import { admitWithGold, doorOf, enterFarm, propCentre, standAt, unlockAdmin } from "./farm";
-
-const BARN_DOOR = doorOf("homestead", "barn");
-const BARN_COUNTER = propCentre("barn", "barn");
-const WALK_MS = 4_000;
-
-async function tapWorld(page: import("@playwright/test").Page, at: { x: number; y: number }) {
-  const point = await page.evaluate(
-    (target) =>
-      (
-        window as unknown as { __stackacres: { scene: { clientPointFor: (x: number, y: number) => { x: number; y: number } } } }
-      ).__stackacres.scene.clientPointFor(target.x, target.y),
-    at,
-  );
-  await page.mouse.click(point.x, point.y);
-}
+import { admitWithGold, enterFarm, tapCounter, unlockAdmin } from "./farm";
 
 async function goldOf(api: APIRequestContext): Promise<number> {
   const read = (await (await api.get("/api/profile")).json()) as {
@@ -23,7 +8,7 @@ async function goldOf(api: APIRequestContext): Promise<number> {
   return read.profile.goldBalance;
 }
 
-test("Ray refuses a locked row over HTTP, not just in the browser", async ({ browser }) => {
+test("The server refuses a locked row over HTTP, not just in the browser", async ({ browser }) => {
   const adminContext = await browser.newContext();
   const farmerContext = await browser.newContext();
   try {
@@ -38,7 +23,7 @@ test("Ray refuses a locked row over HTTP, not just in the browser", async ({ bro
     });
     expect(bulk.status()).toBe(409);
     expect((await bulk.json()) as { error?: string }).toMatchObject({
-      error: "Ray won't sell you a Bulk Shipment yet. Requires: Rent or buy a Sheep.",
+      error: "The Bulk Shipment is locked. Requires: Rent or buy a Sheep.",
     });
 
     const rung = await api.post("/api/stackacres/actions", { data: { action: "upgrade-tool" } });
@@ -82,13 +67,8 @@ test("the supply store shows a locked row greyed, named and told what it wants",
 
     await page.waitForFunction(() => Boolean((window as unknown as { __stackacres?: unknown }).__stackacres));
     await page.waitForTimeout(1500);
-    await standAt(page, "homestead", { x: BARN_DOOR.x, y: BARN_DOOR.y + 56 });
-    await page.waitForTimeout(800);
-    await tapWorld(page, BARN_DOOR);
-    await page.waitForTimeout(WALK_MS);
-    await tapWorld(page, BARN_COUNTER);
-    await page.waitForTimeout(WALK_MS);
-    const sheet = page.getByRole("dialog", { name: "Ray's Shop" });
+    await tapCounter(page, "generalstore", "generalstore-counter");
+    const sheet = page.getByRole("dialog", { name: "General Store" });
     await expect(sheet).toBeVisible();
 
     await sheet.getByRole("tab", { name: "Feed" }).click();
@@ -106,13 +86,6 @@ test("the supply store shows a locked row greyed, named and told what it wants",
     const sack = sheet.locator(".sa-stock-card", { hasText: "Feed Sack" });
     await expect(sack).not.toHaveClass(/is-locked/);
     await expect(sack.getByRole("button", { name: /^Buy 1,/ })).toBeEnabled();
-
-    await sheet.getByRole("tab", { name: "Tools" }).click();
-    const rung = sheet.locator(".sa-stock-card", { hasText: "Iron Shovel" });
-    await expect(rung).toHaveClass(/is-locked/);
-    await expect(rung.getByText(/Requires 1 farm milestone \(0 done\)/)).toBeVisible();
-    await expect(rung.getByText(/Next: Dig a bed on cleared land beyond the Homestead yard/)).toBeVisible();
-    await expect(rung.getByRole("button", { name: "Locked" })).toBeDisabled();
   } finally {
     await farmerContext.close();
     await adminContext.close();

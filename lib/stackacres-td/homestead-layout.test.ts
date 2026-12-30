@@ -58,10 +58,11 @@ it("keeps feet out of the whole well, not only its front edge", () => {
   const middle = well.x - well.ax + well.w / 2;
   for (let y = well.y - 20; y < well.y; y++) expect(blocked.has(tileKey(Math.floor(middle / yard.tile), Math.floor(y / yard.tile)))).toBe(true);
 });
-it("starts with a house and two small counters and keeps every exit reachable before clearing", () => {
-  expect(yard.props.some(p => p.tag === "old-coop" || p.tag === "windmill")).toBe(false);
-  for (const service of ["barn", "workshop"]) {
-    expect(yard.props.find(p => p.tag === service)?.w).toBeLessThanOrEqual(3 * yard.tile);
+it("starts with the farmhouse and well and keeps every gate accessible before clearing", () => {
+  expect(yard.props.map(p => p.tag)).toEqual(expect.arrayContaining(["farmhouse", "well"]));
+  for (const tag of ["old-coop", "windmill", "barn", "workshop", "ray-shop", "signpost"]) {
+    expect(yard.props.some(p => p.tag === tag)).toBe(false);
+    expect(yard.exits.some(exit => exit.to === tag)).toBe(false);
   }
   const fresh = { ...grid, blocked: new Set([...blocked, ...cropFieldObstacleKeys(new Set())]) };
   for (const exit of yard.exits) {
@@ -93,6 +94,11 @@ it("keeps the golden field and green banks usable after clearing, with over 7,00
   expect(owned).toBeGreaterThan(7000);
   expect(field).toBeGreaterThan(owned * 0.55);
   expect(grass).toBeGreaterThan(owned * 0.15);
+});
+
+it("leaves the former Workshop site free for players to build on", () => {
+  const unowned = offLimitsGround("homestead", new Set());
+  expect(placementProblemForArea("homestead", "woodshed", 5, 38, [], undefined, [], new Set(), unowned)).toBeNull();
 });
 
 it("leaves a continuous 73 by 36 field south of the pond without buying any acres", () => {

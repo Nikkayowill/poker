@@ -43,7 +43,7 @@ test("the farm menu opens on Farm with a tip and no assigned milestone", async (
   await expect(sheet.getByRole("tabpanel", { name: "Farm" })).toBeVisible();
   await expect(sheet.getByText("Ray’s tip")).toBeVisible();
   await expect(sheet).not.toContainText(/chapter|next step/i);
-  await expect(sheet.locator(".sa-journal-now-line")).toContainText(/Feed Grinder.*Wood/);
+  await expect(sheet.locator(".sa-journal-now-line")).toContainText(/Wood for the Workshop/);
 });
 
 test("a completed list opens the flour guide on a small screen with no flour in the barn", async ({ context, page }) => {
@@ -99,7 +99,7 @@ test("the sheet shows both tracks: the buildings and the reach", async ({ contex
   const mill = sheet.locator(".sa-goals-list > li").first().locator("ul > li").first();
   await expect(mill).toContainText("in the Workshop");
   await expect(mill).toContainText("0 / 15 Wood");
-  await expect(mill).toContainText("Chop the trees by the workshop and the house");
+  await expect(mill).toContainText("Chop the trees on the Homestead");
   await expect(mill).toContainText("Opens Corn and Green Bean seeds");
 
   await expect(sheet).toContainText("Standing 1 of 6");

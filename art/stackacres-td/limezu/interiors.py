@@ -497,9 +497,9 @@ def fence_v(b, x, y0, y1):
 def ws(n): return ext("8_Worksite_Singles_16x16", f"Worksite_16x16_{n}")
 
 def barn():
-    """Ray's barn. Three stalls along the back wall on straw, each with a hay manger and a water trough; the hay
+    """Livestock barn. Three stalls along the back wall on straw, each with a hay manger and a water trough; the hay
     store by the door with bales, a pitchfork, sacks of feed and the wheelbarrow; tools hung on the wall; and
-    Ray's feed-and-seed counter on the right with a scale, the till, a seed display, a price board and stock."""
+    a feed counter on the right with a scale, the till, a seed display, a price board and stock."""
     b = Building("barn", 26, 13)
     b.room((0, 0, 25, 12), floor_tile(64, 192), wall_kit(0, 448))
     b.door([(12, 12), (13, 12)])
@@ -523,7 +523,7 @@ def barn():
     # tools on the wall over the aisle
     for i, n in enumerate(("tool_a", "tool_b", "tool_c", "tool_d")): b.put(obj(n), 13 + i * 0.7, 1, **wall)
     b.put(farm("Wooden_Shovel_1_Stone_Oven"), 15.4, 2, block=False); b.put(farm("Bucket_2_Single"), 14.2, 2.6, block=False)
-    # Ray's counter: a long wooden counter with the scale and till on it, seed and stock behind and beside
+    # Feed counter: a long wooden counter with the scale and till on it, seed and stock behind and beside
     run(b, [obj("counter_long_a"), obj("counter_long_b")], 17, 6, tag=lambda i: "barn")
     b.put(g(305), 17.4, 6, **on); b.put(g(174), 20.2, 6, **on); b.put(obj("board"), 21.6, 6, **on)
     b.put(obj("chalkboard"), 19, 1, **wall)                                              # the price board
@@ -532,7 +532,7 @@ def barn():
     b.put(farm("Sign_1_Market_Stand"), 15.4, 8, block=False)
     for (x, y) in [(17, 9), (19, 9), (21, 9)]: b.put(g(357 + (x % 5)), x, y)                # produce out front
     b.put(obj("plant_e"), 24, 10)
-    exits = [{"to": "homestead", "x": 12 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 672, "y": 378}}]
+    exits = [{"to": "homestead", "x": 12 * T, "y": 12 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 344, "y": 376}}]
     spawn = {"x": 13 * T, "y": 11 * T + 6}
     lights = [{"kind": "lamp", "x": 20 * T, "y": 4 * T}, {"kind": "lamp", "x": 6 * T, "y": 4 * T}, {"kind": "lamp", "x": 13 * T, "y": 8 * T},
               {"kind": "lantern", "x": 6 * T, "y": T}, {"kind": "lantern", "x": 20 * T, "y": T}]
@@ -563,7 +563,8 @@ def workshop():
     b.put(ws("Tool_Box_1"), 15.4, 7); b.put(ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_1"), 16, 10)
     b.put(ext("3_City_Props_Singles_16x16", "City_Props_16x16_Brown_Barrel_2"), 15, 10)
     b.put(obj("plant_g"), 6, 10); b.decal(obj("mat_red"), 2, 10)
-    exits = [{"to": "homestead", "x": 2 * T, "y": 11 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 130, "y": 567}}]
+    # The scene resolves the exit against the player's placed Workshop.
+    exits = [{"to": "homestead", "x": 2 * T, "y": 11 * T + 8, "w": 2 * T, "h": 8, "spawn": {"x": 344, "y": 376}}]
     spawn = {"x": 3 * T, "y": 10 * T + 6}
     lights = [{"kind": "lamp", "x": 7 * T, "y": 3 * T}, {"kind": "lamp", "x": 12 * T, "y": 3 * T}, {"kind": "lamp", "x": 10 * T, "y": 8 * T}]
     return b, exits, spawn, lights

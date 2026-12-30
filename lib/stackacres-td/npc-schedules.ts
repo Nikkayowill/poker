@@ -14,10 +14,6 @@ const FOUNDING_STATIONS: Record<string, Station> = {
     area: "homestead",
     spots: [spot(246, 414, "up", "water", 7000), spot(272, 414, "left", "idle", 3000)],
   },
-  "ray-counter": {
-    area: "barn",
-    spots: [spot(312, 84, "down", "idle", 9000), spot(288, 68, "up", "harvest", 4000), spot(344, 68, "up", "harvest", 4000)],
-  },
   "ray-hens": {
     area: "homestead",
     spots: [spot(318, 482, "down", "harvest", 4200), spot(494, 470, "left", "harvest", 4200), spot(326, 458, "down", "idle", 3600)],
@@ -164,9 +160,9 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
     steps: [
       { hour: 6, station: "ray-well" },
       { hour: 7, station: "ray-greenhouse" },
-      { hour: 9.5, station: "ray-counter" },
+      { hour: 9.5, station: "ray-porch" },
       { hour: 12, station: "ray-hens" },
-      { hour: 13.5, station: "ray-counter" },
+      { hour: 13.5, station: "ray-well" },
       { hour: 16, station: "ray-berries" },
       { hour: 18, station: "ray-porch" },
       { hour: 20.5, station: "ray-home" },
@@ -176,7 +172,7 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
         { hour: 6, station: "ray-well" },
         { hour: 7, station: "ray-church" },
         { hour: 12.5, station: "ray-hens" },
-        { hour: 14, station: "ray-counter" },
+        { hour: 14, station: "ray-porch" },
         { hour: 16, station: "ray-berries" },
         { hour: 18, station: "ray-porch" },
         { hour: 20.5, station: "ray-home" },
@@ -191,9 +187,9 @@ const FOUNDING_ROUTINES: Record<string, Routine> = {
       ],
     },
     rainy: [
-      { hour: 7, station: "ray-counter" },
+      { hour: 7, station: "ray-porch" },
       { hour: 12, station: "ray-hens" },
-      { hour: 13, station: "ray-counter" },
+      { hour: 13, station: "ray-well" },
       { hour: 18, station: "ray-porch" },
       { hour: 20.5, station: "ray-home" },
     ],

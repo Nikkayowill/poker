@@ -32,14 +32,11 @@ describe("the townsfolk's routines", () => {
     for (let s = 0; s < 24 * 3600; s += 10) {
       const pose = poseAt(plan, s / 3600);
       const when = `${name} in ${pose.area} at ${(s / 3600).toFixed(3)}h`;
-      // Ray steps round behind the barn's walled-off counter on purpose.
-      if (!(name === "ray" && pose.area === "barn")) {
-        if (pose.area === previous.area) {
-          expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), when).toBeLessThanOrEqual(routine.speed * 10 + 0.5);
-        }
-        // A smoothed walk may run exactly along the edge of a blocked tile.
-        expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), when).toBe(true);
+      if (pose.area === previous.area) {
+        expect(Math.hypot(pose.x - previous.x, pose.y - previous.y), when).toBeLessThanOrEqual(routine.speed * 10 + 0.5);
       }
+      // A smoothed walk may run exactly along the edge of a blocked tile.
+      expect([[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => openAt(pose.area, pose.x + dx, pose.y + dy)), when).toBe(true);
       previous = pose;
     }
   });

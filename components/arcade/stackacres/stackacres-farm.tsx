@@ -18,7 +18,6 @@ import {
   useRef,
   useState,
   type Dispatch,
-  type PointerEvent as ReactPointerEvent,
   type SetStateAction,
 } from "react";
 import clsx from "clsx";
@@ -257,7 +256,7 @@ import {
   isOptimisticUnitId,
   type FarmPredictContext,
 } from "@/lib/stackacres/optimistic-actions";
-import { EMPTY_EMPIRE, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
+import { EMPTY_EMPIRE, isPlaced, type EmpireSnapshot } from "@/lib/stackacres/empire-buildings";
 import { cropFieldObstacleKeys } from "@/lib/stackacres/crop-field-obstacles";
 import { builtSquares, type FarmGround } from "@/lib/stackacres/building-ground";
 import { useEmpireBuild } from "./empire-build";
@@ -292,8 +291,7 @@ import {
   type GuessField,
   type LayMode,
 } from "@/lib/stackacres/pending-guesses";
-import { type StoreTab } from "./shop-parts";
-import { RayShop } from "./ray-shop";
+import { TownStock, SpadeUpgrade } from "./town-stock";
 import { SeedSellerSheet } from "./seed-seller-sheet";
 import { type FarmProcessing, type StackAcresResponse, cacheStackAcresView, farmFieldsOf, readCachedStackAcresView } from "./farm-response";
 import { useStoredPreference } from "@/components/use-stored-preference";
@@ -550,7 +548,6 @@ function StackAcresFarmScreen({
   const farmSound = useFarmSound();
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [chapterCard, setChapterCard] = useState<Chapter | null>(null);
-  const [showStore, setShowStore] = useState(false);
   const [showSeedSeller, setShowSeedSeller] = useState(false);
   const [townBuyer, setTownBuyer] = useState<TownBuyerId | null>(null);
   const [showMill, setShowMill] = useState(false);
@@ -563,33 +560,6 @@ function StackAcresFarmScreen({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [showSeedSeller]);
-  useEffect(() => {
-    if (!showStore) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShowStore(false);
-    };
-    document.addEventListener("keydown", onKeyDown);
-    return () => document.removeEventListener("keydown", onKeyDown);
-  }, [showStore]);
-  const [storeTab, setStoreTab] = useState<StoreTab>("livestock");
-  const [storeSplashes, setStoreSplashes] = useState<
-    { id: number; key: string; x: number; y: number }[]
-  >([]);
-  const nextStoreSplashId = useRef(0);
-  const addStoreSplash = useCallback(
-    (key: string) => (event: ReactPointerEvent<HTMLButtonElement>) => {
-      const rect = event.currentTarget.getBoundingClientRect();
-      const id = nextStoreSplashId.current++;
-      setStoreSplashes((prev) => [
-        ...prev,
-        { id, key, x: event.clientX - rect.left, y: event.clientY - rect.top },
-      ]);
-      window.setTimeout(() => {
-        setStoreSplashes((prev) => prev.filter((splash) => splash.id !== id));
-      }, 520);
-    },
-    [],
-  );
   const [showContracts, setShowContracts] = useState(false);
   const [showWorkshop, setShowWorkshop] = useState(false);
   const [showGreenhouse, setShowGreenhouse] = useState(false);
@@ -1430,7 +1400,7 @@ function StackAcresFarmScreen({
     setOnRestaurantMap(kitchen);
     setEnteringKitchen(false);
     setVenue(name === "The Bakery" ? "bakery" : "restaurant");
-    setInside(name === "Barn" || name === "Workshop" || name === "Your House" || name === "The Market" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
+    setInside(name === "Workshop" || name === "Your House" || name === "The Market" || name === "The Lantern Lounge" || name === "The Gym" || name === "The Post Office" || kitchen);
     if (name !== "The Market") setDesk(null);
   }, []);
   const onPlaceEntered = useCallback((name: string) => {
@@ -1456,6 +1426,7 @@ function StackAcresFarmScreen({
     active: onEmpireMap || onHomesteadMap,
     area: onEmpireMap ? "empire" : "homestead",
     empire,
+    inventory: processing.inventory,
     gold: profile?.goldBalance ?? 0,
     unlimitedGold: profile?.unlimitedGold ?? false,
     act,
@@ -1657,7 +1628,7 @@ function StackAcresFarmScreen({
       );
       if (feed < 1 && !canEatShelf) {
         refusedSound();
-        world.current?.floatAt(at, "Hungry, and you have no feed. Ray's Shop in the Barn sells it.", "deny");
+        world.current?.floatAt(at, "Hungry, and you have no feed. The General Store sells it.", "deny");
         return;
       }
       feedPen(zone);
@@ -1727,11 +1698,6 @@ function StackAcresFarmScreen({
     },
     [openPenFeed],
   );
-
-  const onWorldBarnTap = useCallback(() => {
-    panelSound();
-    setShowStore(true);
-  }, []);
 
   const onWorldSeedSellerTap = useCallback(() => {
     panelSound();
@@ -2135,10 +2101,13 @@ function StackAcresFarmScreen({
       }, RAIN_RETRY_MS);
     });
   }, [rainy, growDay, liveUnits, hasStarted, offline, act]);
+  const workshops = empire.buildings.filter(building => building.kind === "woodshed");
+  const workshop = workshops.some(isPlaced) ? "placed" : workshops.length ? "stored" : "unbuilt";
   const journalInput = useMemo<JournalInput>(
     () => ({
       gold,
       inventory: processing.inventory,
+      workshop,
       built: builtKinds,
       made,
       units: liveUnits,
@@ -2168,7 +2137,7 @@ function StackAcresFarmScreen({
       processing.inventory,
       processing.contract,
       processing.machines,
-      builtKinds, made,
+      workshop, builtKinds, made,
       liveUnits,
       farmBoard,
       shopProgress,
@@ -2453,9 +2422,9 @@ function StackAcresFarmScreen({
                 <button className="sa-field-hunt" type="button" onClick={() => { setHuntGuide(false); huntGame.openJournal(); }}>Field journal</button>
               </div>
               <span>Follow the tracks against the wind. Freeze when a head comes up. Aim first, then tap Call or press C to whistle once. It stops for a moment, then bolts. In practice, the gold ring shows where your shot will land.</span>
-              <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from Ray" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
+              <span>Big game needs a tag{(processing.inventory.hunting_tag ?? 0) === 0 ? " from the General Store" : ""}. You have {processing.inventory.hunting_tag ?? 0}, so {(processing.inventory.hunting_tag ?? 0) === 0 ? "you'll be after small game" : weapon === "rifle" ? "you could find anything" : "you could find deer"}.</span>
               {!ownedWeapons.bow && !ownedWeapons.rifle ? (
-                <span>You need a bow or a rifle. Ray sells both in the Barn, under Hunting.</span>
+                <span>You need a bow or a rifle. The General Store sells both, under Hunting.</span>
               ) : weapon === "bow" ? (
                 <span>Bow: hold to draw, drag to aim, let go to loose. It needs you much closer than a rifle does.</span>
               ) : null}
@@ -2658,7 +2627,7 @@ function StackAcresFarmScreen({
               celebrate={celebrate}
               onReady={onWorldReady}
               onGroundTap={onWorldGroundTap}
-              onBarnTap={onWorldBarnTap}
+              onBarnTap={() => { panelSound(); setShowBarn(true); }}
               onSeedSellerTap={onWorldSeedSellerTap}
               onTownBuyerTap={onWorldTownBuyerTap}
               onMarketOwnerTap={onWorldMarketOwnerTap}
@@ -2917,6 +2886,37 @@ function StackAcresFarmScreen({
 
       {townBuyer && (
         <TownBuyerSheet
+          key={townBuyer}
+          renderStock={storeTab => (
+            <TownStock
+              storeTab={storeTab}
+              influence={influence}
+              livestockBuyOptions={livestockBuyOptions}
+              isPending={isPending}
+              onSeed={onSeed}
+              onBuyOutright={onBuyOutright}
+              onExpand={onExpand}
+              lockedPens={lockedPens}
+              setClearing={setClearing}
+              feed={feed}
+              shopProgress={shopProgress}
+              gold={gold}
+              ask={ask}
+              ownedWeapons={ownedWeapons}
+              skills={skills}
+              hunt={hunt}
+              huntingTags={processing.inventory.hunting_tag ?? 0}
+              huntAssist={huntAssist}
+              chooseHuntAssist={chooseHuntAssist}
+              onPractice={() => { setTownBuyer(null); huntGame.practice(); }}
+              equipment={equipment}
+              needGold={needGold}
+              visibleCutters={visibleCutters}
+              cutters={cutters}
+              cutter={cutter}
+              pickCutter={pickCutter}
+            />
+          )}
           flour={flour}
           market={{ profile: profile?.id ?? "", day: growDay }}
           buyer={townBuyer}
@@ -2953,42 +2953,6 @@ function StackAcresFarmScreen({
             panelSound();
             setBusOpen(false);
           }}
-        />
-      )}
-
-      {showStore && (
-        <RayShop
-          setShowStore={setShowStore}
-          addStoreSplash={addStoreSplash}
-          storeSplashes={storeSplashes}
-          influence={influence}
-          storeTab={storeTab}
-          setStoreTab={setStoreTab}
-          livestockBuyOptions={livestockBuyOptions}
-          isPending={isPending}
-          onSeed={onSeed}
-          onBuyOutright={onBuyOutright}
-          onExpand={onExpand}
-          lockedPens={lockedPens}
-          setClearing={setClearing}
-          feed={feed}
-          shopProgress={shopProgress}
-          gold={gold}
-          ask={ask}
-          ownedWeapons={ownedWeapons}
-          skills={skills}
-          hunt={hunt}
-          huntingTags={processing.inventory.hunting_tag ?? 0}
-          huntAssist={huntAssist}
-          chooseHuntAssist={chooseHuntAssist}
-          onPractice={huntGame.practice}
-          equipment={equipment}
-          needGold={needGold}
-          toolTier={toolTier}
-          visibleCutters={visibleCutters}
-          cutters={cutters}
-          cutter={cutter}
-          pickCutter={pickCutter}
         />
       )}
 
@@ -3161,6 +3125,10 @@ function StackAcresFarmScreen({
       )}
       {showWorkshop && (
         <WorkshopModal
+          spadeUpgrade={
+            <SpadeUpgrade toolTier={toolTier} influence={influence} shopProgress={shopProgress}
+              gold={gold} isPending={isPending} ask={ask} needGold={needGold} />
+          }
           inventory={processing.inventory}
           machines={processing.machines}
           goldBalance={profile?.goldBalance ?? 0}

@@ -30,6 +30,13 @@ The layout test checks day-one access across the creek, the saved Crop Fields de
 
 Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stackacres_woodland_greenhouse.sql` are applied to production. The second lets greenhouse coordinates use the expanded map.
 
+## Homestead outbuildings · `codex/acres-outbuildings`
+
+- The Homestead starts with the farmhouse, well and space for players to clear. Ray mentors the farmer around the Homestead. The Supply Board stands on Country Road outside the west gate. The Sale Barn handles livestock purchases and rentals. The General Store sells feed, tools and hunting supplies. The Workshop handles spade and axe upgrades.
+- Bag → Build & arrange offers the Workshop for 24 Wood, 12 Stone and 500 Gold, and the Barn for 60 Wood and 6,000 Gold. The existing Log Shelter (`woodshed`) becomes a working Workshop. Placed and stored buildings retain their IDs and footprints. Moving, storing and placing owned buildings are free.
+- The Workshop opens its workbench room and returns the farmer to the placed door. The Barn opens animal care. The Bigger Barn machine continues to provide the capacity upgrade.
+- The export uses the original town detail sprites for the flowers and pier planter. Extract `public/stackacres-td/areas/city/props.json` and `props.png` from `8827d842` into a temporary directory and pass it as the third argument to `farmyard.py`.
+
 ## Where it stands, 28 December
 
 - Rows 8 to 48 are merged, through #1007, except those marked with an open branch.
@@ -42,7 +49,7 @@ Migrations `20261229151702_stackacres_yard_pieces.sql` and `20261229151708_stack
 
 - The 124 × 116 town follows a waterfall, river bend and fishing inlet. Four footbridges connect the hotel terrace, garden, market, hillside and orchard trails. The pier and fishing casts stay in place. Country Road leads into the retail street, with branches to the shopping centre garage, the planted roundabout and the fire station.
 - The hotel has a clear six-tile forecourt. The farmers’ market sits below it on a separate cobbled green. The bakery, grocery, restaurant and gym are all within ten seconds of arrival at normal walking speed. The Sale Barn takes about 15 seconds.
-- Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks 17 homes. Both shopping centre doors open Ray’s Shop. There is one bakery. Ice Cream is closed. The Southbank coach is scenery. The supply truck stops in a bay opposite the grocery.
+- Tappable signs distinguish entrances, services, closed storefronts and home ownership. The map marks 17 homes. Both shopping centre doors open the General Store. There is one bakery. Ice Cream is closed. The Southbank coach is scenery. The supply truck stops in a bay opposite the grocery.
 - LimeZu frames animate the waterfall, fountains, doors, traffic, signals, laundry and street life. The river uses a cropped native-resolution mask and reflection surface. Scenery and walkers outside the viewport are culled.
 - City tests trace both lanes on the exported asphalt, check the truck route, compare facade pixels and check steps, four bridges, the forecourt and paths to every open tile.
 - Migration `20261229151705_stackacres_southbank_homes.sql`, for the new housing list, is applied to production. The existing price, shelter requirement and hourly rent still apply.

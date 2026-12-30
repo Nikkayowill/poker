@@ -498,7 +498,7 @@ describe("stocking", () => {
   });
 });
 
-describe("buyStackAcresSeed — Ray's shelf", () => {
+describe("buyStackAcresSeed — seed purchases", () => {
   it("charges the crop's seed price x quantity and shelves the seeds", async () => {
     const { token, id } = await funded();
     await createStackAcresMachine(id, "stew_pot");
@@ -1640,7 +1640,7 @@ describe("grass cutters", () => {
     expect(await readStackAcresCutters(id)).toEqual(["scythe"]);
   });
 
-  it("refuses anything Ray doesn't sell, the free Scythe included", async () => {
+  it("refuses unavailable cutters, the free Scythe included", async () => {
     const { token } = await funded(1_000_000);
 
     await expect(buyStackAcresCutter(token, "scythe", T0)).rejects.toBeInstanceOf(StackAcresRequestError);

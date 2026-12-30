@@ -1,5 +1,5 @@
 /**
- * Ray's shop, gated on what the farm has done. Flags are derived, so build one only on a fact that cannot go away.
+ * Equipment and supplies, gated on what the farm has done. Flags are derived, so build one only on a fact that cannot go away.
  * The server evaluates a lock before any Gold moves; the client renders the same functions.
  */
 
@@ -100,5 +100,5 @@ export function evaluateStackAcresShopLock(
 
 export function stackacresShopLockRefusal(label: string, state: StackAcresShopLockState): string {
   const hint = state.lockHint ?? "Not yet.";
-  return `Ray won't sell you a ${label} yet. ${hint}.`;
+  return `The ${label} is locked. ${hint}.`;
 }

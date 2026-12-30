@@ -7,7 +7,6 @@ import type { WorldPoint } from "@/lib/stackacres/world";
 
 export type TopdownArea =
   | "homestead"
-  | "barn"
   | "workshop"
   | "farmhouse"
   | "empire"

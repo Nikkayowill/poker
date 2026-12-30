@@ -99,7 +99,7 @@ const DESCRIPTIONS: Readonly<Record<GuideItemId, string>> = {
   meat: "Game meat from a clean harvest in the Deep Woods or the Far Field.",
   prime_venison: "The best cut, from a shot in the heart of the green.",
   pelt: "A clean pelt from big game, a fox or a coyote.",
-  hunting_tag: "A licence for one head of big game. Ray sells it in the Barn.",
+  hunting_tag: "A licence for one head of big game. The General Store sells it.",
   wood: "Chopped from the trees on the Homestead.",
   stone: "Broken out of boulders.",
   flour: `Cora sells wheat seed in Town Square. Grind ${RECIPE_CATALOGUE.flour.inputs[0].quantity} Wheat at the Feed Grinder in the Workshop. Take ${RECIPE_CATALOGUE.bread.inputs[0].quantity} Flour to the Oven in the House to bake Bread.`,
@@ -170,7 +170,7 @@ export function resourceSources(item: GuideItemId): ResourceSource[] {
     const open = stockIsOpen(stock as StackAcresStock);
     const livestock = (STACKACRES_LIVESTOCK as readonly string[]).includes(stock);
     sources.push({
-      label: livestock ? `Keep ${STOCK_LABELS[stock] ?? stock}, sold at Ray's Shop in the Barn` : `Grow it in a bed`,
+      label: livestock ? `Keep ${STOCK_LABELS[stock] ?? stock}, sold at the Sale Barn` : `Grow it in a bed`,
       open,
       note: open ? undefined : "The pen for this animal is not open yet.",
     });
@@ -188,7 +188,7 @@ export function resourceSources(item: GuideItemId): ResourceSource[] {
 
   if (isFishSpecies(item)) sources.push(FISH[item].water === "lake" ? GATHER_SOURCES.fishing : GATHER_SOURCES.harbour);
   if (item === "meat" || item === "prime_venison" || item === "pelt") sources.push(GATHER_SOURCES.hunting);
-  if (item === "hunting_tag") sources.push({ label: "Buy at Ray's Shop in the Barn, up to three a game week", open: true });
+  if (item === "hunting_tag") sources.push({ label: "Buy at the General Store, up to three a game week", open: true });
   if (item === "wood") sources.push(GATHER_SOURCES.wood);
   if (item === "stone") sources.push(GATHER_SOURCES.stone);
   if (item === "straw") sources.push({ label: "Harvest Wheat", open: true });
@@ -251,7 +251,7 @@ export function resourceUses(item: GuideItemId): ResourceUse[] {
 
   const rungs = CONTRACT_RUNGS.filter((rung) => rung.item === item);
   if (rungs.length > 0) {
-    uses.push({ kind: "contract", label: "Town orders", detail: "Deliver it when requested on the Supply Board at the Homestead sign or Post Office counter." });
+    uses.push({ kind: "contract", label: "Town orders", detail: "Deliver it when requested on the Supply Board at the sign on Country Road or Post Office counter." });
   }
 
   if (isFoodItem(item)) {

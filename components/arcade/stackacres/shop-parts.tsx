@@ -1,6 +1,6 @@
 "use client";
 
-/** Small pieces Ray's Shop and Cora's seed stall share: a shelf label, a Gold price, and the buy-several control. */
+/** Small pieces the town shops and Cora's seed stall share: a shelf label, a Gold price, and the buy-several control. */
 
 import { useState, type ReactNode } from "react";
 import type { PainterName } from "./stackacres-art";

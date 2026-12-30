@@ -71,7 +71,11 @@ const YARD_DECOR_DEFS = Object.fromEntries(
 export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildingDef>> = {
   ...YARD_DECOR_DEFS,
   scarecrow: yardPiece("Scarecrow", "Field decoration in a straw hat.", 3, 2, 10, 100),
-  woodshed: yardPiece("Log Shelter", "Use the Workshop from your timber pile.", 4, 3, 24, 500, 2),
+  // Keep the saved Log Shelter kind and footprint so existing owners can use their Workshop immediately.
+  woodshed: {
+    ...yardPiece("Workshop", "Build machines and upgrade tools at the workbench.", 4, 3, 24, 500, 2),
+    materials: [{ item: "wood", quantity: 24 }, { item: "stone", quantity: 12 }],
+  },
   stall: yardPiece("Market Stall", "Buy seeds here between plantings.", 5, 4, 30, 750, 2),
   tractor: yardPiece("Parked Tractor", "A vintage tractor for display.", 5, 3, 40, 1800),
   silo: yardPiece("Yard Silo", "Decorative tower. Build a working feed silo at the Workshop.", 7, 6, 80, 3500),
@@ -87,8 +91,8 @@ export const EMPIRE_BUILDINGS: Readonly<Record<EmpireBuildingKind, EmpireBuildin
     soldIn: ["homestead", "empire"],
   },
   barn: {
-    label: "Yard Barn",
-    blurb: "Visit Ray’s shop here. Animal care equipment is built at the Workshop.",
+    label: "Barn",
+    blurb: "Check on your animals and tend the herd here.",
     gold: 6000,
     materials: [{ item: "wood", quantity: 60 }],
     w: 7,
@@ -222,7 +226,7 @@ export function yardCounterAt(buildings: readonly PlacedEmpireBuilding[], tx: nu
     const { w, h } = EMPIRE_BUILDINGS[kind];
     if (tx < building.tx || ty < building.ty || tx >= building.tx + w || ty >= building.ty + h) continue;
     const door = doorTile(kind, building.tx, building.ty);
-    if (door) return { tag: kind === "barn" ? "barn:yard" : kind === "woodshed" ? "workshop:yard" : "seeds:yard", door };
+    if (door) return { id: building.id, tag: kind === "barn" ? "barn:yard" : kind === "woodshed" ? "workshop:yard" : "seeds:yard", door };
   }
   return null;
 }

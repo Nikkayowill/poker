@@ -3,6 +3,7 @@
  * Gold. Anything that finished while the player was away sorts first.
  */
 
+import { EMPIRE_BUILDINGS } from "./empire-buildings";
 import type { CommunitySupply } from "./institutions";
 import type { RevivalStages } from "./revival";
 import { CHAPTERS, STEP_WHY, chapterGoalCue, isChapterDone, type ChapterGoal, type GoalCue } from "./chapters";
@@ -206,6 +207,7 @@ export interface JournalBus {
 }
 
 export interface JournalInput {
+  readonly workshop?: "unbuilt" | "stored" | "placed";
   readonly gold: number;
   readonly community?: CommunitySupply;
   readonly revival?: RevivalStages;
@@ -256,7 +258,7 @@ function opensAtMilestone(count: number): string[] {
   const opens: string[] = [];
   for (const tier of STACKACRES_TOOL_TIERS) {
     const def = STACKACRES_TOOL_TIER_DEFS[tier];
-    if (def.minimumMilestone === count) opens.push(`${def.label} on Ray's shelf`);
+    if (def.minimumMilestone === count) opens.push(`${def.label} at the Workshop`);
   }
   return opens;
 }
@@ -397,12 +399,22 @@ function listOf(parts: readonly string[]): string {
 
 function milestoneCue(input: JournalInput, chapters: readonly JournalChapter[]): JournalCue | null {
   const goal = chapters.find((chapter) => chapter.current)?.goal;
-  if (goal) return cue("make", goal.line, goal.at ? buildCost(goal.at, input.gold, input.inventory).place : null);
-
   const step = nextBuilding(chapters);
+  const place = goal ? goal.at && buildPlace(goal.at) : step?.place;
+  if (place === "Workshop" && input.workshop === "stored") {
+    return cue("build", "Place your stored Workshop for free from Bag → Build & arrange.", "The Homestead");
+  }
+  if (place === "Workshop" && input.workshop === "unbuilt") {
+    const { gold, materials } = EMPIRE_BUILDINGS.woodshed;
+    const lines = costLines(gold, materials, input.gold, input.inventory);
+    const short = lines.find(line => !line.met);
+    if (short) return cue("gather", `You need ${short.need - short.have} more ${short.label} for the Workshop. ${short.source}.`);
+    return cue("build", "Choose a spot for your Workshop in Bag → Build & arrange.", "The Homestead");
+  }
+  if (goal) return cue("make", goal.line, place ?? null);
   if (!step) return null;
   if (step.kind === "feed_silo" && !input.units.some((unit) => isLivestock(unit.stock))) {
-    return cue("build", "The Feed Silo feeds hens while you're away. Find hens in the Barn under Ray’s Shop → Livestock.");
+    return cue("build", "The Feed Silo feeds hens while you're away. Find hens under Sale Barn → Livestock.");
   }
   const why = STEP_WHY[step.kind] ? ` ${STEP_WHY[step.kind]}` : "";
   if (step.affordable) return cue("build", `You can put up the ${step.name} now.${why}`, step.place);

@@ -6,7 +6,7 @@ describe("buildCost", () => {
     const cost = buildCost("mill", 500, { wood: 6 });
     expect(cost.lines).toEqual([
       { label: "Gold", have: 500, need: 200, met: true, source: "Sell your harvest in town. The grain elevator buys grain and the general store buys the rest" },
-      { label: "Wood", have: 6, need: 15, met: false, source: "Chop the trees by the workshop and the house" },
+      { label: "Wood", have: 6, need: 15, met: false, source: "Chop the trees on the Homestead" },
     ]);
     expect(cost.affordable).toBe(false);
   });
@@ -25,7 +25,7 @@ describe("buildCost", () => {
 describe("buildShortfall", () => {
   it("names both when Gold and material are short", () => {
     expect(buildShortfall(buildCost("mill", 0, {}))).toBe(
-      "You need 200 more Gold and 15 more Wood. Sell your harvest in town. The grain elevator buys grain and the general store buys the rest. Chop the trees by the workshop and the house.",
+      "You need 200 more Gold and 15 more Wood. Sell your harvest in town. The grain elevator buys grain and the general store buys the rest. Chop the trees on the Homestead.",
     );
   });
 });

@@ -12,7 +12,7 @@ import { NPC_ROUTINES, NPC_STATIONS, NPC_TEMPERAMENTS } from "./npc-schedules";
 
 const FRAME_MS = 33;
 const areas: Record<string, AreaMap> = Object.fromEntries(
-  ["city", "homestead", "roadside", "barn"].map((name) => [name, areaMapOf(JSON.parse(readFileSync(join(process.cwd(), "public/stackacres-td/areas", name, "area.json"), "utf8")))]),
+  ["city", "homestead", "roadside"].map((name) => [name, areaMapOf(JSON.parse(readFileSync(join(process.cwd(), "public/stackacres-td/areas", name, "area.json"), "utf8")))]),
 );
 areas.city.route = preparePaths(areas.city.grid);
 const stations = ownStations(NPC_ROUTINES, NPC_STATIONS, areas);

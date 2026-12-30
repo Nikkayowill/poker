@@ -18,7 +18,7 @@ const PLACE: Record<MachineKind, BuildPlace> = {
 };
 
 const SOURCE: Partial<Record<MachineItemId, string>> = {
-  wood: "Chop the trees by the workshop and the house",
+  wood: "Chop the trees on the Homestead",
   stone: "Break the boulders round the yard",
 };
 

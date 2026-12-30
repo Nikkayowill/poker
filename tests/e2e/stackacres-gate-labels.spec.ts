@@ -14,7 +14,7 @@ test("the gate labels show only near their gate", async ({ context, page }) => {
 
   await standAt(page, "homestead", { x: 70, y: 604 });
   await expect(pill(page, "city")).toHaveCount(0);
-  await expect(pill(page, "roadside")).toHaveCount(0);
+  await expect(pill(page, "roadside")).toHaveText("Country Road");
   await expect(pill(page, "empire")).toHaveCount(0);
 
   const east = doorOf("homestead", "empire");

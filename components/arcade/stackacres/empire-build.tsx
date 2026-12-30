@@ -4,6 +4,8 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import clsx from "clsx";
 import { intentOf, type Action } from "@/lib/stackacres/farm-actions";
 import { groundTakenFor, offLimitsGround, type FarmGround } from "@/lib/stackacres/building-ground";
+import { inventoryQuantity, type StackAcresInventory } from "@/lib/stackacres/inventory";
+import { machineItemNoun } from "@/lib/stackacres/machine-items";
 import {
   EMPIRE_BUILDINGS,
   EMPIRE_BUILDING_KINDS,
@@ -53,20 +55,15 @@ const PENDING = "pending-";
 interface Wallet {
   gold: number;
   unlimitedGold: boolean;
-  wood: number;
-  straw: number;
-}
-
-function materialHeld(wallet: Wallet, item: string): number {
-  return item === "straw" ? wallet.straw : item === "wood" ? wallet.wood : 0;
+  inventory: StackAcresInventory;
 }
 
 function shortOf(kind: EmpireBuildingKind, wallet: Wallet): string | null {
   const def = EMPIRE_BUILDINGS[kind];
   if (!wallet.unlimitedGold && wallet.gold < def.gold) return `${(def.gold - wallet.gold).toLocaleString()} more Gold`;
   for (const material of def.materials) {
-    const have = materialHeld(wallet, material.item);
-    if (have < material.quantity) return `${(material.quantity - have).toLocaleString()} more ${material.item === "straw" ? "Straw" : "Wood"}`;
+    const have = inventoryQuantity(wallet.inventory, material.item);
+    if (have < material.quantity) return `${(material.quantity - have).toLocaleString()} more ${machineItemNoun(material.item, material.quantity)}`;
   }
   return null;
 }
@@ -89,6 +86,7 @@ interface EmpireBuildProps {
   active: boolean;
   area: BuildingArea;
   empire: EmpireSnapshot;
+  inventory: StackAcresInventory;
   gold: number;
   unlimitedGold: boolean;
   act: (action: Action, options?: { after?: Promise<unknown> }) => Promise<FarmActionResult>;
@@ -107,7 +105,7 @@ interface EmpireBuild {
   controls: React.ReactNode;
 }
 
-export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act, farmerTile, ground, ownedAcres }: EmpireBuildProps): EmpireBuild {
+export function useEmpireBuild({ active, area, empire, inventory, gold, unlimitedGold, act, farmerTile, ground, ownedAcres }: EmpireBuildProps): EmpireBuild {
   const taken = useMemo(() => ({ building: groundTakenFor("barn", area, ground), decor: groundTakenFor("bucket", area, ground) }), [area, ground]);
   const [mode, setMode] = useState<Mode>({ at: "off" });
   const [tab, setTab] = useState<Tab>("buildings");
@@ -122,7 +120,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     if (!active) setMode({ at: "off" });
   }
 
-  const wallet: Wallet = { gold, unlimitedGold, wood: empire.wood, straw: empire.straw };
+  const wallet: Wallet = { gold, unlimitedGold, inventory };
   const offLimits = useMemo(() => offLimitsGround(area, new Set(ownedAcres)), [area, ownedAcres]);
 
   const buildings = useMemo(() => edits.reduce((now, edit) => edit.apply(now), empire.buildings as readonly EmpireBuilding[]), [edits, empire.buildings]);
@@ -275,7 +273,7 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
     controls = (
       <>
         {mode.at === "arrange" && (
-          <BuildBar label="Building" problem={notice} say={shown.length > 0 ? "Tap anything you placed to carry it." : "Clear brush and chop trees for Wood."}>
+          <BuildBar label="Building" problem={notice} say={shown.length > 0 ? "Tap a building to carry it." : "Chop trees for Wood and break boulders for Stone."}>
             <button type="button" className="sa-cta" onClick={() => setMode({ at: "tray" })}>
               Add
             </button>
@@ -331,10 +329,10 @@ export function useEmpireBuild({ active, area, empire, gold, unlimitedGold, act,
                               {def.gold.toLocaleString()}
                             </span>
                             {def.materials.map((material) => {
-                              const have = materialHeld(wallet, material.item);
+                              const have = inventoryQuantity(wallet.inventory, material.item);
                               return (
                                 <span key={material.item} className={clsx(have < material.quantity && "is-short")}>
-                                  {material.item === "straw" ? <StackAcresIcon name="ico-straw" size={24} /> : <StackAcresPixelIcon name="wood" />}
+                                  {material.item === "wood" ? <StackAcresPixelIcon name="wood" /> : <StackAcresIcon name={material.item === "stone" ? "ico-stone" : "ico-straw"} size={24} />}
                                   {have.toLocaleString()} / {material.quantity.toLocaleString()}
                                 </span>
                               );

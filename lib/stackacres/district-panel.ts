@@ -49,7 +49,7 @@ export function unitRowAction(
             disabled: true,
             reason: requiresBedding(unit.stock) && (context.shelfFeed?.straw ?? 0) < 1
               ? STRAW_SHORT
-              : "Hungry, and you have no feed. Ray's Shop in the Barn sells it.",
+              : "Hungry, and you have no feed. The General Store sells it.",
           }
         : { kind: "feed", disabled: false, reason: null };
     case "dry":

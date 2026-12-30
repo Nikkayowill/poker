@@ -135,7 +135,7 @@ export async function startStackAcresHunt(
   const hunt = await readStackAcresHunt(profile.id);
   const { weapon } = input;
   if (!hunt.owned[weapon]) {
-    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. Ray sells it in the Barn, under Hunting.`);
+    throw await refusal(profile.id, now, `You need a ${WEAPON_LABELS[weapon].toLowerCase()} for that. The General Store sells it, under Hunting.`);
   }
   if (hunt.quietUntilMs > now.getTime()) {
     throw await refusal(profile.id, now, WOODS_ARE_STILL);

@@ -1,7 +1,7 @@
 import "server-only";
 
 /**
- * Daily land upkeep, building the Greenhouse, more room for stock, and the tools bought from Ray.
+ * Daily land upkeep, building the Greenhouse, more room for stock, and the tools bought in town.
  */
 
 import { ensureProfile, spendGoldByProfileLedgered } from "../profile-store";
@@ -331,12 +331,12 @@ export async function buyStackAcresCutter(
   now = new Date(),
 ): Promise<StackAcresView & { boughtCutter: StackAcresBuyableCutter }> {
   if (!isStackAcresBuyableCutter(cutterInput) || isUnbuiltCutter(cutterInput)) {
-    throw new StackAcresRequestError("Ray doesn't sell that.", 400);
+    throw new StackAcresRequestError("That cutter is unavailable.", 400);
   }
   const cutter = cutterInput;
   const def = stackacresCutterDef(cutter);
   const listPrice = def.price;
-  if (listPrice === null) throw new StackAcresRequestError("Ray doesn't sell that.", 400);
+  if (listPrice === null) throw new StackAcresRequestError("That cutter is unavailable.", 400);
   const profile = await ensureProfile(token);
 
   if ((await readStackAcresCutters(profile.id)).includes(cutter)) {

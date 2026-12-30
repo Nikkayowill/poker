@@ -281,13 +281,11 @@ function SaleBarnPanel({
               <h3>
                 <StackAcresIcon name={STOCK_ICON[offer.stock]} size={20} />
                 {offer.label}
-              </h3>
-              <p className="sa-stock-yield">
-                <span className="sa-store-cost">
+                <span className="sa-store-cost sa-stock-price">
                   <StackAcresPixelIcon name="coin" />
                   {offer.price.toLocaleString()}
                 </span>
-              </p>
+              </h3>
               <p className="sa-stock-terms">{offer.blurb}</p>
               {offer.eats && <p className="sa-stock-terms">{offer.eats}</p>}
               {pen && pen.owned > 0 && (

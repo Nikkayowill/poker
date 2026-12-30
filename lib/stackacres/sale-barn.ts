@@ -85,7 +85,7 @@ export function feederOffers(): FeederOffer[] {
       price: catalogue.seedCost,
       blurb:
         `Ready to sell in ${hoursLabel(catalogue.durationMs)}. Worth ${low.toLocaleString()} Gold, ` +
-        `up to ${high.toLocaleString()} if you feed it ${food}.`,
+        `up to ${high.toLocaleString()} if fed ${food}.`,
       eats: mealsLine(stock, 0),
     };
   });

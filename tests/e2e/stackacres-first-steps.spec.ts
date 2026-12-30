@@ -120,7 +120,7 @@ test("the sign leads into the Workshop wherever the player built it", async ({ c
   await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName), { timeout: 30_000 }).toBe("workshop");
 });
 
-test("with Flour in hand the sign leads to the front door", async ({ context, page, playwright, baseURL }) => {
+test("with the Oven next to build, the sign leads to the front door", async ({ context, page, playwright, baseURL }) => {
   const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id));
   const admin = await playwright.request.newContext({ baseURL });
   await unlockAdmin(admin);
@@ -128,10 +128,8 @@ test("with Flour in hand the sign leads to the front door", async ({ context, pa
   await admin.dispose();
   await give(context, id, "wood", 60);
   await give(context, id, "stone", 12);
-  await give(context, id, "flour", 1);
   await act(context, { action: "buy-building", area: "homestead", kind: "woodshed", ...workshopSpot() });
   await act(context, { action: "place-machine", kind: "mill" });
-  await act(context, { action: "place-machine", kind: "oven" });
 
   await openSave(page, { hour: 9 });
   await standAt(page, "homestead", { x: 168, y: 680 });

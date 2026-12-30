@@ -31,10 +31,17 @@ export interface FarmGoalInput {
   readonly hour: number;
   /** What Ray says the first loaf needs next, or null once bread has been baked. */
   readonly loafStep: string | null;
+  /** The building that step is in, when it is in one. */
+  readonly loafAt?: string | null;
 }
 
+/** The player's own Workshop, wherever on the Homestead they put it. */
+export const WORKSHOP_GOAL = "workshop:yard";
+const WORKSHOP = { name: "Workshop", tag: WORKSHOP_GOAL };
 /** A job on the farm that won't wait, for a farmer who is still in town. */
 const HOME = { name: "Home", tag: "home" };
+/** By the building's name in the Workshop and House build lists (build-cost.ts). */
+const LOAF_PLACES: Readonly<Record<string, FarmGoal["place"]>> = { Workshop: WORKSHOP, House: HOME };
 /** Later than this and it is bed first, seed tomorrow. */
 const SOW_BY_HOUR = 22;
 const SEED_PLACE = { name: "Farmers’ Market", tag: "stall:2" };
@@ -56,7 +63,7 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
       && !crops.some((unit) => unit.stock === "wheat");
     return noWheat && noSeed
       ? { id: "wheat-seed", label: "Buy wheat seed", hint: `Bread starts with wheat, and it grows without watering. Cora sells the seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE }
-      : { id: "loaf", label: "Bake your first loaf", hint: input.loafStep };
+      : { id: "loaf", label: "Bake your first loaf", hint: input.loafStep, ...(LOAF_PLACES[input.loafAt ?? ""] && { place: LOAF_PLACES[input.loafAt ?? ""] }) };
   }
 
   // Someone who planted without pulling a weed has moved past the weeds.
@@ -95,5 +102,5 @@ export function farmGoal(input: FarmGoalInput): FarmGoal | null {
   if (canSleepAt(input.hour)) return { id: "sleep", label: "Sleep until morning", hint: "Your bed is in the house. Crops grow at 6 AM.", place: HOME };
   return noSeed && crops.length <= STARTER_SEED_COUNT
     ? { id: "seed", label: "Buy more seed", hint: `Your pouch is empty. Cora sells seed at ${SEED_SELLER_WHERE}.`, place: SEED_PLACE }
-    : { id: "wait", label: "Your crops grow overnight", hint: "Sleep in the house from 6 PM. Until then, gather Wood and Stone for building, fish off the dock or look round town." };
+    : { id: "wait", label: "Your crops grow overnight", hint: `You can sleep from 6 PM. Until then: ${input.loafStep ?? "fish off the dock or look round town."}` };
 }

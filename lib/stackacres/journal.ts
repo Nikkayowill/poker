@@ -131,6 +131,7 @@ export interface JournalView {
   readonly now: JournalCue;
   /** The current milestone's own next step, whatever else is more urgent. */
   readonly milestoneStep: string | null;
+  readonly milestoneAt: string | null;
   readonly waiting: readonly JournalWaiting[];
   readonly newFarm: boolean;
   readonly chapters: readonly JournalChapter[];
@@ -558,9 +559,10 @@ export function journalView(input: JournalInput): JournalView {
   const milestone = stackacresMilestone(input.progress);
   return {
     now: journalCue(input, step),
-    milestoneStep: step?.where && (step.kind === "build" || step.kind === "make")
+    milestoneStep: step?.where && step.where !== "The Homestead" && (step.kind === "build" || step.kind === "make")
       ? `Head to the ${step.where}. ${step.line}`
       : step?.line ?? null,
+    milestoneAt: step?.where ?? null,
     newFarm: input.newFarm === true,
     waiting: journalWaiting(input),
     chapters,

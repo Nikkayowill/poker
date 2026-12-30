@@ -379,7 +379,7 @@ export interface StackAcresWorldProps extends StackAcresWorldCallbacks {
   houseGhost: HouseGhost | null;
   marketForSale: boolean;
   rayLetter: boolean;
-  /** The building in town where the player's next step is, or "home". The way there is pointed out in every area between. */
+  /** The building in town where the player's next step is, "home", or the player's own Workshop. The way there is pointed out in every area between. */
   townGoal: string | null;
   shelvesBare: boolean;
   millRunning: boolean;

@@ -9,7 +9,8 @@ import { isYardDecor, YARD_DECOR, YARD_DECOR_CAP, YARD_DECOR_KINDS, type YardDec
 
 // The grocery is not here on purpose: it stands in the city, already running, and is bought through its manager
 // (docs/stackacres-second-map-direction.md).
-const BUILDING_KINDS = ["coop", "barn", "pen", "greenhouse", "fence", "doghouse", "stall", "woodshed", "scarecrow", "tractor", "silo"] as const;
+/** In the order the builder lists them. The Workshop is first: the first loaf needs it. */
+const BUILDING_KINDS = ["woodshed", "coop", "barn", "pen", "greenhouse", "fence", "doghouse", "stall", "scarecrow", "tractor", "silo"] as const;
 export type EmpireBuildingKind = (typeof BUILDING_KINDS)[number] | YardDecorKind;
 export const EMPIRE_BUILDING_KINDS: readonly EmpireBuildingKind[] = [...BUILDING_KINDS, ...YARD_DECOR_KINDS];
 export const BUILDING_AREAS = ["homestead", "empire"] as const;

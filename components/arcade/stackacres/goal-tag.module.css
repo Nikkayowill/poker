@@ -51,5 +51,5 @@
 .note button::after { content: ""; position: absolute; inset: -14px -10px; }
 @keyframes arrive { from { opacity: 0; transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .tag, .note { animation: none; } }
-/* A toast drops in over the same corner. Let it have its moment; the reading time waits too. */
-:global(.sa-shell):has(:global(.sa-toast)) .note { opacity: 0; pointer-events: none; }
+/* A toast drops in over the same corner, and Ray often says the same words. Let them finish; the reading time waits too. */
+:global(.sa-shell):has(:global(:is(.sa-toast, .sa-dock-card, .sa-gift-dialogue-card))) .note { opacity: 0; pointer-events: none; }

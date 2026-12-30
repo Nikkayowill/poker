@@ -210,6 +210,7 @@ import type { BuildGhost, GreenhouseGhost, GroceryGhost, GroceryScene, HouseGhos
 import { WORKSITE_TUNING, bareShelves, quietShop, Worksite, marketLayout, type MarketArea, type WorksiteEvent } from "@/lib/stackacres-td/worksite";
 import { STORE_SHOPPERS, STORE_STAFF, staffAtPosts } from "@/lib/stackacres-td/store-cast";
 import { SEED_SELLER, SEED_SELLER_NAME } from "@/lib/stackacres/seed-seller";
+import { WORKSHOP_GOAL } from "@/lib/stackacres/goal";
 import { ownerIsInTown } from "@/lib/stackacres/market-deal";
 import {
   DEFAULT_GROCERY_LAYOUT,
@@ -2607,15 +2608,20 @@ export class TopdownScene extends Phaser.Scene {
   private updateGatePointers(): void {
     const free = this.booted && !this.travelling && !this.buildMode;
     const targets: GateTarget[] = [];
-    const goal = this.townGoal === "home"
+    // Home, or a building of the player's own standing there.
+    const atHome = this.townGoal === "home" || this.townGoal === WORKSHOP_GOAL;
+    const workshop = free && this.areaName === "homestead" && this.townGoal === WORKSHOP_GOAL ? this.workshopFront() : null;
+    if (workshop) targets.push({ to: WORKSHOP_GOAL, label: EMPIRE_BUILDINGS.woodshed.label, at: workshop.anchor, out: { x: 0, y: 1 } });
+    const goal = workshop ? WORKSHOP_GOAL : atHome
       ? { roadside: "homestead", city: "roadside" }[this.areaName as string]
       : this.townGoal && { homestead: "roadside", roadside: "city", city: this.townGoal }[this.areaName as string];
     if (free && goal && this.areaName !== "homestead") {
       const at = this.gateSpot(goal);
-      const label = this.townGoal === "home" ? "Home" : this.areaName === "city" ? nameOfTag(goal) ?? `${SEED_SELLER_NAME}’s Seeds` : AREA_NAMES.city;
+      const label = atHome ? "Home" : this.areaName === "city" ? nameOfTag(goal) ?? `${SEED_SELLER_NAME}’s Seeds` : AREA_NAMES.city;
       if (at && label) targets.push({ to: goal, label, at, out: goal in MAP_AREA_NAMES ? this.outwardOf(at) : { x: 0, y: 1 } });
     }
-    if (free && this.areaName === "homestead") {
+    // Two signs pointing the same way land on top of each other.
+    if (free && this.areaName === "homestead" && !workshop) {
       for (const exit of this.area.exits) {
         const label = TopdownScene.GATE_LABELS[exit.to];
         if (label && this.canEnter(exit.to as TopdownArea)) {
@@ -2631,7 +2637,16 @@ export class TopdownScene extends Phaser.Scene {
   private gateSpot(to: string): Point | null {
     const gate = this.area.exits.find((e) => e.to === to);
     if (gate) return { x: gate.x + gate.w / 2, y: gate.y + gate.h / 2 };
-    return this.stallFront(to)?.anchor ?? null;
+    return (to === WORKSHOP_GOAL ? this.workshopFront() : this.stallFront(to))?.anchor ?? null;
+  }
+
+  private workshopFront(): Extract<Target, { kind: "tag" }> | null {
+    const built = this.empireBuildings.find((b) => b.kind === "woodshed" && b.area === "homestead");
+    const door = built && doorTile(built.kind, built.tx, built.ty);
+    if (!door) return null;
+    const { tile } = this.area;
+    const anchor = { x: (door.tx + 0.5) * tile, y: (door.ty + 0.5) * tile };
+    return { kind: "tag", tag: "workshop:yard", buildingId: built.id, anchor, face: { x: anchor.x, y: anchor.y - tile } };
   }
 
   /** A stall's keeper when they are out at it, so walking up to it is also asking to buy. */
@@ -2673,7 +2688,7 @@ export class TopdownScene extends Phaser.Scene {
     const inside = this.gateSpot(to);
     if (!inside) return;
     this.homeCamera();
-    this.pending = this.area.exits.some((e) => e.to === to) ? null : this.stallFront(to);
+    this.pending = this.area.exits.some((e) => e.to === to) ? null : to === WORKSHOP_GOAL ? this.workshopFront() : this.stallFront(to);
     this.path = findPath(this.grid, this.pos, inside);
     if (this.path.length === 0) {
       if (this.pending) this.arrive();

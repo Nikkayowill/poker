@@ -1,0 +1,110 @@
+import { expect, test, type BrowserContext, type Page } from "./fixtures";
+import { admitGuest, doorOf, grassRun, openSave, setGold, standAt, tapCounter, tapSettledWorld, unlockAdmin } from "./farm";
+import { FIRST_DAYS_ITEMS, firstDaysStorageKey } from "@/lib/stackacres/first-days";
+import { mapToSoilTile } from "@/lib/stackacres/hoeable";
+
+test.use({ viewport: { width: 844, height: 390 } });
+
+const goal = (page: Page) => page.getByTestId("farm-goal");
+const sign = (page: Page, to: string) => page.locator(`[data-gate-pointer="${to}"]`);
+const act = async (context: BrowserContext, data: Record<string, unknown>) => {
+  const answer = await context.request.post("/api/stackacres/actions", { data });
+  expect(answer.ok(), await answer.text()).toBe(true);
+};
+
+/** A farm whose list is ticked as far as `done`, with Ray's seeds and Carrots in the pouch. */
+async function farmAt(context: BrowserContext, page: Page, done: readonly string[]) {
+  const id = await admitGuest(context);
+  await act(context, { action: "claim-starter-seeds" });
+  const { slots } = await (await context.request.get("/api/stackacres/save-slots")).json();
+  const save = `1:${slots.find((slot: { slot: number }) => slot.slot === 1).generation}`;
+  await page.addInitScript(({ key, value }) => window.localStorage.getItem(key) ?? window.localStorage.setItem(key, value), {
+    key: firstDaysStorageKey(id), value: JSON.stringify({ save, hidden: false, done }),
+  });
+  return id;
+}
+
+const farm = async (context: BrowserContext) =>
+  (await (await context.request.get("/api/stackacres")).json()) as {
+    profile: { id: string; goldBalance: number };
+    units: { id: string }[];
+    inventory: Record<string, number>;
+  };
+
+const give = async (context: BrowserContext, profileId: string, item: string, delta: number) =>
+  expect((await context.request.post("/api/admin/stackacres-items", { data: { profileId, item, delta } })).ok()).toBe(true);
+
+const PLANTED = ["letter", "clear", "dig", "plant", "water"] as const;
+
+test("Ray's letter turns its pages before it can be put away", async ({ context, page }) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await farmAt(context, page, []);
+  await openSave(page, { hour: 7 });
+  await expect(goal(page)).toHaveAttribute("data-goal", "letter");
+  await goal(page).getByRole("button", { name: /^Next:/ }).click();
+  await page.getByRole("button", { name: "More" }).click();
+  await page.getByRole("button", { name: "Read it now" }).click();
+
+  const on = page.getByRole("button", { name: "Read on" });
+  const away = page.getByRole("button", { name: "Put it away" });
+  await expect(on).toBeVisible();
+  await expect(away).toHaveCount(0);
+  for (let turn = 0; turn < 6 && await on.count(); turn++) {
+    await on.click();
+    await page.waitForTimeout(500);
+  }
+  await away.click();
+  await expect(goal(page)).toHaveAttribute("data-goal", "clear");
+});
+
+test("the tag and signs lead to the first sale, and a double tap sells only what was tapped", async ({ context, page }) => {
+  const id = await farmAt(context, page, PLANTED);
+  await act(context, { action: "begin-day" });
+  for (const square of grassRun(3)) {
+    const bed = mapToSoilTile(square.tx, square.ty);
+    await act(context, { action: "place-soil-tile", ...bed });
+    await act(context, { action: "stock", stock: "radish", ...bed });
+  }
+  for (const unit of (await farm(context)).units) await act(context, { action: "water", unitId: unit.id });
+  await give(context, id, "wood", 5);
+
+  await openSave(page, { hour: 9 });
+  await expect(goal(page)).toHaveAttribute("data-goal", "sell");
+  await standAt(page, "homestead", { x: 496, y: 344 });
+  await expect(sign(page, "roadside")).toHaveText("Town Square");
+  await standAt(page, "city", doorOf("city", "generalstore"));
+  await expect(sign(page, "generalstore")).toHaveText("General Store");
+
+  await tapCounter(page, "generalstore", "generalstore-counter");
+  const store = page.getByRole("dialog", { name: "General Store" });
+  await store.getByRole("button", { name: /^Sell all 3/ }).dblclick();
+  await expect(store.locator(".sa-stock-card", { hasText: "Carrot" })).toHaveCount(0);
+  await expect(goal(page)).toHaveAttribute("data-goal", "seed");
+  const after = await farm(context);
+  expect(after.inventory.carrot ?? 0).toBe(0);
+  expect(after.inventory.wood).toBe(5);
+  await store.getByRole("button", { name: "Close" }).click();
+
+  // The mat is drawn on the room's side of the door, and it is what people tap to leave.
+  const door = doorOf("generalstore", "city");
+  await tapSettledWorld(page, { x: door.x, y: door.y - 14 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName)).toBe("city");
+  await expect(sign(page, "stall:2")).toHaveText("Cora’s Seeds");
+});
+
+test("the sign leads into the Workshop wherever the player built it", async ({ context, page, playwright, baseURL }) => {
+  const id = await farmAt(context, page, FIRST_DAYS_ITEMS.map((item) => item.id));
+  const admin = await playwright.request.newContext({ baseURL });
+  await unlockAdmin(admin);
+  await setGold(admin, (await farm(context)).profile, 5_000);
+  await admin.dispose();
+  await give(context, id, "wood", 60);
+  await give(context, id, "stone", 12);
+  await act(context, { action: "buy-building", area: "homestead", kind: "woodshed", tx: 14, ty: 34 });
+
+  await openSave(page, { hour: 9 });
+  await expect(goal(page)).toHaveAttribute("data-goal", "loaf");
+  await expect(page.locator("[data-gate-pointer]")).toHaveText(["Workshop"]);
+  await sign(page, "workshop:yard").click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __stackacres: { scene: { areaName: string } } }).__stackacres.scene.areaName), { timeout: 30_000 }).toBe("workshop");
+});

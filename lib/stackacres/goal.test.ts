@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FIRST_DAYS_ITEMS, firstDaysMark, firstDaysStart, type FirstDaysState } from "./first-days";
-import { farmGoal, type FarmGoalInput } from "./goal";
+import { WORKSHOP_GOAL, farmGoal, type FarmGoalInput } from "./goal";
 import { layoutMap } from "./map-layout";
 import city from "@/public/stackacres-td/areas/city/area.json";
 
@@ -51,6 +51,19 @@ describe("the next step", () => {
   it("follows the first loaf, then goes away for good", () => {
     expect(at({ state: all, seedStock: { wheat: 4 }, loafStep: "Grind the wheat." })).toMatchObject({ id: "loaf", hint: "Grind the wheat." });
     expect(at({ state: all, loafStep: null })).toBeNull();
+  });
+
+  it("points at the Workshop when the loaf's next step is inside it", () => {
+    expect(at({ state: all, seedStock: { wheat: 4 }, loafStep: "Put up the Oven.", loafAt: "Workshop" })?.place).toEqual({ name: "Workshop", tag: WORKSHOP_GOAL });
+    expect(at({ state: all, seedStock: { wheat: 4 }, loafStep: "Choose a spot.", loafAt: "The Homestead" })?.place).toBeUndefined();
+    expect(at({ state: all, seedStock: { wheat: 4 }, loafStep: "Bake.", loafAt: "House" })?.place?.tag).toBe("home");
+  });
+
+  it("spends the wait on what the first loaf needs", () => {
+    const sold = firstDaysMark(watered, "sell");
+    const wait = { state: sold, units: Array(7).fill(growing[0]), seedStock: {}, hour: 12 };
+    expect(at({ ...wait, loafStep: "You need 24 more Wood." })?.hint).toContain("You need 24 more Wood.");
+    expect(at({ ...wait, loafStep: null })?.hint).toContain("fish");
   });
 
   it("names places the way the map sheet does", () => {

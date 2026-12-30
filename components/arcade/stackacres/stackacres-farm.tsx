@@ -2162,9 +2162,10 @@ function StackAcresFarmScreen({
 
   const journal = useMemo(() => journalView(journalInput), [journalInput]);
   const loafNext = journal.chapters[0]?.current ? journal.milestoneStep : null;
+  const loafAt = journal.milestoneAt;
   const goal = useMemo(
-    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext }),
-    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext],
+    () => farmGoal({ state: firstDays.state, units: liveUnits, inventory: processing.inventory, seedStock, hour: clockHour, loafStep: loafNext, loafAt }),
+    [firstDays.state, liveUnits, processing.inventory, seedStock, clockHour, loafNext, loafAt],
   );
   const previousList = useRef(firstDays.state);
   useEffect(() => {

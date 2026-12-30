@@ -235,6 +235,34 @@ to town equals the count after four. The lifecycle probe now reports live progra
 The same snapshots explain the heap creep of the long session. Most of what grew was the debugger's own record of
 network requests, which exists only because the probe attaches it; a player's browser does not keep it.
 
+### 9. Entering a place sent its pictures to the graphics card all over again
+
+**Seen.** Going back into town blocked the main thread for 122 ms, and the Far Field for 79, with everything already
+loaded. A profile put 67 ms of the city's in `texImage2D`, under the water layer.
+
+**Cause.** The water's shader is given its pictures with sampling options (sharp, held at the edges). Given any
+options, Phaser uploads the picture again in full: mask, film and ground, 14 MB of ground in the city and 19 on the
+Far Field. The options asked for what the pictures already had. Leaving them out is not enough, because Phaser
+starts every channel with options of its own (`repeat`), which uploads again and leaves the ground smoothed.
+
+**Change.** `water-film.ts` clears each channel's options before attaching its picture, and gives options only to a
+picture that lacks the settings (one that is a power of two each way). It also remembers which pixels of a mask are
+wet instead of reading the mask back on every entry, 10 ms in the city.
+
+**Result.** Time the main thread is held on entering, medians of five:
+
+| Place | Before | After |
+|---|---|---|
+| City | 122 ms (118 to 145) | 37 ms (34 to 51) |
+| Far Field | 79 ms (76 to 87) | 34 ms (30 to 37) |
+| Homestead, farmhouse | no change | |
+
+What is left of the city's is mostly opening the grocery's working day, 25 ms.
+
+**Checked.** Fifteen night screenshots match the commit before pixel for pixel. A third test in
+`stackacres-leaving-frees-the-map.spec.ts` fails if going back into town uploads a map-sized picture; it fails on
+the old code.
+
 ## Tried and dropped
 
 **Reusing rain's splash images.** Rain lands about 230 splashes a second, each an image made and destroyed.

@@ -57,6 +57,39 @@ export function mirrorBox(around: { left: number; top: number; right: number; bo
   return { x, y, w: Math.max(2, right - x), h: Math.max(2, bottom - y) };
 }
 
+const GL_NEAREST = 0x2600;
+const GL_CLAMP_TO_EDGE = 0x812f;
+
+type Sampled = Pick<Phaser.Renderer.WebGL.Wrappers.WebGLTextureWrapper, "minFilter" | "magFilter" | "wrapS" | "wrapT" | "isRenderTexture">;
+
+/** Whether a picture is already read pixel by pixel and held at its edges, as the water needs. One that is drawn to
+ *  (the reflections) keeps its own settings whatever is asked. */
+export function sampledSharp(texture: Sampled | null | undefined): boolean {
+  if (!texture || texture.isRenderTexture) return true;
+  return texture.minFilter === GL_NEAREST && texture.magFilter === GL_NEAREST
+    && texture.wrapS === GL_CLAMP_TO_EDGE && texture.wrapT === GL_CLAMP_TO_EDGE;
+}
+
+/** A water mask's wet pixels, one bit each. */
+export interface WetMap {
+  width: number;
+  height: number;
+  bits: Uint8Array;
+}
+
+/** From a mask's pixels, four bytes each: wet is a red over half. */
+export function wetMap(pixels: ArrayLike<number>, width: number, height: number): WetMap {
+  const bits = new Uint8Array(Math.ceil((width * height) / 8));
+  for (let i = 0, count = width * height; i < count; i++) if (pixels[i * 4] > 127) bits[i >> 3] |= 1 << (i & 7);
+  return { width, height, bits };
+}
+
+export function isWet({ width, height, bits }: WetMap, x: number, y: number): boolean {
+  if (x < 0 || y < 0 || x >= width || y >= height) return false;
+  const i = y * width + x;
+  return (bits[i >> 3] & (1 << (i & 7))) !== 0;
+}
+
 interface KeptFilm {
   shader: Phaser.GameObjects.Shader;
   reflection: Phaser.GameObjects.Shader | null;
@@ -75,6 +108,9 @@ export class WaterFilm {
   private kept: KeptFilm | null = null;
   /** Where each area's reflections sit on its mask, in mask pixels, by the picture's key. */
   private readonly mirrorBoxes = new Map<string, MirrorBox>();
+  /** Each mask once read. Reading the city's back took ten milliseconds of every trip into town; kept, it is a third
+   *  of a megabyte. The masks are files and never change. */
+  private readonly wet = new Map<string, WetMap>();
   /** The same box for the area on screen, in the ground pixels the shader counts in. */
   private mirrorAt: MirrorBox = { x: 0, y: 0, w: 1, h: 1 };
   private readonly webgl: boolean;
@@ -222,20 +258,22 @@ export class WaterFilm {
     // The mask's own pixels to a map unit, read off the picture: it is stored at the size the water was drawn
     // (shrink_water_masks.py), which is coarser than the two to a unit the reflections are drawn at.
     const scale = image.width / water.w;
-    const canvas = document.createElement("canvas");
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (!context) return null;
-    context.drawImage(image, 0, 0);
-    const data = context.getImageData(0, 0, canvas.width, canvas.height).data;
+    let map = this.wet.get(maskKey);
+    if (!map) {
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const context = canvas.getContext("2d", { willReadFrequently: true });
+      if (!context) return null;
+      context.drawImage(image, 0, 0);
+      map = wetMap(context.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+      this.wet.set(maskKey, map);
+    }
+    const wet = map;
     return (x, y, item) => {
       const frame = this.scene.textures.getFrame(item.texture, item.frame);
       const middle = x + ((frame?.width ?? 0) * item.scale) / 2;
-      const px = Math.floor((middle - water.x) * scale);
-      const py = Math.floor((y - water.y) * scale);
-      if (px < 0 || py < 0 || px >= canvas.width || py >= canvas.height) return false;
-      return data[(py * canvas.width + px) * 4] > 127;
+      return isWet(wet, Math.floor((middle - water.x) * scale), Math.floor((y - water.y) * scale));
     };
   }
 
@@ -254,14 +292,23 @@ export class WaterFilm {
   }
 
   private quad(base: Phaser.Display.BaseShader, water: WaterSpec, y: number): Phaser.GameObjects.Shader {
-    const made = this.scene.add
-      .shader(base, water.x, y, water.w, water.h, [this.maskKey, "water-film", this.groundKey, `${this.maskKey}:reflect`], {
+    const pictures = [this.maskKey, "water-film", this.groundKey, `${this.maskKey}:reflect`];
+    const made = this.scene.add.shader(base, water.x, y, water.w, water.h).setOrigin(0, 0);
+    // Given sampling options, Phaser sends the picture to the graphics card again, whole: the ground alone is 14 MB in
+    // the city and 19 on the Far Field, and entering either stopped the game for it. Every channel starts with options
+    // of its own (`repeat`), so they are taken off before the picture is attached. Our pictures are sampled the way
+    // the water needs already, unless one happens to be a power of two each way; only that one is given options.
+    const channels = made.uniforms as Record<string, { textureData?: object | null }>;
+    pictures.forEach((key, i) => {
+      const channel = `iChannel${i}`;
+      channels[channel].textureData = null;
+      made.setSampler2D(channel, key, i, sampledSharp(this.scene.textures.getFrame(key)?.glTexture) ? undefined : {
         minFilter: "nearest",
         magFilter: "nearest",
         wrapS: "clamp_to_edge",
         wrapT: "clamp_to_edge",
-      })
-      .setOrigin(0, 0);
+      });
+    });
     // Phaser 3.90 means to let go of a shader's uniform handles when the shader is destroyed, but walks its
     // uniforms as a list when they are kept by name, so it lets go of none. The renderer keeps every handle, and
     // each handle keeps its compiled program: three dead programs stayed behind for every trip through town and

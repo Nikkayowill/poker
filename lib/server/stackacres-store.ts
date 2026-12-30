@@ -9,6 +9,7 @@ export {
   __resetStackAcresForTest,
   __stackacresHarvestsForTest,
   type UnitDbRow,
+  GreenhouseFullError,
   SoilSlotConflictError,
   listStackAcresUnits,
   getStackAcresUnit,

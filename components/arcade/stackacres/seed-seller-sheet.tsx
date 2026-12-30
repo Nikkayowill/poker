@@ -103,7 +103,7 @@ export function SeedSellerSheet({
                 <StoreCost amount={def.seedCost} />
               </div>
               <p className="sa-seed-facts">
-                Ready in {days} {days === 1 ? "day" : "days"} · {inSeason(crop, growDay) ? "In season" : "Out of season"}
+                Ready in {days} {days === 1 ? "day" : "days"} · {inSeason(crop, growDay) ? "In season" : "Out of season"} · {def.needsWater ? "Water daily" : "No watering"}
               </p>
               <p className="sa-seed-facts">Sells for about {(expected * future.price).toLocaleString()} Gold{expected > 1 ? ` (${expected} at ${future.price.toLocaleString()} each)` : ""}</p>
               <BuyQuantityControls
@@ -117,7 +117,7 @@ export function SeedSellerSheet({
                   ask({ action: "buy-seed", crop, quantity });
                 }}
               />
-              {risk && <p className="sa-stock-wanted">Weather risk. Hand-water it or plant under glass, or lose one.</p>}
+              {risk && <p className="sa-stock-wanted">Weather risk. {def.needsWater ? "Hand-water it or plant" : "Plant it"} under glass, or lose one.</p>}
               {cropPurpose(crop) && <p className="sa-stock-wanted">{cropPurpose(crop)}</p>}
               {wantedFor && <p className="sa-stock-wanted">{wantedFor}</p>}
               <details>

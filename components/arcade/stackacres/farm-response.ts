@@ -126,6 +126,8 @@ export interface StackAcresResponse {
   /** Only on `pair-animals` and `welcome-young`: who was paired, and who arrived. */
   paired?: { names: [string, string]; days: number };
   born?: { unitId: string; parentId: string };
+  /** Only on `enter-fair`: how the entry placed. */
+  shown?: { name: string; place: number };
   /** Set by a `settle-herd` response: who was settled, and how many of them that was today's visit for. */
   herdSettled?: { unitIds: string[]; tended: number; gift: { servings: number; line: string } | null };
   hunt?: HuntView;

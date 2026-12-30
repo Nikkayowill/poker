@@ -151,6 +151,7 @@ import {
   removeStackAcresSoilTile,
   buyStackAcresSeed,
   giveStackAcresGift,
+  hearStackAcresStory,
   reachStackAcresQuestPlace,
 } from "@/lib/server/stackacres-service";
 import { stackAcresActionGate } from "@/lib/server/profile-store";
@@ -399,6 +400,7 @@ const bodySchema = z.discriminatedUnion("action", [
     quantity: z.number().int().min(1).max(STACKACRES_SEED_BAGS_PER_PURCHASE),
   }),
   z.object({ action: z.literal("give-gift"), npc: z.enum(FRIENDSHIP_NPCS), item: z.enum(GIFTABLE_ITEMS) }),
+  z.object({ action: z.literal("hear-story"), npc: z.enum(FRIENDSHIP_NPCS), chapter: z.number().int().min(1).max(20) }),
   z.object({ action: z.literal("reach-quest-place"), placeId: z.enum(QUEST_PLACE_IDS) }),
 ]);
 
@@ -649,6 +651,8 @@ function run(token: string, action: StackAcresAction, now: Date) {
       return buyStackAcresSeed(token, { crop: action.crop, quantity: action.quantity }, now);
     case "give-gift":
       return giveStackAcresGift(token, action.npc, action.item, now);
+    case "hear-story":
+      return hearStackAcresStory(token, action.npc, action.chapter, now);
     case "reach-quest-place":
       return reachStackAcresQuestPlace(token, action.placeId, now);
   }

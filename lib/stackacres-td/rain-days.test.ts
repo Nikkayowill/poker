@@ -32,3 +32,11 @@ describe("rain routines", () => {
   });
 });
 
+describe("a day changed by someone's own story", () => {
+  it("starts with the chapter that changes it, and leaves Sundays and market days alone", () => {
+    const elsie = NPC_ROUTINES.elsie;
+    expect(stepsFor(elsie, 2, false, undefined, 3)).toBe(elsie.steps);
+    expect(stepsFor(elsie, 2, false, undefined, 4)).toBe(elsie.settled?.steps);
+    expect(stepsFor(elsie, 0, false, undefined, 4)).toBe(elsie.weekly?.[0]);
+  });
+});

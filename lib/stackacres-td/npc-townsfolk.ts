@@ -18,6 +18,7 @@ const PLACES: Record<string, Spot[]> = {
   well: [spot(803, 617, "up"), spot(818, 617, "right")],
   bench: [spot(734, 748, "right", "sit", 12_000, WEST_SEAT), spot(862, 622, "right", "idle", 10_000), spot(998, 782, "left", "sit", 10_000, EAST_SEAT), spot(814, 567, "left", "idle", 10_000)],
   bakery: [spot(1707, 679, "up"), spot(1737, 685, "down"), spot(1749, 681, "up", "idle", 12_000), spot(1757, 685, "up")],
+  pitch: [spot(1785, 671, "down", "idle", 14_000)], // Elsie's own, beside the bakery door
   table: [spot(1707, 677, "up", "idle", 10_000)],
   inn: [spot(883, 381, "down"), spot(905, 385, "left"), spot(924, 404, "right", "idle", 12_000), spot(899, 395, "right", "idle", 12_000)],
   grocery: [spot(1566, 671, "down"), spot(1590, 671, "left"), spot(1586, 673, "up"), spot(1538, 669, "down")],
@@ -68,6 +69,7 @@ interface Person {
   day: Plan[];
   temperament: Temperament;
   revived?: readonly { institution: InstitutionId; atLeast: number; day: Plan[] }[];
+  settled?: { chapter: number; day: Plan[] };
 }
 
 const PEOPLE: Record<string, Person> = {
@@ -93,6 +95,7 @@ const PEOPLE: Record<string, Person> = {
   elsie: {
     speed: 34,
     day: [[7, "yard"], [9.5, "church"], [12, "bench", ["well"]], [14, "stalls", ["bakery"]], [16.5, "well", ["cross"]], [19, "home"]],
+    settled: { chapter: 4, day: [[6, "pitch"], [13, "bench", ["well"]], [15, "pitch"], [17.5, "yard"], [19, "home"]] },
     temperament: { react: [360, 660], attention: [6000, 10_000], fidget: [4000, 8500], chatty: 0.75, tempo: 0.85 },
   },
   gemma: {
@@ -193,6 +196,11 @@ function build(): { stations: Record<string, Station>; routines: Record<string, 
         visits.clear();
         return { institution: variant.institution, atLeast: variant.atLeast, steps: stepsOf(variant.day) };
       });
+    }
+    const settled = PEOPLE[name].settled;
+    if (settled) {
+      visits.clear();
+      routines[name].settled = { chapter: settled.chapter, steps: stepsOf(settled.day) };
     }
     temperaments[name] = temperament;
   });

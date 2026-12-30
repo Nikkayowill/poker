@@ -1,6 +1,6 @@
 # A town that knows you: plan for approval
 
-30 December 2026. **Nothing here is built.** The launch rule is no new gameplay, so each part waits for Kayo's yes. What is built is in [the audit](stackacres-npc-audit.md).
+30 December 2026. **Built: remembered gifts from A, and Elsie and Vince from B.** Kayo asked for the next part on 30 December. The launch rule is no new gameplay, so everything else waits for a yes. What is built is in [the audit](stackacres-npc-audit.md).
 
 ## The aim
 
@@ -30,6 +30,8 @@ The first two matter most. Everything else is better once people can remember.
 
 ## A. Character memory
 
+**Built so far.** The first gift and the latest loved gift, kept on the friendship row and written in the same step as the gift. No new table and no extra read. Repairs, purchases and heard small talk are not remembered yet. What follows is the full plan.
+
 **What the player gets.** Someone mentions a thing you did together, weeks later.
 
 **Example.** You gave Vince a meat pie the day the station opened. A fortnight on: "Still think about that pie. Best shift I ever worked."
@@ -47,6 +49,8 @@ The first two matter most. Everything else is better once people can remember.
 **Complexity.** Medium. The care is in retries: a repeated action must not write the moment twice.
 
 ## B. Personal storylines
+
+**Built so far.** Elsie and Vince, four scenes each. A new one is a file in `lib/stackacres/talk/scenes` and a line in `lib/stackacres/story-chapters.ts`. **Play these two before writing the rest.** What follows is the full plan.
 
 **What the player gets.** Four or five scenes per person that move their life forward, at friendship steps that already exist.
 
@@ -195,11 +199,11 @@ The first two matter most. Everything else is better once people can remember.
 
 ## Pull requests
 
-Each is worth having without the next.
+Each is worth having without the next. Kayo prefers fewer, larger pull requests, so neighbours on this list can share one.
 
-1. Moments table and server writes, with tests for retries and old saves.
-2. Twenty lines that use it, for Ray, Elsie, Vince and Luis.
-3. Elsie's storyline. **Stop here and play it.**
+1. Done in #1053: remembered gifts, with a line for everyone.
+2. Done in #1053: Elsie's and Vince's stories. **Stop here and play them.**
+3. Remember repairs and purchases too.
 4. Shelter and Market: what each stage looks and sounds like.
 5. Farm visitors.
 6. Owner's welcome in the three businesses.

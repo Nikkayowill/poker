@@ -35,13 +35,16 @@ export interface Routine {
   weekly?: Partial<Record<number, RoutineStep[]>>;
   rainy?: RoutineStep[];
   revived?: readonly { institution: InstitutionId; atLeast: number; steps: RoutineStep[] }[];
+  /** Their ordinary day once this chapter of their own story has been heard. */
+  settled?: { chapter: number; steps: RoutineStep[] };
 }
 
-export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages): RoutineStep[] {
+export function stepsFor(routine: Routine, day?: number, rainy = false, revival?: RevivalStages, chapters = 0): RoutineStep[] {
   if (day === undefined) return routine.steps;
   if (rainy && routine.rainy) return routine.rainy;
   const weekly = routine.weekly?.[((Math.floor(day) % 7) + 7) % 7];
   if (weekly) return weekly;
+  if (routine.settled && chapters >= routine.settled.chapter) return routine.settled.steps;
   const revived = revival ? routine.revived?.filter((variant) => revival[variant.institution] >= variant.atLeast).at(-1) : undefined;
   return revived?.steps ?? routine.steps;
 }
@@ -276,9 +279,9 @@ function stepPose(step: StepPlan, ms: number): Pose {
   return loopPose(step, elapsed - step.travelMs);
 }
 
-export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false, revival?: RevivalStages): DayPlan {
+export function planDay(routine: Routine, stations: Record<string, Station>, areas: Record<string, AreaMap>, msPerHour: number, seed?: number, day?: number, rainy = false, revival?: RevivalStages, chapters = 0): DayPlan {
   const random = seed === undefined ? null : mulberry32(seed);
-  const steps = [...stepsFor(routine, day, rainy, revival)].sort((a, b) => a.hour - b.hour);
+  const steps = [...stepsFor(routine, day, rainy, revival, chapters)].sort((a, b) => a.hour - b.hour);
   if (steps.length === 0) throw new Error("a routine needs at least one step");
   for (const step of steps) {
     for (const name of [step.station, ...(step.or ?? [])]) {
@@ -393,7 +396,7 @@ interface Hours {
 /** When someone may be at each of their stations, on any kind of day. A step starts up to 20 minutes either side. */
 function stationHours(routine: Routine): Map<string, Hours[]> {
   const hours = new Map<string, Hours[]>();
-  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps)];
+  const days = [routine.steps, routine.rainy, ...Object.values(routine.weekly ?? {}), ...(routine.revived ?? []).map((variant) => variant.steps), routine.settled?.steps];
   for (const day of days) {
     const steps = [...(day ?? [])].sort((a, b) => a.hour - b.hour);
     steps.forEach((step, i) => {

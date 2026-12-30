@@ -45,5 +45,9 @@ export const PIERRE: Persona = {
     neutral: ["Hm. Thank you. It is not a tomato, but thank you."],
     already: "One gift a day. More, and I get sentimental. Tomorrow.",
   },
+  recalls: {
+    loved: "I have thought about {gift}. I found nothing to complain about. I looked.",
+    first: "You came with {gift}, the first time. I thought, this one can be taught.",
+  },
   bye: ["Go. The stove is calling.", "Until next time. Or whatever. Bye.", "Come hungry next time.", "Eat something real today."],
 };

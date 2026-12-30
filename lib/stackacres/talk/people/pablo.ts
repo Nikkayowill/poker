@@ -45,5 +45,9 @@ export const PABLO: Persona = {
     neutral: ["Hey, a gift's a gift. Next time, bet on cheese."],
     already: "You already played your hand today. Same table tomorrow.",
   },
+  recalls: {
+    loved: "Odds of anyone bringing me {gift}? Long. I'd have lost that bet. Glad to.",
+    first: "First thing you gave me was {gift}. I had you down as a one-time visitor. Bad odds.",
+  },
   bye: ["Alright, the lounge awaits.", "Gemma's waving. Gotta haul.", "Catch you later. Odds are good.", "Stay sharp, farmer."],
 };

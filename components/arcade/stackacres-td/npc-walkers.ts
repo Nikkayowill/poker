@@ -141,6 +141,9 @@ export class NpcWalkers {
   /** Set by the scene: what the farmer has sent the town through the Supply Board. */
   supplied: () => CommunitySupply = () => ({ shelter: 0, grocery: 0 });
 
+  /** Set by the scene: how much of someone's own story has changed their day. */
+  chaptersOf: (name: string) => number = () => 0;
+
   shelvesBare = false;
 
   constructor(
@@ -231,7 +234,9 @@ export class NpcWalkers {
       this.stale = false;
       this.plans.clear();
     }
-    const key = `${name}:${day}`;
+    const routine = this.schedule.routines[name];
+    const chapters = routine.settled ? this.chaptersOf(name) : 0;
+    const key = `${name}:${day}:${chapters}`;
     const kept = this.plans.get(key);
     if (kept && (kept.ground === this.ground || this.planned >= PLAN_MS_PER_FRAME)) return kept.plan;
     const began = performance.now();
@@ -247,7 +252,7 @@ export class NpcWalkers {
     this.ownStations ??= ownStations(this.schedule.routines, this.schedule.stations, areas);
     for (const [area, grid] of this.grids) if (areas[area]) areas[area] = { ...areas[area], grid };
     if (this.live?.area === "city") areas.city = { ...areas.city, route: this.cityPaths };
-    const plan = planDay(this.schedule.routines[name], this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined);
+    const plan = planDay(routine, this.ownStations.get(name)!, areas, this.msPerHour, this.varied ? daySeed(name, day) : undefined, this.varied ? day : undefined, this.varied && this.rainyDays.has(day), this.varied ? this.revival : undefined, this.varied ? chapters : 0);
     this.plans.delete(key);
     this.plans.set(key, { plan, ground: this.ground });
     this.planned += performance.now() - began;

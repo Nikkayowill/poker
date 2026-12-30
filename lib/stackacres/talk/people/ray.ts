@@ -1,4 +1,4 @@
-import { below, delivered, has, morning, stage, type Persona } from "../types";
+import { below, delivered, has, heard, morning, stage, type Persona } from "../types";
 
 export const RAY: Persona = {
   asks: { general: "How's the farm, Ray?", story: "Tell me about Preston" },
@@ -9,6 +9,7 @@ export const RAY: Persona = {
     away: ["Been a few days. Farm noticed.", "Mm. Thought you'd got lost."],
   },
   general: [
+    { say: "Vince told me a thing he'd been carrying. Took him long enough. He's all right.", when: heard("vince", 3) },
     "Hay's in. Good week.",
     "Always one more job.",
     "Sunday I sing in the choir. Umar sings tenor. I'm the bass. Somebody has to be.",
@@ -43,6 +44,10 @@ export const RAY: Persona = {
     liked: ["That's good. I'll have it with my tea."],
     neutral: ["Mm. Kind of you. A stew never goes wrong with me, for next time."],
     already: "You've done plenty for me today. Tomorrow's another day.",
+  },
+  recalls: {
+    loved: "Had {gift} on my mind. That was decent of you.",
+    first: "First thing you ever brought me was {gift}. Didn't say much at the time. Should have.",
   },
   bye: ["Mm. Back to it.", "Good talk. Don't be late for supper.", "Right. See you tomorrow.", "Mind the weather."],
 };

@@ -45,5 +45,9 @@ export const LUIS: Persona = {
     neutral: ["Gracias. That's good of you. You know I'm a tomato man, though."],
     already: "You already gave me something today. Let it settle, like seed. Tomorrow.",
   },
+  recalls: {
+    loved: "I was thinking of {gift} while I watered. A good thought to water with.",
+    first: "The first time, you brought me {gift}. Small seed. Look at it now.",
+  },
   bye: ["Go on. Your crops miss you.", "Back to the weeding.", "Grow something good today.", "Hasta luego, farmer."],
 };

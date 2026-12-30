@@ -53,5 +53,9 @@ export const KIKO: Persona = {
     neutral: ["Thank you, my friend. A kind heart is also strong. So is spinach."],
     already: "One gift is enough for one day. Even kindness needs a rest day.",
   },
+  recalls: {
+    loved: "My friend, I still speak of {gift}. With respect.",
+    first: "You first came to me with {gift}. A strong beginning.",
+  },
   bye: ["Go well. Drink water.", "One rep, one day. See you, my friend.", "Shoulders back as you walk away. Good.", "Come train with us soon."],
 };

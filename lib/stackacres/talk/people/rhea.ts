@@ -1,4 +1,4 @@
-import { below, evening, has, stage, type Persona } from "../types";
+import { below, evening, has, heard, stage, type Persona } from "../types";
 
 export const RHEA: Persona = {
   asks: { general: "How's your beat?", story: "Why this job?" },
@@ -9,6 +9,7 @@ export const RHEA: Persona = {
     away: ["Haven't seen you in a few days. Doing okay?", "There you are. Been wondering."],
   },
   general: [
+    { say: "Vince whistles on his rounds now. Eleven years I've known him. Never heard that.", when: heard("vince", 4) },
     "Quiet docks are happy docks.",
     "Vince checks the wiring. I check the people.",
     "Most of this job is listening.",
@@ -44,6 +45,10 @@ export const RHEA: Persona = {
     liked: ["That's kind. I'll have it on my break."],
     neutral: ["Thanks. I appreciate you thinking of me. Biscuits always work, by the way."],
     already: "You've been generous once today. Keep it. See me tomorrow.",
+  },
+  recalls: {
+    loved: "Long shift last night. I thought about {gift}. It helped.",
+    first: "You gave me {gift} when you hardly knew me. I notice that sort of thing.",
   },
   bye: ["Alright. Back on my rounds.", "Stay safe out there.", "Holler if you need me.", "Take care, farmer."],
 };

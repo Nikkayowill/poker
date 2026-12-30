@@ -43,5 +43,9 @@ export const YUSUF: Persona = {
     neutral: ["Thank you, friend. Kindness counts as medicine. So do peppers."],
     already: "One gift a day is a healthy dose. Come back tomorrow.",
   },
+  recalls: {
+    loved: "I told my mother about {gift}. Now she asks after you.",
+    first: "You gave me {gift} the first time. I went home in a better mood than I left.",
+  },
   bye: ["Stay hydrated. I mean it.", "Off you go. Mind your fingers with that hoe.", "Grill's hot. Gotta go.", "Take care of yourself, friend."],
 };

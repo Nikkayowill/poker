@@ -4,6 +4,7 @@
  */
 
 import type { CommunitySupply, InstitutionId, SupplyInstitution } from "../institutions";
+import type { NpcId, RememberedGift } from "../friendship";
 import type { MachineItemId } from "../machine-items";
 import { REVIVAL_STAGES, type RevivalStages } from "../revival";
 
@@ -22,6 +23,12 @@ export interface TalkContext {
   points: number;
   giftedToday: boolean;
   wanted: number;
+  loved: RememberedGift | null;
+  firstGift: RememberedGift | null;
+  /** The chapter of their own story they are ready to tell, counting from 1. */
+  chapter: number | null;
+  /** Chapters of anyone's story that have changed something in town. */
+  stories: Readonly<Partial<Record<NpcId, number>>>;
   talks: number;
   lastDay: number | null;
 }
@@ -31,6 +38,23 @@ export type TalkSituation = Omit<TalkContext, "hour" | "day" | "talks" | "lastDa
 export type When = (c: TalkContext) => boolean;
 
 export type Line = string | { readonly say: string; readonly when?: When; readonly minTalks?: number };
+
+interface SceneReply {
+  readonly label: string;
+  /** Said before the next beat, when the farmer picked this. */
+  readonly answer?: string;
+}
+
+/** One chapter of somebody's own story. The last beat has no replies: it ends the scene. */
+export interface Scene {
+  /** What they greet the farmer with. */
+  readonly opens: string;
+  readonly ask: string;
+  readonly beats: readonly { readonly say: string; readonly replies?: readonly [SceneReply] | readonly [SceneReply, SceneReply] }[];
+}
+
+/** What the farmer can pick: a topic, or one of the answers in a scene. */
+export type Reply = Topic | "scene" | "scene-second";
 
 export type Topic = "general" | "needs" | "town" | "story" | "gift" | "bye";
 
@@ -56,6 +80,8 @@ export interface Persona {
     story: readonly Line[];
   };
   thanks?: { loved: readonly [string, string]; liked: readonly [string]; neutral: readonly [string]; already: string };
+  /** Said once about a real gift, `{gift}` being what it was: one they loved, and the first of all, a week on. */
+  recalls?: { loved: string; first: string };
   bye: readonly Line[];
 }
 
@@ -106,6 +132,11 @@ export const owns =
   (business: Business): When =>
   (c) =>
     c.owns[business];
+/** Someone's own story has got this far, and the town has had a night to change. */
+export const heard =
+  (npc: NpcId, chapter: number): When =>
+  (c) =>
+    (c.stories[npc] ?? 0) >= chapter;
 export const rainy: When = (c) => c.rainy;
 export const morning: When = (c) => c.hour >= 5 && c.hour < 11;
 export const evening: When = (c) => c.hour >= 17.5 && c.hour < 21.5;

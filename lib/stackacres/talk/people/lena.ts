@@ -1,4 +1,4 @@
-import { has, morning, type Persona } from "../types";
+import { has, heard, morning, type Persona } from "../types";
 
 export const LENA: Persona = {
   asks: { general: "Been to the bakery?", needs: "Need anything?" },
@@ -9,6 +9,7 @@ export const LENA: Persona = {
     away: ["There you are! I've been surviving on bread.", "You've been gone ages! Mateo made something new. Come on."],
   },
   general: [
+    { say: "Elsie has her own spot at the bakery now! I was first in line. I was the line.", when: heard("elsie", 4) },
     "Someone has to taste everything first. I volunteered.",
     "Spent half my wages on bread this week. Worth it.",
     "Olive and Mateo both bake. I refuse to choose a favourite.",

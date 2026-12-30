@@ -1,4 +1,4 @@
-import { delivered, has, morning, not, owns, stage, type Persona } from "../types";
+import { delivered, has, heard, morning, not, owns, stage, type Persona } from "../types";
 
 /** Mateo (stored as `maya`): town baker. */
 export const MAYA: Persona = {
@@ -13,6 +13,8 @@ export const MAYA: Persona = {
     "You knead it, you rest it, you trust it. Like people.",
     "Elsie's scones? Perfect. I told her. She went red.",
     "Coffee number four. Don't count.",
+    { say: "Elsie has a key now! She's in before me. Before ME!", when: heard("elsie", 3) },
+    { say: "Have you seen Elsie, out front, with her own card? Go and look! I can't, I'll cry again!", when: heard("elsie", 4) },
     "Burnt one tray today. We don't talk about it.",
     "Life is like sourdough. Feed it every day.",
     "You rush the dough, you get a brick. Give people time to rise.",
@@ -46,6 +48,10 @@ export const MAYA: Persona = {
     liked: ["Somebody baked for the baker! Do you know how rare that is?"],
     neutral: ["Ha! For me? Wonderful! Not eggs, but wonderful!"],
     already: "Enough! You've been too good to me today already! Tomorrow, my friend!",
+  },
+  recalls: {
+    loved: "I dreamed about {gift}! I woke up smiling! At four, but smiling!",
+    first: "Do you remember {gift}? The first thing you ever brought me! I tell everybody!",
   },
   bye: ["The ovens are calling! Go, go!", "Back to the dough!", "I need a nap. Bye!", "Come by early. The first loaf is the best one."],
 };

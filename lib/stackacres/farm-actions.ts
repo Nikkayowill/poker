@@ -169,6 +169,7 @@ export type Action =
   | { action: "begin-day" }
   | { action: "settle-rain" }
   | { action: "give-gift"; npc: NpcId; item: MachineItemId }
+  | { action: "hear-story"; npc: NpcId; chapter: number }
   | { action: "reach-quest-place"; placeId: QuestPlaceId };
 
 const COLLECT_INTENT_PREFIX = "collect:";
@@ -227,6 +228,7 @@ export function intentOf(body: Action): string {
   if (body.action === "grocery-hire" || body.action === "grocery-fire") return `grocery-staff:${body.name}`;
   if ("sector" in body) return `${body.action}:${body.sector}`;
   // Before the generic "item" branch: a gift carries `item` but no `quantity`.
+  if (body.action === "hear-story") return `${body.action}:${body.npc}:${body.chapter}`;
   if ("npc" in body) return `${body.action}:${body.npc}:${body.item}`;
   if (body.action === "eat" || body.action === "buy-lounge-refreshment") return `${body.action}:${body.item}`;
   if ("item" in body) return `${body.action}:${body.item}:${body.quantity}`;

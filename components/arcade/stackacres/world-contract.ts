@@ -324,6 +324,8 @@ export interface StackAcresWorldCallbacks {
   onGymTap: (station: GymStationId, at: TapPoint) => void;
   onGiftTo: (npc: NpcId, line?: string) => void;
   talkSituation: (npc: string) => TalkSituation;
+  storyChapters: (npc: string) => number;
+  onStoryHeard: (npc: NpcId, chapter: number) => void;
   onSupplyBusTap: (area: "homestead" | "city", at: TapPoint) => void;
   onSignpostTap: () => void;
   onRayLetterTap: () => void;

@@ -106,6 +106,7 @@ export {
   type StoredFriendshipRow,
   stackAcresFriendshipFromBatchRows,
   readStackAcresFriendship,
+  hearStackAcresStory,
   giveStackAcresGift,
 } from "./stackacres-tables/friendship";
 export {

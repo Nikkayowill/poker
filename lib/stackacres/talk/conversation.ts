@@ -2,12 +2,15 @@
 
 import { CLOSE_FROM, FRIEND_FROM, visitsShown } from "../closeness";
 import { TOWN_NEWS } from "./town";
-import type { Line, Persona, TalkContext, Topic } from "./types";
+import { giftWords } from "./gift-words";
+import type { Line, Persona, Reply, Scene, TalkContext, Topic } from "./types";
 
 interface Turn {
   line: string;
-  replies: readonly Topic[];
+  replies: readonly Reply[];
   done: boolean;
+  /** The last line of a chapter was just said. */
+  told?: boolean;
 }
 
 const ASK_LABELS: Readonly<Record<Topic, string>> = {
@@ -25,25 +28,39 @@ const AWAY_DAYS = 4;
 const LONG_AWAY_DAYS = 96;
 /** How often a friend greets the farmer as one, rather than the way they greet everybody. */
 const FRIENDLY = 0.6;
+/** Days before a first gift is far enough back to bring up. */
+const LOOKING_BACK_DAYS = 7;
 
 const text = (line: Line) => (typeof line === "string" ? line : line.say);
 
 export class Conversation {
   private readonly asked = new Set<Topic>();
   readonly said: string[] = [];
+  /** The next beat of the scene, or null once it is over or when there is none. */
+  private beat: number | null = null;
 
   constructor(
     private readonly persona: Persona,
     private readonly ctx: TalkContext,
     private readonly seen: readonly string[],
     private readonly random: () => number,
-  ) {}
+    private readonly scene: Scene | null = null,
+  ) {
+    if (scene) this.beat = 0;
+  }
 
-  label(topic: Topic): string {
+  label(topic: Reply): string {
+    if (topic === "scene" || topic === "scene-second") {
+      if (!this.scene || !this.beat) return this.scene?.ask ?? "";
+      return this.scene.beats[this.beat - 1].replies?.[topic === "scene" ? 0 : 1]?.label ?? "";
+    }
     return this.persona.asks?.[topic] ?? ASK_LABELS[topic];
   }
 
   open(): Turn {
+    if (this.scene) return { line: this.say(this.scene.opens), replies: ["scene", "bye"], done: false };
+    const recalled = this.recall();
+    if (recalled) return { line: this.say(recalled), replies: this.replies(), done: false };
     let line = this.pick(this.greeting()) ?? "";
     const pressing = this.persona.needs.filter((need) => typeof need !== "string" && need.when && this.fits(need));
     if (pressing.length > 0 && this.visits > 0) {
@@ -74,6 +91,38 @@ export class Conversation {
     return points >= CLOSE_FROM ? [...known.hello, ...known.close] : known.hello;
   }
 
+  /** A gift is brought up once, on a later day. After that these words have been heard. */
+  private recall(): string | null {
+    const { recalls } = this.persona;
+    const { loved, firstGift, lastDay, day } = this.ctx;
+    if (!recalls || lastDay === day) return null;
+    if (lastDay !== null && day - lastDay >= LONG_AWAY_DAYS) return null;
+    const lines = [
+      loved && loved.daysAgo >= 1 ? recalls.loved.replace("{gift}", giftWords(loved.item)) : null,
+      firstGift && firstGift.daysAgo >= LOOKING_BACK_DAYS ? recalls.first.replace("{gift}", giftWords(firstGift.item)) : null,
+    ];
+    return lines.find((line) => line !== null && !this.seen.includes(line)) ?? null;
+  }
+
+  private say(line: string): string {
+    this.said.push(line);
+    return line;
+  }
+
+  private tell(second: boolean): Turn {
+    const { beats } = this.scene!;
+    const at = this.beat!;
+    const answer = at > 0 ? beats[at - 1].replies?.[second ? 1 : 0]?.answer : undefined;
+    const { say, replies } = beats[at];
+    const line = this.say(answer ? `${answer} ${say}` : say);
+    if (!replies) {
+      this.beat = null;
+      return { line, replies: this.replies(), done: false, told: true };
+    }
+    this.beat = at + 1;
+    return { line, replies: replies.length > 1 ? ["scene", "scene-second"] : ["scene"], done: false };
+  }
+
   private bucket(topic: Exclude<Topic, "bye">): readonly Line[] {
     const { friend, general, needs, story, gift } = this.persona;
     switch (topic) {
@@ -90,7 +139,8 @@ export class Conversation {
     }
   }
 
-  ask(topic: Topic): Turn {
+  ask(topic: Reply): Turn {
+    if (topic === "scene" || topic === "scene-second") return this.tell(topic === "scene-second");
     if (topic === "bye") return { line: this.pick(this.persona.bye) ?? "", replies: [], done: true };
     this.asked.add(topic);
     const line = this.pick(this.bucket(topic)) ?? this.pick(this.persona.general);

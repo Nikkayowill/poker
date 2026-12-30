@@ -157,6 +157,7 @@ import { HomeScreenButton, HomeScreenHost, HomeScreenNudge } from "@/components/
 import { STOCK_ICON } from "./stock-icon";
 import { StackAcresSleepDialogue } from "./stackacres-sleep-dialogue";
 import { StackAcresDaySummary, type StackAcresDaySummaryData } from "./stackacres-day-summary";
+import { chapterReady, chaptersSettled, STORY_CHAPTERS } from "@/lib/stackacres/story-chapters";
 import { StackAcresFriendshipDialogue } from "./stackacres-friendship-dialogue";
 import { StackAcresSectorModal } from "./stackacres-sector-modal";
 import { useFarmPlaytime } from "./use-farm-playtime";
@@ -1714,6 +1715,20 @@ function StackAcresFarmScreen({
     setOwnerOpen(true);
   }, []);
 
+  const stories = useMemo(
+    () => Object.fromEntries(Object.keys(STORY_CHAPTERS).map((npc) => [npc, chaptersSettled(friendship[npc as NpcId])])) as Partial<Record<NpcId, number>>,
+    [friendship],
+  );
+  const storyChapters = useCallback((npc: string) => (isNpcId(npc) ? (stories[npc] ?? 0) : 0), [stories]);
+  const onStoryHeard = useCallback(
+    (npc: NpcId, chapter: number) => {
+      // Marked here first, or tapping them again before the farm answers would start the scene over.
+      setFriendship((prev) => ({ ...prev, [npc]: { ...prev[npc], storyChapter: chapter, storyToday: true } }));
+      ask({ action: "hear-story", npc, chapter });
+    },
+    [ask],
+  );
+
   const talkSituation = useCallback(
     (npc: string): TalkSituation => {
       const known = isNpcId(npc) ? npc : null;
@@ -1729,9 +1744,13 @@ function StackAcresFarmScreen({
         points: view?.points ?? 0,
         giftedToday: view?.giftedToday ?? false,
         wanted,
+        loved: view?.lovedGift ?? null,
+        firstGift: view?.firstGift ?? null,
+        chapter: known && view ? chapterReady(known, view) : null,
+        stories,
       };
     },
-    [friendship, processing.inventory, rainy, revival, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
+    [friendship, stories, processing.inventory, rainy, revival, community, skills.fitness, grocery?.owned, restaurantView?.owned, bakeryView?.owned],
   );
 
   const onWorldTownTalk = useCallback((talk: TownTalk) => {
@@ -2638,6 +2657,8 @@ function StackAcresFarmScreen({
               onTownChoices={onWorldTownChoices}
               onGiftTo={onWorldGiftTo}
               talkSituation={talkSituation}
+              storyChapters={storyChapters}
+              onStoryHeard={onStoryHeard}
               onHomeTap={setHomeOpen}
               cityHomes={cityHomes}
               onRevivalTap={onWorldRevivalTap}

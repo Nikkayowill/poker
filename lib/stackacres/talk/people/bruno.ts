@@ -45,5 +45,9 @@ export const BRUNO: Persona = {
     neutral: ["Hey, thanks. That's thoughtful. Bread's the way to my heart, though."],
     already: "You already got me something today. I'm still enjoying it. Tomorrow, maybe.",
   },
+  recalls: {
+    loved: "Still thinking about {gift}. That was a good day.",
+    first: "You know what you gave me first? {gift}. I remember, because I sat down for it.",
+  },
   bye: ["Alright, I'm off to the docks.", "Catch you later. No hurry.", "Good chat. Seriously.", "Bakery's calling. Later."],
 };

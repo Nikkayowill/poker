@@ -45,5 +45,9 @@ export const QUINN: Persona = {
     neutral: ["Unexpected. Kind, though. Thanks. I do have a weakness for cheese."],
     already: "That's one today already. I've logged it. Tomorrow.",
   },
+  recalls: {
+    loved: "I noted {gift}. Under good. It's a short list.",
+    first: "First delivery to me, personally, was {gift}. I keep records.",
+  },
   bye: ["Right. Deliveries.", "Back to the counter.", "Bring me tomatoes. Bye.", "Shelves won't stock themselves."],
 };

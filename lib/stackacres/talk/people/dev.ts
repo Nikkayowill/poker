@@ -1,4 +1,4 @@
-import { has, morning, rainy, stage, type Persona } from "../types";
+import { has, heard, morning, rainy, stage, type Persona } from "../types";
 
 export const DEV: Persona = {
   asks: { general: "How goes it, Dev?", needs: "Any farm tips?" },
@@ -16,6 +16,7 @@ export const DEV: Persona = {
     "A blanket and a stew. That's a good night.",
     "Vince and I fixed a tractor once. Mostly.",
     "Elsie sits with me sometimes. Doesn't say much. Good company.",
+    { say: "Elsie's got her own spot at the bakery now. I walk past twice a day. Security.", when: heard("elsie", 4) },
     { say: "Slept sound since the station opened. Nice to have someone else on watch.", when: stage("safety", 1) },
     { say: "Saw folks eating at the shelter. Sitting down, at a table. That matters.", when: stage("shelter", 1) },
   ],
@@ -46,6 +47,10 @@ export const DEV: Persona = {
     liked: ["Solid. Useful. Thank you."],
     neutral: ["Hm. Appreciated. A potato would have done, you know."],
     already: "One gift per day. Regulations. Mine. Report back tomorrow.",
+  },
+  recalls: {
+    loved: "About {gift}. Good work. I should have said so twice.",
+    first: "First thing you ever handed me was {gift}. It's in my report.",
   },
   bye: ["Dismissed. Go farm.", "Right. Back to the beds.", "Carry on, farmer.", "Good talk. Short. Like it should be."],
 };

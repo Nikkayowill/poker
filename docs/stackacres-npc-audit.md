@@ -57,7 +57,7 @@ Everyone talks about their own work, the needs of the town, their past and the n
 
 ## How friendship works
 
-Unchanged by this work: one gift per person per UTC day. Loved is 3 points, liked 2, anything else 1. Only Beara has rewards, four keepsakes at 9, 24, 45 and 75 points. Points live on the server.
+Points are unchanged by this work: one gift per person per UTC day. Loved is 3 points, liked 2, anything else 1. Only Beara has rewards, four keepsakes at 9, 24, 45 and 75 points. Points live on the server.
 
 How often you have talked is kept on the device, not on the server. Clearing the browser or changing phone loses it.
 
@@ -95,6 +95,10 @@ How often you have talked is kept on the device, not on the server. Clearing the
 
 **Friends show a heart** when you walk up. Before, only Ray did.
 
+**They remember what you gave them.** The server keeps the first gift and the latest one they loved. Each of the eighteen brings up a loved gift once, on a later day, and the first one a week on. A friendship from before this has no first gift on record, so nobody mentions one.
+
+**Elsie and Vince have a story.** Four short scenes each, at 9, 24, 45 and 75 points, at most one a day. Elsie finds her own way to bake for the town. Vince says why he checks every smoke alarm. There is no keepsake, Gold or friendship for hearing one. The day after Elsie's last scene she works beside the bakery door, and Mateo, Dev and Lena talk about it. Ray, Rhea and Mabel notice the change in Vince.
+
 ## Before and after
 
 | Before | After |
@@ -125,9 +129,10 @@ Nobody blocked a doorway for long except Tomas and Bruno, whose spot outside the
 ## Still open
 
 - **Tight squeezes are calmer, not gone.** Three people in a gap one person wide can still shuffle a little.
-- **Conversation memory is on the device.** Friendship survives a new phone. What you have already heard does not.
-- **Nobody remembers a particular event.** They know the shelter is repaired. They do not recall the day, or the gift you gave last week.
-- **Seventeen friendships have no reward beyond words.** That is a design decision for Kayo.
+- **Small talk is remembered on the device.** Friendship, gifts and stories survive a new phone. Which everyday lines you have heard does not.
+- **Only gifts are remembered.** They know the shelter is repaired, but not the day you paid for it.
+- **Sixteen people have no story yet.**
+- **Seventeen friendships have no keepsake.** That is a design decision for Kayo.
 - **The eleven neighbours and four shopkeepers take no gifts.**
 - **Only Ray, Cora, Marlowe, Beara and Pierre have portraits.**
 - **Restoration looks** were checked by handing the scene the repair stages, not by earning them in play.

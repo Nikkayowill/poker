@@ -48,5 +48,9 @@ export const ADA: Persona = {
     neutral: ["Uh. Sure. Thanks. I'm more of a biscuits person."],
     already: "You already gave me something today. I'm not a charity. Come back tomorrow.",
   },
+  recalls: {
+    loved: "I kept thinking about {gift}. Don't make it weird.",
+    first: "First thing you ever gave me was {gift}. I thought you wanted something. You didn't.",
+  },
   bye: ["Okay. Bye.", "I'm done talking now.", "See you. Or not. Whatever.", "Thanks. For stopping."],
 };

@@ -47,5 +47,9 @@ export const UMA: Persona = {
     neutral: ["How thoughtful. I will find a place for it. Fresh bread is also always welcome."],
     already: "You have been kind to me already today. Let me enjoy that one first.",
   },
+  recalls: {
+    loved: "I was grateful for {gift} all over again this morning.",
+    first: "The first thing you brought me was {gift}. I've told that story to a few people since.",
+  },
   bye: ["Go gently.", "Off you go. Mind the steps.", "Come back for tea.", "I'll write this one in my book. A good chat."],
 };

@@ -1,4 +1,4 @@
-import { below, has, late, stage, type Persona } from "../types";
+import { below, has, heard, late, stage, type Persona } from "../types";
 
 export const VINCE: Persona = {
   asks: { general: "How's the station?", needs: "Anything need fixing?" },
@@ -15,6 +15,8 @@ export const VINCE: Persona = {
     "A meat pie fixes most moods.",
     "Firewood stacked tidy is firewood that's safe.",
     "I'm on call. Always. Don't mind it.",
+    { say: "Forty homes. Forty working alarms. Say that out loud, it's nice.", when: heard("vince", 4) },
+    { say: "Slept till seven. Seven! Felt like somebody else.", when: heard("vince", 4) },
   ],
   needs: [
     { say: "Is that wood? Good. A cord of dry wood can save a winter.", when: has("wood") },
@@ -43,6 +45,10 @@ export const VINCE: Persona = {
     liked: ["That'll come in handy. Good thinking, kid."],
     neutral: ["Huh. Thanks, kid. Next time, think meat pie."],
     already: "You got me something already today. Save it. Tomorrow, kid.",
+  },
+  recalls: {
+    loved: "Still thinking about {gift}, kid. Best shift I ever worked.",
+    first: "First thing you ever gave me was {gift}. I checked it for loose wires. Habit.",
   },
   bye: ["Alright. Go check your alarms.", "Back to work.", "Stay safe, kid.", "Get outta here. Kidding. Bye."],
 };

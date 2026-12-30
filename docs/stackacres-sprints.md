@@ -168,15 +168,17 @@ The audio clock selects one of 1,418 frames at 24 fps. The contact frames in `li
 
 ## Townspeople who know you · `claude/lucid-rubin-af696e`
 
-Polish to what people already say and do. No points, prices, rewards or save data changed.
+No points, prices or rewards changed.
 
 - Friends greet you as friends, from points they already have, also on a new phone. Each of the eighteen answers a gift in their own words.
 - Cora, Hank, Iris and Gus can hold a conversation. Everyone answers at night.
 - Thanks, repairs and businesses are mentioned only when the save shows them.
 - The gift card's × works, and one person no longer talks from two cards.
+- They remember your first gift and the last one they loved. Elsie and Vince each have a four-scene story.
+- **Needs a migration**, `*_stackacres_townspeople_remember.sql`. It only adds columns, and code and database work in either order: without it nobody has a story or remembers a gift.
 - People squeezed together no longer spin on the spot. The crowd test watches for it.
 
-Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). Larger ideas, **not approved and not built**: [the living community plan](stackacres-living-community-expansion.md).
+Inventory, measurements and what is left: [the audit](stackacres-npc-audit.md). Larger ideas, most **not approved and not built**: [the living community plan](stackacres-living-community-expansion.md).
 
 Adding someone to town: give them a file in `lib/stackacres/talk/people`. A test fails for anyone who keeps a routine and has nothing to say.
 

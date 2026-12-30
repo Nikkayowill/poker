@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { FRIENDSHIP_NPCS, freshFriendship, friendshipView, isNpcId } from "./friendship";
+import { chapterReady, chaptersSettled, STORY_CHAPTERS } from "./story-chapters";
+import { SCENES } from "./talk/scenes";
+
+const at = (points: number, storyChapter: number | null, storyToday = false) => ({ points, storyChapter, storyToday });
+
+describe("whose story comes next", () => {
+  it("waits for the friendship, then tells the chapters in order, one a day", () => {
+    expect(chapterReady("elsie", at(8, 0))).toBeNull();
+    expect(chapterReady("elsie", at(9, 0))).toBe(1);
+    expect(chapterReady("elsie", at(75, 0))).toBe(1);
+    expect(chapterReady("elsie", at(75, 1, true))).toBeNull();
+    expect(chapterReady("elsie", at(75, 1))).toBe(2);
+    expect(chapterReady("elsie", at(23, 1))).toBeNull();
+    expect(chapterReady("elsie", at(999, 4))).toBeNull();
+    expect(chapterReady("ray", at(999, 0))).toBeNull();
+  });
+
+  it("offers nothing to a save that could not record it", () => {
+    expect(chapterReady("elsie", at(75, null))).toBeNull();
+    expect(chaptersSettled(at(75, null))).toBe(0);
+  });
+
+  it("changes the town the day after", () => {
+    expect(chaptersSettled(at(75, 4, true))).toBe(3);
+    expect(chaptersSettled(at(75, 4))).toBe(4);
+  });
+
+  it("has one scene written for every chapter, each with an end", () => {
+    expect(Object.keys(SCENES).sort()).toEqual(Object.keys(STORY_CHAPTERS).sort());
+    for (const npc of FRIENDSHIP_NPCS) {
+      const scenes = SCENES[npc] ?? [];
+      expect(scenes.length, npc).toBe(STORY_CHAPTERS[npc]?.length ?? 0);
+      for (const { ask, beats } of scenes) {
+        expect(beats.map((beat) => beat.replies === undefined), ask).toEqual(beats.map((_, i) => i === beats.length - 1));
+        // The buttons are narrow on a phone.
+        for (const label of [ask, ...beats.flatMap((beat) => (beat.replies ?? []).map((reply) => reply.label))]) expect(label.length, label).toBeLessThanOrEqual(24);
+      }
+    }
+  });
+});
+
+describe("remembered gifts", () => {
+  const now = new Date("2026-12-30T01:00:00Z");
+  it("counts whole UTC days", () => {
+    const view = friendshipView("vince", { ...freshFriendship(), points: 5, firstGift: { item: "wood", day: "2026-12-20" }, lovedGift: { item: "milk", day: "2026-12-29" } }, now);
+    expect([view.firstGift, view.lovedGift]).toEqual([{ item: "wood", daysAgo: 10 }, { item: "milk", daysAgo: 1 }]);
+  });
+  it("forgets an item the game no longer has", () => {
+    expect(isNpcId("vince")).toBe(true);
+    expect(friendshipView("vince", { ...freshFriendship(), lovedGift: { item: "moon_cheese", day: "2026-12-29" } }, now).lovedGift).toBeNull();
+  });
+});

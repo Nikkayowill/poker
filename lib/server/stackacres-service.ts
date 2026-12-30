@@ -132,6 +132,7 @@ export {
 export {
   reachStackAcresQuestPlace,
   giveStackAcresGift,
+  hearStackAcresStory,
   workOutAtGym,
   settleStackAcresRent,
   buyStackAcresHome,

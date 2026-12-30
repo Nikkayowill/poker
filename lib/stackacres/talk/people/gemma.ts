@@ -45,5 +45,9 @@ export const GEMMA: Persona = {
     neutral: ["That's thoughtful of you. If you ever have spare wool, I'd dance."],
     already: "You've spoiled me once today already. Tomorrow, if you must.",
   },
+  recalls: {
+    loved: "I told everyone at the inn about {gift}. Everyone. Twice.",
+    first: "You turned up with {gift} that first time. I decided about you right there.",
+  },
   bye: ["Off you go. Shoulders back.", "Back to the machine.", "Bring me wool and we'll talk again.", "Stay warm, farmer."],
 };

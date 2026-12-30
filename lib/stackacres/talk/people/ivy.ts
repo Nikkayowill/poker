@@ -47,5 +47,9 @@ export const IVY: Persona = {
     neutral: ["Oh, thank you! I'll find a use for it. Though if you ever have biscuits, I won't say no."],
     already: "You already gave me something today! Save it for tomorrow. I'll still be here, drawing.",
   },
+  recalls: {
+    loved: "I did the maths on {gift}. It checks out. It was great.",
+    first: "Remember {gift}? Your very first gift! I drew it. It's in the margin of a bridge.",
+  },
   bye: ["Okay, back to my diagrams!", "See you soon! Think about drainage.", "Bye! Go be brilliant.", "Catch you later!"],
 };

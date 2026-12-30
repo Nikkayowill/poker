@@ -7,7 +7,9 @@ import { FRIENDSHIP_NPCS, NPC_GIFT_CATALOGUE, type NpcId } from "../friendship";
 import type { MachineItemId } from "../machine-items";
 import { NPC_ROUTINES } from "@/lib/stackacres-td/npc-schedules";
 import { alreadyGifted, pleasedToSee, thanksFor } from "./gifts";
+import { giftWords } from "./gift-words";
 import { PEOPLE } from "./people";
+import { SCENES } from "./scenes";
 import { TOWN_NEWS } from "./town";
 import type { Line, TalkContext, Topic } from "./types";
 
@@ -23,6 +25,10 @@ const ctx = (over: Partial<TalkContext> = {}): TalkContext => ({
   points: 0,
   giftedToday: false,
   wanted: 0,
+  loved: null,
+  firstGift: null,
+  chapter: null,
+  stories: {},
   talks: 0,
   lastDay: null,
   ...over,
@@ -230,6 +236,70 @@ describe("directions", () => {
   it("never places anything by a building the player can move", () => {
     const all = [...TOWN_NEWS, ...Object.values(PEOPLE).flatMap((who) => [...who.general, ...who.needs, ...who.story])].map(text).join(" | ");
     expect(all).not.toMatch(/\b(by|beside|behind|between|near|next to) your (house and your )?(barn|workshop|coop)|ray's shop/i);
+  });
+});
+
+describe("remembering a gift", () => {
+  const loved = { item: "meat_pie", daysAgo: 1 } as const;
+
+  it("brings it up on a later day, once, and again only for a new one", () => {
+    const opened = (over: Partial<TalkContext>, seen: string[] = []) => convo("vince", { points: 3, talks: 2, lastDay: 4, ...over }, seen).open().line;
+    const line = opened({ loved });
+    expect(line).toBe("Still thinking about the hearty meat pie, kid. Best shift I ever worked.");
+    expect(opened({ loved: { ...loved, daysAgo: 0 } })).not.toContain("meat pie, kid");
+    expect(opened({ loved }, [line])).not.toBe(line);
+    expect(opened({ loved: { item: "milk", daysAgo: 1 } }, [line])).toContain("the milk");
+  });
+
+  it("waits a week to look back on the first one", () => {
+    const opened = (daysAgo: number) => convo("ray", { points: 3, talks: 2, lastDay: 4, firstGift: { item: "eggs", daysAgo } }).open().line;
+    expect(opened(6)).not.toContain("First thing you ever brought me");
+    expect(opened(7)).toContain("First thing you ever brought me");
+  });
+
+  it("reads as a sentence for every gift anyone might love", () => {
+    for (const npc of FRIENDSHIP_NPCS) {
+      const { recalls } = PEOPLE[npc];
+      expect(recalls?.loved, npc).toContain("{gift}");
+      expect(recalls?.first, npc).toContain("{gift}");
+      for (const item of Object.keys(NPC_GIFT_CATALOGUE[npc].preferences) as MachineItemId[]) expect(giftWords(item)).toMatch(/^the [a-z -]+$/);
+    }
+  });
+});
+
+describe("a chapter of someone's own story", () => {
+  const scene = SCENES.elsie![0];
+  const start = () => new Conversation(PEOPLE.elsie, ctx({ points: 9, talks: 3, chapter: 1 }), [], mulberry32(1), scene);
+
+  it("opens with it and tells it to the end, answering what was picked", () => {
+    const talk = start();
+    const open = talk.open();
+    expect([open.line, talk.label(open.replies[0])]).toEqual([scene.opens, "What's in the tin?"]);
+    const first = talk.ask("scene");
+    expect(first.replies.map((reply) => talk.label(reply))).toEqual(["It's perfect", "A little dry?"]);
+    const second = talk.ask("scene-second");
+    expect(second.line).toMatch(/^Good\. That is a useful thing to say\. I think/);
+    expect(second.told).toBeUndefined();
+    const last = talk.ask("scene");
+    expect(last.told).toBe(true);
+    expect(last.replies).toContain("bye");
+    expect(last.replies).not.toContain("scene");
+  });
+
+  it("is not told if the farmer leaves halfway", () => {
+    const talk = start();
+    talk.open();
+    expect(talk.ask("scene").told).toBeUndefined();
+  });
+
+  it("changes what the town says only once it has settled", () => {
+    const says = (who: string, stories: TalkContext["stories"]) =>
+      [...PEOPLE[who].general, ...PEOPLE[who].story].filter((line) => typeof line === "string" || !line.when || line.when(ctx({ stories }))).map(text).join(" | ");
+    expect(says("maya", {})).not.toMatch(/key now|own card/);
+    expect(says("maya", { elsie: 4 })).toMatch(/own card/);
+    expect(says("elsie", { elsie: 3 })).not.toMatch(/someday/);
+    expect(says("ray", { vince: 2 })).not.toMatch(/carrying/);
+    expect(says("ray", { vince: 3 })).toMatch(/carrying/);
   });
 });
 

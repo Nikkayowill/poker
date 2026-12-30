@@ -1,4 +1,4 @@
-import { has, rainy, stage, type Persona } from "../types";
+import { has, heard, rainy, stage, type Persona } from "../types";
 
 export const MABEL: Persona = {
   asks: { general: "How are your knees?", story: "Tell me about the old days" },
@@ -9,6 +9,7 @@ export const MABEL: Persona = {
     away: ["Oh, you've been away, dear. The stalls felt quiet.", "There you are! I was starting to worry."],
   },
   general: [
+    { say: "Vince came to test my alarm. I kept him for tea. He needed it more than the alarm did.", when: heard("vince", 4) },
     "My knees aren't what they were. The long way round suits me fine.",
     "I take the long way to the stalls just to be out.",
     "Lena came by with a loaf. That girl will be the end of my budget.",

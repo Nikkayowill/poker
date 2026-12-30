@@ -6,7 +6,8 @@ import { drawFeedingWater } from "./feeding-water";
 import { Conversation } from "@/lib/stackacres/talk/conversation";
 import { afterTalk, recall, remember } from "@/lib/stackacres/talk/memory";
 import { PEOPLE } from "@/lib/stackacres/talk/people";
-import type { Topic } from "@/lib/stackacres/talk/types";
+import { SCENES } from "@/lib/stackacres/talk/scenes";
+import type { Reply } from "@/lib/stackacres/talk/types";
 import Phaser from "phaser";
 import { FRIEND_FROM } from "@/lib/stackacres/closeness";
 import { type NpcId } from "@/lib/stackacres/friendship";
@@ -585,6 +586,7 @@ export class TopdownScene extends Phaser.Scene {
     this.walkers.setRainyDays(this.rainyDays);
     this.walkers.setRevival(this.revival);
     this.walkers.supplied = () => this.callbacks.talkSituation("").community;
+    this.walkers.chaptersOf = (name) => this.callbacks.storyChapters(name);
     this.speech = new SpeechBubbles(this.host, (p) => this.mapToCss(p));
     this.choices = new TownChoices((open) => this.callbacks.onTownChoices(open));
     this.landmarks = new LandmarkLabel(this.host, (p) => this.mapToCss(p), () => this.reducedMotion);
@@ -5721,16 +5723,23 @@ export class TopdownScene extends Phaser.Scene {
     if (!persona) return false;
     const day = this.routineDay();
     const memory = recall(this.saveKey, name, day);
+    const situation = this.callbacks.talkSituation(name);
+    const { chapter } = situation;
     const talk = new Conversation(
       persona,
-      { ...this.callbacks.talkSituation(name), hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay },
+      { ...situation, hour: this.routineHour(), day, talks: memory.talks, lastDay: memory.lastDay },
       memory.seen,
       Math.random,
+      chapter === null ? null : (SCENES[name as NpcId]?.[chapter - 1] ?? null),
     );
-    const show = (turn: { line: string; replies: readonly Topic[]; done: boolean }) => {
+    const show = (turn: { line: string; replies: readonly Reply[]; done: boolean; told?: boolean }) => {
       this.choicesAt = this.time.now + turn.line.length * 55;
       remember(this.saveKey, name, afterTalk(memory, talk.said, day));
       this.callbacks.onTownTalk({ name, text: turn.line, ms: 2200 + turn.line.length * 55 });
+      if (turn.told && chapter !== null) {
+        this.callbacks.onStoryHeard(name as NpcId, chapter);
+        this.people.emote(name, "heart", this.time.now, this.player);
+      }
       if (turn.done || turn.replies.length === 0) {
         this.choices.close();
         return;

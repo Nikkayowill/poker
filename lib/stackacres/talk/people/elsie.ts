@@ -1,4 +1,4 @@
-import { has, rainy, stage, type Persona } from "../types";
+import { all, has, heard, not, owns, rainy, stage, type Persona } from "../types";
 
 export const ELSIE: Persona = {
   asks: { general: "How are you, Elsie?", story: "What do you like?" },
@@ -30,8 +30,11 @@ export const ELSIE: Persona = {
   story: [
     "Bread rises because yeast makes gas. It's basically tiny balloons.",
     "Cold butter makes flaky layers. Warm butter makes flat biscuits.",
-    { say: "I have a diploma in baking. I don't tell many people.", minTalks: 2 },
-    { say: "I want to bake at the bakery someday. When I'm ready. Maybe soon.", minTalks: 4 },
+    { say: "The diploma's still in the drawer. I looked at it, though.", when: all(heard("elsie", 1), not(heard("elsie", 4))) },
+    { say: "I want to bake at the bakery someday. When I'm ready. Maybe soon.", when: not(heard("elsie", 3)), minTalks: 4 },
+    { say: "The bakery at four in the morning is the best room in town. It hums.", when: heard("elsie", 3) },
+    { say: "People ask if I'm Elsie. I say yes. It's on the card.", when: heard("elsie", 4) },
+    { say: "The ovens are yours now. So I suppose I work for you. That's fine. You're easy.", when: all(heard("elsie", 4), owns("bakery")) },
     { say: "You're easy to talk to. That isn't true of most people.", minTalks: 7 },
   ],
   gift: ["For me? Oh. Okay. I'll look carefully.", "A present? I didn't expect that. Thank you. Let me see."],
@@ -46,6 +49,10 @@ export const ELSIE: Persona = {
     liked: ["Thank you. I can bake with this. That makes it a good present."],
     neutral: ["Thank you. I don't know what to do with it yet. I always know what to do with bread."],
     already: "You gave me one today already. One is the right number. Tomorrow is a new number.",
+  },
+  recalls: {
+    loved: "I wrote about {gift} in my notebook. It got a whole page.",
+    first: "The first thing you gave me was {gift}. I remember firsts.",
   },
   bye: ["Okay. I'm going to the bakery now.", "Bye. That was nice. Actually nice.", "I need a quiet minute. Bye.", "See you. I'll tell Biscuit you said hi."],
 };

@@ -7,11 +7,18 @@ import type { Shift } from "./restaurant-shift";
 /** Why guests left without eating, for the owner. Null when none did, or the till is older than the count. */
 export function whyGuestsLeft({ hungry }: Pick<Shift, "hungry">): string | null {
   if (!hungry) return null;
-  const { food, slow } = hungry;
-  if (food > 0 && slow > 0) return `The fridge had nothing for ${food}, and ${slow} waited too long.`;
-  if (food > 0) return food === 1 ? "The fridge had nothing left to cook." : "The fridge had nothing left to cook for them.";
-  if (slow > 0) return "The wait was too long.";
-  return null;
+  const { food, slow, menu = 0, cook = 0 } = hungry;
+  const reasons = [
+    { guests: food, alone: food === 1 ? "The fridge had nothing left to cook." : "The fridge had nothing left to cook for them.", among: `the fridge had nothing for ${food}` },
+    { guests: menu, alone: "Nothing was on the menu.", among: `${menu} found nothing on the menu` },
+    { guests: cook, alone: "Nobody was there to cook.", among: `${cook} came with no cook in` },
+    { guests: slow, alone: "The wait was too long.", among: `${slow} waited too long` },
+  ].filter(({ guests }) => guests > 0);
+  if (reasons.length === 0) return null;
+  if (reasons.length === 1) return reasons[0].alone;
+  const told = reasons.map(({ among }) => among);
+  const all = `${told.slice(0, -1).join(", ")}, and ${told[told.length - 1]}.`;
+  return all[0].toUpperCase() + all.slice(1);
 }
 
 export interface AwayForecast {

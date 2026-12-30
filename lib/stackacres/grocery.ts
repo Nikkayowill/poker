@@ -53,15 +53,17 @@ export function newGroceryState(now: Date): Omit<GroceryState, "version"> {
 }
 
 export function groceryView(state: GroceryState | null, profileId: string, now: Date, elsewhere: readonly string[] = [], day = 0, offset = 0): GroceryView {
-  const shown = state ? settleGrocery(state, profileId, now, offset) : { ...newGroceryState(now), stock: npcStock(profileId, day), version: 0 };
+  const shown = state ? (state.supply ? settleGrocery(state, profileId, now, offset) : state) : { ...newGroceryState(now), stock: npcStock(profileId, day), version: 0 };
+  // Counted as it stands. The stock and till below are the saved ones, which the desk carries forward itself.
+  const stock = state ? settleGrocery(state, profileId, now, offset).stock : shown.stock;
   return {
     owned: state !== null,
     day, supplierProfile: profileId, supply: shown.supply,
     staff: shown.staff,
     layout: shown.layout,
     stock: shown.stock,
-    stockBins: Object.fromEntries(GROCERY_STOCK_BINS.map((bin) => [bin, groceryStockQuantity(shown.stock, bin)])) as Record<GroceryStockBin, number>,
-    stockRetailValue: groceryStockRetailValue(shown.stock),
+    stockBins: Object.fromEntries(GROCERY_STOCK_BINS.map((bin) => [bin, groceryStockQuantity(stock, bin)])) as Record<GroceryStockBin, number>,
+    stockRetailValue: groceryStockRetailValue(stock),
     applicants: applicantsFor(profileId, now.toISOString().slice(0, 10), [...shown.staff, ...elsewhere]).map((person) => person.name),
     rates: groceryRates(shown.staff, layoutCapacity(shown.layout)),
     till: shown.till,

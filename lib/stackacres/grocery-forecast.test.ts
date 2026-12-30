@@ -26,8 +26,14 @@ describe("how long the Market's stock lasts", () => {
   it("shows the stock as it stands, not as it was last saved", () => {
     const later = new Date(T0.getTime() + 5 * 3_600_000);
     const view = groceryView({ ...shop, stock: { corn: 100 }, version: 1 }, "player", later);
-    expect(view.stock).toEqual(soldBy({ corn: 100 }, 5));
+    expect(view.stockBins.produce).toBe(soldBy({ corn: 100 }, 5).corn);
     expect(view.stockBins.produce).toBeLessThan(100);
+    // The desk settles these itself. Settling twice would round the sales down twice.
+    expect([view.stock, view.till]).toEqual([{ corn: 100 }, shop.till]);
+  });
+
+  it("never has the produce outlive the till", () => {
+    for (let corn = 1; corn < 120; corn += 3) expect(stockHours({ corn }, rates, 4.3).produce ?? 0).toBeLessThanOrEqual(4);
   });
 
   it("says nothing of goods that outlast the till, or that no fixture sells", () => {

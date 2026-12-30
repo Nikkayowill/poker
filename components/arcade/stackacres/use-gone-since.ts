@@ -1,16 +1,21 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { goneSince, readSeenStock, writeSeenStock, type Shelf, type Stock } from "@/lib/stackacres/stock-gone";
 
-/** What sold while the player was out, told on the first look only. Null stock is a business they do not own. */
-export function useGoneSince(shelf: Shelf, saveRef: RefObject<string>, stock: Stock | null): string | null {
+/**
+ * What sold while the player was out, told on the first look only. `read` gives the stock as it stands and is null for
+ * a business they do not own. It is read again on leaving, so what sold in front of them is not told next time.
+ */
+export function useGoneSince(shelf: Shelf, saveRef: RefObject<string>, read: (() => Stock) | null): string | null {
   const [gone, setGone] = useState<string | null>(null);
   const looked = useRef(false);
   useEffect(() => {
-    if (!stock) return;
-    const line = looked.current ? null : goneSince(readSeenStock(shelf, saveRef.current), stock);
+    if (!read) return;
+    const save = saveRef.current;
+    const line = looked.current ? null : goneSince(readSeenStock(shelf, save), read());
     looked.current = true;
-    writeSeenStock(shelf, saveRef.current, stock);
+    writeSeenStock(shelf, save, read());
     if (line) window.setTimeout(() => setGone(line), 0);
-  }, [shelf, saveRef, stock]);
+    return () => writeSeenStock(shelf, save, read());
+  }, [shelf, saveRef, read]);
   return gone;
 }

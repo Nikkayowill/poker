@@ -20,7 +20,16 @@ describe("why guests left", () => {
     expect(bare.hungry!.food).toBeGreaterThan(0);
     expect(bare.hungry!.food + bare.hungry!.slow).toBe(bare.lost);
     const alone = settleRestaurant(staffed({ staff: [], fridge: { flour: 90 } }), STACKACRES_DAY_MS).shift;
-    expect(alone.hungry).toEqual({ food: 0, slow: alone.lost });
+    expect(alone.hungry).toEqual({ food: 0, slow: 0, cook: alone.lost });
+  });
+
+  it("does not blame a full fridge for an empty menu", () => {
+    const lunchOnly = staffed({ menu: { lunch: ["bread"], dinner: [] }, fridge: { flour: 290 } });
+    const { hungry, lost } = settleRestaurant(lunchOnly, STACKACRES_DAY_MS).shift;
+    expect(hungry!.food).toBe(0);
+    expect(hungry!.menu).toBeGreaterThan(0);
+    expect(hungry!.menu! + hungry!.slow).toBe(lost);
+    expect(fridgeWarning(awayForecast(lunchOnly, 0))).toBeNull();
   });
 
   it("does not guess at losses from before it kept count", () => {
@@ -37,6 +46,8 @@ describe("why guests left", () => {
     expect(whyGuestsLeft({ hungry: { food: 4, slow: 0 } })).toBe("The fridge had nothing left to cook for them.");
     expect(whyGuestsLeft({ hungry: { food: 0, slow: 2 } })).toBe("The wait was too long.");
     expect(whyGuestsLeft({ hungry: { food: 4, slow: 2 } })).toBe("The fridge had nothing for 4, and 2 waited too long.");
+    expect(whyGuestsLeft({ hungry: { food: 0, slow: 0, cook: 5 } })).toBe("Nobody was there to cook.");
+    expect(whyGuestsLeft({ hungry: { food: 0, slow: 2, menu: 3, cook: 5 } })).toBe("3 found nothing on the menu, 5 came with no cook in, and 2 waited too long.");
   });
 });
 

@@ -25,12 +25,12 @@ export function goneSince(seen: Stock, now: Stock): string | null {
 
 /**
  * The Market's stock as the next look should compare it: orders already paid for are counted as they arrive. A crop
- * on automatic reorder is left out, because nobody saw how much came in.
+ * on automatic reorder counts as endless, so it is never said to have sold: nobody saw how much came in.
  */
 export function marketSeen({ stock, supply }: Pick<GroceryView, "stock" | "supply">): Stock {
   const seen: Stock = { ...stock };
   for (const { crop, quantity } of supply?.pending ?? []) seen[crop] = (seen[crop] ?? 0) + quantity;
-  for (const { crop } of supply?.automatic ?? []) delete seen[crop];
+  for (const { crop } of supply?.automatic ?? []) seen[crop] = Infinity;
   return seen;
 }
 

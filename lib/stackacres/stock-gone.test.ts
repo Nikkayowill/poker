@@ -25,6 +25,9 @@ describe("what sold since the last look", () => {
   it("claims nothing for a crop that reorders itself", () => {
     const automatic = [{ crop: "corn" as const, region: "valley" as const, quantity: 12 }];
     const seen = marketSeen({ stock: { corn: 5, eggs: 3 }, supply: { pending: [], automatic, day: 1, spent: 0 } });
-    expect(goneSince(seen, {})).toBe("3 Eggs");
+    const saved = JSON.parse(JSON.stringify(seen));
+    expect(goneSince(saved, {})).toBe("3 Eggs");
+    // Reordering switched on from another device, after this one last looked.
+    expect(goneSince({ corn: 50, eggs: 3 }, seen)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useState, type RefObject } from "react";
+import { useCallback, useMemo, useState, type RefObject } from "react";
 import { X } from "lucide-react";
 import { useFarmSite } from "@/components/shell/use-farm-site";
 import { useModalDismiss } from "@/components/use-modal-dismiss";
@@ -42,7 +42,9 @@ export function CityLounge({ gold: wallet, energy, inventory, lounge, act, onClo
   const [cardOpen, setCardOpen] = useState(compact);
   const [notice, setNotice] = useState("The room hums with low conversation.");
   const [busy, setBusy] = useState(false);
-  const served = useGoneSince("lounge", saveRef, lounge?.owned ? lounge.stock : null);
+  const kitchen = lounge?.owned ? lounge.stock : null;
+  const readKitchen = useMemo(() => (kitchen ? () => kitchen : null), [kitchen]);
+  const served = useGoneSince("lounge", saveRef, readKitchen);
   const back = useCallback(() => (cardOpen && !compact ? setCardOpen(false) : onClose()), [cardOpen, compact, onClose]);
   const { closeButtonRef } = useModalDismiss(back);
 

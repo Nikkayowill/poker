@@ -582,12 +582,11 @@ function LoanCard({
 
 export function GroceryDesk({ grocery, tab, onTab, focus, gold: walletGold, unlimitedGold, inventory, act, serverNowMs, onArrange, onClose, saveRef }: GroceryDeskProps) {
   const [taking, setTaking] = useState(false);
-  const seen = useMemo(() => {
-    if (!grocery.owned) return null;
+  const readStock = useMemo(() => grocery.owned ? () => {
     const { stock } = settleTill(grocery.till, grocery.stock, grocery.rates, new Date(serverNowMs()));
     return marketSeen({ stock, supply: grocery.supply });
-  }, [grocery, serverNowMs]);
-  const sold = useGoneSince("market", saveRef, seen);
+  } : null, [grocery, serverNowMs]);
+  const sold = useGoneSince("market", saveRef, readStock);
   const [refused, setRefused] = useState<string | null>(null);
   const visitorHelp = !grocery.owned && tab === "stock";
   useEscape(onClose);

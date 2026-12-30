@@ -140,6 +140,10 @@ export interface Hungry {
   food: number;
   /** They waited too long, or the doors shut on them. */
   slow: number;
+  /** Came while the menu was empty. */
+  menu?: number;
+  /** Came while the owner was out and nobody was hired to cook. */
+  cook?: number;
 }
 
 export interface ShiftTill {
@@ -377,7 +381,7 @@ class Run {
 
   private lose(why: keyof Hungry, guests = 1): void {
     this.lost += guests;
-    if (this.hungry) this.hungry[why] += guests;
+    if (this.hungry) this.hungry[why] = (this.hungry[why] ?? 0) + guests;
   }
 
   private pay(ticket: Ticket, waited: number): void {
@@ -419,13 +423,13 @@ class Run {
     for (const guest of this.arrivals(from, to)) {
       if (this.display.length && Number(guest.id.split("-").at(-1)) % 4 !== 3 && this.sellFromCase(guest)) continue;
       if (each === Infinity || this.busyUntil - guest.at > SERVICE.doorPatience) {
-        this.lose("slow");
+        this.lose(this.input.staff.some((hire) => hire.role === "cook") ? "slow" : "cook");
         continue;
       }
       const dish = pickDish(this.input.menu[guest.shift], this.fridge, guest.taste);
       const left = dish && takeIngredients(this.fridge, dish);
       if (!dish || !left) {
-        this.lose("food");
+        this.lose(this.input.menu[guest.shift].length > 0 ? "food" : "menu");
         continue;
       }
       this.fridge = left;
@@ -479,7 +483,7 @@ class Run {
     }
     const dish = arrival ? pickDish(this.input.menu[arrival.shift], this.fridge, arrival.taste) : null;
     const left = dish && takeIngredients(this.fridge, dish);
-    if (!dish || !left || guest.seat === null) return this.leave(guest, "food");
+    if (!dish || !left || guest.seat === null) return this.leave(guest, arrival && this.input.menu[arrival.shift].length === 0 ? "menu" : "food");
     this.fridge = left;
     this.waiting = this.waiting.filter((other) => other !== guest);
     this.tickets.push({ id: guest.id, guest: guest.guest, seat: guest.seat, dish, step: "prep", by: null, from: t, until: null, orderedAt: t, scores: {} });

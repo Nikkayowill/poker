@@ -12,7 +12,7 @@ const HOUR_MS = 3_600_000;
 /** More of anything than the shop can sell before its till is full. */
 const PLENTY = 100_000;
 
-/** Hours until each kind of goods is gone: 0 once it has, null where it outlasts the till or nothing sells it. */
+/** Whole hours until each kind of goods is gone: 0 once it has, null where it lasts to the till's final hour or nothing sells it. */
 export type StockHours = Record<GroceryStockBin, number | null>;
 
 function stockAfter(stock: GroceryStock, rates: SellingRates, hours: number): GroceryStock {
@@ -23,8 +23,8 @@ export function stockHours(stock: GroceryStock, rates: SellingRates, hoursOpen: 
   const lasts = Object.fromEntries(GROCERY_STOCK_BINS.map((bin) => [
     bin, rates.stockCapacityPerHour[bin] > 0 && groceryStockQuantity(stock, bin) <= 0 ? 0 : null,
   ])) as StockHours;
-  for (let hour = 1; hour <= Math.ceil(hoursOpen); hour++) {
-    const left = stockAfter(stock, rates, Math.min(hour, hoursOpen));
+  for (let hour = 1; hour <= hoursOpen; hour++) {
+    const left = stockAfter(stock, rates, hour);
     for (const bin of GROCERY_STOCK_BINS) {
       if (lasts[bin] === null && rates.stockCapacityPerHour[bin] > 0 && groceryStockQuantity(left, bin) <= 0) lasts[bin] = hour;
     }

@@ -12,6 +12,7 @@ import { HOMESTEAD_MAP_HEIGHT, HOMESTEAD_MAP_WIDTH } from "@/lib/stackacres/home
 import { mapToSoilTile } from "@/lib/stackacres/hoeable";
 import { adjustGold, ensureProfile } from "./profile-store";
 import { __resetStackAcresFencesForTest } from "./stackacres-fence-store";
+import { adjustStackAcresSeedStock } from "./stackacres-seed-store";
 import { __resetStackAcresSoilTilesForTest } from "./stackacres-soil-store";
 import {
   buildStackAcresGreenhouse,
@@ -19,6 +20,7 @@ import {
   placeStackAcresSoilTile,
   placeStackAcresSprinklerPiece,
   readStackAcres,
+  stockStackAcres,
 } from "./stackacres-service";
 import { __resetStackAcresForTest, adjustStackAcresInventory } from "./stackacres-store";
 
@@ -71,6 +73,24 @@ describe("building the Greenhouse where the player chose", () => {
     await expect(buildStackAcresGreenhouse(token, SITE, T0)).rejects.toThrow("Gold");
     expect(await goldOf(token)).toBe(GREENHOUSE_BUILD_GOLD - 1);
     expect((await readStackAcres(token, T0)).greenhouse).toBeNull();
+  });
+
+  it("plants only one greenhouse crop when two requests share the last seed", async () => {
+    const { token, id } = await farm();
+    await buildStackAcresGreenhouse(token, SITE, T0);
+    await adjustStackAcresSeedStock(id, "wheat", 1);
+    const before = await readStackAcres(token, T0);
+    const sow = () => stockStackAcres(token, { stock: "wheat", inGreenhouse: true }, T0);
+
+    const results = await Promise.allSettled([sow(), sow()]);
+    const farmAfter = await readStackAcres(token, T0);
+    expect(farmAfter.seedStock).toEqual({ wheat: 0 });
+    expect(farmAfter.units).toMatchObject([{ stock: "wheat", housedIn: "greenhouse", soilSlot: null }]);
+    expect(farmAfter.revision).toBe(before.revision + 1);
+    expect(farmAfter.profile.goldBalance).toBe(before.profile.goldBalance);
+    expect(results.filter((result) => result.status === "rejected")).toMatchObject([
+      { reason: { status: 400, message: expect.stringContaining("no Wheat seeds") } },
+    ]);
   });
 
   it("charges nothing when a material is short", async () => {

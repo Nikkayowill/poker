@@ -561,7 +561,7 @@ export async function buyEmpireBuilding(
   const problem = placementProblemForArea(area, kind, tx, ty, before.filter(isPlaced), null, [], beds, offLimits);
   if (problem) throw await refusal(profile.id, now, PLACEMENT_MESSAGES[problem]);
 
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
+  const held = await spendStackAcresMaterials(
     profile.id,
     def.materials,
     now,
@@ -579,7 +579,7 @@ export async function buyEmpireBuilding(
     landed: async () =>
       (await listEmpireBuildings(profile.id))
         .some((b) => b.kind === kind && b.area === area && b.tx === tx && b.ty === ty && !before.some((old) => old.id === b.id)),
-    giveBack: refundMaterials,
+    held,
   });
   return viewAfresh(token, now);
 }
@@ -618,7 +618,7 @@ export async function buyStackAcresAcre(
   }
   const price = acrePrice(owned.length);
 
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
+  const held = await spendStackAcresMaterials(
     profile.id,
     [
       { item: "wood", quantity: price.wood },
@@ -638,7 +638,7 @@ export async function buyStackAcresAcre(
       }
     },
     landed: async () => (await listStackAcresAcres(profile.id)).some((entry) => entry.id === acreId),
-    giveBack: refundMaterials,
+    held,
   });
   return viewAfresh(token, now);
 }

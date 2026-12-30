@@ -78,6 +78,25 @@ Tested on Postgres and against the old path (`stackacres-small-actions-at-once.t
 Even without the migration, a fish already in the bag no longer gives its energy back when reading the farm
 afterwards fails.
 
+### Machines, watering, foraging, shops and hunting had the same gap (moderate)
+
+Starting a machine took its ingredients first and set it going second. Watering, picking a bush, stocking a shop and
+settling a shot were split the same way. Each is now one database function, in a fifth migration
+(`20261230134000`), with the same fallback until it is applied.
+
+Wood and stone for a purchase are different, because the Gold is taken by its own function in between. They are now
+set aside on a record (`homestead_held_goods`, a sixth migration, `20261230135000`) and the record is cleared when the
+purchase lands. If the server dies halfway, the materials go back the next time the player opens their farms, or in
+the nightly job, once the record is 15 minutes old. One narrow gap is left: if a purchase lands but every try at
+clearing its record fails, those materials come back and the purchase was cheaper than it should have been.
+
+Tested on Postgres, for lost answers in `stackacres-costs-at-once.test.ts`, and by running the farm, soil and barn
+service tests a second time through these functions (`stackacres-service-at-once.test.ts`). The stand-in for the
+functions there is in memory, so it checks the farm's code and not the SQL.
+
+Still two writes, left because they are small: starting a hunt (energy, then the trail), a gym workout (energy, then
+XP) and buying a hunting tag (the weekly count, then the tag).
+
 ### Smaller faults
 
 - The nightly job paid no farm sales or payouts when the poker duel sweep or the refund scan failed first, and one

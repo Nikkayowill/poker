@@ -5,7 +5,7 @@ import "server-only";
  * serving one paid order.
  */
 
-import { createRestaurant, readRestaurant, writeRestaurant } from "../stackacres-restaurant-store";
+import { createRestaurant, readRestaurant, restaurantRow, writeRestaurant } from "../stackacres-restaurant-store";
 import { newGroceryState } from "@/lib/stackacres/grocery";
 import {
   BAKED_DISHES,
@@ -50,7 +50,6 @@ import { storePerson } from "@/lib/stackacres-td/store-cast";
 import { readGrocery } from "../stackacres-grocery-store";
 import { applicantsFor, hiringFee } from "@/lib/stackacres/grocery-crew";
 import { isMachineItem } from "@/lib/stackacres/machine-items";
-import { adjustStackAcresInventory } from "../stackacres-store";
 import {
   isRestaurantItemKind,
   RESTAURANT_ARRANGE_MESSAGES,
@@ -78,10 +77,9 @@ import {
   finishPendingPayments,
   payForChange,
   payReceipt,
-  returnItems,
+  stockedFromPack,
   shelfFill,
   tillPayout,
-  undoUnlessSaved,
 } from "./payments";
 import type { StackAcresActionResult } from "./runner";
 import { stackacresExchangeDay } from "@/lib/stackacres/exchange";
@@ -297,12 +295,15 @@ export async function stockStackAcresRestaurant(
     });
     return viewAfresh(token, now);
   }
-  if ((await adjustStackAcresInventory(profile.id, item, -quantity)) === null) throw await refusal(profile.id, now, "You do not have enough of that.", 400);
-  try {
-    await changeRestaurant(profile.id, now, putIn, venue);
-  } catch (error) {
-    await undoUnlessSaved(error, saved, () => returnItems(profile.id, [{ item, quantity }]));
-  }
+  const write = stockedFromPack(now, {
+    venue,
+    goods: { item, quantity },
+    short: "You do not have enough of that.",
+    row: restaurantRow,
+    write: writeRestaurant,
+    saved,
+  });
+  await changeRestaurant(profile.id, now, putIn, venue, false, write);
   return view(profile, now);
 }
 

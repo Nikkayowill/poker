@@ -5,6 +5,7 @@ import { reconcileOrphanedGoldDebits } from "@/lib/server/profile-store";
 import { sweepDuelEscrow } from "@/lib/server/pvp-match-service";
 import { settlePendingStackAcresPayouts } from "@/lib/server/stackacres-payout-store";
 import { settlePendingStackAcresSales } from "@/lib/server/stackacres-sale-store";
+import { returnStrandedStackAcresGoods } from "@/lib/server/stackacres-tables/at-once";
 
 export const runtime = "nodejs";
 
@@ -35,7 +36,13 @@ export async function GET(request: NextRequest) {
     : null;
   // Farm payments are owed by their own receipts, so they are paid whatever happened above, and each kind runs even
   // if the other fails: a sale that can't be paid must not hold up every till and contract.
-  const [sales, payouts] = await Promise.allSettled([settlePendingStackAcresSales(), settlePendingStackAcresPayouts()]);
+  const [sales, payouts, materials] = await Promise.allSettled([
+    settlePendingStackAcresSales(),
+    settlePendingStackAcresPayouts(),
+    returnStrandedStackAcresGoods(),
+  ]);
+  // Only ever late: opening the farm puts them back too.
+  if (materials.status === "rejected") console.error("cron.reconcile.materials_waiting", { error: materials.reason });
   if (sales.status === "rejected" || payouts.status === "rejected") {
     console.error("cron.reconcile.payments_waiting", {
       sales: sales.status === "rejected" ? sales.reason : undefined,
@@ -47,5 +54,5 @@ export async function GET(request: NextRequest) {
   if (sales.status === "rejected" || payouts.status === "rejected") {
     return NextResponse.json({ error: "Some farm payments are still waiting." }, { status: 500 });
   }
-  return NextResponse.json({ ...refunds, duels, sales: sales.value, payouts: payouts.value });
+  return NextResponse.json({ ...refunds, duels, sales: sales.value, payouts: payouts.value, materials: materials.status === "fulfilled" ? materials.value : null });
 }

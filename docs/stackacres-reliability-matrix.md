@@ -20,7 +20,7 @@ checks and launch gates specs (`pnpm test:acres:integrity`). No row has been ver
 | Trees, stone and land swings | Farm | node tables, energy, skills | Yes | Yes | No | |
 | Landing a fish | Farm | `homestead_processing_inventory`, skills | Yes | Yes | No | |
 | Feeding, by hand and by the Silo | Farm | `homestead_units`, feed, inventory | Yes | Yes | No | Postgres: the meal, not the Silo's daily count |
-| Machines and processing | Farm | `homestead_machines` | Yes | Part | Yes | Postgres: collecting. Browser: the Mill |
+| Machines and processing | Farm | `homestead_machines` | Yes | Yes | Yes | Postgres: starting, collecting. Browser: the Mill |
 | Buying and tending animals | Farm | `homestead_units` | Yes | No | Yes | |
 | Names, bloodlines, retirement | Farm | `homestead_herd_book` | Yes | Part | No | Postgres: visiting sires and fair ribbons |
 | House furniture | Farm | `homestead_house` | Yes | Part | No | Postgres: cleared by a delete only |
@@ -29,7 +29,7 @@ checks and launch gates specs (`pnpm test:acres:integrity`). No row has been ver
 | Tills, contracts, livestock, bus, board | Farm and account | payout receipts | Yes | Yes | Part | Browser: contract and board |
 | Payments left owed | Account | receipts | Yes | Yes | No | |
 | Resends and lost answers | Farm | `homestead_action_keys` | Yes | Part | Yes | Postgres: claiming a key |
-| Business ownership, staff, stock | Farm | venue, market and lounge tables | Yes | Part | No | Postgres: emptying tills, one job per worker |
+| Business ownership, staff, stock | Farm | venue, market and lounge tables | Yes | Part | No | Postgres: stocking, emptying tills, one job per worker |
 | Restaurant and bakery records | Farm | venue row | Yes | No | No | |
 | Fishing book | Farm, any device | `homestead_fishing_book` | Yes | No | No | |
 | Fish log | Farm | `homestead_fish_log` | Yes | No | No | |

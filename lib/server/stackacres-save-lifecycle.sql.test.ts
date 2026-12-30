@@ -402,9 +402,185 @@ describe.skipIf(!CONTAINER)("small farm actions in one transaction on real Postg
     });
   });
 
+  describe("starting a machine", () => {
+    async function mill(farm: string) {
+      const id = randomUUID();
+      await psql(`insert into homestead_machines (id, profile_id, kind, status) values ('${id}', '${farm}', 'mill', 'idle')`);
+      return id;
+    }
+    const start = (farm: string, machine: string, key: string, inputs: object[] = [{ item: "corn", quantity: 2 }, { item: "wheat", quantity: 1 }], version = 1) =>
+      ask(`start_homestead_machine('${farm}', '${machine}', ${version}, '${NOW}', '2026-12-30T13:00:00Z', 'flour', 4, '${JSON.stringify(inputs)}', '${key}')`);
+    const state = (machine: string) => psql(`select status, version, units_processing, recipe_id from homestead_machines where id = '${machine}'`);
+
+    it("takes every ingredient and starts, once however often it is tried", async () => {
+      const farm = await newPlayer();
+      const machine = await mill(farm);
+      await give(farm, "corn", 5);
+      await give(farm, "wheat", 5);
+      expect((await four(() => start(farm, machine, "start-key-1"))).every(({ status }) => status === "started")).toBe(true);
+      expect([await held(farm, "corn"), await held(farm, "wheat"), await state(machine)]).toEqual(["3", "4", "working|2|4|flour"]);
+      expect((await start(farm, machine, "start-key-2", undefined, 2)).status).toBe("lost");
+    });
+
+    it("takes nothing when one ingredient is short, even split over two lines", async () => {
+      const farm = await newPlayer();
+      const machine = await mill(farm);
+      await give(farm, "corn", 3);
+      expect((await start(farm, machine, "start-key-3")).status).toBe("short");
+      expect((await start(farm, machine, "start-key-3", [{ item: "corn", quantity: 2 }, { item: "corn", quantity: 2 }])).status).toBe("short");
+      await expect(start(farm, machine, "start-key-3", [{ item: "corn", quantity: -2 }])).rejects.toThrow();
+      expect([await held(farm, "corn"), await state(machine)]).toEqual(["3", "idle|1|0|"]);
+    });
+  });
+
+  it("picks a bush for its energy once, and neither when one of them changed first", async () => {
+    const farm = await newPlayer();
+    await psql(`insert into homestead_forage_nodes (profile_id, node_id) values ('${farm}', 'bush')`);
+    await psql(`insert into homestead_energy (profile_id, level, updated_at, version) values ('${farm}', 10, '${NOW}', 3)`);
+    const pick = (key: string, version = 1, energyVersion = 3) => ask(`pick_homestead_forage('${farm}', 'bush', ${version}, 1, '${NOW}', ${energyVersion}, 25, '${NOW}', '${key}')`);
+    const both = () => psql(`select n.picks, n.version, e.level, e.version from homestead_forage_nodes n join homestead_energy e using (profile_id) where profile_id = '${farm}'`);
+    expect((await pick("pick-key-1", 9)).status).toBe("stale");
+    expect((await pick("pick-key-1", 1, 2)).status).toBe("energy-stale");
+    expect(await both()).toBe("0|1|10|3");
+    expect((await four(() => pick("pick-key-1"))).every(({ status }) => status === "landed")).toBe(true);
+    expect(await both()).toBe("1|2|25|4");
+  });
+
+  describe("watering", () => {
+    async function bed(farm: string) {
+      const id = randomUUID();
+      await psql(`insert into homestead_units (id, profile_id, stock, status, stake, yield_quantity, started_at, ready_at)
+        values ('${id}', '${farm}', 'wheat', 'working', 5, 2, '2026-12-29T12:00:00Z', '2026-12-31T12:00:00Z')`);
+      return id;
+    }
+    const line = (id: string, version = 1) => ({ id, version, grow_days: 3, days_grown: 1, settled_day: 9, watered_day: 9, care_bonus: 1 });
+    const water = (farm: string, beds: object[], key: string) => ask(`water_homestead_units('${farm}', 20, '${NOW}', '${JSON.stringify(beds)}', 2, '${key}')`);
+    const can = (farm: string) => psql(`select level from homestead_water where profile_id = '${farm}'`);
+    const row = (id: string) => psql(`select version, grow_days, days_grown, settled_day, watered_day, care_bonus, last_watered_at is not null from homestead_units where id = '${id}'`);
+
+    it("waters each bed once from a can that had never been used, and passes over one that changed or isn't theirs", async () => {
+      const [farm, other] = [await newPlayer(), await newPlayer()];
+      const [first, second, changed, theirs] = [await bed(farm), await bed(farm), await bed(farm), await bed(other)];
+      const beds = [line(first), line(changed, 5), line(theirs), line(second)];
+      const tries = await four(() => water(farm, beds, "water-key-1"));
+      expect(tries.every(({ watered }) => JSON.stringify(watered) === JSON.stringify([first, second]))).toBe(true);
+      expect([await can(farm), await xp(farm, "farming"), await can(other)]).toEqual(["18", "4", ""]);
+      expect([await row(first), await row(second)]).toEqual(["2|3|1|9|9|1|t", "2|3|1|9|9|1|t"]);
+      expect([await row(changed), await row(theirs)].every((found) => found.startsWith("1|") && found.endsWith("|f"))).toBe(true);
+    });
+
+    it("stops when the can is empty, and takes nothing when no bed could be watered", async () => {
+      const farm = await newPlayer();
+      const [first, second] = [await bed(farm), await bed(farm)];
+      await psql(`insert into homestead_water (profile_id, level) values ('${farm}', 1)`);
+      expect((await water(farm, [line(first, 4)], "water-key-2")).status).toBe("moved-on");
+      expect(await can(farm)).toBe("1");
+      expect((await water(farm, [line(first), line(second)], "water-key-2")).watered).toEqual([first]);
+      expect(await can(farm)).toBe("0");
+      expect((await water(farm, [line(second)], "water-key-3")).status).toBe("empty");
+      expect((await row(second)).startsWith("1|")).toBe(true);
+    });
+  });
+
+  describe("stocking a shop", () => {
+    const till = "till_opened_at";
+    const SHOPS = [
+      ["lounge", "homestead_lounge", "stock", ""],
+      ["grocery", "empire_grocery", "stock", ""],
+      ["restaurant", "homestead_restaurant", "fridge", `(profile_id, seed, layout, menu, shift, ${till})`],
+      ["bakery", "homestead_bakery", "fridge", `(profile_id, seed, layout, menu, shift, ${till})`],
+    ] as const;
+
+    it.each(SHOPS)("moves the goods onto the %s's shelf with the rest of its row, once", async (venue, table, shelf, columns) => {
+      const farm = await newPlayer();
+      await psql(`insert into ${table} ${columns || "(profile_id)"} values ('${farm}'${columns ? ", 7, '[]', '{}', '{}', 5" : ""})`);
+      await give(farm, "bread", 5);
+      const read = async () => JSON.parse(await psql(`select to_jsonb(t) - 'updated_at' from ${table} t where profile_id = '${farm}'`)) as Record<string, unknown> & { version: number };
+      const before = await read();
+      const after = { ...before, [shelf]: { bread: 4 }, till_takings: 12, collected: 3, version: before.version + 1 };
+      const stock = (key: string, quantity = 4, version = before.version) =>
+        ask(`stock_homestead_venue('${farm}', '${venue}', ${version}, '${JSON.stringify({ ...after, version: version + 1 })}', '[{"item":"bread","quantity":${quantity}}]', '${key}')`);
+      expect((await stock("stock-key-1", 6)).status).toBe("short");
+      expect((await stock("stock-key-1", 4, before.version + 7)).status).toBe("moved");
+      expect([await read(), await held(farm, "bread")]).toEqual([before, "5"]);
+      expect((await four(() => stock("stock-key-1"))).every(({ status }) => status === "stocked")).toBe(true);
+      expect([await read(), await held(farm, "bread")]).toEqual([after, "1"]);
+    });
+  });
+
+  describe("a shot", () => {
+    async function hunter(tags: number) {
+      const farm = await newPlayer();
+      await psql(`insert into homestead_hunt (profile_id, attempt, has_bow, tags_bought, version) values ('${farm}', '{"id":"x"}', true, 2, 4)`);
+      if (tags > 0) await give(farm, "hunting_tag", tags);
+      return farm;
+    }
+    const shoot = (farm: string, key: string, tag = true, version = 4) =>
+      ask(`settle_homestead_hunt('${farm}', ${version}, null, ${tag}, '[{"item":"prime_venison","quantity":3},{"item":"pelt","quantity":1}]', 9, '${key}')`);
+    const left = async (farm: string) => [await psql(`select attempt is null, has_bow, tags_bought, version from homestead_hunt where profile_id = '${farm}'`), await held(farm, "hunting_tag"), await held(farm, "prime_venison"), await held(farm, "pelt"), await xp(farm, "hunting")];
+
+    it("spends the tag and brings the meat home once", async () => {
+      const farm = await hunter(2);
+      expect((await four(() => shoot(farm, "shot-key-1"))).every(({ status, tag }) => status === "settled" && tag === true)).toBe(true);
+      expect(await left(farm)).toEqual(["t|t|2|5", "1", "3", "1", "9"]);
+      expect((await shoot(farm, "shot-key-2", true, 5)).status).toBe("moved");
+    });
+
+    it("brings nothing home without a tag, and asks for none for small game", async () => {
+      const [untagged, small] = [await hunter(0), await hunter(1)];
+      expect(await shoot(untagged, "shot-key-3")).toMatchObject({ status: "settled", tag: false });
+      expect(await left(untagged)).toEqual(["t|t|2|5", "0", "0", "0", "0"]);
+      await shoot(small, "shot-key-3", false);
+      expect(await left(small)).toEqual(["t|t|2|5", "1", "3", "1", "9"]);
+    });
+  });
+
+  describe("materials set aside for a purchase", () => {
+    const hold = (farm: string, key: string, wood = 15) => ask(`hold_homestead_goods('${farm}', '[{"item":"wood","quantity":${wood}},{"item":"stone","quantity":2}]', '${key}')`);
+    const settle = (farm: string, key: string, spent: boolean) => ask(`settle_homestead_held_goods('${farm}', '${key}', ${spent})`);
+    const sweep = (farm: string) => psql(`select return_stranded_homestead_goods('${farm}')`);
+    const has = async (farm: string) => [await held(farm, "wood"), await held(farm, "stone"), await psql(`select count(*) from homestead_held_goods where profile_id = '${farm}'`)];
+    async function builder() {
+      const farm = await newPlayer();
+      await give(farm, "wood", 20);
+      await give(farm, "stone", 5);
+      return farm;
+    }
+
+    it("are taken once, and once the purchase lands nothing puts them back", async () => {
+      const farm = await builder();
+      expect((await four(() => hold(farm, "hold-key-1"))).every(({ status }) => status === "held")).toBe(true);
+      expect(await has(farm)).toEqual(["5", "3", "1"]);
+      expect((await settle(farm, "hold-key-1", true)).status).toBe("spent");
+      expect((await settle(farm, "hold-key-1", false)).status).toBe("gone");
+      expect(await has(farm)).toEqual(["5", "3", "0"]);
+    });
+
+    it("go back once when it does not, and none are taken when one is short", async () => {
+      const farm = await builder();
+      expect(await hold(farm, "hold-key-2", 21)).toMatchObject({ status: "short", item: "wood" });
+      expect(await has(farm)).toEqual(["20", "5", "0"]);
+      await hold(farm, "hold-key-2");
+      await four(() => settle(farm, "hold-key-2", false));
+      expect(await has(farm)).toEqual(["20", "5", "0"]);
+    });
+
+    it("are put back after a purchase that was cut off, but not under one still being made", async () => {
+      const farm = await builder();
+      await hold(farm, "hold-key-3");
+      expect(await sweep(farm)).toBe("0");
+      await psql(`update homestead_held_goods set created_at = now() - interval '16 minutes' where profile_id = '${farm}'`);
+      const swept = await four(() => sweep(farm));
+      expect(swept.map(Number).reduce((sum, count) => sum + count, 0)).toBe(1);
+      expect(await has(farm)).toEqual(["20", "5", "0"]);
+    });
+  });
+
   it("is closed to anyone but the server", async () => {
     const open = await psql(`select count(*) from pg_proc p, unnest(array['anon', 'authenticated']) as r(name)
-      where p.proname in ('swing_homestead_land', 'land_homestead_fish', 'feed_homestead_unit') and has_function_privilege(r.name, p.oid, 'execute')`);
+      where p.proname in ('swing_homestead_land', 'land_homestead_fish', 'feed_homestead_unit', 'homestead_kept_answer', 'keep_homestead_answer',
+        'take_homestead_goods', 'start_homestead_machine', 'pick_homestead_forage', 'water_homestead_units', 'stock_homestead_venue',
+        'settle_homestead_hunt', 'hold_homestead_goods', 'settle_homestead_held_goods', 'return_stranded_homestead_goods') and has_function_privilege(r.name, p.oid, 'execute')`);
     expect(open).toBe("0");
   });
 });

@@ -42,9 +42,12 @@ Failure switches stay in tests. There are none in the app.
 fails. The logs show `stackacres.payout_unfinished`, `stackacres.payout_failed`,
 `stackacres.sale_payment_failed`, `stackacres.pending_payments_failed` or `cron.reconcile.payments_waiting`. An action the database
 gave no answer to shows once per try: `stackacres.harvest_at_once_failed`, `stackacres.machine_collect_failed`,
-`stackacres.land_swing_failed`, `stackacres.fish_land_failed`, `stackacres.meal_failed` or
-`stackacres.silo_meal_failed`. Three in a row for one action means nobody knows whether it was saved. It was saved
+`stackacres.land_swing_failed`, `stackacres.fish_land_failed`, `stackacres.meal_failed`,
+`stackacres.silo_meal_failed`, `stackacres.machine_start_failed`, `stackacres.forage_pick_failed`,
+`stackacres.watering_failed`, `stackacres.stocking_failed` or `stackacres.hunt_shot_failed`. Three in a row for one action means nobody knows whether it was saved. It was saved
 whole or not at all, so the farm itself shows which.
+`stackacres.materials_hold_failed` and `stackacres.materials_settle_failed` are the same for wood and stone set aside
+for a purchase, and `cron.reconcile.materials_waiting` means the nightly job could not put some back.
 A refund that is late shows as
 `gold.orphan_refund_failed`, `cron.reconcile.orphan_pass_failed` or `cron.reconcile.duel_sweep_failed`.
 

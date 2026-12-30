@@ -23,6 +23,7 @@ import {
   processStackAcresRecipeMulti,
   recordStackAcresFlag,
   startStackAcresMachine,
+  startStackAcresMachineAtOnce,
   type StoredMachine,
 } from "../stackacres-store";
 import { type MachineItemId, machineItemLabel, machineItemNoun, type MachineProcessedItem } from "@/lib/stackacres/machine-items";
@@ -79,7 +80,7 @@ export async function placeStackAcresMachine(
     );
   }
 
-  const { refund: refundMaterials } = await spendStackAcresMaterials(
+  const held = await spendStackAcresMaterials(
     profile.id,
     def.materials ?? [],
     now,
@@ -98,7 +99,7 @@ export async function placeStackAcresMachine(
       }
     },
     landed: async () => (await listStackAcresMachines(profile.id)).some((machine) => machine.id === id),
-    giveBack: refundMaterials,
+    held,
   });
   // The Silo is paid for and up by now, so a failed first feeding waits for the next write.
   if (kind === "feed_silo") {
@@ -131,7 +132,7 @@ async function recordChapterGoal(profileId: string, item: string): Promise<Chapt
 
 /**
  * Takes a queued recipe's inputs and starts the machine under its version guard. "short" (not enough on hand)
- * and "lost" (another call started it) both hand back whatever left.
+ * and "lost" (another call started it) both hand back whatever left. "unsure": no answer, saved whole or not at all.
  */
 async function startRecipeRun(
   profileId: string,
@@ -139,8 +140,17 @@ async function startRecipeRun(
   recipeId: RecipeId,
   batches: number,
   now: Date,
-): Promise<Date | "short" | "lost"> {
+): Promise<Date | "short" | "lost" | "unsure"> {
   const def = RECIPE_CATALOGUE[recipeId];
+  // N batches take N times as long, the same wait as N single taps.
+  const readyAt = new Date(now.getTime() + def.processingMs * batches);
+  const units = def.output.quantity * batches;
+  const together = await savedAtOnce("machine_start", { profileId, machineId: machine.id }, (key) =>
+    startStackAcresMachineAtOnce(machine, { startedAt: now, readyAt, recipeId, units }, scaledInputs(recipeId, batches), key),
+  );
+  if (!together) return "unsure";
+  if (together.saved) return together.saved === "started" ? readyAt : together.saved;
+
   const taken: { item: MachineItemId; quantity: number }[] = [];
   try {
     for (const input of def.inputs) {
@@ -151,9 +161,7 @@ async function startRecipeRun(
       }
       taken.push({ item: input.item, quantity });
     }
-    // N batches take N times as long, the same wait as N single taps.
-    const readyAt = new Date(now.getTime() + def.processingMs * batches);
-    if (await startStackAcresMachine(machine, now, readyAt, recipeId, def.output.quantity * batches)) return readyAt;
+    if (await startStackAcresMachine(machine, now, readyAt, recipeId, units)) return readyAt;
   } catch (error) {
     const running = async () =>
       (await listStackAcresMachines(profileId)).some(
@@ -161,7 +169,7 @@ async function startRecipeRun(
           id === machine.id && status === "working" && version === machine.version + 1 && Date.parse(startedAt ?? "") === now.getTime(),
       );
     await undoUnlessSaved(error, running, () => returnItems(profileId, taken));
-    return new Date(now.getTime() + def.processingMs * batches);
+    return readyAt;
   }
   await returnItems(profileId, taken);
   return "lost";
@@ -190,7 +198,7 @@ export async function workStackAcres(
       const recipe = recipesForMachine(machine.kind).find((id) => !isInstantRecipe(id));
       if (!recipe) continue;
       const run = await startRecipeRun(profile.id, machine, recipe, 1, now);
-      if (run === "short" || run === "lost") continue;
+      if (typeof run === "string") continue;
       machinesStarted += 1;
     } else if (isMachineDone(machine, now)) {
       // Pays what the row snapshotted at the start, so a retune mid-run changes nothing.
@@ -296,6 +304,7 @@ export async function processRecipe(
 
   const run = await startRecipeRun(profileId, machine, recipeId, batches, now);
   if (run === "short") throw shortfall();
+  if (run === "unsure") throw new StackAcresRequestError("Couldn't confirm that started. Try again.", 503);
   if (run === "lost") throw new StackAcresRequestError("That machine just started something else.", 409);
   return { recipe: recipeId, produced: null, readyAt: run.toISOString() };
 }

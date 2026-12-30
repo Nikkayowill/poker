@@ -27,6 +27,15 @@ export {
 export { stackAcresUnitFromBatchRow } from "./stackacres-tables/units";
 export {
   type MealPlan,
+  type StockedVenue,
+  holdStackAcresGoods,
+  pickStackAcresForageAtOnce,
+  returnStrandedStackAcresGoods,
+  settleStackAcresHeldGoods,
+  settleStackAcresHuntAtOnce,
+  startStackAcresMachineAtOnce,
+  stockStackAcresVenueAtOnce,
+  waterStackAcresUnitsAtOnce,
   feedStackAcresUnitAtOnce,
   landStackAcresFishAtOnce,
   swingStackAcresLandAtOnce,

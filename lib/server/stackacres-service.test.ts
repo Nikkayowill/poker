@@ -3621,7 +3621,7 @@ describe("Chapter 3: greens for the table and the coop", () => {
     expect(energyAt(await readStackAcresEnergy(id), T0)).toBe(ENERGY_MAX);
   });
 
-  it("refunds the Radish and the energy when the catch credit fails", async () => {
+  it.skipIf(process.env.STACKACRES_SAVED_AT_ONCE)("refunds the Radish and the energy when the catch credit fails", async () => {
     const { token, id } = await funded();
     await adjustStackAcresInventory(id, "radish", 1);
     vi.mocked(adjustStackAcresInventory).mockImplementation(async (profileId, item, delta) => {
@@ -4699,7 +4699,7 @@ describe("hunting", () => {
     expect(await balance(token)).toBe(gold);
   });
 
-  it("gives the tag back only when the meat never reached the bag", async () => {
+  it.skipIf(process.env.STACKACRES_SAVED_AT_ONCE)("gives the tag back only when the meat never reached the bag", async () => {
     const inventory = vi.mocked(adjustStackAcresInventory);
     const failOn = (item: string, lands: boolean) => {
       const real = inventory.getMockImplementation()!;

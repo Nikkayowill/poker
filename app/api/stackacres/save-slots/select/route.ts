@@ -4,6 +4,7 @@ import { ArcadeRequestError } from "@/lib/server/arcade-request";
 import { ensurePlayerAndFarmSave, selectFarmSave } from "@/lib/server/profile-store";
 import { settlePendingStackAcresPayouts } from "@/lib/server/stackacres-payout-store";
 import { settlePendingStackAcresSales } from "@/lib/server/stackacres-sale-store";
+import { returnStrandedStackAcresGoods } from "@/lib/server/stackacres-tables/at-once";
 import { farmWriteGate } from "../../write-gate";
 
 export const runtime = "nodejs";
@@ -25,10 +26,10 @@ export async function POST(request: NextRequest) {
     if (!(await selectFarmSave(token, slot, generation, name))) {
       return NextResponse.json({ error: "That save changed. Choose your farm again." }, { status: 409 });
     }
-    // Pays anything an earlier visit recorded but could not pay. Opening the farm never waits on it succeeding.
+    // Pays anything an earlier visit recorded but could not pay, and puts back materials it left set aside. Opening the farm never waits on it succeeding.
     try {
       const { farmProfileId } = await ensurePlayerAndFarmSave(token, { slot, generation });
-      for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts]) {
+      for (const settle of [settlePendingStackAcresSales, settlePendingStackAcresPayouts, returnStrandedStackAcresGoods]) {
         // One kind failing must not leave the other unpaid.
         await settle(farmProfileId).catch((error: unknown) => console.error("stackacres.pending_payments_failed", { slot, error }));
       }

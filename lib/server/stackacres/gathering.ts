@@ -24,6 +24,7 @@ import {
   getOrCreateStackAcresWoodNode,
   getStackAcresUnit,
   listStackAcresLandObstacleStates,
+  pickStackAcresForageAtOnce,
   readStackAcresAxeLevel,
   readStackAcresEnergy,
   recordStackAcresSectorCleared,
@@ -45,7 +46,7 @@ import { applyEnergyDelta, energyAt, type StackAcresEnergyAnchor } from "@/lib/s
 import { drainedEnergy } from "@/lib/stackacres/fitness";
 import { swingAtWoodNode, WOOD_HITS_TO_FELL } from "@/lib/stackacres/wood";
 import { isStoneNodeId, swingAtStoneNode } from "@/lib/stackacres/stone-nodes";
-import { forageEnergyGain, type ForageNodeId, isForageNodeId, pickForageNode } from "@/lib/stackacres/forage";
+import { forageEnergyGain, type ForageNodeId, type ForageNodeState, isForageNodeId, pickForageNode } from "@/lib/stackacres/forage";
 import {
   adoptCommittedRevision,
   ENERGY_BUSY,
@@ -269,6 +270,28 @@ export async function mineStackAcresStoneNode(
   };
 }
 
+/** The bush and its energy in one save. "apart" when this database can't, and then nothing was written. */
+async function pickAtOnce(current: StoredForageNode, next: ForageNodeState, now: Date): Promise<number | "stale" | "apart"> {
+  const { profileId, nodeId } = current;
+  for (let attempt = 0; attempt < ENERGY_WRITE_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await energyRetryPause(attempt);
+    const stored = await readStackAcresEnergy(profileId);
+    const gain = forageEnergyGain(energyAt(stored, now));
+    const energy = gain > 0 ? applyEnergyDelta(stored, gain, now) : null;
+    if (!energy) return "stale";
+    const tried = await savedAtOnce("forage_pick", { profileId, nodeId }, (key) =>
+      pickStackAcresForageAtOnce(current, next, { expectedVersion: stored?.version ?? 0, next: energy }, key),
+    );
+    if (!tried) throw new StackAcresRequestError("Couldn't confirm that pick. Try again.", 503);
+    if (!tried.saved) return "apart";
+    if (tried.saved.kind === "energy-stale") continue;
+    if (tried.saved.kind === "stale") return "stale";
+    adoptCommittedRevision(tried.saved.revision);
+    return gain;
+  }
+  throw await refusal(profileId, now, ENERGY_BUSY);
+}
+
 /** Retry-safe: the pick is version-guarded, so a duplicate finds nothing to update and gives no energy. */
 export async function gatherStackAcresForage(
   token: string,
@@ -288,6 +311,13 @@ export async function gatherStackAcresForage(
   const picked = pickForageNode(current, now);
   if (!picked) {
     return { ...(await view(profile, now)), foraged: null };
+  }
+
+  const together = await pickAtOnce(current, picked.nextState, now);
+  if (together === "stale") return { ...(await view(profile, now)), foraged: null };
+  if (together !== "apart") {
+    await recordFarmEvents(profile.id, [{ kind: "forage-picked", count: picked.berries }], now);
+    return { ...(await view(profile, now)), foraged: { nodeId, berries: picked.berries, energy: together } };
   }
 
   const written = await writeStackAcresForagePick(current, picked.nextState);

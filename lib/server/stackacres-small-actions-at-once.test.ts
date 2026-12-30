@@ -2,77 +2,16 @@ import { randomUUID } from "crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * Swings, catches and meals through the database's all-or-nothing functions. Each function is stood in for by the
- * same writes done in memory, so the farm's own code runs both ways and must leave the same farm. What the real
- * functions do is checked in stackacres-save-lifecycle.sql.test.ts.
+ * Swings, catches and meals through the database's all-or-nothing functions, against the same farm through the
+ * separate writes.
  */
-const db = vi.hoisted(() => ({ on: false, failures: 0, landsFirst: false, calls: 0, kept: new Map<string, unknown>() }));
-
 vi.mock("server-only", () => ({}));
-vi.mock("./stackacres-store", async (original) => {
-  const actual = await original<typeof import("./stackacres-store")>();
-  const { addStackAcresSkillXp } = await import("./stackacres-skill-store");
-  type Fn<K extends keyof typeof actual> = (typeof actual)[K];
-
-  /** Keyed like the real ones: only an answer that settled something is kept. */
-  async function keyed<T>(key: string, settled: (answer: T) => boolean, write: () => Promise<T>): Promise<T | null> {
-    if (!db.on) return null;
-    db.calls += 1;
-    const run = async () => {
-      if (db.kept.has(key)) return structuredClone(db.kept.get(key)) as T;
-      const answer = await write();
-      if (settled(answer)) db.kept.set(key, structuredClone(answer));
-      return answer;
-    };
-    if (db.failures > 0) {
-      db.failures -= 1;
-      if (db.landsFirst) await run();
-      throw new Error("no answer");
-    }
-    return run();
-  }
-
-  const swing: Fn<"swingStackAcresLandAtOnce"> = (current, next, goods, energy, xp, key) =>
-    keyed(key, (answer) => answer.kind === "landed", async () => {
-      if (((await actual.readStackAcresEnergy(current.profileId))?.version ?? 0) !== energy.expectedVersion) return { kind: "energy-stale" };
-      if (!(await actual.writeStackAcresLandObstacle(current, next))) return { kind: "stale" };
-      await actual.writeStackAcresEnergy(current.profileId, energy.expectedVersion, energy.next);
-      if (goods.item && goods.quantity > 0) await actual.adjustStackAcresInventory(current.profileId, goods.item, goods.quantity);
-      await addStackAcresSkillXp(current.profileId, "forestry", xp);
-      return { kind: "landed", revision: 7 };
-    });
-  const fish: Fn<"landStackAcresFishAtOnce"> = (profileId, caught, bait, xp, key) =>
-    keyed(key, (answer) => answer !== "no-bait", async () => {
-      if (bait && (await actual.adjustStackAcresInventory(profileId, bait, -1)) === null) return "no-bait" as const;
-      await actual.adjustStackAcresInventory(profileId, caught.species as "wheat", 1);
-      await addStackAcresSkillXp(profileId, "fishing", xp);
-      return { caught, revision: 7 };
-    });
-  const feed: Fn<"feedStackAcresUnitAtOnce"> = (unit, clock, meals, key) =>
-    keyed(key, (answer) => typeof answer === "object", async () => {
-      const row = await actual.getStackAcresUnit(unit.profileId, unit.id);
-      if (!row || row.version !== unit.version) return "moved-on" as const;
-      const shelf = await actual.readStackAcresInventory(unit.profileId);
-      const sacks = await actual.readStackAcresFeed(unit.profileId);
-      const bedded = meals.filter(({ straw }) => (shelf.straw ?? 0) >= straw);
-      if (bedded.length === 0) return "no-bedding" as const;
-      const meal = meals.findIndex((plan) => bedded.includes(plan) && plan.servings.every((source) =>
-        (source === "feed" ? sacks : shelf[source] ?? 0) >= plan.servings.filter((other) => other === source).length));
-      if (meal < 0) return "no-feed" as const;
-      const { servings, straw, fedAt, feedBonus } = meals[meal];
-      if (straw > 0) await actual.adjustStackAcresInventory(unit.profileId, "straw", -straw);
-      for (const source of servings) {
-        await (source === "feed" ? actual.adjustStackAcresFeed(unit.profileId, -1) : actual.adjustStackAcresInventory(unit.profileId, source, -1));
-      }
-      await actual.feedStackAcresUnit(unit, fedAt, clock.readyAt, clock.startedAt, feedBonus - (clock.startedAt ? 0 : unit.feedBonus));
-      return { meal };
-    });
-  return { ...actual, swingStackAcresLandAtOnce: swing, landStackAcresFishAtOnce: fish, feedStackAcresUnitAtOnce: feed };
-});
+vi.mock("./stackacres-tables/at-once", () => import("./stackacres-database-stand-in"));
 
 import { LAND_OBSTACLES } from "@/lib/stackacres/land-clearing";
 import { energyAt } from "@/lib/stackacres/energy";
 import type { StackAcresStock } from "@/lib/stackacres/catalogue";
+import { database as db, resetDatabase } from "./stackacres-database-stand-in";
 import { ensureProfile } from "./profile-store";
 import { __resetStackAcresIntentsForTest } from "./stackacres-intent-store";
 import { readStackAcresSkillXp } from "./stackacres-skill-store";
@@ -103,8 +42,7 @@ const energy = async (id: string) => energyAt(await readStackAcresEnergy(id), NO
 beforeEach(() => {
   __resetStackAcresForTest();
   __resetStackAcresIntentsForTest();
-  Object.assign(db, { on: false, failures: 0, landsFirst: false, calls: 0 });
-  db.kept.clear();
+  resetDatabase();
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
